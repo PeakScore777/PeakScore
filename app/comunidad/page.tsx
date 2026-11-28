@@ -3263,7 +3263,6 @@ export default function CommunityPage() {
                       src={selectedCommunityProfile.bannerUrl || undefined}
                       autoPlay
                       muted
-                      defaultMuted
                       loop
                       playsInline
                       preload="auto"

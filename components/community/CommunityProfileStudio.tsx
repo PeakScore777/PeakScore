@@ -491,7 +491,6 @@ function PosterCollectionVideoPreview({ src, title }: { src: string; title: stri
       ref={videoRef}
       src={src}
       muted
-      defaultMuted
       loop
       playsInline
       preload="metadata"
@@ -1687,7 +1686,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                         src={profile.bannerUrl || undefined}
                         autoPlay
                         muted
-                        defaultMuted
                         loop
                         playsInline
                         preload="auto"

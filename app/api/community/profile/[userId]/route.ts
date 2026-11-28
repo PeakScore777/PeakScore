@@ -156,7 +156,7 @@ export async function GET(_request: Request, context: { params: Promise<{ userId
       displayNameEffect: appearanceReady && DISPLAY_NAME_EFFECTS.has(appearance?.display_name_effect ?? "") ? appearance?.display_name_effect : "plain",
       displayNameAnimation: appearanceReady && DISPLAY_NAME_ANIMATIONS.has(appearance?.display_name_animation ?? "") ? appearance?.display_name_animation : "decrypt",
       displayNameFuzzySettings: normalizeFuzzyTextSettings(appearanceReady ? appearance?.display_name_fuzzy_settings : null),
-      displayNameColor: appearanceReady && DISPLAY_NAME_COLORS.has(appearance?.display_name_color ?? "") ? appearance?.display_name_color : "default",
+      displayNameColor: appearanceReady && DISPLAY_NAME_COLORS.has(appearance?.display_name_color ?? "") ? appearance?.display_name_color : "white",
       displayNameGradientStart: appearanceReady && /^#[0-9A-F]{6}$/i.test(appearance?.display_name_gradient_start ?? "") ? appearance?.display_name_gradient_start : "#B86BFF",
       displayNameGradientEnd: appearanceReady && /^#[0-9A-F]{6}$/i.test(appearance?.display_name_gradient_end ?? "") ? appearance?.display_name_gradient_end : "#4E9BFF",
       displayNamePrismColors: appearanceReady && Array.isArray(appearance?.display_name_prism_colors) && appearance.display_name_prism_colors.length === 5 && appearance.display_name_prism_colors.every((color) => typeof color === "string" && /^#[0-9A-F]{6}$/i.test(color)) ? appearance.display_name_prism_colors : DEFAULT_DISPLAY_NAME_PRISM_COLORS,
@@ -217,7 +217,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ userI
   const displayNameEffect = typeof payload.displayNameEffect === "string" ? payload.displayNameEffect.trim() : "plain";
   const displayNameAnimation = typeof payload.displayNameAnimation === "string" ? payload.displayNameAnimation.trim() : "decrypt";
   const displayNameFuzzySettings = normalizeFuzzyTextSettings(payload.displayNameFuzzySettings);
-  const displayNameColor = typeof payload.displayNameColor === "string" ? payload.displayNameColor.trim() : "default";
+  const displayNameColor = typeof payload.displayNameColor === "string" ? payload.displayNameColor.trim() : "white";
   const displayNameGradientStart = typeof payload.displayNameGradientStart === "string" ? payload.displayNameGradientStart.trim().toUpperCase() : "#B86BFF";
   const displayNameGradientEnd = typeof payload.displayNameGradientEnd === "string" ? payload.displayNameGradientEnd.trim().toUpperCase() : "#4E9BFF";
   const displayNamePrismColors = Array.isArray(payload.displayNamePrismColors) ? payload.displayNamePrismColors : DEFAULT_DISPLAY_NAME_PRISM_COLORS;
@@ -315,7 +315,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ userI
       displayNameEffect: DISPLAY_NAME_EFFECTS.has(data.display_name_effect ?? "") ? data.display_name_effect : "plain",
       displayNameAnimation: DISPLAY_NAME_ANIMATIONS.has(data.display_name_animation ?? "") ? data.display_name_animation : "decrypt",
       displayNameFuzzySettings: normalizeFuzzyTextSettings(data.display_name_fuzzy_settings),
-      displayNameColor: DISPLAY_NAME_COLORS.has(data.display_name_color ?? "") ? data.display_name_color : "default",
+      displayNameColor: DISPLAY_NAME_COLORS.has(data.display_name_color ?? "") ? data.display_name_color : "white",
       displayNameGradientStart: data.display_name_gradient_start ?? "#B86BFF",
       displayNameGradientEnd: data.display_name_gradient_end ?? "#4E9BFF",
       displayNamePrismColors: data.display_name_prism_colors ?? DEFAULT_DISPLAY_NAME_PRISM_COLORS,

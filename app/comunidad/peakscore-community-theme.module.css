@@ -4125,3 +4125,20 @@
   height: 20px;
   object-fit: contain;
 }
+
+
+/* Discord-like chat identity: username text is visually balanced with the 20px role mark.
+   Keep the selected font family, but don't let compact font presets shrink the chat name. */
+.root :global(.community-chat-message-meta .community-chat-author-link) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  line-height: 20px;
+}
+.root :global(.community-chat-message-meta .community-chat-author) {
+  display: inline-block;
+  font-size: 15px !important;
+  line-height: 20px !important;
+  font-weight: 800 !important;
+  vertical-align: middle;
+}

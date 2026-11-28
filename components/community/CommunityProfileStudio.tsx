@@ -5342,6 +5342,22 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   font-size:11px!important;
   font-weight:700!important;
 }
+.ps-community-poster-header-actions>button:last-child{
+  display:grid!important;
+  flex:0 0 34px!important;
+  width:34px!important;
+  height:34px!important;
+  place-items:center!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:8px!important;
+  background:transparent!important;
+  color:#a7acb6!important;
+}
+.ps-community-poster-header-actions>button:last-child:hover{
+  background:#272930!important;
+  color:#fff!important;
+}
 .ps-community-poster-search{
   display:flex!important;
   flex:0 0 auto!important;

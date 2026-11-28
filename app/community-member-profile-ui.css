@@ -2197,8 +2197,8 @@
 .community-chat-role-card {
   position: absolute;
   z-index: 120;
-  top: calc(100% + 12px);
-  left: 0;
+  top: -9px;
+  left: calc(100% + 12px);
   width: 360px;
   max-width: min(360px, calc(100vw - 28px));
   box-sizing: border-box;
@@ -2264,12 +2264,14 @@
   font-size: 13px;
   line-height: 1.5;
 }
-@media (max-width: 560px) {
+/* On narrow screens, flip the popout to the left when the right side has no room. */
+@media (max-width: 640px) {
   .community-chat-role-card {
     left: auto;
-    right: 0;
-    width: min(340px, calc(100vw - 28px));
-    max-width: calc(100vw - 28px);
+    right: calc(100% + 12px);
+    top: -9px;
+    width: min(340px, calc(100vw - 36px));
+    max-width: calc(100vw - 36px);
   }
 }
 @media (prefers-reduced-motion: reduce) {

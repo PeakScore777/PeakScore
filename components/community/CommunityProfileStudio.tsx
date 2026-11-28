@@ -394,7 +394,7 @@ function safeDisplayNameAnimation(value?: string): DisplayNameAnimation {
 function safeDisplayNameColor(value?: string): DisplayNameColor {
   return DISPLAY_NAME_COLORS.some((item) => item.id === value)
     ? value as DisplayNameColor
-    : "default";
+    : "white";
 }
 
 function initials(value: string) {

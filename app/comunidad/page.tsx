@@ -3259,15 +3259,31 @@ export default function CommunityPage() {
                 <div className="ps-community-editor-preview-banner has-user-banner" style={{ backgroundColor: "#20242D" }}>
                   {selectedCommunityProfile.bannerType === "video" ? (
                     <video
+                      key={selectedCommunityProfile.bannerUrl || "community-profile-banner-video"}
                       src={selectedCommunityProfile.bannerUrl || undefined}
                       autoPlay
                       muted
+                      defaultMuted
                       loop
                       playsInline
-                      preload="metadata"
+                      preload="auto"
+                      disablePictureInPicture
                       aria-hidden="true"
                       className="ps-community-profile-default-banner-art"
                       style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}
+                      onLoadedMetadata={(event) => {
+                        const video = event.currentTarget;
+                        video.muted = true;
+                        video.defaultMuted = true;
+                        video.volume = 0;
+                        void video.play().catch(() => undefined);
+                      }}
+                      onCanPlay={(event) => {
+                        const video = event.currentTarget;
+                        video.muted = true;
+                        video.volume = 0;
+                        if (video.paused) void video.play().catch(() => undefined);
+                      }}
                     />
                   ) : (
                   <Image

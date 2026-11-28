@@ -428,6 +428,79 @@ function DisplayNameMotionPreview({ value, animation, className = "", style, tag
   return <Tag className={className} style={style}>{value}</Tag>;
 }
 
+function PosterCollectionVideoPreview({ src, title }: { src: string; title: string }) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    let visible = false;
+    const silence = () => {
+      video.muted = true;
+      video.defaultMuted = true;
+      video.volume = 0;
+    };
+    const startPlayback = () => {
+      if (!visible) return;
+      silence();
+      void video.play().catch(() => undefined);
+    };
+    const handleLoadedData = () => startPlayback();
+
+    silence();
+    video.addEventListener("loadeddata", handleLoadedData);
+
+    const observer = typeof IntersectionObserver !== "undefined"
+      ? new IntersectionObserver((entries) => {
+          for (const entry of entries) {
+            if (entry.target !== video) continue;
+            if (entry.isIntersecting && entry.intersectionRatio >= 0.1) {
+              visible = true;
+              video.preload = "auto";
+              silence();
+              if (video.readyState >= 2) startPlayback();
+              else video.load();
+            } else {
+              visible = false;
+              video.pause();
+            }
+          }
+        }, { root: null, rootMargin: "80px", threshold: 0.1 })
+      : null;
+
+    if (observer) {
+      observer.observe(video);
+    } else {
+      visible = true;
+      video.preload = "auto";
+      video.load();
+      if (video.readyState >= 2) startPlayback();
+    }
+
+    return () => {
+      visible = false;
+      observer?.disconnect();
+      video.removeEventListener("loadeddata", handleLoadedData);
+      video.pause();
+    };
+  }, [src]);
+
+  return (
+    <video
+      ref={videoRef}
+      src={src}
+      muted
+      defaultMuted
+      loop
+      playsInline
+      preload="metadata"
+      disablePictureInPicture
+      aria-label={"Vista previa de " + title}
+    />
+  );
+}
+
 export default function CommunityProfileStudio({ userId, initialProfile, onClose, onSaved, isOnline }: Props) {
   const [portalReady, setPortalReady] = useState(false);
   const [closeConfirmationOpen, setCloseConfirmationOpen] = useState(false);
@@ -1021,15 +1094,21 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       });
       const payload = await response.json().catch(() => null) as {
         bannerUrl?: string;
+        bannerType?: "video";
         contentType?: string;
         error?: string;
       } | null;
       if (!response.ok || !payload?.bannerUrl) throw new Error(payload?.error ?? "No se pudo aplicar el cartel.");
-      setProfile((current) => ({ ...current, bannerUrl: payload.bannerUrl!, bannerType: "video" }));
-      setSavedSnapshot((current) => ({ ...current, bannerUrl: payload.bannerUrl!, bannerType: "video" }));
+      const nextBannerUrl = payload.bannerUrl;
+      const nextBannerType = payload.bannerType === "video" || payload.contentType?.startsWith("video/")
+        ? "video"
+        : "image";
+      setProfile((current) => ({ ...current, bannerUrl: nextBannerUrl, bannerType: nextBannerType }));
+      setSavedSnapshot((current) => ({ ...current, bannerUrl: nextBannerUrl, bannerType: nextBannerType }));
       setPosterCollectionOpen(false);
       setPosterCollectionTarget(null);
-      onSaved({ bannerUrl: payload.bannerUrl, bannerType: "video" });
+      setPosterCollectionError("");
+      onSaved({ bannerUrl: nextBannerUrl, bannerType: nextBannerType });
     } catch (cause) {
       setPosterCollectionError(cause instanceof Error ? cause.message : "No se pudo aplicar el cartel.");
     } finally {
@@ -1593,15 +1672,31 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                   <div className="ps-community-editor-preview-banner has-user-banner" style={{ backgroundColor: "#20242D" }}>
                     {profile.bannerType === "video" ? (
                       <video
+                        key={profile.bannerUrl || "profile-banner-video"}
                         src={profile.bannerUrl || undefined}
                         autoPlay
                         muted
+                        defaultMuted
                         loop
                         playsInline
-                        preload="metadata"
+                        preload="auto"
+                        disablePictureInPicture
                         aria-hidden="true"
                         className="ps-community-profile-default-banner-art"
                         style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}
+                        onLoadedMetadata={(event) => {
+                          const video = event.currentTarget;
+                          video.muted = true;
+                          video.defaultMuted = true;
+                          video.volume = 0;
+                          void video.play().catch(() => undefined);
+                        }}
+                        onCanPlay={(event) => {
+                          const video = event.currentTarget;
+                          video.muted = true;
+                          video.volume = 0;
+                          if (video.paused) void video.play().catch(() => undefined);
+                        }}
                       />
                     ) : (
                       <Image
@@ -2351,18 +2446,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                         disabled={Boolean(applyingPosterId) || posterCollectionBusy || posterCollectionTarget !== "banner"}
                         aria-label={"Usar cartel " + poster.title}
                       >
-                        <video
-                          src={poster.url}
-                          muted
-                          loop
-                          playsInline
-                          preload="metadata"
-                          aria-hidden="true"
-                          onMouseEnter={(event) => { void event.currentTarget.play().catch(() => undefined); }}
-                          onMouseLeave={(event) => { event.currentTarget.pause(); }}
-                          onFocus={(event) => { void event.currentTarget.play().catch(() => undefined); }}
-                          onBlur={(event) => { event.currentTarget.pause(); }}
-                        />
+                        <PosterCollectionVideoPreview src={poster.url} title={poster.title} />
                         <span className="ps-community-poster-tile-shade"/>
                         <strong>{poster.title}</strong>
                         {applyingPosterId === poster.id && <span className="ps-community-poster-applying"><LoaderCircle size={17} className="animate-spin"/> Aplicando…</span>}

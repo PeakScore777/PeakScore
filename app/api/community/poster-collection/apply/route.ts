@@ -93,7 +93,7 @@ export async function POST(request: Request) {
     .from("community_member_profiles")
     .update({ banner_path: profilePath })
     .eq("user_id", user.id)
-    .select("user_id")
+    .select("user_id,banner_path")
     .maybeSingle();
   if (updateError || !updated) {
     await supabaseAdmin.storage.from(PROFILE_BUCKET).remove([profilePath]);
@@ -111,7 +111,9 @@ export async function POST(request: Request) {
   return NextResponse.json({
     success: true,
     bannerUrl,
+    bannerType: "video",
     contentType: poster.content_type,
     title: poster.title,
+    persisted: updated.banner_path === profilePath,
   }, { headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
 }

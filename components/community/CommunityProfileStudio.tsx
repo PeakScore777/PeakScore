@@ -1440,7 +1440,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                 style={{ "--editor-accent": accentColor, "--editor-card": cardColor, "--editor-theme-gradient": "linear-gradient(180deg, " + cardColor + ", " + themeColorSecondary + ")", "--editor-banner-background": "#20242D", "--editor-theme-text": profileThemeInk, "--editor-theme-body-text": profileThemeInk, "--editor-theme-bottom-text": profileThemeInk, } as CSSProperties}
               >
                 <div className="ps-community-editor-banner-anchor">
-                  <div className={"ps-community-editor-preview-banner" + (profile.bannerUrl ? " has-user-banner" : " is-peakscore-banner")} style={{ backgroundImage: "url(" + (profile.bannerUrl || DEFAULT_COMMUNITY_BANNER) + ")", backgroundSize: "cover", backgroundPosition: "center" }}>
+                  <div className="ps-community-editor-preview-banner has-user-banner" style={{ backgroundImage: "url(" + (profile.bannerUrl || DEFAULT_COMMUNITY_BANNER) + ")", backgroundSize: "cover", backgroundPosition: "center" }}>
                     <div className="ps-community-editor-preview-banner-shade" aria-hidden="true"/>
                     <div className="ps-community-editor-preview-banner-empty" aria-hidden="true"/>
                   </div>
@@ -1671,7 +1671,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                         className={"ps-community-picker-item" + (draftAvatarFrame === item.id ? " is-selected" : "")}
                         onClick={() => setDraftAvatarFrame(item.id)} aria-pressed={draftAvatarFrame === item.id}>
                         <span className={"ps-community-picker-avatar-large ps-community-picker-avatar-small frame-" + item.id}>
-                          {profile.avatarUrl ? <Image src={profile.avatarUrl} alt="" fill unoptimized sizes="56px"/> : <span>{initials(displayName || "PeakScore")}</span>}
+                          {profile.avatarUrl ? <Image src={profile.avatarUrl} alt="" fill unoptimized sizes="56px"/> : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" fill unoptimized sizes="56px"/>}
                         </span>
                         <strong>{item.label}</strong><small>{item.description}</small>
                         {draftAvatarFrame === item.id && <i><Check size={12}/></i>}
@@ -1898,7 +1898,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                 {appearancePicker === "avatarFrame" && (
                   <div className="ps-community-picker-frame-stage">
                     <div className={"ps-community-picker-avatar-large frame-" + draftAvatarFrame}>
-                      {profile.avatarUrl ? <Image src={profile.avatarUrl} alt="" fill unoptimized sizes="128px"/> : <span>{initials(displayName || "PeakScore")}</span>}
+                      {profile.avatarUrl ? <Image src={profile.avatarUrl} alt="" fill unoptimized sizes="128px"/> : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" fill unoptimized sizes="128px"/>}
                     </div>
                     <strong>{displayName || "Tu nombre"}</strong><small>{profileAccountName}</small>
                   </div>

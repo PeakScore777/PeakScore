@@ -2587,3 +2587,27 @@
   left:1px!important;
   top:3px!important;
 }
+
+
+/* Render the Nova + Nox cover as an actual image in both public and editor profile banners. */
+.ps-community-editor-preview-banner.has-user-banner {
+  position:relative!important;
+  isolation:isolate!important;
+  overflow:hidden!important;
+  background-color:#20242D!important;
+  background-image:none!important;
+}
+.ps-community-editor-preview-banner.has-user-banner > .ps-community-profile-default-banner-art {
+  position:absolute!important;
+  z-index:0!important;
+  inset:0!important;
+  display:block!important;
+  width:100%!important;
+  height:100%!important;
+  max-width:none!important;
+  object-fit:cover!important;
+  object-position:center!important;
+  opacity:1!important;
+  filter:none!important;
+  image-rendering:auto!important;
+}

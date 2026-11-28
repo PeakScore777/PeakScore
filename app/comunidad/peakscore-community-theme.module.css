@@ -4100,3 +4100,27 @@
     cursor: pointer;
   }
 }
+
+
+/* Chat role identity uses the same illustrated role assets as profiles/member rail. */
+.root :global(.community-chat-role-icon) {
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  align-items: center;
+  justify-content: center;
+  margin: 0 0 0 1px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  vertical-align: middle;
+  transform: translateY(-1px);
+}
+.root :global(.community-chat-role-icon-image) {
+  display: block;
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}

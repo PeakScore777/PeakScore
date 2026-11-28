@@ -2423,7 +2423,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                       >
                         <PosterCollectionVideoPreview src={poster.url} title={poster.title} />
                         <span className="ps-community-poster-tile-shade"/>
-                        <span className="ps-community-poster-title-badge">{poster.title}</span>
                         {applyingPosterId === poster.id && <span className="ps-community-poster-applying"><LoaderCircle size={17} className="animate-spin"/> Aplicando…</span>}
                       </button>
                       {posterCollectionCanManage && (
@@ -5537,28 +5536,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   background:linear-gradient(180deg,transparent 54%,rgb(0 0 0 / 25%))!important;
   transition:background .16s ease!important;
 }
-.ps-community-poster-title-badge{
-  position:absolute!important;
-  z-index:2!important;
-  left:11px!important;
-  bottom:10px!important;
-  display:block!important;
-  max-width:calc(100% - 22px)!important;
-  overflow:hidden!important;
-  padding:0!important;
-  border:0!important;
-  border-radius:0!important;
-  background:transparent!important;
-  color:#fff!important;
-  font-size:12px!important;
-  font-weight:850!important;
-  line-height:1.2!important;
-  text-align:left!important;
-  text-overflow:ellipsis!important;
-  white-space:nowrap!important;
-  text-shadow:0 1px 3px rgb(0 0 0 / 95%),0 2px 9px rgb(0 0 0 / 90%)!important;
-  pointer-events:none!important;
-}
 .ps-community-poster-tile:hover video,
 .ps-community-poster-tile:focus-visible video{
   transform:scale(1.035)!important;
@@ -5634,7 +5611,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
     padding:0 10px 13px!important;
     gap:9px!important;
   }
-  .ps-community-poster-tile>strong{font-size:13px!important}
   .ps-community-poster-remove{opacity:1!important}
   .ps-community-poster-collection-modal>.ps-community-poster-admin-panel{
     margin:0 14px 12px!important;

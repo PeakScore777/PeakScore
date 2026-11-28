@@ -2136,3 +2136,15 @@
 @media (prefers-reduced-motion: reduce) {
   .ps-community-editor-save-spinner { animation: none !important; }
 }
+
+
+/* Keep every public-profile content section on the same visual left guide as
+   the displayed name and @handle (the 8-bit glyph has a 10px optical inset). */
+.ps-community-profile-live-readonly-body > .ps-community-editor-preview-about,
+.ps-community-profile-live-readonly-body > .ps-community-profile-role-section,
+.ps-community-profile-live-readonly-body > .ps-community-editor-preview-meta {
+  width:calc(100% - 10px)!important;
+  margin-left:10px!important;
+  margin-right:0!important;
+  box-sizing:border-box!important;
+}

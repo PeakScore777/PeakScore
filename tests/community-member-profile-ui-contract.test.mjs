@@ -71,10 +71,10 @@ testCase("every community member handle is loaded before profile opening", async
   assert.match(communityPage, /account_name: memberAccountNames\.get\(member\.user_id\) \?\? null/);
   assert.match(communityPage, /selectedCommunityProfile\.accountName/);
   assert.match(communityPage, /"@" \+ selectedCommunityProfile\.accountName\.trim\(\)/);
-  assert.match(communityPage, /ps-community-profile-account-handle/);
-  assert.match(communityPage, /ps-community-editor-preview-identity-line/);
-  assert.match(profileStyles, /\.ps-community-profile-live-readonly-body \.ps-community-editor-preview-identity-line[\s\S]*?flex-direction: row[\s\S]*?flex-wrap: nowrap/);
-  assert.match(profileStyles, /\.ps-community-profile-live-readonly-body \.ps-community-profile-account-handle[\s\S]*?background: transparent/);
+  assert.match(communityPage, /ps-community-profile-public-handle/);
+  assert.match(communityPage, /ps-community-profile-public-identity/);
+  assert.match(profileStyles, /\.ps-community-profile-public-identity[\s\S]*?flex-direction:flex-direction-column|flex-direction:column/);
+  assert.match(profileStyles, /\.ps-community-profile-public-identity > \.ps-community-profile-public-handle[\s\S]*?background:transparent/);
   assert.match(profileStudio, /ps-community-profile-account-handle/);
   assert.match(profileRoute, /\.select\("user_id,display_name,avatar_path,pronouns,status_text,about,created_at"\)/);
   assert.match(profileRoute, /\.select\("account_name"\)/);

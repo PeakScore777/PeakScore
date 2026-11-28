@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import {
   Camera, Check, Copy, Film, ImagePlus, Pencil,
-  LoaderCircle, Plus, PlusCircle, Save, Smile, Trash2, Type, X,
+  LoaderCircle, Plus, PlusCircle, Smile, Trash2, Type, X,
 } from "lucide-react";
 
 type PlateStyle = "classic" | "grid" | "arcade" | "signal";
@@ -489,6 +489,8 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
     DISPLAY_NAME_FONT_CATEGORIES.find((category) => category.fonts.includes(safeDisplayNameStyle(initialProfile.displayNameStyle)))?.id ?? "core"
   );
   const [busy, setBusy] = useState(false);
+  const [saveFeedback, setSaveFeedback] = useState<"idle" | "saving" | "success" | "error">("idle");
+  const saveFeedbackTimerRef = useRef<number | null>(null);
   const [uploading, setUploading] = useState<"avatar" | "banner" | null>(null);
   const [deleting, setDeleting] = useState<"avatar" | "banner" | null>(null);
   const [error, setError] = useState("");
@@ -752,6 +754,23 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
     || profileEffectId !== (savedSnapshot.profileEffectId ?? "none")
     || statusExpiresAt !== (savedSnapshot.statusExpiresAt ?? null);
   const hasPendingCloseChanges = hasUnsavedChanges || hasPickerChanges;
+
+  useEffect(() => {
+    if (saveFeedback !== "success" || !hasUnsavedChanges) return;
+    if (saveFeedbackTimerRef.current !== null) {
+      window.clearTimeout(saveFeedbackTimerRef.current);
+      saveFeedbackTimerRef.current = null;
+    }
+    setSaveFeedback("idle");
+  }, [saveFeedback, hasUnsavedChanges]);
+
+  useEffect(() => () => {
+    if (saveFeedbackTimerRef.current !== null) {
+      window.clearTimeout(saveFeedbackTimerRef.current);
+      saveFeedbackTimerRef.current = null;
+    }
+  }, []);
+
   useLayoutEffect(() => {
     // Sync after commit so Escape always reads the latest draft without mutating refs during render.
     closeDirtyRef.current = hasPendingCloseChanges;
@@ -1038,6 +1057,12 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   }
 
   function discardChanges() {
+    if (saveFeedbackTimerRef.current !== null) {
+      window.clearTimeout(saveFeedbackTimerRef.current);
+      saveFeedbackTimerRef.current = null;
+    }
+    setSaveFeedback("idle");
+    setError("");
     setDisplayName(savedSnapshot.displayName ?? "");
     setPronouns(savedSnapshot.pronouns ?? "");
     setStatus(savedSnapshot.statusText ?? "");
@@ -1080,6 +1105,11 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 
   async function saveProfile() {
     if (!canSave) return;
+    if (saveFeedbackTimerRef.current !== null) {
+      window.clearTimeout(saveFeedbackTimerRef.current);
+      saveFeedbackTimerRef.current = null;
+    }
+    setSaveFeedback("saving");
     setBusy(true);
     setError("");
     try {
@@ -1144,7 +1174,18 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       };
       setDisplayName(updated.displayName);
       setProfile(updated);
-      setSavedSnapshot(updated);
+      if (payload.appearanceSaved === false) {
+        setSavedSnapshot((current) => ({
+          ...current,
+          displayName: updated.displayName,
+          pronouns: updated.pronouns,
+          statusText: updated.statusText,
+          statusExpiresAt: updated.statusExpiresAt,
+          about: updated.about,
+        }));
+      } else {
+        setSavedSnapshot(updated);
+      }
       updateCardColor(updated.cardColor ?? cardColor);
       setPlateStyle(safePlate(updated.plateStyle));
       setDisplayNameStyle(safeDisplayNameStyle(updated.displayNameStyle));
@@ -1164,12 +1205,21 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       setStatusExpiresAt(updated.statusExpiresAt ?? null);
 
       if (payload.appearanceSaved !== false) {
+        setSaveFeedback("success");
+        saveFeedbackTimerRef.current = window.setTimeout(() => {
+          saveFeedbackTimerRef.current = null;
+          setSaveFeedback("idle");
+        }, 2600);
         onSaved();
         const shouldCloseAfterSave = closeConfirmationOpen;
         setCloseConfirmationOpen(false);
         if (shouldCloseAfterSave) onClose();
+      } else {
+        setSaveFeedback("error");
+        setError(payload.error ?? "El perfil se guardó, pero no se pudo guardar toda la apariencia. Inténtalo de nuevo.");
       }
     } catch (cause) {
+      setSaveFeedback("error");
       setError(cause instanceof Error ? cause.message : "No se pudieron guardar los cambios.");
     } finally {
       setBusy(false);
@@ -1578,21 +1628,47 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
             >
               <span ref={previewScrollbarThumbRef} className="ps-community-preview-scrollbar-thumb"/>
             </div>
-        {(hasUnsavedChanges || hasPickerChanges) && (
-          <div className={"ps-community-editor-savebar" + (closeConfirmationOpen ? " is-close-warning" : "")} role="status" aria-live="polite">
-            <span>¡No te olvides de guardar los cambios!</span>
+        {(hasUnsavedChanges || hasPickerChanges || saveFeedback !== "idle") && (
+          <div className={"ps-community-editor-savebar" + (closeConfirmationOpen ? " is-close-warning" : "") + (saveFeedback === "success" ? " is-saved" : "") + (saveFeedback === "error" ? " has-save-error" : "")} role="status" aria-live="polite">
+            <span className="ps-community-editor-savebar-message">
+              {saveFeedback === "success"
+                ? "Tu perfil está actualizado."
+                : saveFeedback === "error"
+                  ? "No se pudo completar el guardado."
+                  : saveFeedback === "saving"
+                    ? "Guardando tus cambios…"
+                    : "¡No te olvides de guardar los cambios!"}
+            </span>
             <div>
-              <button type="button" className="is-secondary" onClick={() => {
-                const shouldCloseAfterReset = closeConfirmationOpen;
-                discardChanges();
-                setCloseConfirmationOpen(false);
-                if (shouldCloseAfterReset) onClose();
-              }} disabled={busy || Boolean(uploading) || Boolean(deleting)}>
-                Restablecer
-              </button>
-              <button type="button" className="is-primary" onClick={() => void saveProfile()} disabled={!canSave || !hasUnsavedChanges} aria-label="Guardar cambios">
-                {busy ? <LoaderCircle size={15} className="ps-community-editor-spin"/> : <Save size={15}/>}
-                {busy ? "Guardando…" : "Guardar"}
+              {saveFeedback !== "success" && (
+                <button type="button" className="is-secondary" onClick={() => {
+                  const shouldCloseAfterReset = closeConfirmationOpen;
+                  discardChanges();
+                  setCloseConfirmationOpen(false);
+                  if (shouldCloseAfterReset) onClose();
+                }} disabled={busy || Boolean(uploading) || Boolean(deleting)}>
+                  Restablecer
+                </button>
+              )}
+              <button
+                type="button"
+                className={"ps-community-save-status-button is-" + saveFeedback}
+                onClick={() => void saveProfile()}
+                disabled={!canSave || saveFeedback === "success" || saveFeedback === "saving" || (!hasUnsavedChanges && saveFeedback !== "error")}
+                aria-label={saveFeedback === "saving" ? "Guardando" : saveFeedback === "success" ? "Cambios guardados" : saveFeedback === "error" ? "Inténtalo de nuevo" : "Guardar cambios"}
+              >
+                {saveFeedback === "saving" && <LoaderCircle size={17} className="ps-community-save-status-spinner" aria-hidden="true"/>}
+                {saveFeedback === "success" && <Check size={17} aria-hidden="true"/>}
+                {saveFeedback === "error" && <span className="ps-community-save-status-error-mark" aria-hidden="true">!</span>}
+                <span>
+                  {saveFeedback === "saving"
+                    ? "Guardando"
+                    : saveFeedback === "success"
+                      ? "Cambios guardados"
+                      : saveFeedback === "error"
+                        ? "Inténtalo de nuevo"
+                        : "Guardar cambios"}
+                </span>
               </button>
             </div>
           </div>

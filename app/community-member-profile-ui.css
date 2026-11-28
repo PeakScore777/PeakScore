@@ -2126,3 +2126,90 @@
   padding-left:10px!important;
 }
 
+
+/* Premium, stateful save button based on the supplied Save Button reference. */
+.ps-community-editor-savebar .ps-community-save-status-button {
+  display:inline-flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:10px!important;
+  min-width:218px!important;
+  min-height:46px!important;
+  padding:0 20px!important;
+  border:1px solid #d9dce2!important;
+  border-radius:11px!important;
+  background:#fbfbfc!important;
+  color:#292d34!important;
+  box-shadow:0 2px 5px rgb(0 0 0 / 12%),inset 0 1px 0 rgb(255 255 255 / 95%)!important;
+  font:600 14px/1.15 Inter,"DM Sans",system-ui,sans-serif!important;
+  letter-spacing:-.01em!important;
+  white-space:nowrap!important;
+  cursor:pointer!important;
+  transition:background-color .18s ease,border-color .18s ease,color .18s ease,box-shadow .18s ease,transform .18s ease!important;
+}
+.ps-community-editor-savebar .ps-community-save-status-button:hover:not(:disabled) {
+  background:#fff!important;
+  border-color:#c5cad3!important;
+  box-shadow:0 4px 11px rgb(0 0 0 / 15%),inset 0 1px 0 #fff!important;
+  transform:translateY(-1px)!important;
+}
+.ps-community-editor-savebar .ps-community-save-status-button:active:not(:disabled) {
+  transform:translateY(0) scale(.985)!important;
+  box-shadow:0 1px 3px rgb(0 0 0 / 12%)!important;
+}
+.ps-community-editor-savebar .ps-community-save-status-button:disabled {
+  cursor:default!important;
+}
+.ps-community-editor-savebar .ps-community-save-status-button.is-saving {
+  color:#32363d!important;
+  border-color:#d8dce2!important;
+}
+.ps-community-editor-savebar .ps-community-save-status-button.is-error {
+  color:#c94747!important;
+  border-color:#eccaca!important;
+  background:#fffdfd!important;
+}
+.ps-community-editor-savebar .ps-community-save-status-button.is-error:hover:not(:disabled) {
+  color:#b83232!important;
+  border-color:#e5aaaa!important;
+  background:#fff!important;
+}
+.ps-community-editor-savebar .ps-community-save-status-button.is-success {
+  color:#32835e!important;
+  border-color:#c8e2d3!important;
+  background:#fbfffc!important;
+  box-shadow:0 2px 5px rgb(0 0 0 / 9%),inset 0 1px 0 #fff!important;
+}
+.ps-community-save-status-error-mark {
+  display:inline-grid;
+  place-items:center;
+  width:17px;
+  height:17px;
+  border-radius:50%;
+  font:800 13px/1 Inter,system-ui,sans-serif;
+}
+.ps-community-save-status-spinner {
+  animation:ps-community-save-status-spin .85s linear infinite;
+}
+@keyframes ps-community-save-status-spin {
+  to { transform:rotate(360deg); }
+}
+.ps-community-editor-savebar.is-saved .ps-community-editor-savebar-message {
+  color:#8bd2ad!important;
+}
+.ps-community-editor-savebar.has-save-error .ps-community-editor-savebar-message {
+  color:#e59a9a!important;
+}
+@media (max-width:560px) {
+  .ps-community-editor-savebar .ps-community-save-status-button {
+    min-width:0!important;
+    width:100%!important;
+  }
+  .ps-community-editor-savebar > div {
+    flex-wrap:wrap!important;
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  .ps-community-save-status-spinner { animation:none!important; }
+  .ps-community-editor-savebar .ps-community-save-status-button { transition:none!important; }
+}

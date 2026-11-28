@@ -173,6 +173,8 @@ type MentionMember = {
 const CHAT_REACTIONS = ["👍", "❤️", "😂", "😮", "🙏", "🔥", "🎉", "💯", "😭", "👀", "🧠", "🚀", "👏", "🤝", "💡"];
 const CATEGORIES = ["COMUNIDAD", "MATERIAS", "PROFESORES", "AULAS Y EVENTOS"];
 const GLOBAL_COMMUNITY_SPACE_ID = "00000000-0000-4000-8000-000000000001";
+const DEFAULT_COMMUNITY_AVATAR = "/avatars/default-user.webp";
+const DEFAULT_COMMUNITY_BANNER = "/images/profile/default-new-member-banner.webp";
 const CATEGORY_LABELS: Record<string, string> = {
   COMUNIDAD: "Canales",
   MATERIAS: "Áreas ICFES",
@@ -2564,7 +2566,7 @@ export default function CommunityPage() {
               <span className="community-avatar community-user-avatar">
                 {profile?.avatar_url
                   ? <Image src={profile.avatar_url} alt="" width={36} height={36} unoptimized className="h-full w-full object-cover"/>
-                  : initials(profile?.full_name)}
+                  : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" width={36} height={36} unoptimized className="h-full w-full object-cover"/>}
               </span>
               <span className="community-user-copy">
                 <span className="community-user-name">{profile?.full_name || "Mi perfil social"}</span>
@@ -2733,7 +2735,7 @@ export default function CommunityPage() {
                                 <span className="community-avatar community-chat-avatar">
                                   {message.author?.avatar_url
                                     ? <Image src={message.author.avatar_url} alt="" width={40} height={40} unoptimized className="h-full w-full object-cover"/>
-                                    : initials(message.author?.full_name)}
+                                    : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" width={40} height={40} unoptimized className="h-full w-full object-cover"/>}
                                 </span>
                               </button>
                             </div>
@@ -2983,7 +2985,7 @@ export default function CommunityPage() {
                     <span className="community-chat-mention-avatar">
                       {member.avatar_url
                         ? <Image src={member.avatar_url} alt="" width={28} height={28} unoptimized className="h-full w-full object-cover"/>
-                        : initials(member.full_name)}
+                        : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" width={28} height={28} unoptimized className="h-full w-full object-cover"/>}
                     </span>
                     <span className="min-w-0 flex-1">
                       <strong>{member.full_name}</strong>
@@ -3123,7 +3125,7 @@ export default function CommunityPage() {
                               <span className={"community-member-avatar frame-" + (member.avatar_frame ?? "none")}>
                                 {avatarUrl
                                   ? <Image src={avatarUrl} alt="" width={30} height={30} unoptimized className="h-full w-full object-cover"/>
-                                  : initials(member.full_name)}
+                                  : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" width={30} height={30} unoptimized className="h-full w-full object-cover"/>}
                                 <i className={isOnline ? "is-online" : "is-offline"}/>
                               </span>
                               <span className="community-member-copy">
@@ -3249,9 +3251,7 @@ export default function CommunityPage() {
               } as CSSProperties}>
               <div className="ps-community-editor-banner-anchor">
                 <div className={"ps-community-editor-preview-banner" + (selectedCommunityProfile.bannerUrl ? " has-user-banner" : " is-peakscore-banner")}
-                  style={selectedCommunityProfile.bannerUrl
-                    ? { backgroundImage: "url(" + selectedCommunityProfile.bannerUrl + ")", backgroundSize: "cover", backgroundPosition: "center" }
-                    : { backgroundColor: "#20242D" }}>
+                  style={{ backgroundImage: "url(" + (selectedCommunityProfile.bannerUrl || DEFAULT_COMMUNITY_BANNER) + ")", backgroundSize: "cover", backgroundPosition: "center" }}>
                   <div className="ps-community-editor-preview-banner-shade" aria-hidden="true"/>
                   <div className="ps-community-editor-preview-banner-empty" aria-hidden="true"/>
                 </div>
@@ -3261,7 +3261,7 @@ export default function CommunityPage() {
                       <span className={"ps-community-editor-preview-avatar frame-" + (selectedCommunityProfile.avatarFrame ?? "none")}>
                         {selectedCommunityProfile.avatarUrl
                           ? <Image src={selectedCommunityProfile.avatarUrl} alt="" fill unoptimized sizes="96px"/>
-                          : <span>{initials(selectedCommunityProfile.displayName || "PeakScore")}</span>}
+                          : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" fill unoptimized sizes="96px"/>}
                         <i className={"ps-community-editor-presence-dot " + (onlineMemberIds.includes(selectedCommunityProfile.userId) ? "is-online" : "is-offline")} role="img" aria-label={onlineMemberIds.includes(selectedCommunityProfile.userId) ? "En línea" : "Desconectado"}/>
                       </span>
                     </span>

@@ -1906,7 +1906,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                 {appearancePicker === "avatarDecoration" && (
                   <div className="ps-community-picker-frame-stage">
                     <div className={"ps-community-picker-avatar-large is-decoration-" + draftDecorationId}>
-                      {profile.avatarUrl ? <Image src={profile.avatarUrl} alt="" fill unoptimized sizes="128px"/> : <span>{initials(displayName || "PeakScore")}</span>}
+                      {profile.avatarUrl ? <Image src={profile.avatarUrl} alt="" fill unoptimized sizes="128px"/> : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" fill unoptimized sizes="128px"/>}
                     </div>
                     <strong>{displayName || "Tu nombre"}</strong><small>{profileAccountName}</small>
                   </div>

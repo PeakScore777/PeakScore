@@ -174,7 +174,7 @@ const CHAT_REACTIONS = ["👍", "❤️", "😂", "😮", "🙏", "🔥", "🎉"
 const CATEGORIES = ["COMUNIDAD", "MATERIAS", "PROFESORES", "AULAS Y EVENTOS"];
 const GLOBAL_COMMUNITY_SPACE_ID = "00000000-0000-4000-8000-000000000001";
 const DEFAULT_COMMUNITY_AVATAR = "/avatars/default-user.png";
-const DEFAULT_COMMUNITY_BANNER = "/images/profile/default-new-member-banner.webp";
+const DEFAULT_COMMUNITY_BANNER = "/images/profile/default-new-member-banner.png";
 const CATEGORY_LABELS: Record<string, string> = {
   COMUNIDAD: "Canales",
   MATERIAS: "Áreas ICFES",

@@ -2663,3 +2663,17 @@
     font-size:30px!important;
   }
 }
+
+
+/* Hide the visible scrollbar on public member profiles without disabling scrolling. */
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card > .ps-community-editor-preview-body.ps-community-profile-live-readonly-body {
+  scrollbar-width:none!important;
+  scrollbar-color:transparent transparent!important;
+  -ms-overflow-style:none!important;
+}
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card > .ps-community-editor-preview-body.ps-community-profile-live-readonly-body::-webkit-scrollbar {
+  display:none!important;
+  width:0!important;
+  height:0!important;
+  background:transparent!important;
+}

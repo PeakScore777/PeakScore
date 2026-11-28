@@ -518,6 +518,27 @@ export default function CommunityPage() {
       document.removeEventListener("keydown", closeServerMenuEscape);
     };
   }, [communityServerMenuOpen]);
+
+  // Role cards behave like Discord popouts: dismiss on outside click or Escape.
+  useEffect(() => {
+    function closeRolePopoutsOutside(event: PointerEvent) {
+      const target = event.target;
+      if (!(target instanceof Element) || target.closest(".community-chat-role-popout")) return;
+      document.querySelectorAll<HTMLDetailsElement>("details.community-chat-role-popout[open]")
+        .forEach((popout) => popout.removeAttribute("open"));
+    }
+    function closeRolePopoutsOnEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      document.querySelectorAll<HTMLDetailsElement>("details.community-chat-role-popout[open]")
+        .forEach((popout) => popout.removeAttribute("open"));
+    }
+    document.addEventListener("pointerdown", closeRolePopoutsOutside);
+    document.addEventListener("keydown", closeRolePopoutsOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeRolePopoutsOutside);
+      document.removeEventListener("keydown", closeRolePopoutsOnEscape);
+    };
+  }, []);
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [unreadCounts, setUnreadCounts] = useState<Record<string, number>>({});

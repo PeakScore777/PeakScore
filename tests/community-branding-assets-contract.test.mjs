@@ -70,7 +70,7 @@ testCase("only the Founder can administer text and PreICFES channels", () => {
   assert.match(channelsRoute, /manage_community_channel/);
   assert.match(preicfesMigration, /Only the founder can manage PreICFES channels/);
   assert.match(channelMigration, /Only the founder can manage community channels/);
-  assert.match(channelMigration, /Only the founder can manage PreICFES channels/);
+  assert.match(preicfesMigration, /Only the founder can manage PreICFES channels/);
   assert.match(channelMigration, /private\.is_community_founder\(\)/);
 });
 

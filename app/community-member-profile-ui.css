@@ -2566,3 +2566,16 @@
   position:relative!important;
   top:-10px!important;
 }
+
+
+/* Other members: align the role icons/labels to the same left content guide
+   as the name, handle and biography; lower the Roles heading 2px further. */
+.ps-community-profile-dialog.ps-community-profile-live-card.is-other-profile .ps-community-profile-role-section > .ps-community-editor-preview-about-heading {
+  top:4px!important;
+}
+.ps-community-profile-dialog.ps-community-profile-live-card.is-other-profile .ps-community-profile-role-list {
+  margin-left:-5px!important;
+  width:calc(100% + 5px)!important;
+  padding-left:0!important;
+  box-sizing:border-box!important;
+}

@@ -168,6 +168,7 @@
 .ps-community-name-render.is-name-style-playful { font-family: "Trebuchet MS",sans-serif; font-weight: 900; letter-spacing: -.6px; }
 .ps-community-name-render.is-name-style-bold { font-family: system-ui,sans-serif; font-weight: 950; letter-spacing: -1px; }
 .ps-community-name-render.color-default { color: inherit; }
+.ps-community-name-render.color-white { color: #FFFFFF; -webkit-text-fill-color: #FFFFFF; }
 .ps-community-name-render.color-pink { color: #F72585; }
 .ps-community-name-render.color-green { color: #27E36A; }
 .ps-community-name-render.color-blue { color: #2498E8; }

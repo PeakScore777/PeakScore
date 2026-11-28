@@ -2138,13 +2138,12 @@
 }
 
 
-/* Keep every public-profile content section on the same visual left guide as
-   the displayed name and @handle (the 8-bit glyph has a 10px optical inset). */
+/* Public read-only profile: content sections use the same left guide as the owner preview. */
 .ps-community-profile-live-readonly-body > .ps-community-editor-preview-about,
 .ps-community-profile-live-readonly-body > .ps-community-profile-role-section,
 .ps-community-profile-live-readonly-body > .ps-community-editor-preview-meta {
-  width:calc(100% - 10px)!important;
-  margin-left:10px!important;
+  width:100%!important;
+  margin-left:0!important;
   margin-right:0!important;
   box-sizing:border-box!important;
 }
@@ -2276,4 +2275,62 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .community-chat-role-popout .community-chat-role-tooltip { transition: none; }
+}
+
+
+/* The public profile now follows the editor preview's DOM hierarchy:
+   avatar/status in the banner, identity and profile details in the scroll body. */
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card > .ps-community-editor-preview-body.ps-community-profile-live-readonly-body {
+  position:relative!important;
+  z-index:1!important;
+  display:flex!important;
+  flex:1 1 auto!important;
+  flex-direction:column!important;
+  min-width:0!important;
+  min-height:0!important;
+  padding:71px 32px 26px!important;
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+  box-sizing:border-box!important;
+  background:var(--editor-theme-gradient,linear-gradient(180deg,#B7D7C3,#8FB9A6))!important;
+}
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card > .ps-community-editor-banner-anchor {
+  position:relative!important;
+  z-index:2!important;
+  display:block!important;
+  flex:0 0 184px!important;
+  width:100%!important;
+  min-height:184px!important;
+  max-height:184px!important;
+  overflow:visible!important;
+}
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card > .ps-community-editor-banner-anchor > .ps-community-editor-preview-banner {
+  display:block!important;
+  width:100%!important;
+  height:184px!important;
+  min-height:184px!important;
+  max-height:184px!important;
+  overflow:hidden!important;
+  border-radius:13px 13px 0 0!important;
+}
+.ps-community-profile-live-readonly-body > .ps-community-editor-preview-about {
+  margin:0 0 0!important;
+}
+.ps-community-profile-live-readonly-body > .ps-community-profile-role-section {
+  margin:12px 0 26px!important;
+}
+.ps-community-profile-live-readonly-body > .ps-community-editor-preview-meta {
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:flex-start!important;
+  gap:7px!important;
+  flex:0 0 auto!important;
+  margin:48px 0 0!important;
+  padding:0!important;
+  min-height:42px!important;
+}
+@media(max-width:760px) {
+  .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card > .ps-community-editor-preview-body.ps-community-profile-live-readonly-body {
+    padding:91px 18px 20px!important;
+  }
 }

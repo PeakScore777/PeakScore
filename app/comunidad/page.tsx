@@ -964,8 +964,8 @@ export default function CommunityPage() {
         banner_url: appearanceByMember.get(member.user_id)?.banner_path
           ? supabase.storage.from("community-profile-banners").getPublicUrl(appearanceByMember.get(member.user_id)!.banner_path!).data.publicUrl
           : null,
-        card_color: appearanceByMember.get(member.user_id)?.card_color ?? "#B7D7C3",
-         theme_color_secondary: appearanceByMember.get(member.user_id)?.theme_color_secondary ?? "#8FB9A6",
+        card_color: appearanceByMember.get(member.user_id)?.card_color?.toUpperCase() === "#20242D" && appearanceByMember.get(member.user_id)?.theme_color_secondary?.toUpperCase() === "#174D35" ? "#B7D7C3" : appearanceByMember.get(member.user_id)?.card_color ?? "#B7D7C3",
+         theme_color_secondary: appearanceByMember.get(member.user_id)?.card_color?.toUpperCase() === "#20242D" && appearanceByMember.get(member.user_id)?.theme_color_secondary?.toUpperCase() === "#174D35" ? "#8FB9A6" : appearanceByMember.get(member.user_id)?.theme_color_secondary ?? "#8FB9A6",
         plate_style: appearanceByMember.get(member.user_id)?.plate_style ?? "classic",
         display_name_style: appearanceByMember.get(member.user_id)?.display_name_style ?? "classic",
         display_name_effect: appearanceByMember.get(member.user_id)?.display_name_effect ?? "plain",

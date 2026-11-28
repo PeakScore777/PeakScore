@@ -971,7 +971,7 @@ export default function CommunityPage() {
         display_name_effect: appearanceByMember.get(member.user_id)?.display_name_effect ?? "plain",
         display_name_animation: communityNameAnimation(appearanceByMember.get(member.user_id)?.display_name_animation),
         display_name_fuzzy_settings: appearanceByMember.get(member.user_id)?.display_name_fuzzy_settings ?? DEFAULT_FUZZY_TEXT_SETTINGS,
-        display_name_color: appearanceByMember.get(member.user_id)?.display_name_color ?? "white",
+        display_name_color: (appearanceByMember.get(member.user_id)?.display_name_color && appearanceByMember.get(member.user_id)?.display_name_color !== "default") ? appearanceByMember.get(member.user_id)!.display_name_color : "white",
         display_name_gradient_start: appearanceByMember.get(member.user_id)?.display_name_gradient_start ?? "#B86BFF",
         display_name_gradient_end: appearanceByMember.get(member.user_id)?.display_name_gradient_end ?? "#4E9BFF",
         display_name_prism_colors: appearanceByMember.get(member.user_id)?.display_name_prism_colors ?? ["#FFBD62", "#FFF27D", "#71E7C0", "#79BAFF", "#D19AFF"],

@@ -283,8 +283,8 @@ const PROFILE_EFFECTS: { id: ProfileEffectId; label: string; description: string
 ];
 const DEFAULT_ACCENT = "#3987FF";
 const DEFAULT_FRAME: AvatarFrame = "none";
-const DEFAULT_CARD = "#B8BCC4";
-const DEFAULT_THEME_SECONDARY = "#9298A3";
+const DEFAULT_CARD = "#B7D7C3";
+const DEFAULT_THEME_SECONDARY = "#8FB9A6";
 
 function safeColor(value?: string) {
   return value && /^#[0-9a-f]{6}$/i.test(value) ? value : DEFAULT_CARD;

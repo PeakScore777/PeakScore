@@ -523,9 +523,13 @@ export default function CommunityPage() {
   useEffect(() => {
     function closeRolePopoutsOutside(event: PointerEvent) {
       const target = event.target;
-      if (!(target instanceof Element) || target.closest(".community-chat-role-popout")) return;
+      const clickedPopout = target instanceof Element
+        ? target.closest<HTMLDetailsElement>(".community-chat-role-popout")
+        : null;
       document.querySelectorAll<HTMLDetailsElement>("details.community-chat-role-popout[open]")
-        .forEach((popout) => popout.removeAttribute("open"));
+        .forEach((popout) => {
+          if (popout !== clickedPopout) popout.removeAttribute("open");
+        });
     }
     function closeRolePopoutsOnEscape(event: KeyboardEvent) {
       if (event.key !== "Escape") return;

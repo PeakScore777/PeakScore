@@ -634,8 +634,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   useEffect(() => {
     if (!posterCollectionOpen) return;
     let cancelled = false;
-    setPosterCollectionLoading(true);
-    setPosterCollectionError("");
     fetch("/api/community/poster-collection", { method: "GET", credentials: "same-origin", cache: "no-store" })
       .then(async (response) => {
         const payload = await response.json().catch(() => null) as {
@@ -1601,6 +1599,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                         preload="metadata"
                         aria-hidden="true"
                         className="ps-community-profile-default-banner-art"
+                        style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}
                       />
                     ) : (
                       <Image
@@ -2219,7 +2218,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
         }}>
           <section className="ps-community-avatar-picker-modal" role="dialog" aria-modal="true" aria-labelledby="ps-community-avatar-picker-title">
             <header>
-              <div><h2 id="ps-community-avatar-picker-title">Cambiar avatar</h2><p>Elige una imagen o explora tu colección de carteles.</p></div>
+              <div><h2 id="ps-community-avatar-picker-title">Cambiar avatar</h2><p>Elige una imagen o un GIF para tu avatar.</p></div>
               <button type="button" onClick={() => setAvatarPickerOpen(false)} aria-label="Cerrar selector"><X size={19}/></button>
             </header>
             <div className="ps-community-avatar-picker-options">
@@ -2248,7 +2247,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
             </header>
             <div className="ps-community-avatar-picker-options">
               <button type="button" className="is-image-choice" onClick={() => bannerImageInput.current?.click()} disabled={Boolean(uploading)}>
-                <span className="ps-community-avatar-choice-art">{profile.bannerUrl ? <span className="ps-community-banner-choice-thumbnail" style={{ backgroundImage: "url(" + profile.bannerUrl + ")" }}/> : <ImagePlus size={28}/>}</span>
+                <span className="ps-community-avatar-choice-art">{profile.bannerType === "video" ? <Film size={28}/> : profile.bannerUrl ? <span className="ps-community-banner-choice-thumbnail" style={{ backgroundImage: "url(" + profile.bannerUrl + ")" }}/> : <ImagePlus size={28}/>}</span>
                 <span className="ps-community-avatar-choice-copy"><strong>Subir imagen</strong><small>PNG, JPG o WebP</small></span>
               </button>
               <button type="button" className="is-gif-choice" onClick={() => bannerGifInput.current?.click()} disabled={Boolean(uploading)}>
@@ -2261,7 +2260,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                   <span className="ps-community-avatar-choice-copy"><strong>Quitar cartel</strong><small>Eliminar la imagen actual</small></span>
                 </button>
               )}
-              <button type="button" className="is-collection-choice" onClick={() => { setBannerPickerOpen(false); setPosterCollectionTarget("banner"); setPosterCollectionOpen(true); }} disabled={Boolean(uploading)}>
+              <button type="button" className="is-collection-choice" onClick={() => { setBannerPickerOpen(false); setPosterCollectionTarget("banner"); setPosterCollectionError(""); setPosterCollectionLoading(true); setPosterCollectionOpen(true); }} disabled={Boolean(uploading)}>
                 <span className="ps-community-avatar-choice-art is-collection-art"><Film size={28}/></span>
                 <span className="ps-community-avatar-choice-copy"><strong>Ver colección de carteles</strong><small>Explora tus carteles guardados</small></span>
               </button>
@@ -2322,7 +2321,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                 {posterCollectionItems.map((poster) => (
                   <article key={poster.id} className="ps-community-poster-card">
                     <div className="ps-community-poster-preview">
-                      <video src={poster.url} muted playsInline preload="metadata" aria-label={"Vista previa de " + poster.title}/>
+                      <video src={poster.url} controls muted playsInline preload="none" aria-label={"Vista previa de " + poster.title}/>
                       <span>{poster.contentType === "video/webm" ? "WEBM" : "MP4"}</span>
                     </div>
                     <div className="ps-community-poster-card-copy">

@@ -3233,7 +3233,7 @@ export default function CommunityPage() {
               clearCommunityMemberProfileUrl();
             }
           }}>
-            <section className={"ps-community-profile-dialog ps-community-profile-live-card ps-community-editor-preview-card is-plate-" + (selectedCommunityProfile.plateStyle ?? "classic")} role="dialog" aria-modal="true" aria-labelledby="ps-community-profile-title"
+            <section className={"ps-community-profile-dialog ps-community-profile-live-card ps-community-editor-preview-card" + (selectedCommunityProfile.isOwnProfile ? " is-own-profile" : " is-other-profile") + " is-plate-" + (selectedCommunityProfile.plateStyle ?? "classic")} role="dialog" aria-modal="true" aria-labelledby="ps-community-profile-title"
               style={{
                 "--editor-accent": selectedCommunityProfile.accentColor ?? "#3987FF",
                 "--editor-card": selectedCommunityProfile.cardColor ?? "#B7D7C3",

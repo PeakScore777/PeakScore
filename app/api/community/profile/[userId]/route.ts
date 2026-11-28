@@ -15,7 +15,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const OWNED_OBJECT_PATH = /^[0-9a-f-]{36}\\/[0-9a-f-]{36}\\.(png|jpg|webp|gif|mp4|webm)$/i;
+const OWNED_OBJECT_PATH = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(png|jpg|webp|gif|mp4|webm)$/i;
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 const MAX_BANNER_BYTES = 8 * 1024 * 1024;
 const MAX_REQUEST_BYTES = MAX_BANNER_BYTES + 128 * 1024;
@@ -147,7 +147,7 @@ export async function GET(_request: Request, context: { params: Promise<{ userId
       accountName: accountNameResult.error ? "" : accountNameResult.data?.account_name ?? "",
       avatarUrl: publicAssetUrl("community-profile-avatars", profileResult.data.avatar_path) ?? "/avatars/default-user.png",
       bannerUrl: (appearanceReady ? publicAssetUrl("community-profile-banners", appearance?.banner_path ?? null) : null) ?? "/images/profile/default-new-member-banner.png",
-      bannerType: appearanceReady && /\\.(mp4|webm)$/i.test(appearance?.banner_path ?? "") ? "video" : "image",
+      bannerType: appearanceReady && /\.(mp4|webm)$/i.test(appearance?.banner_path ?? "") ? "video" : "image",
       cardColor: appearanceReady ? (appearance?.card_color?.toUpperCase() === "#20242D" && appearance?.theme_color_secondary?.toUpperCase() === "#174D35" ? DEFAULT_CARD_COLOR : appearance?.card_color?.toUpperCase() === "#B8BCC4" ? DEFAULT_CARD_COLOR : appearance?.card_color ?? DEFAULT_CARD_COLOR) : DEFAULT_CARD_COLOR,
       themeColorSecondary: appearanceReady ? (appearance?.card_color?.toUpperCase() === "#20242D" && appearance?.theme_color_secondary?.toUpperCase() === "#174D35" ? DEFAULT_THEME_SECONDARY : appearance?.theme_color_secondary?.toUpperCase() === "#9298A3" ? DEFAULT_THEME_SECONDARY : appearance?.theme_color_secondary ?? DEFAULT_THEME_SECONDARY) : DEFAULT_THEME_SECONDARY,
       plateStyle: appearanceReady && PLATE_STYLES.has(appearance?.plate_style ?? "")

@@ -2079,53 +2079,6 @@
 }
 
 
-/* Public profile identity deliberately mirrors the editor's profile-name sample:
-   one shared font/color renderer, then the @handle directly below it. */
-.ps-community-profile-public-identity {
-  display:flex!important;
-  flex-direction:column!important;
-  align-items:flex-start!important;
-  justify-content:flex-start!important;
-  gap:3px!important;
-  min-width:0!important;
-  margin:0 0 22px!important;
-  padding:0!important;
-  text-align:left!important;
-}
-.ps-community-profile-public-identity > .ps-community-editor-preview-name-static {
-  display:block!important;
-  width:max-content!important;
-  max-width:100%!important;
-  margin:0!important;
-  font-size:clamp(22px,2vw,27px)!important;
-  font-weight:850!important;
-  line-height:1.18!important;
-  text-align:left!important;
-}
-.ps-community-profile-public-identity > .ps-community-editor-preview-name-static.is-name-style-8bit {
-  font-size:clamp(29px,2.5vw,34px)!important;
-  line-height:1.3!important;
-  letter-spacing:0!important;
-}
-.ps-community-profile-public-identity > .ps-community-profile-public-handle,
-.ps-community-profile-public-identity > .ps-community-profile-public-pronouns {
-  display:block!important;
-  margin:2px 0 0!important;
-  padding:0!important;
-  border:0!important;
-  background:transparent!important;
-  color:var(--editor-theme-text,#202126)!important;
-  -webkit-text-fill-color:var(--editor-theme-text,#202126)!important;
-  font:500 14px/1.35 Inter,"DM Sans",sans-serif!important;
-  text-align:left!important;
-  opacity:.9!important;
-}
-/* Match the visible glyph's left edge when the selected face is pixel/8-bit. */
-.ps-community-profile-live-card:has(.ps-community-profile-public-identity > .ps-community-editor-preview-name-static.is-name-style-8bit) .ps-community-profile-public-handle,
-.ps-community-profile-live-card:has(.ps-community-profile-public-identity > .ps-community-editor-preview-name-static.is-name-style-8bit) .ps-community-profile-public-pronouns {
-  padding-left:10px!important;
-}
-
 /* The save control keeps its original size and colors; only its loading glyph spins. */
 .ps-community-editor-save-spinner {
   animation: ps-community-editor-save-rotate .82s linear infinite;
@@ -2277,22 +2230,20 @@
   .community-chat-role-popout .community-chat-role-tooltip { transition: none; }
 }
 
-
-/* The public profile now follows the editor preview's DOM hierarchy:
-   avatar/status in the banner, identity and profile details in the scroll body. */
-.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card > .ps-community-editor-preview-body.ps-community-profile-live-readonly-body {
-  position:relative!important;
-  z-index:1!important;
+/* One shared public-profile layout for the owner and every other community member.
+   DOM order mirrors the profile editor: banner/avatar, name, @handle/pronouns,
+   biography, roles and member date. Only the owner receives the editor action. */
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card {
   display:flex!important;
-  flex:1 1 auto!important;
   flex-direction:column!important;
-  min-width:0!important;
+  width:min(458px,calc(100vw - 24px))!important;
+  max-width:458px!important;
+  height:min(720px,calc(100dvh - 24px))!important;
   min-height:0!important;
-  padding:71px 32px 26px!important;
-  overflow-x:hidden!important;
-  overflow-y:auto!important;
+  max-height:calc(100dvh - 24px)!important;
+  padding:0!important;
+  overflow:hidden!important;
   box-sizing:border-box!important;
-  background:var(--editor-theme-gradient,linear-gradient(180deg,#B7D7C3,#8FB9A6))!important;
 }
 .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card > .ps-community-editor-banner-anchor {
   position:relative!important;
@@ -2305,139 +2256,6 @@
   overflow:visible!important;
 }
 .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card > .ps-community-editor-banner-anchor > .ps-community-editor-preview-banner {
-  display:block!important;
-  width:100%!important;
-  height:184px!important;
-  min-height:184px!important;
-  max-height:184px!important;
-  overflow:hidden!important;
-  border-radius:13px 13px 0 0!important;
-}
-.ps-community-profile-live-readonly-body > .ps-community-editor-preview-about {
-  margin:0 0 0!important;
-}
-.ps-community-profile-live-readonly-body > .ps-community-profile-role-section {
-  margin:12px 0 26px!important;
-}
-.ps-community-profile-live-readonly-body > .ps-community-editor-preview-meta {
-  display:flex!important;
-  flex-direction:column!important;
-  align-items:flex-start!important;
-  gap:7px!important;
-  flex:0 0 auto!important;
-  margin:48px 0 0!important;
-  padding:0!important;
-  min-height:42px!important;
-}
-@media(max-width:760px) {
-  .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card > .ps-community-editor-preview-body.ps-community-profile-live-readonly-body {
-    padding:91px 18px 20px!important;
-  }
-}
-
-
-/* Public profile identity: same name -> @handle/pronouns sequence as the editor preview. */
-.ps-community-profile-live-readonly-body .ps-community-profile-public-identity {
-  display:flex!important;
-  flex-direction:column!important;
-  align-items:flex-start!important;
-  justify-content:flex-start!important;
-  gap:0!important;
-  width:100%!important;
-  min-width:0!important;
-  margin:0 0 26px!important;
-  padding:0!important;
-  text-align:left!important;
-}
-.ps-community-profile-live-readonly-body .ps-community-profile-public-identity > .ps-community-editor-preview-name-static {
-  display:block!important;
-  position:relative!important;
-  width:max-content!important;
-  max-width:100%!important;
-  margin:0 0 7px -8px!important;
-  padding:2px 4px!important;
-  border:0!important;
-  background:transparent!important;
-  font-size:32px!important;
-  font-weight:850!important;
-  line-height:1.15!important;
-  text-align:left!important;
-}
-.ps-community-profile-live-readonly-body .ps-community-profile-public-identity > .ps-community-editor-preview-name-static.is-name-style-8bit {
-  font-size:34px!important;
-  line-height:1.3!important;
-  letter-spacing:0!important;
-}
-.ps-community-profile-live-readonly-body .ps-community-profile-public-identity > .ps-community-editor-preview-identity-line {
-  display:flex!important;
-  align-items:center!important;
-  justify-content:flex-start!important;
-  flex-wrap:wrap!important;
-  gap:10px!important;
-  width:100%!important;
-  min-width:0!important;
-  margin:0 0 26px -16px!important;
-  padding:0!important;
-  line-height:1.35!important;
-}
-.ps-community-profile-live-readonly-body .ps-community-profile-public-identity .ps-community-profile-account-handle {
-  display:inline-flex!important;
-  align-items:center!important;
-  flex:0 0 auto!important;
-  min-height:30px!important;
-  margin:0!important;
-  padding:0 11px!important;
-  border:0!important;
-  border-radius:0!important;
-  background:transparent!important;
-  box-shadow:none!important;
-  color:var(--editor-theme-text,#202126)!important;
-  -webkit-text-fill-color:var(--editor-theme-text,#202126)!important;
-  font:600 14px/1.35 Inter,"DM Sans",sans-serif!important;
-  white-space:nowrap!important;
-}
-.ps-community-profile-live-readonly-body .ps-community-profile-public-identity .ps-community-editor-preview-identity-separator {
-  display:inline!important;
-  flex:0 0 auto!important;
-  margin:0!important;
-  color:var(--editor-theme-text,#202126)!important;
-  font-size:13px!important;
-  line-height:1!important;
-  opacity:.62!important;
-}
-.ps-community-profile-live-readonly-body .ps-community-profile-public-identity .ps-community-editor-preview-pronouns {
-  display:inline!important;
-  flex:0 1 auto!important;
-  min-width:0!important;
-  margin:0!important;
-  padding:0!important;
-  color:var(--editor-theme-text,#202126)!important;
-  -webkit-text-fill-color:var(--editor-theme-text,#202126)!important;
-  font:italic 500 14px/1.35 Inter,"DM Sans",sans-serif!important;
-  white-space:nowrap!important;
-}
-@media(max-width:760px) {
-  .ps-community-profile-live-readonly-body .ps-community-profile-public-identity > .ps-community-editor-preview-name-static {
-    font-size:28px!important;
-  }
-  .ps-community-profile-live-readonly-body .ps-community-profile-public-identity > .ps-community-editor-preview-name-static.is-name-style-8bit {
-    font-size:30px!important;
-  }
-}
-
-
-/* Public profiles: exact geometry of the approved compact green profile preview. */
-.ps-community-profile-dialog.ps-community-profile-live-card:has(> .ps-community-profile-live-readonly-body) > .ps-community-editor-banner-anchor {
-  position:relative!important;
-  z-index:2!important;
-  display:block!important;
-  flex:0 0 184px!important;
-  width:100%!important;
-  min-height:184px!important;
-  max-height:184px!important;
-  overflow:visible!important;
-}
-.ps-community-profile-dialog.ps-community-profile-live-card:has(> .ps-community-profile-live-readonly-body) > .ps-community-editor-banner-anchor > .ps-community-editor-preview-banner {
   position:relative!important;
   display:block!important;
   width:100%!important;
@@ -2446,8 +2264,12 @@
   max-height:184px!important;
   overflow:hidden!important;
   border-radius:13px 13px 0 0!important;
+  background-color:var(--editor-banner-background,#20242D)!important;
+  background-repeat:no-repeat!important;
+  background-position:center!important;
+  background-size:cover!important;
 }
-.ps-community-profile-dialog.ps-community-profile-live-card:has(> .ps-community-profile-live-readonly-body) .ps-community-editor-preview-avatar-row {
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row {
   position:absolute!important;
   z-index:8!important;
   top:136px!important;
@@ -2461,7 +2283,7 @@
   overflow:visible!important;
   pointer-events:none!important;
 }
-.ps-community-profile-dialog.ps-community-profile-live-card:has(> .ps-community-profile-live-readonly-body) .ps-community-editor-preview-avatar-anchor {
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card .ps-community-editor-preview-avatar-anchor {
   position:absolute!important;
   z-index:5!important;
   left:22px!important;
@@ -2473,228 +2295,27 @@
   margin:0!important;
   pointer-events:auto!important;
 }
-.ps-community-profile-dialog.ps-community-profile-live-card:has(> .ps-community-profile-live-readonly-body) .ps-community-editor-preview-avatar-trigger,
-.ps-community-profile-dialog.ps-community-profile-live-card:has(> .ps-community-profile-live-readonly-body) .ps-community-editor-preview-avatar {
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card .ps-community-editor-preview-avatar-trigger,
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card .ps-community-editor-preview-avatar {
   display:block!important;
   width:110px!important;
   min-width:110px!important;
   height:110px!important;
   min-height:110px!important;
 }
-.ps-community-profile-dialog.ps-community-profile-live-card:has(> .ps-community-profile-live-readonly-body) .ps-community-editor-preview-avatar {
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card .ps-community-editor-preview-avatar {
   box-sizing:border-box!important;
   border:6px solid var(--editor-card,#B7D7C3)!important;
+  border-color:var(--editor-card,#B7D7C3)!important;
   box-shadow:0 0 0 2px var(--editor-card,#B7D7C3),0 7px 18px #0006!important;
 }
-.ps-community-profile-dialog.ps-community-profile-live-card:has(> .ps-community-profile-live-readonly-body) .ps-community-editor-preview-avatar > img {
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card .ps-community-editor-preview-avatar > img {
   width:100%!important;
   height:100%!important;
   border-radius:50%!important;
   object-fit:cover!important;
 }
-.ps-community-profile-dialog.ps-community-profile-live-card:has(> .ps-community-profile-live-readonly-body) .ps-community-editor-preview-avatar > .ps-community-editor-presence-dot {
-  right:-4px!important;
-  bottom:0!important;
-  width:18px!important;
-  height:18px!important;
-  border:4px solid var(--editor-card,#B7D7C3)!important;
-}
-.ps-community-profile-dialog.ps-community-profile-live-card:has(> .ps-community-profile-live-readonly-body) .ps-community-editor-preview-avatar-row > .ps-community-note-bubble {
-  position:absolute!important;
-  left:149px!important;
-  top:23.5px!important;
-  bottom:auto!important;
-  width:max-content!important;
-  min-width:146px!important;
-  max-width:calc(100% - 154px)!important;
-  box-sizing:border-box!important;
-}
-.ps-community-profile-dialog.ps-community-profile-live-card:has(> .ps-community-profile-live-readonly-body) > .ps-community-editor-preview-body.ps-community-profile-live-readonly-body {
-  position:relative!important;
-  z-index:1!important;
-  display:flex!important;
-  flex:1 1 auto!important;
-  flex-direction:column!important;
-  min-width:0!important;
-  min-height:0!important;
-  padding:71px 32px 26px!important;
-  overflow-x:hidden!important;
-  overflow-y:auto!important;
-  box-sizing:border-box!important;
-  background:var(--editor-theme-gradient,linear-gradient(180deg,#B7D7C3,#8FB9A6))!important;
-}
-.ps-community-profile-live-readonly-body > .ps-community-profile-public-identity {
-  display:flex!important;
-  flex-direction:column!important;
-  align-items:flex-start!important;
-  justify-content:flex-start!important;
-  gap:0!important;
-  width:100%!important;
-  min-width:0!important;
-  margin:0!important;
-  padding:0!important;
-  text-align:left!important;
-}
-.ps-community-profile-live-readonly-body > .ps-community-profile-public-identity > .ps-community-editor-preview-name-static {
-  display:block!important;
-  position:relative!important;
-  width:max-content!important;
-  max-width:100%!important;
-  margin:0 0 7px -8px!important;
-  padding:2px 4px!important;
-  border:0!important;
-  border-radius:0!important;
-  background:transparent!important;
-  font-size:32px!important;
-  font-weight:850!important;
-  line-height:1.15!important;
-  text-align:left!important;
-}
-.ps-community-profile-live-readonly-body > .ps-community-profile-public-identity > .ps-community-editor-preview-name-static.is-name-style-8bit {
-  font-size:34px!important;
-  line-height:1.3!important;
-  letter-spacing:0!important;
-}
-.ps-community-profile-live-readonly-body .ps-community-profile-public-identity > .ps-community-editor-preview-identity-line {
-  display:flex!important;
-  align-items:center!important;
-  flex-wrap:wrap!important;
-  gap:10px!important;
-  width:100%!important;
-  min-width:0!important;
-  margin:0 0 26px -16px!important;
-  padding:0!important;
-  line-height:1.35!important;
-}
-.ps-community-profile-live-readonly-body .ps-community-profile-public-identity .ps-community-profile-account-handle {
-  display:inline-flex!important;
-  align-items:center!important;
-  flex:0 0 auto!important;
-  min-height:30px!important;
-  margin:0!important;
-  padding:0 11px!important;
-  border:0!important;
-  border-radius:0!important;
-  background:transparent!important;
-  box-shadow:none!important;
-  color:var(--editor-theme-text,#202126)!important;
-  -webkit-text-fill-color:var(--editor-theme-text,#202126)!important;
-  font:600 14px/1.35 Inter,"DM Sans",sans-serif!important;
-  white-space:nowrap!important;
-}
-.ps-community-profile-live-readonly-body .ps-community-profile-public-identity .ps-community-editor-preview-identity-separator {
-  display:inline!important;
-  flex:0 0 auto!important;
-  margin:0!important;
-  color:var(--editor-theme-text,#202126)!important;
-  font-size:13px!important;
-  line-height:1!important;
-  opacity:.62!important;
-}
-.ps-community-profile-live-readonly-body .ps-community-profile-public-identity .ps-community-editor-preview-pronouns {
-  display:inline!important;
-  flex:0 1 auto!important;
-  min-width:0!important;
-  margin:0!important;
-  padding:0!important;
-  color:var(--editor-theme-text,#202126)!important;
-  -webkit-text-fill-color:var(--editor-theme-text,#202126)!important;
-  font:italic 500 14px/1.35 Inter,"DM Sans",sans-serif!important;
-  white-space:nowrap!important;
-}
-.ps-community-profile-live-readonly-body > .ps-community-editor-preview-about {
-  margin:0!important;
-}
-.ps-community-profile-live-readonly-body > .ps-community-profile-role-section {
-  margin:12px 0 26px!important;
-}
-.ps-community-profile-live-readonly-body > .ps-community-editor-preview-meta {
-  display:flex!important;
-  flex-direction:column!important;
-  align-items:flex-start!important;
-  gap:7px!important;
-  flex:0 0 auto!important;
-  margin:48px 0 0!important;
-  padding:0!important;
-  min-height:42px!important;
-}
-@media(max-width:760px) {
-  .ps-community-profile-dialog.ps-community-profile-live-card:has(> .ps-community-profile-live-readonly-body) > .ps-community-editor-banner-anchor {
-    flex-basis:160px!important;
-    height:160px!important;
-    min-height:160px!important;
-    max-height:160px!important;
-  }
-  .ps-community-profile-dialog.ps-community-profile-live-card:has(> .ps-community-profile-live-readonly-body) > .ps-community-editor-banner-anchor > .ps-community-editor-preview-banner {
-    height:160px!important;
-    min-height:160px!important;
-    max-height:160px!important;
-  }
-  .ps-community-profile-dialog.ps-community-profile-live-card:has(> .ps-community-profile-live-readonly-body) .ps-community-editor-preview-avatar-row {
-    top:119px!important;
-    height:88px!important;
-    min-height:88px!important;
-  }
-  .ps-community-profile-dialog.ps-community-profile-live-card:has(> .ps-community-profile-live-readonly-body) .ps-community-editor-preview-avatar-anchor,
-  .ps-community-profile-dialog.ps-community-profile-live-card:has(> .ps-community-profile-live-readonly-body) .ps-community-editor-preview-avatar-trigger,
-  .ps-community-profile-dialog.ps-community-profile-live-card:has(> .ps-community-profile-live-readonly-body) .ps-community-editor-preview-avatar {
-    width:88px!important;
-    min-width:88px!important;
-    height:88px!important;
-    min-height:88px!important;
-  }
-  .ps-community-profile-dialog.ps-community-profile-live-card:has(> .ps-community-profile-live-readonly-body) .ps-community-editor-preview-avatar-anchor {
-    left:18px!important;
-    top:-11px!important;
-  }
-  .ps-community-profile-dialog.ps-community-profile-live-card:has(> .ps-community-profile-live-readonly-body) .ps-community-editor-preview-avatar-row > .ps-community-note-bubble {
-    left:122px!important;
-    top:16px!important;
-    max-width:calc(100% - 120px)!important;
-    min-width:0!important;
-  }
-  .ps-community-profile-dialog.ps-community-profile-live-card:has(> .ps-community-profile-live-readonly-body) > .ps-community-editor-preview-body.ps-community-profile-live-readonly-body {
-    padding:91px 18px 20px!important;
-  }
-  .ps-community-profile-live-readonly-body > .ps-community-profile-public-identity > .ps-community-editor-preview-name-static {
-    font-size:28px!important;
-  }
-  .ps-community-profile-live-readonly-body > .ps-community-profile-public-identity > .ps-community-editor-preview-name-static.is-name-style-8bit {
-    font-size:30px!important;
-  }
-}
-
-
-/* Hide the visible scrollbar on public member profiles without disabling scrolling. */
-.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card > .ps-community-editor-preview-body.ps-community-profile-live-readonly-body {
-  scrollbar-width:none!important;
-  scrollbar-color:transparent transparent!important;
-  -ms-overflow-style:none!important;
-}
-.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card > .ps-community-editor-preview-body.ps-community-profile-live-readonly-body::-webkit-scrollbar {
-  display:none!important;
-  width:0!important;
-  height:0!important;
-  background:transparent!important;
-}
-
-
-/* Final spacing restoration for the public profile: bring identity closer to the avatar,
-   then keep biography, roles and member date on the approved vertical rhythm. */
-.ps-community-profile-dialog.ps-community-profile-live-card:has(> .ps-community-profile-live-readonly-body) > .ps-community-editor-preview-body.ps-community-profile-live-readonly-body {
-  padding-top:43px!important;
-}
-.ps-community-profile-live-readonly-body > .ps-community-profile-public-identity > .ps-community-editor-preview-name-static {
-  margin-bottom:0!important;
-}
-.ps-community-profile-live-readonly-body .ps-community-profile-public-identity > .ps-community-editor-preview-identity-line {
-  margin-bottom:22px!important;
-}
-/* Preserve the online indicator and custom status bubble positions on the avatar. */
-
-
-/* Match the approved profile-preview rhythm on the public read-only card. */
-.ps-community-profile-dialog.ps-community-profile-live-card:has(> .ps-community-profile-live-readonly-body) .ps-community-editor-preview-avatar > .ps-community-editor-presence-dot {
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card .ps-community-editor-preview-avatar > .ps-community-editor-presence-dot {
   position:absolute!important;
   right:2px!important;
   bottom:2px!important;
@@ -2707,17 +2328,206 @@
   outline:0!important;
   box-shadow:none!important;
 }
-.ps-community-profile-dialog.ps-community-profile-live-card:has(> .ps-community-profile-live-readonly-body) .ps-community-editor-preview-avatar > .ps-community-editor-presence-dot.is-offline {
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card .ps-community-editor-preview-avatar > .ps-community-editor-presence-dot.is-offline {
   background:#747b86!important;
 }
-.ps-community-profile-live-readonly-body > .ps-community-profile-public-identity > .ps-community-editor-preview-name-static {
-  margin-bottom:6px!important;
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card .ps-community-editor-preview-avatar > .ps-community-editor-presence-dot::before,
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card .ps-community-editor-preview-avatar > .ps-community-editor-presence-dot::after {
+  display:none!important;
+  content:none!important;
+  box-shadow:none!important;
 }
-.ps-community-profile-live-readonly-body .ps-community-profile-public-identity > .ps-community-editor-preview-identity-line {
-  margin-bottom:26px!important;
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble {
+  position:absolute!important;
+  left:149px!important;
+  top:23.5px!important;
+  bottom:auto!important;
+  width:max-content!important;
+  min-width:146px!important;
+  max-width:calc(100% - 154px)!important;
+  box-sizing:border-box!important;
+}
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card > .ps-community-editor-preview-body.ps-community-profile-live-readonly-body {
+  position:relative!important;
+  z-index:1!important;
+  display:flex!important;
+  flex:1 1 auto!important;
+  flex-direction:column!important;
+  min-width:0!important;
+  min-height:0!important;
+  padding:71px 32px 26px!important;
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+  box-sizing:border-box!important;
+  background:var(--editor-theme-gradient,linear-gradient(180deg,#B7D7C3,#8FB9A6))!important;
+  scrollbar-width:none!important;
+  scrollbar-color:transparent transparent!important;
+  -ms-overflow-style:none!important;
+}
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card > .ps-community-editor-preview-body.ps-community-profile-live-readonly-body::-webkit-scrollbar {
+  display:none!important;
+  width:0!important;
+  height:0!important;
+  background:transparent!important;
+}
+/* Name and identity line deliberately sit directly in the scroll body, like the editor. */
+.ps-community-profile-live-readonly-body > .ps-community-editor-preview-name-static {
+  display:block!important;
+  position:relative!important;
+  width:max-content!important;
+  max-width:100%!important;
+  margin:0 0 6px -8px!important;
+  padding:2px 4px!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  font-size:32px!important;
+  font-weight:850!important;
+  line-height:1.15!important;
+  text-align:left!important;
+}
+.ps-community-profile-live-readonly-body > .ps-community-editor-preview-name-static.is-name-style-8bit {
+  font-size:34px!important;
+  line-height:1.3!important;
+  letter-spacing:0!important;
+}
+.ps-community-profile-live-readonly-body > .ps-community-editor-preview-identity-line {
+  display:flex!important;
+  align-items:center!important;
+  justify-content:flex-start!important;
+  flex-wrap:nowrap!important;
+  gap:10px!important;
+  width:100%!important;
+  min-width:0!important;
+  margin:0 0 26px -16px!important;
+  padding:0!important;
+  line-height:1.35!important;
+}
+.ps-community-profile-live-readonly-body > .ps-community-editor-preview-identity-line .ps-community-profile-account-handle {
+  display:inline!important;
+  flex:0 0 auto!important;
+  min-height:0!important;
+  margin:0!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  color:var(--editor-theme-text,#202126)!important;
+  -webkit-text-fill-color:var(--editor-theme-text,#202126)!important;
+  font:600 14px/1.35 Inter,"DM Sans",sans-serif!important;
+  white-space:nowrap!important;
+  opacity:.9!important;
+}
+.ps-community-profile-live-readonly-body > .ps-community-editor-preview-identity-line .ps-community-editor-preview-identity-separator {
+  display:inline!important;
+  flex:0 0 auto!important;
+  margin:0!important;
+  color:var(--editor-theme-text,#202126)!important;
+  font-size:13px!important;
+  line-height:1!important;
+  opacity:.62!important;
+}
+.ps-community-profile-live-readonly-body > .ps-community-editor-preview-identity-line .ps-community-editor-preview-pronouns {
+  display:inline!important;
+  flex:0 1 auto!important;
+  min-width:0!important;
+  width:auto!important;
+  max-width:calc(100% - 120px)!important;
+  min-height:0!important;
+  margin:0!important;
+  padding:0!important;
+  border:0!important;
+  background:transparent!important;
+  color:var(--editor-theme-text,#202126)!important;
+  -webkit-text-fill-color:var(--editor-theme-text,#202126)!important;
+  font:italic 500 14px/1.35 Inter,"DM Sans",sans-serif!important;
+  white-space:nowrap!important;
+}
+.ps-community-profile-live-readonly-body > .ps-community-editor-preview-about {
+  width:100%!important;
+  margin:0!important;
+  box-sizing:border-box!important;
+}
+.ps-community-profile-live-readonly-body > .ps-community-profile-role-section {
+  width:100%!important;
+  margin:12px 0 26px!important;
+  box-sizing:border-box!important;
+}
+.ps-community-profile-live-readonly-body > .ps-community-editor-preview-meta {
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:flex-start!important;
+  gap:7px!important;
+  flex:0 0 auto!important;
+  width:100%!important;
+  min-height:42px!important;
+  margin:48px 0 0!important;
+  padding:0!important;
+  box-sizing:border-box!important;
+}
+.ps-community-profile-live-readonly-body .ps-community-profile-bio-readonly {
+  color:var(--editor-theme-body-text,var(--editor-theme-text,#202126))!important;
+  -webkit-text-fill-color:var(--editor-theme-body-text,var(--editor-theme-text,#202126))!important;
+  font:inherit!important;
+  line-height:1.5!important;
+  text-align:left!important;
+  white-space:pre-wrap!important;
+  overflow-wrap:anywhere!important;
 }
 @media(max-width:760px) {
-  .ps-community-profile-dialog.ps-community-profile-live-card:has(> .ps-community-profile-live-readonly-body) > .ps-community-editor-preview-body.ps-community-profile-live-readonly-body {
-    padding-top:76px!important;
+  .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card {
+    width:min(458px,calc(100vw - 18px))!important;
+    height:min(650px,calc(100dvh - 18px))!important;
+    max-height:calc(100dvh - 18px)!important;
   }
+  .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card > .ps-community-editor-banner-anchor {
+    flex-basis:160px!important;
+    height:160px!important;
+    min-height:160px!important;
+    max-height:160px!important;
+  }
+  .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card > .ps-community-editor-banner-anchor > .ps-community-editor-preview-banner {
+    height:160px!important;
+    min-height:160px!important;
+    max-height:160px!important;
+  }
+  .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row {
+    top:119px!important;
+    height:88px!important;
+    min-height:88px!important;
+  }
+  .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card .ps-community-editor-preview-avatar-anchor,
+  .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card .ps-community-editor-preview-avatar-trigger,
+  .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card .ps-community-editor-preview-avatar {
+    width:88px!important;
+    min-width:88px!important;
+    height:88px!important;
+    min-height:88px!important;
+  }
+  .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card .ps-community-editor-preview-avatar-anchor {
+    left:18px!important;
+    top:-11px!important;
+  }
+  .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble {
+    left:122px!important;
+    top:16px!important;
+    min-width:0!important;
+    max-width:calc(100% - 120px)!important;
+  }
+  .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card > .ps-community-editor-preview-body.ps-community-profile-live-readonly-body {
+    padding:76px 18px 20px!important;
+  }
+  .ps-community-profile-live-readonly-body > .ps-community-editor-preview-name-static {
+    font-size:28px!important;
+  }
+  .ps-community-profile-live-readonly-body > .ps-community-editor-preview-name-static.is-name-style-8bit {
+    font-size:30px!important;
+  }
+}
+/* The editor action belongs only to the owner, but occupies the same footer column. */
+.ps-community-profile-live-readonly-body .ps-community-profile-editor-button {
+  width:100%!important;
+  min-height:43px!important;
+  margin-top:12px!important;
 }

@@ -1154,7 +1154,7 @@ test("member/profile names use canonical swatches while channel chat names stay 
   assert.match(page, /ps-community-name-render ps-community-profile-name ps-community-editor-preview-name-static/);
   assert.match(page, /displayNameSolidColor\(selectedCommunityProfile\.displayNameColor, selectedCommunityProfile\.displayNameGradientStart, readableProfileTextColor\(/);
   assert.match(studio, /ps-community-name-chat-meta>\.community-chat-author \{[\s\S]*?color:#FFFFFF!important;[\s\S]*?-webkit-text-fill-color:#FFFFFF!important/);
-  assert.match(memberProfileUiCss, /pixel face has a built-in left bearing[\s\S]*?padding-left:10px!important/);
+  assert.match(page, /ps-community-profile-public-identity[\s\S]*?ps-community-profile-public-handle/);\n  assert.match(memberProfileUiCss, /Public profile identity deliberately mirrors the editor[\s\S]*?font-weight:850!important/);
   assert.ok(page.includes("community-chat-name-render is-name-style-"));
   assert.doesNotMatch(page, /community-chat-author[^\n]*effect-/);
   assert.doesNotMatch(page, /community-chat-author[^\n]*color-/);

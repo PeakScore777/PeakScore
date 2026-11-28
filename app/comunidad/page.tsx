@@ -2731,8 +2731,23 @@ export default function CommunityPage() {
                                 </>
                               ) : <span className="community-chat-author">Estudiante</span>}
                               {message.author?.roles?.filter((role) => role.display_as_badge).map((role) => (
-                                <span key={role.role_key} className="community-role-badge"
-                                  style={{ color: role.badge_color, borderColor: role.badge_color + "70" }}>{role.label}</span>
+                                <span
+                                  key={role.role_key}
+                                  className="community-chat-role-icon"
+                                  role="img"
+                                  aria-label={role.label}
+                                  title={role.label}
+                                >
+                                  <Image
+                                    src={COMMUNITY_ROLE_ICON_PATHS[role.role_key] ?? COMMUNITY_ROLE_ICON_PATHS.miembro}
+                                    alt=""
+                                    aria-hidden="true"
+                                    width={20}
+                                    height={20}
+                                    unoptimized
+                                    className="community-chat-role-icon-image"
+                                  />
+                                </span>
                               ))}
                               <time dateTime={message.created_at}>{timeLabel(message.created_at)}</time>
                               {message.edited_at && <span className="community-chat-edited-label">(editado)</span>}

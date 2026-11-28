@@ -2078,8 +2078,45 @@
   font: italic 500 14px/1.35 Inter, "DM Sans", sans-serif !important;
 }
 
-/* The pixel face has a built-in left bearing. Offset the public @handle by the
-   same visual inset so its text edge lines up with the displayed profile name. */
-.ps-community-profile-live-card:has(.ps-community-editor-preview-name-static.is-name-style-8bit) .ps-community-editor-preview-identity-line {
+
+/* Public profile identity deliberately mirrors the editor's profile-name sample:
+   one shared font/color renderer, then the @handle directly below it. */
+.ps-community-profile-public-identity {
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:flex-start!important;
+  justify-content:flex-start!important;
+  gap:3px!important;
+  min-width:0!important;
+  margin:0 0 22px!important;
+  padding:0!important;
+  text-align:left!important;
+}
+.ps-community-profile-public-identity > .ps-community-editor-preview-name-static {
+  display:block!important;
+  width:max-content!important;
+  max-width:100%!important;
+  margin:0!important;
+  font-weight:850!important;
+  line-height:1.18!important;
+  text-align:left!important;
+}
+.ps-community-profile-public-identity > .ps-community-profile-public-handle,
+.ps-community-profile-public-identity > .ps-community-profile-public-pronouns {
+  display:block!important;
+  margin:2px 0 0!important;
+  padding:0!important;
+  border:0!important;
+  background:transparent!important;
+  color:var(--editor-theme-text,#202126)!important;
+  -webkit-text-fill-color:var(--editor-theme-text,#202126)!important;
+  font:500 14px/1.35 Inter,"DM Sans",sans-serif!important;
+  text-align:left!important;
+  opacity:.9!important;
+}
+/* Match the visible glyph's left edge when the selected face is pixel/8-bit. */
+.ps-community-profile-live-card:has(.ps-community-profile-public-identity > .ps-community-editor-preview-name-static.is-name-style-8bit) .ps-community-profile-public-handle,
+.ps-community-profile-live-card:has(.ps-community-profile-public-identity > .ps-community-editor-preview-name-static.is-name-style-8bit) .ps-community-profile-public-pronouns {
   padding-left:10px!important;
 }
+

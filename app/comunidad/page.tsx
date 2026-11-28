@@ -3255,18 +3255,6 @@ export default function CommunityPage() {
                   <div className="ps-community-editor-preview-banner-shade" aria-hidden="true"/>
                   <div className="ps-community-editor-preview-banner-empty" aria-hidden="true"/>
                 </div>
-              </div>
-
-              <button type="button" className="ps-community-profile-close" ref={communityProfileCloseRef}
-                onClick={() => {
-                  communityProfileRequestRef.current += 1;
-                  setSelectedCommunityProfile(null);
-                  setCommunityProfileLoading(false);
-                  setCommunityProfileError("");
-                  clearCommunityMemberProfileUrl();
-                }} aria-label="Cerrar perfil"><X size={19}/></button>
-
-              <div className="ps-community-editor-preview-body ps-community-profile-live-readonly-body">
                 <div className="ps-community-editor-preview-avatar-row">
                   <div className="ps-community-editor-preview-avatar-anchor">
                     <span className="ps-community-editor-preview-avatar-trigger" aria-hidden="true">
@@ -3284,32 +3272,41 @@ export default function CommunityPage() {
                     </span>
                   )}
                 </div>
+              </div>
 
-                <div className="ps-community-profile-public-identity" style={{ color: "var(--editor-theme-text, #202126)" }}>
-                  <CommunityAnimatedName key={selectedCommunityProfile.userId} tag="strong" id="ps-community-profile-title"
+              <button type="button" className="ps-community-profile-close" ref={communityProfileCloseRef}
+                onClick={() => {
+                  communityProfileRequestRef.current += 1;
+                  setSelectedCommunityProfile(null);
+                  setCommunityProfileLoading(false);
+                  setCommunityProfileError("");
+                  clearCommunityMemberProfileUrl();
+                }} aria-label="Cerrar perfil"><X size={19}/></button>
+
+              <div className="ps-community-editor-preview-body ps-community-profile-live-readonly-body">
+                <CommunityAnimatedName key={selectedCommunityProfile.userId} tag="strong" id="ps-community-profile-title"
                     value={selectedCommunityProfile.displayName || "Tu nombre"}
                     animation={selectedCommunityProfile.displayNameAnimation ?? "decrypt"}
                     previewMode={true}
-                    className={"ps-community-editor-preview-name-input ps-community-name-render ps-community-profile-name ps-community-editor-preview-name-static is-plate-" + (selectedCommunityProfile.plateStyle ?? "classic") + " is-name-style-" + (selectedCommunityProfile.displayNameStyle ?? "classic") + " effect-" + (selectedCommunityProfile.displayNameEffect ?? "plain") + " color-" + displayNameColorForEffect(selectedCommunityProfile.displayNameEffect, selectedCommunityProfile.displayNameColor)}
+                    className={"ps-community-editor-preview-name-input ps-community-name-render ps-community-profile-name is-plate-" + (selectedCommunityProfile.plateStyle ?? "classic") + " is-name-style-" + (selectedCommunityProfile.displayNameStyle ?? "classic") + " effect-" + (selectedCommunityProfile.displayNameEffect ?? "plain") + " color-" + displayNameColorForEffect(selectedCommunityProfile.displayNameEffect, selectedCommunityProfile.displayNameColor)}
                     style={{
                       "--name-gradient-start": selectedCommunityProfile.displayNameGradientStart ?? "#B86BFF",
                       "--name-gradient-end": selectedCommunityProfile.displayNameGradientEnd ?? "#4E9BFF",
                       "--name-prism-gradient": "linear-gradient(90deg," + (selectedCommunityProfile.displayNamePrismColors ?? ["#FFBD62", "#FFF27D", "#71E7C0", "#79BAFF", "#D19AFF"]).join(",") + ")",
                       "--name-solid-color": displayNameSolidColor(selectedCommunityProfile.displayNameColor, selectedCommunityProfile.displayNameGradientStart, readableProfileTextColor(selectedCommunityProfile.cardColor, selectedCommunityProfile.themeColorSecondary)),
                     } as CSSProperties}/>
-                  <div className="ps-community-editor-preview-identity-line">
-                    {selectedCommunityProfile.accountName?.trim() && (
-                      <>
-                        <span className="ps-community-editor-preview-tag ps-community-profile-account-handle">{"@" + selectedCommunityProfile.accountName.trim().replace(/^@+/, "")}</span>
-                        {selectedCommunityProfile.pronouns?.trim() && (
-                          <span className="ps-community-editor-preview-identity-separator" aria-hidden="true">•</span>
-                        )}
-                      </>
-                    )}
-                    {selectedCommunityProfile.pronouns?.trim() && (
-                      <small className="ps-community-editor-preview-pronouns">{selectedCommunityProfile.pronouns.trim()}</small>
-                    )}
-                  </div>
+                <div className="ps-community-editor-preview-identity-line">
+                  {selectedCommunityProfile.accountName?.trim() && (
+                    <>
+                      <span className="ps-community-editor-preview-tag ps-community-profile-account-handle">{"@" + selectedCommunityProfile.accountName.trim().replace(/^@+/, "")}</span>
+                      {selectedCommunityProfile.pronouns?.trim() && (
+                        <span className="ps-community-editor-preview-identity-separator" aria-hidden="true">•</span>
+                      )}
+                    </>
+                  )}
+                  {selectedCommunityProfile.pronouns?.trim() && (
+                    <small className="ps-community-editor-preview-pronouns">{selectedCommunityProfile.pronouns.trim()}</small>
+                  )}
                 </div>
 
                 <section className="ps-community-editor-preview-about">

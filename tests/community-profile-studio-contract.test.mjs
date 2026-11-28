@@ -247,7 +247,7 @@ test("profile editor keeps its original save bar and only animates the loading i
   assert.match(profileUiCss, /The save control keeps its original size and colors/);
   assert.match(profileUiCss, /\.ps-community-editor-save-spinner/);
   assert.match(profileUiCss, /ps-community-editor-save-rotate/);
-});;
+});
 
 test("avatar and banner uploads are owner-scoped, sanitized and rate-limited", () => {
   assert.match(studio, /uploadAsset\("avatar"/);

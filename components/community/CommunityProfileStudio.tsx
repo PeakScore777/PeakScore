@@ -428,40 +428,58 @@ function DisplayNameMotionPreview({ value, animation, className = "", style, tag
   return <Tag className={className} style={style}>{value}</Tag>;
 }
 
-function PosterCollectionVideoPreview({ src, title }: { src: string; title: string }) {
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-
-  const keepSilentAndPlay = (video: HTMLVideoElement) => {
-    video.muted = true;
-    video.defaultMuted = true;
-    video.volume = 0;
-    if (video.readyState >= 2 && video.paused) {
-      void video.play().catch(() => undefined);
-    }
-  };
+function PosterCollectionVideoPreview({ src, poster }: { src: string; poster?: string }) {
+  const [failed, setFailed] = useState(false);
 
   return (
-    <video
-      ref={videoRef}
-      src={src}
-      autoPlay
-      muted
-      loop
-      playsInline
-      preload="auto"
-      disablePictureInPicture
-      onLoadedMetadata={(event) => keepSilentAndPlay(event.currentTarget)}
-      onLoadedData={(event) => keepSilentAndPlay(event.currentTarget)}
-      onCanPlay={(event) => keepSilentAndPlay(event.currentTarget)}
-      onVolumeChange={(event) => {
-        const video = event.currentTarget;
-        if (!video.muted || video.volume !== 0) {
+    <>
+      <video
+        key={src}
+        src={src}
+        poster={poster}
+        autoPlay
+        muted
+        loop
+        playsInline
+        preload="auto"
+        disablePictureInPicture
+        onLoadedData={(event) => {
+          setFailed(false);
+          const video = event.currentTarget;
           video.muted = true;
+          video.defaultMuted = true;
           video.volume = 0;
-        }
-      }}
-      aria-label={"Vista previa de " + title}
-    />
+          if (video.paused) void video.play().catch(() => setFailed(true));
+        }}
+        onCanPlay={(event) => {
+          const video = event.currentTarget;
+          video.muted = true;
+          video.defaultMuted = true;
+          video.volume = 0;
+          if (video.paused) void video.play().catch(() => setFailed(true));
+        }}
+        onError={(event) => {
+          setFailed(true);
+          const video = event.currentTarget;
+          console.error("[Community posters] MP4 preview failed", {
+            src,
+            code: video.error?.code,
+            message: video.error?.message,
+            networkState: video.networkState,
+            readyState: video.readyState,
+          });
+        }}
+        onVolumeChange={(event) => {
+          const video = event.currentTarget;
+          if (!video.muted || video.volume !== 0) {
+            video.muted = true;
+            video.volume = 0;
+          }
+        }}
+        aria-label="Vista previa animada del cartel"
+      />
+      {failed && <span className="ps-community-poster-video-error" role="status">No se pudo iniciar el video</span>}
+    </>
   );
 }
 
@@ -2421,8 +2439,10 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                         disabled={Boolean(applyingPosterId) || posterCollectionBusy || posterCollectionTarget !== "banner"}
                         aria-label={"Usar cartel " + poster.title}
                       >
-                        <PosterCollectionVideoPreview src={poster.url} title={poster.title} />
-                        <span className="ps-community-poster-tile-shade"/>
+                        <PosterCollectionVideoPreview
+                          src={poster.url}
+                          poster={poster.filePath === "8597b496-1abc-4a18-b6c6-9fc1d8591a09.mp4" ? "/images/community-posters/silver-moon-preview.jpg" : undefined}
+                        />
                         {applyingPosterId === poster.id && <span className="ps-community-poster-applying"><LoaderCircle size={17} className="animate-spin"/> Aplicando…</span>}
                       </button>
                       {posterCollectionCanManage && (
@@ -5518,23 +5538,29 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 }
 .ps-community-poster-tile video{
   position:absolute!important;
-  z-index:0!important;
+  z-index:1!important;
   inset:0!important;
   display:block!important;
   width:100%!important;
   height:100%!important;
+  min-width:100%!important;
+  min-height:100%!important;
   object-fit:cover!important;
-  background:#11151b!important;
+  object-position:center!important;
+  background:transparent!important;
   opacity:1!important;
+  visibility:visible!important;
   transition:transform .2s ease!important;
 }
-.ps-community-poster-tile-shade{
+.ps-community-poster-video-error{
   position:absolute!important;
-  z-index:1!important;
+  z-index:2!important;
   inset:0!important;
-  pointer-events:none!important;
-  background:linear-gradient(180deg,transparent 54%,rgb(0 0 0 / 25%))!important;
-  transition:background .16s ease!important;
+  display:grid!important;
+  place-items:center!important;
+  background:rgb(15 18 24 / 92%)!important;
+  color:#f0c2c2!important;
+  font-size:11px!important;
 }
 .ps-community-poster-tile:hover video,
 .ps-community-poster-tile:focus-visible video{

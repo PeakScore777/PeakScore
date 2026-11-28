@@ -2558,3 +2558,11 @@
   margin-left:0!important;
   padding-left:0!important;
 }
+
+
+/* Owner profile: bring @handle/pronouns closer to the display name,
+   matching the editor preview without shifting biography or the sections below. */
+.ps-community-profile-dialog.ps-community-profile-live-card.is-own-profile .ps-community-profile-live-readonly-body > .ps-community-editor-preview-identity-line {
+  position:relative!important;
+  top:-10px!important;
+}

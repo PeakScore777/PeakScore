@@ -2548,3 +2548,13 @@
   position:relative!important;
   top:2px!important;
 }
+
+
+/* Owner profile: align the display name to the same content column as
+   @handle, biography, roles and member date, and lift it slightly more. */
+.ps-community-profile-dialog.ps-community-profile-live-card.is-own-profile .ps-community-profile-live-readonly-body > .ps-community-editor-preview-name-static {
+  left:0!important;
+  top:-13px!important;
+  margin-left:0!important;
+  padding-left:0!important;
+}

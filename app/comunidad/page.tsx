@@ -36,7 +36,6 @@ type CommunitySpace = {
   banner_path?: string | null;
   icon_url?: string | null;
   banner_url?: string | null;
-  banner_type?: "image" | "video";
 };
 type Channel = {
   id: string; slug: string; name: string; description: string;
@@ -80,6 +79,7 @@ type CommunityMemberSummary = {
   about?: string;
   joined_at?: string;
   banner_url?: string | null;
+  banner_type?: "image" | "video";
   card_color?: string;
   theme_color_secondary?: string;
   plate_style?: CommunityPlateStyle;

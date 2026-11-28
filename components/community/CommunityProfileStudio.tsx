@@ -23,11 +23,20 @@ type ProfileFrameId = "none" | "obsidian" | "lunar" | "crimson" | "aurora";
 type ProfileEffectId = "none" | "aurora" | "embers" | "starlight" | "scanline";
 type StatusDuration = "30m" | "1h" | "4h" | "1d" | "1w" | "never";
 
+type PosterCollectionItem = {
+  id: string;
+  title: string;
+  url: string;
+  contentType: "video/mp4" | "video/webm";
+  fileSizeBytes: number;
+};
+
 type CommunityIdentity = {
   userId: string;
   displayName: string;
   avatarUrl: string | null;
   bannerUrl?: string | null;
+  bannerType?: "image" | "video";
   cardColor?: string;
   themeColorSecondary?: string;
   plateStyle?: PlateStyle;
@@ -63,7 +72,7 @@ type Props = {
   userId: string;
   initialProfile: CommunityIdentity;
   onClose: () => void;
-  onSaved: (assetUpdate?: { avatarUrl?: string | null; bannerUrl?: string | null }) => void;
+  onSaved: (assetUpdate?: { avatarUrl?: string | null; bannerUrl?: string | null; bannerType?: "image" | "video" }) => void;
   isOnline: boolean;
 };
 const COMMUNITY_PROFILE_ROLE_ICON_PATHS: Record<string, string> = {
@@ -474,7 +483,15 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
   const [bannerPickerOpen, setBannerPickerOpen] = useState(false);
   const [posterCollectionOpen, setPosterCollectionOpen] = useState(false);
-  const [posterCollectionTarget, setPosterCollectionTarget] = useState<"avatar" | "banner" | null>(null);
+  const [posterCollectionTarget, setPosterCollectionTarget] = useState<"banner" | null>(null);
+  const [posterCollectionItems, setPosterCollectionItems] = useState<PosterCollectionItem[]>([]);
+  const [posterCollectionCanManage, setPosterCollectionCanManage] = useState(false);
+  const [posterCollectionLoading, setPosterCollectionLoading] = useState(false);
+  const [posterCollectionBusy, setPosterCollectionBusy] = useState(false);
+  const [posterCollectionError, setPosterCollectionError] = useState("");
+  const [posterTitleDraft, setPosterTitleDraft] = useState("");
+  const [posterFileName, setPosterFileName] = useState("");
+  const [applyingPosterId, setApplyingPosterId] = useState<string | null>(null);
   const [avatarCropFile, setAvatarCropFile] = useState<File | null>(null);
   const [avatarCropUrl, setAvatarCropUrl] = useState<string | null>(null);
   const [avatarCropZoom, setAvatarCropZoom] = useState(1);
@@ -499,6 +516,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   const avatarGifInput = useRef<HTMLInputElement>(null);
   const bannerImageInput = useRef<HTMLInputElement>(null);
   const bannerGifInput = useRef<HTMLInputElement>(null);
+  const posterCollectionFileInput = useRef<HTMLInputElement>(null);
   const aboutTextareaRef = useRef<HTMLTextAreaElement>(null);
   const pronounsTextareaRef = useRef<HTMLTextAreaElement>(null);
   const cardColorControlRef = useRef<HTMLDivElement>(null);
@@ -612,6 +630,32 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
     };
   }, [portalReady]);
 
+
+  useEffect(() => {
+    if (!posterCollectionOpen) return;
+    let cancelled = false;
+    setPosterCollectionLoading(true);
+    setPosterCollectionError("");
+    fetch("/api/community/poster-collection", { method: "GET", credentials: "same-origin", cache: "no-store" })
+      .then(async (response) => {
+        const payload = await response.json().catch(() => null) as {
+          posters?: PosterCollectionItem[];
+          canManage?: boolean;
+          error?: string;
+        } | null;
+        if (!response.ok) throw new Error(payload?.error ?? "No se pudo cargar la colección.");
+        if (cancelled) return;
+        setPosterCollectionItems(Array.isArray(payload?.posters) ? payload.posters : []);
+        setPosterCollectionCanManage(payload?.canManage === true);
+      })
+      .catch((cause) => {
+        if (!cancelled) setPosterCollectionError(cause instanceof Error ? cause.message : "No se pudo cargar la colección.");
+      })
+      .finally(() => {
+        if (!cancelled) setPosterCollectionLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [posterCollectionOpen]);
 
   useLayoutEffect(() => {
     if (!aboutEditing) return;
@@ -885,6 +929,112 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
     if (appearancePicker === "plate") setPlateStyle(draftPlate);
     if (appearancePicker === "nameStyle") { setDisplayNameStyle(draftDisplayNameStyle); setDisplayNameEffect(draftDisplayNameEffect); setDisplayNameAnimation(draftDisplayNameAnimation); setDisplayNameFuzzySettings(draftDisplayNameFuzzySettings); setDisplayNameColor(draftDisplayNameColor); setDisplayNameGradientStart(draftDisplayNameGradientStart); setDisplayNameGradientEnd(draftDisplayNameGradientEnd); setDisplayNamePrismColors(draftDisplayNamePrismColors); }
     setAppearancePicker(null);
+  }
+
+  async function refreshPosterCollection() {
+    const response = await fetch("/api/community/poster-collection", {
+      method: "GET",
+      credentials: "same-origin",
+      cache: "no-store",
+    });
+    const payload = await response.json().catch(() => null) as {
+      posters?: PosterCollectionItem[];
+      canManage?: boolean;
+      error?: string;
+    } | null;
+    if (!response.ok) throw new Error(payload?.error ?? "No se pudo actualizar la colección.");
+    setPosterCollectionItems(Array.isArray(payload?.posters) ? payload.posters : []);
+    setPosterCollectionCanManage(payload?.canManage === true);
+  }
+
+  async function publishPosterCollectionItem() {
+    const file = posterCollectionFileInput.current?.files?.[0] ?? null;
+    const title = posterTitleDraft.trim();
+    if (!posterCollectionCanManage) {
+      setPosterCollectionError("Solo el administrador puede publicar carteles.");
+      return;
+    }
+    if (title.length < 2 || title.length > 36) {
+      setPosterCollectionError("Escribe un nombre de entre 2 y 36 caracteres.");
+      return;
+    }
+    if (!file || !["video/mp4", "video/webm"].includes(file.type) || file.size <= 0 || file.size > 20 * 1024 * 1024) {
+      setPosterCollectionError("Selecciona un video MP4 o WebM de máximo 20 MB.");
+      return;
+    }
+
+    setPosterCollectionBusy(true);
+    setPosterCollectionError("");
+    try {
+      const form = new FormData();
+      form.set("title", title);
+      form.set("file", file);
+      const response = await fetch("/api/community/poster-collection", {
+        method: "POST",
+        credentials: "same-origin",
+        body: form,
+      });
+      const payload = await response.json().catch(() => null) as { error?: string } | null;
+      if (!response.ok) throw new Error(payload?.error ?? "No se pudo publicar el cartel.");
+      setPosterTitleDraft("");
+      setPosterFileName("");
+      if (posterCollectionFileInput.current) posterCollectionFileInput.current.value = "";
+      await refreshPosterCollection();
+    } catch (cause) {
+      setPosterCollectionError(cause instanceof Error ? cause.message : "No se pudo publicar el cartel.");
+    } finally {
+      setPosterCollectionBusy(false);
+    }
+  }
+
+  async function removePosterCollectionItem(id: string) {
+    if (!posterCollectionCanManage || posterCollectionBusy) return;
+    setPosterCollectionBusy(true);
+    setPosterCollectionError("");
+    try {
+      const response = await fetch("/api/community/poster-collection", {
+        method: "DELETE",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      const payload = await response.json().catch(() => null) as { error?: string } | null;
+      if (!response.ok) throw new Error(payload?.error ?? "No se pudo retirar el cartel.");
+      await refreshPosterCollection();
+    } catch (cause) {
+      setPosterCollectionError(cause instanceof Error ? cause.message : "No se pudo retirar el cartel.");
+    } finally {
+      setPosterCollectionBusy(false);
+    }
+  }
+
+  async function applyPosterCollectionItem(poster: PosterCollectionItem) {
+    if (!profile.isOwnProfile || applyingPosterId || posterCollectionBusy) return;
+    setApplyingPosterId(poster.id);
+    setPosterCollectionError("");
+    try {
+      const response = await fetch("/api/community/poster-collection/apply", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: poster.id }),
+      });
+      const payload = await response.json().catch(() => null) as {
+        bannerUrl?: string;
+        contentType?: string;
+        error?: string;
+      } | null;
+      if (!response.ok || !payload?.bannerUrl) throw new Error(payload?.error ?? "No se pudo aplicar el cartel.");
+      setProfile((current) => ({ ...current, bannerUrl: payload.bannerUrl!, bannerType: "video" }));
+      setSavedSnapshot((current) => ({ ...current, bannerUrl: payload.bannerUrl!, bannerType: "video" }));
+      setPosterCollectionOpen(false);
+      setPosterCollectionTarget(null);
+      onSaved({ bannerUrl: payload.bannerUrl, bannerType: "video" });
+    } catch (cause) {
+      setPosterCollectionError(cause instanceof Error ? cause.message : "No se pudo aplicar el cartel.");
+    } finally {
+      setApplyingPosterId(null);
+    }
   }
 
   function handleAvatarFileSelection(file: File | null) {
@@ -1225,13 +1375,13 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 
       setProfile((current) => kind === "avatar"
         ? { ...current, avatarUrl: nextUrl }
-        : { ...current, bannerUrl: nextUrl });
+        : { ...current, bannerUrl: nextUrl, bannerType: "image" });
       setSavedSnapshot((current) => kind === "avatar"
         ? { ...current, avatarUrl: nextUrl }
-        : { ...current, bannerUrl: nextUrl });
+        : { ...current, bannerUrl: nextUrl, bannerType: "image" });
       setAvatarPickerOpen(false);
       setBannerPickerOpen(false);
-      onSaved(kind === "avatar" ? { avatarUrl: nextUrl } : { bannerUrl: nextUrl });
+      onSaved(kind === "avatar" ? { avatarUrl: nextUrl } : { bannerUrl: nextUrl, bannerType: "image" });
       return true;
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo actualizar la imagen.");
@@ -1267,11 +1417,11 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       if (!response.ok) throw new Error(payload?.error ?? "No se pudo retirar la imagen.");
       setProfile((current) => kind === "avatar"
         ? { ...current, avatarUrl: null }
-        : { ...current, bannerUrl: null });
+        : { ...current, bannerUrl: null, bannerType: "image" });
       setSavedSnapshot((current) => kind === "avatar"
         ? { ...current, avatarUrl: null }
-        : { ...current, bannerUrl: null });
-      onSaved(kind === "avatar" ? { avatarUrl: null } : { bannerUrl: null });
+        : { ...current, bannerUrl: null, bannerType: "image" });
+      onSaved(kind === "avatar" ? { avatarUrl: null } : { bannerUrl: null, bannerType: "image" });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo retirar la imagen.");
     } finally {
@@ -1441,14 +1591,27 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
               >
                 <div className="ps-community-editor-banner-anchor">
                   <div className="ps-community-editor-preview-banner has-user-banner" style={{ backgroundColor: "#20242D" }}>
-                    <Image
-                      src={profile.bannerUrl || DEFAULT_COMMUNITY_BANNER}
-                      alt=""
-                      fill
-                      unoptimized
-                      sizes="458px"
-                      className="ps-community-profile-default-banner-art"
-                    />
+                    {profile.bannerType === "video" ? (
+                      <video
+                        src={profile.bannerUrl || undefined}
+                        autoPlay
+                        muted
+                        loop
+                        playsInline
+                        preload="metadata"
+                        aria-hidden="true"
+                        className="ps-community-profile-default-banner-art"
+                      />
+                    ) : (
+                      <Image
+                        src={profile.bannerUrl || DEFAULT_COMMUNITY_BANNER}
+                        alt=""
+                        fill
+                        unoptimized
+                        sizes="458px"
+                        className="ps-community-profile-default-banner-art"
+                      />
+                    )}
                   </div>
 
                 <div className="ps-community-editor-preview-avatar-row">
@@ -2068,10 +2231,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                 <span className="ps-community-avatar-choice-art"><Film size={28}/></span>
                 <span className="ps-community-avatar-choice-copy"><strong>Elegir GIF</strong><small>GIF animado</small></span>
               </button>
-              <button type="button" className="is-collection-choice" onClick={() => { setAvatarPickerOpen(false); setPosterCollectionTarget("avatar"); setPosterCollectionOpen(true); }} disabled={Boolean(uploading)}>
-                <span className="ps-community-avatar-choice-art is-collection-art"><Film size={28}/></span>
-                <span className="ps-community-avatar-choice-copy"><strong>Ver colección de carteles</strong><small>Explora tus carteles guardados</small></span>
-              </button>
             </div>
             {uploading === "avatar" && <div className="ps-community-avatar-picker-progress"><LoaderCircle size={15}/> Actualizando avatar…</div>}
             <footer><button type="button" onClick={() => setAvatarPickerOpen(false)}>Cancelar</button></footer>
@@ -2118,19 +2277,81 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
         }}>
           <section className="ps-community-avatar-picker-modal ps-community-poster-collection-modal" role="dialog" aria-modal="true" aria-labelledby="ps-community-poster-collection-title">
             <header>
-              <div><h2 id="ps-community-poster-collection-title">Colección de carteles</h2><p>Tu espacio para guardar y elegir carteles de perfil.</p></div>
+              <div><h2 id="ps-community-poster-collection-title">Colección de carteles</h2><p>Videos animados para decorar tu perfil de PeakScore.</p></div>
               <button type="button" onClick={() => { setPosterCollectionOpen(false); setPosterCollectionTarget(null); }} aria-label="Cerrar colección"><X size={19}/></button>
             </header>
-            <div className="ps-community-poster-collection-empty" role="status">
-              <Film size={30}/>
-              <strong>Tu colección está vacía</strong>
-              <p>Todavía no hay carteles disponibles. Aquí aparecerán cuando agreguemos contenido a la colección.</p>
-            </div>
+            {posterCollectionCanManage && (
+              <div className="ps-community-poster-admin-panel">
+                <div className="ps-community-poster-admin-heading">
+                  <strong>Administrar colección</strong>
+                  <small>Solo la cuenta administradora puede publicar o retirar videos.</small>
+                </div>
+                <div className="ps-community-poster-admin-fields">
+                  <input
+                    type="text"
+                    value={posterTitleDraft}
+                    maxLength={36}
+                    onChange={(event) => setPosterTitleDraft(event.target.value)}
+                    placeholder="Nombre del cartel"
+                    aria-label="Nombre del cartel"
+                    disabled={posterCollectionBusy}
+                  />
+                  <input
+                    ref={posterCollectionFileInput}
+                    type="file"
+                    accept="video/mp4,video/webm,.mp4,.webm"
+                    hidden
+                    onChange={(event) => setPosterFileName(event.target.files?.[0]?.name ?? "")}
+                  />
+                  <button type="button" className="ps-community-poster-file-button" onClick={() => posterCollectionFileInput.current?.click()} disabled={posterCollectionBusy}>
+                    <Film size={16}/>{posterFileName || "Elegir video"}
+                  </button>
+                  <button type="button" className="ps-community-poster-publish-button" onClick={() => void publishPosterCollectionItem()} disabled={posterCollectionBusy || !posterFileName || posterTitleDraft.trim().length < 2}>
+                    {posterCollectionBusy ? <LoaderCircle size={15} className="animate-spin"/> : <Plus size={16}/>}
+                    Publicar cartel
+                  </button>
+                </div>
+                <small className="ps-community-poster-admin-hint">MP4 o WebM · máximo 20 MB por video · sin audio recomendado</small>
+              </div>
+            )}
+            {posterCollectionError && <p className="ps-community-poster-error" role="alert">{posterCollectionError}</p>}
+            {posterCollectionLoading ? (
+              <div className="ps-community-poster-collection-empty" role="status"><LoaderCircle size={24} className="animate-spin"/><strong>Cargando carteles…</strong></div>
+            ) : posterCollectionItems.length ? (
+              <div className="ps-community-poster-grid">
+                {posterCollectionItems.map((poster) => (
+                  <article key={poster.id} className="ps-community-poster-card">
+                    <div className="ps-community-poster-preview">
+                      <video src={poster.url} muted playsInline preload="metadata" aria-label={"Vista previa de " + poster.title}/>
+                      <span>{poster.contentType === "video/webm" ? "WEBM" : "MP4"}</span>
+                    </div>
+                    <div className="ps-community-poster-card-copy">
+                      <strong title={poster.title}>{poster.title}</strong>
+                      <small>{(poster.fileSizeBytes / (1024 * 1024)).toFixed(1)} MB</small>
+                    </div>
+                    <div className="ps-community-poster-card-actions">
+                      <button type="button" onClick={() => void applyPosterCollectionItem(poster)} disabled={Boolean(applyingPosterId) || posterCollectionBusy || posterCollectionTarget !== "banner"}>
+                        {applyingPosterId === poster.id ? <LoaderCircle size={14} className="animate-spin"/> : <Check size={14}/>}
+                        Usar como cartel
+                      </button>
+                      {posterCollectionCanManage && (
+                        <button type="button" className="is-remove" onClick={() => void removePosterCollectionItem(poster.id)} disabled={posterCollectionBusy || Boolean(applyingPosterId)} aria-label={"Retirar " + poster.title}>
+                          <Trash2 size={15}/>
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <div className="ps-community-poster-collection-empty" role="status">
+                <Film size={30}/>
+                <strong>La colección está vacía</strong>
+                <p>{posterCollectionCanManage ? "Publica tu primer cartel animado para que todos los miembros puedan verlo." : "Todavía no hay carteles publicados. Vuelve cuando el administrador agregue contenido."}</p>
+              </div>
+            )}
             <footer><button type="button" onClick={() => {
-              const target = posterCollectionTarget;
-              setPosterCollectionOpen(false); setPosterCollectionTarget(null);
-              if (target === "avatar") setAvatarPickerOpen(true);
-              if (target === "banner") setBannerPickerOpen(true);
+              setPosterCollectionOpen(false); setPosterCollectionTarget(null); setBannerPickerOpen(true);
             }}>Volver</button></footer>
           </section>
         </div>
@@ -2286,7 +2507,29 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 .ps-community-editor-banner-current.is-action>svg{margin-left:auto!important;flex:0 0 auto!important;color:#bdc8e0!important}
 .ps-community-editor-banner-current.is-action:hover{border-color:#687cf2!important;background:#2b2e38!important}
 .ps-community-editor-banner-remove{display:grid!important;flex:0 0 32px!important;width:32px!important;height:32px!important;place-items:center!important;border:1px solid #444850!important;border-radius:8px!important;background:#292b31!important;color:#ed777d!important}
-.ps-community-poster-collection-modal{min-height:320px!important}
+.ps-community-poster-collection-modal{min-height:320px!important;max-width:min(860px,calc(100vw - 32px))!important}
+.ps-community-poster-admin-panel{display:grid!important;gap:10px!important;margin:0 0 16px!important;padding:14px!important;border:1px solid #414752!important;border-radius:12px!important;background:#20242b!important}
+.ps-community-poster-admin-heading{display:grid!important;gap:4px!important}
+.ps-community-poster-admin-heading strong{color:#f0f2f5!important;font-size:13px!important}
+.ps-community-poster-admin-heading small,.ps-community-poster-admin-hint{color:#9da7b7!important;font-size:11px!important}
+.ps-community-poster-admin-fields{display:flex!important;align-items:center!important;gap:8px!important;flex-wrap:wrap!important}
+.ps-community-poster-admin-fields input[type=text]{flex:1 1 180px!important;min-width:140px!important;height:38px!important;padding:0 11px!important;border:1px solid #414752!important;border-radius:8px!important;background:#171b22!important;color:#f2f3f5!important;font-size:12px!important}
+.ps-community-poster-file-button,.ps-community-poster-publish-button{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:7px!important;min-height:38px!important;padding:0 12px!important;border:1px solid #49515e!important;border-radius:8px!important;background:#2b303a!important;color:#e8edf4!important;font-size:11px!important;font-weight:700!important}
+.ps-community-poster-publish-button{border-color:#7bc99c!important;background:#214633!important;color:#eafff0!important}
+.ps-community-poster-file-button:disabled,.ps-community-poster-publish-button:disabled{opacity:.5!important;cursor:not-allowed!important}
+.ps-community-poster-grid{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(190px,1fr))!important;gap:12px!important;max-height:min(52vh,480px)!important;overflow:auto!important;padding:2px 2px 8px!important}
+.ps-community-poster-card{min-width:0!important;overflow:hidden!important;border:1px solid #343b46!important;border-radius:11px!important;background:#20252e!important}
+.ps-community-poster-preview{position:relative!important;aspect-ratio:16/9!important;overflow:hidden!important;background:#12161c!important}
+.ps-community-poster-preview video{display:block!important;width:100%!important;height:100%!important;object-fit:cover!important}
+.ps-community-poster-preview>span{position:absolute!important;right:7px!important;bottom:7px!important;padding:3px 6px!important;border-radius:5px!important;background:#10141bd9!important;color:#e5eaf1!important;font-size:9px!important;font-weight:800!important}
+.ps-community-poster-card-copy{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:9px 10px 6px!important}
+.ps-community-poster-card-copy strong{min-width:0!important;overflow:hidden!important;color:#edf1f6!important;font-size:12px!important;text-overflow:ellipsis!important;white-space:nowrap!important}
+.ps-community-poster-card-copy small{flex:none!important;color:#96a0b0!important;font-size:10px!important}
+.ps-community-poster-card-actions{display:flex!important;gap:6px!important;padding:0 10px 10px!important}
+.ps-community-poster-card-actions button{display:inline-flex!important;flex:1 1 auto!important;align-items:center!important;justify-content:center!important;gap:6px!important;min-height:31px!important;padding:0 8px!important;border:1px solid #485463!important;border-radius:7px!important;background:#2b3642!important;color:#f1f5fa!important;font-size:10px!important;font-weight:700!important}
+.ps-community-poster-card-actions button:disabled{opacity:.45!important;cursor:not-allowed!important}
+.ps-community-poster-card-actions button.is-remove{flex:0 0 34px!important;width:34px!important;border-color:#61444a!important;background:#39272b!important;color:#ffb5b8!important}
+.ps-community-poster-error{margin:0 0 12px!important;padding:9px 11px!important;border:1px solid #754a50!important;border-radius:8px!important;background:#332327!important;color:#ffc5c7!important;font-size:11px!important}
 .ps-community-poster-collection-empty{display:flex!important;min-height:205px!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:10px!important;padding:26px!important;text-align:center!important;color:#aeb7c8!important}
 .ps-community-poster-collection-empty>svg{color:#9eabc1!important;opacity:.8!important}
 .ps-community-poster-collection-empty>strong{color:#eef1f6!important;font-size:14px!important}

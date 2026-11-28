@@ -19,8 +19,8 @@ const OWNED_OBJECT_PATH = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(png|jpg|webp|gif)$/i;
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 const MAX_BANNER_BYTES = 8 * 1024 * 1024;
 const MAX_REQUEST_BYTES = MAX_BANNER_BYTES + 128 * 1024;
-const DEFAULT_CARD_COLOR = "#B8BCC4";
-const DEFAULT_THEME_SECONDARY = "#9298A3";
+const DEFAULT_CARD_COLOR = "#B7D7C3";
+const DEFAULT_THEME_SECONDARY = "#8FB9A6";
 const DEFAULT_ACCENT_COLOR = "#3987FF";
 const DEFAULT_PLATE_STYLE = "classic";
 const DEFAULT_DISPLAY_NAME_STYLE = "classic";
@@ -147,8 +147,8 @@ export async function GET(_request: Request, context: { params: Promise<{ userId
       accountName: accountNameResult.error ? "" : accountNameResult.data?.account_name ?? "",
       avatarUrl: publicAssetUrl("community-profile-avatars", profileResult.data.avatar_path) ?? "/avatars/default-user.png",
       bannerUrl: (appearanceReady ? publicAssetUrl("community-profile-banners", appearance?.banner_path ?? null) : null) ?? "/images/profile/default-new-member-banner.png",
-      cardColor: appearanceReady ? (appearance?.card_color?.toUpperCase() === "#B7D7C3" ? DEFAULT_CARD_COLOR : appearance?.card_color ?? DEFAULT_CARD_COLOR) : DEFAULT_CARD_COLOR,
-      themeColorSecondary: appearanceReady ? (appearance?.theme_color_secondary?.toUpperCase() === "#8FB9A6" ? DEFAULT_THEME_SECONDARY : appearance?.theme_color_secondary ?? DEFAULT_THEME_SECONDARY) : DEFAULT_THEME_SECONDARY,
+      cardColor: appearanceReady ? (appearance?.card_color?.toUpperCase() === "#B8BCC4" ? DEFAULT_CARD_COLOR : appearance?.card_color ?? DEFAULT_CARD_COLOR) : DEFAULT_CARD_COLOR,
+      themeColorSecondary: appearanceReady ? (appearance?.theme_color_secondary?.toUpperCase() === "#9298A3" ? DEFAULT_THEME_SECONDARY : appearance?.theme_color_secondary ?? DEFAULT_THEME_SECONDARY) : DEFAULT_THEME_SECONDARY,
       plateStyle: appearanceReady && PLATE_STYLES.has(appearance?.plate_style ?? "")
         ? appearance?.plate_style : DEFAULT_PLATE_STYLE,
       displayNameStyle: appearanceReady && DISPLAY_NAME_STYLES.has(appearance?.display_name_style ?? "")

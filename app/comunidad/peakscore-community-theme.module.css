@@ -4142,3 +4142,14 @@
   font-weight: 800 !important;
   vertical-align: middle;
 }
+
+
+/* Keep the message that owns an open role card above neighboring chat rows.
+   Each message is positioned, so later messages otherwise paint over its popout. */
+.root :global(.community-chat-message:has(.community-chat-role-popout[open])) {
+  z-index: 40 !important;
+  isolation: isolate;
+}
+.root :global(.community-chat-message:has(.community-chat-role-popout[open]) .community-chat-message-content) {
+  z-index: 41;
+}

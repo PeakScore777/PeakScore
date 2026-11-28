@@ -444,45 +444,70 @@ function PosterCollectionVideoPreview({ src, title }: { src: string; title: stri
     const startPlayback = () => {
       if (!visible) return;
       silence();
-      void video.play().catch(() => undefined);
+      if (video.readyState < 2) return;
+      const playback = video.play();
+      if (playback && typeof playback.catch === "function") {
+        playback.catch(() => {
+          // Retry when the browser signals that a decodable frame is available.
+          silence();
+        });
+      }
     };
-    const handleLoadedData = () => startPlayback();
+    const handleReady = () => startPlayback();
+    const handleLoadStart = () => silence();
 
     silence();
-    video.addEventListener("loadeddata", handleLoadedData);
+    video.addEventListener("loadeddata", handleReady);
+    video.addEventListener("canplay", handleReady);
+    video.addEventListener("canplaythrough", handleReady);
+    video.addEventListener("loadstart", handleLoadStart);
+
+    const activatePreview = () => {
+      visible = true;
+      silence();
+      video.autoplay = true;
+      video.preload = "auto";
+      if (video.readyState >= 2) {
+        startPlayback();
+      } else {
+        // Calling load after setting autoplay makes the browser fetch and decode
+        // the first frame as soon as this tile enters the visible gallery area.
+        video.load();
+      }
+    };
+
+    const deactivatePreview = () => {
+      visible = false;
+      video.autoplay = false;
+      video.pause();
+    };
 
     const observer = typeof IntersectionObserver !== "undefined"
       ? new IntersectionObserver((entries) => {
           for (const entry of entries) {
             if (entry.target !== video) continue;
-            if (entry.isIntersecting && entry.intersectionRatio >= 0.1) {
-              visible = true;
-              video.preload = "auto";
-              silence();
-              if (video.readyState >= 2) startPlayback();
-              else video.load();
+            if (entry.isIntersecting && entry.intersectionRatio >= 0.01) {
+              activatePreview();
             } else {
-              visible = false;
-              video.pause();
+              deactivatePreview();
             }
           }
-        }, { root: null, rootMargin: "80px", threshold: 0.1 })
+        }, { root: null, rootMargin: "120px 0px", threshold: 0.01 })
       : null;
 
     if (observer) {
       observer.observe(video);
     } else {
-      visible = true;
-      video.preload = "auto";
-      video.load();
-      if (video.readyState >= 2) startPlayback();
+      activatePreview();
     }
 
     return () => {
-      visible = false;
+      deactivatePreview();
       observer?.disconnect();
-      video.removeEventListener("loadeddata", handleLoadedData);
-      video.pause();
+      video.removeEventListener("loadeddata", handleReady);
+      video.removeEventListener("canplay", handleReady);
+      video.removeEventListener("canplaythrough", handleReady);
+      video.removeEventListener("loadstart", handleLoadStart);
     };
   }, [src]);
 
@@ -2465,7 +2490,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                       >
                         <PosterCollectionVideoPreview src={poster.url} title={poster.title} />
                         <span className="ps-community-poster-tile-shade"/>
-                        <strong>{poster.title}</strong>
+                        <span className="ps-community-poster-title-badge">{poster.title}</span>
                         {applyingPosterId === poster.id && <span className="ps-community-poster-applying"><LoaderCircle size={17} className="animate-spin"/> Aplicando…</span>}
                       </button>
                       {posterCollectionCanManage && (
@@ -5561,43 +5586,53 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 }
 .ps-community-poster-tile video{
   position:absolute!important;
+  z-index:0!important;
   inset:0!important;
   display:block!important;
   width:100%!important;
   height:100%!important;
   object-fit:cover!important;
-  opacity:.9!important;
-  transition:transform .2s ease,opacity .2s ease!important;
+  background:#11151b!important;
+  opacity:1!important;
+  transition:transform .2s ease!important;
 }
 .ps-community-poster-tile-shade{
   position:absolute!important;
+  z-index:1!important;
   inset:0!important;
-  background:linear-gradient(180deg,rgb(0 0 0 / 32%),rgb(0 0 0 / 48%))!important;
+  pointer-events:none!important;
+  background:linear-gradient(180deg,transparent 54%,rgb(0 0 0 / 25%))!important;
   transition:background .16s ease!important;
 }
-.ps-community-poster-tile>strong{
+.ps-community-poster-title-badge{
   position:absolute!important;
-  inset:0!important;
-  display:flex!important;
-  align-items:center!important;
-  justify-content:center!important;
-  padding:12px!important;
+  z-index:2!important;
+  left:11px!important;
+  bottom:10px!important;
+  display:block!important;
+  max-width:calc(100% - 22px)!important;
+  overflow:hidden!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
   color:#fff!important;
-  font-size:16px!important;
-  font-weight:800!important;
+  font-size:12px!important;
+  font-weight:850!important;
   line-height:1.2!important;
-  text-align:center!important;
-  text-shadow:0 2px 8px rgb(0 0 0 / 80%)!important;
+  text-align:left!important;
+  text-overflow:ellipsis!important;
+  white-space:nowrap!important;
+  text-shadow:0 1px 3px rgb(0 0 0 / 95%),0 2px 9px rgb(0 0 0 / 90%)!important;
   pointer-events:none!important;
 }
 .ps-community-poster-tile:hover video,
 .ps-community-poster-tile:focus-visible video{
-  transform:scale(1.045)!important;
-  opacity:1!important;
+  transform:scale(1.035)!important;
 }
 .ps-community-poster-tile:hover .ps-community-poster-tile-shade,
 .ps-community-poster-tile:focus-visible .ps-community-poster-tile-shade{
-  background:linear-gradient(180deg,rgb(0 0 0 / 14%),rgb(0 0 0 / 28%))!important;
+  background:linear-gradient(180deg,transparent 60%,rgb(0 0 0 / 18%))!important;
 }
 .ps-community-poster-tile:focus-visible{
   outline:2px solid #7d87ff!important;

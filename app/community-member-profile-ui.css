@@ -2077,3 +2077,9 @@
   white-space: nowrap !important;
   font: italic 500 14px/1.35 Inter, "DM Sans", sans-serif !important;
 }
+
+/* The pixel face has a built-in left bearing. Offset the public @handle by the
+   same visual inset so its text edge lines up with the displayed profile name. */
+.ps-community-profile-live-card:has(.ps-community-editor-preview-name-static.is-name-style-8bit) .ps-community-editor-preview-identity-line {
+  padding-left:10px!important;
+}

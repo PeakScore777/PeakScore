@@ -1410,11 +1410,14 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   async function uploadAsset(kind: "avatar" | "banner", file: File | null): Promise<boolean> {
     if (!file || !profile.isOwnProfile || busy || uploading || deleting) return false;
     const maxBytes = kind === "avatar" ? 5 * 1024 * 1024 : 8 * 1024 * 1024;
-    const allowedType = ["image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.type);
+    const allowedTypes = kind === "avatar"
+      ? ["image/png", "image/jpeg", "image/webp", "image/gif"]
+      : ["image/png", "image/jpeg", "image/webp"];
+    const allowedType = allowedTypes.includes(file.type);
     if (!allowedType || file.size <= 0 || file.size > maxBytes) {
       setError(kind === "avatar"
         ? "Selecciona una imagen PNG, JPG, WebP o GIF de máximo 5 MB."
-        : "Selecciona una imagen o GIF de máximo 8 MB.");
+        : "Selecciona una imagen PNG, JPG o WebP de máximo 8 MB.");
       clearAssetInputs(kind);
       return false;
     }
@@ -5365,9 +5368,9 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 /* Keep the poster picker on its own body portal and conceal the profile-editor frame underneath. */
 .ps-community-banner-picker-overlay{
   z-index:10110!important;
-  background:rgb(0 0 0 / 97%)!important;
-  backdrop-filter:blur(12px)!important;
-  -webkit-backdrop-filter:blur(12px)!important;
+  background:#050505!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
 }
 .ps-community-poster-collection-overlay{
   z-index:10120!important;

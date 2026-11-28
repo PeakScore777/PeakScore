@@ -3319,7 +3319,7 @@ export default function CommunityPage() {
                     <div className="ps-community-editor-preview-about-heading"><span>Roles</span></div>
                     <div className="ps-community-profile-role-list">
                       {selectedCommunityProfile.roles.map((role) => (
-                        <span key={role.roleKey} className="ps-community-profile-role-item" style={{
+                        <span key={role.roleKey} className={"ps-community-profile-role-item" + (role.label.trim().toLocaleLowerCase("es") === "miembro" ? " is-member-role" : "")} style={{
                           "--role-color": /^#[0-9a-f]{6}$/i.test(role.badgeColor) ? role.badgeColor : (selectedCommunityProfile.accentColor ?? "#929AA6"),
                         } as CSSProperties}>
                           <Image src={COMMUNITY_ROLE_ICON_PATHS[role.roleKey] ?? COMMUNITY_ROLE_ICON_PATHS.miembro} alt="" aria-hidden="true" width={18} height={18} className="ps-community-profile-role-icon"/>

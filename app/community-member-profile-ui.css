@@ -2531,3 +2531,20 @@
   min-height:43px!important;
   margin-top:12px!important;
 }
+
+
+/* Final per-owner alignment requested for the shared public profile.
+   Align @handle/pronouns with the biography and other body sections for every member. */
+.ps-community-profile-live-readonly-body > .ps-community-editor-preview-identity-line {
+  margin-left:0!important;
+}
+/* Keep the owner's display name slightly closer to the avatar, as in the approved BOBO preview. */
+.ps-community-profile-dialog.ps-community-profile-live-card.is-own-profile .ps-community-profile-live-readonly-body > .ps-community-editor-preview-name-static {
+  position:relative!important;
+  top:-8px!important;
+}
+/* On other members' cards, lower only the "Roles" heading by 2px; the role badges stay put. */
+.ps-community-profile-dialog.ps-community-profile-live-card.is-other-profile .ps-community-profile-role-section > .ps-community-editor-preview-about-heading {
+  position:relative!important;
+  top:2px!important;
+}

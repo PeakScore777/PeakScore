@@ -1179,7 +1179,10 @@ test("display-name color controls follow the selected effect and expose relevant
   assert.match(nameColorHelper, /AUTOMATIC_OR_SPECTRUM_EFFECTS = new Set\(\["toon", "gummy", "prism", "chromaflow", "gradient-flow"\]\)/);
   assert.match(nameColorHelper, /return "default"/);
   assert.match(fuzzySettings, /effect === "prism" \|\| effect === "gummy"/);
-  assert.match(page, /displayNameColorForEffect\(message\.author\.display_name_effect/);
+  assert.ok(!page.includes("displayNameColorForEffect(message.author.display_name_effect"));
+  assert.ok(nameEffectsCss.includes(".community-chat-author {"));
+  assert.ok(nameEffectsCss.includes("color:#FFFFFF !important;"));
+  assert.ok(nameEffectsCss.includes("-webkit-text-fill-color:#FFFFFF !important;"));
   assert.match(page, /displayNameColorForEffect\(member\.display_name_effect/);
 });
 

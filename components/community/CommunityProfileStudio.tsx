@@ -572,7 +572,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   const avatarInput = useRef<HTMLInputElement>(null);
   const avatarGifInput = useRef<HTMLInputElement>(null);
   const bannerImageInput = useRef<HTMLInputElement>(null);
-  const bannerGifInput = useRef<HTMLInputElement>(null);
   const posterCollectionFileInput = useRef<HTMLInputElement>(null);
   const aboutTextareaRef = useRef<HTMLTextAreaElement>(null);
   const pronounsTextareaRef = useRef<HTMLTextAreaElement>(null);
@@ -1462,7 +1461,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       if (avatarGifInput.current) avatarGifInput.current.value = "";
     } else {
       if (bannerImageInput.current) bannerImageInput.current.value = "";
-      if (bannerGifInput.current) bannerGifInput.current.value = "";
     }
   }
 
@@ -1644,7 +1642,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
             <input ref={avatarInput} hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => { handleAvatarFileSelection(event.target.files?.[0] ?? null); event.currentTarget.value = ""; }}/>
             <input ref={avatarGifInput} hidden type="file" accept="image/gif" onChange={(event) => { handleAvatarFileSelection(event.target.files?.[0] ?? null); event.currentTarget.value = ""; }}/>
             <input ref={bannerImageInput} hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => { handleBannerFileSelection(event.target.files?.[0] ?? null); event.currentTarget.value = ""; }}/>
-            <input ref={bannerGifInput} hidden type="file" accept="image/gif" onChange={(event) => { handleBannerFileSelection(event.target.files?.[0] ?? null); event.currentTarget.value = ""; }}/>
 
           </aside>
 
@@ -2326,8 +2323,8 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
           </section>
         </div>
       )}
-      {bannerPickerOpen && (
-        <div className="ps-community-avatar-picker-overlay" onPointerDown={(event) => {
+      {bannerPickerOpen && createPortal((
+        <div className="ps-community-avatar-picker-overlay ps-community-banner-picker-overlay" onPointerDown={(event) => {
           if (event.target === event.currentTarget) setBannerPickerOpen(false);
         }}>
           <section className="ps-community-avatar-picker-modal" role="dialog" aria-modal="true" aria-labelledby="ps-community-banner-picker-title">
@@ -2339,10 +2336,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
               <button type="button" className="is-image-choice" onClick={() => bannerImageInput.current?.click()} disabled={Boolean(uploading)}>
                 <span className="ps-community-avatar-choice-art">{profile.bannerType === "video" ? <Film size={28}/> : profile.bannerUrl ? <span className="ps-community-banner-choice-thumbnail" style={{ backgroundImage: "url(" + profile.bannerUrl + ")" }}/> : <ImagePlus size={28}/>}</span>
                 <span className="ps-community-avatar-choice-copy"><strong>Subir imagen</strong><small>PNG, JPG o WebP</small></span>
-              </button>
-              <button type="button" className="is-gif-choice" onClick={() => bannerGifInput.current?.click()} disabled={Boolean(uploading)}>
-                <span className="ps-community-avatar-choice-art"><Film size={28}/></span>
-                <span className="ps-community-avatar-choice-copy"><strong>Elegir GIF</strong><small>GIF animado</small></span>
               </button>
               {profile.bannerUrl && (
                 <button type="button" className="is-image-choice" onClick={() => { setBannerPickerOpen(false); void removeAsset("banner"); }} disabled={Boolean(uploading) || Boolean(deleting) || busy}>
@@ -2359,7 +2352,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
             <footer><button type="button" onClick={() => setBannerPickerOpen(false)}>Cancelar</button></footer>
           </section>
         </div>
-      )}
+      ), document.body)}
       {posterCollectionOpen && createPortal((
         <div className="ps-community-avatar-picker-overlay ps-community-poster-collection-overlay" onPointerDown={(event) => {
           if (event.target === event.currentTarget) { setPosterCollectionOpen(false); setPosterCollectionTarget(null); }
@@ -5370,6 +5363,12 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 }
 
 /* Keep the poster picker on its own body portal and conceal the profile-editor frame underneath. */
+.ps-community-banner-picker-overlay{
+  z-index:10110!important;
+  background:rgb(0 0 0 / 97%)!important;
+  backdrop-filter:blur(12px)!important;
+  -webkit-backdrop-filter:blur(12px)!important;
+}
 .ps-community-poster-collection-overlay{
   z-index:10120!important;
   background:rgb(0 0 0 / 92%)!important;

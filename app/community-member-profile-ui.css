@@ -2677,3 +2677,17 @@
   height:0!important;
   background:transparent!important;
 }
+
+
+/* Final spacing restoration for the public profile: bring identity closer to the avatar,
+   then keep biography, roles and member date on the approved vertical rhythm. */
+.ps-community-profile-dialog.ps-community-profile-live-card:has(> .ps-community-profile-live-readonly-body) > .ps-community-editor-preview-body.ps-community-profile-live-readonly-body {
+  padding-top:43px!important;
+}
+.ps-community-profile-live-readonly-body > .ps-community-profile-public-identity > .ps-community-editor-preview-name-static {
+  margin-bottom:0!important;
+}
+.ps-community-profile-live-readonly-body .ps-community-profile-public-identity > .ps-community-editor-preview-identity-line {
+  margin-bottom:22px!important;
+}
+/* Preserve the online indicator and custom status bubble positions on the avatar. */

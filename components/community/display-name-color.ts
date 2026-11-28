@@ -76,11 +76,13 @@ export function readableProfileTextColor(cardColor?: string | null, secondaryCol
     const b = themeLuminance(sample);
     return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
   };
+  // Automatic profile-name color must never resolve to black or near-black.
+  // The darkest available neutral in the display-name palette is gray.
   const lightInk = "#F7F8FA";
-  const darkInk = "#17191F";
+  const grayInk = "#94A3B8";
   const lightWorst = Math.min(...samples.map((sample) => contrast(lightInk, sample)));
-  const darkWorst = Math.min(...samples.map((sample) => contrast(darkInk, sample)));
-  return lightWorst >= darkWorst ? lightInk : darkInk;
+  const grayWorst = Math.min(...samples.map((sample) => contrast(grayInk, sample)));
+  return lightWorst >= grayWorst ? lightInk : grayInk;
 }
 
 export function displayNameSolidColor(

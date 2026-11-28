@@ -2441,7 +2441,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                       >
                         <PosterCollectionVideoPreview
                           src={poster.url}
-                          poster={poster.filePath === "8597b496-1abc-4a18-b6c6-9fc1d8591a09.mp4" ? "/images/community-posters/silver-moon-preview.jpg" : undefined}
+                          poster={poster.id === "340749ce-e456-4919-8cbb-c03aaf69e7c5" ? "/images/community-posters/silver-moon-preview.jpg" : undefined}
                         />
                         {applyingPosterId === poster.id && <span className="ps-community-poster-applying"><LoaderCircle size={17} className="animate-spin"/> Aplicando…</span>}
                       </button>

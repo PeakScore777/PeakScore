@@ -6,7 +6,7 @@ import { normalizeFuzzyTextSettings, type FuzzyTextSettings } from "@/components
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import {
-  Camera, Check, Copy, Film, ImagePlus, Pencil,
+  Camera, Check, Copy, Film, ImagePlus, Pencil, Search,
   LoaderCircle, Plus, PlusCircle, Save, Smile, Trash2, Type, X,
 } from "lucide-react";
 
@@ -491,6 +491,8 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   const [posterCollectionError, setPosterCollectionError] = useState("");
   const [posterTitleDraft, setPosterTitleDraft] = useState("");
   const [posterFileName, setPosterFileName] = useState("");
+  const [posterSearch, setPosterSearch] = useState("");
+  const [posterUploadOpen, setPosterUploadOpen] = useState(false);
   const [applyingPosterId, setApplyingPosterId] = useState<string | null>(null);
   const [avatarCropFile, setAvatarCropFile] = useState<File | null>(null);
   const [avatarCropUrl, setAvatarCropUrl] = useState<string | null>(null);
@@ -2275,16 +2277,36 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
           if (event.target === event.currentTarget) { setPosterCollectionOpen(false); setPosterCollectionTarget(null); }
         }}>
           <section className="ps-community-avatar-picker-modal ps-community-poster-collection-modal" role="dialog" aria-modal="true" aria-labelledby="ps-community-poster-collection-title">
-            <header>
-              <div><h2 id="ps-community-poster-collection-title">Colección de carteles</h2><p>Videos animados para decorar tu perfil de PeakScore.</p></div>
-              <button type="button" onClick={() => { setPosterCollectionOpen(false); setPosterCollectionTarget(null); }} aria-label="Cerrar colección"><X size={19}/></button>
+            <header className="ps-community-poster-collection-header">
+              <div><h2 id="ps-community-poster-collection-title">Elegir cartel</h2><p>Elige un diseño para decorar tu perfil.</p></div>
+              <div className="ps-community-poster-header-actions">
+                {posterCollectionCanManage && (
+                  <button
+                    type="button"
+                    className="ps-community-poster-add-trigger"
+                    onClick={() => setPosterUploadOpen((current) => !current)}
+                    aria-expanded={posterUploadOpen}
+                  >
+                    <Plus size={16}/>{posterUploadOpen ? "Cerrar carga" : "Subir cartel"}
+                  </button>
+                )}
+                <button type="button" onClick={() => { setPosterCollectionOpen(false); setPosterCollectionTarget(null); }} aria-label="Cerrar colección"><X size={20}/></button>
+              </div>
             </header>
-            {posterCollectionCanManage && (
+            <div className="ps-community-poster-search">
+              <Search size={19} aria-hidden="true"/>
+              <input
+                type="search"
+                value={posterSearch}
+                onChange={(event) => setPosterSearch(event.target.value)}
+                placeholder="Buscar en carteles"
+                aria-label="Buscar carteles"
+                autoComplete="off"
+              />
+              {posterSearch && <button type="button" onClick={() => setPosterSearch("")} aria-label="Limpiar búsqueda"><X size={15}/></button>}
+            </div>
+            {posterCollectionCanManage && posterUploadOpen && (
               <div className="ps-community-poster-admin-panel">
-                <div className="ps-community-poster-admin-heading">
-                  <strong>Administrar colección</strong>
-                  <small>Solo la cuenta administradora puede publicar o retirar videos.</small>
-                </div>
                 <div className="ps-community-poster-admin-fields">
                   <input
                     type="text"
@@ -2307,49 +2329,76 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                   </button>
                   <button type="button" className="ps-community-poster-publish-button" onClick={() => void publishPosterCollectionItem()} disabled={posterCollectionBusy || !posterFileName || posterTitleDraft.trim().length < 2}>
                     {posterCollectionBusy ? <LoaderCircle size={15} className="animate-spin"/> : <Plus size={16}/>}
-                    Publicar cartel
+                    Publicar
                   </button>
                 </div>
-                <small className="ps-community-poster-admin-hint">MP4 o WebM · máximo 20 MB por video · sin audio recomendado</small>
+                <small className="ps-community-poster-admin-hint">MP4 o WebM · máximo 20 MB</small>
               </div>
             )}
             {posterCollectionError && <p className="ps-community-poster-error" role="alert">{posterCollectionError}</p>}
             {posterCollectionLoading ? (
               <div className="ps-community-poster-collection-empty" role="status"><LoaderCircle size={24} className="animate-spin"/><strong>Cargando carteles…</strong></div>
-            ) : posterCollectionItems.length ? (
+            ) : posterCollectionItems.filter((poster) => poster.title.toLocaleLowerCase().includes(posterSearch.trim().toLocaleLowerCase())).length ? (
               <div className="ps-community-poster-grid">
-                {posterCollectionItems.map((poster) => (
-                  <article key={poster.id} className="ps-community-poster-card">
-                    <div className="ps-community-poster-preview">
-                      <video src={poster.url} controls muted playsInline preload="none" aria-label={"Vista previa de " + poster.title}/>
-                      <span>{poster.contentType === "video/webm" ? "WEBM" : "MP4"}</span>
-                    </div>
-                    <div className="ps-community-poster-card-copy">
-                      <strong title={poster.title}>{poster.title}</strong>
-                      <small>{(poster.fileSizeBytes / (1024 * 1024)).toFixed(1)} MB</small>
-                    </div>
-                    <div className="ps-community-poster-card-actions">
-                      <button type="button" onClick={() => void applyPosterCollectionItem(poster)} disabled={Boolean(applyingPosterId) || posterCollectionBusy || posterCollectionTarget !== "banner"}>
-                        {applyingPosterId === poster.id ? <LoaderCircle size={14} className="animate-spin"/> : <Check size={14}/>}
-                        Usar como cartel
+                {posterCollectionItems
+                  .filter((poster) => poster.title.toLocaleLowerCase().includes(posterSearch.trim().toLocaleLowerCase()))
+                  .map((poster) => (
+                    <article key={poster.id} className="ps-community-poster-card">
+                      <button
+                        type="button"
+                        className="ps-community-poster-tile"
+                        onClick={() => void applyPosterCollectionItem(poster)}
+                        disabled={Boolean(applyingPosterId) || posterCollectionBusy || posterCollectionTarget !== "banner"}
+                        aria-label={"Usar cartel " + poster.title}
+                      >
+                        <video
+                          src={poster.url}
+                          muted
+                          loop
+                          playsInline
+                          preload="metadata"
+                          aria-hidden="true"
+                          onMouseEnter={(event) => { void event.currentTarget.play().catch(() => undefined); }}
+                          onMouseLeave={(event) => { event.currentTarget.pause(); }}
+                          onFocus={(event) => { void event.currentTarget.play().catch(() => undefined); }}
+                          onBlur={(event) => { event.currentTarget.pause(); }}
+                        />
+                        <span className="ps-community-poster-tile-shade"/>
+                        <strong>{poster.title}</strong>
+                        {applyingPosterId === poster.id && <span className="ps-community-poster-applying"><LoaderCircle size={17} className="animate-spin"/> Aplicando…</span>}
                       </button>
                       {posterCollectionCanManage && (
-                        <button type="button" className="is-remove" onClick={() => void removePosterCollectionItem(poster.id)} disabled={posterCollectionBusy || Boolean(applyingPosterId)} aria-label={"Retirar " + poster.title}>
+                        <button
+                          type="button"
+                          className="ps-community-poster-remove"
+                          onClick={() => void removePosterCollectionItem(poster.id)}
+                          disabled={posterCollectionBusy || Boolean(applyingPosterId)}
+                          aria-label={"Retirar " + poster.title}
+                        >
                           <Trash2 size={15}/>
                         </button>
                       )}
-                    </div>
-                  </article>
-                ))}
+                    </article>
+                  ))}
               </div>
             ) : (
               <div className="ps-community-poster-collection-empty" role="status">
-                <Film size={30}/>
-                <strong>La colección está vacía</strong>
-                <p>{posterCollectionCanManage ? "Publica tu primer cartel animado para que todos los miembros puedan verlo." : "Todavía no hay carteles publicados. Vuelve cuando el administrador agregue contenido."}</p>
+                {posterSearch.trim() ? (
+                  <>
+                    <Search size={28}/>
+                    <strong>No encontramos ese cartel</strong>
+                    <p>Prueba con otro nombre.</p>
+                  </>
+                ) : (
+                  <>
+                    <Film size={30}/>
+                    <strong>La colección está vacía</strong>
+                    <p>{posterCollectionCanManage ? "Pulsa «Subir cartel» para publicar el primer diseño." : "Todavía no hay carteles publicados. Vuelve cuando el administrador agregue contenido."}</p>
+                  </>
+                )}
               </div>
             )}
-            <footer><button type="button" onClick={() => {
+            <footer><span>{posterCollectionItems.length} {posterCollectionItems.length === 1 ? "cartel disponible" : "carteles disponibles"}</span><button type="button" onClick={() => {
               setPosterCollectionOpen(false); setPosterCollectionTarget(null); setBannerPickerOpen(true);
             }}>Volver</button></footer>
           </section>

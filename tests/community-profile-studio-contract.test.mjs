@@ -312,7 +312,7 @@ test("avatar editor offers separate image and GIF uploads and no decoration cont
   assert.doesNotMatch(studio, /openAppearancePicker\("avatarDecoration"\)/);
   assert.doesNotMatch(studio, /ps-community-editor-decoration-tile/);
   assert.doesNotMatch(studio, /Marcos y efectos de perfil/);
-});;
+});
 
 test("founder branch keeps font and plate selectors while name effects stay in the backup branch", () => {
   assert.match(studio, /ps-community-picker-modal/);

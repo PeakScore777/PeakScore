@@ -57,7 +57,7 @@ type CommunityIdentity = {
 };
 
 const DEFAULT_COMMUNITY_AVATAR = "/avatars/default-user.png";
-const DEFAULT_COMMUNITY_BANNER = "/images/profile/default-new-member-banner.webp";
+const DEFAULT_COMMUNITY_BANNER = "/images/profile/default-new-member-banner.png";
 
 type Props = {
   userId: string;

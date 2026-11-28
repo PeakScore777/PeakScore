@@ -1440,8 +1440,15 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                 style={{ "--editor-accent": accentColor, "--editor-card": cardColor, "--editor-theme-gradient": "linear-gradient(180deg, " + cardColor + ", " + themeColorSecondary + ")", "--editor-banner-background": "#20242D", "--editor-theme-text": profileThemeInk, "--editor-theme-body-text": profileThemeInk, "--editor-theme-bottom-text": profileThemeInk, } as CSSProperties}
               >
                 <div className="ps-community-editor-banner-anchor">
-                  <div className="ps-community-editor-preview-banner has-user-banner" style={{ backgroundImage: "url(" + (profile.bannerUrl || DEFAULT_COMMUNITY_BANNER) + ")", backgroundSize: "cover", backgroundPosition: "center" }}>
-
+                  <div className="ps-community-editor-preview-banner has-user-banner" style={{ backgroundColor: "#20242D" }}>
+                    <Image
+                      src={profile.bannerUrl || DEFAULT_COMMUNITY_BANNER}
+                      alt=""
+                      fill
+                      unoptimized
+                      sizes="458px"
+                      className="ps-community-profile-default-banner-art"
+                    />
                   </div>
 
                 <div className="ps-community-editor-preview-avatar-row">

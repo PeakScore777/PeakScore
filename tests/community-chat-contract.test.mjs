@@ -148,6 +148,9 @@ testCase("mention autocomplete and persisted mention labels use independent soci
   assert.doesNotMatch(page, /className="community-role-badge"[\s\S]{0,160}\{role\.label\}/);
   assert.match(communityThemeCss, /\.root :global\(\.community-chat-role-icon\)/);
   assert.match(communityThemeCss, /\.root :global\(\.community-chat-role-icon-image\)/);
+  assert.match(communityThemeCss, /username text is visually balanced with the 20px role mark/);
+  assert.match(communityThemeCss, /font-size: 15px !important/);
+  assert.match(communityThemeCss, /line-height: 20px !important/);
   assert.match(profileUiStyles, /\.ps-community-profile-role-list/);
   assert.match(profileUiStyles, /\.ps-community-profile-role-item/);
   assert.match(page, /onlineMemberIds/);

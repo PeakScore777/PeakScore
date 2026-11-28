@@ -4102,12 +4102,12 @@
 }
 
 
-/* Chat role identity uses the same illustrated role assets as profiles/member rail. */
+/* Chat role identity is sized to the username lettering, not larger than the text. */
 .root :global(.community-chat-role-icon) {
   display: inline-flex;
-  width: 20px;
-  height: 20px;
-  flex: 0 0 20px;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
   align-items: center;
   align-self: center;
   justify-content: center;
@@ -4121,13 +4121,13 @@
 }
 .root :global(.community-chat-role-icon-image) {
   display: block;
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
   object-fit: contain;
 }
 
 
-/* Discord-like chat identity: username text is visually balanced with the 20px role mark.
+/* Discord-like chat identity: username text is visually balanced with the 16px role mark.
    Keep the selected font family, but don't let compact font presets shrink the chat name. */
 .root :global(.community-chat-message-meta .community-chat-author-link) {
   display: inline-flex;

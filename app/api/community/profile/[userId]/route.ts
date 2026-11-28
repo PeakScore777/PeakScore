@@ -145,8 +145,8 @@ export async function GET(_request: Request, context: { params: Promise<{ userId
       displayName: profileResult.data.display_name,
       // Stable public handle, fetched independently so a pending migration cannot break the card.
       accountName: accountNameResult.error ? "" : accountNameResult.data?.account_name ?? "",
-      avatarUrl: publicAssetUrl("community-profile-avatars", profileResult.data.avatar_path),
-      bannerUrl: appearanceReady ? publicAssetUrl("community-profile-banners", appearance?.banner_path ?? null) : null,
+      avatarUrl: publicAssetUrl("community-profile-avatars", profileResult.data.avatar_path) ?? "/avatars/default-user.webp",
+      bannerUrl: (appearanceReady ? publicAssetUrl("community-profile-banners", appearance?.banner_path ?? null) : null) ?? "/images/profile/default-new-member-banner.webp",
       cardColor: appearanceReady ? appearance?.card_color ?? DEFAULT_CARD_COLOR : DEFAULT_CARD_COLOR,
       themeColorSecondary: appearanceReady ? appearance?.theme_color_secondary ?? DEFAULT_THEME_SECONDARY : DEFAULT_THEME_SECONDARY,
       plateStyle: appearanceReady && PLATE_STYLES.has(appearance?.plate_style ?? "")

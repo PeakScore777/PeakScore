@@ -2579,3 +2579,11 @@
   padding-left:0!important;
   box-sizing:border-box!important;
 }
+
+
+/* Other members: nudge only the Member role badge 1px right and 3px down. */
+.ps-community-profile-dialog.ps-community-profile-live-card.is-other-profile .ps-community-profile-role-item.is-member-role {
+  position:relative!important;
+  left:1px!important;
+  top:3px!important;
+}

@@ -147,7 +147,12 @@ export async function POST(request: Request) {
 
   if (error || !data) {
     await supabaseAdmin.storage.from(BUCKET).remove([filePath]);
-    console.error("[Community posters] Catalogue insert failed.", { code: error?.code });
+    console.error("[Community posters] Catalogue insert failed.", {
+      code: error?.code,
+      message: error?.message,
+      details: error?.details,
+      hint: error?.hint,
+    });
     return fail("No se pudo publicar el cartel en la colección.", 503);
   }
 

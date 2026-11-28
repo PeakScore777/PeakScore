@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection] = await Promise.all([
+const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
@@ -21,6 +21,7 @@ const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, so
   readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
   readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261121027000_retire_legacy_game_profile_community_projection.sql", import.meta.url), "utf8"),
+  readFile(new URL("../app/comunidad/peakscore-community-theme.module.css", import.meta.url), "utf8"),
 ]);
 
 testCase("channel replies are first-class messages and target checks preserve channel isolation", () => {
@@ -139,6 +140,13 @@ testCase("mention autocomplete and persisted mention labels use independent soci
   assert.match(page, /ps-community-profile-role-section/);
   assert.match(page, /ps-community-profile-role-list/);
   assert.match(page, /ps-community-profile-role-item/);
+  assert.match(page, /message\.author\?\.roles\?\.filter\(\(role\) => role\.display_as_badge\)/);
+  assert.match(page, /COMMUNITY_ROLE_ICON_PATHS\[role\.role_key\] \?\? COMMUNITY_ROLE_ICON_PATHS\.miembro/);
+  assert.match(page, /className="community-chat-role-icon"/);
+  assert.match(page, /aria-label=\{role\.label\}/);
+  assert.doesNotMatch(page, /className="community-role-badge"[\s\S]{0,160}\{role\.label\}/);
+  assert.match(communityThemeCss, /\.root :global\(\.community-chat-role-icon\)/);
+  assert.match(communityThemeCss, /\.root :global\(\.community-chat-role-icon-image\)/);
   assert.match(profileUiStyles, /\.ps-community-profile-role-list/);
   assert.match(profileUiStyles, /\.ps-community-profile-role-item/);
   assert.match(page, /onlineMemberIds/);

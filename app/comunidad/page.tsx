@@ -8,7 +8,7 @@ import {
   Hash, Menu, Search, Send, Users, X, ShieldCheck, LockKeyhole,
   Megaphone, Trophy, BookOpen, GraduationCap, Radio, MessageCircle,
   MoreHorizontal, Layers3, SmilePlus, Reply, FileImage, Pencil, Check, AtSign, Copy,
-  PanelRight, Palette, Headphones, Mic, Settings2, ChevronDown, Settings, Plus, FolderPlus, Trash2, Star,
+  Palette, Headphones, Mic, Settings2, ChevronDown, Settings, Plus, FolderPlus, Trash2, Star,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 import communityTheme from "./peakscore-community-theme.module.css";
@@ -2644,7 +2644,7 @@ export default function CommunityPage() {
                 onClick={() => setMemberListOpen((value) => !value)}
                 aria-label={memberListOpen ? "Ocultar lista de miembros" : "Mostrar lista de miembros"}
                 aria-pressed={memberListOpen} title="Miembros">
-                <PanelRight size={18}/>
+                <Users size={19} strokeWidth={2.2}/>
               </button>
             </div>
           </header>

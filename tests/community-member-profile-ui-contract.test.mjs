@@ -73,6 +73,7 @@ testCase("every community member handle is loaded before profile opening", async
   assert.match(communityPage, /"@" \+ selectedCommunityProfile\.accountName\.trim\(\)/);
   assert.match(communityPage, /ps-community-profile-public-handle/);
   assert.match(communityPage, /ps-community-profile-public-identity/);
+  assert.match(profileStyles, /\.ps-community-profile-live-readonly-body > \.ps-community-editor-preview-about,[\s\S]*?\.ps-community-profile-live-readonly-body > \.ps-community-profile-role-section,[\s\S]*?\.ps-community-profile-live-readonly-body > \.ps-community-editor-preview-meta[\s\S]*?margin-left:10px!important/);
   assert.match(profileStyles, /\.ps-community-profile-public-identity[\s\S]*?flex-direction:column/);
   assert.match(profileStyles, /\.ps-community-profile-public-identity > \.ps-community-profile-public-handle[\s\S]*?background:transparent/);
   assert.match(profileStudio, /ps-community-profile-account-handle/);

@@ -3284,31 +3284,29 @@ export default function CommunityPage() {
                 }} aria-label="Cerrar perfil"><X size={19}/></button>
 
               <div className="ps-community-editor-preview-body ps-community-profile-live-readonly-body">
-                <div className="ps-community-profile-public-identity">
-                  <CommunityAnimatedName key={selectedCommunityProfile.userId} tag="strong" id="ps-community-profile-title"
-                      value={selectedCommunityProfile.displayName || "Tu nombre"}
-                      animation={selectedCommunityProfile.displayNameAnimation ?? "decrypt"}
-                      previewMode={true}
-                      className={"ps-community-name-render ps-community-profile-name ps-community-editor-preview-name-static is-plate-" + (selectedCommunityProfile.plateStyle ?? "classic") + " is-name-style-" + (selectedCommunityProfile.displayNameStyle ?? "classic") + " effect-" + (selectedCommunityProfile.displayNameEffect ?? "plain") + " color-" + displayNameColorForEffect(selectedCommunityProfile.displayNameEffect, selectedCommunityProfile.displayNameColor)}
-                      style={{
-                        "--name-gradient-start": selectedCommunityProfile.displayNameGradientStart ?? "#B86BFF",
-                        "--name-gradient-end": selectedCommunityProfile.displayNameGradientEnd ?? "#4E9BFF",
-                        "--name-prism-gradient": "linear-gradient(90deg," + (selectedCommunityProfile.displayNamePrismColors ?? ["#FFBD62", "#FFF27D", "#71E7C0", "#79BAFF", "#D19AFF"]).join(",") + ")",
-                        "--name-solid-color": displayNameSolidColor(selectedCommunityProfile.displayNameColor, selectedCommunityProfile.displayNameGradientStart, readableProfileTextColor(selectedCommunityProfile.cardColor, selectedCommunityProfile.themeColorSecondary)),
-                      } as CSSProperties}/>
-                  <div className="ps-community-editor-preview-identity-line">
-                    {selectedCommunityProfile.accountName?.trim() && (
-                      <>
-                        <span className="ps-community-editor-preview-tag ps-community-profile-account-handle">{"@" + selectedCommunityProfile.accountName.trim().replace(/^@+/, "")}</span>
-                        {selectedCommunityProfile.pronouns?.trim() && (
-                          <span className="ps-community-editor-preview-identity-separator" aria-hidden="true">•</span>
-                        )}
-                      </>
-                    )}
-                    {selectedCommunityProfile.pronouns?.trim() && (
-                      <small className="ps-community-editor-preview-pronouns">{selectedCommunityProfile.pronouns.trim()}</small>
-                    )}
-                  </div>
+                                <CommunityAnimatedName key={selectedCommunityProfile.userId} tag="strong" id="ps-community-profile-title"
+                                    value={selectedCommunityProfile.displayName || "Tu nombre"}
+                                    animation={selectedCommunityProfile.displayNameAnimation ?? "decrypt"}
+                                    previewMode={true}
+                                    className={"ps-community-name-render ps-community-profile-name ps-community-editor-preview-name-static is-plate-" + (selectedCommunityProfile.plateStyle ?? "classic") + " is-name-style-" + (selectedCommunityProfile.displayNameStyle ?? "classic") + " effect-" + (selectedCommunityProfile.displayNameEffect ?? "plain") + " color-" + displayNameColorForEffect(selectedCommunityProfile.displayNameEffect, selectedCommunityProfile.displayNameColor)}
+                                    style={{
+                                      "--name-gradient-start": selectedCommunityProfile.displayNameGradientStart ?? "#B86BFF",
+                                      "--name-gradient-end": selectedCommunityProfile.displayNameGradientEnd ?? "#4E9BFF",
+                                      "--name-prism-gradient": "linear-gradient(90deg," + (selectedCommunityProfile.displayNamePrismColors ?? ["#FFBD62", "#FFF27D", "#71E7C0", "#79BAFF", "#D19AFF"]).join(",") + ")",
+                                      "--name-solid-color": displayNameSolidColor(selectedCommunityProfile.displayNameColor, selectedCommunityProfile.displayNameGradientStart, readableProfileTextColor(selectedCommunityProfile.cardColor, selectedCommunityProfile.themeColorSecondary)),
+                                    } as CSSProperties}/>
+                <div className="ps-community-editor-preview-identity-line">
+                  {selectedCommunityProfile.accountName?.trim() && (
+                    <>
+                      <span className="ps-community-editor-preview-tag ps-community-profile-account-handle">{"@" + selectedCommunityProfile.accountName.trim().replace(/^@+/, "")}</span>
+                      {selectedCommunityProfile.pronouns?.trim() && (
+                        <span className="ps-community-editor-preview-identity-separator" aria-hidden="true">•</span>
+                      )}
+                    </>
+                  )}
+                  {selectedCommunityProfile.pronouns?.trim() && (
+                    <small className="ps-community-editor-preview-pronouns">{selectedCommunityProfile.pronouns.trim()}</small>
+                  )}
                 </div>
 
                 <section className="ps-community-editor-preview-about">

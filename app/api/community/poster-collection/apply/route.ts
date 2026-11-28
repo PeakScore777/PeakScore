@@ -97,9 +97,6 @@ export async function POST(request: Request) {
     .maybeSingle();
   if (updateError || !updated || updated.banner_path !== profilePath) {
     await supabaseAdmin.storage.from(PROFILE_BUCKET).remove([profilePath]);
-    if (updated && updated.banner_path !== profilePath) {
-      await supabaseAdmin.storage.from(PROFILE_BUCKET).remove([profilePath]);
-    }
     console.error("[Community posters] Profile reference update failed.", {
       code: updateError?.code,
       persisted: Boolean(updated && updated.banner_path === profilePath),

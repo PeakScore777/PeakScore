@@ -56,6 +56,9 @@ type CommunityIdentity = {
   appearanceReady?: boolean;
 };
 
+const DEFAULT_COMMUNITY_AVATAR = "/avatars/default-user.webp";
+const DEFAULT_COMMUNITY_BANNER = "/images/profile/default-new-member-banner.webp";
+
 type Props = {
   userId: string;
   initialProfile: CommunityIdentity;
@@ -1345,7 +1348,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                 <span className="ps-community-editor-nameplate-avatar">
                   {profile.avatarUrl
                     ? <Image src={profile.avatarUrl} alt="" fill unoptimized sizes="30px"/>
-                    : initials(displayName || "PeakScore")}
+                    : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" fill unoptimized sizes="128px"/>}
                 </span>
                 <span className="ps-community-editor-nameplate-copy">
                   <strong className={"is-name-style-" + displayNameStyle}>{displayName || "Tu nombre"}</strong>
@@ -1362,7 +1365,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                   <span className="ps-community-editor-avatar-tile-image">
                     {profile.avatarUrl
                       ? <Image src={profile.avatarUrl} alt="" fill unoptimized sizes="70px"/>
-                      : initials(displayName || "PeakScore")}
+                      : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" fill unoptimized sizes="128px"/>}
                   </span>
                   <small>Avatar</small>
                 </button>
@@ -1437,7 +1440,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                 style={{ "--editor-accent": accentColor, "--editor-card": cardColor, "--editor-theme-gradient": "linear-gradient(180deg, " + cardColor + ", " + themeColorSecondary + ")", "--editor-banner-background": "#20242D", "--editor-theme-text": profileThemeInk, "--editor-theme-body-text": profileThemeInk, "--editor-theme-bottom-text": profileThemeInk, } as CSSProperties}
               >
                 <div className="ps-community-editor-banner-anchor">
-                  <div className={"ps-community-editor-preview-banner" + (profile.bannerUrl ? " has-user-banner" : " is-peakscore-banner")} style={profile.bannerUrl ? { backgroundImage: "url(" + profile.bannerUrl + ")", backgroundSize: "cover", backgroundPosition: "center" } : { backgroundColor: "#20242D" }}>
+                  <div className={"ps-community-editor-preview-banner" + (profile.bannerUrl ? " has-user-banner" : " is-peakscore-banner")} style={{ backgroundImage: "url(" + (profile.bannerUrl || DEFAULT_COMMUNITY_BANNER) + ")", backgroundSize: "cover", backgroundPosition: "center" }}>
                     <div className="ps-community-editor-preview-banner-shade" aria-hidden="true"/>
                     <div className="ps-community-editor-preview-banner-empty" aria-hidden="true"/>
                   </div>
@@ -1448,7 +1451,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                         <span className={"ps-community-editor-preview-avatar frame-" + avatarFrame}>
                           {profile.avatarUrl
                             ? <Image src={profile.avatarUrl} alt="" fill unoptimized sizes="96px"/>
-                            : <span>{initials(displayName || "PeakScore")}</span>}
+                            : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" fill unoptimized sizes="96px"/>}
                           <i
                             className={"ps-community-editor-presence-dot " + (isOnline ? "is-online" : "is-offline")}
                             role="img"
@@ -1685,7 +1688,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                         className={"ps-community-picker-item" + (draftDecorationId === item.id ? " is-selected" : "")}
                         onClick={() => setDraftDecorationId(item.id)} aria-pressed={draftDecorationId === item.id}>
                         <span className={"ps-community-picker-avatar-decoration is-decoration-" + item.id}>
-                          {profile.avatarUrl ? <Image src={profile.avatarUrl} alt="" fill unoptimized sizes="58px"/> : initials(displayName || "PeakScore")}
+                          {profile.avatarUrl ? <Image src={profile.avatarUrl} alt="" fill unoptimized sizes="58px"/> : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" fill unoptimized sizes="128px"/>}
                         </span>
                         <strong>{item.label}</strong><small>{item.description}</small>
                         {draftDecorationId === item.id && <i><Check size={12}/></i>}
@@ -1711,7 +1714,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                           <span className="ps-community-picker-mini-avatar">
                             {profile.avatarUrl
                               ? <Image src={profile.avatarUrl} alt="" fill unoptimized sizes="28px"/>
-                              : initials(displayName || "PeakScore")}
+                              : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" fill unoptimized sizes="128px"/>}
                           </span>
                           <span className="ps-community-picker-mini-name">{displayName || "Tu nombre"}</span>
                           <span className="ps-community-picker-mini-border"/>
@@ -1740,7 +1743,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                           <span className="ps-community-picker-mini-avatar">
                             {profile.avatarUrl
                               ? <Image src={profile.avatarUrl} alt="" fill unoptimized sizes="28px"/>
-                              : initials(displayName || "PeakScore")}
+                              : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" fill unoptimized sizes="128px"/>}
                           </span>
                           <span className="ps-community-picker-mini-name">{displayName || "Tu nombre"}</span>
                           <span className="ps-community-picker-mini-art">
@@ -1868,7 +1871,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                           <span className="ps-community-picker-member-avatar">
                             {profile.avatarUrl
                               ? <Image src={profile.avatarUrl} alt="" fill unoptimized sizes="34px"/>
-                              : initials(displayName || "PeakScore")}
+                              : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" fill unoptimized sizes="128px"/>}
                           </span>
                           <span className="ps-community-picker-member-copy">
                             <strong className={"ps-community-picker-member-name is-plate-" + item.id + " is-name-style-" + displayNameStyle + " effect-" + displayNameEffect + " color-" + displayNameColorForEffect(displayNameEffect, displayNameColor)}>{displayName || "Tu nombre"}</strong>
@@ -1915,7 +1918,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                       <span className="ps-community-picker-card-preview-avatar">
                         {profile.avatarUrl
                           ? <Image src={profile.avatarUrl} alt="" fill unoptimized sizes="64px"/>
-                          : initials(displayName || "PeakScore")}
+                          : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" fill unoptimized sizes="128px"/>}
                       </span>
                       <strong>{displayName || "Tu nombre"}</strong>
                       <small>{profileAccountName}</small>
@@ -1930,7 +1933,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                       <span className="ps-community-picker-card-preview-avatar">
                         {profile.avatarUrl
                           ? <Image src={profile.avatarUrl} alt="" fill unoptimized sizes="64px"/>
-                          : initials(displayName || "PeakScore")}
+                          : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" fill unoptimized sizes="128px"/>}
                       </span>
                       <strong>{displayName || "Tu nombre"}</strong>
                       <small>{profileAccountName}</small>
@@ -1959,7 +1962,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                           "--name-solid-color": draftDisplayNameColor === "custom-gradient" ? draftDisplayNameGradientStart : draftDisplayNameColor === "default" ? profileThemeInk : DISPLAY_NAME_COLORS.find((item) => item.id === draftDisplayNameColor)?.value ?? profileThemeInk,
                         } as CSSProperties}>
                         <div className={"ps-community-status-preview-avatar ps-community-editor-preview-avatar frame-" + avatarFrame}>
-                          {profile.avatarUrl ? <Image src={profile.avatarUrl} alt="" fill unoptimized sizes="104px"/> : initials(displayName || "PeakScore")}
+                          {profile.avatarUrl ? <Image src={profile.avatarUrl} alt="" fill unoptimized sizes="104px"/> : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" fill unoptimized sizes="128px"/>}
                           <i className={"ps-community-editor-presence-dot " + (isOnline ? "is-online" : "is-offline")}/>
                         </div>
                         <div className="ps-community-name-style-profile-copy">
@@ -1979,7 +1982,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                         <div className="ps-community-name-members-title">MIEMBROS — 1</div>
                         <div className="ps-community-name-member-row">
                           <span className={"ps-community-name-member-avatar frame-" + avatarFrame}>
-                            {profile.avatarUrl ? <Image src={profile.avatarUrl} alt="" fill unoptimized sizes="40px"/> : initials(displayName || "PeakScore")}
+                            {profile.avatarUrl ? <Image src={profile.avatarUrl} alt="" fill unoptimized sizes="40px"/> : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" fill unoptimized sizes="128px"/>}
                           </span>
                           <div className="ps-community-name-member-copy">
                             <DisplayNameMotionPreview tag="strong" value={displayName || "Tu nombre"}
@@ -1995,7 +1998,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                       <div className="ps-community-name-context-label">CHAT</div>
                       <div className="ps-community-name-chat-message">
                         <span className="ps-community-name-chat-avatar">
-                          {profile.avatarUrl ? <Image src={profile.avatarUrl} alt="" fill unoptimized sizes="42px"/> : initials(displayName || "PeakScore")}
+                          {profile.avatarUrl ? <Image src={profile.avatarUrl} alt="" fill unoptimized sizes="42px"/> : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" fill unoptimized sizes="128px"/>}
                         </span>
                         <div className="ps-community-name-chat-content">
                           <div className="ps-community-name-chat-meta">
@@ -2171,7 +2174,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 
             <div className="ps-community-status-profile-preview" aria-live="polite" style={{ "--status-theme": cardColor, "--status-theme-secondary": themeColorSecondary, "--status-theme-text": profileThemeInk, "--status-banner-image": profile.bannerUrl ? "url(" + profile.bannerUrl + ")" : "none", "--name-gradient-start": displayNameGradientStart, "--name-gradient-end": displayNameGradientEnd, "--name-prism-gradient": "linear-gradient(90deg," + displayNamePrismColors.join(",") + ")" } as CSSProperties}>
               <div className={"ps-community-status-preview-avatar ps-community-editor-preview-avatar frame-" + avatarFrame}>
-                {profile.avatarUrl ? <Image src={profile.avatarUrl} alt="" fill unoptimized sizes="64px"/> : initials(displayName || "PeakScore")}
+                {profile.avatarUrl ? <Image src={profile.avatarUrl} alt="" fill unoptimized sizes="64px"/> : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" fill unoptimized sizes="128px"/>}
                 <i className={"ps-community-editor-presence-dot " + (isOnline ? "is-online" : "is-offline")}/>
               </div>
               <div className="ps-community-status-preview-bubble-wrap">

@@ -2157,6 +2157,10 @@
   align-items: center;
   vertical-align: middle;
   flex: 0 0 auto;
+  z-index: 1;
+}
+.community-chat-role-popout[open] {
+  z-index: 80;
 }
 .community-chat-role-popout > summary {
   list-style: none;
@@ -2192,19 +2196,22 @@
 .community-chat-role-popout[open] > summary .community-chat-role-tooltip { display: none; }
 .community-chat-role-card {
   position: absolute;
-  z-index: 100;
+  z-index: 120;
   top: calc(100% + 12px);
-  left: 50%;
+  left: 0;
   width: 360px;
   max-width: min(360px, calc(100vw - 28px));
+  box-sizing: border-box;
   padding: 18px 19px 16px;
   border: 1px solid #343741;
   border-radius: 12px;
-  background: linear-gradient(155deg, #202127 0%, #17191f 75%);
+  background: #1b1d23;
   color: #f2f3f5;
-  box-shadow: 0 16px 42px rgb(0 0 0 / 48%);
-  transform: translateX(-50%);
+  box-shadow: 0 16px 42px rgb(0 0 0 / 55%);
+  isolation: isolate;
   white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
 }
 .community-chat-role-card-heading {
   display: flex;
@@ -2259,9 +2266,10 @@
 }
 @media (max-width: 560px) {
   .community-chat-role-card {
-    left: 0;
+    left: auto;
+    right: 0;
     width: min(340px, calc(100vw - 28px));
-    transform: translateX(-12px);
+    max-width: calc(100vw - 28px);
   }
 }
 @media (prefers-reduced-motion: reduce) {

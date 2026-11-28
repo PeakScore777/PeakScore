@@ -431,95 +431,28 @@ function DisplayNameMotionPreview({ value, animation, className = "", style, tag
 function PosterCollectionVideoPreview({ src, title }: { src: string; title: string }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-
-    let visible = false;
-    const silence = () => {
-      video.muted = true;
-      video.defaultMuted = true;
-      video.volume = 0;
-    };
-    const startPlayback = () => {
-      if (!visible) return;
-      silence();
-      if (video.readyState < 2) return;
-      const playback = video.play();
-      if (playback && typeof playback.catch === "function") {
-        playback.catch(() => {
-          // Retry when the browser signals that a decodable frame is available.
-          silence();
-        });
-      }
-    };
-    const handleReady = () => startPlayback();
-    const handleLoadStart = () => silence();
-
-    silence();
-    video.addEventListener("loadeddata", handleReady);
-    video.addEventListener("canplay", handleReady);
-    video.addEventListener("canplaythrough", handleReady);
-    video.addEventListener("loadstart", handleLoadStart);
-
-    const activatePreview = () => {
-      visible = true;
-      silence();
-      video.autoplay = true;
-      video.preload = "auto";
-      if (video.readyState >= 2) {
-        startPlayback();
-      } else {
-        // Calling load after setting autoplay makes the browser fetch and decode
-        // the first frame as soon as this tile enters the visible gallery area.
-        video.load();
-      }
-    };
-
-    const deactivatePreview = () => {
-      visible = false;
-      video.autoplay = false;
-      video.pause();
-    };
-
-    const observer = typeof IntersectionObserver !== "undefined"
-      ? new IntersectionObserver((entries) => {
-          for (const entry of entries) {
-            if (entry.target !== video) continue;
-            if (entry.isIntersecting && entry.intersectionRatio >= 0.01) {
-              activatePreview();
-            } else {
-              deactivatePreview();
-            }
-          }
-        }, { root: null, rootMargin: "120px 0px", threshold: 0.01 })
-      : null;
-
-    if (observer) {
-      observer.observe(video);
-    } else {
-      activatePreview();
+  const keepSilentAndPlay = (video: HTMLVideoElement) => {
+    video.muted = true;
+    video.defaultMuted = true;
+    video.volume = 0;
+    if (video.readyState >= 2 && video.paused) {
+      void video.play().catch(() => undefined);
     }
-
-    return () => {
-      deactivatePreview();
-      observer?.disconnect();
-      video.removeEventListener("loadeddata", handleReady);
-      video.removeEventListener("canplay", handleReady);
-      video.removeEventListener("canplaythrough", handleReady);
-      video.removeEventListener("loadstart", handleLoadStart);
-    };
-  }, [src]);
+  };
 
   return (
     <video
       ref={videoRef}
       src={src}
+      autoPlay
       muted
       loop
       playsInline
-      preload="metadata"
+      preload="auto"
       disablePictureInPicture
+      onLoadedMetadata={(event) => keepSilentAndPlay(event.currentTarget)}
+      onLoadedData={(event) => keepSilentAndPlay(event.currentTarget)}
+      onCanPlay={(event) => keepSilentAndPlay(event.currentTarget)}
       onVolumeChange={(event) => {
         const video = event.currentTarget;
         if (!video.muted || video.volume !== 0) {

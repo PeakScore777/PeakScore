@@ -2272,8 +2272,8 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
           </section>
         </div>
       )}
-      {posterCollectionOpen && (
-        <div className="ps-community-avatar-picker-overlay" onPointerDown={(event) => {
+      {posterCollectionOpen && createPortal((
+        <div className="ps-community-avatar-picker-overlay ps-community-poster-collection-overlay" onPointerDown={(event) => {
           if (event.target === event.currentTarget) { setPosterCollectionOpen(false); setPosterCollectionTarget(null); }
         }}>
           <section className="ps-community-avatar-picker-modal ps-community-poster-collection-modal" role="dialog" aria-modal="true" aria-labelledby="ps-community-poster-collection-title">
@@ -2403,7 +2403,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
             }}>Volver</button></footer>
           </section>
         </div>
-      )}
+      ), document.body)}
       {avatarCropUrl && (
         <div className="ps-community-avatar-crop-overlay" onPointerDown={(event) => {
           if (event.target === event.currentTarget) closeAvatarCrop();
@@ -5291,6 +5291,13 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   }
 }
 
+/* Keep the poster picker on its own body portal and conceal the profile-editor frame underneath. */
+.ps-community-poster-collection-overlay{
+  z-index:10120!important;
+  background:rgb(0 0 0 / 92%)!important;
+  backdrop-filter:blur(13px)!important;
+  -webkit-backdrop-filter:blur(13px)!important;
+}
 /* Poster collection: compact GIF-picker layout inspired by the supplied reference. */
 .ps-community-avatar-picker-modal.ps-community-poster-collection-modal{
   display:flex!important;

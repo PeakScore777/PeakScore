@@ -236,6 +236,22 @@ test("identity fields persist and community display name is editable", () => {
   assert.match(studio, /\/api\/community\/profile\//);
 });
 
+test("profile save button follows the real API result through idle, loading, error and success states", () => {
+  assert.match(studio, /useState<"idle" \| "saving" \| "success" \| "error">\("idle"\)/);
+  assert.match(studio, /setSaveFeedback\("saving"\)/);
+  assert.match(studio, /setSaveFeedback\("error"\)/);
+  assert.match(studio, /setSaveFeedback\("success"\)/);
+  assert.match(studio, /payload\.appearanceSaved !== false/);
+  assert.match(studio, /Inténtalo de nuevo/);
+  assert.match(studio, /Cambios guardados/);
+  assert.match(studio, /ps-community-save-status-button is-/);
+  assert.match(studio, /ps-community-save-status-spinner/);
+  assert.match(studio, /saveFeedback !== "idle"/);
+  assert.match(profileUiCss, /Premium, stateful save button based on the supplied/);
+  assert.match(profileUiCss, /\.ps-community-save-status-button\.is-error/);
+  assert.match(profileUiCss, /\.ps-community-save-status-button\.is-success/);
+});
+
 test("avatar and banner uploads are owner-scoped, sanitized and rate-limited", () => {
   assert.match(studio, /uploadAsset\("avatar"/);
   assert.match(studio, /removeAsset\("avatar"\)/);

@@ -2730,25 +2730,77 @@ export default function CommunityPage() {
                                   </button>
                                 </>
                               ) : <span className="community-chat-author">Estudiante</span>}
-                              {message.author?.roles?.filter((role) => role.display_as_badge).map((role) => (
-                                <span
-                                  key={role.role_key}
-                                  className="community-chat-role-icon"
-                                  role="img"
-                                  aria-label={role.label}
-                                  title={role.label}
-                                >
-                                  <Image
-                                    src={COMMUNITY_ROLE_ICON_PATHS[role.role_key] ?? COMMUNITY_ROLE_ICON_PATHS.miembro}
-                                    alt=""
-                                    aria-hidden="true"
-                                    width={20}
-                                    height={20}
-                                    unoptimized
-                                    className="community-chat-role-icon-image"
-                                  />
-                                </span>
-                              ))}
+                              {message.author?.roles?.filter((role) => role.display_as_badge).map((role) => {
+                                const roleDescriptions: Record<string, { short: string; detail: string }> = {
+                                  fundador: {
+                                    short: "Propietario de PeakScore. Tiene el control y la responsabilidad general de la comunidad.",
+                                    detail: "El Founder define la dirección de la comunidad, administra su configuración y conserva la autoridad máxima sobre los roles y espacios.",
+                                  },
+                                  administrador: {
+                                    short: "Administra la comunidad y ayuda a mantenerla segura y organizada.",
+                                    detail: "Puede gestionar la convivencia y ejecutar las acciones administrativas que permite su nivel de acceso.",
+                                  },
+                                  moderador: {
+                                    short: "Ayuda a mantener el orden y hacer cumplir las normas de la comunidad.",
+                                    detail: "Apoya la moderación de conversaciones y espacios para que la comunidad sea segura y respetuosa.",
+                                  },
+                                  profesor: {
+                                    short: "Profesor y creador de contenido educativo de PeakScore.",
+                                    detail: "Comparte conocimientos, orienta a los estudiantes y puede participar en las aulas y actividades educativas.",
+                                  },
+                                  docente: {
+                                    short: "Profesor y creador de contenido educativo de PeakScore.",
+                                    detail: "Comparte conocimientos, orienta a los estudiantes y puede participar en las aulas y actividades educativas.",
+                                  },
+                                  miembro: {
+                                    short: "Miembro de la comunidad PeakScore.",
+                                    detail: "Forma parte de PeakScore y puede participar en los espacios y conversaciones disponibles según sus permisos.",
+                                  },
+                                };
+                                const description = roleDescriptions[role.role_key] ?? {
+                                  short: "Rol personalizado de la comunidad PeakScore.",
+                                  detail: "Este rol forma parte de la configuración de la comunidad y sus permisos dependen de la administración.",
+                                };
+                                return (
+                                  <details key={role.role_key} className="community-chat-role-popout">
+                                    <summary
+                                      className="community-chat-role-icon"
+                                      aria-label={role.label + ". Ver información del rol"}
+                                    >
+                                      <Image
+                                        src={COMMUNITY_ROLE_ICON_PATHS[role.role_key] ?? COMMUNITY_ROLE_ICON_PATHS.miembro}
+                                        alt=""
+                                        aria-hidden="true"
+                                        width={20}
+                                        height={20}
+                                        unoptimized
+                                        className="community-chat-role-icon-image"
+                                      />
+                                      <span className="community-chat-role-tooltip" role="tooltip">{role.label}</span>
+                                    </summary>
+                                    <div className="community-chat-role-card" role="dialog" aria-label={"Información del rol " + role.label}>
+                                      <div className="community-chat-role-card-heading">
+                                        <Image
+                                          src={COMMUNITY_ROLE_ICON_PATHS[role.role_key] ?? COMMUNITY_ROLE_ICON_PATHS.miembro}
+                                          alt=""
+                                          aria-hidden="true"
+                                          width={48}
+                                          height={48}
+                                          unoptimized
+                                        />
+                                        <div>
+                                          <strong>{role.label}</strong>
+                                          <p>{description.short}</p>
+                                        </div>
+                                      </div>
+                                      <details className="community-chat-role-more">
+                                        <summary><span aria-hidden="true">⬡</span> Más información</summary>
+                                        <p>{description.detail}</p>
+                                      </details>
+                                    </div>
+                                  </details>
+                                );
+                              })}
                               <time dateTime={message.created_at}>{timeLabel(message.created_at)}</time>
                               {message.edited_at && <span className="community-chat-edited-label">(editado)</span>}
                             </div>

@@ -3281,8 +3281,16 @@ export default function CommunityPage() {
                       onCanPlay={(event) => {
                         const video = event.currentTarget;
                         video.muted = true;
+                        video.defaultMuted = true;
                         video.volume = 0;
                         if (video.paused) void video.play().catch(() => undefined);
+                      }}
+                      onVolumeChange={(event) => {
+                        const video = event.currentTarget;
+                        if (!video.muted || video.volume !== 0) {
+                          video.muted = true;
+                          video.volume = 0;
+                        }
                       }}
                     />
                   ) : (

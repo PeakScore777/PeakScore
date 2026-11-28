@@ -496,6 +496,13 @@ function PosterCollectionVideoPreview({ src, title }: { src: string; title: stri
       playsInline
       preload="metadata"
       disablePictureInPicture
+      onVolumeChange={(event) => {
+        const video = event.currentTarget;
+        if (!video.muted || video.volume !== 0) {
+          video.muted = true;
+          video.volume = 0;
+        }
+      }}
       aria-label={"Vista previa de " + title}
     />
   );
@@ -1096,9 +1103,12 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
         bannerUrl?: string;
         bannerType?: "video";
         contentType?: string;
+        persisted?: boolean;
         error?: string;
       } | null;
-      if (!response.ok || !payload?.bannerUrl) throw new Error(payload?.error ?? "No se pudo aplicar el cartel.");
+      if (!response.ok || !payload?.bannerUrl || payload.persisted !== true) {
+        throw new Error(payload?.error ?? "El cartel no quedó guardado en Supabase. Inténtalo de nuevo.");
+      }
       const nextBannerUrl = payload.bannerUrl;
       const nextBannerType = payload.bannerType === "video" || payload.contentType?.startsWith("video/")
         ? "video"
@@ -1482,7 +1492,8 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   }
 
   async function removeAsset(kind: "avatar" | "banner") {
-    if (!profile.isOwnProfile || busy || uploading || deleting) return;
+    if (!profile.isOwnProfile || busy || uploading || deleting || applyingPosterId) return;
+    if (kind === "banner" && !window.confirm("¿Seguro que quieres quitar el cartel actual de tu perfil?")) return;
     setDeleting(kind);
     setError("");
     try {
@@ -1694,8 +1705,16 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                         onCanPlay={(event) => {
                           const video = event.currentTarget;
                           video.muted = true;
+                          video.defaultMuted = true;
                           video.volume = 0;
                           if (video.paused) void video.play().catch(() => undefined);
+                        }}
+                        onVolumeChange={(event) => {
+                          const video = event.currentTarget;
+                          if (!video.muted || video.volume !== 0) {
+                            video.muted = true;
+                            video.volume = 0;
+                          }
                         }}
                       />
                     ) : (

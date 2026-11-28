@@ -95,10 +95,16 @@ export async function POST(request: Request) {
     .eq("user_id", user.id)
     .select("user_id,banner_path")
     .maybeSingle();
-  if (updateError || !updated) {
+  if (updateError || !updated || updated.banner_path !== profilePath) {
     await supabaseAdmin.storage.from(PROFILE_BUCKET).remove([profilePath]);
-    console.error("[Community posters] Profile reference update failed.", { code: updateError?.code });
-    return fail("No se pudo guardar el cartel en tu perfil.", 503);
+    if (updated && updated.banner_path !== profilePath) {
+      await supabaseAdmin.storage.from(PROFILE_BUCKET).remove([profilePath]);
+    }
+    console.error("[Community posters] Profile reference update failed.", {
+      code: updateError?.code,
+      persisted: Boolean(updated && updated.banner_path === profilePath),
+    });
+    return fail("Supabase no confirmó el cartel en tu perfil. No se aplicaron cambios.", 503);
   }
 
   const previousPath = previous.banner_path as string | null;

@@ -56,8 +56,8 @@ type CommunityIdentity = {
   appearanceReady?: boolean;
 };
 
-const DEFAULT_COMMUNITY_AVATAR = "/avatars/default-user.webp";
-const DEFAULT_COMMUNITY_BANNER = "/images/profile/default-new-member-banner.webp";
+const DEFAULT_COMMUNITY_AVATAR = "/avatars/default-user.png";
+const DEFAULT_COMMUNITY_BANNER = "/images/profile/default-new-member-banner.png";
 
 type Props = {
   userId: string;
@@ -1410,7 +1410,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                   <span
                     className="ps-community-editor-banner-current-preview"
                     style={profile.bannerUrl
-                      ? { backgroundImage: "url(" + profile.bannerUrl + ")", backgroundSize: "cover", backgroundPosition: "center" }
+                      ? { backgroundImage: "url(" + profile.bannerUrl + ")", backgroundSize: "cover", backgroundPosition: "center", backgroundRepeat: "no-repeat" }
                       : { background: "linear-gradient(120deg,#142831,#173f37 58%,#1c272e)" }}
                   />
                 </button>
@@ -1441,8 +1441,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
               >
                 <div className="ps-community-editor-banner-anchor">
                   <div className="ps-community-editor-preview-banner has-user-banner" style={{ backgroundImage: "url(" + (profile.bannerUrl || DEFAULT_COMMUNITY_BANNER) + ")", backgroundSize: "cover", backgroundPosition: "center" }}>
-                    <div className="ps-community-editor-preview-banner-shade" aria-hidden="true"/>
-                    <div className="ps-community-editor-preview-banner-empty" aria-hidden="true"/>
+
                   </div>
 
                 <div className="ps-community-editor-preview-avatar-row">

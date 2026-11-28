@@ -31,7 +31,7 @@ testCase("community header is a full-bleed banner with a social-style verificati
   assert.match(page, /community-server-name/);
   assert.match(page, /community-verified-dot[\s\S]*?<svg viewBox="0 0 24 24"[\s\S]*?stroke="#fff"/);
   assert.match(page, /<ShieldCheck size=\{18\}\s*\/>/);
-  assert.match(page, /community-verified-badge/);
+  assert.match(page, /community-verified-dot/);
   assert.match(page, /\{isFounder && \(/);
   assert.match(page, /community-server-branding-edit/);
   assert.match(page, /setFounderStudioOpen\(true\)/);

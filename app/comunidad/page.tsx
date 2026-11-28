@@ -36,6 +36,7 @@ type CommunitySpace = {
   banner_path?: string | null;
   icon_url?: string | null;
   banner_url?: string | null;
+  banner_type?: "image" | "video";
 };
 type Channel = {
   id: string; slug: string; name: string; description: string;
@@ -105,6 +106,7 @@ type CommunityMemberProfile = {
   displayName: string;
   avatarUrl: string | null;
   bannerUrl?: string | null;
+  bannerType?: "image" | "video";
   cardColor?: string;
   themeColorSecondary?: string;
   plateStyle?: "classic" | "grid" | "arcade" | "signal";
@@ -593,6 +595,7 @@ export default function CommunityPage() {
       avatarUrl: member?.avatar_url ?? (memberId === userId ? profile?.avatar_url : null) ?? null,
       memberNumber: member?.member_number ?? null,
       bannerUrl: member?.banner_url ?? null,
+      bannerType: member?.banner_type ?? "image",
       cardColor: member?.card_color ?? "#B7D7C3",
       themeColorSecondary: member?.theme_color_secondary ?? "#8FB9A6",
       plateStyle: member?.plate_style ?? "classic",
@@ -668,6 +671,7 @@ export default function CommunityPage() {
         about: resolvedProfile.about,
         joined_at: resolvedProfile.joinedAt,
         banner_url: resolvedProfile.bannerUrl,
+        banner_type: resolvedProfile.bannerType ?? "image",
         card_color: resolvedProfile.cardColor,
          theme_color_secondary: resolvedProfile.themeColorSecondary,
         plate_style: resolvedProfile.plateStyle,
@@ -964,6 +968,7 @@ export default function CommunityPage() {
         banner_url: appearanceByMember.get(member.user_id)?.banner_path
           ? supabase.storage.from("community-profile-banners").getPublicUrl(appearanceByMember.get(member.user_id)!.banner_path!).data.publicUrl
           : null,
+        banner_type: /\.(mp4|webm)$/i.test(appearanceByMember.get(member.user_id)?.banner_path ?? "") ? "video" : "image",
         card_color: appearanceByMember.get(member.user_id)?.card_color?.toUpperCase() === "#20242D" && appearanceByMember.get(member.user_id)?.theme_color_secondary?.toUpperCase() === "#174D35" ? "#B7D7C3" : appearanceByMember.get(member.user_id)?.card_color ?? "#B7D7C3",
          theme_color_secondary: appearanceByMember.get(member.user_id)?.card_color?.toUpperCase() === "#20242D" && appearanceByMember.get(member.user_id)?.theme_color_secondary?.toUpperCase() === "#174D35" ? "#8FB9A6" : appearanceByMember.get(member.user_id)?.theme_color_secondary ?? "#8FB9A6",
         plate_style: appearanceByMember.get(member.user_id)?.plate_style ?? "classic",
@@ -998,6 +1003,7 @@ export default function CommunityPage() {
           displayName: member.full_name,
           avatarUrl: member.avatar_url,
           bannerUrl: member.banner_url ?? null,
+           bannerType: member.banner_type ?? "image",
           cardColor: member.card_color ?? "#B7D7C3",
           themeColorSecondary: member.theme_color_secondary ?? "#8FB9A6",
           plateStyle: member.plate_style ?? "classic",
@@ -3198,21 +3204,21 @@ export default function CommunityPage() {
                 }
                 if (hasBannerUpdate) {
                   setCommunityMembers((current) => current.map((member) => member.id === memberId
-                    ? { ...member, banner_url: nextBannerUrl ?? null }
+                    ? { ...member, banner_url: nextBannerUrl ?? null, banner_type: assetUpdate.bannerType ?? "image" }
                     : member));
                 }
 
                 setSelectedCommunityProfile((current) => current?.userId === memberId ? {
                   ...current,
                   ...(hasAvatarUpdate ? { avatarUrl: nextAvatarUrl ?? null } : {}),
-                  ...(hasBannerUpdate ? { bannerUrl: nextBannerUrl ?? null } : {}),
+                  ...(hasBannerUpdate ? { bannerUrl: nextBannerUrl ?? null, bannerType: assetUpdate.bannerType ?? "image" } : {}),
                 } : current);
                 const cached = communityProfileCacheRef.current.get(memberId);
                 if (cached) {
                   communityProfileCacheRef.current.set(memberId, {
                     ...cached,
                     ...(hasAvatarUpdate ? { avatarUrl: nextAvatarUrl ?? null } : {}),
-                    ...(hasBannerUpdate ? { bannerUrl: nextBannerUrl ?? null } : {}),
+                    ...(hasBannerUpdate ? { bannerUrl: nextBannerUrl ?? null, bannerType: assetUpdate.bannerType ?? "image" } : {}),
                   });
                 }
                 return;
@@ -3251,6 +3257,18 @@ export default function CommunityPage() {
               } as CSSProperties}>
               <div className="ps-community-editor-banner-anchor">
                 <div className="ps-community-editor-preview-banner has-user-banner" style={{ backgroundColor: "#20242D" }}>
+                  {selectedCommunityProfile.bannerType === "video" ? (
+                    <video
+                      src={selectedCommunityProfile.bannerUrl || undefined}
+                      autoPlay
+                      muted
+                      loop
+                      playsInline
+                      preload="metadata"
+                      aria-hidden="true"
+                      className="ps-community-profile-default-banner-art"
+                    />
+                  ) : (
                   <Image
                     src={selectedCommunityProfile.bannerUrl || DEFAULT_COMMUNITY_BANNER}
                     alt=""
@@ -3259,6 +3277,7 @@ export default function CommunityPage() {
                     sizes="458px"
                     className="ps-community-profile-default-banner-art"
                   />
+                  )}
                 </div>
                 <div className="ps-community-editor-preview-avatar-row">
                   <div className="ps-community-editor-preview-avatar-anchor">

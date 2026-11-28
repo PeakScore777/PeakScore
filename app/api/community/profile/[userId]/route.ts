@@ -147,8 +147,8 @@ export async function GET(_request: Request, context: { params: Promise<{ userId
       accountName: accountNameResult.error ? "" : accountNameResult.data?.account_name ?? "",
       avatarUrl: publicAssetUrl("community-profile-avatars", profileResult.data.avatar_path) ?? "/avatars/default-user.png",
       bannerUrl: (appearanceReady ? publicAssetUrl("community-profile-banners", appearance?.banner_path ?? null) : null) ?? "/images/profile/default-new-member-banner.png",
-      cardColor: appearanceReady ? (appearance?.card_color?.toUpperCase() === "#B8BCC4" ? DEFAULT_CARD_COLOR : appearance?.card_color ?? DEFAULT_CARD_COLOR) : DEFAULT_CARD_COLOR,
-      themeColorSecondary: appearanceReady ? (appearance?.theme_color_secondary?.toUpperCase() === "#9298A3" ? DEFAULT_THEME_SECONDARY : appearance?.theme_color_secondary ?? DEFAULT_THEME_SECONDARY) : DEFAULT_THEME_SECONDARY,
+      cardColor: appearanceReady ? (appearance?.card_color?.toUpperCase() === "#20242D" && appearance?.theme_color_secondary?.toUpperCase() === "#174D35" ? DEFAULT_CARD_COLOR : appearance?.card_color?.toUpperCase() === "#B8BCC4" ? DEFAULT_CARD_COLOR : appearance?.card_color ?? DEFAULT_CARD_COLOR) : DEFAULT_CARD_COLOR,
+      themeColorSecondary: appearanceReady ? (appearance?.card_color?.toUpperCase() === "#20242D" && appearance?.theme_color_secondary?.toUpperCase() === "#174D35" ? DEFAULT_THEME_SECONDARY : appearance?.theme_color_secondary?.toUpperCase() === "#9298A3" ? DEFAULT_THEME_SECONDARY : appearance?.theme_color_secondary ?? DEFAULT_THEME_SECONDARY) : DEFAULT_THEME_SECONDARY,
       plateStyle: appearanceReady && PLATE_STYLES.has(appearance?.plate_style ?? "")
         ? appearance?.plate_style : DEFAULT_PLATE_STYLE,
       displayNameStyle: appearanceReady && DISPLAY_NAME_STYLES.has(appearance?.display_name_style ?? "")

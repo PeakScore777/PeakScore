@@ -326,7 +326,7 @@ test("founder branch keeps font and plate selectors while name effects stay in t
   assert.match(studio, /VISTA PREVIA/);
   assert.doesNotMatch(studio, /Nitro|Ir a la tienda|Tienda/);
   assert.match(css, /ps-community-picker-modal/);
-});;
+});
 
 
 test("final modal override keeps a Discord-like dark centered workspace", () => {
@@ -358,7 +358,7 @@ test("avatar and banner uploads support sanitized user-owned images and GIFs", (
   assert.match(route, /image\/gif/);
   assert.match(route, /sanitizeRasterImage/);
   assert.match(route, /community-profile-banners/);
-});;
+});
 
 test("community profile banners show the first-party fallback or the saved user image/GIF", () => {
   assert.match(page, /ps-community-editor-preview-banner/);
@@ -380,7 +380,7 @@ test("profile status is an editable Discord-style bubble and upload actions use 
   assert.ok(studio.includes("<strong>Subir imagen</strong>"));
   assert.ok(studio.includes("<strong>Ver colección de carteles</strong>"));
   assert.doesNotMatch(studio, /<Frame size=\{13\}\/> Marco/);
-});;
+});
 
 
 test("profile editor uses one shared upload state for avatar and banner assets", () => {
@@ -388,7 +388,7 @@ test("profile editor uses one shared upload state for avatar and banner assets",
   assert.match(studio, /useState<"avatar" \| "banner" \| null>/);
   assert.match(studio, /uploadAsset\("banner"|removeAsset\("banner"/);
   assert.match(studio, /ps-community-editor-banner-upload-actions/);
-});;
+});
 
 
 test("Escape closes the topmost profile editor surface before the editor itself", () => {
@@ -416,7 +416,7 @@ test("founder branch removes profile frame/effect controls while keeping the the
   assert.match(studio, /Tema de perfil/);
   assert.match(studio, /ps-community-editor-banner-decoration-section/);
   assert.match(studio, /ps-community-editor-preview-card/);
-});;
+});
 
 test("clicking the live avatar opens image/GIF choices and owner-only removal", () => {
   assert.match(studio, /ps-community-editor-preview-avatar-trigger/);
@@ -427,7 +427,7 @@ test("clicking the live avatar opens image/GIF choices and owner-only removal", 
   assert.match(studio, /Eliminar avatar/);
   assert.match(css, /\.ps-community-editor-preview-avatar-trigger:hover/);
   assert.match(css, /\.ps-community-editor-avatar-menu-preview button:hover/);
-});;
+});
 
 test("profile theme colors the lower card, leaves the banner separate and tints the avatar ring", () => {
   const latest = css.slice(css.lastIndexOf("Theme belongs to the profile card body"));
@@ -1160,7 +1160,7 @@ test("member/profile names use canonical swatches while channel chat names stay 
   assert.ok(page.includes("displayNameSolidColor(selectedCommunityProfile.displayNameColor"));
   assert.ok(nameStyleCss.includes(".ps-community-name-static.effect-neon"));
   assert.ok(nameStyleCss.includes(".ps-community-name-static.effect-gummy"));
-});;
+});
 
 test("display-name color controls follow the selected effect and expose relevant palettes", () => {
   assert.match(studio, /plain: "single"/);

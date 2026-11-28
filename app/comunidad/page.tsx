@@ -3250,7 +3250,7 @@ export default function CommunityPage() {
                 "--name-solid-color": displayNameSolidColor(selectedCommunityProfile.displayNameColor, selectedCommunityProfile.displayNameGradientStart, readableProfileTextColor(selectedCommunityProfile.cardColor, selectedCommunityProfile.themeColorSecondary)),
               } as CSSProperties}>
               <div className="ps-community-editor-banner-anchor">
-                <div className={"ps-community-editor-preview-banner" + (selectedCommunityProfile.bannerUrl ? " has-user-banner" : " is-peakscore-banner")}
+                <div className="ps-community-editor-preview-banner has-user-banner"
                   style={{ backgroundImage: "url(" + (selectedCommunityProfile.bannerUrl || DEFAULT_COMMUNITY_BANNER) + ")", backgroundSize: "cover", backgroundPosition: "center" }}>
                   <div className="ps-community-editor-preview-banner-shade" aria-hidden="true"/>
                   <div className="ps-community-editor-preview-banner-empty" aria-hidden="true"/>

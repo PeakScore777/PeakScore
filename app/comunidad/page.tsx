@@ -3267,6 +3267,7 @@ export default function CommunityPage() {
                       preload="metadata"
                       aria-hidden="true"
                       className="ps-community-profile-default-banner-art"
+                      style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}
                     />
                   ) : (
                   <Image

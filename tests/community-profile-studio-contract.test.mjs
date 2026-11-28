@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const [page, studio, css, profileUiCss, nameStyleCss, route, migration, memberNumberMigration, cosmeticsMigration, orbitRemovalMigration, displayNameStyleMigration, discordNameStyleMigration, prismColorsMigration, expandedNameCatalogueMigration, discordVideoEffectsMigration, discordVideoEffectsRepeatMigration, entranceMotionMigration, decryptedName, decryptedAnimationMigration, fuzzyText, fuzzySettings, threeAnimationCatalogueMigration, fuzzyAnimationMigration, fuzzySettingsMigration, music, peakstyleManifest, nextConfig, shuffleAnimationMigration, shuffleName, shuffleVariantsMigration, mistfallName, haloSignalName, dominoFlowName, inklineName, gradientFlowMigration, layout, displayNameAnimationMigration, platformFontMigration, streetBlockLicense, actionCondensedLicense, cyberRacerLicense, epicRpgLicense, nameColorHelper, nameMotionVisibility, nameEffectsCss, communityThemeCss] = await Promise.all([
+const [page, studio, css, profileUiCss, nameStyleCss, route, migration, memberNumberMigration, cosmeticsMigration, orbitRemovalMigration, displayNameStyleMigration, discordNameStyleMigration, prismColorsMigration, expandedNameCatalogueMigration, discordVideoEffectsMigration, discordVideoEffectsRepeatMigration, entranceMotionMigration, decryptedName, decryptedAnimationMigration, fuzzyText, fuzzySettings, threeAnimationCatalogueMigration, fuzzyAnimationMigration, fuzzySettingsMigration, music, peakstyleManifest, nextConfig, shuffleAnimationMigration, shuffleName, shuffleVariantsMigration, mistfallName, haloSignalName, dominoFlowName, inklineName, gradientFlowMigration, layout, displayNameAnimationMigration, platformFontMigration, streetBlockLicense, actionCondensedLicense, cyberRacerLicense, epicRpgLicense, nameColorHelper, nameMotionVisibility, nameEffectsCss, communityThemeCss, memberProfileUiCss] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../components/community/CommunityProfileStudio.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
@@ -51,6 +51,7 @@ const [page, studio, css, profileUiCss, nameStyleCss, route, migration, memberNu
   readFile(new URL("../components/community/name-motion-visibility.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/community-name-effects.css", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/peakscore-community-theme.module.css", import.meta.url), "utf8"),
+  readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8"),
 ]);
 
 test("Content Security Policy allows only the configured Supabase Realtime WebSocket origin", () => {
@@ -1150,6 +1151,10 @@ test("member/profile names use canonical swatches while channel chat names stay 
   assert.ok(nameColorHelper.includes('purple: "#A88AF2"'));
   assert.ok(nameColorHelper.includes("displayNameSolidColor"));
   assert.ok(!page.includes("displayNameSolidColor(message.author.display_name_color"));
+  assert.match(page, /ps-community-name-render ps-community-profile-name ps-community-editor-preview-name-static/);
+  assert.match(page, /displayNameSolidColor\(selectedCommunityProfile\.displayNameColor, selectedCommunityProfile\.displayNameGradientStart, readableProfileTextColor\(/);
+  assert.match(studio, /ps-community-name-chat-meta>\.community-chat-author \{[\s\S]*?color:#FFFFFF!important;[\s\S]*?-webkit-text-fill-color:#FFFFFF!important/);
+  assert.match(memberProfileUiCss, /pixel face has a built-in left bearing[\s\S]*?padding-left:10px!important/);
   assert.ok(page.includes("community-chat-name-render is-name-style-"));
   assert.doesNotMatch(page, /community-chat-author[^\n]*effect-/);
   assert.doesNotMatch(page, /community-chat-author[^\n]*color-/);

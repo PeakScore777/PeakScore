@@ -2611,3 +2611,91 @@
   filter:none!important;
   image-rendering:auto!important;
 }
+
+
+/* Reversible poster removal: the button morphs into a 10-second undo control. */
+.ps-community-poster-clear-banner {
+  display: inline-flex;
+  min-width: 98px;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 13px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: #f23832;
+  color: #fff;
+  box-shadow: 0 3px 10px rgb(0 0 0 / 14%), inset 0 1px 0 rgb(255 255 255 / 18%);
+  font: 650 12px/1 Inter, "DM Sans", system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: min-width 180ms ease, background 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+.ps-community-poster-clear-banner:hover:not(:disabled) {
+  background: #df2f2a;
+  box-shadow: 0 5px 14px rgb(242 56 50 / 24%), inset 0 1px 0 rgb(255 255 255 / 18%);
+  transform: translateY(-1px);
+}
+.ps-community-poster-clear-banner.is-counting {
+  min-width: 204px;
+  border-color: #f3caca;
+  background: #fff;
+  color: #e83d39;
+  box-shadow: 0 4px 12px rgb(20 20 20 / 10%), inset 0 1px 0 #fff;
+}
+.ps-community-poster-clear-banner.is-counting:hover:not(:disabled) {
+  background: #fff8f8;
+  color: #d92e2a;
+}
+.ps-community-poster-clear-banner.is-deleting {
+  min-width: 138px;
+  border-color: #f3d7d5;
+  background: #fff;
+  color: #df3933;
+}
+.ps-community-poster-clear-banner.is-deleted {
+  min-width: 154px;
+  border-color: #ccecdf;
+  background: #fff;
+  color: #078b68;
+  box-shadow: 0 4px 12px rgb(20 20 20 / 8%), inset 0 1px 0 #fff;
+}
+.ps-community-poster-delete-icon {
+  display: inline-grid;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+}
+.ps-community-poster-delete-icon.is-undo {
+  background: #f0443e;
+}
+.ps-community-poster-delete-icon.is-success {
+  background: #079b73;
+}
+.ps-community-poster-delete-count {
+  display: inline-grid;
+  width: 21px;
+  height: 21px;
+  flex: 0 0 21px;
+  place-items: center;
+  border-radius: 50%;
+  background: #f0443e;
+  color: #fff;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+}
+.ps-community-poster-clear-banner:disabled {
+  cursor: not-allowed;
+  opacity: .62;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ps-community-poster-clear-banner {
+    transition: none;
+  }
+}

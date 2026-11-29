@@ -2276,7 +2276,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                             preload="auto"
                             disablePictureInPicture
                             aria-hidden="true"
-                            style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "126px", objectFit: "cover", objectPosition: "center", zIndex: 0, pointerEvents: "none" }}
+                            style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "210px", objectFit: "cover", objectPosition: "center", zIndex: 0, pointerEvents: "none" }}
                             onLoadedMetadata={(event) => {
                               const video = event.currentTarget;
                               video.muted = true;
@@ -2746,19 +2746,21 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   display:none !important; content:none !important; animation:none !important; box-shadow:none !important;
 }
 
-/* Match the avatar overlap used by the main Edit Profile preview.
-   The banner ends at 158px in this compact name-style preview, so center
-   the avatar on that edge instead of letting it float near the top. */
+/* Match the avatar placement and scale from the main Edit Profile preview. */
 .ps-community-name-style-profile-preview {
   position: relative !important;
   overflow: hidden !important;
 }
 .ps-community-name-style-profile-preview > .ps-community-status-preview-avatar {
   position: absolute !important;
-  top: 98px !important;
+  top: 138px !important;
   left: 20px !important;
   right: auto !important;
   bottom: auto !important;
+  display: grid !important;
+  width: 142px !important;
+  height: 142px !important;
+  box-sizing: border-box !important;
   margin: 0 !important;
   transform: none !important;
   z-index: 3 !important;

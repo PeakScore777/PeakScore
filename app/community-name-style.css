@@ -6097,6 +6097,12 @@ html:has(.ps-community-picker-overlay) * {
   vertical-align:baseline !important;
 }
 
+/* Animated member/chat names must never inherit the static-name motion reset below. */
+.ps-community-name-animated {
+  max-width:100% !important;
+  vertical-align:baseline !important;
+}
+
 /* Neon honours the chosen swatch in all three surfaces. The previous
    fixed-lavender fill made a selected pink, jade or blue look unchanged. */
 .ps-community-name-render.effect-neon,

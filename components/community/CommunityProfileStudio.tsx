@@ -2680,6 +2680,23 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       )}
 
 <style jsx global>{`
+/* When the status composer is open, remove the underlying editor shell and workspace.
+   The status dialog remains as the only visible child of the editor container. */
+.ps-community-editor-v2:has(> .ps-community-status-overlay) {
+  background:transparent!important;
+  border:0!important;
+  outline:0!important;
+  box-shadow:none!important;
+}
+.ps-community-editor-v2:has(> .ps-community-status-overlay) > .ps-community-editor-main {
+  visibility:hidden!important;
+  pointer-events:none!important;
+}
+.ps-community-editor-v2:has(> .ps-community-status-overlay) > .ps-community-status-overlay {
+  visibility:visible!important;
+  pointer-events:auto!important;
+}
+
 /* PeakScore final pass: editable identity, shared theme ink and consistent presence. */
 .ps-community-editor-preview-name-edit-trigger{display:inline-flex!important;align-items:center!important;gap:7px!important;max-width:100%!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;color:var(--editor-theme-text,#f2f3f5)!important;text-align:left!important;cursor:text!important}
 .ps-community-editor-preview-name-edit-trigger>svg{flex:0 0 auto!important;opacity:0!important;color:var(--editor-theme-text,#f2f3f5)!important;transition:opacity .12s ease!important}

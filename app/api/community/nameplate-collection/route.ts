@@ -67,16 +67,13 @@ export async function POST(request: Request) {
 
   const titleValue = parsed.formData.get("title");
   const title = typeof titleValue === "string" ? titleValue.trim() : "";
-  const priceValue = parsed.formData.get("priceCoins");
   const rarityValue = parsed.formData.get("rarity");
-  const priceCoins = typeof priceValue === "string" && priceValue.trim() !== "" ? Number(priceValue) : 0;
+  // Nameplates are a free profile decoration; never accept a client-supplied price.
+  const priceCoins = 0;
   const rarity = typeof rarityValue === "string" ? rarityValue : "rare";
   const file = parsed.formData.get("file");
 
   if (title.length < 2 || title.length > 36) return fail("El nombre debe tener entre 2 y 36 caracteres.", 400);
-  if (!Number.isSafeInteger(priceCoins) || priceCoins < 0 || priceCoins > 50000) {
-    return fail("El precio debe estar entre 0 y 50.000 PeakCoins.", 400);
-  }
   if (!RARITIES.has(rarity)) return fail("La rareza seleccionada no es válida.", 400);
   if (!(file instanceof File) || file.size <= 0 || file.size > MAX_FILE_BYTES) {
     return fail("Selecciona un video MP4 o WebM de máximo 8 MB.", 413);

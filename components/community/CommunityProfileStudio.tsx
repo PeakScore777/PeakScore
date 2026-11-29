@@ -3,7 +3,7 @@
 import Image from "next/image";
 import CommunityNameplateCatalog from "@/components/community/CommunityNameplateCatalog";
 import CommunityNameplateMedia, { type CommunityNameplateAsset } from "@/components/community/CommunityNameplateMedia";
-import { Spokes } from "@/components/loading-ui/spokes";
+import { PencilLoader } from "@/components/loading-ui/pencil-loader";
 import { displayNameColorForEffect } from "@/components/community/display-name-color";
 import { normalizeFuzzyTextSettings, type FuzzyTextSettings } from "@/components/community/fuzzy-text-settings";
 import { createPortal } from "react-dom";
@@ -2668,7 +2668,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
             {posterCollectionError && <p className="ps-community-poster-error" role="alert">{posterCollectionError}</p>}
             {posterCollectionLoading ? (
               <div className="ps-community-poster-collection-empty ps-community-poster-collection-loading" role="status" aria-live="polite">
-                <Spokes className="size-12 text-white/90" aria-hidden="true"/>
+                <PencilLoader className="ps-community-pencil-loader" style={{ width: "8rem", height: "8rem", color: "#E8EBF2" }} aria-hidden="true"/>
                 <strong>Preparando banners</strong>
                 <span>Estamos cargando tu colección</span>
               </div>
@@ -6861,6 +6861,16 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
 .ps-community-poster-collection-modal>footer>.ps-community-poster-clear-banner.ps-community-delete3d:active:not(:disabled) .ps-community-delete3d-bottom{
   border-radius:10px 10px 8px 8px / 8px!important;padding-top:0!important;
 }
+/* Loading state: pencil animation without the old dashed placeholder frame. */
+.ps-community-poster-collection-modal>.ps-community-poster-collection-loading{
+  border:0!important;outline:0!important;border-radius:0!important;
+  background:transparent!important;box-shadow:none!important;
+}
+.ps-community-poster-collection-modal>.ps-community-poster-collection-loading>span{
+  color:#aeb7c8!important;font-size:14px!important;font-weight:500!important;
+}
+/* Keep the modal footer visually continuous; no generic separator line. */
+.ps-community-poster-collection-modal>footer{border-top:0!important;}
 .ps-community-poster-collection-modal>footer>.ps-community-poster-clear-banner.ps-community-delete3d.is-counting{min-width:15em!important;}
 .ps-community-poster-collection-modal>footer>.ps-community-poster-clear-banner.ps-community-delete3d:disabled{
   opacity:.4!important;cursor:not-allowed!important;

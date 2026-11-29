@@ -78,6 +78,20 @@ export default function CommunityNameplateMedia({
       disablePictureInPicture
       aria-label={"Placa de identificación animada: " + title}
       aria-hidden="true"
+      style={{
+        position: "absolute",
+        zIndex: 0,
+        inset: compact ? "-13px -20px" : "-24px -34px",
+        width: compact ? "calc(100% + 40px)" : "calc(100% + 68px)",
+        height: compact ? "calc(100% + 26px)" : "calc(100% + 48px)",
+        objectFit: "cover",
+        objectPosition: compact ? "center 72%" : "center 70%",
+        transform: compact ? "scale(1.08)" : "scale(1.12)",
+        transformOrigin: "center 72%",
+        mixBlendMode: "screen",
+        pointerEvents: "none",
+        filter: "drop-shadow(0 1px 2px rgb(0 0 0 / 28%))",
+      }}
       onLoadedMetadata={(event) => {
         const video = event.currentTarget;
         video.muted = true;

@@ -1823,6 +1823,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
               <CommunityNameplateCatalog
                 displayName={displayName || "Tu nombre"}
                 accountName={profileAccountName}
+                initialEquippedPlate={nameplate}
                 onClose={() => setNameplateCatalogOpen(false)}
                 onEquipped={(plate) => {
                   setNameplate(plate);

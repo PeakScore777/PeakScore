@@ -19,11 +19,13 @@ export default function CommunityNameplateMedia({
   src,
   title,
   compact = false,
+  eager = false,
   metadata,
 }: {
   src: string;
   title: string;
   compact?: boolean;
+  eager?: boolean;
   metadata?: Record<string, unknown>;
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -31,11 +33,15 @@ export default function CommunityNameplateMedia({
     ? Math.max(0, metadata.trimStartSeconds) : 0;
   const trimEnd = typeof metadata?.trimEndSeconds === "number" && Number.isFinite(metadata.trimEndSeconds)
     ? Math.max(trimStart + 0.1, metadata.trimEndSeconds) : Number.POSITIVE_INFINITY;
-  const [nearViewport, setNearViewport] = useState(false);
+  const [nearViewport, setNearViewport] = useState(eager);
 
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
+    if (eager) {
+      setNearViewport(true);
+      return;
+    }
 
     if (typeof IntersectionObserver === "undefined") {
       setNearViewport(true);
@@ -56,7 +62,7 @@ export default function CommunityNameplateMedia({
       observer.disconnect();
       video.pause();
     };
-  }, [compact, trimStart]);
+  }, [compact, eager, trimStart]);
 
   useEffect(() => {
     const video = videoRef.current;

@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import {
   Camera, Check, Copy, Film, ImagePlus, Pencil, Search,
-  LoaderCircle, Plus, PlusCircle, Save, Smile, Trash2, Type, X,
+  LoaderCircle, Plus, PlusCircle, Save, Smile, Trash2, Type, Undo2, X,
 } from "lucide-react";
 
 type PlateStyle = "classic" | "grid" | "arcade" | "signal";
@@ -596,10 +596,13 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   const [deleting, setDeleting] = useState<"avatar" | "banner" | null>(null);
   const [deleteConfirmKind, setDeleteConfirmKind] = useState<"avatar" | "banner" | null>(null);
   const [deleteConfirmError, setDeleteConfirmError] = useState("");
+  const [bannerDeleteCountdown, setBannerDeleteCountdown] = useState<number | null>(null);
+  const [bannerDeleteStatus, setBannerDeleteStatus] = useState<"idle" | "deleting" | "deleted">("idle");
   const [error, setError] = useState("");
   const avatarInput = useRef<HTMLInputElement>(null);
   const bannerImageInput = useRef<HTMLInputElement>(null);
   const posterCollectionFileInput = useRef<HTMLInputElement>(null);
+  const bannerDeleteSuccessTimerRef = useRef<number | null>(null);
   const aboutTextareaRef = useRef<HTMLTextAreaElement>(null);
   const pronounsTextareaRef = useRef<HTMLTextAreaElement>(null);
   const cardColorControlRef = useRef<HTMLDivElement>(null);
@@ -621,6 +624,43 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       if (avatarCropUrl) URL.revokeObjectURL(avatarCropUrl);
     };
   }, [avatarCropUrl]);
+
+  useEffect(() => {
+    if (bannerDeleteCountdown === null || bannerDeleteStatus !== "idle") return;
+
+    if (bannerDeleteCountdown > 0) {
+      const timeout = window.setTimeout(() => {
+        setBannerDeleteCountdown((current) => current === null ? null : Math.max(0, current - 1));
+      }, 1000);
+      return () => window.clearTimeout(timeout);
+    }
+
+    setBannerDeleteStatus("deleting");
+    void removeAsset("banner").then((removed) => {
+      if (!removed) {
+        setBannerDeleteStatus("idle");
+        setBannerDeleteCountdown(null);
+        return;
+      }
+
+      setBannerDeleteStatus("deleted");
+      bannerDeleteSuccessTimerRef.current = window.setTimeout(() => {
+        setBannerDeleteStatus("idle");
+        setBannerDeleteCountdown(null);
+        bannerDeleteSuccessTimerRef.current = null;
+      }, 1800);
+    });
+  // The removal command is invoked only once, when the visible countdown reaches zero.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bannerDeleteCountdown, bannerDeleteStatus]);
+
+  useEffect(() => {
+    return () => {
+      if (bannerDeleteSuccessTimerRef.current !== null) {
+        window.clearTimeout(bannerDeleteSuccessTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const body = previewBodyRef.current;
@@ -1498,10 +1538,21 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
     setDeleteConfirmKind(kind);
   }
 
+  function toggleBannerDeleteCountdown() {
+    if (bannerDeleteCountdown !== null && bannerDeleteStatus === "idle") {
+      setBannerDeleteCountdown(null);
+      return;
+    }
+    if (!profile.isOwnProfile || !profile.bannerUrl || busy || uploading || deleting || applyingPosterId || posterCollectionBusy || bannerDeleteStatus !== "idle") return;
+    setPosterCollectionError("");
+    setBannerDeleteCountdown(10);
+  }
+
   async function removeAsset(kind: "avatar" | "banner"): Promise<boolean> {
     if (!profile.isOwnProfile || busy || uploading || deleting || applyingPosterId) return false;
     setDeleting(kind);
-    setDeleteConfirmError("");
+    if (kind === "banner") setPosterCollectionError("");
+    else setDeleteConfirmError("");
     try {
       const response = await fetch("/api/community/profile/" + userId, {
         method: "DELETE",
@@ -1523,7 +1574,9 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       setDeleteConfirmError("");
       return true;
     } catch (cause) {
-      setDeleteConfirmError(cause instanceof Error ? cause.message : "No se pudo retirar la imagen.");
+      const message = cause instanceof Error ? cause.message : "No se pudo retirar la imagen.";
+      if (kind === "banner") setPosterCollectionError(message);
+      else setDeleteConfirmError(message);
       return false;
     } finally {
       setDeleting(null);
@@ -2437,9 +2490,15 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                 <span className="ps-community-avatar-choice-copy"><strong>Subir imagen</strong><small>PNG, JPG o WebP</small></span>
               </button>
               {profile.bannerUrl && (
-                <button type="button" className="is-image-choice" onClick={() => { setBannerPickerOpen(false); requestRemoveAsset("banner"); }} disabled={Boolean(uploading) || Boolean(deleting) || busy}>
+                <button type="button" className="is-image-choice" onClick={() => {
+                  setBannerPickerOpen(false);
+                  setPosterCollectionTarget("banner");
+                  setPosterCollectionError("");
+                  setPosterCollectionLoading(true);
+                  setPosterCollectionOpen(true);
+                }} disabled={Boolean(uploading) || Boolean(deleting) || busy}>
                   <span className="ps-community-avatar-choice-art"><Trash2 size={25}/></span>
-                  <span className="ps-community-avatar-choice-copy"><strong>Quitar cartel</strong><small>Eliminar la imagen actual</small></span>
+                  <span className="ps-community-avatar-choice-copy"><strong>Quitar cartel</strong><small>Abre la colección para confirmar o cancelar</small></span>
                 </button>
               )}
               <button type="button" className="is-collection-choice" onClick={() => { setBannerPickerOpen(false); setPosterCollectionTarget("banner"); setPosterCollectionError(""); setPosterCollectionLoading(true); setPosterCollectionOpen(true); }} disabled={Boolean(uploading)}>
@@ -2454,7 +2513,11 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       ), document.body)}
       {posterCollectionOpen && createPortal((
         <div className="ps-community-avatar-picker-overlay ps-community-poster-collection-overlay" onPointerDown={(event) => {
-          if (event.target === event.currentTarget) { setPosterCollectionOpen(false); setPosterCollectionTarget(null); }
+          if (event.target === event.currentTarget) {
+            if (bannerDeleteStatus === "idle") setBannerDeleteCountdown(null);
+            setPosterCollectionOpen(false);
+            setPosterCollectionTarget(null);
+          }
         }}>
           <section className="ps-community-avatar-picker-modal ps-community-poster-collection-modal" role="dialog" aria-modal="true" aria-labelledby="ps-community-poster-collection-title">
             <header className="ps-community-poster-collection-header">
@@ -2470,7 +2533,11 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                     <Plus size={16}/>{posterUploadOpen ? "Cerrar carga" : "Subir cartel"}
                   </button>
                 )}
-                <button type="button" onClick={() => { setPosterCollectionOpen(false); setPosterCollectionTarget(null); }} aria-label="Cerrar colección"><X size={20}/></button>
+                <button type="button" onClick={() => {
+                  if (bannerDeleteStatus === "idle") setBannerDeleteCountdown(null);
+                  setPosterCollectionOpen(false);
+                  setPosterCollectionTarget(null);
+                }} aria-label="Cerrar colección"><X size={20}/></button>
               </div>
             </header>
             <div className="ps-community-poster-search">
@@ -2571,17 +2638,56 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
             <footer>
               <button
                 type="button"
-                className="ps-community-poster-clear-banner"
-                onClick={() => requestRemoveAsset("banner")}
-                disabled={!profile.isOwnProfile || !profile.bannerUrl || Boolean(uploading) || Boolean(deleting) || busy || Boolean(applyingPosterId) || posterCollectionBusy}
+                className={"ps-community-poster-clear-banner" + (bannerDeleteCountdown !== null ? " is-counting" : "") + (bannerDeleteStatus === "deleting" ? " is-deleting" : "") + (bannerDeleteStatus === "deleted" ? " is-deleted" : "")}
+                onClick={toggleBannerDeleteCountdown}
+                disabled={
+                  !profile.isOwnProfile
+                  || (!profile.bannerUrl && bannerDeleteStatus !== "deleted")
+                  || Boolean(uploading)
+                  || Boolean(deleting)
+                  || busy
+                  || Boolean(applyingPosterId)
+                  || posterCollectionBusy
+                  || bannerDeleteStatus === "deleting"
+                  || bannerDeleteStatus === "deleted"
+                }
+                aria-live="polite"
+                aria-label={
+                  bannerDeleteCountdown !== null
+                    ? "Cancelar eliminación del cartel, quedan " + bannerDeleteCountdown + " segundos"
+                    : bannerDeleteStatus === "deleted" ? "Cartel eliminado" : "Borrar cartel del perfil"
+                }
               >
-                {deleting === "banner" ? <LoaderCircle size={14} className="animate-spin"/> : <Trash2 size={14}/>}
-                Borrar
+                {bannerDeleteStatus === "deleting" ? (
+                  <LoaderCircle size={14} className="animate-spin"/>
+                ) : bannerDeleteStatus === "deleted" ? (
+                  <span className="ps-community-poster-delete-icon is-success"><Check size={13}/></span>
+                ) : bannerDeleteCountdown !== null ? (
+                  <span className="ps-community-poster-delete-icon is-undo"><Undo2 size={13}/></span>
+                ) : (
+                  <Trash2 size={14}/>
+                )}
+                <span>
+                  {bannerDeleteStatus === "deleting"
+                    ? "Eliminando…"
+                    : bannerDeleteStatus === "deleted"
+                      ? "Cartel eliminado"
+                      : bannerDeleteCountdown !== null
+                        ? "Cancelar eliminación"
+                        : "Borrar"}
+                </span>
+                {bannerDeleteCountdown !== null && (
+                  <span className="ps-community-poster-delete-count">{bannerDeleteCountdown}</span>
+                )}
               </button>
               <button
                 type="button"
                 className="ps-community-poster-back"
-                onClick={() => { setPosterCollectionOpen(false); setPosterCollectionTarget(null); }}
+                onClick={() => {
+                  if (bannerDeleteStatus === "idle") setBannerDeleteCountdown(null);
+                  setPosterCollectionOpen(false);
+                  setPosterCollectionTarget(null);
+                }}
               >
                 Volver
               </button>

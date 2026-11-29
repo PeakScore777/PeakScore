@@ -87,13 +87,14 @@ testCase("nameplate catalog deletion accepts generated and safe legacy IDs", () 
   assert.match(nameplateRoute, /\.eq\("category", "nameplate"\)/);
   assert.match(nameplateRoute, /Solo el administrador puede retirar placas/);
   assert.match(nameplateRoute, /from\("user_profile_cosmetic_equipment"\)[\s\S]*?delete\(\)[\s\S]*?eq\("cosmetic_id", id\)/);
-  assert.match(nameplateRoute, /\.rpc\("admin_remove_community_nameplate"/);
+  assert.match(nameplateRoute, /\.rpc\("admin_remove_community_nameplate", \{ p_cosmetic_id: id, p_actor_user_id: user\.id \}\)/);
   assert.match(nameplateDeleteMigration, /security definer[\s\S]*?set search_path = ''/);
   assert.match(nameplateDeleteMigration, /coalesce\(v_role, ''\) <> 'admin'/);
   assert.match(nameplateDeleteMigration, /delete from public\.user_profile_cosmetic_equipment/);
   assert.match(nameplateDeleteMigration, /delete from public\.user_profile_cosmetics/);
   assert.match(nameplateDeleteMigration, /set is_active = false/);
-  assert.match(nameplateDeleteMigration, /grant execute on function public\.admin_remove_community_nameplate\(text\)\s+to authenticated/);
+  assert.match(nameplateDeleteMigration, /auth\.jwt\(\) ->> 'role'[\s\S]*?<> 'service_role'/);
+  assert.match(nameplateDeleteMigration, /grant execute on function public\.admin_remove_community_nameplate\(text, uuid\)\s+to service_role/);
 });
 
 testCase("profile mutation endpoint rejects cross-origin writes and calls only bounded RPCs", () => {

@@ -173,7 +173,6 @@ export default function CommunityNameplateCatalog({ displayName, accountName, on
         previewUrl: plate.previewPath ?? plate.assetPath, metadata: plate.metadata ?? {},
       } : null);
       await refresh();
-      setNotice("Placa aplicada al perfil.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo equipar la placa.");
     } finally { setApplyingId(null); setBusy(false); }

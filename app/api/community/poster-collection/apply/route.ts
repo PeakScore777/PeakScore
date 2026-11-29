@@ -113,7 +113,7 @@ export async function POST(request: Request) {
     bannerType: "video",
     contentType: poster.content_type,
     title: poster.title,
-    persisted: updated.banner_path === profilePath && updated.banner_poster_id === poster.id,
+    persisted: updated.banner_path === poster.file_path && updated.banner_poster_id === poster.id,
     alreadyApplied: false,
     posterId: poster.id,
   }, { headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });

@@ -9,7 +9,7 @@ import {
   Megaphone, Trophy, BookOpen, GraduationCap, Radio, MessageCircle,
   MoreHorizontal, Layers3, SmilePlus, Reply, FileImage, Pencil, Check, AtSign, Copy,
   Palette, Headphones, Mic, Settings2, ChevronDown, Settings, Plus, FolderPlus, Trash2, Star,
-  Bold, Italic, Strikethrough, Code, Link2, List, ListOrdered, Quote, ImagePlus, Eye, Heart, Share2,
+  Bold, Italic, Strikethrough, Code, Link2, List, ListOrdered, Quote, ImagePlus, Eye, Heart, Share2, LayoutGrid,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 import communityTheme from "./peakscore-community-theme.module.css";
@@ -340,17 +340,17 @@ function renderMessageBody(body: string, viewerId: string | null, mentionNames: 
 }
 
 
-function renderMemeFormattedBody(body: string): ReactNode {
+function renderMemeFormattedBody(body: string, viewerId: string | null, mentionNames: Record<string, string>): ReactNode {
   const tokenPattern = /(\*\*[^*]+\*\*|~~[^~]+~~|\*[^*]+\*|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^)\s]+\))/g;
   const renderInline = (line: string, lineIndex: number) => line.split(tokenPattern).filter(Boolean).map((part, partIndex) => {
     const key = "meme-" + lineIndex + "-" + partIndex;
-    if (part.startsWith("**") && part.endsWith("**")) return <strong key={key}>{part.slice(2, -2)}</strong>;
-    if (part.startsWith("~~") && part.endsWith("~~")) return <s key={key}>{part.slice(2, -2)}</s>;
-    if (part.startsWith("*") && part.endsWith("*")) return <em key={key}>{part.slice(1, -1)}</em>;
+    if (part.startsWith("**") && part.endsWith("**")) return <strong key={key}>{renderMessageBody(part.slice(2, -2), viewerId, mentionNames)}</strong>;
+    if (part.startsWith("~~") && part.endsWith("~~")) return <s key={key}>{renderMessageBody(part.slice(2, -2), viewerId, mentionNames)}</s>;
+    if (part.startsWith("*") && part.endsWith("*")) return <em key={key}>{renderMessageBody(part.slice(1, -1), viewerId, mentionNames)}</em>;
     if (part.startsWith("`") && part.endsWith("`")) return <code key={key}>{part.slice(1, -1)}</code>;
     const link = /^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/.exec(part);
     if (link) return <a key={key} href={link[2]} target="_blank" rel="noopener noreferrer">{link[1]}</a>;
-    return part;
+    return renderMessageBody(part, viewerId, mentionNames);
   });
   const renderTextBlock = (value: string, blockIndex: number) => value.split(/\r?\n/).map((line, index) => {
     const key = "meme-line-" + blockIndex + "-" + index;
@@ -513,6 +513,7 @@ export default function CommunityPage() {
   const [memeComposerOpen, setMemeComposerOpen] = useState(false);
   const [memePreviewOpen, setMemePreviewOpen] = useState(false);
   const [memeSort, setMemeSort] = useState<"recent" | "top">("recent");
+  const [memeLayout, setMemeLayout] = useState<"list" | "grid">("list");
   const [memeOpenComments, setMemeOpenComments] = useState<string | null>(null);
   const [memeTitle, setMemeTitle] = useState("");
   const [memeDraft, setMemeDraft] = useState("");
@@ -1480,7 +1481,7 @@ export default function CommunityPage() {
       mentionProfilesResult,
     ] = await Promise.all([
       supabase.from("community_member_profiles")
-        .select("user_id,display_name,avatar_path,status_text,card_color,theme_color_secondary,display_name_style,display_name_effect,display_name_animation,display_name_fuzzy_settings,display_name_color,display_name_gradient_start,display_name_gradient_end,display_name_prism_colors")
+        .select("user_id,display_name,account_name,member_number,avatar_path,status_text,card_color,theme_color_secondary,display_name_style,display_name_effect,display_name_animation,display_name_fuzzy_settings,display_name_color,display_name_gradient_start,display_name_gradient_end,display_name_prism_colors")
         .in("user_id", authorIds),
       supabase.from("community_public_role_badges")
         .select("user_id,role_key,label,badge_color,position,mentionable,hoist")
@@ -1555,7 +1556,8 @@ export default function CommunityPage() {
     setMentionDisplayNames(canonicalMentionNames);
 
     const authorRows = (authors ?? []) as Array<{
-      user_id: string; display_name: string; avatar_path: string | null; status_text: string | null;
+      user_id: string; display_name: string; account_name?: string | null; member_number?: number | null;
+      avatar_path: string | null; status_text: string | null;
       card_color?: string | null; theme_color_secondary?: string | null;
       display_name_style?: CommunityDisplayNameStyle | null; display_name_effect?: CommunityDisplayNameEffect | null;
       display_name_animation?: CommunityDisplayNameAnimation | null; display_name_fuzzy_settings?: FuzzyTextSettings | null;
@@ -1565,6 +1567,8 @@ export default function CommunityPage() {
       authorRows.map((author) => [author.user_id, {
         id: author.user_id,
         full_name: author.display_name,
+        account_name: author.account_name ?? null,
+        member_number: author.member_number ?? null,
         avatar_url: author.avatar_path
           ? supabase.storage.from("community-profile-avatars").getPublicUrl(author.avatar_path).data.publicUrl
           : null,
@@ -1899,6 +1903,7 @@ export default function CommunityPage() {
       const selected = list.find((item) => item.slug === requested)
         ?? list.find((item) => item.slug === "general") ?? list[0];
       if (selected) {
+        shouldStickToBottomRef.current = selected.slug !== "memes";
         markChannelRead(selected.id, user.id, resolvedSpace.id);
         activeChannelIdRef.current = selected.id;
         setActiveChannelId(selected.id);
@@ -2029,9 +2034,9 @@ export default function CommunityPage() {
 
   useEffect(() => {
     const element = feedScrollRef.current;
-    if (!element || !shouldStickToBottomRef.current) return;
+    if (!element || activeChannel?.slug === "memes" || !shouldStickToBottomRef.current) return;
     element.scrollTo({ top: element.scrollHeight, behavior: "auto" });
-  }, [messages]);
+  }, [messages, activeChannel?.slug]);
 
   async function selectChannel(channel: Channel) {
     shouldStickToBottomRef.current = channel.slug !== "memes";
@@ -2945,7 +2950,7 @@ export default function CommunityPage() {
                         {memePreviewOpen ? (
                           <div className="community-meme-live-preview">
                             {memeTitle.trim() && <h3>{memeTitle}</h3>}
-                            {memeDraft.trim() ? renderMemeFormattedBody(memeDraft) : <p className="is-empty">La vista previa aparecerá aquí.</p>}
+                            {memeDraft.trim() ? renderMemeFormattedBody(memeDraft, userId, mentionDisplayNames) : <p className="is-empty">La vista previa aparecerá aquí.</p>}
                             {memeFile && <small><ImagePlus size={14}/> {memeFile.name}</small>}
                           </div>
                         ) : (
@@ -2997,11 +3002,17 @@ export default function CommunityPage() {
                         <Plus size={18}/>
                       </button>
                       <div className="community-meme-feed-toolbar">
-                        <div role="group" aria-label="Ordenar publicaciones">
+                        <div className="community-meme-sort-controls" role="group" aria-label="Ordenar publicaciones">
                           <button type="button" className={memeSort === "recent" ? "is-active" : ""} onClick={() => setMemeSort("recent")}>Más recientes</button>
                           <button type="button" className={memeSort === "top" ? "is-active" : ""} onClick={() => setMemeSort("top")}>Mejores publicaciones</button>
                         </div>
-                        <span>{memePosts.length} {memePosts.length === 1 ? "publicación" : "publicaciones"}</span>
+                        <div className="community-meme-feed-toolbar-end">
+                          <span>{memePosts.length} {memePosts.length === 1 ? "publicación" : "publicaciones"}</span>
+                          <div className="community-meme-layout-controls" role="group" aria-label="Diseño de publicaciones">
+                            <button type="button" className={memeLayout === "grid" ? "is-active" : ""} aria-label="Vista en cuadrícula" aria-pressed={memeLayout === "grid"} onClick={() => setMemeLayout("grid")}><LayoutGrid size={16}/></button>
+                            <button type="button" className={memeLayout === "list" ? "is-active" : ""} aria-label="Vista en lista" aria-pressed={memeLayout === "list"} onClick={() => setMemeLayout("list")}><List size={16}/></button>
+                          </div>
+                        </div>
                       </div>
 
                       {memePosts.length === 0 ? (
@@ -3011,7 +3022,7 @@ export default function CommunityPage() {
                           <p>{search ? "Prueba con otra búsqueda." : "Sé el primero en compartir un meme en este canal."}</p>
                         </div>
                       ) : (
-                        <div className="community-meme-post-list">
+                        <div className={"community-meme-post-list" + (memeLayout === "grid" ? " is-grid" : "")}>
                           {memePosts.map((post) => {
                             const comments = memeCommentsByPost.get(post.id) ?? [];
                             const heartCount = post.reaction_counts["❤️"] ?? 0;
@@ -3032,13 +3043,15 @@ export default function CommunityPage() {
                                         onClick={() => post.author && void openCommunityProfile(post.author.id)}>
                                         {post.author?.full_name ?? "Estudiante"}
                                       </button>
+                                      {post.author?.account_name?.trim() && (
+                                        <span className="community-meme-author-handle">@{post.author.account_name.replace(/^@+/, "")}</span>
+                                      )}
                                       {post.author?.roles?.filter((role) => role.role_key !== "miembro").map((role) => (
                                         <span key={role.role_key} className="community-meme-role-tag">{role.label}</span>
                                       ))}
                                     </div>
-                                    <small>{post.author?.account_name ? "@" + post.author.account_name.replace(/^@+/, "") + " · " : ""}{new Intl.DateTimeFormat("es-CO", { day: "numeric", month: "short" }).format(new Date(post.created_at))}</small>
+                                    <small>{new Intl.DateTimeFormat("es-CO", { day: "numeric", month: "short" }).format(new Date(post.created_at)).replace(/\s+de\s+/i, " ").replace(/\./g, "")}</small>
                                   </div>
-                                  <span className="community-meme-channel-tag">MEMES</span>
                                   {post.author_id === userId && (
                                     <button type="button" className="community-meme-delete"
                                       title="Eliminar publicación" aria-label="Eliminar publicación"
@@ -3048,7 +3061,7 @@ export default function CommunityPage() {
                                   )}
                                 </header>
                                 {post.title?.trim() && <h3 className="community-meme-post-title">{post.title}</h3>}
-                                {post.body && renderMemeFormattedBody(post.body)}
+                                {post.body && renderMemeFormattedBody(post.body, userId, mentionDisplayNames)}
                                 {post.attachment_url && (
                                   <a href={post.attachment_url} target="_blank" rel="noopener noreferrer" className="community-meme-post-media">
                                     <Image src={post.attachment_url} alt={post.attachment_alt ?? "Imagen de la publicación"}

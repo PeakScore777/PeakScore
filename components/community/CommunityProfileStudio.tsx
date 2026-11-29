@@ -429,8 +429,67 @@ function DisplayNameMotionPreview({ value, animation, className = "", style, tag
   return <Tag className={className} style={style}>{value}</Tag>;
 }
 
+type PosterPreviewQueueEntry = {
+  start: (finish: () => void) => void;
+  cancelled: boolean;
+  finish?: () => void;
+};
+
 let posterCollectionPreviewObserver: IntersectionObserver | null = null;
 const posterCollectionPreviewCallbacks = new WeakMap<Element, () => void>();
+const posterPreviewQueue: PosterPreviewQueueEntry[] = [];
+let activePosterPreviewTask: PosterPreviewQueueEntry | null = null;
+
+function pumpPosterPreviewQueue() {
+  if (activePosterPreviewTask || posterPreviewQueue.length === 0) return;
+  const next = posterPreviewQueue.shift();
+  if (!next) return;
+  if (next.cancelled) {
+    pumpPosterPreviewQueue();
+    return;
+  }
+  activePosterPreviewTask = next;
+
+  const begin = () => {
+    if (next.cancelled) {
+      if (activePosterPreviewTask === next) activePosterPreviewTask = null;
+      pumpPosterPreviewQueue();
+      return;
+    }
+
+    let settled = false;
+    const timeout = window.setTimeout(() => finish(), 8000);
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeout);
+      next.finish = undefined;
+      if (activePosterPreviewTask === next) activePosterPreviewTask = null;
+      window.setTimeout(pumpPosterPreviewQueue, 120);
+    };
+    next.finish = finish;
+    next.start(finish);
+  };
+
+  const idleWindow = window as Window & {
+    requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
+  };
+  if (typeof idleWindow.requestIdleCallback === "function") {
+    idleWindow.requestIdleCallback(begin, { timeout: 900 });
+  } else {
+    window.setTimeout(begin, 180);
+  }
+}
+
+function enqueuePosterPreview(start: (finish: () => void) => void) {
+  const entry: PosterPreviewQueueEntry = { start, cancelled: false };
+  posterPreviewQueue.push(entry);
+  pumpPosterPreviewQueue();
+  return () => {
+    entry.cancelled = true;
+    entry.finish?.();
+  };
+}
 
 function observePosterPreviewOnce(element: Element, onVisible: () => void) {
   if (typeof IntersectionObserver === "undefined") {
@@ -447,7 +506,7 @@ function observePosterPreviewOnce(element: Element, onVisible: () => void) {
         posterCollectionPreviewObserver?.unobserve(entry.target);
         revealPreview?.();
       }
-    }, { rootMargin: "100px 0px", threshold: 0.01 });
+    }, { rootMargin: "80px 0px", threshold: 0.01 });
   }
 
   posterCollectionPreviewCallbacks.set(element, onVisible);
@@ -460,16 +519,35 @@ function observePosterPreviewOnce(element: Element, onVisible: () => void) {
 
 function PosterCollectionVideoPreview({ src, poster }: { src: string; poster?: string }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const previewFinishRef = useRef<(() => void) | null>(null);
   const [isNearViewport, setIsNearViewport] = useState(false);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
-    // Reveal once. Keep the paused frame attached so scrolling back never
-    // unloads and downloads/decodes the same MP4 again.
-    return observePosterPreviewOnce(video, () => setIsNearViewport(true));
+    const stopObserving = observePosterPreviewOnce(video, () => {
+      const cancelQueuedLoad = enqueuePosterPreview((finish) => {
+        previewFinishRef.current = finish;
+        setIsNearViewport(true);
+      });
+      previewCancelRef.current = cancelQueuedLoad;
+    });
+    return () => {
+      stopObserving();
+      previewCancelRef.current?.();
+      previewCancelRef.current = null;
+      previewFinishRef.current?.();
+      previewFinishRef.current = null;
+    };
   }, []);
+
+  const previewCancelRef = useRef<(() => void) | null>(null);
+
+  const finishPreviewLoad = () => {
+    previewFinishRef.current?.();
+    previewFinishRef.current = null;
+  };
 
   return (
     <>
@@ -486,13 +564,19 @@ function PosterCollectionVideoPreview({ src, poster }: { src: string; poster?: s
           video.pause();
           if (Number.isFinite(video.duration) && video.duration > 0.08) {
             try { video.currentTime = 0.08; } catch { /* Wait for the browser to expose a seekable frame. */ }
+          } else {
+            finishPreviewLoad();
           }
         }}
         onLoadedData={(event) => {
           event.currentTarget.pause();
           setFailed(false);
+          finishPreviewLoad();
         }}
-        onError={() => setFailed(true)}
+        onError={() => {
+          setFailed(true);
+          finishPreviewLoad();
+        }}
         aria-label="Miniatura estática del cartel"
       />
       {failed && <span className="ps-community-poster-video-error" role="status">No se pudo cargar la miniatura</span>}
@@ -6039,8 +6123,9 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 .ps-community-poster-collection-overlay{
   z-index:10120!important;
   background:rgb(4 6 9 / 52%)!important;
-  backdrop-filter:blur(9px)!important;
-  -webkit-backdrop-filter:blur(9px)!important;
+  /* Avoid repainting a full-screen backdrop blur while the inner grid scrolls. */
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
 }
 /* Poster collection: compact GIF-picker layout inspired by the supplied reference. */
 .ps-community-avatar-picker-modal.ps-community-poster-collection-modal{
@@ -6813,6 +6898,9 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
 .ps-community-poster-grid{
   overscroll-behavior:contain!important;
   scrollbar-gutter:stable!important;
+  scroll-behavior:auto!important;
+  overflow-anchor:none!important;
+  contain:layout paint!important;
 }
 .ps-community-poster-card{
   content-visibility:auto!important;

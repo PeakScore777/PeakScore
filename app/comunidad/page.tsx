@@ -3200,23 +3200,13 @@ export default function CommunityPage() {
                                   : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" width={30} height={30} unoptimized className="h-full w-full object-cover"/>}
                                 <i className={isOnline ? "is-online" : "is-offline"}/>
                               </span>
+                              {member.nameplate?.assetUrl && /\.(mp4|webm)(?:[?#].*)?$/i.test(member.nameplate.assetUrl) && (
+                                <span className="community-member-nameplate-background" aria-hidden="true">
+                                  <CommunityNameplateMedia src={member.nameplate.assetUrl} title={member.nameplate.name} compact metadata={member.nameplate.metadata}/>
+                                </span>
+                              )}
                               <span className="community-member-copy">
-                                <span
-                                  className="ps-community-member-nameplate-stage"
-                                  style={{
-                                    position: "relative",
-                                    display: "inline-flex",
-                                    alignItems: "center",
-                                    width: "fit-content",
-                                    maxWidth: "100%",
-                                    minHeight: member.nameplate?.assetUrl ? "27px" : "auto",
-                                    isolation: "isolate",
-                                    overflow: "visible",
-                                  }}
-                                >
-                                  {member.nameplate?.assetUrl && /\.(mp4|webm)(?:[?#].*)?$/i.test(member.nameplate.assetUrl) && (
-                                    <CommunityNameplateMedia src={member.nameplate.assetUrl} title={member.nameplate.name} compact metadata={member.nameplate.metadata}/>
-                                  )}
+                                <span className="ps-community-member-nameplate-stage">
                                 <CommunityStaticName
                                   tag="span"
                                   value={member.full_name}

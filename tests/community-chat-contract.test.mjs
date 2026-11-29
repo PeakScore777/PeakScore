@@ -144,7 +144,7 @@ testCase("mention autocomplete and persisted mention labels use independent soci
   assert.match(page, /COMMUNITY_ROLE_ICON_PATHS\[role\.role_key\] \?\? COMMUNITY_ROLE_ICON_PATHS\.miembro/);
   assert.match(page, /className="community-chat-role-icon"/);
   assert.match(page, /className="community-chat-role-icon"[\s\S]*?community-chat-role-icon-image[\s\S]*?<time dateTime=\{message\.created_at\}/);
-  assert.match(page, /aria-label=\{role\.label\}/);
+  assert.match(page, /aria-label=\{role\.label \+ "\. Ver información del rol"\}/);
   assert.doesNotMatch(page, /className="community-role-badge"[\s\S]{0,160}\{role\.label\}/);
   assert.match(communityThemeCss, /\.root :global\(\.community-chat-role-icon\)/);
   assert.match(communityThemeCss, /\.root :global\(\.community-chat-role-icon-image\)/);

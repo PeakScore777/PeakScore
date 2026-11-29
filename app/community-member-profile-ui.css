@@ -2728,8 +2728,8 @@
   transform: translateY(-1px);
 }
 .ps-community-poster-remove.is-counting {
-  width: 164px;
-  min-width: 164px;
+  width: 180px;
+  min-width: 180px;
   height: 34px;
   padding: 0 9px;
   border-color: #f2c9c8;

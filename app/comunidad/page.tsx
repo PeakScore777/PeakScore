@@ -341,27 +341,34 @@ function renderMessageBody(body: string, viewerId: string | null, mentionNames: 
 
 
 function renderMemeFormattedBody(body: string): ReactNode {
-  const tokenPattern = /(\*\*[^*]+\*\*|~~[^~]+~~|\*[^*]+\*|\`[^\`]+\`|\[[^\]]+\]\(https?:\/\/[^)\s]+\))/g;
+  const tokenPattern = /(\*\*[^*]+\*\*|~~[^~]+~~|\*[^*]+\*|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^)\s]+\))/g;
   const renderInline = (line: string, lineIndex: number) => line.split(tokenPattern).filter(Boolean).map((part, partIndex) => {
     const key = "meme-" + lineIndex + "-" + partIndex;
     if (part.startsWith("**") && part.endsWith("**")) return <strong key={key}>{part.slice(2, -2)}</strong>;
     if (part.startsWith("~~") && part.endsWith("~~")) return <s key={key}>{part.slice(2, -2)}</s>;
     if (part.startsWith("*") && part.endsWith("*")) return <em key={key}>{part.slice(1, -1)}</em>;
-    if (part.startsWith("\`") && part.endsWith("\`")) return <code key={key}>{part.slice(1, -1)}</code>;
+    if (part.startsWith("`") && part.endsWith("`")) return <code key={key}>{part.slice(1, -1)}</code>;
     const link = /^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/.exec(part);
     if (link) return <a key={key} href={link[2]} target="_blank" rel="noopener noreferrer">{link[1]}</a>;
     return part;
   });
+  const renderTextBlock = (value: string, blockIndex: number) => value.split(/\r?\n/).map((line, index) => {
+    const key = "meme-line-" + blockIndex + "-" + index;
+    if (!line.trim()) return <div key={"blank-" + key} className="community-meme-copy-spacer" aria-hidden="true"/>;
+    if (/^>\s?/.test(line)) return <blockquote key={key}>{renderInline(line.replace(/^>\s?/, ""), index)}</blockquote>;
+    const bullet = /^[-*]\s+/.exec(line);
+    if (bullet) return <p key={key} className="community-meme-list-line"><span aria-hidden="true">•</span>{renderInline(line.slice(bullet[0].length), index)}</p>;
+    const numbered = /^(\d+)\.\s+/.exec(line);
+    if (numbered) return <p key={key} className="community-meme-list-line"><span aria-hidden="true">{numbered[1]}.</span>{renderInline(line.slice(numbered[0].length), index)}</p>;
+    return <p key={key}>{renderInline(line, index)}</p>;
+  });
+  const segments = body.split(/(```[^\n]*\r?\n[\s\S]*?\r?\n```)/g);
   return (
     <div className="community-meme-post-copy">
-      {body.split(/\r?\n/).map((line, index) => {
-        if (!line.trim()) return <div key={"blank-" + index} className="community-meme-copy-spacer" aria-hidden="true"/>;
-        if (/^>\s?/.test(line)) return <blockquote key={index}>{renderInline(line.replace(/^>\s?/, ""), index)}</blockquote>;
-        const bullet = /^[-*]\s+/.exec(line);
-        if (bullet) return <p key={index} className="community-meme-list-line"><span aria-hidden="true">•</span>{renderInline(line.slice(bullet[0].length), index)}</p>;
-        const numbered = /^(\d+)\.\s+/.exec(line);
-        if (numbered) return <p key={index} className="community-meme-list-line"><span aria-hidden="true">{numbered[1]}.</span>{renderInline(line.slice(numbered[0].length), index)}</p>;
-        return <p key={index}>{renderInline(line, index)}</p>;
+      {segments.map((segment, index) => {
+        const codeBlock = /^```[^\n]*\r?\n([\s\S]*?)\r?\n```$/.exec(segment);
+        if (codeBlock) return <pre key={"meme-code-" + index}><code>{codeBlock[1]}</code></pre>;
+        return <React.Fragment key={"meme-text-" + index}>{renderTextBlock(segment, index)}</React.Fragment>;
       })}
     </div>
   );
@@ -2940,6 +2947,10 @@ export default function CommunityPage() {
                             placeholder="Cuenta qué esperabas que pasara y qué pasó en cambio."/>
                         )}
                       </div>
+                      <button type="button" className="community-meme-add-code"
+                        onClick={() => insertMemeFormatting("```\n", "\n```")}>
+                        <Code size={15}/> Agregar código
+                      </button>
 
                       <input ref={memeFileInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only"
                         aria-label="Seleccionar imagen para la publicación"

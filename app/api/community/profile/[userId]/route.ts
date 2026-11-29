@@ -164,17 +164,44 @@ export async function GET(_request: Request, context: { params: Promise<{ userId
 
   const appearance = appearanceResult.data;
   const bannerPath = appearanceReady ? appearance?.banner_path ?? null : null;
-  const bannerUsesCatalogueAsset = Boolean(
-    appearanceReady
-    && appearance?.banner_poster_id
-    && typeof bannerPath === "string"
-    && /^[0-9a-f-]{36}\.(mp4|webm)$/i.test(bannerPath),
+  const bannerPosterId = appearanceReady ? appearance?.banner_poster_id ?? null : null;
+  const bannerIsLegacyOwnedCopy = Boolean(
+    bannerPosterId
+    && bannerPath
+    && OWNED_OBJECT_PATH.test(bannerPath)
+    && bannerPath.startsWith(userId + "/"),
   );
-  const bannerUrl = publicAssetUrl(
-    bannerUsesCatalogueAsset ? "community-poster-collection" : "community-profile-banners",
-    bannerPath,
+  let bannerUrl = publicAssetUrl(
+    "community-profile-banners",
+    bannerIsLegacyOwnedCopy ? bannerPath : bannerPosterId ? null : bannerPath,
   ) ?? "/images/profile/default-new-member-banner.png";
-  const bannerType = /\.(mp4|webm)$/i.test(bannerPath ?? "") ? "video" : "image";
+  let bannerType: "image" | "video" = /\.(mp4|webm)$/i.test(bannerPath ?? "") ? "video" : "image";
+
+  // New catalogue banners store only their source ID; legacy rows may still
+  // point at a per-user copy or at the older direct catalogue path.
+  if (bannerPosterId && !bannerIsLegacyOwnedCopy) {
+    const isLegacyDirectCataloguePath = Boolean(
+      bannerPath && /^[0-9a-f-]{36}\.(mp4|webm)$/i.test(bannerPath),
+    );
+    if (isLegacyDirectCataloguePath && bannerPath) {
+      bannerUrl = publicAssetUrl("community-poster-collection", bannerPath)
+        ?? "/images/profile/default-new-member-banner.png";
+      bannerType = "video";
+    } else {
+      const { data: poster, error: posterError } = await supabaseAdmin
+        .from("community_poster_collection")
+        .select("file_path,content_type")
+        .eq("id", bannerPosterId)
+        .maybeSingle();
+      if (posterError) {
+        console.warn("[Community] Equipped catalogue banner unavailable.", { code: posterError.code });
+      } else if (poster && /^[0-9a-f-]{36}\.(mp4|webm)$/i.test(poster.file_path)) {
+        bannerUrl = publicAssetUrl("community-poster-collection", poster.file_path)
+          ?? "/images/profile/default-new-member-banner.png";
+        bannerType = poster.content_type === "video/mp4" || poster.content_type === "video/webm" ? "video" : "image";
+      }
+    }
+  }
   const statusExpiresAt = appearanceReady ? appearance?.status_expires_at ?? null : null;
   const statusExpired = Boolean(statusExpiresAt && Date.parse(statusExpiresAt) <= Date.now());
   const safeAvatarDecoration = appearanceReady && AVATAR_DECORATIONS.has(appearance?.avatar_decoration_id ?? "")
@@ -530,7 +557,7 @@ export async function DELETE(request: Request, context: { params: Promise<{ user
   const previousPath = currentRecord?.[pathColumn] ?? null;
   const isCatalogueBanner = kind === "banner"
     && Boolean(currentRecord?.banner_poster_id)
-    && Boolean(previousPath && /^[0-9a-f-]{36}\.(mp4|webm)$/i.test(previousPath));
+    && (!previousPath || /^[0-9a-f-]{36}\.(mp4|webm)$/i.test(previousPath));
   if (!previousPath && !isCatalogueBanner) return NextResponse.json({ success: true, removed: false }, { headers: { "Cache-Control": "no-store" } });
   if (!isCatalogueBanner && previousPath && (!OWNED_OBJECT_PATH.test(previousPath) || !previousPath.startsWith(user.id + "/"))) {
     console.error("[Community] Refusing to remove an image with an unexpected storage path.");
@@ -547,7 +574,10 @@ export async function DELETE(request: Request, context: { params: Promise<{ user
     return fail("No se pudo retirar la imagen del perfil.", 503);
   }
 
-  if (!isCatalogueBanner && previousPath) {
+  const isLegacyOwnedPosterCopy = kind === "banner"
+    && Boolean(currentRecord?.banner_poster_id)
+    && Boolean(previousPath && OWNED_OBJECT_PATH.test(previousPath) && previousPath.startsWith(user.id + "/"));
+  if ((!isCatalogueBanner || isLegacyOwnedPosterCopy) && previousPath) {
     const { error: removeError } = await supabaseAdmin.storage.from(bucket).remove([previousPath]);
     if (removeError) {
       console.warn("[Community] Removed profile image reference but storage cleanup is pending.", { bucket, code: removeError.name });

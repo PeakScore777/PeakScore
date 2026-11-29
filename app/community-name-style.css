@@ -6084,8 +6084,15 @@ html:has(.ps-community-picker-overlay) * {
 
 /* The member list and chat render the selected typography/effect as a name,
    not as the profile's entrance-animation component. */
-.ps-community-name-static {
+/* Keep a static inline display only for genuinely static names. The animation
+   renderers own their display mode (Mistfall uses inline-flex, Decrypt/Shuffle
+   use their own measured inline layout), so don't let this utility flatten them. */
+.ps-community-name-static:not(.ps-decrypted-name):not(.ps-name-shuffle):not(.ps-inkline-name):not(.ps-halo-signal):not(.ps-domino-flow):not(.ps-mistfall-name):not(.ps-depth-lift) {
   display:inline-block !important;
+  max-width:100% !important;
+  vertical-align:baseline !important;
+}
+.ps-community-name-static:is(.ps-decrypted-name,.ps-name-shuffle,.ps-inkline-name,.ps-halo-signal,.ps-domino-flow,.ps-mistfall-name,.ps-depth-lift) {
   max-width:100% !important;
   vertical-align:baseline !important;
 }

@@ -62,16 +62,11 @@ export async function POST(request: Request) {
     return fail("No se encontró tu perfil comunitario para guardar el banner.", 404);
   }
 
-  // Keep previously-applied copies working for existing profiles while new
-  // applications point directly at the catalogue object.
-  if (previous.banner_poster_id === poster.id
-      && typeof previous.banner_path === "string"
-      && (previous.banner_path === poster.file_path
-        || (SAFE_PROFILE_PATH.test(previous.banner_path) && previous.banner_path.startsWith(user.id + "/")))) {
-    const legacyCopy = previous.banner_path !== poster.file_path;
-    const currentUrl = supabaseAdmin.storage
-      .from(legacyCopy ? "community-profile-banners" : CATALOGUE_BUCKET)
-      .getPublicUrl(previous.banner_path).data.publicUrl;
+  // A collection banner is represented by its catalogue ID. Keep banner_path
+  // reserved for files uploaded to the member's own profile bucket; this also
+  // preserves existing path constraints and avoids copying large MP4 files.
+  if (previous.banner_poster_id === poster.id && previous.banner_path === null) {
+    const currentUrl = supabaseAdmin.storage.from(CATALOGUE_BUCKET).getPublicUrl(poster.file_path).data.publicUrl;
     return NextResponse.json({
       success: true,
       bannerUrl: currentUrl,
@@ -81,27 +76,42 @@ export async function POST(request: Request) {
       persisted: true,
       alreadyApplied: true,
       posterId: poster.id,
-    }, { headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+    }, { headers: { "Cache-Control": "no-store" } });
   }
 
-  // Reuse the public catalogue asset instead of downloading and uploading a
-  // second copy (up to 20 MB) every time a member equips a banner.
-  const { data: updated, error: updateError } = await supabaseAdmin
+  const { error: updateError } = await supabaseAdmin
     .from("community_member_profiles")
-    .update({ banner_path: poster.file_path, banner_poster_id: poster.id })
-    .eq("user_id", user.id)
-    .select("user_id,banner_path,banner_poster_id")
-    .maybeSingle();
-  if (updateError || !updated || updated.banner_path !== poster.file_path || updated.banner_poster_id !== poster.id) {
+    .update({ banner_path: null, banner_poster_id: poster.id })
+    .eq("user_id", user.id);
+  if (updateError) {
     console.error("[Community posters] Profile reference update failed.", {
-      code: updateError?.code,
-      persisted: Boolean(updated && updated.banner_path === poster.file_path && updated.banner_poster_id === poster.id),
+      code: updateError.code,
+      message: updateError.message,
     });
-    return fail("Supabase no confirmó el cartel en tu perfil. No se aplicaron cambios.", 503);
+    return fail("No se pudo guardar el banner en tu perfil. Inténtalo de nuevo.", 503);
   }
 
+  // Verify the persisted row with an independent read rather than relying on
+  // PostgREST's UPDATE ... RETURNING response.
+  const { data: confirmed, error: confirmError } = await supabaseAdmin
+    .from("community_member_profiles")
+    .select("banner_path,banner_poster_id")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (confirmError || !confirmed || confirmed.banner_path !== null || confirmed.banner_poster_id !== poster.id) {
+    console.error("[Community posters] Profile reference verification failed.", {
+      code: confirmError?.code,
+      foundProfile: Boolean(confirmed),
+      bannerPathCleared: confirmed?.banner_path === null,
+      posterIdMatched: confirmed?.banner_poster_id === poster.id,
+    });
+    return fail("Supabase no confirmó el banner en tu perfil. No se aplicaron cambios.", 503);
+  }
+
+  // Clean up any previous member-owned copy after the catalogue reference is
+  // confirmed. Never remove a shared catalogue object from this code path.
   const previousPath = previous.banner_path as string | null;
-  if (previousPath && previousPath !== poster.file_path && SAFE_PROFILE_PATH.test(previousPath) && previousPath.startsWith(user.id + "/")) {
+  if (previousPath && SAFE_PROFILE_PATH.test(previousPath) && previousPath.startsWith(user.id + "/")) {
     const { error: cleanupError } = await supabaseAdmin.storage.from("community-profile-banners").remove([previousPath]);
     if (cleanupError) console.warn("[Community posters] Previous banner cleanup pending.", { code: cleanupError.name });
   }
@@ -113,7 +123,7 @@ export async function POST(request: Request) {
     bannerType: "video",
     contentType: poster.content_type,
     title: poster.title,
-    persisted: updated.banner_path === poster.file_path && updated.banner_poster_id === poster.id,
+    persisted: confirmed.banner_path === null && confirmed.banner_poster_id === poster.id,
     alreadyApplied: false,
     posterId: poster.id,
   }, { headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });

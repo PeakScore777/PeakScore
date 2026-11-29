@@ -543,6 +543,7 @@ export default function CommunityPage() {
   const [communityMembers, setCommunityMembers] = useState<CommunityMemberSummary[]>([]);
   const [memberListOpen, setMemberListOpen] = useState(true);
   const [collapsedMemberGroups, setCollapsedMemberGroups] = useState<Record<string, boolean>>({});
+  const memeTopResetChannelRef = useRef<string | null>(null);
   const openFounderStudio = useCallback((
     tab: "branding" | "channels",
     action: "create-channel" | "create-category" | null = null,
@@ -1461,6 +1462,15 @@ export default function CommunityPage() {
       setMessages([]);
       setMentionDisplayNames({});
       setError("");
+      if (channels.find((channel) => channel.id === channelId)?.slug === "memes"
+        && memeTopResetChannelRef.current !== channelId) {
+        memeTopResetChannelRef.current = channelId;
+        window.requestAnimationFrame(() => {
+          if (activeChannelIdRef.current === channelId && feedScrollRef.current) {
+            feedScrollRef.current.scrollTop = 0;
+          }
+        });
+      }
       return;
     }
 
@@ -1636,6 +1646,15 @@ export default function CommunityPage() {
       ...hydratedMessages,
       ...current.filter((item) => item.pending && item.channel_id === channelId),
     ]);
+    if (channels.find((channel) => channel.id === channelId)?.slug === "memes"
+      && memeTopResetChannelRef.current !== channelId) {
+      memeTopResetChannelRef.current = channelId;
+      window.requestAnimationFrame(() => {
+        if (activeChannelIdRef.current === channelId && feedScrollRef.current) {
+          feedScrollRef.current.scrollTop = 0;
+        }
+      });
+    }
     setError("");
   }, [channels, activeSpaceId, activeSpaceType]);
 
@@ -2050,6 +2069,7 @@ export default function CommunityPage() {
     setMemeComposerOpen(false);
     setMemePreviewOpen(false);
     setMemeOpenComments(null);
+    if (channel.slug === "memes") memeTopResetChannelRef.current = null;
     markChannelRead(channel.id, userId, activeSpaceId);
     activeChannelIdRef.current = channel.id;
     messageLoadRequestRef.current += 1;
@@ -3591,32 +3611,7 @@ export default function CommunityPage() {
           )}
         </section>
 
-        {isMemeChannel && memberListOpen && (
-          <aside className="community-meme-info-sidebar" aria-label="Información del canal Memes">
-            <button type="button" className="community-meme-profile-card" onClick={() => userId && void openCommunityProfile(userId)} disabled={!userId}>
-              <span className="community-meme-profile-avatar">
-                {profile?.avatar_url
-                  ? <Image src={profile.avatar_url} alt="" width={42} height={42} unoptimized/>
-                  : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" width={42} height={42} unoptimized/>}
-              </span>
-              <span className="community-meme-profile-identity">
-                <strong>{profile?.full_name ?? "Tu perfil"}</strong>
-                <small>{registeredAccountName ? "@" + registeredAccountName : "Miembro de PeakScore"}</small>
-              </span>
-              <span className="community-meme-profile-open">Ver perfil</span>
-            </button>
-            <section className="community-meme-info-card">
-              <h3>Sobre #memes</h3>
-              <p>{activeChannel?.description || "Lo que nos pasa en PeakScore, en imágenes."}</p>
-            </section>
-            <section className="community-meme-info-card">
-              <h3>Normas del canal</h3>
-              <p>Comparte memes con respeto. No publiques datos personales, ataques ni contenido que incumpla las normas de PeakScore.</p>
-            </section>
-          </aside>
-        )}
-
-        {!isMemeChannel && memberListOpen && (
+        {memberListOpen && (
           <aside className="community-member-sidebar" aria-label="Miembros de PeakScore Community">
             <div className="community-member-sidebar-scroll">
               {communityMemberGroups.map((group) => {

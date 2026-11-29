@@ -2042,7 +2042,7 @@ export default function CommunityPage() {
     if (activeChannel?.slug !== "memes") return;
     shouldStickToBottomRef.current = false;
     const element = feedScrollRef.current;
-    if (element) element.scrollTo({ top: 0, behavior: "instant" });
+    if (element) element.scrollTop = 0;
   }, [activeChannel?.id, activeChannel?.slug]);
 
   async function selectChannel(channel: Channel) {

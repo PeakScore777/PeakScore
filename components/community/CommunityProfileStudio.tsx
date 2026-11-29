@@ -1186,7 +1186,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       setPosterDeleteCountdown(null);
       return;
     }
-    if (!posterCollectionCanManage || posterCollectionBusy || applyingPosterId || posterDeleteStatus !== "idle") return;
+    if (!posterCollectionCanManage || posterCollectionBusy || applyingPosterId || posterDeleteStatus !== "idle" || bannerDeleteCountdown !== null || bannerDeleteStatus !== "idle") return;
     if (posterDeleteCountdownId && posterDeleteCountdownId !== id) return;
     setPosterCollectionError("");
     setPosterDeleteCountdownId(id);
@@ -1606,7 +1606,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       setBannerDeleteCountdown(null);
       return;
     }
-    if (!profile.isOwnProfile || !profile.bannerUrl || busy || uploading || deleting || applyingPosterId || posterCollectionBusy || bannerDeleteStatus !== "idle") return;
+    if (!profile.isOwnProfile || !profile.bannerUrl || busy || uploading || deleting || applyingPosterId || posterCollectionBusy || bannerDeleteStatus !== "idle" || posterDeleteCountdownId || posterDeleteStatus !== "idle") return;
     setPosterCollectionError("");
     setBannerDeleteCountdown(10);
   }
@@ -2684,6 +2684,8 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                             || Boolean(applyingPosterId)
                             || (Boolean(posterDeleteCountdownId) && posterDeleteCountdownId !== poster.id)
                             || (posterDeleteStatusId === poster.id && posterDeleteStatus !== "idle")
+                            || bannerDeleteCountdown !== null
+                            || bannerDeleteStatus !== "idle"
                           }
                           aria-live="polite"
                           aria-label={
@@ -2750,6 +2752,8 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                   || posterCollectionBusy
                   || bannerDeleteStatus === "deleting"
                   || bannerDeleteStatus === "deleted"
+                  || Boolean(posterDeleteCountdownId)
+                  || posterDeleteStatus !== "idle"
                 }
                 aria-live="polite"
                 aria-label={

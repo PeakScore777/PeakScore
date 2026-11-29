@@ -1643,9 +1643,17 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                 <button
                   type="button"
                   className="ps-community-editor-banner-current ps-community-editor-banner-current-is-preview"
-                  onClick={() => setBannerPickerOpen(true)}
+                  onClick={() => {
+                    setBannerPickerOpen(false);
+                    setPosterCollectionTarget("banner");
+                    setPosterCollectionError("");
+                    setPosterCollectionLoading(true);
+                    setPosterSearch("");
+                    setPosterUploadOpen(false);
+                    setPosterCollectionOpen(true);
+                  }}
                   disabled={Boolean(uploading) || busy}
-                  aria-label="Abrir opciones del cartel de perfil"
+                  aria-label="Elegir cartel de perfil"
                 >
                   <span className="ps-community-editor-banner-current-preview">
                     {profile.bannerUrl && profile.bannerType === "video" ? (
@@ -2543,9 +2551,17 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                 )}
               </div>
             )}
-            <footer><span>{posterCollectionItems.length} {posterCollectionItems.length === 1 ? "cartel disponible" : "carteles disponibles"}</span><button type="button" onClick={() => {
-              setPosterCollectionOpen(false); setPosterCollectionTarget(null); setBannerPickerOpen(true);
-            }}>Volver</button></footer>
+            <footer>
+              <button
+                type="button"
+                className="ps-community-poster-clear-banner"
+                onClick={() => void removeAsset("banner")}
+                disabled={!profile.isOwnProfile || !profile.bannerUrl || Boolean(uploading) || Boolean(deleting) || busy || Boolean(applyingPosterId) || posterCollectionBusy}
+              >
+                {deleting === "banner" ? <LoaderCircle size={14} className="animate-spin"/> : <Trash2 size={14}/>}
+                Borrar
+              </button>
+            </footer>
           </section>
         </div>
       ), document.body)}
@@ -5670,15 +5686,15 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 /* Keep the poster picker on its own body portal and conceal the profile-editor frame underneath. */
 .ps-community-banner-picker-overlay{
   z-index:10110!important;
-  background:#050505!important;
-  backdrop-filter:none!important;
-  -webkit-backdrop-filter:none!important;
+  background:rgb(4 6 9 / 72%)!important;
+  backdrop-filter:blur(9px)!important;
+  -webkit-backdrop-filter:blur(9px)!important;
 }
 .ps-community-poster-collection-overlay{
   z-index:10120!important;
-  background:rgb(0 0 0 / 92%)!important;
-  backdrop-filter:blur(13px)!important;
-  -webkit-backdrop-filter:blur(13px)!important;
+  background:rgb(4 6 9 / 72%)!important;
+  backdrop-filter:blur(9px)!important;
+  -webkit-backdrop-filter:blur(9px)!important;
 }
 /* Poster collection: compact GIF-picker layout inspired by the supplied reference. */
 .ps-community-avatar-picker-modal.ps-community-poster-collection-modal{
@@ -5914,18 +5930,38 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   background:#17191f!important;
 }
 .ps-community-poster-collection-modal>footer{
+  display:flex!important;
   flex:0 0 auto!important;
+  align-items:center!important;
+  justify-content:flex-end!important;
   min-height:52px!important;
   padding:10px 20px!important;
   border-top:1px solid #30333b!important;
   background:#15161b!important;
 }
-.ps-community-poster-collection-modal>footer>span{
-  color:#9298a3!important;
+.ps-community-poster-collection-modal>footer>.ps-community-poster-clear-banner{
+  display:inline-flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:7px!important;
+  min-width:84px!important;
+  min-height:34px!important;
+  padding:0 13px!important;
+  border:1px solid rgb(237 119 125 / 34%)!important;
+  border-radius:8px!important;
+  background:rgb(127 29 29 / 18%)!important;
+  color:#ffb5ba!important;
   font-size:11px!important;
+  font-weight:750!important;
+  transition:background .14s ease,border-color .14s ease,opacity .14s ease!important;
 }
-.ps-community-poster-collection-modal>footer>button{
-  min-width:76px!important;
+.ps-community-poster-collection-modal>footer>.ps-community-poster-clear-banner:hover:not(:disabled){
+  border-color:#ed777d!important;
+  background:rgb(127 29 29 / 32%)!important;
+}
+.ps-community-poster-collection-modal>footer>.ps-community-poster-clear-banner:disabled{
+  cursor:not-allowed!important;
+  opacity:.38!important;
 }
 @media(max-width:520px){
   .ps-community-poster-collection-modal>.ps-community-poster-collection-header{

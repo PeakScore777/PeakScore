@@ -27,7 +27,6 @@ type PosterCollectionItem = {
   id: string;
   title: string;
   url: string;
-  thumbnailUrl: string | null;
   contentType: "video/mp4" | "video/webm";
   fileSizeBytes: number;
 };
@@ -430,69 +429,73 @@ function DisplayNameMotionPreview({ value, animation, className = "", style, tag
   return <Tag className={className} style={style}>{value}</Tag>;
 }
 
-async function createPosterThumbnailFile(sourceFile: File): Promise<File> {
-  const objectUrl = URL.createObjectURL(sourceFile);
-  const video = document.createElement("video");
-  video.preload = "metadata";
-  video.muted = true;
-  video.playsInline = true;
-  video.src = objectUrl;
+let posterCollectionPreviewObserver: IntersectionObserver | null = null;
+const posterCollectionPreviewCallbacks = new WeakMap<Element, () => void>();
 
-  const waitForMediaEvent = (eventName: "loadedmetadata" | "seeked" | "loadeddata") => new Promise<void>((resolve, reject) => {
-    const timeoutId = window.setTimeout(() => {
-      cleanup();
-      reject(new Error("No se pudo preparar la miniatura del video."));
-    }, 12000);
-    const cleanup = () => {
-      window.clearTimeout(timeoutId);
-      video.removeEventListener(eventName, onReady);
-      video.removeEventListener("error", onError);
-    };
-    const onReady = () => { cleanup(); resolve(); };
-    const onError = () => { cleanup(); reject(new Error("El video no se pudo leer para generar la miniatura.")); };
-    video.addEventListener(eventName, onReady, { once: true });
-    video.addEventListener("error", onError, { once: true });
-  });
-
-  try {
-    const metadataReady = waitForMediaEvent("loadedmetadata");
-    video.load();
-    await metadataReady;
-    if (!video.videoWidth || !video.videoHeight) {
-      throw new Error("El video no contiene un fotograma válido.");
-    }
-
-    const targetTime = Number.isFinite(video.duration) && video.duration > 0.2
-      ? Math.min(0.18, video.duration / 10)
-      : 0;
-    if (targetTime > 0) {
-      const seeked = waitForMediaEvent("seeked");
-      video.currentTime = targetTime;
-      await seeked;
-    } else if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
-      await waitForMediaEvent("loadeddata");
-    }
-
-    const scale = Math.min(1, 480 / video.videoWidth, 270 / video.videoHeight);
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
-    canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
-    const context = canvas.getContext("2d", { alpha: false });
-    if (!context) throw new Error("No se pudo preparar el fotograma del cartel.");
-    context.drawImage(video, 0, 0, canvas.width, canvas.height);
-
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.64));
-    if (!blob || blob.size <= 0 || blob.size > 256 * 1024) {
-      throw new Error("No se pudo comprimir la miniatura del cartel.");
-    }
-    const safeBaseName = sourceFile.name.replace(/\.[^.]+$/, "").slice(0, 40) || "poster";
-    return new File([blob], safeBaseName + "-preview.jpg", { type: "image/jpeg" });
-  } finally {
-    video.pause();
-    video.removeAttribute("src");
-    video.load();
-    URL.revokeObjectURL(objectUrl);
+function observePosterPreviewOnce(element: Element, onVisible: () => void) {
+  if (typeof IntersectionObserver === "undefined") {
+    onVisible();
+    return () => undefined;
   }
+
+  if (!posterCollectionPreviewObserver) {
+    posterCollectionPreviewObserver = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const revealPreview = posterCollectionPreviewCallbacks.get(entry.target);
+        posterCollectionPreviewCallbacks.delete(entry.target);
+        posterCollectionPreviewObserver?.unobserve(entry.target);
+        revealPreview?.();
+      }
+    }, { rootMargin: "120px 0px", threshold: 0.01 });
+  }
+
+  posterCollectionPreviewCallbacks.set(element, onVisible);
+  posterCollectionPreviewObserver.observe(element);
+  return () => {
+    posterCollectionPreviewCallbacks.delete(element);
+    posterCollectionPreviewObserver?.unobserve(element);
+  };
+}
+
+function PosterCollectionVideoPreview({ src, poster }: { src: string; poster?: string }) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [isNearViewport, setIsNearViewport] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    return observePosterPreviewOnce(video, () => setIsNearViewport(true));
+  }, []);
+
+  return (
+    <>
+      <video
+        ref={videoRef}
+        src={isNearViewport ? src : undefined}
+        poster={poster}
+        muted
+        playsInline
+        preload={isNearViewport ? "metadata" : "none"}
+        disablePictureInPicture
+        onLoadedMetadata={(event) => {
+          const video = event.currentTarget;
+          video.pause();
+          if (Number.isFinite(video.duration) && video.duration > 0.08) {
+            try { video.currentTime = 0.08; } catch { /* Wait for the browser to expose a seekable frame. */ }
+          }
+        }}
+        onLoadedData={(event) => {
+          setFailed(false);
+          event.currentTarget.pause();
+        }}
+        onError={() => setFailed(true)}
+        aria-label="Miniatura estática del cartel"
+      />
+      {failed && <span className="ps-community-poster-video-error" role="status">No se pudo cargar la miniatura</span>}
+    </>
+  );
 }
 
 export default function CommunityProfileStudio({ userId, initialProfile, onClose, onSaved, isOnline }: Props) {
@@ -560,7 +563,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   const [posterTitleDraft, setPosterTitleDraft] = useState("");
   const [posterFileName, setPosterFileName] = useState("");
   const [posterUploadOpen, setPosterUploadOpen] = useState(false);
-  const [posterThumbnailBusyId, setPosterThumbnailBusyId] = useState<string | null>(null);
   const [applyingPosterId, setApplyingPosterId] = useState<string | null>(null);
   const [avatarCropFile, setAvatarCropFile] = useState<File | null>(null);
   const [avatarCropUrl, setAvatarCropUrl] = useState<string | null>(null);
@@ -1120,11 +1122,9 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
     setPosterCollectionBusy(true);
     setPosterCollectionError("");
     try {
-      const thumbnail = await createPosterThumbnailFile(file);
       const form = new FormData();
       form.set("title", title);
       form.set("file", file);
-      form.set("thumbnail", thumbnail);
       const response = await fetch("/api/community/poster-collection", {
         method: "POST",
         credentials: "same-origin",
@@ -1140,43 +1140,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       setPosterCollectionError(cause instanceof Error ? cause.message : "No se pudo publicar el cartel.");
     } finally {
       setPosterCollectionBusy(false);
-    }
-  }
-
-  async function generateLegacyPosterThumbnail(poster: PosterCollectionItem) {
-    if (!posterCollectionCanManage || poster.thumbnailUrl || posterThumbnailBusyId) return;
-    setPosterThumbnailBusyId(poster.id);
-    setPosterCollectionError("");
-    try {
-      const videoResponse = await fetch(poster.url, { cache: "force-cache", credentials: "omit" });
-      if (!videoResponse.ok) throw new Error("No se pudo descargar el cartel para optimizarlo.");
-      const videoBlob = await videoResponse.blob();
-      if (!videoBlob.size || videoBlob.size > 20 * 1024 * 1024) {
-        throw new Error("El video supera el tamaño permitido para generar la miniatura.");
-      }
-      const videoFile = new File([videoBlob], poster.title + (poster.contentType === "video/webm" ? ".webm" : ".mp4"), {
-        type: poster.contentType,
-      });
-      const thumbnail = await createPosterThumbnailFile(videoFile);
-      const form = new FormData();
-      form.set("id", poster.id);
-      form.set("thumbnail", thumbnail);
-      const response = await fetch("/api/community/poster-collection", {
-        method: "PATCH",
-        credentials: "same-origin",
-        body: form,
-      });
-      const payload = await response.json().catch(() => null) as { thumbnailUrl?: string; error?: string } | null;
-      if (!response.ok || !payload?.thumbnailUrl) {
-        throw new Error(payload?.error ?? "No se pudo guardar la miniatura.");
-      }
-      setPosterCollectionItems((current) => current.map((item) => item.id === poster.id
-        ? { ...item, thumbnailUrl: payload.thumbnailUrl ?? null }
-        : item));
-    } catch (cause) {
-      setPosterCollectionError(cause instanceof Error ? cause.message : "No se pudo optimizar la miniatura.");
-    } finally {
-      setPosterThumbnailBusyId(null);
     }
   }
 
@@ -2756,43 +2719,12 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                         disabled={Boolean(applyingPosterId) || posterCollectionBusy || Boolean(posterDeleteCountdownId) || posterDeleteStatus !== "idle" || posterCollectionTarget !== "banner"}
                         aria-label={"Aplicar cartel " + poster.title}
                       >
-                        {poster.thumbnailUrl ? (
-                          <Image
-                            src={poster.thumbnailUrl}
-                            alt=""
-                            fill
-                            unoptimized
-                            sizes="(max-width: 640px) 90vw, 480px"
-                            className="ps-community-poster-static-thumbnail"
-                          />
-                        ) : poster.id === "340749ce-e456-4919-8cbb-c03aaf69e7c5" ? (
-                          <Image
-                            src="/images/community-posters/silver-moon-preview.jpg"
-                            alt=""
-                            fill
-                            unoptimized
-                            sizes="(max-width: 640px) 90vw, 480px"
-                            className="ps-community-poster-static-thumbnail"
-                          />
-                        ) : (
-                          <span className="ps-community-poster-thumbnail-pending" aria-label="Miniatura pendiente">
-                            <Film size={24}/>
-                          </span>
-                        )}
+                        <PosterCollectionVideoPreview
+                          src={poster.url}
+                          poster={poster.id === "340749ce-e456-4919-8cbb-c03aaf69e7c5" ? "/images/community-posters/silver-moon-preview.jpg" : undefined}
+                        />
                         {applyingPosterId === poster.id && <span className="ps-community-poster-applying"><LoaderCircle size={17} className="animate-spin"/> Aplicando…</span>}
                       </button>
-                      {!poster.thumbnailUrl && posterCollectionCanManage && poster.id !== "340749ce-e456-4919-8cbb-c03aaf69e7c5" && (
-                        <button
-                          type="button"
-                          className="ps-community-poster-thumbnail-optimize"
-                          onClick={() => void generateLegacyPosterThumbnail(poster)}
-                          disabled={Boolean(posterThumbnailBusyId) || Boolean(applyingPosterId) || posterCollectionBusy}
-                          title="Generar miniatura estática para reducir el lag"
-                        >
-                          {posterThumbnailBusyId === poster.id ? <LoaderCircle size={13} className="animate-spin"/> : <Film size={13}/>}
-                          {posterThumbnailBusyId === poster.id ? "Preparando…" : "Optimizar"}
-                        </button>
-                      )}
                       {posterCollectionCanManage && (
                         <button
                           type="button"
@@ -6889,91 +6821,12 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 
 ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
 }
-/* Static JPEG poster tiles: no video element is decoded while the user scrolls. */
-.ps-community-poster-static-thumbnail{
-  position:absolute!important;
-  z-index:1!important;
-  inset:0!important;
-  display:block!important;
-  width:100%!important;
-  height:100%!important;
-  object-fit:cover!important;
-  object-position:center!important;
-}
-.ps-community-poster-thumbnail-pending{
-  position:absolute!important;
-  z-index:1!important;
-  inset:0!important;
-  display:grid!important;
-  place-items:center!important;
-  background:radial-gradient(circle at 50% 35%,#20232c 0%,#111319 72%)!important;
-  color:#737d90!important;
-}
-.ps-community-poster-thumbnail-pending svg{
-  opacity:.55!important;
-}
-/* Lightweight poster grid: images are lazy decoded by the browser; no video elements live in the grid. */
+/* Keep poster grid scroll native and prevent scroll anchoring jumps. */
 .ps-community-poster-grid{
   overscroll-behavior:contain!important;
   scrollbar-gutter:stable!important;
   scroll-behavior:auto!important;
   overflow-anchor:none!important;
-  contain:layout paint!important;
-}
-.ps-community-poster-card{
-  contain:layout paint!important;
-}
-.ps-community-poster-static-thumbnail{
-  position:absolute!important;
-  z-index:1!important;
-  inset:0!important;
-  display:block!important;
-  width:100%!important;
-  height:100%!important;
-  object-fit:cover!important;
-  object-position:center!important;
-}
-.ps-community-poster-thumbnail-pending{
-  position:absolute!important;
-  z-index:1!important;
-  inset:0!important;
-  display:grid!important;
-  place-items:center!important;
-  gap:8px!important;
-  background:radial-gradient(circle at 50% 35%,#20232c 0%,#111319 72%)!important;
-  color:#8994a8!important;
-}
-.ps-community-poster-thumbnail-pending small{
-  color:#8994a8!important;
-  font-size:10px!important;
-}
-.ps-community-poster-thumbnail-optimize{
-  position:absolute!important;
-  z-index:5!important;
-  left:8px!important;
-  bottom:8px!important;
-  display:inline-flex!important;
-  align-items:center!important;
-  justify-content:center!important;
-  gap:6px!important;
-  min-height:29px!important;
-  padding:0 9px!important;
-  border:1px solid rgb(255 255 255 / 18%)!important;
-  border-radius:7px!important;
-  background:rgb(15 18 25 / 92%)!important;
-  color:#e8eef9!important;
-  font-size:10px!important;
-  font-weight:700!important;
-  box-shadow:0 3px 12px rgb(0 0 0 / 25%)!important;
-  cursor:pointer!important;
-}
-.ps-community-poster-thumbnail-optimize:hover:not(:disabled){
-  border-color:#7186c8!important;
-  background:#222b40!important;
-}
-.ps-community-poster-thumbnail-optimize:disabled{
-  opacity:.55!important;
-  cursor:wait!important;
 }
 
 `}</style>

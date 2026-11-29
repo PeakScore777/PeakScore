@@ -2038,6 +2038,13 @@ export default function CommunityPage() {
     element.scrollTo({ top: element.scrollHeight, behavior: "auto" });
   }, [messages, activeChannel?.slug]);
 
+  useEffect(() => {
+    if (activeChannel?.slug !== "memes") return;
+    shouldStickToBottomRef.current = false;
+    const element = feedScrollRef.current;
+    if (element) element.scrollTo({ top: 0, behavior: "instant" });
+  }, [activeChannel?.id, activeChannel?.slug]);
+
   async function selectChannel(channel: Channel) {
     shouldStickToBottomRef.current = channel.slug !== "memes";
     setMemeComposerOpen(false);
@@ -2898,7 +2905,7 @@ export default function CommunityPage() {
                     <span className="community-meme-channel-mark">#</span>
                     <div>
                       <h2>Memes</h2>
-                      <p>{activeChannel?.description || "Lo que nos pasa en PeakScore, en imágenes."}</p>
+                      <p>{activeChannel?.description || "Lo que nos pasa programando, en imágenes."}</p>
                     </div>
                   </header>
 
@@ -2995,11 +3002,13 @@ export default function CommunityPage() {
                         onClick={() => { setError(""); setMemeComposerOpen(true); }}>
                         <span className="community-meme-create-avatar">
                           {profile?.avatar_url
-                            ? <Image src={profile.avatar_url} alt="" width={38} height={38} unoptimized/>
-                            : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" width={38} height={38} unoptimized/>}
+                            ? <Image src={profile.avatar_url} alt="" width={42} height={42} unoptimized/>
+                            : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" width={42} height={42} unoptimized/>}
                         </span>
-                        <span>Crea una publicación nueva</span>
-                        <Plus size={18}/>
+                        <span className="community-meme-create-input">
+                          <span>Crea una publicación nueva</span>
+                          <Plus size={19}/>
+                        </span>
                       </button>
                       <div className="community-meme-feed-toolbar">
                         <div className="community-meme-sort-controls" role="group" aria-label="Ordenar publicaciones">

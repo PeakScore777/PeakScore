@@ -24,7 +24,7 @@
 .ps-community-status-profile-preview > .ps-community-status-preview-avatar {
   position: absolute !important;
   z-index: 3 !important;
-  top: 48px !important;
+  top: 51px !important;
   left: 17px !important;
   display: grid !important;
   width: 104px !important;
@@ -63,7 +63,7 @@
 .ps-community-status-profile-preview > .ps-community-status-preview-bubble-wrap {
   position: absolute !important;
   z-index: 7 !important;
-  top: 79px !important;
+  top: 82px !important;
   left: 135px !important;
   width: max-content !important;
   max-width: calc(100% - 150px) !important;
@@ -139,14 +139,14 @@
     padding-top: 146px !important;
   }
   .ps-community-status-profile-preview > .ps-community-status-preview-avatar {
-    top: 45px !important;
+    top: 48px !important;
     left: 13px !important;
     width: 96px !important;
     height: 96px !important;
     flex-basis: 96px !important;
   }
   .ps-community-status-profile-preview > .ps-community-status-preview-bubble-wrap {
-    top: 74px !important;
+    top: 77px !important;
     left: 124px !important;
     max-width: calc(100% - 137px) !important;
   }

@@ -525,7 +525,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   const [statusEditorOpen, setStatusEditorOpen] = useState(false);
   const [statusDraft, setStatusDraft] = useState(initialProfile.statusText ?? "");
   const [statusEmojiOpen, setStatusEmojiOpen] = useState(false);
-  const [statusEmojiSearch, setStatusEmojiSearch] = useState("");
   const [statusEmojiCategory, setStatusEmojiCategory] = useState<(typeof STATUS_EMOJI_CATEGORIES)[number]>("Todos");
   const [statusDurationOpen, setStatusDurationOpen] = useState(false);
   const [avatarMenuOpen, setAvatarMenuOpen] = useState(false);
@@ -2982,17 +2981,12 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
               </div>
               {statusEmojiOpen && (
                 <div className="ps-community-status-emoji-picker" role="group" aria-label="Selector de emojis" onPointerDown={(event) => event.stopPropagation()}>
-                  <div className="ps-community-status-emoji-search">
-                    <Smile size={16}/>
-                    <input value={statusEmojiSearch} onChange={(event) => setStatusEmojiSearch(event.target.value)} placeholder="Encuentra el emoji perfecto" aria-label="Buscar emojis"/>
-                    {statusEmojiSearch && <button type="button" aria-label="Limpiar búsqueda" onClick={() => setStatusEmojiSearch("")}><X size={13}/></button>}
-                  </div>
                   <div className="ps-community-status-emoji-categories">
                     {STATUS_EMOJI_CATEGORIES.map((category) => (
                       <button type="button" key={category} className={statusEmojiCategory === category ? "is-active" : ""} onClick={() => setStatusEmojiCategory(category)}>{category}</button>
                     ))}
                   </div>
-                  <div className="ps-community-status-emoji-picker-heading">{statusEmojiSearch ? "Resultados" : statusEmojiCategory === "Todos" ? "Todos los emojis" : statusEmojiCategory === "Frecuentes" ? "Usados frecuentemente" : statusEmojiCategory}</div>
+                  <div className="ps-community-status-emoji-picker-heading">{statusEmojiCategory === "Todos" ? "Todos los emojis" : statusEmojiCategory === "Frecuentes" ? "Usados frecuentemente" : statusEmojiCategory}</div>
                   <div
                     className="ps-community-status-emoji-scroll"
                     role="region"
@@ -3002,7 +2996,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                     onPointerDown={(event) => event.stopPropagation()}
                   >
                     <div className="ps-community-status-emoji-grid">
-                      {STATUS_EMOJI_ITEMS.filter((item) => (statusEmojiCategory === "Todos" || item.category === statusEmojiCategory || (statusEmojiCategory === "Frecuentes" && item.category === "Frecuentes")) && (!statusEmojiSearch || (item.name + " " + item.emoji).toLowerCase().includes(statusEmojiSearch.toLowerCase()))).map((item) => (
+                      {STATUS_EMOJI_ITEMS.filter((item) => statusEmojiCategory === "Todos" || item.category === statusEmojiCategory).map((item) => (
                         <button type="button" key={item.emoji} onClick={() => insertStatusEmoji(item.emoji)} aria-label={`Insertar ${item.name}`} title={item.name}>{item.emoji}</button>
                       ))}
                     </div>

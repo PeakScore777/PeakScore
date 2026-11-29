@@ -3450,6 +3450,7 @@ export default function CommunityPage() {
                                       <CommunityNameplateMedia
                                         src={selectedCommunityProfile.nameplate.assetUrl}
                                         title={selectedCommunityProfile.nameplate.name}
+                                        metadata={selectedCommunityProfile.nameplate.metadata}
                                       />
                                     ) : (
                                       <Image

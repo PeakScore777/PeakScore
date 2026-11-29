@@ -67,6 +67,11 @@ export async function POST(request: Request) {
 
   const titleValue = parsed.formData.get("title");
   const title = typeof titleValue === "string" ? titleValue.trim() : "";
+  const trimStartRaw = parsed.formData.get("trimStartSeconds");
+  const trimEndRaw = parsed.formData.get("trimEndSeconds");
+  const hasClipRange = typeof trimStartRaw === "string" || typeof trimEndRaw === "string";
+  const trimStartSeconds = typeof trimStartRaw === "string" ? Number(trimStartRaw) : 0;
+  const trimEndSeconds = typeof trimEndRaw === "string" ? Number(trimEndRaw) : null;
   const rarityValue = parsed.formData.get("rarity");
   // Nameplates are a free profile decoration; never accept a client-supplied price.
   const priceCoins = 0;
@@ -74,6 +79,14 @@ export async function POST(request: Request) {
   const file = parsed.formData.get("file");
 
   if (title.length < 2 || title.length > 36) return fail("El nombre debe tener entre 2 y 36 caracteres.", 400);
+  if (hasClipRange && (
+    !Number.isFinite(trimStartSeconds)
+    || trimStartSeconds < 0
+    || trimEndSeconds === null
+    || !Number.isFinite(trimEndSeconds)
+    || trimEndSeconds <= trimStartSeconds
+    || trimEndSeconds > 3600
+  )) return fail("El recorte del vídeo no es válido. Revisa el inicio y el final.", 400);
   if (!RARITIES.has(rarity)) return fail("La rareza seleccionada no es válida.", 400);
   if (!(file instanceof File) || file.size <= 0 || file.size > MAX_FILE_BYTES) {
     return fail("Selecciona un video MP4 o WebM de máximo 8 MB.", 413);
@@ -118,7 +131,7 @@ export async function POST(request: Request) {
       preview_path: assetUrl,
       price_coins: priceCoins,
       rarity,
-      metadata: { mediaType: contentType, storagePath, animated: true, source: "community-nameplate-catalog" },
+      metadata: { mediaType: contentType, storagePath, animated: true, source: "community-nameplate-catalog", ...(hasClipRange ? { trimStartSeconds, trimEndSeconds } : {}) },
       is_active: true,
       is_limited: false,
     })

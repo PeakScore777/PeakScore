@@ -1,20 +1,20 @@
 -- Admin-only removal for animated community nameplates.
 -- Keep the catalogue row as an inactive tombstone because the private
 -- PeakCoin purchase ledger intentionally references community_profile_cosmetics.
-create or replace function public.admin_remove_community_nameplate(p_cosmetic_id text)
+create or replace function public.admin_remove_community_nameplate(p_cosmetic_id text, p_actor_user_id uuid)
 returns jsonb
 language plpgsql
 security definer
 set search_path = ''
 as $function$
 declare
-  v_user_id uuid := auth.uid();
+  v_user_id uuid := p_actor_user_id;
   v_role text;
   v_metadata jsonb;
   v_storage_path text;
 begin
-  if v_user_id is null then
-    raise exception 'Authentication required' using errcode = '28000';
+  if coalesce(auth.jwt() ->> 'role', '') <> 'service_role' or v_user_id is null then
+    raise exception 'Not authorized' using errcode = '42501';
   end if;
 
   select profile.role into v_role
@@ -65,7 +65,7 @@ begin
 end;
 $function$;
 
-revoke all on function public.admin_remove_community_nameplate(text)
+revoke all on function public.admin_remove_community_nameplate(text, uuid)
   from public, anon, authenticated, service_role;
-grant execute on function public.admin_remove_community_nameplate(text)
-  to authenticated;
+grant execute on function public.admin_remove_community_nameplate(text, uuid)
+  to service_role;

@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import CommunityNameplateCatalog from "@/components/community/CommunityNameplateCatalog";
 import { displayNameColorForEffect } from "@/components/community/display-name-color";
 import { normalizeFuzzyTextSettings, type FuzzyTextSettings } from "@/components/community/fuzzy-text-settings";
 import { createPortal } from "react-dom";
@@ -530,6 +531,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   const [avatarMenuOpen, setAvatarMenuOpen] = useState(false);
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
   const [bannerPickerOpen, setBannerPickerOpen] = useState(false);
+  const [nameplateCatalogOpen, setNameplateCatalogOpen] = useState(false);
   const [posterCollectionOpen, setPosterCollectionOpen] = useState(false);
   const [posterCollectionTarget, setPosterCollectionTarget] = useState<"banner" | null>(null);
 
@@ -808,6 +810,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       if (event.key !== "Escape") return;
       if (deleteConfirmKind) { if (!deleting) { setDeleteConfirmKind(null); setDeleteConfirmError(""); } return; }
       if (closeConfirmationOpen) { setCloseConfirmationOpen(false); return; }
+      if (nameplateCatalogOpen) { setNameplateCatalogOpen(false); return; }
       if (posterCollectionOpen) {
         if (applyingPosterId || pendingPosterApplyRef.current) {
           event.preventDefault();
@@ -850,7 +853,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [onClose, busy, uploading, deleting, deleteConfirmKind, closeConfirmationOpen, appearancePicker, statusEditorOpen, avatarCropUrl, avatarPickerOpen, bannerPickerOpen, posterCollectionOpen, applyingPosterId, colorPickerOpen, avatarMenuOpen]);
+  }, [onClose, busy, uploading, deleting, deleteConfirmKind, closeConfirmationOpen, appearancePicker, nameplateCatalogOpen, statusEditorOpen, avatarCropUrl, avatarPickerOpen, bannerPickerOpen, posterCollectionOpen, applyingPosterId, colorPickerOpen, avatarMenuOpen]);
 
   useEffect(() => {
     if (!appearancePicker) return;
@@ -1750,7 +1753,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
               <button
                 type="button"
                 className={"ps-community-editor-nameplate-tile is-plate-" + plateStyle}
-                onClick={() => openAppearancePicker("plate")}
+                onClick={() => setNameplateCatalogOpen(true)}
                 aria-label="Cambiar placa de identificación"
               >
                 <span className="ps-community-editor-nameplate-avatar">
@@ -1765,6 +1768,13 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                 <PlusCircle size={20}/>
               </button>
             </section>
+            {nameplateCatalogOpen && (
+              <CommunityNameplateCatalog
+                displayName={displayName || "Tu nombre"}
+                accountName={profileAccountName}
+                onClose={() => setNameplateCatalogOpen(false)}
+              />
+            )}
 
             <section className="ps-community-editor-settings-section">
               <div className="ps-community-editor-settings-section-title">Avatar</div>

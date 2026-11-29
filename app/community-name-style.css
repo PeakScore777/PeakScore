@@ -9391,3 +9391,18 @@ body:has(.ps-community-picker-modal.is-name-style-modal) .ps-community-editor-ov
 .color-navy { color: #172554 !important; }
 .color-midnight { color: #0B1020 !important; }
 .color-cream { color: #FFF7E6 !important; }
+
+
+/* Final Name Atelier alignment: hide the account handle and place the avatar
+   so the banner/body seam crosses its vertical midpoint. Banner dimensions
+   and card dimensions intentionally remain unchanged. */
+@media (min-width:781px) {
+  .ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-preview > .ps-community-status-preview-avatar {
+    top:81px !important;
+  }
+}
+@media (max-width:780px) {
+  .ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-preview > .ps-community-status-preview-avatar {
+    top:40px !important;
+  }
+}

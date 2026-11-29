@@ -6808,6 +6808,20 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 
 ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
 }
+/* Keep long poster collections responsive while scrolling. Off-screen cards
+   defer layout/paint work; video previews load once and keep their paused frame. */
+.ps-community-poster-grid{
+  overscroll-behavior:contain!important;
+  scrollbar-gutter:stable!important;
+}
+.ps-community-poster-card{
+  content-visibility:auto!important;
+  contain-intrinsic-size:auto 184px!important;
+}
+.ps-community-poster-tile video{
+  pointer-events:none!important;
+}
+
 `}</style>
     </div>
     </div>,

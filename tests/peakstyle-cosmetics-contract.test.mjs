@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [migration, route, nameplateRoute, assetRoute, sanitizer, publicRoute, editor, publicPage, charactersPage, styles, communityPage, communityStudio, nameplateMedia, nameplateCatalog, nameplateUploadApi, assets] = await Promise.all([
+const [migration, route, nameplateRoute, assetRoute, sanitizer, publicRoute, editor, publicPage, charactersPage, styles, communityPage, communityStudio, nameplateMedia, nameplateCatalog, nameplateUploadApi, assets, communityTheme, nameStyleCss] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261121019000_peakstyle_profile_cosmetics.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/api/profile/cosmetics/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/nameplate-collection/route.ts", import.meta.url), "utf8"),
@@ -26,6 +26,8 @@ const [migration, route, nameplateRoute, assetRoute, sanitizer, publicRoute, edi
     "../public/profile-cosmetics/effects/starfall.svg",
     "../public/profile-cosmetics/effects/pixel-burst.svg",
   ].map((path) => readFile(new URL(path, import.meta.url), "utf8"))),
+  readFile(new URL("../app/comunidad/peakscore-community-theme.module.css", import.meta.url), "utf8"),
+  readFile(new URL("../app/community-name-style.css", import.meta.url), "utf8"),
 ]);
 
 testCase("PeakStyle uses the existing profiles.coins wallet and never adds a real-money payment path", () => {

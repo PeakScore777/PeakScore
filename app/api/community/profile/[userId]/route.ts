@@ -577,8 +577,10 @@ export async function DELETE(request: Request, context: { params: Promise<{ user
   const isLegacyOwnedPosterCopy = kind === "banner"
     && Boolean(currentRecord?.banner_poster_id)
     && Boolean(previousPath && OWNED_OBJECT_PATH.test(previousPath) && previousPath.startsWith(user.id + "/"));
+  let cleanupPending = false;
   if ((!isCatalogueBanner || isLegacyOwnedPosterCopy) && previousPath) {
     const { error: removeError } = await supabaseAdmin.storage.from(bucket).remove([previousPath]);
+    cleanupPending = Boolean(removeError);
     if (removeError) {
       console.warn("[Community] Removed profile image reference but storage cleanup is pending.", { bucket, code: removeError.name });
     }
@@ -586,6 +588,6 @@ export async function DELETE(request: Request, context: { params: Promise<{ user
   return NextResponse.json({
     success: true,
     removed: true,
-    cleanupPending: Boolean(removeError),
+    cleanupPending,
   }, { headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
 }

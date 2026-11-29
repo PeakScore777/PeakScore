@@ -263,6 +263,18 @@ testCase("unequipping a nameplate updates the preview silently without a generic
   assert.doesNotMatch(handler, /setNotice\("Placa eliminada/);
 });
 
+testCase("equipping an identification plate is silent and banner UI uses banner terminology", () => {
+  const equipStart = nameplateCatalog.indexOf("async function equipPlate(");
+  const equipEnd = nameplateCatalog.indexOf("async function publishPlate(", equipStart);
+  const equipHandler = nameplateCatalog.slice(equipStart, equipEnd);
+  assert.match(equipHandler, /setEquippedId\(plate\.id\)/);
+  assert.match(equipHandler, /onEquippedRef\.current\?\./);
+  assert.doesNotMatch(equipHandler, /setNotice\(/);
+  assert.match(communityStudio, /Decorar banner del perfil/);
+  assert.match(communityStudio, /Elegir banner/);
+  assert.doesNotMatch(communityStudio, /Decorar cartel de perfil|Elegir cartel/);
+});
+
 testCase("nameplate previews fill the plaque shape and only admins can delete any catalog animation", () => {
   assert.match(nameplateCatalog, /is-nameplate-admin/);
   assert.match(nameplateCatalog, /canManage && \([\s\S]*?removeCatalogPlate\(plate\)/);

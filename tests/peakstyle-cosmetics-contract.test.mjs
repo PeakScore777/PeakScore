@@ -84,6 +84,9 @@ testCase("nameplate catalog deletion accepts generated and safe legacy IDs", () 
   assert.equal(nameplateId.test("plate-founder-tech"), true);
   assert.equal(nameplateId.test("../founder-tech"), false);
   assert.match(nameplateRoute, /\.eq\("category", "nameplate"\)/);
+  assert.match(nameplateRoute, /Solo el administrador puede retirar placas/);
+  assert.match(nameplateRoute, /from\("user_profile_cosmetic_equipment"\)[\s\S]*?delete\(\)[\s\S]*?eq\("cosmetic_id", id\)/);
+  assert.match(nameplateRoute, /from\("user_profile_cosmetics"\)[\s\S]*?delete\(\)[\s\S]*?eq\("cosmetic_id", id\)/);
 });
 
 testCase("profile mutation endpoint rejects cross-origin writes and calls only bounded RPCs", () => {
@@ -214,10 +217,9 @@ testCase("profile editor orders avatar before nameplate and shows the full membe
   const plaqueBlock = communityStudio.slice(plaqueTitle, plaqueEnd);
   assert.ok(avatarTitle >= 0 && plaqueTitle > avatarTitle, "Avatar section must appear before identification plate");
   assert.match(plaqueBlock, /community-member-nameplate/);
-  assert.match(plaqueBlock, /"@" \+ profileAccountName/);
+  assert.doesNotMatch(plaqueBlock, /profileAccountName/);
   assert.doesNotMatch(plaqueBlock, /PlusCircle/);
-  assert.match(nameStyleCss, /ps-community-editor-nameplate-handle/);
-  assert.match(nameStyleCss, /ps-community-editor-nameplate-copy > \.community-member-nameplate/);
+  assert.match(nameStyleCss, /ps-community-editor-nameplate-copy > \.community-member-nameplate[\s\S]*?border: 0 !important;[\s\S]*?box-shadow: none !important;/);
 });
 
 testCase("equipped nameplates animate in the identification tile and fill member rows behind identity", () => {
@@ -231,6 +233,17 @@ testCase("equipped nameplates animate in the identification tile and fill member
   assert.match(communityTheme, /community-member-row > \.community-member-copy/);
   assert.match(communityTheme, /community-member-row \.community-member-nameplate[\\s\\S]*?border: 0 !important;[\\s\\S]*?box-shadow: none !important;/);
   assert.match(nameStyleCss, /ps-community-editor-nameplate-background/);
+});
+
+testCase("nameplate previews fill the plaque shape and only admins can delete any catalog animation", () => {
+  assert.match(nameplateCatalog, /is-nameplate-admin/);
+  assert.match(nameplateCatalog, /canManage && \([\s\S]*?removeCatalogPlate\(plate\)/);
+  assert.doesNotMatch(nameplateCatalog, /canManage && !owned && !equipped/);
+  assert.match(nameplateCatalog, /Eliminar animación/);
+  assert.match(nameplateCatalog, /aspect-ratio:16\/5/);
+  assert.match(nameplateCatalog, /object-fit:cover!important;transform:none!important/);
+  assert.doesNotMatch(nameplateCatalog, /object-fit:contain!important;transform:none!important/);
+  assert.match(nameplateCatalog, /is-nameplate-admin \.ps-community-nameplate-remove/);
 });
 
 testCase("nameplate upload stores a validated clip and the player loops only the selected range", () => {

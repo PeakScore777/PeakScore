@@ -1887,7 +1887,25 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
           </aside>
 
           <section className="ps-community-editor-preview-column" aria-label="Vista previa del perfil">
-            <div className="ps-community-editor-preview-frame">
+            <div className="ps-community-editor-preview-frame" style={{ position: "relative" }}>
+              {nameplate?.assetUrl && (
+                <div
+                  className="ps-community-editor-nameplate-anchor"
+                  aria-label={"Vista previa de placa " + nameplate.name}
+                  style={{
+                    position: "absolute",
+                    left: 0,
+                    top: "105px",
+                    width: "190px",
+                    height: "50px",
+                    zIndex: 8,
+                    overflow: "visible",
+                    pointerEvents: "none",
+                  }}
+                >
+                  <CommunityNameplateMedia src={nameplate.assetUrl} title={nameplate.name} compact metadata={nameplate.metadata}/>
+                </div>
+              )}
               <article
                 className={"ps-community-profile-dialog ps-community-profile-live-card ps-community-editor-preview-card is-plate-" + plateStyle}
                 style={{ "--editor-accent": accentColor, "--editor-card": cardColor, "--editor-theme-gradient": "linear-gradient(180deg, " + cardColor + ", " + themeColorSecondary + ")", "--editor-banner-background": "#20242D", "--editor-theme-text": profileThemeInk, "--editor-theme-body-text": profileThemeInk, "--editor-theme-bottom-text": profileThemeInk, } as CSSProperties}
@@ -1982,24 +2000,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                   ref={previewBodyRef}
                   className="ps-community-editor-preview-body"
                 >
-                    <span
-                      className="ps-community-editor-nameplate-preview-stage"
-                      style={{
-                        position: "relative",
-                        display: "inline-flex",
-                        alignItems: "center",
-                        width: "fit-content",
-                        maxWidth: "100%",
-                        minHeight: nameplate?.assetUrl ? "48px" : "auto",
-                        isolation: "isolate",
-                        overflow: "visible",
-                        marginBottom: "4px",
-                      }}
-                    >
-                    {nameplate?.assetUrl && (
-                      <CommunityNameplateMedia src={nameplate.assetUrl} title={nameplate.name} compact/>
-                    )}
-                    <input
+                                        <input
                     id="ps-community-display-name-inline"
                     className={"ps-community-editor-preview-name-input ps-community-profile-name is-plate-" + plateStyle + " is-name-style-" + displayNameStyle + " effect-" + displayNameEffect + " color-" + displayNameColorForEffect(displayNameEffect, displayNameColor)}
                     value={displayName}
@@ -2025,7 +2026,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                       backgroundColor: "transparent",
                     } as CSSProperties}
                   />
-                    </span>
+                    
                   <div className="ps-community-editor-preview-identity-line">
                     {profileAccountName && (
                       <>

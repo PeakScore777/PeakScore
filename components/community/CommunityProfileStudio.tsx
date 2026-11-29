@@ -429,35 +429,6 @@ function DisplayNameMotionPreview({ value, animation, className = "", style, tag
   return <Tag className={className} style={style}>{value}</Tag>;
 }
 
-let posterCollectionPreviewObserver: IntersectionObserver | null = null;
-const posterCollectionPreviewCallbacks = new WeakMap<Element, () => void>();
-
-function observePosterPreviewOnce(element: Element, onVisible: () => void) {
-  if (typeof IntersectionObserver === "undefined") {
-    onVisible();
-    return () => undefined;
-  }
-
-  if (!posterCollectionPreviewObserver) {
-    posterCollectionPreviewObserver = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
-        const revealPreview = posterCollectionPreviewCallbacks.get(entry.target);
-        posterCollectionPreviewCallbacks.delete(entry.target);
-        posterCollectionPreviewObserver?.unobserve(entry.target);
-        revealPreview?.();
-      }
-    }, { rootMargin: "120px 0px", threshold: 0.01 });
-  }
-
-  posterCollectionPreviewCallbacks.set(element, onVisible);
-  posterCollectionPreviewObserver.observe(element);
-  return () => {
-    posterCollectionPreviewCallbacks.delete(element);
-    posterCollectionPreviewObserver?.unobserve(element);
-  };
-}
-
 function PosterCollectionVideoPreview({ src, poster }: { src: string; poster?: string }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [isNearViewport, setIsNearViewport] = useState(false);

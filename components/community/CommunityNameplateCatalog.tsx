@@ -557,7 +557,6 @@ export default function CommunityNameplateCatalog({ displayName, accountName, on
           .ps-community-nameplate-trim-controls{grid-column:1!important;}
           .ps-community-nameplate-tile-name,.ps-community-nameplate-remove{opacity:1!important;}
         }
-      `}
         /* From Uiverse.io by njesenberger - https://uiverse.io/njesenberger/thin-owl-11
            MIT License, Copyright (c) njesenberger (Nicolas Jesenberger) */
         .ps-community-nameplate-footer>.ps-community-nameplate-delete.ps-community-delete3d{
@@ -606,6 +605,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, on
           .ps-community-nameplate-footer>.ps-community-nameplate-delete.ps-community-delete3d *{transition:none!important;}
         }
 
+      `}
       </style>
     </div>,
     document.body,

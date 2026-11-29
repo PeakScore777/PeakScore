@@ -67,6 +67,13 @@ export async function GET() {
     return fail("No se pudo cargar la colección de carteles.", 503);
   }
 
+  const { data: memberProfile, error: memberProfileError } = await supabaseAdmin
+    .from("community_member_profiles")
+    .select("banner_poster_id")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (memberProfileError) return fail("No se pudo comprobar el banner actual.", 503);
+
   const posters = ((data ?? []) as PosterRow[])
     .filter((item) => SAFE_POSTER_PATH.test(item.file_path))
     .map((item) => ({
@@ -78,7 +85,7 @@ export async function GET() {
       createdAt: item.created_at,
     }));
 
-  return NextResponse.json({ posters, canManage: isAdmin }, {
+  return NextResponse.json({ posters, canManage: isAdmin, activePosterId: memberProfile?.banner_poster_id ?? null }, {
     headers: { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" },
   });
 }

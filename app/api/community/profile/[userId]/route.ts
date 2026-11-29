@@ -475,8 +475,10 @@ export async function POST(request: Request, context: { params: Promise<{ userId
 
   const previousRecord = previous as Record<string, string | null> | null;
   const previousPath = previousRecord?.[pathColumn] ?? null;
-  const previousWasCatalogueBanner = !isAvatar && Boolean(previousRecord?.banner_poster_id);
-  if (!previousWasCatalogueBanner && previousPath && OWNED_OBJECT_PATH.test(previousPath) && previousPath.startsWith(user.id + "/")) {
+  const previousWasDirectCatalogueBanner = !isAvatar
+    && Boolean(previousRecord?.banner_poster_id)
+    && Boolean(previousPath && /^[0-9a-f-]{36}\.(mp4|webm)$/i.test(previousPath));
+  if (!previousWasDirectCatalogueBanner && previousPath && OWNED_OBJECT_PATH.test(previousPath) && previousPath.startsWith(user.id + "/")) {
     const { error: cleanupError } = await supabaseAdmin.storage.from(bucket).remove([previousPath]);
     if (cleanupError) console.warn("[Community] Previous profile asset cleanup failed.", { bucket, code: cleanupError.name });
   }

@@ -3377,7 +3377,7 @@ export default function CommunityPage() {
                                   }}
                                 >
                                   {selectedCommunityProfile.nameplate?.assetUrl && (
-                                    /\\.(mp4|webm)(?:[?#].*)?$/i.test(selectedCommunityProfile.nameplate.assetUrl) ? (
+                                    /\.(mp4|webm)(?:[?#].*)?$/i.test(selectedCommunityProfile.nameplate.assetUrl) ? (
                                       <video
                                         key={selectedCommunityProfile.nameplate.id}
                                         src={selectedCommunityProfile.nameplate.assetUrl}

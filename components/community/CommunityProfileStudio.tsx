@@ -2711,12 +2711,12 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                           ) : null}
                           <span className="ps-community-poster-remove-label">
                             {posterDeleteCountdownId === poster.id
-                              ? "Cancelar eliminación"
+                              ? "Cancel deletion"
                               : posterDeleteStatusId === poster.id && posterDeleteStatus === "deleting"
-                                ? "Eliminando…"
+                                ? "Deleting"
                                 : posterDeleteStatusId === poster.id && posterDeleteStatus === "deleted"
-                                  ? "Eliminado"
-                                  : "Eliminar cartel"}
+                                  ? "Deleted"
+                                  : "Delete"}
                           </span>
                           {posterDeleteCountdownId === poster.id && posterDeleteCountdown !== null && (
                             <span key={posterDeleteCountdown} className="ps-community-poster-delete-count">{posterDeleteCountdown}</span>
@@ -2744,50 +2744,52 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
               </div>
             )}
             <footer>
-              <button
-                type="button"
-                className={"ps-community-poster-clear-banner" + (bannerDeleteCountdown !== null ? " is-counting" : "") + (bannerDeleteStatus === "deleting" ? " is-deleting" : "") + (bannerDeleteStatus === "deleted" ? " is-deleted" : "")}
-                onClick={toggleBannerDeleteCountdown}
-                disabled={
-                  !profile.isOwnProfile
-                  || (!profile.bannerUrl && bannerDeleteStatus !== "deleted")
-                  || Boolean(uploading)
-                  || Boolean(deleting)
-                  || busy
-                  || Boolean(applyingPosterId)
-                  || posterCollectionBusy
-                  || bannerDeleteStatus === "deleting"
-                  || bannerDeleteStatus === "deleted"
-                  || Boolean(posterDeleteCountdownId)
-                  || posterDeleteStatus !== "idle"
-                }
-                aria-live="polite"
-                aria-label={
-                  bannerDeleteCountdown !== null
-                    ? "Cancelar eliminación del cartel, quedan " + bannerDeleteCountdown + " segundos"
-                    : bannerDeleteStatus === "deleted" ? "Cartel eliminado" : "Borrar cartel del perfil"
-                }
-              >
-                {bannerDeleteStatus === "deleting" ? (
-                  <span className="ps-community-poster-delete-dot" aria-hidden="true"/>
-                ) : bannerDeleteStatus === "deleted" ? (
-                  <span className="ps-community-poster-delete-icon is-success"><Check size={16} strokeWidth={2.5}/></span>
-                ) : bannerDeleteCountdown !== null ? (
-                  <span className="ps-community-poster-delete-icon is-undo"><Undo2 size={16} strokeWidth={2.3}/></span>
-                ) : null}
-                <span className="ps-community-poster-remove-label">
-                  {bannerDeleteStatus === "deleting"
-                    ? "Eliminando…"
-                    : bannerDeleteStatus === "deleted"
-                      ? "Eliminado"
-                      : bannerDeleteCountdown !== null
-                        ? "Cancelar eliminación"
-                        : "Borrar"}
-                </span>
-                {bannerDeleteCountdown !== null && (
-                  <span key={bannerDeleteCountdown} className="ps-community-poster-delete-count">{bannerDeleteCountdown}</span>
-                )}
-              </button>
+              {(profile.bannerUrl || bannerDeleteCountdown !== null || bannerDeleteStatus !== "idle") && (
+                <button
+                  type="button"
+                  className={"ps-community-poster-clear-banner" + (bannerDeleteCountdown !== null ? " is-counting" : "") + (bannerDeleteStatus === "deleting" ? " is-deleting" : "") + (bannerDeleteStatus === "deleted" ? " is-deleted" : "")}
+                  onClick={toggleBannerDeleteCountdown}
+                  disabled={
+                    !profile.isOwnProfile
+                    || (!profile.bannerUrl && bannerDeleteStatus !== "deleted")
+                    || Boolean(uploading)
+                    || Boolean(deleting)
+                    || busy
+                    || Boolean(applyingPosterId)
+                    || posterCollectionBusy
+                    || bannerDeleteStatus === "deleting"
+                    || bannerDeleteStatus === "deleted"
+                    || Boolean(posterDeleteCountdownId)
+                    || posterDeleteStatus !== "idle"
+                  }
+                  aria-live="polite"
+                  aria-label={
+                    bannerDeleteCountdown !== null
+                      ? "Cancelar eliminación del cartel, quedan " + bannerDeleteCountdown + " segundos"
+                      : bannerDeleteStatus === "deleted" ? "Cartel eliminado" : "Borrar cartel del perfil"
+                  }
+                >
+                  {bannerDeleteStatus === "deleting" ? (
+                    <span className="ps-community-poster-delete-dot" aria-hidden="true"/>
+                  ) : bannerDeleteStatus === "deleted" ? (
+                    <span className="ps-community-poster-delete-icon is-success"><Check size={16} strokeWidth={2.5}/></span>
+                  ) : bannerDeleteCountdown !== null ? (
+                    <span className="ps-community-poster-delete-icon is-undo"><Undo2 size={16} strokeWidth={2.3}/></span>
+                  ) : null}
+                  <span className="ps-community-poster-remove-label">
+                    {bannerDeleteStatus === "deleting"
+                      ? "Deleting"
+                      : bannerDeleteStatus === "deleted"
+                        ? "Deleted"
+                        : bannerDeleteCountdown !== null
+                          ? "Cancel deletion"
+                          : "Delete"}
+                  </span>
+                  {bannerDeleteCountdown !== null && (
+                    <span key={bannerDeleteCountdown} className="ps-community-poster-delete-count">{bannerDeleteCountdown}</span>
+                  )}
+                </button>
+              )}
               <button
                 type="button"
                 className="ps-community-poster-back"
@@ -6548,8 +6550,8 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   transform:scale(.985)!important;
 }
 .ps-community-poster-remove.is-counting {
-  width:210px!important;
-  min-width:210px!important;
+  width:190px!important;
+  min-width:190px!important;
   height:42px!important;
   min-height:42px!important;
   padding:0 9px!important;
@@ -6565,8 +6567,8 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   color:#ef625c!important;
 }
 .ps-community-poster-remove.is-deleting {
-  width:130px!important;
-  min-width:130px!important;
+  width:116px!important;
+  min-width:116px!important;
   height:44px!important;
   min-height:44px!important;
   padding:0 14px!important;
@@ -6578,8 +6580,8 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   box-shadow:0 4px 11px rgb(0 0 0 / 17%),0 1px 3px rgb(0 0 0 / 8%)!important;
 }
 .ps-community-poster-remove.is-deleted {
-  width:122px!important;
-  min-width:122px!important;
+  width:116px!important;
+  min-width:116px!important;
   height:44px!important;
   min-height:44px!important;
   padding:0 12px!important;
@@ -6698,8 +6700,8 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
     box-shadow .2s ease!important;
 }
 .ps-community-poster-collection-modal>footer>.ps-community-poster-clear-banner.is-counting {
-  width:210px!important;
-  min-width:210px!important;
+  width:190px!important;
+  min-width:190px!important;
   height:42px!important;
   min-height:42px!important;
   padding:0 9px!important;
@@ -6710,8 +6712,8 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   box-shadow:0 4px 11px rgb(0 0 0 / 17%),0 1px 3px rgb(0 0 0 / 8%)!important;
 }
 .ps-community-poster-collection-modal>footer>.ps-community-poster-clear-banner.is-deleting {
-  width:130px!important;
-  min-width:130px!important;
+  width:116px!important;
+  min-width:116px!important;
   height:44px!important;
   min-height:44px!important;
   padding:0 14px!important;
@@ -6721,8 +6723,8 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   color:#079c70!important;
 }
 .ps-community-poster-collection-modal>footer>.ps-community-poster-clear-banner.is-deleted {
-  width:122px!important;
-  min-width:122px!important;
+  width:116px!important;
+  min-width:116px!important;
   height:44px!important;
   min-height:44px!important;
   padding:0 12px!important;
@@ -6796,16 +6798,16 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 }
 @media(max-width:520px) {
   .ps-community-poster-remove.is-counting {
-    width:204px!important;
-    min-width:204px!important;
+    width:190px!important;
+    min-width:190px!important;
   }
   .ps-community-poster-remove.is-deleting {
-    width:130px!important;
-    min-width:130px!important;
+    width:116px!important;
+    min-width:116px!important;
   }
   .ps-community-poster-remove.is-deleted {
-    width:122px!important;
-    min-width:122px!important;
+    width:116px!important;
+    min-width:116px!important;
   }
 }
 @media(prefers-reduced-motion:reduce) {

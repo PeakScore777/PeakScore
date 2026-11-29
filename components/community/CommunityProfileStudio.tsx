@@ -560,6 +560,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   const [posterTitleDraft, setPosterTitleDraft] = useState("");
   const [posterFileName, setPosterFileName] = useState("");
   const [posterUploadOpen, setPosterUploadOpen] = useState(false);
+  const [posterThumbnailBusyId, setPosterThumbnailBusyId] = useState<string | null>(null);
   const [applyingPosterId, setApplyingPosterId] = useState<string | null>(null);
   const [avatarCropFile, setAvatarCropFile] = useState<File | null>(null);
   const [avatarCropUrl, setAvatarCropUrl] = useState<string | null>(null);
@@ -1139,6 +1140,43 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       setPosterCollectionError(cause instanceof Error ? cause.message : "No se pudo publicar el cartel.");
     } finally {
       setPosterCollectionBusy(false);
+    }
+  }
+
+  async function generateLegacyPosterThumbnail(poster: PosterCollectionItem) {
+    if (!posterCollectionCanManage || poster.thumbnailUrl || posterThumbnailBusyId) return;
+    setPosterThumbnailBusyId(poster.id);
+    setPosterCollectionError("");
+    try {
+      const videoResponse = await fetch(poster.url, { cache: "force-cache", credentials: "omit" });
+      if (!videoResponse.ok) throw new Error("No se pudo descargar el cartel para optimizarlo.");
+      const videoBlob = await videoResponse.blob();
+      if (!videoBlob.size || videoBlob.size > 20 * 1024 * 1024) {
+        throw new Error("El video supera el tamaño permitido para generar la miniatura.");
+      }
+      const videoFile = new File([videoBlob], poster.title + (poster.contentType === "video/webm" ? ".webm" : ".mp4"), {
+        type: poster.contentType,
+      });
+      const thumbnail = await createPosterThumbnailFile(videoFile);
+      const form = new FormData();
+      form.set("id", poster.id);
+      form.set("thumbnail", thumbnail);
+      const response = await fetch("/api/community/poster-collection", {
+        method: "PATCH",
+        credentials: "same-origin",
+        body: form,
+      });
+      const payload = await response.json().catch(() => null) as { thumbnailUrl?: string; error?: string } | null;
+      if (!response.ok || !payload?.thumbnailUrl) {
+        throw new Error(payload?.error ?? "No se pudo guardar la miniatura.");
+      }
+      setPosterCollectionItems((current) => current.map((item) => item.id === poster.id
+        ? { ...item, thumbnailUrl: payload.thumbnailUrl ?? null }
+        : item));
+    } catch (cause) {
+      setPosterCollectionError(cause instanceof Error ? cause.message : "No se pudo optimizar la miniatura.");
+    } finally {
+      setPosterThumbnailBusyId(null);
     }
   }
 
@@ -1845,7 +1883,22 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                 >
                   <span className="ps-community-editor-banner-current-preview">
                     {profile.bannerUrl && profile.bannerType === "video" ? (
-                      <PosterCollectionVideoPreview src={profile.bannerUrl}/>
+                      <video
+                        src={profile.bannerUrl}
+                        muted
+                        playsInline
+                        preload="metadata"
+                        disablePictureInPicture
+                        onLoadedMetadata={(event) => {
+                          const video = event.currentTarget;
+                          video.pause();
+                          if (Number.isFinite(video.duration) && video.duration > 0.08) {
+                            try { video.currentTime = 0.08; } catch { /* Wait for the first frame to be seekable. */ }
+                          }
+                        }}
+                        onLoadedData={(event) => event.currentTarget.pause()}
+                        aria-label="Vista previa del cartel actual"
+                      />
                     ) : (
                       <Image
                         src={profile.bannerUrl || DEFAULT_COMMUNITY_BANNER}
@@ -2728,6 +2781,18 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                         )}
                         {applyingPosterId === poster.id && <span className="ps-community-poster-applying"><LoaderCircle size={17} className="animate-spin"/> Aplicando…</span>}
                       </button>
+                      {!poster.thumbnailUrl && posterCollectionCanManage && poster.id !== "340749ce-e456-4919-8cbb-c03aaf69e7c5" && (
+                        <button
+                          type="button"
+                          className="ps-community-poster-thumbnail-optimize"
+                          onClick={() => void generateLegacyPosterThumbnail(poster)}
+                          disabled={Boolean(posterThumbnailBusyId) || Boolean(applyingPosterId) || posterCollectionBusy}
+                          title="Generar miniatura estática para reducir el lag"
+                        >
+                          {posterThumbnailBusyId === poster.id ? <LoaderCircle size={13} className="animate-spin"/> : <Film size={13}/>}
+                          {posterThumbnailBusyId === poster.id ? "Preparando…" : "Optimizar"}
+                        </button>
+                      )}
                       {posterCollectionCanManage && (
                         <button
                           type="button"

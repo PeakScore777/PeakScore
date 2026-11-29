@@ -107,6 +107,19 @@ test("catalogue MP4 posters persist to the profile and update the live banner wi
   assert.match(applyHandler, /setProfile\(\(current\) => \(\{ \.\.\.current, bannerUrl: nextBannerUrl, bannerType: nextBannerType \}\)\)/);
   assert.match(applyHandler, /onSaved\(\{ bannerUrl: nextBannerUrl, bannerType: nextBannerType \}\)/);
 
+  // The collection stays open while the actual profile-preview video loads.
+  const finishStart = studio.indexOf("function finishPosterApplyWhenPlaying");
+  const finishEnd = studio.indexOf("function failPosterApplyWhenVideoFails", finishStart);
+  assert.ok(finishStart >= 0 && finishEnd > finishStart, "profile playback completion handler exists");
+  const finishHandler = studio.slice(finishStart, finishEnd);
+  assert.match(finishHandler, /video\.paused/);
+  assert.match(finishHandler, /setPosterCollectionOpen\(false\)/);
+  assert.match(finishHandler, /onSaved\(update\)/);
+  assert.match(studio, /onPlaying=\{\(event\) => finishPosterApplyWhenPlaying\(event\.currentTarget\)\}/);
+  assert.match(studio, /onError=\{\(event\) => failPosterApplyWhenVideoFails\(event\.currentTarget\)\}/);
+  assert.match(studio, /posterApplyTimeoutRef\.current = window\.setTimeout/);
+  assert.match(studio, /}, 30000\);/);
+
   assert.match(studio, /autoPlay[\s\S]{0,80}muted[\s\S]{0,80}loop[\s\S]{0,80}playsInline/);
   assert.match(page, /selectedCommunityProfile\.bannerType === "video"/);
   assert.match(page, /setSelectedCommunityProfile\(\(current\) => current\?\.userId === memberId/);

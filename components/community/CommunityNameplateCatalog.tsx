@@ -340,8 +340,8 @@ export default function CommunityNameplateCatalog({ displayName, accountName, on
         .ps-community-nameplate-tile img{
           position:absolute!important;z-index:1!important;inset:0!important;display:block!important;
           width:100%!important;height:100%!important;object-fit:cover!important;
-          object-position:center 42%!important;background:#090a0d!important;opacity:1!important;
-          transform:scale(1.22)!important;transform-origin:center 56%!important;pointer-events:none!important;
+          object-position:center center!important;background:transparent!important;opacity:1!important;
+          object-fit:contain!important;transform:none!important;pointer-events:none!important;
         }
         .ps-community-nameplate-video-error{
           position:absolute!important;z-index:2!important;inset:0!important;display:grid!important;

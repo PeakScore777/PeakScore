@@ -38,6 +38,7 @@ const DISPLAY_NAME_SOLID_PALETTE: Record<string, string> = {
   fuchsia: "#E879F9",
   silver: "#CBD5E1",
   white: "#F8FAFC",
+  black: "#000000",
   gray: "#94A3B8",
   brown: "#C58B50",
   cream: "#FFF7E6",

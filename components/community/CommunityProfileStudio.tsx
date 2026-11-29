@@ -2683,10 +2683,27 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 /* When the status composer is open, remove the underlying editor shell and workspace.
    The status dialog remains as the only visible child of the editor container. */
 .ps-community-editor-v2:has(> .ps-community-status-overlay) {
+  display:contents!important;
+  width:0!important;
+  height:0!important;
+  min-width:0!important;
+  min-height:0!important;
+  max-width:0!important;
+  max-height:0!important;
+  margin:0!important;
+  padding:0!important;
   background:transparent!important;
   border:0!important;
   outline:0!important;
   box-shadow:none!important;
+  filter:none!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+.ps-community-editor-v2:has(> .ps-community-status-overlay)::before,
+.ps-community-editor-v2:has(> .ps-community-status-overlay)::after {
+  display:none!important;
+  content:none!important;
 }
 .ps-community-editor-v2:has(> .ps-community-status-overlay) > .ps-community-editor-main {
   visibility:hidden!important;

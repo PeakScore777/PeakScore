@@ -9464,3 +9464,36 @@ body:has(.ps-community-picker-modal.is-name-style-modal) .ps-community-editor-ov
   padding: 0 !important;
   text-align: left !important;
 }
+
+
+/* The equipped identification tile mirrors the community member identity:
+   same display-name classes and a visible @handle beneath it. */
+.ps-community-editor-nameplate-copy {
+  position: relative !important;
+  z-index: 1 !important;
+  display: flex !important;
+  flex: 1 1 auto !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  min-width: 0 !important;
+  text-align: left !important;
+}
+.ps-community-editor-nameplate-copy > .community-member-nameplate {
+  display: block !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  line-height: 1.3 !important;
+  text-align: left !important;
+}
+.ps-community-editor-nameplate-handle {
+  display: block !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+  color: #b8c0ce !important;
+  font: 500 10px/1.25 Inter, "DM Sans", sans-serif !important;
+  letter-spacing: 0 !important;
+  text-align: left !important;
+}

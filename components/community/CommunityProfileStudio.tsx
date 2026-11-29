@@ -6626,10 +6626,10 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 }
 .ps-community-poster-delete-dot {
   display:inline-block!important;
-  width:13px!important;
-  height:13px!important;
-  min-width:13px!important;
-  flex:0 0 13px!important;
+  width:19px!important;
+  height:19px!important;
+  min-width:19px!important;
+  flex:0 0 19px!important;
   border:0!important;
   border-radius:50%!important;
   background:#009e73!important;
@@ -6752,10 +6752,10 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 }
 .ps-community-poster-collection-modal>footer>.ps-community-poster-clear-banner .ps-community-poster-delete-dot {
   display:inline-block!important;
-  width:13px!important;
-  height:13px!important;
-  min-width:13px!important;
-  flex:0 0 13px!important;
+  width:19px!important;
+  height:19px!important;
+  min-width:19px!important;
+  flex:0 0 19px!important;
   border-radius:50%!important;
   background:#009e73!important;
 }

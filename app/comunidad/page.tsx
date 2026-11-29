@@ -18,6 +18,7 @@ import "../community-member-profile-ui.css";
 import "../community-name-style.css";
 import "../community-name-effects.css";
 import CommunityProfileStudio from "@/components/community/CommunityProfileStudio";
+import AnimatedDisplayName from "@/components/community/AnimatedDisplayName";
 
 import { DEFAULT_FUZZY_TEXT_SETTINGS, normalizeFuzzyTextSettings, type FuzzyTextSettings } from "@/components/community/fuzzy-text-settings";
 import { displayNameColorForEffect, displayNameSolidColor, readableProfileTextColor } from "@/components/community/display-name-color";
@@ -376,13 +377,14 @@ function communityNameCharacters(value: string) {
   return Array.from(value);
 }
 
-function CommunityStaticName({ value, className, style, tag = "span" }: {
+function CommunityStaticName({ value, className, style, tag = "span", animation = "decrypt", previewMode = false }: {
   value: string;
   className: string;
   style?: React.CSSProperties;
   tag?: "span" | "strong" | "h2" | "h3";
+  animation?: CommunityDisplayNameAnimation;
+  previewMode?: boolean;
 }) {
-  const Tag = tag;
   const characters = communityNameCharacters(value);
   const fitScale = Math.max(0.72, 1 - Math.max(0, characters.length - 18) * 0.008);
   const tagScale = tag === "h2" ? 1.5 : tag === "h3" ? 1.17 : 1;
@@ -395,7 +397,16 @@ function CommunityStaticName({ value, className, style, tag = "span" }: {
     "--ps-chroma-shift-end": (chromaScale / (chromaScale - 1) * 100) + "%",
     maxWidth: "100%",
   } as React.CSSProperties;
-  return <Tag className={className + " ps-community-name-static"} style={safeStyle}>{value}</Tag>;
+  return (
+    <AnimatedDisplayName
+      text={value}
+      animation={animation}
+      className={className + " ps-community-name-static"}
+      style={safeStyle}
+      tag={tag}
+      previewMode={previewMode}
+    />
+  );
 }
 
 function CommunityAnimatedName({ value, animation, className, style, tag = "strong", id, previewMode = false }: {
@@ -407,12 +418,6 @@ function CommunityAnimatedName({ value, animation, className, style, tag = "stro
   id?: string;
   previewMode?: boolean;
 }) {
-  const Tag = tag;
-  // Legacy animation values remain readable from existing profiles, but are
-  // intentionally not rendered on this branch. Typography and finishes remain.
-  void animation;
-  void id;
-  void previewMode;
   const characters = communityNameCharacters(value);
   const fitScale = Math.max(0.72, 1 - Math.max(0, characters.length - 18) * 0.008);
   const tagScale = tag === "h2" ? 1.5 : tag === "h3" ? 1.17 : 1;
@@ -421,7 +426,17 @@ function CommunityAnimatedName({ value, animation, className, style, tag = "stro
     fontSize: (fitScale * tagScale).toFixed(3) + "em",
     maxWidth: "100%",
   } as React.CSSProperties;
-  return <Tag className={className + " ps-community-name-static"} style={safeStyle}>{value}</Tag>;
+  return (
+    <AnimatedDisplayName
+      text={value}
+      animation={animation}
+      className={className}
+      style={safeStyle}
+      tag={tag}
+      id={id}
+      previewMode={previewMode}
+    />
+  );
 }
 
 type CommunityReadMarker = { channel_id: string; last_read_at: string };
@@ -690,6 +705,28 @@ export default function CommunityPage() {
         display_name_gradient_end: resolvedProfile.displayNameGradientEnd,
         status_expires_at: resolvedProfile.statusExpiresAt,
       } : item));
+      setMessages((current) => current.map((message) => (
+        message.author_id === memberId && message.author
+          ? {
+              ...message,
+              author: {
+                ...message.author,
+                full_name: resolvedProfile.displayName,
+                plate_style: resolvedProfile.plateStyle ?? "classic",
+                display_name_style: resolvedProfile.displayNameStyle ?? "classic",
+                display_name_effect: resolvedProfile.displayNameEffect ?? "plain",
+                display_name_animation: resolvedProfile.displayNameAnimation ?? "decrypt",
+                display_name_fuzzy_settings: resolvedProfile.displayNameFuzzySettings ?? DEFAULT_FUZZY_TEXT_SETTINGS,
+                display_name_color: resolvedProfile.displayNameColor ?? "white",
+                display_name_gradient_start: resolvedProfile.displayNameGradientStart ?? "#B86BFF",
+                display_name_gradient_end: resolvedProfile.displayNameGradientEnd ?? "#4E9BFF",
+                display_name_prism_colors: resolvedProfile.displayNamePrismColors ?? ["#FFBD62", "#FFF27D", "#71E7C0", "#79BAFF", "#D19AFF"],
+                card_color: resolvedProfile.cardColor,
+                theme_color_secondary: resolvedProfile.themeColorSecondary,
+              },
+            }
+          : message
+      )));
       setSelectedCommunityProfile((current) => current?.userId === memberId ? resolvedProfile : current);
       setCommunityProfileLoading(false);
       setCommunityProfileError("");
@@ -2758,6 +2795,7 @@ export default function CommunityPage() {
                                     <CommunityStaticName
                                       tag="span"
                                       value={message.author.full_name}
+                                      animation={message.author.display_name_animation ?? "decrypt"}
                                       className={"ps-community-name-render community-chat-author community-chat-name-render is-name-style-" + (message.author.display_name_style ?? "classic")}
                                     />
                                   </button>
@@ -3138,6 +3176,7 @@ export default function CommunityPage() {
                                 <CommunityStaticName
                                   tag="span"
                                   value={member.full_name}
+                                  animation={member.display_name_animation ?? "decrypt"}
                                   className={"ps-community-name-render community-member-nameplate community-member-name-render is-plate-" + (member.plate_style ?? "classic") + " is-name-style-" + (member.display_name_style ?? "classic") + " effect-" + (member.display_name_effect ?? "plain") + " color-" + displayNameColorForEffect(member.display_name_effect, member.display_name_color)}
                                   style={{
                                     "--name-gradient-start": member.display_name_gradient_start ?? "#B86BFF",

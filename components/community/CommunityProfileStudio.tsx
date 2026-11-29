@@ -577,6 +577,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   const posterCollectionFileInput = useRef<HTMLInputElement>(null);
   const bannerDeleteSuccessTimerRef = useRef<number | null>(null);
   const posterDeleteSuccessTimerRef = useRef<number | null>(null);
+  const pendingPosterApplyRef = useRef<{ id: string; bannerUrl: string } | null>(null);
   const aboutTextareaRef = useRef<HTMLTextAreaElement>(null);
   const pronounsTextareaRef = useRef<HTMLTextAreaElement>(null);
   const cardColorControlRef = useRef<HTMLDivElement>(null);
@@ -804,7 +805,15 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       if (event.key !== "Escape") return;
       if (deleteConfirmKind) { if (!deleting) { setDeleteConfirmKind(null); setDeleteConfirmError(""); } return; }
       if (closeConfirmationOpen) { setCloseConfirmationOpen(false); return; }
-      if (posterCollectionOpen) { setPosterCollectionOpen(false); setPosterCollectionTarget(null); return; }
+      if (posterCollectionOpen) {
+        if (applyingPosterId || pendingPosterApplyRef.current) {
+          event.preventDefault();
+          return;
+        }
+        setPosterCollectionOpen(false);
+        setPosterCollectionTarget(null);
+        return;
+      }
       if (bannerPickerOpen) { setBannerPickerOpen(false); return; }
       if (avatarPickerOpen) { setAvatarPickerOpen(false); return; }
       if (avatarCropUrl) {
@@ -838,7 +847,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [onClose, busy, uploading, deleting, deleteConfirmKind, closeConfirmationOpen, appearancePicker, statusEditorOpen, avatarCropUrl, avatarPickerOpen, bannerPickerOpen, posterCollectionOpen, colorPickerOpen, avatarMenuOpen]);
+  }, [onClose, busy, uploading, deleting, deleteConfirmKind, closeConfirmationOpen, appearancePicker, statusEditorOpen, avatarCropUrl, avatarPickerOpen, bannerPickerOpen, posterCollectionOpen, applyingPosterId, colorPickerOpen, avatarMenuOpen]);
 
   useEffect(() => {
     if (!appearancePicker) return;
@@ -1163,7 +1172,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   }
 
   async function applyPosterCollectionItem(poster: PosterCollectionItem) {
-    if (!profile.isOwnProfile || applyingPosterId || posterCollectionBusy) return;
+    if (!profile.isOwnProfile || applyingPosterId || posterCollectionBusy || pendingPosterApplyRef.current) return;
     setApplyingPosterId(poster.id);
     setPosterCollectionError("");
     try {
@@ -1183,24 +1192,52 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       if (!response.ok || !payload?.bannerUrl || payload.persisted !== true) {
         throw new Error(payload?.error ?? "El cartel no quedó guardado en Supabase. Inténtalo de nuevo.");
       }
+
       const nextBannerUrl = payload.bannerUrl;
       const nextBannerType = payload.bannerType === "video" || payload.contentType?.startsWith("video/")
         ? "video"
         : "image";
-      // The API has already persisted this banner. Do not wait for a detached
-      // probe video: browser media events can be delayed even when the profile's
-      // own video can load normally after the state update.
+
+      // Mount the real profile preview while the collection stays open.
+      // Its onPlaying event completes the action; the collection never closes
+      // while the selected MP4 is still loading behind it.
+      if (nextBannerType === "video") {
+        pendingPosterApplyRef.current = { id: poster.id, bannerUrl: nextBannerUrl };
+      }
+
       setProfile((current) => ({ ...current, bannerUrl: nextBannerUrl, bannerType: nextBannerType }));
-      setSavedSnapshot((current) => ({ ...current, bannerUrl: nextBannerUrl, bannerType: nextBannerType }));
-      setPosterCollectionOpen(false);
-      setPosterCollectionTarget(null);
-      setPosterCollectionError("");
-      onSaved({ bannerUrl: nextBannerUrl, bannerType: nextBannerType });
+
+      // The catalogue only contains videos. Keep a safe immediate path if an
+      // image item is ever introduced later.
+      if (nextBannerType !== "video") {
+        const update = { bannerUrl: nextBannerUrl, bannerType: nextBannerType };
+        setSavedSnapshot((current) => ({ ...current, ...update }));
+        setPosterCollectionOpen(false);
+        setPosterCollectionTarget(null);
+        setPosterCollectionError("");
+        setApplyingPosterId(null);
+        onSaved(update);
+      }
     } catch (cause) {
+      pendingPosterApplyRef.current = null;
       setPosterCollectionError(cause instanceof Error ? cause.message : "No se pudo aplicar el cartel.");
-    } finally {
       setApplyingPosterId(null);
     }
+  }
+
+  function finishPosterApplyWhenPlaying(video: HTMLVideoElement) {
+    const pending = pendingPosterApplyRef.current;
+    if (!pending || video.getAttribute("src") !== pending.bannerUrl || video.paused) return;
+
+    // Guard against duplicate media events before React finishes the render.
+    pendingPosterApplyRef.current = null;
+    const update = { bannerUrl: pending.bannerUrl, bannerType: "video" as const };
+    setSavedSnapshot((current) => ({ ...current, ...update }));
+    setPosterCollectionOpen(false);
+    setPosterCollectionTarget(null);
+    setPosterCollectionError("");
+    setApplyingPosterId(null);
+    onSaved(update);
   }
 
   function handleAvatarFileSelection(file: File | null) {
@@ -1833,6 +1870,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                           video.volume = 0;
                           if (video.paused) void video.play().catch(() => undefined);
                         }}
+                        onPlaying={(event) => finishPosterApplyWhenPlaying(event.currentTarget)}
                         onVolumeChange={(event) => {
                           const video = event.currentTarget;
                           if (!video.muted || video.volume !== 0) {
@@ -2545,7 +2583,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       ), document.body)}
       {posterCollectionOpen && createPortal((
         <div className="ps-community-avatar-picker-overlay ps-community-poster-collection-overlay" onPointerDown={(event) => {
-          if (event.target === event.currentTarget) {
+          if (event.target === event.currentTarget && !applyingPosterId && !pendingPosterApplyRef.current) {
             if (bannerDeleteStatus === "idle") setBannerDeleteCountdown(null);
             if (posterDeleteStatus === "idle") { setPosterDeleteCountdownId(null); setPosterDeleteCountdown(null); }
             setPosterCollectionOpen(false);
@@ -2566,7 +2604,8 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                     <Plus size={16}/>{posterUploadOpen ? "Cerrar carga" : "Subir cartel"}
                   </button>
                 )}
-                <button type="button" onClick={() => {
+                <button type="button" disabled={Boolean(applyingPosterId)} onClick={() => {
+                  if (applyingPosterId || pendingPosterApplyRef.current) return;
                   if (bannerDeleteStatus === "idle") setBannerDeleteCountdown(null);
                   if (posterDeleteStatus === "idle") { setPosterDeleteCountdownId(null); setPosterDeleteCountdown(null); }
                   setPosterCollectionOpen(false);
@@ -2762,7 +2801,9 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
               <button
                 type="button"
                 className="ps-community-poster-back"
+                disabled={Boolean(applyingPosterId)}
                 onClick={() => {
+                  if (applyingPosterId || pendingPosterApplyRef.current) return;
                   if (bannerDeleteStatus === "idle") setBannerDeleteCountdown(null);
                   if (posterDeleteStatus === "idle") { setPosterDeleteCountdownId(null); setPosterDeleteCountdown(null); }
                   setPosterCollectionOpen(false);

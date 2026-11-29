@@ -2611,3 +2611,33 @@
   filter:none!important;
   image-rendering:auto!important;
 }
+
+
+/* The profile name now lives inside a stage wrapper so the equipped nameplate
+   artwork can stay out of the public profile. Keep the visible name glyph on
+   the exact same left guide as @handle, biography, roles and member date. */
+.ps-community-profile-dialog.ps-community-profile-live-card
+.ps-community-live-readonly-body > .ps-community-profile-nameplate-stage,
+.ps-community-profile-dialog.ps-community-profile-live-card
+.ps-community-editor-preview-body.ps-community-profile-live-readonly-body > .ps-community-profile-nameplate-stage {
+  display:block!important;
+  position:relative!important;
+  left:0!important;
+  width:max-content!important;
+  max-width:100%!important;
+  margin:0 0 6px 0!important;
+  padding:0!important;
+  box-sizing:border-box!important;
+  text-align:left!important;
+}
+.ps-community-profile-dialog.ps-community-profile-live-card
+.ps-community-editor-preview-body.ps-community-profile-live-readonly-body > .ps-community-profile-nameplate-stage > .ps-community-editor-preview-name-static {
+  display:block!important;
+  position:relative!important;
+  left:0!important;
+  margin:0!important;
+  padding:0!important;
+  max-width:100%!important;
+  text-align:left!important;
+  transform:none!important;
+}

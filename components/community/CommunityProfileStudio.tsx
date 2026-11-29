@@ -2655,7 +2655,13 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                 {posterCollectionItems
                   .filter((poster) => poster.title.toLocaleLowerCase().includes(posterSearch.trim().toLocaleLowerCase()))
                   .map((poster) => (
-                    <article key={poster.id} className="ps-community-poster-card">
+                    <article
+                      key={poster.id}
+                      className={
+                        "ps-community-poster-card"
+                        + (posterDeleteStatusId === poster.id && posterDeleteStatus === "deleted" ? " is-delete-success" : "")
+                      }
+                    >
                       <button
                         type="button"
                         className="ps-community-poster-tile"
@@ -2697,24 +2703,24 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                           }
                         >
                           {posterDeleteStatusId === poster.id && posterDeleteStatus === "deleting" ? (
-                            <LoaderCircle size={14} className="animate-spin"/>
+                            <span className="ps-community-poster-delete-dot" aria-hidden="true"/>
                           ) : posterDeleteStatusId === poster.id && posterDeleteStatus === "deleted" ? (
-                            <Check size={14}/>
+                            <span className="ps-community-poster-delete-icon is-success"><Check size={13}/></span>
                           ) : posterDeleteCountdownId === poster.id ? (
-                            <Undo2 size={14}/>
-                          ) : (
-                            <Trash2 size={14}/>
-                          )}
-                          {posterDeleteCountdownId === poster.id && posterDeleteCountdown !== null ? (
-                            <>
-                              <span>Cancelar eliminación</span>
-                              <span className="ps-community-poster-delete-count">{posterDeleteCountdown}</span>
-                            </>
-                          ) : posterDeleteStatusId === poster.id && posterDeleteStatus === "deleting" ? (
-                            <span>Eliminando</span>
-                          ) : posterDeleteStatusId === poster.id && posterDeleteStatus === "deleted" ? (
-                            <span>Eliminado</span>
+                            <span className="ps-community-poster-delete-icon is-undo"><Undo2 size={13}/></span>
                           ) : null}
+                          <span className="ps-community-poster-remove-label">
+                            {posterDeleteCountdownId === poster.id
+                              ? "Cancelar eliminación"
+                              : posterDeleteStatusId === poster.id && posterDeleteStatus === "deleting"
+                                ? "Eliminando…"
+                                : posterDeleteStatusId === poster.id && posterDeleteStatus === "deleted"
+                                  ? "Eliminado"
+                                  : "Eliminar cartel"}
+                          </span>
+                          {posterDeleteCountdownId === poster.id && posterDeleteCountdown !== null && (
+                            <span key={posterDeleteCountdown} className="ps-community-poster-delete-count">{posterDeleteCountdown}</span>
+                          )}
                         </button>
                       )}
                     </article>
@@ -2763,25 +2769,23 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                 }
               >
                 {bannerDeleteStatus === "deleting" ? (
-                  <LoaderCircle size={14} className="animate-spin"/>
+                  <span className="ps-community-poster-delete-dot" aria-hidden="true"/>
                 ) : bannerDeleteStatus === "deleted" ? (
                   <span className="ps-community-poster-delete-icon is-success"><Check size={13}/></span>
                 ) : bannerDeleteCountdown !== null ? (
                   <span className="ps-community-poster-delete-icon is-undo"><Undo2 size={13}/></span>
-                ) : (
-                  <Trash2 size={14}/>
-                )}
-                <span>
+                ) : null}
+                <span className="ps-community-poster-remove-label">
                   {bannerDeleteStatus === "deleting"
                     ? "Eliminando…"
                     : bannerDeleteStatus === "deleted"
-                      ? "Cartel eliminado"
+                      ? "Eliminado"
                       : bannerDeleteCountdown !== null
                         ? "Cancelar eliminación"
                         : "Borrar"}
                 </span>
                 {bannerDeleteCountdown !== null && (
-                  <span className="ps-community-poster-delete-count">{bannerDeleteCountdown}</span>
+                  <span key={bannerDeleteCountdown} className="ps-community-poster-delete-count">{bannerDeleteCountdown}</span>
                 )}
               </button>
               <button

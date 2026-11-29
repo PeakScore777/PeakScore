@@ -2409,7 +2409,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                 <span className="ps-community-avatar-choice-copy"><strong>Cambiar avatar</strong><small>PNG, JPG o WebP</small></span>
               </button>
               {profile.avatarUrl && profile.isOwnProfile && (
-                <button type="button" className="is-image-choice is-danger-choice" onClick={() => void removeAsset("avatar")} disabled={Boolean(uploading) || Boolean(deleting) || busy}>
+                <button type="button" className="is-image-choice is-danger-choice" onClick={() => requestRemoveAsset("avatar")} disabled={Boolean(uploading) || Boolean(deleting) || busy}>
                   <span className="ps-community-avatar-choice-art"><Trash2 size={25}/></span>
                   <span className="ps-community-avatar-choice-copy"><strong>Eliminar avatar</strong><small>Quitar la foto actual</small></span>
                 </button>
@@ -2572,7 +2572,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
               <button
                 type="button"
                 className="ps-community-poster-clear-banner"
-                onClick={() => void removeAsset("banner")}
+                onClick={() => requestRemoveAsset("banner")}
                 disabled={!profile.isOwnProfile || !profile.bannerUrl || Boolean(uploading) || Boolean(deleting) || busy || Boolean(applyingPosterId) || posterCollectionBusy}
               >
                 {deleting === "banner" ? <LoaderCircle size={14} className="animate-spin"/> : <Trash2 size={14}/>}

@@ -9413,3 +9413,30 @@ body:has(.ps-community-picker-modal.is-name-style-modal) .ps-community-editor-ov
     top:32px !important;
   }
 }
+
+
+/* Depth Lift remains visibly alive at rest; hover adds the stronger 3D lift. */
+.ps-depth-lift__face {
+  animation: ps-depth-lift-breathe 4.2s ease-in-out infinite;
+}
+.ps-depth-lift:hover .ps-depth-lift__face,
+.ps-depth-lift:focus-visible .ps-depth-lift__face {
+  animation: none !important;
+}
+@keyframes ps-depth-lift-breathe {
+  0%, 100% {
+    transform: translate3d(0,0,0) rotateX(0deg);
+    filter: brightness(1);
+    text-shadow: 0 1px 0 rgb(18 16 30 / 58%), 0 2px 0 rgb(18 16 30 / 48%), 0 3px 2px rgb(8 8 16 / 26%);
+  }
+  50% {
+    transform: translate3d(0,-.7px,0) rotateX(1.2deg);
+    filter: brightness(1.035);
+    text-shadow: 0 1px 0 rgb(18 16 30 / 64%), 0 2px 0 rgb(18 16 30 / 54%), 0 4px 3px rgb(8 8 16 / 30%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ps-depth-lift__face {
+    animation: none !important;
+  }
+}

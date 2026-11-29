@@ -131,7 +131,7 @@ testCase("new community profiles use the same editor cover and a safe avatar fal
   assert.match(page, /selectedCommunityProfile\.bannerType === "video"/);
   assert.match(page, /selectedCommunityProfile\.bannerUrl \|\| DEFAULT_COMMUNITY_BANNER/);
   assert.match(page, /backgroundColor: "#20242D"/);
-  assert.match(page, /selectedCommunityProfile\.avatarUrl \?/);
+  assert.match(page, /selectedCommunityProfile\.avatarUrl\s*\?/);
   assert.match(page, /DEFAULT_COMMUNITY_AVATAR/);
   assert.match(styles, /ps-community-profile-live-card/);
   assert.match(styles, /ps-community-editor-preview-avatar/);

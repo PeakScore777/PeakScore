@@ -820,7 +820,7 @@ test("poster grid renders static JPEGs and never mounts video previews while scr
 test("new poster uploads create and persist a small static JPEG thumbnail", () => {
   assert.match(studio, /async function createPosterThumbnailFile\(sourceFile: File\)/);
   assert.match(studio, /canvas\.toBlob\(resolve, "image\/jpeg", 0\.64\)/);
-  assert.match(studio, /thumbnail\.size > 256 \* 1024/);
+  assert.match(studio, /blob\.size > 256 \* 1024/);
   assert.match(studio, /form\.set\("thumbnail", thumbnail\)/);
   assert.match(posterCollectionRoute, /formData\.get\("thumbnail"\)/);
   assert.match(posterCollectionRoute, /thumbnail_path: thumbnailPath/);

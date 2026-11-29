@@ -3223,6 +3223,8 @@ export default function CommunityPage() {
                                     "--name-gradient-end": member.display_name_gradient_end ?? "#4E9BFF",
                                     "--name-prism-gradient": "linear-gradient(90deg," + (member.display_name_prism_colors ?? ["#FF9C45", "#36E58C", "#FFE05D", "#E84ABF", "#686BFF"]).join(",") + ")",
                                     "--name-solid-color": displayNameSolidColor(member.display_name_color, member.display_name_gradient_start, readableProfileTextColor(member.card_color, member.theme_color_secondary)),
+                                    position: "relative",
+                                    zIndex: 1,
                                   } as React.CSSProperties}
                                 />
                                 </span>

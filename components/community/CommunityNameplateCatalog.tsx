@@ -68,16 +68,29 @@ function NameplateVideoPreview({ src, title }: { src: string; title: string }) {
   </>;
 }
 
-export default function CommunityNameplateCatalog({ displayName, accountName, onClose, onEquipped }: {
+export default function CommunityNameplateCatalog({ displayName, accountName, initialEquippedPlate, onClose, onEquipped }: {
   displayName: string;
   accountName: string;
+  initialEquippedPlate?: CommunityNameplateSelection | null;
   onClose: () => void;
   onEquipped?: (plate: CommunityNameplateSelection | null) => void;
 }) {
-  const [plates, setPlates] = useState<Plate[]>([]);
-  const [ownedIds, setOwnedIds] = useState<string[]>([]);
-  const [equippedId, setEquippedId] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const initialPlateRef = useRef<Plate | null>(initialEquippedPlate?.assetUrl ? {
+    id: initialEquippedPlate.id,
+    name: initialEquippedPlate.name,
+    description: "",
+    category: "nameplate",
+    assetPath: initialEquippedPlate.assetUrl,
+    previewPath: initialEquippedPlate.previewUrl || initialEquippedPlate.assetUrl,
+    priceCoins: 0,
+    rarity: "common",
+    metadata: initialEquippedPlate.metadata ?? {},
+    limited: false,
+  } : null);
+  const [plates, setPlates] = useState<Plate[]>(() => initialPlateRef.current ? [initialPlateRef.current] : []);
+  const [ownedIds, setOwnedIds] = useState<string[]>(() => initialPlateRef.current ? [initialPlateRef.current.id] : []);
+  const [equippedId, setEquippedId] = useState<string | null>(() => initialPlateRef.current?.id ?? null);
+  const [selectedId, setSelectedId] = useState<string | null>(() => initialPlateRef.current?.id ?? null);
   const [canManage, setCanManage] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -108,7 +121,11 @@ export default function CommunityNameplateCatalog({ displayName, accountName, on
       const permissions = await permissionsResponse.json().catch(() => null) as { canManage?: boolean; error?: string } | null;
       if (!catalogResponse.ok) throw new Error(catalog?.error ?? "No se pudo cargar la colección de placas.");
       if (!permissionsResponse.ok) throw new Error(permissions?.error ?? "No se pudieron comprobar los permisos.");
-      const nextPlates = (catalog?.catalog ?? []).filter((item) => item.category === "nameplate" && Boolean(item.assetPath));
+      const catalogPlates = (catalog?.catalog ?? []).filter((item) => item.category === "nameplate" && Boolean(item.assetPath));
+      const cachedPlate = initialPlateRef.current;
+      const nextPlates = cachedPlate && !catalogPlates.some((item) => item.id === cachedPlate.id)
+        ? [cachedPlate, ...catalogPlates]
+        : catalogPlates;
       const nextOwned = (catalog?.inventory ?? []).map((item) => item.cosmeticId);
       const nextEquipped = (catalog?.equipped ?? []).find((item) => item.slot === "nameplate")?.cosmeticId ?? null;
       setPlates(nextPlates); setOwnedIds(nextOwned); setEquippedId(nextEquipped);
@@ -161,18 +178,14 @@ export default function CommunityNameplateCatalog({ displayName, accountName, on
     if (busy || applyingId || equippedId === plate.id) return;
     setApplyingId(plate.id); setBusy(true); setError(""); setNotice("");
     try {
-      if (!ownedIds.includes(plate.id)) {
-        // Nameplates are free: unlock the zero-cost item before equipping it.
-        await sendAction({ action: "purchase", cosmeticId: plate.id });
-      }
-      await sendAction({ action: "equip", cosmeticId: plate.id, slot: "nameplate" });
+      // The API unlocks free nameplates and equips them in one request.
+      await sendAction({ action: "equip", cosmeticId: plate.id, slot: "nameplate", unlockIfFree: true });
       setEquippedId(plate.id);
       setOwnedIds((current) => current.includes(plate.id) ? current : [...current, plate.id]);
       onEquippedRef.current?.(plate.assetPath ? {
         id: plate.id, name: plate.name, assetUrl: plate.assetPath,
         previewUrl: plate.previewPath ?? plate.assetPath, metadata: plate.metadata ?? {},
       } : null);
-      await refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo equipar la placa.");
     } finally { setApplyingId(null); setBusy(false); }
@@ -349,7 +362,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, on
         {error && <p className="ps-community-poster-error ps-community-nameplate-feedback" role="alert">{error}</p>}
         {notice && <p className="ps-community-nameplate-notice" role="status">{notice}</p>}
 
-        {loading ? (
+        {loading && !plates.length ? (
           <div className="ps-community-poster-collection-empty" role="status">
             <LoaderCircle size={24} className="animate-spin"/><strong>Cargando placas…</strong>
           </div>
@@ -375,7 +388,11 @@ export default function CommunityNameplateCatalog({ displayName, accountName, on
                     <NameplateVideoPreview src={plate.previewPath ?? plate.assetPath ?? ""} title={plate.name}/>
                     <span className="ps-community-nameplate-tile-name">{plate.name}</span>
 
-                    {equipped && <span className="ps-community-nameplate-equipped"><Check size={12}/> Equipada</span>}
+                    {equipped && (
+                      <span className="ps-community-nameplate-equipped" role="img" aria-label="Placa equipada" title="Placa equipada">
+                        <Check size={15} strokeWidth={3}/>
+                      </span>
+                    )}
                     {applyingId === plate.id && <span className="ps-community-poster-applying">
                       <LoaderCircle size={17} className="animate-spin"/> Aplicando…
                     </span>}
@@ -461,11 +478,16 @@ export default function CommunityNameplateCatalog({ displayName, accountName, on
           border:1px solid #59616e!important;
         }
         .ps-community-nameplate-equipped{
-          position:absolute!important;z-index:3!important;top:7px!important;left:7px!important;
-          display:inline-flex!important;align-items:center!important;gap:5px!important;
-          padding:5px 7px!important;border:1px solid rgba(144,208,158,.5)!important;
-          border-radius:6px!important;background:rgba(15,44,28,.9)!important;color:#c4f3cc!important;
-          font-size:9px!important;font-weight:750!important;
+          position:absolute!important;z-index:3!important;top:9px!important;left:9px!important;
+          display:grid!important;place-items:center!important;flex:0 0 28px!important;
+          width:28px!important;min-width:28px!important;height:28px!important;min-height:28px!important;
+          padding:0!important;border:2px solid #102319!important;border-radius:50%!important;
+          background:#25a56b!important;color:#fff!important;
+          box-shadow:0 0 0 1px rgb(126 238 169 / 78%),0 3px 10px rgb(0 0 0 / 42%)!important;
+        }
+        .ps-community-nameplate-equipped svg{
+          display:block!important;width:15px!important;height:15px!important;
+          filter:drop-shadow(0 1px 1px rgb(0 0 0 / 22%))!important;
         }
         .ps-community-nameplate-unlock{
           position:absolute!important;z-index:4!important;right:8px!important;bottom:8px!important;

@@ -1818,7 +1818,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                     setPosterCollectionTarget("banner");
                     setPosterCollectionError("");
                     setPosterCollectionLoading(true);
-                    setPosterSearch("");
                     setPosterUploadOpen(false);
                     setPosterCollectionOpen(true);
                   }}

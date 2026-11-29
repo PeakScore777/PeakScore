@@ -1171,3 +1171,389 @@
   height: 36px;
   flex: 0 0 36px;
 }
+
+
+/* --------------------------------------------------------------------------
+   Gamecode-style refinement: compact channel hero, composer and post cards.
+   Applies only while the #memes view is mounted.
+   -------------------------------------------------------------------------- */
+
+.community-page:has(.community-meme-view) .community-chat-column {
+  background: #0b1020 !important;
+}
+
+.community-page:has(.community-meme-view) .community-chat-scroll {
+  background: #0b1020 !important;
+  scrollbar-color: #293757 #0b1020;
+}
+
+.community-page:has(.community-meme-view) .community-chat-messages {
+  padding: 22px clamp(18px, 2.2vw, 28px) 32px;
+  background: #0b1020;
+}
+
+.community-page .community-meme-view {
+  width: 100%;
+  max-width: 1180px;
+  margin-inline: auto;
+  color: #edf2fb;
+}
+
+.community-page .community-meme-channel-heading {
+  min-height: 132px;
+  gap: 20px;
+  margin: 0 0 24px;
+  padding: 24px 28px;
+  border: 1px solid #1d2948;
+  border-radius: 18px;
+  background: #141c36;
+}
+
+.community-page .community-meme-channel-mark {
+  width: 70px;
+  height: 70px;
+  flex-basis: 70px;
+  border: 0;
+  border-radius: 15px;
+  background: #202b4d;
+  color: #31d5e8;
+  font-size: 31px;
+}
+
+.community-page .community-meme-channel-heading h2 {
+  color: #f7f8fc;
+  font: 700 clamp(22px, 2.2vw, 30px)/1.2 var(--font-silkscreen), monospace;
+  letter-spacing: -.055em;
+}
+
+.community-page .community-meme-channel-heading p {
+  margin-top: 9px;
+  color: #b0bdd8;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.community-page .community-meme-create-prompt {
+  min-height: 95px;
+  gap: 15px;
+  padding: 18px 22px;
+  border: 1px solid #1d2948;
+  border-radius: 17px;
+  background: #141c36;
+}
+
+.community-page .community-meme-create-prompt:hover:not(:disabled) {
+  border-color: #35466d;
+  background: #17213f;
+}
+
+.community-page .community-meme-create-avatar {
+  width: 42px;
+  height: 42px;
+  background: #222d4e;
+}
+
+.community-page .community-meme-create-input {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  min-height: 56px;
+  flex: 1;
+  gap: 12px;
+  padding: 0 17px;
+  border: 1px solid #11182f;
+  border-radius: 13px;
+  background: #0b1020;
+  color: #96a8d0;
+  font-size: 14px;
+  transition: border-color .15s ease, background .15s ease;
+}
+
+.community-page .community-meme-create-prompt:hover .community-meme-create-input {
+  border-color: #2c3d62;
+  background: #101832;
+}
+
+.community-page .community-meme-create-input svg {
+  flex: 0 0 auto;
+  color: #36d7e8;
+}
+
+.community-page .community-meme-feed-toolbar {
+  align-items: center;
+  margin: 24px 0 18px;
+  color: #8291b4;
+  font: 550 11px/1.3 var(--font-geist-mono), monospace;
+}
+
+.community-page .community-meme-sort-controls,
+.community-page .community-meme-layout-controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px;
+  border: 1px solid #202b49;
+  border-radius: 13px;
+  background: #141c36;
+}
+
+.community-page .community-meme-feed-toolbar .community-meme-sort-controls button {
+  min-height: 42px;
+  padding: 0 17px;
+  border-radius: 9px;
+  color: #8492b5;
+  font: 600 11px/1 var(--font-geist-mono), monospace;
+}
+
+.community-page .community-meme-feed-toolbar .community-meme-sort-controls button.is-active {
+  border-color: #293758;
+  background: #202b4d;
+  color: #f2f5fc;
+}
+
+.community-page .community-meme-feed-toolbar-end {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.community-page .community-meme-feed-toolbar-end > span {
+  color: #8796b8;
+  font: 500 11px/1.2 var(--font-geist-mono), monospace;
+}
+
+.community-page .community-meme-feed-toolbar .community-meme-layout-controls {
+  padding: 4px;
+}
+
+.community-page .community-meme-feed-toolbar .community-meme-layout-controls button {
+  display: grid;
+  width: 38px;
+  min-width: 38px;
+  height: 38px;
+  min-height: 38px;
+  padding: 0;
+  place-items: center;
+  border-radius: 9px;
+  color: #8594b8;
+}
+
+.community-page .community-meme-feed-toolbar .community-meme-layout-controls button.is-active {
+  border-color: #2d3d63;
+  background: #202b4d;
+  color: #f4f7ff;
+}
+
+.community-page .community-meme-post-list {
+  gap: 15px;
+}
+
+.community-page .community-meme-post-list.is-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+
+.community-page .community-meme-post-card {
+  padding: 21px 23px 17px;
+  border-color: #202b49;
+  border-radius: 17px;
+  background: #141c36;
+  box-shadow: none;
+}
+
+.community-page .community-meme-post-card:hover {
+  border-color: #304064;
+  box-shadow: 0 9px 26px rgb(0 0 0 / 13%);
+}
+
+.community-page .community-meme-post-author {
+  gap: 12px;
+}
+
+.community-page .community-meme-avatar {
+  width: 44px;
+  height: 44px;
+}
+
+.community-page .community-meme-author-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  gap: 5px 11px;
+}
+
+.community-page .community-meme-author-copy > div {
+  display: inline-flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.community-page .community-meme-author-name {
+  color: #f5f7fd;
+  font-size: 13px;
+  font-weight: 850;
+}
+
+.community-page .community-meme-author-handle {
+  color: #8d9fc4;
+  font-size: 12px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.community-page .community-meme-author-copy small {
+  display: inline;
+  margin: 0;
+  color: #7183aa;
+  font-size: 10px;
+}
+
+.community-page .community-meme-role-tag {
+  padding: 4px 8px;
+  border-color: rgb(49 216 232 / 26%);
+  border-radius: 6px;
+  background: rgb(49 216 232 / 8%);
+  color: #9ae5ec;
+  font-size: 9px;
+}
+
+.community-page .community-meme-delete {
+  width: 34px;
+  height: 34px;
+  flex-basis: 34px;
+  margin-left: auto;
+}
+
+.community-page .community-meme-post-title {
+  margin: 18px 0 9px;
+  color: #f4f6fd;
+  font: 750 13px/1.5 var(--font-silkscreen), monospace;
+  overflow-wrap: anywhere;
+}
+
+.community-page .community-meme-post-copy {
+  margin-top: 13px;
+  color: #aebbd6;
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.community-page .community-meme-post-copy p {
+  margin-bottom: 8px;
+}
+
+.community-page .community-meme-post-media {
+  max-height: 620px;
+  margin-top: 18px;
+  border-color: #263456;
+  border-radius: 12px;
+}
+
+.community-page .community-meme-post-media img {
+  max-height: 620px;
+}
+
+.community-page .community-meme-post-actions {
+  gap: 9px;
+  margin-top: 19px;
+  padding-top: 15px;
+  border-top-color: #25304d;
+}
+
+.community-page .community-meme-post-actions button {
+  min-width: 55px;
+  min-height: 46px;
+  gap: 8px;
+  padding: 0 14px;
+  border: 1px solid #202b4b;
+  border-radius: 10px;
+  background: #1b2647;
+  color: #a4b3d2;
+  font-size: 12px;
+}
+
+.community-page .community-meme-post-actions button:hover,
+.community-page .community-meme-post-actions button.is-active {
+  border-color: #394d77;
+  background: #243257;
+  color: #f3f6fc;
+}
+
+.community-page .community-meme-post-actions button.is-liked {
+  border-color: rgb(255 106 133 / 27%);
+  background: rgb(255 106 133 / 9%);
+  color: #ff829e;
+}
+
+.community-page .community-meme-comments {
+  padding-top: 16px;
+}
+
+.community-page .community-meme-comments-heading {
+  color: #8595b8;
+  font-size: 10px;
+}
+
+@media (max-width: 1000px) {
+  .community-page .community-meme-post-list.is-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 760px) {
+  .community-page:has(.community-meme-view) .community-chat-messages {
+    padding: 14px 12px 22px;
+  }
+
+  .community-page .community-meme-channel-heading {
+    min-height: 100px;
+    gap: 13px;
+    margin-bottom: 15px;
+    padding: 17px;
+    border-radius: 13px;
+  }
+
+  .community-page .community-meme-channel-mark {
+    width: 52px;
+    height: 52px;
+    flex-basis: 52px;
+    font-size: 25px;
+  }
+
+  .community-page .community-meme-create-prompt {
+    min-height: 76px;
+    gap: 10px;
+    padding: 11px;
+  }
+
+  .community-page .community-meme-create-input {
+    min-height: 48px;
+    padding: 0 10px;
+    font-size: 11px;
+  }
+
+  .community-page .community-meme-feed-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+    margin: 17px 0 13px;
+  }
+
+  .community-page .community-meme-feed-toolbar-end {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .community-page .community-meme-post-card {
+    padding: 15px 13px 12px;
+    border-radius: 13px;
+  }
+
+  .community-page .community-meme-post-actions button {
+    min-height: 39px;
+    padding: 0 10px;
+  }
+}

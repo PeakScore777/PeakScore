@@ -6876,7 +6876,6 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
   overflow-anchor:none!important;
 }
 
-`}
 /* From Uiverse.io by njesenberger - https://uiverse.io/njesenberger/thin-owl-11
    MIT License, Copyright (c) njesenberger (Nicolas Jesenberger)
    Adapted with PeakScore-scoped class names. */
@@ -6937,6 +6936,7 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
   }
 }
 
+`}
 </style>
     </div>
     </div>,

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [migration, nameplateDeleteMigration, route, nameplateRoute, assetRoute, sanitizer, publicRoute, editor, publicPage, charactersPage, styles, communityPage, communityStudio, nameplateMedia, nameplateCatalog, nameplateUploadApi, assets, communityTheme, nameStyleCss] = await Promise.all([
+const [migration, nameplateDeleteMigration, route, nameplateRoute, assetRoute, sanitizer, publicRoute, editor, publicPage, charactersPage, styles, communityPage, communityStudio, nameplateMedia, nameplateCatalog, nameplateUploadApi, assets, communityTheme, nameStyleCss, communityMemberProfileUi] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261121019000_peakstyle_profile_cosmetics.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261129090000_peakstyle_admin_remove_nameplate.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/api/profile/cosmetics/route.ts", import.meta.url), "utf8"),
@@ -29,6 +29,7 @@ const [migration, nameplateDeleteMigration, route, nameplateRoute, assetRoute, s
   ].map((path) => readFile(new URL(path, import.meta.url), "utf8"))),
   readFile(new URL("../app/comunidad/peakscore-community-theme.module.css", import.meta.url), "utf8"),
   readFile(new URL("../app/community-name-style.css", import.meta.url), "utf8"),
+  readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8"),
 ]);
 
 testCase("PeakStyle uses the existing profiles.coins wallet and never adds a real-money payment path", () => {
@@ -206,6 +207,13 @@ testCase("public profile renders all equipped PeakStyle slots without exposing p
   assert.match(styles, /peak-public-profile-effect/);
   assert.match(styles, /has-peakstyle-theme/);
   assert.doesNotMatch(publicRoute, /user_profile_cosmetics/);
+});
+
+testCase("public profile display name aligns to the same left content guide as handle and biography", () => {
+  assert.match(communityPage, /ps-community-profile-nameplate-stage/);
+  assert.match(communityMemberProfileUi, /ps-community-editor-preview-body\.ps-community-profile-live-readonly-body > \.ps-community-profile-nameplate-stage[\s\S]*?left:0!important;[\s\S]*?margin:0 0 6px 0!important;/);
+  assert.match(communityMemberProfileUi, /ps-community-profile-nameplate-stage > \.ps-community-editor-preview-name-static[\s\S]*?left:0!important;[\s\S]*?margin:0!important;[\s\S]*?padding:0!important;/);
+  assert.doesNotMatch(communityMemberProfileUi, /ps-community-profile-nameplate-stage[\s\S]{0,400}margin-left:-8px/);
 });
 
 testCase("the equipped nameplate stays off the profile card and member-list font placement is normalized", () => {

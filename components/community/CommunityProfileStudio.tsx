@@ -1597,7 +1597,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                 </span>
                 <span className="ps-community-editor-nameplate-copy">
                   <strong className={"is-name-style-" + displayNameStyle}>{displayName || "Tu nombre"}</strong>
-                  <small>{profileAccountName}</small>
+                  {profileAccountName && <small>@{profileAccountName}</small>}
                 </span>
                 <PlusCircle size={20}/>
               </button>
@@ -2594,7 +2594,16 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
               <button type="button" onClick={() => setStatusEditorOpen(false)} aria-label="Cerrar"><X size={20}/></button>
             </header>
 
-            <div className="ps-community-status-profile-preview" aria-live="polite" style={{ "--status-theme": cardColor, "--status-theme-secondary": themeColorSecondary, "--status-theme-text": profileThemeInk, "--status-banner-image": profile.bannerUrl ? "url(" + profile.bannerUrl + ")" : "none", "--name-gradient-start": displayNameGradientStart, "--name-gradient-end": displayNameGradientEnd, "--name-prism-gradient": "linear-gradient(90deg," + displayNamePrismColors.join(",") + ")" } as CSSProperties}>
+            <div className="ps-community-status-profile-preview" aria-live="polite" style={{ "--status-theme": cardColor, "--status-theme-secondary": themeColorSecondary, "--status-theme-text": profileThemeInk, "--status-banner-image": profile.bannerUrl && profile.bannerType !== "video" ? "url(" + profile.bannerUrl + ")" : "none", "--name-gradient-start": displayNameGradientStart, "--name-gradient-end": displayNameGradientEnd, "--name-prism-gradient": "linear-gradient(90deg," + displayNamePrismColors.join(",") + ")" } as CSSProperties}>
+              {profile.bannerUrl && profile.bannerType === "video" && (
+                <video
+                  key={profile.bannerUrl}
+                  src={profile.bannerUrl}
+                  autoPlay muted loop playsInline preload="auto"
+                  disablePictureInPicture aria-hidden="true"
+                  className="ps-community-status-preview-poster"
+                />
+              )}
               <div className={"ps-community-status-preview-avatar ps-community-editor-preview-avatar frame-" + avatarFrame}>
                 {profile.avatarUrl ? <Image src={profile.avatarUrl} alt="" fill unoptimized sizes="64px"/> : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" fill unoptimized sizes="128px"/>}
                 <i className={"ps-community-editor-presence-dot " + (isOnline ? "is-online" : "is-offline")}/>

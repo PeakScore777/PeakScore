@@ -128,6 +128,40 @@ export async function GET(_request: Request, context: { params: Promise<{ userId
     console.warn("[Community] Public account handle unavailable.", { code: accountNameResult.error.code });
   }
 
+  // The nameplate is a separate equipped cosmetic; keep it optional so the
+  // core identity card still renders while the cosmetics migration rolls out.
+  const { data: equippedNameplate, error: nameplateEquipmentError } = await supabaseAdmin
+    .from("user_profile_cosmetic_equipment")
+    .select("cosmetic_id")
+    .eq("user_id", userId)
+    .eq("slot", "nameplate")
+    .maybeSingle();
+  let nameplate: { id: string; name: string; assetUrl: string; previewUrl: string; metadata: Record<string, unknown> } | null = null;
+  let nameplateReady = !nameplateEquipmentError;
+  if (nameplateEquipmentError) {
+    console.warn("[Community] Optional equipped nameplate unavailable.", { code: nameplateEquipmentError.code });
+  } else if (equippedNameplate?.cosmetic_id) {
+    const { data: plate, error: plateError } = await supabaseAdmin
+      .from("community_profile_cosmetics")
+      .select("id,name,asset_path,preview_path,metadata")
+      .eq("id", equippedNameplate.cosmetic_id)
+      .eq("category", "nameplate")
+      .eq("is_active", true)
+      .maybeSingle();
+    if (plateError) {
+      nameplateReady = false;
+      console.warn("[Community] Equipped nameplate asset unavailable.", { code: plateError.code });
+    } else if (plate && typeof plate.asset_path === "string") {
+      nameplate = {
+        id: plate.id,
+        name: plate.name,
+        assetUrl: plate.asset_path,
+        previewUrl: typeof plate.preview_path === "string" ? plate.preview_path : plate.asset_path,
+        metadata: plate.metadata && typeof plate.metadata === "object" ? plate.metadata as Record<string, unknown> : {},
+      };
+    }
+  }
+
   const appearance = appearanceResult.data;
   const statusExpiresAt = appearanceReady ? appearance?.status_expires_at ?? null : null;
   const statusExpired = Boolean(statusExpiresAt && Date.parse(statusExpiresAt) <= Date.now());
@@ -165,6 +199,8 @@ export async function GET(_request: Request, context: { params: Promise<{ userId
         ? appearance?.accent_color : DEFAULT_ACCENT_COLOR,
       avatarFrame: appearanceReady && AVATAR_FRAMES.has(appearance?.avatar_frame ?? "")
         ? appearance?.avatar_frame : DEFAULT_AVATAR_FRAME,
+      nameplate,
+      nameplateReady,
       appearanceReady,
       pronouns: profileResult.data.pronouns ?? "",
       statusText: statusExpired ? "" : profileResult.data.status_text ?? "",

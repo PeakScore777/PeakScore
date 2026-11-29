@@ -9,7 +9,7 @@ import {
   Megaphone, Trophy, BookOpen, GraduationCap, Radio, MessageCircle,
   MoreHorizontal, Layers3, SmilePlus, Reply, FileImage, Pencil, Check, AtSign, Copy,
   Palette, Headphones, Mic, Settings2, ChevronDown, Settings, Plus, FolderPlus, Trash2, Star,
-  Bold, Italic, Strikethrough, Code, Link2, List, ListOrdered, Quote, ImagePlus, Eye, Heart, Share2, LayoutGrid,
+  Bold, Italic, Strikethrough, Code, Link2, List, ListOrdered, Quote, ImagePlus, Eye, Heart, LayoutGrid,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 import communityTheme from "./peakscore-community-theme.module.css";
@@ -2409,17 +2409,6 @@ export default function CommunityPage() {
     }
   }
 
-  async function shareMemePost(post: Message) {
-    try {
-      const url = new URL(window.location.href);
-      url.hash = "post-" + post.id;
-      await navigator.clipboard.writeText(url.toString());
-      setError("Enlace de la publicación copiado.");
-    } catch {
-      setError("No se pudo copiar el enlace de esta publicación.");
-    }
-  }
-
   function applyLocalReaction(messageId: string, reaction: string, selected: boolean) {
     setMessages((current) => current.map((item) => {
       if (item.id !== messageId) return item;
@@ -2844,7 +2833,8 @@ export default function CommunityPage() {
             onClick={() => setMobileChannelsOpen(false)}/>
         )}
 
-        <section className="community-chat-column">
+        <section className="community-chat-column"
+          style={isMemeChannel ? { backgroundColor: "#0b1020", backgroundImage: "none" } : undefined}>
           <header className="community-chat-header">
             <div className="community-chat-title">
               <button type="button"
@@ -2915,8 +2905,10 @@ export default function CommunityPage() {
             </div>
           )}
 
-          <div ref={feedScrollRef} onScroll={handleFeedScroll} className="community-chat-scroll">
-            <div className="community-chat-messages">
+          <div ref={feedScrollRef} onScroll={handleFeedScroll} className="community-chat-scroll"
+            style={isMemeChannel ? { backgroundColor: "#0b1020", backgroundImage: "none" } : undefined}>
+            <div className="community-chat-messages"
+              style={isMemeChannel ? { backgroundColor: "#0b1020", backgroundImage: "none" } : undefined}>
 
               {isMemeChannel ? (
                 <section className="community-meme-view">
@@ -3107,7 +3099,6 @@ export default function CommunityPage() {
                                     onClick={() => setMemeOpenComments((current) => current === post.id ? null : post.id)}>
                                     <MessageCircle size={16}/><span>{Math.max(post.reply_count, comments.length)}</span>
                                   </button>
-                                  <button type="button" onClick={() => void shareMemePost(post)}><Share2 size={16}/><span>Compartir</span></button>
                                 </footer>
                                 {memeOpenComments === post.id && (
                                   <section className="community-meme-comments" aria-label="Comentarios de la publicación">

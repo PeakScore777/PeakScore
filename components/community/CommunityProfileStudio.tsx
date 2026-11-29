@@ -2746,6 +2746,23 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   display:none !important; content:none !important; animation:none !important; box-shadow:none !important;
 }
 
+/* Match the avatar overlap used by the main Edit Profile preview.
+   The banner ends at 158px in this compact name-style preview, so center
+   the avatar on that edge instead of letting it float near the top. */
+.ps-community-name-style-profile-preview {
+  position: relative !important;
+  overflow: hidden !important;
+}
+.ps-community-name-style-profile-preview > .ps-community-status-preview-avatar {
+  position: absolute !important;
+  top: 98px !important;
+  left: 20px !important;
+  right: auto !important;
+  bottom: auto !important;
+  margin: 0 !important;
+  transform: none !important;
+  z-index: 3 !important;
+}
 /* Discord-style presence: green center with a theme-colored outer ring. */
 .ps-community-editor-preview-card .ps-community-editor-preview-avatar {
   border-color: var(--editor-card, #B8BCC4) !important;

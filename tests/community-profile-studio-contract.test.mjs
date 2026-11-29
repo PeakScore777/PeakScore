@@ -54,11 +54,6 @@ const [page, studio, css, profileUiCss, nameStyleCss, route, migration, memberNu
   readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8"),
 ]);
 
-const [posterCollectionRoute, posterStaticThumbnailMigration] = await Promise.all([
-  readFile(new URL("../app/api/community/poster-collection/route.ts", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261129161324_community_poster_static_thumbnails.sql", import.meta.url), "utf8"),
-]);
-
 test("Content Security Policy allows only the configured Supabase Realtime WebSocket origin", () => {
   assert.match(nextConfig, /const supabaseRealtimeOrigin = \(\(\) => \{/);
   assert.match(nextConfig, /return `wss:\/\/\$\{url\.host\}`/);
@@ -807,36 +802,21 @@ test("poster collection opens directly on the full grid without search or subtit
   assert.doesNotMatch(studio, /posterCollectionItems\.filter\(\(poster\) => poster\.title/);
 });
 
-test("poster grid renders static JPEGs and never mounts video previews while scrolling", () => {
-  assert.match(studio, /thumbnailUrl: string \| null/);
-  assert.match(studio, /className="ps-community-poster-static-thumbnail"/);
-  assert.match(studio, /className="ps-community-poster-thumbnail-pending"/);
-  assert.doesNotMatch(studio, /PosterCollectionVideoPreview|PosterPreviewQueueEntry|posterPreviewQueue|posterCollectionPreviewObserver/);
-  assert.match(studio, /overscroll-behavior:contain!important/);
-  assert.match(studio, /overflow-anchor:none!important/);
-  assert.doesNotMatch(studio, /content-visibility:auto!important/);
+test("poster collection keeps one paused first-frame video thumbnail per animation", () => {
+  assert.match(studio, /function PosterCollectionVideoPreview\(\{ src, poster \}/);
+  assert.match(studio, /<PosterCollectionVideoPreview\s+src=\{poster\.url\}/);
+  assert.match(studio, /preload=\{isNearViewport \? "metadata" : "none"\}/);
+  assert.match(studio, /video\.pause\(\)/);
+  assert.match(studio, /currentTime = 0\.08/);
+  assert.match(studio, /observePosterPreviewOnce\(video, \(\) => setIsNearViewport\(true\)\)/);
+  assert.doesNotMatch(studio, /createPosterThumbnailFile|generateLegacyPosterThumbnail|poster-thumbnail-optimize|Optimizar/);
 });
 
-test("new poster uploads create and persist a small static JPEG thumbnail", () => {
-  assert.match(studio, /async function createPosterThumbnailFile\(sourceFile: File\)/);
-  assert.match(studio, /canvas\.toBlob\(resolve, "image\/jpeg", 0\.64\)/);
-  assert.match(studio, /blob\.size > 256 \* 1024/);
-  assert.match(studio, /form\.set\("thumbnail", thumbnail\)/);
-  assert.match(posterCollectionRoute, /formData\.get\("thumbnail"\)/);
-  assert.match(posterCollectionRoute, /thumbnail_path: thumbnailPath/);
-  assert.match(posterCollectionRoute, /thumbnailUrl: publicUrl\(data\.thumbnail_path\)/);
-  assert.match(posterStaticThumbnailMigration, /add column if not exists thumbnail_path text/i);
-  assert.match(posterStaticThumbnailMigration, /community_poster_collection_thumbnail_path_format/);
+test("poster collection upload and API remain video-only with no Optimize endpoint", () => {
+  assert.match(studio, /form\.set\("file", file\)/);
+  assert.doesNotMatch(studio, /form\.set\("thumbnail", thumbnail\)|method: "PATCH"/);
+  assert.doesNotMatch(studio, /thumbnailUrl: string \| null|poster\.thumbnailUrl/);
 });
-
-test("legacy poster thumbnails can be converted manually and stored only once", () => {
-  assert.match(studio, /async function generateLegacyPosterThumbnail/);
-  assert.match(studio, /method: "PATCH"/);
-  assert.match(posterCollectionRoute, /export async function PATCH/);
-  assert.match(posterCollectionRoute, /\.is\("thumbnail_path", null\)/);
-  assert.match(studio, /className="ps-community-poster-thumbnail-optimize"/);
-});
-
 test("name color controls offer a broad solid swatch palette and named gradient and spectrum presets", () => {
   assert.match(studio, /const DISPLAY_NAME_COLORS/);
   assert.match(studio, /id: "white", label: "Blanco", value: "#F8FAFC"/);

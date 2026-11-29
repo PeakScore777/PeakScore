@@ -280,7 +280,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, on
                 <Film size={16}/>{uploadFile?.name ?? "Elegir vídeo"}
               </button>
               <button type="button" className="ps-community-poster-publish-button"
-                onClick={() => void publishPlate()} disabled={busy || !uploadFile || uploadTitle.trim().length < 2}>
+                onClick={() => void publishPlate()} disabled={busy || !uploadFile || uploadTitle.trim().length < 2 || uploadDuration <= 0}>
                 {busy ? <LoaderCircle size={15} className="animate-spin"/> : <Plus size={16}/>}Publicar
               </button>
             </div>

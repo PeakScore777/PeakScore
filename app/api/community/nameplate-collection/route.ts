@@ -175,43 +175,28 @@ export async function DELETE(request: Request) {
   const id = payload.id;
   if (typeof id !== "string" || !NAMEPLATE_ID.test(id)) return fail("La placa solicitada no es válida.", 400);
 
-  const { data: cosmetic, error: readError } = await supabaseAdmin
-    .from("community_profile_cosmetics")
-    .select("id,category,metadata")
-    .eq("id", id)
-    .eq("category", "nameplate")
-    .maybeSingle();
-  if (readError) return fail("No se pudo consultar la placa.", 503);
-  if (!cosmetic) return NextResponse.json({ success: true, removed: false }, { headers: { "Cache-Control": "no-store" } });
+  // Tables intentionally revoke direct writes even from service_role.
+  // Use the narrowly scoped SECURITY DEFINER RPC; it preserves the cosmetic
+  // row for purchase-ledger foreign keys while clearing active use and media.
+  const { data: removalResult, error: removalError } = await supabaseAdmin
+    .rpc("admin_remove_community_nameplate", { p_cosmetic_id: id });
+  if (removalError) {
+    console.error("[Community nameplates] Admin removal RPC failed.", { code: removalError.code });
+    return fail("No se pudo eliminar la animación de la colección.", 503);
+  }
 
-  // An administrator may remove a published animation even after it has been
-  // equipped or unlocked. Clear equipment first (it may reference inventory),
-  // then ownership rows, before removing the catalogue record.
-  const { error: equipmentCleanupError } = await supabaseAdmin
-    .from("user_profile_cosmetic_equipment")
-    .delete()
-    .eq("cosmetic_id", id);
-  if (equipmentCleanupError) return fail("No se pudieron retirar los equipamientos de esta animación.", 503);
-
-  const { error: inventoryCleanupError } = await supabaseAdmin
-    .from("user_profile_cosmetics")
-    .delete()
-    .eq("cosmetic_id", id);
-  if (inventoryCleanupError) return fail("No se pudo limpiar el inventario de esta animación.", 503);
-
-  const metadata = cosmetic.metadata && typeof cosmetic.metadata === "object"
-    ? cosmetic.metadata as Record<string, unknown>
+  const result = removalResult && typeof removalResult === "object"
+    ? removalResult as Record<string, unknown>
     : {};
-  const storagePath = typeof metadata.storagePath === "string" && SAFE_FILE_PATH.test(metadata.storagePath)
-    ? metadata.storagePath
-    : null;
+  if (result.removed !== true) {
+    return NextResponse.json({ success: true, removed: false }, {
+      headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
+    });
+  }
 
-  const { error: deleteError } = await supabaseAdmin
-    .from("community_profile_cosmetics")
-    .delete()
-    .eq("id", id)
-    .eq("category", "nameplate");
-  if (deleteError) return fail("No se pudo eliminar la animación de la colección.", 503);
+  const storagePath = typeof result.storagePath === "string" && SAFE_FILE_PATH.test(result.storagePath)
+    ? result.storagePath
+    : null;
 
   if (storagePath) {
     const { error: storageError } = await supabaseAdmin.storage.from(BUCKET).remove([storagePath]);

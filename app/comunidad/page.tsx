@@ -19,6 +19,7 @@ import "../community-member-profile-ui.css";
 import "../community-name-style.css";
 import "../community-name-effects.css";
 import CommunityProfileStudio from "@/components/community/CommunityProfileStudio";
+import CommunityProfileLoader from "@/components/community/CommunityProfileLoader";
 import CommunityNameplateMedia, { type CommunityNameplateAsset } from "@/components/community/CommunityNameplateMedia";
 
 import { DEFAULT_FUZZY_TEXT_SETTINGS, normalizeFuzzyTextSettings, type FuzzyTextSettings } from "@/components/community/fuzzy-text-settings";
@@ -430,6 +431,96 @@ function CommunityAnimatedName({ value, animation, className, style, tag = "stro
   return <Tag className={className + " ps-community-name-static"} style={safeStyle}>{value}</Tag>;
 }
 
+const COMMUNITY_PROFILE_MEDIA_PRELOADS = new Map<string, Promise<void>>();
+
+function preloadCommunityProfileImage(src: string) {
+  if (!src) return Promise.resolve();
+  const key = "image:" + src;
+  const cached = COMMUNITY_PROFILE_MEDIA_PRELOADS.get(key);
+  if (cached) return cached;
+  const task = new Promise<void>((resolve, reject) => {
+    const image = new window.Image();
+    const timeout = window.setTimeout(() => reject(new Error("La imagen del perfil tardó demasiado en cargar.")), 9000);
+    image.onload = () => {
+      window.clearTimeout(timeout);
+      if (typeof image.decode === "function") {
+        void image.decode().then(() => resolve()).catch(() => resolve());
+      } else resolve();
+    };
+    image.onerror = () => {
+      window.clearTimeout(timeout);
+      reject(new Error("No se pudo preparar una imagen del perfil."));
+    };
+    image.src = src;
+    if (image.complete && image.naturalWidth > 0) {
+      window.clearTimeout(timeout);
+      resolve();
+    }
+  });
+  COMMUNITY_PROFILE_MEDIA_PRELOADS.set(key, task);
+  void task.catch(() => COMMUNITY_PROFILE_MEDIA_PRELOADS.delete(key));
+  return task;
+}
+
+function preloadCommunityProfileVideo(src: string) {
+  if (!src) return Promise.resolve();
+  const key = "video:" + src;
+  const cached = COMMUNITY_PROFILE_MEDIA_PRELOADS.get(key);
+  if (cached) return cached;
+  const task = new Promise<void>((resolve, reject) => {
+    const video = document.createElement("video");
+    video.preload = "auto";
+    video.muted = true;
+    video.defaultMuted = true;
+    video.playsInline = true;
+    const timeout = window.setTimeout(() => finish(new Error("La animación del perfil tardó demasiado en preparar su primer fotograma.")), 10000);
+    const cleanup = () => {
+      window.clearTimeout(timeout);
+      video.removeEventListener("loadeddata", onReady);
+      video.removeEventListener("error", onError);
+    };
+    const onReady = () => {
+      video.pause();
+      cleanup();
+      resolve();
+    };
+    const onError = () => {
+      cleanup();
+      reject(new Error("No se pudo preparar una animación del perfil."));
+    };
+    function finish(error: Error) {
+      cleanup();
+      reject(error);
+    }
+    video.addEventListener("loadeddata", onReady, { once: true });
+    video.addEventListener("error", onError, { once: true });
+    video.src = src;
+    video.load();
+    if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) onReady();
+  });
+  COMMUNITY_PROFILE_MEDIA_PRELOADS.set(key, task);
+  void task.catch(() => COMMUNITY_PROFILE_MEDIA_PRELOADS.delete(key));
+  return task;
+}
+
+async function preloadCommunityProfileMedia(profile: CommunityMemberProfile) {
+  const tasks: Promise<void>[] = [];
+  if (profile.avatarUrl) tasks.push(preloadCommunityProfileImage(profile.avatarUrl));
+  if (profile.bannerUrl) {
+    if (profile.bannerType === "video" || /\\.(mp4|webm)(?:[?#].*)?$/i.test(profile.bannerUrl)) {
+      tasks.push(preloadCommunityProfileVideo(profile.bannerUrl));
+    } else {
+      tasks.push(preloadCommunityProfileImage(profile.bannerUrl));
+    }
+  }
+  const nameplateUrl = profile.nameplate?.assetUrl;
+  if (nameplateUrl) {
+    if (/\\.(mp4|webm)(?:[?#].*)?$/i.test(nameplateUrl)) tasks.push(preloadCommunityProfileVideo(nameplateUrl));
+    else tasks.push(preloadCommunityProfileImage(nameplateUrl));
+  }
+  await Promise.all(tasks);
+}
+
 type CommunityReadMarker = { channel_id: string; last_read_at: string };
 type CommunityReadClient = {
   from(table: string): {
@@ -466,6 +557,7 @@ export default function CommunityPage() {
   const communityProfileRequestRef = useRef(0);
   const communityProfileCloseRef = useRef<HTMLButtonElement | null>(null);
   const [communityProfileLoading, setCommunityProfileLoading] = useState(false);
+  const [communityProfilePendingId, setCommunityProfilePendingId] = useState<string | null>(null);
   const communityProfileCacheRef = useRef(new Map<string, CommunityMemberProfile>());
   const [communityProfileStudioOpen, setCommunityProfileStudioOpen] = useState(false);
   const [communityProfileError, setCommunityProfileError] = useState("");
@@ -587,124 +679,101 @@ export default function CommunityPage() {
   );
   async function openCommunityProfile(memberId: string) {
     const requestId = ++communityProfileRequestRef.current;
-    const member = communityMembers.find((item) => item.id === memberId);
     const cached = communityProfileCacheRef.current.get(memberId);
-    const cachedWithRegisteredName = cached && memberId === userId && !cached.accountName?.trim() && registeredAccountName
-      ? { ...cached, accountName: registeredAccountName.trim(), accountNameReady: true }
-      : cached;
-    const instantProfile: CommunityMemberProfile = cachedWithRegisteredName ?? {
-      userId: memberId,
-      accountName: member?.account_name?.trim() || (memberId === userId ? registeredAccountName.trim() : ""),
-      accountNameReady: Boolean(member?.account_name?.trim() || (memberId === userId && registeredAccountName.trim())),
-      displayName: member?.full_name ?? messages.find((item) => item.author?.id === memberId)?.author?.full_name ?? (memberId === userId ? profile?.full_name : null) ?? "Miembro",
-      avatarUrl: member?.avatar_url ?? (memberId === userId ? profile?.avatar_url : null) ?? null,
-      memberNumber: member?.member_number ?? null,
-      bannerUrl: member?.banner_url ?? null,
-      bannerType: member?.banner_type ?? "image",
-      cardColor: member?.card_color ?? "#B7D7C3",
-      themeColorSecondary: member?.theme_color_secondary ?? "#8FB9A6",
-      plateStyle: member?.plate_style ?? "classic",
-      nameplate: null,
-      nameplateReady: false,
-      displayNameStyle: member?.display_name_style ?? "classic",
-      displayNameAnimation: communityNameAnimation(member?.display_name_animation),
-      displayNameFuzzySettings: normalizeFuzzyTextSettings(member?.display_name_fuzzy_settings),
-      displayNamePrismColors: member?.display_name_prism_colors ?? ["#FFBD62", "#FFF27D", "#71E7C0", "#79BAFF", "#D19AFF"],
-      accentColor: member?.accent_color ?? "#3987FF",
-      avatarFrame: member?.avatar_frame ?? "none",
-      avatarDecorationId: member?.avatar_decoration_id ?? "none",
-      profileFrameId: member?.profile_frame_id ?? "none",
-      profileEffectId: member?.profile_effect_id ?? "none",
-      statusExpiresAt: member?.status_expires_at ?? null,
-      pronouns: member?.pronouns ?? "",
-      appearanceReady: Boolean(member),
-      statusText: getVisibleCommunityStatus(member?.status_text, member?.status_expires_at),
-      about: member?.about ?? "",
-      joinedAt: member?.joined_at ?? "",
-      roles: (member?.roles ?? []).map((role) => ({
-        roleKey: role.role_key, label: role.label, badgeColor: role.badge_color,
-      })),
-      isOwnProfile: memberId === userId,
-    };
 
-    // Open the complete profile shell immediately from the member list/chat snapshot.
-    // The detail request enriches it in the background without a blocking spinner.
-    const cachedAppearanceReady = Boolean(cachedWithRegisteredName?.appearanceReady);
-    setCommunityProfileLoading(!cachedAppearanceReady);
+    setCommunityProfilePendingId(memberId);
+    setCommunityProfileLoading(true);
     setCommunityProfileError("");
-    setSelectedCommunityProfile(instantProfile);
+    // Never reveal the roster's partial/default appearance as the public card.
+    setSelectedCommunityProfile(null);
 
-    // The card renders from the roster cache immediately. If only its @identity
-    // is missing, resolve it quietly in the background without delaying the card.
-    if (cachedAppearanceReady && cachedWithRegisteredName?.accountNameReady && cachedWithRegisteredName?.nameplateReady) return;
-    if (!cachedAppearanceReady) setCommunityProfileLoading(true);
     try {
-      const response = await fetch("/api/community/profile/" + memberId, {
-        method: "GET",
-        credentials: "same-origin",
-        cache: "no-store",
-      });
-      const payload = await response.json().catch(() => null) as { profile?: CommunityMemberProfile; error?: string } | null;
-      if (requestId !== communityProfileRequestRef.current) return;
-      if (!response.ok || !payload?.profile) {
-        setCommunityProfileLoading(false);
-        if (response.status !== 404) {
-          setCommunityProfileError(payload?.error ?? "No se pudieron actualizar todos los detalles.");
-        } else {
-          communityProfileCacheRef.current.set(memberId, instantProfile);
-          setCommunityProfileError("");
+      let resolvedProfile: CommunityMemberProfile | null = null;
+      const cachedIsComplete = Boolean(
+        cached
+        && cached.appearanceReady
+        && cached.accountNameReady
+        && cached.nameplateReady,
+      );
+
+      if (cachedIsComplete && cached) {
+        resolvedProfile = cached;
+      } else {
+        const response = await fetch("/api/community/profile/" + memberId, {
+          method: "GET",
+          credentials: "same-origin",
+          cache: "no-store",
+        });
+        const payload = await response.json().catch(() => null) as { profile?: CommunityMemberProfile; error?: string } | null;
+        if (requestId !== communityProfileRequestRef.current) return;
+        if (!response.ok || !payload?.profile) {
+          throw new Error(payload?.error ?? "No se pudo cargar el perfil completo.");
         }
-        return;
+
+        const profileWithRoleStack = {
+          ...payload.profile,
+          roles: withInheritedCommunityProfileRoles(payload.profile.roles ?? []),
+        };
+        resolvedProfile = {
+          ...profileWithRoleStack,
+          accountName: profileWithRoleStack.accountName?.trim() ?? "",
+          accountNameReady: true,
+        };
       }
-      const profileWithRoleStack = {
-        ...payload.profile,
-        roles: withInheritedCommunityProfileRoles(payload.profile.roles ?? []),
-      };
-      const resolvedProfile: CommunityMemberProfile = {
-        ...profileWithRoleStack,
-        accountName: profileWithRoleStack.accountName?.trim() ?? "",
-        accountNameReady: true,
-      };
+
+      if (!resolvedProfile.appearanceReady || !resolvedProfile.nameplateReady) {
+        throw new Error("Estamos teniendo problemas para preparar la apariencia o la placa de este perfil. Inténtalo de nuevo.");
+      }
+
+      // Warm avatar, banner and equipped nameplate media before the profile card
+      // is committed to the screen. The astronaut remains visible during decoding.
+      await preloadCommunityProfileMedia(resolvedProfile);
+      if (requestId !== communityProfileRequestRef.current) return;
+
       if (memberId === userId && resolvedProfile.accountName) {
         setRegisteredAccountName(resolvedProfile.accountName);
       }
+
       communityProfileCacheRef.current.set(memberId, resolvedProfile);
       setCommunityMembers((current) => current.map((item) => item.id === memberId ? {
         ...item,
-        full_name: resolvedProfile.displayName,
-        member_number: resolvedProfile.memberNumber,
-        avatar_url: resolvedProfile.avatarUrl,
-        status_text: resolvedProfile.statusText,
-        about: resolvedProfile.about,
-        joined_at: resolvedProfile.joinedAt,
-        banner_url: resolvedProfile.bannerUrl,
-        banner_type: resolvedProfile.bannerType ?? "image",
-        card_color: resolvedProfile.cardColor,
-         theme_color_secondary: resolvedProfile.themeColorSecondary,
-        plate_style: resolvedProfile.plateStyle,
-        display_name_style: resolvedProfile.displayNameStyle ?? "classic",
-        display_name_effect: resolvedProfile.displayNameEffect ?? "plain",
-        display_name_animation: resolvedProfile.displayNameAnimation ?? "decrypt",
-        display_name_fuzzy_settings: resolvedProfile.displayNameFuzzySettings ?? DEFAULT_FUZZY_TEXT_SETTINGS,
-        display_name_color: resolvedProfile.displayNameColor ?? "white",
-        accent_color: resolvedProfile.accentColor,
-        avatar_frame: resolvedProfile.avatarFrame,
-        avatar_decoration_id: resolvedProfile.avatarDecorationId,
-        profile_frame_id: resolvedProfile.profileFrameId,
-        profile_effect_id: resolvedProfile.profileEffectId,
-        nameplate: resolvedProfile.nameplate ?? null,
-        display_name_prism_colors: resolvedProfile.displayNamePrismColors ?? ["#FFBD62", "#FFF27D", "#71E7C0", "#79BAFF", "#D19AFF"],
-        display_name_gradient_start: resolvedProfile.displayNameGradientStart,
-        display_name_gradient_end: resolvedProfile.displayNameGradientEnd,
-        status_expires_at: resolvedProfile.statusExpiresAt,
+        full_name: resolvedProfile!.displayName,
+        member_number: resolvedProfile!.memberNumber,
+        avatar_url: resolvedProfile!.avatarUrl,
+        status_text: resolvedProfile!.statusText,
+        about: resolvedProfile!.about,
+        joined_at: resolvedProfile!.joinedAt,
+        banner_url: resolvedProfile!.bannerUrl,
+        banner_type: resolvedProfile!.bannerType ?? "image",
+        card_color: resolvedProfile!.cardColor,
+        theme_color_secondary: resolvedProfile!.themeColorSecondary,
+        plate_style: resolvedProfile!.plateStyle,
+        display_name_style: resolvedProfile!.displayNameStyle ?? "classic",
+        display_name_effect: resolvedProfile!.displayNameEffect ?? "plain",
+        display_name_animation: resolvedProfile!.displayNameAnimation ?? "decrypt",
+        display_name_fuzzy_settings: resolvedProfile!.displayNameFuzzySettings ?? DEFAULT_FUZZY_TEXT_SETTINGS,
+        display_name_color: resolvedProfile!.displayNameColor ?? "white",
+        accent_color: resolvedProfile!.accentColor,
+        avatar_frame: resolvedProfile!.avatarFrame,
+        avatar_decoration_id: resolvedProfile!.avatarDecorationId,
+        profile_frame_id: resolvedProfile!.profileFrameId,
+        profile_effect_id: resolvedProfile!.profileEffectId,
+        nameplate: resolvedProfile!.nameplate ?? null,
+        display_name_prism_colors: resolvedProfile!.displayNamePrismColors ?? ["#FFBD62", "#FFF27D", "#71E7C0", "#79BAFF", "#D19AFF"],
+        display_name_gradient_start: resolvedProfile!.displayNameGradientStart,
+        display_name_gradient_end: resolvedProfile!.displayNameGradientEnd,
+        status_expires_at: resolvedProfile!.statusExpiresAt,
       } : item));
-      setSelectedCommunityProfile((current) => current?.userId === memberId ? resolvedProfile : current);
+
+      // Commit the finished profile and dismiss the astronaut in the same React batch.
+      setSelectedCommunityProfile(resolvedProfile);
       setCommunityProfileLoading(false);
       setCommunityProfileError("");
-    } catch {
+    } catch (cause) {
       if (requestId === communityProfileRequestRef.current) {
+        setSelectedCommunityProfile(null);
         setCommunityProfileLoading(false);
-        setCommunityProfileError("No se pudieron actualizar todos los detalles. Se mantiene la información disponible.");
+        setCommunityProfileError(cause instanceof Error ? cause.message : "No se pudo preparar el perfil.");
       }
     }
   }
@@ -797,6 +866,7 @@ export default function CommunityPage() {
         communityProfileRequestRef.current += 1;
         setSelectedCommunityProfile(null);
         setCommunityProfileLoading(false);
+        setCommunityProfilePendingId(null);
         setCommunityProfileError("");
         clearCommunityMemberProfileUrl();
       }
@@ -856,6 +926,7 @@ export default function CommunityPage() {
       }
       const ids = memberData.map((member) => member.user_id);
       const nameplateByUser = new Map<string, CommunityNameplateAsset>();
+      let memberNameplatesReady = true;
       if (ids.length) {
         try {
           const response = await fetch(
@@ -882,9 +953,12 @@ export default function CommunityPage() {
                 metadata: plate.metadata ?? {},
               });
             }
+          } else {
+            memberNameplatesReady = false;
           }
         } catch {
-          // The roster remains usable when the optional cosmetics endpoint is unavailable.
+          memberNameplatesReady = false;
+          // The roster remains usable; opening a profile will resolve its cosmetics through the detail endpoint.
         }
       }
       const memberAccountNames = new Map<string, string>();
@@ -1062,6 +1136,7 @@ export default function CommunityPage() {
           profileFrameId: member.profile_frame_id ?? "none",
           profileEffectId: member.profile_effect_id ?? "none",
           nameplate: member.nameplate ?? null,
+          nameplateReady: memberNameplatesReady,
           statusExpiresAt: member.status_expires_at ?? null,
           pronouns: member.pronouns ?? "",
           appearanceReady: memberAppearanceReady,
@@ -3319,12 +3394,35 @@ export default function CommunityPage() {
           />
         )}
 
+        {!communityProfileStudioOpen && communityProfileLoading && (
+          <CommunityProfileLoader/>
+        )}
+
+        {!communityProfileStudioOpen && !communityProfileLoading && !selectedCommunityProfile && communityProfileError && communityProfilePendingId && (
+          <div className="ps-community-profile-overlay">
+            <div className="ps-community-profile-load-error" role="alert">
+              <strong>No se pudo preparar el perfil</strong>
+              <span>{communityProfileError}</span>
+              <div>
+                <button type="button" onClick={() => void openCommunityProfile(communityProfilePendingId)}>Reintentar</button>
+                <button type="button" onClick={() => {
+                  communityProfileRequestRef.current += 1;
+                  setCommunityProfilePendingId(null);
+                  setCommunityProfileError("");
+                  clearCommunityMemberProfileUrl();
+                }}>Cerrar</button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {!communityProfileStudioOpen && selectedCommunityProfile && (
           <div className="ps-community-profile-overlay" onMouseDown={(event) => {
             if (event.target === event.currentTarget) {
               communityProfileRequestRef.current += 1;
               setSelectedCommunityProfile(null);
               setCommunityProfileLoading(false);
+              setCommunityProfilePendingId(null);
               setCommunityProfileError("");
               clearCommunityMemberProfileUrl();
             }
@@ -3415,18 +3513,29 @@ export default function CommunityPage() {
                   communityProfileRequestRef.current += 1;
                   setSelectedCommunityProfile(null);
                   setCommunityProfileLoading(false);
+                  setCommunityProfilePendingId(null);
                   setCommunityProfileError("");
                   clearCommunityMemberProfileUrl();
                 }} aria-label="Cerrar perfil"><X size={19}/></button>
 
               <div className="ps-community-editor-preview-body ps-community-profile-live-readonly-body">
                 <div className="ps-community-profile-nameplate-stage" style={{ margin: "0 0 7px" }}>
+                  {selectedCommunityProfile.nameplate?.assetUrl && /\\.(mp4|webm)(?:[?#].*)?$/i.test(selectedCommunityProfile.nameplate.assetUrl) && (
+                    <CommunityNameplateMedia
+                      src={selectedCommunityProfile.nameplate.assetUrl}
+                      title={selectedCommunityProfile.nameplate.name}
+                      eager
+                      metadata={selectedCommunityProfile.nameplate.metadata}
+                    />
+                  )}
                   <CommunityAnimatedName key={selectedCommunityProfile.userId} tag="strong" id="ps-community-profile-title"
                     value={selectedCommunityProfile.displayName || "Tu nombre"}
                     animation={selectedCommunityProfile.displayNameAnimation ?? "decrypt"}
                     previewMode={true}
                     className={"ps-community-name-render ps-community-profile-name ps-community-editor-preview-name-static is-plate-" + (selectedCommunityProfile.plateStyle ?? "classic") + " is-name-style-" + (selectedCommunityProfile.displayNameStyle ?? "classic") + " effect-" + (selectedCommunityProfile.displayNameEffect ?? "plain") + " color-" + displayNameColorForEffect(selectedCommunityProfile.displayNameEffect, selectedCommunityProfile.displayNameColor)}
                     style={{
+                      position: "relative",
+                      zIndex: 1,
                       "--name-gradient-start": selectedCommunityProfile.displayNameGradientStart ?? "#B86BFF",
                       "--name-gradient-end": selectedCommunityProfile.displayNameGradientEnd ?? "#4E9BFF",
                       "--name-prism-gradient": "linear-gradient(90deg," + (selectedCommunityProfile.displayNamePrismColors ?? ["#FFBD62", "#FFF27D", "#71E7C0", "#79BAFF", "#D19AFF"]).join(",") + ")",

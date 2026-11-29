@@ -6,7 +6,7 @@ const [page, styles, attachmentRoute, migration] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/community-memes.css", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261129142400_community_meme_post_titles.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261129145747_community_meme_post_titles.sql", import.meta.url), "utf8"),
 ]);
 
 testCase("#memes renders as a publication wall without changing other channel chats", () => {

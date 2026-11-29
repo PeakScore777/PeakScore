@@ -25,7 +25,52 @@ begin
     raise exception 'Only administrators may remove nameplates' using errcode = '42501';
   end if;
 
-  if p_cosmetic_id is null or char_length(p_cosmetic_id) > 64 then
+  if p_cosmetic_id is null
+     or char_length(p_cosmetic_id) > 64
+     or p_cosmetic_id !~ '^(nameplate-[0-9a-f-]{36}|plate-[a-z0-9][a-z0-9-]{1,62})
+
+  select cosmetic.metadata
+    into v_metadata
+  from public.community_profile_cosmetics as cosmetic
+  where cosmetic.id = p_cosmetic_id
+    and cosmetic.category = 'nameplate'
+    and cosmetic.is_active = true
+  for update;
+
+  if not found then
+    return jsonb_build_object('removed', false, 'storagePath', null);
+  end if;
+
+  v_storage_path := v_metadata ->> 'storagePath';
+
+  -- SECURITY DEFINER is required: browser and service-role table writes are
+  -- intentionally revoked by the PeakStyle migration.
+  delete from public.user_profile_cosmetic_equipment
+  where cosmetic_id = p_cosmetic_id
+    and slot = 'nameplate';
+
+  delete from public.user_profile_cosmetics
+  where cosmetic_id = p_cosmetic_id;
+
+  -- Preserve the catalogue row so purchase-ledger foreign keys remain valid.
+  update public.community_profile_cosmetics
+  set is_active = false,
+      updated_at = now()
+  where id = p_cosmetic_id
+    and category = 'nameplate';
+
+  return jsonb_build_object(
+    'removed', true,
+    'storagePath', v_storage_path
+  );
+end;
+$function$;
+
+revoke all on function public.admin_remove_community_nameplate(text, uuid)
+  from public, anon, authenticated, service_role;
+grant execute on function public.admin_remove_community_nameplate(text, uuid)
+  to service_role;
+ then
     raise exception 'Invalid nameplate id' using errcode = '22023';
   end if;
 

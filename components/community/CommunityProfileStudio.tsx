@@ -6912,8 +6912,7 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
 .ps-community-poster-thumbnail-pending svg{
   opacity:.55!important;
 }
-/* Keep long poster collections responsive while scrolling. Off-screen cards
-   defer layout/paint work; video previews load once and keep their paused frame. */
+/* Lightweight poster grid: images are lazy decoded by the browser; no video elements live in the grid. */
 .ps-community-poster-grid{
   overscroll-behavior:contain!important;
   scrollbar-gutter:stable!important;
@@ -6922,11 +6921,59 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
   contain:layout paint!important;
 }
 .ps-community-poster-card{
-  content-visibility:auto!important;
-  contain-intrinsic-size:auto 184px!important;
+  contain:layout paint!important;
 }
-.ps-community-poster-tile video{
-  pointer-events:none!important;
+.ps-community-poster-static-thumbnail{
+  position:absolute!important;
+  z-index:1!important;
+  inset:0!important;
+  display:block!important;
+  width:100%!important;
+  height:100%!important;
+  object-fit:cover!important;
+  object-position:center!important;
+}
+.ps-community-poster-thumbnail-pending{
+  position:absolute!important;
+  z-index:1!important;
+  inset:0!important;
+  display:grid!important;
+  place-items:center!important;
+  gap:8px!important;
+  background:radial-gradient(circle at 50% 35%,#20232c 0%,#111319 72%)!important;
+  color:#8994a8!important;
+}
+.ps-community-poster-thumbnail-pending small{
+  color:#8994a8!important;
+  font-size:10px!important;
+}
+.ps-community-poster-thumbnail-optimize{
+  position:absolute!important;
+  z-index:5!important;
+  left:8px!important;
+  bottom:8px!important;
+  display:inline-flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:6px!important;
+  min-height:29px!important;
+  padding:0 9px!important;
+  border:1px solid rgb(255 255 255 / 18%)!important;
+  border-radius:7px!important;
+  background:rgb(15 18 25 / 92%)!important;
+  color:#e8eef9!important;
+  font-size:10px!important;
+  font-weight:700!important;
+  box-shadow:0 3px 12px rgb(0 0 0 / 25%)!important;
+  cursor:pointer!important;
+}
+.ps-community-poster-thumbnail-optimize:hover:not(:disabled){
+  border-color:#7186c8!important;
+  background:#222b40!important;
+}
+.ps-community-poster-thumbnail-optimize:disabled{
+  opacity:.55!important;
+  cursor:wait!important;
 }
 
 `}</style>

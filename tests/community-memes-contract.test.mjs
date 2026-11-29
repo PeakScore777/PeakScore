@@ -80,6 +80,19 @@ testCase("the memes section begins at the top and uses pixel typography on a blu
   assert.match(styles, /\.community-meme-feed-toolbar \.community-meme-sort-controls button\s*\{[^}]*font-family: var\(--font-silkscreen\)/);
 });
 
+
+testCase("meme publication cards do not show a share action", () => {
+  assert.doesNotMatch(page, /shareMemePost|Compartir|<Share2\b/);
+  assert.doesNotMatch(page, /Share2,/);
+});
+
+testCase("the entire memes workspace and empty feed area stay navy blue", () => {
+  assert.match(styles, /community-page:has\(\.community-meme-view\) \.community-chat-column,[\s\S]*?background-color: #0b1020 !important/);
+  assert.match(styles, /community-page:has\(\.community-meme-view\) \.community-chat-scroll,[\s\S]*?background-color: #0b1020 !important/);
+  assert.match(styles, /community-page:has\(\.community-meme-view\) \.community-chat-messages,[\s\S]*?background-color: #0b1020 !important/);
+  assert.match(styles, /community-chat-column::before\s*\{[^}]*display: none !important/);
+});
+
 testCase("Gamecode-inspired colors and controls are scoped to #memes", () => {
   assert.match(styles, /community-page:has\(\.community-meme-view\) \.community-chat-scroll/);
   assert.match(styles, /background: #0b1020/);

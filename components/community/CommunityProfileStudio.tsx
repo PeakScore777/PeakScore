@@ -476,6 +476,38 @@ function PosterCollectionVideoPreview({ src, poster }: { src: string; poster?: s
   );
 }
 
+async function warmProfileBannerVideo(url: string) {
+  await new Promise<void>((resolve, reject) => {
+    const video = document.createElement("video");
+    let settled = false;
+    const finish = (error?: Error) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeout);
+      video.removeEventListener("canplay", onReady);
+      video.removeEventListener("error", onError);
+      if (error) reject(error);
+      else resolve();
+    };
+    const onReady = () => finish();
+    const onError = () => finish(new Error("No se pudo preparar la animación. Inténtalo de nuevo."));
+    const timeout = window.setTimeout(
+      () => finish(new Error("La animación está tardando demasiado en cargar. Inténtalo de nuevo.")),
+      20000,
+    );
+
+    video.muted = true;
+    video.defaultMuted = true;
+    video.playsInline = true;
+    video.preload = "auto";
+    video.addEventListener("canplay", onReady, { once: true });
+    video.addEventListener("error", onError, { once: true });
+    video.src = url;
+    video.load();
+    if (video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) finish();
+  });
+}
+
 export default function CommunityProfileStudio({ userId, initialProfile, onClose, onSaved, isOnline }: Props) {
   const [portalReady, setPortalReady] = useState(false);
   const [closeConfirmationOpen, setCloseConfirmationOpen] = useState(false);
@@ -1081,6 +1113,9 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       const nextBannerType = payload.bannerType === "video" || payload.contentType?.startsWith("video/")
         ? "video"
         : "image";
+      // Keep the collection open while the exact profile asset is buffered.
+      // Once the editor closes, the profile preview can start immediately.
+      if (nextBannerType === "video") await warmProfileBannerVideo(nextBannerUrl);
       setProfile((current) => ({ ...current, bannerUrl: nextBannerUrl, bannerType: nextBannerType }));
       setSavedSnapshot((current) => ({ ...current, bannerUrl: nextBannerUrl, bannerType: nextBannerType }));
       setPosterCollectionOpen(false);

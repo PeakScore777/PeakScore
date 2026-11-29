@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [migration, route, assetRoute, sanitizer, publicRoute, editor, publicPage, charactersPage, styles, communityPage, communityStudio, assets] = await Promise.all([
+const [migration, route, nameplateRoute, assetRoute, sanitizer, publicRoute, editor, publicPage, charactersPage, styles, communityPage, communityStudio, assets] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261121019000_peakstyle_profile_cosmetics.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/api/profile/cosmetics/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/nameplate-collection/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/profile/assets/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../lib/security/sanitize-raster-image.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/profile/public/[userId]/route.ts", import.meta.url), "utf8"),
@@ -21,7 +22,6 @@ const [migration, route, assetRoute, sanitizer, publicRoute, editor, publicPage,
     "../public/profile-cosmetics/banners/emerald-circuit.svg",
     "../public/profile-cosmetics/effects/starfall.svg",
     "../public/profile-cosmetics/effects/pixel-burst.svg",
-    "../public/profile-cosmetics/nameplates/founder-tech.svg",
   ].map((path) => readFile(new URL(path, import.meta.url), "utf8"))),
 ]);
 
@@ -69,6 +69,16 @@ testCase("profile text is validated in PostgreSQL and can only be updated by aut
   assert.match(migration, /char_length\(v_bio\) > 160/);
   assert.match(migration, /v_display_name ~ '\[<>\]' or v_bio ~ '\[<>\]'/);
   assert.match(migration, /where id = v_user_id/);
+});
+
+testCase("nameplate catalog deletion accepts generated and safe legacy IDs", () => {
+  const patternSource = nameplateRoute.match(/const NAMEPLATE_ID = \/(.+)\/i;/)?.[1];
+  assert.ok(patternSource, "nameplate deletion ID guard exists");
+  const nameplateId = new RegExp(patternSource, "i");
+  assert.equal(nameplateId.test("nameplate-550e8400-e29b-41d4-a716-446655440000"), true);
+  assert.equal(nameplateId.test("plate-founder-tech"), true);
+  assert.equal(nameplateId.test("../founder-tech"), false);
+  assert.match(nameplateRoute, /\.eq\("category", "nameplate"\)/);
 });
 
 testCase("profile mutation endpoint rejects cross-origin writes and calls only bounded RPCs", () => {
@@ -183,7 +193,8 @@ testCase("public profile renders all equipped PeakStyle slots without exposing p
 });
 
 testCase("original PeakStyle SVG art exists for all seeded cosmetic visual assets", () => {
-  assert.equal(assets.length, 7);
+  assert.doesNotMatch(migration, /plate-founder-tech|Founder Tech|founder-tech\\.svg/i);
+  assert.equal(assets.length, 6);
   for (const asset of assets) {
     assert.match(asset, /<svg/);
     assert.doesNotMatch(asset, /discord|nitro/i);

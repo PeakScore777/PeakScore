@@ -9398,11 +9398,11 @@ body:has(.ps-community-picker-modal.is-name-style-modal) .ps-community-editor-ov
    and card dimensions intentionally remain unchanged. */
 @media (min-width:781px) {
   .ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-preview > .ps-community-status-preview-avatar {
-    top:76px !important;
+    top:73px !important;
   }
 }
 @media (max-width:780px) {
   .ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-preview > .ps-community-status-preview-avatar {
-    top:35px !important;
+    top:32px !important;
   }
 }

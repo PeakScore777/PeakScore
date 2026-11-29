@@ -61,6 +61,18 @@ testCase("#memes uses the same live member rail as every other channel", () => {
   assert.doesNotMatch(page, /community-meme-info-sidebar/);
 });
 
+testCase("meme heading, composer, sorting controls and publications render in Gamecode order", () => {
+  const viewStart = page.indexOf('<section className="community-meme-view">');
+  const viewEnd = page.indexOf("</section>", page.indexOf("community-meme-post-list", viewStart));
+  const view = page.slice(viewStart, viewEnd);
+  const heading = view.indexOf("community-meme-channel-heading");
+  const composer = view.indexOf("community-meme-create-prompt");
+  const sorting = view.indexOf("community-meme-feed-toolbar");
+  const posts = view.indexOf("community-meme-post-list");
+  assert.ok(viewStart >= 0 && viewEnd > viewStart);
+  assert.ok(heading >= 0 && composer > heading && sorting > composer && posts > sorting);
+});
+
 testCase("the memes section begins at the top and uses pixel typography on a blue canvas", () => {
   assert.match(styles, /community-page:has\(\.community-meme-view\) \.community-chat-messages\s*\{[^}]*display:\s*block !important/);
   assert.match(styles, /\.community-meme-channel-heading h2,[\s\S]*?font-family: var\(--font-silkscreen\)/);

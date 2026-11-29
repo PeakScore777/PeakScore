@@ -429,6 +429,35 @@ function DisplayNameMotionPreview({ value, animation, className = "", style, tag
   return <Tag className={className} style={style}>{value}</Tag>;
 }
 
+let posterCollectionPreviewObserver: IntersectionObserver | null = null;
+const posterCollectionPreviewCallbacks = new WeakMap<Element, () => void>();
+
+function observePosterPreviewOnce(element: Element, onVisible: () => void) {
+  if (typeof IntersectionObserver === "undefined") {
+    onVisible();
+    return () => undefined;
+  }
+
+  if (!posterCollectionPreviewObserver) {
+    posterCollectionPreviewObserver = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const revealPreview = posterCollectionPreviewCallbacks.get(entry.target);
+        posterCollectionPreviewCallbacks.delete(entry.target);
+        posterCollectionPreviewObserver?.unobserve(entry.target);
+        revealPreview?.();
+      }
+    }, { rootMargin: "100px 0px", threshold: 0.01 });
+  }
+
+  posterCollectionPreviewCallbacks.set(element, onVisible);
+  posterCollectionPreviewObserver.observe(element);
+  return () => {
+    posterCollectionPreviewCallbacks.delete(element);
+    posterCollectionPreviewObserver?.unobserve(element);
+  };
+}
+
 function PosterCollectionVideoPreview({ src, poster }: { src: string; poster?: string }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [isNearViewport, setIsNearViewport] = useState(false);
@@ -437,15 +466,9 @@ function PosterCollectionVideoPreview({ src, poster }: { src: string; poster?: s
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
-    if (typeof IntersectionObserver === "undefined") {
-      setIsNearViewport(true);
-      return;
-    }
-    const observer = new IntersectionObserver((entries) => {
-      setIsNearViewport(entries.some((entry) => entry.isIntersecting));
-    }, { rootMargin: "120px 0px", threshold: 0.01 });
-    observer.observe(video);
-    return () => observer.disconnect();
+    // Reveal once. Keep the paused frame attached so scrolling back never
+    // unloads and downloads/decodes the same MP4 again.
+    return observePosterPreviewOnce(video, () => setIsNearViewport(true));
   }, []);
 
   return (
@@ -466,8 +489,8 @@ function PosterCollectionVideoPreview({ src, poster }: { src: string; poster?: s
           }
         }}
         onLoadedData={(event) => {
-          setFailed(false);
           event.currentTarget.pause();
+          setFailed(false);
         }}
         onError={() => setFailed(true)}
         aria-label="Miniatura estática del cartel"
@@ -2613,7 +2636,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
         }}>
           <section className="ps-community-avatar-picker-modal ps-community-poster-collection-modal" role="dialog" aria-modal="true" aria-labelledby="ps-community-poster-collection-title">
             <header className="ps-community-poster-collection-header">
-              <div><h2 id="ps-community-poster-collection-title">Elegir cartel</h2><p>Elige un diseño para decorar tu perfil.</p></div>
+              <div><h2 id="ps-community-poster-collection-title">Elegir cartel</h2></div>
               <div className="ps-community-poster-header-actions">
                 {posterCollectionCanManage && (
                   <button

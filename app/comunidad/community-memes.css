@@ -1557,3 +1557,14 @@
     padding: 0 10px;
   }
 }
+
+
+.community-page:has(.community-meme-view) .community-chat-header {
+  border-bottom-color: #202b49 !important;
+  background: #0b1020 !important;
+  box-shadow: none;
+}
+
+.community-page:has(.community-meme-view) .community-chat-title h1 {
+  color: #edf2fb;
+}

@@ -594,6 +594,8 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState<"avatar" | "banner" | null>(null);
   const [deleting, setDeleting] = useState<"avatar" | "banner" | null>(null);
+  const [deleteConfirmKind, setDeleteConfirmKind] = useState<"avatar" | "banner" | null>(null);
+  const [deleteConfirmError, setDeleteConfirmError] = useState("");
   const [error, setError] = useState("");
   const avatarInput = useRef<HTMLInputElement>(null);
   const bannerImageInput = useRef<HTMLInputElement>(null);
@@ -760,6 +762,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
+      if (deleteConfirmKind) { if (!deleting) { setDeleteConfirmKind(null); setDeleteConfirmError(""); } return; }
       if (closeConfirmationOpen) { setCloseConfirmationOpen(false); return; }
       if (posterCollectionOpen) { setPosterCollectionOpen(false); setPosterCollectionTarget(null); return; }
       if (bannerPickerOpen) { setBannerPickerOpen(false); return; }
@@ -795,7 +798,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [onClose, busy, uploading, deleting, closeConfirmationOpen, appearancePicker, statusEditorOpen, avatarCropUrl, avatarPickerOpen, bannerPickerOpen, posterCollectionOpen, colorPickerOpen, avatarMenuOpen]);
+  }, [onClose, busy, uploading, deleting, deleteConfirmKind, closeConfirmationOpen, appearancePicker, statusEditorOpen, avatarCropUrl, avatarPickerOpen, bannerPickerOpen, posterCollectionOpen, colorPickerOpen, avatarMenuOpen]);
 
   useEffect(() => {
     if (!appearancePicker) return;
@@ -1489,12 +1492,16 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
     }
   }
 
-  async function removeAsset(kind: "avatar" | "banner") {
+  function requestRemoveAsset(kind: "avatar" | "banner") {
     if (!profile.isOwnProfile || busy || uploading || deleting || applyingPosterId) return;
-    if (kind === "banner" && !window.confirm("¿Seguro que quieres quitar el cartel actual de tu perfil?")) return;
-    if (kind === "avatar" && !window.confirm("¿Seguro que quieres eliminar tu avatar?")) return;
+    setDeleteConfirmError("");
+    setDeleteConfirmKind(kind);
+  }
+
+  async function removeAsset(kind: "avatar" | "banner"): Promise<boolean> {
+    if (!profile.isOwnProfile || busy || uploading || deleting || applyingPosterId) return false;
     setDeleting(kind);
-    setError("");
+    setDeleteConfirmError("");
     try {
       const response = await fetch("/api/community/profile/" + userId, {
         method: "DELETE",
@@ -1512,12 +1519,22 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
         : { ...current, bannerUrl: null, bannerType: "image" });
       onSaved(kind === "avatar" ? { avatarUrl: null } : { bannerUrl: null, bannerType: "image" });
       if (kind === "avatar") setAvatarPickerOpen(false);
+      setDeleteConfirmKind(null);
+      setDeleteConfirmError("");
+      return true;
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "No se pudo retirar la imagen.");
+      setDeleteConfirmError(cause instanceof Error ? cause.message : "No se pudo retirar la imagen.");
+      return false;
     } finally {
       setDeleting(null);
     }
   }
+
+  async function confirmRemoveAsset() {
+    if (!deleteConfirmKind || deleting) return;
+    await removeAsset(deleteConfirmKind);
+  }
+
 
   const handlePickerScrollbarPointerMove = (event: ReactPointerEvent<HTMLElement>) => {
     if (event.pointerType !== "mouse") return;
@@ -1771,7 +1788,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                             <Camera size={15}/> Cambiar avatar
                           </button>
                           {profile.avatarUrl && (
-                            <button type="button" role="menuitem" className="is-danger" onClick={() => { setAvatarMenuOpen(false); void removeAsset("avatar"); }} disabled={Boolean(deleting) || busy}>
+                            <button type="button" role="menuitem" className="is-danger" onClick={() => { setAvatarMenuOpen(false); requestRemoveAsset("avatar"); }} disabled={Boolean(deleting) || busy}>
                               <Trash2 size={15}/> Eliminar avatar
                             </button>
                           )}
@@ -2420,7 +2437,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                 <span className="ps-community-avatar-choice-copy"><strong>Subir imagen</strong><small>PNG, JPG o WebP</small></span>
               </button>
               {profile.bannerUrl && (
-                <button type="button" className="is-image-choice" onClick={() => { setBannerPickerOpen(false); void removeAsset("banner"); }} disabled={Boolean(uploading) || Boolean(deleting) || busy}>
+                <button type="button" className="is-image-choice" onClick={() => { setBannerPickerOpen(false); requestRemoveAsset("banner"); }} disabled={Boolean(uploading) || Boolean(deleting) || busy}>
                   <span className="ps-community-avatar-choice-art"><Trash2 size={25}/></span>
                   <span className="ps-community-avatar-choice-copy"><strong>Quitar cartel</strong><small>Eliminar la imagen actual</small></span>
                 </button>
@@ -2567,6 +2584,81 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                 onClick={() => { setPosterCollectionOpen(false); setPosterCollectionTarget(null); }}
               >
                 Volver
+              </button>
+            </footer>
+          </section>
+        </div>
+      ), document.body)}
+      {deleteConfirmKind && createPortal((
+        <div
+          className="ps-community-delete-confirm-overlay"
+          onPointerDown={(event) => {
+            if (event.target === event.currentTarget && !deleting) {
+              setDeleteConfirmKind(null);
+              setDeleteConfirmError("");
+            }
+          }}
+        >
+          <section
+            className="ps-community-delete-confirm-modal"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="ps-community-delete-confirm-title"
+            aria-describedby="ps-community-delete-confirm-description"
+          >
+            <button
+              type="button"
+              className="ps-community-delete-confirm-close"
+              onClick={() => { if (!deleting) { setDeleteConfirmKind(null); setDeleteConfirmError(""); } }}
+              aria-label="Cerrar confirmación"
+              disabled={Boolean(deleting)}
+            >
+              <X size={18}/>
+            </button>
+            <div className="ps-community-delete-confirm-icon"><Trash2 size={23}/></div>
+            <div className="ps-community-delete-confirm-kicker">CONFIRMACIÓN DE ELIMINACIÓN</div>
+            <h2 id="ps-community-delete-confirm-title">
+              {deleteConfirmKind === "banner" ? "Eliminar cartel" : "Eliminar avatar"}
+            </h2>
+            <p id="ps-community-delete-confirm-description">
+              {deleteConfirmKind === "banner"
+                ? "El cartel dejará de mostrarse en tu perfil."
+                : "Tu perfil volverá a mostrar el avatar predeterminado."}
+            </p>
+            {deleteConfirmKind === "banner" && (
+              <div className="ps-community-delete-confirm-preview">
+                {profile.bannerType === "video" ? (
+                  <span className="ps-community-delete-confirm-video"><Film size={17}/> Cartel animado actual</span>
+                ) : profile.bannerUrl ? (
+                  <Image src={profile.bannerUrl} alt="Cartel actual del perfil" fill unoptimized sizes="360px"/>
+                ) : (
+                  <span>Cartel actual</span>
+                )}
+              </div>
+            )}
+            <div className="ps-community-delete-confirm-note">
+              {deleteConfirmKind === "banner"
+                ? "Tus carteles guardados en la colección no se eliminarán."
+                : "Esta acción solo quitará la foto de tu perfil."}
+            </div>
+            {deleteConfirmError && <div className="ps-community-delete-confirm-error" role="alert">{deleteConfirmError}</div>}
+            <footer>
+              <button
+                type="button"
+                className="ps-community-delete-confirm-cancel"
+                onClick={() => { setDeleteConfirmKind(null); setDeleteConfirmError(""); }}
+                disabled={Boolean(deleting)}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className="ps-community-delete-confirm-submit"
+                onClick={() => void confirmRemoveAsset()}
+                disabled={Boolean(deleting)}
+              >
+                {deleting ? <LoaderCircle size={15} className="animate-spin"/> : <Trash2 size={15}/>}
+                {deleting ? "Eliminando…" : deleteConfirmKind === "banner" ? "Eliminar cartel" : "Eliminar avatar"}
               </button>
             </footer>
           </section>
@@ -6005,6 +6097,189 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 
 
 
+
+/* PeakScore premium delete confirmation: calm danger styling, explicit scope,
+   and a custom dialog instead of the browser's dated window.confirm prompt. */
+.ps-community-delete-confirm-overlay{
+  position:fixed!important;
+  inset:0!important;
+  z-index:2147483600!important;
+  display:grid!important;
+  place-items:center!important;
+  box-sizing:border-box!important;
+  padding:20px!important;
+  overflow:auto!important;
+  background:rgb(3 5 9 / 42%)!important;
+  -webkit-backdrop-filter:blur(7px)!important;
+  backdrop-filter:blur(7px)!important;
+  animation:ps-community-delete-overlay-in 150ms ease-out both!important;
+}
+.ps-community-delete-confirm-modal{
+  position:relative!important;
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:center!important;
+  width:min(440px,calc(100vw - 32px))!important;
+  box-sizing:border-box!important;
+  padding:28px 28px 22px!important;
+  overflow:hidden!important;
+  border:1px solid rgb(231 96 108 / 34%)!important;
+  border-radius:17px!important;
+  background:
+    radial-gradient(ellipse at 50% -18%,rgb(184 63 76 / 13%),transparent 55%),
+    linear-gradient(155deg,#22242b 0%,#1b1d23 100%)!important;
+  color:#f1f2f5!important;
+  box-shadow:0 28px 90px rgb(0 0 0 / 66%),0 0 0 1px rgb(255 255 255 / 3%),0 0 34px rgb(190 53 69 / 9%)!important;
+  animation:ps-community-delete-modal-in 190ms cubic-bezier(.2,.8,.2,1) both!important;
+}
+.ps-community-delete-confirm-close{
+  position:absolute!important;
+  top:14px!important;
+  right:14px!important;
+  display:grid!important;
+  width:32px!important;
+  height:32px!important;
+  place-items:center!important;
+  border:1px solid #3d414a!important;
+  border-radius:8px!important;
+  background:#292c34!important;
+  color:#aeb5c1!important;
+  cursor:pointer!important;
+}
+.ps-community-delete-confirm-icon{
+  display:grid!important;
+  width:54px!important;
+  height:54px!important;
+  place-items:center!important;
+  margin:2px 0 15px!important;
+  border:1px solid rgb(239 107 119 / 37%)!important;
+  border-radius:15px!important;
+  background:linear-gradient(145deg,rgb(154 47 61 / 22%),rgb(92 30 40 / 17%))!important;
+  color:#f17a85!important;
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / 5%),0 0 25px rgb(207 70 85 / 13%)!important;
+}
+.ps-community-delete-confirm-kicker{
+  margin-bottom:7px!important;
+  color:#e17a84!important;
+  font-size:9px!important;
+  font-weight:800!important;
+  letter-spacing:.16em!important;
+}
+.ps-community-delete-confirm-modal h2{
+  margin:0!important;
+  color:#f4f5f7!important;
+  font-size:21px!important;
+  font-weight:800!important;
+  letter-spacing:-.035em!important;
+  text-align:center!important;
+}
+.ps-community-delete-confirm-modal>p{
+  max-width:340px!important;
+  margin:9px 0 0!important;
+  color:#b5bbc6!important;
+  font-size:12px!important;
+  line-height:1.55!important;
+  text-align:center!important;
+}
+.ps-community-delete-confirm-preview{
+  position:relative!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  width:100%!important;
+  height:82px!important;
+  margin:18px 0 0!important;
+  overflow:hidden!important;
+  border:1px solid rgb(231 96 108 / 28%)!important;
+  border-radius:10px!important;
+  background:#111319!important;
+}
+.ps-community-delete-confirm-preview>img{
+  object-fit:cover!important;
+  object-position:center!important;
+}
+.ps-community-delete-confirm-video{
+  display:flex!important;
+  align-items:center!important;
+  gap:8px!important;
+  color:#cbd0d9!important;
+  font-size:11px!important;
+}
+.ps-community-delete-confirm-note{
+  width:100%!important;
+  box-sizing:border-box!important;
+  margin-top:14px!important;
+  padding:10px 12px!important;
+  border:1px solid rgb(255 255 255 / 6%)!important;
+  border-radius:9px!important;
+  background:rgb(255 255 255 / 3%)!important;
+  color:#969eaa!important;
+  font-size:10px!important;
+  line-height:1.45!important;
+  text-align:center!important;
+}
+.ps-community-delete-confirm-error{
+  width:100%!important;
+  box-sizing:border-box!important;
+  margin-top:12px!important;
+  padding:9px 11px!important;
+  border:1px solid rgb(239 107 119 / 34%)!important;
+  border-radius:8px!important;
+  background:rgb(126 34 46 / 18%)!important;
+  color:#ffb6bd!important;
+  font-size:11px!important;
+}
+.ps-community-delete-confirm-modal>footer{
+  display:grid!important;
+  grid-template-columns:1fr 1fr!important;
+  gap:10px!important;
+  width:100%!important;
+  margin-top:20px!important;
+}
+.ps-community-delete-confirm-modal>footer>button{
+  display:inline-flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:8px!important;
+  min-height:40px!important;
+  padding:0 12px!important;
+  border-radius:9px!important;
+  font-size:11px!important;
+  font-weight:750!important;
+  cursor:pointer!important;
+  transition:transform .14s ease,border-color .14s ease,background .14s ease,box-shadow .14s ease!important;
+}
+.ps-community-delete-confirm-cancel{
+  border:1px solid #454a55!important;
+  background:#2b2e36!important;
+  color:#e2e5eb!important;
+}
+.ps-community-delete-confirm-cancel:hover:not(:disabled){
+  border-color:#687080!important;
+  background:#343843!important;
+}
+.ps-community-delete-confirm-submit{
+  border:1px solid #b84d59!important;
+  background:linear-gradient(180deg,#a83b49,#842b38)!important;
+  color:#fff!important;
+  box-shadow:0 5px 18px rgb(172 52 68 / 20%),inset 0 1px 0 rgb(255 255 255 / 12%)!important;
+}
+.ps-community-delete-confirm-submit:hover:not(:disabled){
+  border-color:#ee7b86!important;
+  background:linear-gradient(180deg,#bd4654,#96313f)!important;
+  box-shadow:0 7px 22px rgb(190 56 73 / 28%)!important;
+  transform:translateY(-1px)!important;
+}
+.ps-community-delete-confirm-modal button:disabled{
+  cursor:not-allowed!important;
+  opacity:.55!important;
+}
+@keyframes ps-community-delete-overlay-in{from{opacity:0}to{opacity:1}}
+@keyframes ps-community-delete-modal-in{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:480px){
+  .ps-community-delete-confirm-modal{padding:24px 19px 18px!important;border-radius:15px!important}
+  .ps-community-delete-confirm-modal>footer{grid-template-columns:1fr!important}
+}
 `}</style>
     </div>
     </div>,

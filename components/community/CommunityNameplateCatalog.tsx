@@ -2,7 +2,7 @@
 
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Film, LoaderCircle, Plus, Trash2, X } from "lucide-react";
+import { Check, Film, LoaderCircle, Plus, Trash2, X } from "lucide-react";
 
 type Plate = {
   id: string; name: string; description: string; category: string;
@@ -364,17 +364,20 @@ export default function CommunityNameplateCatalog({ displayName, accountName, on
                   <button type="button"
                     className={"ps-community-poster-tile ps-community-nameplate-tile" + (selected ? " is-selected" : "")}
                     onClick={() => {
-                      setSelectedId(plate.id); setError(""); setNotice("");
-                      void equipPlate(plate);
+                      setSelectedId(plate.id);
+                      setError("");
+                      setNotice("");
+                      if (!equipped) void equipPlate(plate);
                     }}
-                    disabled={busy || Boolean(applyingId)}
-                    aria-label={"Aplicar placa " + plate.name + " para " + displayName + (accountName ? ", cuenta @" + accountName : "")}
-                    aria-pressed={selected}>
+                    disabled={busy || Boolean(applyingId) || equipped}
+                    aria-label={equipped ? "Placa equipada: " + plate.name : "Aplicar placa " + plate.name + " para " + displayName + (accountName ? ", cuenta @" + accountName : "")}
+                    aria-pressed={equipped || selected}>
                     <NameplateVideoPreview src={plate.previewPath ?? plate.assetPath ?? ""} title={plate.name}/>
                     <span className="ps-community-nameplate-tile-name">{plate.name}</span>
 
+                    {equipped && <span className="ps-community-nameplate-equipped"><Check size={12}/> Equipada</span>}
                     {applyingId === plate.id && <span className="ps-community-poster-applying">
-                      <LoaderCircle size={17} className="animate-spin"/>Aplicando…
+                      <LoaderCircle size={17} className="animate-spin"/> Aplicando…
                     </span>}
                   </button>
                   {canManage && (

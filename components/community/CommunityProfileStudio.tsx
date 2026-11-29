@@ -582,8 +582,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   const posterCollectionFileInput = useRef<HTMLInputElement>(null);
   const bannerDeleteSuccessTimerRef = useRef<number | null>(null);
   const posterDeleteSuccessTimerRef = useRef<number | null>(null);
-  const pendingPosterApplyRef = useRef<{ id: string; bannerUrl: string } | null>(null);
-  const posterApplyTimeoutRef = useRef<number | null>(null);
   const aboutTextareaRef = useRef<HTMLTextAreaElement>(null);
   const pronounsTextareaRef = useRef<HTMLTextAreaElement>(null);
   const cardColorControlRef = useRef<HTMLDivElement>(null);
@@ -656,10 +654,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
     return () => {
       if (posterDeleteSuccessTimerRef.current !== null) {
         window.clearTimeout(posterDeleteSuccessTimerRef.current);
-      }
-      if (posterApplyTimeoutRef.current !== null) {
-        window.clearTimeout(posterApplyTimeoutRef.current);
-        posterApplyTimeoutRef.current = null;
       }
     };
   }, []);
@@ -819,7 +813,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       if (closeConfirmationOpen) { setCloseConfirmationOpen(false); return; }
       if (nameplateCatalogOpen) { setNameplateCatalogOpen(false); return; }
       if (posterCollectionOpen) {
-        if (applyingPosterId || pendingPosterApplyRef.current) {
+        if (applyingPosterId) {
           event.preventDefault();
           return;
         }
@@ -1188,7 +1182,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   }
 
   async function applyPosterCollectionItem(poster: PosterCollectionItem) {
-    if (!profile.isOwnProfile || applyingPosterId || posterCollectionBusy || pendingPosterApplyRef.current || activePosterId === poster.id) return;
+    if (!profile.isOwnProfile || applyingPosterId || posterCollectionBusy || activePosterId === poster.id) return;
     setApplyingPosterId(poster.id);
     setPosterCollectionError("");
     try {
@@ -1204,92 +1198,30 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
         contentType?: string;
         persisted?: boolean;
         posterId?: string;
-        alreadyApplied?: boolean;
         error?: string;
       } | null;
       if (!response.ok || !payload?.bannerUrl || payload.persisted !== true) {
         throw new Error(payload?.error ?? "El banner no quedó guardado en Supabase. Inténtalo de nuevo.");
       }
 
-      if (payload.alreadyApplied === true) {
-        setActivePosterId(payload.posterId ?? poster.id);
-        setApplyingPosterId(null);
-        return;
-      }
-
-      const nextBannerUrl = payload.bannerUrl;
       const nextBannerType = payload.bannerType === "video" || payload.contentType?.startsWith("video/")
-        ? "video"
-        : "image";
+        ? "video" : "image";
+      const update = { bannerUrl: payload.bannerUrl, bannerType: nextBannerType as "video" | "image" };
 
-      // Mount the real profile preview while the collection stays open.
-      // Its onPlaying event completes the action; the collection never closes
-      // while the selected MP4 is still loading behind it.
-      if (nextBannerType === "video") {
-        pendingPosterApplyRef.current = { id: poster.id, bannerUrl: nextBannerUrl };
-        if (posterApplyTimeoutRef.current !== null) window.clearTimeout(posterApplyTimeoutRef.current);
-        posterApplyTimeoutRef.current = window.setTimeout(() => {
-          const pending = pendingPosterApplyRef.current;
-          if (!pending || pending.id !== poster.id) return;
-          pendingPosterApplyRef.current = null;
-          posterApplyTimeoutRef.current = null;
-          setApplyingPosterId(null);
-          setPosterCollectionError("El MP4 se guardó, pero tardó demasiado en empezar. Comprueba el archivo e inténtalo de nuevo.");
-        }, 30000);
-      }
-
-      setProfile((current) => ({ ...current, bannerUrl: nextBannerUrl, bannerType: nextBannerType }));
-
-      // The catalogue only contains videos. Keep a safe immediate path if an
-      // image item is ever introduced later.
-      if (nextBannerType !== "video") {
-        const update = { bannerUrl: nextBannerUrl, bannerType: nextBannerType };
-        setActivePosterId(payload.posterId ?? poster.id);
-        setSavedSnapshot((current) => ({ ...current, ...update }));
-        setPosterCollectionOpen(false);
-        setPosterCollectionTarget(null);
-        setPosterCollectionError("");
-        setApplyingPosterId(null);
-        onSaved(update);
-      }
+      // The server has persisted the reference. Update the preview immediately;
+      // the browser can decode the MP4 after the collection is closed.
+      setProfile((current) => ({ ...current, ...update }));
+      setActivePosterId(payload.posterId ?? poster.id);
+      setSavedSnapshot((current) => ({ ...current, ...update }));
+      setPosterCollectionOpen(false);
+      setPosterCollectionTarget(null);
+      setPosterCollectionError("");
+      setApplyingPosterId(null);
+      onSaved(update);
     } catch (cause) {
-      pendingPosterApplyRef.current = null;
       setPosterCollectionError(cause instanceof Error ? cause.message : "No se pudo aplicar el banner.");
       setApplyingPosterId(null);
     }
-  }
-
-  function finishPosterApplyWhenPlaying(video: HTMLVideoElement) {
-    const pending = pendingPosterApplyRef.current;
-    if (!pending || video.getAttribute("src") !== pending.bannerUrl || video.paused) return;
-
-    // The actual profile preview is playing: it is now safe to reveal the profile.
-    pendingPosterApplyRef.current = null;
-    if (posterApplyTimeoutRef.current !== null) {
-      window.clearTimeout(posterApplyTimeoutRef.current);
-      posterApplyTimeoutRef.current = null;
-    }
-    const update = { bannerUrl: pending.bannerUrl, bannerType: "video" as const };
-    setActivePosterId(pending.id);
-    setSavedSnapshot((current) => ({ ...current, ...update }));
-    setPosterCollectionOpen(false);
-    setPosterCollectionTarget(null);
-    setPosterCollectionError("");
-    setApplyingPosterId(null);
-    onSaved(update);
-  }
-
-  function failPosterApplyWhenVideoFails(video: HTMLVideoElement) {
-    const pending = pendingPosterApplyRef.current;
-    if (!pending || video.getAttribute("src") !== pending.bannerUrl) return;
-
-    pendingPosterApplyRef.current = null;
-    if (posterApplyTimeoutRef.current !== null) {
-      window.clearTimeout(posterApplyTimeoutRef.current);
-      posterApplyTimeoutRef.current = null;
-    }
-    setApplyingPosterId(null);
-    setPosterCollectionError("El MP4 se guardó, pero no pudo reproducirse en la vista previa. Prueba otra vez.");
   }
 
   function handleAvatarFileSelection(file: File | null) {
@@ -1955,8 +1887,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                           video.volume = 0;
                           if (video.paused) void video.play().catch(() => undefined);
                         }}
-                        onPlaying={(event) => finishPosterApplyWhenPlaying(event.currentTarget)}
-                        onError={(event) => failPosterApplyWhenVideoFails(event.currentTarget)}
                         onVolumeChange={(event) => {
                           const video = event.currentTarget;
                           if (!video.muted || video.volume !== 0) {
@@ -2674,7 +2604,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       ), document.body)}
       {posterCollectionOpen && createPortal((
         <div className="ps-community-avatar-picker-overlay ps-community-poster-collection-overlay" onPointerDown={(event) => {
-          if (event.target === event.currentTarget && !applyingPosterId && !pendingPosterApplyRef.current) {
+          if (event.target === event.currentTarget && !applyingPosterId) {
             if (bannerDeleteStatus === "idle") setBannerDeleteCountdown(null);
             if (posterDeleteStatus === "idle") { setPosterDeleteCountdownId(null); setPosterDeleteCountdown(null); }
             setPosterCollectionOpen(false);
@@ -2696,7 +2626,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                   </button>
                 )}
                 <button type="button" disabled={Boolean(applyingPosterId)} onClick={() => {
-                  if (applyingPosterId || pendingPosterApplyRef.current) return;
+                  if (applyingPosterId) return;
                   if (bannerDeleteStatus === "idle") setBannerDeleteCountdown(null);
                   if (posterDeleteStatus === "idle") { setPosterDeleteCountdownId(null); setPosterDeleteCountdown(null); }
                   setPosterCollectionOpen(false);
@@ -2880,7 +2810,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                 className="ps-community-poster-back"
                 disabled={Boolean(applyingPosterId)}
                 onClick={() => {
-                  if (applyingPosterId || pendingPosterApplyRef.current) return;
+                  if (applyingPosterId) return;
                   if (bannerDeleteStatus === "idle") setBannerDeleteCountdown(null);
                   if (posterDeleteStatus === "idle") { setPosterDeleteCountdownId(null); setPosterDeleteCountdown(null); }
                   setPosterCollectionOpen(false);

@@ -198,6 +198,7 @@ testCase("public profile renders all equipped PeakStyle slots without exposing p
 });
 
 testCase("the equipped nameplate stays off the profile card and member-list font placement is normalized", () => {
+  assert.match(communityTheme, /community-member-row \.community-member-nameplate[\\s\\S]*?top: 5px;[\\s\\S]*?line-height: 1\.3 !important;/);
   assert.doesNotMatch(communityPage, /selectedCommunityProfile\.nameplate/);
   assert.match(communityPage, /ps-community-profile-nameplate-stage/);
   assert.match(communityPage, /CommunityAnimatedName[\s\S]*?ps-community-profile-name/);

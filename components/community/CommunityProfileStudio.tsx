@@ -2561,6 +2561,13 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                 {deleting === "banner" ? <LoaderCircle size={14} className="animate-spin"/> : <Trash2 size={14}/>}
                 Borrar
               </button>
+              <button
+                type="button"
+                className="ps-community-poster-back"
+                onClick={() => { setPosterCollectionOpen(false); setPosterCollectionTarget(null); }}
+              >
+                Volver
+              </button>
             </footer>
           </section>
         </div>
@@ -5692,7 +5699,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 }
 .ps-community-poster-collection-overlay{
   z-index:10120!important;
-  background:rgb(4 6 9 / 72%)!important;
+  background:rgb(4 6 9 / 52%)!important;
   backdrop-filter:blur(9px)!important;
   -webkit-backdrop-filter:blur(9px)!important;
 }
@@ -5933,13 +5940,15 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   display:flex!important;
   flex:0 0 auto!important;
   align-items:center!important;
-  justify-content:flex-end!important;
+  justify-content:space-between!important;
+  gap:10px!important;
   min-height:52px!important;
   padding:10px 20px!important;
   border-top:1px solid #30333b!important;
   background:#15161b!important;
 }
-.ps-community-poster-collection-modal>footer>.ps-community-poster-clear-banner{
+.ps-community-poster-collection-modal>footer>.ps-community-poster-clear-banner,
+.ps-community-poster-collection-modal>footer>.ps-community-poster-back{
   display:inline-flex!important;
   align-items:center!important;
   justify-content:center!important;
@@ -5947,13 +5956,18 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   min-width:84px!important;
   min-height:34px!important;
   padding:0 13px!important;
-  border:1px solid rgb(237 119 125 / 34%)!important;
+  border:1px solid #454954!important;
   border-radius:8px!important;
+  background:#2b2d31!important;
+  color:#e4e6eb!important;
+  font-size:11px!important;
+  font-weight:700!important;
+  transition:background .14s ease,border-color .14s ease,opacity .14s ease!important;
+}
+.ps-community-poster-collection-modal>footer>.ps-community-poster-clear-banner{
+  border-color:rgb(237 119 125 / 34%)!important;
   background:rgb(127 29 29 / 18%)!important;
   color:#ffb5ba!important;
-  font-size:11px!important;
-  font-weight:750!important;
-  transition:background .14s ease,border-color .14s ease,opacity .14s ease!important;
 }
 .ps-community-poster-collection-modal>footer>.ps-community-poster-clear-banner:hover:not(:disabled){
   border-color:#ed777d!important;
@@ -5962,6 +5976,10 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 .ps-community-poster-collection-modal>footer>.ps-community-poster-clear-banner:disabled{
   cursor:not-allowed!important;
   opacity:.38!important;
+}
+.ps-community-poster-collection-modal>footer>.ps-community-poster-back:hover{
+  border-color:#687cf2!important;
+  background:#343844!important;
 }
 @media(max-width:520px){
   .ps-community-poster-collection-modal>.ps-community-poster-collection-header{

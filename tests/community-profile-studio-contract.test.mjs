@@ -805,11 +805,12 @@ test("poster collection opens directly on the full grid without search or subtit
 test("poster collection keeps one paused first-frame video thumbnail per animation", () => {
   assert.match(studio, /function PosterCollectionVideoPreview\(\{ src, poster \}/);
   assert.match(studio, /<PosterCollectionVideoPreview\s+src=\{poster\.url\}/);
+  assert.match(studio, /new IntersectionObserver\(\(entries\) =>/);
   assert.match(studio, /preload=\{isNearViewport \? "metadata" : "none"\}/);
   assert.match(studio, /video\.pause\(\)/);
   assert.match(studio, /currentTime = 0\.08/);
-  assert.match(studio, /observePosterPreviewOnce\(video, \(\) => setIsNearViewport\(true\)\)/);
-  assert.doesNotMatch(studio, /createPosterThumbnailFile|generateLegacyPosterThumbnail|poster-thumbnail-optimize|Optimizar/);
+  assert.match(studio, /observer\.observe\(video\)/);
+  assert.doesNotMatch(studio, /createPosterThumbnailFile|generateLegacyPosterThumbnail|poster-thumbnail-optimize|Optimizar|posterCollectionPreviewObserver/);
 });
 
 test("poster collection upload and API remain video-only with no Optimize endpoint", () => {

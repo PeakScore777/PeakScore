@@ -474,7 +474,7 @@ function PosterCollectionVideoPreview({ src, poster }: { src: string; poster?: s
           event.currentTarget.pause();
         }}
         onError={() => setFailed(true)}
-        aria-label="Miniatura estática del cartel"
+        aria-label="Miniatura estática del banner"
       />
       {failed && <span className="ps-community-poster-video-error" role="status">No se pudo cargar la miniatura</span>}
     </>
@@ -1092,7 +1092,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
     const file = posterCollectionFileInput.current?.files?.[0] ?? null;
     const title = posterTitleDraft.trim();
     if (!posterCollectionCanManage) {
-      setPosterCollectionError("Solo el administrador puede publicar carteles.");
+      setPosterCollectionError("Solo el administrador puede publicar banners.");
       return;
     }
     if (title.length < 2 || title.length > 36) {
@@ -1116,13 +1116,13 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
         body: form,
       });
       const payload = await response.json().catch(() => null) as { error?: string } | null;
-      if (!response.ok) throw new Error(payload?.error ?? "No se pudo publicar el cartel.");
+      if (!response.ok) throw new Error(payload?.error ?? "No se pudo publicar el banner.");
       setPosterTitleDraft("");
       setPosterFileName("");
       if (posterCollectionFileInput.current) posterCollectionFileInput.current.value = "";
       await refreshPosterCollection();
     } catch (cause) {
-      setPosterCollectionError(cause instanceof Error ? cause.message : "No se pudo publicar el cartel.");
+      setPosterCollectionError(cause instanceof Error ? cause.message : "No se pudo publicar el banner.");
     } finally {
       setPosterCollectionBusy(false);
     }
@@ -1146,7 +1146,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
         body: JSON.stringify({ id }),
       });
       const payload = await response.json().catch(() => null) as { error?: string } | null;
-      if (!response.ok) throw new Error(payload?.error ?? "No se pudo retirar el cartel.");
+      if (!response.ok) throw new Error(payload?.error ?? "No se pudo retirar el banner.");
 
       setPosterDeleteStatus("deleted");
       posterDeleteSuccessTimerRef.current = window.setTimeout(() => {
@@ -1158,7 +1158,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
         posterDeleteSuccessTimerRef.current = null;
       }, 1500);
     } catch (cause) {
-      setPosterCollectionError(cause instanceof Error ? cause.message : "No se pudo retirar el cartel.");
+      setPosterCollectionError(cause instanceof Error ? cause.message : "No se pudo retirar el banner.");
       setPosterDeleteStatus("idle");
       setPosterDeleteStatusId(null);
       setPosterDeleteCountdownId(null);
@@ -1200,7 +1200,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
         error?: string;
       } | null;
       if (!response.ok || !payload?.bannerUrl || payload.persisted !== true) {
-        throw new Error(payload?.error ?? "El cartel no quedó guardado en Supabase. Inténtalo de nuevo.");
+        throw new Error(payload?.error ?? "El banner no quedó guardado en Supabase. Inténtalo de nuevo.");
       }
 
       const nextBannerUrl = payload.bannerUrl;
@@ -1239,7 +1239,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       }
     } catch (cause) {
       pendingPosterApplyRef.current = null;
-      setPosterCollectionError(cause instanceof Error ? cause.message : "No se pudo aplicar el cartel.");
+      setPosterCollectionError(cause instanceof Error ? cause.message : "No se pudo aplicar el banner.");
       setApplyingPosterId(null);
     }
   }
@@ -1839,7 +1839,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
             </section>
 
             <section className="ps-community-editor-settings-section ps-community-editor-banner-decoration-section">
-              <div className="ps-community-editor-settings-section-title">Decorar cartel de perfil</div>
+              <div className="ps-community-editor-settings-section-title">Decorar banner del perfil</div>
               <div className="ps-community-editor-banner-tools">
                 <button
                   type="button"
@@ -1853,7 +1853,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                     setPosterCollectionOpen(true);
                   }}
                   disabled={Boolean(uploading) || busy}
-                  aria-label="Elegir cartel de perfil"
+                  aria-label="Elegir banner del perfil"
                 >
                   <span className="ps-community-editor-banner-current-preview">
                     {profile.bannerUrl && profile.bannerType === "video" ? (
@@ -1871,7 +1871,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                           }
                         }}
                         onLoadedData={(event) => event.currentTarget.pause()}
-                        aria-label="Vista previa del cartel actual"
+                        aria-label="Vista previa del banner actual"
                       />
                     ) : (
                       <Image
@@ -2623,7 +2623,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
         }}>
           <section className="ps-community-avatar-picker-modal" role="dialog" aria-modal="true" aria-labelledby="ps-community-banner-picker-title">
             <header>
-              <div><h2 id="ps-community-banner-picker-title">Decorar cartel de perfil</h2><p>Sube una imagen o consulta tu colección de carteles.</p></div>
+              <div><h2 id="ps-community-banner-picker-title">Decorar banner de perfil</h2><p>Sube una imagen o consulta tu colección de banners.</p></div>
               <button type="button" onClick={() => setBannerPickerOpen(false)} aria-label="Cerrar selector"><X size={19}/></button>
             </header>
             <div className="ps-community-avatar-picker-options">
@@ -2640,15 +2640,15 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                   setPosterCollectionOpen(true);
                 }} disabled={Boolean(uploading) || Boolean(deleting) || busy}>
                   <span className="ps-community-avatar-choice-art"><Trash2 size={25}/></span>
-                  <span className="ps-community-avatar-choice-copy"><strong>Quitar cartel</strong><small>Abre la colección para confirmar o cancelar</small></span>
+                  <span className="ps-community-avatar-choice-copy"><strong>Quitar banner</strong><small>Abre la colección para confirmar o cancelar</small></span>
                 </button>
               )}
               <button type="button" className="is-collection-choice" onClick={() => { setBannerPickerOpen(false); setPosterCollectionTarget("banner"); setPosterCollectionError(""); setPosterCollectionLoading(true); setPosterCollectionOpen(true); }} disabled={Boolean(uploading)}>
                 <span className="ps-community-avatar-choice-art is-collection-art"><Film size={28}/></span>
-                <span className="ps-community-avatar-choice-copy"><strong>Ver colección de carteles</strong><small>Explora tus carteles guardados</small></span>
+                <span className="ps-community-avatar-choice-copy"><strong>Ver colección de banners</strong><small>Explora tus banners guardados</small></span>
               </button>
             </div>
-            {uploading === "banner" && <div className="ps-community-avatar-picker-progress"><LoaderCircle size={15}/> Actualizando cartel…</div>}
+            {uploading === "banner" && <div className="ps-community-avatar-picker-progress"><LoaderCircle size={15}/> Actualizando banner…</div>}
             <footer><button type="button" onClick={() => setBannerPickerOpen(false)}>Cancelar</button></footer>
           </section>
         </div>
@@ -2664,7 +2664,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
         }}>
           <section className="ps-community-avatar-picker-modal ps-community-poster-collection-modal" role="dialog" aria-modal="true" aria-labelledby="ps-community-poster-collection-title">
             <header className="ps-community-poster-collection-header">
-              <div><h2 id="ps-community-poster-collection-title">Elegir cartel</h2></div>
+              <div><h2 id="ps-community-poster-collection-title">Elegir banner</h2></div>
               <div className="ps-community-poster-header-actions">
                 {posterCollectionCanManage && (
                   <button
@@ -2673,7 +2673,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                     onClick={() => setPosterUploadOpen((current) => !current)}
                     aria-expanded={posterUploadOpen}
                   >
-                    <Plus size={16}/>{posterUploadOpen ? "Cerrar carga" : "Subir cartel"}
+                    <Plus size={16}/>{posterUploadOpen ? "Cerrar carga" : "Subir banner"}
                   </button>
                 )}
                 <button type="button" disabled={Boolean(applyingPosterId)} onClick={() => {
@@ -2693,8 +2693,8 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                     value={posterTitleDraft}
                     maxLength={36}
                     onChange={(event) => setPosterTitleDraft(event.target.value)}
-                    placeholder="Nombre del cartel"
-                    aria-label="Nombre del cartel"
+                    placeholder="Nombre del banner"
+                    aria-label="Nombre del banner"
                     disabled={posterCollectionBusy}
                   />
                   <input
@@ -2717,7 +2717,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
             )}
             {posterCollectionError && <p className="ps-community-poster-error" role="alert">{posterCollectionError}</p>}
             {posterCollectionLoading ? (
-              <div className="ps-community-poster-collection-empty" role="status"><LoaderCircle size={24} className="animate-spin"/><strong>Cargando carteles…</strong></div>
+              <div className="ps-community-poster-collection-empty" role="status"><LoaderCircle size={24} className="animate-spin"/><strong>Cargando banners…</strong></div>
             ) : posterCollectionItems.length ? (
               <div className="ps-community-poster-grid">
                 {posterCollectionItems.map((poster) => (
@@ -2733,7 +2733,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                         className="ps-community-poster-tile"
                         onClick={() => void applyPosterCollectionItem(poster)}
                         disabled={Boolean(applyingPosterId) || posterCollectionBusy || Boolean(posterDeleteCountdownId) || posterDeleteStatus !== "idle" || posterCollectionTarget !== "banner"}
-                        aria-label={"Aplicar cartel " + poster.title}
+                        aria-label={"Aplicar banner " + poster.title}
                       >
                         <PosterCollectionVideoPreview
                           src={poster.url}
@@ -2764,7 +2764,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                             posterDeleteCountdownId === poster.id && posterDeleteCountdown !== null
                               ? "Cancelar eliminación de " + poster.title + ", quedan " + posterDeleteCountdown + " segundos"
                               : posterDeleteStatusId === poster.id && posterDeleteStatus === "deleted"
-                                ? "Cartel eliminado"
+                                ? "Banner eliminado"
                                 : "Eliminar " + poster.title + " de la colección"
                           }
                         >
@@ -2796,7 +2796,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
               <div className="ps-community-poster-collection-empty" role="status">
                 <Film size={30}/>
                 <strong>La colección está vacía</strong>
-                <p>{posterCollectionCanManage ? "Pulsa «Subir cartel» para publicar el primer diseño." : "Todavía no hay carteles publicados. Vuelve cuando el administrador agregue contenido."}</p>
+                <p>{posterCollectionCanManage ? "Pulsa «Subir banner» para publicar el primer diseño." : "Todavía no hay banners publicados. Vuelve cuando el administrador agregue contenido."}</p>
               </div>
             )}
             <footer>
@@ -2821,8 +2821,8 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                   aria-live="polite"
                   aria-label={
                     bannerDeleteCountdown !== null
-                      ? "Cancelar eliminación del cartel, quedan " + bannerDeleteCountdown + " segundos"
-                      : bannerDeleteStatus === "deleted" ? "Cartel eliminado" : "Borrar cartel del perfil"
+                      ? "Cancelar eliminación del banner, quedan " + bannerDeleteCountdown + " segundos"
+                      : bannerDeleteStatus === "deleted" ? "Banner eliminado" : "Borrar banner del perfil"
                   }
                 >
                   {bannerDeleteStatus === "deleting" ? (
@@ -2893,27 +2893,27 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
             <div className="ps-community-delete-confirm-icon"><Trash2 size={23}/></div>
             <div className="ps-community-delete-confirm-kicker">CONFIRMACIÓN DE ELIMINACIÓN</div>
             <h2 id="ps-community-delete-confirm-title">
-              {deleteConfirmKind === "banner" ? "Eliminar cartel" : "Eliminar avatar"}
+              {deleteConfirmKind === "banner" ? "Eliminar banner" : "Eliminar avatar"}
             </h2>
             <p id="ps-community-delete-confirm-description">
               {deleteConfirmKind === "banner"
-                ? "El cartel dejará de mostrarse en tu perfil."
+                ? "El banner dejará de mostrarse en tu perfil."
                 : "Tu perfil volverá a mostrar el avatar predeterminado."}
             </p>
             {deleteConfirmKind === "banner" && (
               <div className="ps-community-delete-confirm-preview">
                 {profile.bannerType === "video" ? (
-                  <span className="ps-community-delete-confirm-video"><Film size={17}/> Cartel animado actual</span>
+                  <span className="ps-community-delete-confirm-video"><Film size={17}/> Banner animado actual</span>
                 ) : profile.bannerUrl ? (
-                  <Image src={profile.bannerUrl} alt="Cartel actual del perfil" fill unoptimized sizes="360px"/>
+                  <Image src={profile.bannerUrl} alt="Banner actual del perfil" fill unoptimized sizes="360px"/>
                 ) : (
-                  <span>Cartel actual</span>
+                  <span>Banner actual</span>
                 )}
               </div>
             )}
             <div className="ps-community-delete-confirm-note">
               {deleteConfirmKind === "banner"
-                ? "Tus carteles guardados en la colección no se eliminarán."
+                ? "Tus banners guardados en la colección no se eliminarán."
                 : "Esta acción solo quitará la foto de tu perfil."}
             </div>
             {deleteConfirmError && <div className="ps-community-delete-confirm-error" role="alert">{deleteConfirmError}</div>}
@@ -2933,7 +2933,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                 disabled={Boolean(deleting)}
               >
                 {deleting ? <LoaderCircle size={15} className="animate-spin"/> : <Trash2 size={15}/>}
-                {deleting ? "Eliminando…" : deleteConfirmKind === "banner" ? "Eliminar cartel" : "Eliminar avatar"}
+                {deleting ? "Eliminando…" : deleteConfirmKind === "banner" ? "Eliminar banner" : "Eliminar avatar"}
               </button>
             </footer>
           </section>

@@ -2613,173 +2613,195 @@
 }
 
 
-/* Reversible poster removal: the button morphs into a 10-second undo control. */
-.ps-community-poster-clear-banner {
-  display: inline-flex;
-  min-width: 98px;
-  min-height: 36px;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 0 13px;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  background: #f23832;
-  color: #fff;
-  box-shadow: 0 3px 10px rgb(0 0 0 / 14%), inset 0 1px 0 rgb(255 255 255 / 18%);
-  font: 650 12px/1 Inter, "DM Sans", system-ui, sans-serif;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: min-width 180ms ease, background 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
-}
-.ps-community-poster-clear-banner:hover:not(:disabled) {
-  background: #df2f2a;
-  box-shadow: 0 5px 14px rgb(242 56 50 / 24%), inset 0 1px 0 rgb(255 255 255 / 18%);
-  transform: translateY(-1px);
-}
-.ps-community-poster-clear-banner.is-counting {
-  min-width: 204px;
-  border-color: #f3caca;
-  background: #fff;
-  color: #e83d39;
-  box-shadow: 0 4px 12px rgb(20 20 20 / 10%), inset 0 1px 0 #fff;
-}
-.ps-community-poster-clear-banner.is-counting:hover:not(:disabled) {
-  background: #fff8f8;
-  color: #d92e2a;
-}
-.ps-community-poster-clear-banner.is-deleting {
-  min-width: 138px;
-  border-color: #f3d7d5;
-  background: #fff;
-  color: #df3933;
-}
-.ps-community-poster-clear-banner.is-deleted {
-  min-width: 154px;
-  border-color: #ccecdf;
-  background: #fff;
-  color: #078b68;
-  box-shadow: 0 4px 12px rgb(20 20 20 / 8%), inset 0 1px 0 #fff;
-}
-.ps-community-poster-delete-icon {
-  display: inline-grid;
-  width: 20px;
-  height: 20px;
-  flex: 0 0 20px;
-  place-items: center;
-  border-radius: 50%;
-  color: #fff;
-}
-.ps-community-poster-delete-icon.is-undo {
-  background: #f0443e;
-}
-.ps-community-poster-delete-icon.is-success {
-  background: #079b73;
-}
-.ps-community-poster-delete-count {
-  display: inline-grid;
-  width: 21px;
-  height: 21px;
-  flex: 0 0 21px;
-  place-items: center;
-  border-radius: 50%;
-  background: #f0443e;
-  color: #fff;
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  font-weight: 750;
-}
-.ps-community-poster-clear-banner:disabled {
-  cursor: not-allowed;
-  opacity: .62;
-  transform: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .ps-community-poster-clear-banner {
-    transition: none;
-  }
-}
-
-
-/* Collection-card deletion control: morph trash icon into a reversible countdown. */
+/* PeakScore poster deletion — reference-matched reversible action. */
+.ps-community-poster-clear-banner,
 .ps-community-poster-remove {
+  box-sizing: border-box;
   display: inline-flex;
-  width: 32px;
-  min-width: 32px;
-  height: 32px;
+  flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  padding: 0;
+  gap: 9px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 17px;
   overflow: hidden;
   border: 1px solid transparent;
   border-radius: 999px;
-  background: #f23832;
+  background: #ff3531;
   color: #fff;
-  box-shadow: 0 3px 10px rgb(0 0 0 / 18%), inset 0 1px 0 rgb(255 255 255 / 18%);
-  font: 650 11px/1 Inter, "DM Sans", system-ui, sans-serif;
+  box-shadow: 0 4px 11px rgb(227 49 46 / 19%), inset 0 1px 0 rgb(255 255 255 / 20%);
+  font-family: Inter, "DM Sans", system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -.015em;
   white-space: nowrap;
   cursor: pointer;
-  transition: width 180ms ease, min-width 180ms ease, padding 180ms ease, background 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    width 260ms cubic-bezier(.2,.8,.2,1),
+    min-width 260ms cubic-bezier(.2,.8,.2,1),
+    height 220ms ease,
+    background 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease,
+    box-shadow 180ms ease,
+    transform 180ms cubic-bezier(.2,.8,.2,1);
 }
+.ps-community-poster-clear-banner {
+  width: 154px;
+  min-width: 154px;
+}
+.ps-community-poster-remove {
+  width: 154px;
+  min-width: 154px;
+}
+.ps-community-poster-clear-banner:hover:not(:disabled),
 .ps-community-poster-remove:hover:not(:disabled) {
-  background: #df2f2a;
-  box-shadow: 0 5px 14px rgb(242 56 50 / 28%), inset 0 1px 0 rgb(255 255 255 / 18%);
+  background: #ed302d;
+  box-shadow: 0 6px 15px rgb(227 49 46 / 25%), inset 0 1px 0 rgb(255 255 255 / 20%);
   transform: translateY(-1px);
 }
+.ps-community-poster-clear-banner:active:not(:disabled),
+.ps-community-poster-remove:active:not(:disabled) {
+  transform: translateY(0) scale(.975);
+}
+.ps-community-poster-clear-banner.is-counting,
 .ps-community-poster-remove.is-counting {
-  width: 180px;
-  min-width: 180px;
-  height: 34px;
-  padding: 0 9px;
-  border-color: #f2c9c8;
+  width: 218px;
+  min-width: 218px;
+  height: 44px;
+  padding: 0 9px 0 10px;
+  gap: 9px;
+  border-color: #f1eeee;
   background: #fff;
-  color: #e33b36;
-  box-shadow: 0 4px 12px rgb(0 0 0 / 13%), inset 0 1px 0 #fff;
+  color: #e84a45;
+  box-shadow: 0 7px 19px rgb(20 20 20 / 15%), 0 1px 3px rgb(20 20 20 / 7%), inset 0 1px 0 #fff;
+  transform: translateY(0);
 }
+.ps-community-poster-clear-banner.is-counting:hover:not(:disabled),
 .ps-community-poster-remove.is-counting:hover:not(:disabled) {
-  background: #fff8f8;
-  color: #d92e2a;
+  border-color: #f0d2d0;
+  background: #fffafa;
+  color: #dc3935;
+  box-shadow: 0 8px 20px rgb(20 20 20 / 17%), 0 1px 3px rgb(20 20 20 / 7%);
 }
+.ps-community-poster-clear-banner.is-deleting,
 .ps-community-poster-remove.is-deleting {
-  width: 118px;
-  min-width: 118px;
-  height: 34px;
-  padding: 0 10px;
-  border-color: #f2d7d5;
+  width: 142px;
+  min-width: 142px;
+  height: 42px;
+  padding: 0 15px;
+  border-color: #e5f3ed;
   background: #fff;
-  color: #df3933;
+  color: #12986f;
+  box-shadow: 0 6px 17px rgb(20 20 20 / 12%), 0 1px 3px rgb(20 20 20 / 6%);
 }
+.ps-community-poster-clear-banner.is-deleted,
 .ps-community-poster-remove.is-deleted {
-  width: 116px;
-  min-width: 116px;
-  height: 34px;
-  padding: 0 10px;
-  border-color: #ccecdf;
+  width: 133px;
+  min-width: 133px;
+  height: 42px;
+  padding: 0 14px;
+  border-color: #d8eee5;
   background: #fff;
-  color: #078b68;
-  box-shadow: 0 4px 12px rgb(0 0 0 / 10%), inset 0 1px 0 #fff;
+  color: #07966b;
+  box-shadow: 0 6px 17px rgb(20 20 20 / 12%), 0 1px 3px rgb(20 20 20 / 6%);
 }
-.ps-community-poster-remove .ps-community-poster-delete-count {
+.ps-community-poster-delete-icon {
   display: inline-grid;
-  width: 21px;
-  height: 21px;
-  flex: 0 0 21px;
+  width: 27px;
+  height: 27px;
+  flex: 0 0 27px;
   place-items: center;
   border-radius: 50%;
-  background: #f0443e;
   color: #fff;
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  font-weight: 750;
+  animation: ps-poster-delete-icon-in 220ms cubic-bezier(.16,1,.3,1) both;
 }
+.ps-community-poster-delete-icon.is-undo {
+  background: #f04440;
+  box-shadow: 0 1px 3px rgb(207 43 39 / 25%);
+}
+.ps-community-poster-delete-icon.is-success {
+  background: #079b70;
+  box-shadow: 0 1px 3px rgb(0 124 83 / 20%);
+}
+.ps-community-poster-delete-dot {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  flex: 0 0 11px;
+  border-radius: 50%;
+  background: #0aa674;
+  box-shadow: 0 0 0 4px rgb(10 166 116 / 10%);
+  animation: ps-poster-delete-dot-in 220ms ease-out both;
+}
+.ps-community-poster-remove-label {
+  display: inline-block;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ps-community-poster-delete-count {
+  display: inline-grid;
+  width: 27px;
+  height: 27px;
+  flex: 0 0 27px;
+  place-items: center;
+  margin-left: auto;
+  border-radius: 50%;
+  background: #f04440;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 1px 3px rgb(207 43 39 / 24%);
+  animation: ps-poster-count-pop 240ms cubic-bezier(.16,1,.3,1) both;
+}
+.ps-community-poster-card.is-delete-success {
+  animation: ps-poster-card-dismiss 1500ms cubic-bezier(.22,.7,.2,1) both;
+  pointer-events: none;
+}
+.ps-community-poster-clear-banner:disabled,
 .ps-community-poster-remove:disabled {
   cursor: not-allowed;
-  opacity: .72;
+  opacity: .68;
   transform: none;
 }
+@keyframes ps-poster-delete-icon-in {
+  from { opacity: 0; transform: scale(.72); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes ps-poster-delete-dot-in {
+  from { opacity: 0; transform: scale(.55); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes ps-poster-count-pop {
+  0% { opacity: .35; transform: scale(.72); }
+  70% { opacity: 1; transform: scale(1.12); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes ps-poster-card-dismiss {
+  0%, 70% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-5px) scale(.985); }
+}
+@media (max-width: 520px) {
+  .ps-community-poster-clear-banner.is-counting,
+  .ps-community-poster-remove.is-counting {
+    width: 198px;
+    min-width: 198px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  .ps-community-poster-remove {
-    transition: none;
+  .ps-community-poster-clear-banner,
+  .ps-community-poster-remove,
+  .ps-community-poster-delete-icon,
+  .ps-community-poster-delete-dot,
+  .ps-community-poster-delete-count,
+  .ps-community-poster-card.is-delete-success {
+    animation: none !important;
+    transition: none !important;
   }
 }

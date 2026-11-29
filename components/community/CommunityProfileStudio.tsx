@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import AnimatedDisplayName from "@/components/community/AnimatedDisplayName";
 import { displayNameColorForEffect } from "@/components/community/display-name-color";
 import { normalizeFuzzyTextSettings, type FuzzyTextSettings } from "@/components/community/fuzzy-text-settings";
 import { createPortal } from "react-dom";
@@ -422,10 +423,16 @@ function DisplayNameMotionPreview({ value, animation, className = "", style, tag
   style?: CSSProperties;
   tag?: "strong" | "span" | "h2" | "h3";
 }) {
-  const Tag = tag;
-  // Retain the legacy prop shape for stored profiles, but render the name statically.
-  void animation;
-  return <Tag className={className} style={style}>{value}</Tag>;
+  return (
+    <AnimatedDisplayName
+      text={value}
+      animation={animation}
+      className={className}
+      style={style}
+      tag={tag}
+      previewMode
+    />
+  );
 }
 
 function PosterCollectionVideoPreview({ src, poster }: { src: string; poster?: string }) {

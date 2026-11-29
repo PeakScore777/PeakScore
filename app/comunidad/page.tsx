@@ -518,6 +518,8 @@ export default function CommunityPage() {
   const [memeDraft, setMemeDraft] = useState("");
   const [memeFile, setMemeFile] = useState<File | null>(null);
   const [memeCommentDrafts, setMemeCommentDrafts] = useState<Record<string, string>>({});
+  const [memeCommentFiles, setMemeCommentFiles] = useState<Record<string, File | null>>({});
+  const [memeCommentReplyTargets, setMemeCommentReplyTargets] = useState<Record<string, Message | null>>({});
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   const [reactionPickerFor, setReactionPickerFor] = useState<string | null>(null);
   const [messageMenuFor, setMessageMenuFor] = useState<string | null>(null);
@@ -2364,9 +2366,15 @@ export default function CommunityPage() {
 
   async function publishMemeComment(post: Message) {
     const body = (memeCommentDrafts[post.id] ?? "").trim();
-    if (!body || sending) return;
-    const sent = await sendMessage(undefined, { body, attachment: null, replyTo: post, title: null });
-    if (sent) setMemeCommentDrafts((current) => ({ ...current, [post.id]: "" }));
+    const attachment = memeCommentFiles[post.id] ?? null;
+    const replyTarget = memeCommentReplyTargets[post.id] ?? post;
+    if ((!body && !attachment) || sending) return;
+    const sent = await sendMessage(undefined, { body, attachment, replyTo: replyTarget, title: null });
+    if (sent) {
+      setMemeCommentDrafts((current) => ({ ...current, [post.id]: "" }));
+      setMemeCommentFiles((current) => ({ ...current, [post.id]: null }));
+      setMemeCommentReplyTargets((current) => ({ ...current, [post.id]: null }));
+    }
   }
 
   async function shareMemePost(post: Message) {
@@ -3082,9 +3090,48 @@ export default function CommunityPage() {
                                               <Image src={comment.attachment_url} alt={comment.attachment_alt ?? "Imagen del comentario"} width={520} height={390} unoptimized/>
                                             </a>
                                           )}
+                                          <button type="button" className="community-meme-comment-reply"
+                                            onClick={() => setMemeCommentReplyTargets((current) => ({ ...current, [post.id]: comment }))}>
+                                            <Reply size={13}/> Responder
+                                          </button>
+                                          {(memeCommentsByPost.get(comment.id) ?? []).map((nestedReply) => (
+                                            <div key={nestedReply.id} className="community-meme-comment community-meme-comment-nested">
+                                              <button type="button" className="community-meme-comment-avatar"
+                                                onClick={() => nestedReply.author && void openCommunityProfile(nestedReply.author.id)}
+                                                disabled={!nestedReply.author}>
+                                                {nestedReply.author?.avatar_url
+                                                  ? <Image src={nestedReply.author.avatar_url} alt="" width={26} height={26} unoptimized/>
+                                                  : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" width={26} height={26} unoptimized/>}
+                                              </button>
+                                              <div className="community-meme-comment-body">
+                                                <div className="community-meme-comment-meta">
+                                                  <strong>{nestedReply.author?.full_name ?? "Estudiante"}</strong>
+                                                  <time dateTime={nestedReply.created_at}>{new Intl.DateTimeFormat("es-CO", { day: "numeric", month: "short" }).format(new Date(nestedReply.created_at))}</time>
+                                                </div>
+                                                {nestedReply.body && <p>{renderMessageBody(nestedReply.body, userId, mentionDisplayNames)}</p>}
+                                                {nestedReply.attachment_url && (
+                                                  <a href={nestedReply.attachment_url} target="_blank" rel="noopener noreferrer" className="community-meme-comment-media">
+                                                    <Image src={nestedReply.attachment_url} alt={nestedReply.attachment_alt ?? "Imagen de la respuesta"} width={440} height={330} unoptimized/>
+                                                  </a>
+                                                )}
+                                              </div>
+                                            </div>
+                                          ))}
                                         </div>
                                       </div>
                                     ))}
+                                    {memeCommentReplyTargets[post.id] && (
+                                      <div className="community-meme-replying-to">
+                                        <span>Respondiendo a <strong>{memeCommentReplyTargets[post.id]?.author?.full_name ?? "Estudiante"}</strong></span>
+                                        <button type="button" onClick={() => setMemeCommentReplyTargets((current) => ({ ...current, [post.id]: null }))} aria-label="Cancelar respuesta"><X size={14}/></button>
+                                      </div>
+                                    )}
+                                    {memeCommentFiles[post.id] && (
+                                      <div className="community-meme-comment-file">
+                                        <ImagePlus size={13}/>{memeCommentFiles[post.id]?.name}
+                                        <button type="button" onClick={() => setMemeCommentFiles((current) => ({ ...current, [post.id]: null }))} aria-label="Quitar imagen"><X size={13}/></button>
+                                      </div>
+                                    )}
                                     <form className="community-meme-comment-form" onSubmit={(event) => { event.preventDefault(); void publishMemeComment(post); }}>
                                       <span className="community-meme-comment-avatar">
                                         {profile?.avatar_url
@@ -3093,8 +3140,31 @@ export default function CommunityPage() {
                                       </span>
                                       <input value={memeCommentDrafts[post.id] ?? ""}
                                         onChange={(event) => setMemeCommentDrafts((current) => ({ ...current, [post.id]: event.target.value.slice(0, 2000) }))}
-                                        placeholder="Escribe un comentario..." maxLength={2000} disabled={sending || activeChannel?.is_read_only}/>
-                                      <button type="submit" disabled={!(memeCommentDrafts[post.id] ?? "").trim() || sending || activeChannel?.is_read_only} aria-label="Enviar comentario"><Send size={16}/></button>
+                                        placeholder={memeCommentReplyTargets[post.id] ? "Escribe una respuesta..." : "Escribe un comentario..."}
+                                        maxLength={2000} disabled={sending || activeChannel?.is_read_only}/>
+                                      <input type="file" id={"community-meme-comment-file-" + post.id}
+                                        accept="image/png,image/jpeg,image/webp" className="sr-only"
+                                        aria-label="Adjuntar imagen al comentario"
+                                        onChange={(event) => {
+                                          const file = event.target.files?.[0] ?? null;
+                                          if (file && file.size > 8 * 1024 * 1024) setError("La imagen debe pesar máximo 8 MB.");
+                                          else if (file) { setMemeCommentFiles((current) => ({ ...current, [post.id]: file })); setError(""); }
+                                          event.target.value = "";
+                                        }}/>
+                                      <label htmlFor={"community-meme-comment-file-" + post.id} className="community-meme-comment-attach" title="Adjuntar imagen" aria-label="Adjuntar imagen">
+                                        <ImagePlus size={15}/>
+                                      </label>
+                                      <button type="button" className="community-meme-comment-code"
+                                        title="Agregar código"
+                                        onClick={() => setMemeCommentDrafts((current) => ({
+                                          ...current,
+                                          [post.id]: (current[post.id] ?? "").trimEnd().slice(0, 1980) + (current[post.id]?.trim() ? "\n\n" : "") + "\`code\`",
+                                        }))}>
+                                        <Code size={14}/>
+                                      </button>
+                                      <button type="submit"
+                                        disabled={(!(memeCommentDrafts[post.id] ?? "").trim() && !memeCommentFiles[post.id]) || sending || activeChannel?.is_read_only}
+                                        aria-label="Enviar comentario"><Send size={16}/></button>
                                     </form>
                                   </section>
                                 )}

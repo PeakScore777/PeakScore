@@ -261,6 +261,10 @@ testCase("nameplate previews fill the plaque shape and only admins can delete an
   assert.doesNotMatch(nameplateCatalog, /canManage && !owned && !equipped/);
   assert.match(nameplateCatalog, /Eliminar animación/);
   assert.match(nameplateCatalog, /aspect-ratio:16\/5/);
+  assert.match(nameplateCatalog, /padding:4px 22px 20px!important/);
+  assert.match(nameplateCatalog, /outline:0!important;outline-offset:0!important;box-shadow:none!important/);
+  assert.match(nameplateCatalog, /padding:4px 14px 16px!important/);
+  assert.doesNotMatch(nameplateCatalog, /outline:2px solid #8e9cff/);
   assert.match(nameplateCatalog, /object-fit:cover!important;transform:none!important/);
   assert.doesNotMatch(nameplateCatalog, /object-fit:contain!important;transform:none!important/);
   assert.match(nameplateCatalog, /is-nameplate-admin \.ps-community-nameplate-remove/);

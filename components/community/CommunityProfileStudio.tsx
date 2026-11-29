@@ -466,7 +466,15 @@ function PosterCollectionVideoPreview({ src, poster }: { src: string; poster?: s
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
-    return observePosterPreviewOnce(video, () => setIsNearViewport(true));
+    if (typeof IntersectionObserver === "undefined") {
+      setIsNearViewport(true);
+      return;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      setIsNearViewport(entries.some((entry) => entry.isIntersecting));
+    }, { rootMargin: "120px 0px", threshold: 0.01 });
+    observer.observe(video);
+    return () => observer.disconnect();
   }, []);
 
   return (

@@ -1982,7 +1982,20 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                   ref={previewBodyRef}
                   className="ps-community-editor-preview-body"
                 >
-                    <span className="ps-community-editor-nameplate-preview-stage">
+                    <span
+                      className="ps-community-editor-nameplate-preview-stage"
+                      style={{
+                        position: "relative",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        width: "fit-content",
+                        maxWidth: "100%",
+                        minHeight: nameplate?.assetUrl ? "48px" : "auto",
+                        isolation: "isolate",
+                        overflow: "visible",
+                        marginBottom: "4px",
+                      }}
+                    >
                     {nameplate?.assetUrl && (
                       <CommunityNameplateMedia src={nameplate.assetUrl} title={nameplate.name} compact/>
                     )}

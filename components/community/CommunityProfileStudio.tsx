@@ -2732,6 +2732,28 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   pointer-events:auto!important;
 }
 
+/* The status dialog remains inside the editor portal. Put the dim + blur on
+   the OUTER page overlay so the community behind it remains visible. */
+.ps-community-editor-overlay:has(.ps-community-status-overlay) {
+  background:rgb(4 6 9 / 76%)!important;
+  -webkit-backdrop-filter:blur(9px)!important;
+  backdrop-filter:blur(9px)!important;
+}
+.ps-community-editor-v2:has(> .ps-community-status-overlay) {
+  background:transparent!important;
+  border:0!important;
+  outline:0!important;
+  box-shadow:none!important;
+}
+.ps-community-editor-v2:has(> .ps-community-status-overlay) > .ps-community-editor-main {
+  display:none!important;
+}
+.ps-community-editor-v2:has(> .ps-community-status-overlay) > .ps-community-status-overlay {
+  background:transparent!important;
+  -webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important;
+}
+
 /* PeakScore final pass: editable identity, shared theme ink and consistent presence. */
 .ps-community-editor-preview-name-edit-trigger{display:inline-flex!important;align-items:center!important;gap:7px!important;max-width:100%!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;color:var(--editor-theme-text,#f2f3f5)!important;text-align:left!important;cursor:text!important}
 .ps-community-editor-preview-name-edit-trigger>svg{flex:0 0 auto!important;opacity:0!important;color:var(--editor-theme-text,#f2f3f5)!important;transition:opacity .12s ease!important}

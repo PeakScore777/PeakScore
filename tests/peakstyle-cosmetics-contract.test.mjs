@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [migration, route, nameplateRoute, assetRoute, sanitizer, publicRoute, editor, publicPage, charactersPage, styles, communityPage, communityStudio, nameplateMedia, nameplateCatalog, nameplateUploadApi, assets, communityTheme, nameStyleCss] = await Promise.all([
+const [migration, nameplateDeleteMigration, route, nameplateRoute, assetRoute, sanitizer, publicRoute, editor, publicPage, charactersPage, styles, communityPage, communityStudio, nameplateMedia, nameplateCatalog, nameplateUploadApi, assets, communityTheme, nameStyleCss] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261121019000_peakstyle_profile_cosmetics.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261129090000_peakstyle_admin_remove_nameplate.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/api/profile/cosmetics/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/nameplate-collection/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/profile/assets/route.ts", import.meta.url), "utf8"),
@@ -86,7 +87,13 @@ testCase("nameplate catalog deletion accepts generated and safe legacy IDs", () 
   assert.match(nameplateRoute, /\.eq\("category", "nameplate"\)/);
   assert.match(nameplateRoute, /Solo el administrador puede retirar placas/);
   assert.match(nameplateRoute, /from\("user_profile_cosmetic_equipment"\)[\s\S]*?delete\(\)[\s\S]*?eq\("cosmetic_id", id\)/);
-  assert.match(nameplateRoute, /from\("user_profile_cosmetics"\)[\s\S]*?delete\(\)[\s\S]*?eq\("cosmetic_id", id\)/);
+  assert.match(nameplateRoute, /\.rpc\("admin_remove_community_nameplate"/);
+  assert.match(nameplateDeleteMigration, /security definer[\s\S]*?set search_path = ''/);
+  assert.match(nameplateDeleteMigration, /coalesce\(v_role, ''\) <> 'admin'/);
+  assert.match(nameplateDeleteMigration, /delete from public\.user_profile_cosmetic_equipment/);
+  assert.match(nameplateDeleteMigration, /delete from public\.user_profile_cosmetics/);
+  assert.match(nameplateDeleteMigration, /set is_active = false/);
+  assert.match(nameplateDeleteMigration, /grant execute on function public\.admin_remove_community_nameplate\(text\)\s+to authenticated/);
 });
 
 testCase("profile mutation endpoint rejects cross-origin writes and calls only bounded RPCs", () => {

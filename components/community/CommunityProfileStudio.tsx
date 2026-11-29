@@ -1753,6 +1753,20 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
           <aside ref={settingsSidebarRef} className="ps-community-editor-settings-sidebar" aria-label="Ajustes del perfil">
 
             <section className="ps-community-editor-settings-section">
+              <div className="ps-community-editor-settings-section-title">Avatar</div>
+              <div className="ps-community-editor-avatar-tiles is-avatar-only">
+                <button type="button" className="ps-community-editor-avatar-tile" onClick={() => setAvatarPickerOpen(true)} aria-label="Cambiar avatar">
+                  <span className="ps-community-editor-avatar-tile-image">
+                    {profile.avatarUrl
+                      ? <Image src={profile.avatarUrl} alt="" fill unoptimized sizes="70px"/>
+                      : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" fill unoptimized sizes="128px"/>}
+                  </span>
+                  <small>Avatar</small>
+                </button>
+              </div>
+            </section>
+
+            <section className="ps-community-editor-settings-section">
               <div className="ps-community-editor-settings-section-title">Placa de identificación</div>
               <button
                 type="button"
@@ -1771,10 +1785,21 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                     : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" fill unoptimized sizes="128px"/>}
                 </span>
                 <span className="ps-community-editor-nameplate-copy">
-                  <strong className={"is-name-style-" + displayNameStyle}>{displayName || "Tu nombre"}</strong>
-                  <small>{profileAccountName}</small>
+                  <strong
+                    className={"ps-community-name-render community-member-nameplate community-member-name-render ps-community-name-static is-plate-" + plateStyle + " is-name-style-" + displayNameStyle + " effect-" + displayNameEffect + " color-" + displayNameColorForEffect(displayNameEffect, displayNameColor)}
+                    style={{
+                      "--name-gradient-start": displayNameGradientStart,
+                      "--name-gradient-end": displayNameGradientEnd,
+                      "--name-prism-gradient": "linear-gradient(90deg," + displayNamePrismColors.join(",") + ")",
+                      "--name-solid-color": displayNameColor === "custom-gradient" ? displayNameGradientStart : displayNameColor === "default" ? profileThemeInk : DISPLAY_NAME_COLORS.find((item) => item.id === displayNameColor)?.value ?? profileThemeInk,
+                      position: "relative",
+                      zIndex: 1,
+                    } as CSSProperties}
+                  >
+                    {displayName || "Tu nombre"}
+                  </strong>
+                  {profileAccountName && <small className="ps-community-editor-nameplate-handle">{"@" + profileAccountName}</small>}
                 </span>
-                <PlusCircle size={20}/>
               </button>
             </section>
             {nameplateCatalogOpen && (
@@ -1788,20 +1813,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                 }}
               />
             )}
-
-            <section className="ps-community-editor-settings-section">
-              <div className="ps-community-editor-settings-section-title">Avatar</div>
-              <div className="ps-community-editor-avatar-tiles is-avatar-only">
-                <button type="button" className="ps-community-editor-avatar-tile" onClick={() => setAvatarPickerOpen(true)} aria-label="Cambiar avatar">
-                  <span className="ps-community-editor-avatar-tile-image">
-                    {profile.avatarUrl
-                      ? <Image src={profile.avatarUrl} alt="" fill unoptimized sizes="70px"/>
-                      : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" fill unoptimized sizes="128px"/>}
-                  </span>
-                  <small>Avatar</small>
-                </button>
-              </div>
-            </section>
 
             <section className="ps-community-editor-settings-section">
               <div className="ps-community-editor-settings-section-title">Tema de perfil</div>

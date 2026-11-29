@@ -2614,22 +2614,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                   {statusDraft.trim() || <span className="ps-community-status-placeholder">¿Qué ganas de...</span>}
                 </div>
               </div>
-              <div className="ps-community-status-profile-copy" style={{ color: "var(--status-theme-text)" }}>
-                <DisplayNameMotionPreview tag="strong" value={displayName || "Tu perfil"}
-                  animation={displayNameAnimation}
-                  className={"ps-community-name-render ps-community-profile-name is-name-style-" + displayNameStyle + " effect-" + displayNameEffect + " color-" + displayNameColorForEffect(displayNameEffect, displayNameColor)}
-                  style={{ "--name-gradient-start": displayNameGradientStart, "--name-gradient-end": displayNameGradientEnd, "--name-prism-gradient": "linear-gradient(90deg," + displayNamePrismColors.join(",") + ")", "--name-solid-color": displayNameColor === "custom-gradient" ? displayNameGradientStart : DISPLAY_NAME_COLORS.find((item) => item.id === displayNameColor)?.value ?? profileThemeInk } as CSSProperties}
-                />
-                <div className="ps-community-editor-preview-identity-line ps-community-status-preview-identity-line">
-                  {profileAccountName && (
-                    <span className="ps-community-editor-preview-tag ps-community-profile-account-handle">{"@" + profileAccountName}</span>
-                  )}
-                  {profileAccountName && pronouns && (
-                    <span className="ps-community-editor-preview-identity-separator" aria-hidden="true">•</span>
-                  )}
-                  {pronouns && <span className="ps-community-status-preview-pronouns">{pronouns}</span>}
-                </div>
-              </div>
             </div>
 
             <label ref={statusEmojiFieldRef} className="ps-community-status-field">

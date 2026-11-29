@@ -6084,21 +6084,8 @@ html:has(.ps-community-picker-overlay) * {
 
 /* The member list and chat render the selected typography/effect as a name,
    not as the profile's entrance-animation component. */
-/* Keep a static inline display only for genuinely static names. The animation
-   renderers own their display mode (Mistfall uses inline-flex, Decrypt/Shuffle
-   use their own measured inline layout), so don't let this utility flatten them. */
-.ps-community-name-static:not(.ps-decrypted-name):not(.ps-name-shuffle):not(.ps-inkline-name):not(.ps-halo-signal):not(.ps-domino-flow):not(.ps-mistfall-name):not(.ps-depth-lift) {
+.ps-community-name-static {
   display:inline-block !important;
-  max-width:100% !important;
-  vertical-align:baseline !important;
-}
-.ps-community-name-static:is(.ps-decrypted-name,.ps-name-shuffle,.ps-inkline-name,.ps-halo-signal,.ps-domino-flow,.ps-mistfall-name,.ps-depth-lift) {
-  max-width:100% !important;
-  vertical-align:baseline !important;
-}
-
-/* Animated member/chat names must never inherit the static-name motion reset below. */
-.ps-community-name-animated {
   max-width:100% !important;
   vertical-align:baseline !important;
 }
@@ -9417,32 +9404,5 @@ body:has(.ps-community-picker-modal.is-name-style-modal) .ps-community-editor-ov
 @media (max-width:780px) {
   .ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-preview > .ps-community-status-preview-avatar {
     top:32px !important;
-  }
-}
-
-
-/* Depth Lift remains visibly alive at rest; hover adds the stronger 3D lift. */
-.ps-depth-lift__face {
-  animation: ps-depth-lift-breathe 4.2s ease-in-out infinite;
-}
-.ps-depth-lift:hover .ps-depth-lift__face,
-.ps-depth-lift:focus-visible .ps-depth-lift__face {
-  animation: none !important;
-}
-@keyframes ps-depth-lift-breathe {
-  0%, 100% {
-    transform: translate3d(0,0,0) rotateX(0deg);
-    filter: brightness(1);
-    text-shadow: 0 1px 0 rgb(18 16 30 / 58%), 0 2px 0 rgb(18 16 30 / 48%), 0 3px 2px rgb(8 8 16 / 26%);
-  }
-  50% {
-    transform: translate3d(0,-.7px,0) rotateX(1.2deg);
-    filter: brightness(1.035);
-    text-shadow: 0 1px 0 rgb(18 16 30 / 64%), 0 2px 0 rgb(18 16 30 / 54%), 0 4px 3px rgb(8 8 16 / 30%);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ps-depth-lift__face {
-    animation: none !important;
   }
 }

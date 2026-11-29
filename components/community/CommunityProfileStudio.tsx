@@ -3,6 +3,7 @@
 import Image from "next/image";
 import CommunityNameplateCatalog from "@/components/community/CommunityNameplateCatalog";
 import CommunityNameplateMedia, { type CommunityNameplateAsset } from "@/components/community/CommunityNameplateMedia";
+import { Spokes } from "@/components/loading-ui/spokes";
 import { displayNameColorForEffect } from "@/components/community/display-name-color";
 import { normalizeFuzzyTextSettings, type FuzzyTextSettings } from "@/components/community/fuzzy-text-settings";
 import { createPortal } from "react-dom";
@@ -2666,7 +2667,11 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
             )}
             {posterCollectionError && <p className="ps-community-poster-error" role="alert">{posterCollectionError}</p>}
             {posterCollectionLoading ? (
-              <div className="ps-community-poster-collection-empty" role="status"><LoaderCircle size={24} className="animate-spin"/><strong>Cargando banners…</strong></div>
+              <div className="ps-community-poster-collection-empty ps-community-poster-collection-loading" role="status" aria-live="polite">
+                <Spokes className="size-12 text-white/90" aria-hidden="true"/>
+                <strong>Preparando banners</strong>
+                <span>Estamos cargando tu colección</span>
+              </div>
             ) : posterCollectionItems.length ? (
               <div className="ps-community-poster-grid">
                 {posterCollectionItems.map((poster) => (

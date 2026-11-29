@@ -598,11 +598,16 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   const [deleteConfirmError, setDeleteConfirmError] = useState("");
   const [bannerDeleteCountdown, setBannerDeleteCountdown] = useState<number | null>(null);
   const [bannerDeleteStatus, setBannerDeleteStatus] = useState<"idle" | "deleting" | "deleted">("idle");
+  const [posterDeleteCountdownId, setPosterDeleteCountdownId] = useState<string | null>(null);
+  const [posterDeleteCountdown, setPosterDeleteCountdown] = useState<number | null>(null);
+  const [posterDeleteStatusId, setPosterDeleteStatusId] = useState<string | null>(null);
+  const [posterDeleteStatus, setPosterDeleteStatus] = useState<"idle" | "deleting" | "deleted">("idle");
   const [error, setError] = useState("");
   const avatarInput = useRef<HTMLInputElement>(null);
   const bannerImageInput = useRef<HTMLInputElement>(null);
   const posterCollectionFileInput = useRef<HTMLInputElement>(null);
   const bannerDeleteSuccessTimerRef = useRef<number | null>(null);
+  const posterDeleteSuccessTimerRef = useRef<number | null>(null);
   const aboutTextareaRef = useRef<HTMLTextAreaElement>(null);
   const pronounsTextareaRef = useRef<HTMLTextAreaElement>(null);
   const cardColorControlRef = useRef<HTMLDivElement>(null);
@@ -653,6 +658,32 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   // The removal command is invoked only once, when the visible countdown reaches zero.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bannerDeleteCountdown, bannerDeleteStatus]);
+
+  useEffect(() => {
+    if (!posterDeleteCountdownId || posterDeleteCountdown === null || posterDeleteStatus !== "idle") return;
+
+    if (posterDeleteCountdown > 0) {
+      const timeout = window.setTimeout(() => {
+        setPosterDeleteCountdown((current) => current === null ? null : Math.max(0, current - 1));
+      }, 1000);
+      return () => window.clearTimeout(timeout);
+    }
+
+    setPosterDeleteStatusId(posterDeleteCountdownId);
+    setPosterDeleteStatus("deleting");
+    void removePosterCollectionItem(posterDeleteCountdownId);
+  // The selected poster ID remains stable for this countdown; deletion runs once at zero.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [posterDeleteCountdownId, posterDeleteCountdown, posterDeleteStatus]);
+
+  useEffect(() => {
+    return () => {
+      if (posterDeleteSuccessTimerRef.current !== null) {
+        window.clearTimeout(posterDeleteSuccessTimerRef.current);
+      }
+    };
+  }, []);
+
 
   useEffect(() => {
     return () => {
@@ -1110,7 +1141,13 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   }
 
   async function removePosterCollectionItem(id: string) {
-    if (!posterCollectionCanManage || posterCollectionBusy) return;
+    if (!posterCollectionCanManage || posterCollectionBusy) {
+      setPosterDeleteStatus("idle");
+      setPosterDeleteStatusId(null);
+      setPosterDeleteCountdownId(null);
+      setPosterDeleteCountdown(null);
+      return;
+    }
     setPosterCollectionBusy(true);
     setPosterCollectionError("");
     try {
@@ -1122,12 +1159,38 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       });
       const payload = await response.json().catch(() => null) as { error?: string } | null;
       if (!response.ok) throw new Error(payload?.error ?? "No se pudo retirar el cartel.");
-      await refreshPosterCollection();
+
+      setPosterDeleteStatus("deleted");
+      posterDeleteSuccessTimerRef.current = window.setTimeout(() => {
+        setPosterCollectionItems((current) => current.filter((poster) => poster.id !== id));
+        setPosterDeleteStatus("idle");
+        setPosterDeleteStatusId(null);
+        setPosterDeleteCountdownId(null);
+        setPosterDeleteCountdown(null);
+        posterDeleteSuccessTimerRef.current = null;
+      }, 1500);
     } catch (cause) {
       setPosterCollectionError(cause instanceof Error ? cause.message : "No se pudo retirar el cartel.");
+      setPosterDeleteStatus("idle");
+      setPosterDeleteStatusId(null);
+      setPosterDeleteCountdownId(null);
+      setPosterDeleteCountdown(null);
     } finally {
       setPosterCollectionBusy(false);
     }
+  }
+
+  function togglePosterCollectionRemoval(id: string) {
+    if (posterDeleteCountdownId === id && posterDeleteStatus === "idle") {
+      setPosterDeleteCountdownId(null);
+      setPosterDeleteCountdown(null);
+      return;
+    }
+    if (!posterCollectionCanManage || posterCollectionBusy || applyingPosterId || posterDeleteStatus !== "idle") return;
+    if (posterDeleteCountdownId && posterDeleteCountdownId !== id) return;
+    setPosterCollectionError("");
+    setPosterDeleteCountdownId(id);
+    setPosterDeleteCountdown(10);
   }
 
   async function applyPosterCollectionItem(poster: PosterCollectionItem) {
@@ -2515,6 +2578,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
         <div className="ps-community-avatar-picker-overlay ps-community-poster-collection-overlay" onPointerDown={(event) => {
           if (event.target === event.currentTarget) {
             if (bannerDeleteStatus === "idle") setBannerDeleteCountdown(null);
+            if (posterDeleteStatus === "idle") { setPosterDeleteCountdownId(null); setPosterDeleteCountdown(null); }
             setPosterCollectionOpen(false);
             setPosterCollectionTarget(null);
           }
@@ -2535,6 +2599,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                 )}
                 <button type="button" onClick={() => {
                   if (bannerDeleteStatus === "idle") setBannerDeleteCountdown(null);
+                  if (posterDeleteStatus === "idle") { setPosterDeleteCountdownId(null); setPosterDeleteCountdown(null); }
                   setPosterCollectionOpen(false);
                   setPosterCollectionTarget(null);
                 }} aria-label="Cerrar colección"><X size={20}/></button>
@@ -2595,7 +2660,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                         type="button"
                         className="ps-community-poster-tile"
                         onClick={() => void applyPosterCollectionItem(poster)}
-                        disabled={Boolean(applyingPosterId) || posterCollectionBusy || posterCollectionTarget !== "banner"}
+                        disabled={Boolean(applyingPosterId) || posterCollectionBusy || Boolean(posterDeleteCountdownId) || posterDeleteStatus !== "idle" || posterCollectionTarget !== "banner"}
                         aria-label={"Aplicar cartel " + poster.title}
                       >
                         <PosterCollectionVideoPreview
@@ -2607,12 +2672,47 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                       {posterCollectionCanManage && (
                         <button
                           type="button"
-                          className="ps-community-poster-remove"
-                          onClick={() => void removePosterCollectionItem(poster.id)}
-                          disabled={posterCollectionBusy || Boolean(applyingPosterId)}
-                          aria-label={"Retirar " + poster.title}
+                          className={
+                            "ps-community-poster-remove"
+                            + (posterDeleteCountdownId === poster.id ? " is-counting" : "")
+                            + (posterDeleteStatusId === poster.id && posterDeleteStatus === "deleting" ? " is-deleting" : "")
+                            + (posterDeleteStatusId === poster.id && posterDeleteStatus === "deleted" ? " is-deleted" : "")
+                          }
+                          onClick={() => togglePosterCollectionRemoval(poster.id)}
+                          disabled={
+                            posterCollectionBusy
+                            || Boolean(applyingPosterId)
+                            || (Boolean(posterDeleteCountdownId) && posterDeleteCountdownId !== poster.id)
+                            || (posterDeleteStatusId === poster.id && posterDeleteStatus !== "idle")
+                          }
+                          aria-live="polite"
+                          aria-label={
+                            posterDeleteCountdownId === poster.id && posterDeleteCountdown !== null
+                              ? "Cancelar eliminación de " + poster.title + ", quedan " + posterDeleteCountdown + " segundos"
+                              : posterDeleteStatusId === poster.id && posterDeleteStatus === "deleted"
+                                ? "Cartel eliminado"
+                                : "Eliminar " + poster.title + " de la colección"
+                          }
                         >
-                          <Trash2 size={15}/>
+                          {posterDeleteStatusId === poster.id && posterDeleteStatus === "deleting" ? (
+                            <LoaderCircle size={14} className="animate-spin"/>
+                          ) : posterDeleteStatusId === poster.id && posterDeleteStatus === "deleted" ? (
+                            <Check size={14}/>
+                          ) : posterDeleteCountdownId === poster.id ? (
+                            <Undo2 size={14}/>
+                          ) : (
+                            <Trash2 size={14}/>
+                          )}
+                          {posterDeleteCountdownId === poster.id && posterDeleteCountdown !== null ? (
+                            <>
+                              <span>Cancelar eliminación</span>
+                              <span className="ps-community-poster-delete-count">{posterDeleteCountdown}</span>
+                            </>
+                          ) : posterDeleteStatusId === poster.id && posterDeleteStatus === "deleting" ? (
+                            <span>Eliminando</span>
+                          ) : posterDeleteStatusId === poster.id && posterDeleteStatus === "deleted" ? (
+                            <span>Eliminado</span>
+                          ) : null}
                         </button>
                       )}
                     </article>
@@ -2685,6 +2785,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                 className="ps-community-poster-back"
                 onClick={() => {
                   if (bannerDeleteStatus === "idle") setBannerDeleteCountdown(null);
+                  if (posterDeleteStatus === "idle") { setPosterDeleteCountdownId(null); setPosterDeleteCountdown(null); }
                   setPosterCollectionOpen(false);
                   setPosterCollectionTarget(null);
                 }}

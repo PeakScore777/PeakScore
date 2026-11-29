@@ -428,15 +428,51 @@ function DisplayNameMotionPreview({ value, animation, className = "", style, tag
   return <Tag className={className} style={style}>{value}</Tag>;
 }
 
-function PosterCollectionVideoPreview({ poster }: { poster?: string }) {
+function PosterCollectionVideoPreview({ src, poster }: { src: string; poster?: string }) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [isNearViewport, setIsNearViewport] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setIsNearViewport(true);
+      return;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      setIsNearViewport(entries.some((entry) => entry.isIntersecting));
+    }, { rootMargin: "120px 0px", threshold: 0.01 });
+    observer.observe(video);
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <div className="ps-community-poster-static-preview" aria-hidden="true">
-      {poster ? (
-        <Image src={poster} alt="" fill sizes="(max-width: 640px) 50vw, 360px" unoptimized />
-      ) : (
-        <span className="ps-community-poster-static-placeholder"><Film size={26} strokeWidth={1.7} /></span>
-      )}
-    </div>
+    <>
+      <video
+        ref={videoRef}
+        src={isNearViewport ? src : undefined}
+        poster={poster}
+        muted
+        playsInline
+        preload={isNearViewport ? "metadata" : "none"}
+        disablePictureInPicture
+        onLoadedMetadata={(event) => {
+          const video = event.currentTarget;
+          video.pause();
+          if (Number.isFinite(video.duration) && video.duration > 0.08) {
+            try { video.currentTime = 0.08; } catch { /* Wait for the browser to expose a seekable frame. */ }
+          }
+        }}
+        onLoadedData={(event) => {
+          setFailed(false);
+          event.currentTarget.pause();
+        }}
+        onError={() => setFailed(true)}
+        aria-label="Miniatura estática del cartel"
+      />
+      {failed && <span className="ps-community-poster-video-error" role="status">No se pudo cargar la miniatura</span>}
+    </>
   );
 }
 
@@ -2394,6 +2430,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                         aria-label={"Aplicar cartel " + poster.title}
                       >
                         <PosterCollectionVideoPreview
+                          src={poster.url}
                           poster={poster.id === "340749ce-e456-4919-8cbb-c03aaf69e7c5" ? "/images/community-posters/silver-moon-preview.jpg" : undefined}
                         />
                         {applyingPosterId === poster.id && <span className="ps-community-poster-applying"><LoaderCircle size={17} className="animate-spin"/> Aplicando…</span>}
@@ -5495,12 +5532,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   color:#fff!important;
   cursor:pointer!important;
 }
-.ps-community-poster-static-preview{
-  position:absolute!important;inset:0!important;display:grid!important;place-items:center!important;
-  overflow:hidden!important;background:linear-gradient(135deg,#20252e 0%,#15191f 100%)!important;
-}
-.ps-community-poster-static-preview img{width:100%!important;height:100%!important;object-fit:cover!important}
-.ps-community-poster-static-placeholder{display:grid!important;place-items:center!important;width:100%!important;height:100%!important;color:#788394!important;background:radial-gradient(ellipse at center,#303743 0%,#1b2028 72%)!important}
 .ps-community-poster-tile video{
   position:absolute!important;
   z-index:1!important;

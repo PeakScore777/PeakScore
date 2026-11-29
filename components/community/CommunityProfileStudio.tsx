@@ -1756,10 +1756,15 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
               <div className="ps-community-editor-settings-section-title">Placa de identificación</div>
               <button
                 type="button"
-                className={"ps-community-editor-nameplate-tile is-plate-" + plateStyle}
+                className={"ps-community-editor-nameplate-tile is-plate-" + plateStyle + (nameplate?.assetUrl ? " has-equipped-nameplate" : "")}
                 onClick={() => setNameplateCatalogOpen(true)}
                 aria-label="Cambiar placa de identificación"
               >
+                {nameplate?.assetUrl && /\.(mp4|webm)(?:[?#].*)?$/i.test(nameplate.assetUrl) && (
+                  <span className="ps-community-editor-nameplate-background" aria-hidden="true">
+                    <CommunityNameplateMedia src={nameplate.assetUrl} title={nameplate.name} compact metadata={nameplate.metadata}/>
+                  </span>
+                )}
                 <span className="ps-community-editor-nameplate-avatar">
                   {profile.avatarUrl
                     ? <Image src={profile.avatarUrl} alt="" fill unoptimized sizes="30px"/>
@@ -1888,24 +1893,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 
           <section className="ps-community-editor-preview-column" aria-label="Vista previa del perfil">
             <div className="ps-community-editor-preview-frame" style={{ position: "relative" }}>
-              {nameplate?.assetUrl && (
-                <div
-                  className="ps-community-editor-nameplate-anchor"
-                  aria-label={"Vista previa de placa " + nameplate.name}
-                  style={{
-                    position: "absolute",
-                    left: "23px",
-                    top: "105px",
-                    width: "190px",
-                    height: "50px",
-                    zIndex: 8,
-                    overflow: "visible",
-                    pointerEvents: "none",
-                  }}
-                >
-                  <CommunityNameplateMedia src={nameplate.assetUrl} title={nameplate.name} compact metadata={nameplate.metadata}/>
-                </div>
-              )}
               <article
                 className={"ps-community-profile-dialog ps-community-profile-live-card ps-community-editor-preview-card is-plate-" + plateStyle}
                 style={{ "--editor-accent": accentColor, "--editor-card": cardColor, "--editor-theme-gradient": "linear-gradient(180deg, " + cardColor + ", " + themeColorSecondary + ")", "--editor-banner-background": "#20242D", "--editor-theme-text": profileThemeInk, "--editor-theme-body-text": profileThemeInk, "--editor-theme-bottom-text": profileThemeInk, } as CSSProperties}

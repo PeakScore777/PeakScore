@@ -415,7 +415,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, on
         .ps-community-nameplate-collection-modal>.ps-community-nameplate-grid{
           flex:1 1 auto!important;min-height:0!important;max-height:none!important;
           grid-template-columns:repeat(2,minmax(0,1fr))!important;align-content:start!important;
-          gap:12px!important;margin:0!important;padding:0 15px 16px!important;
+          gap:14px!important;margin:0!important;padding:4px 22px 20px!important;
           overflow-y:auto!important;overscroll-behavior:contain!important;
           scrollbar-width:thin!important;scrollbar-color:#454a56 transparent!important;
         }
@@ -445,7 +445,15 @@ export default function CommunityNameplateCatalog({ displayName, accountName, on
         .ps-community-nameplate-tile:hover .ps-community-nameplate-tile-name,
         .ps-community-nameplate-tile:focus-visible .ps-community-nameplate-tile-name,
         .ps-community-nameplate-tile.is-selected .ps-community-nameplate-tile-name{opacity:1!important;}
-        .ps-community-nameplate-tile.is-selected{outline:2px solid #8e9cff!important;outline-offset:1px!important;}
+        .ps-community-nameplate-tile,
+        .ps-community-nameplate-tile:focus,
+        .ps-community-nameplate-tile:focus-visible,
+        .ps-community-nameplate-tile.is-selected{
+          outline:0!important;outline-offset:0!important;box-shadow:none!important;
+        }
+        .ps-community-nameplate-tile.is-selected{
+          border:1px solid #59616e!important;
+        }
         .ps-community-nameplate-equipped{
           position:absolute!important;z-index:3!important;top:7px!important;left:7px!important;
           display:inline-flex!important;align-items:center!important;gap:5px!important;
@@ -535,7 +543,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, on
           border-color:#687cf2!important;background:#343844!important;
         }
         @media(max-width:520px){
-          .ps-community-nameplate-collection-modal>.ps-community-nameplate-grid{padding:0 10px 13px!important;gap:9px!important;}
+          .ps-community-nameplate-collection-modal>.ps-community-nameplate-grid{padding:4px 14px 16px!important;gap:10px!important;}
           .ps-community-nameplate-admin-panel .ps-community-poster-admin-fields{grid-template-columns:1fr 1fr!important;}
           .ps-community-nameplate-admin-panel input[type=text]{grid-column:1/-1!important;}
           .ps-community-nameplate-trim-editor{grid-template-columns:1fr!important;}

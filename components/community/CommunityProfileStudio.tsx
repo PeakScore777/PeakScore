@@ -1785,7 +1785,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                     : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" fill unoptimized sizes="128px"/>}
                 </span>
                 <span className="ps-community-editor-nameplate-copy">
-                  <strong
+                  <span
                     className={"ps-community-name-render community-member-nameplate community-member-name-render ps-community-name-static is-plate-" + plateStyle + " is-name-style-" + displayNameStyle + " effect-" + displayNameEffect + " color-" + displayNameColorForEffect(displayNameEffect, displayNameColor)}
                     style={{
                       "--name-gradient-start": displayNameGradientStart,
@@ -1797,8 +1797,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                     } as CSSProperties}
                   >
                     {displayName || "Tu nombre"}
-                  </strong>
-                  {profileAccountName && <small className="ps-community-editor-nameplate-handle">{"@" + profileAccountName}</small>}
+                  </span>
                 </span>
               </button>
             </section>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -368,7 +368,7 @@ function renderMemeFormattedBody(body: string): ReactNode {
       {segments.map((segment, index) => {
         const codeBlock = /^```[^\n]*\r?\n([\s\S]*?)\r?\n```$/.exec(segment);
         if (codeBlock) return <pre key={"meme-code-" + index}><code>{codeBlock[1]}</code></pre>;
-        return <React.Fragment key={"meme-text-" + index}>{renderTextBlock(segment, index)}</React.Fragment>;
+        return <Fragment key={"meme-text-" + index}>{renderTextBlock(segment, index)}</Fragment>;
       })}
     </div>
   );

@@ -96,7 +96,8 @@ testCase("community member profile reuses the editor preview as a read-only soci
   assert.match(page, /ps-community-profile-live-card/);
   assert.match(page, /ps-community-editor-preview-card/);
   assert.match(page, /className=\{"ps-community-editor-preview-banner"/);
-  assert.match(page, /selectedCommunityProfile\.bannerUrl \?/);
+  assert.match(page, /selectedCommunityProfile\.bannerType === "video"/);
+  assert.match(page, /selectedCommunityProfile\.bannerUrl \|\| DEFAULT_COMMUNITY_BANNER/);
   assert.match(page, /ps-community-editor-preview-avatar/);
   assert.match(page, /ps-community-editor-presence-dot/);
   assert.match(page, /ps-community-editor-preview-name-static/);
@@ -127,9 +128,11 @@ testCase("member profiles open instantly from cached community data and enrich i
 
 testCase("new community profiles use the same editor cover and a safe avatar fallback", () => {
   assert.match(page, /ps-community-editor-preview-banner/);
-  assert.match(page, /selectedCommunityProfile\.bannerUrl \?/);
+  assert.match(page, /selectedCommunityProfile\.bannerType === "video"/);
+  assert.match(page, /selectedCommunityProfile\.bannerUrl \|\| DEFAULT_COMMUNITY_BANNER/);
   assert.match(page, /backgroundColor: "#20242D"/);
-  assert.match(page, /initials\(selectedCommunityProfile\.displayName \|\| "PeakScore"\)/);
+  assert.match(page, /selectedCommunityProfile\.avatarUrl \?/);
+  assert.match(page, /DEFAULT_COMMUNITY_AVATAR/);
   assert.match(styles, /ps-community-profile-live-card/);
   assert.match(styles, /ps-community-editor-preview-avatar/);
 });

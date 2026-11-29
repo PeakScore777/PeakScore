@@ -1842,7 +1842,7 @@ export default function CommunityPage() {
       const selected = list.find((item) => item.slug === requested)
         ?? list.find((item) => item.slug === "general") ?? list[0];
       if (selected) {
-        shouldStickToBottomRef.current = selected.slug !== "memes";
+        shouldStickToBottomRef.current = true;
         markChannelRead(selected.id, user.id, resolvedSpace.id);
         activeChannelIdRef.current = selected.id;
         setActiveChannelId(selected.id);
@@ -1951,19 +1951,6 @@ export default function CommunityPage() {
       || message.body.toLowerCase().includes(term)
       || (message.author?.full_name ?? "").toLowerCase().includes(term));
   }, [messages, search]);
-  const memePosts = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    const posts = messages.filter((message) => !message.reply_to_message_id && (
-      !term
-      || (message.title ?? "").toLowerCase().includes(term)
-      || message.body.toLowerCase().includes(term)
-      || (message.author?.full_name ?? "").toLowerCase().includes(term)
-    ));
-    return posts.sort((a, b) => memeSort === "top"
-      ? (b.reaction_count - a.reaction_count) || (new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-      : new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-  }, [messages, search, memeSort]);
-
   const handleFeedScroll = useCallback(() => {
     const element = feedScrollRef.current;
     if (!element) return;
@@ -2135,7 +2122,7 @@ export default function CommunityPage() {
       pending: true,
     };
 
-    shouldStickToBottomRef.current = !isMemeChannel;
+    shouldStickToBottomRef.current = true;
     setMessages((current) => [...current.filter((item) => item.id !== pendingId), pendingMessage]);
     setDraft("");
     setAttachmentFile(null);

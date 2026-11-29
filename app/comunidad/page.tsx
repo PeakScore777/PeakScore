@@ -3357,10 +3357,12 @@ export default function CommunityPage() {
                   )}
                 </div>
 
-                <section className="ps-community-editor-preview-about">
-                  <div className="ps-community-editor-preview-about-heading"><span>Biografía</span><small>{selectedCommunityProfile.about.length}/256</small></div>
-                  <div className="ps-community-editor-bio-display ps-community-profile-bio-readonly">{selectedCommunityProfile.about || "Cuéntanos un poco sobre ti…"}</div>
-                </section>
+                {selectedCommunityProfile.about.trim() && (
+                  <section className="ps-community-editor-preview-about">
+                    <div className="ps-community-editor-preview-about-heading"><span>Biografía</span><small>{selectedCommunityProfile.about.length}/256</small></div>
+                    <div className="ps-community-editor-bio-display ps-community-profile-bio-readonly">{selectedCommunityProfile.about}</div>
+                  </section>
+                )}
 
                 {selectedCommunityProfile.roles.length > 0 && (
                   <section className="ps-community-profile-role-section" aria-label="Roles de comunidad">

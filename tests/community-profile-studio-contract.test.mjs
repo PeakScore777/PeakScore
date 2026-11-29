@@ -787,6 +787,20 @@ test("display-name studio offers the supported finishes and accessible motion", 
   assert.match(discordVideoEffectsRepeatMigration, /'plain','gradient','neon','toon','pop','gummy','prism'/);
 });
 
+test("name color controls include a persisted pure-black swatch", () => {
+  assert.match(studio, /"black" \| "gray"/);
+  assert.match(studio, /id: "black", label: "Negro", value: "#000000"/);
+  assert.match(route, /"white", "black", "gray"/);
+  assert.match(nameColorHelper, /black: "#000000"/);
+});
+
+test("poster collection opens directly on the full grid without a search bar", () => {
+  assert.doesNotMatch(studio, /posterSearch|Buscar en carteles|ps-community-poster-search/);
+  assert.match(studio, /posterCollectionItems\.length \?/);
+  assert.match(studio, /posterCollectionItems\.map\(\(poster\) =>/);
+  assert.doesNotMatch(studio, /posterCollectionItems\.filter\(\(poster\) => poster\.title/);
+});
+
 test("name color controls offer a broad solid swatch palette and named gradient and spectrum presets", () => {
   assert.match(studio, /const DISPLAY_NAME_COLORS/);
   assert.match(studio, /id: "white", label: "Blanco", value: "#F8FAFC"/);

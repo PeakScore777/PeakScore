@@ -1187,9 +1187,9 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       const nextBannerType = payload.bannerType === "video" || payload.contentType?.startsWith("video/")
         ? "video"
         : "image";
-      // The API has already persisted this banner. Do not wait for an off-screen
-      // probe video to fire "canplay": browsers may delay that event even though
-      // the profile's own video can load normally after the state update.
+      // The API has already persisted this banner. Do not wait for a detached
+      // probe video: browser media events can be delayed even when the profile's
+      // own video can load normally after the state update.
       setProfile((current) => ({ ...current, bannerUrl: nextBannerUrl, bannerType: nextBannerType }));
       setSavedSnapshot((current) => ({ ...current, bannerUrl: nextBannerUrl, bannerType: nextBannerType }));
       setPosterCollectionOpen(false);

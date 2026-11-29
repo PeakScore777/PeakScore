@@ -164,7 +164,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
     return () => URL.revokeObjectURL(objectUrl);
   }, [uploadFile]);
 
-  async function sendAction(payload: { action: string; cosmeticId?: string; slot?: string }) {
+  async function sendAction(payload: { action: string; cosmeticId?: string; slot?: string; unlockIfFree?: boolean }) {
     const response = await fetch("/api/profile/cosmetics", {
       method: "POST", credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
@@ -369,7 +369,6 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
         ) : plates.length ? (
           <div className="ps-community-poster-grid ps-community-nameplate-grid">
             {plates.map((plate) => {
-              const owned = ownedIds.includes(plate.id);
               const equipped = equippedId === plate.id;
               const selected = selectedId === plate.id;
               return (

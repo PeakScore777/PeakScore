@@ -1894,7 +1894,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                   aria-label={"Vista previa de placa " + nameplate.name}
                   style={{
                     position: "absolute",
-                    left: 0,
+                    left: "23px",
                     top: "105px",
                     width: "190px",
                     height: "50px",

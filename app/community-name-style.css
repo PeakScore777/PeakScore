@@ -9406,3 +9406,41 @@ body:has(.ps-community-picker-modal.is-name-style-modal) .ps-community-editor-ov
     top:32px !important;
   }
 }
+
+
+/* Equipped plaque animation belongs to the identification tile, never the profile banner. */
+.ps-community-editor-nameplate-tile {
+  position: relative !important;
+  isolation: isolate !important;
+  overflow: hidden !important;
+}
+.ps-community-editor-nameplate-background {
+  position: absolute !important;
+  z-index: 0 !important;
+  inset: 0 !important;
+  display: block !important;
+  overflow: hidden !important;
+  border-radius: inherit !important;
+  pointer-events: none !important;
+  opacity: .94 !important;
+}
+.ps-community-editor-nameplate-background .ps-community-nameplate-media {
+  position: absolute !important;
+  inset: 0 !important;
+  left: 0 !important;
+  top: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  aspect-ratio: auto !important;
+  object-fit: cover !important;
+  object-position: center !important;
+  transform: none !important;
+  mix-blend-mode: screen !important;
+  filter: none !important;
+}
+.ps-community-editor-nameplate-tile > .ps-community-editor-nameplate-avatar,
+.ps-community-editor-nameplate-tile > .ps-community-editor-nameplate-copy,
+.ps-community-editor-nameplate-tile > svg { position:relative !important; z-index:1 !important; }
+@media (prefers-reduced-motion: reduce) {
+  .ps-community-editor-nameplate-background { display:none !important; }
+}

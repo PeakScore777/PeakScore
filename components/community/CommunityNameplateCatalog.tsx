@@ -221,9 +221,9 @@ export default function CommunityNameplateCatalog({ displayName, accountName, on
         body: JSON.stringify({ id: plate.id }),
       });
       const result = await response.json().catch(() => null) as { error?: string } | null;
-      if (!response.ok) throw new Error(result?.error ?? "No se pudo retirar la placa.");
+      if (!response.ok) throw new Error(result?.error ?? "No se pudo eliminar la animación.");
       await refresh(false);
-      setNotice("Placa retirada de la colección.");
+      setNotice("Animación eliminada de la colección.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo retirar la placa.");
     } finally { setBusy(false); }
@@ -249,7 +249,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, on
   return createPortal(
     <div className="ps-community-avatar-picker-overlay ps-community-poster-collection-overlay ps-community-nameplate-collection-overlay"
       onPointerDown={(event) => { if (event.target === event.currentTarget && !busy) closeCatalog(); }}>
-      <section className="ps-community-avatar-picker-modal ps-community-poster-collection-modal ps-community-nameplate-collection-modal"
+      <section className={"ps-community-avatar-picker-modal ps-community-poster-collection-modal ps-community-nameplate-collection-modal" + (canManage ? " is-nameplate-admin" : "")}
         role="dialog" aria-modal="true" aria-labelledby="ps-community-nameplate-collection-title">
         <header className="ps-community-poster-collection-header">
           <div><h2 id="ps-community-nameplate-collection-title">Elegir placa de identificación</h2></div>
@@ -379,10 +379,10 @@ export default function CommunityNameplateCatalog({ displayName, accountName, on
                       <LoaderCircle size={17} className="animate-spin"/>Aplicando…
                     </span>}
                   </button>
-                  {canManage && !owned && !equipped && (
+                  {canManage && (
                     <button type="button" className="ps-community-poster-remove ps-community-nameplate-remove"
                       onClick={() => void removeCatalogPlate(plate)} disabled={busy || Boolean(applyingId)}
-                      aria-label={"Retirar " + plate.name + " de la colección"} title="Retirar placa de la colección">
+                      aria-label={"Eliminar animación " + plate.name} title="Eliminar animación">
                       <Trash2 size={15}/>
                     </button>
                   )}
@@ -420,13 +420,17 @@ export default function CommunityNameplateCatalog({ displayName, accountName, on
           overflow-y:auto!important;overscroll-behavior:contain!important;
           scrollbar-width:thin!important;scrollbar-color:#454a56 transparent!important;
         }
-        .ps-community-nameplate-tile{aspect-ratio:16/5!important;}
+        .ps-community-nameplate-tile{
+          position:relative!important;display:block!important;width:100%!important;
+          height:auto!important;min-height:88px!important;aspect-ratio:16/5!important;
+          box-sizing:border-box!important;padding:0!important;overflow:hidden!important;
+        }
         .ps-community-nameplate-tile video,
         .ps-community-nameplate-tile img{
           position:absolute!important;z-index:1!important;inset:0!important;display:block!important;
           width:100%!important;height:100%!important;object-fit:cover!important;
           object-position:center center!important;background:transparent!important;opacity:1!important;
-          object-fit:contain!important;transform:none!important;pointer-events:none!important;
+          object-fit:cover!important;transform:none!important;pointer-events:none!important;
         }
         .ps-community-nameplate-video-error{
           position:absolute!important;z-index:2!important;inset:0!important;display:grid!important;
@@ -459,10 +463,22 @@ export default function CommunityNameplateCatalog({ displayName, accountName, on
           box-shadow:0 3px 12px rgba(0,0,0,.28)!important;
         }
         .ps-community-nameplate-unlock:disabled{opacity:.55!important;cursor:not-allowed!important;}
-        .ps-community-nameplate-card{overflow:visible!important;}
-        .ps-community-nameplate-remove{opacity:0!important;}
-        .ps-community-nameplate-card:hover .ps-community-nameplate-remove,
-        .ps-community-nameplate-remove:focus-visible{opacity:1!important;}
+        .ps-community-nameplate-card{position:relative!important;overflow:visible!important;}
+        .ps-community-nameplate-remove{
+          top:7px!important;right:7px!important;width:31px!important;min-width:31px!important;
+          max-width:31px!important;height:31px!important;min-height:31px!important;
+          padding:0!important;display:grid!important;place-items:center!important;
+          border:1px solid rgb(255 132 143 / 42%)!important;border-radius:8px!important;
+          background:rgb(92 27 37 / 94%)!important;color:#ffd3d7!important;
+          opacity:0!important;visibility:hidden!important;
+          box-shadow:0 3px 12px rgb(0 0 0 / 30%)!important;
+        }
+        .ps-community-nameplate-collection-modal.is-nameplate-admin .ps-community-nameplate-remove{
+          opacity:1!important;visibility:visible!important;
+        }
+        .ps-community-nameplate-remove:hover:not(:disabled){
+          border-color:#f28a94!important;background:#8b2b3a!important;color:#fff!important;
+        }
         .ps-community-nameplate-admin-panel .ps-community-poster-admin-fields{
           grid-template-columns:minmax(0,1fr) 110px minmax(0,auto) auto!important;
         }

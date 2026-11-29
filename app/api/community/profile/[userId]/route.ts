@@ -98,7 +98,7 @@ export async function GET(_request: Request, context: { params: Promise<{ userId
       .select("role_key,label,badge_color")
       .eq("user_id", userId),
     supabase.from("community_member_profiles")
-      .select("banner_path,card_color,theme_color_secondary,plate_style,display_name_style,display_name_effect,display_name_animation,display_name_fuzzy_settings,display_name_color,display_name_gradient_start,display_name_gradient_end,display_name_prism_colors,accent_color,avatar_frame,avatar_decoration_id,profile_frame_id,profile_effect_id,status_expires_at")
+      .select("banner_path,banner_poster_id,card_color,theme_color_secondary,plate_style,display_name_style,display_name_effect,display_name_animation,display_name_fuzzy_settings,display_name_color,display_name_gradient_start,display_name_gradient_end,display_name_prism_colors,accent_color,avatar_frame,avatar_decoration_id,profile_frame_id,profile_effect_id,status_expires_at")
       .eq("user_id", userId)
       .maybeSingle(),
     // Member number is optional: do not fail a public profile if its migration is pending.
@@ -163,6 +163,18 @@ export async function GET(_request: Request, context: { params: Promise<{ userId
   }
 
   const appearance = appearanceResult.data;
+  const bannerPath = appearanceReady ? appearance?.banner_path ?? null : null;
+  const bannerUsesCatalogueAsset = Boolean(
+    appearanceReady
+    && appearance?.banner_poster_id
+    && typeof bannerPath === "string"
+    && /^[0-9a-f-]{36}\.(mp4|webm)$/i.test(bannerPath),
+  );
+  const bannerUrl = publicAssetUrl(
+    bannerUsesCatalogueAsset ? "community-poster-collection" : "community-profile-banners",
+    bannerPath,
+  ) ?? "/images/profile/default-new-member-banner.png";
+  const bannerType = /\.(mp4|webm)$/i.test(bannerPath ?? "") ? "video" : "image";
   const statusExpiresAt = appearanceReady ? appearance?.status_expires_at ?? null : null;
   const statusExpired = Boolean(statusExpiresAt && Date.parse(statusExpiresAt) <= Date.now());
   const safeAvatarDecoration = appearanceReady && AVATAR_DECORATIONS.has(appearance?.avatar_decoration_id ?? "")
@@ -180,8 +192,8 @@ export async function GET(_request: Request, context: { params: Promise<{ userId
       // Stable public handle, fetched independently so a pending migration cannot break the card.
       accountName: accountNameResult.error ? "" : accountNameResult.data?.account_name ?? "",
       avatarUrl: publicAssetUrl("community-profile-avatars", profileResult.data.avatar_path) ?? "/avatars/default-user.png",
-      bannerUrl: (appearanceReady ? publicAssetUrl("community-profile-banners", appearance?.banner_path ?? null) : null) ?? "/images/profile/default-new-member-banner.png",
-      bannerType: appearanceReady && /\.(mp4|webm)$/i.test(appearance?.banner_path ?? "") ? "video" : "image",
+      bannerUrl,
+      bannerType,
       cardColor: appearanceReady ? (appearance?.card_color?.toUpperCase() === "#20242D" && appearance?.theme_color_secondary?.toUpperCase() === "#174D35" ? DEFAULT_CARD_COLOR : appearance?.card_color?.toUpperCase() === "#B8BCC4" ? DEFAULT_CARD_COLOR : appearance?.card_color ?? DEFAULT_CARD_COLOR) : DEFAULT_CARD_COLOR,
       themeColorSecondary: appearanceReady ? (appearance?.card_color?.toUpperCase() === "#20242D" && appearance?.theme_color_secondary?.toUpperCase() === "#174D35" ? DEFAULT_THEME_SECONDARY : appearance?.theme_color_secondary?.toUpperCase() === "#9298A3" ? DEFAULT_THEME_SECONDARY : appearance?.theme_color_secondary ?? DEFAULT_THEME_SECONDARY) : DEFAULT_THEME_SECONDARY,
       plateStyle: appearanceReady && PLATE_STYLES.has(appearance?.plate_style ?? "")
@@ -429,7 +441,7 @@ export async function POST(request: Request, context: { params: Promise<{ userId
   }
 
   const { data: previous, error: previousError } = await supabaseAdmin.from("community_member_profiles")
-    .select(pathColumn)
+    .select(isAvatar ? "avatar_path" : "banner_path,banner_poster_id")
     .eq("user_id", user.id)
     .maybeSingle();
 
@@ -450,7 +462,7 @@ export async function POST(request: Request, context: { params: Promise<{ userId
   }
 
   const { data: updatedProfile, error: updateError } = await supabaseAdmin.from("community_member_profiles")
-    .update({ [pathColumn]: storagePath })
+    .update({ [pathColumn]: storagePath, ...(isAvatar ? {} : { banner_poster_id: null }) })
     .eq("user_id", user.id)
     .select("user_id")
     .maybeSingle();
@@ -463,7 +475,8 @@ export async function POST(request: Request, context: { params: Promise<{ userId
 
   const previousRecord = previous as Record<string, string | null> | null;
   const previousPath = previousRecord?.[pathColumn] ?? null;
-  if (previousPath && OWNED_OBJECT_PATH.test(previousPath) && previousPath.startsWith(user.id + "/")) {
+  const previousWasCatalogueBanner = !isAvatar && Boolean(previousRecord?.banner_poster_id);
+  if (!previousWasCatalogueBanner && previousPath && OWNED_OBJECT_PATH.test(previousPath) && previousPath.startsWith(user.id + "/")) {
     const { error: cleanupError } = await supabaseAdmin.storage.from(bucket).remove([previousPath]);
     if (cleanupError) console.warn("[Community] Previous profile asset cleanup failed.", { bucket, code: cleanupError.name });
   }
@@ -503,7 +516,7 @@ export async function DELETE(request: Request, context: { params: Promise<{ user
   const bucket = kind === "avatar" ? "community-profile-avatars" : "community-profile-banners";
   const pathColumn = kind === "avatar" ? "avatar_path" : "banner_path";
   const { data: current, error: readError } = await supabaseAdmin.from("community_member_profiles")
-    .select(pathColumn)
+    .select(kind === "avatar" ? "avatar_path" : "banner_path,banner_poster_id")
     .eq("user_id", user.id)
     .maybeSingle();
   if (readError) {
@@ -513,14 +526,17 @@ export async function DELETE(request: Request, context: { params: Promise<{ user
 
   const currentRecord = current as Record<string, string | null> | null;
   const previousPath = currentRecord?.[pathColumn] ?? null;
-  if (!previousPath) return NextResponse.json({ success: true, removed: false }, { headers: { "Cache-Control": "no-store" } });
-  if (!OWNED_OBJECT_PATH.test(previousPath) || !previousPath.startsWith(user.id + "/")) {
+  const isCatalogueBanner = kind === "banner"
+    && Boolean(currentRecord?.banner_poster_id)
+    && Boolean(previousPath && /^[0-9a-f-]{36}\.(mp4|webm)$/i.test(previousPath));
+  if (!previousPath && !isCatalogueBanner) return NextResponse.json({ success: true, removed: false }, { headers: { "Cache-Control": "no-store" } });
+  if (!isCatalogueBanner && previousPath && (!OWNED_OBJECT_PATH.test(previousPath) || !previousPath.startsWith(user.id + "/"))) {
     console.error("[Community] Refusing to remove an image with an unexpected storage path.");
     return fail("La ruta de la imagen no es válida.", 409);
   }
 
   const { data: updated, error: updateError } = await supabaseAdmin.from("community_member_profiles")
-    .update({ [pathColumn]: null })
+    .update({ [pathColumn]: null, ...(kind === "banner" ? { banner_poster_id: null } : {}) })
     .eq("user_id", user.id)
     .select("user_id")
     .maybeSingle();
@@ -529,9 +545,11 @@ export async function DELETE(request: Request, context: { params: Promise<{ user
     return fail("No se pudo retirar la imagen del perfil.", 503);
   }
 
-  const { error: removeError } = await supabaseAdmin.storage.from(bucket).remove([previousPath]);
-  if (removeError) {
-    console.warn("[Community] Removed profile image reference but storage cleanup is pending.", { bucket, code: removeError.name });
+  if (!isCatalogueBanner && previousPath) {
+    const { error: removeError } = await supabaseAdmin.storage.from(bucket).remove([previousPath]);
+    if (removeError) {
+      console.warn("[Community] Removed profile image reference but storage cleanup is pending.", { bucket, code: removeError.name });
+    }
   }
   return NextResponse.json({
     success: true,

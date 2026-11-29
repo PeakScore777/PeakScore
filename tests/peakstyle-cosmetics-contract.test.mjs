@@ -210,7 +210,8 @@ testCase("the equipped nameplate stays off the profile card and member-list font
 testCase("profile editor orders avatar before nameplate and shows the full member identity without the add icon", () => {
   const avatarTitle = communityStudio.indexOf(">Avatar</div>");
   const plaqueTitle = communityStudio.indexOf(">Placa de identificación</div>");
-  const plaqueBlock = communityStudio.slice(plaqueTitle, communityStudio.indexOf("nameplateCatalogOpen", plaqueTitle));
+  const plaqueEnd = communityStudio.indexOf('className="ps-community-editor-settings-section-title">Tema de perfil', plaqueTitle);
+  const plaqueBlock = communityStudio.slice(plaqueTitle, plaqueEnd);
   assert.ok(avatarTitle >= 0 && plaqueTitle > avatarTitle, "Avatar section must appear before identification plate");
   assert.match(plaqueBlock, /community-member-nameplate/);
   assert.match(plaqueBlock, /"@" \+ profileAccountName/);

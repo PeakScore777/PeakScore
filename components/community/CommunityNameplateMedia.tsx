@@ -19,12 +19,18 @@ export default function CommunityNameplateMedia({
   src,
   title,
   compact = false,
+  metadata,
 }: {
   src: string;
   title: string;
   compact?: boolean;
+  metadata?: Record<string, unknown>;
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const trimStart = typeof metadata?.trimStartSeconds === "number" && Number.isFinite(metadata.trimStartSeconds)
+    ? Math.max(0, metadata.trimStartSeconds) : 0;
+  const trimEnd = typeof metadata?.trimEndSeconds === "number" && Number.isFinite(metadata.trimEndSeconds)
+    ? Math.max(trimStart + 0.1, metadata.trimEndSeconds) : Number.POSITIVE_INFINITY;
   const [nearViewport, setNearViewport] = useState(false);
 
   useEffect(() => {
@@ -41,7 +47,7 @@ export default function CommunityNameplateMedia({
       setNearViewport(visible);
       if (!visible) {
         video.pause();
-        try { video.currentTime = 0; } catch { /* Metadata may not be loaded yet. */ }
+        try { video.currentTime = trimStart; } catch { /* Metadata may not be loaded yet. */ }
       }
     }, { rootMargin: compact ? "48px 0px" : "120px 0px", threshold: 0.01 });
 
@@ -50,7 +56,7 @@ export default function CommunityNameplateMedia({
       observer.disconnect();
       video.pause();
     };
-  }, [compact]);
+  }, [compact, trimStart]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -63,7 +69,7 @@ export default function CommunityNameplateMedia({
     video.defaultMuted = true;
     video.volume = 0;
     void video.play().catch(() => undefined);
-  }, [nearViewport, src]);
+  }, [nearViewport, src, trimStart]);
 
   return (
     <video
@@ -88,7 +94,6 @@ export default function CommunityNameplateMedia({
         aspectRatio: "120 / 31",
         objectFit: "cover",
         objectPosition: "center 80%",
-        objectPosition: "center",
         transform: "translate(-50%, -50%)",
         mixBlendMode: "screen",
         pointerEvents: "none",
@@ -99,7 +104,22 @@ export default function CommunityNameplateMedia({
         video.muted = true;
         video.defaultMuted = true;
         video.volume = 0;
-        if (nearViewport && video.paused) void video.play().catch(() => undefined);
+        if (nearViewport) {
+          if (Number.isFinite(video.duration) && video.duration > trimStart) {
+            try { video.currentTime = Math.min(trimStart, Math.max(0, video.duration - 0.05)); } catch { /* Wait for seekable data. */ }
+          }
+          if (video.paused) void video.play().catch(() => undefined);
+        }
+      }}
+      onTimeUpdate={(event) => {
+        const video = event.currentTarget;
+        const end = Math.min(trimEnd, Number.isFinite(video.duration) ? video.duration : trimEnd);
+        if (video.currentTime >= end - 0.04) {
+          try {
+            video.currentTime = Math.min(trimStart, Math.max(0, end - 0.1));
+            if (nearViewport) void video.play().catch(() => undefined);
+          } catch { /* The browser may be switching media segments. */ }
+        }
       }}
       onCanPlay={(event) => {
         const video = event.currentTarget;

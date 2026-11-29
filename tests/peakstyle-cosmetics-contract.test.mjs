@@ -214,7 +214,8 @@ testCase("profile editor orders avatar before nameplate and shows the full membe
   const avatarTitle = communityStudio.indexOf(">Avatar</div>");
   const plaqueTitle = communityStudio.indexOf(">Placa de identificación</div>");
   const plaqueEnd = communityStudio.indexOf('className="ps-community-editor-settings-section-title">Tema de perfil', plaqueTitle);
-  const plaqueBlock = communityStudio.slice(plaqueTitle, plaqueEnd);
+  const plaqueButtonEnd = communityStudio.indexOf("nameplateCatalogOpen && (", plaqueTitle);
+  const plaqueBlock = communityStudio.slice(plaqueTitle, plaqueButtonEnd);
   assert.ok(avatarTitle >= 0 && plaqueTitle > avatarTitle, "Avatar section must appear before identification plate");
   assert.match(plaqueBlock, /community-member-nameplate/);
   assert.doesNotMatch(plaqueBlock, /profileAccountName/);

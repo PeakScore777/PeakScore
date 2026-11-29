@@ -3,6 +3,7 @@
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Film, LoaderCircle, Plus, Trash2, X } from "lucide-react";
+import { Spokes } from "@/components/loading-ui/spokes";
 
 type Plate = {
   id: string; name: string; description: string; category: string;
@@ -363,8 +364,10 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
         {notice && <p className="ps-community-nameplate-notice" role="status">{notice}</p>}
 
         {loading && !plates.length ? (
-          <div className="ps-community-poster-collection-empty" role="status">
-            <LoaderCircle size={24} className="animate-spin"/><strong>Cargando placas…</strong>
+          <div className="ps-community-poster-collection-empty ps-community-poster-collection-loading" role="status" aria-live="polite">
+            <Spokes className="size-12 text-white/90" aria-hidden="true"/>
+            <strong>Preparando placas</strong>
+            <span>Estamos cargando tu colección</span>
           </div>
         ) : plates.length ? (
           <div className="ps-community-poster-grid ps-community-nameplate-grid">

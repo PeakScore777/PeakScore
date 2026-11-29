@@ -55,6 +55,33 @@ export async function POST(request: Request) {
     return fail("El archivo del cartel no es válido.", 409);
   }
 
+  const { data: previous, error: previousError } = await supabaseAdmin
+    .from("community_member_profiles")
+    .select("banner_path,banner_poster_id")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (previousError || !previous) {
+    return fail("No se encontró tu perfil comunitario para guardar el banner.", 404);
+  }
+
+  // Never copy the same collection item twice: the profile keeps its source id.
+  if (previous.banner_poster_id === poster.id
+      && typeof previous.banner_path === "string"
+      && SAFE_PROFILE_PATH.test(previous.banner_path)
+      && previous.banner_path.startsWith(user.id + "/")) {
+    const currentUrl = supabaseAdmin.storage.from(PROFILE_BUCKET).getPublicUrl(previous.banner_path).data.publicUrl;
+    return NextResponse.json({
+      success: true,
+      bannerUrl: currentUrl,
+      bannerType: "video",
+      contentType: poster.content_type,
+      title: poster.title,
+      persisted: true,
+      alreadyApplied: true,
+      posterId: poster.id,
+    }, { headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+  }
+
   const { data: file, error: downloadError } = await supabaseAdmin.storage
     .from(CATALOGUE_BUCKET)
     .download(poster.file_path);
@@ -79,27 +106,17 @@ export async function POST(request: Request) {
     return fail("No se pudo aplicar el cartel a tu perfil.", 503);
   }
 
-  const { data: previous, error: previousError } = await supabaseAdmin
-    .from("community_member_profiles")
-    .select("banner_path")
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (previousError || !previous) {
-    await supabaseAdmin.storage.from(PROFILE_BUCKET).remove([profilePath]);
-    return fail("No se encontró tu perfil comunitario para guardar el cartel.", 404);
-  }
-
   const { data: updated, error: updateError } = await supabaseAdmin
     .from("community_member_profiles")
-    .update({ banner_path: profilePath })
+    .update({ banner_path: profilePath, banner_poster_id: poster.id })
     .eq("user_id", user.id)
-    .select("user_id,banner_path")
+    .select("user_id,banner_path,banner_poster_id")
     .maybeSingle();
-  if (updateError || !updated || updated.banner_path !== profilePath) {
+  if (updateError || !updated || updated.banner_path !== profilePath || updated.banner_poster_id !== poster.id) {
     await supabaseAdmin.storage.from(PROFILE_BUCKET).remove([profilePath]);
     console.error("[Community posters] Profile reference update failed.", {
       code: updateError?.code,
-      persisted: Boolean(updated && updated.banner_path === profilePath),
+      persisted: Boolean(updated && updated.banner_path === profilePath && updated.banner_poster_id === poster.id),
     });
     return fail("Supabase no confirmó el cartel en tu perfil. No se aplicaron cambios.", 503);
   }
@@ -117,6 +134,8 @@ export async function POST(request: Request) {
     bannerType: "video",
     contentType: poster.content_type,
     title: poster.title,
-    persisted: updated.banner_path === profilePath,
+    persisted: updated.banner_path === profilePath && updated.banner_poster_id === poster.id,
+    alreadyApplied: false,
+    posterId: poster.id,
   }, { headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
 }

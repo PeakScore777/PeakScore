@@ -9488,12 +9488,18 @@ body:has(.ps-community-picker-modal.is-name-style-modal) .ps-community-editor-ov
   line-height: 1.3 !important;
   text-align: left !important;
 }
-.ps-community-editor-nameplate-handle {
-  display: block !important;
+
+/* Identification plate: text only, with the exact member-list typography.
+   The plate's animation is its sole frame; never draw a second box around the name. */
+.ps-community-editor-nameplate-copy > .community-member-nameplate {
+  display: inline-block !important;
   max-width: 100% !important;
   margin: 0 !important;
-  color: #b8c0ce !important;
-  font: 500 10px/1.25 Inter, "DM Sans", sans-serif !important;
-  letter-spacing: 0 !important;
-  text-align: left !important;
+  padding: 0 !important;
+  border: 0 !important;
+  outline: 0 !important;
+  border-radius: 0 !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  text-decoration: none !important;
 }

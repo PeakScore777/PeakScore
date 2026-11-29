@@ -95,7 +95,7 @@ testCase("community member profile reuses the editor preview as a read-only soci
   assert.match(page, /ps-community-profile-dialog/);
   assert.match(page, /ps-community-profile-live-card/);
   assert.match(page, /ps-community-editor-preview-card/);
-  assert.match(page, /className=\{"ps-community-editor-preview-banner"/);
+  assert.match(page, /className="ps-community-editor-preview-banner/);
   assert.match(page, /selectedCommunityProfile\.bannerType === "video"/);
   assert.match(page, /selectedCommunityProfile\.bannerUrl \|\| DEFAULT_COMMUNITY_BANNER/);
   assert.match(page, /ps-community-editor-preview-avatar/);

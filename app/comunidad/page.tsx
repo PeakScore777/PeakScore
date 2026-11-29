@@ -3377,33 +3377,54 @@ export default function CommunityPage() {
                                   }}
                                 >
                                   {selectedCommunityProfile.nameplate?.assetUrl && (
-                                    <video
-                                      key={selectedCommunityProfile.nameplate.id}
-                                      src={selectedCommunityProfile.nameplate.assetUrl}
-                                      autoPlay
-                                      muted
-                                      loop
-                                      playsInline
-                                      preload="metadata"
-                                      disablePictureInPicture
-                                      aria-hidden="true"
-                                      onLoadedMetadata={(event) => {
-                                        const video = event.currentTarget;
-                                        video.muted = true;
-                                        video.defaultMuted = true;
-                                        video.volume = 0;
-                                        void video.play().catch(() => undefined);
-                                      }}
-                                      style={{
-                                        position: "absolute",
-                                        zIndex: 0,
-                                        inset: "-5px -8px",
-                                        width: "calc(100% + 16px)",
-                                        height: "calc(100% + 10px)",
-                                        objectFit: "cover",
-                                        pointerEvents: "none",
-                                      }}
-                                    />
+                                    /\\.(mp4|webm)(?:[?#].*)?$/i.test(selectedCommunityProfile.nameplate.assetUrl) ? (
+                                      <video
+                                        key={selectedCommunityProfile.nameplate.id}
+                                        src={selectedCommunityProfile.nameplate.assetUrl}
+                                        autoPlay
+                                        muted
+                                        loop
+                                        playsInline
+                                        preload="metadata"
+                                        disablePictureInPicture
+                                        aria-hidden="true"
+                                        onLoadedMetadata={(event) => {
+                                          const video = event.currentTarget;
+                                          video.muted = true;
+                                          video.defaultMuted = true;
+                                          video.volume = 0;
+                                          void video.play().catch(() => undefined);
+                                        }}
+                                        style={{
+                                          position: "absolute",
+                                          zIndex: 0,
+                                          inset: "-5px -8px",
+                                          width: "calc(100% + 16px)",
+                                          height: "calc(100% + 10px)",
+                                          objectFit: "cover",
+                                          pointerEvents: "none",
+                                        }}
+                                      />
+                                    ) : (
+                                      <Image
+                                        key={selectedCommunityProfile.nameplate.id}
+                                        src={selectedCommunityProfile.nameplate.assetUrl}
+                                        alt=""
+                                        fill
+                                        unoptimized
+                                        sizes="458px"
+                                        aria-hidden="true"
+                                        style={{
+                                          position: "absolute",
+                                          zIndex: 0,
+                                          inset: "-5px -8px",
+                                          width: "calc(100% + 16px)",
+                                          height: "calc(100% + 10px)",
+                                          objectFit: "cover",
+                                          pointerEvents: "none",
+                                        }}
+                                      />
+                                    )
                                   )}
                                   <CommunityAnimatedName key={selectedCommunityProfile.userId} tag="strong" id="ps-community-profile-title"
                                     value={selectedCommunityProfile.displayName || "Tu nombre"}

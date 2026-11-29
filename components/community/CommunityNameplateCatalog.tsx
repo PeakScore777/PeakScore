@@ -21,14 +21,32 @@ function NameplateVideoPreview({ src, title }: { src: string; title: string }) {
   const ref = useRef<HTMLVideoElement | null>(null);
   const [near, setNear] = useState(false);
   const [failed, setFailed] = useState(false);
+  const isVideo = /\.(mp4|webm)(?:[?#].*)?$/i.test(src);
+
   useEffect(() => {
+    if (!isVideo) return;
     const video = ref.current;
     if (!video) return;
     if (typeof IntersectionObserver === "undefined") { video.setAttribute("src", src); return; }
     const observer = new IntersectionObserver((entries) => setNear(entries.some((entry) => entry.isIntersecting)), { rootMargin: "120px 0px", threshold: 0.01 });
     observer.observe(video);
     return () => observer.disconnect();
-  }, []);
+  }, [isVideo, src]);
+
+  if (!isVideo) {
+    return <>
+      <img
+        src={src}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        aria-label={"Miniatura de " + title}
+        onError={() => setFailed(true)}
+      />
+      {failed && <span className="ps-community-nameplate-video-error" role="status">No se pudo cargar la miniatura</span>}
+    </>;
+  }
+
   return <>
     <video ref={ref} src={near ? src : undefined} muted playsInline preload={near ? "metadata" : "none"} disablePictureInPicture
       onLoadedMetadata={(event) => {
@@ -313,7 +331,8 @@ export default function CommunityNameplateCatalog({ displayName, accountName, on
           scrollbar-width:thin!important;scrollbar-color:#454a56 transparent!important;
         }
         .ps-community-nameplate-tile{aspect-ratio:16/9!important;}
-        .ps-community-nameplate-tile video{
+        .ps-community-nameplate-tile video,
+        .ps-community-nameplate-tile img{
           position:absolute!important;z-index:1!important;inset:0!important;display:block!important;
           width:100%!important;height:100%!important;object-fit:cover!important;
           object-position:center!important;background:#090a0d!important;opacity:1!important;

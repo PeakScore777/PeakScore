@@ -1,7 +1,6 @@
 "use client";
 
 import Image from "next/image";
-import AnimatedDisplayName from "@/components/community/AnimatedDisplayName";
 import { displayNameColorForEffect } from "@/components/community/display-name-color";
 import { normalizeFuzzyTextSettings, type FuzzyTextSettings } from "@/components/community/fuzzy-text-settings";
 import { createPortal } from "react-dom";
@@ -212,7 +211,7 @@ const DISPLAY_NAME_ANIMATIONS: { id: DisplayNameAnimation; label: string; descri
   { id: "halo-signal", label: "Halo Signal", description: "Letras que se encienden en orden variable con brillo violeta y destellos controlados", hint: "Destello violeta · secuencia aleatoria" },
   { id: "domino-flow", label: "Domino Flow", description: "Las letras caen en cadena como fichas de dominó y se reconstruyen en su posición", hint: "Caída escalonada · reconstrucción" },
   { id: "mistfall", label: "Mistfall", description: "El nombre se descompone en partículas luminosas y vuelve a condensarse", hint: "Dispersión de partículas · condensación" },
-  { id: "depth-lift", label: "Depth Lift", description: "Volumen 3D con respiración sutil y sombra profunda; el cursor intensifica el relieve", hint: "Profundidad 3D · pulso continuo" },
+  { id: "depth-lift", label: "Depth Lift", description: "Volumen 3D con sombra profunda que se extiende al pasar el cursor", hint: "Profundidad 3D · hover" },
   { id: "shuffle-blur", label: "Blur Cascade", description: "Caracteres que ascienden entre dígitos y símbolos con desenfoque progresivo", hint: "Blur · vertical · 1,5 s" },
   { id: "shuffle-flip", label: "Flip Roll", description: "Caracteres alfabéticos que giran en cascada hacia abajo", hint: "Flip · vertical · 1,1 s" },
   { id: "shuffle", label: "Classic Slide", description: "Deslizamiento horizontal alternado, limpio y preciso", hint: "Slide · derecha · 0,35 s" },
@@ -423,16 +422,10 @@ function DisplayNameMotionPreview({ value, animation, className = "", style, tag
   style?: CSSProperties;
   tag?: "strong" | "span" | "h2" | "h3";
 }) {
-  return (
-    <AnimatedDisplayName
-      text={value}
-      animation={animation}
-      className={className}
-      style={style}
-      tag={tag}
-      previewMode
-    />
-  );
+  const Tag = tag;
+  // Retain the legacy prop shape for stored profiles, but render the name statically.
+  void animation;
+  return <Tag className={className} style={style}>{value}</Tag>;
 }
 
 function PosterCollectionVideoPreview({ src, poster }: { src: string; poster?: string }) {
@@ -2477,17 +2470,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                           <div className="ps-community-name-chat-meta">
                             <DisplayNameMotionPreview tag="strong" value={displayName || "Tu nombre"}
                               animation={draftDisplayNameAnimation}
-                              className={"ps-community-name-render community-chat-author is-name-style-" + draftDisplayNameStyle + " effect-" + draftDisplayNameEffect + " color-" + displayNameColorForEffect(draftDisplayNameEffect, draftDisplayNameColor)}
-                              style={{
-                                "--name-gradient-start": draftDisplayNameGradientStart,
-                                "--name-gradient-end": draftDisplayNameGradientEnd,
-                                "--name-prism-gradient": "linear-gradient(90deg," + draftDisplayNamePrismColors.join(",") + ")",
-                                "--name-solid-color": draftDisplayNameColor === "custom-gradient"
-                                  ? draftDisplayNameGradientStart
-                                  : draftDisplayNameColor === "default"
-                                    ? profileThemeInk
-                                    : DISPLAY_NAME_COLORS.find((item) => item.id === draftDisplayNameColor)?.value ?? profileThemeInk,
-                              } as CSSProperties}
+                              className={"ps-community-name-render community-chat-author is-name-style-" + draftDisplayNameStyle}
                             />
                           </div>
                           <p>Así se verá tu nombre al participar en la conversación.</p>

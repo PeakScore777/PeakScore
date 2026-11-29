@@ -154,7 +154,6 @@ type PublicRoleBadge = {
 };
 type Message = {
   id: string; channel_id: string; author_id: string; body: string;
-  title?: string | null;
   created_at: string; edited_at: string | null; author: CommunityMemberSummary | null;
   channel: Channel | null;
   reply_to_message_id: string | null;
@@ -1326,7 +1325,7 @@ export default function CommunityPage() {
   const loadMessages = useCallback(async (channelId: string) => {
     const requestId = ++messageLoadRequestRef.current;
     if (activeChannelIdRef.current !== channelId) return;
-    const extendedColumns = "id,channel_id,author_id,body,title,created_at,edited_at,reply_to_message_id,attachment_path,attachment_alt";
+    const extendedColumns = "id,channel_id,author_id,body,created_at,edited_at,reply_to_message_id,attachment_path,attachment_alt";
     const compatibleColumns = "id,channel_id,author_id,body,created_at,edited_at,reply_to_message_id,attachment_path,attachment_alt";
     const legacyColumns = "id,channel_id,author_id,body,created_at,edited_at";
 
@@ -1339,13 +1338,13 @@ export default function CommunityPage() {
       .limit(60);
 
     let rowsData: Array<{
-      id: string; channel_id: string; author_id: string; body: string; title?: string | null;
+      id: string; channel_id: string; author_id: string; body: string;
       created_at: string; edited_at: string | null;
       reply_to_message_id?: string | null;
       attachment_path?: string | null;
       attachment_alt?: string | null;
     }> | null = extendedResult.data as Array<{
-      id: string; channel_id: string; author_id: string; body: string; title?: string | null;
+      id: string; channel_id: string; author_id: string; body: string;
       created_at: string; edited_at: string | null;
       reply_to_message_id?: string | null;
       attachment_path?: string | null;
@@ -1353,7 +1352,6 @@ export default function CommunityPage() {
     }> | null;
     let queryError = extendedResult.error;
     let hasExtendedSchema = !queryError;
-    let hasTitleSchema = !queryError;
     if (queryError && ["42703", "PGRST204", "PGRST200"].includes(queryError.code ?? "")) {
       const compatibleResult = await supabase
         .from("community_messages")
@@ -1370,7 +1368,6 @@ export default function CommunityPage() {
         }> | null;
         queryError = null;
         hasExtendedSchema = true;
-        hasTitleSchema = false;
       } else {
         const legacyResult = await supabase
           .from("community_messages")
@@ -1385,7 +1382,6 @@ export default function CommunityPage() {
         }> | null;
         queryError = legacyResult.error;
         hasExtendedSchema = false;
-        hasTitleSchema = false;
       }
     }
 
@@ -1553,7 +1549,6 @@ export default function CommunityPage() {
       const legacyReactionCount = itemMetrics?.reaction_count ?? 0;
       return {
         ...row,
-        title: hasTitleSchema ? row.title ?? null : null,
         reply_to_message_id: hasExtendedSchema ? row.reply_to_message_id ?? null : null,
         attachment_path: hasExtendedSchema ? row.attachment_path ?? null : null,
         attachment_alt: hasExtendedSchema ? row.attachment_alt ?? null : null,
@@ -1947,8 +1942,7 @@ export default function CommunityPage() {
     const term = search.trim().toLowerCase();
     if (!term) return messages;
     return messages.filter((message) =>
-      (message.title ?? "").toLowerCase().includes(term)
-      || message.body.toLowerCase().includes(term)
+      message.body.toLowerCase().includes(term)
       || (message.author?.full_name ?? "").toLowerCase().includes(term));
   }, [messages, search]);
   const handleFeedScroll = useCallback(() => {
@@ -2074,30 +2068,16 @@ export default function CommunityPage() {
       : item));
   }
 
-  async function sendMessage(event?: FormEvent<HTMLFormElement>, overrides?: {
-    body?: string;
-    attachment?: File | null;
-    replyTo?: Message | null;
-    title?: string | null;
-  }): Promise<boolean> {
+  async function sendMessage(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
-    const body = (overrides?.body ?? draft).trim();
-    const submittedFile = overrides && Object.prototype.hasOwnProperty.call(overrides, "attachment")
-      ? overrides.attachment ?? null
-      : attachmentFile;
-    const submittedReply = overrides && Object.prototype.hasOwnProperty.call(overrides, "replyTo")
-      ? overrides.replyTo ?? null
-      : replyingTo;
-    const submittedTitle = overrides?.title?.trim() || null;
+    const body = draft.trim();
+    const submittedFile = attachmentFile;
+    const submittedReply = replyingTo;
     const channel = activeChannel;
-    if ((!body && !submittedFile) || !channel || !userId || sending || uploadingAttachment || channel.is_read_only) return false;
+    if ((!body && !submittedFile) || !channel || !userId || sending || uploadingAttachment || channel.is_read_only) return;
     if (body.length > 2000) {
       setError("El mensaje no puede superar los 2.000 caracteres.");
-      return false;
-    }
-    if (submittedTitle && submittedTitle.length > 120) {
-      setError("El título no puede superar los 120 caracteres.");
-      return false;
+      return;
     }
 
     const pendingId = "pending-" + crypto.randomUUID();
@@ -2111,7 +2091,6 @@ export default function CommunityPage() {
       author: profile,
       channel,
       reply_to_message_id: submittedReply?.id ?? null,
-      title: submittedTitle,
       attachment_path: null,
       attachment_alt: submittedFile?.name.slice(0, 240) ?? null,
       attachment_url: null,
@@ -2138,7 +2117,6 @@ export default function CommunityPage() {
         const form = new FormData();
         form.set("channel_id", channel.id);
         form.set("body", body);
-        if (submittedTitle) form.set("title", submittedTitle);
         form.set("file", submittedFile);
         form.set("attachment_alt", submittedFile.name.slice(0, 240));
         if (submittedReply) form.set("reply_to_message_id", submittedReply.id);
@@ -2151,7 +2129,7 @@ export default function CommunityPage() {
         const payload = await response.json().catch(() => null) as {
           error?: string;
           message?: {
-            id: string; channel_id: string; author_id: string; body: string; title?: string | null;
+            id: string; channel_id: string; author_id: string; body: string;
             created_at: string; edited_at: string | null;
             reply_to_message_id: string | null; attachment_path: string | null;
             attachment_alt: string | null;
@@ -2171,7 +2149,6 @@ export default function CommunityPage() {
         }
         savedMessage = {
           ...row,
-          title: row.title ?? submittedTitle,
           channel,
           author: profile,
           attachment_url: attachmentUrl,
@@ -2182,15 +2159,14 @@ export default function CommunityPage() {
         };
       } else {
         const insertPayload: {
-          channel_id: string; author_id: string; body: string; title?: string; reply_to_message_id?: string;
+          channel_id: string; author_id: string; body: string; reply_to_message_id?: string;
         } = { channel_id: channel.id, author_id: userId, body };
-        if (submittedTitle) insertPayload.title = submittedTitle;
         if (submittedReply) insertPayload.reply_to_message_id = submittedReply.id;
 
         const { data: row, error: insertError } = await supabase
           .from("community_messages")
           .insert(insertPayload)
-          .select("id,channel_id,author_id,body,title,created_at,edited_at")
+          .select("id,channel_id,author_id,body,created_at,edited_at")
           .single();
         if (insertError || !row) {
           const databaseMessage = insertError?.message ?? "";
@@ -2205,7 +2181,6 @@ export default function CommunityPage() {
         }
         savedMessage = {
           ...row,
-          title: row.title ?? submittedTitle,
           reply_to_message_id: submittedReply?.id ?? null,
           attachment_path: null,
           attachment_alt: null,

@@ -174,6 +174,21 @@ export async function POST(request: Request) {
   if (action === "equip") {
     const slot = payload.slot;
     if (typeof slot !== "string" || !SLOTS.includes(slot as Slot)) return fail("La ranura no es válida.", 400);
+    const { data: currentEquipment, error: currentEquipmentError } = await supabase
+      .from("user_profile_cosmetic_equipment")
+      .select("cosmetic_id")
+      .eq("user_id", user.id)
+      .eq("slot", slot)
+      .maybeSingle();
+    if (currentEquipmentError) {
+      console.error("[PeakStyle] Current equipment lookup failed.", { code: currentEquipmentError.code });
+      return fail("No se pudo comprobar el objeto equipado.", 503);
+    }
+    if (currentEquipment?.cosmetic_id === cosmeticId) {
+      return NextResponse.json({ success: true, slot, cosmeticId, alreadyEquipped: true }, {
+        headers: { "Cache-Control": "no-store" },
+      });
+    }
     const { data, error } = await supabase.rpc("equip_profile_cosmetic", {
       p_cosmetic_id: cosmeticId,
       p_slot: slot,

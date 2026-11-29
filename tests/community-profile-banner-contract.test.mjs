@@ -27,8 +27,8 @@ test("community member summaries keep the banner dark and apply the selected two
   assert.ok(page.includes("selectedCommunityProfile.cardColor"));
   assert.ok(page.includes("selectedCommunityProfile.themeColorSecondary"));
   assert.ok(page.includes("communityThemeText(selectedCommunityProfile.cardColor"));
-  assert.match(page, /selectedCommunityProfile\.bannerUrl \?/);
-  assert.match(page, /backgroundImage: \"url\(\" \+ selectedCommunityProfile\.bannerUrl/);
+  assert.match(page, /selectedCommunityProfile\.bannerType === "video" \?/);
+  assert.match(page, /src=\{selectedCommunityProfile\.bannerUrl \|\| DEFAULT_COMMUNITY_BANNER\}/);
   assert.match(page, /is-plate-/);
   assert.match(page, /selectedCommunityProfile\.avatarFrame \?\? "none"/);
   assert.match(page, /frame-" \+ \(selectedCommunityProfile\.avatarFrame/);

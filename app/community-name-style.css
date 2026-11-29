@@ -8189,7 +8189,7 @@ html:has(.ps-community-picker-overlay) * {
 .ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy {
   position:absolute !important;
   z-index:4 !important;
-  top:164px !important;
+  top:169px !important;
   left:16px !important;
   right:14px !important;
   display:block !important;

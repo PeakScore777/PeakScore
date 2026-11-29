@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 const BUCKET = "community-profile-nameplates";
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
 const MAX_REQUEST_BYTES = MAX_FILE_BYTES + 128 * 1024;
-const NAMEPLATE_ID = /^nameplate-[0-9a-f-]{36}$/i;
+const NAMEPLATE_ID = /^(?:nameplate-[0-9a-f-]{36}|plate-[a-z0-9][a-z0-9-]{1,62})$/i;
 const SAFE_FILE_PATH = /^[0-9a-f-]{36}\.(mp4|webm)$/i;
 const RARITIES = new Set(["common", "rare", "epic", "legendary"]);
 

@@ -3063,7 +3063,7 @@ export default function CommunityPage() {
                                   <button type="button" className={memeOpenComments === post.id ? "is-active" : ""}
                                     aria-expanded={memeOpenComments === post.id}
                                     onClick={() => setMemeOpenComments((current) => current === post.id ? null : post.id)}>
-                                    <MessageCircle size={16}/><span>{post.reply_count || comments.length}</span>
+                                    <MessageCircle size={16}/><span>{Math.max(post.reply_count, comments.length)}</span>
                                   </button>
                                   <button type="button" onClick={() => void shareMemePost(post)}><Share2 size={16}/><span>Compartir</span></button>
                                 </footer>

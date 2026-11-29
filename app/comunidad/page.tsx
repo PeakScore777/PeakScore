@@ -2796,7 +2796,13 @@ export default function CommunityPage() {
                                       tag="span"
                                       value={message.author.full_name}
                                       animation={message.author.display_name_animation ?? "decrypt"}
-                                      className={"ps-community-name-render community-chat-author community-chat-name-render is-name-style-" + (message.author.display_name_style ?? "classic")}
+                                      className={"ps-community-name-render community-chat-author community-chat-name-render is-name-style-" + (message.author.display_name_style ?? "classic") + " effect-" + (message.author.display_name_effect ?? "plain") + " color-" + displayNameColorForEffect(message.author.display_name_effect, message.author.display_name_color)}
+                                      style={{
+                                        "--name-gradient-start": message.author.display_name_gradient_start ?? "#B86BFF",
+                                        "--name-gradient-end": message.author.display_name_gradient_end ?? "#4E9BFF",
+                                        "--name-prism-gradient": "linear-gradient(90deg," + (message.author.display_name_prism_colors ?? ["#FFBD62", "#FFF27D", "#71E7C0", "#79BAFF", "#D19AFF"]).join(",") + ")",
+                                        "--name-solid-color": displayNameSolidColor(message.author.display_name_color, message.author.display_name_gradient_start, readableProfileTextColor(message.author.card_color, message.author.theme_color_secondary)),
+                                      } as React.CSSProperties}
                                     />
                                   </button>
                                 </>

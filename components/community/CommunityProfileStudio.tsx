@@ -1827,26 +1827,16 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                 >
                   <span className="ps-community-editor-banner-current-preview">
                     {profile.bannerUrl && profile.bannerType === "video" ? (
-                      <video
-                        key={profile.bannerUrl}
-                        src={profile.bannerUrl}
-                        muted
-                        playsInline
-                        preload="metadata"
-                        disablePictureInPicture
-                        aria-hidden="true"
-                        onLoadedMetadata={(event) => {
-                          const video = event.currentTarget;
-                          video.pause();
-                          if (Number.isFinite(video.duration) && video.duration > 0.08) {
-                            try { video.currentTime = 0.08; } catch { /* Wait for the frame to become seekable. */ }
-                          }
-                        }}
-                        onLoadedData={(event) => event.currentTarget.pause()}
+                      <PosterCollectionVideoPreview src={profile.bannerUrl}/>
+                    ) : (
+                      <Image
+                        src={profile.bannerUrl || DEFAULT_COMMUNITY_BANNER}
+                        alt=""
+                        fill
+                        unoptimized
+                        sizes="240px"
                       />
-                    ) : profile.bannerUrl ? (
-                      <Image src={profile.bannerUrl} alt="" fill unoptimized sizes="240px"/>
-                    ) : null}
+                    )}
                   </span>
                 </button>
               </div>

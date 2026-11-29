@@ -197,6 +197,15 @@ testCase("public profile renders all equipped PeakStyle slots without exposing p
   assert.doesNotMatch(publicRoute, /user_profile_cosmetics/);
 });
 
+testCase("the equipped nameplate stays off the profile card and member-list font placement is normalized", () => {
+  assert.doesNotMatch(communityPage, /selectedCommunityProfile\.nameplate/);
+  assert.match(communityPage, /ps-community-profile-nameplate-stage/);
+  assert.match(communityPage, /CommunityAnimatedName[\s\S]*?ps-community-profile-name/);
+  assert.match(nameStyleCss, /ps-community-name-member-copy[\s\S]*?top: 5px !important;[\s\S]*?padding-left: 6px !important;/);
+  assert.match(nameStyleCss, /community-member-nameplate[\s\S]*?line-height: 1\.3 !important;/);
+  assert.match(communityTheme, /community-member-row > \.community-member-copy[\s\S]*?padding-left: 6px;/);
+});
+
 testCase("equipped nameplates animate in the identification tile and fill member rows behind identity", () => {
   assert.match(communityStudio, /ps-community-editor-nameplate-tile[\s\S]*?ps-community-editor-nameplate-background/);
   assert.doesNotMatch(communityStudio, /ps-community-editor-nameplate-anchor/);

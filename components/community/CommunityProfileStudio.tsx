@@ -596,7 +596,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   const [deleting, setDeleting] = useState<"avatar" | "banner" | null>(null);
   const [error, setError] = useState("");
   const avatarInput = useRef<HTMLInputElement>(null);
-  const avatarGifInput = useRef<HTMLInputElement>(null);
   const bannerImageInput = useRef<HTMLInputElement>(null);
   const posterCollectionFileInput = useRef<HTMLInputElement>(null);
   const aboutTextareaRef = useRef<HTMLTextAreaElement>(null);
@@ -1131,13 +1130,8 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 
   function handleAvatarFileSelection(file: File | null) {
     if (!file) return;
-    if (file.type === "image/gif") {
-      setAvatarPickerOpen(false);
-      void uploadAsset("avatar", file);
-      return;
-    }
     if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
-      setError("Selecciona PNG, JPG, WebP o GIF.");
+      setError("Selecciona una imagen PNG, JPG o WebP.");
       return;
     }
     setAvatarPickerOpen(false);
@@ -1490,7 +1484,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   function clearAssetInputs(kind: "avatar" | "banner") {
     if (kind === "avatar") {
       if (avatarInput.current) avatarInput.current.value = "";
-      if (avatarGifInput.current) avatarGifInput.current.value = "";
     } else {
       if (bannerImageInput.current) bannerImageInput.current.value = "";
     }
@@ -1499,6 +1492,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   async function removeAsset(kind: "avatar" | "banner") {
     if (!profile.isOwnProfile || busy || uploading || deleting || applyingPosterId) return;
     if (kind === "banner" && !window.confirm("¿Seguro que quieres quitar el cartel actual de tu perfil?")) return;
+    if (kind === "avatar" && !window.confirm("¿Seguro que quieres eliminar tu avatar?")) return;
     setDeleting(kind);
     setError("");
     try {
@@ -1517,6 +1511,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
         ? { ...current, avatarUrl: null }
         : { ...current, bannerUrl: null, bannerType: "image" });
       onSaved(kind === "avatar" ? { avatarUrl: null } : { bannerUrl: null, bannerType: "image" });
+      if (kind === "avatar") setAvatarPickerOpen(false);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo retirar la imagen.");
     } finally {
@@ -1689,7 +1684,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
             </section>
 
             <input ref={avatarInput} hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => { handleAvatarFileSelection(event.target.files?.[0] ?? null); event.currentTarget.value = ""; }}/>
-            <input ref={avatarGifInput} hidden type="file" accept="image/gif" onChange={(event) => { handleAvatarFileSelection(event.target.files?.[0] ?? null); event.currentTarget.value = ""; }}/>
             <input ref={bannerImageInput} hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => { handleBannerFileSelection(event.target.files?.[0] ?? null); event.currentTarget.value = ""; }}/>
 
           </aside>
@@ -2381,20 +2375,24 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
         }}>
           <section className="ps-community-avatar-picker-modal" role="dialog" aria-modal="true" aria-labelledby="ps-community-avatar-picker-title">
             <header>
-              <div><h2 id="ps-community-avatar-picker-title">Cambiar avatar</h2><p>Elige una imagen o un GIF para tu avatar.</p></div>
+              <div><h2 id="ps-community-avatar-picker-title">Avatar</h2><p>Cambia tu foto de perfil o elimina la actual.</p></div>
               <button type="button" onClick={() => setAvatarPickerOpen(false)} aria-label="Cerrar selector"><X size={19}/></button>
             </header>
-            <div className="ps-community-avatar-picker-options">
-              <button type="button" className="is-image-choice" onClick={() => avatarInput.current?.click()} disabled={Boolean(uploading)}>
+            <div className={"ps-community-avatar-picker-options is-avatar-actions" + (profile.avatarUrl ? "" : " is-single")}>
+              <button type="button" className="is-image-choice" onClick={() => avatarInput.current?.click()} disabled={Boolean(uploading) || Boolean(deleting)}>
                 <span className="ps-community-avatar-choice-art">{profile.avatarUrl ? <Image src={profile.avatarUrl} alt="" fill unoptimized sizes="76px"/> : <ImagePlus size={28}/>}</span>
-                <span className="ps-community-avatar-choice-copy"><strong>Elegir imagen</strong><small>PNG, JPG o WebP</small></span>
+                <span className="ps-community-avatar-choice-copy"><strong>Cambiar avatar</strong><small>PNG, JPG o WebP</small></span>
               </button>
-              <button type="button" className="is-gif-choice" onClick={() => avatarGifInput.current?.click()} disabled={Boolean(uploading)}>
-                <span className="ps-community-avatar-choice-art"><Film size={28}/></span>
-                <span className="ps-community-avatar-choice-copy"><strong>Elegir GIF</strong><small>GIF animado</small></span>
-              </button>
+              {profile.avatarUrl && profile.isOwnProfile && (
+                <button type="button" className="is-image-choice is-danger-choice" onClick={() => void removeAsset("avatar")} disabled={Boolean(uploading) || Boolean(deleting) || busy}>
+                  <span className="ps-community-avatar-choice-art"><Trash2 size={25}/></span>
+                  <span className="ps-community-avatar-choice-copy"><strong>Eliminar avatar</strong><small>Quitar la foto actual</small></span>
+                </button>
+              )}
             </div>
             {uploading === "avatar" && <div className="ps-community-avatar-picker-progress"><LoaderCircle size={15}/> Actualizando avatar…</div>}
+            {deleting === "avatar" && <div className="ps-community-avatar-picker-progress"><LoaderCircle size={15}/> Eliminando avatar…</div>}
+            {error && <div className="ps-community-avatar-picker-error" role="alert">{error}</div>}
             <footer><button type="button" onClick={() => setAvatarPickerOpen(false)}>Cancelar</button></footer>
           </section>
         </div>
@@ -2802,6 +2800,87 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 .ps-community-status-emoji-scroll:focus-visible {
   outline:1px solid rgb(88 101 242 / 55%)!important;
   outline-offset:-1px!important;
+}
+
+/* Avatar chooser: remove the editor's extra transparent frame while preserving
+   the full-page dim and blur behind the chooser. */
+.ps-community-editor-overlay:has(.ps-community-avatar-picker-overlay:not(.ps-community-banner-picker-overlay)) {
+  background:rgb(4 6 9 / 76%)!important;
+  -webkit-backdrop-filter:blur(9px)!important;
+  backdrop-filter:blur(9px)!important;
+}
+.ps-community-editor-v2:has(> .ps-community-avatar-picker-overlay:not(.ps-community-banner-picker-overlay)) {
+  position:fixed!important;
+  inset:0!important;
+  display:block!important;
+  width:100vw!important;
+  height:100dvh!important;
+  min-width:0!important;
+  min-height:0!important;
+  max-width:none!important;
+  max-height:none!important;
+  margin:0!important;
+  padding:0!important;
+  overflow:visible!important;
+  background:transparent!important;
+  border:0!important;
+  outline:0!important;
+  box-shadow:none!important;
+  filter:none!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+.ps-community-editor-v2:has(> .ps-community-avatar-picker-overlay:not(.ps-community-banner-picker-overlay))::before,
+.ps-community-editor-v2:has(> .ps-community-avatar-picker-overlay:not(.ps-community-banner-picker-overlay))::after {
+  display:none!important;
+  content:none!important;
+}
+.ps-community-editor-v2:has(> .ps-community-avatar-picker-overlay:not(.ps-community-banner-picker-overlay)) > .ps-community-editor-main {
+  display:none!important;
+}
+.ps-community-editor-v2:has(> .ps-community-avatar-picker-overlay:not(.ps-community-banner-picker-overlay)) > .ps-community-avatar-picker-overlay {
+  position:absolute!important;
+  inset:0!important;
+  z-index:2147483000!important;
+  display:grid!important;
+  place-items:center!important;
+  box-sizing:border-box!important;
+  width:100%!important;
+  height:100%!important;
+  min-width:0!important;
+  min-height:0!important;
+  margin:0!important;
+  padding:20px!important;
+  overflow:auto!important;
+  background:transparent!important;
+  -webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important;
+}
+.ps-community-avatar-picker-options.is-avatar-actions {
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+}
+.ps-community-avatar-picker-options.is-avatar-actions.is-single {
+  grid-template-columns:minmax(0,1fr)!important;
+}
+.ps-community-avatar-picker-options.is-avatar-actions > .is-danger-choice {
+  border-color:rgb(237 119 125 / 34%)!important;
+}
+.ps-community-avatar-picker-options.is-avatar-actions > .is-danger-choice:hover {
+  border-color:#ed777d!important;
+  background:linear-gradient(180deg,#35292d,#2d2529)!important;
+}
+.ps-community-avatar-picker-options.is-avatar-actions > .is-danger-choice .ps-community-avatar-choice-art {
+  border-color:rgb(237 119 125 / 34%)!important;
+  color:#ed777d!important;
+}
+.ps-community-avatar-picker-error {
+  margin:0 20px 12px!important;
+  padding:9px 11px!important;
+  border:1px solid rgb(237 119 125 / 35%)!important;
+  border-radius:8px!important;
+  background:rgb(127 29 29 / 16%)!important;
+  color:#ffb5ba!important;
+  font-size:11px!important;
 }
 
 /* PeakScore final pass: editable identity, shared theme ink and consistent presence. */

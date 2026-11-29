@@ -244,6 +244,17 @@ testCase("equipped nameplates animate in the identification tile and fill member
   assert.match(nameStyleCss, /ps-community-editor-nameplate-background/);
 });
 
+testCase("unequipping a nameplate updates the preview silently without a generic success banner", () => {
+  const start = nameplateCatalog.indexOf("async function deleteEquippedPlate()");
+  const end = nameplateCatalog.indexOf("const closeCatalog", start);
+  const handler = nameplateCatalog.slice(start, end);
+  assert.match(handler, /setEquippedId\(null\)/);
+  assert.match(handler, /onEquippedRef\.current\?\.\(null\)/);
+  assert.match(handler, /setNotice\("?"?\)/);
+  assert.doesNotMatch(handler, /setNotice\("Placa retirada del perfil\."/);
+  assert.doesNotMatch(handler, /setNotice\("Placa eliminada/);
+});
+
 testCase("nameplate previews fill the plaque shape and only admins can delete any catalog animation", () => {
   assert.match(nameplateCatalog, /is-nameplate-admin/);
   assert.match(nameplateCatalog, /canManage && \([\s\S]*?removeCatalogPlate\(plate\)/);

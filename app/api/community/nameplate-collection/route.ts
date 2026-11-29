@@ -179,7 +179,7 @@ export async function DELETE(request: Request) {
   // Use the narrowly scoped SECURITY DEFINER RPC; it preserves the cosmetic
   // row for purchase-ledger foreign keys while clearing active use and media.
   const { data: removalResult, error: removalError } = await supabaseAdmin
-    .rpc("admin_remove_community_nameplate", { p_cosmetic_id: id });
+    .rpc("admin_remove_community_nameplate", { p_cosmetic_id: id, p_actor_user_id: user.id });
   if (removalError) {
     console.error("[Community nameplates] Admin removal RPC failed.", { code: removalError.code });
     return fail("No se pudo eliminar la animación de la colección.", 503);

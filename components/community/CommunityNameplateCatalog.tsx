@@ -3,7 +3,7 @@
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Film, LoaderCircle, Plus, Trash2, X } from "lucide-react";
-import { Spokes } from "@/components/loading-ui/spokes";
+import { PencilLoader } from "@/components/loading-ui/pencil-loader";
 
 type Plate = {
   id: string; name: string; description: string; category: string;
@@ -365,7 +365,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
 
         {loading && !plates.length ? (
           <div className="ps-community-poster-collection-empty ps-community-poster-collection-loading" role="status" aria-live="polite">
-            <Spokes className="size-12 text-white/90" aria-hidden="true"/>
+            <PencilLoader className="ps-community-pencil-loader" style={{ width: "8rem", height: "8rem", color: "#E8EBF2" }} aria-hidden="true"/>
             <strong>Preparando placas</strong>
             <span>Estamos cargando tu colección</span>
           </div>
@@ -555,7 +555,14 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
         .ps-community-nameplate-footer{
           display:flex!important;flex:0 0 auto!important;align-items:center!important;
           justify-content:space-between!important;gap:10px!important;min-height:52px!important;
-          padding:10px 20px!important;border-top:1px solid #30333b!important;background:#15161b!important;
+          padding:10px 20px!important;border-top:0!important;background:#15161b!important;
+        }
+        .ps-community-nameplate-collection-modal>.ps-community-poster-collection-loading{
+          border:0!important;outline:0!important;border-radius:0!important;
+          background:transparent!important;box-shadow:none!important;
+        }
+        .ps-community-nameplate-collection-modal>.ps-community-poster-collection-loading>span{
+          color:#aeb7c8!important;font-size:14px!important;font-weight:500!important;
         }
         .ps-community-nameplate-footer>.ps-community-nameplate-delete,
         .ps-community-nameplate-footer>.ps-community-poster-back{

@@ -51,7 +51,6 @@ export async function POST(request: Request) {
   const form = parsed.formData;
   const channelId = String(form.get("channel_id") ?? "");
   const body = String(form.get("body") ?? "").trim();
-  const title = String(form.get("title") ?? "").trim() || null;
   const replyTo = String(form.get("reply_to_message_id") ?? "").trim() || null;
   const altText = String(form.get("attachment_alt") ?? "").trim() || null;
   const file = form.get("file");
@@ -59,7 +58,6 @@ export async function POST(request: Request) {
   if (!UUID_PATTERN.test(channelId)) return fail("El canal no es válido.", 400);
   if (replyTo && !UUID_PATTERN.test(replyTo)) return fail("El mensaje citado no es válido.", 400);
   if (body.length > 2000) return fail("El mensaje supera los 2.000 caracteres.", 400);
-  if (title && title.length > 120) return fail("El título supera los 120 caracteres.", 400);
   if (altText && altText.length > 240) return fail("La descripción de imagen supera los 240 caracteres.", 400);
   if (!(file instanceof File)) return fail("Selecciona una imagen.", 400);
   if (file.size <= 0 || file.size > MAX_IMAGE_BYTES) {
@@ -125,12 +123,11 @@ export async function POST(request: Request) {
       channel_id: channelId,
       author_id: user.id,
       body,
-      title,
       reply_to_message_id: replyTo,
       attachment_path: storagePath,
       attachment_alt: altText,
     })
-    .select("id,channel_id,author_id,body,title,created_at,edited_at,reply_to_message_id,attachment_path,attachment_alt")
+    .select("id,channel_id,author_id,body,created_at,edited_at,reply_to_message_id,attachment_path,attachment_alt")
     .single();
 
   if (insertError || !message) {

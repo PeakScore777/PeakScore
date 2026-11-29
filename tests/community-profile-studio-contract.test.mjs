@@ -794,11 +794,23 @@ test("name color controls include a persisted pure-black swatch", () => {
   assert.match(nameColorHelper, /black: "#000000"/);
 });
 
-test("poster collection opens directly on the full grid without a search bar", () => {
+test("poster collection opens directly on the full grid without search or subtitle", () => {
   assert.doesNotMatch(studio, /posterSearch|Buscar en carteles|ps-community-poster-search/);
+  assert.doesNotMatch(studio, /Elige un diseño para decorar tu perfil\./);
   assert.match(studio, /posterCollectionItems\.length \?/);
   assert.match(studio, /posterCollectionItems\.map\(\(poster\) =>/);
   assert.doesNotMatch(studio, /posterCollectionItems\.filter\(\(poster\) => poster\.title/);
+});
+
+test("poster video previews share one observer and are only loaded once when near the viewport", () => {
+  assert.match(studio, /let posterCollectionPreviewObserver: IntersectionObserver \| null = null/);
+  assert.match(studio, /const posterCollectionPreviewCallbacks = new WeakMap/);
+  assert.match(studio, /posterCollectionPreviewObserver\.unobserve\(entry\.target\)/);
+  assert.match(studio, /return observePosterPreviewOnce\(video, \(\) => setIsNearViewport\(true\)\)/);
+  assert.match(studio, /src=\{isNearViewport \? src : undefined\}/);
+  assert.match(studio, /content-visibility:auto!important/);
+  assert.match(studio, /contain-intrinsic-size:auto 184px!important/);
+  assert.match(studio, /scrollbar-gutter:stable!important/);
 });
 
 test("name color controls offer a broad solid swatch palette and named gradient and spectrum presets", () => {

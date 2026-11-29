@@ -236,7 +236,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, on
       await sendAction({ action: "unequip", slot: "nameplate" });
       setEquippedId(null);
       onEquippedRef.current?.(null);
-      setNotice("Placa retirada del perfil.");
+      setNotice("");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo eliminar la placa.");
     } finally { setBusy(false); }

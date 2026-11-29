@@ -2276,7 +2276,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                             preload="auto"
                             disablePictureInPicture
                             aria-hidden="true"
-                            style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "210px", objectFit: "cover", objectPosition: "center", zIndex: 0, pointerEvents: "none" }}
+                            style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "126px", objectFit: "cover", objectPosition: "center", zIndex: 0, pointerEvents: "none" }}
                             onLoadedMetadata={(event) => {
                               const video = event.currentTarget;
                               video.muted = true;

@@ -377,7 +377,7 @@ function communityNameCharacters(value: string) {
   return Array.from(value);
 }
 
-function CommunityStaticName({ value, className, style, tag = "span", animation = "decrypt", previewMode = false }: {
+function CommunityNameRenderer({ value, className, style, tag = "span", animation = "decrypt", previewMode = false }: {
   value: string;
   className: string;
   style?: React.CSSProperties;
@@ -401,7 +401,7 @@ function CommunityStaticName({ value, className, style, tag = "span", animation 
     <AnimatedDisplayName
       text={value}
       animation={animation}
-      className={className + " ps-community-name-static"}
+      className={className + " ps-community-name-animated"}
       style={safeStyle}
       tag={tag}
       previewMode={previewMode}
@@ -2792,7 +2792,7 @@ export default function CommunityPage() {
                                   <button type="button"
                                     onClick={() => void openCommunityProfile(message.author!.id)}
                                     className="community-chat-author-link">
-                                    <CommunityStaticName
+                                    <CommunityNameRenderer
                                       tag="span"
                                       value={message.author.full_name}
                                       animation={message.author.display_name_animation ?? "decrypt"}
@@ -3179,7 +3179,7 @@ export default function CommunityPage() {
                                 <i className={isOnline ? "is-online" : "is-offline"}/>
                               </span>
                               <span className="community-member-copy">
-                                <CommunityStaticName
+                                <CommunityNameRenderer
                                   tag="span"
                                   value={member.full_name}
                                   animation={member.display_name_animation ?? "decrypt"}

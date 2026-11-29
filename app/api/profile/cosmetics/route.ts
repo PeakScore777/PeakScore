@@ -109,7 +109,7 @@ export async function POST(request: Request) {
   const raw = await readBodyWithinLimit(request, 4_096);
   if (raw === null) return fail("La solicitud supera el tamaño permitido o no es válida.", 413);
 
-  let payload: { action?: unknown; cosmeticId?: unknown; slot?: unknown };
+  let payload: { action?: unknown; cosmeticId?: unknown; slot?: unknown; unlockIfFree?: unknown };
   try {
     payload = JSON.parse(raw);
   } catch {
@@ -189,10 +189,46 @@ export async function POST(request: Request) {
         headers: { "Cache-Control": "no-store" },
       });
     }
-    const { data, error } = await supabase.rpc("equip_profile_cosmetic", {
+    let { data, error } = await supabase.rpc("equip_profile_cosmetic", {
       p_cosmetic_id: cosmeticId,
       p_slot: slot,
     });
+
+    // Nameplates in this collection are free. Unlock and equip them inside this
+    // request when needed, avoiding a second browser round-trip without ever
+    // silently purchasing a paid cosmetic.
+    if (error?.code === "42501" && payload.unlockIfFree === true && slot === "nameplate") {
+      const { data: candidate, error: candidateError } = await supabase
+        .from("community_profile_cosmetics")
+        .select("category,price_coins,is_active")
+        .eq("id", cosmeticId)
+        .maybeSingle();
+      if (candidateError) {
+        console.error("[PeakStyle] Free nameplate validation failed.", { code: candidateError.code });
+        return fail("No se pudo validar la placa.", 503);
+      }
+      if (!candidate || candidate.is_active !== true || candidate.category !== "nameplate") {
+        return fail("Esta placa ya no está disponible.", 404);
+      }
+      if (Number(candidate.price_coins) !== 0) {
+        return fail("Esta placa no es gratuita. Desbloquéala primero.", 403);
+      }
+
+      const { error: purchaseError } = await supabase.rpc("purchase_profile_cosmetic", {
+        p_cosmetic_id: cosmeticId,
+      });
+      if (purchaseError) {
+        if (purchaseError.code === "P0002") return fail("Este objeto ya no está disponible.", 404);
+        console.error("[PeakStyle] Free nameplate unlock failed.", { code: purchaseError.code });
+        return fail("No se pudo desbloquear la placa gratuita.", 503);
+      }
+
+      ({ data, error } = await supabase.rpc("equip_profile_cosmetic", {
+        p_cosmetic_id: cosmeticId,
+        p_slot: slot,
+      }));
+    }
+
     if (error) {
       if (error.code === "42501") return fail("Primero debes desbloquear este objeto.", 403);
       if (error.code === "22023") return fail("Este objeto no corresponde a esa ranura.", 400);

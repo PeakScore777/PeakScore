@@ -207,6 +207,18 @@ testCase("the equipped nameplate stays off the profile card and member-list font
   assert.match(communityTheme, /community-member-row > \.community-member-copy[\s\S]*?padding-left: 6px;/);
 });
 
+testCase("profile editor orders avatar before nameplate and shows the full member identity without the add icon", () => {
+  const avatarTitle = communityStudio.indexOf(">Avatar</div>");
+  const plaqueTitle = communityStudio.indexOf(">Placa de identificación</div>");
+  const plaqueBlock = communityStudio.slice(plaqueTitle, communityStudio.indexOf("nameplateCatalogOpen", plaqueTitle));
+  assert.ok(avatarTitle >= 0 && plaqueTitle > avatarTitle, "Avatar section must appear before identification plate");
+  assert.match(plaqueBlock, /community-member-nameplate/);
+  assert.match(plaqueBlock, /"@" \+ profileAccountName/);
+  assert.doesNotMatch(plaqueBlock, /PlusCircle/);
+  assert.match(nameStyleCss, /ps-community-editor-nameplate-handle/);
+  assert.match(nameStyleCss, /ps-community-editor-nameplate-copy > \.community-member-nameplate/);
+});
+
 testCase("equipped nameplates animate in the identification tile and fill member rows behind identity", () => {
   assert.match(communityStudio, /ps-community-editor-nameplate-tile[\s\S]*?ps-community-editor-nameplate-background/);
   assert.doesNotMatch(communityStudio, /ps-community-editor-nameplate-anchor/);

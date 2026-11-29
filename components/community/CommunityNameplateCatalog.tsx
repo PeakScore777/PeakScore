@@ -57,7 +57,7 @@ function NameplateVideoPreview({ src, title }: { src: string; title: string }) {
         const video = event.currentTarget;
         video.pause();
         if (Number.isFinite(video.duration) && video.duration > 0.08) {
-          try { video.currentTime = Math.min(2.1, Math.max(0.45, video.duration * 0.36)); } catch { /* Wait for a seekable frame. */ }
+          try { video.currentTime = Math.min(3.3, Math.max(2.3, video.duration * 0.55)); } catch { /* Wait for a seekable frame. */ }
         }
       }}
       onLoadedData={(event) => { setFailed(false); event.currentTarget.pause(); }}
@@ -335,7 +335,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, on
           overflow-y:auto!important;overscroll-behavior:contain!important;
           scrollbar-width:thin!important;scrollbar-color:#454a56 transparent!important;
         }
-        .ps-community-nameplate-tile{aspect-ratio:16/9!important;}
+        .ps-community-nameplate-tile{aspect-ratio:16/5!important;}
         .ps-community-nameplate-tile video,
         .ps-community-nameplate-tile img{
           position:absolute!important;z-index:1!important;inset:0!important;display:block!important;

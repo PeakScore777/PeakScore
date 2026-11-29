@@ -518,6 +518,10 @@ async function preloadCommunityProfileMedia(profile: CommunityMemberProfile) {
     if (/\.(mp4|webm)(?:[?#].*)?$/i.test(nameplateUrl)) tasks.push(preloadCommunityProfileVideo(nameplateUrl));
     else tasks.push(preloadCommunityProfileImage(nameplateUrl));
   }
+  for (const role of profile.roles ?? []) {
+    const roleIcon = COMMUNITY_ROLE_ICON_PATHS[role.roleKey] ?? COMMUNITY_ROLE_ICON_PATHS.miembro;
+    if (roleIcon) tasks.push(preloadCommunityProfileImage(roleIcon));
+  }
   await Promise.all(tasks);
 }
 
@@ -768,6 +772,7 @@ export default function CommunityPage() {
       // Commit the finished profile and dismiss the astronaut in the same React batch.
       setSelectedCommunityProfile(resolvedProfile);
       setCommunityProfileLoading(false);
+      setCommunityProfilePendingId(null);
       setCommunityProfileError("");
     } catch (cause) {
       if (requestId === communityProfileRequestRef.current) {
@@ -1139,7 +1144,9 @@ export default function CommunityPage() {
           nameplateReady: memberNameplatesReady,
           statusExpiresAt: member.status_expires_at ?? null,
           pronouns: member.pronouns ?? "",
-          appearanceReady: memberAppearanceReady,
+          // The roster projection does not resolve shared catalogue banner IDs.
+          // Force the full profile endpoint once before treating this cache as public-card ready.
+          appearanceReady: false,
           statusText: member.status_text ?? "",
           about: member.about ?? "",
           joinedAt: member.joined_at ?? "",

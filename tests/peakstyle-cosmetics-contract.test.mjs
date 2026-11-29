@@ -340,3 +340,18 @@ testCase("original PeakStyle SVG art exists for all seeded cosmetic visual asset
     assert.doesNotMatch(asset, /discord|nitro/i);
   }
 });
+
+testCase("banner and nameplate profile-delete actions use the scoped Uiverse 3D button", () => {
+  assert.match(communityStudio, /ps-community-poster-clear-banner ps-community-delete3d/);
+  assert.match(communityStudio, /ps-community-delete3d-top[\s\S]*?ps-community-delete3d-bottom[\s\S]*?ps-community-delete3d-base/);
+  assert.match(communityStudio, /toggleBannerDeleteCountdown/);
+  assert.match(communityStudio, /From Uiverse\.io by njesenberger - https:\/\/uiverse\.io\/njesenberger\/thin-owl-11/);
+  assert.match(nameplateCatalog, /ps-community-nameplate-delete ps-community-delete3d/);
+  assert.match(nameplateCatalog, /deleteEquippedPlate\(\)/);
+  assert.match(nameplateCatalog, /ps-community-delete3d-top[\s\S]*?ps-community-delete3d-bottom[\s\S]*?ps-community-delete3d-base/);
+  assert.match(nameplateCatalog, /From Uiverse\.io by njesenberger - https:\/\/uiverse\.io\/njesenberger\/thin-owl-11/);
+  assert.match(communityStudio, /radial-gradient\(#cd3f64,#9d3656\)/);
+  assert.match(nameplateCatalog, /radial-gradient\(#cd3f64,#9d3656\)/);
+  assert.match(communityStudio, /:active:not\(:disabled\) \.ps-community-delete3d-top/);
+  assert.match(nameplateCatalog, /:active:not\(:disabled\) \.ps-community-delete3d-top/);
+});

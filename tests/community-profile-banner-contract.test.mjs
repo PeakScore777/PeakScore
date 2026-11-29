@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const [page, route, migration, cosmeticsMigration, bannerGifMigration, sanitizer, studio, globalCss, profileCss] = await Promise.all([
+const [page, route, migration, cosmeticsMigration, bannerGifMigration, sanitizer, studio, globalCss, profileCss, posterApplyRoute, posterCollectionMigration] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/profile/[userId]/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261121223000_community_profile_studio_appearance.sql", import.meta.url), "utf8"),
@@ -12,6 +12,8 @@ const [page, route, migration, cosmeticsMigration, bannerGifMigration, sanitizer
   readFile(new URL("../components/community/CommunityProfileStudio.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
   readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/poster-collection/apply/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261128215132_community_poster_collection.sql", import.meta.url), "utf8"),
 ]);
 const css = globalCss + "\n" + profileCss;
 
@@ -86,4 +88,26 @@ test("all visual appearance settings are restricted to first-party presets", () 
   assert.match(cosmeticsMigration, /profile_frame_id/);
   assert.match(cosmeticsMigration, /profile_effect_id/);
   assert.match(cosmeticsMigration, /image\/gif/);
+});
+
+test("catalogue MP4 posters persist to the profile and update the live banner without a playback probe", () => {
+  assert.match(posterApplyRoute, /from\(CATALOGUE_BUCKET\)[\s\S]*\.download\(poster\.file_path\)/);
+  assert.match(posterApplyRoute, /from\(PROFILE_BUCKET\)\.upload\(profilePath, actualBytes/);
+  assert.match(posterApplyRoute, /\.update\(\{ banner_path: profilePath \}\)/);
+  assert.match(posterApplyRoute, /bannerType: "video"/);
+  assert.match(posterApplyRoute, /persisted: updated\.banner_path === profilePath/);
+  assert.match(posterCollectionMigration, /'community-profile-banners'/);
+  assert.match(posterCollectionMigration, /'video\/mp4', 'video\/webm'/);
+
+  const applyStart = studio.indexOf("async function applyPosterCollectionItem");
+  const applyEnd = studio.indexOf("function handleAvatarFileSelection", applyStart);
+  assert.ok(applyStart >= 0 && applyEnd > applyStart, "poster apply handler exists");
+  const applyHandler = studio.slice(applyStart, applyEnd);
+  assert.doesNotMatch(applyHandler, /warmProfileBannerVideo|canplay/i);
+  assert.match(applyHandler, /setProfile\(\(current\) => \(\{ \.\.\.current, bannerUrl: nextBannerUrl, bannerType: nextBannerType \}\)\)/);
+  assert.match(applyHandler, /onSaved\(\{ bannerUrl: nextBannerUrl, bannerType: nextBannerType \}\)/);
+
+  assert.match(studio, /autoPlay[\s\S]{0,80}muted[\s\S]{0,80}loop[\s\S]{0,80}playsInline/);
+  assert.match(page, /selectedCommunityProfile\.bannerType === "video"/);
+  assert.match(page, /setSelectedCommunityProfile\(\(current\) => current\?\.userId === memberId/);
 });

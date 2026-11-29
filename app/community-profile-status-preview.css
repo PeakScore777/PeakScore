@@ -238,3 +238,76 @@
   border-radius:50%!important;background:#23a55a!important;box-shadow:none!important;outline:0!important;
 }
 .ps-community-status-profile-preview>.ps-community-status-preview-avatar .ps-community-editor-presence-dot.is-offline {background:#747b86!important}
+
+/* Match the real profile structure in the status composer: the equipped poster
+   occupies only the banner strip; the themed profile body stays visible below. */
+.ps-community-status-profile-preview {
+  isolation:isolate!important;
+  overflow:hidden!important;
+}
+.ps-community-status-profile-preview > .ps-community-status-preview-poster {
+  position:absolute!important;
+  z-index:0!important;
+  top:0!important;
+  right:0!important;
+  bottom:auto!important;
+  left:0!important;
+  display:block!important;
+  width:100%!important;
+  height:44%!important;
+  min-height:0!important;
+  max-height:44%!important;
+  object-fit:cover!important;
+  object-position:center center!important;
+  pointer-events:none!important;
+}
+.ps-community-status-profile-preview .ps-community-status-profile-copy {
+  position:relative!important;
+  z-index:1!important;
+}
+.ps-community-status-preview-identity-line {
+  display:flex!important;
+  align-items:center!important;
+  flex-wrap:wrap!important;
+  gap:7px!important;
+  min-width:0!important;
+  margin:0!important;
+}
+.ps-community-status-preview-identity-line .ps-community-editor-preview-tag {
+  display:inline-flex!important;
+  align-items:center!important;
+  flex:0 0 auto!important;
+  min-height:0!important;
+  margin:0!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  text-shadow:none!important;
+  color:var(--status-theme-text,#202126)!important;
+  -webkit-text-fill-color:var(--status-theme-text,#202126)!important;
+  font:600 12px/1.35 Inter,"DM Sans",sans-serif!important;
+  opacity:.9!important;
+}
+.ps-community-status-preview-identity-line .ps-community-editor-preview-identity-separator {
+  display:inline-block!important;
+  flex:0 0 auto!important;
+  margin:0!important;
+  color:var(--status-theme-text,#202126)!important;
+  -webkit-text-fill-color:var(--status-theme-text,#202126)!important;
+  font-size:12px!important;
+  line-height:1!important;
+  opacity:.62!important;
+}
+.ps-community-status-preview-pronouns {
+  display:inline!important;
+  flex:0 1 auto!important;
+  min-width:0!important;
+  margin:0!important;
+  padding:0!important;
+  color:var(--status-theme-text,#202126)!important;
+  -webkit-text-fill-color:var(--status-theme-text,#202126)!important;
+  font:italic 500 12px/1.35 Inter,"DM Sans",sans-serif!important;
+  white-space:nowrap!important;
+}

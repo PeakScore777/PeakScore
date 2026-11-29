@@ -458,7 +458,14 @@ function PosterCollectionVideoPreview({ src, poster, active }: { src: string; po
     video.defaultMuted = true;
     video.volume = 0;
 
-    if (!isNearViewport || !active) {
+    if (!isNearViewport) {
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+      return;
+    }
+
+    if (!active) {
       video.pause();
       return;
     }

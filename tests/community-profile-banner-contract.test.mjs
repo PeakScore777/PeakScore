@@ -105,7 +105,8 @@ test("catalogue MP4 posters persist to the profile and update the live banner wi
   const applyHandler = studio.slice(applyStart, applyEnd);
   assert.doesNotMatch(applyHandler, /warmProfileBannerVideo|canplay/i);
   assert.match(applyHandler, /setProfile\(\(current\) => \(\{ \.\.\.current, bannerUrl: nextBannerUrl, bannerType: nextBannerType \}\)\)/);
-  assert.match(applyHandler, /onSaved\(\{ bannerUrl: nextBannerUrl, bannerType: nextBannerType \}\)/);
+  assert.match(applyHandler, /const update = \{ bannerUrl: nextBannerUrl, bannerType: nextBannerType \}/);
+  assert.match(applyHandler, /onSaved\(update\)/);
 
   // The collection stays open while the actual profile-preview video loads.
   const finishStart = studio.indexOf("function finishPosterApplyWhenPlaying");

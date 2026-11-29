@@ -2265,6 +2265,34 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                           "--name-prism-gradient": "linear-gradient(90deg," + draftDisplayNamePrismColors.join(",") + ")",
                           "--name-solid-color": draftDisplayNameColor === "custom-gradient" ? draftDisplayNameGradientStart : draftDisplayNameColor === "default" ? profileThemeInk : DISPLAY_NAME_COLORS.find((item) => item.id === draftDisplayNameColor)?.value ?? profileThemeInk,
                         } as CSSProperties}>
+                        {profile.bannerUrl && profile.bannerType === "video" && (
+                          <video
+                            key={"name-style-banner-" + profile.bannerUrl}
+                            src={profile.bannerUrl}
+                            autoPlay
+                            muted
+                            loop
+                            playsInline
+                            preload="auto"
+                            disablePictureInPicture
+                            aria-hidden="true"
+                            style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "126px", objectFit: "cover", objectPosition: "center", zIndex: 0, pointerEvents: "none" }}
+                            onLoadedMetadata={(event) => {
+                              const video = event.currentTarget;
+                              video.muted = true;
+                              video.defaultMuted = true;
+                              video.volume = 0;
+                              void video.play().catch(() => undefined);
+                            }}
+                            onCanPlay={(event) => {
+                              const video = event.currentTarget;
+                              video.muted = true;
+                              video.defaultMuted = true;
+                              video.volume = 0;
+                              if (video.paused) void video.play().catch(() => undefined);
+                            }}
+                          />
+                        )}
                         <div className={"ps-community-status-preview-avatar ps-community-editor-preview-avatar frame-" + avatarFrame}>
                           {profile.avatarUrl ? <Image src={profile.avatarUrl} alt="" fill unoptimized sizes="104px"/> : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" fill unoptimized sizes="128px"/>}
                           <i className={"ps-community-editor-presence-dot " + (isOnline ? "is-online" : "is-offline")}/>

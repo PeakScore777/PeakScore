@@ -2642,10 +2642,19 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                     ))}
                   </div>
                   <div className="ps-community-status-emoji-picker-heading">{statusEmojiSearch ? "Resultados" : statusEmojiCategory === "Todos" ? "Todos los emojis" : statusEmojiCategory === "Frecuentes" ? "Usados frecuentemente" : statusEmojiCategory}</div>
-                  <div className="ps-community-status-emoji-grid">
-                    {STATUS_EMOJI_ITEMS.filter((item) => (statusEmojiCategory === "Todos" || item.category === statusEmojiCategory || (statusEmojiCategory === "Frecuentes" && item.category === "Frecuentes")) && (!statusEmojiSearch || (item.name + " " + item.emoji).toLowerCase().includes(statusEmojiSearch.toLowerCase()))).map((item) => (
-                      <button type="button" key={item.emoji} onClick={() => insertStatusEmoji(item.emoji)} aria-label={`Insertar ${item.name}`} title={item.name}>{item.emoji}</button>
-                    ))}
+                  <div
+                    className="ps-community-status-emoji-scroll"
+                    role="region"
+                    aria-label="Lista de emojis"
+                    tabIndex={0}
+                    onWheel={(event) => event.stopPropagation()}
+                    onPointerDown={(event) => event.stopPropagation()}
+                  >
+  <div className="ps-community-status-emoji-grid">
+                      {STATUS_EMOJI_ITEMS.filter((item) => (statusEmojiCategory === "Todos" || item.category === statusEmojiCategory || (statusEmojiCategory === "Frecuentes" && item.category === "Frecuentes")) && (!statusEmojiSearch || (item.name + " " + item.emoji).toLowerCase().includes(statusEmojiSearch.toLowerCase()))).map((item) => (
+                        <button type="button" key={item.emoji} onClick={() => insertStatusEmoji(item.emoji)} aria-label={`Insertar ${item.name}`} title={item.name}>{item.emoji}</button>
+                      ))}
+                    </div>
                   </div>
                 </div>
               )}
@@ -2752,6 +2761,47 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   background:transparent!important;
   -webkit-backdrop-filter:none!important;
   backdrop-filter:none!important;
+}
+
+/* Emoji picker: scroll only the emoji list, never the page behind the status modal.
+   Keep the scrollbar transparent until the pointer enters the scroll area. */
+.ps-community-status-emoji-scroll {
+  flex:1 1 auto!important;
+  min-width:0!important;
+  min-height:0!important;
+  max-height:min(22vh,190px)!important;
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+  overscroll-behavior:contain!important;
+  -webkit-overflow-scrolling:touch!important;
+  scrollbar-width:none!important;
+  -ms-overflow-style:none!important;
+  padding-right:3px!important;
+}
+.ps-community-status-emoji-scroll::-webkit-scrollbar {
+  width:7px!important;
+  height:7px!important;
+}
+.ps-community-status-emoji-scroll::-webkit-scrollbar-track {
+  background:transparent!important;
+}
+.ps-community-status-emoji-scroll::-webkit-scrollbar-thumb {
+  border:2px solid transparent!important;
+  border-radius:999px!important;
+  background:transparent!important;
+  background-clip:padding-box!important;
+}
+.ps-community-status-emoji-scroll:hover {
+  scrollbar-width:thin!important;
+  scrollbar-color:#68717e transparent!important;
+}
+.ps-community-status-emoji-scroll:hover::-webkit-scrollbar-thumb {
+  background:#68717e!important;
+  background-clip:padding-box!important;
+}
+.ps-community-status-emoji-scroll:focus-visible {
+  outline:1px solid rgb(88 101 242 / 55%)!important;
+  outline-offset:-1px!important;
 }
 
 /* PeakScore final pass: editable identity, shared theme ink and consistent presence. */

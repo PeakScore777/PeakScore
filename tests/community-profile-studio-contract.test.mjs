@@ -54,6 +54,14 @@ const [page, studio, css, profileUiCss, nameStyleCss, route, migration, memberNu
   readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8"),
 ]);
 
+test("status emoji picker shows the emoji grid directly without a search field", () => {
+  assert.doesNotMatch(studio, /statusEmojiSearch|setStatusEmojiSearch|Encuentra el emoji perfecto|Buscar emojis/);
+  assert.match(studio, /STATUS_EMOJI_CATEGORIES\.map\(\(category\) =>/);
+  assert.match(studio, /STATUS_EMOJI_ITEMS\.filter\(\(item\) => statusEmojiCategory === "Todos" \|\| item\.category === statusEmojiCategory\)\.map\(\(item\) =>/);
+  assert.match(studio, /className="ps-community-status-emoji-grid"/);
+  assert.match(studio, /onClick=\{\(\) => insertStatusEmoji\(item\.emoji\)\}/);
+});
+
 test("Content Security Policy allows only the configured Supabase Realtime WebSocket origin", () => {
   assert.match(nextConfig, /const supabaseRealtimeOrigin = \(\(\) => \{/);
   assert.match(nextConfig, /return `wss:\/\/\$\{url\.host\}`/);

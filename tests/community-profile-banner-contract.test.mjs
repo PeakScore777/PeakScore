@@ -121,6 +121,8 @@ test("catalogue MP4 posters persist to the profile and update the live banner wi
   assert.match(studio, /}, 30000\);/);
 
   assert.match(studio, /autoPlay[\s\S]{0,80}muted[\s\S]{0,80}loop[\s\S]{0,80}playsInline/);
+  assert.match(studio, /profile\.bannerUrl && profile\.bannerType === "video" \? \([\s\S]*?<PosterCollectionVideoPreview src=\{profile\.bannerUrl\}\/\>[\s\S]*?\) : \([\s\S]*?src=\{profile\.bannerUrl \|\| DEFAULT_COMMUNITY_BANNER\}/);
+  assert.match(studio, /function PosterCollectionVideoPreview[\s\S]*?new IntersectionObserver[\s\S]*?preload=\{isNearViewport \? "metadata" : "none"\}/);
   assert.match(page, /selectedCommunityProfile\.bannerType === "video"/);
   assert.match(page, /setSelectedCommunityProfile\(\(current\) => current\?\.userId === memberId/);
 });

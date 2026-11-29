@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import CommunityNameplateCatalog from "@/components/community/CommunityNameplateCatalog";
+import CommunityNameplateMedia, { type CommunityNameplateAsset } from "@/components/community/CommunityNameplateMedia";
 import { displayNameColorForEffect } from "@/components/community/display-name-color";
 import { normalizeFuzzyTextSettings, type FuzzyTextSettings } from "@/components/community/fuzzy-text-settings";
 import { createPortal } from "react-dom";
@@ -54,6 +55,7 @@ type CommunityIdentity = {
   avatarDecorationId?: AvatarDecorationId;
   profileFrameId?: ProfileFrameId;
   profileEffectId?: ProfileEffectId;
+  nameplate?: CommunityNameplateAsset | null;
   statusExpiresAt?: string | null;
   memberNumber?: number | null;
   accountName?: string | null;
@@ -74,6 +76,7 @@ type Props = {
   initialProfile: CommunityIdentity;
   onClose: () => void;
   onSaved: (assetUpdate?: { avatarUrl?: string | null; bannerUrl?: string | null; bannerType?: "image" | "video" }) => void;
+  onNameplateEquipped?: (plate: CommunityNameplateAsset | null) => void;
   isOnline: boolean;
 };
 const COMMUNITY_PROFILE_ROLE_ICON_PATHS: Record<string, string> = {
@@ -478,7 +481,7 @@ function PosterCollectionVideoPreview({ src, poster }: { src: string; poster?: s
   );
 }
 
-export default function CommunityProfileStudio({ userId, initialProfile, onClose, onSaved, isOnline }: Props) {
+export default function CommunityProfileStudio({ userId, initialProfile, onClose, onSaved, onNameplateEquipped, isOnline }: Props) {
   const [portalReady, setPortalReady] = useState(false);
   const [closeConfirmationOpen, setCloseConfirmationOpen] = useState(false);
   const editorDialogRef = useRef<HTMLDivElement | null>(null);
@@ -486,6 +489,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   const closeDirtyRef = useRef(false);
   const [profile, setProfile] = useState(initialProfile);
   const [savedSnapshot, setSavedSnapshot] = useState(initialProfile);
+  const [nameplate, setNameplate] = useState<CommunityNameplateAsset | null>(initialProfile.nameplate ?? null);
   const [displayName, setDisplayName] = useState(initialProfile.displayName ?? "");
   const [pronouns, setPronouns] = useState(initialProfile.pronouns ?? "");
   const [status, setStatus] = useState(initialProfile.statusText ?? "");
@@ -1773,6 +1777,10 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                 displayName={displayName || "Tu nombre"}
                 accountName={profileAccountName}
                 onClose={() => setNameplateCatalogOpen(false)}
+                onEquipped={(plate) => {
+                  setNameplate(plate);
+                  onNameplateEquipped?.(plate);
+                }}
               />
             )}
 
@@ -1974,6 +1982,10 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                   ref={previewBodyRef}
                   className="ps-community-editor-preview-body"
                 >
+                    <span className="ps-community-editor-nameplate-preview-stage">
+                    {nameplate?.assetUrl && (
+                      <CommunityNameplateMedia src={nameplate.assetUrl} title={nameplate.name} compact/>
+                    )}
                     <input
                     id="ps-community-display-name-inline"
                     className={"ps-community-editor-preview-name-input ps-community-profile-name is-plate-" + plateStyle + " is-name-style-" + displayNameStyle + " effect-" + displayNameEffect + " color-" + displayNameColorForEffect(displayNameEffect, displayNameColor)}
@@ -1995,8 +2007,13 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                       "--name-gradient-end": displayNameGradientEnd,
                       "--name-prism-gradient": "linear-gradient(90deg," + displayNamePrismColors.join(",") + ")",
                       "--name-solid-color": displayNameColor === "custom-gradient" ? displayNameGradientStart : displayNameColor === "default" ? profileThemeInk : DISPLAY_NAME_COLORS.find((item) => item.id === displayNameColor)?.value ?? profileThemeInk,
+                      position: "relative",
+                      zIndex: 1,
+                      backgroundColor: "transparent",
                     } as CSSProperties}
-                  />                  <div className="ps-community-editor-preview-identity-line">
+                  />
+                    </span>
+                  <div className="ps-community-editor-preview-identity-line">
                     {profileAccountName && (
                       <>
                         <span className="ps-community-editor-preview-tag ps-community-profile-account-handle">{"@" + profileAccountName}</span>

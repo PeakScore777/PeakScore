@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [migration, route, nameplateRoute, assetRoute, sanitizer, publicRoute, editor, publicPage, charactersPage, styles, communityPage, communityStudio, assets] = await Promise.all([
+const [migration, route, nameplateRoute, assetRoute, sanitizer, publicRoute, editor, publicPage, charactersPage, styles, communityPage, communityStudio, nameplateMedia, nameplateCatalog, nameplateUploadApi, assets] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261121019000_peakstyle_profile_cosmetics.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/api/profile/cosmetics/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/nameplate-collection/route.ts", import.meta.url), "utf8"),
@@ -15,6 +15,9 @@ const [migration, route, nameplateRoute, assetRoute, sanitizer, publicRoute, edi
   readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../components/community/CommunityProfileStudio.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../components/community/CommunityNameplateMedia.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../components/community/CommunityNameplateCatalog.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/nameplate-collection/route.ts", import.meta.url), "utf8"),
   Promise.all([
     "../public/profile-cosmetics/frames/aurora-pixel.svg",
     "../public/profile-cosmetics/frames/legendary-forge.svg",
@@ -190,6 +193,34 @@ testCase("public profile renders all equipped PeakStyle slots without exposing p
   assert.match(styles, /peak-public-profile-effect/);
   assert.match(styles, /has-peakstyle-theme/);
   assert.doesNotMatch(publicRoute, /user_profile_cosmetics/);
+});
+
+testCase("community nameplates render at the editor canvas edge and beside member names", () => {
+  assert.match(communityStudio, /ps-community-editor-nameplate-anchor/);
+  assert.match(communityStudio, /left:\\s*0/);
+  assert.doesNotMatch(communityStudio, /ps-community-editor-nameplate-preview-stage/);
+  assert.match(communityPage, /ps-community-member-nameplate-stage/);
+  assert.match(communityPage, /isSafeAsset/);
+  assert.match(communityPage, /!value\.startsWith\("\/\/"\)/);
+  assert.match(communityPage, /nameplateByUser\.set\(plate\.userId/);
+});
+
+testCase("nameplate upload stores a validated clip and the player loops only the selected range", () => {
+  assert.match(nameplateCatalog, /Recortar animación/);
+  assert.match(nameplateCatalog, /type="range"/);
+  assert.match(nameplateCatalog, /form\.set\("trimStartSeconds"/);
+  assert.match(nameplateCatalog, /form\.set\("trimEndSeconds"/);
+  assert.match(nameplateUploadApi, /trimEndSeconds <= trimStartSeconds/);
+  assert.match(nameplateUploadApi, /trimStartSeconds, trimEndSeconds/);
+  assert.match(nameplateMedia, /trimStartSeconds/);
+  assert.match(nameplateMedia, /trimEndSeconds/);
+  assert.match(nameplateMedia, /video\.currentTime >= end/);
+});
+
+testCase("choosing a nameplate displays the same Applying state as poster animations", () => {
+  assert.match(nameplateCatalog, /setApplyingId\(plate\.id\)/);
+  assert.match(nameplateCatalog, /ps-community-poster-applying/);
+  assert.match(nameplateCatalog, /Aplicando…/);
 });
 
 testCase("original PeakStyle SVG art exists for all seeded cosmetic visual assets", () => {

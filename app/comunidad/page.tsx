@@ -870,12 +870,15 @@ export default function CommunityPage() {
               }>;
             } | null;
             for (const plate of payload?.nameplates ?? []) {
-              if (!ids.includes(plate.userId) || !/^https:\/\//i.test(plate.assetUrl)) continue;
+              const isSafeAsset = (value: unknown): value is string =>
+                typeof value === "string"
+                && (/^https:\/\//i.test(value) || (value.startsWith("/") && !value.startsWith("//") && !value.includes("..")));
+              if (!ids.includes(plate.userId) || !isSafeAsset(plate.assetUrl)) continue;
               nameplateByUser.set(plate.userId, {
                 id: plate.cosmeticId,
                 name: plate.name,
                 assetUrl: plate.assetUrl,
-                previewUrl: plate.imageUrl && /^https:\/\//i.test(plate.imageUrl) ? plate.imageUrl : plate.assetUrl,
+                previewUrl: isSafeAsset(plate.imageUrl) ? plate.imageUrl : plate.assetUrl,
                 metadata: plate.metadata ?? {},
               });
             }
@@ -3212,7 +3215,7 @@ export default function CommunityPage() {
                                   }}
                                 >
                                   {member.nameplate?.assetUrl && /\.(mp4|webm)(?:[?#].*)?$/i.test(member.nameplate.assetUrl) && (
-                                    <CommunityNameplateMedia src={member.nameplate.assetUrl} title={member.nameplate.name} compact/>
+                                    <CommunityNameplateMedia src={member.nameplate.assetUrl} title={member.nameplate.name} compact metadata={member.nameplate.metadata}/>
                                   )}
                                 <CommunityStaticName
                                   tag="span"

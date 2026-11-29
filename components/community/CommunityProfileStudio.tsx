@@ -578,6 +578,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   const bannerDeleteSuccessTimerRef = useRef<number | null>(null);
   const posterDeleteSuccessTimerRef = useRef<number | null>(null);
   const pendingPosterApplyRef = useRef<{ id: string; bannerUrl: string } | null>(null);
+  const posterApplyTimeoutRef = useRef<number | null>(null);
   const aboutTextareaRef = useRef<HTMLTextAreaElement>(null);
   const pronounsTextareaRef = useRef<HTMLTextAreaElement>(null);
   const cardColorControlRef = useRef<HTMLDivElement>(null);
@@ -650,6 +651,10 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
     return () => {
       if (posterDeleteSuccessTimerRef.current !== null) {
         window.clearTimeout(posterDeleteSuccessTimerRef.current);
+      }
+      if (posterApplyTimeoutRef.current !== null) {
+        window.clearTimeout(posterApplyTimeoutRef.current);
+        posterApplyTimeoutRef.current = null;
       }
     };
   }, []);
@@ -1203,6 +1208,15 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       // while the selected MP4 is still loading behind it.
       if (nextBannerType === "video") {
         pendingPosterApplyRef.current = { id: poster.id, bannerUrl: nextBannerUrl };
+        if (posterApplyTimeoutRef.current !== null) window.clearTimeout(posterApplyTimeoutRef.current);
+        posterApplyTimeoutRef.current = window.setTimeout(() => {
+          const pending = pendingPosterApplyRef.current;
+          if (!pending || pending.id !== poster.id) return;
+          pendingPosterApplyRef.current = null;
+          posterApplyTimeoutRef.current = null;
+          setApplyingPosterId(null);
+          setPosterCollectionError("El MP4 se guardó, pero tardó demasiado en empezar. Comprueba el archivo e inténtalo de nuevo.");
+        }, 30000);
       }
 
       setProfile((current) => ({ ...current, bannerUrl: nextBannerUrl, bannerType: nextBannerType }));
@@ -1229,8 +1243,12 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
     const pending = pendingPosterApplyRef.current;
     if (!pending || video.getAttribute("src") !== pending.bannerUrl || video.paused) return;
 
-    // Guard against duplicate media events before React finishes the render.
+    // The actual profile preview is playing: it is now safe to reveal the profile.
     pendingPosterApplyRef.current = null;
+    if (posterApplyTimeoutRef.current !== null) {
+      window.clearTimeout(posterApplyTimeoutRef.current);
+      posterApplyTimeoutRef.current = null;
+    }
     const update = { bannerUrl: pending.bannerUrl, bannerType: "video" as const };
     setSavedSnapshot((current) => ({ ...current, ...update }));
     setPosterCollectionOpen(false);
@@ -1238,6 +1256,19 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
     setPosterCollectionError("");
     setApplyingPosterId(null);
     onSaved(update);
+  }
+
+  function failPosterApplyWhenVideoFails(video: HTMLVideoElement) {
+    const pending = pendingPosterApplyRef.current;
+    if (!pending || video.getAttribute("src") !== pending.bannerUrl) return;
+
+    pendingPosterApplyRef.current = null;
+    if (posterApplyTimeoutRef.current !== null) {
+      window.clearTimeout(posterApplyTimeoutRef.current);
+      posterApplyTimeoutRef.current = null;
+    }
+    setApplyingPosterId(null);
+    setPosterCollectionError("El MP4 se guardó, pero no pudo reproducirse en la vista previa. Prueba otra vez.");
   }
 
   function handleAvatarFileSelection(file: File | null) {
@@ -1871,6 +1902,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                           if (video.paused) void video.play().catch(() => undefined);
                         }}
                         onPlaying={(event) => finishPosterApplyWhenPlaying(event.currentTarget)}
+                        onError={(event) => failPosterApplyWhenVideoFails(event.currentTarget)}
                         onVolumeChange={(event) => {
                           const video = event.currentTarget;
                           if (!video.muted || video.volume !== 0) {

@@ -3420,63 +3420,19 @@ export default function CommunityPage() {
                 }} aria-label="Cerrar perfil"><X size={19}/></button>
 
               <div className="ps-community-editor-preview-body ps-community-profile-live-readonly-body">
-                                <div
-                                  className="ps-community-profile-nameplate-stage"
-                                  style={{
-                                    position: "relative",
-                                    display: "inline-flex",
-                                    alignItems: "center",
-                                    width: "fit-content",
-                                    maxWidth: "100%",
-                                    minHeight: selectedCommunityProfile.nameplate?.assetUrl ? "40px" : "auto",
-                                    padding: selectedCommunityProfile.nameplate?.assetUrl ? "3px 9px" : "0",
-                                    margin: "0 0 7px",
-                                    isolation: "isolate",
-                                    overflow: "visible",
-                                  }}
-                                >
-                                  {selectedCommunityProfile.nameplate?.assetUrl && (
-                                    /\.(mp4|webm)(?:[?#].*)?$/i.test(selectedCommunityProfile.nameplate.assetUrl) ? (
-                                      <CommunityNameplateMedia
-                                        src={selectedCommunityProfile.nameplate.assetUrl}
-                                        title={selectedCommunityProfile.nameplate.name}
-                                        metadata={selectedCommunityProfile.nameplate.metadata}
-                                      />
-                                    ) : (
-                                      <Image
-                                        key={selectedCommunityProfile.nameplate.id}
-                                        src={selectedCommunityProfile.nameplate.assetUrl}
-                                        alt=""
-                                        fill
-                                        unoptimized
-                                        sizes="458px"
-                                        aria-hidden="true"
-                                        style={{
-                                          position: "absolute",
-                                          zIndex: 0,
-                                          inset: "-5px -8px",
-                                          width: "calc(100% + 16px)",
-                                          height: "calc(100% + 10px)",
-                                          objectFit: "cover",
-                                          pointerEvents: "none",
-                                        }}
-                                      />
-                                    )
-                                  )}
-                                  <CommunityAnimatedName key={selectedCommunityProfile.userId} tag="strong" id="ps-community-profile-title"
-                                    value={selectedCommunityProfile.displayName || "Tu nombre"}
-                                    animation={selectedCommunityProfile.displayNameAnimation ?? "decrypt"}
-                                    previewMode={true}
-                                    className={"ps-community-name-render ps-community-profile-name ps-community-editor-preview-name-static is-plate-" + (selectedCommunityProfile.plateStyle ?? "classic") + " is-name-style-" + (selectedCommunityProfile.displayNameStyle ?? "classic") + " effect-" + (selectedCommunityProfile.displayNameEffect ?? "plain") + " color-" + displayNameColorForEffect(selectedCommunityProfile.displayNameEffect, selectedCommunityProfile.displayNameColor)}
-                                    style={{
-                                      position: "relative",
-                                      zIndex: 1,
-                                      "--name-gradient-start": selectedCommunityProfile.displayNameGradientStart ?? "#B86BFF",
-                                      "--name-gradient-end": selectedCommunityProfile.displayNameGradientEnd ?? "#4E9BFF",
-                                      "--name-prism-gradient": "linear-gradient(90deg," + (selectedCommunityProfile.displayNamePrismColors ?? ["#FFBD62", "#FFF27D", "#71E7C0", "#79BAFF", "#D19AFF"]).join(",") + ")",
-                                      "--name-solid-color": displayNameSolidColor(selectedCommunityProfile.displayNameColor, selectedCommunityProfile.displayNameGradientStart, readableProfileTextColor(selectedCommunityProfile.cardColor, selectedCommunityProfile.themeColorSecondary)),
-                                    } as CSSProperties}/>
-                                </div>
+                <div className="ps-community-profile-nameplate-stage" style={{ margin: "0 0 7px" }}>
+                  <CommunityAnimatedName key={selectedCommunityProfile.userId} tag="strong" id="ps-community-profile-title"
+                    value={selectedCommunityProfile.displayName || "Tu nombre"}
+                    animation={selectedCommunityProfile.displayNameAnimation ?? "decrypt"}
+                    previewMode={true}
+                    className={"ps-community-name-render ps-community-profile-name ps-community-editor-preview-name-static is-plate-" + (selectedCommunityProfile.plateStyle ?? "classic") + " is-name-style-" + (selectedCommunityProfile.displayNameStyle ?? "classic") + " effect-" + (selectedCommunityProfile.displayNameEffect ?? "plain") + " color-" + displayNameColorForEffect(selectedCommunityProfile.displayNameEffect, selectedCommunityProfile.displayNameColor)}
+                    style={{
+                      "--name-gradient-start": selectedCommunityProfile.displayNameGradientStart ?? "#B86BFF",
+                      "--name-gradient-end": selectedCommunityProfile.displayNameGradientEnd ?? "#4E9BFF",
+                      "--name-prism-gradient": "linear-gradient(90deg," + (selectedCommunityProfile.displayNamePrismColors ?? ["#FFBD62", "#FFF27D", "#71E7C0", "#79BAFF", "#D19AFF"]).join(",") + ")",
+                      "--name-solid-color": displayNameSolidColor(selectedCommunityProfile.displayNameColor, selectedCommunityProfile.displayNameGradientStart, readableProfileTextColor(selectedCommunityProfile.cardColor, selectedCommunityProfile.themeColorSecondary)),
+                    } as CSSProperties}/>
+                </div>
                 <div className="ps-community-editor-preview-identity-line">
                   {selectedCommunityProfile.accountName?.trim() && (
                     <>

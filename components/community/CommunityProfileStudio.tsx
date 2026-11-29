@@ -540,6 +540,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   const [posterCollectionTarget, setPosterCollectionTarget] = useState<"banner" | null>(null);
 
   const [posterCollectionItems, setPosterCollectionItems] = useState<PosterCollectionItem[]>([]);
+  const [activePosterId, setActivePosterId] = useState<string | null>(null);
   const [posterCollectionCanManage, setPosterCollectionCanManage] = useState(false);
   const [posterCollectionLoading, setPosterCollectionLoading] = useState(false);
   const [posterCollectionBusy, setPosterCollectionBusy] = useState(false);
@@ -772,12 +773,14 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
         const payload = await response.json().catch(() => null) as {
           posters?: PosterCollectionItem[];
           canManage?: boolean;
+          activePosterId?: string | null;
           error?: string;
         } | null;
         if (!response.ok) throw new Error(payload?.error ?? "No se pudo cargar la colección.");
         if (cancelled) return;
         setPosterCollectionItems(Array.isArray(payload?.posters) ? payload.posters : []);
         setPosterCollectionCanManage(payload?.canManage === true);
+        setActivePosterId(payload?.activePosterId ?? null);
       })
       .catch((cause) => {
         if (!cancelled) setPosterCollectionError(cause instanceof Error ? cause.message : "No se pudo cargar la colección.");
@@ -1081,11 +1084,13 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
     const payload = await response.json().catch(() => null) as {
       posters?: PosterCollectionItem[];
       canManage?: boolean;
+      activePosterId?: string | null;
       error?: string;
     } | null;
     if (!response.ok) throw new Error(payload?.error ?? "No se pudo actualizar la colección.");
     setPosterCollectionItems(Array.isArray(payload?.posters) ? payload.posters : []);
     setPosterCollectionCanManage(payload?.canManage === true);
+    setActivePosterId(payload?.activePosterId ?? null);
   }
 
   async function publishPosterCollectionItem() {
@@ -1151,6 +1156,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       setPosterDeleteStatus("deleted");
       posterDeleteSuccessTimerRef.current = window.setTimeout(() => {
         setPosterCollectionItems((current) => current.filter((poster) => poster.id !== id));
+        setActivePosterId((current) => current === id ? null : current);
         setPosterDeleteStatus("idle");
         setPosterDeleteStatusId(null);
         setPosterDeleteCountdownId(null);
@@ -1182,7 +1188,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   }
 
   async function applyPosterCollectionItem(poster: PosterCollectionItem) {
-    if (!profile.isOwnProfile || applyingPosterId || posterCollectionBusy || pendingPosterApplyRef.current) return;
+    if (!profile.isOwnProfile || applyingPosterId || posterCollectionBusy || pendingPosterApplyRef.current || activePosterId === poster.id) return;
     setApplyingPosterId(poster.id);
     setPosterCollectionError("");
     try {
@@ -1197,10 +1203,18 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
         bannerType?: "video";
         contentType?: string;
         persisted?: boolean;
+        posterId?: string;
+        alreadyApplied?: boolean;
         error?: string;
       } | null;
       if (!response.ok || !payload?.bannerUrl || payload.persisted !== true) {
         throw new Error(payload?.error ?? "El banner no quedó guardado en Supabase. Inténtalo de nuevo.");
+      }
+
+      if (payload.alreadyApplied === true) {
+        setActivePosterId(payload.posterId ?? poster.id);
+        setApplyingPosterId(null);
+        return;
       }
 
       const nextBannerUrl = payload.bannerUrl;
@@ -1230,6 +1244,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       // image item is ever introduced later.
       if (nextBannerType !== "video") {
         const update = { bannerUrl: nextBannerUrl, bannerType: nextBannerType };
+        setActivePosterId(payload.posterId ?? poster.id);
         setSavedSnapshot((current) => ({ ...current, ...update }));
         setPosterCollectionOpen(false);
         setPosterCollectionTarget(null);
@@ -1255,6 +1270,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       posterApplyTimeoutRef.current = null;
     }
     const update = { bannerUrl: pending.bannerUrl, bannerType: "video" as const };
+    setActivePosterId(pending.id);
     setSavedSnapshot((current) => ({ ...current, ...update }));
     setPosterCollectionOpen(false);
     setPosterCollectionTarget(null);
@@ -1613,6 +1629,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       setProfile((current) => kind === "avatar"
         ? { ...current, avatarUrl: nextUrl }
         : { ...current, bannerUrl: nextUrl, bannerType: "image" });
+      if (kind === "banner") setActivePosterId(null);
       setSavedSnapshot((current) => kind === "avatar"
         ? { ...current, avatarUrl: nextUrl }
         : { ...current, bannerUrl: nextUrl, bannerType: "image" });
@@ -1670,6 +1687,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       setProfile((current) => kind === "avatar"
         ? { ...current, avatarUrl: null }
         : { ...current, bannerUrl: null, bannerType: "image" });
+      if (kind === "banner") setActivePosterId(null);
       setSavedSnapshot((current) => kind === "avatar"
         ? { ...current, avatarUrl: null }
         : { ...current, bannerUrl: null, bannerType: "image" });
@@ -2732,14 +2750,18 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                         type="button"
                         className="ps-community-poster-tile"
                         onClick={() => void applyPosterCollectionItem(poster)}
-                        disabled={Boolean(applyingPosterId) || posterCollectionBusy || Boolean(posterDeleteCountdownId) || posterDeleteStatus !== "idle" || posterCollectionTarget !== "banner"}
-                        aria-label={"Aplicar banner " + poster.title}
+                        disabled={Boolean(applyingPosterId) || activePosterId === poster.id || posterCollectionBusy || Boolean(posterDeleteCountdownId) || posterDeleteStatus !== "idle" || posterCollectionTarget !== "banner"}
+                        aria-label={activePosterId === poster.id ? "Banner en uso: " + poster.title : "Aplicar banner " + poster.title}
                       >
                         <PosterCollectionVideoPreview
                           src={poster.url}
                           poster={poster.id === "340749ce-e456-4919-8cbb-c03aaf69e7c5" ? "/images/community-posters/silver-moon-preview.jpg" : undefined}
                         />
-                        {applyingPosterId === poster.id && <span className="ps-community-poster-applying"><LoaderCircle size={17} className="animate-spin"/> Aplicando…</span>}
+                        {applyingPosterId === poster.id
+                          ? <span className="ps-community-poster-applying"><LoaderCircle size={17} className="animate-spin"/> Aplicando…</span>
+                          : activePosterId === poster.id
+                            ? <span className="ps-community-poster-active">En uso</span>
+                            : null}
                       </button>
                       {posterCollectionCanManage && (
                         <button
@@ -6247,6 +6269,14 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   color:#fff!important;
   font-size:12px!important;
   font-weight:750!important;
+}
+.ps-community-poster-active{
+  position:absolute!important;z-index:3!important;top:10px!important;left:10px!important;
+  display:inline-flex!important;align-items:center!important;min-height:25px!important;
+  padding:0 9px!important;border:1px solid rgb(144 208 158 / 48%)!important;
+  border-radius:7px!important;background:rgb(15 44 28 / 92%)!important;
+  color:#d4f7dc!important;font-size:10px!important;font-weight:750!important;
+  box-shadow:0 2px 8px rgb(0 0 0 / 24%)!important;
 }
 .ps-community-poster-collection-modal>.ps-community-poster-collection-empty{
   flex:1 1 auto!important;

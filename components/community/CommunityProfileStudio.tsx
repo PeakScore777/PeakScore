@@ -1652,12 +1652,29 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                   disabled={Boolean(uploading) || busy}
                   aria-label="Abrir opciones del cartel de perfil"
                 >
-                  <span
-                    className="ps-community-editor-banner-current-preview"
-                    style={profile.bannerUrl
-                      ? { backgroundImage: "url(" + profile.bannerUrl + ")", backgroundSize: "cover", backgroundPosition: "center", backgroundRepeat: "no-repeat" }
-                      : { background: "linear-gradient(120deg,#142831,#173f37 58%,#1c272e)" }}
-                  />
+                  <span className="ps-community-editor-banner-current-preview">
+                    {profile.bannerUrl && profile.bannerType === "video" ? (
+                      <video
+                        key={profile.bannerUrl}
+                        src={profile.bannerUrl}
+                        muted
+                        playsInline
+                        preload="metadata"
+                        disablePictureInPicture
+                        aria-hidden="true"
+                        onLoadedMetadata={(event) => {
+                          const video = event.currentTarget;
+                          video.pause();
+                          if (Number.isFinite(video.duration) && video.duration > 0.08) {
+                            try { video.currentTime = 0.08; } catch { /* Wait for the frame to become seekable. */ }
+                          }
+                        }}
+                        onLoadedData={(event) => event.currentTarget.pause()}
+                      />
+                    ) : profile.bannerUrl ? (
+                      <Image src={profile.bannerUrl} alt="" fill unoptimized sizes="240px"/>
+                    ) : null}
+                  </span>
                 </button>
               </div>
             </section>

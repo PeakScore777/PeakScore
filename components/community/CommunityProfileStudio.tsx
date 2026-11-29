@@ -428,103 +428,15 @@ function DisplayNameMotionPreview({ value, animation, className = "", style, tag
   return <Tag className={className} style={style}>{value}</Tag>;
 }
 
-function PosterCollectionVideoPreview({ src, poster, active }: { src: string; poster?: string; active: boolean }) {
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const [isNearViewport, setIsNearViewport] = useState(false);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-
-    if (typeof IntersectionObserver === "undefined") {
-      setIsNearViewport(true);
-      return;
-    }
-
-    const observer = new IntersectionObserver((entries) => {
-      setIsNearViewport(entries.some((entry) => entry.isIntersecting));
-    }, { rootMargin: "120px 0px", threshold: 0.01 });
-
-    observer.observe(video);
-    return () => observer.disconnect();
-  }, []);
-
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-
-    video.muted = true;
-    video.defaultMuted = true;
-    video.volume = 0;
-
-    if (!isNearViewport) {
-      video.pause();
-      video.removeAttribute("src");
-      video.load();
-      return;
-    }
-
-    if (!active) {
-      video.pause();
-      return;
-    }
-
-    void video.play().catch(() => setFailed(true));
-    return () => video.pause();
-  }, [active, isNearViewport]);
-
+function PosterCollectionVideoPreview({ poster }: { poster?: string }) {
   return (
-    <>
-      <video
-        ref={videoRef}
-        src={isNearViewport ? src : undefined}
-        poster={poster}
-        muted
-        loop
-        playsInline
-        preload={isNearViewport ? (active ? "auto" : "metadata") : "none"}
-        disablePictureInPicture
-        onLoadedMetadata={(event) => {
-          const video = event.currentTarget;
-          video.muted = true;
-          video.defaultMuted = true;
-          video.volume = 0;
-          // A paused first frame acts as the static thumbnail until hover/tap.
-          if (!active && Number.isFinite(video.duration) && video.duration > 0.08) {
-            try { video.currentTime = 0.08; } catch { /* The browser may not be seekable yet. */ }
-          }
-        }}
-        onLoadedData={(event) => {
-          setFailed(false);
-          const video = event.currentTarget;
-          video.muted = true;
-          video.defaultMuted = true;
-          video.volume = 0;
-          if (!active) video.pause();
-        }}
-        onError={(event) => {
-          setFailed(true);
-          const video = event.currentTarget;
-          console.error("[Community posters] MP4 preview failed", {
-            src,
-            code: video.error?.code,
-            message: video.error?.message,
-            networkState: video.networkState,
-            readyState: video.readyState,
-          });
-        }}
-        onVolumeChange={(event) => {
-          const video = event.currentTarget;
-          if (!video.muted || video.volume !== 0) {
-            video.muted = true;
-            video.volume = 0;
-          }
-        }}
-        aria-label={active ? "Vista previa animada del cartel" : "Imagen de vista previa del cartel"}
-      />
-      {failed && <span className="ps-community-poster-video-error" role="status">No se pudo cargar la vista previa</span>}
-    </>
+    <div className="ps-community-poster-static-preview" aria-hidden="true">
+      {poster ? (
+        <Image src={poster} alt="" fill sizes="(max-width: 640px) 50vw, 360px" unoptimized />
+      ) : (
+        <span className="ps-community-poster-static-placeholder"><Film size={26} strokeWidth={1.7} /></span>
+      )}
+    </div>
   );
 }
 
@@ -583,17 +495,8 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
   const [bannerPickerOpen, setBannerPickerOpen] = useState(false);
   const [posterCollectionOpen, setPosterCollectionOpen] = useState(false);
-  const [activePosterPreviewId, setActivePosterPreviewId] = useState<string | null>(null);
-  const activePosterPreviewIdRef = useRef<string | null>(null);
-  const posterTouchPreviewRef = useRef(false);
   const [posterCollectionTarget, setPosterCollectionTarget] = useState<"banner" | null>(null);
 
-  useEffect(() => {
-    if (posterCollectionOpen) return;
-    activePosterPreviewIdRef.current = null;
-    posterTouchPreviewRef.current = false;
-    setActivePosterPreviewId(null);
-  }, [posterCollectionOpen]);
   const [posterCollectionItems, setPosterCollectionItems] = useState<PosterCollectionItem[]>([]);
   const [posterCollectionCanManage, setPosterCollectionCanManage] = useState(false);
   const [posterCollectionLoading, setPosterCollectionLoading] = useState(false);
@@ -2486,52 +2389,11 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                       <button
                         type="button"
                         className="ps-community-poster-tile"
-                        onPointerEnter={(event) => {
-                          if (event.pointerType === "touch") return;
-                          activePosterPreviewIdRef.current = poster.id;
-                          setActivePosterPreviewId(poster.id);
-                        }}
-                        onPointerLeave={(event) => {
-                          if (event.pointerType === "touch") return;
-                          if (activePosterPreviewIdRef.current === poster.id) {
-                            activePosterPreviewIdRef.current = null;
-                            setActivePosterPreviewId(null);
-                          }
-                        }}
-                        onPointerDown={(event) => {
-                          if (event.pointerType === "touch") {
-                            const shouldPreviewFirst = activePosterPreviewIdRef.current !== poster.id;
-                            posterTouchPreviewRef.current = shouldPreviewFirst;
-                            activePosterPreviewIdRef.current = poster.id;
-                            setActivePosterPreviewId(poster.id);
-                          } else {
-                            posterTouchPreviewRef.current = false;
-                          }
-                        }}
-                        onFocus={() => {
-                          activePosterPreviewIdRef.current = poster.id;
-                          setActivePosterPreviewId(poster.id);
-                        }}
-                        onBlur={() => {
-                          if (activePosterPreviewIdRef.current === poster.id) {
-                            activePosterPreviewIdRef.current = null;
-                            setActivePosterPreviewId(null);
-                          }
-                        }}
-                        onClick={() => {
-                          // On touch, the first tap previews; a second tap applies the poster.
-                          if (posterTouchPreviewRef.current) {
-                            posterTouchPreviewRef.current = false;
-                            return;
-                          }
-                          void applyPosterCollectionItem(poster);
-                        }}
+                        onClick={() => void applyPosterCollectionItem(poster)}
                         disabled={Boolean(applyingPosterId) || posterCollectionBusy || posterCollectionTarget !== "banner"}
-                        aria-label={"Vista previa de " + poster.title + ". En pantallas táctiles, toca una vez para previsualizar y otra para aplicar."}
+                        aria-label={"Aplicar cartel " + poster.title}
                       >
                         <PosterCollectionVideoPreview
-                          src={poster.url}
-                          active={activePosterPreviewId === poster.id}
                           poster={poster.id === "340749ce-e456-4919-8cbb-c03aaf69e7c5" ? "/images/community-posters/silver-moon-preview.jpg" : undefined}
                         />
                         {applyingPosterId === poster.id && <span className="ps-community-poster-applying"><LoaderCircle size={17} className="animate-spin"/> Aplicando…</span>}
@@ -5633,6 +5495,12 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   color:#fff!important;
   cursor:pointer!important;
 }
+.ps-community-poster-static-preview{
+  position:absolute!important;inset:0!important;display:grid!important;place-items:center!important;
+  overflow:hidden!important;background:linear-gradient(135deg,#20252e 0%,#15191f 100%)!important;
+}
+.ps-community-poster-static-preview img{width:100%!important;height:100%!important;object-fit:cover!important}
+.ps-community-poster-static-placeholder{display:grid!important;place-items:center!important;width:100%!important;height:100%!important;color:#788394!important;background:radial-gradient(ellipse at center,#303743 0%,#1b2028 72%)!important}
 .ps-community-poster-tile video{
   position:absolute!important;
   z-index:1!important;
@@ -5658,10 +5526,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   background:rgb(15 18 24 / 92%)!important;
   color:#f0c2c2!important;
   font-size:11px!important;
-}
-.ps-community-poster-tile:hover video,
-.ps-community-poster-tile:focus-visible video{
-  transform:scale(1.035)!important;
 }
 .ps-community-poster-tile:hover .ps-community-poster-tile-shade,
 .ps-community-poster-tile:focus-visible .ps-community-poster-tile-shade{

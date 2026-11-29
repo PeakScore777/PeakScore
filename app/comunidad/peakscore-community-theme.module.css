@@ -4153,3 +4153,63 @@
 .root :global(.community-chat-message:has(.community-chat-role-popout[open]) .community-chat-message-content) {
   z-index: 41;
 }
+
+
+/* Equipped nameplates are full-row backdrops; avatar and identity stay foreground. */
+.root :global(.community-member-row) {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.root :global(.community-member-row > .community-member-nameplate-background) {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: .94;
+}
+.root :global(.community-member-row > .community-member-nameplate-background .ps-community-nameplate-media) {
+  position: absolute !important;
+  inset: 0 !important;
+  left: 0 !important;
+  top: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  aspect-ratio: auto !important;
+  object-fit: cover !important;
+  object-position: center !important;
+  transform: none !important;
+  mix-blend-mode: screen !important;
+  filter: none !important;
+}
+.root :global(.community-member-row > .community-member-avatar),
+.root :global(.community-member-row > .community-member-copy) {
+  position: relative;
+  z-index: 1;
+}
+.root :global(.community-member-row > .community-member-copy) {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.root :global(.community-member-row .ps-community-member-nameplate-stage) {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.root :global(.community-member-row .community-member-nameplate) {
+  position: relative;
+  z-index: 1;
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .root :global(.community-member-row > .community-member-nameplate-background) { display:none; }
+}

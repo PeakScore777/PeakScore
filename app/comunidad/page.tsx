@@ -19,6 +19,7 @@ import "../community-member-profile-ui.css";
 import "../community-name-style.css";
 import "../community-name-effects.css";
 import CommunityProfileStudio from "@/components/community/CommunityProfileStudio";
+import CommunityNameplateMedia, { type CommunityNameplateAsset } from "@/components/community/CommunityNameplateMedia";
 
 import { DEFAULT_FUZZY_TEXT_SETTINGS, normalizeFuzzyTextSettings, type FuzzyTextSettings } from "@/components/community/fuzzy-text-settings";
 import { displayNameColorForEffect, displayNameSolidColor, readableProfileTextColor } from "@/components/community/display-name-color";
@@ -97,6 +98,7 @@ type CommunityMemberSummary = {
   avatar_decoration_id?: CommunityAvatarDecoration;
   profile_frame_id?: CommunityProfileFrame;
   profile_effect_id?: CommunityProfileEffect;
+  nameplate?: CommunityNameplateAsset | null;
   status_expires_at?: string | null;
 };
 type CommunityMemberProfile = {
@@ -111,7 +113,7 @@ type CommunityMemberProfile = {
   cardColor?: string;
   themeColorSecondary?: string;
   plateStyle?: "classic" | "grid" | "arcade" | "signal";
-  nameplate?: { id: string; name: string; assetUrl: string; previewUrl: string; metadata: Record<string, unknown> } | null;
+  nameplate?: CommunityNameplateAsset | null;
   nameplateReady?: boolean;
   displayNameStyle?: CommunityDisplayNameStyle;
   displayNameEffect?: CommunityDisplayNameEffect;
@@ -690,6 +692,7 @@ export default function CommunityPage() {
         avatar_decoration_id: resolvedProfile.avatarDecorationId,
         profile_frame_id: resolvedProfile.profileFrameId,
         profile_effect_id: resolvedProfile.profileEffectId,
+        nameplate: resolvedProfile.nameplate ?? null,
         display_name_prism_colors: resolvedProfile.displayNamePrismColors ?? ["#FFBD62", "#FFF27D", "#71E7C0", "#79BAFF", "#D19AFF"],
         display_name_gradient_start: resolvedProfile.displayNameGradientStart,
         display_name_gradient_end: resolvedProfile.displayNameGradientEnd,
@@ -852,6 +855,35 @@ export default function CommunityPage() {
         }
       }
       const ids = memberData.map((member) => member.user_id);
+      const nameplateByUser = new Map<string, CommunityNameplateAsset>();
+      if (ids.length) {
+        try {
+          const response = await fetch(
+            "/api/community/member-cosmetics?userIds=" + encodeURIComponent(ids.join(",")),
+            { credentials: "same-origin", cache: "no-store" },
+          );
+          if (response.ok) {
+            const payload = await response.json().catch(() => null) as {
+              nameplates?: Array<{
+                userId: string; cosmeticId: string; name: string;
+                assetUrl: string; imageUrl: string | null; metadata?: Record<string, unknown>;
+              }>;
+            } | null;
+            for (const plate of payload?.nameplates ?? []) {
+              if (!ids.includes(plate.userId) || !/^https:\/\//i.test(plate.assetUrl)) continue;
+              nameplateByUser.set(plate.userId, {
+                id: plate.cosmeticId,
+                name: plate.name,
+                assetUrl: plate.assetUrl,
+                previewUrl: plate.imageUrl && /^https:\/\//i.test(plate.imageUrl) ? plate.imageUrl : plate.assetUrl,
+                metadata: plate.metadata ?? {},
+              });
+            }
+          }
+        } catch {
+          // The roster remains usable when the optional cosmetics endpoint is unavailable.
+        }
+      }
       const memberAccountNames = new Map<string, string>();
       if (ids.length) {
         const { data: accountNameRows, error: accountNameError } = await supabase
@@ -990,6 +1022,7 @@ export default function CommunityPage() {
         avatar_decoration_id: appearanceByMember.get(member.user_id)?.avatar_decoration_id ?? "none",
         profile_frame_id: appearanceByMember.get(member.user_id)?.profile_frame_id ?? "none",
         profile_effect_id: appearanceByMember.get(member.user_id)?.profile_effect_id ?? "none",
+        nameplate: nameplateByUser.get(member.user_id) ?? null,
         status_expires_at: member.status_expires_at ?? null,
         roles: withInheritedCommunityMemberRoles(rolesByMember.get(member.user_id) ?? []),
       }));
@@ -1025,6 +1058,7 @@ export default function CommunityPage() {
           avatarDecorationId: member.avatar_decoration_id ?? "none",
           profileFrameId: member.profile_frame_id ?? "none",
           profileEffectId: member.profile_effect_id ?? "none",
+          nameplate: member.nameplate ?? null,
           statusExpiresAt: member.status_expires_at ?? null,
           pronouns: member.pronouns ?? "",
           appearanceReady: memberAppearanceReady,
@@ -3164,6 +3198,22 @@ export default function CommunityPage() {
                                 <i className={isOnline ? "is-online" : "is-offline"}/>
                               </span>
                               <span className="community-member-copy">
+                                <span
+                                  className="ps-community-member-nameplate-stage"
+                                  style={{
+                                    position: "relative",
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    width: "fit-content",
+                                    maxWidth: "100%",
+                                    minHeight: member.nameplate?.assetUrl ? "27px" : "auto",
+                                    isolation: "isolate",
+                                    overflow: "visible",
+                                  }}
+                                >
+                                  {member.nameplate?.assetUrl && /\.(mp4|webm)(?:[?#].*)?$/i.test(member.nameplate.assetUrl) && (
+                                    <CommunityNameplateMedia src={member.nameplate.assetUrl} title={member.nameplate.name} compact/>
+                                  )}
                                 <CommunityStaticName
                                   tag="span"
                                   value={member.full_name}
@@ -3175,6 +3225,7 @@ export default function CommunityPage() {
                                     "--name-solid-color": displayNameSolidColor(member.display_name_color, member.display_name_gradient_start, readableProfileTextColor(member.card_color, member.theme_color_secondary)),
                                   } as React.CSSProperties}
                                 />
+                                </span>
                                 {member.status_text && <small>{member.status_text}</small>}
                               </span>
                             </button>
@@ -3212,6 +3263,19 @@ export default function CommunityPage() {
             initialProfile={selectedCommunityProfile}
             isOnline={onlineMemberIds.includes(selectedCommunityProfile.userId)}
             onClose={() => setCommunityProfileStudioOpen(false)}
+            onNameplateEquipped={(plate) => {
+              const memberId = selectedCommunityProfile.userId;
+              setSelectedCommunityProfile((current) => current?.userId === memberId
+                ? { ...current, nameplate: plate, nameplateReady: true }
+                : current);
+              setCommunityMembers((current) => current.map((member) => member.id === memberId
+                ? { ...member, nameplate: plate }
+                : member));
+              const cached = communityProfileCacheRef.current.get(memberId);
+              if (cached) {
+                communityProfileCacheRef.current.set(memberId, { ...cached, nameplate: plate, nameplateReady: true });
+              }
+            }}
             onSaved={(assetUpdate) => {
               const memberId = selectedCommunityProfile.userId;
               if (assetUpdate) {
@@ -3378,32 +3442,9 @@ export default function CommunityPage() {
                                 >
                                   {selectedCommunityProfile.nameplate?.assetUrl && (
                                     /\.(mp4|webm)(?:[?#].*)?$/i.test(selectedCommunityProfile.nameplate.assetUrl) ? (
-                                      <video
-                                        key={selectedCommunityProfile.nameplate.id}
+                                      <CommunityNameplateMedia
                                         src={selectedCommunityProfile.nameplate.assetUrl}
-                                        autoPlay
-                                        muted
-                                        loop
-                                        playsInline
-                                        preload="metadata"
-                                        disablePictureInPicture
-                                        aria-hidden="true"
-                                        onLoadedMetadata={(event) => {
-                                          const video = event.currentTarget;
-                                          video.muted = true;
-                                          video.defaultMuted = true;
-                                          video.volume = 0;
-                                          void video.play().catch(() => undefined);
-                                        }}
-                                        style={{
-                                          position: "absolute",
-                                          zIndex: 0,
-                                          inset: "-5px -8px",
-                                          width: "calc(100% + 16px)",
-                                          height: "calc(100% + 10px)",
-                                          objectFit: "cover",
-                                          pointerEvents: "none",
-                                        }}
+                                        title={selectedCommunityProfile.nameplate.name}
                                       />
                                     ) : (
                                       <Image

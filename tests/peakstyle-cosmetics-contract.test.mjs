@@ -206,6 +206,7 @@ testCase("equipped nameplates animate in the identification tile and fill member
   assert.match(communityPage, /nameplateByUser\.set\(plate\.userId/);
   assert.match(communityTheme, /community-member-row > \.community-member-nameplate-background/);
   assert.match(communityTheme, /community-member-row > \.community-member-copy/);
+  assert.match(communityTheme, /community-member-row \.community-member-nameplate[\\s\\S]*?border: 0 !important;[\\s\\S]*?box-shadow: none !important;/);
   assert.match(nameStyleCss, /ps-community-editor-nameplate-background/);
 });
 

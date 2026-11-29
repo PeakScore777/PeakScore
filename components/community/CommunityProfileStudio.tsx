@@ -6087,49 +6087,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   background:#272930!important;
   color:#fff!important;
 }
-.ps-community-poster-search{
-  display:flex!important;
-  flex:0 0 auto!important;
-  align-items:center!important;
-  gap:12px!important;
-  height:50px!important;
-  margin:0 20px 14px!important;
-  padding:0 14px!important;
-  border:2px solid #5967ff!important;
-  border-radius:10px!important;
-  background:#090a0e!important;
-  color:#aeb5c2!important;
-  box-shadow:0 0 0 1px rgb(89 103 255 / 10%)!important;
-}
-.ps-community-poster-search:focus-within{
-  border-color:#7782ff!important;
-  box-shadow:0 0 0 3px rgb(89 103 255 / 15%)!important;
-}
-.ps-community-poster-search>svg{flex:0 0 auto!important;color:#aeb5c2!important}
-.ps-community-poster-search input{
-  flex:1 1 auto!important;
-  min-width:0!important;
-  height:100%!important;
-  padding:0!important;
-  border:0!important;
-  outline:0!important;
-  background:transparent!important;
-  color:#f2f3f7!important;
-  font-size:15px!important;
-  box-shadow:none!important;
-}
-.ps-community-poster-search input::placeholder{color:#7f8490!important;opacity:1!important}
-.ps-community-poster-search input::-webkit-search-cancel-button{display:none!important}
-.ps-community-poster-search>button{
-  display:grid!important;
-  flex:0 0 24px!important;
-  width:24px!important;
-  height:24px!important;
-  place-items:center!important;
-  border:0!important;
-  background:transparent!important;
-  color:#aeb5c2!important;
-}
 .ps-community-poster-collection-modal>.ps-community-poster-admin-panel{
   flex:0 0 auto!important;
   margin:0 20px 12px!important;
@@ -6303,7 +6260,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
     padding:20px 17px 14px!important;
   }
   .ps-community-poster-collection-header h2{font-size:20px!important}
-  .ps-community-poster-search{margin:0 14px 12px!important}
   .ps-community-poster-collection-modal>.ps-community-poster-grid{
     padding:0 10px 13px!important;
     gap:9px!important;

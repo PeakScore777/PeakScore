@@ -184,14 +184,20 @@ export async function DELETE(request: Request) {
   if (readError) return fail("No se pudo consultar la placa.", 503);
   if (!cosmetic) return NextResponse.json({ success: true, removed: false }, { headers: { "Cache-Control": "no-store" } });
 
-  const [ownedResult, equippedResult] = await Promise.all([
-    supabaseAdmin.from("user_profile_cosmetics").select("user_id").eq("cosmetic_id", id).limit(1),
-    supabaseAdmin.from("user_profile_cosmetic_equipment").select("user_id").eq("cosmetic_id", id).limit(1),
-  ]);
-  if (ownedResult.error || equippedResult.error) return fail("No se pudo verificar el uso de esta placa.", 503);
-  if ((ownedResult.data?.length ?? 0) > 0 || (equippedResult.data?.length ?? 0) > 0) {
-    return fail("Esta placa ya fue desbloqueada o equipada. No se puede retirar del catálogo.", 409);
-  }
+  // An administrator may remove a published animation even after it has been
+  // equipped or unlocked. Clear equipment first (it may reference inventory),
+  // then ownership rows, before removing the catalogue record.
+  const { error: equipmentCleanupError } = await supabaseAdmin
+    .from("user_profile_cosmetic_equipment")
+    .delete()
+    .eq("cosmetic_id", id);
+  if (equipmentCleanupError) return fail("No se pudieron retirar los equipamientos de esta animación.", 503);
+
+  const { error: inventoryCleanupError } = await supabaseAdmin
+    .from("user_profile_cosmetics")
+    .delete()
+    .eq("cosmetic_id", id);
+  if (inventoryCleanupError) return fail("No se pudo limpiar el inventario de esta animación.", 503);
 
   const metadata = cosmetic.metadata && typeof cosmetic.metadata === "object"
     ? cosmetic.metadata as Record<string, unknown>
@@ -205,7 +211,7 @@ export async function DELETE(request: Request) {
     .delete()
     .eq("id", id)
     .eq("category", "nameplate");
-  if (deleteError) return fail("No se pudo retirar la placa de la colección.", 503);
+  if (deleteError) return fail("No se pudo eliminar la animación de la colección.", 503);
 
   if (storagePath) {
     const { error: storageError } = await supabaseAdmin.storage.from(BUCKET).remove([storagePath]);

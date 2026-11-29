@@ -363,7 +363,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
         {error && <p className="ps-community-poster-error ps-community-nameplate-feedback" role="alert">{error}</p>}
         {notice && <p className="ps-community-nameplate-notice" role="status">{notice}</p>}
 
-        {loading && !plates.length ? (
+        {loading ? (
           <div className="ps-community-poster-collection-empty ps-community-poster-collection-loading" role="status" aria-live="polite">
             <PencilLoader className="ps-community-pencil-loader" style={{ width: "8rem", height: "8rem", color: "#E8EBF2" }} aria-hidden="true"/>
             <strong>Preparando placas</strong>

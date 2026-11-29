@@ -399,11 +399,15 @@ export default function CommunityNameplateCatalog({ displayName, accountName, on
         )}
 
         <footer className="ps-community-nameplate-footer">
-          <button type="button" className="ps-community-nameplate-delete"
+          <button type="button" className="ps-community-nameplate-delete ps-community-delete3d"
             onClick={() => void deleteEquippedPlate()} disabled={!equippedId || busy}
             aria-label="Eliminar la placa equipada de tu perfil">
-            {busy && equippedId ? <LoaderCircle size={15} className="animate-spin"/> : <Trash2 size={14}/>}
-            Delete
+            <span className="ps-community-delete3d-top">
+              {busy && equippedId ? <LoaderCircle size={15} className="animate-spin"/> : <Trash2 size={14}/>}
+              <span>Delete</span>
+            </span>
+            <span className="ps-community-delete3d-bottom" aria-hidden="true"/>
+            <span className="ps-community-delete3d-base" aria-hidden="true"/>
           </button>
           <button type="button" className="ps-community-poster-back" disabled={busy} onClick={closeCatalog}>Volver</button>
         </footer>
@@ -553,7 +557,56 @@ export default function CommunityNameplateCatalog({ displayName, accountName, on
           .ps-community-nameplate-trim-controls{grid-column:1!important;}
           .ps-community-nameplate-tile-name,.ps-community-nameplate-remove{opacity:1!important;}
         }
-      `}</style>
+      `}
+        /* From Uiverse.io by njesenberger - https://uiverse.io/njesenberger/thin-owl-11
+           MIT License, Copyright (c) njesenberger (Nicolas Jesenberger) */
+        .ps-community-nameplate-footer>.ps-community-nameplate-delete.ps-community-delete3d{
+          -webkit-appearance:none!important;appearance:none!important;position:relative!important;isolation:isolate!important;
+          z-index:0!important;display:inline-flex!important;align-items:stretch!important;justify-content:center!important;
+          min-width:10em!important;width:auto!important;max-width:100%!important;min-height:48px!important;height:auto!important;
+          box-sizing:border-box!important;padding:0 8px 12px!important;border:0!important;border-radius:0!important;
+          background:transparent!important;color:#fff!important;box-shadow:none!important;font:inherit!important;
+          font-size:11px!important;font-weight:750!important;line-height:1!important;cursor:pointer!important;
+          overflow:visible!important;transition:none!important;
+        }
+        .ps-community-nameplate-footer>.ps-community-nameplate-delete.ps-community-delete3d .ps-community-delete3d-top{
+          position:relative!important;z-index:0!important;display:flex!important;align-items:center!important;justify-content:center!important;
+          gap:8px!important;padding:8px 16px!important;transform:translateY(0)!important;text-align:center!important;
+          color:#fff!important;text-shadow:0 -1px rgb(0 0 0 / 25%)!important;transition:transform .2s ease!important;
+          user-select:none!important;-webkit-user-select:none!important;white-space:nowrap!important;
+        }
+        .ps-community-nameplate-footer>.ps-community-nameplate-delete.ps-community-delete3d .ps-community-delete3d-top::after{
+          content:"";position:absolute!important;z-index:-1!important;inset:0!important;width:100%!important;height:100%!important;
+          box-sizing:content-box!important;border-radius:4px!important;background-image:radial-gradient(#cd3f64,#9d3656)!important;
+          box-shadow:inset 0 0 0 1px rgb(255 255 255 / 20%),0 1px 2px 1px rgb(255 255 255 / 20%)!important;
+          transition:border-radius .2s ease,padding .2s ease,width .2s ease,transform .2s ease!important;
+        }
+        .ps-community-nameplate-footer>.ps-community-nameplate-delete.ps-community-delete3d .ps-community-delete3d-bottom{
+          position:absolute!important;z-index:-1!important;bottom:4px!important;left:4px!important;
+          width:calc(100% - 8px)!important;height:calc(100% - 10px)!important;box-sizing:content-box!important;
+          padding-top:6px!important;border-radius:8px / 16px 16px 8px 8px!important;background-color:#803!important;
+          background-image:radial-gradient(4px 8px at 4px calc(100% - 8px),rgb(255 255 255 / 25%),transparent),
+            radial-gradient(4px 8px at calc(100% - 4px) calc(100% - 8px),rgb(255 255 255 / 25%),transparent),
+            radial-gradient(16px at -4px 0,#fff,transparent),
+            radial-gradient(16px at calc(100% + 4px) 0,#fff,transparent)!important;
+          box-shadow:0 2px 3px rgb(0 0 0 / 50%),inset 0 -1px 3px 3px rgb(0 0 0 / 40%)!important;
+          transition:border-radius .2s ease,padding-top .2s ease!important;
+        }
+        .ps-community-nameplate-footer>.ps-community-nameplate-delete.ps-community-delete3d .ps-community-delete3d-base{
+          position:absolute!important;z-index:-2!important;top:4px!important;left:0!important;width:100%!important;
+          height:calc(100% - 4px)!important;border-radius:12px!important;background:rgb(0 0 0 / 15%)!important;
+          box-shadow:0 1px 1px rgb(255 255 255 / 75%),inset 0 2px 2px rgb(0 0 0 / 25%)!important;
+        }
+        .ps-community-nameplate-footer>.ps-community-nameplate-delete.ps-community-delete3d:active:not(:disabled) .ps-community-delete3d-top{transform:translateY(6px)!important;}
+        .ps-community-nameplate-footer>.ps-community-nameplate-delete.ps-community-delete3d:active:not(:disabled) .ps-community-delete3d-top::after{border-radius:6px!important;padding:0 2px!important;}
+        .ps-community-nameplate-footer>.ps-community-nameplate-delete.ps-community-delete3d:active:not(:disabled) .ps-community-delete3d-bottom{border-radius:10px 10px 8px 8px / 8px!important;padding-top:0!important;}
+        .ps-community-nameplate-footer>.ps-community-nameplate-delete.ps-community-delete3d:disabled{opacity:.4!important;cursor:not-allowed!important;}
+        @media(prefers-reduced-motion:reduce){
+          .ps-community-nameplate-footer>.ps-community-nameplate-delete.ps-community-delete3d,
+          .ps-community-nameplate-footer>.ps-community-nameplate-delete.ps-community-delete3d *{transition:none!important;}
+        }
+
+      </style>
     </div>,
     document.body,
   );

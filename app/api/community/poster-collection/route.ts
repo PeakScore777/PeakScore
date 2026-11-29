@@ -200,16 +200,30 @@ export async function DELETE(request: Request) {
   if (!poster) return NextResponse.json({ success: true, removed: false }, { headers: { "Cache-Control": "no-store" } });
   if (!SAFE_POSTER_PATH.test(poster.file_path)) return fail("La ruta del cartel no es válida.", 409);
 
-  const { error: deleteError } = await supabaseAdmin
+  // A profile may be using this exact catalogue asset. Hide the item from new
+  // selections, but keep its file alive while at least one member references it.
+  const { data: reference, error: referenceError } = await supabaseAdmin
+    .from("community_member_profiles")
+    .select("user_id")
+    .eq("banner_poster_id", id)
+    .limit(1)
+    .maybeSingle();
+  if (referenceError) return fail("No se pudo comprobar si alguien está usando el cartel.", 503);
+
+  const { error: archiveError } = await supabaseAdmin
     .from("community_poster_collection")
-    .delete()
+    .update({ is_active: false })
     .eq("id", id);
-  if (deleteError) return fail("No se pudo retirar el cartel de la colección.", 503);
+  if (archiveError) return fail("No se pudo retirar el cartel de la colección.", 503);
 
-  const { error: storageError } = await supabaseAdmin.storage.from(BUCKET).remove([poster.file_path]);
-  if (storageError) console.warn("[Community posters] Poster storage cleanup pending.", { code: storageError.name });
+  let cleanupPending = false;
+  if (!reference) {
+    const { error: storageError } = await supabaseAdmin.storage.from(BUCKET).remove([poster.file_path]);
+    cleanupPending = Boolean(storageError);
+    if (storageError) console.warn("[Community posters] Unreferenced poster cleanup pending.", { code: storageError.name });
+  }
 
-  return NextResponse.json({ success: true, removed: true, cleanupPending: Boolean(storageError) }, {
+  return NextResponse.json({ success: true, removed: true, retainedForProfiles: Boolean(reference), cleanupPending }, {
     headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
   });
 }

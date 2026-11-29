@@ -53,6 +53,21 @@ testCase("meme titles persist through both text-only and image attachment flows"
   assert.match(attachmentRoute, /title,/);
 });
 
+
+testCase("#memes uses the same live member rail as every other channel", () => {
+  assert.match(page, /\{memberListOpen && \([\s\S]*?<aside className="community-member-sidebar"/);
+  assert.match(page, /communityMemberGroups\.map\(\(group\) =>/);
+  assert.doesNotMatch(page, /!isMemeChannel && memberListOpen/);
+  assert.doesNotMatch(page, /community-meme-info-sidebar/);
+});
+
+testCase("the memes section begins at the top and uses pixel typography on a blue canvas", () => {
+  assert.match(styles, /community-page:has\(\.community-meme-view\) \.community-chat-messages\s*\{[^}]*display:\s*block !important/);
+  assert.match(styles, /\.community-meme-channel-heading h2,[\s\S]*?font-family: var\(--font-silkscreen\)/);
+  assert.match(styles, /\.community-meme-create-input > span\s*\{[^}]*font-family: var\(--font-silkscreen\)/);
+  assert.match(styles, /\.community-meme-feed-toolbar \.community-meme-sort-controls button\s*\{[^}]*font-family: var\(--font-silkscreen\)/);
+});
+
 testCase("Gamecode-inspired colors and controls are scoped to #memes", () => {
   assert.match(styles, /community-page:has\(\.community-meme-view\) \.community-chat-scroll/);
   assert.match(styles, /background: #0b1020/);

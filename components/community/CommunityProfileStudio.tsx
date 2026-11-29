@@ -2680,18 +2680,21 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       )}
 
 <style jsx global>{`
-/* When the status composer is open, remove the underlying editor shell and workspace.
-   The status dialog remains as the only visible child of the editor container. */
+/* Status composer: keep the page backdrop visible and blurred, while removing
+   only the oversized editor shell behind the status dialog. */
 .ps-community-editor-v2:has(> .ps-community-status-overlay) {
-  display:contents!important;
-  width:0!important;
-  height:0!important;
+  position:fixed!important;
+  inset:0!important;
+  display:block!important;
+  width:100vw!important;
+  height:100dvh!important;
   min-width:0!important;
   min-height:0!important;
-  max-width:0!important;
-  max-height:0!important;
+  max-width:none!important;
+  max-height:none!important;
   margin:0!important;
   padding:0!important;
+  overflow:visible!important;
   background:transparent!important;
   border:0!important;
   outline:0!important;
@@ -2706,10 +2709,25 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   content:none!important;
 }
 .ps-community-editor-v2:has(> .ps-community-status-overlay) > .ps-community-editor-main {
-  visibility:hidden!important;
-  pointer-events:none!important;
+  display:none!important;
 }
 .ps-community-editor-v2:has(> .ps-community-status-overlay) > .ps-community-status-overlay {
+  position:absolute!important;
+  inset:0!important;
+  z-index:2147483000!important;
+  display:grid!important;
+  place-items:center!important;
+  box-sizing:border-box!important;
+  width:100%!important;
+  height:100%!important;
+  min-width:0!important;
+  min-height:0!important;
+  margin:0!important;
+  padding:20px!important;
+  overflow:auto!important;
+  background:rgb(4 6 9 / 76%)!important;
+  -webkit-backdrop-filter:blur(9px)!important;
+  backdrop-filter:blur(9px)!important;
   visibility:visible!important;
   pointer-events:auto!important;
 }

@@ -4226,3 +4226,17 @@
   padding: 0 !important;
   margin: 0 !important;
 }
+
+
+/* Keep every member display-name style at the same visual distance from its avatar. */
+.root :global(.community-member-row > .community-member-copy) {
+  padding-left: 6px;
+  box-sizing: border-box;
+}
+.root :global(.community-member-row .ps-community-member-nameplate-stage) {
+  min-height: 1.3em;
+  line-height: 1.3;
+}
+.root :global(.community-member-row .community-member-nameplate) {
+  line-height: 1.3 !important;
+}

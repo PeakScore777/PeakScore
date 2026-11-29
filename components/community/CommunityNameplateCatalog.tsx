@@ -2,7 +2,7 @@
 
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Film, LoaderCircle, LockKeyhole, Plus, Trash2, X } from "lucide-react";
+import { Film, LoaderCircle, Plus, Trash2, X } from "lucide-react";
 
 type Plate = {
   id: string; name: string; description: string; category: string;
@@ -15,6 +15,10 @@ type CatalogPayload = {
   inventory?: { cosmeticId: string }[];
   equipped?: { slot: string; cosmeticId: string }[];
   error?: string;
+};
+
+export type CommunityNameplateSelection = {
+  id: string; name: string; assetUrl: string; previewUrl: string; metadata: Record<string, unknown>;
 };
 
 function NameplateVideoPreview({ src, title }: { src: string; title: string }) {
@@ -53,36 +57,40 @@ function NameplateVideoPreview({ src, title }: { src: string; title: string }) {
         const video = event.currentTarget;
         video.pause();
         if (Number.isFinite(video.duration) && video.duration > 0.08) {
-          try { video.currentTime = 0.08; } catch { /* Wait for a seekable frame. */ }
+          try { video.currentTime = Math.min(2.1, Math.max(0.45, video.duration * 0.36)); } catch { /* Wait for a seekable frame. */ }
         }
       }}
       onLoadedData={(event) => { setFailed(false); event.currentTarget.pause(); }}
+      onSeeked={(event) => event.currentTarget.pause()}
       onError={() => setFailed(true)}
       aria-label={"Miniatura estática de " + title}/>
     {failed && <span className="ps-community-nameplate-video-error" role="status">No se pudo cargar la miniatura</span>}
   </>;
 }
 
-export default function CommunityNameplateCatalog({ displayName, accountName, onClose }: {
-  displayName: string; accountName: string; onClose: () => void;
+export default function CommunityNameplateCatalog({ displayName, accountName, onClose, onEquipped }: {
+  displayName: string;
+  accountName: string;
+  onClose: () => void;
+  onEquipped?: (plate: CommunityNameplateSelection | null) => void;
 }) {
   const [plates, setPlates] = useState<Plate[]>([]);
   const [ownedIds, setOwnedIds] = useState<string[]>([]);
   const [equippedId, setEquippedId] = useState<string | null>(null);
-  const [coins, setCoins] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [canManage, setCanManage] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [uploadTitle, setUploadTitle] = useState("");
-  const [uploadPrice, setUploadPrice] = useState("0");
   const [uploadRarity, setUploadRarity] = useState<Plate["rarity"]>("rare");
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [applyingId, setApplyingId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const onEquippedRef = useRef(onEquipped);
+  onEquippedRef.current = onEquipped;
 
   const refresh = useCallback(async (preserveSelection = true) => {
     setLoading(true); setError("");
@@ -99,7 +107,15 @@ export default function CommunityNameplateCatalog({ displayName, accountName, on
       const nextOwned = (catalog?.inventory ?? []).map((item) => item.cosmeticId);
       const nextEquipped = (catalog?.equipped ?? []).find((item) => item.slot === "nameplate")?.cosmeticId ?? null;
       setPlates(nextPlates); setOwnedIds(nextOwned); setEquippedId(nextEquipped);
-      setCoins(Number(catalog?.profile?.coins ?? 0)); setCanManage(permissions?.canManage === true);
+      setCanManage(permissions?.canManage === true);
+      const equippedPlate = nextPlates.find((item) => item.id === nextEquipped);
+      onEquippedRef.current?.(equippedPlate?.assetPath ? {
+        id: equippedPlate.id,
+        name: equippedPlate.name,
+        assetUrl: equippedPlate.assetPath,
+        previewUrl: equippedPlate.previewPath ?? equippedPlate.assetPath,
+        metadata: equippedPlate.metadata ?? {},
+      } : null);
       setSelectedId((current) => preserveSelection && current && nextPlates.some((item) => item.id === current)
         ? current : nextEquipped && nextPlates.some((item) => item.id === nextEquipped)
           ? nextEquipped : nextPlates[0]?.id ?? null);
@@ -125,18 +141,18 @@ export default function CommunityNameplateCatalog({ displayName, accountName, on
     setApplyingId(plate.id); setBusy(true); setError(""); setNotice("");
     try {
       if (!ownedIds.includes(plate.id)) {
-        if (plate.priceCoins > coins) {
-          setSelectedId(plate.id);
-          setNotice("Te faltan " + (plate.priceCoins - coins).toLocaleString("es-CO") + " PeakCoins para desbloquearla.");
-          return;
-        }
+        // Nameplates are free: unlock the zero-cost item before equipping it.
         await sendAction({ action: "purchase", cosmeticId: plate.id });
       }
       await sendAction({ action: "equip", cosmeticId: plate.id, slot: "nameplate" });
       setEquippedId(plate.id);
       setOwnedIds((current) => current.includes(plate.id) ? current : [...current, plate.id]);
+      onEquippedRef.current?.(plate.assetPath ? {
+        id: plate.id, name: plate.name, assetUrl: plate.assetPath,
+        previewUrl: plate.previewPath ?? plate.assetPath, metadata: plate.metadata ?? {},
+      } : null);
       await refresh();
-      setNotice("Placa equipada en tu perfil.");
+      setNotice("Placa aplicada al perfil.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo equipar la placa.");
     } finally { setApplyingId(null); setBusy(false); }
@@ -150,7 +166,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, on
     setBusy(true); setError(""); setNotice("");
     try {
       const form = new FormData();
-      form.set("title", uploadTitle.trim()); form.set("priceCoins", uploadPrice);
+      form.set("title", uploadTitle.trim());
       form.set("rarity", uploadRarity); form.set("file", uploadFile);
       const response = await fetch("/api/community/nameplate-collection", {
         method: "POST", credentials: "same-origin", body: form,
@@ -158,7 +174,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, on
       const result = await response.json().catch(() => null) as { cosmetic?: Plate; error?: string } | null;
       if (!response.ok) throw new Error(result?.error ?? "No se pudo publicar la placa.");
       const createdId = result?.cosmetic?.id ?? null;
-      setUploadTitle(""); setUploadPrice("0"); setUploadRarity("rare");
+      setUploadTitle(""); setUploadRarity("rare");
       setUploadFile(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
       setUploadOpen(false);
@@ -194,7 +210,8 @@ export default function CommunityNameplateCatalog({ displayName, accountName, on
     try {
       await sendAction({ action: "unequip", slot: "nameplate" });
       setEquippedId(null);
-      setNotice("Placa eliminada de tu perfil.");
+      onEquippedRef.current?.(null);
+      setNotice("Placa retirada del perfil.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo eliminar la placa.");
     } finally { setBusy(false); }
@@ -226,9 +243,6 @@ export default function CommunityNameplateCatalog({ displayName, accountName, on
               <input type="text" value={uploadTitle} maxLength={36}
                 onChange={(event) => setUploadTitle(event.target.value)}
                 placeholder="Nombre de la placa" aria-label="Nombre de la placa" disabled={busy}/>
-              <input type="number" min="0" max="50000" step="25" value={uploadPrice}
-                onChange={(event) => setUploadPrice(event.target.value)}
-                placeholder="PeakCoins" aria-label="Precio en PeakCoins" disabled={busy}/>
               <select value={uploadRarity} onChange={(event) => setUploadRarity(event.target.value as Plate["rarity"])}
                 disabled={busy} aria-label="Rareza">
                 <option value="common">Común</option><option value="rare">Rara</option>
@@ -245,7 +259,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, on
                 {busy ? <LoaderCircle size={15} className="animate-spin"/> : <Plus size={16}/>}Publicar
               </button>
             </div>
-            <small className="ps-community-poster-admin-hint">MP4 o WebM · máximo 8 MB · precio en PeakCoins</small>
+            <small className="ps-community-poster-admin-hint">MP4 o WebM · máximo 8 MB · placas gratuitas</small>
           </div>
         )}
 
@@ -262,33 +276,24 @@ export default function CommunityNameplateCatalog({ displayName, accountName, on
               const owned = ownedIds.includes(plate.id);
               const equipped = equippedId === plate.id;
               const selected = selectedId === plate.id;
-              const locked = !owned && !equipped;
               return (
                 <article key={plate.id} className="ps-community-poster-card ps-community-nameplate-card">
                   <button type="button"
                     className={"ps-community-poster-tile ps-community-nameplate-tile" + (selected ? " is-selected" : "")}
                     onClick={() => {
                       setSelectedId(plate.id); setError(""); setNotice("");
-                      if (owned || plate.priceCoins === 0) void equipPlate(plate);
+                      void equipPlate(plate);
                     }}
                     disabled={busy || Boolean(applyingId)}
-                    aria-label={(equipped ? "Placa equipada " : owned ? "Equipar placa " : "Seleccionar placa ") + plate.name + " para " + displayName + (accountName ? ", cuenta @" + accountName : "")}
+                    aria-label={"Aplicar placa " + plate.name + " para " + displayName + (accountName ? ", cuenta @" + accountName : "")}
                     aria-pressed={selected}>
                     <NameplateVideoPreview src={plate.previewPath ?? plate.assetPath ?? ""} title={plate.name}/>
                     <span className="ps-community-nameplate-tile-name">{plate.name}</span>
-                    {equipped && <span className="ps-community-nameplate-equipped"><Check size={13}/>Equipada</span>}
+
                     {applyingId === plate.id && <span className="ps-community-poster-applying">
                       <LoaderCircle size={17} className="animate-spin"/>Aplicando…
                     </span>}
                   </button>
-                  {locked && selected && (
-                    <button type="button" className="ps-community-nameplate-unlock"
-                      onClick={() => void equipPlate(plate)} disabled={busy || plate.priceCoins > coins}>
-                      {plate.priceCoins > coins
-                        ? "Faltan " + (plate.priceCoins - coins).toLocaleString("es-CO") + " PC"
-                        : <><LockKeyhole size={13}/>Desbloquear · {plate.priceCoins.toLocaleString("es-CO")} PC</>}
-                    </button>
-                  )}
                   {canManage && !owned && !equipped && (
                     <button type="button" className="ps-community-poster-remove ps-community-nameplate-remove"
                       onClick={() => void removeCatalogPlate(plate)} disabled={busy || Boolean(applyingId)}
@@ -335,8 +340,8 @@ export default function CommunityNameplateCatalog({ displayName, accountName, on
         .ps-community-nameplate-tile img{
           position:absolute!important;z-index:1!important;inset:0!important;display:block!important;
           width:100%!important;height:100%!important;object-fit:cover!important;
-          object-position:center!important;background:#090a0d!important;opacity:1!important;
-          pointer-events:none!important;
+          object-position:center 42%!important;background:#090a0d!important;opacity:1!important;
+          transform:scale(1.22)!important;transform-origin:center 56%!important;pointer-events:none!important;
         }
         .ps-community-nameplate-video-error{
           position:absolute!important;z-index:2!important;inset:0!important;display:grid!important;
@@ -374,7 +379,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, on
         .ps-community-nameplate-card:hover .ps-community-nameplate-remove,
         .ps-community-nameplate-remove:focus-visible{opacity:1!important;}
         .ps-community-nameplate-admin-panel .ps-community-poster-admin-fields{
-          grid-template-columns:minmax(0,1fr) 90px 110px minmax(0,auto) auto!important;
+          grid-template-columns:minmax(0,1fr) 110px minmax(0,auto) auto!important;
         }
         .ps-community-nameplate-admin-panel select{
           min-width:0!important;height:36px!important;padding:0 8px!important;

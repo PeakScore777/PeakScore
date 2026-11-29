@@ -89,6 +89,11 @@ export default function CommunityNameplateCatalog({ displayName, accountName, on
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const uploadPreviewVideoRef = useRef<HTMLVideoElement | null>(null);
+  const [uploadPreviewUrl, setUploadPreviewUrl] = useState<string | null>(null);
+  const [uploadDuration, setUploadDuration] = useState(0);
+  const [trimStart, setTrimStart] = useState(0);
+  const [trimEnd, setTrimEnd] = useState(0);
   const onEquippedRef = useRef(onEquipped);
   onEquippedRef.current = onEquipped;
 
@@ -126,6 +131,22 @@ export default function CommunityNameplateCatalog({ displayName, accountName, on
 
   useEffect(() => { void refresh(false); }, [refresh]);
 
+  useEffect(() => {
+    if (!uploadFile) {
+      setUploadPreviewUrl(null);
+      setUploadDuration(0);
+      setTrimStart(0);
+      setTrimEnd(0);
+      return;
+    }
+    const objectUrl = URL.createObjectURL(uploadFile);
+    setUploadPreviewUrl(objectUrl);
+    setUploadDuration(0);
+    setTrimStart(0);
+    setTrimEnd(0);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [uploadFile]);
+
   async function sendAction(payload: { action: string; cosmeticId?: string; slot?: string }) {
     const response = await fetch("/api/profile/cosmetics", {
       method: "POST", credentials: "same-origin",
@@ -159,7 +180,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, on
   }
 
   async function publishPlate() {
-    if (!uploadFile || uploadTitle.trim().length < 2 || busy) {
+    if (!uploadFile || uploadTitle.trim().length < 2 || busy || uploadDuration <= 0 || trimEnd <= trimStart) {
       setError("Escribe un nombre y selecciona un vídeo MP4 o WebM.");
       return;
     }
@@ -167,7 +188,10 @@ export default function CommunityNameplateCatalog({ displayName, accountName, on
     try {
       const form = new FormData();
       form.set("title", uploadTitle.trim());
-      form.set("rarity", uploadRarity); form.set("file", uploadFile);
+      form.set("rarity", uploadRarity);
+      form.set("trimStartSeconds", String(trimStart));
+      form.set("trimEndSeconds", String(trimEnd));
+      form.set("file", uploadFile);
       const response = await fetch("/api/community/nameplate-collection", {
         method: "POST", credentials: "same-origin", body: form,
       });
@@ -176,6 +200,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, on
       const createdId = result?.cosmetic?.id ?? null;
       setUploadTitle(""); setUploadRarity("rare");
       setUploadFile(null);
+      setUploadPreviewUrl(null); setUploadDuration(0); setTrimStart(0); setTrimEnd(0);
       if (fileInputRef.current) fileInputRef.current.value = "";
       setUploadOpen(false);
       await refresh(false);
@@ -259,6 +284,66 @@ export default function CommunityNameplateCatalog({ displayName, accountName, on
                 {busy ? <LoaderCircle size={15} className="animate-spin"/> : <Plus size={16}/>}Publicar
               </button>
             </div>
+            {uploadPreviewUrl && (
+              <div className="ps-community-nameplate-trim-editor">
+                <div className="ps-community-nameplate-trim-heading">
+                  <strong>Recortar animación</strong>
+                  <span>Elige el fragmento que se repetirá en tu placa</span>
+                </div>
+                <video
+                  ref={uploadPreviewVideoRef}
+                  src={uploadPreviewUrl}
+                  controls
+                  muted
+                  playsInline
+                  preload="metadata"
+                  onLoadedMetadata={(event) => {
+                    const duration = event.currentTarget.duration;
+                    if (!Number.isFinite(duration) || duration <= 0) return;
+                    setUploadDuration(duration);
+                    setTrimStart(0);
+                    setTrimEnd(duration);
+                    event.currentTarget.currentTime = 0;
+                  }}
+                  onTimeUpdate={(event) => {
+                    const video = event.currentTarget;
+                    if (uploadDuration > 0 && trimEnd > trimStart && video.currentTime >= Math.min(trimEnd, video.duration) - 0.08) {
+                      video.currentTime = Math.min(trimStart, Math.max(0, video.duration - 0.1));
+                      if (!video.paused) void video.play().catch(() => undefined);
+                    }
+                  }}
+                  aria-label="Previsualizar y recortar la placa"
+                />
+                {uploadDuration > 0 && (
+                  <div className="ps-community-nameplate-trim-controls">
+                    <label>
+                      <span>Inicio <b>{trimStart.toFixed(1)} s</b></span>
+                      <input type="range" min={0} max={Math.max(0, trimEnd - 0.25)} step={0.1}
+                        value={Math.min(trimStart, Math.max(0, trimEnd - 0.25))}
+                        onChange={(event) => {
+                          const next = Number(event.target.value);
+                          setTrimStart(next);
+                          if (uploadPreviewVideoRef.current) uploadPreviewVideoRef.current.currentTime = next;
+                        }}
+                        disabled={busy || uploadDuration <= 0}/>
+                    </label>
+                    <label>
+                      <span>Final <b>{trimEnd.toFixed(1)} s</b></span>
+                      <input type="range" min={Math.min(uploadDuration, trimStart + 0.25)} max={uploadDuration} step={0.1}
+                        value={Math.min(uploadDuration, Math.max(trimStart + 0.25, trimEnd))}
+                        onChange={(event) => {
+                          const next = Number(event.target.value);
+                          setTrimEnd(next);
+                          const video = uploadPreviewVideoRef.current;
+                          if (video && video.currentTime > next) video.currentTime = trimStart;
+                        }}
+                        disabled={busy || uploadDuration <= 0}/>
+                    </label>
+                    <small>Se repetirá desde {trimStart.toFixed(1)} s hasta {trimEnd.toFixed(1)} s.</small>
+                  </div>
+                )}
+              </div>
+            )}
             <small className="ps-community-poster-admin-hint">MP4 o WebM · máximo 8 MB · placas gratuitas</small>
           </div>
         )}
@@ -381,6 +466,27 @@ export default function CommunityNameplateCatalog({ displayName, accountName, on
         .ps-community-nameplate-admin-panel .ps-community-poster-admin-fields{
           grid-template-columns:minmax(0,1fr) 110px minmax(0,auto) auto!important;
         }
+        .ps-community-nameplate-trim-editor{
+          display:grid!important;grid-template-columns:minmax(0,1fr) 190px!important;
+          gap:8px 14px!important;align-items:center!important;margin-top:12px!important;
+          padding:11px!important;border:1px solid #343b47!important;border-radius:9px!important;
+          background:#14171d!important;
+        }
+        .ps-community-nameplate-trim-heading{display:flex!important;flex-direction:column!important;gap:3px!important}
+        .ps-community-nameplate-trim-heading strong{font-size:11px!important;color:#e8edf5!important}
+        .ps-community-nameplate-trim-heading span{font-size:10px!important;color:#929dac!important}
+        .ps-community-nameplate-trim-editor>video{
+          grid-column:2!important;grid-row:1 / span 2!important;width:100%!important;
+          max-height:112px!important;aspect-ratio:16/9!important;object-fit:contain!important;
+          background:#08090b!important;border-radius:7px!important;
+        }
+        .ps-community-nameplate-trim-controls{grid-column:1!important;display:grid!important;gap:8px!important}
+        .ps-community-nameplate-trim-controls label{display:grid!important;gap:4px!important;color:#bac3d0!important;font-size:10px!important}
+        .ps-community-nameplate-trim-controls label span{display:flex!important;justify-content:space-between!important}
+        .ps-community-nameplate-trim-controls b{color:#f2f4f7!important;font-variant-numeric:tabular-nums!important}
+        .ps-community-nameplate-trim-controls input{width:100%!important;accent-color:#91a0ff!important}
+        .ps-community-nameplate-trim-controls small{font-size:9px!important;color:#8f9aaa!important}
+
         .ps-community-nameplate-admin-panel select{
           min-width:0!important;height:36px!important;padding:0 8px!important;
           border:1px solid #3d4656!important;border-radius:7px!important;
@@ -417,6 +523,9 @@ export default function CommunityNameplateCatalog({ displayName, accountName, on
           .ps-community-nameplate-collection-modal>.ps-community-nameplate-grid{padding:0 10px 13px!important;gap:9px!important;}
           .ps-community-nameplate-admin-panel .ps-community-poster-admin-fields{grid-template-columns:1fr 1fr!important;}
           .ps-community-nameplate-admin-panel input[type=text]{grid-column:1/-1!important;}
+          .ps-community-nameplate-trim-editor{grid-template-columns:1fr!important;}
+          .ps-community-nameplate-trim-editor>video{grid-column:1!important;grid-row:auto!important;max-height:160px!important;}
+          .ps-community-nameplate-trim-controls{grid-column:1!important;}
           .ps-community-nameplate-tile-name,.ps-community-nameplate-remove{opacity:1!important;}
         }
       `}</style>

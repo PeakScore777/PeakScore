@@ -458,15 +458,16 @@ function pumpPosterPreviewQueue() {
     }
 
     let settled = false;
-    const timeout = window.setTimeout(() => finish(), 8000);
+    let timeout: number | null = null;
     const finish = () => {
       if (settled) return;
       settled = true;
-      window.clearTimeout(timeout);
+      if (timeout !== null) window.clearTimeout(timeout);
       next.finish = undefined;
       if (activePosterPreviewTask === next) activePosterPreviewTask = null;
       window.setTimeout(pumpPosterPreviewQueue, 120);
     };
+    timeout = window.setTimeout(finish, 8000);
     next.finish = finish;
     next.start(finish);
   };
@@ -523,6 +524,8 @@ function PosterCollectionVideoPreview({ src, poster }: { src: string; poster?: s
   const [isNearViewport, setIsNearViewport] = useState(false);
   const [failed, setFailed] = useState(false);
 
+  const previewCancelRef = useRef<(() => void) | null>(null);
+
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
@@ -541,8 +544,6 @@ function PosterCollectionVideoPreview({ src, poster }: { src: string; poster?: s
       previewFinishRef.current = null;
     };
   }, []);
-
-  const previewCancelRef = useRef<(() => void) | null>(null);
 
   const finishPreviewLoad = () => {
     previewFinishRef.current?.();

@@ -2,11 +2,14 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [migration, nameplateDeleteMigration, route, nameplateRoute, assetRoute, sanitizer, publicRoute, editor, publicPage, charactersPage, styles, communityPage, communityStudio, nameplateMedia, nameplateCatalog, nameplateUploadApi, assets, communityTheme, nameStyleCss, communityMemberProfileUi] = await Promise.all([
+const [migration, nameplateDeleteMigration, bannerSourceMigration, route, nameplateRoute, assetRoute, bannerCollectionRoute, bannerApplyRoute, sanitizer, publicRoute, editor, publicPage, charactersPage, styles, communityPage, communityStudio, nameplateMedia, nameplateCatalog, nameplateUploadApi, assets, communityTheme, nameStyleCss, communityMemberProfileUi] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261121019000_peakstyle_profile_cosmetics.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261129090000_peakstyle_admin_remove_nameplate.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261129091500_peakstyle_banner_source_tracking.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/api/profile/cosmetics/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/nameplate-collection/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/poster-collection/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/poster-collection/apply/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/profile/assets/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../lib/security/sanitize-raster-image.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/profile/public/[userId]/route.ts", import.meta.url), "utf8"),
@@ -273,6 +276,27 @@ testCase("equipping an identification plate is silent and banner UI uses banner 
   assert.match(communityStudio, /Decorar banner del perfil/);
   assert.match(communityStudio, /Elegir banner/);
   assert.doesNotMatch(communityStudio, /Decorar cartel de perfil|Elegir cartel/);
+});
+
+testCase("nameplates show an equipped state and do not re-equip the active plate", () => {
+  assert.match(nameplateCatalog, /if \(!equipped\) void equipPlate\(plate\)/);
+  assert.match(nameplateCatalog, /disabled=\{busy \|\| Boolean\(applyingId\) \|\| equipped\}/);
+  assert.match(nameplateCatalog, /ps-community-nameplate-equipped/);
+  assert.match(nameplateCatalog, /Equipada/);
+  assert.match(route, /currentEquipment\?\.cosmetic_id === cosmeticId/);
+  assert.match(route, /alreadyEquipped: true/);
+});
+
+testCase("banner collection marks the active poster and prevents applying it twice", () => {
+  assert.match(bannerCollectionRoute, /activePosterId: memberProfile\?\.banner_poster_id/);
+  assert.match(bannerApplyRoute, /previous\.banner_poster_id === poster\.id/);
+  assert.match(bannerApplyRoute, /alreadyApplied: true/);
+  assert.match(bannerApplyRoute, /banner_poster_id: poster\.id/);
+  assert.match(communityStudio, /activePosterId === poster\.id \? "En uso"/);
+  assert.match(communityStudio, /activePosterId === poster\.id \|\| posterCollectionBusy/);
+  assert.match(communityStudio, /pendingPosterApplyRef\.current \|\| activePosterId === poster\.id/);
+  assert.match(bannerSourceMigration, /add column if not exists banner_poster_id uuid/);
+  assert.match(bannerSourceMigration, /clear_stale_banner_poster_source/);
 });
 
 testCase("nameplate previews fill the plaque shape and only admins can delete any catalog animation", () => {

@@ -9,7 +9,7 @@ import { createPortal } from "react-dom";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import {
   Camera, Check, Copy, Film, ImagePlus, Pencil,
-  LoaderCircle, Plus, PlusCircle, Save, Smile, Trash2, Type, Undo2, X,
+  LoaderCircle, Plus, Save, Smile, Trash2, Type, Undo2, X,
 } from "lucide-react";
 
 type PlateStyle = "classic" | "grid" | "arcade" | "signal";

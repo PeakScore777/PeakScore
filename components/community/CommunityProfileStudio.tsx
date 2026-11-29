@@ -6,7 +6,7 @@ import { normalizeFuzzyTextSettings, type FuzzyTextSettings } from "@/components
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import {
-  Camera, Check, Copy, Film, ImagePlus, Pencil, Search,
+  Camera, Check, Copy, Film, ImagePlus, Pencil,
   LoaderCircle, Plus, PlusCircle, Save, Smile, Trash2, Type, Undo2, X,
 } from "lucide-react";
 
@@ -15,7 +15,7 @@ type DisplayNameStyle = "classic" | "tempo" | "sakura" | "jellybean" | "modern" 
 type DisplayNameFontCategory = "core" | "editorial" | "gaming" | "artistic";
 type DisplayNameEffect = "plain" | "gradient" | "gradient-flow" | "neon" | "toon" | "pop" | "gummy" | "prism" | "chromaflow";
 type DisplayNameAnimation = "decrypt" | "shuffle-blur" | "shuffle-flip" | "shuffle" | "inkline" | "halo-signal" | "domino-flow" | "mistfall" | "depth-lift";
-type DisplayNameColor = "default" | "pink" | "green" | "blue" | "purple" | "magenta" | "red" | "gold" | "coral" | "salmon" | "orange" | "amber" | "yellow" | "lime" | "emerald" | "mint" | "teal" | "cyan" | "sky" | "ice" | "indigo" | "violet" | "lavender" | "fuchsia" | "plum" | "crimson" | "peach" | "periwinkle" | "orchid" | "silver" | "white" | "gray" | "brown" | "cream" | "custom-gradient";
+type DisplayNameColor = "default" | "pink" | "green" | "blue" | "purple" | "magenta" | "red" | "gold" | "coral" | "salmon" | "orange" | "amber" | "yellow" | "lime" | "emerald" | "mint" | "teal" | "cyan" | "sky" | "ice" | "indigo" | "violet" | "lavender" | "fuchsia" | "plum" | "crimson" | "peach" | "periwinkle" | "orchid" | "silver" | "white" | "black" | "gray" | "brown" | "cream" | "custom-gradient";
 type AvatarFrame = "none" | "solar" | "violet" | "cyan" | "ember";
 type PickerKind = "avatarFrame" | "avatarDecoration" | "profileFrame" | "profileEffect" | "plate" | "nameStyle";
 type AvatarDecorationId = "none" | "bloom" | "electric" | "glitch";
@@ -248,6 +248,7 @@ const DISPLAY_NAME_COLORS: { id: DisplayNameColor; label: string; value: string 
   { id: "fuchsia", label: "Frambuesa", value: "#E879F9" },
   { id: "silver", label: "Plata", value: "#CBD5E1" },
   { id: "white", label: "Blanco", value: "#F8FAFC" },
+  { id: "black", label: "Negro", value: "#000000" },
   { id: "gray", label: "Gris", value: "#94A3B8" },
   { id: "brown", label: "Marrón", value: "#C58B50" },
   { id: "cream", label: "Marfil", value: "#FFF7E6" },
@@ -541,7 +542,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   const [posterCollectionError, setPosterCollectionError] = useState("");
   const [posterTitleDraft, setPosterTitleDraft] = useState("");
   const [posterFileName, setPosterFileName] = useState("");
-  const [posterSearch, setPosterSearch] = useState("");
   const [posterUploadOpen, setPosterUploadOpen] = useState(false);
   const [applyingPosterId, setApplyingPosterId] = useState<string | null>(null);
   const [avatarCropFile, setAvatarCropFile] = useState<File | null>(null);
@@ -2635,18 +2635,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                 }} aria-label="Cerrar colección"><X size={20}/></button>
               </div>
             </header>
-            <div className="ps-community-poster-search">
-              <Search size={19} aria-hidden="true"/>
-              <input
-                type="search"
-                value={posterSearch}
-                onChange={(event) => setPosterSearch(event.target.value)}
-                placeholder="Buscar en carteles"
-                aria-label="Buscar carteles"
-                autoComplete="off"
-              />
-              {posterSearch && <button type="button" onClick={() => setPosterSearch("")} aria-label="Limpiar búsqueda"><X size={15}/></button>}
-            </div>
             {posterCollectionCanManage && posterUploadOpen && (
               <div className="ps-community-poster-admin-panel">
                 <div className="ps-community-poster-admin-fields">
@@ -2680,11 +2668,9 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
             {posterCollectionError && <p className="ps-community-poster-error" role="alert">{posterCollectionError}</p>}
             {posterCollectionLoading ? (
               <div className="ps-community-poster-collection-empty" role="status"><LoaderCircle size={24} className="animate-spin"/><strong>Cargando carteles…</strong></div>
-            ) : posterCollectionItems.filter((poster) => poster.title.toLocaleLowerCase().includes(posterSearch.trim().toLocaleLowerCase())).length ? (
+            ) : posterCollectionItems.length ? (
               <div className="ps-community-poster-grid">
-                {posterCollectionItems
-                  .filter((poster) => poster.title.toLocaleLowerCase().includes(posterSearch.trim().toLocaleLowerCase()))
-                  .map((poster) => (
+                {posterCollectionItems.map((poster) => (
                     <article
                       key={poster.id}
                       className={
@@ -2758,19 +2744,9 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
               </div>
             ) : (
               <div className="ps-community-poster-collection-empty" role="status">
-                {posterSearch.trim() ? (
-                  <>
-                    <Search size={28}/>
-                    <strong>No encontramos ese cartel</strong>
-                    <p>Prueba con otro nombre.</p>
-                  </>
-                ) : (
-                  <>
-                    <Film size={30}/>
-                    <strong>La colección está vacía</strong>
-                    <p>{posterCollectionCanManage ? "Pulsa «Subir cartel» para publicar el primer diseño." : "Todavía no hay carteles publicados. Vuelve cuando el administrador agregue contenido."}</p>
-                  </>
-                )}
+                <Film size={30}/>
+                <strong>La colección está vacía</strong>
+                <p>{posterCollectionCanManage ? "Pulsa «Subir cartel» para publicar el primer diseño." : "Todavía no hay carteles publicados. Vuelve cuando el administrador agregue contenido."}</p>
               </div>
             )}
             <footer>

@@ -1610,3 +1610,29 @@
 .community-page .community-meme-post-actions button {
   font-family: var(--font-geist-mono), monospace;
 }
+
+
+/* The complete memes canvas stays navy, including the empty space around cards. */
+.community-page:has(.community-meme-view),
+.community-page:has(.community-meme-view) .community-layout,
+.community-page:has(.community-meme-view) .community-chat-column,
+.community-page:has(.community-meme-view) .community-chat-scroll,
+.community-page:has(.community-meme-view) .community-chat-messages,
+.community-page:has(.community-meme-view) .community-meme-view {
+  background-color: #0b1020 !important;
+  background-image: none !important;
+}
+
+.community-page:has(.community-meme-view) .community-chat-column::before {
+  content: none !important;
+  display: none !important;
+}
+
+.community-page:has(.community-meme-view) .community-chat-scroll {
+  scrollbar-color: #293757 #0b1020 !important;
+}
+
+.community-page:has(.community-meme-view) .community-chat-messages {
+  min-height: 100%;
+  color: #edf2fb;
+}

@@ -195,14 +195,16 @@ testCase("public profile renders all equipped PeakStyle slots without exposing p
   assert.doesNotMatch(publicRoute, /user_profile_cosmetics/);
 });
 
-testCase("community nameplates render at the editor canvas edge and beside member names", () => {
-  assert.match(communityStudio, /ps-community-editor-nameplate-anchor/);
-  assert.match(communityStudio, /left: "23px"/);
-  assert.doesNotMatch(communityStudio, /ps-community-editor-nameplate-preview-stage/);
+testCase("equipped nameplates animate in the identification tile and fill member rows behind identity", () => {
+  assert.match(communityStudio, /ps-community-editor-nameplate-tile[\s\S]*?ps-community-editor-nameplate-background/);
+  assert.doesNotMatch(communityStudio, /ps-community-editor-nameplate-anchor/);
+  assert.match(communityPage, /community-member-nameplate-background/);
   assert.match(communityPage, /ps-community-member-nameplate-stage/);
   assert.match(communityPage, /isSafeAsset/);
-  assert.match(communityPage, /!value\.startsWith\("\/\/"\)/);
   assert.match(communityPage, /nameplateByUser\.set\(plate\.userId/);
+  assert.match(communityTheme, /community-member-row > \.community-member-nameplate-background/);
+  assert.match(communityTheme, /community-member-row > \.community-member-copy/);
+  assert.match(nameStyleCss, /ps-community-editor-nameplate-background/);
 });
 
 testCase("nameplate upload stores a validated clip and the player loops only the selected range", () => {

@@ -1026,3 +1026,48 @@
     animation-duration: .01ms !important;
   }
 }
+
+
+/* Code blocks in community meme posts and their editor action. */
+.community-page .community-meme-post-copy pre {
+  max-width: 100%;
+  margin: 11px 0;
+  padding: 12px 14px;
+  overflow-x: auto;
+  border: 1px solid #293754;
+  border-radius: 8px;
+  background: #090f20;
+  color: #c5d7e8;
+  font: 500 11px/1.65 var(--font-geist-mono), Consolas, monospace;
+  white-space: pre;
+  scrollbar-color: #354461 transparent;
+}
+
+.community-page .community-meme-post-copy pre code {
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.community-page .community-meme-add-code {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  gap: 8px;
+  justify-self: start;
+  padding: 0 12px;
+  border: 1px solid #2b3a5a;
+  border-radius: 8px;
+  background: #1c2949;
+  color: #c1d4ef;
+  font-size: 11px;
+  font-weight: 700;
+  transition: border-color .15s ease, background .15s ease, color .15s ease;
+}
+
+.community-page .community-meme-add-code:hover {
+  border-color: rgb(49 216 232 / 40%);
+  background: #26385b;
+  color: #f0fbfd;
+}

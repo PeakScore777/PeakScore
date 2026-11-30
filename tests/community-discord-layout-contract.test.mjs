@@ -117,13 +117,16 @@ testCase("community member profile reuses the editor preview as a read-only soci
 });
 
 
-testCase("member profiles open instantly from cached community data and enrich in the background", () => {
-  assert.match(page, /communityProfileCacheRef/);
-  assert.match(page, /const instantProfile: CommunityMemberProfile/);
-  assert.match(page, /setSelectedCommunityProfile\(instantProfile\)/);
-  assert.match(page, /setCommunityProfileLoading\(false\)/);
-  assert.match(page, /setSelectedCommunityProfile\(\(current\) => current\?\.userId === memberId/);
-  assert.doesNotMatch(page, /Cargando perfil comunitario\.\.\./);
+testCase("member profiles use only complete cache entries and prepare media before display", () => {
+  assert.match(page, /communityProfileCacheRef\.current\.get\(memberId\)/);
+  assert.match(page, /cached\.appearanceReady/);
+  assert.match(page, /cached\.accountNameReady/);
+  assert.match(page, /cached\.nameplateReady/);
+  assert.match(page, /if \(cachedIsComplete && cached\)/);
+  assert.match(page, /fetch\("\/api\/community\/profile\/" \+ memberId/);
+  assert.match(page, /await preloadCommunityProfileMedia\(resolvedProfile\)/);
+  assert.match(page, /setSelectedCommunityProfile\(resolvedProfile\)/);
+  assert.match(page, /requestId !== communityProfileRequestRef\.current/);
   assert.match(page, /CommunityProfileStudio/);
 });
 

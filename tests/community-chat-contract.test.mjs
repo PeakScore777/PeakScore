@@ -92,12 +92,16 @@ testCase("Founder polls publish as channel messages and render in the message ti
   assert.match(page, /toggleCommunityPollOption\(poll, optionIndex\)/);
   assert.match(page, /onClick=\{\(\) => void toggleCommunityPollOption\(poll, optionIndex\)\}/);
   assert.match(page, /pollVoteInFlightRef/);
-  assert.match(page, /Toca una opción para votar/);
-  assert.match(page, /Toca otra opción para cambiar tu voto/);
+  assert.match(page, /pollResultsVisibleByMessageId\[message\.id\]/);
+  assert.match(page, /Mostrar resultados/);
+  assert.match(page, /Eliminar voto/);
+  assert.match(page, /Volver al voto/);
   assert.match(page, /community-message-poll-progress/);
   assert.match(page, /poll\.total_voters/);
-  assert.doesNotMatch(page, /Mostrar resultados|Volver al voto|Eliminar voto|Votando\.\.\.|>Votar</);
+  assert.doesNotMatch(page, /onClick=\{\(\) => void voteCommunityPoll\(poll, selectedOptions\)\}/);
   assert.doesNotMatch(page, /community-message-poll-action-primary/);
+  assert.match(css, /background: #0b0b0d/);
+  assert.match(css, /#6269f5/);
 });
 
 testCase("poll voting supports explicit unvote and the UI duration options are accepted", () => {

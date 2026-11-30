@@ -787,7 +787,6 @@ export default function CommunityPage() {
   const [pollResultsVisibleByMessageId, setPollResultsVisibleByMessageId] = useState<Record<string, boolean>>({});
   const [pollVotingByMessageId, setPollVotingByMessageId] = useState<Record<string, boolean>>({});
   const pollVoteInFlightRef = useRef<Set<string>>(new Set());
-  const pollVoteInFlightRef = useRef<Set<string>>(new Set());
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   const [reactionPickerFor, setReactionPickerFor] = useState<string | null>(null);
   const [messageMenuFor, setMessageMenuFor] = useState<string | null>(null);

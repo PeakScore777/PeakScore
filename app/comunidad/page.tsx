@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Hash, Menu, Search, Send, Users, X, ShieldCheck, LockKeyhole, ClipboardList,
+  Hash, Menu, Search, Send, Users, X, ShieldCheck, LockKeyhole, ClipboardList, FileUp,
   Megaphone, Trophy, BookOpen, GraduationCap, Radio, MessageCircle,
   MoreHorizontal, Layers3, SmilePlus, Smile, Reply, FileImage, Pencil, Check, Copy,
   Palette, Headphones, Mic, Settings2, ChevronDown, Settings, Plus, FolderPlus, Trash2, Star,
@@ -4163,7 +4163,7 @@ export default function CommunityPage() {
                         setComposerActionsOpen(false);
                         fileInputRef.current?.click();
                       }}>
-                        <ImagePlus size={19}/>
+                        <FileUp size={19}/>
                         <strong>Subir una imagen</strong>
                       </button>
                       <button type="button" role="menuitem" onClick={() => {

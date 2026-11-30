@@ -189,11 +189,13 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
   const onEquippedRef = useRef(onEquipped);
   onEquippedRef.current = onEquipped;
   const pendingPreviewIdsRef = useRef<Set<string>>(new Set());
+  const readyPreviewIdsRef = useRef<Set<string>>(new Set());
   const previewWaitResolveRef = useRef<(() => void) | null>(null);
   const previewWaitTimeoutRef = useRef<number | null>(null);
   const refreshRequestRef = useRef(0);
 
   const handlePreviewReady = useCallback((id: string) => {
+    readyPreviewIdsRef.current.add(id);
     const pending = pendingPreviewIdsRef.current;
     pending.delete(id);
     if (pending.size > 0) return;
@@ -241,7 +243,9 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
 
       // Only the initial visible rows are a gate. Lower rows load on scroll to
       // avoid fetching every animation when a member opens the collection.
-      const firstScreenIds = nextPlates.slice(0, 4).map((item) => item.id);
+      const firstScreenIds = nextPlates.slice(0, 4)
+        .map((item) => item.id)
+        .filter((id) => !readyPreviewIdsRef.current.has(id));
       pendingPreviewIdsRef.current = new Set(firstScreenIds);
       let previewsReady: Promise<void> | null = null;
       if (firstScreenIds.length) {

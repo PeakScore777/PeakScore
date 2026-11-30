@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Hash, Menu, Search, Send, Users, X, ShieldCheck, LockKeyhole,
+  Hash, Menu, Search, Send, Users, X, ShieldCheck, LockKeyhole, FileText, ClipboardList,
   Megaphone, Trophy, BookOpen, GraduationCap, Radio, MessageCircle,
   MoreHorizontal, Layers3, SmilePlus, Smile, Reply, FileImage, Pencil, Check, Copy,
   Palette, Headphones, Mic, Settings2, ChevronDown, Settings, Plus, FolderPlus, Trash2, Star,
@@ -165,12 +165,23 @@ type Message = {
   reply_to_message_id: string | null;
   attachment_path: string | null;
   attachment_alt: string | null;
+  attachment_mime_type: string | null;
   attachment_url: string | null;
   reaction_count: number;
   reaction_counts: Record<string, number>;
   viewer_reactions: string[];
   reply_count: number;
+  attachment_mime_type: string | null;
   pending?: boolean;
+};
+type CommunityPoll = {
+  id: string;
+  message_id: string;
+  options: string[];
+  vote_counts: Array<{ option_index: number; votes: number }>;
+  expires_at: string;
+  allow_multiple: boolean;
+  viewer_option_indices: number[];
 };
 type MentionMember = {
   user_id: string;
@@ -763,6 +774,14 @@ export default function CommunityPage() {
   const [draft, setDraft] = useState("");
   const [composerEmojiOpen, setComposerEmojiOpen] = useState(false);
   const [attachmentFile, setAttachmentFile] = useState<File | null>(null);
+  const [composerActionsOpen, setComposerActionsOpen] = useState(false);
+  const [pollComposerOpen, setPollComposerOpen] = useState(false);
+  const [pollQuestion, setPollQuestion] = useState("");
+  const [pollOptions, setPollOptions] = useState(["", ""]);
+  const [pollDurationHours, setPollDurationHours] = useState(24);
+  const [pollAllowMultiple, setPollAllowMultiple] = useState(false);
+  const [pollSubmitting, setPollSubmitting] = useState(false);
+  const [communityPollsByMessageId, setCommunityPollsByMessageId] = useState<Record<string, CommunityPoll>>({});
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   const [reactionPickerFor, setReactionPickerFor] = useState<string | null>(null);
   const [messageMenuFor, setMessageMenuFor] = useState<string | null>(null);
@@ -871,7 +890,25 @@ export default function CommunityPage() {
       document.removeEventListener("keydown", closeRolePopoutsOnEscape);
     };
   }, []);
-  const [searchOpen, setSearchOpen] = useState(false);
+  useEffect(() => {
+    if (!composerActionsOpen) return;
+    function closeComposerActions(event: PointerEvent) {
+      if (event.target instanceof Node && !composerActionsRef.current?.contains(event.target)) {
+        setComposerActionsOpen(false);
+      }
+    }
+    function closeComposerActionsOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") setComposerActionsOpen(false);
+    }
+    document.addEventListener("pointerdown", closeComposerActions);
+    document.addEventListener("keydown", closeComposerActionsOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeComposerActions);
+      document.removeEventListener("keydown", closeComposerActionsOnEscape);
+    };
+  }, [composerActionsOpen]);
+
+    const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState("");
 
   // Outside interaction collapses the search shell but keeps the active query.
@@ -931,6 +968,7 @@ export default function CommunityPage() {
   const composerEmojiPickerRef = useRef<HTMLDivElement | null>(null);
   const editComposerRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const composerActionsRef = useRef<HTMLDivElement | null>(null);
   const shouldStickToBottomRef = useRef(true);
   const messageLoadRequestRef = useRef(0);
   const activeChannelIdRef = useRef<string | null>(null);
@@ -1813,7 +1851,7 @@ export default function CommunityPage() {
   const loadMessages = useCallback(async (channelId: string) => {
     const requestId = ++messageLoadRequestRef.current;
     if (activeChannelIdRef.current !== channelId) return;
-    const extendedColumns = "id,channel_id,author_id,body,created_at,edited_at,reply_to_message_id,attachment_path,attachment_alt";
+    const extendedColumns = "id,channel_id,author_id,body,created_at,edited_at,reply_to_message_id,attachment_path,attachment_alt,attachment_mime_type";
     const compatibleColumns = "id,channel_id,author_id,body,created_at,edited_at,reply_to_message_id,attachment_path,attachment_alt";
     const legacyColumns = "id,channel_id,author_id,body,created_at,edited_at";
 
@@ -1831,12 +1869,14 @@ export default function CommunityPage() {
       reply_to_message_id?: string | null;
       attachment_path?: string | null;
       attachment_alt?: string | null;
+      attachment_mime_type?: string | null;
     }> | null = extendedResult.data as Array<{
       id: string; channel_id: string; author_id: string; body: string;
       created_at: string; edited_at: string | null;
       reply_to_message_id?: string | null;
       attachment_path?: string | null;
       attachment_alt?: string | null;
+      attachment_mime_type?: string | null;
     }> | null;
     let queryError = extendedResult.error;
     let hasExtendedSchema = !queryError;
@@ -1852,7 +1892,7 @@ export default function CommunityPage() {
         rowsData = compatibleResult.data as Array<{
           id: string; channel_id: string; author_id: string; body: string;
           created_at: string; edited_at: string | null;
-          reply_to_message_id?: string | null; attachment_path?: string | null; attachment_alt?: string | null;
+          reply_to_message_id?: string | null; attachment_path?: string | null; attachment_alt?: string | null; attachment_mime_type?: string | null;
         }> | null;
         queryError = null;
         hasExtendedSchema = true;
@@ -1883,6 +1923,7 @@ export default function CommunityPage() {
     if (!rows.length) {
       setMessages([]);
       setMentionDisplayNames({});
+      setCommunityPollsByMessageId({});
       setError("");
       return;
     }
@@ -1902,6 +1943,7 @@ export default function CommunityPage() {
       { data: metrics, error: metricsError },
       signedImagesResult,
       mentionProfilesResult,
+      pollsResult,
     ] = await Promise.all([
       supabase.from("community_member_profiles")
         .select("user_id,display_name,account_name,member_number,avatar_path,status_text,card_color,theme_color_secondary,display_name_style,display_name_effect,display_name_animation,display_name_fuzzy_settings,display_name_color,display_name_gradient_start,display_name_gradient_end,display_name_prism_colors")
@@ -1920,6 +1962,9 @@ export default function CommunityPage() {
             p_user_ids: mentionIds,
           })
         : Promise.resolve({ data: [], error: null }),
+      supabase.from("community_message_polls")
+        .select("id,message_id,options,vote_counts,expires_at,allow_multiple")
+        .in("message_id", messageIds),
     ]);
 
     // Message delivery must not depend on optional schema additions. Role hierarchy
@@ -1972,7 +2017,33 @@ export default function CommunityPage() {
 
     if (requestId !== messageLoadRequestRef.current || activeChannelIdRef.current !== channelId) return;
 
-    const canonicalMentionNames = Object.fromEntries(
+    const pollRows = pollsResult.error ? [] : pollsResult.data ?? [];
+    const pollIds = pollRows.map((poll) => poll.id);
+    const viewerVotesResult = pollIds.length
+      ? await supabase.from("community_message_poll_votes")
+          .select("poll_id,option_index")
+          .in("poll_id", pollIds)
+      : { data: [], error: null };
+    const viewerVotesByPoll = new Map<string, number[]>();
+    (viewerVotesResult.data ?? []).forEach((vote) => {
+      const current = viewerVotesByPoll.get(vote.poll_id) ?? [];
+      current.push(vote.option_index);
+      viewerVotesByPoll.set(vote.poll_id, current);
+    });
+    const pollsByMessageId: Record<string, CommunityPoll> = {};
+    for (const poll of pollRows as Array<{
+      id: string; message_id: string; options: string[];
+      vote_counts: Array<{ option_index: number; votes: number }>;
+      expires_at: string; allow_multiple: boolean;
+    }>) {
+      pollsByMessageId[poll.message_id] = {
+        ...poll,
+        viewer_option_indices: viewerVotesByPoll.get(poll.id) ?? [],
+      };
+    }
+    setCommunityPollsByMessageId(pollsByMessageId);
+
+        const canonicalMentionNames = Object.fromEntries(
       ((mentionProfilesResult.error ? [] : mentionProfilesResult.data ?? []) as Array<{ user_id: string; full_name: string }>)
         .map((mention) => [mention.user_id, mention.full_name]),
     ) as Record<string, string>;
@@ -2040,6 +2111,12 @@ export default function CommunityPage() {
         reply_to_message_id: hasExtendedSchema ? row.reply_to_message_id ?? null : null,
         attachment_path: hasExtendedSchema ? row.attachment_path ?? null : null,
         attachment_alt: hasExtendedSchema ? row.attachment_alt ?? null : null,
+        attachment_mime_type: row.attachment_mime_type ?? (
+          row.attachment_path?.endsWith(".png") ? "image/png"
+          : row.attachment_path?.endsWith(".jpg") ? "image/jpeg"
+          : row.attachment_path?.endsWith(".webp") ? "image/webp"
+          : null
+        ),
         attachment_url: row.attachment_path ? signedUrlByPath.get(row.attachment_path) ?? null : null,
         author: authorMap.has(row.author_id)
           ? { ...authorMap.get(row.author_id)!, roles: roleMap.get(row.author_id) ?? [] }
@@ -2764,6 +2841,7 @@ export default function CommunityPage() {
       reply_to_message_id: submittedReply?.id ?? null,
       attachment_path: null,
       attachment_alt: submittedFile?.name.slice(0, 240) ?? null,
+      attachment_mime_type: submittedFile?.type ?? null,
       attachment_url: null,
       reaction_count: 0,
       reaction_counts: {},

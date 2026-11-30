@@ -579,6 +579,9 @@ export default function CommunityPage() {
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   const [reactionPickerFor, setReactionPickerFor] = useState<string | null>(null);
   const [messageMenuFor, setMessageMenuFor] = useState<string | null>(null);
+  const [messageToDelete, setMessageToDelete] = useState<Message | null>(null);
+  const [deletingMessage, setDeletingMessage] = useState(false);
+  const [deleteMessageError, setDeleteMessageError] = useState("");
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [editingDraft, setEditingDraft] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
@@ -2446,8 +2449,8 @@ export default function CommunityPage() {
     composerRef.current?.focus();
   }
 
-  async function deleteMessage(message: Message) {
-    if (message.author_id !== userId) return;
+  async function deleteMessage(message: Message): Promise<boolean> {
+    if (message.author_id !== userId) return false;
     try {
       const response = await fetch("/api/community/messages?message_id=" + encodeURIComponent(message.id), {
         method: "DELETE",
@@ -2455,15 +2458,29 @@ export default function CommunityPage() {
       });
       const payload = await response.json().catch(() => null) as { error?: string; attachmentCleanup?: string } | null;
       if (!response.ok) {
-        setError(payload?.error ?? "No se pudo eliminar el mensaje.");
-        return;
+        setDeleteMessageError(payload?.error ?? "No se pudo eliminar el mensaje. Inténtalo de nuevo.");
+        return false;
       }
       if (payload?.attachmentCleanup === "pending") {
         console.warn("[PeakScore Community] Message deleted but its private attachment needs cleanup.");
       }
       setMessages((current) => current.filter((item) => item.id !== message.id));
+      return true;
     } catch {
-      setError("No se pudo completar la eliminación. Inténtalo de nuevo.");
+      setDeleteMessageError("No se pudo completar la eliminación. Comprueba tu conexión e inténtalo de nuevo.");
+      return false;
+    }
+  }
+
+  async function confirmDeleteMessage() {
+    if (!messageToDelete || deletingMessage) return;
+    setDeletingMessage(true);
+    setDeleteMessageError("");
+    const deleted = await deleteMessage(messageToDelete);
+    setDeletingMessage(false);
+    if (deleted) {
+      setMessageToDelete(null);
+      setDeleteMessageError("");
     }
   }
 
@@ -3070,7 +3087,7 @@ export default function CommunityPage() {
                             </div>
                           </div>
 
-                          <div className="community-chat-message-actions">
+                          <div className={"community-chat-message-actions" + (messageMenuFor === message.id ? " is-menu-open" : "")}>
                             <button type="button" onClick={() => beginReply(message)} className="community-chat-action">
                               <Reply size={15}/><span>Responder{message.reply_count > 0 ? " · " + message.reply_count : ""}</span>
                             </button>
@@ -3101,7 +3118,8 @@ export default function CommunityPage() {
                                       </button>
                                       <button type="button" role="menuitem" className="is-danger" onClick={() => {
                                         setMessageMenuFor(null);
-                                        if (window.confirm("¿Eliminar este mensaje? Esta acción no se puede deshacer.")) void deleteMessage(message);
+                                        setDeleteMessageError("");
+                                        setMessageToDelete(message);
                                       }}>
                                         <Trash2 size={16}/>Eliminar mensaje
                                       </button>
@@ -3615,6 +3633,67 @@ export default function CommunityPage() {
                     <button type="button" onClick={() => void openCommunityProfile(selectedCommunityProfile.userId)}>Reintentar</button>
                   </div>
                 )}
+              </div>
+            </section>
+          </div>
+        )}
+
+        {messageToDelete && (
+          <div
+            className="community-message-delete-overlay"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget && !deletingMessage) {
+                setMessageToDelete(null);
+                setDeleteMessageError("");
+              }
+            }}
+          >
+            <section
+              className="community-message-delete-dialog"
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="community-message-delete-title"
+              aria-describedby="community-message-delete-description"
+            >
+              <div className="community-message-delete-icon">
+                <Trash2 size={21} strokeWidth={2}/>
+              </div>
+              <div className="community-message-delete-copy">
+                <h2 id="community-message-delete-title">¿Eliminar este mensaje?</h2>
+                <p id="community-message-delete-description">
+                  El mensaje se quitará del canal. Esta acción no se puede deshacer.
+                </p>
+              </div>
+              <div className="community-message-delete-preview">
+                <span>MENSAJE</span>
+                <p>{messageToDelete.body.trim() || "Este mensaje contiene un archivo adjunto."}</p>
+              </div>
+              {deleteMessageError && (
+                <div className="community-message-delete-error" role="alert">{deleteMessageError}</div>
+              )}
+              <div className="community-message-delete-actions">
+                <button
+                  type="button"
+                  className="community-message-delete-cancel"
+                  onClick={() => {
+                    if (deletingMessage) return;
+                    setMessageToDelete(null);
+                    setDeleteMessageError("");
+                  }}
+                  disabled={deletingMessage}
+                  autoFocus
+                >
+                  No, conservar
+                </button>
+                <button
+                  type="button"
+                  className="community-message-delete-confirm"
+                  onClick={() => void confirmDeleteMessage()}
+                  disabled={deletingMessage}
+                >
+                  <Trash2 size={15}/>
+                  {deletingMessage ? "Eliminando…" : "Sí, eliminar"}
+                </button>
               </div>
             </section>
           </div>

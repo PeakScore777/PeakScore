@@ -232,14 +232,14 @@
   box-shadow: 0 0 7px rgb(127 224 92 / 28%);
 }
 
-.root :global(.community-search-input) {
-  border: 1px solid #2a3d4c;
-  background: #0d1520;
-}
-
-.root :global(.community-search-input:focus) {
-  border-color: var(--ps-cyan);
-  box-shadow: 0 0 0 2px rgb(1 200 239 / 12%);
+/* Search field chrome is handled by the animated shell, never by an inner input box. */
+.root :global(.community-search-input),
+.root :global(.community-search-input:focus),
+.root :global(.community-search-input:focus-visible) {
+  border: 0 !important;
+  outline: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
 }
 
 .root :global(.community-chat-scroll) {
@@ -6197,12 +6197,23 @@
 }
 
 .root :global(.community-search-control-open:focus-within) {
-  border-color: #687584;
+  /* Focus does not add a blue halo; the shell keeps the same calm finish. */
+  border-color: #505a67;
   box-shadow:
-    0 12px 30px rgb(0 0 0 / 32%),
+    0 10px 28px rgb(0 0 0 / 28%),
     0 3px 8px rgb(0 0 0 / 18%),
-    inset 0 1px 0 rgb(255 255 255 / 11%),
-    0 0 0 3px rgb(1 200 239 / 9%);
+    inset 0 1px 0 rgb(255 255 255 / 10%),
+    inset 0 -1px 0 rgb(0 0 0 / 16%);
+}
+
+.root :global(.community-page .community-search-control .community-search-input:focus),
+.root :global(.community-page .community-search-control .community-search-input:focus-visible) {
+  border: 0 !important;
+  border-color: transparent !important;
+  outline: none !important;
+  outline-offset: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
 }
 
 .root :global(.community-search-control::after) {
@@ -6383,12 +6394,12 @@
 }
 
 .root :global(.community-search-has-query:not(.community-search-control-open)) {
-  border-color: rgb(1 200 239 / 22%);
-  box-shadow: inset 0 0 0 1px rgb(1 200 239 / 4%);
+  border-color: transparent;
+  box-shadow: none;
 }
 
 .root :global(.community-search-has-query .community-search-trigger) {
-  color: #c8f5ff !important;
+  color: #aeb6c1 !important;
 }
 
 @keyframes community-search-sheen {

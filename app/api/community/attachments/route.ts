@@ -32,7 +32,14 @@ export async function POST(request: Request) {
   if (!isSameOriginMutation(request)) return fail("La solicitud no es válida.", 403);
 
   const sizeError = getContentLengthError(request, MAX_REQUEST_BYTES);
-  if (sizeError) return fail(sizeError.message, sizeError.status);
+  if (sizeError) {
+    return fail(
+      sizeError.status === 413
+        ? "Esta imagen pesa demasiado para el chat. Prueba con una versión más ligera."
+        : "La solicitud no es válida.",
+      sizeError.status,
+    );
+  }
 
   const supabase = await createClient();
   const { data: { user }, error: authError } = await supabase.auth.getUser();
@@ -42,7 +49,7 @@ export async function POST(request: Request) {
   if (!parsed.ok) {
     return fail(
       parsed.reason === "too_large"
-        ? "La imagen supera el tamaño permitido."
+        ? "Esta imagen pesa demasiado para el chat. Prueba con una versión más ligera."
         : "El formulario de mensaje no es válido.",
       parsed.reason === "too_large" ? 413 : 400,
     );
@@ -64,7 +71,7 @@ export async function POST(request: Request) {
     return fail("Ese formato no se puede adjuntar. Elige una imagen PNG, JPG o WebP.", 415);
   }
   if (file.size <= 0 || file.size > MAX_IMAGE_BYTES) {
-    return fail("La imagen debe pesar máximo 8 MB.", 413);
+    return fail("Esta imagen pesa demasiado para el chat. Prueba con una versión más ligera.", 413);
   }
   if (!body && !file) return fail("Escribe un mensaje o adjunta una imagen.", 400);
 

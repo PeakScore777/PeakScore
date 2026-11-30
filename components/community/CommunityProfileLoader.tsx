@@ -14,7 +14,7 @@ export default function CommunityProfileLoader() {
   );
 
   return (
-    <div className="ps-community-astro-loader" role="status" aria-live="polite" aria-label="Cargando perfil">
+    <div className="ps-community-profile-dialog ps-community-profile-loader-card ps-community-astro-loader" role="status" aria-live="polite" aria-label="Cargando perfil">
       {starLayer(1)}
       {starLayer(2)}
       {starLayer(3)}
@@ -35,12 +35,22 @@ export default function CommunityProfileLoader() {
       <span className="ps-community-astro-loader-label">Preparando perfil</span>
 
       <style>{`
-        .ps-community-astro-loader{
-          position:fixed!important;inset:0!important;z-index:1800!important;
-          display:block!important;overflow:hidden!important;
-          background:rgba(10,12,16,.94)!important;
-          -webkit-backdrop-filter:blur(18px)!important;backdrop-filter:blur(18px)!important;
-          color:#fff!important;isolation:isolate!important;
+        /* The astronaut lives INSIDE the profile card, not over the whole page. */
+        .ps-community-profile-loader-card{
+          position:relative!important;inset:auto!important;z-index:1!important;
+          display:block!important;flex:0 0 auto!important;
+          width:min(438px,calc(100vw - 28px))!important;
+          height:min(760px,88vh)!important;
+          min-height:min(600px,82vh)!important;
+          max-height:92vh!important;
+          overflow:hidden!important;
+          border:1px solid #303741!important;
+          border-radius:15px!important;
+          background:#111419!important;
+          color:#fff!important;
+          box-shadow:0 28px 90px rgb(0 0 0 / 62%),0 0 0 1px rgb(255 255 255 / 2%)!important;
+          isolation:isolate!important;
+          animation:ps-profile-dialog-in 140ms cubic-bezier(.2,.8,.2,1) both;
         }
         .ps-community-astro-stars{
           position:absolute!important;z-index:1!important;top:0!important;left:0!important;
@@ -150,15 +160,30 @@ export default function CommunityProfileLoader() {
         @keyframes psCommunityAstroSnow{
           0%{opacity:0;transform:translateY(0)}
           20%{opacity:1}
-          100%{opacity:1;transform:translateY(100vh)}
+          100%{opacity:1;transform:translateY(650px)}
         }
         @keyframes psCommunityAstroAstronaut{
           0%{transform:rotate(0deg)}
           100%{transform:rotate(360deg)}
         }
         @media(max-width:540px){
-          .ps-community-astro-astronaut{transform:scale(.78);transform-origin:center center;animation:psCommunityAstroAstronaut 5s linear infinite!important}
-          .ps-community-astro-loader-label{top:calc(50% + 145px)!important}
+          .ps-community-profile-loader-card{
+            width:min(100%,438px)!important;
+            height:min(680px,88vh)!important;
+            min-height:min(520px,82vh)!important;
+            border-radius:13px!important;
+          }
+          .ps-community-astro-astronaut{
+            width:195px!important;height:234px!important;
+            top:calc(50% - 117px)!important;left:calc(50% - 97.5px)!important;
+            transform-origin:center center!important;
+            animation:psCommunityAstroAstronautMobile 5s linear infinite!important;
+          }
+          .ps-community-astro-loader-label{top:calc(50% + 135px)!important}
+        }
+        @keyframes psCommunityAstroAstronautMobile{
+          0%{transform:scale(.78) rotate(0deg)}
+          100%{transform:scale(.78) rotate(360deg)}
         }
         @media(prefers-reduced-motion:reduce){
           .ps-community-astro-stars,.ps-community-astro-astronaut{animation:none!important}

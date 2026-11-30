@@ -579,6 +579,7 @@ export default function CommunityPage() {
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   const [reactionPickerFor, setReactionPickerFor] = useState<string | null>(null);
   const [messageMenuFor, setMessageMenuFor] = useState<string | null>(null);
+  const [hoveredMessageActionsFor, setHoveredMessageActionsFor] = useState<string | null>(null);
   const [messageMenuPlacement, setMessageMenuPlacement] = useState<{
     messageId: string;
     side: "right" | "left";
@@ -2940,7 +2941,11 @@ export default function CommunityPage() {
                         <div className="community-date-divider"><span>{dayLabel(message.created_at)}</span></div>
                       )}
                       <article id={"post-" + message.id}
-                        onMouseEnter={() => setMessageMenuFor((current) => current && current !== message.id ? null : current)}
+                        onMouseEnter={() => {
+                          setHoveredMessageActionsFor(message.id);
+                          setMessageMenuFor((current) => current && current !== message.id ? null : current);
+                        }}
+                        onMouseLeave={() => setHoveredMessageActionsFor((current) => current === message.id ? null : current)}
                         className={"community-chat-message group " + (groupedWithPrevious ? "community-chat-message-grouped" : "") + (message.pending ? " community-chat-message-pending" : "") + (userId && message.body.includes("@{" + userId + "|") ? " community-chat-message-mentioned" : "")}>
                         <div className="community-chat-avatar-column">
                           {groupedWithPrevious ? null : (
@@ -3125,7 +3130,11 @@ export default function CommunityPage() {
                             </div>
                           </div>
 
-                          <div className={"community-chat-message-actions" + (messageMenuFor === message.id ? " is-menu-open" : "")}>
+                          <div className={
+                            "community-chat-message-actions"
+                            + (hoveredMessageActionsFor === message.id || messageMenuFor === message.id ? " is-actions-visible" : "")
+                            + (messageMenuFor === message.id ? " is-menu-open" : "")
+                          }>
                             <button type="button" onClick={() => beginReply(message)} className="community-chat-action">
                               <Reply size={15}/><span>Responder{message.reply_count > 0 ? " · " + message.reply_count : ""}</span>
                             </button>
@@ -3154,7 +3163,8 @@ export default function CommunityPage() {
                                 }}
                                 className={"community-chat-action community-message-more-trigger" + (messageMenuFor === message.id ? " is-open" : "")}
                                 aria-label="Más opciones del mensaje" aria-haspopup="menu"
-                                aria-expanded={messageMenuFor === message.id} title="Más opciones">
+                                data-tooltip="Más opciones"
+                                aria-expanded={messageMenuFor === message.id}>
                                 <MoreHorizontal size={18}/>
                               </button>
                               {messageMenuFor === message.id && (

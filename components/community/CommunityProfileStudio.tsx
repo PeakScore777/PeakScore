@@ -1455,8 +1455,8 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 
       const saved = await uploadAsset("avatar", cropped, previewDataUrl);
       if (saved) closeAvatarCrop(true);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "No se pudo aplicar el avatar.");
+    } catch {
+      setError("No se pudo preparar el recorte. Prueba con otra imagen.");
     } finally {
       setAvatarCropApplying(false);
     }
@@ -1713,8 +1713,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       setProfile((current) => ({ ...current, avatarUrl: optimisticAvatarPreview }));
       setSavedSnapshot((current) => ({ ...current, avatarUrl: optimisticAvatarPreview }));
       onSaved({ avatarUrl: optimisticAvatarPreview });
-      // Close the cropper as soon as the local image is painted; the loader moves onto the avatar.
-      closeAvatarCrop(true);
     }
 
     setUploading(kind);
@@ -1755,7 +1753,9 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
         setSavedSnapshot((current) => ({ ...current, avatarUrl: previousSavedAvatarUrl }));
         onSaved({ avatarUrl: previousAvatarUrl });
       }
-      setError(cause instanceof Error ? cause.message : "No se pudo actualizar la imagen.");
+      setError(kind === "avatar"
+        ? "No se pudo actualizar tu foto. Prueba con otra imagen o inténtalo de nuevo."
+        : "No se pudo actualizar el banner. Inténtalo de nuevo.");
       return false;
     } finally {
       setUploading(null);
@@ -2107,15 +2107,10 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                 <div className="ps-community-editor-preview-avatar-row">
                     <div className="ps-community-editor-preview-avatar-anchor" ref={avatarMenuAnchorRef}>
                       <button type="button" className="ps-community-editor-preview-avatar-trigger" onClick={() => setAvatarMenuOpen((open) => !open)} aria-expanded={avatarMenuOpen} aria-label="Cambiar avatar">
-                        <span className={"ps-community-editor-preview-avatar frame-" + avatarFrame + ((avatarCropApplying || uploading === "avatar") ? " is-avatar-applying" : "")}>
+                        <span className={"ps-community-editor-preview-avatar frame-" + avatarFrame}>
                           {profile.avatarUrl
                             ? <Image src={profile.avatarUrl} alt="" fill unoptimized sizes="96px"/>
                             : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" fill unoptimized sizes="96px"/>}
-                          {(avatarCropApplying || uploading === "avatar") && (
-                            <span className="ps-community-avatar-inline-loading" role="status" aria-label="Aplicando avatar">
-                              <CommunityAvatarApplySpinner/>
-                            </span>
-                          )}
                           <i
                             className={"ps-community-editor-presence-dot " + (isOnline ? "is-online" : "is-offline")}
                             role="img"
@@ -3123,11 +3118,11 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                 {avatarCropApplying || uploading === "avatar" ? "Aplicando…" : "Aplicar"}
               </button>
             </footer>
-            {avatarCropApplying && uploading !== "avatar" && (
+            {(avatarCropApplying || uploading === "avatar") && (
               <div className="ps-community-avatar-applying-overlay" role="status" aria-live="polite">
                 <CommunityAvatarApplySpinner/>
-                <strong>Preparando avatar</strong>
-                <span>Optimizando tu foto…</span>
+                <strong>Aplicando avatar</strong>
+                <span>Preparando y guardando tu foto…</span>
               </div>
             )}
           </section>
@@ -3801,31 +3796,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 @keyframes ps-community-avatar-dot-pulse{
   0%,100%{transform:scale(0);opacity:.5}
   50%{transform:scale(1);opacity:1}
-}
-.ps-community-editor-preview-avatar.is-avatar-applying{
-  position:relative!important;
-}
-.ps-community-editor-preview-avatar.is-avatar-applying>.ps-community-editor-presence-dot{
-  z-index:9!important;
-}
-.ps-community-avatar-inline-loading{
-  position:absolute!important;
-  inset:0!important;
-  z-index:8!important;
-  display:grid!important;
-  place-items:center!important;
-  border-radius:50%!important;
-  background:rgb(8 10 15 / 58%)!important;
-  -webkit-backdrop-filter:blur(1.5px)!important;
-  backdrop-filter:blur(1.5px)!important;
-  pointer-events:none!important;
-  animation:ps-community-avatar-applying-in .12s ease-out both;
-}
-.ps-community-avatar-inline-loading .ps-community-avatar-apply-dot-spinner{
-  --uib-size:2.05rem;
-  --uib-speed:.8s;
-  --uib-color:#7f91ff;
-  filter:drop-shadow(0 1px 5px rgb(0 0 0 / 60%));
 }
 .ps-community-avatar-applying-overlay{
   position:absolute!important;

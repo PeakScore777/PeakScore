@@ -59,6 +59,7 @@ testCase("community attachments are private and only accept sanitized raster ima
   assert.match(route, /isSameOriginMutation\(request\)/);
   assert.match(route, /readFormDataWithinLimit\(request, MAX_REQUEST_BYTES\)/);
   assert.match(route, /MAX_IMAGE_BYTES = 5 \* 1024 \* 1024/);
+  assert.match(route, /image\/webp"\]\.includes\(file\.type\)/);
   assert.match(route, /sanitizeRasterImage\(/);
   assert.match(route, /consume_community_attachment_rate_limit/);
   assert.match(route, /\.from\("community-attachments"\)\s*\.upload/);

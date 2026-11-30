@@ -482,7 +482,7 @@ function PosterCollectionVideoPreview({
         poster={poster}
         muted
         playsInline
-        preload={isNearViewport ? "auto" : "none"}
+        preload={isNearViewport ? "metadata" : "none"}
         disablePictureInPicture
         onLoadedMetadata={(event) => {
           const video = event.currentTarget;
@@ -591,13 +591,11 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   const [posterCollectionLoading, setPosterCollectionLoading] = useState(false);
   const [posterCollectionBusy, setPosterCollectionBusy] = useState(false);
   const posterPreviewPendingIdsRef = useRef<Set<string>>(new Set());
-  const posterPreviewReadyIdsRef = useRef<Set<string>>(new Set());
   const posterPreviewResolveRef = useRef<(() => void) | null>(null);
   const posterPreviewTimeoutRef = useRef<number | null>(null);
   const posterCollectionRequestRef = useRef(0);
 
   const handlePosterPreviewReady = (id: string) => {
-    posterPreviewReadyIdsRef.current.add(id);
     posterPreviewPendingIdsRef.current.delete(id);
     if (posterPreviewPendingIdsRef.current.size > 0) return;
     if (posterPreviewTimeoutRef.current !== null) {
@@ -835,7 +833,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
     posterPreviewResolveRef.current?.();
     posterPreviewResolveRef.current = null;
     posterPreviewPendingIdsRef.current.clear();
-    posterPreviewReadyIdsRef.current.clear();
 
     const loadCollection = async () => {
       try {

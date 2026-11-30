@@ -2609,6 +2609,7 @@ export default function CommunityPage() {
     setMobileChannelsOpen(false);
     setSearch("");
     setAttachmentFile(null);
+    setComposerActionsOpen(false);
     setReplyingTo(null);
     setReactionPickerFor(null);
     setEditingMessageId(null);
@@ -2867,6 +2868,20 @@ export default function CommunityPage() {
     try {
       let savedMessage: Message;
       if (submittedFile) {
+        const imageMimeTypes = ["image/png", "image/jpeg", "image/webp"];
+        const isImageAttachment = imageMimeTypes.includes(submittedFile.type);
+        const isFounderDocument = isFounder && [
+          "application/pdf",
+          "text/plain",
+          "text/csv",
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        ].includes(submittedFile.type);
+        if (!isImageAttachment && !isFounderDocument) {
+          throw new Error("Los miembros solo pueden adjuntar imágenes. Los documentos están reservados para Founder.");
+        }
+
         const form = new FormData();
         form.set("channel_id", channel.id);
         form.set("body", body);
@@ -2874,34 +2889,35 @@ export default function CommunityPage() {
         form.set("attachment_alt", submittedFile.name.slice(0, 240));
         if (submittedReply) form.set("reply_to_message_id", submittedReply.id);
 
-        const response = await fetch("/api/community/attachments", {
-          method: "POST",
-          body: form,
-          credentials: "same-origin",
-        });
+        const response = await fetch(
+          isImageAttachment ? "/api/community/attachments" : "/api/community/files",
+          { method: "POST", body: form, credentials: "same-origin" },
+        );
         const payload = await response.json().catch(() => null) as {
           error?: string;
+          attachment_url?: string | null;
           message?: {
             id: string; channel_id: string; author_id: string; body: string;
             created_at: string; edited_at: string | null;
             reply_to_message_id: string | null; attachment_path: string | null;
-            attachment_alt: string | null;
+            attachment_alt: string | null; attachment_mime_type?: string | null;
           };
         } | null;
         if (!response.ok || !payload?.message) {
-          throw new Error(payload?.error ?? "No se pudo enviar la imagen.");
+          throw new Error(payload?.error ?? "No se pudo enviar el archivo.");
         }
 
         const row = payload.message;
-        let attachmentUrl: string | null = null;
-        if (row.attachment_path) {
-          const { data: signedImage } = await supabase.storage
+        let attachmentUrl: string | null = payload.attachment_url ?? null;
+        if (!attachmentUrl && row.attachment_path) {
+          const { data: signedAttachment } = await supabase.storage
             .from("community-attachments")
             .createSignedUrl(row.attachment_path, 3600);
-          attachmentUrl = signedImage?.signedUrl ?? null;
+          attachmentUrl = signedAttachment?.signedUrl ?? null;
         }
         savedMessage = {
           ...row,
+          attachment_mime_type: row.attachment_mime_type ?? submittedFile.type,
           channel,
           author: profile,
           attachment_url: attachmentUrl,
@@ -2937,6 +2953,7 @@ export default function CommunityPage() {
           reply_to_message_id: submittedReply?.id ?? null,
           attachment_path: null,
           attachment_alt: null,
+          attachment_mime_type: null,
           attachment_url: null,
           author: profile,
           channel,
@@ -2975,6 +2992,75 @@ export default function CommunityPage() {
     }
   }
 
+
+  async function createCommunityPoll() {
+    const channel = activeChannel;
+    const cleanOptions = pollOptions.map((option) => option.trim()).filter(Boolean);
+    if (!isFounder || !channel || !pollQuestion.trim() || cleanOptions.length < 2 || pollSubmitting) return;
+    setPollSubmitting(true);
+    setError("");
+    try {
+      const response = await fetch("/api/community/polls", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          channel_id: channel.id,
+          question: pollQuestion.trim(),
+          options: cleanOptions,
+          duration_hours: pollDurationHours,
+          allow_multiple: pollAllowMultiple,
+        }),
+      });
+      const payload = await response.json().catch(() => null) as {
+        error?: string; message_id?: string; poll_id?: string;
+      } | null;
+      if (!response.ok || !payload?.message_id) {
+        throw new Error(payload?.error ?? "No se pudo publicar la encuesta.");
+      }
+      setPollComposerOpen(false);
+      setComposerActionsOpen(false);
+      setPollQuestion("");
+      setPollOptions(["", ""]);
+      setPollDurationHours(24);
+      setPollAllowMultiple(false);
+      await loadMessages(channel.id);
+      shouldStickToBottomRef.current = true;
+    } catch (pollError) {
+      setError(pollError instanceof Error ? pollError.message : "No se pudo publicar la encuesta.");
+    } finally {
+      setPollSubmitting(false);
+    }
+  }
+
+  async function voteCommunityPoll(poll: CommunityPoll, selectedIndex: number) {
+    if (Date.parse(poll.expires_at) <= Date.now()) return;
+    const selected = new Set(poll.viewer_option_indices);
+    if (poll.allow_multiple && selected.has(selectedIndex)) selected.delete(selectedIndex);
+    else if (poll.allow_multiple) selected.add(selectedIndex);
+    else {
+      selected.clear();
+      selected.add(selectedIndex);
+    }
+    const optionIndices = [...selected].sort((a, b) => a - b);
+    if (!optionIndices.length) return;
+    const { data, error: voteError } = await supabase.rpc("vote_community_message_poll", {
+      p_poll_id: poll.id,
+      p_option_indices: optionIndices,
+    });
+    if (voteError) {
+      setError(voteError.code === "P0001" ? "Esta encuesta ya cerró." : "No se pudo registrar tu voto.");
+      return;
+    }
+    setCommunityPollsByMessageId((current) => ({
+      ...current,
+      [poll.message_id]: {
+        ...poll,
+        vote_counts: (data ?? []) as Array<{ option_index: number; votes: number }>,
+        viewer_option_indices: optionIndices,
+      },
+    }));
+  }
 
   function applyLocalReaction(messageId: string, reaction: string, selected: boolean) {
     setMessages((current) => current.map((item) => {

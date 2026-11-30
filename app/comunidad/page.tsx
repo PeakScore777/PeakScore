@@ -335,7 +335,7 @@ function renderMessageBody(body: string, viewerId: string | null, mentionNames: 
 
   for (const match of body.matchAll(mentionPattern)) {
     const index = match.index ?? 0;
-    if (index > cursor) parts.push(body.slice(cursor, index));
+    if (index > cursor) parts.push(sanitizeBrokenCommunityMentionTokens(body.slice(cursor, index)));
     if (match[0].toLocaleLowerCase("en") === "@everyone") {
       parts.push(
         <span
@@ -369,8 +369,15 @@ function renderMessageBody(body: string, viewerId: string | null, mentionNames: 
     cursor = index + match[0].length;
   }
 
-  if (cursor < body.length) parts.push(body.slice(cursor));
+  if (cursor < body.length) parts.push(sanitizeBrokenCommunityMentionTokens(body.slice(cursor)));
   return parts.length ? parts : body;
+}
+
+function sanitizeBrokenCommunityMentionTokens(value: string): string {
+  return value.replace(
+    /@\\{(?![0-9a-f-]{36}(?:\\|[^{}\\n]{1,80})?\\})[0-9a-f-]{8,36}(?:\\|[^{}\\s|]{1,80})?\\}?|@([0-9a-f-]{36})(?:\\|[^{}\\s|]{1,80})?\\}?/gi,
+    "@usuario",
+  );
 }
 
 function renderComposerBody(body: string, mentionNames: Record<string, string>): ReactNode {
@@ -2488,7 +2495,7 @@ export default function CommunityPage() {
   }
 
   async function saveMessageEdit(message: Message) {
-    const body = editingDraft.trim();
+    const body = sanitizeBrokenCommunityMentionTokens(editingDraft).trim();
     if (message.author_id !== userId || !body || body.length > 2000 || savingEdit) return;
     if (body === message.body) {
       cancelEdit();
@@ -2519,7 +2526,7 @@ export default function CommunityPage() {
 
   async function sendMessage(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
-    const body = draft.trim();
+    const body = sanitizeBrokenCommunityMentionTokens(draft).trim();
     const submittedFile = attachmentFile;
     const submittedReply = replyingTo;
     const channel = activeChannel;
@@ -2778,8 +2785,9 @@ export default function CommunityPage() {
       (_match, mentionedUserId: string, fallbackName?: string) =>
         "@" + (mentionDisplayNames[mentionedUserId] || fallbackName || "usuario"),
     ) || message.attachment_alt || "";
+    const safeText = sanitizeBrokenCommunityMentionTokens(text);
 
-    if (!text) {
+    if (!safeText) {
       setCopyFeedbackFor({ messageId: message.id, status: "failed" });
       return;
     }
@@ -2788,7 +2796,7 @@ export default function CommunityPage() {
     try {
       // Preferred path: secure-context Clipboard API.
       if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(text);
+        await navigator.clipboard.writeText(safeText);
         copied = true;
       }
     } catch {

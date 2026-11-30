@@ -579,6 +579,11 @@ export default function CommunityPage() {
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   const [reactionPickerFor, setReactionPickerFor] = useState<string | null>(null);
   const [messageMenuFor, setMessageMenuFor] = useState<string | null>(null);
+  const [messageMenuPlacement, setMessageMenuPlacement] = useState<{
+    messageId: string;
+    side: "right" | "left";
+    vertical: "below" | "above";
+  } | null>(null);
   const [messageToDelete, setMessageToDelete] = useState<Message | null>(null);
   const [deletingMessage, setDeletingMessage] = useState(false);
   const [deleteMessageError, setDeleteMessageError] = useState("");
@@ -3106,15 +3111,41 @@ export default function CommunityPage() {
                             </button>
                             <div className={"community-message-more-wrap" + (messageMenuFor === message.id ? " is-menu-open" : "")}>
                               <button type="button"
-                                onClick={() => setMessageMenuFor((current) => current === message.id ? null : message.id)}
+                                onClick={(event) => {
+                                  if (messageMenuFor === message.id) {
+                                    setMessageMenuFor(null);
+                                    setMessageMenuPlacement(null);
+                                    return;
+                                  }
+                                  const rect = event.currentTarget.getBoundingClientRect();
+                                  const menuWidth = 252;
+                                  const menuHeight = 198;
+                                  const viewportPadding = 14;
+                                  const side = rect.right + 8 + menuWidth <= window.innerWidth - viewportPadding
+                                    ? "right"
+                                    : "left";
+                                  const vertical = rect.top + menuHeight <= window.innerHeight - viewportPadding
+                                    ? "below"
+                                    : "above";
+                                  setMessageMenuPlacement({ messageId: message.id, side, vertical });
+                                  setMessageMenuFor(message.id);
+                                }}
                                 className={"community-chat-action community-message-more-trigger" + (messageMenuFor === message.id ? " is-open" : "")}
                                 aria-label="Más opciones del mensaje" aria-haspopup="menu"
                                 aria-expanded={messageMenuFor === message.id} title="Más opciones">
                                 <MoreHorizontal size={18}/>
                               </button>
                               {messageMenuFor === message.id && (
-                                <div className="community-message-context-menu" role="menu" aria-label="Opciones del mensaje"
-                                  onMouseEnter={() => setMessageMenuFor(message.id)}>
+                                <div
+                                  className={
+                                    "community-message-context-menu"
+                                    + " is-open-to-" + (messageMenuPlacement?.messageId === message.id ? messageMenuPlacement.side : "right")
+                                    + " is-open-" + (messageMenuPlacement?.messageId === message.id ? messageMenuPlacement.vertical : "below")
+                                  }
+                                  role="menu"
+                                  aria-label="Opciones del mensaje"
+                                  onMouseEnter={() => setMessageMenuFor(message.id)}
+                                >
                                   <button type="button" role="menuitem" onClick={() => { beginReply(message); setMessageMenuFor(null); }}>
                                     <Reply size={16}/>Responder
                                   </button>

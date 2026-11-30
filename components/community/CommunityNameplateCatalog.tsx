@@ -55,9 +55,13 @@ function NameplateVideoPreview({
   };
 
   useEffect(() => {
-    if (!isVideo || eager) return;
+    if (!isVideo) return;
     const video = ref.current;
     if (!video) return;
+    if (eager) {
+      setNear(true);
+      return;
+    }
     if (typeof IntersectionObserver === "undefined") {
       setNear(true);
       return;

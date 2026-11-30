@@ -226,6 +226,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
         cache: "no-store",
       });
       const catalog = await catalogResponse.json().catch(() => null) as CatalogPayload | null;
+      if (requestId !== refreshRequestRef.current) return;
       if (!catalogResponse.ok) throw new Error(catalog?.error ?? "No se pudo cargar la colección de placas.");
 
       const catalogPlates = (catalog?.catalog ?? []).filter((item) =>

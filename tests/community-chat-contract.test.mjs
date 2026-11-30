@@ -122,7 +122,7 @@ testCase("poll votes cannot be withdrawn and multiple-choice selections are perm
   assert.match(pollNoChangeMigration, /existing_vote\.option_index = any\(p_option_indices\)/);
   assert.doesNotMatch(page, /removeCommunityPollVote|Eliminar voto|p_option_indices:\s*\[\]/);
   assert.match(page, /if \(selected\.has\(selectedIndex\)\) return/);
-  assert.match(page, /Cambiar voto/);
+  assert.doesNotMatch(page, /Cambiar voto/);
   assert.match(api, /\[1, 4, 8, 24, 72, 168, 336\]\.includes\(durationHours\)/);
   assert.match(page, /<option value=\{336\}>2 semanas<\/option>/);
 });

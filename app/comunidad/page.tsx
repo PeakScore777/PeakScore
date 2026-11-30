@@ -583,6 +583,19 @@ export default function CommunityPage() {
   const [deletingMessage, setDeletingMessage] = useState(false);
   const [deleteMessageError, setDeleteMessageError] = useState("");
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!messageToDelete) return;
+    function handleDeleteDialogKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape" && !deletingMessage) {
+        event.preventDefault();
+        setMessageToDelete(null);
+        setDeleteMessageError("");
+      }
+    }
+    document.addEventListener("keydown", handleDeleteDialogKeyDown);
+    return () => document.removeEventListener("keydown", handleDeleteDialogKeyDown);
+  }, [messageToDelete, deletingMessage]);
   const [editingDraft, setEditingDraft] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
   const [mentionSearchQuery, setMentionSearchQuery] = useState<string | null>(null);
@@ -3091,7 +3104,7 @@ export default function CommunityPage() {
                             <button type="button" onClick={() => beginReply(message)} className="community-chat-action">
                               <Reply size={15}/><span>Responder{message.reply_count > 0 ? " · " + message.reply_count : ""}</span>
                             </button>
-                            <div className="community-message-more-wrap">
+                            <div className={"community-message-more-wrap" + (messageMenuFor === message.id ? " is-menu-open" : "")}>
                               <button type="button"
                                 onClick={() => setMessageMenuFor((current) => current === message.id ? null : message.id)}
                                 className={"community-chat-action community-message-more-trigger" + (messageMenuFor === message.id ? " is-open" : "")}
@@ -3100,7 +3113,8 @@ export default function CommunityPage() {
                                 <MoreHorizontal size={18}/>
                               </button>
                               {messageMenuFor === message.id && (
-                                <div className="community-message-context-menu" role="menu" aria-label="Opciones del mensaje">
+                                <div className="community-message-context-menu" role="menu" aria-label="Opciones del mensaje"
+                                  onMouseEnter={() => setMessageMenuFor(message.id)}>
                                   <button type="button" role="menuitem" onClick={() => { beginReply(message); setMessageMenuFor(null); }}>
                                     <Reply size={16}/>Responder
                                   </button>

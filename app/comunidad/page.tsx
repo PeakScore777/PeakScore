@@ -3849,14 +3849,6 @@ export default function CommunityPage() {
 
               <div className="ps-community-editor-preview-body ps-community-profile-live-readonly-body">
                 <div className="ps-community-profile-nameplate-stage" style={{ margin: "0 0 7px" }}>
-                  {selectedCommunityProfile.nameplate?.assetUrl && /\.(mp4|webm)(?:[?#].*)?$/i.test(selectedCommunityProfile.nameplate.assetUrl) && (
-                    <CommunityNameplateMedia
-                      src={selectedCommunityProfile.nameplate.assetUrl}
-                      title={selectedCommunityProfile.nameplate.name}
-                      eager
-                      metadata={selectedCommunityProfile.nameplate.metadata}
-                    />
-                  )}
                   <CommunityAnimatedName key={selectedCommunityProfile.userId} tag="strong" id="ps-community-profile-title"
                     value={selectedCommunityProfile.displayName || "Tu nombre"}
                     animation={selectedCommunityProfile.displayNameAnimation ?? "decrypt"}

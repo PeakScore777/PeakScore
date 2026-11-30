@@ -5826,3 +5826,20 @@
 @media (prefers-reduced-motion: reduce) {
   .root :global(.community-member-row) { transition: none; }
 }
+
+
+/* Neutralize the blue cast only; preserve the existing member-row layout. */
+.root :global(.community-member-sidebar) {
+  background: color-mix(in srgb, var(--community-canvas-bg, #1e2024) 96%, #30343b) !important;
+}
+.root :global(.community-member-sidebar-header) {
+  background: transparent !important;
+}
+.root :global(.community-member-sidebar-header)::after {
+  background: rgba(255,255,255,.16) !important;
+}
+.root :global(.community-member-sidebar-header > strong) {
+  border-color: rgba(255,255,255,.12) !important;
+  background: rgba(255,255,255,.055) !important;
+  color: #c5cbd4 !important;
+}

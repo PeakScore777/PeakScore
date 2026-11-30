@@ -94,7 +94,7 @@ export default function CommunityNameplateMedia({
       playsInline
       preload={nearViewport ? "metadata" : "none"}
       disablePictureInPicture
-      aria-label={"Placa de identificación animada: " + title}
+      aria-label={"Firma visual animada: " + title}
       aria-hidden="true"
       style={{
         position: "absolute",

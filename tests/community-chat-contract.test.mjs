@@ -95,9 +95,11 @@ testCase("Founder polls publish as channel messages and render in the message ti
   assert.match(page, /pollResultsVisibleByMessageId\[message\.id\]/);
   assert.match(page, /hasVote && !poll\.allow_multiple/);
   assert.match(page, /poll\.allow_multiple && !closed/);
-  assert.match(page, /removeCommunityPollVote\(poll, false\)/);
+  assert.doesNotMatch(page, /removeCommunityPollVote|Eliminar voto|p_option_indices: \[\]/);
+  assert.match(page, /if \(selected\.has\(selectedIndex\)\) return/);
+  assert.match(page, /A single-choice vote can be changed, but never cleared/);
   assert.match(page, /Mostrar resultados/);
-  assert.match(page, /Eliminar voto/);
+  assert.match(page, /Cambiar voto/);
   assert.match(page, /Volver al voto/);
   assert.match(page, /community-message-poll-progress/);
   assert.match(page, /poll\.total_voters/);

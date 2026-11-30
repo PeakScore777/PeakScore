@@ -4944,3 +4944,15 @@
     transition: none !important;
   }
 }
+
+/* Chat feed keeps vertical message scrolling, but never shows a horizontal bar. */
+.root :global(.community-chat-scroll) {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+}
+.root :global(.community-chat-scroll::-webkit-scrollbar:horizontal) {
+  display: none !important;
+  height: 0 !important;
+}

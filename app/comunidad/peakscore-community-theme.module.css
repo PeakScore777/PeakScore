@@ -7580,7 +7580,7 @@
 @media (max-width: 680px) {
   .root :global(.community-layout .community-chat-column) {
     transform: translate3d(
-      calc(var(--community-mobile-track-x, -100vw) + 100vw + var(--community-mobile-member-track-x, 0px)),
+      calc(var(--community-mobile-track-x, -100vw) + var(--community-mobile-member-track-x, 0px)),
       0,
       0
     ) !important;

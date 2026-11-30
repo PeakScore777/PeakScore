@@ -3850,12 +3850,70 @@ export default function CommunityPage() {
                             message.body && <p className="community-chat-message-body">{renderMessageBody(message.body, userId, mentionDisplayNames)}</p>
                           )}
                           {message.attachment_url && (
-                            <a href={message.attachment_url} target="_blank" rel="noopener noreferrer"
-                              className="community-chat-attachment-link">
-                              <Image src={message.attachment_url} alt={message.attachment_alt ?? "Imagen adjunta al mensaje"}
-                                width={720} height={540} unoptimized className="community-chat-attachment-image"/>
-                            </a>
+                            (message.attachment_mime_type?.startsWith("image/")
+                              || /\.(png|jpe?g|webp)$/i.test(message.attachment_path ?? ""))
+                              ? (
+                                <a href={message.attachment_url} target="_blank" rel="noopener noreferrer"
+                                  className="community-chat-attachment-link">
+                                  <Image src={message.attachment_url} alt={message.attachment_alt ?? "Imagen adjunta al mensaje"}
+                                    width={720} height={540} unoptimized className="community-chat-attachment-image"/>
+                                </a>
+                              ) : (
+                                <a href={message.attachment_url} target="_blank" rel="noopener noreferrer"
+                                  className="community-chat-document-attachment">
+                                  <span className="community-chat-document-icon"><FileText size={22}/></span>
+                                  <span className="community-chat-document-copy">
+                                    <strong>{message.attachment_alt ?? "Archivo adjunto"}</strong>
+                                    <small>{message.attachment_mime_type === "application/pdf" ? "Documento PDF" : "Archivo adjunto"}</small>
+                                  </span>
+                                  <span className="community-chat-document-open">Abrir</span>
+                                </a>
+                              )
                           )}
+                          {communityPollsByMessageId[message.id] && (() => {
+                            const poll = communityPollsByMessageId[message.id];
+                            const totalVotes = poll.vote_counts.reduce((sum, item) => sum + item.votes, 0);
+                            const closed = Date.parse(poll.expires_at) <= Date.now();
+                            return (
+                              <section className="community-message-poll-card" aria-label="Encuesta">
+                                <header className="community-message-poll-header">
+                                  <span><ClipboardList size={16}/> Encuesta</span>
+                                  <small>{closed ? "Finalizada" : "Activa"}</small>
+                                </header>
+                                <div className="community-message-poll-options">
+                                  {poll.options.map((option, optionIndex) => {
+                                    const votes = poll.vote_counts.find((item) => item.option_index === optionIndex)?.votes ?? 0;
+                                    const percentage = totalVotes > 0 ? Math.round((votes / totalVotes) * 100) : 0;
+                                    const selected = poll.viewer_option_indices.includes(optionIndex);
+                                    return (
+                                      <button
+                                        type="button"
+                                        key={optionIndex}
+                                        className={"community-message-poll-option" + (selected ? " is-selected" : "")}
+                                        onClick={() => void voteCommunityPoll(poll, optionIndex)}
+                                        disabled={closed}
+                                        aria-pressed={selected}
+                                      >
+                                        <span className="community-message-poll-option-top">
+                                          <span>{option}</span>
+                                          <strong>{percentage}%</strong>
+                                        </span>
+                                        <span className="community-message-poll-progress">
+                                          <i style={{ width: percentage + "%" }}/>
+                                        </span>
+                                        <small>{votes} {votes === 1 ? "voto" : "votos"}</small>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                                <footer className="community-message-poll-footer">
+                                  <span>{totalVotes} {totalVotes === 1 ? "voto" : "votos"}</span>
+                                  <span>{poll.allow_multiple ? "Varias respuestas" : "Una respuesta"}</span>
+                                  <span>{closed ? "Encuesta cerrada" : "Cierra " + new Date(poll.expires_at).toLocaleString("es-CO", { dateStyle: "short", timeStyle: "short" })}</span>
+                                </footer>
+                              </section>
+                            );
+                          })()}
 
                           <div className="community-chat-reactions">
                             {Object.entries(message.reaction_counts).map(([emoji, count]) => (

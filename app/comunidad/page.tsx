@@ -3402,7 +3402,9 @@ export default function CommunityPage() {
         )}
 
         {!communityProfileStudioOpen && communityProfileLoading && (
-          <CommunityProfileLoader/>
+          <div className="ps-community-profile-overlay ps-community-profile-loading-overlay" role="presentation">
+            <CommunityProfileLoader/>
+          </div>
         )}
 
         {!communityProfileStudioOpen && !communityProfileLoading && !selectedCommunityProfile && communityProfileError && communityProfilePendingId && (

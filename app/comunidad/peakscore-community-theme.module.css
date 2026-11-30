@@ -7574,3 +7574,52 @@
     transition: none !important;
   }
 }
+
+/* Mobile members page: chat tracks to the right while this opaque page enters
+   from the left. It shares the same frame-synced gesture as channel navigation. */
+@media (max-width: 680px) {
+  .root :global(.community-layout .community-chat-column) {
+    transform: translate3d(
+      calc(var(--community-mobile-track-x, -100vw) + var(--community-mobile-member-track-x, 0px)),
+      0,
+      0
+    ) !important;
+  }
+  .root :global(.community-layout .community-member-sidebar) {
+    position: absolute !important;
+    z-index: 40 !important;
+    inset: 0 !important;
+    display: flex !important;
+    width: 100% !important;
+    min-width: 100% !important;
+    max-width: 100% !important;
+    height: 100% !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #111214 !important;
+    transform: translate3d(calc(-100% + var(--community-mobile-member-track-x, 0px)), 0, 0) !important;
+    transition: transform 260ms cubic-bezier(.2, .78, .2, 1) !important;
+    will-change: transform;
+    backface-visibility: hidden;
+    pointer-events: none;
+  }
+  .root :global(.community-layout.community-mobile-members-open) {
+    --community-mobile-member-track-x: 100vw;
+  }
+  .root :global(.community-layout.community-mobile-members-open .community-member-sidebar) {
+    pointer-events: auto;
+  }
+  .root :global(.community-layout.community-mobile-navigating .community-chat-column),
+  .root :global(.community-layout.community-mobile-navigating .community-member-sidebar),
+  .root :global(.community-layout.community-mobile-navigating .community-server-rail),
+  .root :global(.community-layout.community-mobile-navigating .community-sidebar) {
+    transition: none !important;
+  }
+  .root :global(.community-layout .community-member-scrim) {
+    display: none !important;
+  }
+  .root :global(.community-layout.community-mobile-navigating .community-member-sidebar) {
+    pointer-events: none;
+  }
+}

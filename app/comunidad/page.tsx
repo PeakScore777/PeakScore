@@ -842,6 +842,7 @@ export default function CommunityPage() {
   const [communityMembersError, setCommunityMembersError] = useState(false);
   const [communityRosterWaitExpired, setCommunityRosterWaitExpired] = useState(false);
   const [memberListOpen, setMemberListOpen] = useState(false);
+  const [mobileMembersMounted, setMobileMembersMounted] = useState(false);
 
   useEffect(() => {
     const mobileQuery = window.matchMedia("(max-width: 680px)");
@@ -992,6 +993,7 @@ export default function CommunityPage() {
   const communityPresenceChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const memberSwipeStartRef = useRef<{ x: number; y: number; fromMembers: boolean; fromChannels: boolean; fromLeftEdge: boolean; fromChannelSwipeZone: boolean } | null>(null);
   const mobileChannelGestureRef = useRef<{ origin: "chat" | "channels"; startX: number; startY: number; lastX: number; lastAt: number; velocityX: number; nextX: number; width: number; dragging: boolean } | null>(null);
+  const mobileMemberGestureRef = useRef<{ origin: "chat" | "members"; startX: number; startY: number; lastX: number; lastAt: number; velocityX: number; nextX: number; width: number; dragging: boolean } | null>(null);
   const ownPresenceTrackedRef = useRef<string | null>(null);
   const presenceOnlineAtRef = useRef(new Date().toISOString());
   const typingStopTimeoutRef = useRef<number | null>(null);
@@ -3373,6 +3375,7 @@ export default function CommunityPage() {
     if (!touch || !(target instanceof Element)) {
       memberSwipeStartRef.current = null;
       mobileChannelGestureRef.current = null;
+      mobileMemberGestureRef.current = null;
       return;
     }
 
@@ -3383,13 +3386,27 @@ export default function CommunityPage() {
     const isMobile = window.matchMedia("(max-width: 680px)").matches;
     const isTextControl = Boolean(target.closest("input, textarea, select, [contenteditable='true']"));
 
-    // The video reference behaves like two adjacent full-screen pages. Start
-    // tracking from the channel pane or from the main chat surface, with the
-    // right-most chat zone reserved for the separate member gesture.
     mobileChannelGestureRef.current = null;
-    if (isMobile && !memberListOpen && !isTextControl) {
-      if (!mobileChannelsOpen && fromChat && touch.clientX <= width * 0.76) {
+    mobileMemberGestureRef.current = null;
+
+    if (isMobile && !isTextControl) {
+      if (!mobileChannelsOpen && !memberListOpen && fromChat && touch.clientX <= width * 0.42) {
         mobileChannelGestureRef.current = {
+          origin: "chat",
+          startX: touch.clientX,
+          startY: touch.clientY,
+          lastX: touch.clientX,
+          lastAt: performance.now(),
+          velocityX: 0,
+          nextX: 0,
+          width,
+          dragging: false,
+        };
+      } else if (!mobileChannelsOpen && !memberListOpen && fromChat && touch.clientX >= width * 0.58) {
+        // Reveal the member page under the chat. The chat follows the finger
+        // to the right, exposing the members page from the left.
+        setMobileMembersMounted(true);
+        mobileMemberGestureRef.current = {
           origin: "chat",
           startX: touch.clientX,
           startY: touch.clientY,
@@ -3412,13 +3429,23 @@ export default function CommunityPage() {
           width,
           dragging: false,
         };
+      } else if (memberListOpen && fromMembers) {
+        mobileMemberGestureRef.current = {
+          origin: "members",
+          startX: touch.clientX,
+          startY: touch.clientY,
+          lastX: touch.clientX,
+          lastAt: performance.now(),
+          velocityX: 0,
+          nextX: width,
+          width,
+          dragging: false,
+        };
       }
     }
 
-    // Keep the member page on its independent right-side swipe zone.
     const fromLeftEdge = touch.clientX <= 64 && !fromMembers;
-    const fromChannelSwipeZone = fromLeftEdge
-      || (fromChat && touch.clientX <= width * 0.76);
+    const fromChannelSwipeZone = fromLeftEdge || (fromChat && touch.clientX <= width * 0.42);
     if (!fromMembers && !fromChannels && !fromChat && !fromLeftEdge) {
       memberSwipeStartRef.current = null;
       return;
@@ -3438,7 +3465,9 @@ export default function CommunityPage() {
   }
 
   function handleCommunityTouchMove(event: React.TouchEvent<HTMLDivElement>) {
-    const gesture = mobileChannelGestureRef.current;
+    const channelGesture = mobileChannelGestureRef.current;
+    const memberGesture = mobileMemberGestureRef.current;
+    const gesture = channelGesture ?? memberGesture;
     const touch = event.touches[0];
     const layout = communityLayoutRef.current;
     if (!gesture || !touch || !layout) return;
@@ -3447,38 +3476,50 @@ export default function CommunityPage() {
     const deltaY = touch.clientY - gesture.startY;
     if (!gesture.dragging) {
       if (Math.abs(deltaX) < 7) return;
+      // Preserve native vertical scrolling; capture only intentional horizontal drags.
       if (Math.abs(deltaY) > Math.abs(deltaX) * 1.15) {
         mobileChannelGestureRef.current = null;
+        mobileMemberGestureRef.current = null;
         return;
       }
-      const expectedDirection = gesture.origin === "chat" ? deltaX > 0 : deltaX < 0;
-      if (!expectedDirection) return;
+      const expectsRight = gesture.origin === "chat";
+      if ((expectsRight && deltaX <= 0) || (!expectsRight && deltaX >= 0)) return;
       gesture.dragging = true;
       memberSwipeStartRef.current = null;
       layout.classList.add("community-mobile-navigating");
     }
 
-    const nextX = gesture.origin === "chat"
-      ? Math.max(-gesture.width, Math.min(0, -gesture.width + deltaX))
-      : Math.max(-gesture.width, Math.min(0, deltaX));
+    let nextX: number;
+    if (channelGesture) {
+      nextX = gesture.origin === "chat"
+        ? Math.max(-gesture.width, Math.min(0, -gesture.width + deltaX))
+        : Math.max(-gesture.width, Math.min(0, deltaX));
+      gesture.nextX = nextX;
+    } else {
+      nextX = gesture.origin === "chat"
+        ? Math.max(0, Math.min(gesture.width, deltaX))
+        : Math.max(0, Math.min(gesture.width, gesture.width + deltaX));
+      gesture.nextX = nextX;
+    }
 
-    // Hot path: only update one composited CSS variable; do not re-render React.
     const now = performance.now();
     const elapsed = Math.max(1, now - gesture.lastAt);
     const sampledVelocity = (touch.clientX - gesture.lastX) / elapsed;
     gesture.velocityX = gesture.velocityX * 0.62 + sampledVelocity * 0.38;
     gesture.lastX = touch.clientX;
     gesture.lastAt = now;
-    gesture.nextX = nextX;
 
-    // Coalesce touchmove bursts to one transform write per display frame.
+    // One frame-synced transform write, independent from React rendering.
     if (mobileSwipeFrameRef.current === null) {
       mobileSwipeFrameRef.current = window.requestAnimationFrame(() => {
         mobileSwipeFrameRef.current = null;
-        const activeGesture = mobileChannelGestureRef.current;
+        const activeChannelGesture = mobileChannelGestureRef.current;
+        const activeMemberGesture = mobileMemberGestureRef.current;
         const activeLayout = communityLayoutRef.current;
-        if (activeGesture?.dragging && activeLayout) {
-          activeLayout.style.setProperty("--community-mobile-track-x", activeGesture.nextX + "px");
+        if (activeChannelGesture?.dragging && activeLayout) {
+          activeLayout.style.setProperty("--community-mobile-track-x", activeChannelGesture.nextX + "px");
+        } else if (activeMemberGesture?.dragging && activeLayout) {
+          activeLayout.style.setProperty("--community-mobile-member-track-x", activeMemberGesture.nextX + "px");
         }
       });
     }
@@ -3494,11 +3535,15 @@ export default function CommunityPage() {
     if (!layout) return;
     layout.classList.remove("community-mobile-navigating");
     layout.style.removeProperty("--community-mobile-track-x");
+    layout.style.removeProperty("--community-mobile-member-track-x");
   }
 
   function handleCommunityTouchEnd(event: React.TouchEvent<HTMLDivElement>) {
-    const gesture = mobileChannelGestureRef.current;
+    const channelGesture = mobileChannelGestureRef.current;
+    const memberGesture = mobileMemberGestureRef.current;
+    const gesture = channelGesture ?? memberGesture;
     mobileChannelGestureRef.current = null;
+    mobileMemberGestureRef.current = null;
     const touch = event.changedTouches[0];
 
     if (gesture?.dragging && touch) {
@@ -3513,7 +3558,13 @@ export default function CommunityPage() {
         : !(deltaX <= -commitDistance || velocityX <= -0.52);
 
       clearMobileChannelDrag();
-      setMobileChannelsOpen(shouldOpen);
+      if (channelGesture) {
+        setMemberListOpen(false);
+        setMobileChannelsOpen(shouldOpen);
+      } else {
+        setMobileChannelsOpen(false);
+        setMemberListOpen(shouldOpen);
+      }
       memberSwipeStartRef.current = null;
       return;
     }
@@ -3535,10 +3586,6 @@ export default function CommunityPage() {
       setMobileChannelsOpen(false);
       return;
     }
-    if (!start.fromMembers && !start.fromChannels && !start.fromChannelSwipeZone
-      && deltaX > 0 && !mobileChannelsOpen) {
-      setMemberListOpen(true);
-    }
   }
 
 
@@ -3554,13 +3601,14 @@ export default function CommunityPage() {
     <main className={"community-page " + communityTheme.root} style={communityCanvasStyle}>
       <div
         ref={communityLayoutRef}
-        className={"community-layout" + (mobileChannelsOpen ? " community-mobile-channels-open" : "")}
+        className={"community-layout" + (mobileChannelsOpen ? " community-mobile-channels-open" : "") + (memberListOpen ? " community-mobile-members-open" : "")}
         onTouchStart={handleCommunityTouchStart}
         onTouchMove={handleCommunityTouchMove}
         onTouchEnd={handleCommunityTouchEnd}
         onTouchCancel={() => {
           memberSwipeStartRef.current = null;
           mobileChannelGestureRef.current = null;
+          mobileMemberGestureRef.current = null;
           clearMobileChannelDrag();
         }}
       >
@@ -4668,8 +4716,8 @@ export default function CommunityPage() {
             onClick={() => setMemberListOpen(false)}
           />
         )}
-        {memberListOpen && (
-          <aside className="community-member-sidebar community-member-sidebar-open" aria-label="Directorio de miembros de PeakScore">
+        {(memberListOpen || mobileMembersMounted) && (
+          <aside className={"community-member-sidebar" + (memberListOpen ? " community-member-sidebar-open" : "")} aria-label="Directorio de miembros de PeakScore">
             <header className="community-member-sidebar-header">
               <button
                 type="button"

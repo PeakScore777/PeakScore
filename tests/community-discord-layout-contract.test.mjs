@@ -327,3 +327,21 @@ testCase("touchmove uses a direct composited style write and not React state", (
   assert.match(styles, /community-mobile-navigating \.community-chat-column[\s\S]*?transition: none !important/);
   assert.match(styles, /transition: transform 260ms cubic-bezier\(\.2, \.78, \.2, 1\) !important/);
 });
+
+
+testCase("mobile members page slides in from the left as chat moves right", () => {
+  assert.match(page, /mobileMemberGestureRef = useRef/);
+  assert.match(page, /touch\.clientX >= width \* 0\.58/);
+  assert.match(page, /origin: "chat",[\s\S]*?setMobileMembersMounted\(true\)/);
+  assert.match(page, /activeLayout\.style\.setProperty\("--community-mobile-member-track-x", activeMemberGesture\.nextX \+ "px"\)/);
+  assert.match(styles, /community-chat-column\)[\s\S]*?calc\(var\(--community-mobile-track-x, -100vw\) \+ var\(--community-mobile-member-track-x, 0px\)\)/);
+  assert.match(styles, /community-member-sidebar\)[\s\S]*?translate3d\(calc\(-100% \+ var\(--community-mobile-member-track-x, 0px\)\), 0, 0\)/);
+  assert.match(styles, /community-mobile-members-open \.community-member-sidebar[\s\S]*?pointer-events: auto/);
+});
+
+testCase("swiping left from the mobile members page returns to the same chat", () => {
+  assert.match(page, /else if \(memberListOpen && fromMembers\)[\s\S]*?origin: "members"/);
+  assert.match(page, /gesture\.origin === "chat"[\s\S]*?Math\.max\(0, Math\.min\(gesture\.width, deltaX\)\)/);
+  assert.match(page, /gesture\.origin === "members"[\s\S]*?Math\.max\(0, Math\.min\(gesture\.width, gesture\.width \+ deltaX\)\)/);
+  assert.match(page, /setMobileChannelsOpen\(false\);\s*setMemberListOpen\(shouldOpen\)/);
+});

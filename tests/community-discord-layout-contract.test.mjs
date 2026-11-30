@@ -344,7 +344,7 @@ testCase("swiping right from the mobile members page returns to the same chat", 
   assert.match(page, /else if \(memberListOpen && fromMembers\)[\s\S]*?origin: "members"/);
   assert.match(page, /origin: "members",[\s\S]*?nextX: width/);
   assert.match(page, /: Math\.max\(0, Math\.min\(gesture\.width, gesture\.width - deltaX\)\)/);
-  assert.match(page, /!(deltaX >= commitDistance \|\| velocityX >= 0\.52)/);
+  assert.match(page, /!\(deltaX >= commitDistance \|\| velocityX >= 0\.52\)/);
   assert.match(page, /setMobileChannelsOpen\(false\);\s*setMemberListOpen\(shouldOpen\)/);
 });
 

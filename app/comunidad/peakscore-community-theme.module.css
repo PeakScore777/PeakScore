@@ -3468,21 +3468,52 @@
 .root :global(.community-message-more-wrap.is-menu-open) {
   z-index:420;
 }
+/* The ellipsis anchors the menu: open beside it, not above the message. */
 .root :global(.community-message-context-menu) {
-  bottom:100%!important;
-  right:0!important;
-  left:auto!important;
-  padding-top:10px!important;
-  margin-bottom:-1px!important;
-  transform-origin:bottom right;
+  top:0!important;
+  bottom:auto!important;
+  left:calc(100% + 8px)!important;
+  right:auto!important;
+  width:224px!important;
+  margin:0!important;
+  padding:6px!important;
+  transform:none!important;
+  transform-origin:left center!important;
 }
-.root :global(.community-message-context-menu)::before {
+.root :global(.community-message-context-menu.is-open-to-right) {
+  left:calc(100% + 8px)!important;
+  right:auto!important;
+  transform-origin:left center!important;
+}
+.root :global(.community-message-context-menu.is-open-to-left) {
+  left:auto!important;
+  right:calc(100% + 8px)!important;
+  transform-origin:right center!important;
+}
+.root :global(.community-message-context-menu.is-open-below) {
+  top:0!important;
+  bottom:auto!important;
+}
+.root :global(.community-message-context-menu.is-open-above) {
+  top:auto!important;
+  bottom:0!important;
+}
+.root :global(.community-message-context-menu.is-open-to-right)::before {
   content:"";
   position:absolute;
-  left:0;
-  right:0;
-  bottom:100%;
-  height:12px;
+  top:0;
+  bottom:0;
+  left:-12px;
+  width:12px;
+  background:transparent;
+}
+.root :global(.community-message-context-menu.is-open-to-left)::before {
+  content:"";
+  position:absolute;
+  top:0;
+  bottom:0;
+  right:-12px;
+  width:12px;
   background:transparent;
 }
 .root :global(.community-chat-message-actions.is-menu-open),

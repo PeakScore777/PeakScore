@@ -3532,7 +3532,7 @@ export default function CommunityPage() {
                               }}
                               className="community-chat-reply-reference">
                               <Reply size={13}/>
-                              <span>Respuesta a <strong>{repliedMessage?.author?.full_name ?? "un mensaje anterior"}</strong>: {(repliedMessage?.body || "Ver mensaje citado").slice(0, 110)}</span>
+                              <span>Respuesta a <strong>{repliedMessage?.author?.full_name ?? "un mensaje anterior"}</strong>: {repliedMessage?.body ? communityComposerVisibleText(repliedMessage.body, mentionDisplayNames).slice(0, 110) : "Ver mensaje citado"}</span>
                             </button>
                           )}
                           {editingMessageId === message.id ? (
@@ -4411,7 +4411,7 @@ export default function CommunityPage() {
                       }).format(new Date(messageToDelete.created_at))}
                     </time>
                   </div>
-                  <p>{messageToDelete.body.trim() || messageToDelete.attachment_alt || "Este mensaje contiene un archivo adjunto."}</p>
+                  <p>{communityComposerVisibleText(messageToDelete.body, mentionDisplayNames).trim() || messageToDelete.attachment_alt || "Este mensaje contiene un archivo adjunto."}</p>
                 </div>
               </div>
               {deleteMessageError && (

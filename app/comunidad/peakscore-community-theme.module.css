@@ -7487,7 +7487,7 @@
     height: 100% !important;
     margin: 0 !important;
     transform: translate3d(var(--community-mobile-track-x), 0, 0) !important;
-    transition: transform 340ms cubic-bezier(.22, .82, .22, 1) !important;
+    transition: transform 260ms cubic-bezier(.2, .78, .2, 1) !important;
     will-change: transform;
     backface-visibility: hidden;
     touch-action: pan-y;
@@ -7532,11 +7532,6 @@
     grid-column: auto !important;
     overflow: hidden !important;
   }
-  .root :global(.community-layout.community-mobile-navigating .community-server-rail),
-  .root :global(.community-layout.community-mobile-navigating .community-sidebar),
-  .root :global(.community-layout.community-mobile-navigating .community-chat-column) {
-    transition: none !important;
-  }
   .root :global(.community-layout.community-mobile-navigating .community-sidebar .community-channel-list) {
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
@@ -7549,11 +7544,10 @@
      hovering over the chat page while the user drags between screens. */
   .root :global(.community-layout .community-user-panel-dock) {
     transform: translate3d(var(--community-mobile-track-x), 0, 0);
-    transition: transform 340ms cubic-bezier(.22, .82, .22, 1);
+    transition: transform 260ms cubic-bezier(.2, .78, .2, 1);
   }
   .root :global(.community-layout.community-mobile-navigating .community-user-panel-dock) {
     display: flex !important;
-    transition: none !important;
   }
   .root :global(.community-layout.community-mobile-channels-open .community-user-panel-dock) {
     display: flex !important;

@@ -278,7 +278,9 @@ testCase("mobile members open as a full-screen channel-details view", () => {
 testCase("mobile navigation is a synchronized full-page glass track; desktop retains its grid", () => {
   assert.match(page, /mobileChannelGestureRef = useRef/);
   assert.match(page, /onTouchMove=\{handleCommunityTouchMove\}/);
-  assert.match(page, /setMobileNavigationDragX\(nextX\)/);
+  assert.match(page, /layout\.style\.setProperty\("--community-mobile-track-x", nextX \+ "px"\)/);
+  assert.match(page, /ref=\{communityLayoutRef\}/);
+  assert.doesNotMatch(page, /setMobileNavigationDragX/);
   assert.match(styles, /community-layout:not\(\.community-mobile-channels-open\)[\s\S]*?--community-mobile-track-x: -100vw/);
   assert.match(styles, /community-layout\.community-mobile-channels-open[\s\S]*?--community-mobile-track-x: 0px/);
   assert.match(styles, /community-layout \.community-server-rail\),[\s\S]*?community-layout \.community-sidebar\),[\s\S]*?community-layout \.community-chat-column\)[\s\S]*?transform: translate3d\(var\(--community-mobile-track-x\), 0, 0\)/);
@@ -293,7 +295,8 @@ testCase("mobile navigation is a synchronized full-page glass track; desktop ret
 testCase("mobile channel page drag follows the finger and releases with distance or velocity", () => {
   assert.match(page, /const nextX = gesture\.origin === "chat"[\s\S]*?Math\.min\(0, -gesture\.width \+ deltaX\)/);
   assert.match(page, /Math\.max\(-gesture\.width, Math\.min\(0, deltaX\)\)/);
-  assert.match(page, /const commitDistance = Math\.max\(72, gesture\.width \* 0\.22\)/);
+  assert.match(page, /const commitDistance = Math\.max\(64, gesture\.width \* 0\.2\)/);
+  assert.match(page, /gesture\.velocityX = gesture\.velocityX \* 0\.62 \+ sampledVelocity \* 0\.38/);
   assert.match(page, /velocity >= 0\.48/);
   assert.match(page, /velocity <= -0\.48/);
   assert.match(page, /event\.preventDefault\(\)/);
@@ -308,4 +311,16 @@ testCase("reselecting the current mobile channel closes the page track without c
   assert.match(selectBlock, /if \(!isCurrentChannel\) \{[\s\S]*?setMessages\(\[\]\)/);
   assert.match(selectBlock, /setMobileChannelsOpen\(false\)/);
   assert.match(selectBlock, /setMemberListOpen\(false\)/);
+});
+
+
+testCase("touchmove uses a direct composited style write and not React state", () => {
+  const moveStart = page.indexOf("function handleCommunityTouchMove(");
+  const moveEnd = page.indexOf("function clearMobileChannelDrag()", moveStart);
+  assert.ok(moveStart >= 0 && moveEnd > moveStart);
+  const hotPath = page.slice(moveStart, moveEnd);
+  assert.match(hotPath, /layout\.style\.setProperty\("--community-mobile-track-x", nextX \+ "px"\)/);
+  assert.doesNotMatch(hotPath, /setMobileNavigationDragX|setMobileChannelsOpen|setMemberListOpen/);
+  assert.match(hotPath, /layout\.classList\.add\("community-mobile-navigating"\)/);
+  assert.match(styles, /transition: transform 260ms cubic-bezier\(\.2, \.78, \.2, 1\) !important/);
 });

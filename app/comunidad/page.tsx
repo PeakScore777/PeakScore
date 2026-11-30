@@ -831,7 +831,7 @@ export default function CommunityPage() {
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const [error, setError] = useState("");
   const [mobileChannelsOpen, setMobileChannelsOpen] = useState(false);
-  const [mobileNavigationDragX, setMobileNavigationDragX] = useState<number | null>(null);
+
   const [onlineUsers, setOnlineUsers] = useState(0);
   const [onlineMemberIds, setOnlineMemberIds] = useState<string[]>([]);
   const [communityTypingUsers, setCommunityTypingUsers] = useState<CommunityTypingUser[]>([]);
@@ -982,6 +982,7 @@ export default function CommunityPage() {
   const editComposerRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const composerActionsRef = useRef<HTMLDivElement | null>(null);
+  const communityLayoutRef = useRef<HTMLDivElement | null>(null);
   const shouldStickToBottomRef = useRef(true);
   const messageLoadRequestRef = useRef(0);
   const activeChannelIdRef = useRef<string | null>(null);
@@ -989,7 +990,7 @@ export default function CommunityPage() {
   const pendingReactionKeysRef = useRef<Set<string>>(new Set());
   const communityPresenceChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const memberSwipeStartRef = useRef<{ x: number; y: number; fromMembers: boolean; fromChannels: boolean; fromLeftEdge: boolean; fromChannelSwipeZone: boolean } | null>(null);
-  const mobileChannelGestureRef = useRef<{ origin: "chat" | "channels"; startX: number; startY: number; lastX: number; lastAt: number; width: number; dragging: boolean } | null>(null);
+  const mobileChannelGestureRef = useRef<{ origin: "chat" | "channels"; startX: number; startY: number; lastX: number; lastAt: number; velocityX: number; width: number; dragging: boolean } | null>(null);
   const ownPresenceTrackedRef = useRef<string | null>(null);
   const presenceOnlineAtRef = useRef(new Date().toISOString());
   const typingStopTimeoutRef = useRef<number | null>(null);
@@ -3392,7 +3393,8 @@ export default function CommunityPage() {
           startX: touch.clientX,
           startY: touch.clientY,
           lastX: touch.clientX,
-          lastAt: Date.now(),
+          lastAt: performance.now(),
+          velocityX: 0,
           width,
           dragging: false,
         };
@@ -3402,7 +3404,8 @@ export default function CommunityPage() {
           startX: touch.clientX,
           startY: touch.clientY,
           lastX: touch.clientX,
-          lastAt: Date.now(),
+          lastAt: performance.now(),
+          velocityX: 0,
           width,
           dragging: false,
         };
@@ -3434,14 +3437,13 @@ export default function CommunityPage() {
   function handleCommunityTouchMove(event: React.TouchEvent<HTMLDivElement>) {
     const gesture = mobileChannelGestureRef.current;
     const touch = event.touches[0];
-    if (!gesture || !touch) return;
+    const layout = communityLayoutRef.current;
+    if (!gesture || !touch || !layout) return;
 
     const deltaX = touch.clientX - gesture.startX;
     const deltaY = touch.clientY - gesture.startY;
     if (!gesture.dragging) {
       if (Math.abs(deltaX) < 7) return;
-      // Keep vertical page scrolling native. Claim only an intentional
-      // horizontal drag in the direction of the adjacent page.
       if (Math.abs(deltaY) > Math.abs(deltaX) * 1.15) {
         mobileChannelGestureRef.current = null;
         return;
@@ -3450,15 +3452,29 @@ export default function CommunityPage() {
       if (!expectedDirection) return;
       gesture.dragging = true;
       memberSwipeStartRef.current = null;
+      layout.classList.add("community-mobile-navigating");
     }
 
     const nextX = gesture.origin === "chat"
       ? Math.max(-gesture.width, Math.min(0, -gesture.width + deltaX))
       : Math.max(-gesture.width, Math.min(0, deltaX));
+
+    // Hot path: only update one composited CSS variable; do not re-render React.
+    const now = performance.now();
+    const elapsed = Math.max(1, now - gesture.lastAt);
+    const sampledVelocity = (touch.clientX - gesture.lastX) / elapsed;
+    gesture.velocityX = gesture.velocityX * 0.62 + sampledVelocity * 0.38;
     gesture.lastX = touch.clientX;
-    gesture.lastAt = Date.now();
-    setMobileNavigationDragX(nextX);
+    gesture.lastAt = now;
+    layout.style.setProperty("--community-mobile-track-x", nextX + "px");
     if (event.cancelable) event.preventDefault();
+  }
+
+  function clearMobileChannelDrag() {
+    const layout = communityLayoutRef.current;
+    if (!layout) return;
+    layout.classList.remove("community-mobile-navigating");
+    layout.style.removeProperty("--community-mobile-track-x");
   }
 
   function handleCommunityTouchEnd(event: React.TouchEvent<HTMLDivElement>) {
@@ -3468,20 +3484,22 @@ export default function CommunityPage() {
 
     if (gesture?.dragging && touch) {
       const deltaX = touch.clientX - gesture.startX;
-      const elapsed = Math.max(1, Date.now() - gesture.lastAt);
-      const velocity = (touch.clientX - gesture.lastX) / elapsed;
-      const commitDistance = Math.max(72, gesture.width * 0.22);
+      const now = performance.now();
+      const elapsed = Math.max(1, now - gesture.lastAt);
+      const finalSample = (touch.clientX - gesture.lastX) / elapsed;
+      const velocityX = gesture.velocityX * 0.72 + finalSample * 0.28;
+      const commitDistance = Math.max(64, gesture.width * 0.2);
       const shouldOpen = gesture.origin === "chat"
-        ? deltaX >= commitDistance || velocity >= 0.48
-        : !(deltaX <= -commitDistance || velocity <= -0.48);
+        ? deltaX >= commitDistance || velocityX >= 0.52
+        : !(deltaX <= -commitDistance || velocityX <= -0.52);
 
-      setMobileNavigationDragX(null);
+      clearMobileChannelDrag();
       setMobileChannelsOpen(shouldOpen);
       memberSwipeStartRef.current = null;
       return;
     }
 
-    setMobileNavigationDragX(null);
+    clearMobileChannelDrag();
     const start = memberSwipeStartRef.current;
     memberSwipeStartRef.current = null;
     if (!start || !touch) return;
@@ -3516,15 +3534,15 @@ export default function CommunityPage() {
   return (
     <main className={"community-page " + communityTheme.root} style={communityCanvasStyle}>
       <div
-        className={"community-layout" + (mobileChannelsOpen ? " community-mobile-channels-open" : "") + (mobileNavigationDragX !== null ? " community-mobile-navigating" : "")}
-        style={mobileNavigationDragX !== null ? ({ "--community-mobile-track-x": mobileNavigationDragX + "px" } as CSSProperties) : undefined}
+        ref={communityLayoutRef}
+        className={"community-layout" + (mobileChannelsOpen ? " community-mobile-channels-open" : "")}
         onTouchStart={handleCommunityTouchStart}
         onTouchMove={handleCommunityTouchMove}
         onTouchEnd={handleCommunityTouchEnd}
         onTouchCancel={() => {
           memberSwipeStartRef.current = null;
           mobileChannelGestureRef.current = null;
-          setMobileNavigationDragX(null);
+          clearMobileChannelDrag();
         }}
       >
         <nav className="community-server-rail" aria-label="Servidores">

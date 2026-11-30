@@ -434,24 +434,45 @@ function DisplayNameMotionPreview({ value, animation, className = "", style, tag
   return <Tag className={className} style={style}>{value}</Tag>;
 }
 
-function PosterCollectionVideoPreview({ src, poster }: { src: string; poster?: string }) {
+function PosterCollectionVideoPreview({
+  src,
+  poster,
+  eager = false,
+  onReady,
+}: {
+  src: string;
+  poster?: string;
+  eager?: boolean;
+  onReady?: () => void;
+}) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const [isNearViewport, setIsNearViewport] = useState(false);
+  const [isNearViewport, setIsNearViewport] = useState(eager);
   const [failed, setFailed] = useState(false);
+  const reportedReadyRef = useRef(false);
+
+  const reportReady = () => {
+    if (reportedReadyRef.current) return;
+    reportedReadyRef.current = true;
+    onReady?.();
+  };
 
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
+    if (eager) {
+      setIsNearViewport(true);
+      return;
+    }
     if (typeof IntersectionObserver === "undefined") {
       setIsNearViewport(true);
       return;
     }
     const observer = new IntersectionObserver((entries) => {
       setIsNearViewport(entries.some((entry) => entry.isIntersecting));
-    }, { rootMargin: "120px 0px", threshold: 0.01 });
+    }, { rootMargin: "160px 0px", threshold: 0.01 });
     observer.observe(video);
     return () => observer.disconnect();
-  }, []);
+  }, [eager, src]);
 
   return (
     <>
@@ -461,20 +482,44 @@ function PosterCollectionVideoPreview({ src, poster }: { src: string; poster?: s
         poster={poster}
         muted
         playsInline
-        preload={isNearViewport ? "metadata" : "none"}
+        preload={isNearViewport ? "auto" : "none"}
         disablePictureInPicture
         onLoadedMetadata={(event) => {
           const video = event.currentTarget;
           video.pause();
           if (Number.isFinite(video.duration) && video.duration > 0.08) {
-            try { video.currentTime = 0.08; } catch { /* Wait for the browser to expose a seekable frame. */ }
+            try { video.currentTime = 0.08; } catch {
+              // If the browser cannot seek yet, onLoadedData will accept its first frame.
+            }
           }
         }}
         onLoadedData={(event) => {
-          setFailed(false);
-          event.currentTarget.pause();
+          const video = event.currentTarget;
+          video.pause();
+          if (!video.seeking && (video.currentTime >= 0.04 || !Number.isFinite(video.duration) || video.duration <= 0.08)) {
+            setFailed(false);
+            reportReady();
+          }
         }}
-        onError={() => setFailed(true)}
+        onSeeked={(event) => {
+          const video = event.currentTarget;
+          video.pause();
+          if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+            setFailed(false);
+            reportReady();
+          }
+        }}
+        onCanPlay={(event) => {
+          const video = event.currentTarget;
+          if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && !video.seeking) {
+            video.pause();
+            reportReady();
+          }
+        }}
+        onError={() => {
+          setFailed(true);
+          reportReady();
+        }}
         aria-label="Miniatura estática del banner"
       />
       {failed && <span className="ps-community-poster-video-error" role="status">No se pudo cargar la miniatura</span>}
@@ -545,6 +590,24 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   const [posterCollectionCanManage, setPosterCollectionCanManage] = useState(false);
   const [posterCollectionLoading, setPosterCollectionLoading] = useState(false);
   const [posterCollectionBusy, setPosterCollectionBusy] = useState(false);
+  const posterPreviewPendingIdsRef = useRef<Set<string>>(new Set());
+  const posterPreviewReadyIdsRef = useRef<Set<string>>(new Set());
+  const posterPreviewResolveRef = useRef<(() => void) | null>(null);
+  const posterPreviewTimeoutRef = useRef<number | null>(null);
+  const posterCollectionRequestRef = useRef(0);
+
+  const handlePosterPreviewReady = (id: string) => {
+    posterPreviewReadyIdsRef.current.add(id);
+    posterPreviewPendingIdsRef.current.delete(id);
+    if (posterPreviewPendingIdsRef.current.size > 0) return;
+    if (posterPreviewTimeoutRef.current !== null) {
+      window.clearTimeout(posterPreviewTimeoutRef.current);
+      posterPreviewTimeoutRef.current = null;
+    }
+    const resolve = posterPreviewResolveRef.current;
+    posterPreviewResolveRef.current = null;
+    resolve?.();
+  };
   const [posterCollectionError, setPosterCollectionError] = useState("");
   const [posterTitleDraft, setPosterTitleDraft] = useState("");
   const [posterFileName, setPosterFileName] = useState("");
@@ -763,27 +826,88 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   useEffect(() => {
     if (!posterCollectionOpen) return;
     let cancelled = false;
-    fetch("/api/community/poster-collection", { method: "GET", credentials: "same-origin", cache: "no-store" })
-      .then(async (response) => {
+    const requestId = ++posterCollectionRequestRef.current;
+
+    if (posterPreviewTimeoutRef.current !== null) {
+      window.clearTimeout(posterPreviewTimeoutRef.current);
+      posterPreviewTimeoutRef.current = null;
+    }
+    posterPreviewResolveRef.current?.();
+    posterPreviewResolveRef.current = null;
+    posterPreviewPendingIdsRef.current.clear();
+    posterPreviewReadyIdsRef.current.clear();
+
+    const loadCollection = async () => {
+      try {
+        // This endpoint returns the catalogue, active banner and admin permission
+        // together, so opening the collection needs only one Supabase-backed GET.
+        const response = await fetch("/api/community/poster-collection", {
+          method: "GET",
+          credentials: "same-origin",
+          cache: "no-store",
+        });
         const payload = await response.json().catch(() => null) as {
           posters?: PosterCollectionItem[];
           canManage?: boolean;
           activePosterId?: string | null;
           error?: string;
         } | null;
+        if (cancelled || requestId !== posterCollectionRequestRef.current) return;
         if (!response.ok) throw new Error(payload?.error ?? "No se pudo cargar la colección.");
-        if (cancelled) return;
-        setPosterCollectionItems(Array.isArray(payload?.posters) ? payload.posters : []);
-        setPosterCollectionCanManage(payload?.canManage === true);
-        setActivePosterId(payload?.activePosterId ?? null);
-      })
-      .catch((cause) => {
-        if (!cancelled) setPosterCollectionError(cause instanceof Error ? cause.message : "No se pudo cargar la colección.");
-      })
-      .finally(() => {
-        if (!cancelled) setPosterCollectionLoading(false);
-      });
-    return () => { cancelled = true; };
+
+        const posters = Array.isArray(payload?.posters) ? payload.posters : [];
+        const firstScreenIds = posters.slice(0, 4).map((poster) => poster.id);
+        posterPreviewPendingIdsRef.current = new Set(firstScreenIds);
+
+        let previewsReady: Promise<void> | null = null;
+        if (firstScreenIds.length > 0) {
+          previewsReady = new Promise<void>((resolve) => {
+            posterPreviewResolveRef.current = resolve;
+            posterPreviewTimeoutRef.current = window.setTimeout(() => {
+              posterPreviewTimeoutRef.current = null;
+              posterPreviewPendingIdsRef.current.clear();
+              posterPreviewResolveRef.current = null;
+              resolve();
+            }, 12000);
+          });
+        }
+
+        // Mount the real poster tiles behind the pencil. The first four video
+        // previews start immediately and report back after their first frame.
+        setPosterCollectionItems(posters);
+        setPosterCollectionCanManage(payload.canManage === true);
+        setActivePosterId(payload.activePosterId ?? null);
+
+        if (previewsReady) await previewsReady;
+      } catch (cause) {
+        if (!cancelled && requestId === posterCollectionRequestRef.current) {
+          setPosterCollectionError(cause instanceof Error ? cause.message : "No se pudo cargar la colección.");
+        }
+      } finally {
+        if (!cancelled && requestId === posterCollectionRequestRef.current) {
+          if (posterPreviewTimeoutRef.current !== null) {
+            window.clearTimeout(posterPreviewTimeoutRef.current);
+            posterPreviewTimeoutRef.current = null;
+          }
+          posterPreviewResolveRef.current = null;
+          posterPreviewPendingIdsRef.current.clear();
+          setPosterCollectionLoading(false);
+        }
+      }
+    };
+
+    void loadCollection();
+    return () => {
+      cancelled = true;
+      posterCollectionRequestRef.current += 1;
+      if (posterPreviewTimeoutRef.current !== null) {
+        window.clearTimeout(posterPreviewTimeoutRef.current);
+        posterPreviewTimeoutRef.current = null;
+      }
+      posterPreviewResolveRef.current?.();
+      posterPreviewResolveRef.current = null;
+      posterPreviewPendingIdsRef.current.clear();
+    };
   }, [posterCollectionOpen]);
 
   useLayoutEffect(() => {
@@ -2666,15 +2790,10 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
               </div>
             )}
             {posterCollectionError && <p className="ps-community-poster-error" role="alert">{posterCollectionError}</p>}
-            {posterCollectionLoading ? (
-              <div className="ps-community-poster-collection-empty ps-community-poster-collection-loading" role="status" aria-live="polite">
-                <PencilLoader className="ps-community-pencil-loader" style={{ width: "8rem", height: "8rem", color: "#E8EBF2" }} aria-hidden="true"/>
-                <strong>Preparando banners</strong>
-                <span>Estamos cargando tu colección</span>
-              </div>
-            ) : posterCollectionItems.length ? (
-              <div className="ps-community-poster-grid">
-                {posterCollectionItems.map((poster) => (
+            <div className="ps-community-poster-collection-content">
+              {posterCollectionItems.length > 0 && (
+                <div className={"ps-community-poster-grid ps-community-poster-collection-grid" + (posterCollectionLoading ? " is-preparing" : "")}>
+                  {posterCollectionItems.map((poster, index) => (
                     <article
                       key={poster.id}
                       className={
@@ -2692,6 +2811,8 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                         <PosterCollectionVideoPreview
                           src={poster.url}
                           poster={poster.id === "340749ce-e456-4919-8cbb-c03aaf69e7c5" ? "/images/community-posters/silver-moon-preview.jpg" : undefined}
+                          eager={index < 4}
+                          onReady={index < 4 ? () => handlePosterPreviewReady(poster.id) : undefined}
                         />
                         {applyingPosterId === poster.id
                           ? <span className="ps-community-poster-applying"><LoaderCircle size={17} className="animate-spin"/> Aplicando…</span>
@@ -2749,14 +2870,23 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                       )}
                     </article>
                   ))}
-              </div>
-            ) : (
-              <div className="ps-community-poster-collection-empty" role="status">
-                <Film size={30}/>
-                <strong>La colección está vacía</strong>
-                <p>{posterCollectionCanManage ? "Pulsa «Subir banner» para publicar el primer diseño." : "Todavía no hay banners publicados. Vuelve cuando el administrador agregue contenido."}</p>
-              </div>
-            )}
+                </div>
+              )}
+              {posterCollectionLoading && (
+                <div className="ps-community-poster-collection-empty ps-community-poster-collection-loading" role="status" aria-live="polite">
+                  <PencilLoader className="ps-community-pencil-loader" style={{ width: "8rem", height: "8rem", color: "#E8EBF2" }} aria-hidden="true"/>
+                  <strong>Preparando banners</strong>
+                  <span>Estamos cargando tu colección</span>
+                </div>
+              )}
+              {!posterCollectionLoading && posterCollectionItems.length === 0 && (
+                <div className="ps-community-poster-collection-empty" role="status">
+                  <Film size={30}/>
+                  <strong>La colección está vacía</strong>
+                  <p>{posterCollectionCanManage ? "Pulsa «Subir banner» para publicar el primer diseño." : "Todavía no hay banners publicados. Vuelve cuando el administrador agregue contenido."}</p>
+                </div>
+              )}
+            </div>
             <footer>
               {(profile.bannerUrl || bannerDeleteCountdown !== null || bannerDeleteStatus !== "idle") && (
                 <button
@@ -6860,6 +6990,24 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
 }
 .ps-community-poster-collection-modal>footer>.ps-community-poster-clear-banner.ps-community-delete3d:active:not(:disabled) .ps-community-delete3d-bottom{
   border-radius:10px 10px 8px 8px / 8px!important;padding-top:0!important;
+}
+/* Keep banner previews mounted and decoding underneath the pencil loader. */
+.ps-community-poster-collection-content{
+  position:relative!important;display:flex!important;flex:1 1 auto!important;
+  min-height:240px!important;overflow:hidden!important;isolation:isolate!important;
+}
+.ps-community-poster-collection-content>.ps-community-poster-collection-grid{
+  position:relative!important;flex:1 1 auto!important;width:100%!important;
+  min-height:240px!important;max-height:none!important;
+}
+.ps-community-poster-collection-content>.ps-community-poster-collection-grid.is-preparing{
+  opacity:0!important;pointer-events:none!important;
+}
+.ps-community-poster-collection-content>.ps-community-poster-collection-loading{
+  position:absolute!important;inset:0!important;z-index:5!important;
+  display:flex!important;flex:1 1 auto!important;min-height:240px!important;
+  margin:0!important;border:0!important;border-radius:0!important;
+  background:#111318!important;box-shadow:none!important;
 }
 /* Loading state: pencil animation without the old dashed placeholder frame. */
 .ps-community-poster-collection-modal>.ps-community-poster-collection-loading{

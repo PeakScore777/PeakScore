@@ -301,7 +301,7 @@ testCase("mobile channel page drag follows the finger and releases with distance
 
 testCase("reselecting the current mobile channel closes the page track without clearing chat messages", () => {
   const start = page.indexOf("async function selectChannel(channel: Channel)");
-  const end = page.indexOf("\\n  function stopCommunityTyping()", start);
+  const end = page.indexOf("\n  function stopCommunityTyping()", start);
   assert.ok(start >= 0 && end > start);
   const selectBlock = page.slice(start, end);
   assert.match(selectBlock, /const isCurrentChannel = channel\.id === activeChannelIdRef\.current \|\| channel\.id === activeChannelId/);

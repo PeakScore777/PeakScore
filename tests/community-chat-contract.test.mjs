@@ -301,11 +301,12 @@ testCase("mention autocomplete and persisted mention labels use independent soci
 
 testCase("chat actions are optimistic and do not wait for full timeline hydration", () => {
   const sendStart = page.indexOf("async function sendMessage(");
-  const reactionStart = page.indexOf("function applyLocalReaction(");
-  const replyStart = page.indexOf("function beginReply(");
-  assert.ok(sendStart >= 0 && reactionStart > sendStart && replyStart > reactionStart);
+  const pollStart = page.indexOf("async function createCommunityPoll(", sendStart);
+  const reactionStart = page.indexOf("function applyLocalReaction(", pollStart);
+  const replyStart = page.indexOf("function beginReply(", reactionStart);
+  assert.ok(sendStart >= 0 && pollStart > sendStart && reactionStart > pollStart && replyStart > reactionStart);
 
-  const sendBlock = page.slice(sendStart, reactionStart);
+  const sendBlock = page.slice(sendStart, pollStart);
   assert.ok(sendBlock.includes('const pendingId = "pending-" + crypto.randomUUID();'));
   assert.match(sendBlock, /setMessages\(\(current\) => \[\.\.\.current\.filter\([\s\S]*?pendingMessage/);
   assert.match(sendBlock, /\.select\("id,channel_id,author_id,body,created_at,edited_at"\)\s*\.single\(\)/);

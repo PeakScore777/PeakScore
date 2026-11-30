@@ -179,6 +179,12 @@ type MentionMember = {
   status_text: string;
 };
 
+type CommunityTypingUser = {
+  userId: string;
+  name: string;
+  channelId: string;
+};
+
 const CHAT_REACTIONS = ["👍", "❤️", "😂", "😮", "🙏", "🔥", "🎉", "💯", "😭", "👀", "🧠", "🚀", "👏", "🤝", "💡"];
 const CATEGORIES = ["COMUNIDAD", "MATERIAS", "PROFESORES", "AULAS Y EVENTOS"];
 const GLOBAL_COMMUNITY_SPACE_ID = "00000000-0000-4000-8000-000000000001";
@@ -615,6 +621,7 @@ export default function CommunityPage() {
   const [mobileChannelsOpen, setMobileChannelsOpen] = useState(false);
   const [onlineUsers, setOnlineUsers] = useState(0);
   const [onlineMemberIds, setOnlineMemberIds] = useState<string[]>([]);
+  const [communityTypingUsers, setCommunityTypingUsers] = useState<CommunityTypingUser[]>([]);
   // Presence IDs are scoped to the currently selected community space.
   const activeSpaceOnlineUsers = onlineMemberIds;
   const [communityMembers, setCommunityMembers] = useState<CommunityMemberSummary[]>([]);
@@ -699,6 +706,11 @@ export default function CommunityPage() {
   const activeChannelIdRef = useRef<string | null>(null);
   const realtimeRefreshTimeoutRef = useRef<number | null>(null);
   const pendingReactionKeysRef = useRef<Set<string>>(new Set());
+  const communityPresenceChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const presenceOnlineAtRef = useRef(new Date().toISOString());
+  const typingStopTimeoutRef = useRef<number | null>(null);
+  const typingLastSentAtRef = useRef(0);
+  const currentTypingChannelRef = useRef<string | null>(null);
 
   const activeChannel = channels.find((channel) => channel.id === activeChannelId) ?? null;
   const messageById = useMemo(
@@ -1995,6 +2007,7 @@ export default function CommunityPage() {
       if (selected) {
         shouldStickToBottomRef.current = true;
         markChannelRead(selected.id, user.id, resolvedSpace.id);
+        stopCommunityTyping();
         activeChannelIdRef.current = selected.id;
         setActiveChannelId(selected.id);
       }
@@ -2074,22 +2087,51 @@ export default function CommunityPage() {
   }, [markChannelRead, userId, activeSpaceId]);
 
   // Presence is global to the community, not to an individual channel.
-  // Keep this socket stable while the user navigates between channels.
+  // The same lightweight realtime presence also carries temporary typing state.
   useEffect(() => {
     if (!userId) return;
     const presence = supabase.channel("community-presence", {
       config: { presence: { key: userId } },
     });
     presence.on("presence", { event: "sync" }, () => {
-      const memberIds = Object.keys(presence.presenceState());
+      const state = presence.presenceState() as Record<string, Array<{
+        typing_channel_id?: string;
+        typing_name?: string;
+        typing_expires_at?: number;
+      }>>;
+      const memberIds = Object.keys(state);
       setOnlineMemberIds(memberIds);
       setOnlineUsers(memberIds.length);
+
+      const activeTypers = new Map<string, CommunityTypingUser>();
+      for (const [memberId, metas] of Object.entries(state)) {
+        if (memberId === userId) continue;
+        for (const meta of metas) {
+          if (
+            typeof meta.typing_channel_id === "string"
+            && typeof meta.typing_name === "string"
+            && typeof meta.typing_expires_at === "number"
+            && meta.typing_expires_at > Date.now()
+          ) {
+            activeTypers.set(memberId, {
+              userId: memberId,
+              name: meta.typing_name,
+              channelId: meta.typing_channel_id,
+            });
+          }
+        }
+      }
+      setCommunityTypingUsers(Array.from(activeTypers.values()));
     }).subscribe(async (status) => {
       if (status === "SUBSCRIBED") {
-        await presence.track({ online_at: new Date().toISOString() });
+        communityPresenceChannelRef.current = presence;
+        await presence.track({ online_at: presenceOnlineAtRef.current });
       }
     });
     return () => {
+      if (communityPresenceChannelRef.current === presence) {
+        communityPresenceChannelRef.current = null;
+      }
       void supabase.removeChannel(presence);
     };
   }, [userId]);
@@ -2101,6 +2143,10 @@ export default function CommunityPage() {
       message.body.toLowerCase().includes(term)
       || (message.author?.full_name ?? "").toLowerCase().includes(term));
   }, [messages, search]);
+  const activeChannelTypingUsers = useMemo(
+    () => communityTypingUsers.filter((typingUser) => typingUser.channelId === activeChannelId),
+    [communityTypingUsers, activeChannelId],
+  );
   const handleFeedScroll = useCallback(() => {
     const element = feedScrollRef.current;
     if (!element) return;
@@ -2115,6 +2161,7 @@ export default function CommunityPage() {
   }, [messages, activeChannel?.slug]);
 
   async function selectChannel(channel: Channel) {
+    stopCommunityTyping();
     shouldStickToBottomRef.current = true;
     markChannelRead(channel.id, userId, activeSpaceId);
     activeChannelIdRef.current = channel.id;
@@ -2136,8 +2183,53 @@ export default function CommunityPage() {
     window.history.replaceState(null, "", "/comunidad?channel=" + encodeURIComponent(channel.slug) + spaceParam);
   }
 
+  function stopCommunityTyping() {
+    if (typingStopTimeoutRef.current !== null) {
+      window.clearTimeout(typingStopTimeoutRef.current);
+      typingStopTimeoutRef.current = null;
+    }
+    typingLastSentAtRef.current = 0;
+    currentTypingChannelRef.current = null;
+    const presence = communityPresenceChannelRef.current;
+    if (presence) {
+      void presence.track({ online_at: presenceOnlineAtRef.current });
+    }
+  }
+
+  function updateCommunityTyping(value: string) {
+    const channelId = activeChannelIdRef.current;
+    const presence = communityPresenceChannelRef.current;
+    if (!value.trim() || !channelId || !presence || !userId) {
+      if (!value.trim()) stopCommunityTyping();
+      return;
+    }
+
+    const now = Date.now();
+    if (currentTypingChannelRef.current !== channelId || now - typingLastSentAtRef.current >= 1100) {
+      currentTypingChannelRef.current = channelId;
+      typingLastSentAtRef.current = now;
+      const ownName = profile?.full_name
+        || communityMembers.find((member) => member.id === userId)?.full_name
+        || "Alguien";
+      void presence.track({
+        online_at: presenceOnlineAtRef.current,
+        typing_channel_id: channelId,
+        typing_name: ownName,
+        typing_expires_at: now + 6000,
+      });
+    }
+
+    if (typingStopTimeoutRef.current !== null) {
+      window.clearTimeout(typingStopTimeoutRef.current);
+    }
+    typingStopTimeoutRef.current = window.setTimeout(() => {
+      stopCommunityTyping();
+    }, 2400);
+  }
+
   function updateComposerDraft(value: string, cursor: number) {
     setDraft(value.slice(0, 2000));
+    updateCommunityTyping(value);
     const prefix = value.slice(0, cursor);
     const atIndex = prefix.lastIndexOf("@");
     if (atIndex >= 0 && (atIndex === 0 || /\s/.test(prefix[atIndex - 1]))) {
@@ -2260,6 +2352,7 @@ export default function CommunityPage() {
     shouldStickToBottomRef.current = true;
     setMessages((current) => [...current.filter((item) => item.id !== pendingId), pendingMessage]);
     setDraft("");
+    stopCommunityTyping();
     setAttachmentFile(null);
     setReplyingTo(null);
     setReactionPickerFor(null);
@@ -3232,6 +3325,20 @@ export default function CommunityPage() {
             </div>
           </div>
 
+          {activeChannelTypingUsers.length > 0 && (
+            <div className="community-chat-typing-indicator" role="status" aria-live="polite">
+              <span className="community-chat-typing-dots" aria-hidden="true">
+                <i/><i/><i/>
+              </span>
+              <span>
+                {activeChannelTypingUsers.length === 1
+                  ? <><strong>{activeChannelTypingUsers[0].name}</strong> está escribiendo...</>
+                  : activeChannelTypingUsers.length === 2
+                    ? <><strong>{activeChannelTypingUsers[0].name}</strong> y <strong>{activeChannelTypingUsers[1].name}</strong> están escribiendo...</>
+                    : <><strong>{activeChannelTypingUsers[0].name}</strong>, <strong>{activeChannelTypingUsers[1].name}</strong> y <strong>{activeChannelTypingUsers[2].name}</strong>{activeChannelTypingUsers.length > 3 ? " y " + (activeChannelTypingUsers.length - 3) + " más" : ""} están escribiendo...</>}
+              </span>
+            </div>
+          )}
           <div className="community-chat-composer-wrap">
             {activeChannel?.is_read_only && (
               <p className="community-chat-readonly-note">Este canal es de solo lectura.</p>

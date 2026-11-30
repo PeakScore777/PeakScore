@@ -194,7 +194,7 @@ testCase("member directory is flat, alphabetically ordered, independently scroll
   assert.match(page, /isOnline \? "Conectado" : "Desconectado"/);
   assert.match(page, /void openCommunityProfile\(member\.id\)/);
   const memberRail = page.slice(
-    page.indexOf('<aside className="community-member-sidebar"'),
+    page.indexOf('<aside className="community-member-sidebar'),
     page.indexOf("{founderStudioOpen && isFounder && ("),
   );
   assert.doesNotMatch(memberRail, /community-member-group|FOUNDER|ADMINS|MODERADORES|PROFESORES/);

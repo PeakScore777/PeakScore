@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss, massMentionMigration, imageOnlyMigration, pollMigration, pollRealtimeMigration, pollUxMigration, api, pollFounderHelperFix, pollIrreversibleMigration] = await Promise.all([
+const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss, massMentionMigration, imageOnlyMigration, pollMigration, pollRealtimeMigration, pollUxMigration, api, pollFounderHelperFix, pollIrreversibleMigration, pollNoChangeMigration] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
@@ -30,6 +30,7 @@ const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, so
   readFile(new URL("../app/api/community/polls/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261130193201_community_poll_founder_helper_fix.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261130195000_community_poll_irreversible_votes.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261130200000_community_poll_no_change.sql", import.meta.url), "utf8"),
 ]);
 
 testCase("channel replies are first-class messages and target checks preserve channel isolation", () => {
@@ -98,9 +99,10 @@ testCase("Founder polls publish as channel messages and render in the message ti
   assert.match(page, /poll\.allow_multiple && !closed/);
   assert.doesNotMatch(page, /removeCommunityPollVote|Eliminar voto|p_option_indices: \[\]/);
   assert.match(page, /if \(selected\.has\(selectedIndex\)\) return/);
-  assert.match(page, /A single-choice vote can be changed, but never cleared/);
+  assert.match(page, /A recorded single-choice vote is final/);
   assert.match(page, /Mostrar resultados/);
-  assert.match(page, /Cambiar voto/);
+  assert.doesNotMatch(page, /Cambiar voto/);
+  assert.match(page, /hasVote \? poll\.allow_multiple && !closed \?/);
   assert.match(page, /Volver al voto/);
   assert.match(page, /community-message-poll-progress/);
   assert.match(page, /poll\.total_voters/);
@@ -116,6 +118,8 @@ testCase("poll votes cannot be withdrawn and multiple-choice selections are perm
   assert.match(pollIrreversibleMigration, /cardinality\(p_option_indices\) < 1/);
   assert.match(pollIrreversibleMigration, /Poll votes cannot be removed/);
   assert.match(pollIrreversibleMigration, /existing_vote\.option_index = any\(p_option_indices\)/);
+  assert.match(pollNoChangeMigration, /Poll votes cannot be changed or removed/);
+  assert.match(pollNoChangeMigration, /existing_vote\.option_index = any\(p_option_indices\)/);
   assert.doesNotMatch(page, /removeCommunityPollVote|Eliminar voto|p_option_indices:\s*\[\]/);
   assert.match(page, /if \(selected\.has\(selectedIndex\)\) return/);
   assert.match(page, /Cambiar voto/);

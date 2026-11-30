@@ -889,6 +889,12 @@ export default function CommunityPage() {
       document.removeEventListener("keydown", closeSearchOnEscape);
     };
   }, [searchOpen]);
+
+  useEffect(() => {
+    if (!searchOpen) return;
+    searchInputRef.current?.focus();
+  }, [searchOpen]);
+
   const [unreadCounts, setUnreadCounts] = useState<Record<string, number>>({});
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [appearanceMode, setAppearanceMode] = useState<"server" | "black" | "gray" | "white" | "custom">("server");
@@ -905,6 +911,7 @@ export default function CommunityPage() {
   const [verificationFeedback, setVerificationFeedback] = useState("");
   const [verificationRequestBusy, setVerificationRequestBusy] = useState(false);
   const searchControlRef = useRef<HTMLDivElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const feedScrollRef = useRef<HTMLDivElement | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
   const composerMirrorRef = useRef<HTMLDivElement | null>(null);
@@ -3350,39 +3357,37 @@ export default function CommunityPage() {
                 className={"community-search-control " + (searchOpen ? "community-search-control-open" : "") + (search.trim() ? " community-search-has-query" : "")}
                 data-state={searchOpen ? "open" : "closed"}
               >
-                {searchOpen ? (
-                  <>
-                    <Search size={18} className="community-search-control-icon" aria-hidden="true"/>
-                    <input
-                      autoFocus
-                      value={search}
-                      onChange={(event) => setSearch(event.target.value)}
-                      placeholder="Buscar en este canal"
-                      aria-label="Buscar mensajes en este canal"
-                      className="community-search-input"
-                    />
-                    <button
-                      type="button"
-                      className="community-search-close"
-                      onClick={() => setSearchOpen(false)}
-                      aria-label="Guardar y cerrar búsqueda"
-                      title="Cerrar búsqueda"
-                    >
-                      <X size={16}/>
-                    </button>
-                  </>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setSearchOpen(true)}
-                    className="community-chat-tool community-search-trigger"
-                    aria-label={search.trim() ? "Reabrir búsqueda activa" : "Abrir búsqueda"}
-                    aria-expanded={false}
-                    title={search.trim() ? "Reabrir búsqueda" : "Buscar mensajes"}
-                  >
-                    <Search size={19}/>
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => setSearchOpen(true)}
+                  className="community-chat-tool community-search-trigger"
+                  aria-label={search.trim() ? "Reabrir búsqueda activa" : "Abrir búsqueda"}
+                  aria-expanded={searchOpen}
+                  title={search.trim() ? "Reabrir búsqueda" : "Buscar mensajes"}
+                  tabIndex={searchOpen ? -1 : 0}
+                >
+                  <Search size={19}/>
+                </button>
+                <Search size={18} className="community-search-control-icon" aria-hidden="true"/>
+                <input
+                  ref={searchInputRef}
+                  tabIndex={searchOpen ? 0 : -1}
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Buscar en este canal"
+                  aria-label="Buscar mensajes en este canal"
+                  className="community-search-input"
+                />
+                <button
+                  type="button"
+                  className="community-search-close"
+                  onClick={() => setSearchOpen(false)}
+                  aria-label="Guardar y cerrar búsqueda"
+                  title="Cerrar búsqueda"
+                  tabIndex={searchOpen ? 0 : -1}
+                >
+                  <X size={16}/>
+                </button>
               </div>
               <button type="button"
                 className={"community-chat-tool community-member-toggle " + (memberListOpen ? "community-chat-tool-active" : "")}

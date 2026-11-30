@@ -2622,12 +2622,13 @@ export default function CommunityPage() {
     setReplyingTo(null);
     setMessageMenuFor(null);
     setEditingMessageId(message.id);
-    setEditingDraft(message.body);
+    const visibleBody = communityComposerVisibleText(message.body, mentionDisplayNames);
+    setEditingDraft(visibleBody);
     setReactionPickerFor(null);
     window.setTimeout(() => {
       document.getElementById("post-" + message.id)?.scrollIntoView({ behavior: "smooth", block: "center" });
       editComposerRef.current?.focus();
-      editComposerRef.current?.setSelectionRange(message.body.length, message.body.length);
+      editComposerRef.current?.setSelectionRange(visibleBody.length, visibleBody.length);
     }, 40);
   }
 
@@ -2638,7 +2639,8 @@ export default function CommunityPage() {
   }
 
   async function saveMessageEdit(message: Message) {
-    const body = sanitizeBrokenCommunityMentionTokens(editingDraft).trim();
+    const reconciledEdit = reconcileVisibleComposerEdit(message.body, editingDraft, mentionDisplayNames);
+    const body = sanitizeBrokenCommunityMentionTokens(reconciledEdit.raw).trim();
     if (message.author_id !== userId || !body || body.length > 2000 || savingEdit) return;
     if (body === message.body) {
       cancelEdit();

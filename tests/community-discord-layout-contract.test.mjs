@@ -207,7 +207,9 @@ testCase("own member presence becomes online only after Supabase confirms tracki
   assert.match(page, /if \(trackStatus === "ok"\)/);
   assert.match(page, /ownPresenceTrackedRef\.current = userId/);
   assert.match(page, /memberIds\.add\(userId\)/);
-  assert.match(page, /status === "CHANNEL_ERROR" \|\| status === "TIMED_OUT" \|\| status === "CLOSED"/);
+  // CLOSED is emitted during deliberate cleanup/unmount and must not be treated as a failure.
+  assert.match(page, /status === "CHANNEL_ERROR" \|\| status === "TIMED_OUT"/);
+  assert.doesNotMatch(page, /status === "CHANNEL_ERROR" \|\| status === "TIMED_OUT" \|\| status === "CLOSED"/);
   assert.match(page, /presence\.on\("system", \{\},/);
   assert.match(page, /subscribe\(async \(status, subscribeError\)/);
   assert.match(page, /error: subscribeError/);

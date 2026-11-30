@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss, massMentionMigration, imageOnlyMigration, pollMigration, pollRealtimeMigration] = await Promise.all([
+const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss, massMentionMigration, imageOnlyMigration, pollMigration, pollRealtimeMigration, pollUxMigration, api] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
@@ -26,6 +26,8 @@ const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, so
   readFile(new URL("../supabase/migrations/20261130182341_community_chat_image_only.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261130180538_community_founder_polls.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261130182610_community_poll_realtime.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261130190000_community_poll_voting_flow.sql", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/polls/route.ts", import.meta.url), "utf8"),
 ]);
 
 testCase("channel replies are first-class messages and target checks preserve channel isolation", () => {
@@ -86,6 +88,24 @@ testCase("Founder polls publish as channel messages and render in the message ti
   assert.match(page, /fetch\("\/api\/community\/polls"/);
   assert.match(page, /communityPollsByMessageId\[message\.id\]/);
   assert.match(page, /community-message-poll-card/);
+  assert.match(page, /selectCommunityPollOption\(poll, optionIndex\)/);
+  assert.match(page, /onClick=\{\(\) => void voteCommunityPoll\(poll, selectedOptions\)\}/);
+  assert.match(page, /Mostrar resultados/);
+  assert.match(page, /Volver al voto/);
+  assert.match(page, /Eliminar voto/);
+  assert.match(page, /community-message-poll-radio/);
+  assert.match(page, /community-message-poll-progress/);
+  assert.match(page, /poll\.total_voters/);
+});
+
+testCase("poll voting supports explicit unvote and the UI duration options are accepted", () => {
+  assert.match(pollUxMigration, /add column if not exists total_voters/);
+  assert.match(pollUxMigration, /cardinality\(p_option_indices\) > 0 and not v_poll\.allow_multiple/);
+  assert.match(pollUxMigration, /total_voters = \(select count\(distinct user_id\)/);
+  assert.match(api, /\[1, 4, 8, 24, 72, 168, 336\]\.includes\(durationHours\)/);
+  assert.match(page, /<option value=\{336\}>2 semanas<\/option>/);
+  assert.match(page, /p_option_indices: \[\]/);
+  assert.doesNotMatch(page, /onClick=\{\(\) => void voteCommunityPoll\(poll, optionIndex\)\}/);
 });
 
 testCase("poll result counts sync through Realtime without broadcasting individual votes", () => {

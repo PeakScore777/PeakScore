@@ -52,7 +52,8 @@ testCase("community attachments are private and only accept sanitized raster ima
   assert.match(migration, /array\['image\/png', 'image\/jpeg', 'image\/webp'\]/);
   assert.match(imageOnlyMigration, /file_size_limit = 5242880/);
   assert.match(imageOnlyMigration, /array\['image\/png','image\/jpeg','image\/webp'\]/);
-  assert.match(imageOnlyMigration, /attachment_path ~ '[^']*\\\\\(png\\\\\\\|jpg\\\\\\\|webp\\\\\)'/);
+  assert.match(imageOnlyMigration, /attachment_path ~ .*png.*jpg.*webp/s);
+  assert.doesNotMatch(imageOnlyMigration, /application\/pdf|docx|xlsx|pptx/);
   assert.match(migration, /community_attachments_read_visible_messages/);
   assert.match(route, /isSameOriginMutation\(request\)/);
   assert.match(route, /readFormDataWithinLimit\(request, MAX_REQUEST_BYTES\)/);

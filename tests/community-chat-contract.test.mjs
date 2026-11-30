@@ -91,6 +91,13 @@ testCase("Founder polls publish as channel messages and render in the message ti
   assert.match(page, /fetch\("\/api\/community\/polls"/);
   assert.match(page, /communityPollsByMessageId\[message\.id\]/);
   assert.match(page, /community-message-poll-card/);
+  assert.match(page, /className="community-message-poll-question"/);
+  assert.match(page, /renderMessageBody\(message\.body, userId, mentionDisplayNames\)/);
+  assert.match(page, /!communityPollsByMessageId\[message\.id\]/);
+  assert.doesNotMatch(page, /<ClipboardList size=\{16\}\/> Encuesta/);
+  assert.doesNotMatch(page, /<small>\{closed \? "Finalizada" : "Activa"\}<\/small>/);
+  assert.match(page, /community-message-poll-meta/);
+  assert.match(page, /aria-hidden="true">·</);
   assert.match(page, /toggleCommunityPollOption\(poll, optionIndex\)/);
   assert.match(page, /onClick=\{\(\) => void toggleCommunityPollOption\(poll, optionIndex\)\}/);
   assert.match(page, /pollVoteInFlightRef/);

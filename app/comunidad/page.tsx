@@ -419,6 +419,24 @@ function communityComposerVisibleText(raw: string, mentionNames: Record<string, 
   return result + raw.slice(cursor);
 }
 
+function communityRawIndexToVisible(
+  raw: string,
+  mentionNames: Record<string, string>,
+  rawIndex: number,
+): number {
+  let visibleIndex = rawIndex;
+  for (const token of getComposerMentionTokens(raw, mentionNames)) {
+    if (rawIndex <= token.rawStart) break;
+    if (rawIndex < token.rawEnd) {
+      return rawIndex - token.rawStart < token.rawText.length / 2
+        ? token.visibleStart
+        : token.visibleEnd;
+    }
+    visibleIndex -= token.rawText.length - token.visibleText.length;
+  }
+  return Math.max(0, visibleIndex);
+}
+
 function communityVisibleIndexToRaw(
   raw: string,
   mentionNames: Record<string, string>,
@@ -2532,8 +2550,10 @@ export default function CommunityPage() {
     setDraft(nextValue);
     const visible = communityComposerVisibleText(nextValue, mentionDisplayNames);
     updateCommunityTyping(visible);
-    const visibleCursor = Math.max(0, Math.min(visible.length,
-      rawCursor - (nextValue.length - visible.length)));
+    const visibleCursor = Math.max(0, Math.min(
+      visible.length,
+      communityRawIndexToVisible(nextValue, mentionDisplayNames, rawCursor),
+    ));
     updateComposerMentionSearch(visible, visibleCursor);
   }
 

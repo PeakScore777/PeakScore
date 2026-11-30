@@ -126,11 +126,11 @@ testCase("Founder polls publish as channel messages and render in the message ti
 
 testCase("expired community polls are deleted by backend cron and disappear from active chats", () => {
   assert.match(pollExpirationMigration, /create index if not exists community_message_polls_expires_at_idx/);
-  assert.match(pollExpirationMigration, /cron\\.schedule\\(\\s*'community-poll-expiration'\\s*,\\s*'30 seconds'/);
-  assert.match(pollExpirationMigration, /delete from public\\.community_messages/);
-  assert.match(pollExpirationMigration, /poll\\.expires_at <= statement_timestamp\\(\\)/);
+  assert.match(pollExpirationMigration, /cron\.schedule\(\s*'community-poll-expiration'\s*,\s*'10 seconds'/);
+  assert.match(pollExpirationMigration, /delete from public\.community_messages/);
+  assert.match(pollExpirationMigration, /poll\.expires_at <= statement_timestamp\(\)/);
   assert.match(pollExpirationMigration, /community-poll-expiration-history-cleanup/);
-  assert.match(page, /event: "DELETE",\\s*schema: "public",\\s*table: "community_messages"/s);
+  assert.match(page, /event: "DELETE",\s*schema: "public",\s*table: "community_messages"/s);
 });
 
 testCase("poll votes cannot be withdrawn and multiple-choice selections are permanent", () => {

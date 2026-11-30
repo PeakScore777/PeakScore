@@ -375,7 +375,7 @@ function renderMessageBody(body: string, viewerId: string | null, mentionNames: 
 
 function sanitizeBrokenCommunityMentionTokens(value: string): string {
   return value.replace(
-    /@\\{(?![0-9a-f-]{36}(?:\\|[^{}\\n]{1,80})?\\})[0-9a-f-]{8,36}(?:\\|[^{}\\s|]{1,80})?\\}?|@([0-9a-f-]{36})(?:\\|[^{}\\s|]{1,80})?\\}?/gi,
+    /@\{(?![0-9a-f-]{36}(?:\|[^{}\n]{1,80})?\})[0-9a-f-]{8,36}(?:\|[^{}\s|]{1,80})?\}?|@([0-9a-f-]{36})(?:\|[^{}\s|]{1,80})?\}?/gi,
     "@usuario",
   );
 }
@@ -387,7 +387,7 @@ function renderComposerBody(body: string, mentionNames: Record<string, string>):
 
   for (const match of body.matchAll(mentionPattern)) {
     const index = match.index ?? 0;
-    if (index > cursor) parts.push(body.slice(cursor, index));
+    if (index > cursor) parts.push(sanitizeBrokenCommunityMentionTokens(body.slice(cursor, index)));
 
     if (match[0].toLocaleLowerCase("en") === "@everyone") {
       parts.push(
@@ -410,7 +410,7 @@ function renderComposerBody(body: string, mentionNames: Record<string, string>):
     cursor = index + match[0].length;
   }
 
-  if (cursor < body.length) parts.push(body.slice(cursor));
+  if (cursor < body.length) parts.push(sanitizeBrokenCommunityMentionTokens(body.slice(cursor)));
   return parts.length ? parts : body;
 }
 
@@ -2808,7 +2808,7 @@ export default function CommunityPage() {
       const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       try {
         temporaryInput = document.createElement("textarea");
-        temporaryInput.value = text;
+        temporaryInput.value = safeText;
         temporaryInput.setAttribute("readonly", "");
         temporaryInput.setAttribute("aria-hidden", "true");
         temporaryInput.tabIndex = -1;

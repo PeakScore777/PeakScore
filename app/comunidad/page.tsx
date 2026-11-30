@@ -725,6 +725,7 @@ export default function CommunityPage() {
   const realtimeRefreshTimeoutRef = useRef<number | null>(null);
   const pendingReactionKeysRef = useRef<Set<string>>(new Set());
   const communityPresenceChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const ownPresenceTrackedRef = useRef<string | null>(null);
   const presenceOnlineAtRef = useRef(new Date().toISOString());
   const typingStopTimeoutRef = useRef<number | null>(null);
   const typingLastSentAtRef = useRef(0);
@@ -2113,9 +2114,11 @@ export default function CommunityPage() {
         typing_name?: string;
         typing_expires_at?: number;
       }>>;
-      const memberIds = Object.keys(state);
-      setOnlineMemberIds(memberIds);
-      setOnlineUsers(memberIds.length);
+      const memberIds = new Set(Object.keys(state));
+      if (ownPresenceTrackedRef.current === userId) memberIds.add(userId);
+      const syncedMemberIds = Array.from(memberIds);
+      setOnlineMemberIds(syncedMemberIds);
+      setOnlineUsers(syncedMemberIds.length);
 
       const activeTypers = new Map<string, CommunityTypingUser>();
       for (const [memberId, metas] of Object.entries(state)) {
@@ -2139,7 +2142,29 @@ export default function CommunityPage() {
     }).subscribe(async (status) => {
       if (status === "SUBSCRIBED") {
         communityPresenceChannelRef.current = presence;
-        await presence.track({ online_at: presenceOnlineAtRef.current });
+        try {
+          const trackStatus = await presence.track({ online_at: presenceOnlineAtRef.current });
+          if (trackStatus === "ok") {
+            ownPresenceTrackedRef.current = userId;
+            const memberIds = new Set(Object.keys(presence.presenceState()));
+            memberIds.add(userId);
+            const syncedMemberIds = Array.from(memberIds);
+            setOnlineMemberIds(syncedMemberIds);
+            setOnlineUsers(syncedMemberIds.length);
+          } else {
+            ownPresenceTrackedRef.current = null;
+            console.warn("[PeakScore Community] Presence registration was not confirmed.", { status: trackStatus });
+          }
+        } catch (presenceError) {
+          ownPresenceTrackedRef.current = null;
+          console.warn("[PeakScore Community] Presence registration failed.", presenceError);
+        }
+      } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+        if (ownPresenceTrackedRef.current === userId) ownPresenceTrackedRef.current = null;
+        const state = presence.presenceState() as Record<string, unknown>;
+        const memberIds = Object.keys(state);
+        setOnlineMemberIds(memberIds);
+        setOnlineUsers(memberIds.length);
       }
     });
     return () => {
@@ -2148,6 +2173,7 @@ export default function CommunityPage() {
         typingStopTimeoutRef.current = null;
       }
       currentTypingChannelRef.current = null;
+      if (ownPresenceTrackedRef.current === userId) ownPresenceTrackedRef.current = null;
       setCommunityTypingUsers([]);
       if (communityPresenceChannelRef.current === presence) {
         communityPresenceChannelRef.current = null;

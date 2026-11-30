@@ -256,3 +256,20 @@ testCase("the signed-in member is pinned once above the other members", () => {
   const memberRail = page.slice(memberRailStart, memberRailEnd);
   assert.doesNotMatch(memberRail, /community-user-panel-shell community-user-panel-dock/);
 });
+
+
+testCase("mobile channel browser fills the space beside the server rail", () => {
+  assert.match(styles, /\.community-sidebar\)[\s\S]*?left: 54px !important;[\s\S]*?right: 0 !important;[\s\S]*?width: auto !important;/);
+  assert.match(styles, /community-layout:has\(\.community-sidebar-open\) \.community-user-panel-dock[\s\S]*?width: auto !important;/);
+  assert.match(page, /community-sidebar-open/);
+  assert.match(page, /setMobileChannelsOpen\(false\)/);
+});
+
+testCase("mobile members open as a full-screen channel-details view", () => {
+  assert.match(page, /community-member-channel-info/);
+  assert.match(page, /community-member-details-tabs/);
+  assert.match(page, /community-member-roster-heading/);
+  assert.match(page, /onClick=\{\(\) => setMemberListOpen\(false\)\}/);
+  assert.match(styles, /community-member-sidebar\.community-member-sidebar-open\)[\s\S]*?inset: 0 !important;[\s\S]*?width: 100% !important;/);
+  assert.match(page, /communityRoster\.map\(\(member\) =>/);
+});

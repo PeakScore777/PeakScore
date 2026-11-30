@@ -248,7 +248,7 @@ testCase("mention autocomplete and persisted mention labels use independent soci
   assert.match(page, /renderComposerBody\(draft, mentionDisplayNames\)/);
   assert.match(page, /setMentionDisplayNames\(\(current\) => \(\{ \.\.\.current, \[member\.user_id\]: safeName \}\)\)/);
   assert.match(communityThemeCss, /community-chat-input-layer/);
-  assert.match(communityThemeCss, /#70bdff/);
+  assert.match(communityThemeCss, /#01c8ef/);
   assert.match(page, /\}, \[activeChannelId, mentionSearchQuery, userId, activeSpace\?\.id\]\);/);
   assert.match(massMentionMigration, /private\.is_community_admin\(\)/);
   assert.match(massMentionMigration, /community_messages_guard_everyone_mention/);

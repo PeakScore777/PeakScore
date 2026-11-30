@@ -4527,8 +4527,16 @@ export default function CommunityPage() {
         {memberListOpen && (
           <aside className="community-member-sidebar community-member-sidebar-open" aria-label="Directorio de miembros de PeakScore">
             <header className="community-member-sidebar-header">
+              <button
+                type="button"
+                className="community-member-close"
+                onClick={() => setMemberListOpen(false)}
+                aria-label="Volver al canal"
+              >
+                <ArrowLeft size={20}/>
+              </button>
               <span className="community-member-sidebar-heading">
-                <span>Miembros</span>
+                <span>Detalles del canal</span>
               </span>
               <strong aria-label={communityMembersLoading
                 ? "Cargando miembros"
@@ -4539,15 +4547,17 @@ export default function CommunityPage() {
                   ? <span className="community-member-count-skeleton" aria-hidden="true"/>
                   : communityMembersError ? "—" : communityRoster.length + (userId ? 1 : 0)}
               </strong>
-              <button
-                type="button"
-                className="community-member-close"
-                onClick={() => setMemberListOpen(false)}
-                aria-label="Cerrar miembros"
-              >
-                <X size={18}/>
-              </button>
             </header>
+            <div className="community-member-channel-info">
+              <span className="community-member-channel-icon" aria-hidden="true"><Hash size={21}/></span>
+              <span className="community-member-channel-copy">
+                <strong>{activeChannel?.name ?? "Comunidad"}</strong>
+                <small>{activeChannel?.is_private ? "Canal privado" : activeChannel?.is_read_only ? "Canal de solo lectura" : "Canal de texto"}</small>
+              </span>
+            </div>
+            <div className="community-member-details-tabs" aria-label="Detalles del canal">
+              <span className="community-member-details-tab is-active">Miembros</span>
+            </div>
             <div className="community-member-sidebar-scroll">
               {userId && (
                 <section className="community-member-self-section" aria-label="Tu perfil">
@@ -4585,6 +4595,10 @@ export default function CommunityPage() {
                   </button>
                 </section>
               )}
+              <div className="community-member-roster-heading">
+                <span>Otros miembros</span>
+                <strong>{communityRoster.length}</strong>
+              </div>
               {communityMembersLoading ? (
                 <div className="community-member-roster-skeleton" role="status" aria-label="Cargando miembros">
                   {Array.from({ length: 6 }, (_, index) => (

@@ -7171,3 +7171,216 @@
     animation: none !important;
   }
 }
+
+/* Mobile reference pass: the channel browser occupies the entire space beside the server rail. */
+@media (max-width: 680px) {
+  .root :global(.community-sidebar) {
+    left: 54px !important;
+    right: 0 !important;
+    width: auto !important;
+    max-width: none !important;
+    transform: translateX(calc(-100% - 54px));
+  }
+  .root :global(.community-sidebar.community-sidebar-open) {
+    transform: translateX(0);
+  }
+  .root :global(.community-layout:has(.community-sidebar-open) .community-user-panel-dock) {
+    left: 61px !important;
+    right: 7px !important;
+    width: auto !important;
+    max-width: none !important;
+  }
+}
+
+/* The member list is a channel-details screen, not a narrow right-hand desktop rail. */
+@keyframes community-member-details-in {
+  from { opacity: .72; transform: translateX(18px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@media (max-width: 680px) {
+  .root :global(.community-member-scrim) {
+    position: absolute !important;
+    z-index: 80 !important;
+    inset: 0 !important;
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
+    background: rgba(0,0,0,.58);
+  }
+  .root :global(.community-member-sidebar),
+  .root :global(.community-member-sidebar.community-member-sidebar-open) {
+    position: absolute !important;
+    z-index: 81 !important;
+    inset: 0 !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: 100% !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #111214 !important;
+    animation: community-member-details-in .18s cubic-bezier(.2,.75,.25,1) both;
+  }
+  .root :global(.community-member-sidebar-header) {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    display: flex;
+    min-height: 56px;
+    flex: 0 0 56px;
+    align-items: center;
+    gap: 12px;
+    margin: 0;
+    padding: 0 14px;
+    border-bottom: 1px solid #26282d;
+    background: #111214;
+  }
+  .root :global(.community-member-sidebar-heading) {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .root :global(.community-member-sidebar-heading > span) {
+    color: #f2f3f5;
+    font: 650 16px/1.25 Inter, "DM Sans", sans-serif;
+    letter-spacing: -.02em;
+  }
+  .root :global(.community-member-sidebar-header > strong) {
+    margin-left: auto;
+    color: #949ba4;
+    font: 550 12px/1 Inter, "DM Sans", sans-serif;
+  }
+  .root :global(.community-member-close) {
+    display: grid;
+    flex: 0 0 34px;
+    width: 34px;
+    height: 34px;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #c7c9ce;
+  }
+  .root :global(.community-member-close:hover) {
+    background: #27292e;
+    color: #fff;
+  }
+  .root :global(.community-member-channel-info) {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 76px;
+    padding: 12px 17px 10px;
+    border-bottom: 1px solid #25272c;
+    background: #111214;
+  }
+  .root :global(.community-member-channel-icon) {
+    display: grid;
+    flex: 0 0 48px;
+    width: 48px;
+    height: 48px;
+    place-items: center;
+    border-radius: 14px;
+    background: #202226;
+    color: #d4d6da;
+  }
+  .root :global(.community-member-channel-copy) {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .root :global(.community-member-channel-copy strong) {
+    overflow: hidden;
+    color: #f1f2f4;
+    font: 700 15px/1.25 Inter, "DM Sans", sans-serif;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .root :global(.community-member-channel-copy small) {
+    color: #969aa2;
+    font: 450 12px/1.25 Inter, "DM Sans", sans-serif;
+  }
+  .root :global(.community-member-details-tabs) {
+    position: sticky;
+    top: 56px;
+    z-index: 2;
+    display: flex;
+    min-height: 48px;
+    align-items: stretch;
+    gap: 28px;
+    padding: 0 17px;
+    border-bottom: 1px solid #25272c;
+    background: #111214;
+  }
+  .root :global(.community-member-details-tab) {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    color: #aeb1b8;
+    font: 650 13px/1 Inter, "DM Sans", sans-serif;
+  }
+  .root :global(.community-member-details-tab.is-active) {
+    color: #8b7cff;
+  }
+  .root :global(.community-member-details-tab.is-active::after) {
+    position: absolute;
+    right: 0;
+    bottom: -1px;
+    left: 0;
+    height: 3px;
+    border-radius: 3px 3px 0 0;
+    background: #7766ff;
+    content: "";
+  }
+  .root :global(.community-member-sidebar-scroll) {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+    flex-direction: column;
+    gap: 13px;
+    padding: 15px 16px max(22px, env(safe-area-inset-bottom));
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .root :global(.community-member-self-section) {
+    gap: 8px;
+    padding-bottom: 13px;
+  }
+  .root :global(.community-member-self-row) {
+    min-height: 64px;
+    padding: 9px 10px;
+    background: #1c1e22;
+  }
+  .root :global(.community-member-roster-heading) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 28px;
+    padding: 2px 2px 0;
+    color: #aeb1b8;
+    font: 650 12px/1.2 Inter, "DM Sans", sans-serif;
+  }
+  .root :global(.community-member-roster-heading strong) {
+    color: #8d929b;
+    font: 550 11px/1 Inter, "DM Sans", sans-serif;
+  }
+  .root :global(.community-member-roster-list) {
+    gap: 3px;
+  }
+  .root :global(.community-member-row) {
+    min-height: 58px;
+    padding: 7px 8px;
+    border-radius: 9px;
+  }
+  .root :global(.community-member-presence) {
+    font-size: 11px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .root :global(.community-member-sidebar) {
+    animation: none !important;
+  }
+}

@@ -196,3 +196,20 @@ testCase("member directory is flat, alphabetically ordered, independently scroll
   assert.doesNotMatch(memberRail, /community-member-group|FOUNDER|ADMINS|MODERADORES|PROFESORES/);
   assert.match(memberRail, /\{communityRoster\.length\}/);
 });
+
+testCase("own member presence becomes online only after Supabase confirms tracking", () => {
+  assert.match(page, /const ownPresenceTrackedRef = useRef<string \| null>\(null\)/);
+  assert.match(page, /const trackStatus = await presence\.track/);
+  assert.match(page, /if \(trackStatus === "ok"\)/);
+  assert.match(page, /ownPresenceTrackedRef\.current = userId/);
+  assert.match(page, /memberIds\.add\(userId\)/);
+  assert.match(page, /status === "CHANNEL_ERROR" \|\| status === "TIMED_OUT" \|\| status === "CLOSED"/);
+});
+
+testCase("member count has no tile and the directory title has clear hierarchy", () => {
+  const skin = styles.slice(styles.lastIndexOf("/* Header micro-adjustments requested"));
+  assert.match(skin, /community-member-sidebar-header > strong[\s\S]*?border: 0 !important/);
+  assert.match(skin, /community-member-sidebar-header > strong[\s\S]*?background: transparent !important/);
+  assert.match(skin, /community-member-sidebar-heading > span[\s\S]*?font-size: 14px !important/);
+});
+

@@ -2658,12 +2658,17 @@
 }
 
 
-\n/* Profile readiness crossfade: keep both modal layers aligned while the card is revealed. */
+
+/* Profile readiness crossfade: keep both modal layers aligned while the card is revealed. */
 .ps-community-profile-loading-overlay{
   z-index:1320!important;
 }
 .ps-community-profile-loading-overlay.is-exiting{
   pointer-events:none!important;
+  /* The ready profile overlay beneath keeps the backdrop steady during the crossfade. */
+  background:transparent!important;
+  -webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important;
   animation:ps-community-profile-loader-crossfade 300ms cubic-bezier(.22,.75,.25,1) both!important;
   will-change:opacity;
 }

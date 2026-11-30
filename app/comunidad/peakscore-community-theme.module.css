@@ -6497,6 +6497,7 @@
   to { background-position-x: -220%; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .root :global(.community-member-count-skeleton),
   .root :global(.community-member-skeleton-avatar),
   .root :global(.community-member-skeleton-name),
   .root :global(.community-member-skeleton-status),

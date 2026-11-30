@@ -11,7 +11,7 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_REQUEST_BYTES = MAX_IMAGE_BYTES + 128 * 1024;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -99,7 +99,7 @@ export async function POST(request: Request) {
       MAX_IMAGE_BYTES,
     );
   } catch {
-    return fail("Solo se permiten imágenes PNG, JPG o WebP válidas, estáticas y dentro de los límites.", 415);
+    return fail("No se pudo procesar esta imagen. Prueba con una versión PNG, JPG o WebP más ligera.", 415);
   }
 
   const extension = sanitized.extension;

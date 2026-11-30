@@ -67,7 +67,8 @@ test("image removal clears only a generated storage path belonging to the authen
   assert.match(remove, /userId !== user\.id/);
   assert.match(remove, /OWNED_OBJECT_PATH\.test\(previousPath\)/);
   assert.match(remove, /previousPath\.startsWith\(user\.id \+ "\/"\)/);
-  assert.match(remove, /\.update\(\{ \[pathColumn\]: null \}\)/);
+  assert.match(remove, /\.update\(\{ \[pathColumn\]: null, \.\.\.\(kind === "banner" \? \{ banner_poster_id: null \} : \{\}\) \}\)/);
+  assert.match(remove, /\(!isCatalogueBanner \|\| isLegacyOwnedPosterCopy\) && previousPath/);
   assert.match(remove, /\.from\(bucket\)\.remove\(\[previousPath\]\)/);
 });
 

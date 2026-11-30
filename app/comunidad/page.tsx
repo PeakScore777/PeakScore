@@ -3325,13 +3325,47 @@ export default function CommunityPage() {
               {activeChannel?.is_read_only && <ShieldCheck size={14} className="community-channel-readonly"/>}
             </div>
             <div className="community-chat-header-actions">
-              {searchOpen && (
-                <input autoFocus value={search} onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Buscar en este canal" className="community-search-input"/>
-              )}
-              <button type="button" onClick={() => { setSearchOpen((value) => !value); setSearch(""); }}
-                className={"community-chat-tool " + (searchOpen ? "community-chat-tool-active" : "")}
-                aria-label="Buscar mensajes"><Search size={19}/></button>
+              <div className={"community-search-control " + (searchOpen ? "community-search-control-open" : "")}>
+                {searchOpen ? (
+                  <>
+                    <Search size={17} className="community-search-control-icon" aria-hidden="true"/>
+                    <input
+                      autoFocus
+                      value={search}
+                      onChange={(event) => setSearch(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Escape") {
+                          setSearch("");
+                          setSearchOpen(false);
+                        }
+                      }}
+                      placeholder="Buscar en este canal"
+                      aria-label="Buscar mensajes en este canal"
+                      className="community-search-input"
+                    />
+                    <button
+                      type="button"
+                      className="community-search-close"
+                      onClick={() => { setSearch(""); setSearchOpen(false); }}
+                      aria-label="Cerrar búsqueda"
+                      title="Cerrar búsqueda"
+                    >
+                      <X size={16}/>
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setSearchOpen(true)}
+                    className="community-chat-tool community-search-trigger"
+                    aria-label="Abrir búsqueda"
+                    aria-expanded={false}
+                    title="Buscar mensajes"
+                  >
+                    <Search size={19}/>
+                  </button>
+                )}
+              </div>
               <button type="button"
                 className={"community-chat-tool community-member-toggle " + (memberListOpen ? "community-chat-tool-active" : "")}
                 onClick={() => setMemberListOpen((value) => !value)}

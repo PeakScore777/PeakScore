@@ -951,8 +951,8 @@ export default function CommunityPage() {
         : [];
       const members = mentionError ? [] : (data ?? []) as MentionMember[];
       setMentionSuggestions([
-        ...everyoneSuggestion,
         ...members.filter((member) => member.user_id !== "__everyone__"),
+        ...everyoneSuggestion,
       ]);
       setMentionActiveIndex(0);
     }, 160);

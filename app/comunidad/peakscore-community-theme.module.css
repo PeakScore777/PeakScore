@@ -3461,7 +3461,210 @@
   font-size: 11px;
 }
 .root :global(.community-message-more-wrap) {
-  margin-left: 2px;
+  position:relative;
+  z-index:2;
+  margin-left:2px;
+}
+.root :global(.community-message-more-wrap.is-menu-open) {
+  z-index:420;
+}
+.root :global(.community-message-context-menu) {
+  bottom:100%!important;
+  right:0!important;
+  left:auto!important;
+  padding-top:10px!important;
+  margin-bottom:-1px!important;
+  transform-origin:bottom right;
+}
+.root :global(.community-message-context-menu)::before {
+  content:"";
+  position:absolute;
+  left:0;
+  right:0;
+  bottom:100%;
+  height:12px;
+  background:transparent;
+}
+.root :global(.community-chat-message-actions.is-menu-open),
+.root :global(.community-chat-message:hover .community-chat-message-actions.is-menu-open),
+.root :global(.community-chat-message:focus-within .community-chat-message-actions.is-menu-open) {
+  position:relative;
+  z-index:410;
+  opacity:1!important;
+  visibility:visible!important;
+  pointer-events:auto!important;
+}
+.root :global(.community-message-more-wrap.is-menu-open .community-message-context-menu) {
+  visibility:visible!important;
+  opacity:1!important;
+  pointer-events:auto!important;
+}
+.root :global(.community-chat-message:has(.community-message-more-wrap.is-menu-open)) {
+  z-index:405;
+}
+
+/* PeakScore message deletion confirmation */
+.root :global(.community-message-delete-overlay) {
+  position:fixed;
+  inset:0;
+  z-index:2400;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:20px;
+  background:rgb(5 7 11 / 72%);
+  -webkit-backdrop-filter:blur(12px);
+  backdrop-filter:blur(12px);
+  animation:community-delete-overlay-in .16s ease-out both;
+}
+.root :global(.community-message-delete-dialog) {
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  width:min(430px,calc(100vw - 32px));
+  padding:26px;
+  overflow:hidden;
+  border:1px solid rgb(255 255 255 / 10%);
+  border-radius:17px;
+  background:linear-gradient(155deg,#20242c 0%,#15181f 62%,#111318 100%);
+  color:#f3f4f6;
+  box-shadow:0 30px 90px rgb(0 0 0 / 60%),inset 0 1px 0 rgb(255 255 255 / 5%);
+  animation:community-delete-dialog-in .19s cubic-bezier(.2,.8,.2,1) both;
+}
+.root :global(.community-message-delete-dialog)::before {
+  content:"";
+  position:absolute;
+  top:0;
+  left:26px;
+  right:26px;
+  height:1px;
+  background:linear-gradient(90deg,transparent,rgb(255 255 255 / 30%),transparent);
+}
+.root :global(.community-message-delete-icon) {
+  display:grid;
+  place-items:center;
+  width:43px;
+  height:43px;
+  margin-bottom:17px;
+  border:1px solid rgb(239 92 101 / 35%);
+  border-radius:12px;
+  background:linear-gradient(145deg,rgb(190 48 64 / 24%),rgb(116 28 41 / 18%));
+  color:#ff8c94;
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / 7%),0 7px 20px rgb(0 0 0 / 20%);
+}
+.root :global(.community-message-delete-copy h2) {
+  margin:0;
+  color:#f7f7f8;
+  font-size:18px;
+  font-weight:750;
+  letter-spacing:-.025em;
+  line-height:1.3;
+}
+.root :global(.community-message-delete-copy p) {
+  margin:8px 0 0;
+  color:#aeb5c0;
+  font-size:13px;
+  line-height:1.55;
+}
+.root :global(.community-message-delete-preview) {
+  margin-top:19px;
+  padding:12px 13px;
+  border:1px solid rgb(255 255 255 / 7%);
+  border-radius:10px;
+  background:rgb(7 9 13 / 44%);
+}
+.root :global(.community-message-delete-preview span) {
+  display:block;
+  margin-bottom:6px;
+  color:#818a98;
+  font-size:9px;
+  font-weight:800;
+  letter-spacing:.16em;
+}
+.root :global(.community-message-delete-preview p) {
+  display:-webkit-box;
+  margin:0;
+  overflow:hidden;
+  color:#d8dce3;
+  font-size:12px;
+  line-height:1.5;
+  overflow-wrap:anywhere;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:3;
+}
+.root :global(.community-message-delete-error) {
+  margin-top:12px;
+  padding:9px 11px;
+  border:1px solid rgb(239 92 101 / 30%);
+  border-radius:8px;
+  background:rgb(145 35 48 / 15%);
+  color:#ffabb0;
+  font-size:12px;
+  line-height:1.45;
+}
+.root :global(.community-message-delete-actions) {
+  display:flex;
+  justify-content:flex-end;
+  gap:9px;
+  margin-top:23px;
+}
+.root :global(.community-message-delete-actions button) {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  min-height:39px;
+  padding:0 15px;
+  border:1px solid transparent;
+  border-radius:9px;
+  font-size:12px;
+  font-weight:700;
+  cursor:pointer;
+  transition:background .14s ease,border-color .14s ease,transform .14s ease,opacity .14s ease;
+}
+.root :global(.community-message-delete-actions button:active:not(:disabled)) {
+  transform:translateY(1px);
+}
+.root :global(.community-message-delete-actions button:disabled) {
+  cursor:wait;
+  opacity:.55;
+}
+.root :global(.community-message-delete-cancel) {
+  border-color:#3c424d!important;
+  background:#292e37!important;
+  color:#e0e4eb!important;
+}
+.root :global(.community-message-delete-cancel:hover:not(:disabled)) {
+  border-color:#606977!important;
+  background:#343a45!important;
+}
+.root :global(.community-message-delete-confirm) {
+  border-color:#b94351!important;
+  background:linear-gradient(180deg,#c84b5b 0%,#a72e43 100%)!important;
+  color:#fff!important;
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / 17%),0 6px 16px rgb(133 30 50 / 24%);
+}
+.root :global(.community-message-delete-confirm:hover:not(:disabled)) {
+  border-color:#e16a77!important;
+  background:linear-gradient(180deg,#dc5968 0%,#b7354b 100%)!important;
+}
+@keyframes community-delete-overlay-in {
+  from{opacity:0}
+  to{opacity:1}
+}
+@keyframes community-delete-dialog-in {
+  from{opacity:0;transform:translateY(7px) scale(.985)}
+  to{opacity:1;transform:translateY(0) scale(1)}
+}
+@media(prefers-reduced-motion:reduce) {
+  .root :global(.community-message-delete-overlay),
+  .root :global(.community-message-delete-dialog) {
+    animation:none!important;
+  }
+}
+@media(max-width:560px) {
+  .root :global(.community-message-delete-dialog){padding:21px;border-radius:15px}
+  .root :global(.community-message-delete-actions button){flex:1 1 0;padding:0 9px}
 }
 .root :global(.community-message-more-trigger) {
   min-width: 28px;

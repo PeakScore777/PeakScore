@@ -33,6 +33,12 @@ export default function CommunityNameplateMedia({
     ? Math.max(0, metadata.trimStartSeconds) : 0;
   const trimEnd = typeof metadata?.trimEndSeconds === "number" && Number.isFinite(metadata.trimEndSeconds)
     ? Math.max(trimStart + 0.1, metadata.trimEndSeconds) : Number.POSITIVE_INFINITY;
+  const cropX = typeof metadata?.cropX === "number" && Number.isFinite(metadata.cropX)
+    ? Math.min(100, Math.max(0, metadata.cropX)) : 50;
+  const cropY = typeof metadata?.cropY === "number" && Number.isFinite(metadata.cropY)
+    ? Math.min(100, Math.max(0, metadata.cropY)) : 80;
+  const cropZoom = typeof metadata?.cropZoom === "number" && Number.isFinite(metadata.cropZoom)
+    ? Math.min(2.5, Math.max(1, metadata.cropZoom)) : 1;
   const [nearViewport, setNearViewport] = useState(eager);
 
   useEffect(() => {
@@ -99,8 +105,8 @@ export default function CommunityNameplateMedia({
         height: "auto",
         aspectRatio: "120 / 31",
         objectFit: "cover",
-        objectPosition: "center 80%",
-        transform: "translate(-50%, -50%)",
+        objectPosition: cropX + "% " + cropY + "%",
+        transform: "translate(-50%, -50%) scale(" + cropZoom + ")",
         mixBlendMode: "screen",
         pointerEvents: "none",
         filter: "drop-shadow(0 1px 2px rgb(0 0 0 / 28%))",

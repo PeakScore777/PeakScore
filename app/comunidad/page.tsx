@@ -3754,10 +3754,6 @@ export default function CommunityPage() {
                   <p>{messageToDelete.body.trim() || messageToDelete.attachment_alt || "Este mensaje contiene un archivo adjunto."}</p>
                 </div>
               </div>
-              <div className="community-message-delete-tip">
-                <strong>Consejo:</strong>
-                <p>Puedes mantener pulsado <b>Mayús</b> cuando hagas clic en <b>Eliminar mensaje</b> para ignorar esta confirmación por completo.</p>
-              </div>
               {deleteMessageError && (
                 <div className="community-message-delete-error" role="alert">{deleteMessageError}</div>
               )}

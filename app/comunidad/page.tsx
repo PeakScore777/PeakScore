@@ -1286,6 +1286,7 @@ export default function CommunityPage() {
     const onlineIds = new Set(onlineMemberIds);
     const rolePriority = (member: CommunityMemberSummary) => {
       const roles = new Set((member.roles ?? []).map((role) => role.role_key));
+      if (member.id === userId) return onlineIds.has(member.id) ? -1 : 5;
       if (roles.has("fundador")) return 0;
       if (roles.has("administrador")) return 1;
       if (roles.has("moderador")) return 2;

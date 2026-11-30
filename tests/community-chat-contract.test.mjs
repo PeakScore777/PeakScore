@@ -245,7 +245,7 @@ testCase("mention autocomplete and persisted mention labels use independent soci
   assert.match(page, /@everyone/);
   assert.match(page, /community-chat-mention-option-everyone/);
   assert.match(page, /community-chat-input-mirror/);
-  assert.match(page, /renderMessageBody\(draft, userId, mentionDisplayNames\)/);
+  assert.match(page, /renderComposerBody\(draft, mentionDisplayNames\)/);
   assert.match(page, /setMentionDisplayNames\(\(current\) => \(\{ \.\.\.current, \[member\.user_id\]: member\.full_name \}\)\)/);
   assert.match(communityThemeCss, /community-chat-input-layer/);
   assert.match(communityThemeCss, /#70bdff/);

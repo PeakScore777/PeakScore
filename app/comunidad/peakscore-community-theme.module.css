@@ -5862,3 +5862,27 @@
   background: rgba(255,255,255,.055) !important;
   color: #c5cbd4 !important;
 }
+
+
+/* Header micro-adjustments requested: remove the counter tile and strengthen the title. */
+.root :global(.community-member-sidebar-header > strong) {
+  min-width: 0 !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: #c4cbd5 !important;
+  box-shadow: none !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+}
+.root :global(.community-member-sidebar-header .community-member-sidebar-heading > span) {
+  color: #e8ebf0 !important;
+  font-family: Inter, "DM Sans", sans-serif !important;
+  font-size: 14px !important;
+  font-weight: 650 !important;
+  letter-spacing: -.015em !important;
+  line-height: 1.25 !important;
+}

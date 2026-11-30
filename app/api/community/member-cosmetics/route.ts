@@ -17,6 +17,12 @@ export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const rawIds = params.get("userIds") ?? "";
   const userIds = [...new Set(rawIds.split(",").filter((id) => UUID.test(id)))].slice(0, 100);
+  const allowedSlots = new Set(["nameplate", "avatar_frame", "profile_banner", "profile_effect", "profile_theme"]);
+  const requestedSlot = params.get("slot");
+  if (requestedSlot && !allowedSlots.has(requestedSlot)) {
+    return NextResponse.json({ error: "La categoría de cosmético no es válida." }, { status: 400, headers: { "Cache-Control": "no-store" } });
+  }
+  const slots = requestedSlot ? [requestedSlot] : Array.from(allowedSlots);
   if (!userIds.length) {
     return NextResponse.json({ nameplates: [] }, { headers: { "Cache-Control": "private, no-store" } });
   }
@@ -25,7 +31,7 @@ export async function GET(request: Request) {
     .from("user_profile_cosmetic_equipment")
     .select("user_id,cosmetic_id")
     .in("user_id", userIds)
-    .in("slot", ["nameplate", "avatar_frame", "profile_banner", "profile_effect", "profile_theme"]);
+    .in("slot", slots);
 
   if (equipmentError || !equipment?.length) {
     if (equipmentError) console.error("[Community] Nameplate lookup failed.", { code: equipmentError.code });

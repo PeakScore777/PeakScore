@@ -93,7 +93,7 @@ export async function GET(_request: Request, context: { params: Promise<{ userId
   }
   if (!profileResult.data) return fail("Este miembro todavía no tiene perfil comunitario.", 404);
 
-  const [rolesResult, appearanceResult, memberNumberResult, accountNameResult] = await Promise.all([
+  const [rolesResult, appearanceResult, memberNumberResult, accountNameResult, nameplateEquipmentResult] = await Promise.all([
     supabase.from("community_public_role_badges")
       .select("role_key,label,badge_color")
       .eq("user_id", userId),
@@ -113,6 +113,12 @@ export async function GET(_request: Request, context: { params: Promise<{ userId
       .select("account_name")
       .eq("user_id", userId)
       .maybeSingle(),
+    // Fetch the nameplate equipment alongside the other profile metadata.
+    supabaseAdmin.from("user_profile_cosmetic_equipment")
+      .select("cosmetic_id")
+      .eq("user_id", userId)
+      .eq("slot", "nameplate")
+      .maybeSingle(),
   ]);
 
   // Appearance is optional metadata. A missing column, policy mismatch or a
@@ -130,12 +136,7 @@ export async function GET(_request: Request, context: { params: Promise<{ userId
 
   // The nameplate is a separate equipped cosmetic; keep it optional so the
   // core identity card still renders while the cosmetics migration rolls out.
-  const { data: equippedNameplate, error: nameplateEquipmentError } = await supabaseAdmin
-    .from("user_profile_cosmetic_equipment")
-    .select("cosmetic_id")
-    .eq("user_id", userId)
-    .eq("slot", "nameplate")
-    .maybeSingle();
+  const { data: equippedNameplate, error: nameplateEquipmentError } = nameplateEquipmentResult;
   let nameplate: { id: string; name: string; assetUrl: string; previewUrl: string; metadata: Record<string, unknown> } | null = null;
   let nameplateReady = !nameplateEquipmentError;
   if (nameplateEquipmentError) {

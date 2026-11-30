@@ -1020,8 +1020,8 @@ export default function CommunityPage() {
       if (ids.length) {
         try {
           const response = await fetch(
-            "/api/community/member-cosmetics?userIds=" + encodeURIComponent(ids.join(",")),
-            { credentials: "same-origin", cache: "no-store" },
+            "/api/community/member-cosmetics?slot=nameplate&userIds=" + encodeURIComponent(ids.join(",")),
+            { credentials: "same-origin" },
           );
           if (response.ok) {
             const payload = await response.json().catch(() => null) as {
@@ -2769,7 +2769,7 @@ export default function CommunityPage() {
             aria-label="PeakScore Community"
             aria-current={activeSpace?.space_type === "global" ? "page" : undefined}>
             {activeSpace?.icon_url
-              ? <Image src={activeSpace.icon_url} alt="" width={38} height={38} unoptimized className="h-full w-full rounded-[inherit] object-cover"/>
+              ? <Image src={activeSpace.icon_url} alt="" width={38} height={38} unoptimized loading="eager" className="h-full w-full rounded-[inherit] object-cover"/>
               : <Image src="/peakscore/peakscore-community-mark.svg" alt="PeakScore" width={38} height={38} unoptimized className="h-[38px] w-[38px] object-contain"/>}
           </button>
           {communitySpaces.filter((space) => space.space_type === "preicfes").map((space) => (
@@ -2795,6 +2795,7 @@ export default function CommunityPage() {
                 alt=""
                 fill
                 unoptimized
+                loading="eager"
                 sizes="360px"
                 className="community-server-banner-image"
               />

@@ -650,7 +650,7 @@ export async function sanitizeRasterImage(
   else if (declaredMime === "image/jpeg") output = stripJpegPrivateMetadata(output);
 
   if (hasPersonalMetadata(output, declaredMime)) {
-    fail("La imagen no pudo procesarse de forma segura. Prueba con otra foto.");
+    fail("No se pudo procesar la imagen. Prueba con otra foto.");
   }
 
   if (output.length === 0 || output.length > maxOutputBytes) {

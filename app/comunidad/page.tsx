@@ -987,7 +987,7 @@ export default function CommunityPage() {
   const realtimeRefreshTimeoutRef = useRef<number | null>(null);
   const pendingReactionKeysRef = useRef<Set<string>>(new Set());
   const communityPresenceChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
-  const memberSwipeStartRef = useRef<{ x: number; y: number; fromMembers: boolean } | null>(null);
+  const memberSwipeStartRef = useRef<{ x: number; y: number; fromMembers: boolean; fromChannels: boolean; fromLeftEdge: boolean } | null>(null);
   const ownPresenceTrackedRef = useRef<string | null>(null);
   const presenceOnlineAtRef = useRef(new Date().toISOString());
   const typingStopTimeoutRef = useRef<number | null>(null);
@@ -3365,12 +3365,18 @@ export default function CommunityPage() {
     }
 
     const fromMembers = Boolean(target.closest(".community-member-sidebar"));
+    const fromChannels = Boolean(target.closest(".community-sidebar"));
     const fromChat = Boolean(target.closest(".community-chat-column"));
-    if (!fromMembers && !fromChat) {
+    // The classic Discord mobile channel browser is revealed by dragging from
+    // the left edge/rail into the screen. Keep this separate from the member
+    // details gesture, which starts within the chat body.
+    const fromLeftEdge = touch.clientX <= 64 && !fromMembers;
+    if (!fromMembers && !fromChannels && !fromChat && !fromLeftEdge) {
       memberSwipeStartRef.current = null;
       return;
     }
-    if (!fromMembers && target.closest("button, a, input, textarea, select, [contenteditable='true']")) {
+    if (!fromMembers && !fromChannels && !fromLeftEdge
+      && target.closest("button, a, input, textarea, select, [contenteditable='true']")) {
       memberSwipeStartRef.current = null;
       return;
     }
@@ -3379,6 +3385,8 @@ export default function CommunityPage() {
       x: touch.clientX,
       y: touch.clientY,
       fromMembers,
+      fromChannels,
+      fromLeftEdge,
     };
   }
 
@@ -3390,13 +3398,25 @@ export default function CommunityPage() {
 
     const deltaX = touch.clientX - start.x;
     const deltaY = touch.clientY - start.y;
-    if (Math.abs(deltaX) < 72 || Math.abs(deltaX) < Math.abs(deltaY) * 1.25) return;
+    if (Math.abs(deltaX) < 64 || Math.abs(deltaX) < Math.abs(deltaY) * 1.25) return;
 
     if (start.fromMembers && deltaX < 0) {
       setMemberListOpen(false);
       return;
     }
-    if (!start.fromMembers && deltaX > 0 && !mobileChannelsOpen) {
+    if (start.fromChannels && deltaX < 0) {
+      setMobileChannelsOpen(false);
+      return;
+    }
+    if (start.fromLeftEdge && deltaX > 0 && !mobileChannelsOpen) {
+      setMemberListOpen(false);
+      setMobileChannelsOpen(true);
+      return;
+    }
+    // Preserve the requested right-swipe shortcut for the member directory,
+    // but reserve the left edge exclusively for the channel browser.
+    if (!start.fromMembers && !start.fromChannels && !start.fromLeftEdge
+      && deltaX > 0 && !mobileChannelsOpen) {
       setMobileChannelsOpen(false);
       setMemberListOpen(true);
     }

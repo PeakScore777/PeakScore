@@ -273,3 +273,16 @@ testCase("mobile members open as a full-screen channel-details view", () => {
   assert.match(styles, /community-member-sidebar\.community-member-sidebar-open\)[\s\S]*?inset: 0 !important;[\s\S]*?width: 100% !important;/);
   assert.match(page, /communityRoster\.map\(\(member\) =>/);
 });
+
+
+testCase("mobile channel browser opens from a left-edge swipe and closes with a left swipe", () => {
+  assert.match(page, /const fromChannels = Boolean\(target\.closest\("\.community-sidebar"\)\)/);
+  assert.match(page, /const fromLeftEdge = touch\.clientX <= 64 && !fromMembers/);
+  assert.match(page, /start\.fromLeftEdge && deltaX > 0 && !mobileChannelsOpen/);
+  assert.match(page, /start\.fromChannels && deltaX < 0/);
+  assert.match(page, /setMobileChannelsOpen\(true\)/);
+  assert.match(page, /setMobileChannelsOpen\(false\)/);
+  assert.match(styles, /community-sidebar\)[\s\S]*?left: 54px !important;[\s\S]*?right: 0 !important;[\s\S]*?width: auto !important;/);
+  assert.match(styles, /community-mobile-scrim\)[\s\S]*?inset: 0 0 0 54px !important/);
+  assert.match(page, /setMobileChannelsOpen\(false\);[\s\S]*?setSearch\(""\)/);
+});

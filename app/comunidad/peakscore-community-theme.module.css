@@ -7384,3 +7384,40 @@
     animation: none !important;
   }
 }
+
+/* Discord mobile channel navigation: drag from the left edge to reveal the
+   complete channel browser; swipe left again to return to the selected chat. */
+@media (max-width: 680px) {
+  .root :global(.community-mobile-scrim) {
+    inset: 0 0 0 54px !important;
+    width: calc(100% - 54px) !important;
+  }
+  .root :global(.community-sidebar) {
+    z-index: 30 !important;
+    left: 54px !important;
+    right: 0 !important;
+    width: auto !important;
+    max-width: none !important;
+    transform: translateX(calc(-100% - 54px));
+    transition: transform .24s cubic-bezier(.2,.75,.25,1) !important;
+    will-change: transform;
+    overscroll-behavior: contain;
+  }
+  .root :global(.community-sidebar.community-sidebar-open) {
+    transform: translateX(0);
+  }
+  .root :global(.community-sidebar .community-channel-list) {
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: max(84px, calc(84px + env(safe-area-inset-bottom)));
+  }
+  .root :global(.community-layout:has(.community-sidebar-open) .community-user-panel-dock) {
+    left: 61px !important;
+    right: 7px !important;
+    width: auto !important;
+    max-width: none !important;
+  }
+}

@@ -6425,6 +6425,17 @@
 }
 
 
+/* Compact placeholder for the directory count while the roster is hydrating. */
+.root :global(.community-member-count-skeleton) {
+  display: inline-block;
+  width: 13px;
+  height: 7px;
+  border-radius: 99px;
+  vertical-align: middle;
+  background: #454a54;
+  animation: community-member-skeleton-shimmer 1.35s ease-in-out infinite;
+}
+
 /* Member directory skeletons shown during the first roster hydration. */
 .root :global(.community-member-roster-skeleton) {
   display: flex;

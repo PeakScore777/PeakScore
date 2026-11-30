@@ -4515,3 +4515,33 @@
   top: 0 !important;
   bottom: auto !important;
 }
+/* Final message-menu anchoring: dropdown sits ABOVE the ellipsis,
+   with its right edge aligned to the trigger (never beside it). */
+.root :global(.community-message-more-wrap .community-message-context-menu) {
+  left: auto !important;
+  right: 0 !important;
+  top: auto !important;
+  bottom: calc(100% + 7px) !important;
+  width: min(194px, calc(100vw - 28px)) !important;
+  max-width: calc(100vw - 28px) !important;
+  margin: 0 !important;
+  transform: none !important;
+  transform-origin: bottom right !important;
+}
+/* Horizontal side classes are intentionally neutralized: the menu stays
+   aligned to the ellipsis instead of sliding to the side of the toolbar. */
+.root :global(.community-message-more-wrap .community-message-context-menu.is-open-to-right),
+.root :global(.community-message-more-wrap .community-message-context-menu.is-open-to-left) {
+  left: auto !important;
+  right: 0 !important;
+}
+/* Only fall below when the viewport has insufficient room above. */
+.root :global(.community-message-more-wrap .community-message-context-menu.is-open-above) {
+  top: auto !important;
+  bottom: calc(100% + 7px) !important;
+}
+.root :global(.community-message-more-wrap .community-message-context-menu.is-open-below) {
+  top: calc(100% + 7px) !important;
+  bottom: auto !important;
+  transform-origin: top right !important;
+}

@@ -178,7 +178,6 @@ type CommunityPoll = {
   message_id: string;
   options: string[];
   vote_counts: Array<{ option_index: number; votes: number }>;
-  expires_at: string;
   allow_multiple: boolean;
   viewer_option_indices: number[];
   total_voters: number;
@@ -1968,7 +1967,7 @@ export default function CommunityPage() {
           })
         : Promise.resolve({ data: [], error: null }),
       supabase.from("community_message_polls")
-        .select("id,message_id,options,vote_counts,total_voters,expires_at,allow_multiple")
+        .select("id,message_id,options,vote_counts,total_voters,allow_multiple")
         .in("message_id", messageIds),
     ]);
 
@@ -2039,7 +2038,7 @@ export default function CommunityPage() {
     for (const poll of pollRows as Array<{
       id: string; message_id: string; options: string[];
       vote_counts: Array<{ option_index: number; votes: number }>;
-      total_voters: number; expires_at: string; allow_multiple: boolean;
+      total_voters: number; allow_multiple: boolean;
     }>) {
       pollsByMessageId[poll.message_id] = {
         ...poll,
@@ -2417,6 +2416,19 @@ export default function CommunityPage() {
         // The current tab already reconciles its own optimistic send from the
         // INSERT response. Avoid re-downloading the whole timeline for it.
         if (payload.new && "author_id" in payload.new && payload.new.author_id === userId) return;
+        if (realtimeRefreshTimeoutRef.current !== null) {
+          window.clearTimeout(realtimeRefreshTimeoutRef.current);
+        }
+        realtimeRefreshTimeoutRef.current = window.setTimeout(() => {
+          realtimeRefreshTimeoutRef.current = null;
+          void loadMessages(channelId);
+        }, 120);
+      })
+      .on("postgres_changes", {
+        event: "DELETE",
+        schema: "public",
+        table: "community_messages",
+      }, () => {
         if (realtimeRefreshTimeoutRef.current !== null) {
           window.clearTimeout(realtimeRefreshTimeoutRef.current);
         }
@@ -3063,8 +3075,7 @@ export default function CommunityPage() {
   }
 
   async function toggleCommunityPollOption(poll: CommunityPoll, selectedIndex: number) {
-    if (Date.parse(poll.expires_at) <= Date.now()
-      || pollVoteInFlightRef.current.has(poll.message_id)) return;
+    if (pollVoteInFlightRef.current.has(poll.message_id)) return;
 
     // A recorded single-choice vote is final. Multiple-choice polls may only add choices.
     if (!poll.allow_multiple && poll.viewer_option_indices.length > 0) return;
@@ -3081,8 +3092,7 @@ export default function CommunityPage() {
   }
 
   async function voteCommunityPoll(poll: CommunityPoll, optionIndices: number[]) {
-    if (Date.parse(poll.expires_at) <= Date.now()
-      || pollVoteInFlightRef.current.has(poll.message_id)) return;
+    if (pollVoteInFlightRef.current.has(poll.message_id)) return;
     pollVoteInFlightRef.current.add(poll.message_id);
     setPollVotingByMessageId((current) => ({ ...current, [poll.message_id]: true }));
     setError("");
@@ -3921,19 +3931,11 @@ export default function CommunityPage() {
                           {communityPollsByMessageId[message.id] && (() => {
                             const poll = communityPollsByMessageId[message.id];
                             const totalVotes = poll.total_voters ?? 0;
-                            const closed = Date.parse(poll.expires_at) <= Date.now();
                             const hasVote = poll.viewer_option_indices.length > 0;
-                            const showResults = closed
-                              || (hasVote && !poll.allow_multiple)
+                            const showResults = (hasVote && !poll.allow_multiple)
                               || pollResultsVisibleByMessageId[message.id] === true;
                             const selectedOptions = pollSelectionsByMessageId[message.id] ?? poll.viewer_option_indices;
                             const voting = pollVotingByMessageId[message.id] === true;
-                            const remainingMs = Math.max(0, Date.parse(poll.expires_at) - Date.now());
-                            const remainingLabel = closed
-                              ? "Encuesta finalizada"
-                              : "Tiempo restante: " + (remainingMs < 3600000
-                                ? Math.max(1, Math.ceil(remainingMs / 60000)) + " min"
-                                : Math.ceil(remainingMs / 3600000) + " h");
                             return (
                               <section className="community-message-poll-card" aria-label={message.body || "Encuesta"}>
                                 <header className="community-message-poll-header">
@@ -3976,7 +3978,7 @@ export default function CommunityPage() {
                                             key={optionIndex}
                                             className={"community-message-poll-ballot-option" + (selected ? " is-selected" : "")}
                                             onClick={() => void toggleCommunityPollOption(poll, optionIndex)}
-                                            disabled={closed || voting}
+                                            disabled={voting}
                                             aria-pressed={selected}
                                           >
                                             <span>{option}</span>
@@ -3991,11 +3993,10 @@ export default function CommunityPage() {
                                   <span className="community-message-poll-meta">
                                     <span>{totalVotes} {totalVotes === 1 ? "voto" : "votos"}</span>
                                     <span aria-hidden="true">·</span>
-                                    <span>{remainingLabel}</span>
-                                  </span>
+                                    </span>
                                   <div className="community-message-poll-actions">
                                     {showResults ? (
-                                      hasVote ? poll.allow_multiple && !closed ? (
+                                      hasVote ? poll.allow_multiple ? (
                                         <button
                                           type="button"
                                           className="community-message-poll-action"
@@ -4004,7 +4005,7 @@ export default function CommunityPage() {
                                         >
                                           Volver al voto
                                         </button>
-                                      ) : null : !closed ? (
+                                      ) : null : (
                                         <button
                                           type="button"
                                           className="community-message-poll-action"

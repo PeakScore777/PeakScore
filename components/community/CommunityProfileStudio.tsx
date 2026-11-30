@@ -3281,6 +3281,19 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 /* Avatar cropper: use the same full-viewport modal treatment as the avatar picker.
    The editor shell must disappear while the crop controls are open. */
 .ps-community-editor-overlay:has(.ps-community-avatar-crop-overlay) {
+  position:fixed!important;
+  inset:0!important;
+  display:block!important;
+  width:100vw!important;
+  height:100dvh!important;
+  min-width:0!important;
+  min-height:0!important;
+  margin:0!important;
+  padding:0!important;
+  overflow:visible!important;
+  border:0!important;
+  outline:0!important;
+  box-shadow:none!important;
   background:rgb(4 6 9 / 76%)!important;
   -webkit-backdrop-filter:blur(9px)!important;
   backdrop-filter:blur(9px)!important;

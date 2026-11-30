@@ -1885,7 +1885,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
             {error && <div className="ps-community-editor-feedback is-error" role="alert">{error}</div>}
             {!profile.appearanceReady && (
               <div className="ps-community-editor-feedback is-pending" role="status">
-                Para guardar la apariencia, la placa y el estilo de nombre, aplica las migraciones de identidad comunitaria de esta rama en Supabase.
+                Para guardar la apariencia, la firma visual y la apariencia del nombre, aplica las migraciones de identidad comunitaria de esta rama en Supabase.
               </div>
             )}
           </div>
@@ -2306,7 +2306,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                     : appearancePicker === "profileFrame" ? "Elige el contorno que rodea la tarjeta completa."
                     : appearancePicker === "profileEffect" ? "Elige el ambiente animado que se reproduce en el perfil."
                     : appearancePicker === "nameStyle" ? ""
-                    : "Elige la placa que acompaña tu nombre en la comunidad."}
+                    : "Elige la firma visual que acompaña tu nombre en la comunidad."}
                 </p>
               </div>
               <button type="button" onClick={() => setAppearancePicker(null)} aria-label="Cerrar selector"><X size={19}/></button>
@@ -2326,7 +2326,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                       : appearancePicker === "avatarDecoration" ? "Decoraciones de avatar"
                       : appearancePicker === "profileFrame" ? "Marcos de perfil"
                       : appearancePicker === "profileEffect" ? "Efectos animados"
-                      : "Placas de identificación"}
+                      : "Firmas visuales"}
                   </strong>
                   <span>Opciones disponibles</span>
                 </div>}

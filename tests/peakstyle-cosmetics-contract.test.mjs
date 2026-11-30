@@ -314,15 +314,25 @@ testCase("nameplate previews fill the plaque shape and only admins can delete an
   assert.match(nameplateCatalog, /is-nameplate-admin \.ps-community-nameplate-remove/);
 });
 
-testCase("nameplate upload stores a validated clip and the player loops only the selected range", () => {
-  assert.match(nameplateCatalog, /Recortar animación/);
-  assert.match(nameplateCatalog, /type="range"/);
+testCase("nameplate upload stores a validated clip and persistent visual framing", () => {
+  assert.match(nameplateCatalog, /Encuadrar y recortar placa/);
+  assert.match(nameplateCatalog, /VISTA DE LA PLACA/);
+  assert.match(nameplateCatalog, /onPointerMove/);
+  assert.match(nameplateCatalog, /Restablecer encuadre/);
   assert.match(nameplateCatalog, /form\.set\("trimStartSeconds"/);
   assert.match(nameplateCatalog, /form\.set\("trimEndSeconds"/);
+  assert.match(nameplateCatalog, /form\.set\("cropX"/);
+  assert.match(nameplateCatalog, /form\.set\("cropY"/);
+  assert.match(nameplateCatalog, /form\.set\("cropZoom"/);
   assert.match(nameplateUploadApi, /trimEndSeconds <= trimStartSeconds/);
-  assert.match(nameplateUploadApi, /trimStartSeconds, trimEndSeconds/);
-  assert.match(nameplateMedia, /trimStartSeconds/);
-  assert.match(nameplateMedia, /trimEndSeconds/);
+  assert.match(nameplateUploadApi, /cropX < 0 \|\| cropX > 100/);
+  assert.match(nameplateUploadApi, /cropY < 0 \|\| cropY > 100/);
+  assert.match(nameplateUploadApi, /cropZoom < 1 \|\| cropZoom > 2\.5/);
+  assert.match(nameplateUploadApi, /cropX,[\s\S]*?cropY,[\s\S]*?cropZoom/);
+  assert.match(nameplateMedia, /cropX/);
+  assert.match(nameplateMedia, /cropY/);
+  assert.match(nameplateMedia, /cropZoom/);
+  assert.match(nameplateMedia, /objectPosition: cropX/);
   assert.match(nameplateMedia, /video\.currentTime >= end/);
 });
 

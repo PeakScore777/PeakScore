@@ -7539,6 +7539,14 @@
   .root :global(.community-layout .community-mobile-scrim) {
     display: none !important;
   }
+  /* While the finger is down, transforms are direct-manipulated. Transition
+     is restored when the gesture ends so the page can snap to its final state. */
+  .root :global(.community-layout.community-mobile-navigating .community-server-rail),
+  .root :global(.community-layout.community-mobile-navigating .community-sidebar),
+  .root :global(.community-layout.community-mobile-navigating .community-chat-column),
+  .root :global(.community-layout.community-mobile-navigating .community-user-panel-dock) {
+    transition: none !important;
+  }
 
   /* The signed-in account dock travels with the channel page instead of
      hovering over the chat page while the user drags between screens. */

@@ -983,6 +983,7 @@ export default function CommunityPage() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const composerActionsRef = useRef<HTMLDivElement | null>(null);
   const communityLayoutRef = useRef<HTMLDivElement | null>(null);
+  const mobileSwipeFrameRef = useRef<number | null>(null);
   const shouldStickToBottomRef = useRef(true);
   const messageLoadRequestRef = useRef(0);
   const activeChannelIdRef = useRef<string | null>(null);
@@ -990,7 +991,7 @@ export default function CommunityPage() {
   const pendingReactionKeysRef = useRef<Set<string>>(new Set());
   const communityPresenceChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const memberSwipeStartRef = useRef<{ x: number; y: number; fromMembers: boolean; fromChannels: boolean; fromLeftEdge: boolean; fromChannelSwipeZone: boolean } | null>(null);
-  const mobileChannelGestureRef = useRef<{ origin: "chat" | "channels"; startX: number; startY: number; lastX: number; lastAt: number; velocityX: number; width: number; dragging: boolean } | null>(null);
+  const mobileChannelGestureRef = useRef<{ origin: "chat" | "channels"; startX: number; startY: number; lastX: number; lastAt: number; velocityX: number; nextX: number; width: number; dragging: boolean } | null>(null);
   const ownPresenceTrackedRef = useRef<string | null>(null);
   const presenceOnlineAtRef = useRef(new Date().toISOString());
   const typingStopTimeoutRef = useRef<number | null>(null);
@@ -3395,6 +3396,7 @@ export default function CommunityPage() {
           lastX: touch.clientX,
           lastAt: performance.now(),
           velocityX: 0,
+          nextX: 0,
           width,
           dragging: false,
         };
@@ -3406,6 +3408,7 @@ export default function CommunityPage() {
           lastX: touch.clientX,
           lastAt: performance.now(),
           velocityX: 0,
+          nextX: 0,
           width,
           dragging: false,
         };
@@ -3466,11 +3469,27 @@ export default function CommunityPage() {
     gesture.velocityX = gesture.velocityX * 0.62 + sampledVelocity * 0.38;
     gesture.lastX = touch.clientX;
     gesture.lastAt = now;
-    layout.style.setProperty("--community-mobile-track-x", nextX + "px");
+    gesture.nextX = nextX;
+
+    // Coalesce touchmove bursts to one transform write per display frame.
+    if (mobileSwipeFrameRef.current === null) {
+      mobileSwipeFrameRef.current = window.requestAnimationFrame(() => {
+        mobileSwipeFrameRef.current = null;
+        const activeGesture = mobileChannelGestureRef.current;
+        const activeLayout = communityLayoutRef.current;
+        if (activeGesture?.dragging && activeLayout) {
+          activeLayout.style.setProperty("--community-mobile-track-x", activeGesture.nextX + "px");
+        }
+      });
+    }
     if (event.cancelable) event.preventDefault();
   }
 
   function clearMobileChannelDrag() {
+    if (mobileSwipeFrameRef.current !== null) {
+      window.cancelAnimationFrame(mobileSwipeFrameRef.current);
+      mobileSwipeFrameRef.current = null;
+    }
     const layout = communityLayoutRef.current;
     if (!layout) return;
     layout.classList.remove("community-mobile-navigating");

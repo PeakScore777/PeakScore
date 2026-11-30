@@ -319,8 +319,11 @@ testCase("touchmove uses a direct composited style write and not React state", (
   const moveEnd = page.indexOf("function clearMobileChannelDrag()", moveStart);
   assert.ok(moveStart >= 0 && moveEnd > moveStart);
   const hotPath = page.slice(moveStart, moveEnd);
-  assert.match(hotPath, /layout\.style\.setProperty\("--community-mobile-track-x", nextX \+ "px"\)/);
+  assert.match(hotPath, /window\.requestAnimationFrame\(\(\) =>/);
+  assert.match(hotPath, /activeLayout\.style\.setProperty\("--community-mobile-track-x", activeGesture\.nextX \+ "px"\)/);
+  assert.match(page, /window\.cancelAnimationFrame\(mobileSwipeFrameRef\.current\)/);
   assert.doesNotMatch(hotPath, /setMobileNavigationDragX|setMobileChannelsOpen|setMemberListOpen/);
   assert.match(hotPath, /layout\.classList\.add\("community-mobile-navigating"\)/);
+  assert.match(styles, /community-mobile-navigating \.community-chat-column[\s\S]*?transition: none !important/);
   assert.match(styles, /transition: transform 260ms cubic-bezier\(\.2, \.78, \.2, 1\) !important/);
 });

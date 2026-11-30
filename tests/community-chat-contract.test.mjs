@@ -101,7 +101,7 @@ testCase("Founder polls publish as channel messages and render in the message ti
 testCase("poll voting supports explicit unvote and the UI duration options are accepted", () => {
   assert.match(pollUxMigration, /add column if not exists total_voters/);
   assert.match(pollUxMigration, /cardinality\(p_option_indices\) > 0 and not v_poll\.allow_multiple/);
-  assert.match(pollUxMigration, /total_voters = \(select count\(distinct user_id\)/);
+  assert.match(pollUxMigration, /total_voters = \(\s*select count\(distinct user_id\)/);
   assert.match(api, /\[1, 4, 8, 24, 72, 168, 336\]\.includes\(durationHours\)/);
   assert.match(page, /<option value=\{336\}>2 semanas<\/option>/);
   assert.match(page, /p_option_indices: \[\]/);

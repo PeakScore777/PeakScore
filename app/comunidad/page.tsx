@@ -3654,8 +3654,7 @@ export default function CommunityPage() {
           <aside className="community-member-sidebar" aria-label="Directorio de integrantes de PeakScore">
             <header className="community-member-sidebar-header">
               <span className="community-member-sidebar-heading">
-                <Users size={15} aria-hidden="true"/>
-                <span>INTEGRANTES</span>
+                <span>Miembros</span>
               </span>
               <strong aria-label={communityRoster.length + " integrantes"}>{communityRoster.length}</strong>
             </header>

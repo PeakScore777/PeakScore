@@ -4785,3 +4785,84 @@
     font-size: 14px;
   }
 }
+
+/* One floating action toolbar at a time: visibility follows the hovered
+   message ID instead of every adjacent article's independent :hover state. */
+.root :global(.community-chat-message-actions) {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transition: opacity .12s ease, visibility .12s ease !important;
+}
+.root :global(.community-chat-message-actions.is-actions-visible),
+.root :global(.community-chat-message:focus-within .community-chat-message-actions) {
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+}
+/* Keep an opened popover and its trigger stable while the pointer crosses
+   from the ellipsis into the menu. */
+.root :global(.community-chat-message-actions.is-menu-open) {
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+}
+
+/* PeakScore tooltip for the ellipsis button (replaces the browser title tip). */
+.root :global(.community-message-more-trigger) {
+  position: relative !important;
+  overflow: visible !important;
+}
+.root :global(.community-message-more-trigger:not(.is-open)::after) {
+  content: attr(data-tooltip);
+  position: absolute;
+  right: -5px;
+  bottom: calc(100% + 8px);
+  z-index: 900;
+  padding: 7px 10px;
+  border: 1px solid #3d424c;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #242830 0%, #171a20 100%);
+  color: #f2f4f7;
+  box-shadow: 0 9px 24px rgb(0 0 0 / 42%), inset 0 1px 0 rgb(255 255 255 / 6%);
+  font: 600 11px/1.2 var(--font-geist-sans), Inter, sans-serif;
+  letter-spacing: .01em;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(3px) scale(.97);
+  transform-origin: bottom right;
+  transition: opacity .13s ease, transform .13s ease;
+}
+.root :global(.community-message-more-trigger:not(.is-open)::before) {
+  content: "";
+  position: absolute;
+  right: 7px;
+  bottom: calc(100% + 3px);
+  z-index: 901;
+  width: 7px;
+  height: 7px;
+  border-right: 1px solid #3d424c;
+  border-bottom: 1px solid #3d424c;
+  background: #1b1e24;
+  transform: rotate(45deg);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .13s ease;
+}
+.root :global(.community-message-more-trigger:not(.is-open):hover::after),
+.root :global(.community-message-more-trigger:not(.is-open):focus-visible::after) {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+.root :global(.community-message-more-trigger:not(.is-open):hover::before),
+.root :global(.community-message-more-trigger:not(.is-open):focus-visible::before) {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .root :global(.community-chat-message-actions),
+  .root :global(.community-message-more-trigger::before),
+  .root :global(.community-message-more-trigger::after) {
+    transition: none !important;
+  }
+}

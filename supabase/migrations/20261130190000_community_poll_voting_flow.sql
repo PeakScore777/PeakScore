@@ -133,6 +133,7 @@ declare
   v_actor uuid := auth.uid();
   v_poll public.community_message_polls%rowtype;
   v_counts jsonb;
+  v_total_voters integer;
 begin
   if v_actor is null then
     raise exception 'Authentication required' using errcode = '28000';
@@ -199,16 +200,20 @@ begin
     group by option_index.option_index
   ) as counts;
 
+  select count(distinct user_id)::integer
+    into v_total_voters
+  from public.community_message_poll_votes
+  where poll_id = p_poll_id;
+
   update public.community_message_polls
   set vote_counts = v_counts,
-      total_voters = (
-        select count(distinct user_id)::integer
-        from public.community_message_poll_votes
-        where poll_id = p_poll_id
-      )
+      total_voters = v_total_voters
   where id = p_poll_id;
 
-  return v_counts;
+  return jsonb_build_object(
+    'vote_counts', v_counts,
+    'total_voters', v_total_voters
+  );
 end;
 $function$;
 

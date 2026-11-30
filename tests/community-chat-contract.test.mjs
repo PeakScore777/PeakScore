@@ -273,7 +273,7 @@ testCase("mention autocomplete and persisted mention labels use independent soci
   assert.match(profileUiStyles, /\.ps-community-profile-role-item/);
   assert.match(page, /onlineMemberIds/);
   assert.match(page, /community-presence/);
-  assert.match(page, /community-user-presence/);
+  assert.match(page, /community-member-presence/);
   assert.match(page, /presence\.presenceState\(\)/);
   assert.match(profileRoute, /community_member_profiles/);
   assert.match(profileRoute, /isSameOriginMutation\(request\)/);

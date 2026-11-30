@@ -963,7 +963,7 @@ export default function CommunityPage() {
       active = false;
       window.clearTimeout(timeout);
     };
-  }, [activeChannelId, mentionSearchQuery, userId]);
+  }, [activeChannelId, mentionSearchQuery, userId, activeSpace?.id]);
 
   useEffect(() => {
     if (!mobileChannelsOpen) return;

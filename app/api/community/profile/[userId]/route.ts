@@ -86,7 +86,7 @@ export async function GET(_request: Request, context: { params: Promise<{ userId
       return fail("No se pudo inicializar tu perfil comunitario.", 503);
     }
     profileResult = await supabaseAdmin.from("community_member_profiles")
-      .select("user_id,account_name,display_name,avatar_path,pronouns,status_text,about,created_at")
+      .select("user_id,display_name,avatar_path,pronouns,status_text,about,created_at")
       .eq("user_id", userId)
       .maybeSingle();
   }

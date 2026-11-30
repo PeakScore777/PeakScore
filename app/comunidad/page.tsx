@@ -181,6 +181,7 @@ type CommunityPoll = {
   expires_at: string;
   allow_multiple: boolean;
   viewer_option_indices: number[];
+  total_voters: number;
 };
 type MentionMember = {
   user_id: string;
@@ -781,6 +782,9 @@ export default function CommunityPage() {
   const [pollAllowMultiple, setPollAllowMultiple] = useState(false);
   const [pollSubmitting, setPollSubmitting] = useState(false);
   const [communityPollsByMessageId, setCommunityPollsByMessageId] = useState<Record<string, CommunityPoll>>({});
+  const [pollSelectionsByMessageId, setPollSelectionsByMessageId] = useState<Record<string, number[]>>({});
+  const [pollResultsVisibleByMessageId, setPollResultsVisibleByMessageId] = useState<Record<string, boolean>>({});
+  const [pollVotingByMessageId, setPollVotingByMessageId] = useState<Record<string, boolean>>({});
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   const [reactionPickerFor, setReactionPickerFor] = useState<string | null>(null);
   const [messageMenuFor, setMessageMenuFor] = useState<string | null>(null);
@@ -1962,7 +1966,7 @@ export default function CommunityPage() {
           })
         : Promise.resolve({ data: [], error: null }),
       supabase.from("community_message_polls")
-        .select("id,message_id,options,vote_counts,expires_at,allow_multiple")
+        .select("id,message_id,options,vote_counts,total_voters,expires_at,allow_multiple")
         .in("message_id", messageIds),
     ]);
 
@@ -2033,7 +2037,7 @@ export default function CommunityPage() {
     for (const poll of pollRows as Array<{
       id: string; message_id: string; options: string[];
       vote_counts: Array<{ option_index: number; votes: number }>;
-      expires_at: string; allow_multiple: boolean;
+      total_voters: number; expires_at: string; allow_multiple: boolean;
     }>) {
       pollsByMessageId[poll.message_id] = {
         ...poll,
@@ -2428,6 +2432,7 @@ export default function CommunityPage() {
         const updatedPoll = payload.new as {
           id?: unknown;
           vote_counts?: unknown;
+          total_voters?: unknown;
         };
         if (typeof updatedPoll.id !== "string" || !Array.isArray(updatedPoll.vote_counts)) return;
         setCommunityPollsByMessageId((current) => {
@@ -2439,6 +2444,7 @@ export default function CommunityPage() {
             [messageId]: {
               ...poll,
               vote_counts: updatedPoll.vote_counts as Array<{ option_index: number; votes: number }>,
+              total_voters: typeof updatedPoll.total_voters === "number" ? updatedPoll.total_voters : poll.total_voters,
             },
           };
         });
@@ -3051,33 +3057,84 @@ export default function CommunityPage() {
     }
   }
 
-  async function voteCommunityPoll(poll: CommunityPoll, selectedIndex: number) {
+  function selectCommunityPollOption(poll: CommunityPoll, selectedIndex: number) {
     if (Date.parse(poll.expires_at) <= Date.now()) return;
-    const selected = new Set(poll.viewer_option_indices);
-    if (poll.allow_multiple && selected.has(selectedIndex)) selected.delete(selectedIndex);
-    else if (poll.allow_multiple) selected.add(selectedIndex);
-    else {
-      selected.clear();
-      selected.add(selectedIndex);
-    }
-    const optionIndices = [...selected].sort((a, b) => a - b);
-    if (!optionIndices.length) return;
-    const { data, error: voteError } = await supabase.rpc("vote_community_message_poll", {
-      p_poll_id: poll.id,
-      p_option_indices: optionIndices,
+    setPollSelectionsByMessageId((current) => {
+      const selected = new Set(current[poll.message_id] ?? poll.viewer_option_indices);
+      if (poll.allow_multiple && selected.has(selectedIndex)) selected.delete(selectedIndex);
+      else if (poll.allow_multiple) selected.add(selectedIndex);
+      else {
+        selected.clear();
+        selected.add(selectedIndex);
+      }
+      return { ...current, [poll.message_id]: [...selected].sort((a, b) => a - b) };
     });
-    if (voteError) {
-      setError(voteError.code === "P0001" ? "Esta encuesta ya cerró." : "No se pudo registrar tu voto.");
-      return;
+  }
+
+  async function voteCommunityPoll(poll: CommunityPoll, optionIndices: number[]) {
+    if (Date.parse(poll.expires_at) <= Date.now() || optionIndices.length === 0
+      || pollVotingByMessageId[poll.message_id]) return;
+    setPollVotingByMessageId((current) => ({ ...current, [poll.message_id]: true }));
+    setError("");
+    try {
+      const { data, error: voteError } = await supabase.rpc("vote_community_message_poll", {
+        p_poll_id: poll.id,
+        p_option_indices: optionIndices,
+      });
+      if (voteError) {
+        setError(voteError.code === "P0001" ? "Esta encuesta ya cerró." : "No se pudo registrar tu voto.");
+        return;
+      }
+      setCommunityPollsByMessageId((current) => {
+        const latest = current[poll.message_id] ?? poll;
+        return {
+          ...current,
+          [poll.message_id]: {
+            ...latest,
+            vote_counts: (data ?? []) as Array<{ option_index: number; votes: number }>,
+            viewer_option_indices: optionIndices,
+            total_voters: latest.total_voters + (latest.viewer_option_indices.length ? 0 : 1),
+          },
+        };
+      });
+      setPollSelectionsByMessageId((current) => ({ ...current, [poll.message_id]: optionIndices }));
+      setPollResultsVisibleByMessageId((current) => ({ ...current, [poll.message_id]: true }));
+    } finally {
+      setPollVotingByMessageId((current) => ({ ...current, [poll.message_id]: false }));
     }
-    setCommunityPollsByMessageId((current) => ({
-      ...current,
-      [poll.message_id]: {
-        ...poll,
-        vote_counts: (data ?? []) as Array<{ option_index: number; votes: number }>,
-        viewer_option_indices: optionIndices,
-      },
-    }));
+  }
+
+  async function removeCommunityPollVote(poll: CommunityPoll) {
+    if (Date.parse(poll.expires_at) <= Date.now() || !poll.viewer_option_indices.length
+      || pollVotingByMessageId[poll.message_id]) return;
+    setPollVotingByMessageId((current) => ({ ...current, [poll.message_id]: true }));
+    setError("");
+    try {
+      const { data, error: voteError } = await supabase.rpc("vote_community_message_poll", {
+        p_poll_id: poll.id,
+        p_option_indices: [],
+      });
+      if (voteError) {
+        setError(voteError.code === "P0001" ? "Esta encuesta ya cerró." : "No se pudo eliminar tu voto.");
+        return;
+      }
+      setCommunityPollsByMessageId((current) => {
+        const latest = current[poll.message_id] ?? poll;
+        return {
+          ...current,
+          [poll.message_id]: {
+            ...latest,
+            vote_counts: (data ?? []) as Array<{ option_index: number; votes: number }>,
+            viewer_option_indices: [],
+            total_voters: Math.max(0, latest.total_voters - 1),
+          },
+        };
+      });
+      setPollSelectionsByMessageId((current) => ({ ...current, [poll.message_id]: [] }));
+      setPollResultsVisibleByMessageId((current) => ({ ...current, [poll.message_id]: true }));
+    } finally {
+      setPollVotingByMessageId((current) => ({ ...current, [poll.message_id]: false }));
+    }
   }
 
   function applyLocalReaction(messageId: string, reaction: string, selected: boolean) {
@@ -3876,44 +3933,113 @@ export default function CommunityPage() {
                           )}
                           {communityPollsByMessageId[message.id] && (() => {
                             const poll = communityPollsByMessageId[message.id];
-                            const totalVotes = poll.vote_counts.reduce((sum, item) => sum + item.votes, 0);
+                            const totalVotes = poll.total_voters ?? 0;
                             const closed = Date.parse(poll.expires_at) <= Date.now();
+                            const hasVote = poll.viewer_option_indices.length > 0;
+                            const showResults = closed || hasVote || pollResultsVisibleByMessageId[message.id] === true;
+                            const selectedOptions = pollSelectionsByMessageId[message.id] ?? poll.viewer_option_indices;
+                            const voting = pollVotingByMessageId[message.id] === true;
+                            const remainingMs = Math.max(0, Date.parse(poll.expires_at) - Date.now());
+                            const remainingLabel = closed
+                              ? "Encuesta finalizada"
+                              : "Tiempo restante: " + (remainingMs < 3600000
+                                ? Math.max(1, Math.ceil(remainingMs / 60000)) + " min"
+                                : Math.ceil(remainingMs / 3600000) + " h");
                             return (
                               <section className="community-message-poll-card" aria-label="Encuesta">
                                 <header className="community-message-poll-header">
                                   <span><ClipboardList size={16}/> Encuesta</span>
                                   <small>{closed ? "Finalizada" : "Activa"}</small>
                                 </header>
-                                <div className="community-message-poll-options">
-                                  {poll.options.map((option, optionIndex) => {
-                                    const votes = poll.vote_counts.find((item) => item.option_index === optionIndex)?.votes ?? 0;
-                                    const percentage = totalVotes > 0 ? Math.round((votes / totalVotes) * 100) : 0;
-                                    const selected = poll.viewer_option_indices.includes(optionIndex);
-                                    return (
-                                      <button
-                                        type="button"
-                                        key={optionIndex}
-                                        className={"community-message-poll-option" + (selected ? " is-selected" : "")}
-                                        onClick={() => void voteCommunityPoll(poll, optionIndex)}
-                                        disabled={closed}
-                                        aria-pressed={selected}
-                                      >
-                                        <span className="community-message-poll-option-top">
-                                          <span>{option}</span>
-                                          <strong>{percentage}%</strong>
-                                        </span>
-                                        <span className="community-message-poll-progress">
-                                          <i style={{ width: percentage + "%" }}/>
-                                        </span>
-                                        <small>{votes} {votes === 1 ? "voto" : "votos"}</small>
-                                      </button>
-                                    );
-                                  })}
-                                </div>
+                                {showResults ? (
+                                  <div className="community-message-poll-options community-message-poll-results" aria-live="polite">
+                                    {poll.options.map((option, optionIndex) => {
+                                      const votes = poll.vote_counts.find((item) => item.option_index === optionIndex)?.votes ?? 0;
+                                      const percentage = totalVotes > 0 ? Math.round((votes / totalVotes) * 100) : 0;
+                                      const selected = poll.viewer_option_indices.includes(optionIndex);
+                                      return (
+                                        <div
+                                          key={optionIndex}
+                                          className={"community-message-poll-result" + (selected ? " is-selected" : "")}
+                                        >
+                                          <span className="community-message-poll-option-top">
+                                            <span>{option}{selected && <em>Tu voto</em>}</span>
+                                            <strong>{percentage}%</strong>
+                                          </span>
+                                          <span className="community-message-poll-progress">
+                                            <i style={{ width: percentage + "%" }}/>
+                                          </span>
+                                          <small>{votes} {votes === 1 ? "voto" : "votos"}</small>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                ) : (
+                                  <>
+                                    <p className="community-message-poll-prompt">Seleccionar una respuesta</p>
+                                    <div className="community-message-poll-options">
+                                      {poll.options.map((option, optionIndex) => {
+                                        const selected = selectedOptions.includes(optionIndex);
+                                        return (
+                                          <button
+                                            type="button"
+                                            key={optionIndex}
+                                            className={"community-message-poll-ballot-option" + (selected ? " is-selected" : "")}
+                                            onClick={() => selectCommunityPollOption(poll, optionIndex)}
+                                            disabled={closed || voting}
+                                            aria-pressed={selected}
+                                          >
+                                            <span>{option}</span>
+                                            <i className="community-message-poll-radio" aria-hidden="true"/>
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  </>
+                                )}
                                 <footer className="community-message-poll-footer">
                                   <span>{totalVotes} {totalVotes === 1 ? "voto" : "votos"}</span>
-                                  <span>{poll.allow_multiple ? "Varias respuestas" : "Una respuesta"}</span>
-                                  <span>{closed ? "Encuesta cerrada" : "Cierra " + new Date(poll.expires_at).toLocaleString("es-CO", { dateStyle: "short", timeStyle: "short" })}</span>
+                                  <span>{remainingLabel}</span>
+                                  <div className="community-message-poll-actions">
+                                    {showResults ? (
+                                      hasVote ? (
+                                        <button
+                                          type="button"
+                                          className="community-message-poll-action"
+                                          onClick={() => void removeCommunityPollVote(poll)}
+                                          disabled={closed || voting}
+                                        >
+                                          {voting ? "Actualizando..." : "Eliminar voto"}
+                                        </button>
+                                      ) : !closed ? (
+                                        <button
+                                          type="button"
+                                          className="community-message-poll-action"
+                                          onClick={() => setPollResultsVisibleByMessageId((current) => ({ ...current, [message.id]: false }))}
+                                        >
+                                          Volver al voto
+                                        </button>
+                                      ) : null
+                                    ) : (
+                                      <>
+                                        <button
+                                          type="button"
+                                          className="community-message-poll-action"
+                                          onClick={() => setPollResultsVisibleByMessageId((current) => ({ ...current, [message.id]: true }))}
+                                        >
+                                          Mostrar resultados
+                                        </button>
+                                        <button
+                                          type="button"
+                                          className="community-message-poll-action community-message-poll-action-primary"
+                                          onClick={() => void voteCommunityPoll(poll, selectedOptions)}
+                                          disabled={selectedOptions.length === 0 || closed || voting}
+                                        >
+                                          {voting ? "Votando..." : "Votar"}
+                                        </button>
+                                      </>
+                                    )}
+                                  </div>
                                 </footer>
                               </section>
                             );
@@ -4546,7 +4672,8 @@ export default function CommunityPage() {
                     <option value={8}>8 horas</option>
                     <option value={24}>24 horas</option>
                     <option value={72}>3 días</option>
-                    <option value={168}>7 días</option>
+                    <option value={168}>1 semana</option>
+                    <option value={336}>2 semanas</option>
                   </select>
                 </label>
 

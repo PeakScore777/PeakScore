@@ -106,13 +106,13 @@ testCase("Founder polls publish as channel messages and render in the message ti
   assert.match(page, /pollVoteInFlightRef/);
   assert.match(page, /pollResultsVisibleByMessageId\[message\.id\]/);
   assert.match(page, /hasVote && !poll\.allow_multiple/);
-  assert.match(page, /poll\.allow_multiple && !closed/);
+  assert.match(page, /showResults && hasVote && poll\.allow_multiple && \(/);
   assert.doesNotMatch(page, /removeCommunityPollVote|Eliminar voto|p_option_indices: \[\]/);
   assert.match(page, /if \(selected\.has\(selectedIndex\)\) return/);
   assert.match(page, /A recorded single-choice vote is final/);
   assert.match(page, /Mostrar resultados/);
   assert.doesNotMatch(page, /Cambiar voto/);
-  assert.match(page, /hasVote \? poll\.allow_multiple && !closed \?/);
+  assert.doesNotMatch(page, /hasVote \? poll\.allow_multiple/);
   assert.match(page, /Volver al voto/);
   assert.match(page, /community-message-poll-progress/);
   assert.match(page, /poll\.total_voters/);

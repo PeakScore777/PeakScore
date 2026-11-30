@@ -4490,22 +4490,28 @@
   position: relative !important;
 }
 .root :global(.community-message-more-wrap .community-message-context-menu) {
-  left: auto !important;
-  right: 0 !important;
-  top: calc(100% + 7px) !important;
-  bottom: auto !important;
   width: min(194px, calc(100vw - 28px)) !important;
   max-width: calc(100vw - 28px) !important;
+  margin: 0 !important;
   transform: none !important;
-  transform-origin: top right !important;
+  transform-origin: left bottom !important;
+}
+/* Default placement: open to the right of the ellipsis and above it. */
+.root :global(.community-message-more-wrap .community-message-context-menu.is-open-to-right) {
+  left: calc(100% + 8px) !important;
+  right: auto !important;
+  transform-origin: left bottom !important;
+}
+.root :global(.community-message-more-wrap .community-message-context-menu.is-open-to-left) {
+  left: auto !important;
+  right: calc(100% + 8px) !important;
+  transform-origin: right bottom !important;
 }
 .root :global(.community-message-more-wrap .community-message-context-menu.is-open-above) {
   top: auto !important;
-  bottom: calc(100% + 7px) !important;
-  transform-origin: bottom right !important;
+  bottom: 0 !important;
 }
-.root :global(.community-message-more-wrap .community-message-context-menu.is-open-to-right),
-.root :global(.community-message-more-wrap .community-message-context-menu.is-open-to-left) {
-  left: auto !important;
-  right: 0 !important;
+.root :global(.community-message-more-wrap .community-message-context-menu.is-open-below) {
+  top: 0 !important;
+  bottom: auto !important;
 }

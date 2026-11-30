@@ -1202,7 +1202,7 @@ export default function CommunityPage() {
   }, [selectedCommunityProfile?.userId, communityProfileStudioOpen]);
 
   useEffect(() => {
-    if (!userId) return;
+    if (!userId || !activeSpace?.id) return;
     let active = true;
     setCommunityMembersLoading(true);
     setCommunityMembersError(false);

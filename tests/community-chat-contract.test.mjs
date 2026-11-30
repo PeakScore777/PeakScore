@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss, massMentionMigration, imageOnlyMigration, pollMigration, pollRealtimeMigration, pollUxMigration, api, pollFounderHelperFix] = await Promise.all([
+const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss, massMentionMigration, imageOnlyMigration, pollMigration, pollRealtimeMigration, pollUxMigration, api, pollFounderHelperFix, pollIrreversibleMigration] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
@@ -29,6 +29,7 @@ const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, so
   readFile(new URL("../supabase/migrations/20261130192852_community_poll_voting_flow.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/polls/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261130193201_community_poll_founder_helper_fix.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261130195000_community_poll_irreversible_votes.sql", import.meta.url), "utf8"),
 ]);
 
 testCase("channel replies are first-class messages and target checks preserve channel isolation", () => {
@@ -111,14 +112,15 @@ testCase("Founder polls publish as channel messages and render in the message ti
   assert.doesNotMatch(page, /className="community-message-poll-action community-message-poll-action-primary"/);
 });
 
-testCase("poll voting supports explicit unvote and the UI duration options are accepted", () => {
-  assert.match(pollUxMigration, /add column if not exists total_voters/);
-  assert.match(pollUxMigration, /cardinality\(p_option_indices\) > 0 and not v_poll\.allow_multiple/);
-  assert.match(pollUxMigration, /return jsonb_build_object\([\s\S]*?'vote_counts'[\s\S]*?'total_voters'/);
+testCase("poll votes cannot be withdrawn and multiple-choice selections are permanent", () => {
+  assert.match(pollIrreversibleMigration, /cardinality\(p_option_indices\) < 1/);
+  assert.match(pollIrreversibleMigration, /Poll votes cannot be removed/);
+  assert.match(pollIrreversibleMigration, /existing_vote\.option_index = any\(p_option_indices\)/);
+  assert.doesNotMatch(page, /removeCommunityPollVote|Eliminar voto|p_option_indices:\s*\[\]/);
+  assert.match(page, /if \(selected\.has\(selectedIndex\)\) return/);
+  assert.match(page, /Cambiar voto/);
   assert.match(api, /\[1, 4, 8, 24, 72, 168, 336\]\.includes\(durationHours\)/);
   assert.match(page, /<option value=\{336\}>2 semanas<\/option>/);
-  assert.match(page, /p_option_indices: \[\]/);
-  assert.doesNotMatch(page, /onClick=\{\(\) => void voteCommunityPoll\(poll, optionIndex\)\}/);
 });
 
 testCase("poll creation uses the real Founder helper and publication errors appear in the modal", () => {

@@ -330,7 +330,32 @@ export async function PATCH(request: Request, context: { params: Promise<{ userI
     }
   }
 
-  // One owner-scoped database update keeps the identity and visual appearance atomic.
+  // Avatar removal is staged by the editor and only applied when the user
+  // presses Save. Read and validate the owner's storage path before clearing it.
+  const removeAvatar = payload.removeAvatar === true;
+  let previousAvatarPath: string | null = null;
+  if (removeAvatar) {
+    const { data: currentAvatar, error: avatarReadError } = await supabaseAdmin
+      .from("community_member_profiles")
+      .select("avatar_path")
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if (avatarReadError) {
+      console.error("[Community] Avatar reference read failed during profile save.", { code: avatarReadError.code });
+      return fail("No se pudo preparar la eliminación del avatar.", 503);
+    }
+    previousAvatarPath = currentAvatar?.avatar_path ?? null;
+    if (previousAvatarPath && (
+      !OWNED_OBJECT_PATH.test(previousAvatarPath)
+      || !previousAvatarPath.startsWith(user.id + "/")
+    )) {
+      console.error("[Community] Refusing to remove an avatar with an unexpected storage path.");
+      return fail("La ruta del avatar no es válida.", 409);
+    }
+  }
+
+  // One owner-scoped database update keeps the identity, visual appearance,
+  // and requested avatar removal in the same save operation.
   // The service client is never exposed to the browser and is used only after the auth/owner gate.
   const { data, error } = await supabaseAdmin.from("community_member_profiles")
     .update({
@@ -355,6 +380,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ userI
       avatar_decoration_id: avatarDecorationId,
       profile_frame_id: profileFrameId,
       profile_effect_id: profileEffectId,
+      ...(removeAvatar ? { avatar_path: null } : {}),
     })
     .eq("user_id", user.id)
     .select("user_id,member_number,display_name,pronouns,status_text,status_expires_at,about,created_at,card_color,theme_color_secondary,plate_style,display_name_style,display_name_effect,display_name_animation,display_name_fuzzy_settings,display_name_color,display_name_gradient_start,display_name_gradient_end,display_name_prism_colors,accent_color,avatar_frame,avatar_decoration_id,profile_frame_id,profile_effect_id")
@@ -363,6 +389,19 @@ export async function PATCH(request: Request, context: { params: Promise<{ userI
   if (error || !data) {
     console.error("[Community] Profile update failed.", { code: error?.code });
     return fail("No se pudo guardar tu identidad comunitaria.", 503);
+  }
+
+  let avatarCleanupPending = false;
+  if (removeAvatar && previousAvatarPath) {
+    const { error: avatarRemoveError } = await supabaseAdmin.storage
+      .from("community-profile-avatars")
+      .remove([previousAvatarPath]);
+    avatarCleanupPending = Boolean(avatarRemoveError);
+    if (avatarRemoveError) {
+      console.warn("[Community] Avatar reference saved as empty but storage cleanup is pending.", {
+        code: avatarRemoveError.name,
+      });
+    }
   }
 
   const accountNameAfterSave = await supabaseAdmin.from("community_member_profiles")
@@ -374,6 +413,8 @@ export async function PATCH(request: Request, context: { params: Promise<{ userI
   return NextResponse.json({
     success: true,
     appearanceSaved: true,
+    avatarRemoved: removeAvatar,
+    avatarCleanupPending,
     profile: {
       userId: data.user_id,
       memberNumber: data.member_number,

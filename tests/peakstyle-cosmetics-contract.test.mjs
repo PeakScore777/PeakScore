@@ -294,7 +294,7 @@ testCase("banner collection marks the active poster and prevents applying it twi
   assert.match(bannerApplyRoute, /banner_poster_id: poster\.id/);
   assert.match(communityStudio, /activePosterId === poster\.id\s*\? <span className="ps-community-poster-active">En uso<\/span>/);
   assert.match(communityStudio, /activePosterId === poster\.id \|\| posterCollectionBusy/);
-  assert.match(communityStudio, /pendingPosterApplyRef\.current \|\| activePosterId === poster\.id/);
+  assert.match(communityStudio, /if \(!profile\.isOwnProfile \|\| applyingPosterId \|\| posterCollectionBusy \|\| activePosterId === poster\.id\) return;/);
   assert.match(bannerSourceMigration, /add column if not exists banner_poster_id uuid/);
   assert.match(bannerSourceMigration, /clear_stale_banner_poster_source/);
 });

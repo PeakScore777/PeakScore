@@ -2928,13 +2928,6 @@
   box-shadow: none !important;
   -webkit-text-fill-color: #ffffff;
 }
-.root :global(.community-chat-mention-measurement) {
-  display: inline;
-  visibility: hidden;
-  color: transparent !important;
-  -webkit-text-fill-color: transparent !important;
-  pointer-events: none;
-}
 .root :global(.community-chat-message-mentioned) {
   border-left: 2px solid #d8b45b;
   background: linear-gradient(90deg, rgb(216 180 91 / 8%), transparent 72%);

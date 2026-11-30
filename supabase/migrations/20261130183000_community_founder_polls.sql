@@ -135,8 +135,12 @@ begin
     raise exception 'Invalid poll duration' using errcode = '22023';
   end if;
 
-  if jsonb_typeof(p_options) <> 'array'
-     or jsonb_array_length(p_options) < 2
+  if p_options is null
+     or jsonb_typeof(p_options) <> 'array' then
+    raise exception 'Polls require between 2 and 10 options' using errcode = '22023';
+  end if;
+
+  if jsonb_array_length(p_options) < 2
      or jsonb_array_length(p_options) > 10 then
     raise exception 'Polls require between 2 and 10 options' using errcode = '22023';
   end if;
@@ -191,8 +195,8 @@ begin
     p_channel_id,
     v_actor,
     v_options,
-    (select jsonb_agg(jsonb_build_object('option_index', option_index, 'votes', 0) order by option_index)
-       from generate_series(0, jsonb_array_length(v_options) - 1) as option_index),
+    (select jsonb_agg(jsonb_build_object('option_index', indices.option_index, 'votes', 0) order by indices.option_index)
+       from generate_series(0, jsonb_array_length(v_options) - 1) as indices(option_index)),
     now() + make_interval(hours => p_duration_hours),
     coalesce(p_allow_multiple, false)
   )

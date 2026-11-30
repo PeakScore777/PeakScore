@@ -5802,7 +5802,7 @@
   white-space: nowrap;
 }
 .root :global(.community-member-online .community-member-presence) {
-  color: #8fae9c;
+  color: #23c77a;
 }
 .root :global(.community-member-offline .community-member-avatar) {
   opacity: .76;

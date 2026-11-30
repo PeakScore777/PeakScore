@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Hash, Menu, Search, Send, Users, X, ShieldCheck, LockKeyhole, FileText, ClipboardList,
+  Hash, Menu, Search, Send, Users, X, ShieldCheck, LockKeyhole, ClipboardList,
   Megaphone, Trophy, BookOpen, GraduationCap, Radio, MessageCircle,
   MoreHorizontal, Layers3, SmilePlus, Smile, Reply, FileImage, Pencil, Check, Copy,
   Palette, Headphones, Mic, Settings2, ChevronDown, Settings, Plus, FolderPlus, Trash2, Star,

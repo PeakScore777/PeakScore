@@ -1920,7 +1920,7 @@
 }
 
 
-/* Discord × GameSeek member rail: no boxed title or generic connected-count footer. */
+/* PeakScore member directory: compact roster with understated presence text. */
 .root :global(.community-member-sidebar) {
   border-left: 1px solid color-mix(in srgb, var(--community-canvas-text, #e8ebef) 9%, transparent);
   background: color-mix(in srgb, var(--community-canvas-bg, #1e1f22) 94%, #2b2d31);
@@ -5643,4 +5643,18 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .root :global(.community-member-row) { transition: none; }
+}
+
+.root :global(.community-layout:has(.community-member-sidebar)) {
+  grid-template-columns: 80px 320px minmax(300px, 1fr) 264px;
+}
+.root :global(.community-member-sidebar-heading > span) {
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+}
+@media (max-width: 1180px) {
+  .root :global(.community-layout:has(.community-member-sidebar)) {
+    grid-template-columns: 68px 260px minmax(280px, 1fr) 238px;
+  }
 }

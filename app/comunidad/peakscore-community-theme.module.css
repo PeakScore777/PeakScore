@@ -4713,29 +4713,6 @@
   max-height: 4.2em;
   -webkit-line-clamp: unset;
 }
-.root :global(.community-message-delete-tip) {
-  margin-top: 25px;
-  color: #dbdee1;
-  font-size: 16px;
-  line-height: 1.35;
-}
-.root :global(.community-message-delete-tip strong) {
-  display: block;
-  margin-bottom: 1px;
-  color: #32b36b;
-  font-size: 16px;
-  font-weight: 700;
-}
-.root :global(.community-message-delete-tip p) {
-  margin: 0;
-  color: #dbdee1;
-  font-size: 16px;
-  line-height: 1.35;
-}
-.root :global(.community-message-delete-tip b) {
-  color: #f2f3f5;
-  font-weight: 700;
-}
 .root :global(.community-message-delete-error) {
   margin-top: 16px;
 }
@@ -4783,11 +4760,6 @@
   }
   .root :global(.community-message-delete-copy p),
   .root :global(.community-message-delete-preview p),
-  .root :global(.community-message-delete-tip),
-  .root :global(.community-message-delete-tip strong),
-  .root :global(.community-message-delete-tip p) {
-    font-size: 14px;
-  }
   .root :global(.community-message-delete-preview) {
     gap: 12px;
     margin-top: 22px;

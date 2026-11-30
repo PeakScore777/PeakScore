@@ -177,6 +177,7 @@ type MentionMember = {
   full_name: string;
   avatar_url: string | null;
   status_text: string;
+  mention_kind?: "everyone";
 };
 
 type CommunityTypingUser = {
@@ -328,13 +329,27 @@ function dayLabel(value: string) {
 }
 
 function renderMessageBody(body: string, viewerId: string | null, mentionNames: Record<string, string>): ReactNode {
-  const mentionPattern = /@\{([0-9a-f-]{36})\|([^{}|\n]{1,80})\}/gi;
+  const mentionPattern = /@everyone\b|@\{([0-9a-f-]{36})\|([^{}|\n]{1,80})\}/gi;
   const parts: ReactNode[] = [];
   let cursor = 0;
 
   for (const match of body.matchAll(mentionPattern)) {
     const index = match.index ?? 0;
     if (index > cursor) parts.push(body.slice(cursor, index));
+    if (match[0].toLocaleLowerCase("en") === "@everyone") {
+      parts.push(
+        <span
+          key={"mention-everyone-" + index}
+          className="community-chat-mention community-chat-mention-everyone"
+          title="Mención a todos los integrantes del canal"
+        >
+          @everyone
+        </span>,
+      );
+      cursor = index + match[0].length;
+      continue;
+    }
+
     const mentionedUserId = match[1];
     const displayName = mentionNames[mentionedUserId];
     if (displayName) {
@@ -912,7 +927,7 @@ export default function CommunityPage() {
   }, [userId, activeSpace?.id]);
 
   useEffect(() => {
-    if (!mentionSearchQuery || !activeChannelId || !userId) return;
+    if (mentionSearchQuery === null || !activeChannelId || !userId) return;
     let active = true;
     const timeout = window.setTimeout(async () => {
       const { data, error: mentionError } = await supabase.rpc("search_community_member_profiles", {
@@ -921,7 +936,22 @@ export default function CommunityPage() {
         p_limit: 8,
       });
       if (!active) return;
-      setMentionSuggestions(mentionError ? [] : (data ?? []) as MentionMember[]);
+
+      const normalizedQuery = mentionSearchQuery.toLocaleLowerCase("es");
+      const everyoneSuggestion: MentionMember[] = canMentionEveryone && "everyone".startsWith(normalizedQuery)
+        ? [{
+            user_id: "__everyone__",
+            full_name: "Todos",
+            avatar_url: null,
+            status_text: "Mencionar a todos los integrantes de este canal",
+            mention_kind: "everyone",
+          }]
+        : [];
+      const members = mentionError ? [] : (data ?? []) as MentionMember[];
+      setMentionSuggestions([
+        ...everyoneSuggestion,
+        ...members.filter((member) => member.user_id !== "__everyone__"),
+      ]);
       setMentionActiveIndex(0);
     }, 160);
 
@@ -929,7 +959,7 @@ export default function CommunityPage() {
       active = false;
       window.clearTimeout(timeout);
     };
-  }, [activeChannelId, mentionSearchQuery, userId]);
+  }, [activeChannelId, canMentionEveryone, mentionSearchQuery, userId]);
 
   useEffect(() => {
     if (!mobileChannelsOpen) return;
@@ -1338,6 +1368,7 @@ export default function CommunityPage() {
   const canUseMicrophone = isFounder || Boolean(profile?.roles?.some((role) =>
     ["administrador", "moderador", "profesor", "docente"].includes(role.role_key),
   ));
+  const canMentionEveryone = isFounder || Boolean(profile?.roles?.some((role) => role.role_key === "administrador"));
   const markChannelRead = useCallback((
     channelId: string,
     readerId: string | null,
@@ -2351,7 +2382,7 @@ export default function CommunityPage() {
     if (atIndex >= 0 && (atIndex === 0 || /\s/.test(prefix[atIndex - 1]))) {
       const query = prefix.slice(atIndex + 1);
       const normalizedQuery = query.trim();
-      if (normalizedQuery.length >= 1 && normalizedQuery.length <= 32 && !query.includes("@") && !query.includes("\n")) {
+      if (normalizedQuery.length <= 32 && !query.includes("@") && !query.includes("\n")) {
         setMentionAnchorIndex(atIndex);
         setMentionSuggestions([]);
         setMentionActiveIndex(0);
@@ -2370,8 +2401,11 @@ export default function CommunityPage() {
     const cursor = textarea?.selectionStart ?? draft.length;
     const end = textarea?.selectionEnd ?? cursor;
     const start = mentionAnchorIndex ?? Math.max(0, cursor - (mentionSearchQuery?.length ?? 0) - 1);
+    if (member.mention_kind === "everyone" && !canMentionEveryone) return;
     const safeName = member.full_name.replace(/[{}|<>\r\n]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
-    const token = "@{" + member.user_id + "|" + safeName + "}";
+    const token = member.mention_kind === "everyone"
+      ? "@everyone"
+      : "@{" + member.user_id + "|" + safeName + "}";
     const nextDraft = (draft.slice(0, start) + token + " " + draft.slice(end)).slice(0, 2000);
     const nextCursor = Math.min(nextDraft.length, start + token.length + 1);
 
@@ -2444,6 +2478,10 @@ export default function CommunityPage() {
     if ((!body && !submittedFile) || !channel || !userId || sending || uploadingAttachment || channel.is_read_only) return;
     if (body.length > 2000) {
       setError("El mensaje no puede superar los 2.000 caracteres.");
+      return;
+    }
+    if (/@everyone\\b/i.test(body) && !canMentionEveryone) {
+      setError("Solo Founder y Admin pueden mencionar a todos los integrantes.");
       return;
     }
 
@@ -3534,29 +3572,31 @@ export default function CommunityPage() {
                   onClick={() => setReplyingTo(null)} aria-label="Cancelar respuesta"><X size={15}/></button>
               </div>
             )}
-            {mentionSearchQuery && mentionSuggestions.length > 0 && (
-              <div className="community-chat-mention-suggestions" role="listbox" aria-label="Personas para mencionar">
-                <div className="community-chat-mention-heading"><AtSign size={13}/> Personas en este canal</div>
+            {mentionSearchQuery !== null && mentionSuggestions.length > 0 && (
+              <div className="community-chat-mention-suggestions" role="listbox" aria-label="Personas y avisos para mencionar">
+                <div className="community-chat-mention-heading"><AtSign size={13}/> Menciones disponibles</div>
                 {mentionSuggestions.map((member, index) => (
                   <button type="button" key={member.user_id}
                     role="option" aria-selected={index === mentionActiveIndex}
                     onMouseDown={(event) => event.preventDefault()}
                     onMouseEnter={() => setMentionActiveIndex(index)}
                     onClick={() => insertMention(member)}
-                    className={"community-chat-mention-option " + (index === mentionActiveIndex ? "community-chat-mention-option-active" : "")}>
-                    <span className="community-chat-mention-avatar">
-                      {member.avatar_url
-                        ? <Image src={member.avatar_url} alt="" width={28} height={28} unoptimized className="h-full w-full object-cover"/>
-                        : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" width={28} height={28} unoptimized className="h-full w-full object-cover"/>}
+                    className={"community-chat-mention-option " + (index === mentionActiveIndex ? "community-chat-mention-option-active" : "") + (member.mention_kind === "everyone" ? " community-chat-mention-option-everyone" : "")}>
+                    <span className={"community-chat-mention-avatar" + (member.mention_kind === "everyone" ? " community-chat-mention-avatar-everyone" : "")}>
+                      {member.mention_kind === "everyone"
+                        ? <Users size={16}/>
+                        : member.avatar_url
+                          ? <Image src={member.avatar_url} alt="" width={28} height={28} unoptimized className="h-full w-full object-cover"/>
+                          : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" width={28} height={28} unoptimized className="h-full w-full object-cover"/>}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <strong>{member.full_name}</strong>
+                      <strong>{member.mention_kind === "everyone" ? "@everyone" : member.full_name}</strong>
                       <small>{member.status_text || "Miembro de la comunidad"}</small>
                     </span>
-                    <span className="community-chat-mention-insert">@</span>
+                    <span className="community-chat-mention-insert">{member.mention_kind === "everyone" ? "Todos" : "@"}</span>
                   </button>
                 ))}
-                <p className="community-chat-mention-help">↑ ↓ para elegir · Tab o Enter para mencionar</p>
+                <p className="community-chat-mention-help">↑ ↓ para elegir · Tab o Enter para insertar</p>
               </div>
             )}
             {attachmentFile && (
@@ -3599,7 +3639,7 @@ export default function CommunityPage() {
                     setComposerEmojiOpen(false);
                     return;
                   }
-                  if (mentionSearchQuery && mentionSuggestions.length > 0) {
+                  if (mentionSearchQuery !== null && mentionSuggestions.length > 0) {
                     if (event.key === "ArrowDown") {
                       event.preventDefault();
                       setMentionActiveIndex((current) => (current + 1) % mentionSuggestions.length);

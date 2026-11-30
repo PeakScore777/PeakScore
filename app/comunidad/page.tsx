@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import {
   Hash, Menu, Search, Send, Users, X, ShieldCheck, LockKeyhole,
   Megaphone, Trophy, BookOpen, GraduationCap, Radio, MessageCircle,
-  MoreHorizontal, Layers3, SmilePlus, Smile, Reply, FileImage, Pencil, Check, AtSign, Copy,
+  MoreHorizontal, Layers3, SmilePlus, Smile, Reply, FileImage, Pencil, Check, Copy,
   Palette, Headphones, Mic, Settings2, ChevronDown, Settings, Plus, FolderPlus, Trash2, Star,
   Bold, Italic, Strikethrough, Code, Link2, List, ListOrdered, Quote, ImagePlus, Eye, Heart, LayoutGrid,
 } from "lucide-react";
@@ -329,7 +329,7 @@ function dayLabel(value: string) {
 }
 
 function renderMessageBody(body: string, viewerId: string | null, mentionNames: Record<string, string>): ReactNode {
-  const mentionPattern = /@everyone\b|@\{([0-9a-f-]{36})\|([^{}|\n]{1,80})\}/gi;
+  const mentionPattern = /@everyone\b|@\{([0-9a-f-]{36})(?:\|([^{}|\n]{1,80}))?\}/gi;
   const parts: ReactNode[] = [];
   let cursor = 0;
 
@@ -351,7 +351,7 @@ function renderMessageBody(body: string, viewerId: string | null, mentionNames: 
     }
 
     const mentionedUserId = match[1];
-    const displayName = mentionNames[mentionedUserId];
+    const displayName = mentionNames[mentionedUserId] || match[2] || "usuario";
     if (displayName) {
       parts.push(
         <span
@@ -363,8 +363,42 @@ function renderMessageBody(body: string, viewerId: string | null, mentionNames: 
         </span>,
       );
     } else {
-      // Unknown IDs are ordinary text, never styled as an authenticated mention.
-      parts.push("@" + match[2]);
+      // Never expose an internal Supabase UUID, even when its profile is no longer resolvable.
+      parts.push("@usuario");
+    }
+    cursor = index + match[0].length;
+  }
+
+  if (cursor < body.length) parts.push(body.slice(cursor));
+  return parts.length ? parts : body;
+}
+
+function renderComposerBody(body: string, mentionNames: Record<string, string>): ReactNode {
+  const mentionPattern = /@everyone\b|@\{([0-9a-f-]{36})(?:\|([^{}|\n]{1,80}))?\}/gi;
+  const parts: ReactNode[] = [];
+  let cursor = 0;
+
+  for (const match of body.matchAll(mentionPattern)) {
+    const index = match.index ?? 0;
+    if (index > cursor) parts.push(body.slice(cursor, index));
+
+    if (match[0].toLocaleLowerCase("en") === "@everyone") {
+      parts.push(
+        <span key={"composer-everyone-" + index} className="community-chat-mention community-chat-mention-everyone">
+          @everyone
+        </span>,
+      );
+    } else {
+      const mentionedUserId = match[1];
+      const fallbackName = match[2] || "usuario";
+      const displayName = mentionNames[mentionedUserId] || fallbackName;
+      const measurementTail = match[2] ? "{" + mentionedUserId + "|}" : "{" + mentionedUserId + "}";
+      parts.push(
+        <span key={"composer-mention-" + index} className="community-chat-mention community-chat-mention-token">
+          <span>@{displayName}</span>
+          <span className="community-chat-mention-measurement" aria-hidden="true">{measurementTail}</span>
+        </span>,
+      );
     }
     cursor = index + match[0].length;
   }
@@ -1671,7 +1705,7 @@ export default function CommunityPage() {
     const authorIds = Array.from(new Set(rows.map((row) => row.author_id)));
     const messageIds = rows.map((row) => row.id);
     const mentionIds = Array.from(new Set(rows.flatMap((row) =>
-      Array.from(row.body.matchAll(/@\{([0-9a-f-]{36})\|[^{}|\n]{1,80}\}/gi), (match) => match[1]),
+      Array.from(row.body.matchAll(/@\{([0-9a-f-]{36})(?:\|[^{}|\n]{1,80})?\}/gi), (match) => match[1]),
     ))).slice(0, 80);
     const attachmentPaths = Array.from(new Set(
       rows.map((row) => row.attachment_path).filter((value): value is string => Boolean(value)),
@@ -2392,12 +2426,12 @@ export default function CommunityPage() {
     const atIndex = prefix.lastIndexOf("@");
     if (atIndex >= 0 && (atIndex === 0 || /\s/.test(prefix[atIndex - 1]))) {
       const query = prefix.slice(atIndex + 1);
-      const normalizedQuery = query.trim();
-      if (normalizedQuery.length <= 32 && !query.includes("@") && !query.includes("\n")) {
+      // Treat a selected UUID-backed mention as one item. Only a fresh @ opens lookup.
+      if (query.length <= 32 && !/[\s@{}|]/.test(query)) {
         setMentionAnchorIndex(atIndex);
         setMentionSuggestions([]);
         setMentionActiveIndex(0);
-        setMentionSearchQuery(normalizedQuery);
+        setMentionSearchQuery(query);
         return;
       }
     }
@@ -2523,6 +2557,10 @@ export default function CommunityPage() {
     shouldStickToBottomRef.current = true;
     setMessages((current) => [...current.filter((item) => item.id !== pendingId), pendingMessage]);
     setDraft("");
+    setMentionSearchQuery(null);
+    setMentionAnchorIndex(null);
+    setMentionSuggestions([]);
+    setMentionActiveIndex(0);
     stopCommunityTyping();
     setAttachmentFile(null);
     setReplyingTo(null);
@@ -2736,9 +2774,9 @@ export default function CommunityPage() {
 
   async function copyMessageText(message: Message) {
     const text = (message.body ?? "").replace(
-      /@\{([0-9a-f-]{36})\|([^{}|\n]{1,80})\}/gi,
-      (_match, mentionedUserId: string, fallbackName: string) =>
-        "@" + (mentionDisplayNames[mentionedUserId] || fallbackName),
+      /@\{([0-9a-f-]{36})(?:\|([^{}|\n]{1,80}))?\}/gi,
+      (_match, mentionedUserId: string, fallbackName?: string) =>
+        "@" + (mentionDisplayNames[mentionedUserId] || fallbackName || "usuario"),
     ) || message.attachment_alt || "";
 
     if (!text) {
@@ -3588,7 +3626,6 @@ export default function CommunityPage() {
             )}
             {mentionSearchQuery !== null && mentionPickerSuggestions.length > 0 && (
               <div className="community-chat-mention-suggestions" role="listbox" aria-label="Personas y avisos para mencionar">
-                <div className="community-chat-mention-heading"><AtSign size={13}/> Menciones disponibles</div>
                 {mentionPickerSuggestions.map((member, index) => (
                   <button type="button" key={member.user_id}
                     role="option" aria-selected={index === mentionActiveIndex}
@@ -3605,7 +3642,9 @@ export default function CommunityPage() {
                     )}
                     <span className="min-w-0 flex-1">
                       <strong>{member.mention_kind === "everyone" ? "@everyone" : member.full_name}</strong>
-                      <small>{member.status_text || "Miembro de la comunidad"}</small>
+                      {member.mention_kind !== "everyone" && (
+                        <small>{member.status_text || "Miembro de la comunidad"}</small>
+                      )}
                     </span>
                     <span className="community-chat-mention-insert">{member.mention_kind === "everyone" ? "Todos" : "@"}</span>
                   </button>
@@ -3649,12 +3688,38 @@ export default function CommunityPage() {
                   className="community-chat-input-mirror"
                   aria-hidden="true"
                 >
-                  {draft ? renderMessageBody(draft, userId, mentionDisplayNames) : null}
+                  {draft ? renderComposerBody(draft, mentionDisplayNames) : null}
                 </div>
                 <textarea ref={composerRef}
                 value={draft}
                 onChange={(event) => updateComposerDraft(event.target.value, event.currentTarget.selectionStart)}
                 onKeyDown={(event) => {
+                  if ((event.key === "Backspace" || event.key === "Delete")
+                    && !event.ctrlKey && !event.metaKey && !event.altKey) {
+                    const selectionStart = event.currentTarget.selectionStart;
+                    const selectionEnd = event.currentTarget.selectionEnd;
+                    const mentionToken = Array.from(draft.matchAll(/@\{[0-9a-f-]{36}(?:\|[^{}|\n]{1,80})?\}/gi)).find((match) => {
+                      const tokenStart = match.index ?? 0;
+                      const tokenEnd = tokenStart + match[0].length;
+                      return selectionStart === selectionEnd
+                        ? event.key === "Backspace"
+                          ? selectionStart > tokenStart && selectionStart <= tokenEnd
+                          : selectionStart >= tokenStart && selectionStart < tokenEnd
+                        : selectionStart < tokenEnd && selectionEnd > tokenStart;
+                    });
+                    if (mentionToken) {
+                      event.preventDefault();
+                      const tokenStart = mentionToken.index ?? 0;
+                      const tokenEnd = tokenStart + mentionToken[0].length;
+                      const nextDraft = draft.slice(0, tokenStart) + draft.slice(tokenEnd);
+                      updateComposerDraft(nextDraft, tokenStart);
+                      window.setTimeout(() => {
+                        composerRef.current?.focus();
+                        composerRef.current?.setSelectionRange(tokenStart, tokenStart);
+                      }, 0);
+                      return;
+                    }
+                  }
                   if (event.key === "Escape" && composerEmojiOpen) {
                     event.preventDefault();
                     setComposerEmojiOpen(false);
@@ -3704,7 +3769,7 @@ export default function CommunityPage() {
                 }}
               />
               </div>
-              <span className="community-chat-char-count">{draft.length > 0 ? draft.replace(/@\{[0-9a-f-]{36}\|([^{}|\n]{1,80})\}/gi, "@$1").length + "/2000" : ""}</span>
+              <span className="community-chat-char-count">{draft.length > 0 ? draft.replace(/@\{[0-9a-f-]{36}(?:\|([^{}|\n]{1,80}))?\}/gi, (_match, name: string | undefined) => "@" + (name || "usuario")).length + "/2000" : ""}</span>
               <div ref={composerEmojiPickerRef} className="community-chat-composer-emoji-anchor">
                 {composerEmojiOpen && (
                   <div

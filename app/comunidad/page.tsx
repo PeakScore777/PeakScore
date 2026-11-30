@@ -771,8 +771,8 @@ export default function CommunityPage() {
         status_expires_at: resolvedProfile!.statusExpiresAt,
       } : item));
 
-      // Mount the finished card underneath the astronaut, then crossfade the
-      // loading layer out. Both layers share the same centered modal geometry.
+      // Reveal the already-prepared card with a short, low-motion handoff.
+      // Avoid a long crossfade that can feel like the interface has stalled.
       setSelectedCommunityProfile(resolvedProfile);
       setCommunityProfileTransitioning(true);
       setCommunityProfileError("");
@@ -781,7 +781,7 @@ export default function CommunityPage() {
         setCommunityProfileLoading(false);
         setCommunityProfileTransitioning(false);
         setCommunityProfilePendingId(null);
-      }, 300);
+      }, 150);
     } catch (cause) {
       if (requestId === communityProfileRequestRef.current) {
         setSelectedCommunityProfile(null);

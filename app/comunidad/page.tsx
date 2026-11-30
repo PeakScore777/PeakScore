@@ -3995,35 +3995,33 @@ export default function CommunityPage() {
                                     <span aria-hidden="true">·</span>
                                     </span>
                                   <div className="community-message-poll-actions">
-                                    {showResults ? (
-                                      hasVote ? poll.allow_multiple ? (
-                                        <button
-                                          type="button"
-                                          className="community-message-poll-action"
-                                          onClick={() => setPollResultsVisibleByMessageId((current) => ({ ...current, [message.id]: false }))}
-                                          disabled={voting}
-                                        >
-                                          Volver al voto
-                                        </button>
-                                      ) : null : (
-                                        <button
-                                          type="button"
-                                          className="community-message-poll-action"
-                                          onClick={() => setPollResultsVisibleByMessageId((current) => ({ ...current, [message.id]: false }))}
-                                        >
-                                          Volver al voto
-                                        </button>
-                                      ) : null
-                                    ) : (
-                                      <>
-                                        <button
-                                          type="button"
-                                          className="community-message-poll-action"
-                                          onClick={() => setPollResultsVisibleByMessageId((current) => ({ ...current, [message.id]: true }))}
-                                        >
-                                          Mostrar resultados
-                                        </button>
-                                      </>
+                                    {showResults && hasVote && poll.allow_multiple && (
+                                      <button
+                                        type="button"
+                                        className="community-message-poll-action"
+                                        onClick={() => setPollResultsVisibleByMessageId((current) => ({ ...current, [message.id]: false }))}
+                                        disabled={voting}
+                                      >
+                                        Volver al voto
+                                      </button>
+                                    )}
+                                    {showResults && !hasVote && (
+                                      <button
+                                        type="button"
+                                        className="community-message-poll-action"
+                                        onClick={() => setPollResultsVisibleByMessageId((current) => ({ ...current, [message.id]: false }))}
+                                      >
+                                        Volver al voto
+                                      </button>
+                                    )}
+                                    {!showResults && (
+                                      <button
+                                        type="button"
+                                        className="community-message-poll-action"
+                                        onClick={() => setPollResultsVisibleByMessageId((current) => ({ ...current, [message.id]: true }))}
+                                      >
+                                        Mostrar resultados
+                                      </button>
                                     )}
                                   </div>
                                 </footer>

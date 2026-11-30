@@ -3694,11 +3694,41 @@ export default function CommunityPage() {
                 value={draft}
                 onChange={(event) => updateComposerDraft(event.target.value, event.currentTarget.selectionStart)}
                 onKeyDown={(event) => {
+                  const selectionStart = event.currentTarget.selectionStart;
+                  const selectionEnd = event.currentTarget.selectionEnd;
+                  const mentionToken = Array.from(draft.matchAll(/@\{[0-9a-f-]{36}(?:\|[^{}|\n]{1,80})?\}/gi)).find((match) => {
+                    const tokenStart = match.index ?? 0;
+                    const tokenEnd = tokenStart + match[0].length;
+                    return selectionStart === selectionEnd
+                      ? selectionStart > tokenStart && selectionStart < tokenEnd
+                      : selectionStart < tokenEnd && selectionEnd > tokenStart;
+                  });
+                  if (mentionToken && selectionStart === selectionEnd) {
+                    const tokenStart = mentionToken.index ?? 0;
+                    const tokenEnd = tokenStart + mentionToken[0].length;
+                    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+                      event.preventDefault();
+                      const nextCursor = event.key === "ArrowLeft" ? tokenStart : tokenEnd;
+                      event.currentTarget.setSelectionRange(nextCursor, nextCursor);
+                      return;
+                    }
+                    if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+                      // A click can place the native caret within the hidden UUID payload.
+                      // Keep the token intact and type beside it instead of corrupting its ID.
+                      event.preventDefault();
+                      const nextDraft = draft.slice(0, tokenEnd) + event.key + draft.slice(tokenEnd);
+                      const nextCursor = tokenEnd + event.key.length;
+                      updateComposerDraft(nextDraft, nextCursor);
+                      window.setTimeout(() => {
+                        composerRef.current?.focus();
+                        composerRef.current?.setSelectionRange(nextCursor, nextCursor);
+                      }, 0);
+                      return;
+                    }
+                  }
                   if ((event.key === "Backspace" || event.key === "Delete")
                     && !event.ctrlKey && !event.metaKey && !event.altKey) {
-                    const selectionStart = event.currentTarget.selectionStart;
-                    const selectionEnd = event.currentTarget.selectionEnd;
-                    const mentionToken = Array.from(draft.matchAll(/@\{[0-9a-f-]{36}(?:\|[^{}|\n]{1,80})?\}/gi)).find((match) => {
+                    const tokenToRemove = mentionToken ?? Array.from(draft.matchAll(/@\{[0-9a-f-]{36}(?:\|[^{}|\n]{1,80})?\}/gi)).find((match) => {
                       const tokenStart = match.index ?? 0;
                       const tokenEnd = tokenStart + match[0].length;
                       return selectionStart === selectionEnd
@@ -3707,10 +3737,10 @@ export default function CommunityPage() {
                           : selectionStart >= tokenStart && selectionStart < tokenEnd
                         : selectionStart < tokenEnd && selectionEnd > tokenStart;
                     });
-                    if (mentionToken) {
+                    if (tokenToRemove) {
                       event.preventDefault();
-                      const tokenStart = mentionToken.index ?? 0;
-                      const tokenEnd = tokenStart + mentionToken[0].length;
+                      const tokenStart = tokenToRemove.index ?? 0;
+                      const tokenEnd = tokenStart + tokenToRemove[0].length;
                       const nextDraft = draft.slice(0, tokenStart) + draft.slice(tokenEnd);
                       updateComposerDraft(nextDraft, tokenStart);
                       window.setTimeout(() => {

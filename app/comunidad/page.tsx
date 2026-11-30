@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import {
   Hash, Menu, Search, Send, Users, X, ShieldCheck, LockKeyhole,
   Megaphone, Trophy, BookOpen, GraduationCap, Radio, MessageCircle,
-  MoreHorizontal, Layers3, SmilePlus, Reply, FileImage, Pencil, Check, AtSign, Copy,
+  MoreHorizontal, Layers3, SmilePlus, Smile, Reply, FileImage, Pencil, Check, AtSign, Copy,
   Palette, Headphones, Mic, Settings2, ChevronDown, Settings, Plus, FolderPlus, Trash2, Star,
   Bold, Italic, Strikethrough, Code, Link2, List, ListOrdered, Quote, ImagePlus, Eye, Heart, LayoutGrid,
 } from "lucide-react";
@@ -186,6 +186,15 @@ type CommunityTypingUser = {
 };
 
 const CHAT_REACTIONS = ["👍", "❤️", "😂", "😮", "🙏", "🔥", "🎉", "💯", "😭", "👀", "🧠", "🚀", "👏", "🤝", "💡"];
+const CHAT_COMPOSER_EMOJIS = [
+  "😀", "😃", "😄", "😁", "😆", "😅", "😂", "🤣", "🥹", "😊", "😍", "🥰",
+  "😎", "🤔", "🥳", "😭", "😴", "😡", "🤯", "🥶", "🤩",
+  "👋", "🙌", "👏", "👍", "👎", "🤝", "🙏", "💪", "🫡", "🫶",
+  "❤️", "💚", "💙", "💜", "🔥", "✨", "⭐", "⚡",
+  "🌈", "☀️", "🌙", "🌧️", "🌸", "🌻", "🍀", "🌊",
+  "☕", "🍕", "🍔", "🎂", "🎮", "🎧", "🎵", "🎬", "📚", "💻", "📱",
+  "🚀", "🏆", "🎯", "💯", "💤", "❗", "❓", "✅", "❌", "🔔", "🎉", "💎",
+];
 const CATEGORIES = ["COMUNIDAD", "MATERIAS", "PROFESORES", "AULAS Y EVENTOS"];
 const GLOBAL_COMMUNITY_SPACE_ID = "00000000-0000-4000-8000-000000000001";
 const DEFAULT_COMMUNITY_AVATAR = "/avatars/default-user.png";
@@ -581,6 +590,7 @@ export default function CommunityPage() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [mentionDisplayNames, setMentionDisplayNames] = useState<Record<string, string>>({});
   const [draft, setDraft] = useState("");
+  const [composerEmojiOpen, setComposerEmojiOpen] = useState(false);
   const [attachmentFile, setAttachmentFile] = useState<File | null>(null);
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   const [reactionPickerFor, setReactionPickerFor] = useState<string | null>(null);
@@ -699,6 +709,7 @@ export default function CommunityPage() {
   const [verificationRequestBusy, setVerificationRequestBusy] = useState(false);
   const feedScrollRef = useRef<HTMLDivElement | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
+  const composerEmojiPickerRef = useRef<HTMLDivElement | null>(null);
   const editComposerRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const shouldStickToBottomRef = useRef(true);
@@ -711,6 +722,27 @@ export default function CommunityPage() {
   const typingStopTimeoutRef = useRef<number | null>(null);
   const typingLastSentAtRef = useRef(0);
   const currentTypingChannelRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!composerEmojiOpen) return;
+    function closeComposerEmojiPicker(event: PointerEvent) {
+      if (event.target instanceof Node && !composerEmojiPickerRef.current?.contains(event.target)) {
+        setComposerEmojiOpen(false);
+      }
+    }
+    function closeComposerEmojiPickerOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setComposerEmojiOpen(false);
+      }
+    }
+    document.addEventListener("pointerdown", closeComposerEmojiPicker);
+    document.addEventListener("keydown", closeComposerEmojiPickerOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeComposerEmojiPicker);
+      document.removeEventListener("keydown", closeComposerEmojiPickerOnEscape);
+    };
+  }, [composerEmojiOpen]);
 
   const activeChannel = channels.find((channel) => channel.id === activeChannelId) ?? null;
   const messageById = useMemo(
@@ -2167,6 +2199,7 @@ export default function CommunityPage() {
   }, [messages, activeChannel?.slug]);
 
   async function selectChannel(channel: Channel) {
+    setComposerEmojiOpen(false);
     stopCommunityTyping();
     shouldStickToBottomRef.current = true;
     markChannelRead(channel.id, userId, activeSpaceId);
@@ -2231,6 +2264,21 @@ export default function CommunityPage() {
     typingStopTimeoutRef.current = window.setTimeout(() => {
       stopCommunityTyping();
     }, 2400);
+  }
+
+  function insertComposerEmoji(emoji: string) {
+    const textarea = composerRef.current;
+    const start = textarea?.selectionStart ?? draft.length;
+    const end = textarea?.selectionEnd ?? start;
+    const nextDraft = (draft.slice(0, start) + emoji + draft.slice(end)).slice(0, 2000);
+    const nextCursor = Math.min(nextDraft.length, start + emoji.length);
+    updateComposerDraft(nextDraft, nextCursor);
+    setComposerEmojiOpen(false);
+    window.setTimeout(() => {
+      if (!textarea) return;
+      textarea.focus();
+      textarea.setSelectionRange(nextCursor, nextCursor);
+    }, 0);
   }
 
   function updateComposerDraft(value: string, cursor: number) {
@@ -3418,6 +3466,11 @@ export default function CommunityPage() {
                 value={draft}
                 onChange={(event) => updateComposerDraft(event.target.value, event.currentTarget.selectionStart)}
                 onKeyDown={(event) => {
+                  if (event.key === "Escape" && composerEmojiOpen) {
+                    event.preventDefault();
+                    setComposerEmojiOpen(false);
+                    return;
+                  }
                   if (mentionSearchQuery && mentionSuggestions.length > 0) {
                     if (event.key === "ArrowDown") {
                       event.preventDefault();
@@ -3456,6 +3509,39 @@ export default function CommunityPage() {
                 className="community-chat-input"
               />
               <span className="community-chat-char-count">{draft.length > 0 ? draft.length + "/2000" : ""}</span>
+              <div ref={composerEmojiPickerRef} className="community-chat-composer-emoji-anchor">
+                {composerEmojiOpen && (
+                  <div
+                    className="community-chat-composer-emoji-picker"
+                    role="group"
+                    aria-label="Emojis"
+                    onPointerDown={(event) => event.stopPropagation()}
+                  >
+                    {CHAT_COMPOSER_EMOJIS.map((emoji) => (
+                      <button
+                        key={emoji}
+                        type="button"
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={() => insertComposerEmoji(emoji)}
+                        aria-label={"Insertar emoji " + emoji}
+                      >
+                        {emoji}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  className={"community-chat-composer-emoji-trigger" + (composerEmojiOpen ? " is-open" : "")}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => setComposerEmojiOpen((open) => !open)}
+                  aria-label="Abrir emojis"
+                  aria-haspopup="true"
+                  aria-expanded={composerEmojiOpen}
+                >
+                  <Smile size={19}/>
+                </button>
+              </div>
               <button type="submit" className="community-chat-send"
                 disabled={(!draft.trim() && !attachmentFile) || sending || uploadingAttachment || activeChannel?.is_read_only}
                 aria-label="Enviar mensaje">{uploadingAttachment ? <span className="community-chat-spinner"/> : <Send size={17}/>}</button>

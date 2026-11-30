@@ -579,7 +579,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   const [statusEmojiCategory, setStatusEmojiCategory] = useState<(typeof STATUS_EMOJI_CATEGORIES)[number]>("Todos");
   const [statusDurationOpen, setStatusDurationOpen] = useState(false);
   const [avatarMenuOpen, setAvatarMenuOpen] = useState(false);
-  const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
   const [bannerPickerOpen, setBannerPickerOpen] = useState(false);
   const [nameplateCatalogOpen, setNameplateCatalogOpen] = useState(false);
   const [posterCollectionOpen, setPosterCollectionOpen] = useState(false);
@@ -944,7 +943,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
         return;
       }
       if (bannerPickerOpen) { setBannerPickerOpen(false); return; }
-      if (avatarPickerOpen) { setAvatarPickerOpen(false); return; }
       if (avatarCropUrl) {
         closeAvatarCrop();
         return;
@@ -976,7 +974,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [onClose, busy, uploading, deleting, deleteConfirmKind, closeConfirmationOpen, appearancePicker, nameplateCatalogOpen, statusEditorOpen, avatarCropUrl, avatarPickerOpen, bannerPickerOpen, posterCollectionOpen, applyingPosterId, colorPickerOpen, avatarMenuOpen]);
+  }, [onClose, busy, uploading, deleting, deleteConfirmKind, closeConfirmationOpen, appearancePicker, nameplateCatalogOpen, statusEditorOpen, avatarCropUrl, bannerPickerOpen, posterCollectionOpen, applyingPosterId, colorPickerOpen, avatarMenuOpen]);
 
   useEffect(() => {
     if (!appearancePicker) return;
@@ -1352,7 +1350,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       setError("Selecciona una imagen PNG, JPG o WebP.");
       return;
     }
-    setAvatarPickerOpen(false);
     setAvatarCropFile(file);
     setAvatarCropZoom(1);
     setAvatarCropX(50);
@@ -1687,7 +1684,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       setSavedSnapshot((current) => kind === "avatar"
         ? { ...current, avatarUrl: nextUrl }
         : { ...current, bannerUrl: nextUrl, bannerType: "image" });
-      setAvatarPickerOpen(false);
       setBannerPickerOpen(false);
       onSaved(kind === "avatar" ? { avatarUrl: nextUrl } : { bannerUrl: nextUrl, bannerType: "image" });
       return true;
@@ -1746,7 +1742,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
         ? { ...current, avatarUrl: null }
         : { ...current, bannerUrl: null, bannerType: "image" });
       onSaved(kind === "avatar" ? { avatarUrl: null } : { bannerUrl: null, bannerType: "image" });
-      if (kind === "avatar") setAvatarPickerOpen(false);
       setDeleteConfirmKind(null);
       setDeleteConfirmError("");
       return true;
@@ -2031,7 +2026,10 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                       </button>
                       {avatarMenuOpen && (
                         <div className="ps-community-editor-avatar-menu ps-community-editor-avatar-menu-preview" role="menu" aria-label="Opciones del avatar">
-                          <button type="button" role="menuitem" onClick={() => { setAvatarMenuOpen(false); setAvatarPickerOpen(true); }}>
+                          <button type="button" role="menuitem" onClick={() => {
+                            setAvatarMenuOpen(false);
+                            avatarInput.current?.click();
+                          }}>
                             <Camera size={15}/> Cambiar avatar
                           </button>
                           {profile.avatarUrl && (
@@ -2646,34 +2644,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
         </div>
       ), document.body)}
 
-      {avatarPickerOpen && (
-        <div className="ps-community-avatar-picker-overlay" onPointerDown={(event) => {
-          if (event.target === event.currentTarget) setAvatarPickerOpen(false);
-        }}>
-          <section className="ps-community-avatar-picker-modal" role="dialog" aria-modal="true" aria-labelledby="ps-community-avatar-picker-title">
-            <header>
-              <div><h2 id="ps-community-avatar-picker-title">Avatar</h2><p>Cambia tu foto de perfil o elimina la actual.</p></div>
-              <button type="button" onClick={() => setAvatarPickerOpen(false)} aria-label="Cerrar selector"><X size={19}/></button>
-            </header>
-            <div className={"ps-community-avatar-picker-options is-avatar-actions" + (profile.avatarUrl ? "" : " is-single")}>
-              <button type="button" className="is-image-choice" onClick={() => avatarInput.current?.click()} disabled={Boolean(uploading) || Boolean(deleting)}>
-                <span className="ps-community-avatar-choice-art">{profile.avatarUrl ? <Image src={profile.avatarUrl} alt="" fill unoptimized sizes="76px"/> : <ImagePlus size={28}/>}</span>
-                <span className="ps-community-avatar-choice-copy"><strong>Cambiar avatar</strong><small>PNG, JPG o WebP</small></span>
-              </button>
-              {profile.avatarUrl && profile.isOwnProfile && (
-                <button type="button" className="is-image-choice is-danger-choice" onClick={() => requestRemoveAsset("avatar")} disabled={Boolean(uploading) || Boolean(deleting) || busy}>
-                  <span className="ps-community-avatar-choice-art"><Trash2 size={25}/></span>
-                  <span className="ps-community-avatar-choice-copy"><strong>Eliminar avatar</strong><small>Quitar la foto actual</small></span>
-                </button>
-              )}
-            </div>
-            {uploading === "avatar" && <div className="ps-community-avatar-picker-progress"><LoaderCircle size={15}/> Actualizando avatar…</div>}
-            {deleting === "avatar" && <div className="ps-community-avatar-picker-progress"><LoaderCircle size={15}/> Eliminando avatar…</div>}
-            {error && <div className="ps-community-avatar-picker-error" role="alert">{error}</div>}
-            <footer><button type="button" onClick={() => setAvatarPickerOpen(false)}>Cancelar</button></footer>
-          </section>
-        </div>
-      )}
       {bannerPickerOpen && createPortal((
         <div className="ps-community-avatar-picker-overlay ps-community-banner-picker-overlay" onPointerDown={(event) => {
           if (event.target === event.currentTarget) setBannerPickerOpen(false);

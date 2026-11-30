@@ -4794,8 +4794,7 @@
   pointer-events: none !important;
   transition: opacity .12s ease, visibility .12s ease !important;
 }
-.root :global(.community-chat-message-actions.is-actions-visible),
-.root :global(.community-chat-message:focus-within .community-chat-message-actions) {
+.root :global(.community-chat-message-actions.is-actions-visible) {
   opacity: 1 !important;
   visibility: visible !important;
   pointer-events: auto !important;

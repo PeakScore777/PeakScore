@@ -334,7 +334,7 @@ testCase("mobile members page slides in from the left as chat moves right", () =
   assert.match(page, /touch\.clientX >= width \* 0\.58/);
   assert.match(page, /origin: "chat",[\s\S]*?setMobileMembersMounted\(true\)/);
   assert.match(page, /activeLayout\.style\.setProperty\("--community-mobile-member-track-x", activeMemberGesture\.nextX \+ "px"\)/);
-  assert.match(styles, /community-chat-column\)[\s\S]*?calc\(var\(--community-mobile-track-x, -100vw\) \+ var\(--community-mobile-member-track-x, 0px\)\)/);
+  assert.match(styles, /community-chat-column\)[\s\S]*?calc\(var\(--community-mobile-track-x, -100vw\) \+ 100vw \+ var\(--community-mobile-member-track-x, 0px\)\)/);
   assert.match(styles, /community-member-sidebar\)[\s\S]*?translate3d\(calc\(-100% \+ var\(--community-mobile-member-track-x, 0px\)\), 0, 0\)/);
   assert.match(styles, /community-mobile-members-open \.community-member-sidebar[\s\S]*?pointer-events: auto/);
 });
@@ -346,4 +346,13 @@ testCase("swiping left from the mobile members page returns to the same chat", (
   assert.match(page, /gesture\.origin === "chat"[\s\S]*?Math\.max\(0, Math\.min\(gesture\.width, deltaX\)\)/);
   assert.match(page, /gesture\.origin === "members"[\s\S]*?Math\.max\(0, Math\.min\(gesture\.width, gesture\.width \+ deltaX\)\)/);
   assert.match(page, /setMobileChannelsOpen\(false\);\s*setMemberListOpen\(shouldOpen\)/);
+});
+
+
+testCase("member transition offsets the channel-page baseline so the chat moves right from its visible position", () => {
+  assert.match(styles, /community-chat-column\)[\s\S]*?calc\(var\(--community-mobile-track-x, -100vw\) \+ 100vw \+ var\(--community-mobile-member-track-x, 0px\)\)/);
+  assert.match(styles, /community-layout:not\(\.community-mobile-channels-open\)[\s\S]*?--community-mobile-track-x: -100vw/);
+  assert.match(styles, /community-mobile-members-open[\s\S]*?pointer-events: auto/);
+  assert.match(page, /touch\.clientX >= width \* 0\.58/);
+  assert.match(page, /setMemberListOpen\(shouldOpen\)/);
 });

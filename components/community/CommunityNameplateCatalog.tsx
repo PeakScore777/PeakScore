@@ -1,7 +1,7 @@
 "use client";
 
 import { createPortal } from "react-dom";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Check, Film, LoaderCircle, Pause, Play, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { PencilLoader } from "@/components/loading-ui/pencil-loader";
 
@@ -115,7 +115,10 @@ function NameplateVideoPreview({
       playsInline
       preload={near ? "auto" : "none"}
       disablePictureInPicture
-      style={{ objectPosition: cropX + "% " + cropY + "%", transform: "scale(" + cropZoom + ")" }}
+      style={{
+        "--ps-nameplate-crop-position": cropX + "% " + cropY + "%",
+        "--ps-nameplate-crop-transform": "scale(" + cropZoom + ")",
+      } as CSSProperties}
       aria-label={"Miniatura animada de " + title}
       onLoadedMetadata={(event) => {
         const video = event.currentTarget;
@@ -722,6 +725,10 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
           width:100%!important;height:100%!important;object-fit:cover!important;
           object-position:center center!important;background:transparent!important;opacity:1!important;
           object-fit:cover!important;transform:none!important;pointer-events:none!important;
+        }
+        .ps-community-nameplate-tile video{
+          object-position:var(--ps-nameplate-crop-position,50% 80%)!important;
+          transform:var(--ps-nameplate-crop-transform,none)!important;
         }
         .ps-community-nameplate-video-error{
           position:absolute!important;z-index:2!important;inset:0!important;display:grid!important;

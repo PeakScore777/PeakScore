@@ -1825,20 +1825,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
           <aside ref={settingsSidebarRef} className="ps-community-editor-settings-sidebar" aria-label="Ajustes del perfil">
 
             <section className="ps-community-editor-settings-section">
-              <div className="ps-community-editor-settings-section-title">Avatar</div>
-              <div className="ps-community-editor-avatar-tiles is-avatar-only">
-                <button type="button" className="ps-community-editor-avatar-tile" onClick={() => setAvatarPickerOpen(true)} aria-label="Cambiar avatar">
-                  <span className="ps-community-editor-avatar-tile-image">
-                    {profile.avatarUrl
-                      ? <Image src={profile.avatarUrl} alt="" fill unoptimized sizes="70px"/>
-                      : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" fill unoptimized sizes="128px"/>}
-                  </span>
-                  <small>Avatar</small>
-                </button>
-              </div>
-            </section>
-
-            <section className="ps-community-editor-settings-section">
               <div className="ps-community-editor-settings-section-title">Placa de identificación</div>
               <button
                 type="button"

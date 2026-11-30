@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss, massMentionMigration, imageOnlyMigration, pollMigration] = await Promise.all([
+const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss, massMentionMigration, imageOnlyMigration, pollMigration, pollRealtimeMigration] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
@@ -25,6 +25,7 @@ const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, so
   readFile(new URL("../supabase/migrations/20261130110000_community_everyone_mentions.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261130182341_community_chat_image_only.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261130180538_community_founder_polls.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261130182610_community_poll_realtime.sql", import.meta.url), "utf8"),
 ]);
 
 testCase("channel replies are first-class messages and target checks preserve channel isolation", () => {
@@ -84,6 +85,12 @@ testCase("Founder polls publish as channel messages and render in the message ti
   assert.match(page, /fetch\("\/api\/community\/polls"/);
   assert.match(page, /communityPollsByMessageId\[message\.id\]/);
   assert.match(page, /community-message-poll-card/);
+});
+
+testCase("poll result counts sync through Realtime without broadcasting individual votes", () => {
+  assert.match(pollRealtimeMigration, /alter publication supabase_realtime add table public\.community_message_polls/i);
+  assert.doesNotMatch(pollRealtimeMigration, /community_message_poll_votes/);
+  assert.match(page, /table: "community_message_polls"[\s\S]*?vote_counts/);
 });
 
 testCase("the GameCode chat surface styles replies, emoji chips and image previews", () => {

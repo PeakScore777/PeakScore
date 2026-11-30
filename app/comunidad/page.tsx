@@ -3066,19 +3066,14 @@ export default function CommunityPage() {
     if (Date.parse(poll.expires_at) <= Date.now()
       || pollVoteInFlightRef.current.has(poll.message_id)) return;
 
+    // A recorded single-choice vote is final. Multiple-choice polls may only add choices.
+    if (!poll.allow_multiple && poll.viewer_option_indices.length > 0) return;
+
     const selected = new Set(
       pollSelectionsByMessageId[poll.message_id] ?? poll.viewer_option_indices
     );
-    if (poll.allow_multiple) {
-      // Once a choice is recorded it cannot be removed; users may add more choices.
-      if (selected.has(selectedIndex)) return;
-      selected.add(selectedIndex);
-    } else {
-      // A single-choice vote can be changed, but never cleared.
-      if (selected.has(selectedIndex)) return;
-      selected.clear();
-      selected.add(selectedIndex);
-    }
+    if (selected.has(selectedIndex)) return;
+    selected.add(selectedIndex);
 
     const nextOptions = [...selected].sort((a, b) => a - b);
     setPollSelectionsByMessageId((current) => ({ ...current, [poll.message_id]: nextOptions }));
@@ -3996,14 +3991,14 @@ export default function CommunityPage() {
                                   <span>{remainingLabel}</span>
                                   <div className="community-message-poll-actions">
                                     {showResults ? (
-                                      hasVote ? !closed ? (
+                                      hasVote ? poll.allow_multiple && !closed ? (
                                         <button
                                           type="button"
                                           className="community-message-poll-action"
                                           onClick={() => setPollResultsVisibleByMessageId((current) => ({ ...current, [message.id]: false }))}
                                           disabled={voting}
                                         >
-                                          {poll.allow_multiple ? "Volver al voto" : "Cambiar voto"}
+                                          Volver al voto
                                         </button>
                                       ) : null : !closed ? (
                                         <button

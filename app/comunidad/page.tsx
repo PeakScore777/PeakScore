@@ -1417,7 +1417,6 @@ export default function CommunityPage() {
 
       const roleRows = roleRowsResult;
       let appearanceRows: MemberAppearanceRow[] = [];
-      const memberAppearanceReady = !appearanceResult.error;
       if (appearanceResult.error) {
         console.warn("[Community] Optional member appearance unavailable.", { code: appearanceResult.error.code });
       } else {

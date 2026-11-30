@@ -1538,6 +1538,8 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 
   async function saveProfile() {
     if (!canSave) return;
+    const removeAvatarDraft = profile.avatarUrl === null
+      && Boolean(savedSnapshot.avatarUrl && savedSnapshot.avatarUrl !== DEFAULT_COMMUNITY_AVATAR);
     setBusy(true);
     setError("");
     try {
@@ -1567,12 +1569,14 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
           profileFrameId,
           profileEffectId,
           statusExpiresAt: status.trim() ? statusExpiresAt : null,
-          removeAvatar: profile.avatarUrl === null && Boolean(savedSnapshot.avatarUrl && savedSnapshot.avatarUrl !== DEFAULT_COMMUNITY_AVATAR),
+          removeAvatar: removeAvatarDraft,
         }),
       });
       const payload = await response.json().catch(() => null) as {
         error?: string;
         appearanceSaved?: boolean;
+        avatarRemoved?: boolean;
+        avatarCleanupPending?: boolean;
         profile?: Partial<CommunityIdentity>;
       } | null;
 
@@ -1634,7 +1638,10 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       setStatusExpiresAt(updated.statusExpiresAt ?? null);
 
       if (payload.appearanceSaved !== false) {
-        onSaved();
+        onSaved(removeAvatarDraft && payload.avatarRemoved ? { avatarUrl: null } : undefined);
+        if (removeAvatarDraft && payload.avatarCleanupPending) {
+          setError("El avatar se quitó del perfil, pero la limpieza del archivo quedó pendiente.");
+        }
         const shouldCloseAfterSave = closeConfirmationOpen;
         setCloseConfirmationOpen(false);
         if (shouldCloseAfterSave) onClose();

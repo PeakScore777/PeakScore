@@ -3057,10 +3057,10 @@ export default function CommunityPage() {
                 <span
                   className="community-user-presence community-user-presence-swap"
                   data-has-handle={registeredAccountName.trim() ? "true" : "false"}
-                  aria-label={registeredAccountName.trim() ? "Conectado · @" + registeredAccountName.replace(/^@+/, "") : "Conectado"}
+                  aria-label={registeredAccountName.trim() ? "En línea · @" + registeredAccountName.replace(/^@+/, "") : "En línea"}
                 >
                   <span className="community-user-presence-line">
-                    <i aria-hidden="true"/>Conectado
+                    <i aria-hidden="true"/>En línea
                   </span>
                   {registeredAccountName.trim() && (
                     <span className="community-user-handle-line">{"@" + registeredAccountName.replace(/^@+/, "")}</span>
@@ -3744,6 +3744,7 @@ export default function CommunityPage() {
                           {avatarUrl
                             ? <Image src={avatarUrl} alt="" width={34} height={34} unoptimized className="h-full w-full object-cover"/>
                             : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" width={34} height={34} unoptimized className="h-full w-full object-cover"/>}
+                          <i className={isOnline ? "" : "is-offline"} role="img" aria-label={isOnline ? "Conectado" : "Desconectado"}/>
                         </span>
                         {isOnline && member.nameplate?.assetUrl && /\.(mp4|webm)(?:[?#].*)?$/i.test(member.nameplate.assetUrl) && (
                           <span className="community-member-nameplate-background" aria-hidden="true">

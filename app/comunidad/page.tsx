@@ -2480,7 +2480,7 @@ export default function CommunityPage() {
       setError("El mensaje no puede superar los 2.000 caracteres.");
       return;
     }
-    if (/@everyone\\b/i.test(body) && !canMentionEveryone) {
+    if (/@everyone\b/i.test(body) && !canMentionEveryone) {
       setError("Solo Founder y Admin pueden mencionar a todos los integrantes.");
       return;
     }

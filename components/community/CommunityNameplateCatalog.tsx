@@ -122,7 +122,13 @@ function NameplateVideoPreview({
       onLoadedData={(event) => {
         const video = event.currentTarget;
         video.pause();
-        if (trimStart <= 0 || Math.abs(video.currentTime - trimStart) < 0.12) {
+        if (
+          trimStart <= 0
+          || !Number.isFinite(video.duration)
+          || video.duration <= trimStart
+          || Math.abs(video.currentTime - trimStart) < 0.12
+          || !video.seeking
+        ) {
           setFrameReady(true);
           reportReady();
         }
@@ -160,10 +166,10 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
     metadata: initialEquippedPlate.metadata ?? {},
     limited: false,
   } : null);
-  const [plates, setPlates] = useState<Plate[]>(() => initialPlateRef.current ? [initialPlateRef.current] : []);
-  const [ownedIds, setOwnedIds] = useState<string[]>(() => initialPlateRef.current ? [initialPlateRef.current.id] : []);
-  const [equippedId, setEquippedId] = useState<string | null>(() => initialPlateRef.current?.id ?? null);
-  const [selectedId, setSelectedId] = useState<string | null>(() => initialPlateRef.current?.id ?? null);
+  const [plates, setPlates] = useState<Plate[]>([]);
+  const [ownedIds, setOwnedIds] = useState<string[]>([]);
+  const [equippedId, setEquippedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [canManage, setCanManage] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -185,6 +191,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
   const pendingPreviewIdsRef = useRef<Set<string>>(new Set());
   const previewWaitResolveRef = useRef<(() => void) | null>(null);
   const previewWaitTimeoutRef = useRef<number | null>(null);
+  const refreshRequestRef = useRef(0);
 
   const handlePreviewReady = useCallback((id: string) => {
     const pending = pendingPreviewIdsRef.current;
@@ -200,6 +207,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
   }, []);
 
   const refresh = useCallback(async (preserveSelection = true) => {
+    const requestId = ++refreshRequestRef.current;
     setLoading(true);
     setError("");
 
@@ -268,21 +276,26 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
 
       if (previewsReady) await previewsReady;
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "No se pudo cargar la colección.");
-    } finally {
-      if (previewWaitTimeoutRef.current !== null) {
-        window.clearTimeout(previewWaitTimeoutRef.current);
-        previewWaitTimeoutRef.current = null;
+      if (requestId === refreshRequestRef.current) {
+        setError(cause instanceof Error ? cause.message : "No se pudo cargar la colección.");
       }
-      previewWaitResolveRef.current = null;
-      pendingPreviewIdsRef.current.clear();
-      setLoading(false);
+    } finally {
+      if (requestId === refreshRequestRef.current) {
+        if (previewWaitTimeoutRef.current !== null) {
+          window.clearTimeout(previewWaitTimeoutRef.current);
+          previewWaitTimeoutRef.current = null;
+        }
+        previewWaitResolveRef.current = null;
+        pendingPreviewIdsRef.current.clear();
+        setLoading(false);
+      }
     }
   }, [handlePreviewReady]);
 
   useEffect(() => {
     void refresh(false);
     return () => {
+      refreshRequestRef.current += 1;
       if (previewWaitTimeoutRef.current !== null) window.clearTimeout(previewWaitTimeoutRef.current);
       previewWaitResolveRef.current?.();
       previewWaitResolveRef.current = null;
@@ -588,7 +601,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
           width:min(600px,calc(100vw - 32px))!important;max-width:600px!important;
           max-height:min(90vh,900px)!important;min-height:0!important;
         }
-        .ps-community-nameplate-collection-modal>.ps-community-nameplate-grid{
+        .ps-community-nameplate-content>.ps-community-nameplate-grid{
           flex:1 1 auto!important;min-height:0!important;max-height:none!important;
           grid-template-columns:repeat(2,minmax(0,1fr))!important;align-content:start!important;
           gap:14px!important;margin:0!important;padding:4px 22px 20px!important;
@@ -748,7 +761,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
           border-color:#687cf2!important;background:#343844!important;
         }
         @media(max-width:520px){
-          .ps-community-nameplate-collection-modal>.ps-community-nameplate-grid{padding:4px 14px 16px!important;gap:10px!important;}
+          .ps-community-nameplate-content>.ps-community-nameplate-grid{padding:4px 14px 16px!important;gap:10px!important;}
           .ps-community-nameplate-admin-panel .ps-community-poster-admin-fields{grid-template-columns:1fr 1fr!important;}
           .ps-community-nameplate-admin-panel input[type=text]{grid-column:1/-1!important;}
           .ps-community-nameplate-trim-editor{grid-template-columns:1fr!important;}

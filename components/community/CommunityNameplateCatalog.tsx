@@ -245,7 +245,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
       });
       const catalog = await catalogResponse.json().catch(() => null) as CatalogPayload | null;
       if (requestId !== refreshRequestRef.current) return;
-      if (!catalogResponse.ok) throw new Error(catalog?.error ?? "No se pudo cargar la colección de placas.");
+      if (!catalogResponse.ok) throw new Error(catalog?.error ?? "No se pudo cargar la colección de firmas visuales.");
 
       const catalogPlates = (catalog?.catalog ?? []).filter((item) =>
         item.category === "nameplate" && Boolean(item.previewPath || item.assetPath),
@@ -351,7 +351,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
       body: JSON.stringify(payload),
     });
     const result = await response.json().catch(() => null) as { error?: string } | null;
-    if (!response.ok) throw new Error(result?.error ?? "No se pudo actualizar la placa.");
+    if (!response.ok) throw new Error(result?.error ?? "No se pudo actualizar la firma visual.");
   }
 
   async function equipPlate(plate: Plate) {
@@ -367,7 +367,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
         previewUrl: plate.previewPath ?? plate.assetPath, metadata: plate.metadata ?? {},
       } : null);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "No se pudo equipar la placa.");
+      setError(cause instanceof Error ? cause.message : "No se pudo activar la firma visual.");
     } finally { setApplyingId(null); setBusy(false); }
   }
 
@@ -391,7 +391,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
         method: "POST", credentials: "same-origin", body: form,
       });
       const result = await response.json().catch(() => null) as { cosmetic?: Plate; error?: string } | null;
-      if (!response.ok) throw new Error(result?.error ?? "No se pudo publicar la placa.");
+      if (!response.ok) throw new Error(result?.error ?? "No se pudo publicar la firma visual.");
       const createdId = result?.cosmetic?.id ?? null;
       setUploadTitle(""); setUploadRarity("rare");
       setUploadFile(null);
@@ -401,9 +401,9 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
       setUploadOpen(false);
       await refresh(false);
       if (createdId) setSelectedId(createdId);
-      setNotice("Placa publicada en la colección.");
+      setNotice("Firma visual publicada en la colección.");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "No se pudo publicar la placa.");
+      setError(cause instanceof Error ? cause.message : "No se pudo publicar la firma visual.");
     } finally { setBusy(false); }
   }
 
@@ -421,7 +421,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
       await refresh(false);
       setNotice("Animación eliminada de la colección.");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "No se pudo retirar la placa.");
+      setError(cause instanceof Error ? cause.message : "No se pudo retirar la firma visual.");
     } finally { setBusy(false); }
   }
 
@@ -433,7 +433,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
       setEquippedId(null);
       onEquippedRef.current?.(null);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "No se pudo eliminar la placa.");
+      setError(cause instanceof Error ? cause.message : "No se pudo eliminar la firma visual.");
     } finally { setBusy(false); }
   }
 
@@ -447,11 +447,11 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
       <section className={"ps-community-avatar-picker-modal ps-community-poster-collection-modal ps-community-nameplate-collection-modal" + (canManage ? " is-nameplate-admin" : "")}
         role="dialog" aria-modal="true" aria-labelledby="ps-community-nameplate-collection-title">
         <header className="ps-community-poster-collection-header">
-          <div><h2 id="ps-community-nameplate-collection-title">Elegir placa de identificación</h2></div>
+          <div><h2 id="ps-community-nameplate-collection-title">Elegir firma visual</h2></div>
           <div className="ps-community-poster-header-actions">
             {canManage && <button type="button" className="ps-community-poster-add-trigger"
               onClick={() => setUploadOpen((current) => !current)} aria-expanded={uploadOpen}>
-              <Plus size={16}/>{uploadOpen ? "Cerrar carga" : "Subir placa"}
+              <Plus size={16}/>{uploadOpen ? "Cerrar carga" : "Subir firma visual"}
             </button>}
             <button type="button" disabled={busy} onClick={closeCatalog} aria-label="Cerrar colección"><X size={20}/></button>
           </div>
@@ -462,7 +462,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
             <div className="ps-community-poster-admin-fields">
               <input type="text" value={uploadTitle} maxLength={36}
                 onChange={(event) => setUploadTitle(event.target.value)}
-                placeholder="Nombre de la placa" aria-label="Nombre de la placa" disabled={busy}/>
+                placeholder="Nombre de la firma visual" aria-label="Nombre de la firma visual" disabled={busy}/>
               <select value={uploadRarity} onChange={(event) => setUploadRarity(event.target.value as Plate["rarity"])}
                 disabled={busy} aria-label="Rareza">
                 <option value="common">Común</option><option value="rare">Rara</option>
@@ -482,8 +482,8 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
             {uploadPreviewUrl && (
               <div className="ps-community-nameplate-trim-editor">
                 <div className="ps-community-nameplate-trim-heading">
-                  <strong>Encuadrar y recortar placa</strong>
-                  <span>Ajusta cómo se verá el vídeo en la franja horizontal del perfil</span>
+                  <strong>Ajustar encuadre de la firma visual</strong>
+                  <span>Ajusta cómo se verá el vídeo en la franja del nombre</span>
                 </div>
                 <div
                   className="ps-community-nameplate-frame-editor"
@@ -504,7 +504,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
                   onPointerUp={(event) => { if (cropDragRef.current?.pointerId === event.pointerId) cropDragRef.current = null; }}
                   onPointerCancel={() => { cropDragRef.current = null; }}
                   onLostPointerCapture={() => { cropDragRef.current = null; }}
-                  aria-label="Arrastra el vídeo para ajustar el encuadre de la placa"
+                  aria-label="Arrastra el vídeo para ajustar el encuadre"
                 >
                   <video
                     ref={uploadPreviewVideoRef}
@@ -530,9 +530,9 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
                         if (!video.paused) void video.play().catch(() => undefined);
                       }
                     }}
-                    aria-label="Previsualizar la placa animada"
+                    aria-label="Previsualizar la firma visual animada"
                   />
-                  <span className="ps-community-nameplate-frame-label">VISTA DE LA PLACA · 120:31</span>
+                  <span className="ps-community-nameplate-frame-label">VISTA DE LA FIRMA · 120:31</span>
                   <span className="ps-community-nameplate-frame-hint">Arrastra para mover el encuadre</span>
                 </div>
                 <div className="ps-community-nameplate-preview-actions">
@@ -599,7 +599,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
                 )}
               </div>
             )}
-            <small className="ps-community-poster-admin-hint">MP4 o WebM · máximo 8 MB · placas gratuitas</small>
+            <small className="ps-community-poster-admin-hint">MP4 o WebM · máximo 8 MB · firmas visuales disponibles</small>
           </div>
         )}
 
@@ -623,7 +623,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
                         if (!equipped) void equipPlate(plate);
                       }}
                       disabled={busy || Boolean(applyingId) || equipped}
-                      aria-label={equipped ? "Placa equipada: " + plate.name : "Aplicar placa " + plate.name + " para " + displayName + (accountName ? ", cuenta @" + accountName : "")}
+                      aria-label={equipped ? "Firma visual activa: " + plate.name : "Aplicar firma visual " + plate.name + " para " + displayName + (accountName ? ", cuenta @" + accountName : "")}
                       aria-pressed={equipped || selected}>
                       <NameplateVideoPreview
                         src={plate.previewPath ?? plate.assetPath ?? ""}
@@ -635,7 +635,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
                       />
                       <span className="ps-community-nameplate-tile-name">{plate.name}</span>
                       {equipped && (
-                        <span className="ps-community-nameplate-equipped" role="img" aria-label="Placa equipada" title="Placa equipada">
+                        <span className="ps-community-nameplate-equipped" role="img" aria-label="Firma visual activa" title="Firma visual activa">
                           <Check size={15} strokeWidth={3}/>
                         </span>
                       )}
@@ -658,14 +658,14 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
           {loading && (
             <div className="ps-community-poster-collection-empty ps-community-poster-collection-loading" role="status" aria-live="polite">
               <PencilLoader className="ps-community-pencil-loader" style={{ width: "8rem", height: "8rem", color: "#E8EBF2" }} aria-hidden="true"/>
-              <strong>Preparando placas</strong>
+              <strong>Preparando firmas visuales</strong>
               <span>Estamos cargando tu colección</span>
             </div>
           )}
           {!loading && !plates.length && (
             <div className="ps-community-poster-collection-empty" role="status">
               <Film size={30}/><strong>La colección está vacía</strong>
-              <p>{canManage ? "Pulsa «Subir placa» para publicar la primera animación." : "Todavía no hay placas publicadas. Vuelve cuando el administrador agregue diseños."}</p>
+              <p>{canManage ? "Pulsa «Subir firma visual» para publicar la primera animación." : "Todavía no hay placas publicadas. Vuelve cuando el administrador agregue diseños."}</p>
             </div>
           )}
         </div>
@@ -673,7 +673,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
         <footer className="ps-community-nameplate-footer">
           <button type="button" className="ps-community-nameplate-delete ps-community-delete3d"
             onClick={() => void deleteEquippedPlate()} disabled={!equippedId || busy}
-            aria-label="Eliminar la placa equipada de tu perfil">
+            aria-label="Retirar la firma visual de tu perfil">
             <span className="ps-community-delete3d-top">
               {busy && equippedId ? <LoaderCircle size={15} className="animate-spin"/> : <Trash2 size={14}/>}
               <span>Delete</span>

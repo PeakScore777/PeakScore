@@ -2598,9 +2598,12 @@ export default function CommunityPage() {
     const namesAfterInsert = member.mention_kind === "everyone"
       ? mentionDisplayNames
       : { ...mentionDisplayNames, [member.user_id]: safeName };
+    const visibleMentionLabel = member.mention_kind === "everyone" ? "@everyone" : "@" + safeName;
+    // Place the caret immediately after the final visible character (e.g. after the "o" in @camilo),
+    // before the separator space appended to the draft.
     const nextVisibleCursor = Math.min(
       communityComposerVisibleText(nextDraft, namesAfterInsert).length,
-      visibleStart + (member.mention_kind === "everyone" ? "@everyone".length : "@" + safeName.length) + 1,
+      visibleStart + visibleMentionLabel.length,
     );
 
     setDraft(nextDraft);

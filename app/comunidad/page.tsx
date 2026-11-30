@@ -2413,6 +2413,9 @@ export default function CommunityPage() {
     const nextCursor = Math.min(nextDraft.length, start + token.length + 1);
 
     setDraft(nextDraft);
+    if (member.mention_kind !== "everyone") {
+      setMentionDisplayNames((current) => ({ ...current, [member.user_id]: member.full_name }));
+    }
     setMentionSearchQuery(null);
     setMentionAnchorIndex(null);
     setMentionSuggestions([]);

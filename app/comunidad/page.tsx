@@ -846,7 +846,10 @@ export default function CommunityPage() {
 
   useEffect(() => {
     const mobileQuery = window.matchMedia("(max-width: 680px)");
-    const syncMemberPanelToViewport = () => setMemberListOpen(!mobileQuery.matches);
+    const syncMemberPanelToViewport = () => {
+      setMemberListOpen(!mobileQuery.matches);
+      setMobileMembersMounted(mobileQuery.matches);
+    };
     syncMemberPanelToViewport();
     mobileQuery.addEventListener("change", syncMemberPanelToViewport);
     return () => mobileQuery.removeEventListener("change", syncMemberPanelToViewport);
@@ -3405,7 +3408,6 @@ export default function CommunityPage() {
       } else if (!mobileChannelsOpen && !memberListOpen && fromChat && touch.clientX >= width * 0.58) {
         // Reveal the member page under the chat. The chat follows the finger
         // to the right, exposing the members page from the left.
-        setMobileMembersMounted(true);
         mobileMemberGestureRef.current = {
           origin: "chat",
           startX: touch.clientX,
@@ -3437,7 +3439,7 @@ export default function CommunityPage() {
           lastX: touch.clientX,
           lastAt: performance.now(),
           velocityX: 0,
-          nextX: width,
+          nextX: -width,
           width,
           dragging: false,
         };
@@ -3482,7 +3484,9 @@ export default function CommunityPage() {
         mobileMemberGestureRef.current = null;
         return;
       }
-      const expectsRight = gesture.origin === "chat";
+      const expectsRight = channelGesture
+        ? gesture.origin === "chat"
+        : gesture.origin === "members";
       if ((expectsRight && deltaX <= 0) || (!expectsRight && deltaX >= 0)) return;
       gesture.dragging = true;
       memberSwipeStartRef.current = null;
@@ -3496,9 +3500,11 @@ export default function CommunityPage() {
         : Math.max(-gesture.width, Math.min(0, deltaX));
       gesture.nextX = nextX;
     } else {
+      // Open members with a left swipe: the chat follows left and the member
+      // page enters from the right. A right swipe from members reverses it.
       nextX = gesture.origin === "chat"
-        ? Math.max(0, Math.min(gesture.width, deltaX))
-        : Math.max(0, Math.min(gesture.width, gesture.width + deltaX));
+        ? Math.max(-gesture.width, Math.min(0, deltaX))
+        : Math.max(-gesture.width, Math.min(0, -gesture.width + deltaX));
       gesture.nextX = nextX;
     }
 
@@ -3553,9 +3559,13 @@ export default function CommunityPage() {
       const finalSample = (touch.clientX - gesture.lastX) / elapsed;
       const velocityX = gesture.velocityX * 0.72 + finalSample * 0.28;
       const commitDistance = Math.max(64, gesture.width * 0.2);
-      const shouldOpen = gesture.origin === "chat"
-        ? deltaX >= commitDistance || velocityX >= 0.52
-        : !(deltaX <= -commitDistance || velocityX <= -0.52);
+      const shouldOpen = channelGesture
+        ? gesture.origin === "chat"
+          ? deltaX >= commitDistance || velocityX >= 0.52
+          : !(deltaX <= -commitDistance || velocityX <= -0.52)
+        : gesture.origin === "chat"
+          ? deltaX <= -commitDistance || velocityX <= -0.52
+          : !(deltaX >= commitDistance || velocityX >= 0.52);
 
       clearMobileChannelDrag();
       if (channelGesture) {

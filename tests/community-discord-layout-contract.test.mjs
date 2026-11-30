@@ -275,29 +275,33 @@ testCase("mobile members open as a full-screen channel-details view", () => {
 });
 
 
-testCase("mobile channel browser opens from the left chat swipe zone and closes with a left swipe", () => {
-  assert.match(page, /const fromChannels = Boolean\(target\.closest\("\.community-sidebar"\)\)/);
-  assert.match(page, /const fromLeftEdge = touch\.clientX <= 64 && !fromMembers/);
-  assert.match(page, /const fromChannelSwipeZone = fromLeftEdge[\s\S]*?touch\.clientX <= event\.currentTarget\.clientWidth \* 0\.42/);
-  assert.match(page, /start\.fromChannelSwipeZone && deltaX > 0 && !mobileChannelsOpen/);
-  assert.match(page, /start\.fromChannels && deltaX < 0/);
+testCase("mobile navigation is a synchronized full-page glass track; desktop retains its grid", () => {
+  assert.match(page, /mobileChannelGestureRef = useRef/);
+  assert.match(page, /onTouchMove=\{handleCommunityTouchMove\}/);
+  assert.match(page, /setMobileNavigationDragX\(nextX\)/);
+  assert.match(styles, /community-layout:not\(\.community-mobile-channels-open\)[\s\S]*?--community-mobile-track-x: -100vw/);
+  assert.match(styles, /community-layout\.community-mobile-channels-open[\s\S]*?--community-mobile-track-x: 0px/);
+  assert.match(styles, /community-layout \.community-server-rail\),[\s\S]*?community-layout \.community-sidebar\),[\s\S]*?community-layout \.community-chat-column\)[\s\S]*?transform: translate3d\(var\(--community-mobile-track-x\), 0, 0\)/);
+  assert.match(styles, /community-chat-column\)[\s\S]*?left: 100% !important;[\s\S]*?width: 100% !important/);
+  assert.match(styles, /community-sidebar:not\(\.community-sidebar-open\)[\s\S]*?visibility: visible !important;[\s\S]*?background-color: var\(--community-discord-sidebar/);
+  assert.match(styles, /community-mobile-scrim\)[\s\S]*?display: none !important/);
+  assert.match(styles, /@media \(max-width: 680px\)/);
   assert.match(page, /setMobileChannelsOpen\(true\)/);
   assert.match(page, /setMobileChannelsOpen\(false\)/);
-  assert.match(styles, /community-sidebar\)[\s\S]*?left: 54px !important;[\s\S]*?right: 0 !important;[\s\S]*?width: auto !important;/);
-  assert.match(styles, /community-sidebar:not\(\.community-sidebar-open\)[\s\S]*?visibility: hidden !important;[\s\S]*?pointer-events: none !important;/);
-  assert.match(styles, /community-mobile-scrim\)[\s\S]*?inset: 0 0 0 54px !important/);
-  assert.match(page, /setMobileChannelsOpen\(false\);[\s\S]*?setSearch\(""\)/);
 });
 
-testCase("mobile open-channel view keeps the account dock across the server rail and channel list", () => {
-  assert.match(styles, /community-layout:has\(\.community-sidebar-open\) \.community-user-panel-dock[\s\S]*?left: 8px !important;[\s\S]*?right: 8px !important;/);
-  assert.match(styles, /community-server-rail,[\s\S]*?community-sidebar \.community-channel-list\)[\s\S]*?touch-action: pan-y;/);
+testCase("mobile channel page drag follows the finger and releases with distance or velocity", () => {
+  assert.match(page, /const nextX = gesture\.origin === "chat"[\s\S]*?Math\.min\(0, -gesture\.width \+ deltaX\)/);
+  assert.match(page, /Math\.max\(-gesture\.width, Math\.min\(0, deltaX\)\)/);
+  assert.match(page, /const commitDistance = Math\.max\(72, gesture\.width \* 0\.22\)/);
+  assert.match(page, /velocity >= 0\.48/);
+  assert.match(page, /velocity <= -0\.48/);
+  assert.match(page, /event\.preventDefault\(\)/);
 });
 
-
-testCase("reselecting the current mobile channel closes the drawer without clearing the active chat", () => {
+testCase("reselecting the current mobile channel closes the page track without clearing chat messages", () => {
   const start = page.indexOf("async function selectChannel(channel: Channel)");
-  const end = page.indexOf("\n  function stopCommunityTyping()", start);
+  const end = page.indexOf("\\n  function stopCommunityTyping()", start);
   assert.ok(start >= 0 && end > start);
   const selectBlock = page.slice(start, end);
   assert.match(selectBlock, /const isCurrentChannel = channel\.id === activeChannelIdRef\.current \|\| channel\.id === activeChannelId/);

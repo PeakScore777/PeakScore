@@ -831,6 +831,7 @@ export default function CommunityPage() {
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const [error, setError] = useState("");
   const [mobileChannelsOpen, setMobileChannelsOpen] = useState(false);
+  const [mobileNavigationDragX, setMobileNavigationDragX] = useState<number | null>(null);
   const [onlineUsers, setOnlineUsers] = useState(0);
   const [onlineMemberIds, setOnlineMemberIds] = useState<string[]>([]);
   const [communityTypingUsers, setCommunityTypingUsers] = useState<CommunityTypingUser[]>([]);
@@ -988,6 +989,7 @@ export default function CommunityPage() {
   const pendingReactionKeysRef = useRef<Set<string>>(new Set());
   const communityPresenceChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const memberSwipeStartRef = useRef<{ x: number; y: number; fromMembers: boolean; fromChannels: boolean; fromLeftEdge: boolean; fromChannelSwipeZone: boolean } | null>(null);
+  const mobileChannelGestureRef = useRef<{ origin: "chat" | "channels"; startX: number; startY: number; lastX: number; lastAt: number; width: number; dragging: boolean } | null>(null);
   const ownPresenceTrackedRef = useRef<string | null>(null);
   const presenceOnlineAtRef = useRef(new Date().toISOString());
   const typingStopTimeoutRef = useRef<number | null>(null);
@@ -2656,9 +2658,8 @@ export default function CommunityPage() {
     markChannelRead(channel.id, userId, activeSpaceId);
     shouldStickToBottomRef.current = true;
 
-    // Re-selecting the channel already open in chat must only close the drawer.
-    // Clearing messages without changing activeChannelId would skip the history
-    // effect and leave the chat visibly empty.
+    // Re-selecting the current channel is only a navigation action. Keeping
+    // the loaded messages avoids blanking a chat whose channel ID never changed.
     if (!isCurrentChannel) {
       stopCommunityTyping();
       activeChannelIdRef.current = channel.id;
@@ -2683,7 +2684,6 @@ export default function CommunityPage() {
       : "";
     window.history.replaceState(null, "", "/comunidad?channel=" + encodeURIComponent(channel.slug) + spaceParam);
   }
-
   function stopCommunityTyping() {
     if (typingStopTimeoutRef.current !== null) {
       window.clearTimeout(typingStopTimeoutRef.current);
@@ -3370,28 +3370,57 @@ export default function CommunityPage() {
     const target = event.target;
     if (!touch || !(target instanceof Element)) {
       memberSwipeStartRef.current = null;
+      mobileChannelGestureRef.current = null;
       return;
     }
 
     const fromMembers = Boolean(target.closest(".community-member-sidebar"));
-    const fromChannels = Boolean(target.closest(".community-sidebar"));
+    const fromChannels = Boolean(target.closest(".community-sidebar, .community-server-rail"));
     const fromChat = Boolean(target.closest(".community-chat-column"));
+    const width = event.currentTarget.getBoundingClientRect().width;
+    const isMobile = window.matchMedia("(max-width: 680px)").matches;
+    const isTextControl = Boolean(target.closest("input, textarea, select, [contenteditable='true']"));
+
+    // The video reference behaves like two adjacent full-screen pages. Start
+    // tracking from the channel pane or from the main chat surface, with the
+    // right-most chat zone reserved for the separate member gesture.
+    mobileChannelGestureRef.current = null;
+    if (isMobile && !memberListOpen && !isTextControl) {
+      if (!mobileChannelsOpen && fromChat && touch.clientX <= width * 0.76) {
+        mobileChannelGestureRef.current = {
+          origin: "chat",
+          startX: touch.clientX,
+          startY: touch.clientY,
+          lastX: touch.clientX,
+          lastAt: Date.now(),
+          width,
+          dragging: false,
+        };
+      } else if (mobileChannelsOpen && fromChannels) {
+        mobileChannelGestureRef.current = {
+          origin: "channels",
+          startX: touch.clientX,
+          startY: touch.clientY,
+          lastX: touch.clientX,
+          lastAt: Date.now(),
+          width,
+          dragging: false,
+        };
+      }
+    }
+
+    // Keep the member page on its independent right-side swipe zone.
     const fromLeftEdge = touch.clientX <= 64 && !fromMembers;
-    // Split the chat into two intentional swipe zones: the left side reveals
-    // the channel browser, while a right-side swipe continues to reveal
-    // member details. This avoids requiring a tiny edge-only gesture.
     const fromChannelSwipeZone = fromLeftEdge
-      || (fromChat && touch.clientX <= event.currentTarget.clientWidth * 0.42);
+      || (fromChat && touch.clientX <= width * 0.76);
     if (!fromMembers && !fromChannels && !fromChat && !fromLeftEdge) {
       memberSwipeStartRef.current = null;
       return;
     }
-    if (!fromMembers && !fromChannels && !fromLeftEdge
-      && target.closest("button, a, input, textarea, select, [contenteditable='true']")) {
+    if (!fromMembers && !fromChannels && !fromLeftEdge && isTextControl) {
       memberSwipeStartRef.current = null;
       return;
     }
-
     memberSwipeStartRef.current = {
       x: touch.clientX,
       y: touch.clientY,
@@ -3402,10 +3431,59 @@ export default function CommunityPage() {
     };
   }
 
+  function handleCommunityTouchMove(event: React.TouchEvent<HTMLDivElement>) {
+    const gesture = mobileChannelGestureRef.current;
+    const touch = event.touches[0];
+    if (!gesture || !touch) return;
+
+    const deltaX = touch.clientX - gesture.startX;
+    const deltaY = touch.clientY - gesture.startY;
+    if (!gesture.dragging) {
+      if (Math.abs(deltaX) < 7) return;
+      // Keep vertical page scrolling native. Claim only an intentional
+      // horizontal drag in the direction of the adjacent page.
+      if (Math.abs(deltaY) > Math.abs(deltaX) * 1.15) {
+        mobileChannelGestureRef.current = null;
+        return;
+      }
+      const expectedDirection = gesture.origin === "chat" ? deltaX > 0 : deltaX < 0;
+      if (!expectedDirection) return;
+      gesture.dragging = true;
+      memberSwipeStartRef.current = null;
+    }
+
+    const nextX = gesture.origin === "chat"
+      ? Math.max(-gesture.width, Math.min(0, -gesture.width + deltaX))
+      : Math.max(-gesture.width, Math.min(0, deltaX));
+    gesture.lastX = touch.clientX;
+    gesture.lastAt = Date.now();
+    setMobileNavigationDragX(nextX);
+    if (event.cancelable) event.preventDefault();
+  }
+
   function handleCommunityTouchEnd(event: React.TouchEvent<HTMLDivElement>) {
+    const gesture = mobileChannelGestureRef.current;
+    mobileChannelGestureRef.current = null;
+    const touch = event.changedTouches[0];
+
+    if (gesture?.dragging && touch) {
+      const deltaX = touch.clientX - gesture.startX;
+      const elapsed = Math.max(1, Date.now() - gesture.lastAt);
+      const velocity = (touch.clientX - gesture.lastX) / elapsed;
+      const commitDistance = Math.max(72, gesture.width * 0.22);
+      const shouldOpen = gesture.origin === "chat"
+        ? deltaX >= commitDistance || velocity >= 0.48
+        : !(deltaX <= -commitDistance || velocity <= -0.48);
+
+      setMobileNavigationDragX(null);
+      setMobileChannelsOpen(shouldOpen);
+      memberSwipeStartRef.current = null;
+      return;
+    }
+
+    setMobileNavigationDragX(null);
     const start = memberSwipeStartRef.current;
     memberSwipeStartRef.current = null;
-    const touch = event.changedTouches[0];
     if (!start || !touch) return;
 
     const deltaX = touch.clientX - start.x;
@@ -3420,14 +3498,8 @@ export default function CommunityPage() {
       setMobileChannelsOpen(false);
       return;
     }
-    if (start.fromChannelSwipeZone && deltaX > 0 && !mobileChannelsOpen) {
-      setMemberListOpen(false);
-      setMobileChannelsOpen(true);
-      return;
-    }
     if (!start.fromMembers && !start.fromChannels && !start.fromChannelSwipeZone
       && deltaX > 0 && !mobileChannelsOpen) {
-      setMobileChannelsOpen(false);
       setMemberListOpen(true);
     }
   }
@@ -3443,7 +3515,18 @@ export default function CommunityPage() {
 
   return (
     <main className={"community-page " + communityTheme.root} style={communityCanvasStyle}>
-      <div className="community-layout" onTouchStart={handleCommunityTouchStart} onTouchEnd={handleCommunityTouchEnd} onTouchCancel={() => { memberSwipeStartRef.current = null; }}>
+      <div
+        className={"community-layout" + (mobileChannelsOpen ? " community-mobile-channels-open" : "") + (mobileNavigationDragX !== null ? " community-mobile-navigating" : "")}
+        style={mobileNavigationDragX !== null ? ({ "--community-mobile-track-x": mobileNavigationDragX + "px" } as CSSProperties) : undefined}
+        onTouchStart={handleCommunityTouchStart}
+        onTouchMove={handleCommunityTouchMove}
+        onTouchEnd={handleCommunityTouchEnd}
+        onTouchCancel={() => {
+          memberSwipeStartRef.current = null;
+          mobileChannelGestureRef.current = null;
+          setMobileNavigationDragX(null);
+        }}
+      >
         <nav className="community-server-rail" aria-label="Servidores">
 
           <button type="button"
@@ -3685,12 +3768,6 @@ export default function CommunityPage() {
           )}
         </aside>
 
-        {mobileChannelsOpen && (
-          <button type="button" aria-label="Cerrar menú de canales"
-            className="community-mobile-scrim lg:hidden"
-            onClick={() => setMobileChannelsOpen(false)}/>
-        )}
-
         <section className="community-chat-column">
           <header className="community-chat-header">
             <div className="community-chat-title">
@@ -3699,7 +3776,7 @@ export default function CommunityPage() {
                 aria-label={mobileChannelsOpen ? "Cerrar menú de canales" : "Volver a canales"}
                 aria-controls="community-channel-drawer"
                 aria-expanded={mobileChannelsOpen}
-                onClick={() => { setMemberListOpen(false); setMobileChannelsOpen((open) => !open); }}>
+                onClick={() => { setMemberListOpen(false); setMobileChannelsOpen(true); }}>
                 <ArrowLeft size={19}/>
               </button>
               <Hash size={21} className="community-chat-hash"/>

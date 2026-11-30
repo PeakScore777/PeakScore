@@ -7458,3 +7458,117 @@
     touch-action: pan-y;
   }
 }
+
+/* Native-feeling mobile page track, modeled on the supplied Discord recording.
+   Desktop keeps the existing grid and its four-column layout. */
+@media (max-width: 680px) {
+  .root :global(.community-layout) {
+    position: relative !important;
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 100% !important;
+    overflow: hidden !important;
+    isolation: isolate;
+    background: var(--community-canvas-bg, #0b0d11);
+  }
+  .root :global(.community-layout:not(.community-mobile-channels-open)) {
+    --community-mobile-track-x: -100vw;
+  }
+  .root :global(.community-layout.community-mobile-channels-open) {
+    --community-mobile-track-x: 0px;
+  }
+  .root :global(.community-layout .community-server-rail),
+  .root :global(.community-layout .community-sidebar),
+  .root :global(.community-layout .community-chat-column) {
+    position: absolute !important;
+    top: 0 !important;
+    bottom: 0 !important;
+    height: 100% !important;
+    margin: 0 !important;
+    transform: translate3d(var(--community-mobile-track-x), 0, 0) !important;
+    transition: transform 340ms cubic-bezier(.22, .82, .22, 1) !important;
+    will-change: transform;
+    backface-visibility: hidden;
+    touch-action: pan-y;
+  }
+  .root :global(.community-layout .community-server-rail) {
+    left: 0 !important;
+    right: auto !important;
+    z-index: 34 !important;
+    width: 54px !important;
+    min-width: 54px !important;
+    max-width: 54px !important;
+    grid-column: auto !important;
+  }
+  .root :global(.community-layout .community-sidebar),
+  .root :global(.community-layout .community-sidebar:not(.community-sidebar-open)),
+  .root :global(.community-layout .community-sidebar.community-sidebar-open) {
+    left: 54px !important;
+    right: auto !important;
+    z-index: 33 !important;
+    width: calc(100% - 54px) !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+    overflow: hidden !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: var(--community-discord-sidebar, #151619) !important;
+    background-color: var(--community-discord-sidebar, #151619) !important;
+    opacity: 1 !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    grid-column: auto !important;
+  }
+  .root :global(.community-layout .community-chat-column) {
+    left: 100% !important;
+    right: auto !important;
+    z-index: 32 !important;
+    width: 100% !important;
+    min-width: 100% !important;
+    max-width: 100% !important;
+    grid-column: auto !important;
+    overflow: hidden !important;
+  }
+  .root :global(.community-layout.community-mobile-navigating .community-server-rail),
+  .root :global(.community-layout.community-mobile-navigating .community-sidebar),
+  .root :global(.community-layout.community-mobile-navigating .community-chat-column) {
+    transition: none !important;
+  }
+  .root :global(.community-layout.community-mobile-navigating .community-sidebar .community-channel-list) {
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .root :global(.community-layout .community-mobile-scrim) {
+    display: none !important;
+  }
+
+  /* The signed-in account dock travels with the channel page instead of
+     hovering over the chat page while the user drags between screens. */
+  .root :global(.community-layout .community-user-panel-dock) {
+    transform: translate3d(var(--community-mobile-track-x), 0, 0);
+    transition: transform 340ms cubic-bezier(.22, .82, .22, 1);
+  }
+  .root :global(.community-layout.community-mobile-navigating .community-user-panel-dock) {
+    display: flex !important;
+    transition: none !important;
+  }
+  .root :global(.community-layout.community-mobile-channels-open .community-user-panel-dock) {
+    display: flex !important;
+    left: 8px !important;
+    right: 8px !important;
+    width: auto !important;
+    max-width: none !important;
+    transform: translate3d(0, 0, 0);
+  }
+}
+@media (max-width: 680px) and (prefers-reduced-motion: reduce) {
+  .root :global(.community-server-rail),
+  .root :global(.community-sidebar),
+  .root :global(.community-chat-column),
+  .root :global(.community-user-panel-dock) {
+    transition: none !important;
+  }
+}

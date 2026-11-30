@@ -595,6 +595,8 @@ export default function CommunityPage() {
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   const [reactionPickerFor, setReactionPickerFor] = useState<string | null>(null);
   const [messageMenuFor, setMessageMenuFor] = useState<string | null>(null);
+  const [copyFeedbackFor, setCopyFeedbackFor] = useState<{ messageId: string; status: "copied" | "failed" } | null>(null);
+  const copyFeedbackTimeoutRef = useRef<number | null>(null);
   const [hoveredMessageActionsFor, setHoveredMessageActionsFor] = useState<string | null>(null);
   const [messageMenuPlacement, setMessageMenuPlacement] = useState<{
     messageId: string;
@@ -605,6 +607,12 @@ export default function CommunityPage() {
   const [deletingMessage, setDeletingMessage] = useState(false);
   const [deleteMessageError, setDeleteMessageError] = useState("");
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
+
+  useEffect(() => () => {
+    if (copyFeedbackTimeoutRef.current !== null) {
+      window.clearTimeout(copyFeedbackTimeoutRef.current);
+    }
+  }, []);
 
   useEffect(() => {
     if (!messageToDelete) return;
@@ -2615,6 +2623,72 @@ export default function CommunityPage() {
     composerRef.current?.focus();
   }
 
+  async function copyMessageText(message: Message) {
+    const text = (message.body ?? "").replace(
+      /@\\{([0-9a-f-]{36})\\|([^{}|\\n]{1,80})\\}/gi,
+      (_match, mentionedUserId: string, fallbackName: string) =>
+        "@" + (mentionDisplayNames[mentionedUserId] || fallbackName),
+    ) || message.attachment_alt || "";
+
+    if (!text) {
+      setCopyFeedbackFor({ messageId: message.id, status: "failed" });
+      return;
+    }
+
+    let copied = false;
+    try {
+      // Preferred path: secure-context Clipboard API.
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        copied = true;
+      }
+    } catch {
+      // Clipboard permissions can be unavailable in embedded or non-secure contexts.
+    }
+
+    if (!copied) {
+      let temporaryInput: HTMLTextAreaElement | null = null;
+      const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      try {
+        temporaryInput = document.createElement("textarea");
+        temporaryInput.value = text;
+        temporaryInput.setAttribute("readonly", "");
+        temporaryInput.setAttribute("aria-hidden", "true");
+        temporaryInput.tabIndex = -1;
+        temporaryInput.style.position = "fixed";
+        temporaryInput.style.top = "0";
+        temporaryInput.style.left = "-10000px";
+        temporaryInput.style.width = "1px";
+        temporaryInput.style.height = "1px";
+        temporaryInput.style.opacity = "0";
+        document.body.appendChild(temporaryInput);
+        temporaryInput.focus({ preventScroll: true });
+        temporaryInput.select();
+        temporaryInput.setSelectionRange(0, temporaryInput.value.length);
+        copied = document.execCommand("copy");
+      } catch {
+        copied = false;
+      } finally {
+        temporaryInput?.remove();
+        previousFocus?.focus({ preventScroll: true });
+      }
+    }
+
+    if (copyFeedbackTimeoutRef.current !== null) {
+      window.clearTimeout(copyFeedbackTimeoutRef.current);
+      copyFeedbackTimeoutRef.current = null;
+    }
+
+    setCopyFeedbackFor({ messageId: message.id, status: copied ? "copied" : "failed" });
+    copyFeedbackTimeoutRef.current = window.setTimeout(() => {
+      setCopyFeedbackFor((current) => current?.messageId === message.id ? null : current);
+      if (copied) {
+        setMessageMenuFor((current) => current === message.id ? null : current);
+      }
+      copyFeedbackTimeoutRef.current = null;
+    }, copied ? 750 : 2200);
+  }
+
   async function deleteMessage(message: Message): Promise<boolean> {
     if (message.author_id !== userId) return false;
 
@@ -3335,11 +3409,17 @@ export default function CommunityPage() {
                                   <button type="button" role="menuitem" onClick={() => { beginReply(message); setMessageMenuFor(null); }}>
                                     <Reply size={16}/>Responder
                                   </button>
-                                  <button type="button" role="menuitem" onClick={() => {
-                                    void navigator.clipboard.writeText(message.body);
-                                    setMessageMenuFor(null);
-                                  }}>
-                                    <Copy size={16}/>Copiar texto
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => void copyMessageText(message)}
+                                    aria-live="polite"
+                                  >
+                                    {copyFeedbackFor?.messageId === message.id && copyFeedbackFor.status === "copied"
+                                      ? <><Check size={16}/>¡Texto copiado!</>
+                                      : copyFeedbackFor?.messageId === message.id && copyFeedbackFor.status === "failed"
+                                        ? <><Copy size={16}/>No se pudo copiar
+                                        : <><Copy size={16}/>Copiar texto</>}
                                   </button>
                                   {message.author_id === userId && (
                                     <>

@@ -4956,3 +4956,74 @@
   display: none !important;
   height: 0 !important;
 }
+
+/* Discord-style live typing hint, directly above the chat composer. */
+.root :global(.community-chat-typing-indicator) {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  min-height: 25px;
+  padding: 3px 22px 4px;
+  overflow: hidden;
+  color: #aeb4bd;
+  font: 500 11px/1.35 var(--font-geist-sans), Inter, sans-serif;
+  letter-spacing: .005em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  background: transparent;
+  animation: community-typing-in .14s ease-out both;
+}
+.root :global(.community-chat-typing-indicator > span:last-child) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.root :global(.community-chat-typing-indicator strong) {
+  color: #e5e7eb;
+  font-weight: 650;
+}
+.root :global(.community-chat-typing-dots) {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 3px;
+  height: 12px;
+}
+.root :global(.community-chat-typing-dots i) {
+  display: block;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #aeb4bd;
+  opacity: .5;
+  animation: community-typing-dot 1.05s ease-in-out infinite;
+}
+.root :global(.community-chat-typing-dots i:nth-child(2)) {
+  animation-delay: .14s;
+}
+.root :global(.community-chat-typing-dots i:nth-child(3)) {
+  animation-delay: .28s;
+}
+@keyframes community-typing-dot {
+  0%, 60%, 100% { opacity: .38; transform: translateY(0) scale(.86); }
+  30% { opacity: 1; transform: translateY(-2px) scale(1); }
+}
+@keyframes community-typing-in {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (max-width: 640px) {
+  .root :global(.community-chat-typing-indicator) {
+    min-height: 23px;
+    padding: 3px 12px 4px;
+    font-size: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .root :global(.community-chat-typing-indicator),
+  .root :global(.community-chat-typing-dots i) {
+    animation: none !important;
+  }
+}

@@ -665,7 +665,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
           {!loading && !plates.length && (
             <div className="ps-community-poster-collection-empty" role="status">
               <Film size={30}/><strong>La colección está vacía</strong>
-              <p>{canManage ? "Pulsa «Subir firma visual» para publicar la primera animación." : "Todavía no hay placas publicadas. Vuelve cuando el administrador agregue diseños."}</p>
+              <p>{canManage ? "Pulsa «Subir firma visual» para publicar la primera animación." : "Todavía no hay firmas visuales publicadas. Vuelve cuando el administrador agregue diseños."}</p>
             </div>
           )}
         </div>

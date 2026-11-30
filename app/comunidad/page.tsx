@@ -987,7 +987,7 @@ export default function CommunityPage() {
   const realtimeRefreshTimeoutRef = useRef<number | null>(null);
   const pendingReactionKeysRef = useRef<Set<string>>(new Set());
   const communityPresenceChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
-  const memberSwipeStartRef = useRef<{ x: number; y: number; fromMembers: boolean; fromChannels: boolean; fromLeftEdge: boolean } | null>(null);
+  const memberSwipeStartRef = useRef<{ x: number; y: number; fromMembers: boolean; fromChannels: boolean; fromLeftEdge: boolean; fromChannelSwipeZone: boolean } | null>(null);
   const ownPresenceTrackedRef = useRef<string | null>(null);
   const presenceOnlineAtRef = useRef(new Date().toISOString());
   const typingStopTimeoutRef = useRef<number | null>(null);
@@ -2652,14 +2652,23 @@ export default function CommunityPage() {
 
   async function selectChannel(channel: Channel) {
     setComposerEmojiOpen(false);
-    stopCommunityTyping();
-    shouldStickToBottomRef.current = true;
+    const isCurrentChannel = channel.id === activeChannelIdRef.current || channel.id === activeChannelId;
     markChannelRead(channel.id, userId, activeSpaceId);
-    activeChannelIdRef.current = channel.id;
-    messageLoadRequestRef.current += 1;
-    setMessages([]);
-    setActiveChannelId(channel.id);
+    shouldStickToBottomRef.current = true;
+
+    // Re-selecting the channel already open in chat must only close the drawer.
+    // Clearing messages without changing activeChannelId would skip the history
+    // effect and leave the chat visibly empty.
+    if (!isCurrentChannel) {
+      stopCommunityTyping();
+      activeChannelIdRef.current = channel.id;
+      messageLoadRequestRef.current += 1;
+      setMessages([]);
+      setActiveChannelId(channel.id);
+    }
+
     setMobileChannelsOpen(false);
+    setMemberListOpen(false);
     setSearch("");
     setAttachmentFile(null);
     setComposerActionsOpen(false);
@@ -3367,10 +3376,12 @@ export default function CommunityPage() {
     const fromMembers = Boolean(target.closest(".community-member-sidebar"));
     const fromChannels = Boolean(target.closest(".community-sidebar"));
     const fromChat = Boolean(target.closest(".community-chat-column"));
-    // The classic Discord mobile channel browser is revealed by dragging from
-    // the left edge/rail into the screen. Keep this separate from the member
-    // details gesture, which starts within the chat body.
     const fromLeftEdge = touch.clientX <= 64 && !fromMembers;
+    // Split the chat into two intentional swipe zones: the left side reveals
+    // the channel browser, while a right-side swipe continues to reveal
+    // member details. This avoids requiring a tiny edge-only gesture.
+    const fromChannelSwipeZone = fromLeftEdge
+      || (fromChat && touch.clientX <= event.currentTarget.clientWidth * 0.42);
     if (!fromMembers && !fromChannels && !fromChat && !fromLeftEdge) {
       memberSwipeStartRef.current = null;
       return;
@@ -3387,6 +3398,7 @@ export default function CommunityPage() {
       fromMembers,
       fromChannels,
       fromLeftEdge,
+      fromChannelSwipeZone,
     };
   }
 
@@ -3408,14 +3420,12 @@ export default function CommunityPage() {
       setMobileChannelsOpen(false);
       return;
     }
-    if (start.fromLeftEdge && deltaX > 0 && !mobileChannelsOpen) {
+    if (start.fromChannelSwipeZone && deltaX > 0 && !mobileChannelsOpen) {
       setMemberListOpen(false);
       setMobileChannelsOpen(true);
       return;
     }
-    // Preserve the requested right-swipe shortcut for the member directory,
-    // but reserve the left edge exclusively for the channel browser.
-    if (!start.fromMembers && !start.fromChannels && !start.fromLeftEdge
+    if (!start.fromMembers && !start.fromChannels && !start.fromChannelSwipeZone
       && deltaX > 0 && !mobileChannelsOpen) {
       setMobileChannelsOpen(false);
       setMemberListOpen(true);

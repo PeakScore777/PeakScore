@@ -275,19 +275,33 @@ testCase("mobile members open as a full-screen channel-details view", () => {
 });
 
 
-testCase("mobile channel browser opens from a left-edge swipe and closes with a left swipe", () => {
+testCase("mobile channel browser opens from the left chat swipe zone and closes with a left swipe", () => {
   assert.match(page, /const fromChannels = Boolean\(target\.closest\("\.community-sidebar"\)\)/);
   assert.match(page, /const fromLeftEdge = touch\.clientX <= 64 && !fromMembers/);
-  assert.match(page, /start\.fromLeftEdge && deltaX > 0 && !mobileChannelsOpen/);
+  assert.match(page, /const fromChannelSwipeZone = fromLeftEdge[\s\S]*?touch\.clientX <= event\.currentTarget\.clientWidth \* 0\.42/);
+  assert.match(page, /start\.fromChannelSwipeZone && deltaX > 0 && !mobileChannelsOpen/);
   assert.match(page, /start\.fromChannels && deltaX < 0/);
   assert.match(page, /setMobileChannelsOpen\(true\)/);
   assert.match(page, /setMobileChannelsOpen\(false\)/);
   assert.match(styles, /community-sidebar\)[\s\S]*?left: 54px !important;[\s\S]*?right: 0 !important;[\s\S]*?width: auto !important;/);
+  assert.match(styles, /community-sidebar:not\(\.community-sidebar-open\)[\s\S]*?visibility: hidden !important;[\s\S]*?pointer-events: none !important;/);
   assert.match(styles, /community-mobile-scrim\)[\s\S]*?inset: 0 0 0 54px !important/);
-  assert.match(page, /setMobileChannelsOpen\(false\);[\s\S]*?setSearch\(""\)/);
+  assert.match(page, /setMobileChannelsOpen\(false\);[\s\S]*?setSearch\("")/);
 });
 
 testCase("mobile open-channel view keeps the account dock across the server rail and channel list", () => {
   assert.match(styles, /community-layout:has\(\.community-sidebar-open\) \.community-user-panel-dock[\s\S]*?left: 8px !important;[\s\S]*?right: 8px !important;/);
   assert.match(styles, /community-server-rail,[\s\S]*?community-sidebar \.community-channel-list\)[\s\S]*?touch-action: pan-y;/);
+});
+
+
+testCase("reselecting the current mobile channel closes the drawer without clearing the active chat", () => {
+  const start = page.indexOf("async function selectChannel(channel: Channel)");
+  const end = page.indexOf("\\n  function stopCommunityTyping()", start);
+  assert.ok(start >= 0 && end > start);
+  const selectBlock = page.slice(start, end);
+  assert.match(selectBlock, /const isCurrentChannel = channel\\.id === activeChannelIdRef\\.current \\|\\| channel\\.id === activeChannelId/);
+  assert.match(selectBlock, /if \\(!isCurrentChannel\\) \\{[\\s\\S]*?setMessages\\(\\[\\]\\)/);
+  assert.match(selectBlock, /setMobileChannelsOpen\\(false\\)/);
+  assert.match(selectBlock, /setMemberListOpen\\(false\\)/);
 });

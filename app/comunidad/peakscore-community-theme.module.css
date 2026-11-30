@@ -7437,3 +7437,24 @@
     max-width: none !important;
   }
 }
+
+
+/* Hide the channel drawer completely while a mobile chat is active. */
+@media (max-width: 680px) {
+  .root :global(.community-sidebar:not(.community-sidebar-open)) {
+    visibility: hidden !important;
+    pointer-events: none !important;
+    transform: translateX(calc(-100% - 56px)) !important;
+  }
+  .root :global(.community-sidebar.community-sidebar-open) {
+    visibility: visible !important;
+    pointer-events: auto !important;
+    transform: translateX(0) !important;
+  }
+  .root :global(.community-mobile-scrim) {
+    z-index: 29 !important;
+  }
+  .root :global(.community-sidebar.community-sidebar-open .community-channel-list) {
+    touch-action: pan-y;
+  }
+}

@@ -72,6 +72,12 @@ export async function POST(request: Request) {
   const hasClipRange = typeof trimStartRaw === "string" || typeof trimEndRaw === "string";
   const trimStartSeconds = typeof trimStartRaw === "string" ? Number(trimStartRaw) : 0;
   const trimEndSeconds = typeof trimEndRaw === "string" ? Number(trimEndRaw) : null;
+  const cropXRaw = parsed.formData.get("cropX");
+  const cropYRaw = parsed.formData.get("cropY");
+  const cropZoomRaw = parsed.formData.get("cropZoom");
+  const cropX = typeof cropXRaw === "string" ? Number(cropXRaw) : 50;
+  const cropY = typeof cropYRaw === "string" ? Number(cropYRaw) : 80;
+  const cropZoom = typeof cropZoomRaw === "string" ? Number(cropZoomRaw) : 1;
   const rarityValue = parsed.formData.get("rarity");
   // Nameplates are a free profile decoration; never accept a client-supplied price.
   const priceCoins = 0;
@@ -87,6 +93,11 @@ export async function POST(request: Request) {
     || trimEndSeconds <= trimStartSeconds
     || trimEndSeconds > 3600
   )) return fail("El recorte del vídeo no es válido. Revisa el inicio y el final.", 400);
+  if (
+    !Number.isFinite(cropX) || cropX < 0 || cropX > 100
+    || !Number.isFinite(cropY) || cropY < 0 || cropY > 100
+    || !Number.isFinite(cropZoom) || cropZoom < 1 || cropZoom > 2.5
+  ) return fail("El encuadre de la placa no es válido. Ajusta el zoom y la posición.", 400);
   if (!RARITIES.has(rarity)) return fail("La rareza seleccionada no es válida.", 400);
   if (!(file instanceof File) || file.size <= 0 || file.size > MAX_FILE_BYTES) {
     return fail("Selecciona un video MP4 o WebM de máximo 8 MB.", 413);
@@ -131,7 +142,17 @@ export async function POST(request: Request) {
       preview_path: assetUrl,
       price_coins: priceCoins,
       rarity,
-      metadata: { mediaType: contentType, storagePath, animated: true, source: "community-nameplate-catalog", ...(hasClipRange ? { trimStartSeconds, trimEndSeconds } : {}) },
+      metadata: {
+        mediaType: contentType,
+        storagePath,
+        animated: true,
+        source: "community-nameplate-catalog",
+        trimStartSeconds,
+        ...(trimEndSeconds !== null ? { trimEndSeconds } : {}),
+        cropX,
+        cropY,
+        cropZoom,
+      },
       is_active: true,
       is_limited: false,
     })

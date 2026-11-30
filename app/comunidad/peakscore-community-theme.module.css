@@ -4545,3 +4545,30 @@
   bottom: auto !important;
   transform-origin: top right !important;
 }
+
+/* Discord-style message menu: open above the ellipsis, right-edge aligned. */
+.root :global(.community-message-more-wrap.is-menu-open) {
+  position: relative !important;
+  z-index: 500 !important;
+}
+.root :global(.community-message-more-wrap.is-menu-open > .community-message-context-menu) {
+  position: absolute !important;
+  right: 0 !important;
+  left: auto !important;
+  bottom: calc(100% + 7px) !important;
+  top: auto !important;
+  width: 194px !important;
+  max-width: min(194px, calc(100vw - 28px)) !important;
+  max-height: calc(100vh - 28px) !important;
+  overflow-y: auto !important;
+  margin: 0 !important;
+  transform: none !important;
+  transform-origin: bottom right !important;
+  z-index: 600 !important;
+}
+/* Fallback for a trigger too close to the top edge: preserve right alignment. */
+.root :global(.community-message-more-wrap.is-menu-open > .community-message-context-menu.is-open-below) {
+  top: calc(100% + 7px) !important;
+  bottom: auto !important;
+  transform-origin: top right !important;
+}

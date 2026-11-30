@@ -126,8 +126,9 @@ export async function POST(request: Request) {
       reply_to_message_id: replyTo,
       attachment_path: storagePath,
       attachment_alt: altText,
+      attachment_mime_type: sanitized.contentType,
     })
-    .select("id,channel_id,author_id,body,created_at,edited_at,reply_to_message_id,attachment_path,attachment_alt")
+    .select("id,channel_id,author_id,body,created_at,edited_at,reply_to_message_id,attachment_path,attachment_alt,attachment_mime_type")
     .single();
 
   if (insertError || !message) {

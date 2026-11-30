@@ -508,11 +508,13 @@ export default function GlobalNavbar({
     <>
       <header
         ref={rootRef}
-        className={`sticky top-0 z-[100] w-full border-b backdrop-blur-xl ${
+        data-peakscore-global-navbar="true"
+        className={`sticky top-0 z-[1000] block w-full shrink-0 border-b backdrop-blur-xl ${
           isDark
             ? "border-white/10 bg-[#10101b]/95"
             : "border-slate-200 bg-white/95"
         }`}
+        style={{ position: "sticky", top: 0, zIndex: 1000, display: "block", visibility: "visible", opacity: 1 }}
       >
         <nav
           aria-label="Navegación principal"

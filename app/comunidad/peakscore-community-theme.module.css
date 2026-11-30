@@ -465,7 +465,7 @@
   position: relative;
   display: block;
   width: 100%;
-  height: calc(100dvh - 56px);
+  height: calc(100dvh - 72px);
   min-height: 560px;
   overflow: hidden;
   color-scheme: dark;
@@ -5503,4 +5503,16 @@
     transition: none !important;
     animation: none !important;
   }
+}
+
+/* Keep the site-wide PeakScore navbar visible above the full-height community workspace. */
+.root :global(header[data-peakscore-global-navbar="true"]) {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 1000 !important;
+  display: block !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  width: 100% !important;
+  flex: 0 0 auto !important;
 }

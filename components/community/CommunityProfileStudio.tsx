@@ -1030,13 +1030,15 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
     ? "Fecha no disponible"
     : joinedAt.toLocaleDateString("es-CO", { day: "numeric", month: "short", year: "numeric" });
   const canSave = profile.isOwnProfile && !busy && !uploading && !deleting;
+  const hasCustomAvatar = Boolean(profile.avatarUrl && profile.avatarUrl !== DEFAULT_COMMUNITY_AVATAR);
   const hasPickerChanges = appearancePicker === "avatarFrame" ? draftAvatarFrame !== avatarFrame
     : appearancePicker === "avatarDecoration" ? draftDecorationId !== avatarDecorationId
     : appearancePicker === "profileFrame" ? draftProfileFrameId !== profileFrameId
     : appearancePicker === "profileEffect" ? draftProfileEffectId !== profileEffectId
     : appearancePicker === "plate" ? draftPlate !== plateStyle
     : appearancePicker === "nameStyle" ? draftDisplayNameStyle !== displayNameStyle || draftDisplayNameEffect !== displayNameEffect || draftDisplayNameAnimation !== displayNameAnimation || JSON.stringify(draftDisplayNameFuzzySettings) !== JSON.stringify(displayNameFuzzySettings) || draftDisplayNameColor !== displayNameColor || draftDisplayNameGradientStart !== displayNameGradientStart || draftDisplayNameGradientEnd !== displayNameGradientEnd || JSON.stringify(draftDisplayNamePrismColors) !== JSON.stringify(displayNamePrismColors) : false;
-  const hasUnsavedChanges = displayName !== (savedSnapshot.displayName ?? "")
+  const hasUnsavedChanges = profile.avatarUrl !== (savedSnapshot.avatarUrl ?? null)
+    || displayName !== (savedSnapshot.displayName ?? "")
     || pronouns !== (savedSnapshot.pronouns ?? "")
     || status !== (savedSnapshot.statusText ?? "")
     || about !== (savedSnapshot.about ?? "")
@@ -1565,6 +1567,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
           profileFrameId,
           profileEffectId,
           statusExpiresAt: status.trim() ? statusExpiresAt : null,
+          removeAvatar: profile.avatarUrl === null && Boolean(savedSnapshot.avatarUrl && savedSnapshot.avatarUrl !== DEFAULT_COMMUNITY_AVATAR),
         }),
       });
       const payload = await response.json().catch(() => null) as {
@@ -1706,8 +1709,16 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 
   function requestRemoveAsset(kind: "avatar" | "banner") {
     if (!profile.isOwnProfile || busy || uploading || deleting || applyingPosterId) return;
+    if (kind === "avatar") {
+      if (!hasCustomAvatar) return;
+      // Stage the removal locally. The existing Save / Reset bar owns persistence.
+      setProfile((current) => ({ ...current, avatarUrl: null }));
+      setError("");
+      setDeleteConfirmError("");
+      return;
+    }
     setDeleteConfirmError("");
-    setDeleteConfirmKind(kind);
+    setDeleteConfirmKind("banner");
   }
 
   function toggleBannerDeleteCountdown() {
@@ -2051,7 +2062,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                           }}>
                             <Camera size={15}/> Cambiar avatar
                           </button>
-                          {profile.avatarUrl && (
+                          {hasCustomAvatar && (
                             <button type="button" role="menuitem" className="is-danger" onClick={() => { setAvatarMenuOpen(false); requestRemoveAsset("avatar"); }} disabled={Boolean(deleting) || busy}>
                               <Trash2 size={15}/> Eliminar avatar
                             </button>

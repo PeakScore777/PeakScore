@@ -6847,6 +6847,15 @@
   scrollbar-width: thin;
   scrollbar-color: #4a4358 transparent;
 }
+.root :global(.community-poll-error) {
+  margin: -4px 0 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(226, 92, 104, .38);
+  border-radius: 9px;
+  background: rgba(105, 31, 43, .18);
+  color: #ff9ca5;
+  font: 550 11px/1.45 Inter, "DM Sans", sans-serif;
+}
 .root :global(.community-poll-field) {
   display: flex;
   flex-direction: column;

@@ -6085,9 +6085,10 @@
   font: 450 10px/1.4 Inter, "DM Sans", sans-serif;
 }
 .root :global(.community-chat-mention-everyone) {
-  background: rgb(216 180 91 / 15%) !important;
-  color: #f0d58c !important;
-  box-shadow: inset 0 0 0 1px rgb(216 180 91 / 12%);
+  background: transparent !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+  -webkit-text-fill-color: #ffffff;
 }
 @media (max-width: 640px) {
   .root :global(.community-chat-mention-suggestions) {

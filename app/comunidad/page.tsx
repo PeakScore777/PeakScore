@@ -3811,11 +3811,18 @@ export default function CommunityPage() {
                                   <div className="community-chat-edit-context-copy">
                                     <strong>{message.author?.full_name ?? "Tu mensaje"}</strong>
                                     <p>{message.body ? renderMessageBody(message.body, userId, mentionDisplayNames) : "Mensaje sin texto"}</p>
-                                    {message.attachment_url && <small><FileImage size={12}/> Imagen adjunta</small>}
+                                    {message.attachment_url && (
+                                      <small>
+                                        {message.attachment_mime_type?.startsWith("image/") ? <FileImage size={12}/> : <FileText size={12}/>}
+                                        {message.attachment_mime_type?.startsWith("image/") ? "Imagen adjunta" : "Archivo adjunto"}
+                                      </small>
+                                    )}
                                   </div>
                                   {message.attachment_url && (
-                                    <Image src={message.attachment_url} alt={message.attachment_alt ?? "Imagen del mensaje"}
-                                      width={64} height={48} unoptimized className="community-chat-edit-context-attachment"/>
+                                    message.attachment_mime_type?.startsWith("image/") || /\.(png|jpe?g|webp)$/i.test(message.attachment_path ?? "")
+                                      ? <Image src={message.attachment_url} alt={message.attachment_alt ?? "Imagen del mensaje"}
+                                          width={64} height={48} unoptimized className="community-chat-edit-context-attachment"/>
+                                      : <span className="community-chat-document-icon community-chat-edit-document-icon"><FileText size={20}/></span>
                                   )}
                                 </div>
                               </div>
@@ -4082,13 +4089,22 @@ export default function CommunityPage() {
                   </div>
                   <p>{replyingTo.body
                     ? renderMessageBody(replyingTo.body, userId, mentionDisplayNames)
-                    : replyingTo.attachment_url ? "Imagen adjunta" : "Mensaje"}
+                    : replyingTo.attachment_url
+                      ? replyingTo.attachment_mime_type?.startsWith("image/") ? "Imagen adjunta" : replyingTo.attachment_alt ?? "Archivo adjunto"
+                      : "Mensaje"}
                   </p>
-                  {replyingTo.attachment_url && <small><FileImage size={12}/> Incluye una imagen adjunta</small>}
+                  {replyingTo.attachment_url && (
+                    <small>
+                      {replyingTo.attachment_mime_type?.startsWith("image/") ? <FileImage size={12}/> : <FileText size={12}/>}
+                      {replyingTo.attachment_mime_type?.startsWith("image/") ? "Incluye una imagen adjunta" : "Incluye un archivo adjunto"}
+                    </small>
+                  )}
                 </div>
                 {replyingTo.attachment_url && (
-                  <Image src={replyingTo.attachment_url} alt={replyingTo.attachment_alt ?? "Imagen del mensaje original"}
-                    width={54} height={42} unoptimized className="community-chat-reply-preview-attachment"/>
+                  replyingTo.attachment_mime_type?.startsWith("image/") || /\.(png|jpe?g|webp)$/i.test(replyingTo.attachment_path ?? "")
+                    ? <Image src={replyingTo.attachment_url} alt={replyingTo.attachment_alt ?? "Imagen del mensaje original"}
+                        width={54} height={42} unoptimized className="community-chat-reply-preview-attachment"/>
+                    : <span className="community-chat-document-icon community-chat-reply-document-icon"><FileText size={18}/></span>
                 )}
                 <button type="button" className="community-chat-reply-preview-close"
                   onClick={() => setReplyingTo(null)} aria-label="Cancelar respuesta"><X size={15}/></button>
@@ -4123,10 +4139,10 @@ export default function CommunityPage() {
             )}
             {attachmentFile && (
               <div className="community-chat-file-pending">
-                <FileImage size={17}/>
+                {attachmentFile.type.startsWith("image/") ? <FileImage size={17}/> : <FileText size={17}/>}
                 <span>{attachmentFile.name}</span>
                 <small>{(attachmentFile.size / (1024 * 1024)).toFixed(2)} MB</small>
-                <button type="button" onClick={() => setAttachmentFile(null)} aria-label="Quitar imagen"><X size={15}/></button>
+                <button type="button" onClick={() => setAttachmentFile(null)} aria-label="Quitar archivo"><X size={15}/></button>
               </div>
             )}
             <form onSubmit={(event) => void sendMessage(event)} className="community-chat-composer"

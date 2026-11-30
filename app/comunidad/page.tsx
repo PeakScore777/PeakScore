@@ -1807,22 +1807,6 @@ export default function CommunityPage() {
         ? registeredName.trim().replace(/^@+/, "").slice(0, 80)
         : "");
 
-      // Read the same canonical accountName used by the public profile card.
-      // The dock must never invent a handle from profiles.full_name or email.
-      void fetch("/api/community/profile/" + user.id, {
-        method: "GET",
-        credentials: "same-origin",
-        cache: "no-store",
-      }).then(async (response) => {
-        if (!response.ok) return null;
-        return await response.json().catch(() => null) as { profile?: { accountName?: string | null } } | null;
-      }).then((payload) => {
-        const profileHandle = payload?.profile?.accountName?.trim().replace(/^@+/, "");
-        if (alive && profileHandle) setRegisteredAccountName(profileHandle);
-      }).catch(() => {
-        // Keep auth metadata as a quick fallback if the profile endpoint is unavailable.
-      });
-
       const spaceResult = await supabase.from("community_spaces")
         .select("id,slug,name,space_type,visibility,verification_status,icon_key,accent_color,background_color,icon_path,banner_path")
         .eq("is_enabled", true)

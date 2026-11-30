@@ -171,7 +171,6 @@ type Message = {
   reaction_counts: Record<string, number>;
   viewer_reactions: string[];
   reply_count: number;
-  attachment_mime_type: string | null;
   pending?: boolean;
 };
 type CommunityPoll = {

@@ -3506,7 +3506,7 @@ export default function CommunityPage() {
                           setMessageMenuFor((current) => current && current !== message.id ? null : current);
                         }}
                         onMouseLeave={() => setHoveredMessageActionsFor((current) => current === message.id ? null : current)}
-                        className={"community-chat-message group " + (groupedWithPrevious ? "community-chat-message-grouped" : "") + (message.pending ? " community-chat-message-pending" : "") + (userId && message.body.includes("@{" + userId + "|") ? " community-chat-message-mentioned" : "") + (editingMessageId === message.id ? " is-message-editing" : "")}>
+                        className={"community-chat-message group " + (groupedWithPrevious ? "community-chat-message-grouped" : "") + (message.pending ? " community-chat-message-pending" : "") + ((userId && message.body.includes("@{" + userId + "|")) || /@everyone\\b/i.test(message.body) ? " community-chat-message-mentioned" : "") + (editingMessageId === message.id ? " is-message-editing" : "")}>
                         <div className="community-chat-avatar-column">
                           {groupedWithPrevious ? null : (
                             <div className="community-chat-avatar-wrap">

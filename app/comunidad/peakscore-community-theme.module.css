@@ -5027,3 +5027,146 @@
     animation: none !important;
   }
 }
+
+/* Compact composer emoji control: immediately before Send, with a clean
+   single-grid picker reusing the curated everyday status emoji set. */
+.root :global(.community-chat-composer) {
+  display: flex !important;
+  align-items: center !important;
+  min-width: 0 !important;
+  gap: 6px !important;
+}
+.root :global(.community-chat-composer .community-chat-input) {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+}
+.root :global(.community-chat-composer .community-chat-char-count) {
+  flex: 0 0 auto !important;
+}
+.root :global(.community-chat-composer-emoji-anchor) {
+  position: relative !important;
+  z-index: 50;
+  display: inline-flex !important;
+  flex: 0 0 34px !important;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  min-width: 34px;
+  height: 36px;
+  margin: 0 1px 0 0;
+}
+.root :global(.community-chat-composer-emoji-trigger) {
+  display: grid !important;
+  width: 34px !important;
+  min-width: 34px !important;
+  height: 34px !important;
+  place-items: center !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  color: #b5bac1 !important;
+  cursor: pointer;
+  transition: background .13s ease, color .13s ease, transform .13s ease !important;
+}
+.root :global(.community-chat-composer-emoji-trigger:hover),
+.root :global(.community-chat-composer-emoji-trigger.is-open) {
+  background: #292c32 !important;
+  color: #f2f3f5 !important;
+}
+.root :global(.community-chat-composer-emoji-trigger:active) {
+  transform: scale(.94);
+}
+.root :global(.community-chat-composer-emoji-picker) {
+  position: absolute !important;
+  right: 0 !important;
+  bottom: calc(100% + 10px) !important;
+  z-index: 900 !important;
+  display: grid !important;
+  grid-template-columns: repeat(8, 34px);
+  gap: 3px !important;
+  width: max-content !important;
+  max-width: min(318px, calc(100vw - 28px)) !important;
+  max-height: min(274px, calc(100dvh - 120px)) !important;
+  padding: 9px !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+  border: 1px solid #3b3f47 !important;
+  border-radius: 12px !important;
+  background: #202227 !important;
+  box-shadow: 0 16px 42px rgb(0 0 0 / 48%), inset 0 1px 0 rgb(255 255 255 / 5%) !important;
+  scrollbar-width: thin;
+  scrollbar-color: #555b65 transparent;
+  animation: community-composer-emoji-in .13s ease-out both;
+}
+.root :global(.community-chat-composer-emoji-picker > button) {
+  display: grid !important;
+  width: 34px !important;
+  min-width: 34px !important;
+  height: 34px !important;
+  place-items: center !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 7px !important;
+  background: transparent !important;
+  color: #f2f3f5 !important;
+  font-size: 22px !important;
+  line-height: 1 !important;
+  cursor: pointer;
+  transition: background .12s ease, transform .12s ease !important;
+}
+.root :global(.community-chat-composer-emoji-picker > button:hover),
+.root :global(.community-chat-composer-emoji-picker > button:focus-visible) {
+  background: #343840 !important;
+  transform: translateY(-1px) scale(1.06);
+  outline: none;
+}
+.root :global(.community-chat-composer-emoji-picker::-webkit-scrollbar) {
+  width: 5px;
+}
+.root :global(.community-chat-composer-emoji-picker::-webkit-scrollbar-track) {
+  background: transparent;
+}
+.root :global(.community-chat-composer-emoji-picker::-webkit-scrollbar-thumb) {
+  border-radius: 999px;
+  background: #555b65;
+}
+@keyframes community-composer-emoji-in {
+  from { opacity: 0; transform: translateY(5px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (max-width: 640px) {
+  .root :global(.community-chat-composer) {
+    gap: 3px !important;
+  }
+  .root :global(.community-chat-composer-emoji-anchor),
+  .root :global(.community-chat-composer-emoji-trigger) {
+    width: 30px !important;
+    min-width: 30px !important;
+    flex-basis: 30px !important;
+  }
+  .root :global(.community-chat-composer-emoji-trigger) {
+    height: 32px !important;
+  }
+  .root :global(.community-chat-composer-emoji-picker) {
+    grid-template-columns: repeat(7, 32px);
+    max-width: calc(100vw - 24px) !important;
+    max-height: min(250px, calc(100dvh - 100px)) !important;
+    padding: 8px !important;
+  }
+  .root :global(.community-chat-composer-emoji-picker > button) {
+    width: 32px !important;
+    min-width: 32px !important;
+    height: 32px !important;
+    font-size: 21px !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .root :global(.community-chat-composer-emoji-picker),
+  .root :global(.community-chat-composer-emoji-trigger),
+  .root :global(.community-chat-composer-emoji-picker > button) {
+    animation: none !important;
+    transition: none !important;
+  }
+}

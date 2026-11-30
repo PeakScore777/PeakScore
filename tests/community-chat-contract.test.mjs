@@ -98,7 +98,7 @@ testCase("Founder polls publish as channel messages and render in the message ti
   assert.doesNotMatch(page, /<ClipboardList size=\{16\}\/> Encuesta/);
   assert.doesNotMatch(page, /<small>\{closed \? "Finalizada" : "Activa"\}<\/small>/);
   assert.match(page, /community-message-poll-meta/);
-  assert.match(page, /aria-hidden="true">·</);
+  assert.doesNotMatch(page, /aria-hidden="true">·</);
   assert.doesNotMatch(page, /poll\.expires_at|remainingLabel|remainingMs|Tiempo restante/);
   assert.match(page, /event: "DELETE",\s*schema: "public",\s*table: "community_messages"/s);
   assert.match(page, /toggleCommunityPollOption\(poll, optionIndex\)/);

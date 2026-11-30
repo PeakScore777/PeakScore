@@ -7600,6 +7600,7 @@
     background: #111214 !important;
     transform: translate3d(calc(-100% + var(--community-mobile-member-track-x, 0px)), 0, 0) !important;
     transition: transform 260ms cubic-bezier(.2, .78, .2, 1) !important;
+    animation: none !important;
     will-change: transform;
     backface-visibility: hidden;
     pointer-events: none;

@@ -342,6 +342,8 @@ testCase("mobile members page slides in from the left as chat moves right", () =
 testCase("swiping left from the mobile members page returns to the same chat", () => {
   assert.match(page, /else if \(memberListOpen && fromMembers\)[\s\S]*?origin: "members"/);
   assert.match(page, /gesture\.origin === "chat"[\s\S]*?Math\.max\(0, Math\.min\(gesture\.width, deltaX\)\)/);
+  assert.match(page, /origin: "members",[\s\S]*?width,[\s\S]*?dragging: false/);
+  assert.match(page, /gesture\.origin === "chat"[\s\S]*?Math\.max\(0, Math\.min\(gesture\.width, deltaX\)\)/);
   assert.match(page, /gesture\.origin === "members"[\s\S]*?Math\.max\(0, Math\.min\(gesture\.width, gesture\.width \+ deltaX\)\)/);
   assert.match(page, /setMobileChannelsOpen\(false\);\s*setMemberListOpen\(shouldOpen\)/);
 });

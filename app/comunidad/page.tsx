@@ -976,9 +976,27 @@ export default function CommunityPage() {
     let active = true;
     async function loadCommunityMembers() {
       type MemberRow = {
-        user_id: string; member_number: number | null; account_name?: string | null; display_name: string; avatar_path: string | null;
+        user_id: string; member_number: number | null; account_name?: string | null; display_name: string; avatar_path: string | null; avatar_url?: string | null;
         pronouns: string | null; status_text: string | null; about: string | null; created_at: string; status_expires_at: string | null;
       };
+      // Ensure the signed-in account has a community identity before the roster query.
+      // The endpoint seeds only the authenticated user's own row if it is missing.
+      let ownProfilePayload: { profile?: {
+        userId?: string; memberNumber?: number | null; accountName?: string; displayName?: string;
+        avatarUrl?: string | null; pronouns?: string; statusText?: string; statusExpiresAt?: string | null;
+        about?: string; joinedAt?: string;
+      } } | null = null;
+      try {
+        const ownProfileResponse = await fetch("/api/community/profile/" + encodeURIComponent(userId), {
+          method: "GET", credentials: "same-origin", cache: "no-store",
+        });
+        if (ownProfileResponse.ok) {
+          ownProfilePayload = await ownProfileResponse.json().catch(() => null);
+        }
+      } catch {
+        // The roster still attempts its normal authenticated profile query below.
+      }
+      if (!active) return;
       let memberData: MemberRow[] = [];
       if (activeSpace?.space_type === "preicfes") {
         const { data: memberships, error: membershipError } = await supabase
@@ -1011,7 +1029,24 @@ export default function CommunityPage() {
             .select("user_id,member_number,account_name,display_name,avatar_path,pronouns,status_text,about,created_at,status_expires_at")
             .eq("user_id", userId)
             .maybeSingle();
-          if (active && ownProfile) memberData.push(ownProfile as MemberRow);
+          if (active && ownProfile) {
+            memberData.push(ownProfile as MemberRow);
+          } else if (active && ownProfilePayload?.profile?.userId === userId) {
+            const own = ownProfilePayload.profile;
+            memberData.push({
+              user_id: userId,
+              member_number: own.memberNumber ?? null,
+              account_name: own.accountName ?? null,
+              display_name: own.displayName?.trim() || "Miembro",
+              avatar_path: null,
+              avatar_url: own.avatarUrl ?? null,
+              pronouns: own.pronouns ?? "",
+              status_text: own.statusText ?? "",
+              about: own.about ?? "",
+              created_at: own.joinedAt ?? new Date().toISOString(),
+              status_expires_at: own.statusExpiresAt ?? null,
+            });
+          }
         }
       }
       const ids = memberData.map((member) => member.user_id);
@@ -1162,9 +1197,9 @@ export default function CommunityPage() {
         member_number: member.member_number,
         account_name: memberAccountNames.get(member.user_id) ?? null,
         full_name: member.display_name,
-        avatar_url: member.avatar_path
+        avatar_url: member.avatar_url ?? (member.avatar_path
           ? supabase.storage.from("community-profile-avatars").getPublicUrl(member.avatar_path).data.publicUrl
-          : null,
+          : null),
         status_text: getVisibleCommunityStatus(member.status_text, member.status_expires_at),
         pronouns: member.pronouns ?? "",
         about: member.about ?? "",

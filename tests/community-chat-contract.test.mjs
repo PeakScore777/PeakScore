@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss] = await Promise.all([
+const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss, massMentionMigration] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
@@ -22,6 +22,7 @@ const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, so
   readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261121027000_retire_legacy_game_profile_community_projection.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/peakscore-community-theme.module.css", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261130110000_community_everyone_mentions.sql", import.meta.url), "utf8"),
 ]);
 
 testCase("channel replies are first-class messages and target checks preserve channel isolation", () => {
@@ -135,7 +136,16 @@ testCase("mention autocomplete and persisted mention labels use independent soci
   assert.match(page, /selectedCommunityProfile\.isOwnProfile &&/);
   assert.match(page, /ps-community-profile-editor-button/);
   assert.match(page, /role="listbox" aria-label="Personas para mencionar"/);
-  assert.match(page, /function insertMention\(member: MentionMember\)/);
+  assert.match(page, /function insertMention\\(member: MentionMember\\)/);
+  assert.match(page, /canMentionEveryone = isFounder/);
+  assert.match(page, /mentionSearchQuery !== null/);
+  assert.match(page, /mention_kind: "everyone"/);
+  assert.match(page, /@everyone/);
+  assert.match(page, /community-chat-mention-option-everyone/);
+  assert.match(massMentionMigration, /private\\.is_community_admin\\(\\)/);
+  assert.match(massMentionMigration, /community_messages_guard_everyone_mention/);
+  assert.match(massMentionMigration, /char_length\\(btrim\\(coalesce\\(p_query, ''\\)\\)\\) between 0 and 40/);
+  assert.match(massMentionMigration, /btrim\\(coalesce\\(p_query, ''\\)\\) = ''/);
   assert.match(page, /onClick=\{\(\) => insertMention\(member\)\}/);
   assert.match(page, /ps-community-profile-role-section/);
   assert.match(page, /ps-community-profile-role-list/);

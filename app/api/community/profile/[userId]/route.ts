@@ -504,8 +504,11 @@ export async function POST(request: Request, context: { params: Promise<{ userId
   try {
     sanitized = await sanitizeRasterImage(new Uint8Array(await file.arrayBuffer()), file.type, maxBytes);
   } catch (cause) {
-    const detail = cause instanceof Error ? cause.message : "El archivo no es válido.";
-    return fail(detail, 415);
+    console.warn("[Community] Profile image processing failed.", {
+      kind,
+      reason: cause instanceof Error ? cause.message : "unknown",
+    });
+    return fail("No se pudo procesar la imagen. Prueba con otra foto.", 415);
   }
 
   const { data: previous, error: previousError } = await supabaseAdmin.from("community_member_profiles")

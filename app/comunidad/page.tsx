@@ -4077,7 +4077,15 @@ export default function CommunityPage() {
               <span className="community-member-sidebar-heading">
                 <span>Integrantes</span>
               </span>
-              <strong aria-label={communityRoster.length + " integrantes"}>{communityRoster.length}</strong>
+              <strong aria-label={communityMembersLoading
+                ? "Cargando integrantes"
+                : communityMembersError
+                  ? "No se pudo cargar el número de integrantes"
+                  : communityRoster.length + " integrantes"}>
+                {communityMembersLoading
+                  ? <span className="community-member-count-skeleton" aria-hidden="true"/>
+                  : communityMembersError ? "—" : communityRoster.length}
+              </strong>
             </header>
             <div className="community-member-sidebar-scroll">
               {communityMembersLoading ? (

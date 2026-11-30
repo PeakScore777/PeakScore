@@ -5988,7 +5988,7 @@
   align-items: center;
   gap: 7px;
   padding: 4px 7px 7px;
-  color: #aeb7c3;
+  color: #ffffff;
   font: 700 10px/1.2 Inter, "DM Sans", sans-serif;
   letter-spacing: .055em;
   text-transform: uppercase;
@@ -6010,8 +6010,8 @@
 }
 .root :global(.community-chat-mention-option:hover),
 .root :global(.community-chat-mention-option-active) {
-  border-color: rgb(127 224 92 / 22%);
-  background: rgb(127 224 92 / 9%);
+  border-color: rgb(255 255 255 / 18%);
+  background: rgb(255 255 255 / 7%);
 }
 .root :global(.community-chat-mention-avatar) {
   display: grid;
@@ -6050,22 +6050,22 @@
 .root :global(.community-chat-mention-insert) {
   flex: 0 0 auto;
   margin-left: auto;
-  color: #9ba7b5;
+  color: #ffffff;
   font: 650 10px/1 Inter, "DM Sans", sans-serif;
 }
 .root :global(.community-chat-mention-option-everyone) {
-  border-color: rgb(216 180 91 / 20%);
-  background: linear-gradient(100deg, rgb(216 180 91 / 10%), rgb(127 224 92 / 4%));
+  border-color: rgb(255 255 255 / 12%);
+  background: rgb(255 255 255 / 3%);
 }
 .root :global(.community-chat-mention-option-everyone.community-chat-mention-option-active),
 .root :global(.community-chat-mention-option-everyone:hover) {
-  border-color: rgb(216 180 91 / 48%);
-  background: linear-gradient(100deg, rgb(216 180 91 / 16%), rgb(127 224 92 / 8%));
+  border-color: rgb(255 255 255 / 22%);
+  background: rgb(255 255 255 / 8%);
 }
 .root :global(.community-chat-mention-avatar-everyone) {
-  border-color: rgb(216 180 91 / 35%);
-  background: #332d20;
-  color: #e8c873;
+  border-color: rgb(255 255 255 / 14%);
+  background: #252c35;
+  color: #ffffff;
 }
 .root :global(.community-chat-mention-help) {
   margin: 2px 4px 0;

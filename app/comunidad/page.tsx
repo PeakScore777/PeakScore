@@ -1246,13 +1246,15 @@ export default function CommunityPage() {
     return () => { active = false; };
   }, [userId, activeSpace?.id, activeSpace?.space_type, isFounder]);
 
-  const communityMemberGroups = useMemo(() => {
-    // Keep the Discord-style staff hierarchy visib  const communityRoster = useMemo(
-    () => [...communityMembers].sort((a, b) => a.full_name.localeCompare(b.full_name, "es", { sensitivity: "base" })),
+  const communityRoster = useMemo(
+    () => [...communityMembers].sort((a, b) =>
+      a.full_name.localeCompare(b.full_name, "es", { sensitivity: "base" }),
+    ),
     [communityMembers],
   );
 
-mmunityChannelCategories.length
+  const groupedChannels = useMemo(() => {
+    const baseCategories: CommunityChannelCategory[] = communityChannelCategories.length
       ? communityChannelCategories
       : CATEGORIES.map((name, index) => ({ id: name, name, position: (index + 1) * 10 }));
     const knownNames = new Set(baseCategories.map((category) => category.name.toLocaleLowerCase("es")));

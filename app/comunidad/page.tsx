@@ -2625,7 +2625,7 @@ export default function CommunityPage() {
 
   async function copyMessageText(message: Message) {
     const text = (message.body ?? "").replace(
-      /@\\{([0-9a-f-]{36})\\|([^{}|\\n]{1,80})\\}/gi,
+      /@\{([0-9a-f-]{36})\|([^{}|\n]{1,80})\}/gi,
       (_match, mentionedUserId: string, fallbackName: string) =>
         "@" + (mentionDisplayNames[mentionedUserId] || fallbackName),
     ) || message.attachment_alt || "";
@@ -3418,7 +3418,7 @@ export default function CommunityPage() {
                                     {copyFeedbackFor?.messageId === message.id && copyFeedbackFor.status === "copied"
                                       ? <><Check size={16}/>¡Texto copiado!</>
                                       : copyFeedbackFor?.messageId === message.id && copyFeedbackFor.status === "failed"
-                                        ? <><Copy size={16}/>No se pudo copiar
+                                        ? <><Copy size={16}/>No se pudo copiar</>
                                         : <><Copy size={16}/>Copiar texto</>}
                                   </button>
                                   {message.author_id === userId && (

@@ -12,7 +12,8 @@ type Plate = {
   metadata: Record<string, unknown>; limited: boolean;
 };
 type CatalogPayload = {
-  profile?: { coins?: number }; catalog?: Plate[];
+  profile?: { coins?: number; canManageNameplates?: boolean };
+  catalog?: Plate[];
   inventory?: { cosmeticId: string }[];
   equipped?: { slot: string; cosmeticId: string }[];
   error?: string;
@@ -22,49 +23,120 @@ export type CommunityNameplateSelection = {
   id: string; name: string; assetUrl: string; previewUrl: string; metadata: Record<string, unknown>;
 };
 
-function NameplateVideoPreview({ src, title }: { src: string; title: string }) {
+function NameplateVideoPreview({
+  src,
+  title,
+  metadata,
+  eager = false,
+  active = false,
+  onReady,
+}: {
+  src: string;
+  title: string;
+  metadata?: Record<string, unknown>;
+  eager?: boolean;
+  active?: boolean;
+  onReady?: () => void;
+}) {
   const ref = useRef<HTMLVideoElement | null>(null);
-  const [near, setNear] = useState(false);
+  const [near, setNear] = useState(eager);
   const [failed, setFailed] = useState(false);
+  const [frameReady, setFrameReady] = useState(false);
+  const reportedRef = useRef(false);
   const isVideo = /\.(mp4|webm)(?:[?#].*)?$/i.test(src);
+  const trimStart = typeof metadata?.trimStartSeconds === "number" && Number.isFinite(metadata.trimStartSeconds)
+    ? Math.max(0, metadata.trimStartSeconds)
+    : 0;
+
+  const reportReady = () => {
+    if (reportedRef.current) return;
+    reportedRef.current = true;
+    onReady?.();
+  };
 
   useEffect(() => {
-    if (!isVideo) return;
+    if (!isVideo || eager) return;
     const video = ref.current;
     if (!video) return;
-    if (typeof IntersectionObserver === "undefined") { video.setAttribute("src", src); return; }
-    const observer = new IntersectionObserver((entries) => setNear(entries.some((entry) => entry.isIntersecting)), { rootMargin: "120px 0px", threshold: 0.01 });
+    if (typeof IntersectionObserver === "undefined") {
+      setNear(true);
+      return;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      setNear(entries.some((entry) => entry.isIntersecting));
+    }, { rootMargin: "160px 0px", threshold: 0.01 });
     observer.observe(video);
     return () => observer.disconnect();
-  }, [isVideo, src]);
+  }, [eager, isVideo, src]);
+
+  useEffect(() => {
+    const video = ref.current;
+    if (!video || !isVideo || !near) return;
+    video.muted = true;
+    video.defaultMuted = true;
+    video.volume = 0;
+    if (active && frameReady) void video.play().catch(() => undefined);
+    else video.pause();
+  }, [active, frameReady, isVideo, near, src]);
 
   if (!isVideo) {
     return <>
       <img
         src={src}
         alt=""
-        loading="lazy"
+        loading={eager ? "eager" : "lazy"}
         decoding="async"
+        fetchPriority={eager ? "high" : "auto"}
         aria-label={"Miniatura de " + title}
-        onError={() => setFailed(true)}
+        onLoad={(event) => {
+          const image = event.currentTarget;
+          if (typeof image.decode === "function") {
+            void image.decode().catch(() => undefined).finally(reportReady);
+          } else reportReady();
+        }}
+        onError={() => { setFailed(true); reportReady(); }}
       />
       {failed && <span className="ps-community-nameplate-video-error" role="status">No se pudo cargar la miniatura</span>}
     </>;
   }
 
   return <>
-    <video ref={ref} src={near ? src : undefined} muted playsInline preload={near ? "metadata" : "none"} disablePictureInPicture
+    <video
+      ref={ref}
+      src={near ? src : undefined}
+      muted
+      playsInline
+      preload={near ? "auto" : "none"}
+      disablePictureInPicture
+      aria-label={"Miniatura animada de " + title}
       onLoadedMetadata={(event) => {
         const video = event.currentTarget;
         video.pause();
-        if (Number.isFinite(video.duration) && video.duration > 0.08) {
-          try { video.currentTime = Math.min(3.3, Math.max(2.3, video.duration * 0.55)); } catch { /* Wait for a seekable frame. */ }
+        if (trimStart > 0 && Number.isFinite(video.duration) && video.duration > trimStart) {
+          try { video.currentTime = Math.min(trimStart, Math.max(0, video.duration - 0.05)); } catch { /* Wait for the browser seek. */ }
+        } else if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+          setFrameReady(true);
+          reportReady();
         }
       }}
-      onLoadedData={(event) => { setFailed(false); event.currentTarget.pause(); }}
-      onSeeked={(event) => event.currentTarget.pause()}
-      onError={() => setFailed(true)}
-      aria-label={"Miniatura estática de " + title}/>
+      onLoadedData={(event) => {
+        const video = event.currentTarget;
+        video.pause();
+        if (trimStart <= 0 || Math.abs(video.currentTime - trimStart) < 0.12) {
+          setFrameReady(true);
+          reportReady();
+        }
+      }}
+      onSeeked={(event) => {
+        const video = event.currentTarget;
+        if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+          video.pause();
+          setFrameReady(true);
+          reportReady();
+        }
+      }}
+      onError={() => { setFailed(true); reportReady(); }}
+    />
     {failed && <span className="ps-community-nameplate-video-error" role="status">No se pudo cargar la miniatura</span>}
   </>;
 }
@@ -110,27 +182,76 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
   const [trimEnd, setTrimEnd] = useState(0);
   const onEquippedRef = useRef(onEquipped);
   onEquippedRef.current = onEquipped;
+  const pendingPreviewIdsRef = useRef<Set<string>>(new Set());
+  const previewWaitResolveRef = useRef<(() => void) | null>(null);
+  const previewWaitTimeoutRef = useRef<number | null>(null);
+
+  const handlePreviewReady = useCallback((id: string) => {
+    const pending = pendingPreviewIdsRef.current;
+    pending.delete(id);
+    if (pending.size > 0) return;
+    if (previewWaitTimeoutRef.current !== null) {
+      window.clearTimeout(previewWaitTimeoutRef.current);
+      previewWaitTimeoutRef.current = null;
+    }
+    const resolve = previewWaitResolveRef.current;
+    previewWaitResolveRef.current = null;
+    resolve?.();
+  }, []);
 
   const refresh = useCallback(async (preserveSelection = true) => {
-    setLoading(true); setError("");
+    setLoading(true);
+    setError("");
+
+    if (previewWaitTimeoutRef.current !== null) {
+      window.clearTimeout(previewWaitTimeoutRef.current);
+      previewWaitTimeoutRef.current = null;
+    }
+    previewWaitResolveRef.current?.();
+    previewWaitResolveRef.current = null;
+    pendingPreviewIdsRef.current.clear();
+
     try {
-      const [catalogResponse, permissionsResponse] = await Promise.all([
-        fetch("/api/profile/cosmetics", { credentials: "same-origin", cache: "no-store" }),
-        fetch("/api/community/nameplate-collection", { credentials: "same-origin", cache: "no-store" }),
-      ]);
+      // One authenticated read returns catalogue, owned items, equipment and admin permission.
+      const catalogResponse = await fetch("/api/profile/cosmetics", {
+        credentials: "same-origin",
+        cache: "no-store",
+      });
       const catalog = await catalogResponse.json().catch(() => null) as CatalogPayload | null;
-      const permissions = await permissionsResponse.json().catch(() => null) as { canManage?: boolean; error?: string } | null;
       if (!catalogResponse.ok) throw new Error(catalog?.error ?? "No se pudo cargar la colección de placas.");
-      if (!permissionsResponse.ok) throw new Error(permissions?.error ?? "No se pudieron comprobar los permisos.");
-      const catalogPlates = (catalog?.catalog ?? []).filter((item) => item.category === "nameplate" && Boolean(item.assetPath));
+
+      const catalogPlates = (catalog?.catalog ?? []).filter((item) =>
+        item.category === "nameplate" && Boolean(item.previewPath || item.assetPath),
+      );
       const cachedPlate = initialPlateRef.current;
       const nextPlates = cachedPlate && !catalogPlates.some((item) => item.id === cachedPlate.id)
         ? [cachedPlate, ...catalogPlates]
         : catalogPlates;
       const nextOwned = (catalog?.inventory ?? []).map((item) => item.cosmeticId);
       const nextEquipped = (catalog?.equipped ?? []).find((item) => item.slot === "nameplate")?.cosmeticId ?? null;
-      setPlates(nextPlates); setOwnedIds(nextOwned); setEquippedId(nextEquipped);
-      setCanManage(permissions?.canManage === true);
+
+      // Only the initial visible rows are a gate. Lower rows load on scroll to
+      // avoid fetching every animation when a member opens the collection.
+      const firstScreenIds = nextPlates.slice(0, 4).map((item) => item.id);
+      pendingPreviewIdsRef.current = new Set(firstScreenIds);
+      let previewsReady: Promise<void> | null = null;
+      if (firstScreenIds.length) {
+        previewsReady = new Promise<void>((resolve) => {
+          previewWaitResolveRef.current = resolve;
+          previewWaitTimeoutRef.current = window.setTimeout(() => {
+            previewWaitTimeoutRef.current = null;
+            pendingPreviewIdsRef.current.clear();
+            previewWaitResolveRef.current = null;
+            resolve();
+          }, 12000);
+        });
+      }
+
+      // Commit data first: React mounts the real preview elements under the pencil.
+      setPlates(nextPlates);
+      setOwnedIds(nextOwned);
+      setEquippedId(nextEquipped);
+      setCanManage(catalog?.profile?.canManageNameplates === true);
       const equippedPlate = nextPlates.find((item) => item.id === nextEquipped);
       onEquippedRef.current?.(equippedPlate?.assetPath ? {
         id: equippedPlate.id,
@@ -140,14 +261,34 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
         metadata: equippedPlate.metadata ?? {},
       } : null);
       setSelectedId((current) => preserveSelection && current && nextPlates.some((item) => item.id === current)
-        ? current : nextEquipped && nextPlates.some((item) => item.id === nextEquipped)
-          ? nextEquipped : nextPlates[0]?.id ?? null);
+        ? current
+        : nextEquipped && nextPlates.some((item) => item.id === nextEquipped)
+          ? nextEquipped
+          : nextPlates[0]?.id ?? null);
+
+      if (previewsReady) await previewsReady;
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo cargar la colección.");
-    } finally { setLoading(false); }
-  }, []);
+    } finally {
+      if (previewWaitTimeoutRef.current !== null) {
+        window.clearTimeout(previewWaitTimeoutRef.current);
+        previewWaitTimeoutRef.current = null;
+      }
+      previewWaitResolveRef.current = null;
+      pendingPreviewIdsRef.current.clear();
+      setLoading(false);
+    }
+  }, [handlePreviewReady]);
 
-  useEffect(() => { void refresh(false); }, [refresh]);
+  useEffect(() => {
+    void refresh(false);
+    return () => {
+      if (previewWaitTimeoutRef.current !== null) window.clearTimeout(previewWaitTimeoutRef.current);
+      previewWaitResolveRef.current?.();
+      previewWaitResolveRef.current = null;
+      pendingPreviewIdsRef.current.clear();
+    };
+  }, [refresh]);
 
   useEffect(() => {
     if (!uploadFile) {
@@ -363,59 +504,69 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
         {error && <p className="ps-community-poster-error ps-community-nameplate-feedback" role="alert">{error}</p>}
         {notice && <p className="ps-community-nameplate-notice" role="status">{notice}</p>}
 
-        {loading ? (
-          <div className="ps-community-poster-collection-empty ps-community-poster-collection-loading" role="status" aria-live="polite">
-            <PencilLoader className="ps-community-pencil-loader" style={{ width: "8rem", height: "8rem", color: "#E8EBF2" }} aria-hidden="true"/>
-            <strong>Preparando placas</strong>
-            <span>Estamos cargando tu colección</span>
-          </div>
-        ) : plates.length ? (
-          <div className="ps-community-poster-grid ps-community-nameplate-grid">
-            {plates.map((plate) => {
-              const equipped = equippedId === plate.id;
-              const selected = selectedId === plate.id;
-              return (
-                <article key={plate.id} className="ps-community-poster-card ps-community-nameplate-card">
-                  <button type="button"
-                    className={"ps-community-poster-tile ps-community-nameplate-tile" + (selected ? " is-selected" : "")}
-                    onClick={() => {
-                      setSelectedId(plate.id);
-                      setError("");
-                      setNotice("");
-                      if (!equipped) void equipPlate(plate);
-                    }}
-                    disabled={busy || Boolean(applyingId) || equipped}
-                    aria-label={equipped ? "Placa equipada: " + plate.name : "Aplicar placa " + plate.name + " para " + displayName + (accountName ? ", cuenta @" + accountName : "")}
-                    aria-pressed={equipped || selected}>
-                    <NameplateVideoPreview src={plate.previewPath ?? plate.assetPath ?? ""} title={plate.name}/>
-                    <span className="ps-community-nameplate-tile-name">{plate.name}</span>
-
-                    {equipped && (
-                      <span className="ps-community-nameplate-equipped" role="img" aria-label="Placa equipada" title="Placa equipada">
-                        <Check size={15} strokeWidth={3}/>
-                      </span>
-                    )}
-                    {applyingId === plate.id && <span className="ps-community-poster-applying">
-                      <LoaderCircle size={17} className="animate-spin"/> Aplicando…
-                    </span>}
-                  </button>
-                  {canManage && (
-                    <button type="button" className="ps-community-poster-remove ps-community-nameplate-remove"
-                      onClick={() => void removeCatalogPlate(plate)} disabled={busy || Boolean(applyingId)}
-                      aria-label={"Eliminar animación " + plate.name} title="Eliminar animación">
-                      <Trash2 size={15}/>
+        <div className="ps-community-nameplate-content">
+          {plates.length > 0 && (
+            <div className={"ps-community-poster-grid ps-community-nameplate-grid" + (loading ? " is-preparing" : "")}>
+              {plates.map((plate, index) => {
+                const equipped = equippedId === plate.id;
+                const selected = selectedId === plate.id;
+                return (
+                  <article key={plate.id} className="ps-community-poster-card ps-community-nameplate-card">
+                    <button type="button"
+                      className={"ps-community-poster-tile ps-community-nameplate-tile" + (selected ? " is-selected" : "")}
+                      onClick={() => {
+                        setSelectedId(plate.id);
+                        setError("");
+                        setNotice("");
+                        if (!equipped) void equipPlate(plate);
+                      }}
+                      disabled={busy || Boolean(applyingId) || equipped}
+                      aria-label={equipped ? "Placa equipada: " + plate.name : "Aplicar placa " + plate.name + " para " + displayName + (accountName ? ", cuenta @" + accountName : "")}
+                      aria-pressed={equipped || selected}>
+                      <NameplateVideoPreview
+                        src={plate.previewPath ?? plate.assetPath ?? ""}
+                        title={plate.name}
+                        metadata={plate.metadata}
+                        eager={index < 4}
+                        active={!loading}
+                        onReady={index < 4 ? () => handlePreviewReady(plate.id) : undefined}
+                      />
+                      <span className="ps-community-nameplate-tile-name">{plate.name}</span>
+                      {equipped && (
+                        <span className="ps-community-nameplate-equipped" role="img" aria-label="Placa equipada" title="Placa equipada">
+                          <Check size={15} strokeWidth={3}/>
+                        </span>
+                      )}
+                      {applyingId === plate.id && <span className="ps-community-poster-applying">
+                        <LoaderCircle size={17} className="animate-spin"/> Aplicando…
+                      </span>}
                     </button>
-                  )}
-                </article>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="ps-community-poster-collection-empty" role="status">
-            <Film size={30}/><strong>La colección está vacía</strong>
-            <p>{canManage ? "Pulsa «Subir placa» para publicar la primera animación." : "Todavía no hay placas publicadas. Vuelve cuando el administrador agregue diseños."}</p>
-          </div>
-        )}
+                    {canManage && (
+                      <button type="button" className="ps-community-poster-remove ps-community-nameplate-remove"
+                        onClick={() => void removeCatalogPlate(plate)} disabled={busy || Boolean(applyingId)}
+                        aria-label={"Eliminar animación " + plate.name} title="Eliminar animación">
+                        <Trash2 size={15}/>
+                      </button>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          )}
+          {loading && (
+            <div className="ps-community-poster-collection-empty ps-community-poster-collection-loading" role="status" aria-live="polite">
+              <PencilLoader className="ps-community-pencil-loader" style={{ width: "8rem", height: "8rem", color: "#E8EBF2" }} aria-hidden="true"/>
+              <strong>Preparando placas</strong>
+              <span>Estamos cargando tu colección</span>
+            </div>
+          )}
+          {!loading && !plates.length && (
+            <div className="ps-community-poster-collection-empty" role="status">
+              <Film size={30}/><strong>La colección está vacía</strong>
+              <p>{canManage ? "Pulsa «Subir placa» para publicar la primera animación." : "Todavía no hay placas publicadas. Vuelve cuando el administrador agregue diseños."}</p>
+            </div>
+          )}
+        </div>
 
         <footer className="ps-community-nameplate-footer">
           <button type="button" className="ps-community-nameplate-delete ps-community-delete3d"
@@ -443,6 +594,23 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
           gap:14px!important;margin:0!important;padding:4px 22px 20px!important;
           overflow-y:auto!important;overscroll-behavior:contain!important;
           scrollbar-width:thin!important;scrollbar-color:#454a56 transparent!important;
+        }
+        .ps-community-nameplate-content{
+          position:relative!important;display:flex!important;flex:1 1 auto!important;
+          min-height:240px!important;overflow:hidden!important;isolation:isolate!important;
+        }
+        .ps-community-nameplate-content>.ps-community-nameplate-grid{
+          position:relative!important;flex:1 1 auto!important;width:100%!important;
+          min-height:240px!important;max-height:none!important;
+        }
+        .ps-community-nameplate-content>.ps-community-nameplate-grid.is-preparing{
+          visibility:hidden!important;opacity:0!important;pointer-events:none!important;
+        }
+        .ps-community-nameplate-content>.ps-community-poster-collection-loading{
+          position:absolute!important;inset:0!important;z-index:5!important;
+          display:flex!important;flex:1 1 auto!important;min-height:240px!important;
+          margin:0!important;border:0!important;border-radius:0!important;
+          background:#111318!important;box-shadow:none!important;
         }
         .ps-community-nameplate-tile{
           position:relative!important;display:block!important;width:100%!important;

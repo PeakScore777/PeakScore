@@ -77,11 +77,15 @@ export async function GET(_request: Request, context: { params: Promise<{ userId
     const candidate = [metadata.full_name, metadata.name, metadata.user_name]
       .find((value) => typeof value === "string" && value.trim().length > 0);
     const displayName = (typeof candidate === "string" ? candidate.trim() : "Miembro").slice(0, 32);
-    await supabase.from("community_member_profiles").upsert({
+    const { error: seedError } = await supabaseAdmin.from("community_member_profiles").upsert({
       user_id: user.id,
       display_name: displayName.length >= 2 ? displayName : "Miembro",
     }, { onConflict: "user_id", ignoreDuplicates: true });
-    profileResult = await supabase.from("community_member_profiles")
+    if (seedError) {
+      console.error("[Community] Could not initialize the signed-in member profile.", { code: seedError.code });
+      return fail("No se pudo inicializar tu perfil comunitario.", 503);
+    }
+    profileResult = await supabaseAdmin.from("community_member_profiles")
       .select("user_id,account_name,display_name,avatar_path,pronouns,status_text,about,created_at")
       .eq("user_id", userId)
       .maybeSingle();

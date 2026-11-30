@@ -3989,11 +3989,9 @@ export default function CommunityPage() {
                                     </div>
                                   </>
                                 )}
-                                <footer className="community-message-poll-footer">
-                                  <span className="community-message-poll-meta">
-                                    <span>{totalVotes} {totalVotes === 1 ? "voto" : "votos"}</span>
-                                  </span>
-                                  <div className="community-message-poll-actions">
+                                {(showResults ? (!hasVote || poll.allow_multiple) : true) && (
+                                  <footer className="community-message-poll-footer">
+                                    <div className="community-message-poll-actions">
                                     {showResults && hasVote && poll.allow_multiple && (
                                       <button
                                         type="button"
@@ -4022,8 +4020,9 @@ export default function CommunityPage() {
                                         Mostrar resultados
                                       </button>
                                     )}
-                                  </div>
-                                </footer>
+                                    </div>
+                                  </footer>
+                                )}
                               </section>
                             );
                           })()}

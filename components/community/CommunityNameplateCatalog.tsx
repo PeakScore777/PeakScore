@@ -2,7 +2,7 @@
 
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Film, LoaderCircle, Plus, Trash2, X } from "lucide-react";
+import { Check, Film, LoaderCircle, Pause, Play, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { PencilLoader } from "@/components/loading-ui/pencil-loader";
 
 type Plate = {
@@ -47,6 +47,9 @@ function NameplateVideoPreview({
   const trimStart = typeof metadata?.trimStartSeconds === "number" && Number.isFinite(metadata.trimStartSeconds)
     ? Math.max(0, metadata.trimStartSeconds)
     : 0;
+  const cropX = typeof metadata?.cropX === "number" && Number.isFinite(metadata.cropX) ? Math.min(100, Math.max(0, metadata.cropX)) : 50;
+  const cropY = typeof metadata?.cropY === "number" && Number.isFinite(metadata.cropY) ? Math.min(100, Math.max(0, metadata.cropY)) : 80;
+  const cropZoom = typeof metadata?.cropZoom === "number" && Number.isFinite(metadata.cropZoom) ? Math.min(3, Math.max(1, metadata.cropZoom)) : 1;
 
   const reportReady = () => {
     if (reportedRef.current) return;
@@ -112,6 +115,7 @@ function NameplateVideoPreview({
       playsInline
       preload={near ? "auto" : "none"}
       disablePictureInPicture
+      style={{ objectPosition: cropX + "% " + cropY + "%", transform: "scale(" + cropZoom + ")" }}
       aria-label={"Miniatura animada de " + title}
       onLoadedMetadata={(event) => {
         const video = event.currentTarget;
@@ -190,6 +194,11 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
   const [uploadDuration, setUploadDuration] = useState(0);
   const [trimStart, setTrimStart] = useState(0);
   const [trimEnd, setTrimEnd] = useState(0);
+  const [uploadCropX, setUploadCropX] = useState(50);
+  const [uploadCropY, setUploadCropY] = useState(80);
+  const [uploadCropZoom, setUploadCropZoom] = useState(1);
+  const [uploadPreviewPlaying, setUploadPreviewPlaying] = useState(true);
+  const cropDragRef = useRef<{ pointerId: number; startX: number; startY: number; cropX: number; cropY: number } | null>(null);
   const onEquippedRef = useRef(onEquipped);
   onEquippedRef.current = onEquipped;
   const pendingPreviewIdsRef = useRef<Set<string>>(new Set());
@@ -318,6 +327,8 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
       setUploadDuration(0);
       setTrimStart(0);
       setTrimEnd(0);
+      setUploadCropX(50); setUploadCropY(80); setUploadCropZoom(1);
+      setUploadPreviewPlaying(true); cropDragRef.current = null;
       return;
     }
     const objectUrl = URL.createObjectURL(uploadFile);
@@ -325,6 +336,8 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
     setUploadDuration(0);
     setTrimStart(0);
     setTrimEnd(0);
+    setUploadCropX(50); setUploadCropY(80); setUploadCropZoom(1);
+    setUploadPreviewPlaying(true); cropDragRef.current = null;
     return () => URL.revokeObjectURL(objectUrl);
   }, [uploadFile]);
 
@@ -367,6 +380,9 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
       form.set("rarity", uploadRarity);
       form.set("trimStartSeconds", String(trimStart));
       form.set("trimEndSeconds", String(trimEnd));
+      form.set("cropX", String(uploadCropX));
+      form.set("cropY", String(uploadCropY));
+      form.set("cropZoom", String(uploadCropZoom));
       form.set("file", uploadFile);
       const response = await fetch("/api/community/nameplate-collection", {
         method: "POST", credentials: "same-origin", body: form,
@@ -377,6 +393,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
       setUploadTitle(""); setUploadRarity("rare");
       setUploadFile(null);
       setUploadPreviewUrl(null); setUploadDuration(0); setTrimStart(0); setTrimEnd(0);
+      setUploadCropX(50); setUploadCropY(80); setUploadCropZoom(1); setUploadPreviewPlaying(true);
       if (fileInputRef.current) fileInputRef.current.value = "";
       setUploadOpen(false);
       await refresh(false);
@@ -462,35 +479,95 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
             {uploadPreviewUrl && (
               <div className="ps-community-nameplate-trim-editor">
                 <div className="ps-community-nameplate-trim-heading">
-                  <strong>Recortar animación</strong>
-                  <span>Elige el fragmento que se repetirá en tu placa</span>
+                  <strong>Encuadrar y recortar placa</strong>
+                  <span>Ajusta cómo se verá el vídeo en la franja horizontal del perfil</span>
                 </div>
-                <video
-                  ref={uploadPreviewVideoRef}
-                  src={uploadPreviewUrl}
-                  controls
-                  muted
-                  playsInline
-                  preload="metadata"
-                  onLoadedMetadata={(event) => {
-                    const duration = event.currentTarget.duration;
-                    if (!Number.isFinite(duration) || duration <= 0) return;
-                    setUploadDuration(duration);
-                    setTrimStart(0);
-                    setTrimEnd(duration);
-                    event.currentTarget.currentTime = 0;
+                <div
+                  className="ps-community-nameplate-frame-editor"
+                  onPointerDown={(event) => {
+                    if (busy || event.button !== 0) return;
+                    event.preventDefault();
+                    event.currentTarget.setPointerCapture(event.pointerId);
+                    cropDragRef.current = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, cropX: uploadCropX, cropY: uploadCropY };
                   }}
-                  onTimeUpdate={(event) => {
-                    const video = event.currentTarget;
-                    if (uploadDuration > 0 && trimEnd > trimStart && video.currentTime >= Math.min(trimEnd, video.duration) - 0.08) {
-                      video.currentTime = Math.min(trimStart, Math.max(0, video.duration - 0.1));
-                      if (!video.paused) void video.play().catch(() => undefined);
-                    }
+                  onPointerMove={(event) => {
+                    const drag = cropDragRef.current;
+                    if (!drag || drag.pointerId !== event.pointerId) return;
+                    const rect = event.currentTarget.getBoundingClientRect();
+                    if (!rect.width || !rect.height) return;
+                    setUploadCropX(Math.min(100, Math.max(0, drag.cropX - ((event.clientX - drag.startX) / rect.width) * 100)));
+                    setUploadCropY(Math.min(100, Math.max(0, drag.cropY - ((event.clientY - drag.startY) / rect.height) * 100)));
                   }}
-                  aria-label="Previsualizar y recortar la placa"
-                />
+                  onPointerUp={(event) => { if (cropDragRef.current?.pointerId === event.pointerId) cropDragRef.current = null; }}
+                  onPointerCancel={() => { cropDragRef.current = null; }}
+                  onLostPointerCapture={() => { cropDragRef.current = null; }}
+                  aria-label="Arrastra el vídeo para ajustar el encuadre de la placa"
+                >
+                  <video
+                    ref={uploadPreviewVideoRef}
+                    src={uploadPreviewUrl}
+                    autoPlay muted playsInline preload="metadata"
+                    style={{ objectFit: "cover", objectPosition: uploadCropX + "% " + uploadCropY + "%", transform: "scale(" + uploadCropZoom + ")" }}
+                    onLoadedMetadata={(event) => {
+                      const video = event.currentTarget;
+                      const duration = video.duration;
+                      if (!Number.isFinite(duration) || duration <= 0) return;
+                      setUploadDuration(duration);
+                      setTrimStart(0);
+                      setTrimEnd(duration);
+                      video.currentTime = 0;
+                      if (uploadPreviewPlaying) void video.play().catch(() => undefined);
+                    }}
+                    onPlay={() => setUploadPreviewPlaying(true)}
+                    onPause={() => setUploadPreviewPlaying(false)}
+                    onTimeUpdate={(event) => {
+                      const video = event.currentTarget;
+                      if (uploadDuration > 0 && trimEnd > trimStart && video.currentTime >= Math.min(trimEnd, video.duration) - 0.08) {
+                        video.currentTime = Math.min(trimStart, Math.max(0, video.duration - 0.1));
+                        if (!video.paused) void video.play().catch(() => undefined);
+                      }
+                    }}
+                    aria-label="Previsualizar la placa animada"
+                  />
+                  <span className="ps-community-nameplate-frame-label">VISTA DE LA PLACA · 120:31</span>
+                  <span className="ps-community-nameplate-frame-hint">Arrastra para mover el encuadre</span>
+                </div>
+                <div className="ps-community-nameplate-preview-actions">
+                  <button type="button" onClick={() => {
+                    const video = uploadPreviewVideoRef.current;
+                    if (!video) return;
+                    if (video.paused) void video.play().catch(() => undefined); else video.pause();
+                  }} disabled={busy || uploadDuration <= 0}>
+                    {uploadPreviewPlaying ? <Pause size={14}/> : <Play size={14}/>}
+                    {uploadPreviewPlaying ? "Pausar vista previa" : "Reproducir vista previa"}
+                  </button>
+                  <button type="button" onClick={() => { setUploadCropX(50); setUploadCropY(80); setUploadCropZoom(1); }} disabled={busy}>
+                    <RotateCcw size={13}/> Restablecer encuadre
+                  </button>
+                </div>
+                <div className="ps-community-nameplate-crop-controls">
+                  <label>
+                    <span>Zoom <b>{uploadCropZoom.toFixed(2)}×</b></span>
+                    <input type="range" min={1} max={2.5} step={0.05} value={uploadCropZoom}
+                      onChange={(event) => setUploadCropZoom(Number(event.target.value))} disabled={busy}/>
+                  </label>
+                  <label>
+                    <span>Horizontal <b>{Math.round(uploadCropX)}%</b></span>
+                    <input type="range" min={0} max={100} step={1} value={uploadCropX}
+                      onChange={(event) => setUploadCropX(Number(event.target.value))} disabled={busy}/>
+                  </label>
+                  <label>
+                    <span>Vertical <b>{Math.round(uploadCropY)}%</b></span>
+                    <input type="range" min={0} max={100} step={1} value={uploadCropY}
+                      onChange={(event) => setUploadCropY(Number(event.target.value))} disabled={busy}/>
+                  </label>
+                </div>
                 {uploadDuration > 0 && (
                   <div className="ps-community-nameplate-trim-controls">
+                    <div className="ps-community-nameplate-trim-heading is-duration">
+                      <strong>Duración del fragmento</strong>
+                      <span>Elige qué parte del vídeo se repetirá</span>
+                    </div>
                     <label>
                       <span>Inicio <b>{trimStart.toFixed(1)} s</b></span>
                       <input type="range" min={0} max={Math.max(0, trimEnd - 0.25)} step={0.1}
@@ -710,24 +787,57 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
           grid-template-columns:minmax(0,1fr) 110px minmax(0,auto) auto!important;
         }
         .ps-community-nameplate-trim-editor{
-          display:grid!important;grid-template-columns:minmax(0,1fr) 190px!important;
-          gap:8px 14px!important;align-items:center!important;margin-top:12px!important;
-          padding:11px!important;border:1px solid #343b47!important;border-radius:9px!important;
-          background:#14171d!important;
+          display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:10px!important;
+          align-items:stretch!important;margin-top:12px!important;padding:12px!important;
+          border:1px solid #343b47!important;border-radius:11px!important;
+          background:linear-gradient(145deg,#171a21,#111318)!important;
         }
         .ps-community-nameplate-trim-heading{display:flex!important;flex-direction:column!important;gap:3px!important}
-        .ps-community-nameplate-trim-heading strong{font-size:11px!important;color:#e8edf5!important}
+        .ps-community-nameplate-trim-heading strong{font-size:12px!important;color:#e8edf5!important}
         .ps-community-nameplate-trim-heading span{font-size:10px!important;color:#929dac!important}
-        .ps-community-nameplate-trim-editor>video{
-          grid-column:2!important;grid-row:1 / span 2!important;width:100%!important;
-          max-height:112px!important;aspect-ratio:16/9!important;object-fit:contain!important;
-          background:#08090b!important;border-radius:7px!important;
+        .ps-community-nameplate-frame-editor{
+          position:relative!important;width:100%!important;aspect-ratio:120/31!important;min-height:72px!important;
+          overflow:hidden!important;border:1px solid #50596a!important;border-radius:9px!important;
+          background:radial-gradient(ellipse at center,#242a36,#080a0e 78%)!important;
+          cursor:grab!important;touch-action:none!important;user-select:none!important;
+          box-shadow:inset 0 0 0 1px rgb(255 255 255 / 4%),0 6px 18px rgb(0 0 0 / 24%)!important;
         }
-        .ps-community-nameplate-trim-controls{grid-column:1!important;display:grid!important;gap:8px!important}
-        .ps-community-nameplate-trim-controls label{display:grid!important;gap:4px!important;color:#bac3d0!important;font-size:10px!important}
-        .ps-community-nameplate-trim-controls label span{display:flex!important;justify-content:space-between!important}
-        .ps-community-nameplate-trim-controls b{color:#f2f4f7!important;font-variant-numeric:tabular-nums!important}
-        .ps-community-nameplate-trim-controls input{width:100%!important;accent-color:#91a0ff!important}
+        .ps-community-nameplate-frame-editor:active{cursor:grabbing!important}
+        .ps-community-nameplate-frame-editor>video{
+          position:absolute!important;inset:0!important;width:100%!important;height:100%!important;
+          max-height:none!important;object-fit:cover!important;background:#08090b!important;pointer-events:none!important;
+        }
+        .ps-community-nameplate-frame-editor::after{
+          content:"";position:absolute!important;inset:0!important;pointer-events:none!important;
+          border:1px solid rgb(255 255 255 / 8%)!important;border-radius:8px!important;
+          box-shadow:inset 0 0 30px rgb(0 0 0 / 16%)!important;
+        }
+        .ps-community-nameplate-frame-label,.ps-community-nameplate-frame-hint{
+          position:absolute!important;z-index:2!important;top:7px!important;padding:4px 7px!important;
+          border:1px solid rgb(255 255 255 / 13%)!important;border-radius:5px!important;
+          background:rgb(7 9 13 / 66%)!important;color:#e6eaf2!important;font-size:8px!important;
+          font-weight:750!important;letter-spacing:.07em!important;pointer-events:none!important;
+          backdrop-filter:blur(5px)!important;
+        }
+        .ps-community-nameplate-frame-label{left:7px!important}
+        .ps-community-nameplate-frame-hint{right:7px!important;color:#b7c1d3!important;letter-spacing:0!important;font-weight:550!important}
+        .ps-community-nameplate-preview-actions{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;flex-wrap:wrap!important}
+        .ps-community-nameplate-preview-actions button{
+          display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:6px!important;
+          min-height:28px!important;padding:0 9px!important;border:1px solid #353e4d!important;
+          border-radius:7px!important;background:#202630!important;color:#c9d2df!important;font-size:9px!important;
+          font-weight:700!important;cursor:pointer!important;
+        }
+        .ps-community-nameplate-preview-actions button:hover:not(:disabled){border-color:#6578e9!important;background:#292f3c!important;color:#fff!important}
+        .ps-community-nameplate-preview-actions button:disabled{opacity:.45!important;cursor:not-allowed!important}
+        .ps-community-nameplate-crop-controls{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:9px!important}
+        .ps-community-nameplate-crop-controls label,.ps-community-nameplate-trim-controls label{display:grid!important;gap:4px!important;color:#bac3d0!important;font-size:10px!important;min-width:0!important}
+        .ps-community-nameplate-crop-controls label span,.ps-community-nameplate-trim-controls label span{display:flex!important;justify-content:space-between!important;gap:5px!important}
+        .ps-community-nameplate-crop-controls b,.ps-community-nameplate-trim-controls b{color:#f2f4f7!important;font-variant-numeric:tabular-nums!important}
+        .ps-community-nameplate-crop-controls input,.ps-community-nameplate-trim-controls input{width:100%!important;accent-color:#91a0ff!important}
+        .ps-community-nameplate-trim-controls{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px 14px!important;padding-top:9px!important;border-top:1px solid #2d3440!important}
+        .ps-community-nameplate-trim-controls>small{grid-column:1/-1!important;font-size:9px!important;color:#8f9aaa!important}
+        .ps-community-nameplate-trim-heading.is-duration{grid-column:1/-1!important;}
         .ps-community-nameplate-trim-controls small{font-size:9px!important;color:#8f9aaa!important}
 
         .ps-community-nameplate-admin-panel select{
@@ -773,9 +883,11 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
           .ps-community-nameplate-content>.ps-community-nameplate-grid{padding:4px 14px 16px!important;gap:10px!important;}
           .ps-community-nameplate-admin-panel .ps-community-poster-admin-fields{grid-template-columns:1fr 1fr!important;}
           .ps-community-nameplate-admin-panel input[type=text]{grid-column:1/-1!important;}
-          .ps-community-nameplate-trim-editor{grid-template-columns:1fr!important;}
-          .ps-community-nameplate-trim-editor>video{grid-column:1!important;grid-row:auto!important;max-height:160px!important;}
-          .ps-community-nameplate-trim-controls{grid-column:1!important;}
+          .ps-community-nameplate-trim-editor{grid-template-columns:1fr!important;padding:9px!important;}
+          .ps-community-nameplate-frame-editor{min-height:64px!important;}
+          .ps-community-nameplate-crop-controls{grid-template-columns:1fr!important;gap:7px!important;}
+          .ps-community-nameplate-trim-controls{grid-template-columns:1fr!important;}
+          .ps-community-nameplate-trim-controls>small{grid-column:1!important;}
           .ps-community-nameplate-tile-name,.ps-community-nameplate-remove{opacity:1!important;}
         }
         /* From Uiverse.io by njesenberger - https://uiverse.io/njesenberger/thin-owl-11

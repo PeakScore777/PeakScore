@@ -286,7 +286,7 @@ testCase("mobile channel browser opens from the left chat swipe zone and closes 
   assert.match(styles, /community-sidebar\)[\s\S]*?left: 54px !important;[\s\S]*?right: 0 !important;[\s\S]*?width: auto !important;/);
   assert.match(styles, /community-sidebar:not\(\.community-sidebar-open\)[\s\S]*?visibility: hidden !important;[\s\S]*?pointer-events: none !important;/);
   assert.match(styles, /community-mobile-scrim\)[\s\S]*?inset: 0 0 0 54px !important/);
-  assert.match(page, /setMobileChannelsOpen\(false\);[\s\S]*?setSearch\("")/);
+  assert.match(page, /setMobileChannelsOpen\(false\);[\s\S]*?setSearch\(""\)/);
 });
 
 testCase("mobile open-channel view keeps the account dock across the server rail and channel list", () => {
@@ -297,11 +297,11 @@ testCase("mobile open-channel view keeps the account dock across the server rail
 
 testCase("reselecting the current mobile channel closes the drawer without clearing the active chat", () => {
   const start = page.indexOf("async function selectChannel(channel: Channel)");
-  const end = page.indexOf("\\n  function stopCommunityTyping()", start);
+  const end = page.indexOf("\n  function stopCommunityTyping()", start);
   assert.ok(start >= 0 && end > start);
   const selectBlock = page.slice(start, end);
-  assert.match(selectBlock, /const isCurrentChannel = channel\\.id === activeChannelIdRef\\.current \\|\\| channel\\.id === activeChannelId/);
-  assert.match(selectBlock, /if \\(!isCurrentChannel\\) \\{[\\s\\S]*?setMessages\\(\\[\\]\\)/);
-  assert.match(selectBlock, /setMobileChannelsOpen\\(false\\)/);
-  assert.match(selectBlock, /setMemberListOpen\\(false\\)/);
+  assert.match(selectBlock, /const isCurrentChannel = channel\.id === activeChannelIdRef\.current \|\| channel\.id === activeChannelId/);
+  assert.match(selectBlock, /if \(!isCurrentChannel\) \{[\s\S]*?setMessages\(\[\]\)/);
+  assert.match(selectBlock, /setMobileChannelsOpen\(false\)/);
+  assert.match(selectBlock, /setMemberListOpen\(false\)/);
 });

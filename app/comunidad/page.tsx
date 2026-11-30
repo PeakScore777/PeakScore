@@ -3439,7 +3439,7 @@ export default function CommunityPage() {
           lastX: touch.clientX,
           lastAt: performance.now(),
           velocityX: 0,
-          nextX: -width,
+          nextX: width,
           width,
           dragging: false,
         };

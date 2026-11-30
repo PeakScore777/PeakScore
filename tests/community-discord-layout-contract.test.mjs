@@ -171,15 +171,8 @@ testCase("community profile dialog is read-only for other members and exposes th
 });
 
 
-testCase("PeakScore role rail always shows the five fixed groups and profile badges include inherited base roles", () => {
-  for (const label of ["FOUNDER", "ADMINS", "MODERADORES", "PROFESORES", "MIEMBROS"]) {
-    assert.ok(page.includes('label: "' + label + '"'), "Missing fixed role group: " + label);
-  }
-  assert.match(page, /\/images\/community\/roles\/founder\.png/);
-  assert.match(page, /\/images\/community\/roles\/admin\.png/);
-  assert.match(page, /\/images\/community\/roles\/moderator\.png/);
-  assert.match(page, /\/images\/community\/roles\/professor\.png/);
-  assert.match(page, /\/images\/community\/roles\/miembro\.png/);
+
+testCase("member profile keeps role assignments independently from the flat directory", () => {
   assert.match(page, /function effectiveCommunityRoleKeys/);
   assert.match(page, /withInheritedCommunityMemberRoles/);
   assert.match(page, /withInheritedCommunityProfileRoles/);
@@ -187,36 +180,19 @@ testCase("PeakScore role rail always shows the five fixed groups and profile bad
   assert.ok(fullProfile.indexOf("ps-community-profile-bio-readonly") < fullProfile.indexOf('aria-label="Roles de comunidad"'));
 });
 
-testCase("member rail is role-grouped, collapsible, and uses a clean Discord-style online heading", () => {
-  assert.match(page, /community-member-group-label/);
-  assert.match(page, /community-member-group-toggle/);
-  assert.match(page, /aria-expanded=\{!collapsed\}/);
-  assert.match(page, /setCollapsedMemberGroups/);
+testCase("member directory is flat, alphabetically ordered, independently scrollable and opens profiles", () => {
+  assert.match(page, /const communityRoster = useMemo/);
+  assert.match(page, /full_name\.localeCompare\(b\.full_name, "es", \{ sensitivity: "base" \}\)/);
+  assert.match(page, /communityRoster\.map\(\(member\) =>/);
+  assert.match(page, /INTEGRANTES/);
+  assert.match(page, /community-member-sidebar-header/);
+  assert.match(page, /community-member-presence/);
+  assert.match(page, /isOnline \? "En línea" : "Desconectado"/);
+  assert.match(page, /void openCommunityProfile\(member\.id\)/);
   const memberRail = page.slice(
     page.indexOf('<aside className="community-member-sidebar"'),
     page.indexOf("{founderStudioOpen && isFounder && ("),
   );
-  assert.doesNotMatch(memberRail, /MIEMBROS|conectados de|community-member-sidebar-header|community-member-sidebar-footer/);
-});
-
-
-testCase("role rail preserves exact rank order, empty groups and the founder's normal avatar row", () => {
-  const founder = page.indexOf('{ key: "fundador"');
-  const admins = page.indexOf('{ key: "administrador"');
-  const moderators = page.indexOf('{ key: "moderador"');
-  const teachers = page.indexOf('{ key: "profesor"');
-  const members = page.indexOf('{ key: "members"');
-  assert.ok(founder >= 0 && founder < admins && admins < moderators && moderators < teachers && teachers < members);
-  assert.match(page, /community-member-group-empty/);
-  assert.match(page, /group\.members\.length === 0 \? " community-member-group-empty" : ""/);
-  assert.match(page, /!collapsed && group\.members\.length > 0/);
-  assert.match(page, /const avatarUrl = member\.avatar_url \?\? \(member\.id === userId \? profile\?\.avatar_url \?\? null : null\)/);
-  const memberRail = page.slice(
-    page.indexOf('<aside className="community-member-sidebar"'),
-    page.indexOf("{founderStudioOpen && isFounder && ("),
-  );
-  assert.doesNotMatch(memberRail, /member\.id === userId && isFounder/);
-  assert.match(memberRail, /<CommunityStaticName[\s\S]*?value=\{member\.full_name\}/);
-  assert.match(memberRail, /src=\{group\.iconPath\}/);
-  assert.match(memberRail, /community-member-group-role-fallback/);
+  assert.doesNotMatch(memberRail, /community-member-group|FOUNDER|ADMINS|MODERADORES|PROFESORES/);
+  assert.match(memberRail, /\{communityRoster\.length\}/);
 });

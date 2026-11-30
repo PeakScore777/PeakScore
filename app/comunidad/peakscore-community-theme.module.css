@@ -4572,3 +4572,27 @@
   bottom: auto !important;
   transform-origin: top right !important;
 }
+
+/* Critical fix: opening the menu must NOT reset the floating action bar
+   from absolute positioning to relative flow (that was making it jump left). */
+.root :global(.community-chat-message-actions.is-menu-open),
+.root :global(.community-chat-message:hover .community-chat-message-actions.is-menu-open),
+.root :global(.community-chat-message:focus-within .community-chat-message-actions.is-menu-open) {
+  position: absolute !important;
+  top: -12px !important;
+  right: 8px !important;
+  left: auto !important;
+  display: inline-flex !important;
+  width: auto !important;
+  margin: 0 !important;
+  z-index: 510 !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+}
+@media (max-width: 640px) {
+  .root :global(.community-chat-message-actions.is-menu-open) {
+    top: -10px !important;
+    right: 4px !important;
+  }
+}

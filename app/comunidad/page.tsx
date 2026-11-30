@@ -373,6 +373,105 @@ function renderMessageBody(body: string, viewerId: string | null, mentionNames: 
   return parts.length ? parts : body;
 }
 
+type ComposerMentionToken = {
+  userId: string;
+  rawStart: number;
+  rawEnd: number;
+  visibleStart: number;
+  visibleEnd: number;
+  rawText: string;
+  visibleText: string;
+};
+
+function getComposerMentionTokens(raw: string, mentionNames: Record<string, string>): ComposerMentionToken[] {
+  const tokens: ComposerMentionToken[] = [];
+  const pattern = /@\{([0-9a-f-]{36})(?:\|([^{}|\n]{1,80}))?\}/gi;
+  let rawCursor = 0;
+  let visibleCursor = 0;
+  for (const match of raw.matchAll(pattern)) {
+    const rawStart = match.index ?? 0;
+    visibleCursor += raw.slice(rawCursor, rawStart).length;
+    const userId = match[1];
+    const visibleText = "@" + (mentionNames[userId] || match[2] || "usuario");
+    tokens.push({
+      userId,
+      rawStart,
+      rawEnd: rawStart + match[0].length,
+      visibleStart: visibleCursor,
+      visibleEnd: visibleCursor + visibleText.length,
+      rawText: match[0],
+      visibleText,
+    });
+    rawCursor = rawStart + match[0].length;
+    visibleCursor += visibleText.length;
+  }
+  return tokens;
+}
+
+function communityComposerVisibleText(raw: string, mentionNames: Record<string, string>): string {
+  const tokens = getComposerMentionTokens(raw, mentionNames);
+  let result = "";
+  let cursor = 0;
+  for (const token of tokens) {
+    result += raw.slice(cursor, token.rawStart) + token.visibleText;
+    cursor = token.rawEnd;
+  }
+  return result + raw.slice(cursor);
+}
+
+function communityVisibleIndexToRaw(
+  raw: string,
+  mentionNames: Record<string, string>,
+  visibleIndex: number,
+): number {
+  const tokens = getComposerMentionTokens(raw, mentionNames);
+  let offset = 0;
+  for (const token of tokens) {
+    if (visibleIndex <= token.visibleStart) return visibleIndex + offset;
+    if (visibleIndex < token.visibleEnd) {
+      return visibleIndex - token.visibleStart < token.visibleText.length / 2
+        ? token.rawStart
+        : token.rawEnd;
+    }
+    offset += token.rawText.length - token.visibleText.length;
+  }
+  return Math.max(0, Math.min(raw.length, visibleIndex + offset));
+}
+
+function reconcileVisibleComposerEdit(
+  previousRaw: string,
+  nextVisible: string,
+  mentionNames: Record<string, string>,
+): { raw: string } {
+  const previousVisible = communityComposerVisibleText(previousRaw, mentionNames);
+  let prefix = 0;
+  while (prefix < previousVisible.length && prefix < nextVisible.length
+    && previousVisible[prefix] === nextVisible[prefix]) prefix++;
+  let suffix = 0;
+  while (suffix < previousVisible.length - prefix && suffix < nextVisible.length - prefix
+    && previousVisible[previousVisible.length - 1 - suffix] === nextVisible[nextVisible.length - 1 - suffix]) suffix++;
+
+  const preservedTokens: Array<{ start: number; end: number; rawText: string }> = [];
+  for (const token of getComposerMentionTokens(previousRaw, mentionNames)) {
+    if (token.visibleEnd <= prefix) {
+      preservedTokens.push({ start: token.visibleStart, end: token.visibleEnd, rawText: token.rawText });
+    } else if (token.visibleStart >= previousVisible.length - suffix) {
+      const nextStart = nextVisible.length - (previousVisible.length - token.visibleStart);
+      preservedTokens.push({ start: nextStart, end: nextStart + token.visibleText.length, rawText: token.rawText });
+    }
+  }
+
+  let raw = "";
+  let cursor = 0;
+  for (const token of preservedTokens.sort((a, b) => a.start - b.start)) {
+    if (token.start < cursor || token.end > nextVisible.length) continue;
+    raw += nextVisible.slice(cursor, token.start) + token.rawText;
+    cursor = token.end;
+  }
+  raw += nextVisible.slice(cursor);
+  return { raw };
+}
+
 function sanitizeBrokenCommunityMentionTokens(value: string): string {
   return value.replace(
     /@\{(?![0-9a-f-]{36}(?:\|[^{}\n]{1,80})?\})[0-9a-f-]{8,36}(?:\|[^{}\s|]{1,80})?\}?|@([0-9a-f-]{36})(?:\|[^{}\s|]{1,80})?\}?/gi,
@@ -399,11 +498,9 @@ function renderComposerBody(body: string, mentionNames: Record<string, string>):
       const mentionedUserId = match[1];
       const fallbackName = match[2] || "usuario";
       const displayName = mentionNames[mentionedUserId] || fallbackName;
-      const measurementTail = match[2] ? "{" + mentionedUserId + "|}" : "{" + mentionedUserId + "}";
       parts.push(
         <span key={"composer-mention-" + index} className="community-chat-mention community-chat-mention-token">
-          <span>@{displayName}</span>
-          <span className="community-chat-mention-measurement" aria-hidden="true">{measurementTail}</span>
+          @{displayName}
         </span>,
       );
     }
@@ -2411,29 +2508,11 @@ export default function CommunityPage() {
     }, 2400);
   }
 
-  function insertComposerEmoji(emoji: string) {
-    const textarea = composerRef.current;
-    const start = textarea?.selectionStart ?? draft.length;
-    const end = textarea?.selectionEnd ?? start;
-    const nextDraft = (draft.slice(0, start) + emoji + draft.slice(end)).slice(0, 2000);
-    const nextCursor = Math.min(nextDraft.length, start + emoji.length);
-    updateComposerDraft(nextDraft, nextCursor);
-    setComposerEmojiOpen(false);
-    window.setTimeout(() => {
-      if (!textarea) return;
-      textarea.focus();
-      textarea.setSelectionRange(nextCursor, nextCursor);
-    }, 0);
-  }
-
-  function updateComposerDraft(value: string, cursor: number) {
-    setDraft(value.slice(0, 2000));
-    updateCommunityTyping(value);
-    const prefix = value.slice(0, cursor);
+  function updateComposerMentionSearch(visibleValue: string, visibleCursor: number) {
+    const prefix = visibleValue.slice(0, visibleCursor);
     const atIndex = prefix.lastIndexOf("@");
     if (atIndex >= 0 && (atIndex === 0 || /\s/.test(prefix[atIndex - 1]))) {
       const query = prefix.slice(atIndex + 1);
-      // Treat a selected UUID-backed mention as one item. Only a fresh @ opens lookup.
       if (query.length <= 32 && !/[\s@{}|]/.test(query)) {
         setMentionAnchorIndex(atIndex);
         setMentionSuggestions([]);
@@ -2448,29 +2527,73 @@ export default function CommunityPage() {
     setMentionActiveIndex(0);
   }
 
+  function updateComposerDraft(value: string, rawCursor: number) {
+    const nextValue = value.slice(0, 2000);
+    setDraft(nextValue);
+    const visible = communityComposerVisibleText(nextValue, mentionDisplayNames);
+    updateCommunityTyping(visible);
+    const visibleCursor = Math.max(0, Math.min(visible.length,
+      rawCursor - (nextValue.length - visible.length)));
+    updateComposerMentionSearch(visible, visibleCursor);
+  }
+
+  function updateComposerFromVisible(visibleValue: string, visibleCursor: number) {
+    const reconciled = reconcileVisibleComposerEdit(draft, visibleValue.slice(0, 2000), mentionDisplayNames);
+    const rawCursor = communityVisibleIndexToRaw(reconciled.raw, mentionDisplayNames, visibleCursor);
+    updateComposerDraft(reconciled.raw, rawCursor);
+  }
+
+  function insertComposerEmoji(emoji: string) {
+    const textarea = composerRef.current;
+    const visible = communityComposerVisibleText(draft, mentionDisplayNames);
+    const visibleStart = textarea?.selectionStart ?? visible.length;
+    const visibleEnd = textarea?.selectionEnd ?? visibleStart;
+    const start = communityVisibleIndexToRaw(draft, mentionDisplayNames, visibleStart);
+    const end = communityVisibleIndexToRaw(draft, mentionDisplayNames, visibleEnd);
+    const nextDraft = (draft.slice(0, start) + emoji + draft.slice(end)).slice(0, 2000);
+    const nextVisibleCursor = Math.min(communityComposerVisibleText(nextDraft, mentionDisplayNames).length, visibleStart + emoji.length);
+    updateComposerDraft(nextDraft, communityVisibleIndexToRaw(nextDraft, mentionDisplayNames, nextVisibleCursor));
+    setComposerEmojiOpen(false);
+    window.setTimeout(() => {
+      if (!textarea) return;
+      textarea.focus();
+      textarea.setSelectionRange(nextVisibleCursor, nextVisibleCursor);
+    }, 0);
+  }
+
   function insertMention(member: MentionMember) {
     const textarea = composerRef.current;
-    const cursor = textarea?.selectionStart ?? draft.length;
-    const end = textarea?.selectionEnd ?? cursor;
-    const start = mentionAnchorIndex ?? Math.max(0, cursor - (mentionSearchQuery?.length ?? 0) - 1);
+    const visible = communityComposerVisibleText(draft, mentionDisplayNames);
+    const visibleCursor = textarea?.selectionStart ?? visible.length;
+    const visibleEnd = textarea?.selectionEnd ?? visibleCursor;
+    const visibleStart = mentionAnchorIndex ?? Math.max(0, visibleCursor - (mentionSearchQuery?.length ?? 0) - 1);
+    const start = communityVisibleIndexToRaw(draft, mentionDisplayNames, visibleStart);
+    const end = communityVisibleIndexToRaw(draft, mentionDisplayNames, visibleEnd);
     if (member.mention_kind === "everyone" && !canMentionEveryone) return;
     const safeName = member.full_name.replace(/[{}|<>\r\n]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
     const token = member.mention_kind === "everyone"
       ? "@everyone"
       : "@{" + member.user_id + "|" + safeName + "}";
     const nextDraft = (draft.slice(0, start) + token + " " + draft.slice(end)).slice(0, 2000);
-    const nextCursor = Math.min(nextDraft.length, start + token.length + 1);
+    const namesAfterInsert = member.mention_kind === "everyone"
+      ? mentionDisplayNames
+      : { ...mentionDisplayNames, [member.user_id]: safeName };
+    const nextVisibleCursor = Math.min(
+      communityComposerVisibleText(nextDraft, namesAfterInsert).length,
+      visibleStart + (member.mention_kind === "everyone" ? "@everyone".length : "@" + safeName.length) + 1,
+    );
 
     setDraft(nextDraft);
     if (member.mention_kind !== "everyone") {
-      setMentionDisplayNames((current) => ({ ...current, [member.user_id]: member.full_name }));
+      setMentionDisplayNames((current) => ({ ...current, [member.user_id]: safeName }));
     }
     setMentionSearchQuery(null);
     setMentionAnchorIndex(null);
     setMentionSuggestions([]);
+    setMentionActiveIndex(0);
     window.setTimeout(() => {
       composerRef.current?.focus();
-      composerRef.current?.setSelectionRange(nextCursor, nextCursor);
+      composerRef.current?.setSelectionRange(nextVisibleCursor, nextVisibleCursor);
     }, 0);
   }
 
@@ -3699,64 +3822,39 @@ export default function CommunityPage() {
                   {draft ? renderComposerBody(draft, mentionDisplayNames) : null}
                 </div>
                 <textarea ref={composerRef}
-                value={draft}
-                onChange={(event) => updateComposerDraft(event.target.value, event.currentTarget.selectionStart)}
+                value={communityComposerVisibleText(draft, mentionDisplayNames)}
+                onChange={(event) => updateComposerFromVisible(event.currentTarget.value, event.currentTarget.selectionStart)}
                 onKeyDown={(event) => {
-                  const selectionStart = event.currentTarget.selectionStart;
+                  const visible = communityComposerVisibleText(draft, mentionDisplayNames);
+                  const cursor = event.currentTarget.selectionStart;
                   const selectionEnd = event.currentTarget.selectionEnd;
-                  const mentionToken = Array.from(draft.matchAll(/@\{[0-9a-f-]{36}(?:\|[^{}|\n]{1,80})?\}/gi)).find((match) => {
-                    const tokenStart = match.index ?? 0;
-                    const tokenEnd = tokenStart + match[0].length;
-                    return selectionStart === selectionEnd
-                      ? selectionStart > tokenStart && selectionStart < tokenEnd
-                      : selectionStart < tokenEnd && selectionEnd > tokenStart;
+                  const visibleMention = getComposerMentionTokens(draft, mentionDisplayNames).find((token) => {
+                    if (cursor !== selectionEnd) return cursor < token.visibleEnd && selectionEnd > token.visibleStart;
+                    return (cursor > token.visibleStart && cursor < token.visibleEnd)
+                      || (event.key === "Backspace" && cursor === token.visibleEnd)
+                      || (event.key === "Delete" && cursor === token.visibleStart);
                   });
-                  if (mentionToken && selectionStart === selectionEnd) {
-                    const tokenStart = mentionToken.index ?? 0;
-                    const tokenEnd = tokenStart + mentionToken[0].length;
-                    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-                      event.preventDefault();
-                      const nextCursor = event.key === "ArrowLeft" ? tokenStart : tokenEnd;
-                      event.currentTarget.setSelectionRange(nextCursor, nextCursor);
-                      return;
-                    }
-                    if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
-                      // A click can place the native caret within the hidden UUID payload.
-                      // Keep the token intact and type beside it instead of corrupting its ID.
-                      event.preventDefault();
-                      const nextDraft = draft.slice(0, tokenEnd) + event.key + draft.slice(tokenEnd);
-                      const nextCursor = tokenEnd + event.key.length;
-                      updateComposerDraft(nextDraft, nextCursor);
-                      window.setTimeout(() => {
-                        composerRef.current?.focus();
-                        composerRef.current?.setSelectionRange(nextCursor, nextCursor);
-                      }, 0);
-                      return;
-                    }
+
+                  if (visibleMention && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+                    event.preventDefault();
+                    const nextCursor = event.key === "ArrowLeft" ? visibleMention.visibleStart : visibleMention.visibleEnd;
+                    event.currentTarget.setSelectionRange(nextCursor, nextCursor);
+                    return;
                   }
-                  if ((event.key === "Backspace" || event.key === "Delete")
+                  if (visibleMention && (event.key === "Backspace" || event.key === "Delete")) {
+                    event.preventDefault();
+                    const nextVisible = visible.slice(0, visibleMention.visibleStart) + visible.slice(visibleMention.visibleEnd);
+                    updateComposerFromVisible(nextVisible, visibleMention.visibleStart);
+                    window.setTimeout(() => {
+                      composerRef.current?.focus();
+                      composerRef.current?.setSelectionRange(visibleMention.visibleStart, visibleMention.visibleStart);
+                    }, 0);
+                    return;
+                  }
+                  if (visibleMention && event.key.length === 1
                     && !event.ctrlKey && !event.metaKey && !event.altKey) {
-                    const tokenToRemove = mentionToken ?? Array.from(draft.matchAll(/@\{[0-9a-f-]{36}(?:\|[^{}|\n]{1,80})?\}/gi)).find((match) => {
-                      const tokenStart = match.index ?? 0;
-                      const tokenEnd = tokenStart + match[0].length;
-                      return selectionStart === selectionEnd
-                        ? event.key === "Backspace"
-                          ? selectionStart > tokenStart && selectionStart <= tokenEnd
-                          : selectionStart >= tokenStart && selectionStart < tokenEnd
-                        : selectionStart < tokenEnd && selectionEnd > tokenStart;
-                    });
-                    if (tokenToRemove) {
-                      event.preventDefault();
-                      const tokenStart = tokenToRemove.index ?? 0;
-                      const tokenEnd = tokenStart + tokenToRemove[0].length;
-                      const nextDraft = draft.slice(0, tokenStart) + draft.slice(tokenEnd);
-                      updateComposerDraft(nextDraft, tokenStart);
-                      window.setTimeout(() => {
-                        composerRef.current?.focus();
-                        composerRef.current?.setSelectionRange(tokenStart, tokenStart);
-                      }, 0);
-                      return;
-                    }
+                    // Editing a mention label intentionally converts it to plain text.
+                    return;
                   }
                   if (event.key === "Escape" && composerEmojiOpen) {
                     event.preventDefault();

@@ -644,7 +644,6 @@ export default function CommunityPage() {
   const activeSpaceOnlineUsers = onlineMemberIds;
   const [communityMembers, setCommunityMembers] = useState<CommunityMemberSummary[]>([]);
   const [memberListOpen, setMemberListOpen] = useState(true);
-  const [collapsedMemberGroups, setCollapsedMemberGroups] = useState<Record<string, boolean>>({});
   const openFounderStudio = useCallback((
     tab: "branding" | "channels",
     action: "create-channel" | "create-category" | null = null,
@@ -674,7 +673,7 @@ export default function CommunityPage() {
     };
   }, [communityServerMenuOpen]);
 
-  // Role cards behave like Discord popouts: dismiss on outside click or Escape.
+  // Dismiss role detail surfaces when the user clicks outside or presses Escape.
   useEffect(() => {
     function closeRolePopoutsOutside(event: PointerEvent) {
       const target = event.target;
@@ -1248,39 +1247,12 @@ export default function CommunityPage() {
   }, [userId, activeSpace?.id, activeSpace?.space_type, isFounder]);
 
   const communityMemberGroups = useMemo(() => {
-    // Keep the Discord-style staff hierarchy visible even when a role has no members.
-    // The order here is the visual order of the right-hand member rail.
-    const definitions = [
-      { key: "fundador", label: "FOUNDER", shortLabel: "F", color: "#8B5CF6", iconPath: "/images/community/roles/founder.png", roles: ["fundador"] },
-      { key: "administrador", label: "ADMINS", shortLabel: "A", color: "#ED4245", iconPath: "/images/community/roles/admin.png", roles: ["administrador"] },
-      { key: "moderador", label: "MODERADORES", shortLabel: "M", color: "#57F287", iconPath: "/images/community/roles/moderator.png", roles: ["moderador"] },
-      { key: "profesor", label: "PROFESORES", shortLabel: "P", color: "#E6B85C", iconPath: "/images/community/roles/professor.png", roles: ["profesor", "docente"] },
-      { key: "members", label: "MIEMBROS", shortLabel: "Mi", color: "#929AA6", iconPath: "/images/community/roles/miembro.png", roles: [] },
-    ];
-    const groups = definitions.map((definition) => ({
-      ...definition,
-      priority: definitions.indexOf(definition),
-      members: [] as CommunityMemberSummary[],
-    }));
+    // Keep the Discord-style staff hierarchy visib  const communityRoster = useMemo(
+    () => [...communityMembers].sort((a, b) => a.full_name.localeCompare(b.full_name, "es", { sensitivity: "base" })),
+    [communityMembers],
+  );
 
-    for (const member of communityMembers) {
-      const roleKeys = new Set((member.roles ?? []).map((role) => role.role_key));
-      const target = groups.find((group) => group.roles.some((roleKey) => roleKeys.has(roleKey)))
-        ?? groups[groups.length - 1];
-      target.members.push(member);
-    }
-
-    return groups.map((group) => ({
-      ...group,
-      members: group.members.sort((a, b) =>
-        Number(onlineMemberIds.includes(b.id)) - Number(onlineMemberIds.includes(a.id))
-        || a.full_name.localeCompare(b.full_name, "es"),
-      ),
-    }));
-  }, [communityMembers, onlineMemberIds]);
-
-  const groupedChannels = useMemo(() => {
-    const baseCategories: CommunityChannelCategory[] = communityChannelCategories.length
+mmunityChannelCategories.length
       ? communityChannelCategories
       : CATEGORIES.map((name, index) => ({ id: name, name, position: (index + 1) * 10 }));
     const knownNames = new Set(baseCategories.map((category) => category.name.toLocaleLowerCase("es")));
@@ -3677,87 +3649,58 @@ export default function CommunityPage() {
         </section>
 
         {memberListOpen && (
-          <aside className="community-member-sidebar" aria-label="Miembros de PeakScore Community">
+          <aside className="community-member-sidebar" aria-label="Directorio de integrantes de PeakScore">
+            <header className="community-member-sidebar-header">
+              <span className="community-member-sidebar-heading">
+                <Users size={15} aria-hidden="true"/>
+                <span>INTEGRANTES</span>
+              </span>
+              <strong aria-label={communityRoster.length + " integrantes"}>{communityRoster.length}</strong>
+            </header>
             <div className="community-member-sidebar-scroll">
-              {communityMemberGroups.map((group) => {
-                const collapsed = Boolean(collapsedMemberGroups[group.key]);
-                return (
-                  <section
-                    key={group.key}
-                    className={"community-member-group" + (group.members.length === 0 ? " community-member-group-empty" : "")}
-                    data-role={group.key}
-                    data-empty={group.members.length === 0 ? "true" : "false"}
-                  >
-                    <button
-                      type="button"
-                      className="community-member-group-toggle"
-                      style={{ "--member-role-color": group.color } as CSSProperties}
-                      onClick={() => setCollapsedMemberGroups((current) => ({ ...current, [group.key]: !current[group.key] }))}
-                      aria-expanded={!collapsed}
-                    >
-                      <span className="community-member-group-role-emblem" style={{ "--member-role-color": group.color } as CSSProperties}>
-                        <span className="community-member-group-role-fallback" aria-hidden="true">{group.shortLabel}</span>
-                        <Image
-                          src={group.iconPath}
-                          alt=""
-                          width={20}
-                          height={20}
-                          unoptimized
-                          className="community-member-group-role-icon"
-                          onError={(event) => { event.currentTarget.style.display = "none"; }}
-                        />
-                      </span>
-                      <span className="community-member-group-label">{group.label}</span>
-                      <ChevronDown size={13} className="community-member-group-chevron" aria-hidden="true"/>
-                      <span className="community-member-group-count">{group.members.length}</span>
-                    </button>
-                    {!collapsed && group.members.length > 0 && (
-                      <div className="community-member-group-list">
-                        {group.members.map((member) => {
-                          const isOnline = onlineMemberIds.includes(member.id);
-                          const avatarUrl = member.avatar_url ?? (member.id === userId ? profile?.avatar_url ?? null : null);
-                          return (
-                            <button type="button" key={member.id} className={"community-member-row" + (isOnline ? "" : " community-member-offline")}
-                              onClick={() => {
-                                void openCommunityProfile(member.id);
-                              }}>
-                              <span className={"community-member-avatar frame-" + (member.avatar_frame ?? "none")}>
-                                {avatarUrl
-                                  ? <Image src={avatarUrl} alt="" width={30} height={30} unoptimized className="h-full w-full object-cover"/>
-                                  : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" width={30} height={30} unoptimized className="h-full w-full object-cover"/>}
-                                <i className={isOnline ? "is-online" : "is-offline"}/>
-                              </span>
-                              {isOnline && member.nameplate?.assetUrl && /\.(mp4|webm)(?:[?#].*)?$/i.test(member.nameplate.assetUrl) && (
-                                <span className="community-member-nameplate-background" aria-hidden="true">
-                                  <CommunityNameplateMedia src={member.nameplate.assetUrl} title={member.nameplate.name} compact metadata={member.nameplate.metadata}/>
-                                </span>
-                              )}
-                              <span className="community-member-copy">
-                                <span className="ps-community-member-nameplate-stage">
-                                <CommunityStaticName
-                                  tag="span"
-                                  value={member.full_name}
-                                  className={"ps-community-name-render community-member-nameplate community-member-name-render is-plate-" + (member.plate_style ?? "classic") + " is-name-style-" + (member.display_name_style ?? "classic") + " effect-" + (member.display_name_effect ?? "plain") + " color-" + displayNameColorForEffect(member.display_name_effect, member.display_name_color)}
-                                  style={{
-                                    "--name-gradient-start": member.display_name_gradient_start ?? "#B86BFF",
-                                    "--name-gradient-end": member.display_name_gradient_end ?? "#4E9BFF",
-                                    "--name-prism-gradient": "linear-gradient(90deg," + (member.display_name_prism_colors ?? ["#FF9C45", "#36E58C", "#FFE05D", "#E84ABF", "#686BFF"]).join(",") + ")",
-                                    "--name-solid-color": displayNameSolidColor(member.display_name_color, member.display_name_gradient_start, readableProfileTextColor(member.card_color, member.theme_color_secondary)),
-                                    position: "relative",
-                                    zIndex: 1,
-                                  } as React.CSSProperties}
-                                />
-                                </span>
-                                {member.status_text && <small>{member.status_text}</small>}
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </section>
-                );
-              })}
+              {communityRoster.length === 0 ? (
+                <div className="community-member-empty" role="status">Todavía no hay integrantes.</div>
+              ) : (
+                <div className="community-member-roster-list">
+                  {communityRoster.map((member) => {
+                    const isOnline = onlineMemberIds.includes(member.id);
+                    const avatarUrl = member.avatar_url ?? (member.id === userId ? profile?.avatar_url ?? null : null);
+                    return (
+                      <button
+                        type="button"
+                        key={member.id}
+                        className={"community-member-row" + (isOnline ? " community-member-online" : " community-member-offline")}
+                        onClick={() => { void openCommunityProfile(member.id); }}
+                        aria-label={"Abrir perfil de " + member.full_name + ", " + (isOnline ? "en línea" : "desconectado")}
+                      >
+                        <span className={"community-member-avatar frame-" + (member.avatar_frame ?? "none")}>
+                          {avatarUrl
+                            ? <Image src={avatarUrl} alt="" width={34} height={34} unoptimized className="h-full w-full object-cover"/>
+                            : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" width={34} height={34} unoptimized className="h-full w-full object-cover"/>}
+                        </span>
+                        <span className="community-member-copy">
+                          <span className="ps-community-member-nameplate-stage">
+                            <CommunityStaticName
+                              tag="span"
+                              value={member.full_name}
+                              className={"ps-community-name-render community-member-nameplate community-member-name-render is-plate-" + (member.plate_style ?? "classic") + " is-name-style-" + (member.display_name_style ?? "classic") + " effect-" + (member.display_name_effect ?? "plain") + " color-" + displayNameColorForEffect(member.display_name_effect, member.display_name_color)}
+                              style={{
+                                "--name-gradient-start": member.display_name_gradient_start ?? "#B86BFF",
+                                "--name-gradient-end": member.display_name_gradient_end ?? "#4E9BFF",
+                                "--name-prism-gradient": "linear-gradient(90deg," + (member.display_name_prism_colors ?? ["#FF9C45", "#36E58C", "#FFE05D", "#E84ABF", "#686BFF"]).join(",") + ")",
+                                "--name-solid-color": displayNameSolidColor(member.display_name_color, member.display_name_gradient_start, readableProfileTextColor(member.card_color, member.theme_color_secondary)),
+                                position: "relative",
+                                zIndex: 1,
+                              } as React.CSSProperties}
+                            />
+                          </span>
+                          <small className="community-member-presence">{isOnline ? "En línea" : "Desconectado"}</small>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </aside>
         )}

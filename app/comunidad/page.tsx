@@ -3079,7 +3079,7 @@ export default function CommunityPage() {
 
     const nextOptions = [...selected].sort((a, b) => a - b);
     setPollSelectionsByMessageId((current) => ({ ...current, [poll.message_id]: nextOptions }));
-    if (nextOptions.length === 0) await removeCommunityPollVote(poll);
+    if (nextOptions.length === 0) await removeCommunityPollVote(poll, false);
     else await voteCommunityPoll(poll, nextOptions);
   }
 
@@ -3095,6 +3095,7 @@ export default function CommunityPage() {
         p_option_indices: optionIndices,
       });
       if (voteError) {
+        setPollSelectionsByMessageId((current) => ({ ...current, [poll.message_id]: poll.viewer_option_indices }));
         setError(voteError.code === "P0001" ? "Esta encuesta ya cerró." : "No se pudo registrar tu voto.");
         return;
       }
@@ -3117,14 +3118,16 @@ export default function CommunityPage() {
         };
       });
       setPollSelectionsByMessageId((current) => ({ ...current, [poll.message_id]: optionIndices }));
-      setPollResultsVisibleByMessageId((current) => ({ ...current, [poll.message_id]: true }));
+      if (!poll.allow_multiple) {
+        setPollResultsVisibleByMessageId((current) => ({ ...current, [poll.message_id]: true }));
+      }
     } finally {
       pollVoteInFlightRef.current.delete(poll.message_id);
       setPollVotingByMessageId((current) => ({ ...current, [poll.message_id]: false }));
     }
   }
 
-  async function removeCommunityPollVote(poll: CommunityPoll) {
+  async function removeCommunityPollVote(poll: CommunityPoll, revealResults = true) {
     if (Date.parse(poll.expires_at) <= Date.now() || !poll.viewer_option_indices.length
       || pollVoteInFlightRef.current.has(poll.message_id)) return;
     pollVoteInFlightRef.current.add(poll.message_id);
@@ -3136,6 +3139,7 @@ export default function CommunityPage() {
         p_option_indices: [],
       });
       if (voteError) {
+        setPollSelectionsByMessageId((current) => ({ ...current, [poll.message_id]: poll.viewer_option_indices }));
         setError(voteError.code === "P0001" ? "Esta encuesta ya cerró." : "No se pudo eliminar tu voto.");
         return;
       }
@@ -3158,7 +3162,7 @@ export default function CommunityPage() {
         };
       });
       setPollSelectionsByMessageId((current) => ({ ...current, [poll.message_id]: [] }));
-      setPollResultsVisibleByMessageId((current) => ({ ...current, [poll.message_id]: true }));
+      setPollResultsVisibleByMessageId((current) => ({ ...current, [poll.message_id]: revealResults }));
     } finally {
       pollVoteInFlightRef.current.delete(poll.message_id);
       setPollVotingByMessageId((current) => ({ ...current, [poll.message_id]: false }));
@@ -3964,7 +3968,9 @@ export default function CommunityPage() {
                             const totalVotes = poll.total_voters ?? 0;
                             const closed = Date.parse(poll.expires_at) <= Date.now();
                             const hasVote = poll.viewer_option_indices.length > 0;
-                            const showResults = closed || hasVote || pollResultsVisibleByMessageId[message.id] === true;
+                            const showResults = closed
+                              || (hasVote && !poll.allow_multiple)
+                              || pollResultsVisibleByMessageId[message.id] === true;
                             const selectedOptions = pollSelectionsByMessageId[message.id] ?? poll.viewer_option_indices;
                             const voting = pollVotingByMessageId[message.id] === true;
                             const remainingMs = Math.max(0, Date.parse(poll.expires_at) - Date.now());
@@ -4031,14 +4037,26 @@ export default function CommunityPage() {
                                   <div className="community-message-poll-actions">
                                     {showResults ? (
                                       hasVote ? (
-                                        <button
-                                          type="button"
-                                          className="community-message-poll-action"
-                                          onClick={() => void removeCommunityPollVote(poll)}
-                                          disabled={closed || voting}
-                                        >
-                                          {voting ? "Actualizando..." : "Eliminar voto"}
-                                        </button>
+                                        <>
+                                          {poll.allow_multiple && !closed && (
+                                            <button
+                                              type="button"
+                                              className="community-message-poll-action"
+                                              onClick={() => setPollResultsVisibleByMessageId((current) => ({ ...current, [message.id]: false }))}
+                                              disabled={voting}
+                                            >
+                                              Volver al voto
+                                            </button>
+                                          )}
+                                          <button
+                                            type="button"
+                                            className="community-message-poll-action"
+                                            onClick={() => void removeCommunityPollVote(poll)}
+                                            disabled={closed || voting}
+                                          >
+                                            {voting ? "Actualizando..." : "Eliminar voto"}
+                                          </button>
+                                        </>
                                       ) : !closed ? (
                                         <button
                                           type="button"

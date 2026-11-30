@@ -191,7 +191,7 @@ testCase("member directory is flat, alphabetically ordered, independently scroll
   assert.match(page, /Miembros/);
   assert.match(page, /community-member-sidebar-header/);
   assert.match(page, /community-member-presence/);
-  assert.match(page, /isOnline \? "En línea" : "Desconectado"/);
+  assert.match(page, /isOnline \? "Conectado" : "Desconectado"/);
   assert.match(page, /void openCommunityProfile\(member\.id\)/);
   const memberRail = page.slice(
     page.indexOf('<aside className="community-member-sidebar"'),

@@ -3909,7 +3909,7 @@ export default function CommunityPage() {
                               </div>
                             </form>
                           ) : (
-                            message.body && <p className="community-chat-message-body">{renderMessageBody(message.body, userId, mentionDisplayNames)}</p>
+                            message.body && !communityPollsByMessageId[message.id] && <p className="community-chat-message-body">{renderMessageBody(message.body, userId, mentionDisplayNames)}</p>
                           )}
                           {message.attachment_url && (
                             <a href={message.attachment_url} target="_blank" rel="noopener noreferrer"
@@ -3935,10 +3935,11 @@ export default function CommunityPage() {
                                 ? Math.max(1, Math.ceil(remainingMs / 60000)) + " min"
                                 : Math.ceil(remainingMs / 3600000) + " h");
                             return (
-                              <section className="community-message-poll-card" aria-label="Encuesta">
+                              <section className="community-message-poll-card" aria-label={message.body || "Encuesta"}>
                                 <header className="community-message-poll-header">
-                                  <span><ClipboardList size={16}/> Encuesta</span>
-                                  <small>{closed ? "Finalizada" : "Activa"}</small>
+                                  <h3 className="community-message-poll-question">
+                                    {renderMessageBody(message.body, userId, mentionDisplayNames)}
+                                  </h3>
                                 </header>
                                 {showResults ? (
                                   <div className="community-message-poll-options community-message-poll-results" aria-live="polite">
@@ -3987,8 +3988,11 @@ export default function CommunityPage() {
                                   </>
                                 )}
                                 <footer className="community-message-poll-footer">
-                                  <span>{totalVotes} {totalVotes === 1 ? "voto" : "votos"}</span>
-                                  <span>{remainingLabel}</span>
+                                  <span className="community-message-poll-meta">
+                                    <span>{totalVotes} {totalVotes === 1 ? "voto" : "votos"}</span>
+                                    <span aria-hidden="true">·</span>
+                                    <span>{remainingLabel}</span>
+                                  </span>
                                   <div className="community-message-poll-actions">
                                     {showResults ? (
                                       hasVote ? poll.allow_multiple && !closed ? (

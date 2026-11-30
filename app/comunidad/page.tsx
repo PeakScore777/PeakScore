@@ -3069,17 +3069,20 @@ export default function CommunityPage() {
     const selected = new Set(
       pollSelectionsByMessageId[poll.message_id] ?? poll.viewer_option_indices
     );
-    if (poll.allow_multiple && selected.has(selectedIndex)) selected.delete(selectedIndex);
-    else if (poll.allow_multiple) selected.add(selectedIndex);
-    else {
+    if (poll.allow_multiple) {
+      // Once a choice is recorded it cannot be removed; users may add more choices.
+      if (selected.has(selectedIndex)) return;
+      selected.add(selectedIndex);
+    } else {
+      // A single-choice vote can be changed, but never cleared.
+      if (selected.has(selectedIndex)) return;
       selected.clear();
       selected.add(selectedIndex);
     }
 
     const nextOptions = [...selected].sort((a, b) => a - b);
     setPollSelectionsByMessageId((current) => ({ ...current, [poll.message_id]: nextOptions }));
-    if (nextOptions.length === 0) await removeCommunityPollVote(poll, false);
-    else await voteCommunityPoll(poll, nextOptions);
+    await voteCommunityPoll(poll, nextOptions);
   }
 
   async function voteCommunityPoll(poll: CommunityPoll, optionIndices: number[]) {
@@ -3120,48 +3123,6 @@ export default function CommunityPage() {
       if (!poll.allow_multiple) {
         setPollResultsVisibleByMessageId((current) => ({ ...current, [poll.message_id]: true }));
       }
-    } finally {
-      pollVoteInFlightRef.current.delete(poll.message_id);
-      setPollVotingByMessageId((current) => ({ ...current, [poll.message_id]: false }));
-    }
-  }
-
-  async function removeCommunityPollVote(poll: CommunityPoll, revealResults = true) {
-    if (Date.parse(poll.expires_at) <= Date.now() || !poll.viewer_option_indices.length
-      || pollVoteInFlightRef.current.has(poll.message_id)) return;
-    pollVoteInFlightRef.current.add(poll.message_id);
-    setPollVotingByMessageId((current) => ({ ...current, [poll.message_id]: true }));
-    setError("");
-    try {
-      const { data, error: voteError } = await supabase.rpc("vote_community_message_poll", {
-        p_poll_id: poll.id,
-        p_option_indices: [],
-      });
-      if (voteError) {
-        setPollSelectionsByMessageId((current) => ({ ...current, [poll.message_id]: poll.viewer_option_indices }));
-        setError(voteError.code === "P0001" ? "Esta encuesta ya cerró." : "No se pudo eliminar tu voto.");
-        return;
-      }
-      const voteSnapshot = data as {
-        vote_counts?: Array<{ option_index: number; votes: number }>;
-        total_voters?: number;
-      } | null;
-      setCommunityPollsByMessageId((current) => {
-        const latest = current[poll.message_id] ?? poll;
-        return {
-          ...current,
-          [poll.message_id]: {
-            ...latest,
-            vote_counts: voteSnapshot?.vote_counts ?? [],
-            viewer_option_indices: [],
-            total_voters: typeof voteSnapshot?.total_voters === "number"
-              ? voteSnapshot.total_voters
-              : latest.total_voters,
-          },
-        };
-      });
-      setPollSelectionsByMessageId((current) => ({ ...current, [poll.message_id]: [] }));
-      setPollResultsVisibleByMessageId((current) => ({ ...current, [poll.message_id]: revealResults }));
     } finally {
       pollVoteInFlightRef.current.delete(poll.message_id);
       setPollVotingByMessageId((current) => ({ ...current, [poll.message_id]: false }));
@@ -4035,28 +3996,16 @@ export default function CommunityPage() {
                                   <span>{remainingLabel}</span>
                                   <div className="community-message-poll-actions">
                                     {showResults ? (
-                                      hasVote ? (
-                                        <>
-                                          {poll.allow_multiple && !closed && (
-                                            <button
-                                              type="button"
-                                              className="community-message-poll-action"
-                                              onClick={() => setPollResultsVisibleByMessageId((current) => ({ ...current, [message.id]: false }))}
-                                              disabled={voting}
-                                            >
-                                              Volver al voto
-                                            </button>
-                                          )}
-                                          <button
-                                            type="button"
-                                            className="community-message-poll-action"
-                                            onClick={() => void removeCommunityPollVote(poll)}
-                                            disabled={closed || voting}
-                                          >
-                                            {voting ? "Actualizando..." : "Eliminar voto"}
-                                          </button>
-                                        </>
-                                      ) : !closed ? (
+                                      hasVote ? !closed ? (
+                                        <button
+                                          type="button"
+                                          className="community-message-poll-action"
+                                          onClick={() => setPollResultsVisibleByMessageId((current) => ({ ...current, [message.id]: false }))}
+                                          disabled={voting}
+                                        >
+                                          {poll.allow_multiple ? "Volver al voto" : "Cambiar voto"}
+                                        </button>
+                                      ) : null : !closed ? (
                                         <button
                                           type="button"
                                           className="community-message-poll-action"

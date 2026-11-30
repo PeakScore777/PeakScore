@@ -5954,3 +5954,128 @@
     width: 100% !important;
   }
 }
+
+
+/* Compact, keyboard-friendly mention picker for the community composer. */
+.root :global(.community-chat-mention-suggestions) {
+  position: absolute;
+  z-index: 90;
+  left: 20px;
+  bottom: calc(100% - 2px);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: min(360px, calc(100% - 40px));
+  max-height: min(340px, calc(100dvh - 180px));
+  overflow: auto;
+  padding: 9px;
+  border: 1px solid #3a424d;
+  border-radius: 12px;
+  background: #191d24;
+  box-shadow: 0 16px 42px rgb(0 0 0 / 42%), inset 0 1px 0 rgb(255 255 255 / 3%);
+  scrollbar-width: thin;
+  scrollbar-color: #4b5563 transparent;
+}
+.root :global(.community-chat-mention-heading) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 7px 7px;
+  color: #aeb7c3;
+  font: 700 10px/1.2 Inter, "DM Sans", sans-serif;
+  letter-spacing: .055em;
+  text-transform: uppercase;
+}
+.root :global(.community-chat-mention-option) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #eef1f5;
+  text-align: left;
+  cursor: pointer;
+  transition: background .14s ease, border-color .14s ease, transform .14s ease;
+}
+.root :global(.community-chat-mention-option:hover),
+.root :global(.community-chat-mention-option-active) {
+  border-color: rgb(127 224 92 / 22%);
+  background: rgb(127 224 92 / 9%);
+}
+.root :global(.community-chat-mention-avatar) {
+  display: grid;
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 8%);
+  border-radius: 50%;
+  background: #252c35;
+  color: #dce4ec;
+}
+.root :global(.community-chat-mention-avatar > img) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.root :global(.community-chat-mention-option .min-w-0 > strong) {
+  display: block;
+  overflow: hidden;
+  color: #f2f4f7;
+  font: 650 12px/1.25 Inter, "DM Sans", sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.root :global(.community-chat-mention-option .min-w-0 > small) {
+  display: block;
+  overflow: hidden;
+  margin-top: 2px;
+  color: #8f9aa8;
+  font: 450 10px/1.25 Inter, "DM Sans", sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.root :global(.community-chat-mention-insert) {
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: #9ba7b5;
+  font: 650 10px/1 Inter, "DM Sans", sans-serif;
+}
+.root :global(.community-chat-mention-option-everyone) {
+  border-color: rgb(216 180 91 / 20%);
+  background: linear-gradient(100deg, rgb(216 180 91 / 10%), rgb(127 224 92 / 4%));
+}
+.root :global(.community-chat-mention-option-everyone.community-chat-mention-option-active),
+.root :global(.community-chat-mention-option-everyone:hover) {
+  border-color: rgb(216 180 91 / 48%);
+  background: linear-gradient(100deg, rgb(216 180 91 / 16%), rgb(127 224 92 / 8%));
+}
+.root :global(.community-chat-mention-avatar-everyone) {
+  border-color: rgb(216 180 91 / 35%);
+  background: #332d20;
+  color: #e8c873;
+}
+.root :global(.community-chat-mention-help) {
+  margin: 2px 4px 0;
+  padding: 6px 4px 2px;
+  border-top: 1px solid rgb(255 255 255 / 6%);
+  color: #788494;
+  font: 450 10px/1.4 Inter, "DM Sans", sans-serif;
+}
+.root :global(.community-chat-mention-everyone) {
+  background: rgb(216 180 91 / 15%) !important;
+  color: #f0d58c !important;
+  box-shadow: inset 0 0 0 1px rgb(216 180 91 / 12%);
+}
+@media (max-width: 640px) {
+  .root :global(.community-chat-mention-suggestions) {
+    left: 10px;
+    width: calc(100% - 20px);
+    max-height: min(300px, calc(100dvh - 160px));
+  }
+}

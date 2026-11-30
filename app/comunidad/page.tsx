@@ -1215,21 +1215,25 @@ export default function CommunityPage() {
       };
       // Ensure the signed-in account has a community identity before the roster query.
       // The endpoint seeds only the authenticated user's own row if it is missing.
-      let ownProfilePayload: { profile?: {
+      type OwnProfilePayload = { profile?: {
         userId?: string; memberNumber?: number | null; accountName?: string; displayName?: string;
         avatarUrl?: string | null; pronouns?: string; statusText?: string; statusExpiresAt?: string | null;
         about?: string; joinedAt?: string;
-      } } | null = null;
-      try {
-        const ownProfileResponse = await fetch("/api/community/profile/" + encodeURIComponent(userId), {
-          method: "GET", credentials: "same-origin", cache: "no-store",
-        });
-        if (ownProfileResponse.ok) {
-          ownProfilePayload = await ownProfileResponse.json().catch(() => null);
-        }
-      } catch {
-        // The roster still attempts its normal authenticated profile query below.
-      }
+      } } | null;
+      // Start the signed-in profile lookup alongside the roster query instead of
+      // making the member list wait for this optional fallback request.
+      const ownProfilePayloadPromise: Promise<OwnProfilePayload> = activeSpace?.space_type === "preicfes"
+        ? Promise.resolve(null)
+        : (async () => {
+            try {
+              const response = await fetch("/api/community/profile/" + encodeURIComponent(userId), {
+                method: "GET", credentials: "same-origin", cache: "no-store",
+              });
+              return response.ok ? await response.json().catch(() => null) as OwnProfilePayload : null;
+            } catch {
+              return null;
+            }
+          })();
       if (!active) return;
       let memberData: MemberRow[] = [];
       if (activeSpace?.space_type === "preicfes") {
@@ -1274,12 +1278,15 @@ export default function CommunityPage() {
         // Keep the signed-in Founder visible even when the alphabetical 100-member
         // window would otherwise omit their profile from the right-hand roster.
         if (!memberData.some((member) => member.user_id === userId)) {
-          const { data: ownProfile } = await supabase.from("community_member_profiles")
-            .select("user_id,member_number,account_name,display_name,avatar_path,pronouns,status_text,about,created_at,status_expires_at")
-            .eq("user_id", userId)
-            .maybeSingle();
-          if (active && ownProfile) {
-            memberData.push(ownProfile as MemberRow);
+          const [ownProfileResult, ownProfilePayload] = await Promise.all([
+            supabase.from("community_member_profiles")
+              .select("user_id,member_number,account_name,display_name,avatar_path,pronouns,status_text,about,created_at,status_expires_at")
+              .eq("user_id", userId)
+              .maybeSingle(),
+            ownProfilePayloadPromise,
+          ]);
+          if (active && ownProfileResult.data) {
+            memberData.push(ownProfileResult.data as MemberRow);
           } else if (active && ownProfilePayload?.profile?.userId === userId) {
             const own = ownProfilePayload.profile;
             memberData.push({

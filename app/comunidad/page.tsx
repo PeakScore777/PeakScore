@@ -165,7 +165,7 @@ type Message = {
   reply_to_message_id: string | null;
   attachment_path: string | null;
   attachment_alt: string | null;
-  attachment_mime_type: string | null;
+  attachment_mime_type?: string | null;
   attachment_url: string | null;
   reaction_count: number;
   reaction_counts: Record<string, number>;
@@ -4076,24 +4076,109 @@ export default function CommunityPage() {
               onDrop={(event) => {
                 event.preventDefault();
                 const dropped = event.dataTransfer.files?.[0];
-                if (dropped && !["image/png", "image/jpeg", "image/webp"].includes(dropped.type)) setError("Adjunta una imagen PNG, JPG o WebP.");
-                else if (dropped && dropped.size > 8 * 1024 * 1024) setError("La imagen debe pesar máximo 8 MB.");
-                else if (dropped) { setAttachmentFile(dropped); setError(""); }
+                const imageTypes = ["image/png", "image/jpeg", "image/webp"];
+                const founderDocumentTypes = [
+                  "application/pdf", "text/plain", "text/csv",
+                  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                ];
+                const imageAllowed = Boolean(dropped && imageTypes.includes(dropped.type));
+                const documentAllowed = Boolean(isFounder && dropped && founderDocumentTypes.includes(dropped.type));
+                if (dropped && !imageAllowed && !documentAllowed) {
+                  setError(isFounder
+                    ? "Formatos admitidos: PNG, JPG, WebP, PDF, TXT, CSV, DOCX, XLSX y PPTX."
+                    : "Solo puedes adjuntar imágenes PNG, JPG o WebP.");
+                } else if (dropped && dropped.size > (imageAllowed ? 8 : 10) * 1024 * 1024) {
+                  setError(imageAllowed ? "La imagen debe pesar máximo 8 MB." : "El archivo debe pesar máximo 10 MB.");
+                } else if (dropped) {
+                  setAttachmentFile(dropped);
+                  setError("");
+                }
               }}>
-              <input ref={fileInputRef} type="file" accept="image/png,image/jpeg,image/webp"
-                className="sr-only" aria-label="Seleccionar imagen"
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept={isFounder
+                  ? "image/png,image/jpeg,image/webp,application/pdf,text/plain,text/csv,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation"
+                  : "image/png,image/jpeg,image/webp"}
+                className="sr-only"
+                aria-label={isFounder ? "Seleccionar archivo" : "Seleccionar imagen"}
                 onChange={(event) => {
                   const file = event.target.files?.[0] ?? null;
-                  if (file && file.size > 8 * 1024 * 1024) setError("La imagen debe pesar máximo 8 MB.");
-                  else if (file) { setAttachmentFile(file); setError(""); }
+                  const imageTypes = ["image/png", "image/jpeg", "image/webp"];
+                  const founderDocumentTypes = [
+                    "application/pdf", "text/plain", "text/csv",
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                  ];
+                  const imageAllowed = Boolean(file && imageTypes.includes(file.type));
+                  const documentAllowed = Boolean(isFounder && file && founderDocumentTypes.includes(file.type));
+                  if (file && !imageAllowed && !documentAllowed) {
+                    setError(isFounder
+                      ? "Formato no admitido. Usa una imagen o un documento compatible."
+                      : "Solo puedes adjuntar imágenes PNG, JPG o WebP.");
+                  } else if (file && file.size > (imageAllowed ? 8 : 10) * 1024 * 1024) {
+                    setError(imageAllowed ? "La imagen debe pesar máximo 8 MB." : "El archivo debe pesar máximo 10 MB.");
+                  } else if (file) {
+                    setAttachmentFile(file);
+                    setError("");
+                  }
                   event.target.value = "";
-                }}/>
-              <button type="button" className="community-chat-add"
-                aria-label="Adjuntar imagen" title="Adjuntar imagen"
-                disabled={activeChannel?.is_read_only || sending}
-                onClick={() => fileInputRef.current?.click()}>
-                <span>+</span>
-              </button>
+                }}
+              />
+              {isFounder ? (
+                <div className="community-chat-add-menu-wrap" ref={composerActionsRef}>
+                  <button
+                    type="button"
+                    className="community-chat-add"
+                    aria-label="Abrir acciones del chat"
+                    aria-haspopup="menu"
+                    aria-expanded={composerActionsOpen}
+                    title="Acciones del chat"
+                    disabled={activeChannel?.is_read_only || sending}
+                    onClick={() => setComposerActionsOpen((open) => !open)}
+                  >
+                    <span>+</span>
+                  </button>
+                  {composerActionsOpen && (
+                    <div className="community-chat-add-menu" role="menu" aria-label="Acciones del Founder">
+                      <button type="button" role="menuitem" onClick={() => {
+                        setComposerActionsOpen(false);
+                        fileInputRef.current?.click();
+                      }}>
+                        <FileText size={17}/>
+                        <span>
+                          <strong>Subir un archivo</strong>
+                          <small>Documentos hasta 10 MB · Imágenes hasta 8 MB</small>
+                        </span>
+                      </button>
+                      <button type="button" role="menuitem" onClick={() => {
+                        setComposerActionsOpen(false);
+                        setPollComposerOpen(true);
+                      }}>
+                        <ClipboardList size={17}/>
+                        <span>
+                          <strong>Crear encuesta</strong>
+                          <small>Publica una pregunta para el canal</small>
+                        </span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="community-chat-add"
+                  aria-label="Adjuntar imagen"
+                  title="Adjuntar imagen"
+                  disabled={activeChannel?.is_read_only || sending}
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <span>+</span>
+                </button>
+              )}
               <div className="community-chat-input-layer">
                 <div
                   ref={composerMirrorRef}

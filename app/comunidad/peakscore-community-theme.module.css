@@ -6579,24 +6579,16 @@
 }
 .root :global(.community-message-poll-header) {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  min-width: 0;
+  align-items: flex-start;
   margin-bottom: 11px;
 }
-.root :global(.community-message-poll-header > span) {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  color: #e4e6eb;
-  font: 700 12px/1.2 Inter, "DM Sans", sans-serif;
-}
-.root :global(.community-message-poll-header > span svg) { color: #aeb4bf; }
-.root :global(.community-message-poll-header > small) {
-  color: #9299a6;
-  font: 600 9px/1 Inter, "DM Sans", sans-serif;
-  letter-spacing: .04em;
-  text-transform: uppercase;
+.root :global(.community-message-poll-question) {
+  min-width: 0;
+  margin: 0;
+  color: #e8eaf0;
+  font: 700 14px/1.4 Inter, "DM Sans", sans-serif;
+  overflow-wrap: anywhere;
 }
 .root :global(.community-message-poll-options) {
   display: flex;
@@ -6665,6 +6657,15 @@
   align-items: center;
   color: #9ba1ac;
   font: 450 10px/1.35 Inter, "DM Sans", sans-serif;
+}
+.root :global(.community-message-poll-meta) {
+  display: inline-flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  color: #9ba1ac;
+  font-variant-numeric: tabular-nums;
 }
 .root :global(.community-message-poll-prompt) {
   margin: 0 0 8px;

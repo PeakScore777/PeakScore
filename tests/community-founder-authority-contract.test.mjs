@@ -98,7 +98,7 @@ testCase("founder control uses a scoped, non-generic dialog and the new communit
 
 testCase("mobile community reserves the channel drawer and safe-area spacing", () => {
   assert.match(page, /className="community-mobile-menu"/);
-  assert.match(page, /setMobileChannelsOpen\(\(open\) => !open\)/);
+  assert.match(page, /setMobileChannelsOpen\(true\)/);
   assert.match(page, /community-sidebar-open/);
   assert.match(page, /setMobileChannelsOpen\(false\)/);
   assert.match(page, /event\.key === "Escape"/);

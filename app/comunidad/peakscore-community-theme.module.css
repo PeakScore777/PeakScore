@@ -6152,116 +6152,263 @@
 }
 
 
-/* Compact header search: horizontal open/close only, no results dropdown. */
+/* Premium header search — right-anchored horizontal expansion, no dropdown. */
 .root :global(.community-search-control) {
+  position: relative;
+  isolation: isolate;
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  flex: 0 0 36px;
-  width: 36px;
-  height: 36px;
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  padding: 1px;
   overflow: hidden;
   border: 1px solid transparent;
-  border-radius: 10px;
+  border-radius: 12px;
   background: transparent;
+  box-shadow: 0 0 0 0 rgb(1 200 239 / 0%);
   transition:
-    width .28s cubic-bezier(.2,.8,.2,1),
-    background-color .2s ease,
-    border-color .2s ease,
-    box-shadow .2s ease;
+    flex-basis .42s cubic-bezier(.22, 1, .36, 1),
+    width .42s cubic-bezier(.22, 1, .36, 1),
+    padding .32s cubic-bezier(.22, 1, .36, 1),
+    border-color .3s ease,
+    background-color .3s ease,
+    box-shadow .38s ease;
+  will-change: width;
 }
 
 .root :global(.community-search-control-open) {
-  flex-basis: 248px;
-  width: 248px;
-  padding: 0 5px 0 10px;
-  border-color: #454c56;
-  background: #242a33;
-  box-shadow: inset 0 1px 2px rgb(0 0 0 / 14%);
+  flex-basis: 264px;
+  width: 264px;
+  padding: 0 5px 0 12px;
+  justify-content: flex-start;
+  border-color: #505a67;
+  background:
+    radial-gradient(ellipse at 12% 0%, rgb(255 255 255 / 7%), transparent 54%),
+    linear-gradient(145deg, #303640 0%, #252b34 58%, #222831 100%);
+  box-shadow:
+    0 10px 28px rgb(0 0 0 / 28%),
+    0 3px 8px rgb(0 0 0 / 18%),
+    inset 0 1px 0 rgb(255 255 255 / 10%),
+    inset 0 -1px 0 rgb(0 0 0 / 16%),
+    0 0 0 1px rgb(1 200 239 / 5%);
 }
 
-.root :global(.community-search-control .community-search-trigger) {
-  flex: 0 0 34px;
-  width: 34px;
-  min-width: 34px;
-  height: 34px;
-  border: 0;
-  border-radius: 8px;
+.root :global(.community-search-control-open:focus-within) {
+  border-color: #687584;
+  box-shadow:
+    0 12px 30px rgb(0 0 0 / 32%),
+    0 3px 8px rgb(0 0 0 / 18%),
+    inset 0 1px 0 rgb(255 255 255 / 11%),
+    0 0 0 3px rgb(1 200 239 / 9%);
+}
+
+.root :global(.community-search-control::after) {
+  position: absolute;
+  z-index: -1;
+  top: -55%;
+  left: -48%;
+  width: 34%;
+  height: 210%;
+  border-radius: 50%;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 8%), transparent);
+  content: "";
+  opacity: 0;
+  pointer-events: none;
+  transform: skewX(-18deg);
+}
+
+.root :global(.community-search-control-open::after) {
+  animation: community-search-sheen .72s .04s cubic-bezier(.2, .7, .2, 1) both;
+}
+
+.root :global(.community-search-trigger) {
+  display: inline-grid;
+  flex: 0 0 36px !important;
+  width: 36px !important;
+  min-width: 36px !important;
+  height: 36px !important;
+  place-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0 !important;
+  border-radius: 10px !important;
+  background: transparent !important;
+  color: #aeb6c1 !important;
+  opacity: 1;
+  transform: scale(1);
+  transition:
+    flex-basis .28s cubic-bezier(.4, 0, .2, 1),
+    width .28s cubic-bezier(.4, 0, .2, 1),
+    opacity .16s ease,
+    transform .3s cubic-bezier(.2, .8, .2, 1),
+    color .2s ease,
+    background-color .2s ease;
+}
+
+.root :global(.community-search-trigger:hover) {
+  color: #ffffff !important;
+  background: rgb(255 255 255 / 7%) !important;
+  transform: scale(1.04);
+}
+
+.root :global(.community-search-control-open .community-search-trigger) {
+  flex-basis: 0 !important;
+  width: 0 !important;
+  min-width: 0 !important;
+  opacity: 0;
+  overflow: hidden;
+  transform: scale(.72);
+  pointer-events: none;
 }
 
 .root :global(.community-search-control-icon) {
-  flex: 0 0 auto;
-  color: #aeb6c1;
+  flex: 0 0 0;
+  width: 0;
+  height: 18px;
+  overflow: hidden;
+  color: #b9c2cd;
   opacity: 0;
-  transform: scale(.82);
-  animation: community-search-icon-in .18s ease forwards;
+  transform: translateX(-5px) scale(.82);
+  transition:
+    flex-basis .32s cubic-bezier(.22, 1, .36, 1),
+    width .32s cubic-bezier(.22, 1, .36, 1),
+    margin-right .32s cubic-bezier(.22, 1, .36, 1),
+    opacity .18s ease,
+    transform .32s cubic-bezier(.22, 1, .36, 1);
+}
+
+.root :global(.community-search-control-open .community-search-control-icon) {
+  flex-basis: 18px;
+  width: 18px;
+  margin-right: 8px;
+  opacity: 1;
+  transform: translateX(0) scale(1);
 }
 
 .root :global(.community-search-input) {
-  flex: 1 1 auto;
-  width: 100%;
+  flex: 0 1 0;
+  width: 0;
   min-width: 0;
-  height: 32px;
-  padding: 0 8px;
+  height: 34px;
+  margin: 0;
+  padding: 0;
   border: 0 !important;
   outline: 0;
   background: transparent !important;
   box-shadow: none !important;
-  color: #f1f4f8;
+  color: #f3f5f8;
   font: 500 13px/1.2 var(--font-name-classic), Inter, "DM Sans", sans-serif;
+  letter-spacing: .005em;
   opacity: 0;
-  animation: community-search-input-in .2s .04s ease forwards;
+  visibility: hidden;
+  transform: translateX(-7px);
+  transition:
+    flex-grow .38s cubic-bezier(.22, 1, .36, 1),
+    flex-basis .38s cubic-bezier(.22, 1, .36, 1),
+    width .38s cubic-bezier(.22, 1, .36, 1),
+    padding .3s ease,
+    opacity .2s ease,
+    transform .34s cubic-bezier(.22, 1, .36, 1),
+    visibility 0s linear .38s;
+}
+
+.root :global(.community-search-control-open .community-search-input) {
+  flex: 1 1 0;
+  width: auto;
+  padding: 0 7px;
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(0);
+  transition:
+    flex-grow .38s cubic-bezier(.22, 1, .36, 1),
+    flex-basis .38s cubic-bezier(.22, 1, .36, 1),
+    width .38s cubic-bezier(.22, 1, .36, 1),
+    padding .3s ease,
+    opacity .22s .07s ease,
+    transform .34s .04s cubic-bezier(.22, 1, .36, 1),
+    visibility 0s;
 }
 
 .root :global(.community-search-input::placeholder) {
-  color: #8f99a7;
+  color: #9aa5b3;
+  transition: color .2s ease;
+}
+
+.root :global(.community-search-control-open:focus-within .community-search-input::placeholder) {
+  color: #aeb8c5;
 }
 
 .root :global(.community-search-close) {
   display: grid;
-  flex: 0 0 28px;
-  width: 28px;
+  flex: 0 0 0;
+  width: 0;
   height: 28px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
   place-items: center;
+  overflow: hidden;
   border: 0;
-  border-radius: 7px;
+  border-radius: 8px;
   background: transparent;
-  color: #aeb6c1;
+  color: #8f9aa8;
   cursor: pointer;
   opacity: 0;
-  transform: scale(.82);
-  animation: community-search-icon-in .18s .06s ease forwards;
-  transition: background-color .15s ease, color .15s ease;
+  transform: scale(.78) rotate(-12deg);
+  transition:
+    flex-basis .3s cubic-bezier(.22, 1, .36, 1),
+    width .3s cubic-bezier(.22, 1, .36, 1),
+    opacity .16s ease,
+    transform .28s cubic-bezier(.22, 1, .36, 1),
+    background-color .18s ease,
+    color .18s ease;
+  pointer-events: none;
+}
+
+.root :global(.community-search-control-open .community-search-close) {
+  flex-basis: 28px;
+  width: 28px;
+  margin-left: 3px;
+  opacity: 1;
+  transform: scale(1) rotate(0);
+  pointer-events: auto;
 }
 
 .root :global(.community-search-close:hover) {
-  background: #353c46;
+  background: rgb(255 255 255 / 8%);
   color: #ffffff;
 }
 
-@keyframes community-search-icon-in {
-  to { opacity: 1; transform: scale(1); }
+.root :global(.community-search-has-query:not(.community-search-control-open)) {
+  border-color: rgb(1 200 239 / 22%);
+  box-shadow: inset 0 0 0 1px rgb(1 200 239 / 4%);
 }
 
-@keyframes community-search-input-in {
-  to { opacity: 1; }
+.root :global(.community-search-has-query .community-search-trigger) {
+  color: #c8f5ff !important;
+}
+
+@keyframes community-search-sheen {
+  0% { left: -48%; opacity: 0; }
+  16% { opacity: 1; }
+  100% { left: 125%; opacity: 0; }
 }
 
 @media (max-width: 640px) {
   .root :global(.community-search-control-open) {
-    flex-basis: min(210px, 48vw);
-    width: min(210px, 48vw);
+    flex-basis: min(232px, 52vw);
+    width: min(232px, 52vw);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .root :global(.community-search-control),
-  .root :global(.community-search-input),
-  .root :global(.community-search-close),
-  .root :global(.community-search-control-icon) {
+  .root :global(.community-search-control *),
+  .root :global(.community-search-control::after) {
     animation: none !important;
     transition: none !important;
-    opacity: 1;
-    transform: none;
   }
 }

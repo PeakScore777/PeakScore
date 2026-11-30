@@ -2129,6 +2129,12 @@ export default function CommunityPage() {
       }
     });
     return () => {
+      if (typingStopTimeoutRef.current !== null) {
+        window.clearTimeout(typingStopTimeoutRef.current);
+        typingStopTimeoutRef.current = null;
+      }
+      currentTypingChannelRef.current = null;
+      setCommunityTypingUsers([]);
       if (communityPresenceChannelRef.current === presence) {
         communityPresenceChannelRef.current = null;
       }

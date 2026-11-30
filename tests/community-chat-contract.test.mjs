@@ -97,7 +97,8 @@ testCase("Founder polls publish as channel messages and render in the message ti
   assert.match(page, /!communityPollsByMessageId\[message\.id\]/);
   assert.doesNotMatch(page, /<ClipboardList size=\{16\}\/> Encuesta/);
   assert.doesNotMatch(page, /<small>\{closed \? "Finalizada" : "Activa"\}<\/small>/);
-  assert.match(page, /community-message-poll-meta/);
+  assert.doesNotMatch(page, /community-message-poll-meta|<span>\{totalVotes\}/);
+  assert.match(page, /showResults \? \(!hasVote \|\| poll\.allow_multiple\) : true/);
   assert.doesNotMatch(page, /aria-hidden="true">·</);
   assert.doesNotMatch(page, /poll\.expires_at|remainingLabel|remainingMs|Tiempo restante/);
   assert.match(page, /event: "DELETE",\s*schema: "public",\s*table: "community_messages"/s);

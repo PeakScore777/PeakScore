@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss, massMentionMigration, imageOnlyMigration, pollMigration, pollRealtimeMigration, pollUxMigration, api] = await Promise.all([
+const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss, massMentionMigration, imageOnlyMigration, pollMigration, pollRealtimeMigration, pollUxMigration, api, pollFounderHelperFix] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
@@ -28,6 +28,7 @@ const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, so
   readFile(new URL("../supabase/migrations/20261130182610_community_poll_realtime.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261130192852_community_poll_voting_flow.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/polls/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261130193201_community_poll_founder_helper_fix.sql", import.meta.url), "utf8"),
 ]);
 
 testCase("channel replies are first-class messages and target checks preserve channel isolation", () => {
@@ -106,6 +107,16 @@ testCase("poll voting supports explicit unvote and the UI duration options are a
   assert.match(page, /<option value=\{336\}>2 semanas<\/option>/);
   assert.match(page, /p_option_indices: \[\]/);
   assert.doesNotMatch(page, /onClick=\{\(\) => void voteCommunityPoll\(poll, optionIndex\)\}/);
+});
+
+testCase("poll creation uses the real Founder helper and publication errors appear in the modal", () => {
+  assert.match(pollFounderHelperFix, /private\.is_community_founder\(\)/);
+  assert.doesNotMatch(pollFounderHelperFix, /private\.is_current_user_community_founder\(\)/);
+  assert.match(api, /console\.error\("\[community-polls\] create RPC failed", \{ code \}\)/);
+  assert.match(api, /return fail\("No se pudo publicar la encuesta\.", 503, code\)/);
+  assert.match(page, /const \[pollError, setPollError\] = useState\(""/);
+  assert.match(page, /className="community-poll-error" role="alert"/);
+  assert.match(page, /setPollError\(publishError instanceof Error \? publishError\.message/);
 });
 
 testCase("poll result counts sync through Realtime without broadcasting individual votes", () => {

@@ -80,6 +80,19 @@ type Props = {
   onNameplateEquipped?: (plate: CommunityNameplateAsset | null) => void;
   isOnline: boolean;
 };
+
+/* From Uiverse.io by abrahamcalsin - https://uiverse.io/abrahamcalsin/serious-turkey-52
+ * MIT License, Copyright (c) abrahamcalsin (Abraham Calsin)
+ */
+function CommunityAvatarApplySpinner() {
+  return (
+    <span className="ps-community-avatar-apply-dot-spinner" aria-hidden="true">
+      {Array.from({ length: 8 }, (_, index) => (
+        <span key={index} className="ps-community-avatar-apply-dot-spinner__dot"/>
+      ))}
+    </span>
+  );
+}
 const COMMUNITY_PROFILE_ROLE_ICON_PATHS: Record<string, string> = {
   fundador: "/images/community/roles/founder.png",
   administrador: "/images/community/roles/admin.png",
@@ -612,6 +625,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   const [applyingPosterId, setApplyingPosterId] = useState<string | null>(null);
   const [avatarCropFile, setAvatarCropFile] = useState<File | null>(null);
   const [avatarCropUrl, setAvatarCropUrl] = useState<string | null>(null);
+  const [avatarCropApplying, setAvatarCropApplying] = useState(false);
   const [avatarCropZoom, setAvatarCropZoom] = useState(1);
   const [avatarCropX, setAvatarCropX] = useState(50);
   const [avatarCropY, setAvatarCropY] = useState(50);
@@ -1391,7 +1405,8 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
     if (avatarCropDragRef.current?.pointerId === event.pointerId) avatarCropDragRef.current = null;
   }
 
-  function closeAvatarCrop() {
+  function closeAvatarCrop(force = false) {
+    if (!force && (avatarCropApplying || uploading === "avatar")) return;
     avatarCropDragRef.current = null;
     setAvatarCropFile(null);
     setAvatarCropUrl(null);
@@ -1400,35 +1415,51 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
     setAvatarCropY(50);
   }
 
-  function confirmAvatarCrop() {
-    if (!avatarCropUrl || !avatarCropFile) return;
-    const image = new window.Image();
-    image.onload = () => {
+  async function confirmAvatarCrop() {
+    if (!avatarCropUrl || !avatarCropFile || avatarCropApplying || uploading) return;
+    setAvatarCropApplying(true);
+    setError("");
+    try {
+      const image = new window.Image();
+      await new Promise<void>((resolve, reject) => {
+        image.onload = () => resolve();
+        image.onerror = () => reject(new Error("No se pudo abrir la imagen para recortarla."));
+        image.src = avatarCropUrl;
+      });
+
       const canvas = document.createElement("canvas");
       canvas.width = 512;
       canvas.height = 512;
       const context = canvas.getContext("2d");
-      if (!context) {
-        setError("No se pudo preparar el recorte del avatar.");
-        return;
-      }
+      if (!context) throw new Error("No se pudo preparar el recorte del avatar.");
+
       const scale = Math.max(512 / image.naturalWidth, 512 / image.naturalHeight) * avatarCropZoom;
       const drawnWidth = image.naturalWidth * scale;
       const drawnHeight = image.naturalHeight * scale;
       const left = -(drawnWidth - 512) * (avatarCropX / 100);
       const top = -(drawnHeight - 512) * (avatarCropY / 100);
       context.drawImage(image, left, top, drawnWidth, drawnHeight);
-      canvas.toBlob((blob) => {
-        if (!blob) {
-          setError("No se pudo preparar el recorte del avatar.");
-          return;
-        }
-        const cropped = new File([blob], "peakscore-avatar.png", { type: "image/png", lastModified: Date.now() });
-        void uploadAsset("avatar", cropped).then((saved) => { if (saved) closeAvatarCrop(); });
-      }, "image/png");
-    };
-    image.onerror = () => setError("No se pudo abrir la imagen para recortarla.");
-    image.src = avatarCropUrl;
+
+      // WebP keeps the 512px avatar crisp while substantially reducing the upload and local preview size.
+      let blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", 0.9));
+      if (!blob) blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+      if (!blob) throw new Error("No se pudo preparar el recorte del avatar.");
+
+      const mimeType = blob.type || "image/png";
+      const extension = mimeType === "image/webp" ? "webp" : "png";
+      const previewDataUrl = canvas.toDataURL(mimeType, 0.9);
+      const cropped = new File([blob], "peakscore-avatar." + extension, {
+        type: mimeType,
+        lastModified: Date.now(),
+      });
+
+      const saved = await uploadAsset("avatar", cropped, previewDataUrl);
+      if (saved) closeAvatarCrop(true);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No se pudo aplicar el avatar.");
+    } finally {
+      setAvatarCropApplying(false);
+    }
   }
 
   function openStatusEditor() {
@@ -1655,7 +1686,11 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
     }
   }
 
-  async function uploadAsset(kind: "avatar" | "banner", file: File | null): Promise<boolean> {
+  async function uploadAsset(
+    kind: "avatar" | "banner",
+    file: File | null,
+    optimisticAvatarPreview?: string,
+  ): Promise<boolean> {
     if (!file || !profile.isOwnProfile || busy || uploading || deleting) return false;
     const maxBytes = kind === "avatar" ? 5 * 1024 * 1024 : 8 * 1024 * 1024;
     const allowedTypes = kind === "avatar"
@@ -1668,6 +1703,16 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
         : "Selecciona una imagen PNG, JPG o WebP de máximo 8 MB.");
       clearAssetInputs(kind);
       return false;
+    }
+
+    const previousAvatarUrl = profile.avatarUrl;
+    const previousSavedAvatarUrl = savedSnapshot.avatarUrl ?? null;
+    if (kind === "avatar" && optimisticAvatarPreview) {
+      // Paint the freshly-cropped local image in every visible avatar immediately.
+      // Keep this compact data URL for the current session so no second network image load is needed.
+      setProfile((current) => ({ ...current, avatarUrl: optimisticAvatarPreview }));
+      setSavedSnapshot((current) => ({ ...current, avatarUrl: optimisticAvatarPreview }));
+      onSaved({ avatarUrl: optimisticAvatarPreview });
     }
 
     setUploading(kind);
@@ -1687,17 +1732,27 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       const nextUrl = kind === "avatar" ? payload?.avatarUrl : payload?.bannerUrl;
       if (!response.ok || !nextUrl) throw new Error(payload?.error ?? "No se pudo actualizar la imagen.");
 
+      const displayedAvatarUrl = kind === "avatar" && optimisticAvatarPreview
+        ? optimisticAvatarPreview
+        : nextUrl;
       setProfile((current) => kind === "avatar"
-        ? { ...current, avatarUrl: nextUrl }
+        ? { ...current, avatarUrl: displayedAvatarUrl }
         : { ...current, bannerUrl: nextUrl, bannerType: "image" });
       if (kind === "banner") setActivePosterId(null);
       setSavedSnapshot((current) => kind === "avatar"
-        ? { ...current, avatarUrl: nextUrl }
+        ? { ...current, avatarUrl: displayedAvatarUrl }
         : { ...current, bannerUrl: nextUrl, bannerType: "image" });
       setBannerPickerOpen(false);
-      onSaved(kind === "avatar" ? { avatarUrl: nextUrl } : { bannerUrl: nextUrl, bannerType: "image" });
+      if (!(kind === "avatar" && optimisticAvatarPreview)) {
+        onSaved(kind === "avatar" ? { avatarUrl: nextUrl } : { bannerUrl: nextUrl, bannerType: "image" });
+      }
       return true;
     } catch (cause) {
+      if (kind === "avatar" && optimisticAvatarPreview) {
+        setProfile((current) => ({ ...current, avatarUrl: previousAvatarUrl }));
+        setSavedSnapshot((current) => ({ ...current, avatarUrl: previousSavedAvatarUrl }));
+        onSaved({ avatarUrl: previousAvatarUrl });
+      }
       setError(cause instanceof Error ? cause.message : "No se pudo actualizar la imagen.");
       return false;
     } finally {
@@ -3025,12 +3080,19 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       ), document.body)}
       {avatarCropUrl && (
         <div className="ps-community-avatar-crop-overlay" onPointerDown={(event) => {
-          if (event.target === event.currentTarget) closeAvatarCrop();
+          if (event.target === event.currentTarget && !avatarCropApplying && uploading !== "avatar") closeAvatarCrop();
         }}>
-          <section ref={avatarCropModalRef} className="ps-community-avatar-crop-modal" role="dialog" aria-modal="true" aria-labelledby="ps-community-avatar-crop-title">
+          <section
+            ref={avatarCropModalRef}
+            className="ps-community-avatar-crop-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="ps-community-avatar-crop-title"
+            aria-busy={avatarCropApplying || uploading === "avatar"}
+          >
             <header>
               <div><h2 id="ps-community-avatar-crop-title">Ajustar avatar</h2><p>Arrastra la imagen para encuadrarla.</p></div>
-              <button type="button" onClick={closeAvatarCrop} aria-label="Cerrar recorte"><X size={18}/></button>
+              <button type="button" onClick={() => closeAvatarCrop()} aria-label="Cerrar recorte" disabled={avatarCropApplying || uploading === "avatar"}><X size={18}/></button>
             </header>
             <div
               className="ps-community-avatar-crop-stage"
@@ -3046,12 +3108,21 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
               <span/>
             </div>
             <div className="ps-community-avatar-crop-controls">
-              <label><span>Zoom</span><input type="range" min="1" max="3" step="0.05" value={avatarCropZoom} onChange={(event) => setAvatarCropZoom(Number(event.target.value))}/></label>
+              <label><span>Zoom</span><input type="range" min="1" max="3" step="0.05" value={avatarCropZoom} disabled={avatarCropApplying || uploading === "avatar"} onChange={(event) => setAvatarCropZoom(Number(event.target.value))}/></label>
             </div>
             <footer>
-              <button type="button" onClick={closeAvatarCrop}>Cancelar</button>
-              <button type="button" className="is-primary" onClick={confirmAvatarCrop}>Aplicar</button>
+              <button type="button" onClick={() => closeAvatarCrop()} disabled={avatarCropApplying || uploading === "avatar"}>Cancelar</button>
+              <button type="button" className="is-primary" onClick={() => void confirmAvatarCrop()} disabled={avatarCropApplying || uploading === "avatar"}>
+                {avatarCropApplying || uploading === "avatar" ? "Aplicando…" : "Aplicar"}
+              </button>
             </footer>
+            {(avatarCropApplying || uploading === "avatar") && (
+              <div className="ps-community-avatar-applying-overlay" role="status" aria-live="polite">
+                <CommunityAvatarApplySpinner/>
+                <strong>Aplicando avatar</strong>
+                <span>Preparando y guardando tu foto…</span>
+              </div>
+            )}
           </section>
         </div>
       )}
@@ -3672,8 +3743,89 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 .ps-community-editor-settings-sidebar:hover::-webkit-scrollbar-thumb{background:#59616d!important}
 .ps-community-editor-settings-sidebar::-webkit-scrollbar-track{background:transparent!important}
 
-/* Professional, compact avatar cropper. */
-.ps-community-avatar-crop-modal{width:min(480px,calc(100vw - 28px))!important;padding:0!important;overflow:hidden!important;border:1px solid #3d414a!important;border-radius:15px!important;background:#202127!important;box-shadow:0 24px 80px #0009!important}
+/* From Uiverse.io by abrahamcalsin - https://uiverse.io/abrahamcalsin/serious-turkey-52
+ * MIT License, Copyright (c) abrahamcalsin (Abraham Calsin)
+ */
+.ps-community-avatar-apply-dot-spinner{
+  --uib-size:2.8rem;
+  --uib-speed:.9s;
+  --uib-color:#7183ff;
+  position:relative;
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  width:var(--uib-size);
+  height:var(--uib-size);
+}
+.ps-community-avatar-apply-dot-spinner__dot{
+  position:absolute;
+  inset:0;
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  width:100%;
+  height:100%;
+}
+.ps-community-avatar-apply-dot-spinner__dot::before{
+  content:"";
+  width:20%;
+  height:20%;
+  border-radius:50%;
+  background:var(--uib-color);
+  transform:scale(0);
+  opacity:.5;
+  box-shadow:0 0 20px rgb(88 101 242 / 30%);
+  animation:ps-community-avatar-dot-pulse calc(var(--uib-speed) * 1.111) ease-in-out infinite;
+}
+.ps-community-avatar-apply-dot-spinner__dot:nth-child(2){transform:rotate(45deg)}
+.ps-community-avatar-apply-dot-spinner__dot:nth-child(2)::before{animation-delay:calc(var(--uib-speed) * -.875)}
+.ps-community-avatar-apply-dot-spinner__dot:nth-child(3){transform:rotate(90deg)}
+.ps-community-avatar-apply-dot-spinner__dot:nth-child(3)::before{animation-delay:calc(var(--uib-speed) * -.75)}
+.ps-community-avatar-apply-dot-spinner__dot:nth-child(4){transform:rotate(135deg)}
+.ps-community-avatar-apply-dot-spinner__dot:nth-child(4)::before{animation-delay:calc(var(--uib-speed) * -.625)}
+.ps-community-avatar-apply-dot-spinner__dot:nth-child(5){transform:rotate(180deg)}
+.ps-community-avatar-apply-dot-spinner__dot:nth-child(5)::before{animation-delay:calc(var(--uib-speed) * -.5)}
+.ps-community-avatar-apply-dot-spinner__dot:nth-child(6){transform:rotate(225deg)}
+.ps-community-avatar-apply-dot-spinner__dot:nth-child(6)::before{animation-delay:calc(var(--uib-speed) * -.375)}
+.ps-community-avatar-apply-dot-spinner__dot:nth-child(7){transform:rotate(270deg)}
+.ps-community-avatar-apply-dot-spinner__dot:nth-child(7)::before{animation-delay:calc(var(--uib-speed) * -.25)}
+.ps-community-avatar-apply-dot-spinner__dot:nth-child(8){transform:rotate(315deg)}
+.ps-community-avatar-apply-dot-spinner__dot:nth-child(8)::before{animation-delay:calc(var(--uib-speed) * -.125)}
+@keyframes ps-community-avatar-dot-pulse{
+  0%,100%{transform:scale(0);opacity:.5}
+  50%{transform:scale(1);opacity:1}
+}
+.ps-community-avatar-applying-overlay{
+  position:absolute!important;
+  inset:0!important;
+  z-index:30!important;
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:11px!important;
+  border-radius:inherit!important;
+  background:rgb(12 14 19 / 84%)!important;
+  -webkit-backdrop-filter:blur(4px)!important;
+  backdrop-filter:blur(4px)!important;
+  color:#f2f3f5!important;
+  animation:ps-community-avatar-applying-in .16s ease-out both;
+}
+.ps-community-avatar-applying-overlay strong{
+  color:#f5f6fa!important;
+  font-size:14px!important;
+  font-weight:750!important;
+  letter-spacing:-.01em!important;
+}
+.ps-community-avatar-applying-overlay>span:last-child{
+  color:#aab1bd!important;
+  font-size:11px!important;
+}
+@keyframes ps-community-avatar-applying-in{
+  from{opacity:0}
+  to{opacity:1}
+}
+.ps-community-avatar-crop-modal{position:relative!important;}width:min(480px,calc(100vw - 28px))!important;padding:0!important;overflow:hidden!important;border:1px solid #3d414a!important;border-radius:15px!important;background:#202127!important;box-shadow:0 24px 80px #0009!important}
 .ps-community-avatar-crop-modal>header{display:flex!important;align-items:center!important;justify-content:space-between!important;padding:17px 19px!important;border-bottom:1px solid #34363d!important}
 .ps-community-avatar-crop-modal>header span{display:block!important;margin-bottom:5px!important;color:#969daa!important;font:750 8px/1.2 var(--font-silkscreen),monospace!important;letter-spacing:.12em!important}
 .ps-community-avatar-crop-modal>header h2{margin:0!important;color:#f2f3f5!important;font-size:18px!important;font-weight:750!important}
@@ -3688,6 +3840,10 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 .ps-community-avatar-crop-modal>footer button{min-height:34px!important;padding:7px 13px!important;border:1px solid #424650!important;border-radius:8px!important;background:#2b2d31!important;color:#e4e6eb!important;font-size:11px!important;font-weight:700!important}
 .ps-community-avatar-crop-modal>footer button.is-primary{border-color:#6476f1!important;background:#5668df!important;color:white!important}
 @media(max-width:560px){.ps-community-avatar-picker-options{grid-template-columns:1fr!important}.ps-community-avatar-picker-options>button{min-height:100px!important}.ps-community-avatar-crop-controls label{grid-template-columns:92px minmax(0,1fr)!important}}
+@media(prefers-reduced-motion:reduce){
+  .ps-community-avatar-apply-dot-spinner__dot::before{animation:none!important;transform:scale(.7)!important;opacity:1!important}
+  .ps-community-avatar-applying-overlay{animation:none!important}
+}
 /* The Name Atelier custom colour panel is placed in the grid below the swatches,
    never floated above the typography controls. */
 .ps-community-name-custom-picker-root{position:relative!important;display:flex!important;flex:1 1 auto!important;min-width:0!important}

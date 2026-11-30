@@ -781,6 +781,7 @@ export default function CommunityPage() {
   const [pollDurationHours, setPollDurationHours] = useState(24);
   const [pollAllowMultiple, setPollAllowMultiple] = useState(false);
   const [pollSubmitting, setPollSubmitting] = useState(false);
+  const [pollError, setPollError] = useState("");
   const [communityPollsByMessageId, setCommunityPollsByMessageId] = useState<Record<string, CommunityPoll>>({});
   const [pollSelectionsByMessageId, setPollSelectionsByMessageId] = useState<Record<string, number[]>>({});
   const [pollResultsVisibleByMessageId, setPollResultsVisibleByMessageId] = useState<Record<string, boolean>>({});
@@ -3022,7 +3023,7 @@ export default function CommunityPage() {
     const cleanOptions = pollOptions.map((option) => option.trim()).filter(Boolean);
     if (!isFounder || !channel || !pollQuestion.trim() || cleanOptions.length < 2 || pollSubmitting) return;
     setPollSubmitting(true);
-    setError("");
+    setPollError("");
     try {
       const response = await fetch("/api/community/polls", {
         method: "POST",
@@ -3037,11 +3038,14 @@ export default function CommunityPage() {
         }),
       });
       const payload = await response.json().catch(() => null) as {
-        error?: string; message_id?: string; poll_id?: string;
+        error?: string; code?: string; message_id?: string; poll_id?: string;
       } | null;
       if (!response.ok || !payload?.message_id) {
-        throw new Error(payload?.error ?? "No se pudo publicar la encuesta.");
+        const detail = payload?.error ?? "No se pudo publicar la encuesta.";
+        const code = payload?.code ? " (código " + payload.code + ")" : "";
+        throw new Error(detail + code);
       }
+      setPollError("");
       setPollComposerOpen(false);
       setComposerActionsOpen(false);
       setPollQuestion("");
@@ -3050,8 +3054,8 @@ export default function CommunityPage() {
       setPollAllowMultiple(false);
       await loadMessages(channel.id);
       shouldStickToBottomRef.current = true;
-    } catch (pollError) {
-      setError(pollError instanceof Error ? pollError.message : "No se pudo publicar la encuesta.");
+    } catch (publishError) {
+      setPollError(publishError instanceof Error ? publishError.message : "No se pudo publicar la encuesta.");
     } finally {
       setPollSubmitting(false);
     }
@@ -4330,6 +4334,7 @@ export default function CommunityPage() {
                       </button>
                       <button type="button" role="menuitem" onClick={() => {
                         setComposerActionsOpen(false);
+                        setPollError("");
                         setPollComposerOpen(true);
                       }}>
                         <ClipboardList size={19}/>
@@ -4701,6 +4706,11 @@ export default function CommunityPage() {
                     <small>Los integrantes podrán seleccionar más de una opción.</small>
                   </span>
                 </label>
+                {pollError && (
+                  <p className="community-poll-error" role="alert" aria-live="assertive">
+                    {pollError}
+                  </p>
+                )}
               </div>
 
               <footer className="community-poll-modal-footer">

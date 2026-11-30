@@ -5843,3 +5843,22 @@
   background: rgba(255,255,255,.055) !important;
   color: #c5cbd4 !important;
 }
+
+
+/* Final color-only correction: match the member rail to the existing charcoal surface. */
+.root :global(.community-member-sidebar) {
+  background: #2b2d31 !important;
+  border-left-color: #383a40 !important;
+}
+.root :global(.community-member-sidebar-header) {
+  background: transparent !important;
+  border-bottom-color: rgba(255,255,255,.08) !important;
+}
+.root :global(.community-member-sidebar-header)::after {
+  background: rgba(255,255,255,.14) !important;
+}
+.root :global(.community-member-sidebar-header > strong) {
+  border-color: rgba(255,255,255,.12) !important;
+  background: rgba(255,255,255,.055) !important;
+  color: #c5cbd4 !important;
+}

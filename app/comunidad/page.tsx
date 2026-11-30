@@ -1315,7 +1315,9 @@ export default function CommunityPage() {
       group.members.push(member);
     }
 
-    return groups.filter((group) => group.members.length > 0);
+    // Keep every role section visible, including empty roles, so the
+    // hierarchy remains consistent while members come and go.
+    return groups;
   }, [communityRoster]);
 
   const groupedChannels = useMemo(() => {

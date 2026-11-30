@@ -2907,7 +2907,7 @@
   stroke-width: 2.8;
 }
 
-/* Clear blue mention treatment in the composer and published messages. */
+/* PeakScore mentions use a restrained violet treatment, including @everyone. */
 .root :global(.community-chat-mention),
 .root :global(.community-chat-mention-self) {
   display: inline;
@@ -2916,21 +2916,21 @@
   border: 0 !important;
   border-radius: 0 !important;
   background: transparent !important;
-  color: #70bdff !important;
+  color: #c4a1ff !important;
   font: inherit;
-  font-weight: inherit;
+  font-weight: 650;
   text-decoration: none;
-  -webkit-text-fill-color: #70bdff;
+  -webkit-text-fill-color: #c4a1ff;
 }
 .root :global(.community-chat-mention-everyone) {
   background: transparent !important;
-  color: #ffffff !important;
+  color: #c4a1ff !important;
   box-shadow: none !important;
-  -webkit-text-fill-color: #ffffff;
+  -webkit-text-fill-color: #c4a1ff;
 }
 .root :global(.community-chat-message-mentioned) {
-  border-left: 2px solid #d8b45b;
-  background: linear-gradient(90deg, rgb(216 180 91 / 8%), transparent 72%);
+  border-left: 2px solid #9b6dff;
+  background: linear-gradient(90deg, rgb(155 109 255 / 11%), transparent 74%);
 }
 .root :global(.community-chat-reply-reference) {
   border-left: 2px solid #8b929d;
@@ -6079,9 +6079,9 @@
 }
 .root :global(.community-chat-mention-everyone) {
   background: transparent !important;
-  color: #ffffff !important;
+  color: #c4a1ff !important;
   box-shadow: none !important;
-  -webkit-text-fill-color: #ffffff;
+  -webkit-text-fill-color: #c4a1ff;
 }
 @media (max-width: 640px) {
   .root :global(.community-chat-mention-suggestions) {
@@ -6421,5 +6421,76 @@
   .root :global(.community-search-control::after) {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+
+/* Member directory skeletons shown during the first roster hydration. */
+.root :global(.community-member-roster-skeleton) {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0;
+}
+.root :global(.community-member-skeleton-row) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 51px;
+  padding: 7px 9px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+}
+.root :global(.community-member-skeleton-avatar) {
+  position: relative;
+  display: block;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: linear-gradient(110deg, #30343c 8%, #3b404a 18%, #30343c 33%);
+  background-size: 220% 100%;
+  animation: community-member-skeleton-shimmer 1.35s ease-in-out infinite;
+}
+.root :global(.community-member-skeleton-copy) {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.root :global(.community-member-skeleton-name),
+.root :global(.community-member-skeleton-status),
+.root :global(.community-member-skeleton-plate) {
+  display: block;
+  height: 7px;
+  border-radius: 99px;
+  background: linear-gradient(110deg, #30343c 8%, #3b404a 18%, #30343c 33%);
+  background-size: 220% 100%;
+  animation: community-member-skeleton-shimmer 1.35s ease-in-out infinite;
+}
+.root :global(.community-member-skeleton-name) { width: 72px; }
+.root :global(.community-member-skeleton-status) { width: 48px; height: 5px; opacity: .62; }
+.root :global(.community-member-skeleton-plate) { width: 92px; height: 6px; opacity: .42; }
+.root :global(.community-member-skeleton-row:nth-child(2n) .community-member-skeleton-name) { width: 58px; }
+.root :global(.community-member-skeleton-row:nth-child(3n) .community-member-skeleton-name) { width: 84px; }
+.root :global(.community-member-skeleton-row:nth-child(2n) .community-member-skeleton-avatar),
+.root :global(.community-member-skeleton-row:nth-child(2n) .community-member-skeleton-name),
+.root :global(.community-member-skeleton-row:nth-child(2n) .community-member-skeleton-status),
+.root :global(.community-member-skeleton-row:nth-child(2n) .community-member-skeleton-plate) {
+  animation-delay: .14s;
+}
+@keyframes community-member-skeleton-shimmer {
+  to { background-position-x: -220%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .root :global(.community-member-skeleton-avatar),
+  .root :global(.community-member-skeleton-name),
+  .root :global(.community-member-skeleton-status),
+  .root :global(.community-member-skeleton-plate) {
+    animation: none !important;
+    background: #353a43;
   }
 }

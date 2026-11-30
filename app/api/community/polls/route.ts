@@ -52,7 +52,7 @@ export async function POST(request: Request) {
     || new Set(options.map((option) => option.toLocaleLowerCase("es"))).size !== options.length) {
     return fail("Añade entre 2 y 10 respuestas distintas, de máximo 80 caracteres.", 400);
   }
-  if (![1, 6, 12, 24, 72, 168].includes(durationHours)) return fail("La duración no es válida.", 400);
+  if (![1, 4, 8, 24, 72, 168, 336].includes(durationHours)) return fail("La duración no es válida.", 400);
 
   const { data, error } = await supabase.rpc("create_community_message_poll", {
     p_channel_id: channelId,

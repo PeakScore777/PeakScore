@@ -3085,15 +3085,21 @@ export default function CommunityPage() {
         setError(voteError.code === "P0001" ? "Esta encuesta ya cerró." : "No se pudo registrar tu voto.");
         return;
       }
+      const voteSnapshot = data as {
+        vote_counts?: Array<{ option_index: number; votes: number }>;
+        total_voters?: number;
+      } | null;
       setCommunityPollsByMessageId((current) => {
         const latest = current[poll.message_id] ?? poll;
         return {
           ...current,
           [poll.message_id]: {
             ...latest,
-            vote_counts: (data ?? []) as Array<{ option_index: number; votes: number }>,
+            vote_counts: voteSnapshot?.vote_counts ?? [],
             viewer_option_indices: optionIndices,
-            total_voters: latest.total_voters + (latest.viewer_option_indices.length ? 0 : 1),
+            total_voters: typeof voteSnapshot?.total_voters === "number"
+              ? voteSnapshot.total_voters
+              : latest.total_voters,
           },
         };
       });
@@ -3118,15 +3124,21 @@ export default function CommunityPage() {
         setError(voteError.code === "P0001" ? "Esta encuesta ya cerró." : "No se pudo eliminar tu voto.");
         return;
       }
+      const voteSnapshot = data as {
+        vote_counts?: Array<{ option_index: number; votes: number }>;
+        total_voters?: number;
+      } | null;
       setCommunityPollsByMessageId((current) => {
         const latest = current[poll.message_id] ?? poll;
         return {
           ...current,
           [poll.message_id]: {
             ...latest,
-            vote_counts: (data ?? []) as Array<{ option_index: number; votes: number }>,
+            vote_counts: voteSnapshot?.vote_counts ?? [],
             viewer_option_indices: [],
-            total_voters: Math.max(0, latest.total_voters - 1),
+            total_voters: typeof voteSnapshot?.total_voters === "number"
+              ? voteSnapshot.total_voters
+              : latest.total_voters,
           },
         };
       });

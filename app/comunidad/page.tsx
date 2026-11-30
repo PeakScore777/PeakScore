@@ -3115,10 +3115,24 @@ export default function CommunityPage() {
                                 <span>{emoji}</span><span>{count}</span>
                               </button>
                             ))}
-                            <div className="community-chat-reaction-picker-anchor">
-                              <button type="button"
+                          </div>
+
+                          <div className={
+                            "community-chat-message-actions"
+                            + (hoveredMessageActionsFor === message.id || messageMenuFor === message.id ? " is-actions-visible" : "")
+                            + (messageMenuFor === message.id ? " is-menu-open" : "")
+                          }>
+                            <div className="community-chat-reaction-picker-anchor community-chat-reaction-action-anchor">
+                              <button
+                                type="button"
                                 onClick={() => setReactionPickerFor((current) => current === message.id ? null : message.id)}
-                                className="community-chat-action" aria-label="Añadir reacción"><SmilePlus size={15}/></button>
+                                className="community-chat-action community-chat-reaction-action"
+                                aria-label="Añadir reacción"
+                                aria-expanded={reactionPickerFor === message.id}
+                                data-tooltip="Añadir reacción"
+                              >
+                                <SmilePlus size={15}/>
+                              </button>
                               {reactionPickerFor === message.id && (
                                 <div className="community-chat-reaction-picker">
                                   {CHAT_REACTIONS.map((emoji) => (
@@ -3128,13 +3142,6 @@ export default function CommunityPage() {
                                 </div>
                               )}
                             </div>
-                          </div>
-
-                          <div className={
-                            "community-chat-message-actions"
-                            + (hoveredMessageActionsFor === message.id || messageMenuFor === message.id ? " is-actions-visible" : "")
-                            + (messageMenuFor === message.id ? " is-menu-open" : "")
-                          }>
                             <button type="button" onClick={() => beginReply(message)} className="community-chat-action">
                               <Reply size={15}/><span>Responder{message.reply_count > 0 ? " · " + message.reply_count : ""}</span>
                             </button>

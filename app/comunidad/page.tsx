@@ -2869,17 +2869,11 @@ export default function CommunityPage() {
       let savedMessage: Message;
       if (submittedFile) {
         const imageMimeTypes = ["image/png", "image/jpeg", "image/webp"];
-        const isImageAttachment = imageMimeTypes.includes(submittedFile.type);
-        const isFounderDocument = isFounder && [
-          "application/pdf",
-          "text/plain",
-          "text/csv",
-          "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-          "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-        ].includes(submittedFile.type);
-        if (!isImageAttachment && !isFounderDocument) {
-          throw new Error("Los miembros solo pueden adjuntar imágenes. Los documentos están reservados para Founder.");
+        if (!imageMimeTypes.includes(submittedFile.type)) {
+          throw new Error("Ese formato no se puede enviar aquí. Elige una imagen PNG, JPG o WebP.");
+        }
+        if (submittedFile.size > 5 * 1024 * 1024) {
+          throw new Error("Esta imagen pesa demasiado para el chat. Prueba con una versión más ligera.");
         }
 
         const form = new FormData();
@@ -2889,13 +2883,13 @@ export default function CommunityPage() {
         form.set("attachment_alt", submittedFile.name.slice(0, 240));
         if (submittedReply) form.set("reply_to_message_id", submittedReply.id);
 
-        const response = await fetch(
-          isImageAttachment ? "/api/community/attachments" : "/api/community/files",
-          { method: "POST", body: form, credentials: "same-origin" },
-        );
+        const response = await fetch("/api/community/attachments", {
+          method: "POST",
+          body: form,
+          credentials: "same-origin",
+        });
         const payload = await response.json().catch(() => null) as {
           error?: string;
-          attachment_url?: string | null;
           message?: {
             id: string; channel_id: string; author_id: string; body: string;
             created_at: string; edited_at: string | null;
@@ -2904,12 +2898,12 @@ export default function CommunityPage() {
           };
         } | null;
         if (!response.ok || !payload?.message) {
-          throw new Error(payload?.error ?? "No se pudo enviar el archivo.");
+          throw new Error(payload?.error ?? "No se pudo enviar la imagen.");
         }
 
         const row = payload.message;
-        let attachmentUrl: string | null = payload.attachment_url ?? null;
-        if (!attachmentUrl && row.attachment_path) {
+        let attachmentUrl: string | null = null;
+        if (row.attachment_path) {
           const { data: signedAttachment } = await supabase.storage
             .from("community-attachments")
             .createSignedUrl(row.attachment_path, 3600);
@@ -3811,18 +3805,11 @@ export default function CommunityPage() {
                                   <div className="community-chat-edit-context-copy">
                                     <strong>{message.author?.full_name ?? "Tu mensaje"}</strong>
                                     <p>{message.body ? renderMessageBody(message.body, userId, mentionDisplayNames) : "Mensaje sin texto"}</p>
-                                    {message.attachment_url && (
-                                      <small>
-                                        {message.attachment_mime_type?.startsWith("image/") ? <FileImage size={12}/> : <FileText size={12}/>}
-                                        {message.attachment_mime_type?.startsWith("image/") ? "Imagen adjunta" : "Archivo adjunto"}
-                                      </small>
-                                    )}
+                                    {message.attachment_url && <small><FileImage size={12}/> Imagen adjunta</small>}
                                   </div>
                                   {message.attachment_url && (
-                                    message.attachment_mime_type?.startsWith("image/") || /\.(png|jpe?g|webp)$/i.test(message.attachment_path ?? "")
-                                      ? <Image src={message.attachment_url} alt={message.attachment_alt ?? "Imagen del mensaje"}
-                                          width={64} height={48} unoptimized className="community-chat-edit-context-attachment"/>
-                                      : <span className="community-chat-document-icon community-chat-edit-document-icon"><FileText size={20}/></span>
+                                    <Image src={message.attachment_url} alt={message.attachment_alt ?? "Imagen del mensaje"}
+                                      width={64} height={48} unoptimized className="community-chat-edit-context-attachment"/>
                                   )}
                                 </div>
                               </div>
@@ -3857,25 +3844,11 @@ export default function CommunityPage() {
                             message.body && <p className="community-chat-message-body">{renderMessageBody(message.body, userId, mentionDisplayNames)}</p>
                           )}
                           {message.attachment_url && (
-                            (message.attachment_mime_type?.startsWith("image/")
-                              || /\.(png|jpe?g|webp)$/i.test(message.attachment_path ?? ""))
-                              ? (
-                                <a href={message.attachment_url} target="_blank" rel="noopener noreferrer"
-                                  className="community-chat-attachment-link">
-                                  <Image src={message.attachment_url} alt={message.attachment_alt ?? "Imagen adjunta al mensaje"}
-                                    width={720} height={540} unoptimized className="community-chat-attachment-image"/>
-                                </a>
-                              ) : (
-                                <a href={message.attachment_url} target="_blank" rel="noopener noreferrer"
-                                  className="community-chat-document-attachment">
-                                  <span className="community-chat-document-icon"><FileText size={22}/></span>
-                                  <span className="community-chat-document-copy">
-                                    <strong>{message.attachment_alt ?? "Archivo adjunto"}</strong>
-                                    <small>{message.attachment_mime_type === "application/pdf" ? "Documento PDF" : "Archivo adjunto"}</small>
-                                  </span>
-                                  <span className="community-chat-document-open">Abrir</span>
-                                </a>
-                              )
+                            <a href={message.attachment_url} target="_blank" rel="noopener noreferrer"
+                              className="community-chat-attachment-link">
+                              <Image src={message.attachment_url} alt={message.attachment_alt ?? "Imagen adjunta al mensaje"}
+                                width={720} height={540} unoptimized className="community-chat-attachment-image"/>
+                            </a>
                           )}
                           {communityPollsByMessageId[message.id] && (() => {
                             const poll = communityPollsByMessageId[message.id];
@@ -4089,22 +4062,13 @@ export default function CommunityPage() {
                   </div>
                   <p>{replyingTo.body
                     ? renderMessageBody(replyingTo.body, userId, mentionDisplayNames)
-                    : replyingTo.attachment_url
-                      ? replyingTo.attachment_mime_type?.startsWith("image/") ? "Imagen adjunta" : replyingTo.attachment_alt ?? "Archivo adjunto"
-                      : "Mensaje"}
+                    : replyingTo.attachment_url ? "Imagen adjunta" : "Mensaje"}
                   </p>
-                  {replyingTo.attachment_url && (
-                    <small>
-                      {replyingTo.attachment_mime_type?.startsWith("image/") ? <FileImage size={12}/> : <FileText size={12}/>}
-                      {replyingTo.attachment_mime_type?.startsWith("image/") ? "Incluye una imagen adjunta" : "Incluye un archivo adjunto"}
-                    </small>
-                  )}
+                  {replyingTo.attachment_url && <small><FileImage size={12}/> Incluye una imagen adjunta</small>}
                 </div>
                 {replyingTo.attachment_url && (
-                  replyingTo.attachment_mime_type?.startsWith("image/") || /\.(png|jpe?g|webp)$/i.test(replyingTo.attachment_path ?? "")
-                    ? <Image src={replyingTo.attachment_url} alt={replyingTo.attachment_alt ?? "Imagen del mensaje original"}
-                        width={54} height={42} unoptimized className="community-chat-reply-preview-attachment"/>
-                    : <span className="community-chat-document-icon community-chat-reply-document-icon"><FileText size={18}/></span>
+                  <Image src={replyingTo.attachment_url} alt={replyingTo.attachment_alt ?? "Imagen del mensaje original"}
+                    width={54} height={42} unoptimized className="community-chat-reply-preview-attachment"/>
                 )}
                 <button type="button" className="community-chat-reply-preview-close"
                   onClick={() => setReplyingTo(null)} aria-label="Cancelar respuesta"><X size={15}/></button>
@@ -4139,10 +4103,9 @@ export default function CommunityPage() {
             )}
             {attachmentFile && (
               <div className="community-chat-file-pending">
-                {attachmentFile.type.startsWith("image/") ? <FileImage size={17}/> : <FileText size={17}/>}
+                <FileImage size={17}/>
                 <span>{attachmentFile.name}</span>
-                <small>{(attachmentFile.size / (1024 * 1024)).toFixed(2)} MB</small>
-                <button type="button" onClick={() => setAttachmentFile(null)} aria-label="Quitar archivo"><X size={15}/></button>
+                <button type="button" onClick={() => setAttachmentFile(null)} aria-label="Quitar imagen"><X size={15}/></button>
               </div>
             )}
             <form onSubmit={(event) => void sendMessage(event)} className="community-chat-composer"
@@ -4151,20 +4114,10 @@ export default function CommunityPage() {
                 event.preventDefault();
                 const dropped = event.dataTransfer.files?.[0];
                 const imageTypes = ["image/png", "image/jpeg", "image/webp"];
-                const founderDocumentTypes = [
-                  "application/pdf", "text/plain", "text/csv",
-                  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-                ];
-                const imageAllowed = Boolean(dropped && imageTypes.includes(dropped.type));
-                const documentAllowed = Boolean(isFounder && dropped && founderDocumentTypes.includes(dropped.type));
-                if (dropped && !imageAllowed && !documentAllowed) {
-                  setError(isFounder
-                    ? "Formatos admitidos: PNG, JPG, WebP, PDF, TXT, CSV, DOCX, XLSX y PPTX."
-                    : "Solo puedes adjuntar imágenes PNG, JPG o WebP.");
-                } else if (dropped && dropped.size > (imageAllowed ? 8 : 10) * 1024 * 1024) {
-                  setError(imageAllowed ? "La imagen debe pesar máximo 8 MB." : "El archivo debe pesar máximo 10 MB.");
+                if (dropped && !imageTypes.includes(dropped.type)) {
+                  setError("Ese formato no se puede adjuntar. Elige una imagen PNG, JPG o WebP.");
+                } else if (dropped && dropped.size > 5 * 1024 * 1024) {
+                  setError("Esta imagen pesa demasiado para el chat. Prueba con una versión más ligera.");
                 } else if (dropped) {
                   setAttachmentFile(dropped);
                   setError("");
@@ -4173,28 +4126,16 @@ export default function CommunityPage() {
               <input
                 ref={fileInputRef}
                 type="file"
-                accept={isFounder
-                  ? "image/png,image/jpeg,image/webp,application/pdf,text/plain,text/csv,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation"
-                  : "image/png,image/jpeg,image/webp"}
+                accept="image/png,image/jpeg,image/webp"
                 className="sr-only"
-                aria-label={isFounder ? "Seleccionar archivo" : "Seleccionar imagen"}
+                aria-label="Seleccionar imagen"
                 onChange={(event) => {
                   const file = event.target.files?.[0] ?? null;
                   const imageTypes = ["image/png", "image/jpeg", "image/webp"];
-                  const founderDocumentTypes = [
-                    "application/pdf", "text/plain", "text/csv",
-                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-                  ];
-                  const imageAllowed = Boolean(file && imageTypes.includes(file.type));
-                  const documentAllowed = Boolean(isFounder && file && founderDocumentTypes.includes(file.type));
-                  if (file && !imageAllowed && !documentAllowed) {
-                    setError(isFounder
-                      ? "Formato no admitido. Usa una imagen o un documento compatible."
-                      : "Solo puedes adjuntar imágenes PNG, JPG o WebP.");
-                  } else if (file && file.size > (imageAllowed ? 8 : 10) * 1024 * 1024) {
-                    setError(imageAllowed ? "La imagen debe pesar máximo 8 MB." : "El archivo debe pesar máximo 10 MB.");
+                  if (file && !imageTypes.includes(file.type)) {
+                    setError("Ese formato no se puede adjuntar. Elige una imagen PNG, JPG o WebP.");
+                  } else if (file && file.size > 5 * 1024 * 1024) {
+                    setError("Esta imagen pesa demasiado para el chat. Prueba con una versión más ligera.");
                   } else if (file) {
                     setAttachmentFile(file);
                     setError("");
@@ -4222,21 +4163,15 @@ export default function CommunityPage() {
                         setComposerActionsOpen(false);
                         fileInputRef.current?.click();
                       }}>
-                        <FileText size={17}/>
-                        <span>
-                          <strong>Subir un archivo</strong>
-                          <small>Documentos hasta 10 MB · Imágenes hasta 8 MB</small>
-                        </span>
+                        <ImagePlus size={19}/>
+                        <strong>Subir una imagen</strong>
                       </button>
                       <button type="button" role="menuitem" onClick={() => {
                         setComposerActionsOpen(false);
                         setPollComposerOpen(true);
                       }}>
-                        <ClipboardList size={17}/>
-                        <span>
-                          <strong>Crear encuesta</strong>
-                          <small>Publica una pregunta para el canal</small>
-                        </span>
+                        <ClipboardList size={19}/>
+                        <strong>Crear encuesta</strong>
                       </button>
                     </div>
                   )}
@@ -4583,8 +4518,8 @@ export default function CommunityPage() {
                   <span>Duración</span>
                   <select value={pollDurationHours} onChange={(event) => setPollDurationHours(Number(event.target.value))}>
                     <option value={1}>1 hora</option>
-                    <option value={6}>6 horas</option>
-                    <option value={12}>12 horas</option>
+                    <option value={4}>4 horas</option>
+                    <option value={8}>8 horas</option>
                     <option value={24}>24 horas</option>
                     <option value={72}>3 días</option>
                     <option value={168}>7 días</option>

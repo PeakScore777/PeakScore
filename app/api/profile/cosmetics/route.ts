@@ -24,7 +24,7 @@ export async function GET() {
 
     const [profileResult, badgesResult, catalogResult, inventoryResult, equipmentResult] = await Promise.all([
       supabase.from("profiles")
-        .select("id,full_name,avatar_url,profile_banner_url,profile_bio,profile_pronouns,level,xp,selected_character,coins")
+        .select("id,role,full_name,avatar_url,profile_banner_url,profile_bio,profile_pronouns,level,xp,selected_character,coins")
         .eq("id", user.id)
         .single(),
       supabase.from("community_public_role_badges")
@@ -66,6 +66,7 @@ export async function GET() {
         xp: Number(profile.xp ?? 0),
         coins: Number(profile.coins ?? 0),
         selectedCharacter: profile.selected_character ?? null,
+        canManageNameplates: profile.role === "admin",
         roleBadges: badgesResult.error ? [] : (badgesResult.data ?? []).map((badge) => ({
           roleKey: badge.role_key,
           label: badge.label,

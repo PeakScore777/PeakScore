@@ -2158,7 +2158,7 @@ export default function CommunityPage() {
         }
       }
       setCommunityTypingUsers(Array.from(activeTypers.values()));
-    }).subscribe(async (status) => {
+    }).subscribe(async (status, subscribeError) => {
       if (status === "SUBSCRIBED") {
         communityPresenceChannelRef.current = presence;
         try {
@@ -2179,11 +2179,29 @@ export default function CommunityPage() {
           console.warn("[PeakScore Community] Presence registration failed.", presenceError);
         }
       } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+        console.error("[PeakScore Community] Presence subscription ended.", {
+          status,
+          error: subscribeError,
+        });
         if (ownPresenceTrackedRef.current === userId) ownPresenceTrackedRef.current = null;
         const state = presence.presenceState() as Record<string, unknown>;
         const memberIds = Object.keys(state);
         setOnlineMemberIds(memberIds);
         setOnlineUsers(memberIds.length);
+      }
+    });
+    presence.on("system", {}, (payload: {
+      extension?: string;
+      status?: string;
+      message?: string;
+      channel?: string;
+    }) => {
+      if (payload.extension === "system" && payload.status === "error") {
+        ownPresenceTrackedRef.current = null;
+        console.error("[PeakScore Community] Realtime closed the presence channel.", {
+          message: payload.message,
+          channel: payload.channel,
+        });
       }
     });
     return () => {

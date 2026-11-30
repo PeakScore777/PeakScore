@@ -899,13 +899,14 @@ export default function CommunityPage() {
   }, [searchOpen]);
 
   useEffect(() => {
-    if (!loading || !communityMembersLoading) {
+    if (!communityMembersLoading) {
       setCommunityRosterWaitExpired(false);
       return;
     }
-    const timeout = window.setTimeout(() => setCommunityRosterWaitExpired(true), 4000);
+    setCommunityRosterWaitExpired(false);
+    const timeout = window.setTimeout(() => setCommunityRosterWaitExpired(true), 4200);
     return () => window.clearTimeout(timeout);
-  }, [loading, communityMembersLoading, activeSpace?.id]);
+  }, [communityMembersLoading, activeSpace?.id]);
 
     const [unreadCounts, setUnreadCounts] = useState<Record<string, number>>({});
   const [appearanceOpen, setAppearanceOpen] = useState(false);

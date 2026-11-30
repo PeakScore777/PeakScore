@@ -26,7 +26,7 @@ const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, so
   readFile(new URL("../supabase/migrations/20261130182341_community_chat_image_only.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261130180538_community_founder_polls.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261130182610_community_poll_realtime.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261130190000_community_poll_voting_flow.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261130192852_community_poll_voting_flow.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/polls/route.ts", import.meta.url), "utf8"),
 ]);
 

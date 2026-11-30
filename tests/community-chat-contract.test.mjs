@@ -23,7 +23,7 @@ const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, so
   readFile(new URL("../supabase/migrations/20261121027000_retire_legacy_game_profile_community_projection.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/peakscore-community-theme.module.css", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261130110000_community_everyone_mentions.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261130194500_community_chat_image_only.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261130182341_community_chat_image_only.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261130180538_community_founder_polls.sql", import.meta.url), "utf8"),
 ]);
 

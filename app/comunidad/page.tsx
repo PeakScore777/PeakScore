@@ -2175,6 +2175,7 @@ export default function CommunityPage() {
   // The same lightweight realtime presence also carries temporary typing state.
   useEffect(() => {
     if (!userId) return;
+    let isPresenceEffectActive = true;
     const presence = supabase.channel("community-presence", {
       config: { presence: { key: userId } },
     });
@@ -2210,10 +2211,14 @@ export default function CommunityPage() {
       }
       setCommunityTypingUsers(Array.from(activeTypers.values()));
     }).subscribe(async (status, subscribeError) => {
+      // Supabase may finish a subscription callback after React has already
+      // cleaned up this effect (route changes / Strict Mode / unmount).
+      if (!isPresenceEffectActive) return;
       if (status === "SUBSCRIBED") {
         communityPresenceChannelRef.current = presence;
         try {
           const trackStatus = await presence.track({ online_at: presenceOnlineAtRef.current });
+          if (!isPresenceEffectActive) return;
           if (trackStatus === "ok") {
             ownPresenceTrackedRef.current = userId;
             const memberIds = new Set(Object.keys(presence.presenceState()));
@@ -2226,11 +2231,13 @@ export default function CommunityPage() {
             console.warn("[PeakScore Community] Presence registration was not confirmed.", { status: trackStatus });
           }
         } catch (presenceError) {
+          if (!isPresenceEffectActive) return;
           ownPresenceTrackedRef.current = null;
           console.warn("[PeakScore Community] Presence registration failed.", presenceError);
         }
-      } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
-        console.error("[PeakScore Community] Presence subscription ended.", {
+      } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+        // CLOSED is expected when this effect is cleaned up; it is not an app error.
+        console.warn("[PeakScore Community] Presence subscription interrupted.", {
           status,
           error: subscribeError,
         });
@@ -2247,15 +2254,16 @@ export default function CommunityPage() {
       message?: string;
       channel?: string;
     }) => {
-      if (payload.extension === "system" && payload.status === "error") {
+      if (isPresenceEffectActive && payload.extension === "system" && payload.status === "error") {
         ownPresenceTrackedRef.current = null;
-        console.error("[PeakScore Community] Realtime closed the presence channel.", {
+        console.warn("[PeakScore Community] Realtime reported a presence-channel issue.", {
           message: payload.message,
           channel: payload.channel,
         });
       }
     });
     return () => {
+      isPresenceEffectActive = false;
       if (typingStopTimeoutRef.current !== null) {
         window.clearTimeout(typingStopTimeoutRef.current);
         typingStopTimeoutRef.current = null;
@@ -3588,13 +3596,13 @@ export default function CommunityPage() {
                     onMouseEnter={() => setMentionActiveIndex(index)}
                     onClick={() => insertMention(member)}
                     className={"community-chat-mention-option " + (index === mentionActiveIndex ? "community-chat-mention-option-active" : "") + (member.mention_kind === "everyone" ? " community-chat-mention-option-everyone" : "")}>
-                    <span className={"community-chat-mention-avatar" + (member.mention_kind === "everyone" ? " community-chat-mention-avatar-everyone" : "")}>
-                      {member.mention_kind === "everyone"
-                        ? <Users size={16}/>
-                        : member.avatar_url
+                    {member.mention_kind !== "everyone" && (
+                      <span className="community-chat-mention-avatar">
+                        {member.avatar_url
                           ? <Image src={member.avatar_url} alt="" width={28} height={28} unoptimized className="h-full w-full object-cover"/>
                           : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" width={28} height={28} unoptimized className="h-full w-full object-cover"/>}
-                    </span>
+                      </span>
+                    )}
                     <span className="min-w-0 flex-1">
                       <strong>{member.mention_kind === "everyone" ? "@everyone" : member.full_name}</strong>
                       <small>{member.status_text || "Miembro de la comunidad"}</small>
@@ -3602,7 +3610,6 @@ export default function CommunityPage() {
                     <span className="community-chat-mention-insert">{member.mention_kind === "everyone" ? "Todos" : "@"}</span>
                   </button>
                 ))}
-                <p className="community-chat-mention-help">↑ ↓ para elegir · Tab o Enter para insertar</p>
               </div>
             )}
             {attachmentFile && (

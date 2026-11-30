@@ -3804,7 +3804,9 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 }
 .ps-community-editor-preview-avatar.is-avatar-applying{
   position:relative!important;
-  overflow:hidden!important;
+}
+.ps-community-editor-preview-avatar.is-avatar-applying>.ps-community-editor-presence-dot{
+  z-index:9!important;
 }
 .ps-community-avatar-inline-loading{
   position:absolute!important;

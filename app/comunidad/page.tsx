@@ -814,6 +814,8 @@ export default function CommunityPage() {
   // Presence IDs are scoped to the currently selected community space.
   const activeSpaceOnlineUsers = onlineMemberIds;
   const [communityMembers, setCommunityMembers] = useState<CommunityMemberSummary[]>([]);
+  const [communityMembersLoading, setCommunityMembersLoading] = useState(true);
+  const [communityMembersError, setCommunityMembersError] = useState(false);
   const [memberListOpen, setMemberListOpen] = useState(true);
   const openFounderStudio = useCallback((
     tab: "branding" | "channels",
@@ -1191,7 +1193,11 @@ export default function CommunityPage() {
   useEffect(() => {
     if (!userId) return;
     let active = true;
+    setCommunityMembersLoading(true);
+    setCommunityMembersError(false);
+    setCommunityMembers([]);
     async function loadCommunityMembers() {
+      try {
       type MemberRow = {
         user_id: string; member_number: number | null; account_name?: string | null; display_name: string; avatar_path: string | null; avatar_url?: string | null;
         pronouns: string | null; status_text: string | null; about: string | null; created_at: string; status_expires_at: string | null;
@@ -1220,7 +1226,12 @@ export default function CommunityPage() {
           .from("community_space_members")
           .select("user_id")
           .eq("space_id", activeSpace.id);
-        if (!active || membershipError) return;
+        if (!active) return;
+        if (membershipError) {
+          setCommunityMembersError(true);
+          console.warn("[Community] Could not load space memberships.", { code: membershipError.code });
+          return;
+        }
         const memberIds = (memberships ?? []).map((membership) => membership.user_id);
         if (memberIds.length) {
           const { data: spaceProfiles, error: spaceProfilesError } = await supabase
@@ -1228,7 +1239,12 @@ export default function CommunityPage() {
             .select("user_id,member_number,display_name,avatar_path,pronouns,status_text,about,created_at,status_expires_at")
             .in("user_id", memberIds)
             .order("display_name", { ascending: true });
-          if (!active || spaceProfilesError) return;
+          if (!active) return;
+          if (spaceProfilesError) {
+            setCommunityMembersError(true);
+            console.warn("[Community] Could not load space member profiles.", { code: spaceProfilesError.code });
+            return;
+          }
           memberData = (spaceProfiles ?? []) as MemberRow[];
         }
       } else {
@@ -1237,7 +1253,12 @@ export default function CommunityPage() {
           .select("user_id,member_number,account_name,display_name,avatar_path,pronouns,status_text,about,created_at,status_expires_at")
           .order("display_name", { ascending: true })
           .limit(100);
-        if (!active || memberError) return;
+        if (!active) return;
+        if (memberError) {
+          setCommunityMembersError(true);
+          console.warn("[Community] Could not load the member roster.", { code: memberError.code });
+          return;
+        }
         memberData = (globalProfiles ?? []) as MemberRow[];
         // Keep the signed-in Founder visible even when the alphabetical 100-member
         // window would otherwise omit their profile from the right-hand roster.
@@ -1267,131 +1288,122 @@ export default function CommunityPage() {
         }
       }
       const ids = memberData.map((member) => member.user_id);
-      const nameplateByUser = new Map<string, CommunityNameplateAsset>();
-      let memberNameplatesReady = true;
-      if (ids.length) {
-        try {
-          const response = await fetch(
-            "/api/community/member-cosmetics?slot=nameplate&userIds=" + encodeURIComponent(ids.join(",")),
-            { credentials: "same-origin" },
-          );
-          if (response.ok) {
-            const payload = await response.json().catch(() => null) as {
-              nameplates?: Array<{
-                userId: string; cosmeticId: string; name: string;
-                assetUrl: string; imageUrl: string | null; metadata?: Record<string, unknown>;
-              }>;
-            } | null;
-            for (const plate of payload?.nameplates ?? []) {
-              const isSafeAsset = (value: unknown): value is string =>
-                typeof value === "string"
-                && (/^https:\/\//i.test(value) || (value.startsWith("/") && !value.startsWith("//") && !value.includes("..")));
-              if (!ids.includes(plate.userId) || !isSafeAsset(plate.assetUrl)) continue;
-              nameplateByUser.set(plate.userId, {
-                id: plate.cosmeticId,
-                name: plate.name,
-                assetUrl: plate.assetUrl,
-                previewUrl: isSafeAsset(plate.imageUrl) ? plate.imageUrl : plate.assetUrl,
-                metadata: plate.metadata ?? {},
-              });
-            }
-          } else {
-            memberNameplatesReady = false;
-          }
-        } catch {
-          memberNameplatesReady = false;
-          // The roster remains usable; opening a profile will resolve its cosmetics through the detail endpoint.
-        }
-      }
-      const memberAccountNames = new Map<string, string>();
-      if (ids.length) {
-        const { data: accountNameRows, error: accountNameError } = await supabase
-          .from("community_member_profiles")
-          .select("user_id,account_name")
-          .in("user_id", ids);
-        if (!accountNameError) {
-          (accountNameRows ?? []).forEach((row) => {
-            if (typeof row.account_name === "string" && row.account_name.trim()) {
-              memberAccountNames.set(row.user_id, row.account_name.trim());
-            }
-          });
-        } else {
-          // Handle rollout is optional; keep the roster and profile cards usable meanwhile.
-          console.warn("[Community] Public member handles are not available yet.", { code: accountNameError.code });
-        }
-      }
-      if (!active) return;
-      let roleRows: Array<{
+      type MemberRoleRow = {
         user_id: string; role_key: string; label: string; badge_color: string;
         position?: number; mentionable?: boolean; hoist?: boolean;
-      }> = [];
-      if (ids.length && activeSpace?.space_type === "preicfes") {
-        const { data: assignments, error: assignmentError } = await supabase
-          .from("community_space_member_roles")
-          .select("user_id,role_key")
-          .eq("space_id", activeSpace.id)
-          .in("user_id", ids);
-        if (!assignmentError && (assignments ?? []).length) {
-          const roleKeys = [...new Set((assignments ?? []).map((assignment) => assignment.role_key))];
-          const { data: catalog } = await supabase.from("community_role_catalog")
-            .select("role_key,label,badge_color,position,mentionable,hoist")
-            .in("role_key", roleKeys);
-          const byKey = new Map((catalog ?? []).map((role) => [role.role_key, role]));
-          roleRows = (assignments ?? []).flatMap((assignment) => {
-            const role = byKey.get(assignment.role_key);
-            return role ? [{
-              user_id: assignment.user_id,
-              role_key: assignment.role_key,
-              label: role.label,
-              badge_color: role.badge_color,
-              position: role.position ?? undefined,
-              mentionable: role.mentionable ?? false,
-              hoist: role.hoist ?? false,
-            }] : [];
-          }).sort((a, b) => (a.position ?? 100) - (b.position ?? 100));
-        }
-      } else if (ids.length) {
-        const extendedRoles = await supabase.from("community_public_role_badges")
-          .select("user_id,role_key,label,badge_color,position,mentionable,hoist")
-          .in("user_id", ids)
-          .order("position", { ascending: true });
-        if (!extendedRoles.error) {
-          roleRows = extendedRoles.data ?? [];
-        } else {
-          // The UI remains compatible while the role-hierarchy migration is pending.
+      };
+      type MemberAppearanceRow = {
+        user_id: string; banner_path: string | null; card_color: string | null; theme_color_secondary: string | null;
+        plate_style: CommunityPlateStyle | null; display_name_style: CommunityDisplayNameStyle | null;
+        display_name_effect: CommunityDisplayNameEffect | null; display_name_animation: CommunityDisplayNameAnimation | null;
+        display_name_fuzzy_settings: FuzzyTextSettings | null; display_name_gradient_start: string | null;
+        display_name_gradient_end: string | null; display_name_color: CommunityDisplayNameColor | null;
+        display_name_prism_colors: string[] | null; accent_color: string | null;
+        avatar_frame: CommunityAvatarFrame | null; avatar_decoration_id: CommunityAvatarDecoration | null;
+        profile_frame_id: CommunityProfileFrame | null; profile_effect_id: CommunityProfileEffect | null;
+      };
+      type NameplatePayload = {
+        nameplates?: Array<{
+          userId: string; cosmeticId: string; name: string;
+          assetUrl: string; imageUrl: string | null; metadata?: Record<string, unknown>;
+        }>;
+      };
+      const [nameplateResult, accountNameResult, roleRowsResult, appearanceResult] = await Promise.all([
+        (async () => {
+          if (!ids.length) return { ready: true, nameplates: [] as NonNullable<NameplatePayload["nameplates"]> };
+          try {
+            const response = await fetch(
+              "/api/community/member-cosmetics?slot=nameplate&userIds=" + encodeURIComponent(ids.join(",")),
+              { credentials: "same-origin" },
+            );
+            if (!response.ok) return { ready: false, nameplates: [] as NonNullable<NameplatePayload["nameplates"]> };
+            const payload = await response.json().catch(() => null) as NameplatePayload | null;
+            return { ready: true, nameplates: payload?.nameplates ?? [] };
+          } catch {
+            return { ready: false, nameplates: [] as NonNullable<NameplatePayload["nameplates"]> };
+          }
+        })(),
+        ids.length
+          ? supabase.from("community_member_profiles").select("user_id,account_name").in("user_id", ids)
+          : Promise.resolve({ data: [], error: null }),
+        (async (): Promise<MemberRoleRow[]> => {
+          if (!ids.length) return [];
+          if (activeSpace?.space_type === "preicfes") {
+            const { data: assignments, error: assignmentError } = await supabase
+              .from("community_space_member_roles")
+              .select("user_id,role_key")
+              .eq("space_id", activeSpace.id)
+              .in("user_id", ids);
+            if (assignmentError || !assignments?.length) return [];
+            const roleKeys = [...new Set(assignments.map((assignment) => assignment.role_key))];
+            const { data: catalog } = await supabase.from("community_role_catalog")
+              .select("role_key,label,badge_color,position,mentionable,hoist")
+              .in("role_key", roleKeys);
+            const byKey = new Map((catalog ?? []).map((role) => [role.role_key, role]));
+            return assignments.flatMap((assignment) => {
+              const role = byKey.get(assignment.role_key);
+              return role ? [{
+                user_id: assignment.user_id,
+                role_key: assignment.role_key,
+                label: role.label,
+                badge_color: role.badge_color,
+                position: role.position ?? undefined,
+                mentionable: role.mentionable ?? false,
+                hoist: role.hoist ?? false,
+              }] : [];
+            }).sort((a, b) => (a.position ?? 100) - (b.position ?? 100));
+          }
+          const extendedRoles = await supabase.from("community_public_role_badges")
+            .select("user_id,role_key,label,badge_color,position,mentionable,hoist")
+            .in("user_id", ids)
+            .order("position", { ascending: true });
+          if (!extendedRoles.error) return extendedRoles.data ?? [];
           const legacyRoles = await supabase.from("community_public_role_badges")
             .select("user_id,role_key,label,badge_color")
             .in("user_id", ids);
-          roleRows = (legacyRoles.data ?? []) as typeof roleRows;
-        }
-      }
-      if (isFounder && typeof userId === "string" && activeSpace?.space_type !== "preicfes" && ids.includes(userId)) {
-        // Founder is a reserved platform role and must always be hoisted above
-        // configurable community roles in the Discord-style member list.
-        roleRows = roleRows.filter((role) => !(role.user_id === userId && role.role_key === "fundador"));
-        roleRows.push({
-          user_id: userId,
-          role_key: "fundador",
-          label: "Founder",
-          badge_color: "#8B5CF6",
-          position: -100,
-          mentionable: false,
-          hoist: true,
+          return (legacyRoles.data ?? []) as MemberRoleRow[];
+        })(),
+        ids.length
+          ? supabase.from("community_member_profiles")
+              .select("user_id,banner_path,card_color,theme_color_secondary,plate_style,display_name_style,display_name_effect,display_name_animation,display_name_fuzzy_settings,display_name_color,display_name_gradient_start,display_name_gradient_end,display_name_prism_colors,accent_color,avatar_frame,avatar_decoration_id,profile_frame_id,profile_effect_id")
+              .in("user_id", ids)
+          : Promise.resolve({ data: [], error: null }),
+      ]);
+
+      const nameplateByUser = new Map<string, CommunityNameplateAsset>();
+      const memberNameplatesReady = nameplateResult.ready;
+      const isSafeAsset = (value: unknown): value is string =>
+        typeof value === "string"
+        && (/^https:\/\//i.test(value) || (value.startsWith("/") && !value.startsWith("//") && !value.includes("..")));
+      for (const plate of nameplateResult.nameplates) {
+        if (!ids.includes(plate.userId) || !isSafeAsset(plate.assetUrl)) continue;
+        nameplateByUser.set(plate.userId, {
+          id: plate.cosmeticId,
+          name: plate.name,
+          assetUrl: plate.assetUrl,
+          previewUrl: isSafeAsset(plate.imageUrl) ? plate.imageUrl : plate.assetUrl,
+          metadata: plate.metadata ?? {},
         });
       }
-      let appearanceRows: Array<{ user_id: string; banner_path: string | null; card_color: string | null; theme_color_secondary: string | null; plate_style: CommunityPlateStyle | null; display_name_style: CommunityDisplayNameStyle | null; display_name_effect: CommunityDisplayNameEffect | null; display_name_animation: CommunityDisplayNameAnimation | null; display_name_fuzzy_settings: FuzzyTextSettings | null; display_name_gradient_start: string | null; display_name_gradient_end: string | null; display_name_color: CommunityDisplayNameColor | null; display_name_prism_colors: string[] | null; accent_color: string | null; avatar_frame: CommunityAvatarFrame | null; avatar_decoration_id: CommunityAvatarDecoration | null; profile_frame_id: CommunityProfileFrame | null; profile_effect_id: CommunityProfileEffect | null }> = [];
-      let memberAppearanceReady = true;
-      if (ids.length) {
-        const { data: appearanceData, error: appearanceError } = await supabase
-          .from("community_member_profiles")
-          .select("user_id,banner_path,card_color,theme_color_secondary,plate_style,display_name_style,display_name_effect,display_name_animation,display_name_fuzzy_settings,display_name_color,display_name_gradient_start,display_name_gradient_end,display_name_prism_colors,accent_color,avatar_frame,avatar_decoration_id,profile_frame_id,profile_effect_id")
-          .in("user_id", ids);
-        if (appearanceError) {
-          memberAppearanceReady = false;
-          console.warn("[Community] Optional member appearance unavailable.", { code: appearanceError.code });
-        } else {
-          appearanceRows = (appearanceData ?? []) as typeof appearanceRows;
-        }
+
+      const memberAccountNames = new Map<string, string>();
+      if (!accountNameResult.error) {
+        (accountNameResult.data ?? []).forEach((row) => {
+          if (typeof row.account_name === "string" && row.account_name.trim()) {
+            memberAccountNames.set(row.user_id, row.account_name.trim());
+          }
+        });
+      } else {
+        console.warn("[Community] Public member handles are not available yet.", { code: accountNameResult.error.code });
+      }
+
+      const roleRows = roleRowsResult;
+      let appearanceRows: MemberAppearanceRow[] = [];
+      const memberAppearanceReady = !appearanceResult.error;
+      if (appearanceResult.error) {
+        console.warn("[Community] Optional member appearance unavailable.", { code: appearanceResult.error.code });
+      } else {
+        appearanceRows = (appearanceResult.data ?? []) as MemberAppearanceRow[];
       }
       if (!active) return;
       const appearanceByMember = new Map(appearanceRows.map((item) => [item.user_id, item]));
@@ -1493,7 +1505,14 @@ export default function CommunityPage() {
           isOwnProfile: member.id === userId,
         });
       }
-
+      } catch (memberLoadError) {
+        if (active) {
+          setCommunityMembersError(true);
+          console.warn("[Community] Member list failed to load.", memberLoadError);
+        }
+      } finally {
+        if (active) setCommunityMembersLoading(false);
+      }
     }
     void loadCommunityMembers();
     return () => { active = false; };

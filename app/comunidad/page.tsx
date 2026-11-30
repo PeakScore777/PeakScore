@@ -4492,6 +4492,120 @@ export default function CommunityPage() {
           </aside>
         )}
 
+        {pollComposerOpen && isFounder && (
+          <div
+            className="community-poll-modal-overlay"
+            role="presentation"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget && !pollSubmitting) setPollComposerOpen(false);
+            }}
+          >
+            <section className="community-poll-modal" role="dialog" aria-modal="true" aria-labelledby="community-poll-title">
+              <header className="community-poll-modal-header">
+                <span className="community-poll-modal-icon"><ClipboardList size={19}/></span>
+                <div>
+                  <h2 id="community-poll-title">Crear encuesta</h2>
+                  <p>Publica una pregunta para los integrantes del canal.</p>
+                </div>
+                <button type="button" onClick={() => setPollComposerOpen(false)} disabled={pollSubmitting} aria-label="Cerrar encuesta">
+                  <X size={19}/>
+                </button>
+              </header>
+
+              <div className="community-poll-modal-body">
+                <label className="community-poll-field">
+                  <span>Pregunta</span>
+                  <textarea
+                    value={pollQuestion}
+                    onChange={(event) => setPollQuestion(event.target.value.slice(0, 300))}
+                    maxLength={300}
+                    rows={2}
+                    placeholder="¿Qué quieres preguntar?"
+                    autoFocus
+                  />
+                  <small>{pollQuestion.length}/300</small>
+                </label>
+
+                <div className="community-poll-options-editor">
+                  <div className="community-poll-field-heading">
+                    <span>Respuestas</span>
+                    <small>{pollOptions.length}/10</small>
+                  </div>
+                  {pollOptions.map((option, index) => (
+                    <div className="community-poll-option-editor-row" key={"poll-option-" + index}>
+                      <span className="community-poll-option-index">{index + 1}</span>
+                      <input
+                        value={option}
+                        onChange={(event) => setPollOptions((current) => current.map((value, optionIndex) =>
+                          optionIndex === index ? event.target.value.slice(0, 80) : value
+                        ))}
+                        maxLength={80}
+                        placeholder={"Respuesta " + (index + 1)}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setPollOptions((current) => current.filter((_value, optionIndex) => optionIndex !== index))}
+                        disabled={pollOptions.length <= 2}
+                        aria-label={"Eliminar respuesta " + (index + 1)}
+                        title="Eliminar respuesta"
+                      >
+                        <X size={15}/>
+                      </button>
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    className="community-poll-add-option"
+                    onClick={() => setPollOptions((current) => current.length < 10 ? [...current, ""] : current)}
+                    disabled={pollOptions.length >= 10}
+                  >
+                    <Plus size={15}/> Añadir respuesta
+                  </button>
+                </div>
+
+                <label className="community-poll-field">
+                  <span>Duración</span>
+                  <select value={pollDurationHours} onChange={(event) => setPollDurationHours(Number(event.target.value))}>
+                    <option value={1}>1 hora</option>
+                    <option value={6}>6 horas</option>
+                    <option value={12}>12 horas</option>
+                    <option value={24}>24 horas</option>
+                    <option value={72}>3 días</option>
+                    <option value={168}>7 días</option>
+                  </select>
+                </label>
+
+                <label className="community-poll-multiple-toggle">
+                  <input
+                    type="checkbox"
+                    checked={pollAllowMultiple}
+                    onChange={(event) => setPollAllowMultiple(event.target.checked)}
+                  />
+                  <span className="community-poll-toggle-mark"/>
+                  <span>
+                    <strong>Permitir varias respuestas</strong>
+                    <small>Los integrantes podrán seleccionar más de una opción.</small>
+                  </span>
+                </label>
+              </div>
+
+              <footer className="community-poll-modal-footer">
+                <button type="button" className="community-poll-cancel" onClick={() => setPollComposerOpen(false)} disabled={pollSubmitting}>
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  className="community-poll-publish"
+                  onClick={() => void createCommunityPoll()}
+                  disabled={pollSubmitting || pollQuestion.trim().length < 3 || pollOptions.filter((value) => value.trim()).length < 2}
+                >
+                  {pollSubmitting ? "Publicando..." : <><ClipboardList size={16}/> Publicar encuesta</>}
+                </button>
+              </footer>
+            </section>
+          </div>
+        )}
+
         {founderStudioOpen && isFounder && (
           <CommunityFounderStudio
             key={founderStudioTab + ":" + (founderStudioAction ?? "")}

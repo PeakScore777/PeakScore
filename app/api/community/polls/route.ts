@@ -7,8 +7,8 @@ export const dynamic = "force-dynamic";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-function fail(message: string, status: number) {
-  return NextResponse.json({ error: message }, {
+function fail(message: string, status: number, code?: string) {
+  return NextResponse.json({ error: message, ...(code ? { code } : {}) }, {
     status,
     headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
   });
@@ -62,11 +62,16 @@ export async function POST(request: Request) {
     p_allow_multiple: allowMultiple,
   });
   if (error || !data?.length) {
-    const denied = error?.code === "42501";
-    return fail(
-      denied ? "Solo Founder puede crear encuestas en este canal." : "No se pudo publicar la encuesta.",
-      denied ? 403 : 503,
-    );
+    const code = error?.code ?? "POLL_CREATE_EMPTY_RESULT";
+    console.error("[community-polls] create RPC failed", { code });
+
+    if (code === "42501") {
+      return fail("No tienes permisos para publicar una encuesta en este canal.", 403, code);
+    }
+    if (code === "22023") {
+      return fail("Revisa la pregunta, las respuestas y la duración de la encuesta.", 400, code);
+    }
+    return fail("No se pudo publicar la encuesta.", 503, code);
   }
 
   const created = data[0] as { message_id: string; poll_id: string };

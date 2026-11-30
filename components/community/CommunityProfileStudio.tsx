@@ -3278,6 +3278,63 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   outline-offset:-1px!important;
 }
 
+/* Avatar cropper: use the same full-viewport modal treatment as the avatar picker.
+   The editor shell must disappear while the crop controls are open. */
+.ps-community-editor-overlay:has(.ps-community-avatar-crop-overlay) {
+  background:rgb(4 6 9 / 76%)!important;
+  -webkit-backdrop-filter:blur(9px)!important;
+  backdrop-filter:blur(9px)!important;
+}
+.ps-community-editor-v2:has(> .ps-community-avatar-crop-overlay) {
+  position:fixed!important;
+  inset:0!important;
+  display:block!important;
+  width:100vw!important;
+  height:100dvh!important;
+  min-width:0!important;
+  min-height:0!important;
+  max-width:none!important;
+  max-height:none!important;
+  margin:0!important;
+  padding:0!important;
+  overflow:visible!important;
+  background:transparent!important;
+  border:0!important;
+  outline:0!important;
+  box-shadow:none!important;
+  filter:none!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+.ps-community-editor-v2:has(> .ps-community-avatar-crop-overlay)::before,
+.ps-community-editor-v2:has(> .ps-community-avatar-crop-overlay)::after {
+  display:none!important;
+  content:none!important;
+}
+.ps-community-editor-v2:has(> .ps-community-avatar-crop-overlay) > .ps-community-editor-main {
+  display:none!important;
+}
+.ps-community-editor-v2:has(> .ps-community-avatar-crop-overlay) > .ps-community-avatar-crop-overlay {
+  position:absolute!important;
+  inset:0!important;
+  z-index:2147483000!important;
+  display:grid!important;
+  place-items:center!important;
+  box-sizing:border-box!important;
+  width:100%!important;
+  height:100%!important;
+  min-width:0!important;
+  min-height:0!important;
+  margin:0!important;
+  padding:20px!important;
+  overflow:auto!important;
+  background:transparent!important;
+  -webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important;
+  visibility:visible!important;
+  pointer-events:auto!important;
+}
+
 /* Avatar chooser: remove the editor's extra transparent frame while preserving
    the full-page dim and blur behind the chooser. */
 .ps-community-editor-overlay:has(.ps-community-avatar-picker-overlay:not(.ps-community-banner-picker-overlay)) {

@@ -179,6 +179,105 @@ function inspectRasterHeader(bytes: Buffer, contentType: SupportedRasterMime) {
 }
 
 
+function stripWebpPrivateMetadata(bytes: Buffer): Buffer {
+  if (bytes.length < 12 || bytes.toString("ascii", 0, 4) !== "RIFF" || bytes.toString("ascii", 8, 12) !== "WEBP") {
+    fail("La imagen WebP no tiene una estructura válida.");
+  }
+
+  const chunks: Buffer[] = [];
+  let offset = 12;
+  while (offset + 8 <= bytes.length) {
+    const type = bytes.toString("ascii", offset, offset + 4);
+    const size = bytes.readUInt32LE(offset + 4);
+    const dataStart = offset + 8;
+    const dataEnd = dataStart + size;
+    const paddedEnd = dataEnd + (size % 2);
+    if (dataEnd > bytes.length || paddedEnd > bytes.length) fail("La imagen WebP contiene datos incompletos.");
+
+    if (type === "VP8X") {
+      if (size < 10) fail("La cabecera WebP extendida no es válida.");
+      const chunk = Buffer.from(bytes.subarray(offset, paddedEnd));
+      // Clear only metadata feature flags (ICC, EXIF, XMP); keep alpha and animation flags untouched.
+      chunk[8] &= ~(0x20 | 0x08 | 0x04);
+      chunks.push(chunk);
+    } else if (type !== "EXIF" && type !== "XMP " && type !== "ICCP") {
+      chunks.push(Buffer.from(bytes.subarray(offset, paddedEnd)));
+    }
+    offset = paddedEnd;
+  }
+  if (offset !== bytes.length) fail("La imagen WebP contiene datos adicionales no válidos.");
+
+  const body = Buffer.concat([Buffer.from("WEBP", "ascii"), ...chunks]);
+  const header = Buffer.alloc(8);
+  header.write("RIFF", 0, 4, "ascii");
+  header.writeUInt32LE(body.length, 4);
+  return Buffer.concat([header, body]);
+}
+
+function stripPngPrivateMetadata(bytes: Buffer): Buffer {
+  const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  if (bytes.length < 20 || !bytes.subarray(0, 8).equals(signature)) {
+    fail("La imagen PNG no tiene una estructura válida.");
+  }
+
+  const chunks: Buffer[] = [signature];
+  let offset = 8;
+  let sawEnd = false;
+  while (offset + 12 <= bytes.length) {
+    const size = bytes.readUInt32BE(offset);
+    const type = bytes.toString("ascii", offset + 4, offset + 8);
+    const end = offset + 12 + size;
+    if (end > bytes.length) fail("La imagen PNG contiene datos incompletos.");
+    if (!["eXIf", "tEXt", "zTXt", "iTXt", "tIME", "iCCP"].includes(type)) {
+      chunks.push(bytes.subarray(offset, end));
+    }
+    offset = end;
+    if (type === "IEND") {
+      sawEnd = true;
+      break;
+    }
+  }
+  if (!sawEnd || offset !== bytes.length) fail("La imagen PNG contiene datos adicionales no válidos.");
+  return Buffer.concat(chunks);
+}
+
+function stripJpegPrivateMetadata(bytes: Buffer): Buffer {
+  if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) {
+    fail("La imagen JPG no tiene una estructura válida.");
+  }
+
+  const chunks: Buffer[] = [bytes.subarray(0, 2)];
+  let offset = 2;
+  while (offset + 1 < bytes.length) {
+    if (bytes[offset] !== 0xff) fail("La imagen JPG contiene un segmento no válido.");
+    const markerStart = offset;
+    while (offset < bytes.length && bytes[offset] === 0xff) offset += 1;
+    if (offset >= bytes.length) fail("La imagen JPG está incompleta.");
+    const marker = bytes[offset++];
+    if (marker === 0xda) {
+      // Image scan data is opaque here; the encoder already rasterized the original upload.
+      chunks.push(bytes.subarray(markerStart));
+      offset = bytes.length;
+      break;
+    }
+    if (marker === 0xd9 || marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+      chunks.push(bytes.subarray(markerStart, offset));
+      if (marker === 0xd9) break;
+      continue;
+    }
+    if (offset + 2 > bytes.length) fail("La imagen JPG contiene un segmento incompleto.");
+    const length = bytes.readUInt16BE(offset);
+    const end = offset + length;
+    if (length < 2 || end > bytes.length) fail("La imagen JPG contiene un segmento no válido.");
+    // APP1–APP15 and COM can carry EXIF/GPS, XMP, IPTC, profiles or comments.
+    if (!((marker >= 0xe1 && marker <= 0xef) || marker === 0xfe)) {
+      chunks.push(bytes.subarray(markerStart, end));
+    }
+    offset = end;
+  }
+  return Buffer.concat(chunks);
+}
+
 function hasPersonalMetadata(bytes: Buffer, contentType: SupportedRasterMime): boolean {
   if (contentType === "image/jpeg") {
     if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return true;
@@ -544,8 +643,14 @@ export async function sanitizeRasterImage(
     output = await canvas.encode("webp", 90);
   }
 
+  // Native encoders may add their own colour-profile/EXIF container chunks.
+  // Strip those generated metadata blocks before validating the final bytes.
+  if (declaredMime === "image/webp") output = stripWebpPrivateMetadata(output);
+  else if (declaredMime === "image/png") output = stripPngPrivateMetadata(output);
+  else if (declaredMime === "image/jpeg") output = stripJpegPrivateMetadata(output);
+
   if (hasPersonalMetadata(output, declaredMime)) {
-    fail("No se pudo garantizar la eliminación de metadatos privados de la imagen.");
+    fail("La imagen no pudo procesarse de forma segura. Prueba con otra foto.");
   }
 
   if (output.length === 0 || output.length > maxOutputBytes) {

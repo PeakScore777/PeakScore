@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss, massMentionMigration, imageOnlyMigration, pollMigration, pollRealtimeMigration, pollUxMigration, api, pollFounderHelperFix, pollIrreversibleMigration, pollNoChangeMigration] = await Promise.all([
+const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss, massMentionMigration, imageOnlyMigration, pollMigration, pollRealtimeMigration, pollUxMigration, api, pollFounderHelperFix, pollIrreversibleMigration, pollNoChangeMigration, pollExpirationMigration] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
@@ -31,6 +31,7 @@ const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, so
   readFile(new URL("../supabase/migrations/20261130193201_community_poll_founder_helper_fix.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261130195000_community_poll_irreversible_votes.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261130200000_community_poll_no_change.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261130201000_community_poll_expiration_cleanup.sql", import.meta.url), "utf8"),
 ]);
 
 testCase("channel replies are first-class messages and target checks preserve channel isolation", () => {
@@ -98,6 +99,8 @@ testCase("Founder polls publish as channel messages and render in the message ti
   assert.doesNotMatch(page, /<small>\{closed \? "Finalizada" : "Activa"\}<\/small>/);
   assert.match(page, /community-message-poll-meta/);
   assert.match(page, /aria-hidden="true">·</);
+  assert.doesNotMatch(page, /poll\\.expires_at|remainingLabel|remainingMs|Tiempo restante/);
+  assert.match(page, /event: "DELETE",\\s*schema: "public",\\s*table: "community_messages"/s);
   assert.match(page, /toggleCommunityPollOption\(poll, optionIndex\)/);
   assert.match(page, /onClick=\{\(\) => void toggleCommunityPollOption\(poll, optionIndex\)\}/);
   assert.match(page, /pollVoteInFlightRef/);
@@ -119,6 +122,15 @@ testCase("Founder polls publish as channel messages and render in the message ti
   assert.match(communityThemeCss, /#6269f5/);
   assert.match(page, /community-message-poll-action/);
   assert.doesNotMatch(page, /className="community-message-poll-action community-message-poll-action-primary"/);
+});
+
+testCase("expired community polls are deleted by backend cron and disappear from active chats", () => {
+  assert.match(pollExpirationMigration, /create index if not exists community_message_polls_expires_at_idx/);
+  assert.match(pollExpirationMigration, /cron\\.schedule\\(\\s*'community-poll-expiration'\\s*,\\s*'30 seconds'/);
+  assert.match(pollExpirationMigration, /delete from public\\.community_messages/);
+  assert.match(pollExpirationMigration, /poll\\.expires_at <= statement_timestamp\\(\\)/);
+  assert.match(pollExpirationMigration, /community-poll-expiration-history-cleanup/);
+  assert.match(page, /event: "DELETE",\\s*schema: "public",\\s*table: "community_messages"/s);
 });
 
 testCase("poll votes cannot be withdrawn and multiple-choice selections are permanent", () => {

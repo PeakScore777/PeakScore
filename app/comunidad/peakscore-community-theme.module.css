@@ -7421,3 +7421,19 @@
     max-width: none !important;
   }
 }
+
+/* Match the mobile server drawer reference: the signed-in account dock spans
+   the rail and the open channel browser, while vertical lists retain touch scroll. */
+@media (max-width: 680px) {
+  .root :global(.community-server-rail),
+  .root :global(.community-sidebar),
+  .root :global(.community-sidebar .community-channel-list) {
+    touch-action: pan-y;
+  }
+  .root :global(.community-layout:has(.community-sidebar-open) .community-user-panel-dock) {
+    left: 8px !important;
+    right: 8px !important;
+    width: auto !important;
+    max-width: none !important;
+  }
+}

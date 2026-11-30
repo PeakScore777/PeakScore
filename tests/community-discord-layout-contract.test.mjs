@@ -286,3 +286,8 @@ testCase("mobile channel browser opens from a left-edge swipe and closes with a 
   assert.match(styles, /community-mobile-scrim\)[\s\S]*?inset: 0 0 0 54px !important/);
   assert.match(page, /setMobileChannelsOpen\(false\);[\s\S]*?setSearch\(""\)/);
 });
+
+testCase("mobile open-channel view keeps the account dock across the server rail and channel list", () => {
+  assert.match(styles, /community-layout:has\(\.community-sidebar-open\) \.community-user-panel-dock[\s\S]*?left: 8px !important;[\s\S]*?right: 8px !important;/);
+  assert.match(styles, /community-server-rail,[\s\S]*?community-sidebar \.community-channel-list\)[\s\S]*?touch-action: pan-y;/);
+});

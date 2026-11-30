@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss, massMentionMigration] = await Promise.all([
+const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss, massMentionMigration, imageOnlyMigration, pollMigration] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
@@ -23,6 +23,8 @@ const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, so
   readFile(new URL("../supabase/migrations/20261121027000_retire_legacy_game_profile_community_projection.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/peakscore-community-theme.module.css", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261130110000_community_everyone_mentions.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261130194500_community_chat_image_only.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261130180538_community_founder_polls.sql", import.meta.url), "utf8"),
 ]);
 
 testCase("channel replies are first-class messages and target checks preserve channel isolation", () => {
@@ -48,9 +50,13 @@ testCase("reaction aggregates return emoji totals and viewer state without membe
 testCase("community attachments are private and only accept sanitized raster images", () => {
   assert.match(migration, /'community-attachments'[\s\S]{0,160}false[\s\S]{0,100}8388608/);
   assert.match(migration, /array\['image\/png', 'image\/jpeg', 'image\/webp'\]/);
+  assert.match(imageOnlyMigration, /file_size_limit = 5242880/);
+  assert.match(imageOnlyMigration, /array\['image\/png','image\/jpeg','image\/webp'\]/);
+  assert.match(imageOnlyMigration, /attachment_path ~ '[^']*\\\\\(png\\\\\\\|jpg\\\\\\\|webp\\\\\)'/);
   assert.match(migration, /community_attachments_read_visible_messages/);
   assert.match(route, /isSameOriginMutation\(request\)/);
   assert.match(route, /readFormDataWithinLimit\(request, MAX_REQUEST_BYTES\)/);
+  assert.match(route, /MAX_IMAGE_BYTES = 5 \* 1024 \* 1024/);
   assert.match(route, /sanitizeRasterImage\(/);
   assert.match(route, /consume_community_attachment_rate_limit/);
   assert.match(route, /\.from\("community-attachments"\)\s*\.upload/);
@@ -59,6 +65,24 @@ testCase("community attachments are private and only accept sanitized raster ima
   assert.match(sanitizer, /No se permiten imágenes animadas/);
   assert.match(sanitizer, /createCanvas/);
   assert.match(page, /createSignedUrls\(attachmentPaths, 3600\)/);
+  assert.doesNotMatch(page, /application\/pdf|\/api\/community\/files|Subir un archivo/);
+});
+
+testCase("Founder sees only the two compact composer actions; members open the image picker directly", () => {
+  assert.match(page, /Subir una imagen/);
+  assert.match(page, /Crear encuesta/);
+  assert.match(page, /accept="image\/png,image\/jpeg,image\/webp"/);
+  assert.match(page, /onClick=\{\(\) => fileInputRef\.current\?\.click\(\)\}/);
+  assert.doesNotMatch(page, /founderDocumentTypes|isFounderDocument|application\/pdf|DOCX|XLSX|PPTX/);
+});
+
+testCase("Founder polls publish as channel messages and render in the message timeline", () => {
+  assert.match(pollMigration, /message_id uuid not null unique references public\.community_messages\(id\)/);
+  assert.match(pollMigration, /insert into public\.community_messages\(channel_id, author_id, body\)/);
+  assert.match(pollMigration, /insert into public\.community_message_polls/);
+  assert.match(page, /fetch\("\/api\/community\/polls"/);
+  assert.match(page, /communityPollsByMessageId\[message\.id\]/);
+  assert.match(page, /community-message-poll-card/);
 });
 
 testCase("the GameCode chat surface styles replies, emoji chips and image previews", () => {

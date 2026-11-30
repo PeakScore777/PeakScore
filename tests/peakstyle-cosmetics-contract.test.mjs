@@ -315,8 +315,8 @@ testCase("nameplate previews fill the plaque shape and only admins can delete an
 });
 
 testCase("nameplate upload stores a validated clip and persistent visual framing", () => {
-  assert.match(nameplateCatalog, /Encuadrar y recortar placa/);
-  assert.match(nameplateCatalog, /VISTA DE LA PLACA/);
+  assert.match(nameplateCatalog, /Ajustar encuadre de la firma visual/);
+  assert.match(nameplateCatalog, /VISTA DE LA FIRMA/);
   assert.match(nameplateCatalog, /onPointerMove/);
   assert.match(nameplateCatalog, /Restablecer encuadre/);
   assert.match(nameplateCatalog, /form\.set\("trimStartSeconds"/);

@@ -3992,8 +3992,7 @@ export default function CommunityPage() {
                                 <footer className="community-message-poll-footer">
                                   <span className="community-message-poll-meta">
                                     <span>{totalVotes} {totalVotes === 1 ? "voto" : "votos"}</span>
-                                    <span aria-hidden="true">·</span>
-                                    </span>
+                                  </span>
                                   <div className="community-message-poll-actions">
                                     {showResults && hasVote && poll.allow_multiple && (
                                       <button

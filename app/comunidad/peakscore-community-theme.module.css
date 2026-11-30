@@ -6629,6 +6629,20 @@
   font: 650 10px/1 Inter, "DM Sans", sans-serif;
 }
 
+.root :global(.community-chat-edit-document-icon),
+.root :global(.community-chat-reply-document-icon) {
+  display: grid;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border: 1px solid rgb(190 161 255 / 20%);
+  border-radius: 9px;
+  background: rgb(157 119 230 / 10%);
+  color: #c7aaff;
+}
+
+
 /* Poll card inside the message stream. */
 .root :global(.community-message-poll-card) {
   width: min(100%, 430px);

@@ -3118,15 +3118,17 @@ export default function CommunityPage() {
                                     return;
                                   }
                                   const rect = event.currentTarget.getBoundingClientRect();
-                                  const menuWidth = 252;
-                                  const menuHeight = 198;
+                                  const menuWidth = 194;
+                                  const menuHeight = 174;
                                   const viewportPadding = 14;
+                                  // Keep the menu on the right of the ellipsis whenever the viewport allows it.
                                   const side = rect.right + 8 + menuWidth <= window.innerWidth - viewportPadding
                                     ? "right"
                                     : "left";
-                                  const vertical = rect.top + menuHeight <= window.innerHeight - viewportPadding
-                                    ? "below"
-                                    : "above";
+                                  // Prefer opening above the action bar; only fall below when there is not enough room.
+                                  const vertical = rect.top >= menuHeight + viewportPadding
+                                    ? "above"
+                                    : "below";
                                   setMessageMenuPlacement({ messageId: message.id, side, vertical });
                                   setMessageMenuFor(message.id);
                                 }}

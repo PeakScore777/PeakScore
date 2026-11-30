@@ -3865,11 +3865,18 @@ export default function CommunityPage() {
                   }
                   if (visibleMention && (event.key === "Backspace" || event.key === "Delete")) {
                     event.preventDefault();
-                    const nextVisible = visible.slice(0, visibleMention.visibleStart) + visible.slice(visibleMention.visibleEnd);
-                    updateComposerFromVisible(nextVisible, visibleMention.visibleStart);
+                    // Backspace at/inside a mention restores the @ trigger so the
+                    // autocomplete opens again; Delete or a range selection removes it.
+                    const restoreTrigger = event.key === "Backspace" && cursor === selectionEnd;
+                    const replacement = restoreTrigger ? "@" : "";
+                    const nextVisible = visible.slice(0, visibleMention.visibleStart)
+                      + replacement
+                      + visible.slice(visibleMention.visibleEnd);
+                    const nextCursor = visibleMention.visibleStart + replacement.length;
+                    updateComposerFromVisible(nextVisible, nextCursor);
                     window.setTimeout(() => {
                       composerRef.current?.focus();
-                      composerRef.current?.setSelectionRange(visibleMention.visibleStart, visibleMention.visibleStart);
+                      composerRef.current?.setSelectionRange(nextCursor, nextCursor);
                     }, 0);
                     return;
                   }

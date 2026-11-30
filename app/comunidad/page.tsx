@@ -2419,6 +2419,30 @@ export default function CommunityPage() {
           void loadMessages(channelId);
         }, 120);
       })
+      .on("postgres_changes", {
+        event: "UPDATE",
+        schema: "public",
+        table: "community_message_polls",
+        filter: "channel_id=eq." + channelId,
+      }, (payload) => {
+        const updatedPoll = payload.new as {
+          id?: unknown;
+          vote_counts?: unknown;
+        };
+        if (typeof updatedPoll.id !== "string" || !Array.isArray(updatedPoll.vote_counts)) return;
+        setCommunityPollsByMessageId((current) => {
+          const match = Object.entries(current).find(([, poll]) => poll.id === updatedPoll.id);
+          if (!match) return current;
+          const [messageId, poll] = match;
+          return {
+            ...current,
+            [messageId]: {
+              ...poll,
+              vote_counts: updatedPoll.vote_counts as Array<{ option_index: number; votes: number }>,
+            },
+          };
+        });
+      })
       .subscribe();
     return () => {
       if (realtimeRefreshTimeoutRef.current !== null) {

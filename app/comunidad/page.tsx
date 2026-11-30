@@ -20,6 +20,7 @@ import "../community-name-style.css";
 import "../community-name-effects.css";
 import CommunityProfileStudio from "@/components/community/CommunityProfileStudio";
 import CommunityProfileLoader from "@/components/community/CommunityProfileLoader";
+import CommunityEarthLoader from "@/components/community/CommunityEarthLoader";
 import CommunityNameplateMedia, { type CommunityNameplateAsset } from "@/components/community/CommunityNameplateMedia";
 
 import { DEFAULT_FUZZY_TEXT_SETTINGS, normalizeFuzzyTextSettings, type FuzzyTextSettings } from "@/components/community/fuzzy-text-settings";
@@ -2469,11 +2470,8 @@ export default function CommunityPage() {
 
   if (loading) {
     return (
-      <main className="min-h-[calc(100vh-72px)] bg-[#0B1020] p-6 text-white">
-        <div className="mx-auto mt-24 max-w-xl text-center">
-          <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-white/15 border-t-[#01C8EF]" />
-          <p className="mt-4 text-sm text-[#8B93B5]">Cargando comunidad...</p>
-        </div>
+      <main className="flex min-h-[calc(100vh-72px)] items-center justify-center overflow-hidden bg-[#0B1020] px-6 py-10 text-white">
+        <CommunityEarthLoader />
       </main>
     );
   }

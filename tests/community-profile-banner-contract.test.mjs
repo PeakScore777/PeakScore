@@ -90,12 +90,11 @@ test("all visual appearance settings are restricted to first-party presets", () 
   assert.match(cosmeticsMigration, /image\/gif/);
 });
 
-test("catalogue MP4 posters persist to the profile and update the live banner without a playback probe", () => {
-  assert.match(posterApplyRoute, /from\(CATALOGUE_BUCKET\)[\s\S]*\.download\(poster\.file_path\)/);
-  assert.match(posterApplyRoute, /from\(PROFILE_BUCKET\)\.upload\(profilePath, actualBytes/);
-  assert.match(posterApplyRoute, /\.update\(\{ banner_path: profilePath \}\)/);
+test("catalogue MP4 posters persist by catalogue reference and update the live banner without copying the file", () => {
+  assert.match(posterApplyRoute, /from\(CATALOGUE_BUCKET\)\.getPublicUrl\(poster\.file_path\)\.data\.publicUrl/);
+  assert.match(posterApplyRoute, /\.update\(\{ banner_path: null, banner_poster_id: poster\.id \}\)/);
   assert.match(posterApplyRoute, /bannerType: "video"/);
-  assert.match(posterApplyRoute, /persisted: updated\.banner_path === profilePath/);
+  assert.match(posterApplyRoute, /persisted: confirmed\.banner_path === null && confirmed\.banner_poster_id === poster\.id/);
   assert.match(posterCollectionMigration, /'community-profile-banners'/);
   assert.match(posterCollectionMigration, /'video\/mp4', 'video\/webm'/);
 

@@ -2656,3 +2656,39 @@
   text-align:left!important;
   transform:none!important;
 }
+
+
+\n/* Profile readiness crossfade: keep both modal layers aligned while the card is revealed. */
+.ps-community-profile-loading-overlay{
+  z-index:1320!important;
+}
+.ps-community-profile-loading-overlay.is-exiting{
+  pointer-events:none!important;
+  animation:ps-community-profile-loader-crossfade 300ms cubic-bezier(.22,.75,.25,1) both!important;
+  will-change:opacity;
+}
+.ps-community-profile-overlay:not(.ps-community-profile-loading-overlay)
+.ps-community-profile-dialog.ps-community-profile-live-card{
+  animation:ps-community-profile-card-reveal 390ms cubic-bezier(.2,.78,.22,1) both!important;
+  transform-origin:50% 48%!important;
+  will-change:opacity,transform,filter;
+}
+@keyframes ps-community-profile-loader-crossfade{
+  0%{opacity:1}
+  100%{opacity:0}
+}
+@keyframes ps-community-profile-card-reveal{
+  0%{opacity:0;transform:translate3d(0,11px,0) scale(.986);filter:blur(4px)}
+  58%{opacity:.92;transform:translate3d(0,2px,0) scale(.998);filter:blur(.7px)}
+  100%{opacity:1;transform:translate3d(0,0,0) scale(1);filter:blur(0)}
+}
+@media(prefers-reduced-motion:reduce){
+  .ps-community-profile-loading-overlay.is-exiting,
+  .ps-community-profile-overlay:not(.ps-community-profile-loading-overlay)
+  .ps-community-profile-dialog.ps-community-profile-live-card{
+    animation:none!important;
+    opacity:1!important;
+    transform:none!important;
+    filter:none!important;
+  }
+}

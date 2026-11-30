@@ -66,8 +66,12 @@ testCase("community image sanitizer re-encodes raster files and fails closed if 
   assert.match(imageSanitizer, /canvas\.encode\("webp", 90\)/);
   assert.match(imageSanitizer, /function hasPersonalMetadata[\s\S]*?EXIF[\s\S]*?XMP/);
   assert.match(imageSanitizer, /EXIF\/GPS/);
+  assert.match(imageSanitizer, /stripWebpPrivateMetadata\(output\)/);
+  assert.match(imageSanitizer, /stripPngPrivateMetadata\(output\)/);
+  assert.match(imageSanitizer, /stripJpegPrivateMetadata\(output\)/);
   assert.match(imageSanitizer, /hasPersonalMetadata\(output, declaredMime\)/);
-  assert.match(imageSanitizer, /No se pudo garantizar la eliminación de metadatos privados/);
+  assert.match(imageSanitizer, /No se pudo procesar la imagen\. Prueba con otra foto\./);
+  assert.doesNotMatch(imageSanitizer, /No se pudo garantizar la eliminación de metadatos privados/);
   assert.match(imageSanitizer, /\["eXIf", "tEXt", "zTXt", "iTXt", "tIME", "iCCP"\]/);
   assert.match(imageSanitizer, /\["EXIF", "XMP ", "ICCP"\]/);
 });

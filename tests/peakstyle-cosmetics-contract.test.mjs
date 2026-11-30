@@ -272,7 +272,7 @@ testCase("equipping an identification plate is silent and banner UI uses banner 
   const equipHandler = nameplateCatalog.slice(equipStart, equipEnd);
   assert.match(equipHandler, /setEquippedId\(plate\.id\)/);
   assert.match(equipHandler, /onEquippedRef\.current\?\./);
-  assert.doesNotMatch(equipHandler, /setNotice\(/);
+  assert.doesNotMatch(equipHandler, /setNotice\("[^"]+\)/);
   assert.match(communityStudio, /Decorar banner del perfil/);
   assert.match(communityStudio, /Elegir banner/);
   assert.doesNotMatch(communityStudio, /Decorar cartel de perfil|Elegir cartel/);

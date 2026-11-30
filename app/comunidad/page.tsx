@@ -3163,9 +3163,18 @@ export default function CommunityPage() {
                                       <button type="button" role="menuitem" onClick={() => { beginEdit(message); setMessageMenuFor(null); }}>
                                         <Pencil size={16}/>Editar mensaje
                                       </button>
-                                      <button type="button" role="menuitem" className="is-danger" onClick={() => {
+                                      <button type="button" role="menuitem" className="is-danger" onClick={(event) => {
                                         setMessageMenuFor(null);
                                         setDeleteMessageError("");
+                                        if (event.shiftKey) {
+                                          // Discord-style shortcut: Shift + click deletes without opening the confirmation.
+                                          setDeletingMessage(true);
+                                          void deleteMessage(message).then((deleted) => {
+                                            setDeletingMessage(false);
+                                            if (!deleted) setMessageToDelete(message);
+                                          });
+                                          return;
+                                        }
                                         setMessageToDelete(message);
                                       }}>
                                         <Trash2 size={16}/>Eliminar mensaje
@@ -3702,18 +3711,52 @@ export default function CommunityPage() {
               aria-labelledby="community-message-delete-title"
               aria-describedby="community-message-delete-description"
             >
-              <div className="community-message-delete-icon">
-                <Trash2 size={21} strokeWidth={2}/>
-              </div>
+              <button
+                type="button"
+                className="community-message-delete-close"
+                aria-label="Cerrar confirmación"
+                onClick={() => {
+                  if (deletingMessage) return;
+                  setMessageToDelete(null);
+                  setDeleteMessageError("");
+                }}
+                disabled={deletingMessage}
+              >
+                <X size={23}/>
+              </button>
               <div className="community-message-delete-copy">
-                <h2 id="community-message-delete-title">¿Eliminar este mensaje?</h2>
-                <p id="community-message-delete-description">
-                  El mensaje se quitará del canal. Esta acción no se puede deshacer.
-                </p>
+                <h2 id="community-message-delete-title">Eliminar mensaje</h2>
+                <p id="community-message-delete-description">¿Seguro que quieres eliminar este mensaje?</p>
               </div>
               <div className="community-message-delete-preview">
-                <span>MENSAJE</span>
-                <p>{messageToDelete.body.trim() || "Este mensaje contiene un archivo adjunto."}</p>
+                <Image
+                  src={messageToDelete.author?.avatar_url || DEFAULT_COMMUNITY_AVATAR}
+                  alt=""
+                  width={50}
+                  height={50}
+                  unoptimized
+                  className="community-message-delete-avatar"
+                />
+                <div className="community-message-delete-preview-content">
+                  <div className="community-message-delete-preview-meta">
+                    <strong>{messageToDelete.author?.full_name || "Usuario"}</strong>
+                    <time dateTime={messageToDelete.created_at}>
+                      {new Intl.DateTimeFormat("es-CO", {
+                        day: "2-digit",
+                        month: "2-digit",
+                        year: "2-digit",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        hourCycle: "h23",
+                      }).format(new Date(messageToDelete.created_at))}
+                    </time>
+                  </div>
+                  <p>{messageToDelete.body.trim() || messageToDelete.attachment_alt || "Este mensaje contiene un archivo adjunto."}</p>
+                </div>
+              </div>
+              <div className="community-message-delete-tip">
+                <strong>Consejo:</strong>
+                <p>Puedes mantener pulsado <b>Mayús</b> cuando hagas clic en <b>Eliminar mensaje</b> para ignorar esta confirmación por completo.</p>
               </div>
               {deleteMessageError && (
                 <div className="community-message-delete-error" role="alert">{deleteMessageError}</div>
@@ -3730,7 +3773,7 @@ export default function CommunityPage() {
                   disabled={deletingMessage}
                   autoFocus
                 >
-                  No, conservar
+                  Cancelar
                 </button>
                 <button
                   type="button"
@@ -3738,8 +3781,7 @@ export default function CommunityPage() {
                   onClick={() => void confirmDeleteMessage()}
                   disabled={deletingMessage}
                 >
-                  <Trash2 size={15}/>
-                  {deletingMessage ? "Eliminando…" : "Sí, eliminar"}
+                  {deletingMessage ? "Eliminando…" : "Eliminar"}
                 </button>
               </div>
             </section>

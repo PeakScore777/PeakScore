@@ -2469,6 +2469,22 @@ export default function CommunityPage() {
 
   async function deleteMessage(message: Message): Promise<boolean> {
     if (message.author_id !== userId) return false;
+
+    // Optimistic removal: the message disappears on the next UI paint,
+    // without waiting for the network or database round-trip.
+    const originalIndex = messages.findIndex((item) => item.id === message.id);
+    setMessages((current) => current.filter((item) => item.id !== message.id));
+
+    const restoreMessage = () => {
+      setMessages((current) => {
+        if (current.some((item) => item.id === message.id)) return current;
+        const next = [...current];
+        const insertAt = originalIndex < 0 ? next.length : Math.min(originalIndex, next.length);
+        next.splice(insertAt, 0, message);
+        return next;
+      });
+    };
+
     try {
       const response = await fetch("/api/community/messages?message_id=" + encodeURIComponent(message.id), {
         method: "DELETE",
@@ -2476,30 +2492,34 @@ export default function CommunityPage() {
       });
       const payload = await response.json().catch(() => null) as { error?: string; attachmentCleanup?: string } | null;
       if (!response.ok) {
-        setDeleteMessageError(payload?.error ?? "No se pudo eliminar el mensaje. Inténtalo de nuevo.");
+        const messageError = payload?.error ?? "No se pudo eliminar el mensaje. Inténtalo de nuevo.";
+        restoreMessage();
+        setDeleteMessageError(messageError);
+        setError(messageError);
         return false;
       }
       if (payload?.attachmentCleanup === "pending") {
         console.warn("[PeakScore Community] Message deleted but its private attachment needs cleanup.");
       }
-      setMessages((current) => current.filter((item) => item.id !== message.id));
       return true;
     } catch {
-      setDeleteMessageError("No se pudo completar la eliminación. Comprueba tu conexión e inténtalo de nuevo.");
+      const messageError = "No se pudo completar la eliminación. Comprueba tu conexión e inténtalo de nuevo.";
+      restoreMessage();
+      setDeleteMessageError(messageError);
+      setError(messageError);
       return false;
     }
   }
 
   async function confirmDeleteMessage() {
     if (!messageToDelete || deletingMessage) return;
+    const target = messageToDelete;
     setDeletingMessage(true);
     setDeleteMessageError("");
-    const deleted = await deleteMessage(messageToDelete);
+    // Close the confirmation immediately; the list is updated optimistically.
+    setMessageToDelete(null);
+    await deleteMessage(target);
     setDeletingMessage(false);
-    if (deleted) {
-      setMessageToDelete(null);
-      setDeleteMessageError("");
-    }
   }
 
 

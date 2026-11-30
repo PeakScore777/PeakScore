@@ -2333,13 +2333,16 @@ export default function CommunityPage() {
 
   function beginEdit(message: Message) {
     if (message.author_id !== userId) return;
+    setReplyingTo(null);
+    setMessageMenuFor(null);
     setEditingMessageId(message.id);
     setEditingDraft(message.body);
     setReactionPickerFor(null);
     window.setTimeout(() => {
+      document.getElementById("post-" + message.id)?.scrollIntoView({ behavior: "smooth", block: "center" });
       editComposerRef.current?.focus();
       editComposerRef.current?.setSelectionRange(message.body.length, message.body.length);
-    }, 0);
+    }, 40);
   }
 
   function cancelEdit() {
@@ -2618,6 +2621,8 @@ export default function CommunityPage() {
   }
 
   function beginReply(message: Message) {
+    cancelEdit();
+    setMessageMenuFor(null);
     setReplyingTo(message);
     setReactionPickerFor(null);
     composerRef.current?.focus();
@@ -3126,7 +3131,7 @@ export default function CommunityPage() {
             </div>
           )}
 
-          <div ref={feedScrollRef} onScroll={handleFeedScroll} className="community-chat-scroll">
+          <div ref={feedScrollRef} onScroll={handleFeedScroll} className={"community-chat-scroll" + (editingMessageId ? " is-editing-message" : "")}>
             <div className="community-chat-messages">
 
               {error && <p role="alert" className="community-chat-error">{error}</p>}
@@ -3167,7 +3172,7 @@ export default function CommunityPage() {
                           setMessageMenuFor((current) => current && current !== message.id ? null : current);
                         }}
                         onMouseLeave={() => setHoveredMessageActionsFor((current) => current === message.id ? null : current)}
-                        className={"community-chat-message group " + (groupedWithPrevious ? "community-chat-message-grouped" : "") + (message.pending ? " community-chat-message-pending" : "") + (userId && message.body.includes("@{" + userId + "|") ? " community-chat-message-mentioned" : "")}>
+                        className={"community-chat-message group " + (groupedWithPrevious ? "community-chat-message-grouped" : "") + (message.pending ? " community-chat-message-pending" : "") + (userId && message.body.includes("@{" + userId + "|") ? " community-chat-message-mentioned" : "") + (editingMessageId === message.id ? " is-message-editing" : "")}>
                         <div className="community-chat-avatar-column">
                           {groupedWithPrevious ? null : (
                             <div className="community-chat-avatar-wrap">
@@ -3288,6 +3293,28 @@ export default function CommunityPage() {
                           {editingMessageId === message.id ? (
                             <form onSubmit={(event) => { event.preventDefault(); void saveMessageEdit(message); }}
                               className="community-chat-edit-form">
+                              <div className="community-chat-edit-context">
+                                <div className="community-chat-edit-context-heading">
+                                  <span><Pencil size={12}/> EDITANDO MENSAJE</span>
+                                  <time dateTime={message.created_at}>{timeLabel(message.created_at)}</time>
+                                </div>
+                                <div className="community-chat-edit-context-content">
+                                  <span className="community-chat-edit-context-avatar">
+                                    {message.author?.avatar_url
+                                      ? <Image src={message.author.avatar_url} alt="" width={34} height={34} unoptimized/>
+                                      : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" width={34} height={34} unoptimized/>}
+                                  </span>
+                                  <div className="community-chat-edit-context-copy">
+                                    <strong>{message.author?.full_name ?? "Tu mensaje"}</strong>
+                                    <p>{message.body ? renderMessageBody(message.body, userId, mentionDisplayNames) : "Mensaje sin texto"}</p>
+                                    {message.attachment_url && <small><FileImage size={12}/> Imagen adjunta</small>}
+                                  </div>
+                                  {message.attachment_url && (
+                                    <Image src={message.attachment_url} alt={message.attachment_alt ?? "Imagen del mensaje"}
+                                      width={64} height={48} unoptimized className="community-chat-edit-context-attachment"/>
+                                  )}
+                                </div>
+                              </div>
                               <textarea
                                 ref={editComposerRef}
                                 value={editingDraft}
@@ -3478,12 +3505,31 @@ export default function CommunityPage() {
               <p className="community-chat-readonly-note">Este canal es de solo lectura.</p>
             )}
             {replyingTo && (
-              <div className="community-chat-composer-replying">
-                <div className="min-w-0">
-                  <span>Respondiendo a <strong>{replyingTo.author?.full_name ?? "Estudiante"}</strong></span>
-                  <p>{replyingTo.body.slice(0, 140) || "Imagen adjunta"}</p>
+              <div className="community-chat-composer-replying" role="status" aria-label={"Respondiendo a " + (replyingTo.author?.full_name ?? "Estudiante")}>
+                <span className="community-chat-reply-preview-accent" aria-hidden="true"/>
+                <span className="community-chat-reply-preview-avatar">
+                  {replyingTo.author?.avatar_url
+                    ? <Image src={replyingTo.author.avatar_url} alt="" width={34} height={34} unoptimized/>
+                    : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" width={34} height={34} unoptimized/>}
+                </span>
+                <div className="community-chat-reply-preview-content">
+                  <div className="community-chat-reply-preview-heading">
+                    <span><Reply size={12}/> RESPONDIENDO A</span>
+                    <strong>{replyingTo.author?.full_name ?? "Estudiante"}</strong>
+                    <time dateTime={replyingTo.created_at}>{timeLabel(replyingTo.created_at)}</time>
+                  </div>
+                  <p>{replyingTo.body
+                    ? renderMessageBody(replyingTo.body, userId, mentionDisplayNames)
+                    : replyingTo.attachment_url ? "Imagen adjunta" : "Mensaje"}
+                  </p>
+                  {replyingTo.attachment_url && <small><FileImage size={12}/> Incluye una imagen adjunta</small>}
                 </div>
-                <button type="button" onClick={() => setReplyingTo(null)} aria-label="Cancelar respuesta"><X size={16}/></button>
+                {replyingTo.attachment_url && (
+                  <Image src={replyingTo.attachment_url} alt={replyingTo.attachment_alt ?? "Imagen del mensaje original"}
+                    width={54} height={42} unoptimized className="community-chat-reply-preview-attachment"/>
+                )}
+                <button type="button" className="community-chat-reply-preview-close"
+                  onClick={() => setReplyingTo(null)} aria-label="Cancelar respuesta"><X size={15}/></button>
               </div>
             )}
             {mentionSearchQuery && mentionSuggestions.length > 0 && (

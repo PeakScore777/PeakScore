@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Hash, Menu, Search, Send, Users, X, ShieldCheck, LockKeyhole, ClipboardList, FileUp,
+  Hash, ArrowLeft, Search, Send, Users, X, ShieldCheck, LockKeyhole, ClipboardList, FileUp,
   Megaphone, Trophy, BookOpen, GraduationCap, Radio, MessageCircle,
   MoreHorizontal, Layers3, SmilePlus, Smile, Reply, FileImage, Pencil, Check, Copy,
   Palette, Headphones, Mic, Settings2, ChevronDown, Settings, Plus, FolderPlus, Trash2, Star,
@@ -840,7 +840,15 @@ export default function CommunityPage() {
   const [communityMembersLoading, setCommunityMembersLoading] = useState(true);
   const [communityMembersError, setCommunityMembersError] = useState(false);
   const [communityRosterWaitExpired, setCommunityRosterWaitExpired] = useState(false);
-  const [memberListOpen, setMemberListOpen] = useState(true);
+  const [memberListOpen, setMemberListOpen] = useState(false);
+
+  useEffect(() => {
+    const mobileQuery = window.matchMedia("(max-width: 680px)");
+    const syncMemberPanelToViewport = () => setMemberListOpen(!mobileQuery.matches);
+    syncMemberPanelToViewport();
+    mobileQuery.addEventListener("change", syncMemberPanelToViewport);
+    return () => mobileQuery.removeEventListener("change", syncMemberPanelToViewport);
+  }, []);
   const openFounderStudio = useCallback((
     tab: "branding" | "channels",
     action: "create-channel" | "create-category" | null = null,
@@ -979,6 +987,7 @@ export default function CommunityPage() {
   const realtimeRefreshTimeoutRef = useRef<number | null>(null);
   const pendingReactionKeysRef = useRef<Set<string>>(new Set());
   const communityPresenceChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const memberSwipeStartRef = useRef<{ x: number; y: number; fromMembers: boolean } | null>(null);
   const ownPresenceTrackedRef = useRef<string | null>(null);
   const presenceOnlineAtRef = useRef(new Date().toISOString());
   const typingStopTimeoutRef = useRef<number | null>(null);
@@ -1581,7 +1590,6 @@ export default function CommunityPage() {
     const onlineIds = new Set(onlineMemberIds);
     const rolePriority = (member: CommunityMemberSummary) => {
       const roles = new Set((member.roles ?? []).map((role) => role.role_key));
-      if (member.id === userId) return onlineIds.has(member.id) ? -1 : 5;
       if (roles.has("fundador")) return 0;
       if (roles.has("administrador")) return 1;
       if (roles.has("moderador")) return 2;
@@ -1589,23 +1597,24 @@ export default function CommunityPage() {
       return 4;
     };
 
-    return [...communityMembers].sort((a, b) => {
-      const aOnline = onlineIds.has(a.id);
-      const bOnline = onlineIds.has(b.id);
-      const aIsConnectedFounder = a.id === userId && aOnline;
-      const bIsConnectedFounder = b.id === userId && bOnline;
-
-      // The signed-in founder is pinned first only while actually connected.
-      if (aIsConnectedFounder !== bIsConnectedFounder) return aIsConnectedFounder ? -1 : 1;
-
-      const roleDifference = rolePriority(a) - rolePriority(b);
-      if (roleDifference !== 0) return roleDifference;
-
-      // Connected people rise above offline people within the same role.
-      if (aOnline !== bOnline) return aOnline ? -1 : 1;
-      return a.full_name.localeCompare(b.full_name, "es", { sensitivity: "base" });
-    });
+    // The signed-in member has a dedicated pinned card above this directory.
+    // Excluding the owner here prevents a second copy in the alphabetical roster.
+    return communityMembers
+      .filter((member) => member.id !== userId)
+      .sort((a, b) => {
+        const aOnline = onlineIds.has(a.id);
+        const bOnline = onlineIds.has(b.id);
+        const roleDifference = rolePriority(a) - rolePriority(b);
+        if (roleDifference !== 0) return roleDifference;
+        if (aOnline !== bOnline) return aOnline ? -1 : 1;
+        return a.full_name.localeCompare(b.full_name, "es", { sensitivity: "base" });
+      });
   }, [communityMembers, onlineMemberIds, userId]);
+
+  const ownCommunityMember = communityMembers.find((member) => member.id === userId) ?? null;
+  const ownCommunityIsOnline = Boolean(userId && onlineMemberIds.includes(userId));
+  const ownCommunityDisplayName = ownCommunityMember?.full_name || profile?.full_name || "Mi perfil";
+  const ownCommunityAvatarUrl = ownCommunityMember?.avatar_url ?? profile?.avatar_url ?? null;
 
   const groupedChannels = useMemo(() => {
     const baseCategories: CommunityChannelCategory[] = communityChannelCategories.length
@@ -3347,6 +3356,52 @@ export default function CommunityPage() {
     setDeletingMessage(false);
   }
 
+  function handleCommunityTouchStart(event: React.TouchEvent<HTMLDivElement>) {
+    const touch = event.touches[0];
+    const target = event.target;
+    if (!touch || !(target instanceof Element)) {
+      memberSwipeStartRef.current = null;
+      return;
+    }
+
+    const fromMembers = Boolean(target.closest(".community-member-sidebar"));
+    const fromChat = Boolean(target.closest(".community-chat-column"));
+    if (!fromMembers && !fromChat) {
+      memberSwipeStartRef.current = null;
+      return;
+    }
+    if (!fromMembers && target.closest("button, a, input, textarea, select, [contenteditable='true']")) {
+      memberSwipeStartRef.current = null;
+      return;
+    }
+
+    memberSwipeStartRef.current = {
+      x: touch.clientX,
+      y: touch.clientY,
+      fromMembers,
+    };
+  }
+
+  function handleCommunityTouchEnd(event: React.TouchEvent<HTMLDivElement>) {
+    const start = memberSwipeStartRef.current;
+    memberSwipeStartRef.current = null;
+    const touch = event.changedTouches[0];
+    if (!start || !touch) return;
+
+    const deltaX = touch.clientX - start.x;
+    const deltaY = touch.clientY - start.y;
+    if (Math.abs(deltaX) < 72 || Math.abs(deltaX) < Math.abs(deltaY) * 1.25) return;
+
+    if (start.fromMembers && deltaX < 0) {
+      setMemberListOpen(false);
+      return;
+    }
+    if (!start.fromMembers && deltaX > 0 && !mobileChannelsOpen) {
+      setMobileChannelsOpen(false);
+      setMemberListOpen(true);
+    }
+  }
+
 
   if (loading || (communityMembersLoading && !communityRosterWaitExpired)) {
     return (
@@ -3358,7 +3413,7 @@ export default function CommunityPage() {
 
   return (
     <main className={"community-page " + communityTheme.root} style={communityCanvasStyle}>
-      <div className="community-layout">
+      <div className="community-layout" onTouchStart={handleCommunityTouchStart} onTouchEnd={handleCommunityTouchEnd} onTouchCancel={() => { memberSwipeStartRef.current = null; }}>
         <nav className="community-server-rail" aria-label="Servidores">
 
           <button type="button"
@@ -3611,11 +3666,11 @@ export default function CommunityPage() {
             <div className="community-chat-title">
               <button type="button"
                 className="community-mobile-menu"
-                aria-label={mobileChannelsOpen ? "Cerrar menú de canales" : "Abrir menú de canales"}
+                aria-label={mobileChannelsOpen ? "Cerrar menú de canales" : "Volver a canales"}
                 aria-controls="community-channel-drawer"
                 aria-expanded={mobileChannelsOpen}
-                onClick={() => setMobileChannelsOpen((open) => !open)}>
-                <Menu size={19}/>
+                onClick={() => { setMemberListOpen(false); setMobileChannelsOpen((open) => !open); }}>
+                <ArrowLeft size={19}/>
               </button>
               <Hash size={21} className="community-chat-hash"/>
               <h1>{activeChannel?.name ?? "Comunidad"}</h1>
@@ -4462,24 +4517,76 @@ export default function CommunityPage() {
         </section>
 
         {memberListOpen && (
-          <aside className="community-member-sidebar" aria-label="Directorio de integrantes de PeakScore">
+          <button
+            type="button"
+            className="community-member-scrim"
+            aria-label="Cerrar lista de miembros"
+            onClick={() => setMemberListOpen(false)}
+          />
+        )}
+        {memberListOpen && (
+          <aside className="community-member-sidebar community-member-sidebar-open" aria-label="Directorio de miembros de PeakScore">
             <header className="community-member-sidebar-header">
               <span className="community-member-sidebar-heading">
-                <span>Integrantes</span>
+                <span>Miembros</span>
               </span>
               <strong aria-label={communityMembersLoading
-                ? "Cargando integrantes"
+                ? "Cargando miembros"
                 : communityMembersError
-                  ? "No se pudo cargar el número de integrantes"
-                  : communityRoster.length + " integrantes"}>
+                  ? "No se pudo cargar el número de miembros"
+                  : communityRoster.length + (userId ? 1 : 0) + " miembros"}>
                 {communityMembersLoading
                   ? <span className="community-member-count-skeleton" aria-hidden="true"/>
-                  : communityMembersError ? "—" : communityRoster.length}
+                  : communityMembersError ? "—" : communityRoster.length + (userId ? 1 : 0)}
               </strong>
+              <button
+                type="button"
+                className="community-member-close"
+                onClick={() => setMemberListOpen(false)}
+                aria-label="Cerrar miembros"
+              >
+                <X size={18}/>
+              </button>
             </header>
             <div className="community-member-sidebar-scroll">
+              {userId && (
+                <section className="community-member-self-section" aria-label="Tu perfil">
+                  <span className="community-member-self-label">Tu perfil</span>
+                  <button
+                    type="button"
+                    className={"community-member-row community-member-self-row" + (ownCommunityIsOnline ? " community-member-online" : " community-member-offline")}
+                    onClick={() => void openCommunityProfile(userId)}
+                    aria-label={"Abrir mi perfil, " + (ownCommunityIsOnline ? "conectado" : "desconectado")}
+                  >
+                    <span className={"community-member-avatar frame-" + (ownCommunityMember?.avatar_frame ?? "none")}>
+                      {ownCommunityAvatarUrl
+                        ? <Image src={ownCommunityAvatarUrl} alt="" width={42} height={42} unoptimized className="h-full w-full object-cover"/>
+                        : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" width={42} height={42} unoptimized className="h-full w-full object-cover"/>}
+                      <i className={ownCommunityIsOnline ? "" : "is-offline"} role="img" aria-label={ownCommunityIsOnline ? "Conectado" : "Desconectado"}/>
+                    </span>
+                    <span className="community-member-copy">
+                      <span className="ps-community-member-nameplate-stage">
+                        <CommunityStaticName
+                          tag="span"
+                          value={ownCommunityDisplayName}
+                          className={"ps-community-name-render community-member-nameplate community-member-name-render is-plate-" + (ownCommunityMember?.plate_style ?? "classic") + " is-name-style-" + (ownCommunityMember?.display_name_style ?? "classic") + " effect-" + (ownCommunityMember?.display_name_effect ?? "plain") + " color-" + displayNameColorForEffect(ownCommunityMember?.display_name_effect, ownCommunityMember?.display_name_color)}
+                          style={{
+                            "--name-gradient-start": ownCommunityMember?.display_name_gradient_start ?? "#B86BFF",
+                            "--name-gradient-end": ownCommunityMember?.display_name_gradient_end ?? "#4E9BFF",
+                            "--name-prism-gradient": "linear-gradient(90deg," + (ownCommunityMember?.display_name_prism_colors ?? ["#FFBD62", "#FFF27D", "#71E7C0", "#79BAFF", "#D19AFF"]).join(",") + ")",
+                            "--name-solid-color": displayNameSolidColor(ownCommunityMember?.display_name_color, ownCommunityMember?.display_name_gradient_start, readableProfileTextColor(ownCommunityMember?.card_color, ownCommunityMember?.theme_color_secondary)),
+                            position: "relative",
+                            zIndex: 1,
+                          } as React.CSSProperties}
+                        />
+                      </span>
+                      <small className="community-member-presence">{ownCommunityIsOnline ? "En línea · Tú" : "Desconectado · Tú"}</small>
+                    </span>
+                  </button>
+                </section>
+              )}
               {communityMembersLoading ? (
-                <div className="community-member-roster-skeleton" role="status" aria-label="Cargando integrantes">
+                <div className="community-member-roster-skeleton" role="status" aria-label="Cargando miembros">
                   {Array.from({ length: 6 }, (_, index) => (
                     <div className="community-member-skeleton-row" key={"member-skeleton-" + index} aria-hidden="true">
                       <span className="community-member-skeleton-avatar"/>
@@ -4492,14 +4599,14 @@ export default function CommunityPage() {
                   ))}
                 </div>
               ) : communityMembersError ? (
-                <div className="community-member-empty" role="status">No se pudieron cargar los integrantes.</div>
+                <div className="community-member-empty" role="status">No se pudieron cargar los miembros.</div>
               ) : communityRoster.length === 0 ? (
-                <div className="community-member-empty" role="status">Todavía no hay integrantes.</div>
+                <div className="community-member-empty" role="status">No hay otros miembros por ahora.</div>
               ) : (
                 <div className="community-member-roster-list">
                   {communityRoster.map((member) => {
                     const isOnline = onlineMemberIds.includes(member.id);
-                    const avatarUrl = member.avatar_url ?? (member.id === userId ? profile?.avatar_url ?? null : null);
+                    const avatarUrl = member.avatar_url ?? null;
                     return (
                       <button
                         type="button"
@@ -4542,36 +4649,6 @@ export default function CommunityPage() {
                   })}
                 </div>
               )}
-            </div>
-            <div className="community-user-panel-shell community-user-panel-dock">
-              <button
-                type="button"
-                className="community-user-panel community-user-panel-button"
-                onClick={() => userId && void openCommunityProfile(userId)}
-                aria-label="Abrir mi propio perfil"
-              >
-                <span className="community-avatar community-user-avatar">
-                  {(communityMembers.find((member) => member.id === userId)?.avatar_url || profile?.avatar_url)
-                    ? <Image src={(communityMembers.find((member) => member.id === userId)?.avatar_url || profile?.avatar_url) as string} alt="" width={38} height={38} unoptimized className="h-full w-full object-cover"/>
-                    : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" width={38} height={38} unoptimized className="h-full w-full object-cover"/>}
-                </span>
-                <span className="community-user-copy">
-                  <span className="community-user-name">{communityMembers.find((member) => member.id === userId)?.full_name || profile?.full_name || "Mi perfil"}</span>
-                  <span
-                    className="community-user-presence community-user-presence-swap"
-                    data-has-handle={registeredAccountName.trim() ? "true" : "false"}
-                    aria-label={(userId && onlineMemberIds.includes(userId) ? "Conectado" : "Desconectado") + (registeredAccountName.trim() ? " · @" + registeredAccountName.replace(/^@+/, "") : "")}
-                  >
-                    <span className="community-user-presence-line">
-                      <i aria-hidden="true" style={{ background: userId && onlineMemberIds.includes(userId) ? "#23a55a" : "#747b86" }}/>
-                      {userId && onlineMemberIds.includes(userId) ? "Conectado" : "Desconectado"}
-                    </span>
-                    {registeredAccountName.trim() && (
-                      <span className="community-user-handle-line">{"@" + registeredAccountName.replace(/^@+/, "")}</span>
-                    )}
-                  </span>
-                </span>
-              </button>
             </div>
           </aside>
         )}

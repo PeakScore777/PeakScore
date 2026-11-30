@@ -198,7 +198,7 @@ testCase("member directory is flat, alphabetically ordered, independently scroll
     page.indexOf("{founderStudioOpen && isFounder && ("),
   );
   assert.doesNotMatch(memberRail, /community-member-group|FOUNDER|ADMINS|MODERADORES|PROFESORES/);
-  assert.match(memberRail, /\{communityRoster\.length\}/);
+  assert.match(memberRail, /communityRoster\.length \+ \(userId \? 1 : 0\)/);
 });
 
 testCase("own member presence becomes online only after Supabase confirms tracking", () => {
@@ -229,3 +229,30 @@ testCase("signed-in member profile is ensured before loading the member roster",
   assert.match(page, /avatar_url: own\.avatarUrl \?\? null/);
 });
 
+
+
+testCase("mobile member directory opens from a right swipe instead of the channel title", () => {
+  assert.match(page, /onTouchStart=\{handleCommunityTouchStart\}/);
+  assert.match(page, /onTouchEnd=\{handleCommunityTouchEnd\}/);
+  assert.match(page, /deltaX > 0 && !mobileChannelsOpen/);
+  assert.match(page, /setMemberListOpen\(true\)/);
+  assert.match(page, /setMemberListOpen\(false\)/);
+  const titleStart = page.indexOf('<div className="community-chat-title">');
+  const actionsStart = page.indexOf('<div className="community-chat-header-actions">', titleStart);
+  assert.ok(titleStart >= 0 && actionsStart > titleStart);
+  assert.doesNotMatch(page.slice(titleStart, actionsStart), /setMemberListOpen\(true\)/);
+  assert.match(styles, /community-member-toggle\)\s*\{\s*display: none !important;/);
+});
+
+testCase("the signed-in member is pinned once above the other members", () => {
+  assert.match(page, /communityMembers\s*\.filter\(\(member\) => member\.id !== userId\)/);
+  assert.match(page, /community-member-self-section/);
+  assert.match(page, /community-member-self-row/);
+  assert.match(page, /onClick=\{\(\) => void openCommunityProfile\(userId\)\}/);
+  assert.match(page, /communityRoster\.map\(\(member\) =>/);
+  const memberRailStart = page.indexOf('<aside className="community-member-sidebar');
+  const memberRailEnd = page.indexOf("{pollComposerOpen && isFounder && (", memberRailStart);
+  assert.ok(memberRailStart >= 0 && memberRailEnd > memberRailStart);
+  const memberRail = page.slice(memberRailStart, memberRailEnd);
+  assert.doesNotMatch(memberRail, /community-user-panel-shell community-user-panel-dock/);
+});

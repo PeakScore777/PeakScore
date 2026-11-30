@@ -4063,7 +4063,22 @@ export default function CommunityPage() {
               <strong aria-label={communityRoster.length + " integrantes"}>{communityRoster.length}</strong>
             </header>
             <div className="community-member-sidebar-scroll">
-              {communityRoster.length === 0 ? (
+              {communityMembersLoading ? (
+                <div className="community-member-roster-skeleton" role="status" aria-label="Cargando integrantes">
+                  {Array.from({ length: 6 }, (_, index) => (
+                    <div className="community-member-skeleton-row" key={"member-skeleton-" + index} aria-hidden="true">
+                      <span className="community-member-skeleton-avatar"/>
+                      <span className="community-member-skeleton-copy">
+                        <span className="community-member-skeleton-name"/>
+                        <span className="community-member-skeleton-status"/>
+                        <span className="community-member-skeleton-plate"/>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : communityMembersError ? (
+                <div className="community-member-empty" role="status">No se pudieron cargar los integrantes.</div>
+              ) : communityRoster.length === 0 ? (
                 <div className="community-member-empty" role="status">Todavía no hay integrantes.</div>
               ) : (
                 <div className="community-member-roster-list">

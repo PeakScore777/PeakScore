@@ -2907,16 +2907,23 @@
   stroke-width: 2.8;
 }
 
-/* WhatsApp-like mention treatment: soft lime tint, no bright blue pill. */
+/* Clear blue mention treatment in the composer and published messages. */
 .root :global(.community-chat-mention),
 .root :global(.community-chat-mention-self) {
   display: inline;
   padding: 1px 4px;
   border-radius: 4px;
-  background: rgb(127 224 92 / 13%) !important;
-  color: #b7ed9e !important;
-  font-weight: 650;
+  background: rgb(59 156 255 / 15%) !important;
+  color: #70bdff !important;
+  font-weight: 700;
   text-decoration: none;
+  -webkit-text-fill-color: #70bdff;
+}
+.root :global(.community-chat-mention-everyone) {
+  background: rgb(59 156 255 / 20%) !important;
+  color: #91ceff !important;
+  box-shadow: inset 0 0 0 1px rgb(59 156 255 / 17%);
+  -webkit-text-fill-color: #91ceff;
 }
 .root :global(.community-chat-message-mentioned) {
   border-left: 2px solid #d8b45b;
@@ -6078,4 +6085,64 @@
     width: calc(100% - 20px);
     max-height: min(300px, calc(100dvh - 160px));
   }
+}
+
+
+/* Rich-text mirror: keep the real textarea editable while displaying readable @names. */
+.root :global(.community-chat-input-layer) {
+  position: relative;
+  display: grid;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  align-items: stretch;
+  grid-template: minmax(36px, auto) / minmax(0, 1fr);
+}
+.root :global(.community-chat-input-mirror),
+.root :global(.community-chat-input-layer .community-chat-input) {
+  grid-area: 1 / 1;
+  box-sizing: border-box;
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 36px;
+  max-height: 132px;
+  margin: 0 !important;
+  padding: 8px 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  font: inherit !important;
+  line-height: 20px !important;
+  letter-spacing: inherit !important;
+  text-align: left !important;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.root :global(.community-chat-input-mirror) {
+  position: relative;
+  z-index: 0;
+  overflow: hidden;
+  color: var(--community-canvas-text, #e8ebef);
+  pointer-events: none;
+  background: transparent;
+}
+.root :global(.community-chat-input-layer .community-chat-input) {
+  position: relative;
+  z-index: 1;
+  resize: none !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  caret-color: #f2f4f7 !important;
+  background: transparent !important;
+  outline: none !important;
+}
+.root :global(.community-chat-input-layer .community-chat-input::selection) {
+  color: transparent;
+  background: rgb(59 156 255 / 22%);
+}
+.root :global(.community-chat-input-layer .community-chat-input::placeholder) {
+  color: #9099a6 !important;
+  -webkit-text-fill-color: #9099a6 !important;
+  opacity: 1;
 }

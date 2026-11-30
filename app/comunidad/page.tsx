@@ -1282,12 +1282,15 @@ export default function CommunityPage() {
     return () => { active = false; };
   }, [userId, activeSpace?.id, activeSpace?.space_type, isFounder]);
 
-  const communityRoster = useMemo(
-    () => [...communityMembers].sort((a, b) =>
-      a.full_name.localeCompare(b.full_name, "es", { sensitivity: "base" }),
-    ),
-    [communityMembers],
-  );
+  const communityRoster = useMemo(() => {
+    const onlineIds = new Set(onlineMemberIds);
+    return [...communityMembers].sort((a, b) => {
+      const aOnline = onlineIds.has(a.id);
+      const bOnline = onlineIds.has(b.id);
+      if (aOnline !== bOnline) return aOnline ? -1 : 1;
+      return a.full_name.localeCompare(b.full_name, "es", { sensitivity: "base" });
+    });
+  }, [communityMembers, onlineMemberIds]);
 
   const groupedChannels = useMemo(() => {
     const baseCategories: CommunityChannelCategory[] = communityChannelCategories.length
@@ -3054,10 +3057,10 @@ export default function CommunityPage() {
                 <span
                   className="community-user-presence community-user-presence-swap"
                   data-has-handle={registeredAccountName.trim() ? "true" : "false"}
-                  aria-label={registeredAccountName.trim() ? "En línea · @" + registeredAccountName.replace(/^@+/, "") : "En línea"}
+                  aria-label={registeredAccountName.trim() ? "Conectado · @" + registeredAccountName.replace(/^@+/, "") : "Conectado"}
                 >
                   <span className="community-user-presence-line">
-                    <i aria-hidden="true"/>En línea
+                    <i aria-hidden="true"/>Conectado
                   </span>
                   {registeredAccountName.trim() && (
                     <span className="community-user-handle-line">{"@" + registeredAccountName.replace(/^@+/, "")}</span>
@@ -3735,7 +3738,7 @@ export default function CommunityPage() {
                         key={member.id}
                         className={"community-member-row" + (isOnline ? " community-member-online" : " community-member-offline")}
                         onClick={() => { void openCommunityProfile(member.id); }}
-                        aria-label={"Abrir perfil de " + member.full_name + ", " + (isOnline ? "en línea" : "desconectado")}
+                        aria-label={"Abrir perfil de " + member.full_name + ", " + (isOnline ? "conectado" : "desconectado")}
                       >
                         <span className={"community-member-avatar frame-" + (member.avatar_frame ?? "none")}>
                           {avatarUrl
@@ -3763,7 +3766,7 @@ export default function CommunityPage() {
                               } as React.CSSProperties}
                             />
                           </span>
-                          <small className="community-member-presence">{isOnline ? "En línea" : "Desconectado"}</small>
+                          <small className="community-member-presence">{isOnline ? "Conectado" : "Desconectado"}</small>
                         </span>
                       </button>
                     );
@@ -3963,7 +3966,7 @@ export default function CommunityPage() {
                         {selectedCommunityProfile.avatarUrl
                           ? <Image src={selectedCommunityProfile.avatarUrl} alt="" fill unoptimized sizes="96px"/>
                           : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" fill unoptimized sizes="96px"/>}
-                        <i className={"ps-community-editor-presence-dot " + (onlineMemberIds.includes(selectedCommunityProfile.userId) ? "is-online" : "is-offline")} role="img" aria-label={onlineMemberIds.includes(selectedCommunityProfile.userId) ? "En línea" : "Desconectado"}/>
+                        <i className={"ps-community-editor-presence-dot " + (onlineMemberIds.includes(selectedCommunityProfile.userId) ? "is-online" : "is-offline")} style={{ backgroundColor: onlineMemberIds.includes(selectedCommunityProfile.userId) ? "#23c77a" : "#747b86" }} role="img" aria-label={onlineMemberIds.includes(selectedCommunityProfile.userId) ? "Conectado" : "Desconectado"}/>
                       </span>
                     </span>
                   </div>

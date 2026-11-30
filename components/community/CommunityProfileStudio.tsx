@@ -160,7 +160,7 @@ const STATUS_EMOJI_ITEMS: { emoji: string; name: string; category: typeof STATUS
 ];
 
 const DISPLAY_NAME_STYLES: { id: DisplayNameStyle; label: string; sample: string; description: string }[] = [
-  { id: "classic", label: "gg sans", sample: "Aa", description: "Sans limpia y equilibrada" },
+  { id: "classic", label: "Clásica", sample: "Aa", description: "Sans limpia y equilibrada" },
   { id: "tempo", label: "Tempo", sample: "Aa", description: "Serif contemporánea con carácter" },
   { id: "sakura", label: "Sakura", sample: "Aa", description: "Display expresiva y juguetona" },
   { id: "jellybean", label: "Jellybean", sample: "Aa", description: "Redondeada y contundente" },
@@ -1914,12 +1914,12 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
             </section>
 
             <section className="ps-community-editor-settings-section">
-              <div className="ps-community-editor-settings-section-title">Placa de identificación</div>
+              <div className="ps-community-editor-settings-section-title">Firma visual</div>
               <button
                 type="button"
                 className={"ps-community-editor-nameplate-tile is-plate-" + plateStyle + (nameplate?.assetUrl ? " has-equipped-nameplate" : "")}
                 onClick={() => setNameplateCatalogOpen(true)}
-                aria-label="Cambiar placa de identificación"
+                aria-label="Cambiar firma visual"
               >
                 {nameplate?.assetUrl && /\.(mp4|webm)(?:[?#].*)?$/i.test(nameplate.assetUrl) && (
                   <span className="ps-community-editor-nameplate-background" aria-hidden="true">
@@ -2036,7 +2036,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
             </section>
 
             <section className="ps-community-editor-settings-section ps-community-editor-name-style-section">
-              <div className="ps-community-editor-settings-section-title">Estilo de nombre de visualización</div>
+              <div className="ps-community-editor-settings-section-title">Apariencia del nombre</div>
               <span className="ps-community-editor-new-label">NUEVO</span>
               <button type="button" className={"ps-community-editor-name-style-preview is-plate-" + plateStyle + " is-name-style-" + displayNameStyle + " effect-" + displayNameEffect + " color-" + displayNameColorForEffect(displayNameEffect, displayNameColor)} onClick={() => openAppearancePicker("nameStyle")} aria-label="Cambiar estilo del nombre">
                 <strong>{displayName || "Tu nombre"}</strong><Type size={15}/>
@@ -2297,8 +2297,8 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                     : appearancePicker === "avatarDecoration" ? "Cambiar decoración de avatar"
                     : appearancePicker === "profileFrame" ? "Cambiar marco de perfil"
                     : appearancePicker === "profileEffect" ? "Cambiar efecto de perfil"
-                    : appearancePicker === "nameStyle" ? "Estilo de nombre de visualización"
-                    : "Cambiar placa de identificación"}
+                    : appearancePicker === "nameStyle" ? "Apariencia del nombre"
+                    : "Cambiar firma visual"}
                 </h2>
                 <p className={appearancePicker === "nameStyle" ? "is-empty" : ""}>
                   {appearancePicker === "avatarFrame" ? "Elige el contorno que rodea tu imagen de perfil."

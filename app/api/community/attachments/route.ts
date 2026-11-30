@@ -60,6 +60,9 @@ export async function POST(request: Request) {
   if (body.length > 2000) return fail("El mensaje supera los 2.000 caracteres.", 400);
   if (altText && altText.length > 240) return fail("La descripción de imagen supera los 240 caracteres.", 400);
   if (!(file instanceof File)) return fail("Selecciona una imagen.", 400);
+  if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+    return fail("Ese formato no se puede adjuntar. Elige una imagen PNG, JPG o WebP.", 415);
+  }
   if (file.size <= 0 || file.size > MAX_IMAGE_BYTES) {
     return fail("La imagen debe pesar máximo 8 MB.", 413);
   }

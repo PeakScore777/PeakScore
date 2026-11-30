@@ -816,6 +816,7 @@ export default function CommunityPage() {
   const [communityMembers, setCommunityMembers] = useState<CommunityMemberSummary[]>([]);
   const [communityMembersLoading, setCommunityMembersLoading] = useState(true);
   const [communityMembersError, setCommunityMembersError] = useState(false);
+  const [communityRosterWaitExpired, setCommunityRosterWaitExpired] = useState(false);
   const [memberListOpen, setMemberListOpen] = useState(true);
   const openFounderStudio = useCallback((
     tab: "branding" | "channels",
@@ -897,7 +898,16 @@ export default function CommunityPage() {
     searchInputRef.current?.focus();
   }, [searchOpen]);
 
-  const [unreadCounts, setUnreadCounts] = useState<Record<string, number>>({});
+  useEffect(() => {
+    if (!loading || !communityMembersLoading) {
+      setCommunityRosterWaitExpired(false);
+      return;
+    }
+    const timeout = window.setTimeout(() => setCommunityRosterWaitExpired(true), 4000);
+    return () => window.clearTimeout(timeout);
+  }, [loading, communityMembersLoading, activeSpace?.id]);
+
+    const [unreadCounts, setUnreadCounts] = useState<Record<string, number>>({});
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [appearanceMode, setAppearanceMode] = useState<"server" | "black" | "gray" | "white" | "custom">("server");
   const [appearanceCustomColor, setAppearanceCustomColor] = useState("#252a32");
@@ -3096,7 +3106,7 @@ export default function CommunityPage() {
   }
 
 
-  if (loading) {
+  if (loading || (communityMembersLoading && !communityRosterWaitExpired)) {
     return (
       <main className="flex min-h-[calc(100vh-72px)] items-center justify-center overflow-hidden bg-[#0B1020] px-6 py-10 text-white">
         <CommunityEarthLoader />

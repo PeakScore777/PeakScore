@@ -926,6 +926,8 @@ export default function CommunityPage() {
     void openCommunityProfileRef.current(memberId);
   }, [userId, activeSpace?.id]);
 
+  const canMentionEveryone = isFounder || Boolean(profile?.roles?.some((role) => role.role_key === "administrador"));
+
   useEffect(() => {
     if (mentionSearchQuery === null || !activeChannelId || !userId) return;
     let active = true;
@@ -1368,7 +1370,6 @@ export default function CommunityPage() {
   const canUseMicrophone = isFounder || Boolean(profile?.roles?.some((role) =>
     ["administrador", "moderador", "profesor", "docente"].includes(role.role_key),
   ));
-  const canMentionEveryone = isFounder || Boolean(profile?.roles?.some((role) => role.role_key === "administrador"));
   const markChannelRead = useCallback((
     channelId: string,
     readerId: string | null,

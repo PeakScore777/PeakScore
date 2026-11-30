@@ -282,7 +282,7 @@ testCase("nameplates show an equipped state and do not re-equip the active plate
   assert.match(nameplateCatalog, /if \(!equipped\) void equipPlate\(plate\)/);
   assert.match(nameplateCatalog, /disabled=\{busy \|\| Boolean\(applyingId\) \|\| equipped\}/);
   assert.match(nameplateCatalog, /ps-community-nameplate-equipped/);
-  assert.match(nameplateCatalog, /Equipada/);
+  assert.match(nameplateCatalog, /aria-label="Firma visual activa"/);
   assert.match(route, /currentEquipment\?\.cosmetic_id === cosmeticId/);
   assert.match(route, /alreadyEquipped: true/);
 });

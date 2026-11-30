@@ -6521,7 +6521,7 @@
   left: 0;
   bottom: calc(100% + 12px);
   display: flex;
-  width: min(284px, calc(100vw - 36px));
+  width: min(270px, calc(100vw - 36px));
   flex-direction: column;
   gap: 3px;
   padding: 7px;
@@ -6536,7 +6536,7 @@
   align-items: center;
   gap: 11px;
   width: 100%;
-  min-height: 52px;
+  min-height: 44px;
   padding: 8px 10px;
   border: 1px solid transparent;
   border-radius: 8px;
@@ -6562,7 +6562,7 @@
 }
 .root :global(.community-chat-add-menu > button strong) {
   color: #f0f2f6;
-  font: 650 12px/1.2 Inter, "DM Sans", sans-serif;
+  font: 650 13px/1.2 Inter, "DM Sans", sans-serif;
 }
 .root :global(.community-chat-add-menu > button small) {
   color: #929ba8;
@@ -6572,76 +6572,6 @@
   from { opacity: 0; transform: translateY(6px) scale(.98); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
-
-/* Compact document attachment card; files open in a separate tab, never as images. */
-.root :global(.community-chat-document-attachment) {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  width: min(100%, 410px);
-  min-height: 64px;
-  margin-top: 8px;
-  padding: 10px 12px;
-  border: 1px solid #3a414c;
-  border-radius: 11px;
-  background: linear-gradient(145deg, #282e37, #20252d);
-  color: #e9edf3;
-  text-decoration: none;
-  transition: border-color .16s ease, background .16s ease, transform .16s ease;
-}
-.root :global(.community-chat-document-attachment:hover) {
-  border-color: #8170ae;
-  background: linear-gradient(145deg, #302c3c, #242832);
-  transform: translateY(-1px);
-}
-.root :global(.community-chat-document-icon) {
-  display: grid;
-  flex: 0 0 38px;
-  width: 38px;
-  height: 38px;
-  place-items: center;
-  border: 1px solid rgb(190 161 255 / 22%);
-  border-radius: 9px;
-  background: rgb(157 119 230 / 12%);
-  color: #c7aaff;
-}
-.root :global(.community-chat-document-copy) {
-  display: flex;
-  min-width: 0;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: 4px;
-}
-.root :global(.community-chat-document-copy strong) {
-  overflow: hidden;
-  color: #edf0f5;
-  font: 650 12px/1.25 Inter, "DM Sans", sans-serif;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.root :global(.community-chat-document-copy small) {
-  color: #8f9aa8;
-  font: 450 10px/1.2 Inter, "DM Sans", sans-serif;
-}
-.root :global(.community-chat-document-open) {
-  flex: 0 0 auto;
-  color: #c7aaff;
-  font: 650 10px/1 Inter, "DM Sans", sans-serif;
-}
-
-.root :global(.community-chat-edit-document-icon),
-.root :global(.community-chat-reply-document-icon) {
-  display: grid;
-  flex: 0 0 42px;
-  width: 42px;
-  height: 42px;
-  place-items: center;
-  border: 1px solid rgb(190 161 255 / 20%);
-  border-radius: 9px;
-  background: rgb(157 119 230 / 10%);
-  color: #c7aaff;
-}
-
 
 /* Poll card inside the message stream. */
 .root :global(.community-message-poll-card) {

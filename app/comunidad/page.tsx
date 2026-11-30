@@ -561,6 +561,7 @@ export default function CommunityPage() {
   const communityProfileRequestRef = useRef(0);
   const communityProfileCloseRef = useRef<HTMLButtonElement | null>(null);
   const [communityProfileLoading, setCommunityProfileLoading] = useState(false);
+  const [communityProfileTransitioning, setCommunityProfileTransitioning] = useState(false);
   const [communityProfilePendingId, setCommunityProfilePendingId] = useState<string | null>(null);
   const communityProfileCacheRef = useRef(new Map<string, CommunityMemberProfile>());
   const [communityProfileStudioOpen, setCommunityProfileStudioOpen] = useState(false);
@@ -686,6 +687,7 @@ export default function CommunityPage() {
     const cached = communityProfileCacheRef.current.get(memberId);
 
     setCommunityProfilePendingId(memberId);
+    setCommunityProfileTransitioning(false);
     setCommunityProfileLoading(true);
     setCommunityProfileError("");
     // Never reveal the roster's partial/default appearance as the public card.
@@ -769,15 +771,22 @@ export default function CommunityPage() {
         status_expires_at: resolvedProfile!.statusExpiresAt,
       } : item));
 
-      // Commit the finished profile and dismiss the astronaut in the same React batch.
+      // Mount the finished card underneath the astronaut, then crossfade the
+      // loading layer out. Both layers share the same centered modal geometry.
       setSelectedCommunityProfile(resolvedProfile);
-      setCommunityProfileLoading(false);
-      setCommunityProfilePendingId(null);
+      setCommunityProfileTransitioning(true);
       setCommunityProfileError("");
+      window.setTimeout(() => {
+        if (requestId !== communityProfileRequestRef.current) return;
+        setCommunityProfileLoading(false);
+        setCommunityProfileTransitioning(false);
+        setCommunityProfilePendingId(null);
+      }, 300);
     } catch (cause) {
       if (requestId === communityProfileRequestRef.current) {
         setSelectedCommunityProfile(null);
         setCommunityProfileLoading(false);
+        setCommunityProfileTransitioning(false);
         setCommunityProfileError(cause instanceof Error ? cause.message : "No se pudo preparar el perfil.");
       }
     }
@@ -871,6 +880,7 @@ export default function CommunityPage() {
         communityProfileRequestRef.current += 1;
         setSelectedCommunityProfile(null);
         setCommunityProfileLoading(false);
+        setCommunityProfileTransitioning(false);
         setCommunityProfilePendingId(null);
         setCommunityProfileError("");
         clearCommunityMemberProfileUrl();
@@ -3402,7 +3412,7 @@ export default function CommunityPage() {
         )}
 
         {!communityProfileStudioOpen && communityProfileLoading && (
-          <div className="ps-community-profile-overlay ps-community-profile-loading-overlay" role="presentation">
+          <div className={"ps-community-profile-overlay ps-community-profile-loading-overlay" + (communityProfileTransitioning ? " is-exiting" : "")} role="presentation">
             <CommunityProfileLoader/>
           </div>
         )}
@@ -3431,6 +3441,7 @@ export default function CommunityPage() {
               communityProfileRequestRef.current += 1;
               setSelectedCommunityProfile(null);
               setCommunityProfileLoading(false);
+              setCommunityProfileTransitioning(false);
               setCommunityProfilePendingId(null);
               setCommunityProfileError("");
               clearCommunityMemberProfileUrl();
@@ -3522,6 +3533,7 @@ export default function CommunityPage() {
                   communityProfileRequestRef.current += 1;
                   setSelectedCommunityProfile(null);
                   setCommunityProfileLoading(false);
+                  setCommunityProfileTransitioning(false);
                   setCommunityProfilePendingId(null);
                   setCommunityProfileError("");
                   clearCommunityMemberProfileUrl();

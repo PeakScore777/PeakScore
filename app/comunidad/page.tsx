@@ -731,6 +731,7 @@ export default function CommunityPage() {
   const [verificationRequestBusy, setVerificationRequestBusy] = useState(false);
   const feedScrollRef = useRef<HTMLDivElement | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
+  const composerMirrorRef = useRef<HTMLDivElement | null>(null);
   const composerEmojiPickerRef = useRef<HTMLDivElement | null>(null);
   const editComposerRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -927,6 +928,20 @@ export default function CommunityPage() {
   }, [userId, activeSpace?.id]);
 
   const canMentionEveryone = isFounder || Boolean(profile?.roles?.some((role) => role.role_key === "administrador"));
+  const mentionPickerSuggestions: MentionMember[] = mentionSearchQuery === null
+    ? []
+    : [
+        ...mentionSuggestions,
+        ...(canMentionEveryone && "everyone".startsWith(mentionSearchQuery.toLocaleLowerCase("es"))
+          ? [{
+              user_id: "__everyone__",
+              full_name: "Todos",
+              avatar_url: null,
+              status_text: "Mencionar a todos los integrantes de este canal",
+              mention_kind: "everyone" as const,
+            }]
+          : []),
+      ];
 
   useEffect(() => {
     if (mentionSearchQuery === null || !activeChannelId || !userId) return;
@@ -939,21 +954,8 @@ export default function CommunityPage() {
       });
       if (!active) return;
 
-      const normalizedQuery = mentionSearchQuery.toLocaleLowerCase("es");
-      const everyoneSuggestion: MentionMember[] = canMentionEveryone && "everyone".startsWith(normalizedQuery)
-        ? [{
-            user_id: "__everyone__",
-            full_name: "Todos",
-            avatar_url: null,
-            status_text: "Mencionar a todos los integrantes de este canal",
-            mention_kind: "everyone",
-          }]
-        : [];
       const members = mentionError ? [] : (data ?? []) as MentionMember[];
-      setMentionSuggestions([
-        ...members.filter((member) => member.user_id !== "__everyone__"),
-        ...everyoneSuggestion,
-      ]);
+      setMentionSuggestions(members.filter((member) => member.user_id !== "__everyone__"));
       setMentionActiveIndex(0);
     }, 160);
 
@@ -961,7 +963,7 @@ export default function CommunityPage() {
       active = false;
       window.clearTimeout(timeout);
     };
-  }, [activeChannelId, canMentionEveryone, mentionSearchQuery, userId]);
+  }, [activeChannelId, mentionSearchQuery, userId]);
 
   useEffect(() => {
     if (!mobileChannelsOpen) return;
@@ -3573,10 +3575,10 @@ export default function CommunityPage() {
                   onClick={() => setReplyingTo(null)} aria-label="Cancelar respuesta"><X size={15}/></button>
               </div>
             )}
-            {mentionSearchQuery !== null && mentionSuggestions.length > 0 && (
+            {mentionSearchQuery !== null && mentionPickerSuggestions.length > 0 && (
               <div className="community-chat-mention-suggestions" role="listbox" aria-label="Personas y avisos para mencionar">
                 <div className="community-chat-mention-heading"><AtSign size={13}/> Menciones disponibles</div>
-                {mentionSuggestions.map((member, index) => (
+                {mentionPickerSuggestions.map((member, index) => (
                   <button type="button" key={member.user_id}
                     role="option" aria-selected={index === mentionActiveIndex}
                     onMouseDown={(event) => event.preventDefault()}
@@ -3631,7 +3633,15 @@ export default function CommunityPage() {
                 onClick={() => fileInputRef.current?.click()}>
                 <span>+</span>
               </button>
-              <textarea ref={composerRef}
+              <div className="community-chat-input-layer">
+                <div
+                  ref={composerMirrorRef}
+                  className="community-chat-input-mirror"
+                  aria-hidden="true"
+                >
+                  {draft ? renderMessageBody(draft, userId, mentionDisplayNames) : null}
+                </div>
+                <textarea ref={composerRef}
                 value={draft}
                 onChange={(event) => updateComposerDraft(event.target.value, event.currentTarget.selectionStart)}
                 onKeyDown={(event) => {
@@ -3640,20 +3650,20 @@ export default function CommunityPage() {
                     setComposerEmojiOpen(false);
                     return;
                   }
-                  if (mentionSearchQuery !== null && mentionSuggestions.length > 0) {
+                  if (mentionSearchQuery !== null && mentionPickerSuggestions.length > 0) {
                     if (event.key === "ArrowDown") {
                       event.preventDefault();
-                      setMentionActiveIndex((current) => (current + 1) % mentionSuggestions.length);
+                      setMentionActiveIndex((current) => (current + 1) % mentionPickerSuggestions.length);
                       return;
                     }
                     if (event.key === "ArrowUp") {
                       event.preventDefault();
-                      setMentionActiveIndex((current) => (current - 1 + mentionSuggestions.length) % mentionSuggestions.length);
+                      setMentionActiveIndex((current) => (current - 1 + mentionPickerSuggestions.length) % mentionPickerSuggestions.length);
                       return;
                     }
                     if ((event.key === "Tab" || event.key === "Enter") && !event.shiftKey && !event.nativeEvent.isComposing) {
                       event.preventDefault();
-                      const selected = mentionSuggestions[mentionActiveIndex];
+                      const selected = mentionPickerSuggestions[mentionActiveIndex];
                       if (selected) insertMention(selected);
                       return;
                     }
@@ -3676,8 +3686,15 @@ export default function CommunityPage() {
                   ? "Este canal es de solo lectura"
                   : "Mensaje #" + (activeChannel?.name ?? "comunidad")}
                 className="community-chat-input"
+                onScroll={(event) => {
+                  if (composerMirrorRef.current) {
+                    composerMirrorRef.current.scrollTop = event.currentTarget.scrollTop;
+                    composerMirrorRef.current.scrollLeft = event.currentTarget.scrollLeft;
+                  }
+                }}
               />
-              <span className="community-chat-char-count">{draft.length > 0 ? draft.length + "/2000" : ""}</span>
+              </div>
+              <span className="community-chat-char-count">{draft.length > 0 ? draft.replace(/@\{[0-9a-f-]{36}\|([^{}|\n]{1,80})\}/gi, "@$1").length + "/2000" : ""}</span>
               <div ref={composerEmojiPickerRef} className="community-chat-composer-emoji-anchor">
                 {composerEmojiOpen && (
                   <div

@@ -4,6 +4,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSPr
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import {
   Hash, ArrowLeft, Search, Send, Users, X, ShieldCheck, LockKeyhole, ClipboardList, FileUp,
   Megaphone, Trophy, BookOpen, GraduationCap, Radio, MessageCircle,
@@ -13,18 +14,21 @@ import {
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 import communityTheme from "./peakscore-community-theme.module.css";
-import CommunityFounderStudio from "@/components/community/CommunityFounderStudio";
 import "../community-profile-status-preview.css";
 import "../community-member-profile-ui.css";
 import "../community-name-style.css";
 import "../community-name-effects.css";
-import CommunityProfileStudio from "@/components/community/CommunityProfileStudio";
 import CommunityProfileLoader from "@/components/community/CommunityProfileLoader";
 import CommunityEarthLoader from "@/components/community/CommunityEarthLoader";
 import CommunityNameplateMedia, { type CommunityNameplateAsset } from "@/components/community/CommunityNameplateMedia";
 
 import { DEFAULT_FUZZY_TEXT_SETTINGS, normalizeFuzzyTextSettings, type FuzzyTextSettings } from "@/components/community/fuzzy-text-settings";
 import { displayNameColorForEffect, displayNameSolidColor, readableProfileTextColor } from "@/components/community/display-name-color";
+
+const loadCommunityFounderStudio = () => import("@/components/community/CommunityFounderStudio");
+const loadCommunityProfileStudio = () => import("@/components/community/CommunityProfileStudio");
+const CommunityFounderStudio = dynamic(loadCommunityFounderStudio, { ssr: false });
+const CommunityProfileStudio = dynamic(loadCommunityProfileStudio, { ssr: false });
 
 type CommunitySpace = {
   id: string;
@@ -741,6 +745,27 @@ type CommunityReadClient = {
 };
 
 export default function CommunityPage() {
+  useEffect(() => {
+    let cancelled = false;
+    const warmProfileStudios = () => {
+      if (cancelled) return;
+      void loadCommunityFounderStudio();
+      void loadCommunityProfileStudio();
+    };
+    if (typeof window.requestIdleCallback === "function") {
+      const idleId = window.requestIdleCallback(warmProfileStudios, { timeout: 1500 });
+      return () => {
+        cancelled = true;
+        window.cancelIdleCallback(idleId);
+      };
+    }
+    const timeoutId = window.setTimeout(warmProfileStudios, 900);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeoutId);
+    };
+  }, []);
+
   const router = useRouter();
   const [userId, setUserId] = useState<string | null>(null);
   const [registeredAccountName, setRegisteredAccountName] = useState("");

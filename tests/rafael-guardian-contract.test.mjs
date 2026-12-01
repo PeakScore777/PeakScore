@@ -17,6 +17,18 @@ testCase("Rafael is a read-only system guardian with the committed avatar and vi
   assert.match(page, /\[\.\.\.memberRows, KERUV_BOT_MEMBER, RAFAEL_BOT_MEMBER\]/);
   assert.match(page, /\[RAFAEL_BOT_ID, RAFAEL_BOT_PROFILE\]/);
   assert.match(page, /if \(systemGuardian\)/);
+  assert.doesNotMatch(page, /communityKeruvMetadata/);
+});
+
+testCase("Each guardian uses its own avatar in desktop and mobile rosters", () => {
+  assert.equal((page.match(/<Image src=\{member\.avatar_url \?\? COMMUNITY_ROLE_ICON_PATHS\.bot\}/g) ?? []).length, 2);
+  assert.doesNotMatch(page, /src="\/images\/bots\/keruv-avatar\.webp"/);
+  assert.match(page, /avatarUrl: "\/images\/bots\/rafael-avatar\.webp"/);
+});
+
+testCase("Guardian badges use the author-specific avatar instead of KERUV's fallback", () => {
+  assert.equal((page.match(/message\.author\?\.avatar_url \?\? COMMUNITY_ROLE_ICON_PATHS\.bot/g) ?? []).length, 2);
+  assert.match(page, /selectedCommunityProfile\.avatarUrl \?\? COMMUNITY_ROLE_ICON_PATHS\.bot/);
 });
 
 testCase("Rafael warns on narrowly defined direct attacks and explicit threats after message insert", () => {

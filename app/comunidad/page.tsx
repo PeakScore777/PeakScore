@@ -1593,9 +1593,8 @@ export default function CommunityPage() {
     return () => { active = false; };
   }, [userId, activeSpace?.id, activeSpace?.space_type, isFounder, mobileMembersMounted]);
 
-  // Mobile keeps its existing "Tu perfil" card and the rest of the roster.
-  // Desktop includes everybody in the same role-ordered list, so presence moves
-  // the signed-in member naturally between the online and offline positions.
+  // Keep the signed-in account in its dedicated "Tu perfil" row exactly once.
+  // Both directories render only the remaining members in their role/presence order.
   const communityRoster = useMemo(() => {
     const onlineIds = new Set(onlineMemberIds);
     const rolePriority = (member: CommunityMemberSummary) => {
@@ -1607,7 +1606,7 @@ export default function CommunityPage() {
       return 4;
     };
 
-    return [...communityMembers].sort((a, b) => {
+    return communityMembers.filter((member) => member.id !== userId).sort((a, b) => {
         const roleDifference = rolePriority(a) - rolePriority(b);
         if (roleDifference !== 0) return roleDifference;
         const onlineDifference = Number(onlineIds.has(b.id)) - Number(onlineIds.has(a.id));
@@ -1616,8 +1615,8 @@ export default function CommunityPage() {
       });
   }, [communityMembers, onlineMemberIds, userId]);
 
-  // Desktop uses one uninterrupted list. Membership roles determine ordering,
-  // while presence moves connected members ahead of offline members per role.
+  // Desktop also keeps the signed-in account in the dedicated profile dock,
+  // so it is excluded from the scrollable directory to prevent duplicate rows.
   const communityDesktopRoster = useMemo(() => {
     const onlineIds = new Set(onlineMemberIds);
     const rolePriority = (member: CommunityMemberSummary) => {
@@ -1628,14 +1627,14 @@ export default function CommunityPage() {
       if (roles.has("profesor") || roles.has("docente")) return 3;
       return 4;
     };
-    return [...communityMembers].sort((a, b) => {
+    return communityMembers.filter((member) => member.id !== userId).sort((a, b) => {
         const roleDifference = rolePriority(a) - rolePriority(b);
         if (roleDifference !== 0) return roleDifference;
         const presenceDifference = Number(onlineIds.has(b.id)) - Number(onlineIds.has(a.id));
         if (presenceDifference !== 0) return presenceDifference;
         return a.full_name.localeCompare(b.full_name, "es", { sensitivity: "base" });
       });
-  }, [communityMembers, onlineMemberIds]);
+  }, [communityMembers, onlineMemberIds, userId]);
 
   const ownCommunityMember = communityMembers.find((member) => member.id === userId) ?? null;
   const ownCommunityIsOnline = Boolean(userId && onlineMemberIds.includes(userId));

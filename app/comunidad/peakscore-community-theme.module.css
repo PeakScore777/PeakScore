@@ -7961,3 +7961,19 @@
   }
 }
 
+/* Mobile touch polish: shorter snap-back and contained native vertical scrolling.
+   The direct-manipulation drag still runs on requestAnimationFrame without React state updates. */
+@media (max-width: 680px) {
+  .root :global(.community-layout .community-server-rail),
+  .root :global(.community-layout .community-sidebar),
+  .root :global(.community-layout .community-chat-column),
+  .root :global(.community-layout .community-member-sidebar),
+  .root :global(.community-layout .community-user-panel-dock) {
+    transition-duration: 200ms !important;
+  }
+  .root :global(.community-member-sidebar-scroll) {
+    overscroll-behavior-y: contain !important;
+    -webkit-overflow-scrolling: touch !important;
+    touch-action: pan-y !important;
+  }
+}

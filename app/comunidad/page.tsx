@@ -234,6 +234,24 @@ type CommunityBotMetadata = {
   fields?: Array<{ label: string; value: string }>;
   footer?: string;
 };
+function communityKeruvMetadata(
+  metadata: CommunityBotMetadata | null | undefined,
+  commandKey: string | null | undefined,
+  body: string,
+): CommunityBotMetadata {
+  if (metadata?.title) return metadata;
+  const isProtection = Boolean(commandKey?.startsWith("protection_"));
+  return {
+    tone: isProtection ? "warning" : "info",
+    title: isProtection ? "Protección de KÉRUV" : "Aviso de KÉRUV",
+    description: body,
+    fields: [],
+    footer: isProtection
+      ? "Protección automática · PeakScore Community"
+      : "KÉRUV · Registro privado del administrador de PeakScore",
+  };
+}
+
 type Message = {
   id: string; channel_id: string; author_id: string; body: string;
   created_at: string; edited_at: string | null; author: CommunityMemberSummary | null;
@@ -2145,7 +2163,7 @@ export default function CommunityPage() {
         isBotMessage: true,
         botKey: bot.bot_key,
         commandKey: bot.command_key,
-        botMetadata: bot.metadata,
+        botMetadata: communityKeruvMetadata(bot.metadata, bot.command_key, bot.body),
       })).sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
       setMessages((current) => [
         ...botOnlyMessages,
@@ -2196,7 +2214,7 @@ export default function CommunityPage() {
           isBotMessage: true,
           botKey: bot.bot_key,
           commandKey: bot.command_key,
-          botMetadata: bot.metadata,
+          botMetadata: communityKeruvMetadata(bot.metadata, bot.command_key, bot.body),
         })),
       ].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
       const initialMessageIds = new Set(initialMessages.map((item) => item.id));
@@ -2436,7 +2454,7 @@ export default function CommunityPage() {
       isBotMessage: true,
       botKey: bot.bot_key,
       commandKey: bot.command_key,
-      botMetadata: bot.metadata,
+      botMetadata: communityKeruvMetadata(bot.metadata, bot.command_key, bot.body),
     })));
     hydratedMessages.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
     // A remote INSERT can refresh the canonical history while this user is

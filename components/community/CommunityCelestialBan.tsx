@@ -43,7 +43,6 @@ export default function CommunityCelestialBan({ restriction }: Props) {
     <audio ref={audioRef} src={TRUMPET_AUDIO} preload="auto" autoPlay playsInline />
     <section className="ps-keruv-ban__panel">
       
-      <span className="ps-keruv-ban__eyebrow">PEAKSCORE COMMUNITY · SENTENCIA DE MODERACIÓN</span>
       <h1 id="ps-keruv-ban-title">{restriction.restriction_type === "ban" ? "Tu acceso ha sido sellado" : "Has sido expulsado de la comunidad"}</h1>
       <p className="ps-keruv-ban__description">{restriction.restriction_type === "ban" ? "KÉRUV ha registrado un bloqueo permanente para esta cuenta. El acceso solo podrá ser restituido por el administrador de PeakScore." : "Tu acceso a PeakScore Community ha sido retirado. Solo el administrador de PeakScore puede restaurarlo."}</p>
       <div className="ps-keruv-ban__details">

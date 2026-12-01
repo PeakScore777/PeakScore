@@ -200,7 +200,6 @@ async function requestClassification(
           parts: [{
             text: JSON.stringify({
               recent_messages_from_same_author_in_this_channel: recentMessages,
-              current_message_id: input.messageId,
               current_message: input.body,
             }),
           }],

@@ -280,8 +280,8 @@ testCase("mobile members open as a full-screen channel-details view", () => {
 testCase("mobile navigation is a synchronized full-page glass track; desktop retains its grid", () => {
   assert.match(page, /mobileChannelGestureRef = useRef/);
   assert.match(page, /onTouchMove=\{handleCommunityTouchMove\}/);
-  assert.match(page, /writeLayerTransform\("\\.community-server-rail", trackX\)/);
-  assert.match(page, /writeLayerTransform\("\\.community-chat-column", trackX\)/);
+  assert.match(page, /writeLayerTransform\("\.community-server-rail", trackX\)/);
+  assert.match(page, /writeLayerTransform\("\.community-chat-column", trackX\)/);
   assert.match(page, /ref=\{communityLayoutRef\}/);
   assert.doesNotMatch(page, /setMobileNavigationDragX/);
   assert.match(styles, /community-layout:not\(\.community-mobile-channels-open\)[\s\S]*?--community-mobile-track-x: -100vw/);
@@ -323,9 +323,9 @@ testCase("touchmove updates only the moving layers on animation frames, without 
   assert.ok(moveStart >= 0 && moveEnd > moveStart);
   const hotPath = page.slice(moveStart, moveEnd);
   assert.match(hotPath, /window\.requestAnimationFrame\(\(\) =>/);
-  assert.match(hotPath, /writeLayerTransform\("\\.community-chat-column", trackX\)/);
-  assert.match(hotPath, /writeLayerTransform\("\\.community-member-sidebar", memberTrackX\)/);
-  assert.match(hotPath, /writeLayerTransform\("\\.community-sidebar", trackX\)/);
+  assert.match(hotPath, /writeLayerTransform\("\.community-chat-column", trackX\)/);
+  assert.match(hotPath, /writeLayerTransform\("\.community-member-sidebar", memberTrackX\)/);
+  assert.match(hotPath, /writeLayerTransform\("\.community-sidebar", trackX\)/);
   assert.match(page, /window\.cancelAnimationFrame\(mobileSwipeFrameRef\.current\)/);
   assert.doesNotMatch(hotPath, /setMobileNavigationDragX|setMobileChannelsOpen|setMemberListOpen|activeLayout\.style\.setProperty/);
   assert.match(hotPath, /layout\.classList\.add\("community-mobile-navigating"\)/);
@@ -340,8 +340,8 @@ testCase("mobile members open from the right on a left finger swipe while chat m
   assert.match(page, /const expectsRight = channelGesture[\s\S]*?gesture\.origin === "members"/);
   assert.match(page, /nextX = gesture\.origin === "chat"[\s\S]*?Math\.min\(0, deltaX\)/);
   assert.match(page, /deltaX <= -commitDistance \|\| velocityX <= -0\.52/);
-  assert.match(page, /writeLayerTransform\("\\.community-member-sidebar", memberTrackX\)/);
-  assert.match(page, /writeLayerTransform\("\\.community-chat-column", -activeMemberGesture\.width \+ memberTrackX\)/);
+  assert.match(page, /writeLayerTransform\("\.community-member-sidebar", memberTrackX\)/);
+  assert.match(page, /writeLayerTransform\("\.community-chat-column", -activeMemberGesture\.width \+ memberTrackX\)/);
   assert.match(styles, /community-member-sidebar\)[\s\S]*?left: 100% !important/);
   assert.match(styles, /community-member-sidebar\)[\s\S]*?translate3d\(var\(--community-mobile-member-track-x, 0px\), 0, 0\)/);
   assert.match(styles, /community-mobile-members-open\)[\s\S]*?--community-mobile-member-track-x: -100vw/);

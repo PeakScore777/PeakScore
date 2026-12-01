@@ -96,11 +96,10 @@ testCase("Rafael warnings directly mention the targeted member using the app's s
 });
 
 testCase("Rafael catches standalone direct insults from the community regression report without flagging quoted/educational mentions", () => {
-  assert.match(directInsultMigration, /imbecil\|idiota\|estupido/);
-  assert.match(directInsultMigration, /mamador de pene\|mamadora de pene/);
-  assert.match(directInsultMigration, /\^\[\\[:space:\]\]\*/);
-  // The direct-insult branch is anchored at the beginning of the message so
-  // contextual explanations mentioning a word are not treated as attacks.
-  assert.match(directInsultMigration, /mamadora de pene\)\(\\\[\\[:space:\]\\[[:punct:\]\\]\\\]\|\$\)/);
+  assert.ok(directInsultMigration.includes("or v_body ~ '^[[:space:]]*(imbecil|idiota|estupido|pendejo|malparido|malparida|perra|basura|retrasado|maricon|mamador de pene|mamadora de pene)([[:space:][:punct:]]|$)'"));
+  // The branch is anchored at the beginning of the message, so explanatory mentions
+  // in the middle of a sentence are not caught by this standalone-insult rule.
+  assert.ok(directInsultMigration.includes("or v_body ~ '^[[:space:]]*("));
+  assert.ok(directInsultMigration.includes("mamadora de pene)([[:space:][:punct:]]|$)'"));
 });
 

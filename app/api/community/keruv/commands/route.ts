@@ -69,7 +69,7 @@ export async function POST(request: Request) {
     return fail("KÉRUV no puede publicar en este canal.", 403);
   }
 
-  const match = command.match(/^\/(?:keruv|kérүv)\s+(\S+)(?:\s+([\s\S]*))?$/i);
+  const match = command.match(/^\/keruv\s+(\S+)(?:\s+([\s\S]*))?$/i);
   if (!match) return fail("Usa /keruv ayuda para ver los comandos disponibles.", 400);
 
   const action = match[1].toLocaleLowerCase("es");

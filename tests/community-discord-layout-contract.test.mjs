@@ -245,12 +245,21 @@ testCase("mobile member directory opens from a right swipe instead of the channe
   assert.match(styles, /community-member-toggle\)\s*\{\s*display: none !important;/);
 });
 
-testCase("the signed-in member is pinned once above the other members", () => {
+testCase("desktop roster includes the signed-in member while keeping the fixed profile dock", () => {
+  const desktopRosterStart = page.indexOf("const communityDesktopRoster = useMemo(");
+  const desktopRosterEnd = page.indexOf("const ownCommunityMember =", desktopRosterStart);
+  assert.ok(desktopRosterStart >= 0 && desktopRosterEnd > desktopRosterStart);
+  const desktopRoster = page.slice(desktopRosterStart, desktopRosterEnd);
+  assert.doesNotMatch(desktopRoster, /member\.id !== userId/);
+  assert.match(page, /communityDesktopRoster\.map\(\(member\) =>/);
+  assert.match(page, /community-member-current-user/);
+  assert.match(page, /community-member-own-dock/);
+  assert.match(page, /onClick=\{\(\) => \{ void openCommunityProfile\(userId\); \}\}/);
+
+  // Mobile keeps its separate "Tu perfil" entry and does not duplicate it in "Otros miembros".
   assert.match(page, /communityMembers\.filter\(\(member\) => member\.id !== userId\)/);
-  assert.match(page, /const communityDesktopRoster = useMemo\([\s\S]*?communityMembers\.filter\(\(member\) => member\.id !== userId\)/);
   assert.match(page, /community-member-self-section/);
   assert.match(page, /community-member-self-row/);
-  assert.match(page, /onClick=\{\(\) => void openCommunityProfile\(userId\)\}/);
   assert.match(page, /communityRoster\.map\(\(member\) =>/);
   const memberRailStart = page.indexOf('<aside className={"community-member-sidebar"');
   const memberRailEnd = page.indexOf("{pollComposerOpen && isFounder && (", memberRailStart);

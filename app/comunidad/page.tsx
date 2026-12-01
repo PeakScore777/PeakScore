@@ -715,22 +715,63 @@ function preloadCommunityProfileImage(src: string) {
   if (cached) return cached;
   const task = new Promise<void>((resolve, reject) => {
     const image = new window.Image();
-    const timeout = window.setTimeout(() => reject(new Error("La imagen del perfil tardó demasiado en cargar.")), 9000);
-    image.onload = () => {
+    const timeout = window.setTimeout(() => reject(new Error("La imagen del perfil tardó demasiado en cargar.")), 10000);
+    const finish = () => {
       window.clearTimeout(timeout);
       if (typeof image.decode === "function") {
         void image.decode().then(() => resolve()).catch(() => resolve());
       } else resolve();
     };
+    image.onload = finish;
     image.onerror = () => {
       window.clearTimeout(timeout);
       reject(new Error("No se pudo preparar una imagen del perfil."));
     };
     image.src = src;
-    if (image.complete && image.naturalWidth > 0) {
+    if (image.complete && image.naturalWidth > 0) finish();
+  });
+  COMMUNITY_PROFILE_MEDIA_PRELOADS.set(key, task);
+  void task.catch(() => COMMUNITY_PROFILE_MEDIA_PRELOADS.delete(key));
+  return task;
+}
+
+function preloadCommunityProfileVideo(src: string) {
+  if (!src) return Promise.resolve();
+  const key = "video:" + src;
+  const cached = COMMUNITY_PROFILE_MEDIA_PRELOADS.get(key);
+  if (cached) return cached;
+  const task = new Promise<void>((resolve, reject) => {
+    const video = document.createElement("video");
+    let settled = false;
+    const timeout = window.setTimeout(() => finish(new Error("El banner animado tardó demasiado en preparar su primer fotograma.")), 12000);
+    const cleanup = () => {
       window.clearTimeout(timeout);
-      resolve();
-    }
+      video.removeEventListener("loadeddata", onReady);
+      video.removeEventListener("canplay", onReady);
+      video.removeEventListener("error", onError);
+    };
+    const finish = (error?: Error) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      video.pause();
+      if (error) reject(error);
+      else resolve();
+    };
+    const onReady = () => {
+      if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) finish();
+    };
+    const onError = () => finish(new Error("No se pudo preparar el banner animado del perfil."));
+    video.muted = true;
+    video.defaultMuted = true;
+    video.playsInline = true;
+    video.preload = "auto";
+    video.addEventListener("loadeddata", onReady);
+    video.addEventListener("canplay", onReady);
+    video.addEventListener("error", onError);
+    video.src = src;
+    video.load();
+    if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) onReady();
   });
   COMMUNITY_PROFILE_MEDIA_PRELOADS.set(key, task);
   void task.catch(() => COMMUNITY_PROFILE_MEDIA_PRELOADS.delete(key));
@@ -738,15 +779,27 @@ function preloadCommunityProfileImage(src: string) {
 }
 
 async function preloadCommunityProfileMedia(profile: CommunityMemberProfile) {
-  // Warm only the small, high-priority identity assets. Banners and animated
-  // nameplates load from their visible media elements to avoid duplicate
-  // downloads/decodes competing with mobile navigation and profile opening.
   const tasks: Promise<void>[] = [];
-  if (profile.avatarUrl) tasks.push(preloadCommunityProfileImage(profile.avatarUrl));
+  const avatarUrl = profile.avatarUrl || DEFAULT_COMMUNITY_AVATAR;
+  tasks.push(preloadCommunityProfileImage(avatarUrl));
+
   for (const role of profile.roles ?? []) {
     const roleIcon = COMMUNITY_ROLE_ICON_PATHS[role.roleKey] ?? COMMUNITY_ROLE_ICON_PATHS.miembro;
     if (roleIcon) tasks.push(preloadCommunityProfileImage(roleIcon));
   }
+
+  if (profile.bannerUrl) {
+    tasks.push(profile.bannerType === "video"
+      ? preloadCommunityProfileVideo(profile.bannerUrl)
+      : preloadCommunityProfileImage(profile.bannerUrl));
+  } else {
+    tasks.push(preloadCommunityProfileImage(DEFAULT_COMMUNITY_BANNER));
+  }
+
+  if (profile.nameplate?.assetUrl) {
+    tasks.push(preloadCommunityProfileVideo(profile.nameplate.assetUrl));
+  }
+
   await Promise.all(tasks);
 }
 
@@ -1192,10 +1245,9 @@ export default function CommunityPage() {
         throw new Error("Estamos teniendo problemas para preparar la apariencia o la placa de este perfil. Inténtalo de nuevo.");
       }
 
-      // Bot media is local and static; do not request signed user media for it.
-      if (!resolvedProfile.isSystemBot) void preloadCommunityProfileMedia(resolvedProfile).catch((mediaError) => {
-        console.warn("[PeakScore Community] Profile media preload skipped.", mediaError);
-      });
+      // Keep the loading surface visible until the banner's first frame,
+      // avatar, role art and any animated nameplate are decoded.
+      await preloadCommunityProfileMedia(resolvedProfile);
       if (requestId !== communityProfileRequestRef.current) return;
 
       if (memberId === userId && resolvedProfile.accountName) {
@@ -6220,7 +6272,7 @@ export default function CommunityPage() {
                       muted
                       loop
                       playsInline
-                      preload={selectedCommunityProfile.isSystemBot ? "metadata" : "auto"}
+                      preload="auto"
                       disablePictureInPicture
                       aria-hidden="true"
                       className="ps-community-profile-default-banner-art"
@@ -6282,7 +6334,11 @@ export default function CommunityPage() {
                     </span>
                   </div>
                   {selectedCommunityProfile.statusText?.trim() && (
-                    <span className="ps-community-note-bubble has-status" aria-label="Estado personalizado">
+                    <span
+                      className="ps-community-note-bubble has-status"
+                      aria-label={"Estado personalizado: " + selectedCommunityProfile.statusText.trim()}
+                      tabIndex={0}
+                    >
                       <span className="ps-community-note-bubble-text">{selectedCommunityProfile.statusText.trim()}</span>
                     </span>
                   )}

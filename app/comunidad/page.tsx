@@ -5888,7 +5888,7 @@ export default function CommunityPage() {
                     <video
                       key={selectedCommunityProfile.bannerUrl || "community-profile-banner-video"}
                       src={selectedCommunityProfile.bannerUrl || undefined}
-                      poster={selectedCommunityProfile.isSystemBot ? "/images/bots/keruv-banner-poster.webp" : undefined}
+                      poster={selectedCommunityProfile.isSystemBot ? "/images/bots/keruv-banner-poster.svg" : undefined}
                       autoPlay
                       muted
                       loop

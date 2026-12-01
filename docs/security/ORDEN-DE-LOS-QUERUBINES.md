@@ -34,7 +34,7 @@ Los nombres son identidades de fantasía originales del producto; no representan
 - **Paleta:** oro antiguo `#D6B56C`, marfil, plata, grafito oscuro.
 - **Avatar fijo:** `public/images/bots/keruv-avatar.svg`
 - **Banner fijo:** `public/images/bots/keruv-banner.mp4`
-- **Póster/fallback del banner:** (ya no se necesita póster; el banner es SVG vectorial animado)
+- **Póster/fallback del banner:** `public/images/bots/keruv-banner-poster.svg` (vectorial, estático, 16:9)
 
 ### Cómo actualizar solo avatar y banner
 
@@ -42,11 +42,11 @@ No uses el editor de banners de los miembros. Los recursos de KÉRUV son estáti
 
 1. En Visual Studio Code, abre `public/images/bots/`.
 2. Usa `keruv-avatar.svg` como recurso vectorial de perfil. Está diseñado en cuadrado con el ojo y los anillos centrados, sin cuerpo humano y sin perder nitidez al escalar.
-3. El banner activo es `keruv-banner.mp4`, el vídeo exportado y guardado en la rama. La ficha lo reproduce en silencio, en bucle y con `keruv-banner-poster.webp` como imagen inmediata mientras carga.
+3. El banner activo es `keruv-banner.mp4`, el vídeo exportado y guardado en la rama. La ficha lo reproduce en silencio, en bucle y con `keruv-banner-poster.svg` como imagen inmediata mientras carga.
 4. Sube los dos archivos por GitHub a `feat/founder-intro`. No hay que cambiar componentes, rutas ni base de datos.
-5. El banner MP4 utiliza `keruv-banner-poster.webp` para mostrar una imagen clara mientras el vídeo carga o si el navegador no lo reproduce.
+5. El banner MP4 utiliza `keruv-banner-poster.svg` para mostrar una imagen nítida mientras el vídeo carga.
 
-El avatar Ofanim y el banner 16:9 se sirven desde rutas estáticas. El banner es SVG vectorial animado, por lo que no requiere vídeo ni póster y evita carga de medios pesados.
+El avatar Ofanim y los recursos de banner se sirven desde rutas estáticas. El vídeo MP4 conserva la animación exportada de Flow; el póster SVG muestra la identidad mientras carga, y el preload limitado a metadatos reduce descargas innecesarias.
 
 ### Prompt preparado para Google Flow
 
@@ -146,7 +146,7 @@ Tablas a evaluar tras la auditoría, sin duplicar las existentes: `community_sec
 - [x] Sección visual `Guardianes` separada de los miembros humanos.
 - [x] Perfil de KÉRUV de solo lectura y rutas fijas para avatar/banner configuradas.
 - [x] Avatar Ofanim SVG vectorial, con recorte óptico centrado y escalable, en `public/images/bots/keruv-avatar.svg`.
-- [x] Póster WebP existente en `public/images/bots/keruv-banner-poster.webp`.
+- [x] Póster estático SVG 16:9, a juego con el Ofanim, en `public/images/bots/keruv-banner-poster.svg` (~3,8 KB).
 - [x] Banner MP4 de Flow integrado desde `public/images/bots/keruv-banner.mp4` (~1,59 MB), con reproducción silenciosa y poster de respaldo.
 - [ ] Asegurar conteo humano de miembros independiente del bot.
 - [x] Protección determinista de enlaces y duplicados implementada; migración `20261201162056` aplicada en Supabase PeakScore el 1 de diciembre de 2026.

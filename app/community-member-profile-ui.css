@@ -2779,3 +2779,32 @@
   margin-left:0!important;
   margin-right:0!important;
 }
+
+
+/* Discord-inspired verified application identity for first-party community bots. */
+.community-chat-bot-app-badge {
+  display:inline-flex!important;
+  flex:0 0 auto!important;
+  align-items:center!important;
+  gap:3px!important;
+  min-height:17px!important;
+  margin:0 3px!important;
+  padding:2px 5px!important;
+  border:0!important;
+  border-radius:4px!important;
+  background:#5865f2!important;
+  color:#fff!important;
+  font:800 9px/1 Inter,"DM Sans",sans-serif!important;
+  letter-spacing:.035em!important;
+  vertical-align:middle!important;
+  white-space:nowrap!important;
+}
+.community-chat-bot-app-badge svg {
+  width:10px!important;
+  height:10px!important;
+  stroke-width:3!important;
+}
+.community-chat-message-bot .community-chat-avatar {
+  outline:1px solid rgb(214 181 108 / 42%);
+  outline-offset:2px;
+}

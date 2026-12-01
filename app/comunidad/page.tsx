@@ -3554,6 +3554,9 @@ export default function CommunityPage() {
           width,
           dragging: false,
         };
+        // Mount and begin loading the roster before the finger starts moving.
+        // This keeps the first animation frame free of a large React commit.
+        if (!mobileMembersMounted) setMobileMembersMounted(true);
       } else if (mobileChannelsOpen && fromChannels) {
         mobileChannelGestureRef.current = {
           origin: "channels",
@@ -3624,11 +3627,6 @@ export default function CommunityPage() {
         : gesture.origin === "members";
       if ((expectsRight && deltaX <= 0) || (!expectsRight && deltaX >= 0)) return;
       gesture.dragging = true;
-      if (memberGesture && gesture.origin === "chat") {
-        // Mount the roster only after a real horizontal swipe is confirmed.
-        // Vertical reading/scroll gestures must not instantiate the member list.
-        setMobileMembersMounted(true);
-      }
       memberSwipeStartRef.current = null;
       layout.classList.add("community-mobile-navigating");
     }

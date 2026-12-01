@@ -198,17 +198,22 @@ export async function registerRafaelNemotronSignal(input: RafaelSignalInput): Pr
   if (!classification) return;
 
   const bodyHash = createHash("md5").update(body, "utf8").digest("hex");
-  const { error } = await supabaseAdmin.rpc("register_rafael_ai_signal", {
-    p_message_id: input.messageId,
-    p_user_id: input.userId,
-    p_channel_id: input.channelId,
-    p_body_hash: bodyHash,
-    p_category: classification.category,
-    p_confidence: classification.confidence,
-  });
+  try {
+    const { error } = await supabaseAdmin.rpc("register_rafael_ai_signal", {
+      p_message_id: input.messageId,
+      p_user_id: input.userId,
+      p_channel_id: input.channelId,
+      p_body_hash: bodyHash,
+      p_category: classification.category,
+      p_confidence: classification.confidence,
+    });
 
-  if (error) {
-    // Do not log message text, model output, API token or personal data.
-    console.warn("[RAFAEL] Nemotron signal could not be stored.", { code: error.code ?? "unknown" });
+    if (error) {
+      // Do not log message text, model output, API token or personal data.
+      console.warn("[RAFAEL] Nemotron signal could not be stored.", { code: error.code ?? "unknown" });
+    }
+  } catch {
+    // An AI provider or database outage must never prevent a community message.
+    console.warn("[RAFAEL] Nemotron signal registration failed.");
   }
 }

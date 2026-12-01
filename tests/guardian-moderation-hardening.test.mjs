@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [keruvHardening, keruvMentionGuard] = await Promise.all([
+const [keruvHardening, keruvMentionGuard, keruvStatusMigration, queuePrivilegesMigration] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261201231000_guardian_moderation_hardening.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261201232000_keruv_mass_mention_and_status.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261201233000_keruv_security_status_accuracy.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261201234000_rafael_review_queue_least_privilege.sql", import.meta.url), "utf8"),
 ]);
 
 testCase("KÉRUV normalizes common disguised URLs and blocks known redirectors and IP literals", () => {
@@ -58,4 +60,15 @@ testCase("Rafael normalizes common evasions and excludes reporting/educational m
   assert.match(keruvHardening, /me insulto/);
   assert.match(keruvHardening, /community_guardian_review_queue_warning_count_check/);
   assert.match(keruvHardening, /greatest\(v_warning_count, 1\)/);
+});
+
+testCase("KÉRUV status flags inspect active guard implementation instead of helper existence", () => {
+  assert.match(keruvStatusMigration, /pg_get_functiondef\('private\.keruv_guard_community_message\(\)'::regprocedure\)/);
+  assert.match(keruvStatusMigration, /position\('v_unique_mentions' in v_guard_definition\)/);
+  assert.match(keruvStatusMigration, /position\('12 seconds' in v_guard_definition\)/);
+});
+
+testCase("Rafael warning and review tables have no direct grants to API roles", () => {
+  assert.match(queuePrivilegesMigration, /revoke all on table private\.community_guardian_review_queue[\s\S]*?from public, anon, authenticated, service_role/);
+  assert.match(queuePrivilegesMigration, /revoke all on table private\.community_guardian_warning_events[\s\S]*?from public, anon, authenticated, service_role/);
 });

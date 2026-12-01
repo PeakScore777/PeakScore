@@ -145,64 +145,64 @@ type CommunityMemberProfile = {
   isSystemBot?: boolean;
 };
 
-const FIREWALL_BOT_ID = "system-bot:firewall";
-const FIREWALL_BOT_ABOUT = "Protejo los chats y perfiles de PeakScore. Bloqueo enlaces no autorizados, spam y contenido que incumple las normas de la comunidad.";
-const FIREWALL_BOT_MEMBER: CommunityMemberSummary = {
-  id: FIREWALL_BOT_ID,
+const KERUV_BOT_ID = "system-guardian:keruv";
+const KERUV_BOT_ABOUT = "Soy Kéruv, Querubín del Umbral de PeakScore. Protejo los mensajes y perfiles para mantener la comunidad segura, respetuosa y libre de spam y enlaces dañinos.";
+const KERUV_BOT_MEMBER: CommunityMemberSummary = {
+  id: KERUV_BOT_ID,
   member_number: null,
-  account_name: "firewall",
-  full_name: "FIREWALL",
-  avatar_url: "/images/bots/firewall-avatar.svg",
-  status_text: "Protección activa · Bot oficial",
+  account_name: "keruv",
+  full_name: "KÉRUV",
+  avatar_url: "/images/bots/keruv-avatar.webp",
+  status_text: "Vigilancia activa · Querubín del Umbral",
   pronouns: "",
-  about: FIREWALL_BOT_ABOUT,
+  about: KERUV_BOT_ABOUT,
   joined_at: "2026-12-01T00:00:00.000Z",
-  card_color: "#1A1D21",
-  theme_color_secondary: "#242A30",
-  plate_style: "signal",
-  display_name_style: "mainframe",
+  card_color: "#17191D",
+  theme_color_secondary: "#28251F",
+  plate_style: "classic",
+  display_name_style: "epic-rpg",
   display_name_effect: "plain",
   display_name_animation: "decrypt",
-  display_name_color: "red",
-  display_name_gradient_start: "#F04432",
-  display_name_gradient_end: "#B5261B",
-  accent_color: "#F04432",
-  avatar_frame: "ember",
-  roles: [{ role_key: "bot", label: "Bot oficial", badge_color: "#F04432", display_as_badge: true, position: -1, mentionable: false, hoist: true }],
+  display_name_color: "gold",
+  display_name_gradient_start: "#D6B56C",
+  display_name_gradient_end: "#9D7840",
+  accent_color: "#D6B56C",
+  avatar_frame: "solar",
+  roles: [{ role_key: "bot", label: "Querubín", badge_color: "#D6B56C", display_as_badge: true, position: -1, mentionable: false, hoist: true }],
   isSystemBot: true,
 };
-const FIREWALL_BOT_PROFILE: CommunityMemberProfile = {
-  userId: FIREWALL_BOT_ID,
+const KERUV_BOT_PROFILE: CommunityMemberProfile = {
+  userId: KERUV_BOT_ID,
   memberNumber: null,
-  accountName: "firewall",
+  accountName: "keruv",
   accountNameReady: true,
-  displayName: "FIREWALL",
-  avatarUrl: "/images/bots/firewall-avatar.svg",
-  bannerUrl: null,
-  bannerType: "image",
-  cardColor: "#1A1D21",
-  themeColorSecondary: "#242A30",
-  plateStyle: "signal",
-  displayNameStyle: "mainframe",
+  displayName: "KÉRUV",
+  avatarUrl: "/images/bots/keruv-avatar.webp",
+  bannerUrl: "/images/bots/keruv-banner.mp4",
+  bannerType: "video",
+  cardColor: "#17191D",
+  themeColorSecondary: "#28251F",
+  plateStyle: "classic",
+  displayNameStyle: "epic-rpg",
   displayNameEffect: "plain",
   displayNameAnimation: "decrypt",
   displayNameFuzzySettings: DEFAULT_FUZZY_TEXT_SETTINGS,
-  displayNameColor: "red",
-  displayNameGradientStart: "#F04432",
-  displayNameGradientEnd: "#B5261B",
-  displayNamePrismColors: ["#F04432", "#FF765C", "#B5261B"],
-  accentColor: "#F04432",
-  avatarFrame: "ember",
+  displayNameColor: "gold",
+  displayNameGradientStart: "#D6B56C",
+  displayNameGradientEnd: "#9D7840",
+  displayNamePrismColors: ["#F8E8BD", "#D6B56C", "#9D7840"],
+  accentColor: "#D6B56C",
+  avatarFrame: "solar",
   avatarDecorationId: "none",
   profileFrameId: "none",
   profileEffectId: "none",
   statusExpiresAt: null,
   pronouns: "",
   appearanceReady: true,
-  statusText: "Protección activa · Bot oficial",
-  about: FIREWALL_BOT_ABOUT,
+  statusText: "Vigilancia activa · Querubín del Umbral",
+  about: KERUV_BOT_ABOUT,
   joinedAt: "2026-12-01T00:00:00.000Z",
-  roles: [{ roleKey: "bot", label: "Bot oficial", badgeColor: "#F04432" }],
+  roles: [{ roleKey: "bot", label: "Querubín", badgeColor: "#D6B56C" }],
   isOwnProfile: false,
   isSystemBot: true,
   nameplate: null,
@@ -315,7 +315,7 @@ const COMMUNITY_ROLE_ICON_PATHS: Record<string, string> = {
   profesor: "/images/community/roles/professor.png",
   docente: "/images/community/roles/professor.png",
   miembro: "/images/community/roles/miembro.png",
-  bot: "/images/bots/firewall-avatar.svg",
+  bot: "/images/bots/keruv-avatar.webp",
 };
 
 const COMMUNITY_ROLE_PRESENTATION: Record<string, { label: string; badgeColor: string; position: number }> = {
@@ -1589,7 +1589,7 @@ export default function CommunityPage() {
         };
       });
       const visibleMemberRows = activeSpace?.space_type === "global"
-        ? [...memberRows, FIREWALL_BOT_MEMBER]
+        ? [...memberRows, KERUV_BOT_MEMBER]
         : memberRows;
       setCommunityMembers(visibleMemberRows);
       const ownMember = visibleMemberRows.find((member) => member.id === userId);
@@ -1598,7 +1598,7 @@ export default function CommunityPage() {
       // A click now opens from this cache instead of waiting for a profile API round-trip.
       for (const member of visibleMemberRows) {
         if (member.isSystemBot) {
-          communityProfileCacheRef.current.set(member.id, FIREWALL_BOT_PROFILE);
+          communityProfileCacheRef.current.set(member.id, KERUV_BOT_PROFILE);
           continue;
         }
         communityProfileCacheRef.current.set(member.id, {
@@ -5294,15 +5294,15 @@ export default function CommunityPage() {
                   <div className="community-member-roster-list">
 {communityBotRoster.length > 0 && (
                       <>
-                        <div className="community-member-roster-heading"><span>Bots oficiales</span><strong>{communityBotRoster.length}</strong></div>
+                        <div className="community-member-roster-heading"><span>Querubines</span><strong>{communityBotRoster.length}</strong></div>
                         {communityBotRoster.map((member) => (
-                          <button type="button" key={member.id} className="community-member-row community-member-online community-member-system-bot" onClick={() => { void openCommunityProfile(member.id); }} aria-label="Abrir perfil de FIREWALL, bot oficial operativo">
+                          <button type="button" key={member.id} className="community-member-row community-member-online community-member-system-bot" onClick={() => { void openCommunityProfile(member.id); }} aria-label="Abrir perfil de KÉRUV, Querubín del Umbral">
                             <span className="community-member-avatar frame-ember">
-                              <Image src="/images/bots/firewall-avatar.svg" alt="" width={34} height={34} unoptimized className="h-full w-full object-cover"/>
-                              <i role="img" aria-label="Bot operativo"/>
+                              <Image src="/images/bots/keruv-avatar.webp" alt="" width={34} height={34} unoptimized className="h-full w-full object-cover"/>
+                              <i role="img" aria-label="En guardia"/>
                             </span>
                             <span className="community-member-copy"><span className="ps-community-member-nameplate-stage"><CommunityStaticName tag="span" value={member.full_name} className="ps-community-name-render community-member-nameplate community-member-name-render is-plate-signal is-name-style-mainframe effect-plain color-red" style={{ "--name-solid-color": "#F04432", position: "relative", zIndex: 1 } as React.CSSProperties}/></span></span>
-                            <span style={{ marginLeft: "auto", color: "#FFB2A5", background: "rgba(240,68,50,.14)", border: "1px solid rgba(240,68,50,.3)", borderRadius: 5, padding: "2px 5px", fontSize: 9, fontWeight: 800, letterSpacing: ".09em" }}>BOT</span>
+                            <span style={{ marginLeft: "auto", color: "#FFB2A5", background: "rgba(240,68,50,.14)", border: "1px solid rgba(240,68,50,.3)", borderRadius: 5, padding: "2px 5px", fontSize: 9, fontWeight: 800, letterSpacing: ".09em" }}>QUERUBÍN</span>
                           </button>
                         ))}
                       </>
@@ -5463,16 +5463,16 @@ export default function CommunityPage() {
               )}
 {communityBotRoster.length > 0 && (
                 <>
-                  <div className="community-member-roster-heading"><span>Bots oficiales</span><strong>{communityBotRoster.length}</strong></div>
+                  <div className="community-member-roster-heading"><span>Querubines</span><strong>{communityBotRoster.length}</strong></div>
                   <div className="community-member-roster-list">
                     {communityBotRoster.map((member) => (
-                      <button type="button" key={member.id} className="community-member-row community-member-online community-member-system-bot" onClick={() => { void openCommunityProfile(member.id); }} aria-label="Abrir perfil de FIREWALL, bot oficial operativo">
+                      <button type="button" key={member.id} className="community-member-row community-member-online community-member-system-bot" onClick={() => { void openCommunityProfile(member.id); }} aria-label="Abrir perfil de KÉRUV, Querubín del Umbral">
                         <span className="community-member-avatar frame-ember">
-                          <Image src="/images/bots/firewall-avatar.svg" alt="" width={34} height={34} unoptimized className="h-full w-full object-cover"/>
-                          <i role="img" aria-label="Bot operativo"/>
+                          <Image src="/images/bots/keruv-avatar.webp" alt="" width={34} height={34} unoptimized className="h-full w-full object-cover"/>
+                          <i role="img" aria-label="En guardia"/>
                         </span>
                         <span className="community-member-copy"><span className="ps-community-member-nameplate-stage"><CommunityStaticName tag="span" value={member.full_name} className="ps-community-name-render community-member-nameplate community-member-name-render is-plate-signal is-name-style-mainframe effect-plain color-red" style={{ "--name-solid-color": "#F04432", position: "relative", zIndex: 1 } as React.CSSProperties}/></span></span>
-                        <span style={{ marginLeft: "auto", color: "#FFB2A5", background: "rgba(240,68,50,.14)", border: "1px solid rgba(240,68,50,.3)", borderRadius: 5, padding: "2px 5px", fontSize: 9, fontWeight: 800, letterSpacing: ".09em" }}>BOT</span>
+                        <span style={{ marginLeft: "auto", color: "#FFB2A5", background: "rgba(240,68,50,.14)", border: "1px solid rgba(240,68,50,.3)", borderRadius: 5, padding: "2px 5px", fontSize: 9, fontWeight: 800, letterSpacing: ".09em" }}>QUERUBÍN</span>
                       </button>
                     ))}
                   </div>
@@ -5810,6 +5810,7 @@ export default function CommunityPage() {
                     <video
                       key={selectedCommunityProfile.bannerUrl || "community-profile-banner-video"}
                       src={selectedCommunityProfile.bannerUrl || undefined}
+                      poster={selectedCommunityProfile.isSystemBot ? "/images/bots/keruv-banner-poster.svg" : undefined}
                       autoPlay
                       muted
                       loop
@@ -5903,7 +5904,7 @@ export default function CommunityPage() {
                     <>
                       <span className="ps-community-editor-preview-tag ps-community-profile-account-handle">{"@" + selectedCommunityProfile.accountName.trim().replace(/^@+/, "")}</span>
                       {selectedCommunityProfile.isSystemBot && (
-                        <span className="ps-community-editor-preview-tag" style={{ color: "#FFD3CB", background: "rgba(240,68,50,.16)", border: "1px solid rgba(240,68,50,.36)", borderRadius: 5, padding: "2px 6px", fontSize: 9, fontWeight: 800, letterSpacing: ".09em" }}>BOT</span>
+                        <span className="ps-community-editor-preview-tag" style={{ color: "#FFD3CB", background: "rgba(240,68,50,.16)", border: "1px solid rgba(240,68,50,.36)", borderRadius: 5, padding: "2px 6px", fontSize: 9, fontWeight: 800, letterSpacing: ".09em" }}>QUERUBÍN</span>
                       )}
                       {selectedCommunityProfile.pronouns?.trim() && (
                         <span className="ps-community-editor-preview-identity-separator" aria-hidden="true">•</span>

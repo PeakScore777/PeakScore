@@ -2759,8 +2759,8 @@ export default function CommunityPage() {
     return () => subscription.unsubscribe();
   }, []);
 
-  // Presence is global to the community, not to an individual channel.
-  // The same lightweight realtime presence also carries temporary typing state.
+  // Presence is global to the community and carries online state only.
+  // Typing is a short-lived Broadcast scoped to the currently open channel.
   useEffect(() => {
     if (!userId) return;
     let isPresenceEffectActive = true;
@@ -2883,6 +2883,7 @@ export default function CommunityPage() {
         window.clearTimeout(presenceReconnectTimeoutRef.current);
         presenceReconnectTimeoutRef.current = null;
       }
+      presenceReconnectInFlightRef.current = false;
       currentTypingChannelRef.current = null;
       if (ownPresenceTrackedRef.current === userId) ownPresenceTrackedRef.current = null;
       setCommunityTypingUsers([]);

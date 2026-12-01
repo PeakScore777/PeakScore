@@ -82,6 +82,9 @@ export async function POST(request: Request) {
       "COMANDOS DE KÉRUV · SOLO FOUNDER",
       "/keruv ayuda — muestra esta lista",
       "/keruv estado — comprueba las defensas activas",
+      "/keruv banear @usuario <motivo> — baneo permanente de la comunidad",
+      "/keruv silenciar @usuario <minutos> <motivo> — silencio temporal",
+      "/keruv restaurar @usuario <motivo> — restaura el acceso",
       "/keruv decir <mensaje> — publica un mensaje firmado por KÉRUV",
     ].join("\n");
     commandKey = "founder_help";
@@ -110,6 +113,86 @@ export async function POST(request: Request) {
     }
     responseText = argument;
     commandKey = "founder_say";
+  } else if (action === "banear" || action === "ban") {
+    const parsed = argument.match(/^@?([a-z0-9-]{1,36})\\s+([\\s\\S]{3,500})$/i);
+    if (!parsed) return fail("Formato: /keruv banear @usuario motivo", 400);
+    const handle = parsed[1].toLocaleLowerCase("en");
+    const reason = parsed[2].trim();
+    const { data: target, error: lookupError } = await supabaseAdmin
+      .from("community_member_profiles")
+      .select("user_id,account_name,display_name")
+      .ilike("account_name", handle)
+      .maybeSingle();
+    if (lookupError || !target?.user_id) return fail("No encontré un miembro con ese @usuario.", 404);
+    if (target.user_id === user.id) return fail("No puedes banear tu propia cuenta.", 400);
+
+    const { error } = await supabase.rpc("moderate_community_member", {
+      p_target_user_id: target.user_id,
+      p_action: "kick",
+      p_reason: reason,
+      p_duration_minutes: null,
+    });
+    if (error) {
+      const denied = error.code === "42501";
+      return fail(denied ? "La moderación fue rechazada por las reglas de permisos." : "No se pudo completar el baneo.", denied ? 403 : 503);
+    }
+    responseText = "KÉRUV ejecutó un baneo permanente para @" + target.account_name + ".\nMotivo: " + reason;
+    commandKey = "founder_ban";
+  } else if (action === "silenciar" || action === "timeout") {
+    const parsed = argument.match(/^@?([a-z0-9-]{1,36})\\s+(\\d{1,5})\\s+([\\s\\S]{3,500})$/i);
+    if (!parsed) return fail("Formato: /keruv silenciar @usuario minutos motivo", 400);
+    const handle = parsed[1].toLocaleLowerCase("en");
+    const duration = Number(parsed[2]);
+    const reason = parsed[3].trim();
+    if (!Number.isInteger(duration) || duration < 1 || duration > 40_320) {
+      return fail("El silencio debe durar entre 1 minuto y 28 días.", 400);
+    }
+    const { data: target, error: lookupError } = await supabaseAdmin
+      .from("community_member_profiles")
+      .select("user_id,account_name,display_name")
+      .ilike("account_name", handle)
+      .maybeSingle();
+    if (lookupError || !target?.user_id) return fail("No encontré un miembro con ese @usuario.", 404);
+    if (target.user_id === user.id) return fail("No puedes silenciar tu propia cuenta.", 400);
+
+    const { error } = await supabase.rpc("moderate_community_member", {
+      p_target_user_id: target.user_id,
+      p_action: "timeout",
+      p_reason: reason,
+      p_duration_minutes: duration,
+    });
+    if (error) {
+      const denied = error.code === "42501";
+      const invalid = error.code === "22023";
+      return fail(denied ? "La moderación fue rechazada por las reglas de permisos."
+        : invalid ? "La duración o el motivo no son válidos."
+        : "No se pudo aplicar el silencio.", denied ? 403 : invalid ? 400 : 503);
+    }
+    responseText = "KÉRUV silenció a @" + target.account_name + " durante " + duration + " minutos.\nMotivo: " + reason;
+    commandKey = "founder_timeout";
+  } else if (action === "restaurar" || action === "unban") {
+    const parsed = argument.match(/^@?([a-z0-9-]{1,36})\\s+([\\s\\S]{3,500})$/i);
+    if (!parsed) return fail("Formato: /keruv restaurar @usuario motivo", 400);
+    const handle = parsed[1].toLocaleLowerCase("en");
+    const reason = parsed[2].trim();
+    const { data: target, error: lookupError } = await supabaseAdmin
+      .from("community_member_profiles")
+      .select("user_id,account_name,display_name")
+      .ilike("account_name", handle)
+      .maybeSingle();
+    if (lookupError || !target?.user_id) return fail("No encontré un miembro con ese @usuario.", 404);
+    if (target.user_id === user.id) return fail("No necesitas restaurar tu propia cuenta.", 400);
+
+    const { data, error } = await supabase.rpc("restore_community_member", {
+      p_target_user_id: target.user_id,
+      p_reason: reason,
+    });
+    if (error || data !== true) {
+      const denied = error?.code === "42501";
+      return fail(denied ? "Solo Founder puede restaurar el acceso." : "No se pudo restaurar el acceso.", denied ? 403 : 503);
+    }
+    responseText = "KÉRUV restauró el acceso de @" + target.account_name + ".";
+    commandKey = "founder_restore";
   } else {
     return fail("Comando desconocido. Usa /keruv ayuda.", 400);
   }

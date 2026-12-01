@@ -3096,3 +3096,20 @@
     max-width: min(270px, calc(100vw - 145px)) !important;
   }
 }
+
+
+/* KÉRUV public profile: deliberately empty banner, no decorative CSS artwork. */
+.ps-community-editor-preview-banner.is-empty-banner {
+  background: #20242D !important;
+  background-image: none !important;
+}
+.ps-community-editor-preview-banner.is-empty-banner::before,
+.ps-community-editor-preview-banner.is-empty-banner::after {
+  display: none !important;
+  content: none !important;
+  background: none !important;
+  animation: none !important;
+}
+.ps-community-editor-preview-banner.is-empty-banner > * {
+  display: none !important;
+}

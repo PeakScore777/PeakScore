@@ -20,7 +20,7 @@ export default function CommunityCelestialBan({ restriction, onLogout }: Props) 
   return <main className="ps-keruv-ban" aria-labelledby="ps-keruv-ban-title">
     <Image src="/community/ban/backgrounds/heavenly-sky.png" alt="" fill priority unoptimized sizes="100vw" className="ps-keruv-ban__sky" />
     <div className="ps-keruv-ban__atmosphere" aria-hidden="true" />
-    <div className="ps-keruv-ban__keruv-field" aria-hidden="true">{[0,1,2,3,4,5,6].map(item => <div key={item} className={"ps-keruv-ban__sprite ps-keruv-ban__sprite--"+item} />)}</div>
+    <div className="ps-keruv-ban__keruv-field" aria-hidden="true">{[0,1,2,3,4].map(item => <div key={item} className={"ps-keruv-ban__sprite ps-keruv-ban__sprite--"+item} />)}</div>
     <audio ref={audioRef} src={TRUMPET_AUDIO} preload="auto" />
     <section className="ps-keruv-ban__panel">
       <div className="ps-keruv-ban__seal"><Image src="/images/bots/keruv-avatar.webp" alt="" width={74} height={74} unoptimized /></div>

@@ -9,7 +9,7 @@ import {
   Hash, ArrowLeft, Search, Send, Users, X, ShieldCheck, LockKeyhole, ClipboardList, FileUp,
   Megaphone, Trophy, BookOpen, GraduationCap, Radio, MessageCircle,
   MoreHorizontal, Layers3, SmilePlus, Smile, Reply, FileImage, Pencil, Check, Copy,
-  Palette, Mic, Headphones, Settings2, ChevronDown, Settings, Plus, FolderPlus, Trash2, Star,
+  Palette, Mic, Headphones, Settings2, ChevronDown, Settings, Plus, FolderPlus, Trash2, Star, Bot,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 import communityTheme from "./peakscore-community-theme.module.css";
@@ -2982,6 +2982,23 @@ export default function CommunityPage() {
           [channelId]: Math.min(99, (current[channelId] ?? 0) + 1),
         }));
       })
+      .on("postgres_changes", {
+        event: "INSERT",
+        schema: "public",
+        table: "community_bot_messages",
+      }, (payload) => {
+        const row = payload.new as { channel_id?: string };
+        const channelId = row.channel_id;
+        if (!channelId || !allowedChannelIds.has(channelId)) return;
+        if (activeChannelIdRef.current === channelId && document.visibilityState === "visible") {
+          markChannelRead(channelId, userId, activeSpaceId);
+          return;
+        }
+        setUnreadCounts((current) => ({
+          ...current,
+          [channelId]: Math.min(99, (current[channelId] ?? 0) + 1),
+        }));
+      })
       .subscribe();
     return () => { void supabase.removeChannel(notificationChannel); };
   }, [userId, activeSpaceId, channels, markChannelRead]);
@@ -4581,6 +4598,20 @@ export default function CommunityPage() {
                   <X size={16}/>
                 </button>
               </div>
+              {isFounder && (
+                <button
+                  type="button"
+                  className="community-chat-tool community-chat-bot-commands"
+                  onClick={() => {
+                    setComposerDraftNow("/keruv ayuda");
+                    composerRef.current?.focus();
+                  }}
+                  aria-label="Abrir comandos de bots"
+                  title="Comandos de bots · Solo Founder"
+                >
+                  <Bot size={18}/>
+                </button>
+              )}
               <button type="button"
                 className={"community-chat-tool community-member-toggle " + (memberListOpen ? "community-chat-tool-active" : "")}
                 onClick={() => {

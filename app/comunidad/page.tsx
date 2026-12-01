@@ -979,6 +979,7 @@ export default function CommunityPage() {
   const mobileSwipeFrameRef = useRef<number | null>(null);
   const shouldStickToBottomRef = useRef(true);
   const messageLoadRequestRef = useRef(0);
+  const hydratedMessageChannelRef = useRef<string | null>(null);
   const activeChannelIdRef = useRef<string | null>(null);
   const realtimeRefreshTimeoutRef = useRef<number | null>(null);
   const pendingReactionKeysRef = useRef<Set<string>>(new Set());
@@ -1932,11 +1933,38 @@ export default function CommunityPage() {
 
     const rows = rowsData ?? [];
     if (!rows.length) {
+      hydratedMessageChannelRef.current = channelId;
       setMessages([]);
       setMentionDisplayNames({});
       setCommunityPollsByMessageId({});
       setError("");
       return;
+    }
+
+    // Paint the actual message text as soon as the history query returns.
+    // Profiles, reactions, polls and signed attachment URLs hydrate in parallel below.
+    if (hydratedMessageChannelRef.current !== channelId) {
+      const channelById = new Map(channels.map((channel) => [channel.id, channel]));
+      const initialMessages: Message[] = rows.slice().reverse().map((row) => ({
+        ...row,
+        reply_to_message_id: hasExtendedSchema ? row.reply_to_message_id ?? null : null,
+        attachment_path: hasExtendedSchema ? row.attachment_path ?? null : null,
+        attachment_alt: hasExtendedSchema ? row.attachment_alt ?? null : null,
+        attachment_mime_type: row.attachment_mime_type ?? null,
+        attachment_url: null,
+        author: null,
+        channel: channelById.get(row.channel_id) ?? null,
+        reaction_count: 0,
+        reaction_counts: {},
+        viewer_reactions: [],
+        reply_count: 0,
+      }));
+      setMessages((current) => [
+        ...initialMessages,
+        ...current.filter((item) => item.pending && item.channel_id === channelId),
+      ]);
+      hydratedMessageChannelRef.current = channelId;
+      setError("");
     }
 
     const authorIds = Array.from(new Set(rows.map((row) => row.author_id)));
@@ -1955,6 +1983,7 @@ export default function CommunityPage() {
       signedImagesResult,
       mentionProfilesResult,
       pollsResult,
+      spaceAssignmentsResult,
     ] = await Promise.all([
       supabase.from("community_member_profiles")
         .select("user_id,display_name,account_name,member_number,avatar_path,status_text,card_color,theme_color_secondary,display_name_style,display_name_effect,display_name_animation,display_name_fuzzy_settings,display_name_color,display_name_gradient_start,display_name_gradient_end,display_name_prism_colors")
@@ -1976,6 +2005,12 @@ export default function CommunityPage() {
       supabase.from("community_message_polls")
         .select("id,message_id,options,vote_counts,total_voters,allow_multiple")
         .in("message_id", messageIds),
+      activeSpaceType === "preicfes" && activeSpaceId && authorIds.length
+        ? supabase.from("community_space_member_roles")
+            .select("user_id,role_key")
+            .eq("space_id", activeSpaceId)
+            .in("user_id", authorIds)
+        : Promise.resolve({ data: [], error: null }),
     ]);
 
     // Message delivery must not depend on optional schema additions. Role hierarchy
@@ -1983,11 +2018,7 @@ export default function CommunityPage() {
     // never the global staff roles unless assigned in that space as well.
     let compatiblePublicRoleBadges = (publicRoleBadges ?? []) as PublicRoleBadge[];
     if (activeSpaceType === "preicfes" && activeSpaceId && authorIds.length) {
-      const { data: spaceAssignments, error: spaceRolesError } = await supabase
-        .from("community_space_member_roles")
-        .select("user_id,role_key")
-        .eq("space_id", activeSpaceId)
-        .in("user_id", authorIds);
+      const { data: spaceAssignments, error: spaceRolesError } = spaceAssignmentsResult;
       if (!spaceRolesError && (spaceAssignments ?? []).length) {
         const roleKeys = [...new Set((spaceAssignments ?? []).map((assignment) => assignment.role_key))];
         const { data: catalog } = await supabase.from("community_role_catalog")
@@ -2711,6 +2742,7 @@ export default function CommunityPage() {
       stopCommunityTyping();
       activeChannelIdRef.current = channel.id;
       messageLoadRequestRef.current += 1;
+      hydratedMessageChannelRef.current = null;
       setMessages([]);
       setActiveChannelId(channel.id);
     }

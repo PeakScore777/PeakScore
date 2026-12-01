@@ -780,6 +780,7 @@ export default function CommunityPage() {
   const [onlineUsers, setOnlineUsers] = useState(0);
   const [onlineMemberIds, setOnlineMemberIds] = useState<string[]>([]);
   const [communityTypingUsers, setCommunityTypingUsers] = useState<CommunityTypingUser[]>([]);
+  const [presenceReconnectKey, setPresenceReconnectKey] = useState(0);
   // Presence IDs are scoped to the currently selected community space.
   const activeSpaceOnlineUsers = onlineMemberIds;
   const [communityMembers, setCommunityMembers] = useState<CommunityMemberSummary[]>([]);
@@ -959,6 +960,15 @@ export default function CommunityPage() {
   const realtimeRefreshTimeoutRef = useRef<number | null>(null);
   const pendingReactionKeysRef = useRef<Set<string>>(new Set());
   const communityPresenceChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const communityTypingChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const communityMembersRef = useRef<CommunityMemberSummary[]>([]);
+  communityMembersRef.current = communityMembers;
+  const typingExpiryTimersRef = useRef(new Map<string, number>());
+  const presenceReconnectTimeoutRef = useRef<number | null>(null);
+  const presenceReconnectInFlightRef = useRef(false);
+  const readMarkerWriteTimersRef = useRef(new Map<string, number>());
+  const pendingReadMarkersRef = useRef(new Map<string, { readerId: string; spaceId: string; readAt: string }>());
+  const lastReadMarkerWriteAtRef = useRef(new Map<string, number>());
   const memberSwipeStartRef = useRef<{ x: number; y: number; fromMembers: boolean; fromChannels: boolean; fromLeftEdge: boolean; fromChannelSwipeZone: boolean } | null>(null);
   const mobileChannelGestureRef = useRef<{ origin: "chat" | "channels"; startX: number; startY: number; lastX: number; lastAt: number; velocityX: number; nextX: number; width: number; dragging: boolean } | null>(null);
   const mobileMemberGestureRef = useRef<{ origin: "chat" | "members"; startX: number; startY: number; lastX: number; lastAt: number; velocityX: number; nextX: number; width: number; dragging: boolean } | null>(null);
@@ -973,6 +983,15 @@ export default function CommunityPage() {
       window.clearTimeout(draftRenderTimeoutRef.current);
       draftRenderTimeoutRef.current = null;
     }
+    if (presenceReconnectTimeoutRef.current !== null) {
+      window.clearTimeout(presenceReconnectTimeoutRef.current);
+      presenceReconnectTimeoutRef.current = null;
+    }
+    for (const timeout of readMarkerWriteTimersRef.current.values()) window.clearTimeout(timeout);
+    readMarkerWriteTimersRef.current.clear();
+    pendingReadMarkersRef.current.clear();
+    for (const timeout of typingExpiryTimersRef.current.values()) window.clearTimeout(timeout);
+    typingExpiryTimersRef.current.clear();
   }, []);
 
   useEffect(() => {
@@ -1654,25 +1673,52 @@ export default function CommunityPage() {
     readerId: string | null,
     markerSpaceId: string | null,
   ) => {
-    setUnreadCounts((current) => ({ ...current, [channelId]: 0 }));
+    setUnreadCounts((current) => current[channelId] === 0 ? current : { ...current, [channelId]: 0 });
     if (!readerId || !markerSpaceId) return;
-    const readAt = new Date().toISOString();
-    try {
-      const key = "peakscore:community:read:" + readerId + ":" + markerSpaceId;
-      const current = JSON.parse(window.localStorage.getItem(key) || "{}") as Record<string, string>;
-      current[channelId] = readAt;
-      window.localStorage.setItem(key, JSON.stringify(current));
-    } catch {
-      // The database marker still persists when local storage is blocked.
-    }
-    const readClient = supabase as unknown as CommunityReadClient;
-    void readClient.from("community_channel_reads")
-      .upsert({ user_id: readerId, channel_id: channelId, last_read_at: readAt }, { onConflict: "user_id,channel_id" })
-      .then(({ error: markerError }) => {
-        if (markerError && markerError.code !== "42P01" && markerError.code !== "PGRST205") {
-          console.warn("[PeakScore Community] Channel read marker was not saved.", { code: markerError.code });
-        }
-      });
+
+    pendingReadMarkersRef.current.set(channelId, {
+      readerId,
+      spaceId: markerSpaceId,
+      readAt: new Date().toISOString(),
+    });
+    if (readMarkerWriteTimersRef.current.has(channelId)) return;
+
+    const lastWriteAt = lastReadMarkerWriteAtRef.current.get(channelId) ?? 0;
+    const waitMs = Math.max(0, 2500 - (Date.now() - lastWriteAt));
+    const timeout = window.setTimeout(() => {
+      readMarkerWriteTimersRef.current.delete(channelId);
+      const pending = pendingReadMarkersRef.current.get(channelId);
+      if (!pending) return;
+      pendingReadMarkersRef.current.delete(channelId);
+      lastReadMarkerWriteAtRef.current.set(channelId, Date.now());
+
+      try {
+        const key = "peakscore:community:read:" + pending.readerId + ":" + pending.spaceId;
+        const current = JSON.parse(window.localStorage.getItem(key) || "{}") as Record<string, string>;
+        current[channelId] = pending.readAt;
+        window.localStorage.setItem(key, JSON.stringify(current));
+      } catch {
+        // The database marker still persists when local storage is blocked.
+      }
+
+      const readClient = supabase as unknown as CommunityReadClient;
+      void readClient.from("community_channel_reads")
+        .upsert({ user_id: pending.readerId, channel_id: channelId, last_read_at: pending.readAt }, { onConflict: "user_id,channel_id" })
+        .then(({ error: markerError }) => {
+          if (
+            markerError
+            && markerError.code
+            && markerError.code !== "42P01"
+            && markerError.code !== "PGRST205"
+          ) {
+            console.warn("[PeakScore Community] Channel read marker was not saved.", { code: markerError.code });
+          }
+        })
+        .catch(() => {
+          // A dropped connection is transient; the next read event retries without flooding the console.
+        });
+    }, waitMs);
+    readMarkerWriteTimersRef.current.set(channelId, timeout);
   }, []);
 
   const canvasBackground = appearanceMode === "server"
@@ -2523,6 +2569,43 @@ export default function CommunityPage() {
     // burst instead of a full profile/metrics/media refetch for every INSERT.
     void Promise.resolve().then(() => loadMessages(channelId));
     const messageSubscription = supabase.channel("community-messages-" + channelId)
+      .on("broadcast", { event: "typing" }, (message) => {
+        const payload = message.payload as { user_id?: unknown; typing?: unknown };
+        const senderId = payload?.user_id;
+        if (
+          typeof senderId !== "string"
+          || !/^[0-9a-f-]{36}$/i.test(senderId)
+          || senderId === userId
+        ) return;
+        const sender = communityMembersRef.current.find((member) => member.id === senderId);
+        if (!sender) return;
+
+        const existingTimeout = typingExpiryTimersRef.current.get(senderId);
+        if (existingTimeout !== undefined) window.clearTimeout(existingTimeout);
+        typingExpiryTimersRef.current.delete(senderId);
+
+        if (payload.typing === true) {
+          setCommunityTypingUsers((current) => {
+            const existing = current.find((item) => item.userId === senderId && item.channelId === channelId);
+            if (existing?.name === sender.full_name) return current;
+            return [
+              ...current.filter((item) => item.userId !== senderId),
+              { userId: senderId, name: sender.full_name, channelId },
+            ];
+          });
+          const expiryTimeout = window.setTimeout(() => {
+            typingExpiryTimersRef.current.delete(senderId);
+            setCommunityTypingUsers((current) => current.filter(
+              (item) => item.userId !== senderId || item.channelId !== channelId,
+            ));
+          }, 12000);
+          typingExpiryTimersRef.current.set(senderId, expiryTimeout);
+        } else if (payload.typing === false) {
+          setCommunityTypingUsers((current) => current.filter(
+            (item) => item.userId !== senderId || item.channelId !== channelId,
+          ));
+        }
+      })
       .on("postgres_changes", {
         event: "INSERT", schema: "public", table: "community_messages",
         filter: "channel_id=eq." + channelId,
@@ -2577,12 +2660,39 @@ export default function CommunityPage() {
           };
         });
       })
-      .subscribe();
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          communityTypingChannelRef.current = messageSubscription;
+        } else if (communityTypingChannelRef.current === messageSubscription) {
+          communityTypingChannelRef.current = null;
+        }
+      });
     return () => {
       if (realtimeRefreshTimeoutRef.current !== null) {
         window.clearTimeout(realtimeRefreshTimeoutRef.current);
         realtimeRefreshTimeoutRef.current = null;
       }
+      if (currentTypingChannelRef.current === channelId) {
+        void messageSubscription.send({
+          type: "broadcast",
+          event: "typing",
+          payload: { user_id: userId, typing: false },
+        });
+        currentTypingChannelRef.current = null;
+        typingLastSentAtRef.current = 0;
+        if (typingStopTimeoutRef.current !== null) {
+          window.clearTimeout(typingStopTimeoutRef.current);
+          typingStopTimeoutRef.current = null;
+        }
+      }
+      if (communityTypingChannelRef.current === messageSubscription) {
+        communityTypingChannelRef.current = null;
+      }
+      for (const [senderId, timeout] of typingExpiryTimersRef.current) {
+        window.clearTimeout(timeout);
+        typingExpiryTimersRef.current.delete(senderId);
+      }
+      setCommunityTypingUsers((current) => current.filter((item) => item.channelId !== channelId));
       void supabase.removeChannel(messageSubscription);
     };
   }, [activeChannelId, userId, loadMessages]);
@@ -2624,6 +2734,20 @@ export default function CommunityPage() {
     return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
   }, [markChannelRead, userId, activeSpaceId]);
 
+  useEffect(() => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (
+        (event === "INITIAL_SESSION" || event === "SIGNED_IN" || event === "TOKEN_REFRESHED")
+        && session?.access_token
+      ) {
+        const accessToken = session.access_token;
+        // Leave the Auth callback before touching the Realtime client.
+        window.setTimeout(() => supabase.realtime.setAuth(accessToken), 0);
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+
   // Presence is global to the community, not to an individual channel.
   // The same lightweight realtime presence also carries temporary typing state.
   useEffect(() => {
@@ -2633,36 +2757,17 @@ export default function CommunityPage() {
       config: { presence: { key: userId } },
     });
     presence.on("presence", { event: "sync" }, () => {
-      const state = presence.presenceState() as Record<string, Array<{
-        typing_channel_id?: string;
-        typing_name?: string;
-        typing_expires_at?: number;
-      }>>;
+      const state = presence.presenceState() as Record<string, unknown>;
       const memberIds = new Set(Object.keys(state));
       if (ownPresenceTrackedRef.current === userId) memberIds.add(userId);
-      const syncedMemberIds = Array.from(memberIds);
-      setOnlineMemberIds(syncedMemberIds);
-      setOnlineUsers(syncedMemberIds.length);
-
-      const activeTypers = new Map<string, CommunityTypingUser>();
-      for (const [memberId, metas] of Object.entries(state)) {
-        if (memberId === userId) continue;
-        for (const meta of metas) {
-          if (
-            typeof meta.typing_channel_id === "string"
-            && typeof meta.typing_name === "string"
-            && typeof meta.typing_expires_at === "number"
-            && meta.typing_expires_at > Date.now()
-          ) {
-            activeTypers.set(memberId, {
-              userId: memberId,
-              name: meta.typing_name,
-              channelId: meta.typing_channel_id,
-            });
-          }
-        }
-      }
-      setCommunityTypingUsers(Array.from(activeTypers.values()));
+      const syncedMemberIds = Array.from(memberIds).sort();
+      setOnlineMemberIds((current) => (
+        current.length === syncedMemberIds.length
+        && current.every((memberId, index) => memberId === syncedMemberIds[index])
+          ? current
+          : syncedMemberIds
+      ));
+      setOnlineUsers((current) => current === syncedMemberIds.length ? current : syncedMemberIds.length);
     }).subscribe(async (status, subscribeError) => {
       // Supabase may finish a subscription callback after React has already
       // cleaned up this effect (route changes / Strict Mode / unmount).
@@ -2709,6 +2814,43 @@ export default function CommunityPage() {
     }) => {
       if (isPresenceEffectActive && payload.extension === "system" && payload.status === "error") {
         ownPresenceTrackedRef.current = null;
+        const message = (payload.message ?? "").toLowerCase();
+        if (message.includes("token has expired")) {
+          if (presenceReconnectInFlightRef.current) return;
+          presenceReconnectInFlightRef.current = true;
+          void supabase.auth.refreshSession().then(({ data, error: refreshError }) => {
+            if (!isPresenceEffectActive) return;
+            if (refreshError || !data.session?.access_token) {
+              presenceReconnectInFlightRef.current = false;
+              console.warn("[PeakScore Community] Realtime token refresh failed.", {
+                message: refreshError?.message ?? "No refreshed access token was returned.",
+              });
+              return;
+            }
+            supabase.realtime.setAuth(data.session.access_token);
+            presenceReconnectTimeoutRef.current = window.setTimeout(() => {
+              presenceReconnectTimeoutRef.current = null;
+              presenceReconnectInFlightRef.current = false;
+              if (isPresenceEffectActive) setPresenceReconnectKey((current) => current + 1);
+            }, 250);
+          }).catch((refreshError: unknown) => {
+            if (!isPresenceEffectActive) return;
+            presenceReconnectInFlightRef.current = false;
+            console.warn("[PeakScore Community] Realtime token refresh failed.", refreshError);
+          });
+          return;
+        }
+
+        if (message.includes("client presence rate limit exceeded") || message.includes("too many presence messages per second")) {
+          if (presenceReconnectTimeoutRef.current === null) {
+            presenceReconnectTimeoutRef.current = window.setTimeout(() => {
+              presenceReconnectTimeoutRef.current = null;
+              if (isPresenceEffectActive) setPresenceReconnectKey((current) => current + 1);
+            }, 30000);
+          }
+          return;
+        }
+
         console.warn("[PeakScore Community] Realtime reported a presence-channel issue.", {
           message: payload.message,
           channel: payload.channel,
@@ -2721,6 +2863,10 @@ export default function CommunityPage() {
         window.clearTimeout(typingStopTimeoutRef.current);
         typingStopTimeoutRef.current = null;
       }
+      if (presenceReconnectTimeoutRef.current !== null) {
+        window.clearTimeout(presenceReconnectTimeoutRef.current);
+        presenceReconnectTimeoutRef.current = null;
+      }
       currentTypingChannelRef.current = null;
       if (ownPresenceTrackedRef.current === userId) ownPresenceTrackedRef.current = null;
       setCommunityTypingUsers([]);
@@ -2729,7 +2875,7 @@ export default function CommunityPage() {
       }
       void supabase.removeChannel(presence);
     };
-  }, [userId]);
+  }, [userId, presenceReconnectKey]);
 
   const visibleMessages = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -2793,34 +2939,41 @@ export default function CommunityPage() {
       window.clearTimeout(typingStopTimeoutRef.current);
       typingStopTimeoutRef.current = null;
     }
+    const channelId = currentTypingChannelRef.current;
+    const typingChannel = communityTypingChannelRef.current;
+    if (channelId && typingChannel && userId) {
+      void typingChannel.send({
+        type: "broadcast",
+        event: "typing",
+        payload: { user_id: userId, typing: false },
+      }).catch(() => {
+        // A lost connection is harmless; remote indicators also expire automatically.
+      });
+    }
     typingLastSentAtRef.current = 0;
     currentTypingChannelRef.current = null;
-    const presence = communityPresenceChannelRef.current;
-    if (presence) {
-      void presence.track({ online_at: presenceOnlineAtRef.current });
-    }
   }
 
   function updateCommunityTyping(value: string) {
     const channelId = activeChannelIdRef.current;
-    const presence = communityPresenceChannelRef.current;
-    if (!value.trim() || !channelId || !presence || !userId) {
+    const typingChannel = communityTypingChannelRef.current;
+    if (!value.trim() || !channelId || !typingChannel || !userId) {
       if (!value.trim()) stopCommunityTyping();
       return;
     }
 
     const now = Date.now();
-    if (currentTypingChannelRef.current !== channelId || now - typingLastSentAtRef.current >= 1100) {
+    // Broadcast is scoped to the active channel. Presence is reserved for the
+    // slow-changing online state; typing emits at most once every 8 seconds.
+    if (currentTypingChannelRef.current !== channelId || now - typingLastSentAtRef.current >= 8000) {
       currentTypingChannelRef.current = channelId;
       typingLastSentAtRef.current = now;
-      const ownName = profile?.full_name
-        || communityMembers.find((member) => member.id === userId)?.full_name
-        || "Alguien";
-      void presence.track({
-        online_at: presenceOnlineAtRef.current,
-        typing_channel_id: channelId,
-        typing_name: ownName,
-        typing_expires_at: now + 6000,
+      void typingChannel.send({
+        type: "broadcast",
+        event: "typing",
+        payload: { user_id: userId, typing: true },
+      }).catch(() => {
+        // Do not block keystrokes or turn transient socket failures into UI work.
       });
     }
 

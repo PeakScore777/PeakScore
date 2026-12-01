@@ -9503,3 +9503,34 @@ body:has(.ps-community-picker-modal.is-name-style-modal) .ps-community-editor-ov
   box-shadow: none !important;
   text-decoration: none !important;
 }
+
+/* Mobile Name Atelier: use the full picker for typography and colour only. */
+@media (max-width:780px) {
+  .ps-community-picker-modal.is-name-style-modal > .ps-community-picker-layout {
+    display:grid !important;
+    grid-template-columns:minmax(0,1fr) !important;
+    grid-template-rows:minmax(0,1fr) !important;
+    min-height:0 !important;
+    height:auto !important;
+    overflow:hidden !important;
+  }
+  .ps-community-picker-modal.is-name-style-modal > .ps-community-picker-layout > .ps-community-picker-collection {
+    grid-column:1 / -1 !important;
+    grid-row:1 !important;
+    box-sizing:border-box !important;
+    width:100% !important;
+    min-width:0 !important;
+    min-height:0 !important;
+    height:100% !important;
+    max-height:100% !important;
+    padding:16px 14px 22px !important;
+    border:0 !important;
+    overflow-x:hidden !important;
+    overflow-y:auto !important;
+    overscroll-behavior:contain !important;
+    -webkit-overflow-scrolling:touch !important;
+  }
+  .ps-community-picker-modal.is-name-style-modal > .ps-community-picker-layout > .ps-community-picker-preview {
+    display:none !important;
+  }
+}

@@ -1,207 +1,147 @@
-# PEAK GUARD — Contexto y plan de los bots de seguridad
+# ORDEN DE LOS QUERUBINES — Seguridad de PeakScore
 
-> Especificación inicial de producto/arquitectura. Primer bot: FIREWALL.  
+> Diseño de producto y arquitectura. Primer guardián: **KÉRUV, Querubín del Umbral**.  
 > Repositorio: `PeakScore777/PeakScore` · Rama: `feat/founder-intro`.  
-> Este documento no significa que los bots ya estén desplegados.
+> La identidad visual de KÉRUV ya está integrada en el directorio. Sus controles de seguridad y publicación automática todavía deben conectarse en backend.
 
-## 1. Objetivo y principios
+## 1. Identidad y concepto
 
-PEAK GUARD es el sistema de seguridad y moderación de PeakScore. Tendrá seis módulos especializados, cada uno con identidad visual y perfil propio como una cuenta de bot de Discord. Comparten un núcleo de coordinación, pero tienen responsabilidades y permisos separados.
+La **Orden de los Querubines** es la familia de guardianes digitales de PeakScore. No son cuentas humanas, no tienen contraseña, no pueden iniciar sesión y no deben compartir una cuenta real. Cada querubín tiene nombre, avatar, banner, biografía, badge de sistema y una misión específica.
 
-Los bots podrán aparecer como autores de mensajes y publicar avisos útiles. No deben conversar entre sí ni llenar los chats de alertas: lo público será excepcional; los detalles técnicos irán a un canal privado de seguridad/auditoría.
+La inspiración visual es celestial, solemne y protectora: armaduras blancas/plata, oro antiguo, halos, alas, geometría sagrada y fondos oscuros. Evitar estética de antivirus genérico, robots, calaveras, emojis y paletas moradas/azules.
 
-Principios:
-- Controles críticos siempre en backend; el frontend solo comunica el resultado.
-- Reglas deterministas (roles, enlaces, velocidad, repetición) deben funcionar sin IA ni APIs pagas.
-- Cada bot es una identidad de sistema/no-login; no crear usuarios humanos falsos ni credenciales reutilizables.
-- Permisos mínimos por módulo. Los bots no cambian su propia configuración, no se conceden permisos ni se autoelevan.
-- IA opcional para apoyar clasificación y revisión; nunca ejecuta expulsiones permanentes por sí sola.
-- Toda acción deja evidencia, motivo, fecha, actor y resultado auditable.
-- El camino síncrono debe ser rápido; análisis pesado se procesa de forma asíncrona.
+La Orden usa seis identidades originales:
 
-## 2. Los seis perfiles oficiales
+| Nombre | Título | Misión |
+|---|---|---|
+| KÉRUV | Querubín del Umbral | Protege mensajes y perfiles: enlaces no autorizados, spam, flood y validaciones previas a publicación |
+| OREN | Querubín del Firmamento | Detecta ráfagas de registros, raids y actividad coordinada |
+| ELIOR | Querubín de la Llave | Vigila autorizaciones, accesos indebidos, escaladas de privilegio y bypasses |
+| SÉRIA | Querubina de la Concordia | Moderación de insultos, acoso, amenazas, reincidencia y revisión de reportes |
+| LUMEN | Querubín del Archivo | Auditoría de datos, privacidad, RLS, privilegios, cambios de roles y accesos sensibles |
+| NÉBIR | Querubín de la Vigilia | Coordina eventos, correlaciona incidentes y entrega informes al equipo de moderación |
 
-Cada perfil debe tener avatar, nombre visible, identificador único, insignia `BOT`, etiqueta `Bot oficial de PeakScore`, biografía, acento visual, estado y capacidades. No tendrá campos editables por usuarios normales. Se abrirá con el mismo patrón de perfil de la comunidad y aparecerá en una sección `Bots oficiales` de la lista de miembros.
+Los nombres son identidades de fantasía originales del producto; no representan usuarios humanos.
 
-| Bot | Usuario | Misión | Comunicación |
-|---|---|---|---|
-| SENTINEL | `@sentinel` | Anti-raid, patrones de altas sospechosas y protección temporal | Aviso público solo ante incidente colectivo |
-| FIREWALL | `@firewall` | Puerta de entrada de mensajes/perfiles, enlaces, spam, frecuencia y filtros básicos | Avisos individuales; público solo si afecta a toda la comunidad |
-| PHANTOM | `@phantom` | Accesos indebidos, saltos de permisos y señales de intrusión | Alertas relevantes; normalmente privadas |
-| AEGIS | `@aegis` | Insultos, acoso, amenazas, advertencias y expedientes | Advertencias privadas; nunca exhibir al usuario |
-| VAULT | `@vault` | Auditoría de datos, roles, RLS, privilegios y accesos sensibles | Canal privado de auditoría |
-| OVERWATCH | `@overwatch` | Correlación, deduplicación y resumen de incidentes | Avisos colectivos excepcionales y canal privado |
+## 2. KÉRUV — primer perfil oficial
 
-### Perfil inicial: FIREWALL
+- **Nombre visible:** KÉRUV
+- **Identificador visible:** `@keruv`
+- **Título:** Querubín del Umbral
+- **Badge:** `QUERUBÍN`
+- **Estado de interfaz:** `Vigilancia activa · Querubín del Umbral` (estado visual, no telemetría real)
+- **Biografía:** `Soy Kéruv, Querubín del Umbral de PeakScore. Protejo los mensajes y perfiles para mantener la comunidad segura, respetuosa y libre de spam y enlaces dañinos.`
+- **Paleta:** oro antiguo `#D6B56C`, marfil, plata, grafito oscuro.
+- **Avatar fijo:** `public/images/bots/keruv-avatar.webp`
+- **Banner fijo:** `public/images/bots/keruv-banner.mp4`
+- **Póster/fallback del banner:** `public/images/bots/keruv-banner-poster.svg`
 
-- **Nombre:** FIREWALL
-- **Usuario:** `@firewall`
-- **Insignia:** `BOT · Seguridad`
-- **Biografía:** `Protejo los chats y perfiles de PeakScore. Bloqueo enlaces no autorizados, spam y contenido que incumple las normas de la comunidad.`
-- **Acento:** rojo/rojo-naranja sobre grafito y acero; evitar morado/azul.
-- **Avatar oficial inicial:** `public/images/bots/firewall-avatar.svg` (emblema SVG optimizado, 512 × 512).
-- **Personalidad:** breve, neutral, clara y sin sarcasmo.
-- **Funciones:** autorización por rol, bloqueo de enlaces, anti-flood, repetición, menciones abusivas, validación de campos de perfil y avisos discretos.
+### Cómo actualizar solo avatar y banner
 
-### Biografías y acentos de los otros bots
+No uses el editor de banners de los miembros. Los recursos de KÉRUV son estáticos del repositorio y su ficha usa rutas fijas:
 
-- **SENTINEL:** “Vigilo patrones de acceso sospechosos y protejo la comunidad ante ataques coordinados.” Acero y naranja de alerta.
-- **PHANTOM:** “Detecto intentos de acceso indebido y actividad que busca saltarse los permisos de PeakScore.” Grafito y plata.
-- **AEGIS:** “Ayudo a mantener conversaciones respetuosas y registro las infracciones de las normas de convivencia.” Acero y dorado tenue.
-- **VAULT:** “Superviso los permisos y los accesos a los datos para proteger la información de la comunidad.” Acero con verde de seguridad muy medido.
-- **OVERWATCH:** “Reúno señales de seguridad y preparo informes claros para el equipo de moderación.” Grafito y plata con señal ámbar.
+1. En Visual Studio Code, abre `public/images/bots/`.
+2. Reemplaza `keruv-avatar.webp` con el avatar final manteniendo exactamente ese nombre. Recomendación: WebP, cuadrado 512×512, optimizado para perfil.
+3. Copia el vídeo exportado de Google Flow como `keruv-banner.mp4` en esa misma carpeta. Recomendación: MP4/H.264, 16:9 horizontal, 6–8 s, silencioso, 720p o 1080p optimizado. Mantenerlo ligero para que la tarjeta no se vuelva lenta.
+4. Sube los dos archivos por GitHub a `feat/founder-intro`. No hay que cambiar componentes, rutas ni base de datos.
+5. El banner usa `keruv-banner-poster.svg` mientras el MP4 no esté presente o no se pueda reproducir.
 
-### Modelo de identidad
+El avatar de referencia ya se guarda en `public/images/bots/keruv-avatar.webp`. El banner definitivo queda reservado para el clip que se generará en Google Flow.
 
-Las identidades deben ser cuentas de sistema sin inicio de sesión humano. No crear usuarios falsos con contraseñas conocidas ni entregarles `service_role`. Antes de modificar mensajes, auditar el esquema actual de autores/perfiles. Si los mensajes actuales exigen un `profiles.id`, diseñar una identidad de sistema y un tipo de autor explícito sin romper mensajes históricos.
+### Prompt preparado para Google Flow
 
-## 3. Política estricta de enlaces
+Crear un clip en **Video**, orientación **horizontal 16:9**, duración **6–8 segundos**, sin audio. Mantener un encuadre ancho para cabecera de perfil. Flow permite generar vídeo desde texto, referencias y fotogramas inicial/final; selecciona un modelo compatible con la función y revisa la resolución y créditos indicados en el panel antes de generar. <https://support.google.com/flow/answer/16353334> <https://support.google.com/flow/answer/16352836>
 
-**Los estudiantes no pueden publicar enlaces externos en ningún espacio de la comunidad. Sin excepciones por antigüedad, nivel, cantidad de mensajes o verificación.** Pueden conversar normalmente, pero no publicar URLs, dominios, invitaciones ni identificadores de redes sociales usados para dirigir tráfico externo.
+Prompt:
 
-| Rol | Enlaces en chat | Biografía/firma/estado | Promoción externa |
-|---|---|---|---|
-| Founder | Permitidos por política | Permitidos por política | Solo con autorización explícita |
-| Admin | Permitidos por política | Permitidos por política | Solo con autorización explícita |
-| Moderador | Permitidos por política | Permitidos por política | Solo con autorización explícita |
-| Profesor PeakScore | Permitidos por política | Permitidos por política | Solo contenido relacionado con PeakScore y reglas internas |
-| Estudiante | **Bloqueados** | **Bloqueados** | **Bloqueada** |
+> Cinematic fantasy banner for KÉRUV, the Guardian Cherub of the Threshold, original celestial protector of PeakScore. A majestic young adult male cherub knight in ornate ivory-white and polished silver armor with antique-gold filigree, enormous layered white feathered wings extending symmetrically across a wide landscape composition, luminous golden halo rings and subtle sacred geometric engravings behind him. He stands calm and vigilant in a vast dark celestial sanctuary, soft shafts of warm light, floating gold dust, distant marble architecture, deep charcoal shadows, premium realistic 3D fantasy cinematography, refined materials, extremely detailed feathers and armor, majestic but reassuring, solemn guardian presence, balanced wide composition with the face and upper torso in the central safe area. Slow graceful wing movement and a subtle halo glow only; camera almost locked, gentle cinematic parallax. Preserve the same character, face, hair, armor, wings and gold palette from beginning to end. Seamless-feeling loop, no abrupt motion, no cuts, no text, no logos, no watermark added by the prompt, no UI, no weapons, no aggressive battle.
 
-El permiso de enlaces de los roles de confianza no autoriza spam, phishing, malware, acortadores sospechosos ni publicidad de preICFES competidores. Los enlaces de staff también respetan listas permitidas/rechazadas y límites de frecuencia. Excepciones de dominios/campañas requieren autorización expresa del Founder y registro.
+Para conservar la identidad visual del avatar, añádelo como referencia/ingredient si el modelo y el modo de Flow seleccionados admiten referencias. Como alternativa, úsalo como fotograma inicial y pide que la escena termine con una composición equivalente para facilitar un loop. La disponibilidad de referencias y fotogramas depende del modelo elegido. <https://support.google.com/flow/answer/16352836>
 
-Aplicar el filtro a mensajes, respuestas, hilos, biografía, firma visual, estado, nombre visible y todos los endpoints alternativos de edición. No limitarse a buscar `http`: normalizar Unicode, retirar caracteres invisibles, analizar dominios/URLs, Markdown, invitaciones, `www`, esquemas, separadores y evasiones comunes. Evitar bloqueos de palabras corrientes. Los eventos internos no deben exponer datos privados al público.
+## 3. Identidad de sistema: qué cuenta usa
 
-## 4. Insultos y advertencias
+**KÉRUV no usa ninguna cuenta de usuario de Supabase Auth.** Su `system-guardian:keruv` es una identidad sintética solo de presentación en el frontend, no un UUID humano ni un registro de `auth.users` o `public.profiles`. Por tanto:
+- No tiene email, contraseña, sesión, número de teléfono ni tokens de inicio.
+- No hereda el rol de Founder/Admin ni los permisos de una persona.
+- Su perfil es de solo lectura y los miembros no pueden editarlo.
+- El estado `Vigilancia activa` es visual; no debe tratarse como indicador de un worker encendido.
 
-Distinguir el uso ofensivo de una mención legítima en una explicación académica, cita o reporte. Amenazas, acoso grave y ataques discriminatorios se bloquean/escalan inmediatamente; no esperan a acumular advertencias.
+Este modelo sirve para mostrar avatar, banner, perfil y badge sin falsificar una persona. El bot todavía no puede publicar mensajes como autor. El esquema actual de `community_messages.author_id` es una FK a `public.profiles(id)` y la política RLS limita las inserciones a `author_id = auth.uid()`. No insertar KÉRUV con ID inventado ni usar la cuenta del Founder.
 
-Escalamiento inicial propuesto para infracciones leves/repetidas:
-1. Primera: bloquear el mensaje y mostrar aviso educativo.
-2. Segunda: advertencia formal registrada.
-3. Tercera: restricción de escritura de 10 minutos.
-4. Cuarta: restricción de 1 hora.
-5. Reincidencia posterior: expediente para revisión humana y posible restricción superior.
+Cuando toque enviar avisos desde el bot, crear explícitamente una identidad de autor de sistema autorizada por backend (por ejemplo, columna discriminada `author_kind` + `system_author_key` o tabla dedicada de autores del sistema), con política SQL que solo permita emitir al servicio interno. Preservar la FK y el comportamiento de los mensajes humanos; probar reacciones, respuestas, borrado, métricas, Realtime y renderizado antes de activar publicaciones. No dar `service_role` al navegador ni confiar en `author_id` enviado desde el cliente.
 
-Founder configura umbrales y ventana de reincidencia/caducidad. El usuario consulta advertencias activas y motivos; moderadores revisan falsos positivos. AEGIS recomienda decisiones en casos ambiguos. FIREWALL aplica reglas deterministas. Ninguna IA impone expulsiones permanentes.
+## 4. Política de protección de KÉRUV
 
-## 5. Verificación antes de escribir
+### Enlaces por rol
 
-Ningún usuario escribe en los chats comunitarios hasta que el backend confirme los requisitos configurados:
-1. Correo verificado.
-2. Teléfono verificado por OTP.
-3. Normas aceptadas y ninguna restricción activa.
-4. Controles de velocidad/antifraude satisfechos.
-5. FIREWALL habilita el permiso de escritura.
+Estudiantes no pueden publicar enlaces externos en chats, respuestas, hilos, biografía, firma visual, estado ni campos públicos equivalentes. No hay excepciones por antigüedad, verificación o cantidad de mensajes. Conversación normal sin enlaces sí está permitida.
 
-El teléfono nunca aparece en perfiles, chats ni vistas normales de moderación. Minimizar su retención y guardar estado/referencia protegida.
+Founder, Admin, Moderador y Profesor PeakScore pueden compartir enlaces según las reglas internas, pero no spam, phishing, malware, acortadores sospechosos ni promoción de preICFES competidores. Los permisos se determinan en backend desde los roles reales, nunca desde valores enviados por el navegador. Cualquier allowlist de dominios requiere configuración del Founder y auditoría.
 
-**Bloqueo de lanzamiento:** Supabase Auth admite OTP por SMS, pero requiere un proveedor y límites de envío/verificación. SMS no debe asumirse gratuito. Antes de activarlo en producción, elegir proveedor, comprobar costes/cuotas para Colombia, límites, recuperación y protección contra abuso. En desarrollo usar números de prueba/mock, no SMS reales en bucle. El teléfono reduce cuentas desechables pero no evita cuentas múltiples; combinar con límites por número, IP/sesión, antigüedad y velocidad de registro. No usar huellas invasivas del dispositivo.
+El filtro debe normalizar Unicode, caracteres invisibles, Markdown, dominios, invitaciones y URLs ofuscadas. No bloquear palabras normales ni explicaciones académicas sin enlaces. Rechazar el contenido antes de insertar el mensaje.
 
-## 6. Cómo hablan los bots
+### Spam, flood y menciones
 
-Los bots aparecen como autores de sistema, con avatar, nombre y badge `BOT`.
-- Bloqueos/advertencias/requisitos de verificación: aviso individual discreto.
-- Eventos técnicos y evidencia: canal privado de seguridad.
-- Aviso público: solo incidente colectivo, modo de protección, interrupción o comunicado relevante.
-- Agrupar eventos repetidos, deduplicar alertas y limitar frecuencia.
-- Nunca publicar evidencia sensible, teléfonos o detalles que faciliten evadir filtros.
+- Límites por usuario/canal/acción con ventanas atómicas en base de datos.
+- Detección de duplicados y mensajes repetidos en ráfaga.
+- Límites para menciones masivas y patrones de abuso.
+- Respuestas discretas al autor; eventos agrupados en el registro privado.
+- Rate limits también en endpoints de perfil y subida.
 
-Mensajes iniciales de FIREWALL:
-- **Enlace no permitido:** “No se publicó tu mensaje porque contiene un enlace externo no permitido para tu rol. Puedes consultar las normas de la comunidad.”
-- **Spam/flood:** “Tu mensaje no se publicó porque estás enviando contenido demasiado rápido o repetido. Espera un momento antes de volver a intentarlo.”
-- **Perfil con enlace:** “No se guardaron los cambios porque tu perfil contiene un enlace externo no permitido para tu rol.”
-- **Verificación pendiente:** “Para escribir en la comunidad primero debes completar la verificación de tu cuenta en Ajustes.”
+### Requisitos antes de escribir
 
-## 7. Arquitectura técnica
+El backend debe comprobar correo verificado, teléfono verificado si se activa esta política, aceptación de normas, ausencia de restricciones y límites antifraude. El teléfono nunca se muestra en perfiles ni chats.
 
-Adaptar tras auditar el esquema y migraciones existentes; no duplicar tablas por asumir nombres.
+**OTP por SMS no se considera gratuito por defecto.** Antes de activarlo, verificar proveedor, cuota, coste para Colombia, límites y recuperación. No activar facturación ni enviar OTP en bucles. Mantener un entorno de pruebas sin SMS real.
 
-### Camino síncrono de mensajes
-1. Next.js valida sesión y obtiene el rol desde fuente confiable.
-2. Backend valida verificación, sanciones y permisos del canal.
-3. FIREWALL normaliza y revisa texto, enlaces, velocidad, duplicados y menciones.
-4. Si falla, rechaza antes de insertar y registra un evento mínimo.
-5. Si pasa, inserta el mensaje y emite evento de auditoría.
-6. Análisis adicional se encola para AEGIS/SENTINEL/OVERWATCH sin bloquear el envío normal.
+### Advertencias y moderación
 
-### Edición de perfil
-1. Backend determina el rol real.
-2. Valida campos editables y límites de tamaño.
-3. FIREWALL bloquea enlaces en los campos de estudiantes.
-4. Persiste solo después de validar el cambio completo.
-5. Registra intentos bloqueados y decisiones.
+Infracciones leves/repetidas pueden escalar de aviso educativo a advertencia formal, restricción temporal y expediente de revisión. Amenazas, acoso grave y ataques discriminatorios se escalan inmediatamente. Moderadores revisan falsos positivos; la IA puede apoyar clasificación, nunca ejecutar expulsiones permanentes autónomamente.
 
-### Límites de confianza
-- Nunca confiar en rol enviado por cliente, `user_metadata` editable o banderas del navegador.
-- RLS en tablas expuestas y privilegio mínimo en funciones.
-- Claves `service_role`/secret solo en servidor.
-- FIREWALL no necesita permiso para borrar la comunidad ni cambiar roles.
-- Idempotencia en eventos y acciones para evitar sanciones duplicadas.
-- Cola/outbox para análisis pesado; la ruta síncrona no espera a IA.
+## 5. Arquitectura y fronteras de confianza
 
-Entidades a evaluar (solo tras auditar las existentes): `community_bot_profiles`, `community_security_events`, `community_moderation_cases`, `community_member_restrictions`, `community_user_strikes`, `community_rate_limit_buckets`, `community_guard_rules`, `community_bot_actions`. Los nombres son propuestas, no migraciones aprobadas.
+- Next.js autentica la sesión humana y obtiene sus roles desde fuentes fiables.
+- KÉRUV ejecuta controles deterministas de forma síncrona antes de insertar mensajes o guardar perfiles.
+- La clasificación pesada se procesa en segundo plano y no bloquea cada mensaje.
+- RLS sigue siendo la frontera de seguridad para tablas públicas.
+- Las claves secretas y `service_role` permanecen exclusivamente en servidor.
+- Cada evento registra regla, motivo, actor, objetivo, fecha y resultado con datos mínimos.
+- Acciones idempotentes; un mismo evento no debe duplicar advertencias o sanciones.
+- Ningún querubín puede cambiar su propia política, asignarse roles, autoelevarse o eliminar la comunidad.
 
-## 8. Orden de implementación
+Tablas a evaluar tras la auditoría, sin duplicar las existentes: `community_security_events`, `community_moderation_cases`, `community_member_restrictions`, `community_user_strikes`, `community_rate_limit_buckets`, `community_guard_rules`, `community_bot_actions`, y una tabla/autoría de sistema para publicaciones internas.
 
-### Fase 0 — Auditoría
-- Leer perfiles, roles, mensajes, canales, menciones, RLS y migraciones.
-- Enumerar todos los endpoints/server actions de escritura y edición.
-- Comprobar cómo se abre/renderiza un perfil desde un mensaje o miembro.
-- Revisar tests, rama y despliegue antes de cambiar aplicación.
+## 6. Orden de implementación
 
-### Fase 1 — FIREWALL (empezamos aquí)
-1. Crear perfil oficial de sistema `@firewall` y su avatar.
-2. Mostrar insignia `BOT` y ubicarlo en `Bots oficiales`.
-3. Crear un servicio central de reglas para mensajes y perfiles.
-4. Aplicar permisos de enlaces por rol; estudiantes bloqueados en todos los campos.
-5. Añadir anti-flood, repetición, límites y menciones.
-6. Añadir avisos discretos, eventos y controles configurables por Founder.
-7. Probar bypasses por endpoints alternos, mutación desde cliente y concurrencia.
+1. **KÉRUV:** identidad visual, perfil de solo lectura y rutas fijas de avatar/banner (capa visual actual).
+2. **KÉRUV:** filtros de enlace por rol, spam/flood, validación de perfiles y rate limiting en backend.
+3. **KÉRUV:** identidad de autor de sistema segura y mensajes de aviso, sin suplantar usuarios.
+4. **SÉRIA:** advertencias, revisión humana, apelaciones y escalamiento de convivencia.
+5. **OREN:** anti-raid, señales de cuentas desechables y contención temporal.
+6. **ELIOR y LUMEN:** auditoría de autorización, RLS, privilegios y privacidad.
+7. **NÉBIR:** correlación, deduplicación y resumen de incidentes.
 
-### Fase 2 — Verificación
-- Gates de correo/teléfono y elegibilidad de escritura.
-- Proveedor SMS solo después de revisar costes/cuotas en Colombia.
-- Rate limits, cooldown OTP, recuperación y observabilidad.
+## 7. Pruebas de aceptación visual para KÉRUV
 
-### Fase 3 — AEGIS
-- Advertencias, ventana de reincidencia, revisión y apelación.
-- IA opcional y no bloqueante; reglas básicas siguen funcionando sin ella.
+- Aparece bajo `Querubines` en la lista global de miembros, en desktop y móvil.
+- No cuenta como miembro humano ni altera el número de estudiantes.
+- Al pulsarlo abre su ficha de solo lectura sin llamar a `/api/community/profile/:id` ni buscar un UUID.
+- El avatar se carga desde `/images/bots/keruv-avatar.webp`.
+- El banner intenta cargar `/images/bots/keruv-banner.mp4` y muestra el póster mientras no exista o no cargue.
+- El perfil no muestra controles para editar avatar/banner ni permite asignar cosmetics por usuarios.
+- Reemplazar los dos archivos en el repositorio no requiere migración Supabase.
 
-### Fase 4 — SENTINEL
-- Ráfagas de registro, actividad coordinada y protección temporal.
+## 8. Estado real
 
-### Fase 5 — PHANTOM, VAULT y OVERWATCH
-- Auditorías de autorización/RLS, eventos privilegiados, correlación y respuesta.
+- [x] Nombre y biografía de KÉRUV definidos.
+- [x] Identidad de sistema virtual integrada al directorio global de la comunidad.
+- [x] Sección visual `Querubines` separada de los miembros humanos.
+- [x] Perfil de KÉRUV de solo lectura y rutas fijas para avatar/banner configuradas.
+- [ ] Avatar WebP definitivo subido a la ruta fija.
+- [ ] Póster provisional de banner subido.
+- [ ] Vídeo final creado en Google Flow y copiado como `keruv-banner.mp4`.
+- [ ] Asegurar conteo humano de miembros independiente del bot.
+- [ ] Conectar reglas de moderación en endpoints y RLS.
+- [ ] Diseñar e implementar autoría de sistema segura para mensajes.
+- [ ] Ejecutar suite de pruebas y build. La rama ya tenía un contrato de CI fallido `community-user-audio-controls` antes de la integración del perfil inicial; no asumir que el build queda aprobado sin ejecutar y revisar la suite completa.
 
-## 9. Pruebas de aceptación de FIREWALL
-
-- Estudiante verificado puede enviar texto normal.
-- Estudiante no puede enviar enlaces por chat, respuestas, hilos ni endpoints alternativos.
-- Estudiante no puede guardar URL/dominios ni referencias de redes que funcionen como promoción en biografía, firma, estado u otros campos cubiertos.
-- Founder/Admin/Moderador/Profesor pueden compartir enlaces conforme a política y listas; no pueden inundar chats ni publicar enlaces maliciosos.
-- Unicode invisible, Markdown, texto ofuscado y enlaces camuflados no evaden filtros.
-- Un mensaje bloqueado nunca se inserta.
-- El usuario recibe feedback privado/discreto; otros miembros no ven el contenido bloqueado.
-- Los eventos se agrupan; no llenan el chat.
-- Cambiar el rol desde el cliente no desbloquea permisos.
-- Ningún bot puede autoelevarse ni expulsar permanentemente.
-- Reglas básicas funcionan sin IA y el camino normal de escritura conserva baja latencia.
-
-## 10. Fuentes
-- Discord Auto Moderation: https://discord.com/safety/auto-moderation-in-discord
-- Security Bot (anti-raid, anti-spam, verificación, anti-link, logging): https://securitybot.gg/
-- Supabase Phone Login / OTP: https://supabase.com/docs/guides/auth/phone-login
-- Supabase Auth Rate Limits: https://supabase.com/docs/guides/auth/rate-limits
-- Supabase Row Level Security: https://supabase.com/docs/guides/database/postgres/row-level-security
-
-## Estado
-- [x] Elegido FIREWALL como primer bot.
-- [x] Nombre, usuario, badge, biografía y acento visual definidos.
-- [x] Avatar vectorial oficial incorporado en `public/images/bots/firewall-avatar.svg`.
-- [x] Ficha de sistema de solo lectura integrada al directorio global de miembros en escritorio y móvil; al pulsarla abre el perfil oficial.
-- [ ] Auditar el modelo actual de perfiles/mensajes, endpoints y RLS.
-- [ ] Persistir la identidad de sistema en backend, sin cuenta humana de autenticación.
-- [ ] Integrar FIREWALL como autor de mensajes mediante un canal interno seguro; todavía no puede publicar en los chats.
-- [ ] Implementar y probar filtros de mensajes/perfiles.
-- [ ] Definir proveedor y coste de OTP antes de activar SMS en producción.
-- [ ] Validar build completo. El CI actual queda bloqueado por el contrato preexistente `community-user-audio-controls`, que ya fallaba en el commit padre anterior a esta integración.

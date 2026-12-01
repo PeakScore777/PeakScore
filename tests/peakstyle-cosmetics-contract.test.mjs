@@ -88,7 +88,7 @@ testCase("nameplate catalog deletion accepts generated and safe legacy IDs", () 
   assert.equal(nameplateId.test("nameplate-550e8400-e29b-41d4-a716-446655440000"), true);
   assert.equal(nameplateId.test("plate-founder-tech"), true);
   assert.equal(nameplateId.test("../founder-tech"), false);
-  assert.match(nameplateRoute, /\.eq\("category", "nameplate"\)/);
+  assert.match(nameplateRoute, /\.rpc\("admin_remove_community_nameplate"/);
   assert.match(nameplateRoute, /Solo el administrador puede retirar placas/);
   assert.match(nameplateRoute, /from\("user_profile_cosmetic_equipment"\)[\s\S]*?delete\(\)[\s\S]*?eq\("cosmetic_id", id\)/);
   assert.match(nameplateRoute, /\.rpc\("admin_remove_community_nameplate", \{ p_cosmetic_id: id, p_actor_user_id: user\.id \}\)/);
@@ -291,7 +291,7 @@ testCase("banner collection marks the active poster and prevents applying it twi
   assert.match(bannerApplyRoute, /previous\.banner_poster_id === poster\.id/);
   assert.match(bannerApplyRoute, /alreadyApplied: true/);
   assert.match(bannerApplyRoute, /banner_poster_id: poster\.id/);
-  assert.match(communityStudio, /activePosterId === poster\.id\s*\? <span className="ps-community-poster-active">En uso<\/span>/);
+  assert.match(communityStudio, /activePosterId === poster\.id\s*\? <span className="ps-community-nameplate-equipped"[\s\S]*?<Check size=\{15\} strokeWidth=\{3\}\/>/);
   assert.match(communityStudio, /activePosterId === poster\.id \|\| posterCollectionBusy/);
   assert.match(communityStudio, /if \(!profile\.isOwnProfile \|\| applyingPosterId \|\| posterCollectionBusy \|\| activePosterId === poster\.id\) return;/);
   assert.match(bannerSourceMigration, /add column if not exists banner_poster_id uuid/);

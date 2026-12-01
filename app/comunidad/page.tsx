@@ -4741,7 +4741,7 @@ export default function CommunityPage() {
                                   <Check size={10}/> APP
                                 </span>
                               )}
-                              {message.author?.roles?.filter((role) => role.display_as_badge).map((role) => {
+                              {message.author?.roles?.filter((role) => role.display_as_badge && !(message.isBotMessage && role.role_key === "bot")).map((role) => {
                                 const roleDescriptions: Record<string, { short: string; detail: string }> = {
                                   fundador: {
                                     short: "Propietario de PeakScore. Tiene el control y la responsabilidad general de la comunidad.",

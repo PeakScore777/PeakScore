@@ -2932,8 +2932,8 @@ export default function CommunityPage() {
     const visibleCursor = textarea?.selectionStart ?? visible.length;
     const visibleEnd = textarea?.selectionEnd ?? visibleCursor;
     const visibleStart = mentionAnchorIndex ?? Math.max(0, visibleCursor - (mentionSearchQuery?.length ?? 0) - 1);
-    const start = communityVisibleIndexToRaw(draft, mentionDisplayNames, visibleStart);
-    const end = communityVisibleIndexToRaw(draft, mentionDisplayNames, visibleEnd);
+    const start = communityVisibleIndexToRaw(draftRef.current, mentionDisplayNames, visibleStart);
+    const end = communityVisibleIndexToRaw(draftRef.current, mentionDisplayNames, visibleEnd);
     if (member.mention_kind === "everyone" && !canMentionEveryone) return;
     const safeName = member.full_name.replace(/[{}|<>\r\n]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
     const token = member.mention_kind === "everyone"

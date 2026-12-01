@@ -2407,10 +2407,10 @@ export default function CommunityPage() {
           );
           const unread: Record<string, number> = {};
           if (trackedChannels.length) {
-            const remoteReadByChannel = new Map((remoteReads.data ?? []).map((marker) => [
+            const remoteReadByChannel = new Map<string, number>((remoteReads.data ?? []).map((marker) => [
               marker.channel_id,
               Date.parse(marker.last_read_at),
-            ]));
+            ] as const));
             const localMarkersAreSynced = !remoteReads.error && trackedChannels.every((channel) =>
               (remoteReadByChannel.get(channel.id) ?? Number.NEGATIVE_INFINITY) >= Date.parse(seenAt[channel.id]),
             );

@@ -1444,10 +1444,8 @@ test("mobile editor scrolls vertically from the full preview and settings surfac
   assert.match(studio, /\.ps-community-editor-settings-sidebar,[\s\S]*?touch-action: pan-y pinch-zoom !important/);
 });
 
-test("mobile pronouns collapse when empty but can be added inline", () => {
-  assert.match(studio, /pronounsEditing/);
-  assert.match(studio, /ps-community-editor-preview-pronouns-add/);
-  assert.match(studio, /onClick=\{\(\) => setPronounsEditing\(true\)\}/);
-  assert.match(studio, /onBlur=\{\(\) => \{ if \(!pronouns\.trim\(\)\) setPronounsEditing\(false\); \}\}/);
-  assert.match(studio, /\.ps-community-editor-avatar-tile \{[\s\S]*?border: 0 !important;[\s\S]*?background: transparent !important/);
+test("mobile editor hides empty pronouns without an add-pronouns prompt and keeps the avatar tile framed", () => {
+  assert.doesNotMatch(studio, /Añadir pronombres|pronounsEditing|ps-community-editor-preview-pronouns-add/);
+  assert.match(studio, /Boolean\(pronouns\.trim\(\)\) && \([\s\S]*?ps-community-editor-preview-pronouns/);
+  assert.match(studio, /\.ps-community-editor-avatar-tile \{[\s\S]*?border: 1px solid #393c45 !important;[\s\S]*?border-radius: 10px !important;[\s\S]*?background: #111216 !important/);
 });

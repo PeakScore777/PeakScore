@@ -91,11 +91,11 @@ export async function POST(request: Request) {
       title: "Comandos de KÉRUV",
       description: "Herramientas privadas de administración. Solo el administrador de PeakScore puede ejecutarlas.",
       fields: [
-        { label: "Estado", value: "`/keruv estado` · Consulta las defensas activas." },
-        { label: "Expulsar", value: "`/keruv banear @usuario motivo` · Retira el acceso a la comunidad." },
-        { label: "Silenciar", value: "`/keruv silenciar @usuario minutos motivo` · Aplica una restricción temporal." },
-        { label: "Restaurar", value: "`/keruv restaurar @usuario motivo` · Levanta una restricción." },
-        { label: "Mensaje", value: "`/keruv decir mensaje` · Publica una nota de KÉRUV." },
+        { label: "Estado", value: "/keruv estado · Consulta las defensas activas." },
+        { label: "Expulsar", value: "/keruv banear @usuario motivo · Retira el acceso a la comunidad." },
+        { label: "Silenciar", value: "/keruv silenciar @usuario minutos motivo · Aplica una restricción temporal." },
+        { label: "Restaurar", value: "/keruv restaurar @usuario motivo · Levanta una restricción." },
+        { label: "Mensaje", value: "/keruv decir mensaje · Publica una nota de KÉRUV." },
       ],
       footer: "Los cambios quedan sujetos a las reglas de autorización y auditoría de Supabase.",
     };

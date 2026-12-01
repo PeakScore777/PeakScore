@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss, massMentionMigration, imageOnlyMigration, pollMigration, pollRealtimeMigration, pollUxMigration, api, pollFounderHelperFix, pollIrreversibleMigration, pollNoChangeMigration, pollExpirationMigration] = await Promise.all([
+const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss, massMentionMigration, imageOnlyMigration, pollMigration, pollRealtimeMigration, pollUxMigration, api, pollFounderHelperFix, pollIrreversibleMigration, pollNoChangeMigration, pollExpirationMigration, typingRealtimeMigration] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
@@ -32,6 +32,7 @@ const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, so
   readFile(new URL("../supabase/migrations/20261130195000_community_poll_irreversible_votes.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261130200000_community_poll_no_change.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261130200201_community_poll_expiration_cleanup.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261201040654_community_typing_broadcast_private_channels.sql", import.meta.url), "utf8"),
 ]);
 
 testCase("channel replies are first-class messages and target checks preserve channel isolation", () => {
@@ -348,6 +349,14 @@ testCase("realtime subscriptions are coalesced and presence is channel-independe
   assert.doesNotMatch(presenceEffect, /typing_channel_id|typing_name|typing_expires_at/);
   assert.doesNotMatch(page.slice(page.indexOf("function updateCommunityTyping"), page.indexOf("function updateComposerMentionSearch")), /presence\.track/);
   assert.match(channelEffect, /\.on\("broadcast", \{ event: "typing" \}/);
+  assert.match(channelEffect, /community-messages-" \+ channelId, \{\s*config: \{ private: true \}/);
+  assert.match(channelEffect, /await supabase\.auth\.getSession\(\)/);
+  assert.match(channelEffect, /expires_at \* 1000 <= Date\.now\(\) \+ 30000/);
+  assert.match(channelEffect, /supabase\.realtime\.setAuth\(activeSession\.access_token\)/);
+  assert.match(typingRealtimeMigration, /create policy community_chat_typing_broadcast_read[\s\S]*?extension = 'broadcast'/);
+  assert.match(typingRealtimeMigration, /create policy community_chat_typing_broadcast_send[\s\S]*?private\.has_space_permission\(channel\.space_id, 'send_messages'\)/);
+  assert.match(typingRealtimeMigration, /private\.can_view_private_community_channel\(channel\.space_id\)/);
+  assert.match(typingRealtimeMigration, /realtime\.topic\(\)/);
   assert.match(page, /typingLastSentAtRef\.current >= 8000/);
   assert.match(page, /typingExpiryTimersRef/);
   assert.match(page, /readMarkerWriteTimersRef\.current\.has\(channelId\)/);

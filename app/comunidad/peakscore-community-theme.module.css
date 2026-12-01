@@ -7772,3 +7772,85 @@
     line-height: 1.28;
   }
 }
+
+
+/* Desktop member rail: the signed-in user is a compact, fixed bottom account row,
+   separate from the scrolling roster, matching the reference dock treatment. */
+.root :global(.community-member-own-dock) {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 62px;
+  margin: 0;
+  padding: 6px 10px;
+  border-top: 1px solid rgba(255,255,255,.075);
+  background: #24262b;
+  box-shadow: 0 -5px 14px rgba(0,0,0,.12);
+}
+.root :global(.community-member-own-dock-button) {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-width: 0;
+  min-height: 48px;
+  gap: 10px;
+  padding: 3px 5px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background .14s ease;
+}
+.root :global(.community-member-own-dock-button:hover) {
+  background: rgba(255,255,255,.055);
+}
+.root :global(.community-member-own-dock-avatar) {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+}
+.root :global(.community-member-own-dock-copy) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+}
+.root :global(.community-member-own-dock-name) {
+  display: block;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.root :global(.community-member-own-dock-name .community-member-nameplate) {
+  max-width: 100%;
+  overflow: hidden;
+  font: 650 12px/1.2 Inter, "DM Sans", sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.root :global(.community-member-own-dock-presence) {
+  display: block;
+  overflow: hidden;
+  color: #9ba1ac;
+  font: 450 10px/1.2 Inter, "DM Sans", sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.root :global(.community-member-own-dock-button:hover .community-member-own-dock-presence) {
+  color: #c1c6ce;
+}
+@media (max-width: 680px) {
+  .root :global(.community-member-desktop-view .community-member-own-dock) {
+    display: none !important;
+  }
+}

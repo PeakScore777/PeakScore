@@ -158,12 +158,13 @@ function NameplateVideoPreview({
   </>;
 }
 
-export default function CommunityNameplateCatalog({ displayName, accountName, initialEquippedPlate, onClose, onEquipped }: {
+export default function CommunityNameplateCatalog({ displayName, accountName, initialEquippedPlate, onClose, onEquipped, deferEquip = false }: {
   displayName: string;
   accountName: string;
   initialEquippedPlate?: CommunityNameplateSelection | null;
   onClose: () => void;
   onEquipped?: (plate: CommunityNameplateSelection | null) => void;
+  deferEquip?: boolean;
 }) {
   const initialPlateRef = useRef<Plate | null>(initialEquippedPlate?.assetUrl ? {
     id: initialEquippedPlate.id,
@@ -358,14 +359,21 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
     if (busy || applyingId || equippedId === plate.id) return;
     setApplyingId(plate.id); setBusy(true); setError(""); setNotice("");
     try {
-      // The API unlocks free nameplates and equips them in one request.
+      const selection = plate.assetPath ? {
+        id: plate.id, name: plate.name, assetUrl: plate.assetPath,
+        previewUrl: plate.previewPath ?? plate.assetPath, metadata: plate.metadata ?? {},
+      } : null;
+      if (deferEquip) {
+        // The profile editor owns the final Save/Reset transaction.
+        onEquippedRef.current?.(selection);
+        setNotice("Firma visual seleccionada. Guarda el perfil para aplicar el cambio.");
+        return;
+      }
+      // Other entry points keep their existing immediate equip behaviour.
       await sendAction({ action: "equip", cosmeticId: plate.id, slot: "nameplate", unlockIfFree: true });
       setEquippedId(plate.id);
       setOwnedIds((current) => current.includes(plate.id) ? current : [...current, plate.id]);
-      onEquippedRef.current?.(plate.assetPath ? {
-        id: plate.id, name: plate.name, assetUrl: plate.assetPath,
-        previewUrl: plate.previewPath ?? plate.assetPath, metadata: plate.metadata ?? {},
-      } : null);
+      onEquippedRef.current?.(selection);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo activar la firma visual.");
     } finally { setApplyingId(null); setBusy(false); }
@@ -429,6 +437,11 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
     if (!equippedId || busy) return;
     setBusy(true); setError(""); setNotice("");
     try {
+      if (deferEquip) {
+        onEquippedRef.current?.(null);
+        setNotice("Retirada seleccionada. Guarda el perfil para aplicar el cambio.");
+        return;
+      }
       await sendAction({ action: "unequip", slot: "nameplate" });
       setEquippedId(null);
       onEquippedRef.current?.(null);

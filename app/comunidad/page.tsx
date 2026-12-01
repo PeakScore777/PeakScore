@@ -9,8 +9,7 @@ import {
   Hash, ArrowLeft, Search, Send, Users, X, ShieldCheck, LockKeyhole, ClipboardList, FileUp,
   Megaphone, Trophy, BookOpen, GraduationCap, Radio, MessageCircle,
   MoreHorizontal, Layers3, SmilePlus, Smile, Reply, FileImage, Pencil, Check, Copy,
-  Palette, Headphones, Mic, Settings2, ChevronDown, Settings, Plus, FolderPlus, Trash2, Star,
-  Bold, Italic, Strikethrough, Code, Link2, List, ListOrdered, Quote, ImagePlus, Eye, Heart, LayoutGrid,
+  Palette, Mic, Settings2, ChevronDown, Settings, Plus, FolderPlus, Trash2, Star,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 import communityTheme from "./peakscore-community-theme.module.css";
@@ -22,7 +21,7 @@ import CommunityProfileLoader from "@/components/community/CommunityProfileLoade
 import CommunityEarthLoader from "@/components/community/CommunityEarthLoader";
 import CommunityNameplateMedia, { type CommunityNameplateAsset } from "@/components/community/CommunityNameplateMedia";
 
-import { DEFAULT_FUZZY_TEXT_SETTINGS, normalizeFuzzyTextSettings, type FuzzyTextSettings } from "@/components/community/fuzzy-text-settings";
+import { DEFAULT_FUZZY_TEXT_SETTINGS, type FuzzyTextSettings } from "@/components/community/fuzzy-text-settings";
 import { displayNameColorForEffect, displayNameSolidColor, readableProfileTextColor } from "@/components/community/display-name-color";
 
 const loadCommunityFounderStudio = () => import("@/components/community/CommunityFounderStudio");
@@ -321,10 +320,6 @@ function getVisibleCommunityStatus(statusText?: string | null, expiresAt?: strin
   return Number.isFinite(expiry) && expiry <= Date.now() ? "" : statusText;
 }
 
-function initials(name?: string | null) {
-  return (name?.trim() || "P").split(/\s+/).slice(0, 2)
-    .map((part) => part[0]?.toUpperCase()).join("");
-}
 function timeLabel(value: string) {
   return new Intl.DateTimeFormat("es-CO", {
     hour: "2-digit", minute: "2-digit",
@@ -686,7 +681,6 @@ export default function CommunityPage() {
 
   const router = useRouter();
   const [userId, setUserId] = useState<string | null>(null);
-  const [registeredAccountName, setRegisteredAccountName] = useState("");
   const [isFounder, setIsFounder] = useState(false);
   const [founderStudioOpen, setFounderStudioOpen] = useState(false);
   const [founderStudioTab, setFounderStudioTab] = useState<"branding" | "channels">("branding");
@@ -777,12 +771,9 @@ export default function CommunityPage() {
   const [error, setError] = useState("");
   const [mobileChannelsOpen, setMobileChannelsOpen] = useState(false);
 
-  const [onlineUsers, setOnlineUsers] = useState(0);
   const [onlineMemberIds, setOnlineMemberIds] = useState<string[]>([]);
   const [communityTypingUsers, setCommunityTypingUsers] = useState<CommunityTypingUser[]>([]);
   const [presenceReconnectKey, setPresenceReconnectKey] = useState(0);
-  // Presence IDs are scoped to the currently selected community space.
-  const activeSpaceOnlineUsers = onlineMemberIds;
   const [communityMembers, setCommunityMembers] = useState<CommunityMemberSummary[]>([]);
   const [communityMembersLoading, setCommunityMembersLoading] = useState(true);
   const [communityMembersError, setCommunityMembersError] = useState(false);
@@ -1079,7 +1070,6 @@ export default function CommunityPage() {
       if (requestId !== communityProfileRequestRef.current) return;
 
       if (memberId === userId && resolvedProfile.accountName) {
-        setRegisteredAccountName(resolvedProfile.accountName);
       }
 
       communityProfileCacheRef.current.set(memberId, resolvedProfile);
@@ -1150,25 +1140,6 @@ export default function CommunityPage() {
     window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
     profileFromUrlRef.current = null;
   }, []);
-
-  async function shareCommunityMemberProfile(memberId: string, displayName: string) {
-    const url = communityMemberProfileUrl(memberId);
-    try {
-      if (navigator.share) {
-        await navigator.share({
-          title: "Perfil de " + displayName + " · PeakScore",
-          text: "Mira el perfil de " + displayName + " en PeakScore Community.",
-          url,
-        });
-      } else {
-        await navigator.clipboard.writeText(url);
-      }
-    } catch (shareError) {
-      if (shareError instanceof Error && shareError.name !== "AbortError") {
-        setCommunityProfileError("No se pudo compartir el perfil.");
-      }
-    }
-  }
 
   useEffect(() => {
     if (!userId || !activeSpace?.id) return;
@@ -1262,9 +1233,6 @@ export default function CommunityPage() {
     // Mentions use their own narrow search RPC and remain available meanwhile.
     if (!userId || !activeSpace?.id || !mobileMembersMounted) return;
     let active = true;
-    setCommunityMembersLoading(true);
-    setCommunityMembersError(false);
-    setCommunityMembers([]);
     async function loadCommunityMembers() {
       try {
       type MemberRow = {
@@ -1541,7 +1509,6 @@ export default function CommunityPage() {
       });
       setCommunityMembers(memberRows);
       const ownMember = memberRows.find((member) => member.id === userId);
-      if (ownMember?.account_name) setRegisteredAccountName(ownMember.account_name);
 
       // Prebuild complete profile cards while the member rail is loaded.
       // A click now opens from this cache instead of waiting for a profile API round-trip.
@@ -1596,8 +1563,17 @@ export default function CommunityPage() {
         if (active) setCommunityMembersLoading(false);
       }
     }
-    void loadCommunityMembers();
-    return () => { active = false; };
+    const loadTimer = window.setTimeout(() => {
+      if (!active) return;
+      setCommunityMembersLoading(true);
+      setCommunityMembersError(false);
+      setCommunityMembers([]);
+      void loadCommunityMembers();
+    }, 0);
+    return () => {
+      active = false;
+      window.clearTimeout(loadTimer);
+    };
   }, [userId, activeSpace?.id, activeSpace?.space_type, isFounder, mobileMembersMounted]);
 
   // Keep the signed-in account in its dedicated "Tu perfil" row exactly once.
@@ -2273,9 +2249,6 @@ export default function CommunityPage() {
       setUserId(user.id);
       const registeredName = [user.user_metadata?.user_name, user.user_metadata?.preferred_username, user.user_metadata?.username, user.user_metadata?.nickname]
         .find((value) => typeof value === "string" && value.trim().length > 0);
-      setRegisteredAccountName(typeof registeredName === "string"
-        ? registeredName.trim().replace(/^@+/, "").slice(0, 80)
-        : "");
 
       const spaceResult = await supabase.from("community_spaces")
         .select("id,slug,name,space_type,visibility,verification_status,icon_key,accent_color,background_color,icon_path,banner_path")
@@ -2579,9 +2552,30 @@ export default function CommunityPage() {
     return () => { alive = false; };
   }, [router, markChannelRead]);
 
+  const stopCommunityTyping = useCallback(() => {
+    if (typingStopTimeoutRef.current !== null) {
+      window.clearTimeout(typingStopTimeoutRef.current);
+      typingStopTimeoutRef.current = null;
+    }
+    const channelId = currentTypingChannelRef.current;
+    const typingChannel = communityTypingChannelRef.current;
+    if (channelId && typingChannel && userId) {
+      void typingChannel.send({
+        type: "broadcast",
+        event: "typing",
+        payload: { user_id: userId, typing: false },
+      }).catch(() => {
+        // A lost connection is harmless; remote indicators also expire automatically.
+      });
+    }
+    typingLastSentAtRef.current = 0;
+    currentTypingChannelRef.current = null;
+  }, [userId]);
+
   useEffect(() => {
     if (!activeChannelId || !userId) return;
     const channelId = activeChannelId;
+    const channelTypingExpiryTimers = typingExpiryTimersRef.current;
     // Coalesce bursts of incoming messages: one history hydration per short
     // burst instead of a full profile/metrics/media refetch for every INSERT.
     void Promise.resolve().then(() => loadMessages(channelId));
@@ -2741,14 +2735,14 @@ export default function CommunityPage() {
       if (communityTypingChannelRef.current === messageSubscription) {
         communityTypingChannelRef.current = null;
       }
-      for (const [senderId, timeout] of typingExpiryTimersRef.current) {
+      for (const [senderId, timeout] of channelTypingExpiryTimers) {
         window.clearTimeout(timeout);
-        typingExpiryTimersRef.current.delete(senderId);
+        channelTypingExpiryTimers.delete(senderId);
       }
       setCommunityTypingUsers((current) => current.filter((item) => item.channelId !== channelId));
       void supabase.removeChannel(messageSubscription);
     };
-  }, [activeChannelId, userId, loadMessages]);
+  }, [activeChannelId, userId, loadMessages, stopCommunityTyping]);
 
   // Listen for inserts across the channels the member can currently see.
   // The local last-read timestamp is only advanced when a channel is opened.
@@ -2820,7 +2814,6 @@ export default function CommunityPage() {
           ? current
           : syncedMemberIds
       ));
-      setOnlineUsers((current) => current === syncedMemberIds.length ? current : syncedMemberIds.length);
     }).subscribe(async (status, subscribeError) => {
       // Supabase may finish a subscription callback after React has already
       // cleaned up this effect (route changes / Strict Mode / unmount).
@@ -2836,7 +2829,6 @@ export default function CommunityPage() {
             memberIds.add(userId);
             const syncedMemberIds = Array.from(memberIds);
             setOnlineMemberIds(syncedMemberIds);
-            setOnlineUsers(syncedMemberIds.length);
           } else {
             ownPresenceTrackedRef.current = null;
             console.warn("[PeakScore Community] Presence registration was not confirmed.", { status: trackStatus });
@@ -2856,7 +2848,6 @@ export default function CommunityPage() {
         const state = presence.presenceState() as Record<string, unknown>;
         const memberIds = Object.keys(state);
         setOnlineMemberIds(memberIds);
-        setOnlineUsers(memberIds.length);
       }
     });
     presence.on("system", {}, (payload: {
@@ -2993,26 +2984,6 @@ export default function CommunityPage() {
       : "";
     window.history.replaceState(null, "", "/comunidad?channel=" + encodeURIComponent(channel.slug) + spaceParam);
   }
-  function stopCommunityTyping() {
-    if (typingStopTimeoutRef.current !== null) {
-      window.clearTimeout(typingStopTimeoutRef.current);
-      typingStopTimeoutRef.current = null;
-    }
-    const channelId = currentTypingChannelRef.current;
-    const typingChannel = communityTypingChannelRef.current;
-    if (channelId && typingChannel && userId) {
-      void typingChannel.send({
-        type: "broadcast",
-        event: "typing",
-        payload: { user_id: userId, typing: false },
-      }).catch(() => {
-        // A lost connection is harmless; remote indicators also expire automatically.
-      });
-    }
-    typingLastSentAtRef.current = 0;
-    currentTypingChannelRef.current = null;
-  }
-
   function updateCommunityTyping(value: string) {
     const channelId = activeChannelIdRef.current;
     const typingChannel = communityTypingChannelRef.current;

@@ -72,7 +72,7 @@ export async function POST(request: Request) {
     p_reason: reason,
     p_duration_minutes: action === "timeout" ? Number(duration) : null,
   });
-  if (error || typeof data !== "string") {
+  if (error || (action === "timeout" && typeof data !== "string")) {
     const denied = error?.code === "42501";
     const invalid = error?.code === "22023";
     return fail(
@@ -82,7 +82,7 @@ export async function POST(request: Request) {
   }
 
   return NextResponse.json(
-    { success: true, restriction_id: data, action },
+    { success: true, restriction_id: typeof data === "string" ? data : null, action },
     { status: 200, headers: { "Cache-Control": "no-store" } },
   );
 }

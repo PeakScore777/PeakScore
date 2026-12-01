@@ -235,7 +235,7 @@ testCase("mobile member directory opens from a right swipe instead of the channe
   assert.match(page, /onTouchStart=\{handleCommunityTouchStart\}/);
   assert.match(page, /onTouchEnd=\{handleCommunityTouchEnd\}/);
   assert.match(page, /touch\.clientX >= width \* 0\.58/);
-  assert.match(page, /setMemberListOpen\(true\)/);
+  assert.match(page, /setMemberListOpen\(shouldOpen\)/);
   assert.match(page, /setMemberListOpen\(false\)/);
   const titleStart = page.indexOf('<div className="community-chat-title">');
   const actionsStart = page.indexOf('<div className="community-chat-header-actions">', titleStart);
@@ -297,8 +297,8 @@ testCase("mobile channel page drag follows the finger and releases with distance
   assert.match(page, /Math\.max\(-gesture\.width, Math\.min\(0, deltaX\)\)/);
   assert.match(page, /const commitDistance = Math\.max\(64, gesture\.width \* 0\.2\)/);
   assert.match(page, /gesture\.velocityX = gesture\.velocityX \* 0\.62 \+ sampledVelocity \* 0\.38/);
-  assert.match(page, /velocity >= 0\.48/);
-  assert.match(page, /velocity <= -0\.48/);
+  assert.match(page, /velocityX >= 0\.52/);
+  assert.match(page, /velocityX <= -0\.52/);
   assert.match(page, /event\.preventDefault\(\)/);
 });
 

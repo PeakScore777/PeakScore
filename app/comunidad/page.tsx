@@ -872,7 +872,9 @@ export default function CommunityPage() {
     const mobileQuery = window.matchMedia("(max-width: 680px)");
     const syncMemberPanelToViewport = () => {
       setMemberListOpen(!mobileQuery.matches);
-      setMobileMembersMounted(mobileQuery.matches);
+      // Keep the large roster DOM out of the initial mobile render. Mount it
+      // on first intent, then retain it for instant subsequent swipes.
+      setMobileMembersMounted(!mobileQuery.matches);
     };
     syncMemberPanelToViewport();
     mobileQuery.addEventListener("change", syncMemberPanelToViewport);
@@ -3503,6 +3505,9 @@ export default function CommunityPage() {
           dragging: false,
         };
       } else if (!mobileChannelsOpen && !memberListOpen && fromChat && touch.clientX >= width * 0.58) {
+        // Mount the roster only when the user first gestures toward it.
+        // Once mounted, it stays ready for subsequent direct-manipulation swipes.
+        setMobileMembersMounted(true);
         // Reveal the member page under the chat. The chat follows the finger
         // to the right, exposing the members page from the left.
         mobileMemberGestureRef.current = {
@@ -4017,7 +4022,10 @@ export default function CommunityPage() {
               </div>
               <button type="button"
                 className={"community-chat-tool community-member-toggle " + (memberListOpen ? "community-chat-tool-active" : "")}
-                onClick={() => setMemberListOpen((value) => !value)}
+                onClick={() => {
+                  if (!memberListOpen) setMobileMembersMounted(true);
+                  setMemberListOpen((value) => !value);
+                }}
                 aria-label={memberListOpen ? "Ocultar lista de miembros" : "Mostrar lista de miembros"}
                 aria-pressed={memberListOpen} title="Miembros">
                 <Users size={19} strokeWidth={2.2}/>

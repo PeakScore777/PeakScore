@@ -73,6 +73,7 @@ Pega el prompt y adjunta también el archivo del avatar en el panel de referenci
 RAFAEL se ejecuta en PostgreSQL después de insertar un mensaje en `community_messages`. La primera versión utiliza reglas deterministas y conservadoras para reconocer un conjunto limitado de ataques personales directos y amenazas explícitas en español. No utiliza un clasificador de IA y no representa cobertura completa de insultos, acoso contextual o amenazas implícitas.
 
 - Publica una advertencia en el mismo canal. Solo la reciben los miembros que ya pueden leer ese canal según RLS.
+- El aviso se publica como un mensaje ordinario del chat, con la identidad, avatar, hora e insignia `APP` de RAFAEL. El cuerpo incluye una mención interna segura `@{user_id|account_name}` que el frontend muestra como `@account_name`; no se presenta como tarjeta de registro ni embed de moderación.
 - Cuenta advertencias por usuario en una ventana móvil de 30 días.
 - En la tercera advertencia, añade o actualiza un caso en una cola privada de revisión del Founder.
 - El registro privado conserva categoría, IDs, fechas y número de advertencias; no guarda el cuerpo original del mensaje.

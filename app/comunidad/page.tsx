@@ -315,7 +315,7 @@ const COMMUNITY_ROLE_ICON_PATHS: Record<string, string> = {
   profesor: "/images/community/roles/professor.png",
   docente: "/images/community/roles/professor.png",
   miembro: "/images/community/roles/miembro.png",
-  bot: "/images/community/roles/ofanim.png",
+  bot: "/images/bots/keruv-avatar.webp",
 };
 
 const COMMUNITY_ROLE_PRESENTATION: Record<string, { label: string; badgeColor: string; position: number }> = {

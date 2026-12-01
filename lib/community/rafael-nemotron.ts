@@ -20,7 +20,7 @@ const CANDIDATE_TOKENS = [
   "hijo de puta", "hija de puta", "careverga", "caremonda", "baboso",
   "babosa", "bobo", "boba", "bruto", "bruta", "inutil", "hpta", "hdp",
   "fuck", "fucking", "bitch", "whore", "asshole", "son of a bitch",
-  "kill", "matar", "asesinar", "golpear", "amenaz", "dox", "filtrar tus datos",
+  "kill", "matar", "matarte", "matame", "asesinar", "asesinarte", "golpear", "amenaz", "dox", "filtrar tus datos", "te voy a matar", "voy a matarte", "te voy a asesinar",
   "publicar tus datos", "publicar tu direccion", "suicidate", "matate",
 ];
 
@@ -94,11 +94,12 @@ function normalizeForCandidateScan(value: string): string {
 
 function hasModerationCandidate(value: string): boolean {
   if (!value || value.length < 4 || value.length > MAX_MODEL_INPUT_CHARS) return false;
-  const normalized = normalizeForCandidateScan(value);
-  const compact = normalized.replace(/[^a-z0-9]/g, "");
+  const normalized = " " + normalizeForCandidateScan(value) + " ";
+  // Match complete words/phrases only. In particular, "skill" must not
+  // trigger an LLM call merely because it contains the letters in "kill".
   return CANDIDATE_TOKENS.some((token) => {
     const normalizedToken = normalizeForCandidateScan(token);
-    return normalized.includes(normalizedToken) || compact.includes(normalizedToken.replace(/ /g, ""));
+    return normalized.includes(" " + normalizedToken + " ");
   });
 }
 

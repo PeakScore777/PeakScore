@@ -5021,7 +5021,6 @@ export default function CommunityPage() {
                           } as React.CSSProperties}
                         />
                       </span>
-                      <small className="community-member-presence">{ownCommunityIsOnline ? "En línea · Tú" : "Desconectado · Tú"}</small>
                     </span>
                   </button>
                 </section>
@@ -5087,7 +5086,6 @@ export default function CommunityPage() {
                               } as React.CSSProperties}
                             />
                           </span>
-                          <small className="community-member-presence">{isOnline ? "Conectado" : "Desconectado"}</small>
                         </span>
                       </button>
                     );

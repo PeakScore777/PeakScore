@@ -7626,13 +7626,7 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
   }
 }
 
-`}
-</style>
-    </div>
-    </div>,
-    document.body,
-  );
-}
+
 
 /* Mobile studio overlays: keep the dark scrim, skip expensive full-viewport blur. */
 @media (max-width:760px) {
@@ -7648,3 +7642,11 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
     backdrop-filter:none!important;
   }
 }
+`}
+</style>
+    </div>
+    </div>,
+    document.body,
+  );
+}
+

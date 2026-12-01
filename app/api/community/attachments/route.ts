@@ -149,12 +149,22 @@ export async function POST(request: Request) {
     if (cleanupError) {
       console.error("[community-attachment] Failed to clean orphaned object.", { code: cleanupError.name });
     }
+    const databaseMessage = insertError?.message ?? "";
     const denied = insertError?.code === "42501";
+    const blockedLink = databaseMessage.includes("KERUV_EXTERNAL_LINK");
+    const duplicate = databaseMessage.includes("KERUV_DUPLICATE_MESSAGE");
+    const rateLimited = databaseMessage.includes("Community rate limit reached.");
     return fail(
-      denied
-        ? "No tienes permiso para publicar en este canal o responder a ese mensaje."
-        : "No se pudo publicar el mensaje con la imagen.",
-      denied ? 403 : 400,
+      blockedLink
+        ? "KÉRUV bloqueó el mensaje: los enlaces externos están reservados para el equipo autorizado."
+        : duplicate
+          ? "KÉRUV detectó un mensaje repetido. Espera unos segundos."
+          : rateLimited
+            ? "KÉRUV está protegiendo el chat de los envíos acelerados. Espera un minuto."
+            : denied
+              ? "No tienes permiso para publicar en este canal o responder a ese mensaje."
+              : "No se pudo publicar el mensaje con la imagen.",
+      rateLimited ? 429 : blockedLink ? 422 : duplicate ? 409 : denied ? 403 : 400,
     );
   }
 

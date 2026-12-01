@@ -1,25 +1,25 @@
-# ORDEN DE LOS QUERUBINES — Seguridad de PeakScore
+# ORDEN DE GUARDIANES CELESTIALES — Seguridad de PeakScore
 
-> Diseño de producto y arquitectura. Primer guardián: **KÉRUV, Querubín del Umbral**.  
+> Diseño de producto y arquitectura. Primer guardián: **KÉRUV, Ofanim del Umbral**.  
 > Repositorio: `PeakScore777/PeakScore` · Rama: `feat/founder-intro`.  
-> La identidad visual de KÉRUV ya está integrada en el directorio. Sus controles de seguridad y publicación automática todavía deben conectarse en backend.
+> La identidad visual de KÉRUV está integrada con arte vectorial animado. La migración de protección de mensajes ya está aplicada en Supabase PeakScore el 1 de diciembre de 2026. KÉRUV no publica como autor de sistema.
 
 ## 1. Identidad y concepto
 
-La **Orden de los Querubines** es la familia de guardianes digitales de PeakScore. No son cuentas humanas, no tienen contraseña, no pueden iniciar sesión y no deben compartir una cuenta real. Cada querubín tiene nombre, avatar, banner, biografía, badge de sistema y una misión específica.
+La **Orden de Guardianes Celestiales** es la familia de guardianes digitales de PeakScore. No son cuentas humanas, no tienen contraseña, no pueden iniciar sesión y no deben compartir una cuenta real. Cada guardián tiene nombre, avatar, banner, biografía, badge de sistema y una misión específica.
 
-La inspiración visual es celestial, solemne y protectora: armaduras blancas/plata, oro antiguo, halos, alas, geometría sagrada y fondos oscuros. Evitar estética de antivirus genérico, robots, calaveras, emojis y paletas moradas/azules.
+La inspiración visual es celestial, solemne y protectora: un ojo central rodeado por anillos orbitales entrelazados, geometría sagrada, oro antiguo, marfil, plata y fondos grafito. KÉRUV es una entidad no humana; no debe convertirse en una persona ni en un ángel humano. Evitar estética de antivirus genérico, robots, calaveras, emojis y paletas moradas/azules.
 
 La Orden usa seis identidades originales:
 
 | Nombre | Título | Misión |
 |---|---|---|
-| KÉRUV | Querubín del Umbral | Protege mensajes y perfiles: enlaces no autorizados, spam, flood y validaciones previas a publicación |
-| OREN | Querubín del Firmamento | Detecta ráfagas de registros, raids y actividad coordinada |
-| ELIOR | Querubín de la Llave | Vigila autorizaciones, accesos indebidos, escaladas de privilegio y bypasses |
-| SÉRIA | Querubina de la Concordia | Moderación de insultos, acoso, amenazas, reincidencia y revisión de reportes |
-| LUMEN | Querubín del Archivo | Auditoría de datos, privacidad, RLS, privilegios, cambios de roles y accesos sensibles |
-| NÉBIR | Querubín de la Vigilia | Coordina eventos, correlaciona incidentes y entrega informes al equipo de moderación |
+| KÉRUV | Ofanim del Umbral | Protege mensajes y perfiles: enlaces no autorizados, spam, flood y validaciones previas a publicación |
+| OREN | Guardián del Firmamento | Detecta ráfagas de registros, raids y actividad coordinada |
+| ELIOR | Guardián de la Llave | Vigila autorizaciones, accesos indebidos, escaladas de privilegio y bypasses |
+| SÉRIA | Guardiana de la Concordia | Moderación de insultos, acoso, amenazas, reincidencia y revisión de reportes |
+| LUMEN | Guardián del Archivo | Auditoría de datos, privacidad, RLS, privilegios, cambios de roles y accesos sensibles |
+| NÉBIR | Guardián de la Vigilia | Coordina eventos, correlaciona incidentes y entrega informes al equipo de moderación |
 
 Los nombres son identidades de fantasía originales del producto; no representan usuarios humanos.
 
@@ -27,66 +27,74 @@ Los nombres son identidades de fantasía originales del producto; no representan
 
 - **Nombre visible:** KÉRUV
 - **Identificador visible:** `@keruv`
-- **Título:** Querubín del Umbral
-- **Badge:** `QUERUBÍN`
-- **Estado de interfaz:** `Vigilancia activa · Querubín del Umbral` (estado visual, no telemetría real)
-- **Biografía:** `Soy Kéruv, Querubín del Umbral de PeakScore. Protejo los mensajes y perfiles para mantener la comunidad segura, respetuosa y libre de spam y enlaces dañinos.`
+- **Título:** Ofanim del Umbral
+- **Badge:** `OFANIM`
+- **Estado de interfaz:** `Protección de mensajes · Ofanim del Umbral` (estado visual, no telemetría real)
+- **Biografía:** `Soy Kéruv, guardián celestial inspirado en los Ofanim. Protejo los mensajes frente a enlaces externos no autorizados, spam repetitivo y envíos acelerados.`
 - **Paleta:** oro antiguo `#D6B56C`, marfil, plata, grafito oscuro.
-- **Avatar fijo:** `public/images/bots/keruv-avatar.webp`
-- **Banner fijo:** `public/images/bots/keruv-banner.mp4`
-- **Póster/fallback del banner:** `public/images/bots/keruv-banner-poster.webp`
+- **Avatar fijo:** `public/images/bots/keruv-avatar.svg`
+- **Banner fijo:** `public/images/bots/keruv-banner.svg`
+- **Póster/fallback del banner:** (ya no se necesita póster; el banner es SVG vectorial animado)
 
 ### Cómo actualizar solo avatar y banner
 
 No uses el editor de banners de los miembros. Los recursos de KÉRUV son estáticos del repositorio y su ficha usa rutas fijas:
 
 1. En Visual Studio Code, abre `public/images/bots/`.
-2. Reemplaza `keruv-avatar.webp` con el avatar final manteniendo exactamente ese nombre. Recomendación: WebP, cuadrado 512×512, optimizado para perfil.
-3. Copia el vídeo exportado de Google Flow como `keruv-banner.mp4` en esa misma carpeta. Recomendación: MP4/H.264, 16:9 horizontal, 6–8 s, silencioso, 720p o 1080p optimizado. Mantenerlo ligero para que la tarjeta no se vuelva lenta.
+2. Usa `keruv-avatar.svg` como recurso vectorial de perfil. Está diseñado en cuadrado con el ojo y los anillos centrados, sin cuerpo humano y sin perder nitidez al escalar.
+3. El banner activo es `keruv-banner.svg`: un SVG vectorial animado en 16:9 con anillos orbitales y parpadeo del ojo. Se reproduce directamente en la ficha, sin descargar ni decodificar un MP4.
 4. Sube los dos archivos por GitHub a `feat/founder-intro`. No hay que cambiar componentes, rutas ni base de datos.
-5. El banner usa `keruv-banner-poster.webp` mientras el MP4 no esté presente o no se pueda reproducir.
+5. El banner SVG no necesita póster ni fallback de vídeo.
 
-El avatar de referencia ya se guarda en `public/images/bots/keruv-avatar.webp`. El banner definitivo queda reservado para el clip que se generará en Google Flow.
+El avatar Ofanim y el banner 16:9 se sirven desde rutas estáticas. El banner es SVG vectorial animado, por lo que no requiere vídeo ni póster y evita carga de medios pesados.
 
 ### Prompt preparado para Google Flow
 
-Crear un clip en **Video**, orientación **horizontal 16:9**, duración **6–8 segundos**, sin audio. Mantener un encuadre ancho para cabecera de perfil. Flow permite generar vídeo desde texto, referencias y fotogramas inicial/final; selecciona un modelo compatible con la función y revisa la resolución y créditos indicados en el panel antes de generar. <https://support.google.com/flow/answer/16353334> <https://support.google.com/flow/answer/16352836>
+El banner que acompaña al perfil es un SVG animado de 16:9. Para generar una alternativa MP4 en Flow, adjunta el avatar como referencia y usa esta instrucción:
 
-Prompt:
+> Wide cinematic fantasy banner for KÉRUV, an original celestial Ophanim guardian of PeakScore. A single radiant golden eye floats at the exact center, surrounded by several large interlocking antique-gold and silver orbital rings on different axes, engraved with subtle sacred geometry and tiny eye motifs. The rings rotate slowly and independently around the central eye; the eye blinks once and pulses with warm ivory-gold light. The entity remains an eye and rotating rings for the entire clip. No person, no humanoid, no human face, no head, no torso, no body, no robot, no wings. Deep charcoal celestial sanctuary, soft golden volumetric light, restrained drifting particles, premium realistic 3D materials, symmetrical and protective, polished but not overexposed. Camera almost locked with gentle cinematic parallax, smooth motion, consistent proportions, seamless-feeling loop. No text, no logo, no watermark, no cuts, no extra characters.
 
-> Cinematic fantasy banner for KÉRUV, the Guardian Cherub of the Threshold, original celestial protector of PeakScore. A majestic young adult male cherub knight in ornate ivory-white and polished silver armor with antique-gold filigree, enormous layered white feathered wings extending symmetrically across a wide landscape composition, luminous golden halo rings and subtle sacred geometric engravings behind him. He stands calm and vigilant in a vast dark celestial sanctuary, soft shafts of warm light, floating gold dust, distant marble architecture, deep charcoal shadows, premium realistic 3D fantasy cinematography, refined materials, extremely detailed feathers and armor, majestic but reassuring, solemn guardian presence, balanced wide composition with the face and upper torso in the central safe area. Slow graceful wing movement and a subtle halo glow only; camera almost locked, gentle cinematic parallax. Preserve the same character, face, hair, armor, wings and gold palette from beginning to end. Seamless-feeling loop, no abrupt motion, no cuts, no text, no logos, no watermark added by the prompt, no UI, no weapons, no aggressive battle.
-
-Para conservar la identidad visual del avatar, añádelo como referencia/ingredient si el modelo y el modo de Flow seleccionados admiten referencias. Como alternativa, úsalo como fotograma inicial y pide que la escena termine con una composición equivalente para facilitar un loop. La disponibilidad de referencias y fotogramas depende del modelo elegido. <https://support.google.com/flow/answer/16352836>
-
+Pega el prompt y adjunta también el archivo del avatar en el panel de referencias/ingredients. Pegar solo el texto no entrega a Flow una referencia visual.
 ## 3. Identidad de sistema: qué cuenta usa
 
 **KÉRUV no usa ninguna cuenta de usuario de Supabase Auth.** Su `system-guardian:keruv` es una identidad sintética solo de presentación en el frontend, no un UUID humano ni un registro de `auth.users` o `public.profiles`. Por tanto:
 - No tiene email, contraseña, sesión, número de teléfono ni tokens de inicio.
 - No hereda el rol de Founder/Admin ni los permisos de una persona.
 - Su perfil es de solo lectura y los miembros no pueden editarlo.
-- El estado `Vigilancia activa` es visual; no debe tratarse como indicador de un worker encendido.
+- El estado `Protección de mensajes` describe la función programada; no significa que la migración ya esté desplegada ni que exista un worker autónomo.
 
 Este modelo sirve para mostrar avatar, banner, perfil y badge sin falsificar una persona. El bot todavía no puede publicar mensajes como autor. El esquema actual de `community_messages.author_id` es una FK a `public.profiles(id)` y la política RLS limita las inserciones a `author_id = auth.uid()`. No insertar KÉRUV con ID inventado ni usar la cuenta del Founder.
 
 Cuando toque enviar avisos desde el bot, crear explícitamente una identidad de autor de sistema autorizada por backend (por ejemplo, columna discriminada `author_kind` + `system_author_key` o tabla dedicada de autores del sistema), con política SQL que solo permita emitir al servicio interno. Preservar la FK y el comportamiento de los mensajes humanos; probar reacciones, respuestas, borrado, métricas, Realtime y renderizado antes de activar publicaciones. No dar `service_role` al navegador ni confiar en `author_id` enviado desde el cliente.
 
-## 4. Política de protección de KÉRUV
+## 4. Protección que sí ejecuta KÉRUV
+
+La migración `supabase/migrations/20261201162056_keruv_message_guard.sql` instala un trigger en PostgreSQL sobre `community_messages`. La protección corre también cuando un cliente intenta insertar directamente desde Supabase; no depende de que el frontend muestre un aviso. La migración `20261201162056` ya figura aplicada en el proyecto PeakScore. Se apoya en el rate limit existente (5 mensajes por minuto) y evita crear un segundo contador redundante.
+
+- Bloquea URLs externas en mensajes de estudiantes y miembros regulares. Los roles `fundador`, `administrador`, `moderador`, `profesor` y `docente` pueden compartir enlaces, pero siguen sujetos al límite antiflood.
+- Normaliza algunos intentos comunes de ofuscar enlaces: puntos entre corchetes/paréntesis, expresiones `dot`/`punto`, caracteres invisibles y espacios insertados en URLs.
+- Complementa el rate limit ya existente de PostgreSQL (5 mensajes por minuto) bloqueando mensajes sustancialmente idénticos durante 5 segundos en el mismo canal.
+- El filtro de enlaces también se ejecuta al editar el cuerpo. La detección de duplicados se aplica a nuevas publicaciones. No almacena el texto bloqueado ni usa un proveedor de IA externo.
+- Las restricciones temporales y permisos de acceso siguen siendo responsabilidad de RLS y de los procedimientos existentes. KÉRUV no expulsa ni silencia automáticamente a personas.
+
+**Límite actual:** esto es un guardián determinista de mensajes, no un clasificador de IA ni un sistema completo de moderación de perfiles, raids o amenazas. La identidad de autor de sistema sigue desactivada; KÉRUV no publica haciéndose pasar por una persona.
+
+## 5. Extensiones pendientes de protección
 
 ### Enlaces por rol
 
-Estudiantes no pueden publicar enlaces externos en chats, respuestas, hilos, biografía, firma visual, estado ni campos públicos equivalentes. No hay excepciones por antigüedad, verificación o cantidad de mensajes. Conversación normal sin enlaces sí está permitida.
+La migración actual bloquea enlaces en los mensajes de chat de miembros regulares. La moderación de enlaces en biografías, firmas visuales, estados y otros campos de perfil aún requiere conectarse a sus endpoints específicos; no afirmar que esos campos están protegidos por el trigger de mensajes.
 
 Founder, Admin, Moderador y Profesor PeakScore pueden compartir enlaces según las reglas internas, pero no spam, phishing, malware, acortadores sospechosos ni promoción de preICFES competidores. Los permisos se determinan en backend desde los roles reales, nunca desde valores enviados por el navegador. Cualquier allowlist de dominios requiere configuración del Founder y auditoría.
 
-El filtro debe normalizar Unicode, caracteres invisibles, Markdown, dominios, invitaciones y URLs ofuscadas. No bloquear palabras normales ni explicaciones académicas sin enlaces. Rechazar el contenido antes de insertar el mensaje.
+El filtro de mensajes implementado normaliza algunas variantes comunes de puntos, espacios y caracteres invisibles antes de comprobar URLs. La cobertura de otros formatos de enlaces ofuscados debe probarse y ampliarse con casos reales.
 
 ### Spam, flood y menciones
 
-- Límites por usuario/canal/acción con ventanas atómicas en base de datos.
-- Detección de duplicados y mensajes repetidos en ráfaga.
-- Límites para menciones masivas y patrones de abuso.
-- Respuestas discretas al autor; eventos agrupados en el registro privado.
-- Rate limits también en endpoints de perfil y subida.
+- Implementado en mensajes: el trigger existente limita a 5 publicaciones por minuto por usuario.
+- Implementado en mensajes: cooldown de 5 segundos para mensajes idénticos de 8 o más caracteres.
+- La protección específica contra menciones masivas, raids y abuso de endpoints de perfil aún está pendiente.
+- Los límites de carga de imágenes existentes continúan funcionando por separado.
 
 ### Requisitos antes de escribir
 
@@ -96,9 +104,9 @@ El backend debe comprobar correo verificado, teléfono verificado si se activa e
 
 ### Advertencias y moderación
 
-Infracciones leves/repetidas pueden escalar de aviso educativo a advertencia formal, restricción temporal y expediente de revisión. Amenazas, acoso grave y ataques discriminatorios se escalan inmediatamente. Moderadores revisan falsos positivos; la IA puede apoyar clasificación, nunca ejecutar expulsiones permanentes autónomamente.
+KÉRUV actualmente rechaza mensajes que infringen las reglas deterministas, pero no emite advertencias, no crea expedientes, no clasifica amenazas con IA y no aplica expulsiones o silencios automáticos. Esas funciones quedan para una fase posterior con revisión humana y permisos del backend.
 
-## 5. Arquitectura y fronteras de confianza
+## 6. Arquitectura y fronteras de confianza
 
 - Next.js autentica la sesión humana y obtiene sus roles desde fuentes fiables.
 - KÉRUV ejecuta controles deterministas de forma síncrona antes de insertar mensajes o guardar perfiles.
@@ -107,11 +115,11 @@ Infracciones leves/repetidas pueden escalar de aviso educativo a advertencia for
 - Las claves secretas y `service_role` permanecen exclusivamente en servidor.
 - Cada evento registra regla, motivo, actor, objetivo, fecha y resultado con datos mínimos.
 - Acciones idempotentes; un mismo evento no debe duplicar advertencias o sanciones.
-- Ningún querubín puede cambiar su propia política, asignarse roles, autoelevarse o eliminar la comunidad.
+- Ningún guardián puede cambiar su propia política, asignarse roles, autoelevarse o eliminar la comunidad.
 
 Tablas a evaluar tras la auditoría, sin duplicar las existentes: `community_security_events`, `community_moderation_cases`, `community_member_restrictions`, `community_user_strikes`, `community_rate_limit_buckets`, `community_guard_rules`, `community_bot_actions`, y una tabla/autoría de sistema para publicaciones internas.
 
-## 6. Orden de implementación
+## 7. Orden de implementación
 
 1. **KÉRUV:** identidad visual, perfil de solo lectura y rutas fijas de avatar/banner (capa visual actual).
 2. **KÉRUV:** filtros de enlace por rol, spam/flood, validación de perfiles y rate limiting en backend.
@@ -121,27 +129,27 @@ Tablas a evaluar tras la auditoría, sin duplicar las existentes: `community_sec
 6. **ELIOR y LUMEN:** auditoría de autorización, RLS, privilegios y privacidad.
 7. **NÉBIR:** correlación, deduplicación y resumen de incidentes.
 
-## 7. Pruebas de aceptación visual para KÉRUV
+## 8. Pruebas de aceptación visual para KÉRUV
 
-- Aparece bajo `Querubines` en la lista global de miembros, en desktop y móvil.
+- Aparece bajo `Guardianes` en la lista global de miembros, en desktop y móvil.
 - No cuenta como miembro humano ni altera el número de estudiantes.
 - Al pulsarlo abre su ficha de solo lectura sin llamar a `/api/community/profile/:id` ni buscar un UUID.
-- El avatar se carga desde `/images/bots/keruv-avatar.webp`.
-- El banner intenta cargar `/images/bots/keruv-banner.mp4` y muestra el póster mientras no exista o no cargue.
+- El avatar se carga desde `/images/bots/keruv-avatar.svg`.
+- El banner intenta cargar `/images/bots/keruv-banner.svg` y muestra el póster mientras no exista o no cargue.
 - El perfil no muestra controles para editar avatar/banner ni permite asignar cosmetics por usuarios.
 - Reemplazar los dos archivos en el repositorio no requiere migración Supabase.
 
-## 8. Estado real
+## 9. Estado real
 
 - [x] Nombre y biografía de KÉRUV definidos.
 - [x] Identidad de sistema virtual integrada al directorio global de la comunidad.
-- [x] Sección visual `Querubines` separada de los miembros humanos.
+- [x] Sección visual `Guardianes` separada de los miembros humanos.
 - [x] Perfil de KÉRUV de solo lectura y rutas fijas para avatar/banner configuradas.
-- [x] Avatar WebP optimizado subido a `public/images/bots/keruv-avatar.webp` (192×192, ~8 KB).
-- [x] Póster provisional optimizado subido a `public/images/bots/keruv-banner-poster.webp` (512×200, ~6.4 KB).
-- [ ] Vídeo final creado en Google Flow y copiado como `keruv-banner.mp4` (pendiente del archivo exportado).
+- [x] Avatar Ofanim SVG vectorial, con recorte óptico centrado y escalable, en `public/images/bots/keruv-avatar.svg`.
+- [x] Póster no requerido: el banner SVG vectorial ya contiene el movimiento y se ve inmediatamente.
+- [x] Banner SVG vectorial animado en `public/images/bots/keruv-banner.svg` (~5 KB), con anillos orbitando y parpadeo del ojo.
 - [ ] Asegurar conteo humano de miembros independiente del bot.
-- [ ] Conectar reglas de moderación en endpoints y RLS.
+- [x] Protección determinista de enlaces y duplicados implementada; migración `20261201162056` aplicada en Supabase PeakScore el 1 de diciembre de 2026.
 - [ ] Diseñar e implementar autoría de sistema segura para mensajes.
 - [ ] Ejecutar suite de pruebas y build. La rama ya tenía un contrato de CI fallido `community-user-audio-controls` antes de la integración del perfil inicial; no asumir que el build queda aprobado sin ejecutar y revisar la suite completa.
 

@@ -146,14 +146,14 @@ type CommunityMemberProfile = {
 };
 
 const KERUV_BOT_ID = "system-guardian:keruv";
-const KERUV_BOT_ABOUT = "Soy Kéruv, Querubín del Umbral de PeakScore. Protejo los mensajes y perfiles para mantener la comunidad segura, respetuosa y libre de spam y enlaces dañinos.";
+const KERUV_BOT_ABOUT = "Soy Kéruv, guardián celestial inspirado en los Ofanim. Protejo los mensajes de la comunidad frente a enlaces externos no autorizados, spam repetitivo y envíos acelerados.";
 const KERUV_BOT_MEMBER: CommunityMemberSummary = {
   id: KERUV_BOT_ID,
   member_number: null,
   account_name: "keruv",
   full_name: "KÉRUV",
-  avatar_url: "/images/bots/keruv-avatar.webp",
-  status_text: "Vigilancia activa · Querubín del Umbral",
+  avatar_url: "/images/bots/keruv-avatar.svg",
+  status_text: "Protección de mensajes · Ofanim del Umbral",
   pronouns: "",
   about: KERUV_BOT_ABOUT,
   joined_at: "2026-12-01T00:00:00.000Z",
@@ -168,7 +168,7 @@ const KERUV_BOT_MEMBER: CommunityMemberSummary = {
   display_name_gradient_end: "#9D7840",
   accent_color: "#D6B56C",
   avatar_frame: "solar",
-  roles: [{ role_key: "bot", label: "Querubín", badge_color: "#D6B56C", display_as_badge: true, position: -1, mentionable: false, hoist: true }],
+  roles: [{ role_key: "bot", label: "Ofanim", badge_color: "#D6B56C", display_as_badge: true, position: -1, mentionable: false, hoist: true }],
   isSystemBot: true,
 };
 const KERUV_BOT_PROFILE: CommunityMemberProfile = {
@@ -177,9 +177,9 @@ const KERUV_BOT_PROFILE: CommunityMemberProfile = {
   accountName: "keruv",
   accountNameReady: true,
   displayName: "KÉRUV",
-  avatarUrl: "/images/bots/keruv-avatar.webp",
-  bannerUrl: "/images/bots/keruv-banner.mp4",
-  bannerType: "video",
+  avatarUrl: "/images/bots/keruv-avatar.svg",
+  bannerUrl: "/images/bots/keruv-banner.svg",
+  bannerType: "image",
   cardColor: "#17191D",
   themeColorSecondary: "#28251F",
   plateStyle: "classic",
@@ -199,10 +199,10 @@ const KERUV_BOT_PROFILE: CommunityMemberProfile = {
   statusExpiresAt: null,
   pronouns: "",
   appearanceReady: true,
-  statusText: "Vigilancia activa · Querubín del Umbral",
+  statusText: "Protección de mensajes · Ofanim del Umbral",
   about: KERUV_BOT_ABOUT,
   joinedAt: "2026-12-01T00:00:00.000Z",
-  roles: [{ roleKey: "bot", label: "Querubín", badgeColor: "#D6B56C" }],
+  roles: [{ roleKey: "bot", label: "Ofanim", badgeColor: "#D6B56C" }],
   isOwnProfile: false,
   isSystemBot: true,
   nameplate: null,
@@ -315,7 +315,7 @@ const COMMUNITY_ROLE_ICON_PATHS: Record<string, string> = {
   profesor: "/images/community/roles/professor.png",
   docente: "/images/community/roles/professor.png",
   miembro: "/images/community/roles/miembro.png",
-  bot: "/images/bots/keruv-avatar.webp",
+  bot: "/images/bots/keruv-avatar.svg",
 };
 
 const COMMUNITY_ROLE_PRESENTATION: Record<string, { label: string; badgeColor: string; position: number }> = {
@@ -325,7 +325,7 @@ const COMMUNITY_ROLE_PRESENTATION: Record<string, { label: string; badgeColor: s
   profesor: { label: "Profesor", badgeColor: "#E6B85C", position: 30 },
   docente: { label: "Docente", badgeColor: "#E6B85C", position: 30 },
   miembro: { label: "Miembro", badgeColor: "#929AA6", position: 100 },
-  bot: { label: "Querubín", badgeColor: "#D6B56C", position: -1 },
+  bot: { label: "Ofanim", badgeColor: "#D6B56C", position: -1 },
 };
 
 function effectiveCommunityRoleKeys(assignedRoleKeys: string[]) {
@@ -3497,13 +3497,24 @@ export default function CommunityPage() {
         if (insertError || !row) {
           const databaseMessage = insertError?.message ?? "";
           const phoneVerificationRequired = /tel[eé]fono|phone verification|verify your phone/i.test(databaseMessage);
-          throw new Error(submittedReply && ["42703", "PGRST204"].includes(insertError?.code ?? "")
-            ? "Las respuestas directas estarán disponibles cuando se aplique la migración de chat."
-            : phoneVerificationRequired
-              ? "Debes verificar tu identidad por teléfono antes de poder enviar mensajes en este servidor."
-              : insertError?.code === "42501" || /row-level security/i.test(databaseMessage)
-                ? "No tienes permiso para publicar en este canal. Comprueba los requisitos de acceso del servidor."
-                : "No se pudo enviar el mensaje. Inténtalo de nuevo.");
+          const keruvBlockedLink = databaseMessage.includes("KERUV_EXTERNAL_LINK");
+          const keruvDuplicate = databaseMessage.includes("KERUV_DUPLICATE_MESSAGE");
+          const rateLimited = databaseMessage.includes("Community rate limit reached.");
+          throw new Error(
+            keruvBlockedLink
+              ? "KÉRUV bloqueó este mensaje: los enlaces externos están reservados para el equipo autorizado."
+              : keruvDuplicate
+                ? "KÉRUV detectó un mensaje repetido. Espera unos segundos antes de enviarlo otra vez."
+                : rateLimited
+                  ? "KÉRUV está protegiendo el chat de los envíos acelerados. Espera un minuto e inténtalo de nuevo."
+                  : submittedReply && ["42703", "PGRST204"].includes(insertError?.code ?? "")
+                    ? "Las respuestas directas estarán disponibles cuando se aplique la migración de chat."
+                    : phoneVerificationRequired
+                      ? "Debes verificar tu identidad por teléfono antes de poder enviar mensajes en este servidor."
+                      : insertError?.code === "42501" || /row-level security/i.test(databaseMessage)
+                        ? "No tienes permiso para publicar en este canal. Comprueba los requisitos de acceso del servidor."
+                        : "No se pudo enviar el mensaje. Inténtalo de nuevo.",
+          );
         }
         savedMessage = {
           ...row,
@@ -5296,11 +5307,11 @@ export default function CommunityPage() {
                   <div className="community-member-roster-list">
 {communityBotRoster.length > 0 && (
                       <>
-                        <div className="community-member-roster-heading"><span>Querubines</span><strong>{communityBotRoster.length}</strong></div>
+                        <div className="community-member-roster-heading"><span>Guardianes</span><strong>{communityBotRoster.length}</strong></div>
                         {communityBotRoster.map((member) => (
-                          <button type="button" key={member.id} className="community-member-row community-member-online community-member-system-bot" onClick={() => { void openCommunityProfile(member.id); }} aria-label="Abrir perfil de KÉRUV, Querubín del Umbral">
+                          <button type="button" key={member.id} className="community-member-row community-member-online community-member-system-bot" onClick={() => { void openCommunityProfile(member.id); }} aria-label="Abrir perfil de KÉRUV, Ofanim del Umbral">
                             <span className="community-member-avatar frame-ember">
-                              <Image src="/images/bots/keruv-avatar.webp" alt="" width={34} height={34} unoptimized className="h-full w-full object-cover"/>
+                              <Image src="/images/bots/keruv-avatar.svg" alt="" width={34} height={34} unoptimized className="h-full w-full object-cover"/>
                               <i role="img" aria-label="En guardia"/>
                             </span>
                             <span className="community-member-copy"><span className="ps-community-member-nameplate-stage"><CommunityStaticName tag="span" value={member.full_name} className="ps-community-name-render community-member-nameplate community-member-name-render is-plate-signal is-name-style-mainframe effect-plain color-red" style={{ "--name-solid-color": "#F04432", position: "relative", zIndex: 1 } as React.CSSProperties}/></span></span>
@@ -5465,12 +5476,12 @@ export default function CommunityPage() {
               )}
 {communityBotRoster.length > 0 && (
                 <>
-                  <div className="community-member-roster-heading"><span>Querubines</span><strong>{communityBotRoster.length}</strong></div>
+                  <div className="community-member-roster-heading"><span>Guardianes</span><strong>{communityBotRoster.length}</strong></div>
                   <div className="community-member-roster-list">
                     {communityBotRoster.map((member) => (
-                      <button type="button" key={member.id} className="community-member-row community-member-online community-member-system-bot" onClick={() => { void openCommunityProfile(member.id); }} aria-label="Abrir perfil de KÉRUV, Querubín del Umbral">
+                      <button type="button" key={member.id} className="community-member-row community-member-online community-member-system-bot" onClick={() => { void openCommunityProfile(member.id); }} aria-label="Abrir perfil de KÉRUV, Ofanim del Umbral">
                         <span className="community-member-avatar frame-ember">
-                          <Image src="/images/bots/keruv-avatar.webp" alt="" width={34} height={34} unoptimized className="h-full w-full object-cover"/>
+                          <Image src="/images/bots/keruv-avatar.svg" alt="" width={34} height={34} unoptimized className="h-full w-full object-cover"/>
                           <i role="img" aria-label="En guardia"/>
                         </span>
                         <span className="community-member-copy"><span className="ps-community-member-nameplate-stage"><CommunityStaticName tag="span" value={member.full_name} className="ps-community-name-render community-member-nameplate community-member-name-render is-plate-signal is-name-style-mainframe effect-plain color-red" style={{ "--name-solid-color": "#F04432", position: "relative", zIndex: 1 } as React.CSSProperties}/></span></span>

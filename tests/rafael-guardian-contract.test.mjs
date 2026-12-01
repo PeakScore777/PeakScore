@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [page, guardMigration, queueMigration, reviewRoute, chatStyles, plainChatMigration] = await Promise.all([
+const [page, guardMigration, queueMigration, reviewRoute, chatStyles, plainChatMigration, directInsultMigration] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261201210000_rafael_community_conduct_guard.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261201211000_rafael_review_queue_access.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/api/admin/community/rafael-review-queue/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261201214000_rafael_warning_mentions.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261201215000_rafael_direct_insult_patterns.sql", import.meta.url), "utf8"),
 ]);
 
 testCase("Rafael is a read-only system guardian with the committed avatar and video banner", () => {
@@ -93,3 +94,13 @@ testCase("Rafael warnings directly mention the targeted member using the app's s
   assert.equal((plainChatMigration.match(/v_description := v_mention/g) ?? []).length, 3);
   assert.ok(page.includes("const mentionPattern = /@everyone\\b|@\\{([0-9a-f-]{36})"));
 });
+
+testCase("Rafael catches standalone direct insults from the community regression report without flagging quoted/educational mentions", () => {
+  assert.match(directInsultMigration, /imbecil\|idiota\|estupido/);
+  assert.match(directInsultMigration, /mamador de pene\|mamadora de pene/);
+  assert.match(directInsultMigration, /\^\[\\[:space:\]\]\*/);
+  // The direct-insult branch is anchored at the beginning of the message so
+  // contextual explanations mentioning a word are not treated as attacks.
+  assert.match(directInsultMigration, /mamadora de pene\)\(\\\[\\[:space:\]\\[[:punct:\]\\]\\\]\|\$\)/);
+});
+

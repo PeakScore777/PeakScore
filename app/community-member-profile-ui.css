@@ -2692,3 +2692,12 @@
     transform:none!important;
   }
 }
+
+/* Mobile profile overlays use a dim scrim instead of a full-screen GPU blur. */
+@media (max-width:680px) {
+  .ps-community-profile-overlay {
+    -webkit-backdrop-filter:none!important;
+    backdrop-filter:none!important;
+    background:rgb(4 6 9 / 86%)!important;
+  }
+}

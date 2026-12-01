@@ -152,7 +152,7 @@ const KERUV_BOT_MEMBER: CommunityMemberSummary = {
   member_number: null,
   account_name: "keruv",
   full_name: "KÉRUV",
-  avatar_url: "/images/bots/keruv-avatar.svg",
+  avatar_url: "/images/bots/keruv-avatar.webp",
   status_text: "Protección de mensajes · Ofanim del Umbral",
   pronouns: "",
   about: KERUV_BOT_ABOUT,
@@ -177,7 +177,7 @@ const KERUV_BOT_PROFILE: CommunityMemberProfile = {
   accountName: "keruv",
   accountNameReady: true,
   displayName: "KÉRUV",
-  avatarUrl: "/images/bots/keruv-avatar.svg",
+  avatarUrl: "/images/bots/keruv-avatar.webp",
   bannerUrl: "/images/bots/keruv-banner.mp4",
   bannerType: "video",
   cardColor: "#17191D",
@@ -315,7 +315,7 @@ const COMMUNITY_ROLE_ICON_PATHS: Record<string, string> = {
   profesor: "/images/community/roles/professor.png",
   docente: "/images/community/roles/professor.png",
   miembro: "/images/community/roles/miembro.png",
-  bot: "/images/bots/keruv-avatar.svg",
+  bot: "/images/community/roles/ofanim.png",
 };
 
 const COMMUNITY_ROLE_PRESENTATION: Record<string, { label: string; badgeColor: string; position: number }> = {
@@ -5223,36 +5223,7 @@ export default function CommunityPage() {
         </section>
 
         {userId && (
-          <div className="community-user-panel-dock" aria-label="Panel de usuario">
-            <button
-              type="button"
-              className="community-user-panel-button"
-              onClick={() => void openCommunityProfile(userId)}
-              aria-label={"Abrir mi perfil, " + (ownCommunityIsOnline ? "conectado" : "desconectado")}
-            >
-              <span className={"community-user-avatar frame-" + (ownCommunityMember?.avatar_frame ?? "none")}>
-                {ownCommunityAvatarUrl
-                  ? <Image src={ownCommunityAvatarUrl} alt="" width={38} height={38} unoptimized className="h-full w-full object-cover"/>
-                  : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" width={38} height={38} unoptimized className="h-full w-full object-cover"/>}
-                <i className={ownCommunityIsOnline ? "" : "is-offline"} role="img" aria-label={ownCommunityIsOnline ? "Conectado" : "Desconectado"}/>
-              </span>
-              <span className="community-user-copy">
-                <CommunityStaticName
-                  tag="span"
-                  value={ownCommunityDisplayName}
-                  className={"community-user-name ps-community-name-render " + (ownCommunityMember?.display_name_style ?? "classic") + " effect-" + (ownCommunityMember?.display_name_effect ?? "plain") + " color-" + displayNameColorForEffect(ownCommunityMember?.display_name_effect, ownCommunityMember?.display_name_color)}
-                  style={{
-                    "--name-gradient-start": ownCommunityMember?.display_name_gradient_start ?? "#D6B56C",
-                    "--name-gradient-end": ownCommunityMember?.display_name_gradient_end ?? "#9D7840",
-                    "--name-solid-color": displayNameSolidColor(ownCommunityMember?.display_name_color, ownCommunityMember?.display_name_gradient_start, readableProfileTextColor(ownCommunityMember?.card_color, ownCommunityMember?.theme_color_secondary)),
-                  } as React.CSSProperties}
-                />
-                <span className="community-user-presence">
-                  <span aria-hidden="true" />
-                  {ownCommunityIsOnline ? "En línea" : "Desconectado"}
-                </span>
-              </span>
-            </button>
+          <div className="community-user-panel-dock" aria-label="Controles de audio">
             <div className="community-user-audio-controls" aria-label="Controles de audio">
               <div className="community-user-control-group">
                 {canUseMicrophone && (
@@ -5378,7 +5349,7 @@ export default function CommunityPage() {
                         {communityBotRoster.map((member) => (
                           <button type="button" key={member.id} className="community-member-row community-member-online community-member-system-bot" onClick={() => { void openCommunityProfile(member.id); }} aria-label="Abrir perfil de KÉRUV, Ofanim del Umbral">
                             <span className="community-member-avatar frame-ember">
-                              <Image src="/images/bots/keruv-avatar.svg" alt="" width={34} height={34} unoptimized className="h-full w-full object-cover"/>
+                              <Image src="/images/bots/keruv-avatar.webp" alt="" width={34} height={34} unoptimized className="h-full w-full object-cover"/>
                               <i role="img" aria-label="En guardia"/>
                             </span>
                             <span className="community-member-copy"><span className="ps-community-member-nameplate-stage"><CommunityStaticName tag="span" value={member.full_name} className="ps-community-name-render community-member-nameplate community-member-name-render is-plate-signal is-name-style-mainframe effect-plain color-red" style={{ "--name-solid-color": "#F04432", position: "relative", zIndex: 1 } as React.CSSProperties}/></span></span>
@@ -5548,7 +5519,7 @@ export default function CommunityPage() {
                     {communityBotRoster.map((member) => (
                       <button type="button" key={member.id} className="community-member-row community-member-online community-member-system-bot" onClick={() => { void openCommunityProfile(member.id); }} aria-label="Abrir perfil de KÉRUV, Ofanim del Umbral">
                         <span className="community-member-avatar frame-ember">
-                          <Image src="/images/bots/keruv-avatar.svg" alt="" width={34} height={34} unoptimized className="h-full w-full object-cover"/>
+                          <Image src="/images/bots/keruv-avatar.webp" alt="" width={34} height={34} unoptimized className="h-full w-full object-cover"/>
                           <i role="img" aria-label="En guardia"/>
                         </span>
                         <span className="community-member-copy"><span className="ps-community-member-nameplate-stage"><CommunityStaticName tag="span" value={member.full_name} className="ps-community-name-render community-member-nameplate community-member-name-render is-plate-signal is-name-style-mainframe effect-plain color-red" style={{ "--name-solid-color": "#F04432", position: "relative", zIndex: 1 } as React.CSSProperties}/></span></span>

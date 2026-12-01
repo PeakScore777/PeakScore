@@ -134,7 +134,8 @@ testCase("member profiles use only complete cache entries and prepare media befo
 testCase("new community profiles use the same editor cover and a safe avatar fallback", () => {
   assert.match(page, /ps-community-editor-preview-banner/);
   assert.match(page, /selectedCommunityProfile\.bannerType === "video"/);
-  assert.match(page, /selectedCommunityProfile\.bannerUrl \|\| DEFAULT_COMMUNITY_BANNER/);
+  assert.match(page, /selectedCommunityProfile\.bannerUrl \? \(/);
+  assert.match(page, /src=\{DEFAULT_COMMUNITY_BANNER\}/);
   assert.match(page, /backgroundColor: "#20242D"/);
   assert.match(page, /selectedCommunityProfile\.avatarUrl\s*\?/);
   assert.match(page, /DEFAULT_COMMUNITY_AVATAR/);

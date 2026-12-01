@@ -7488,7 +7488,7 @@
     margin: 0 !important;
     transform: translate3d(var(--community-mobile-track-x), 0, 0) !important;
     transition: transform 260ms cubic-bezier(.2, .78, .2, 1) !important;
-    will-change: transform;
+    will-change: auto;
     backface-visibility: hidden;
     touch-action: pan-y;
   }
@@ -7604,7 +7604,7 @@
     transform: translate3d(var(--community-mobile-member-track-x, 0px), 0, 0) !important;
     transition: transform 260ms cubic-bezier(.2, .78, .2, 1) !important;
     animation: none !important;
-    will-change: transform;
+    will-change: auto;
     backface-visibility: hidden;
     pointer-events: none;
   }
@@ -7626,5 +7626,24 @@
   .root :global(.community-layout.community-mobile-navigating .community-member-sidebar) {
     pointer-events: none;
     transition: none !important;
+  }
+}
+
+/* Mobile rendering budget: promote only surfaces involved in the active gesture. */
+@media (max-width:680px) {
+  .root :global(.community-layout.community-mobile-navigating .community-server-rail),
+  .root :global(.community-layout.community-mobile-navigating .community-sidebar),
+  .root :global(.community-layout.community-mobile-navigating .community-chat-column),
+  .root :global(.community-layout.community-mobile-navigating .community-member-sidebar),
+  .root :global(.community-layout.community-mobile-navigating .community-user-panel-dock) {
+    will-change:transform;
+  }
+  .root :global(.community-chat-message) {
+    content-visibility:auto;
+    contain-intrinsic-size:auto 112px;
+  }
+  .root :global(.community-member-roster-list > .community-member-row) {
+    content-visibility:auto;
+    contain-intrinsic-size:auto 58px;
   }
 }

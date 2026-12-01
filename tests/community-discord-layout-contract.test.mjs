@@ -368,3 +368,13 @@ testCase("mobile chat is visible by default and is offset only by the members dr
   assert.match(styles, /community-layout:not\(\.community-mobile-channels-open\)[\s\S]*?--community-mobile-track-x: -100vw/);
   assert.match(styles, /community-mobile-members-open\)[\s\S]*?--community-mobile-member-track-x: -100vw/);
 });
+
+testCase("mobile swipes prepare member content before movement and keep the track composited", () => {
+  const touchStart = page.slice(page.indexOf("function handleCommunityTouchStart"), page.indexOf("function handleCommunityTouchMove"));
+  const touchMove = page.slice(page.indexOf("function handleCommunityTouchMove"), page.indexOf("function clearMobileChannelDrag"));
+  assert.match(touchStart, /if \(!mobileMembersMounted\) setMobileMembersMounted\(true\)/);
+  assert.doesNotMatch(touchMove, /setMobileMembersMounted/);
+  assert.match(communityThemeStyles, /\.root :global\(\.community-layout\) \{\s*touch-action: pan-y;/);
+  assert.match(communityThemeStyles, /\.root :global\(\.community-layout \.community-chat-column\)[\s\S]*?will-change: transform;/);
+  assert.match(communityThemeStyles, /\.community-member-mobile-view \.community-member-row \.community-member-nameplate\)[\s\S]*?font-size: 14px !important/);
+});

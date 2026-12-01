@@ -241,6 +241,9 @@ type Message = {
   viewer_reactions: string[];
   reply_count: number;
   pending?: boolean;
+  isBotMessage?: boolean;
+  botKey?: string;
+  commandKey?: string | null;
 };
 type CommunityPoll = {
   id: string;
@@ -2026,6 +2029,21 @@ export default function CommunityPage() {
       .order("id", { ascending: false })
       .limit(60);
 
+    const botMessagesResult = await supabase
+      .from("community_bot_messages")
+      .select("id,channel_id,bot_key,command_key,body,created_at")
+      .eq("channel_id", channelId)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(60);
+    const botRows = botMessagesResult.error ? [] : (botMessagesResult.data ?? []) as Array<{
+      id: string; channel_id: string; bot_key: string; command_key: string | null;
+      body: string; created_at: string;
+    }>;
+    if (botMessagesResult.error && !["42P01", "PGRST205", "PGRST204"].includes(botMessagesResult.error.code ?? "")) {
+      console.warn("[PeakScore Community] Bot messages could not be loaded.", botMessagesResult.error.code);
+    }
+
     let rowsData: Array<{
       id: string; channel_id: string; author_id: string; body: string;
       created_at: string; edited_at: string | null;
@@ -2083,7 +2101,7 @@ export default function CommunityPage() {
     }
 
     const rows = rowsData ?? [];
-    if (!rows.length) {
+    if (!rows.length && !botRows.length) {
       hydratedMessageChannelRef.current = channelId;
       setMessages([]);
       setMentionDisplayNames({});
@@ -2096,20 +2114,44 @@ export default function CommunityPage() {
     // Profiles, reactions, polls and signed attachment URLs hydrate in parallel below.
     if (hydratedMessageChannelRef.current !== channelId) {
       const channelById = new Map(channels.map((channel) => [channel.id, channel]));
-      const initialMessages: Message[] = rows.slice().reverse().map((row) => ({
-        ...row,
-        reply_to_message_id: hasExtendedSchema ? row.reply_to_message_id ?? null : null,
-        attachment_path: hasExtendedSchema ? row.attachment_path ?? null : null,
-        attachment_alt: hasExtendedSchema ? row.attachment_alt ?? null : null,
-        attachment_mime_type: row.attachment_mime_type ?? null,
-        attachment_url: null,
-        author: null,
-        channel: channelById.get(row.channel_id) ?? null,
-        reaction_count: 0,
-        reaction_counts: {},
-        viewer_reactions: [],
-        reply_count: 0,
-      }));
+      const initialMessages: Message[] = [
+        ...rows.slice().reverse().map((row) => ({
+          ...row,
+          reply_to_message_id: hasExtendedSchema ? row.reply_to_message_id ?? null : null,
+          attachment_path: hasExtendedSchema ? row.attachment_path ?? null : null,
+          attachment_alt: hasExtendedSchema ? row.attachment_alt ?? null : null,
+          attachment_mime_type: row.attachment_mime_type ?? null,
+          attachment_url: null,
+          author: null,
+          channel: channelById.get(row.channel_id) ?? null,
+          reaction_count: 0,
+          reaction_counts: {},
+          viewer_reactions: [],
+          reply_count: 0,
+        })),
+        ...botRows.map((bot): Message => ({
+          id: bot.id,
+          channel_id: bot.channel_id,
+          author_id: KERUV_BOT_ID,
+          body: bot.body,
+          created_at: bot.created_at,
+          edited_at: null,
+          author: KERUV_BOT_MEMBER,
+          channel: channelById.get(bot.channel_id) ?? null,
+          reply_to_message_id: null,
+          attachment_path: null,
+          attachment_alt: null,
+          attachment_mime_type: null,
+          attachment_url: null,
+          reaction_count: 0,
+          reaction_counts: {},
+          viewer_reactions: [],
+          reply_count: 0,
+          isBotMessage: true,
+          botKey: bot.bot_key,
+          commandKey: bot.command_key,
+        })),
+      ].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
       const initialMessageIds = new Set(initialMessages.map((item) => item.id));
       const newestHistoryTimestamp = Date.parse(rows[0]?.created_at ?? "");
       setMessages((current) => [
@@ -2326,11 +2368,38 @@ export default function CommunityPage() {
         reply_count: itemMetrics?.reply_count ?? itemMetrics?.comment_count ?? 0,
       };
     });
+    hydratedMessages.push(...botRows.map((bot): Message => ({
+      id: bot.id,
+      channel_id: bot.channel_id,
+      author_id: KERUV_BOT_ID,
+      body: bot.body,
+      created_at: bot.created_at,
+      edited_at: null,
+      author: KERUV_BOT_MEMBER,
+      channel: channels.find((channel) => channel.id === bot.channel_id) ?? null,
+      reply_to_message_id: null,
+      attachment_path: null,
+      attachment_alt: null,
+      attachment_mime_type: null,
+      attachment_url: null,
+      reaction_count: 0,
+      reaction_counts: {},
+      viewer_reactions: [],
+      reply_count: 0,
+      isBotMessage: true,
+      botKey: bot.bot_key,
+      commandKey: bot.command_key,
+    })));
+    hydratedMessages.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
     // A remote INSERT can refresh the canonical history while this user is
     // uploading or sending. Keep pending local rows until their own request
     // resolves, instead of making them disappear during hydration.
     const hydratedMessageIds = new Set(hydratedMessages.map((item) => item.id));
-    const newestHydratedTimestamp = Date.parse(rows[0]?.created_at ?? "");
+    const newestHydratedTimestamp = Math.max(
+      ...rows.map((row) => Date.parse(row.created_at)),
+      ...botRows.map((row) => Date.parse(row.created_at)),
+      0,
+    );
     setMessages((current) => [
       ...hydratedMessages,
       ...current.filter((item) => item.channel_id === channelId && (
@@ -2736,6 +2805,18 @@ export default function CommunityPage() {
         if (realtimeRefreshTimeoutRef.current !== null) {
           window.clearTimeout(realtimeRefreshTimeoutRef.current);
         }
+        realtimeRefreshTimeoutRef.current = window.setTimeout(() => {
+          realtimeRefreshTimeoutRef.current = null;
+          void loadMessages(channelId);
+        }, 120);
+      })
+      .on("postgres_changes", {
+        event: "INSERT",
+        schema: "public",
+        table: "community_bot_messages",
+        filter: "channel_id=eq." + channelId,
+      }, () => {
+        if (realtimeRefreshTimeoutRef.current !== null) window.clearTimeout(realtimeRefreshTimeoutRef.current);
         realtimeRefreshTimeoutRef.current = window.setTimeout(() => {
           realtimeRefreshTimeoutRef.current = null;
           void loadMessages(channelId);

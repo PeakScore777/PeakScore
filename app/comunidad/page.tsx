@@ -775,7 +775,9 @@ export default function CommunityPage() {
   const [communityProfileLoading, setCommunityProfileLoading] = useState(false);
   const [communityProfileTransitioning, setCommunityProfileTransitioning] = useState(false);
   const [communityProfilePendingId, setCommunityProfilePendingId] = useState<string | null>(null);
-  const communityProfileCacheRef = useRef(new Map<string, CommunityMemberProfile>());
+  const communityProfileCacheRef = useRef(new Map<string, CommunityMemberProfile>([
+    [KERUV_BOT_ID, KERUV_BOT_PROFILE],
+  ]));
   const [communityProfileStudioOpen, setCommunityProfileStudioOpen] = useState(false);
   const [communityProfileError, setCommunityProfileError] = useState("");
   const [channels, setChannels] = useState<Channel[]>([]);

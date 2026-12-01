@@ -2521,7 +2521,7 @@ export default function CommunityPage() {
         { data: channelData },
         { data: roleData },
         { data: roleAssignments },
-        { data: platformProfile },
+        { data: isPlatformAdmin },
         { data: categoryData, error: categoryError },
       ] = await Promise.all([
         supabase.from("community_member_profiles")
@@ -2534,7 +2534,7 @@ export default function CommunityPage() {
           .select("role_key,label,badge_color,display_as_badge,position,hoist"),
         supabase.from("community_member_roles")
           .select("user_id,role_key").eq("user_id", user.id),
-        supabase.from("profiles").select("role,full_name").eq("id", user.id).maybeSingle(),
+        supabase.rpc("is_current_platform_admin"),
         supabase.from("community_channel_categories")
           .select("id,name,position")
           .eq("space_id", resolvedSpace.id)
@@ -2567,7 +2567,7 @@ export default function CommunityPage() {
         })) as unknown as CommunityRole[];
       }
       if (!alive) return;
-      setIsFounder(platformProfile?.role === "admin");
+      setIsFounder(isPlatformAdmin === true);
       // Keep the @handle from auth.users metadata. profiles.full_name is the
       // display name, not the account handle shown in the public profile.
       const catalog = (compatibleRoles ?? []) as CommunityRole[];

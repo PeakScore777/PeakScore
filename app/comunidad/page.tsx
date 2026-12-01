@@ -1571,6 +1571,9 @@ export default function CommunityPage() {
     return () => { active = false; };
   }, [userId, activeSpace?.id, activeSpace?.space_type, isFounder, mobileMembersMounted]);
 
+  // Mobile keeps its existing "Tu perfil" card and the rest of the roster.
+  // Desktop includes everybody in the same role-ordered list, so presence moves
+  // the signed-in member naturally between the online and offline positions.
   const communityRoster = useMemo(() => {
     const onlineIds = new Set(onlineMemberIds);
     const rolePriority = (member: CommunityMemberSummary) => {
@@ -1582,19 +1585,55 @@ export default function CommunityPage() {
       return 4;
     };
 
-    // The signed-in member has a dedicated pinned card above this directory.
-    // Excluding the owner here prevents a second copy in the alphabetical roster.
     return communityMembers
       .filter((member) => member.id !== userId)
       .sort((a, b) => {
-        const aOnline = onlineIds.has(a.id);
-        const bOnline = onlineIds.has(b.id);
         const roleDifference = rolePriority(a) - rolePriority(b);
         if (roleDifference !== 0) return roleDifference;
-        if (aOnline !== bOnline) return aOnline ? -1 : 1;
+        const onlineDifference = Number(onlineIds.has(b.id)) - Number(onlineIds.has(a.id));
+        if (onlineDifference !== 0) return onlineDifference;
         return a.full_name.localeCompare(b.full_name, "es", { sensitivity: "base" });
       });
   }, [communityMembers, onlineMemberIds, userId]);
+
+  const communityDesktopRoleGroups = useMemo(() => {
+    const onlineIds = new Set(onlineMemberIds);
+    const definitions = [
+      { roleKey: "fundador", label: "Founder" },
+      { roleKey: "administrador", label: "Administradores" },
+      { roleKey: "moderador", label: "Moderadores" },
+      { roleKey: "profesor", label: "Profesores" },
+      { roleKey: "miembro", label: "Miembros" },
+    ] as const;
+    const membersByRole = new Map<string, CommunityMemberSummary[]>(
+      definitions.map(({ roleKey }) => [roleKey, []]),
+    );
+
+    for (const member of communityMembers) {
+      const roles = new Set((member.roles ?? []).map((role) => role.role_key));
+      const primaryRole = roles.has("fundador")
+        ? "fundador"
+        : roles.has("administrador")
+          ? "administrador"
+          : roles.has("moderador")
+            ? "moderador"
+            : roles.has("profesor") || roles.has("docente")
+              ? "profesor"
+              : "miembro";
+      membersByRole.get(primaryRole)?.push(member);
+    }
+
+    return definitions
+      .map((group) => ({
+        ...group,
+        members: (membersByRole.get(group.roleKey) ?? []).sort((a, b) => {
+          const onlineDifference = Number(onlineIds.has(b.id)) - Number(onlineIds.has(a.id));
+          if (onlineDifference !== 0) return onlineDifference;
+          return a.full_name.localeCompare(b.full_name, "es", { sensitivity: "base" });
+        }),
+      }))
+      .filter((group) => group.members.length > 0);
+  }, [communityMembers, onlineMemberIds]);
 
   const ownCommunityMember = communityMembers.find((member) => member.id === userId) ?? null;
   const ownCommunityIsOnline = Boolean(userId && onlineMemberIds.includes(userId));
@@ -4812,6 +4851,115 @@ export default function CommunityPage() {
         )}
         {(memberListOpen || mobileMembersMounted) && (
           <aside className={"community-member-sidebar" + (memberListOpen ? " community-member-sidebar-open" : "")} aria-label="Directorio de miembros de PeakScore">
+            <div className="community-member-desktop-view">
+              <header className="community-member-sidebar-header">
+                <span className="community-member-sidebar-heading">
+                  <span>Miembros</span>
+                </span>
+                <strong aria-label={communityMembersLoading
+                  ? "Cargando miembros"
+                  : communityMembersError
+                    ? "No se pudo cargar el número de miembros"
+                    : communityMembers.length + " miembros"}>
+                  {communityMembersLoading
+                    ? <span className="community-member-count-skeleton" aria-hidden="true"/>
+                    : communityMembersError ? "—" : communityMembers.length}
+                </strong>
+              </header>
+              <div className="community-member-sidebar-scroll community-member-desktop-scroll">
+                {communityMembersLoading ? (
+                  <div className="community-member-roster-skeleton" role="status" aria-label="Cargando miembros">
+                    {Array.from({ length: 5 }, (_, index) => (
+                      <div className="community-member-skeleton-row" key={"desktop-member-skeleton-" + index} aria-hidden="true">
+                        <span className="community-member-skeleton-avatar"/>
+                        <span className="community-member-skeleton-copy">
+                          <span className="community-member-skeleton-name"/>
+                          <span className="community-member-skeleton-status"/>
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                ) : communityMembersError ? (
+                  <div className="community-member-empty" role="status">No se pudieron cargar los miembros.</div>
+                ) : communityMembers.length === 0 ? (
+                  <div className="community-member-empty" role="status">Todavía no hay miembros.</div>
+                ) : (
+                  communityDesktopRoleGroups.map((group) => (
+                    <section className="community-member-group" key={group.roleKey}>
+                      <h2 className="community-member-group-toggle">
+                        <span className="community-member-group-role-emblem" aria-hidden="true">
+                          {COMMUNITY_ROLE_ICON_PATHS[group.roleKey] ? (
+                            <Image
+                              src={COMMUNITY_ROLE_ICON_PATHS[group.roleKey]}
+                              alt=""
+                              width={20}
+                              height={20}
+                              unoptimized
+                              className="community-member-group-role-icon"
+                            />
+                          ) : (
+                            <span className="community-member-group-role-fallback">{group.label.slice(0, 1)}</span>
+                          )}
+                        </span>
+                        <span className="community-member-group-label">{group.label}</span>
+                        <span className="community-member-group-count">{group.members.length}</span>
+                      </h2>
+                      <div className="community-member-group-list">
+                        {group.members.map((member) => {
+                          const isOnline = onlineMemberIds.includes(member.id);
+                          const isOwnMember = member.id === userId;
+                          const avatarUrl = member.avatar_url ?? null;
+                          return (
+                            <button
+                              type="button"
+                              key={member.id}
+                              className={"community-member-row" + (isOnline ? " community-member-online" : " community-member-offline") + (isOwnMember ? " community-member-current-user" : "")}
+                              onClick={() => { void openCommunityProfile(member.id); }}
+                              aria-label={isOwnMember
+                                ? "Abrir mi perfil, " + (isOnline ? "conectado" : "desconectado")
+                                : "Abrir perfil de " + member.full_name + ", " + (isOnline ? "conectado" : "desconectado")}
+                            >
+                              <span className={"community-member-avatar frame-" + (member.avatar_frame ?? "none")}>
+                                {avatarUrl
+                                  ? <Image src={avatarUrl} alt="" width={34} height={34} unoptimized className="h-full w-full object-cover"/>
+                                  : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" width={34} height={34} unoptimized className="h-full w-full object-cover"/>}
+                                <i className={isOnline ? "" : "is-offline"} role="img" aria-label={isOnline ? "Conectado" : "Desconectado"}/>
+                              </span>
+                              {isOnline && member.nameplate?.assetUrl && /\.(mp4|webm)(?:[?#].*)?$/i.test(member.nameplate.assetUrl) && (
+                                <span className="community-member-nameplate-background" aria-hidden="true">
+                                  <CommunityNameplateMedia src={member.nameplate.assetUrl} title={member.nameplate.name} compact metadata={member.nameplate.metadata}/>
+                                </span>
+                              )}
+                              <span className="community-member-copy">
+                                <span className="ps-community-member-nameplate-stage">
+                                  <CommunityStaticName
+                                    tag="span"
+                                    value={member.full_name}
+                                    className={"ps-community-name-render community-member-nameplate community-member-name-render is-plate-" + (member.plate_style ?? "classic") + " is-name-style-" + (member.display_name_style ?? "classic") + " effect-" + (member.display_name_effect ?? "plain") + " color-" + displayNameColorForEffect(member.display_name_effect, member.display_name_color)}
+                                    style={{
+                                      "--name-gradient-start": member.display_name_gradient_start ?? "#B86BFF",
+                                      "--name-gradient-end": member.display_name_gradient_end ?? "#4E9BFF",
+                                      "--name-prism-gradient": "linear-gradient(90deg," + (member.display_name_prism_colors ?? ["#FF9C45", "#36E58C", "#FFE05D", "#E84ABF", "#686BFF"]).join(",") + ")",
+                                      "--name-solid-color": displayNameSolidColor(member.display_name_color, member.display_name_gradient_start, readableProfileTextColor(member.card_color, member.theme_color_secondary)),
+                                      position: "relative",
+                                      zIndex: 1,
+                                    } as React.CSSProperties}
+                                  />
+                                </span>
+                                <small className="community-member-presence">
+                                  {isOnline ? (isOwnMember ? "En línea · Tú" : "En línea") : (isOwnMember ? "Desconectado · Tú" : "Desconectado")}
+                                </small>
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  ))
+                )}
+              </div>
+            </div>
+            <div className="community-member-mobile-view">
             <header className="community-member-sidebar-header">
               <button
                 type="button"
@@ -4949,6 +5097,8 @@ export default function CommunityPage() {
                   })}
                 </div>
               )}
+            </div>
+          
             </div>
           </aside>
         )}

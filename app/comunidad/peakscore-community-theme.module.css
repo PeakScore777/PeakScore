@@ -7961,3 +7961,11 @@
 .root :global(.community-member-own-dock-button:focus-visible .community-member-own-dock-handle) {
   display: block;
 }
+
+
+/* Match every desktop member name to the signed-in user's 5px lower baseline.
+   Scoped to the desktop roster so the mobile layout remains untouched. */
+.root :global(.community-member-desktop-view .community-member-row .community-member-nameplate) {
+  position: relative;
+  top: 5px !important;
+}

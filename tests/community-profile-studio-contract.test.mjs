@@ -1419,35 +1419,27 @@ test("name finish CSS remains compatible with animated glyph renderers without e
 });
 
 
-test("mobile-only profile shortcuts never duplicate controls in the desktop sidebar", () => {
-  const mobileLayout = studio.slice(studio.lastIndexOf("/* Mobile profile studio: one continuous"));
-  const baseRules = studio.slice(studio.lastIndexOf("/* Mobile-only shortcuts stay out of the desktop settings sidebar."), studio.lastIndexOf("/* Mobile profile studio: one continuous"));
-  assert.match(baseRules, /\.ps-community-editor-mobile-identity,[\s\S]*?\.ps-community-editor-mobile-cosmetics \{\s*display: none;/);
-  assert.match(mobileLayout, /\.ps-community-editor-mobile-identity,[\s\S]*?\.ps-community-editor-mobile-cosmetics \{\s*display: flex !important;/);
-});
-
-test("mobile profile editor keeps the identity fields directly below the live preview", () => {
-  assert.match(studio, /ps-community-editor-mobile-identity/);
-  assert.match(studio, /ps-community-editor-mobile-cosmetics/);
-  assert.match(studio, /aria-label="Editar nombre de visualización"/);
-  assert.match(studio, /aria-label="Editar pronombres del perfil"/);
-  assert.match(studio, /aria-label="Editar biografía del perfil"/);
-  assert.doesNotMatch(studio, /openAppearancePicker\("avatarDecoration"\)/);
-  assert.doesNotMatch(studio, /openAppearancePicker\("avatarFrame"\)/);
-  assert.doesNotMatch(studio, /openAppearancePicker\("profileEffect"\)/);
-  assert.doesNotMatch(studio, /openAppearancePicker\("profileFrame"\)/);
-  assert.doesNotMatch(studio, /openAppearancePicker\("plate"\)/);
+test("mobile profile settings no longer render a duplicate identity panel below the preview", () => {
+  assert.doesNotMatch(studio, /ps-community-editor-mobile-identity|ps-community-editor-mobile-field|ps-community-editor-mobile-action/);
+  assert.doesNotMatch(studio, /aria-label="Información del perfil"/);
+  assert.doesNotMatch(studio, /<strong>Estado personalizado<\/strong>/);
+  assert.match(studio, /id="ps-community-display-name-inline"/);
+  assert.match(studio, /ps-community-editor-preview-pronouns/);
+  assert.match(studio, /ps-community-editor-preview-about/);
+  assert.match(studio, /ps-community-note-bubble/);
   assert.match(studio, /onClick=\{openStatusEditor\}/);
 });
 
-test("mobile editor scrolls through preview and full settings instead of compressing the sidebar", () => {
+test("mobile profile settings keep the preview and controls inline without outer section cards", () => {
   const mobileLayout = studio.slice(studio.lastIndexOf("/* Mobile profile studio: one continuous"));
-  assert.match(mobileLayout, /@media \(max-width: 760px\)/);
-  assert.match(mobileLayout, /\.ps-community-editor-workspace-discord \{[\s\S]*?flex-direction: column !important;[\s\S]*?overflow-y: auto !important/);
   assert.match(mobileLayout, /\.ps-community-editor-preview-column \{[\s\S]*?order: 1 !important/);
   assert.match(mobileLayout, /\.ps-community-editor-settings-sidebar \{[\s\S]*?order: 2 !important;[\s\S]*?max-height: none !important;[\s\S]*?overflow: visible !important/);
-  assert.match(mobileLayout, /\.ps-community-editor-mobile-identity,[\s\S]*?display: flex !important/);
+  assert.match(studio, /\.ps-community-editor-settings-sidebar > \.ps-community-editor-settings-section \{[\s\S]*?border: 0 !important;[\s\S]*?background: transparent !important/);
   assert.doesNotMatch(studio, /className="ps-community-editor-settings-section ps-community-editor-mobile-cosmetics"/);
-  assert.match(mobileLayout, /\.ps-community-editor-workspace-discord::-webkit-scrollbar/);
-  assert.match(mobileLayout, /env\(safe-area-inset-bottom\)/);
+});
+
+test("mobile editor scrolls vertically from the full preview and settings surfaces", () => {
+  assert.match(studio, /\.ps-community-editor-workspace-discord \{[\s\S]*?overflow-y: auto !important;[\s\S]*?touch-action: pan-y pinch-zoom !important/);
+  assert.match(studio, /\.ps-community-editor-preview-card,[\s\S]*?touch-action: pan-y pinch-zoom !important/);
+  assert.match(studio, /\.ps-community-editor-settings-sidebar,[\s\S]*?touch-action: pan-y pinch-zoom !important/);
 });

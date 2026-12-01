@@ -7934,3 +7934,30 @@
   position: relative;
   top: 5px !important;
 }
+
+/* Mobile community polish: prepare the sliding pages before the swipe starts.
+   Keeping the same composited layers avoids a promotion hitch on the first drag frame. */
+@media (max-width: 680px) {
+  .root :global(.community-layout) {
+    touch-action: pan-y;
+  }
+  .root :global(.community-layout .community-server-rail),
+  .root :global(.community-layout .community-sidebar),
+  .root :global(.community-layout .community-chat-column),
+  .root :global(.community-layout .community-member-sidebar),
+  .root :global(.community-layout .community-user-panel-dock) {
+    will-change: transform;
+  }
+  .root :global(.community-member-sidebar-scroll) {
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+  }
+  .root :global(.community-member-mobile-view .community-member-row .community-member-nameplate) {
+    font-size: 14px !important;
+    line-height: 1.35 !important;
+  }
+}
+

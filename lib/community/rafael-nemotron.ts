@@ -142,8 +142,9 @@ function parseClassification(content: string): RafaelClassification | null {
 
 function isNemotronEnabled(): boolean {
   const model = process.env.LLM7_NEMOTRON_MODEL?.trim() ?? "";
-  return process.env.PEAKSCORE_RAFael_NEMOTRON_ENABLED === "true"
+  return process.env.PEAKSCORE_RAFAEL_NEMOTRON_ENABLED === "true"
     && process.env.PEAKSCORE_LLM7_FREE_TIER_CONFIRMED === "true"
+    && process.env.PEAKSCORE_LLM7_DATA_USE_APPROVED === "true"
     && Boolean(process.env.LLM7_API_TOKEN?.trim())
     && VERIFIED_FREE_NEMOTRON_MODELS.has(model);
 }

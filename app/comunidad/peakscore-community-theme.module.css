@@ -7679,3 +7679,70 @@
     backdrop-filter:none!important;
   }
 }
+
+
+/* Desktop and mobile member directories are separate presentations.
+   Desktop uses the role-ordered DeepSeek-style rail; mobile retains the
+   full-screen channel-details layout and its dedicated self-profile section. */
+.root :global(.community-member-desktop-view) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.root :global(.community-member-desktop-scroll) {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  flex-direction: column;
+  gap: 13px;
+  padding: 12px 10px 18px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(174,190,213,.2) transparent;
+}
+.root :global(.community-member-desktop-view .community-member-sidebar-header) {
+  flex: 0 0 54px;
+  min-height: 54px;
+}
+.root :global(.community-member-desktop-view .community-member-group) {
+  min-width: 0;
+  margin: 0;
+}
+.root :global(.community-member-desktop-view .community-member-group h2) {
+  min-height: 30px;
+  margin-bottom: 5px;
+}
+.root :global(.community-member-desktop-view .community-member-group-role-emblem),
+.root :global(.community-member-desktop-view .community-member-group-role-icon) {
+  width: 21px;
+  height: 21px;
+}
+.root :global(.community-member-desktop-view .community-member-row) {
+  min-height: 49px;
+  padding: 6px 8px;
+  border-radius: 8px;
+}
+.root :global(.community-member-desktop-view .community-member-current-user) {
+  background: rgba(255,255,255,.035);
+}
+.root :global(.community-member-desktop-view .community-member-current-user:hover) {
+  background: rgba(255,255,255,.075);
+}
+.root :global(.community-member-mobile-view) {
+  display: none;
+}
+
+@media (max-width: 680px) {
+  .root :global(.community-member-desktop-view) {
+    display: none !important;
+  }
+  .root :global(.community-member-mobile-view) {
+    display: contents;
+  }
+}

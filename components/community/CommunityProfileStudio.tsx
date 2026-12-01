@@ -555,6 +555,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   const [nameplate, setNameplate] = useState<CommunityNameplateAsset | null>(initialProfile.nameplate ?? null);
   const [displayName, setDisplayName] = useState(initialProfile.displayName ?? "");
   const [pronouns, setPronouns] = useState(initialProfile.pronouns ?? "");
+  const [pronounsEditing, setPronounsEditing] = useState(Boolean(initialProfile.pronouns?.trim()));
   const [status, setStatus] = useState(initialProfile.statusText ?? "");
   const [about, setAbout] = useState(initialProfile.about ?? "");
   const [aboutEditing, setAboutEditing] = useState(false);
@@ -2257,7 +2258,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                         <span className="ps-community-editor-preview-tag ps-community-profile-account-handle">{"@" + profileAccountName}</span>
                       </>
                     )}
-                    {Boolean(pronouns.trim()) && (
+                    {pronouns.trim() || pronounsEditing ? (
                       <textarea
                         ref={pronounsTextareaRef}
                         className="ps-community-editor-preview-pronouns"
@@ -2267,8 +2268,18 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                         wrap="soft"
                         spellCheck={false}
                         onChange={(event) => setPronouns(event.target.value)}
+                        onBlur={() => { if (!pronouns.trim()) setPronounsEditing(false); }}
                         aria-label="Editar pronombres"
                       />
+                    ) : (
+                      <button
+                        type="button"
+                        className="ps-community-editor-preview-pronouns-add"
+                        onClick={() => setPronounsEditing(true)}
+                        aria-label="Añadir pronombres"
+                      >
+                        Añadir pronombres
+                      </button>
                     )}
                   </div>
                   <section className="ps-community-editor-preview-about">
@@ -7593,6 +7604,36 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
   .ps-community-editor-settings-sidebar > .ps-community-editor-settings-section + .ps-community-editor-settings-section {
     margin-top: 8px !important;
   }
+}
+
+@media (max-width: 760px) {
+  .ps-community-editor-avatar-tile {
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+}
+.ps-community-editor-preview-pronouns-add {
+  flex: 0 0 auto !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  padding: 3px 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--editor-theme-text, #f2f3f5) !important;
+  -webkit-text-fill-color: var(--editor-theme-text, #f2f3f5) !important;
+  font: 500 12px/1.4 Inter, "DM Sans", sans-serif !important;
+  opacity: .58 !important;
+  text-align: left !important;
+  white-space: nowrap !important;
+}
+.ps-community-editor-preview-pronouns-add:hover,
+.ps-community-editor-preview-pronouns-add:focus-visible {
+  opacity: .92 !important;
+  outline: none !important;
 }
 
 /* Mobile studio overlays: keep the dark scrim, skip expensive full-viewport blur. */

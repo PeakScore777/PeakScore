@@ -103,13 +103,17 @@ test("catalogue MP4 posters persist by catalogue reference and update the live b
   const applyEnd = studio.indexOf("function handleAvatarFileSelection", applyStart);
   assert.ok(applyStart >= 0 && applyEnd > applyStart, "poster apply handler exists");
   const applyHandler = studio.slice(applyStart, applyEnd);
-  assert.doesNotMatch(applyHandler, /warmProfileBannerVideo|canplay|onPlaying/);
-  assert.match(applyHandler, /const update = \{ bannerUrl: payload\.bannerUrl, bannerType: nextBannerType as "video" \| "image" \}/);
-  assert.match(applyHandler, /setProfile\(\(current\) => \(\{ \.\.\.current, \.\.\.update \}\)\)/);
-  assert.match(applyHandler, /setSavedSnapshot\(\(current\) => \(\{ \.\.\.current, \.\.\.update \}\)\)/);
+  assert.doesNotMatch(applyHandler, /warmProfileBannerVideo|canplay|onPlaying|fetch\(/);
+  assert.match(applyHandler, /setProfile\(\(current\) => \(\{ \.\.\.current, bannerUrl: poster\.url, bannerType: "video" \}\)\)/);
+  assert.match(applyHandler, /setPendingPosterId\(poster\.id\)/);
   assert.match(applyHandler, /setPosterCollectionOpen\(false\)/);
   assert.match(applyHandler, /setPosterCollectionTarget\(null\)/);
-  assert.match(applyHandler, /onSaved\(update\)/);
+
+  // Selecting a poster stages a draft; persistence happens only from Save.
+  assert.match(communityStudio, /if \(pendingPosterId\) \{[\s\S]*?fetch\("\/api\/community\/poster-collection\/apply"/);
+  assert.match(communityStudio, /posterPayload\.persisted !== true/);
+  assert.match(communityStudio, /setSavedSnapshot\(\(current\) => \(\{ \.\.\.current, bannerUrl: nextBannerUrl, bannerType: nextBannerType \}\)\)/);
+  assert.match(communityStudio, /onSaved\(\{ bannerUrl: nextBannerUrl, bannerType: nextBannerType \}\)/);
 
   assert.match(studio, /autoPlay[\s\S]{0,80}muted[\s\S]{0,80}loop[\s\S]{0,80}playsInline/);
   assert.match(studio, /profile\.bannerUrl && profile\.bannerType === "video" \? \([\s\S]*?<video[\s\S]*?preload="metadata"[\s\S]*?onLoadedData=\{\(event\) => event\.currentTarget\.pause\(\)\}[\s\S]*?\) : \([\s\S]*?src=\{profile\.bannerUrl \|\| DEFAULT_COMMUNITY_BANNER\}/);

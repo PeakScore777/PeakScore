@@ -182,27 +182,27 @@ export async function POST(request: Request) {
 
     const { error } = await supabase.rpc("moderate_community_member", {
       p_target_user_id: target.user_id,
-      p_action: "kick",
+      p_action: "ban",
       p_reason: reason,
       p_duration_minutes: null,
     });
     if (error) {
       const denied = error.code === "42501";
       const invalid = error.code === "22023";
-      return fail(denied ? "La moderación fue rechazada por las reglas de permisos."
+      return fail(denied ? "El baneo permanente está reservado al administrador de PeakScore."
         : invalid ? "El miembro o el motivo no son válidos."
-        : "No se pudo completar la expulsión.", denied ? 403 : invalid ? 400 : 503);
+        : "No se pudo aplicar el baneo permanente.", denied ? 403 : invalid ? 400 : 503);
     }
-    responseText = "Se retiró el acceso de @" + target.account_name + " a PeakScore Community.";
+    responseText = "Se aplicó un baneo permanente a @" + target.account_name + " en PeakScore Community.";
     metadata = {
       tone: "success",
-      title: "Expulsión completada",
-      description: "El miembro ya no puede acceder a PeakScore Community.",
+      title: "Baneo permanente aplicado",
+      description: "El miembro fue retirado de la comunidad y no podrá volver a entrar hasta que el administrador de PeakScore levante la sanción.",
       fields: [
         { label: "Miembro", value: "@" + target.account_name },
-        { label: "Medida", value: "Expulsión permanente de la comunidad" },
+        { label: "Medida", value: "Baneo permanente de PeakScore Community" },
         { label: "Motivo", value: reason },
-        { label: "Resultado", value: "Aplicado correctamente" },
+        { label: "Resultado", value: "Baneo aplicado y registrado" },
       ],
       footer: "Acción ejecutada y registrada por KÉRUV",
     };

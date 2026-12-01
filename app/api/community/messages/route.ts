@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { isSameOriginMutation } from "@/lib/security/request-guards";
+import { isSameOriginMutation, readBodyWithinLimit } from "@/lib/security/request-guards";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,6 +19,82 @@ function fail(message: string, status: number) {
       },
     },
   );
+}
+
+
+function keruvBlockCopy(key: string) {
+  if (key === "protection_external_link") return "KÉRUV detectó un enlace externo no autorizado y protegió el canal.";
+  if (key === "protection_duplicate") return "KÉRUV detectó un mensaje duplicado y protegió el canal.";
+  if (key === "protection_repeated_content") return "KÉRUV detectó contenido repetido dentro de un mismo mensaje y protegió el canal.";
+  return "KÉRUV detectó demasiados envíos en poco tiempo y protegió el canal.";
+}
+
+async function publishKeruvNotice(channelId: string, key: string) {
+  const since = new Date(Date.now() - 15_000).toISOString();
+  const { data: recent } = await supabaseAdmin.from("community_bot_messages")
+    .select("id").eq("channel_id", channelId).eq("bot_key", "keruv")
+    .eq("command_key", key).gt("created_at", since).limit(1).maybeSingle();
+  if (recent) return;
+  const { error } = await supabaseAdmin.from("community_bot_messages").insert({
+    channel_id: channelId, bot_key: "keruv", command_key: key, body: keruvBlockCopy(key),
+  });
+  if (error) console.error("[KÉRUV] Could not publish protection notice.", { code: error.code ?? null });
+}
+
+export async function POST(request: Request) {
+  if (!isSameOriginMutation(request)) return fail("La solicitud no es válida.", 403);
+  const supabase = await createClient();
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError || !user) return fail("Debes iniciar sesión.", 401);
+  const rawBody = await readBodyWithinLimit(request, 8_192);
+  if (rawBody === null) return fail("La solicitud no es válida o supera el tamaño permitido.", 413);
+
+  let payload: { channel_id?: unknown; body?: unknown; reply_to_message_id?: unknown };
+  try { payload = JSON.parse(rawBody); }
+  catch { return fail("El formato de la solicitud no es válido.", 400); }
+
+  const channelId = typeof payload.channel_id === "string" ? payload.channel_id : "";
+  const body = typeof payload.body === "string" ? payload.body.trim() : "";
+  const replyId = payload.reply_to_message_id == null ? null
+    : typeof payload.reply_to_message_id === "string" ? payload.reply_to_message_id : "";
+  if (!UUID_PATTERN.test(channelId) || !body || body.length > 2_000) return fail("El canal o el mensaje no son válidos.", 400);
+  if (replyId !== null && !UUID_PATTERN.test(replyId)) return fail("La respuesta citada no es válida.", 400);
+
+  const insertPayload: { channel_id: string; author_id: string; body: string; reply_to_message_id?: string } = {
+    channel_id: channelId, author_id: user.id, body,
+  };
+  if (replyId) insertPayload.reply_to_message_id = replyId;
+  const { data: row, error } = await supabase.from("community_messages")
+    .insert(insertPayload).select("id,channel_id,author_id,body,created_at,edited_at").single();
+
+  if (error || !row) {
+    const message = error?.message ?? "";
+    const key = message.includes("KERUV_EXTERNAL_LINK") ? "protection_external_link"
+      : message.includes("KERUV_DUPLICATE_MESSAGE") ? "protection_duplicate"
+      : message.includes("KERUV_REPEATED_CONTENT") ? "protection_repeated_content"
+      : message.includes("Community rate limit reached.") ? "protection_rate_limit"
+      : null;
+    if (key) {
+      await publishKeruvNotice(channelId, key);
+      return fail(
+        key === "protection_external_link" ? "KÉRUV bloqueó este mensaje: los enlaces externos están reservados para el equipo autorizado."
+          : key === "protection_duplicate" ? "KÉRUV detectó un mensaje repetido. Espera unos segundos antes de enviarlo otra vez."
+          : key === "protection_repeated_content" ? "KÉRUV detectó que repetiste demasiado el mismo contenido dentro de un mensaje."
+          : "KÉRUV está protegiendo el chat de los envíos acelerados. Espera un minuto e inténtalo de nuevo.",
+        400, key,
+      );
+    }
+    const phone = /tel[eé]fono|phone verification|verify your phone/i.test(message);
+    return fail(
+      phone ? "Debes verificar tu identidad por teléfono antes de poder enviar mensajes en este servidor."
+        : error?.code === "42501" || /row-level security/i.test(message)
+          ? "No tienes permiso para publicar en este canal. Comprueba los requisitos de acceso del servidor."
+          : error?.code === "22023" ? "El mensaje supera los límites permitidos."
+          : "No se pudo enviar el mensaje. Inténtalo de nuevo.",
+      error?.code === "42501" ? 403 : error?.code === "22023" ? 400 : 503,
+    );
+  }
+  return NextResponse.json({ message: row }, { status: 201, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
 }
 
 export async function DELETE(request: Request) {

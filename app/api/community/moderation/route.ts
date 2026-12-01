@@ -35,7 +35,7 @@ export async function POST(request: Request) {
   const reason = typeof payload.reason === "string" ? payload.reason.trim().slice(0, 500) : "";
   const duration = payload.duration_minutes;
   if (reason.length < 3) return fail("Indica el motivo de la medida para dejar constancia.", 400);
-  if (!UUID_PATTERN.test(targetUserId) || (action !== "kick" && action !== "timeout" && action !== "restore")) {
+  if (!UUID_PATTERN.test(targetUserId) || (action !== "ban" && action !== "kick" && action !== "timeout" && action !== "restore")) {
     return fail("El usuario o la acción no son válidos.", 400);
   }
   if (action === "timeout" && (!Number.isInteger(duration) || Number(duration) < 1 || Number(duration) > 40_320)) {
@@ -76,7 +76,7 @@ export async function POST(request: Request) {
     const denied = error?.code === "42501";
     const invalid = error?.code === "22023";
     return fail(
-      denied ? "No tienes permisos para aplicar esta medida." : invalid ? "La medida o el usuario no son válidos." : "No se pudo aplicar la medida.",
+      denied ? (action === "ban" ? "El baneo permanente está reservado al administrador de PeakScore." : "No tienes permisos para aplicar esta medida.") : invalid ? "La medida o el usuario no son válidos." : "No se pudo aplicar la medida.",
       denied ? 403 : invalid ? 400 : 503,
     );
   }

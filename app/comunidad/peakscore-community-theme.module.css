@@ -7921,27 +7921,26 @@
 }
 
 
-/* Desktop self row: presence is already signalled by the avatar dot.
-   Keep "En línea · Tú" legible and vertically balance the display name. */
+/* Desktop self row: the avatar dot is the only presence indicator.
+   With no caption below it, center the display name cleanly beside the avatar. */
 .root :global(.community-member-desktop-view .community-member-current-user .community-member-copy) {
+  display: flex;
+  align-items: flex-start;
   justify-content: center;
-  gap: 1px;
+  min-height: 36px;
+  gap: 0;
+}
+.root :global(.community-member-desktop-view .community-member-current-user .ps-community-member-nameplate-stage) {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  line-height: 1.25;
 }
 .root :global(.community-member-desktop-view .community-member-current-user .community-member-nameplate) {
-  top: 0 !important;
-  line-height: 1.25 !important;
-}
-.root :global(.community-member-desktop-view .community-member-current-user .community-member-presence),
-.root :global(.community-member-desktop-view .community-member-current-user.community-member-online .community-member-presence) {
   position: relative;
-  top: 0;
-  color: #aeb4bf !important;
-  font-size: 10px;
-  line-height: 1.2;
-  opacity: 1 !important;
-}
-.root :global(.community-member-desktop-view .community-member-current-user .community-member-presence) {
-  visibility: visible !important;
+  top: 0 !important;
+  display: block;
+  line-height: 1.25 !important;
 }
 
 /* Bottom account dock: swap the presence label for the Supabase account handle

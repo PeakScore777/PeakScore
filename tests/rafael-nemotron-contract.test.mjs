@@ -6,7 +6,7 @@ const [adapter, messagesRoute, attachmentsRoute, signalMigration, envExample] = 
   readFile(new URL("../lib/community/rafael-nemotron.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261201250000_rafael_nemotron_contextual_signals.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261201232700_rafael_nemotron_contextual_signals.sql", import.meta.url), "utf8"),
   readFile(new URL("../.env.example", import.meta.url), "utf8"),
 ]);
 
@@ -31,22 +31,22 @@ testCase("Nemotron is candidate-gated, confidence-gated, time-bounded and fail-o
   assert.match(adapter, /const VERIFIED_FREE_NEMOTRON_MODELS = new Set<string>\(\[\]\)/);
 });
 
-testCase("Chat and image-caption messages register a signal against their exact canonical IDs", () => {
-  assert.match(messagesRoute, /const messageId = crypto\.randomUUID\(\)/);
-  assert.match(messagesRoute, /registerRafaelNemotronSignal\(\{[\s\S]*?messageId,[\s\S]*?userId: user\.id,[\s\S]*?channelId,[\s\S]*?body/);
-  assert.match(messagesRoute, /\.insert\(\{ \.\.\.insertPayload, id: messageId \}\)/);
-  assert.match(attachmentsRoute, /const messageId = crypto\.randomUUID\(\)/);
-  assert.match(attachmentsRoute, /registerRafaelNemotronSignal\(\{[\s\S]*?messageId,[\s\S]*?userId: user\.id,[\s\S]*?channelId,[\s\S]*?body/);
-  assert.match(attachmentsRoute, /id: messageId,/);
+testCase("Chat and image-caption moderation runs after the HTTP response", () => {
+  assert.match(messagesRoute, /after\(\(\) => registerRafaelNemotronSignal\(/);
+  assert.ok(messagesRoute.indexOf(".insert(insertPayload)") < messagesRoute.indexOf("after(() => registerRafaelNemotronSignal"));
+  assert.match(attachmentsRoute, /after\(\(\) => registerRafaelNemotronSignal\(/);
+  assert.ok(attachmentsRoute.indexOf(".insert({") < attachmentsRoute.indexOf("after(() => registerRafaelNemotronSignal"));
 });
 
 testCase("AI signals are private, short-lived and cryptographically bound to the original message", () => {
   assert.match(signalMigration, /create table if not exists private\.community_guardian_ai_signals/);
   assert.match(signalMigration, /expires_at timestamptz not null default \(clock_timestamp\(\) \+ interval '3 minutes'\)/);
-  assert.match(signalMigration, /body_hash = md5\(new\.body\)/);
-  assert.match(signalMigration, /signal\.user_id = new\.author_id/);
-  assert.match(signalMigration, /signal\.channel_id = new\.channel_id/);
-  assert.match(signalMigration, /delete from private\.community_guardian_ai_signals\s+where message_id = new\.id/);
+  assert.match(signalMigration, /body_hash = md5\(message\.body\)/);
+  assert.match(signalMigration, /message\.author_id = new\.user_id/);
+  assert.match(signalMigration, /message\.channel_id = new\.channel_id/);
+  assert.match(signalMigration, /delete from private\.community_guardian_ai_signals\s+where message_id = new\.message_id/);
+  assert.match(signalMigration, /after insert on private\.community_guardian_ai_signals/);
+  assert.match(signalMigration, /message\.id = new\.message_id/);
   assert.match(signalMigration, /request\.jwt\.claim\.role/);
   assert.match(signalMigration, /to service_role/);
   assert.match(signalMigration, /confidence >= 0\.920/);

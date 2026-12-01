@@ -1496,7 +1496,13 @@ export default function CommunityPage() {
         });
         rolesByMember.set(role.user_id, list);
       });
-      const memberRows = memberData.map((member) => ({
+      const memberRows = memberData.map((member) => {
+        const appearance = appearanceByMember.get(member.user_id);
+        const storedDisplayNameColor = appearance?.display_name_color;
+        const displayNameColor = storedDisplayNameColor == null || storedDisplayNameColor === "default"
+          ? "white"
+          : storedDisplayNameColor;
+        return {
         id: member.user_id,
         member_number: member.member_number,
         account_name: memberAccountNames.get(member.user_id) ?? null,
@@ -1519,7 +1525,7 @@ export default function CommunityPage() {
         display_name_effect: appearanceByMember.get(member.user_id)?.display_name_effect ?? "plain",
         display_name_animation: communityNameAnimation(appearanceByMember.get(member.user_id)?.display_name_animation),
         display_name_fuzzy_settings: appearanceByMember.get(member.user_id)?.display_name_fuzzy_settings ?? DEFAULT_FUZZY_TEXT_SETTINGS,
-        display_name_color: (appearanceByMember.get(member.user_id)?.display_name_color && appearanceByMember.get(member.user_id)?.display_name_color !== "default") ? appearanceByMember.get(member.user_id)!.display_name_color : "white",
+         display_name_color: displayNameColor,
         display_name_gradient_start: appearanceByMember.get(member.user_id)?.display_name_gradient_start ?? "#B86BFF",
         display_name_gradient_end: appearanceByMember.get(member.user_id)?.display_name_gradient_end ?? "#4E9BFF",
         display_name_prism_colors: appearanceByMember.get(member.user_id)?.display_name_prism_colors ?? ["#FFBD62", "#FFF27D", "#71E7C0", "#79BAFF", "#D19AFF"],
@@ -1531,7 +1537,8 @@ export default function CommunityPage() {
         nameplate: nameplateByUser.get(member.user_id) ?? null,
         status_expires_at: member.status_expires_at ?? null,
         roles: withInheritedCommunityMemberRoles(rolesByMember.get(member.user_id) ?? []),
-      }));
+        };
+      });
       setCommunityMembers(memberRows);
       const ownMember = memberRows.find((member) => member.id === userId);
       if (ownMember?.account_name) setRegisteredAccountName(ownMember.account_name);
@@ -1712,8 +1719,8 @@ export default function CommunityPage() {
       }
 
       const readClient = supabase as unknown as CommunityReadClient;
-      void readClient.from("community_channel_reads")
-        .upsert({ user_id: pending.readerId, channel_id: channelId, last_read_at: pending.readAt }, { onConflict: "user_id,channel_id" })
+      void Promise.resolve(readClient.from("community_channel_reads")
+        .upsert({ user_id: pending.readerId, channel_id: channelId, last_read_at: pending.readAt }, { onConflict: "user_id,channel_id" }))
         .then(({ error: markerError }) => {
           if (
             markerError

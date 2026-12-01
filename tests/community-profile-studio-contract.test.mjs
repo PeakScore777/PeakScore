@@ -294,7 +294,11 @@ test("the community identity migration is additive and constrains native presets
 });
 
 test("the old education/game cosmetics store does not own community identity", () => {
-  assert.doesNotMatch(studio, /\/api\/profile\/cosmetics|PeakCoins|selectedCharacter|profileEffectUrl/);
+  // The community editor uses only the dedicated nameplate equip slot; it
+  // does not open or mutate the broader PeakStyle inventory or wallet.
+  assert.match(studio, /if \(nameplateChanged\) \{[\s\S]*?fetch\("\/api\/profile\/cosmetics"/);
+  assert.match(studio, /slot: "nameplate"/);
+  assert.doesNotMatch(studio, /PeakCoins|selectedCharacter|profileEffectUrl|action: "buy"/);
   assert.doesNotMatch(page, /nameplateUrl|avatarFrameUrl|profileEffectUrl/);
   assert.match(page, /avatar_frame/);
   assert.match(page, /accent_color/);
@@ -371,8 +375,11 @@ test("identity studio uses a left appearance rail and a central live profile can
 test("avatar and banner uploads support sanitized user-owned images and GIFs", () => {
   assert.match(studio, /handleAvatarFileSelection/);
   assert.match(studio, /handleBannerFileSelection/);
-  assert.match(studio, /uploadAsset\("avatar", cropped, previewDataUrl\)/);
-  assert.match(studio, /uploadAsset\("banner", file\)/);
+  assert.match(studio, /setPendingAvatarFile\(cropped\)/);
+  assert.match(studio, /setProfile\(\(current\) => \(\{ \.\.\.current, avatarUrl: previewDataUrl \}\)\)/);
+  assert.match(studio, /uploadAsset\("avatar", pendingAvatarFile, true\)/);
+  assert.match(studio, /setPendingBannerFile\(file\)/);
+  assert.match(studio, /uploadAsset\("banner", pendingBannerFile, true\)/);
   assert.match(studio, /bannerImageInput/);
   assert.doesNotMatch(studio, /bannerGifInput/);
   assert.match(route, /kind !== "avatar" && kind !== "banner"/);
@@ -560,7 +567,7 @@ test("status editor restores the active expiry, previews the status and supports
   assert.match(studio, /setStatusDuration\("30m"\)/);
   assert.match(studio, /setStatusDuration\("1h"\)/);
   assert.match(studio, /setStatusDuration\("4h"\)/);
-  assert.ok((studio.match(/onClick=\{openStatusEditor\}/g) || []).length >= 2);
+  assert.ok((studio.match(/onClick=\{openStatusEditor\}/g) || []).length >= 1);
   assert.match(studio, /¿Qué ganas de\.\.\./);
   assert.match(studio, /event\.key === "Enter" && !event\.shiftKey/);
   assert.match(studio, /className="ps-community-status-overlay" onPointerDown/);

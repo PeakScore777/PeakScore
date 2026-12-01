@@ -139,9 +139,18 @@ export async function POST(request: Request) {
     return fail("No se pudo guardar la imagen. Inténtalo de nuevo.", 503);
   }
 
+  const messageId = crypto.randomUUID();
+  await registerRafaelNemotronSignal({
+    messageId,
+    userId: user.id,
+    channelId,
+    body,
+  });
+
   const { data: message, error: insertError } = await supabase
     .from("community_messages")
     .insert({
+      id: messageId,
       channel_id: channelId,
       author_id: user.id,
       body,

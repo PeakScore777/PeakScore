@@ -35,13 +35,13 @@ testCase("Chat and image-caption moderation runs after the HTTP response", () =>
   assert.match(messagesRoute, /after\(\(\) => registerRafaelNemotronSignal\(/);
   assert.ok(messagesRoute.indexOf(".insert(insertPayload)") < messagesRoute.indexOf("after(() => registerRafaelNemotronSignal"));
   assert.match(attachmentsRoute, /after\(\(\) => registerRafaelNemotronSignal\(/);
-  assert.ok(attachmentsRoute.indexOf(".insert({") < attachmentsRoute.indexOf("after(() => registerRafaelNemotronSignal"));
+  assert.ok(attachmentsRoute.indexOf('const { data: message, error: insertError }') < attachmentsRoute.indexOf("after(() => registerRafaelNemotronSignal"));
 });
 
 testCase("AI signals are private, short-lived and cryptographically bound to the original message", () => {
   assert.match(signalMigration, /create table if not exists private\.community_guardian_ai_signals/);
   assert.match(signalMigration, /expires_at timestamptz not null default \(clock_timestamp\(\) \+ interval '3 minutes'\)/);
-  assert.match(signalMigration, /body_hash = md5\(message\.body\)/);
+  assert.match(signalMigration, /md5\(message\.body\) = new\.body_hash/);
   assert.match(signalMigration, /message\.author_id = new\.user_id/);
   assert.match(signalMigration, /message\.channel_id = new\.channel_id/);
   assert.match(signalMigration, /delete from private\.community_guardian_ai_signals\s+where message_id = new\.message_id/);

@@ -39,19 +39,16 @@ export default function CommunityNameplateMedia({
     ? Math.min(100, Math.max(0, metadata.cropY)) : 80;
   const cropZoom = typeof metadata?.cropZoom === "number" && Number.isFinite(metadata.cropZoom)
     ? Math.min(2.5, Math.max(1, metadata.cropZoom)) : 1;
-  const [nearViewport, setNearViewport] = useState(eager);
+  const [nearViewport, setNearViewport] = useState(false);
+  const shouldLoadMedia = eager || nearViewport;
 
   useEffect(() => {
     const video = videoRef.current;
-    if (!video) return;
-    if (eager) {
-      setNearViewport(true);
-      return;
-    }
+    if (!video || eager) return;
 
     if (typeof IntersectionObserver === "undefined") {
-      setNearViewport(true);
-      return;
+      const frame = window.requestAnimationFrame(() => setNearViewport(true));
+      return () => window.cancelAnimationFrame(frame);
     }
 
     const observer = new IntersectionObserver((entries) => {
@@ -73,7 +70,7 @@ export default function CommunityNameplateMedia({
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
-    if (!nearViewport) {
+    if (!shouldLoadMedia) {
       video.pause();
       return;
     }
@@ -81,18 +78,18 @@ export default function CommunityNameplateMedia({
     video.defaultMuted = true;
     video.volume = 0;
     void video.play().catch(() => undefined);
-  }, [nearViewport, src, trimStart]);
+  }, [shouldLoadMedia, src, trimStart]);
 
   return (
     <video
       ref={videoRef}
       className={"ps-community-nameplate-media" + (compact ? " is-compact" : "")}
-      src={nearViewport ? src : undefined}
+      src={shouldLoadMedia ? src : undefined}
       autoPlay
       muted
       loop
       playsInline
-      preload={nearViewport ? "metadata" : "none"}
+      preload={shouldLoadMedia ? "metadata" : "none"}
       disablePictureInPicture
       aria-label={"Firma visual animada: " + title}
       aria-hidden="true"

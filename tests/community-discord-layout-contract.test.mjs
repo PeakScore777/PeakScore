@@ -389,3 +389,11 @@ testCase("mobile swipe layers are prepared at touchstart and released after vert
   assert.match(communityThemeStyles, /community-mobile-gesture-arming \.community-chat-column[\s\S]*?will-change: transform/);
   assert.match(communityThemeStyles, /community-member-mobile-view \.community-member-row \.community-member-nameplate[\s\S]*?font-size: 14px/);
 });
+
+testCase("mobile member roster warms up during idle time before the first swipe", () => {
+  assert.match(page, /requestIdleCallback\(warmMemberRoster, \{ timeout: 1400 \}\)/);
+  assert.match(page, /setMobileMembersMounted\(true\)/);
+  assert.match(page, /cancelIdleCallback/);
+  assert.match(communityThemeStyles, /transition-duration: 200ms !important/);
+  assert.match(communityThemeStyles, /overscroll-behavior-y: contain !important/);
+});

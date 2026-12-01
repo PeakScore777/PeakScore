@@ -7838,17 +7838,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.root :global(.community-member-own-dock-presence) {
-  display: block;
-  overflow: hidden;
-  color: #9ba1ac;
-  font: 450 10px/1.2 Inter, "DM Sans", sans-serif;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.root :global(.community-member-own-dock-button:hover .community-member-own-dock-presence) {
-  color: #c1c6ce;
-}
 @media (max-width: 680px) {
   .root :global(.community-member-desktop-view .community-member-own-dock) {
     display: none !important;
@@ -7870,10 +7859,6 @@
   position: relative;
   top: 4px;
   display: inline-block;
-}
-.root :global(.community-member-own-dock-presence) {
-  position: relative;
-  top: -3px;
 }
 .root :global(.community-member-own-dock-copy) {
   gap: 0;

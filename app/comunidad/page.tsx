@@ -2039,13 +2039,15 @@ export default function CommunityPage() {
         .order("created_at", { ascending: false })
         .order("id", { ascending: false })
         .limit(60),
-      supabase
-        .from("community_bot_messages")
-        .select("id,channel_id,bot_key,command_key,body,created_at,metadata")
-        .eq("channel_id", channelId)
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: false })
-        .limit(60),
+      isFounder
+        ? supabase
+          .from("community_bot_messages")
+          .select("id,channel_id,bot_key,command_key,body,created_at,metadata")
+          .eq("channel_id", channelId)
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false })
+          .limit(60)
+        : Promise.resolve({ data: [], error: null }),
     ]);
     const botRows = botMessagesResult.error ? [] : (botMessagesResult.data ?? []) as Array<{
       id: string; channel_id: string; bot_key: string; command_key: string | null;
@@ -2454,7 +2456,7 @@ export default function CommunityPage() {
       )),
     ]);
     setError("");
-  }, [channels, activeSpaceId, activeSpaceType]);
+  }, [channels, activeSpaceId, activeSpaceType, isFounder]);
 
   useEffect(() => {
     let alive = true;
@@ -2862,6 +2864,7 @@ export default function CommunityPage() {
         table: "community_bot_messages",
         filter: "channel_id=eq." + channelId,
       }, () => {
+        if (!isFounder) return;
         if (realtimeRefreshTimeoutRef.current !== null) window.clearTimeout(realtimeRefreshTimeoutRef.current);
         realtimeRefreshTimeoutRef.current = window.setTimeout(() => {
           realtimeRefreshTimeoutRef.current = null;
@@ -3001,6 +3004,7 @@ export default function CommunityPage() {
         schema: "public",
         table: "community_bot_messages",
       }, (payload) => {
+        if (!isFounder) return;
         const row = payload.new as { channel_id?: string };
         const channelId = row.channel_id;
         if (!channelId || !allowedChannelIds.has(channelId)) return;

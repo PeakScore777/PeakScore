@@ -3037,7 +3037,7 @@ export default function CommunityPage() {
       })
       .subscribe();
     return () => { void supabase.removeChannel(notificationChannel); };
-  }, [userId, activeSpaceId, channels, markChannelRead]);
+  }, [userId, activeSpaceId, channels, markChannelRead, isFounder]);
 
   useEffect(() => {
     function handleVisibilityChange() {

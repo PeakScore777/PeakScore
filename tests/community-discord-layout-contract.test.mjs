@@ -320,7 +320,8 @@ testCase("touchmove uses a direct composited style write and not React state", (
   assert.ok(moveStart >= 0 && moveEnd > moveStart);
   const hotPath = page.slice(moveStart, moveEnd);
   assert.match(hotPath, /window\.requestAnimationFrame\(\(\) =>/);
-  assert.match(hotPath, /activeChannelGesture\.nextX \+ "px"/);\n  assert.match(hotPath, /activeMemberGesture\.nextX \+ "px"/);
+  assert.match(hotPath, /activeChannelGesture\.nextX \+ "px"/);
+  assert.match(hotPath, /activeMemberGesture\.nextX \+ "px"/);
   assert.match(page, /window\.cancelAnimationFrame\(mobileSwipeFrameRef\.current\)/);
   assert.doesNotMatch(hotPath, /setMobileNavigationDragX|setMobileChannelsOpen|setMemberListOpen/);
   assert.match(hotPath, /layout\.classList\.add\("community-mobile-navigating"\)/);

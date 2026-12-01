@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { isSameOriginMutation, readBodyWithinLimit } from "@/lib/security/request-guards";
+import { registerRafaelNemotronSignal } from "@/lib/community/rafael-nemotron";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -64,8 +65,21 @@ export async function POST(request: Request) {
     channel_id: channelId, author_id: user.id, body,
   };
   if (replyId) insertPayload.reply_to_message_id = replyId;
+
+  // Generate the canonical message ID before insertion so the AI signal can
+  // be bound to this exact message. The classifier is candidate-gated and
+  // fail-open; deterministic PostgreSQL moderation always remains active.
+  const messageId = crypto.randomUUID();
+  await registerRafaelNemotronSignal({
+    messageId,
+    userId: user.id,
+    channelId,
+    body,
+  });
+
   const { data: row, error } = await supabase.from("community_messages")
-    .insert(insertPayload).select("id,channel_id,author_id,body,created_at,edited_at").single();
+    .insert({ ...insertPayload, id: messageId })
+    .select("id,channel_id,author_id,body,created_at,edited_at").single();
 
   if (error || !row) {
     const message = error?.message ?? "";

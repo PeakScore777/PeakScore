@@ -7643,7 +7643,7 @@
     contain-intrinsic-size:auto 56px;
   }
   .root :global(.community-chat-message-grouped) {
-    contain-intrinsic-size:auto 30px;
+    contain-intrinsic-size:auto 22px;
   }
   .root :global(.community-member-roster-list > .community-member-row) {
     content-visibility:auto;

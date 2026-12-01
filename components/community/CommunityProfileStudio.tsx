@@ -1986,52 +1986,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
               </div>
             </section>
 
-            <section className="ps-community-editor-settings-section ps-community-editor-mobile-identity" aria-label="Información del perfil">
-              <div className="ps-community-editor-settings-section-title">Información del perfil</div>
-              <label className="ps-community-editor-mobile-field">
-                <span>Nombre de visualización</span>
-                <input
-                  type="text"
-                  value={displayName}
-                  maxLength={32}
-                  autoComplete="off"
-                  onChange={(event) => setDisplayName(event.target.value.slice(0, 32))}
-                  placeholder="Tu nombre"
-                  aria-label="Editar nombre de visualización"
-                />
-                <small>{displayName.length}/32</small>
-              </label>
-              <label className="ps-community-editor-mobile-field">
-                <span>Pronombres</span>
-                <input
-                  type="text"
-                  value={pronouns}
-                  maxLength={24}
-                  onChange={(event) => setPronouns(event.target.value.slice(0, 24))}
-                  placeholder="Añadir pronombres"
-                  aria-label="Editar pronombres del perfil"
-                />
-              </label>
-              <label className="ps-community-editor-mobile-field">
-                <span>Biografía</span>
-                <textarea
-                  value={about}
-                  maxLength={256}
-                  rows={4}
-                  onChange={(event) => setAbout(event.target.value.slice(0, 256))}
-                  placeholder="Cuéntanos un poco sobre ti…"
-                  aria-label="Editar biografía del perfil"
-                />
-                <small>{about.length}/256</small>
-              </label>
-              <button type="button" className="ps-community-editor-mobile-action" onClick={openStatusEditor}>
-                <span>
-                  <strong>Estado personalizado</strong>
-                  <small>{status || "Añade lo que estás haciendo"}</small>
-                </span>
-                <span aria-hidden="true">›</span>
-              </button>
-            </section>
+
 
             <section className="ps-community-editor-settings-section">
               <div className="ps-community-editor-settings-section-title">Firma visual</div>
@@ -2302,17 +2257,19 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                         <span className="ps-community-editor-preview-tag ps-community-profile-account-handle">{"@" + profileAccountName}</span>
                       </>
                     )}
-                    <textarea
-                      ref={pronounsTextareaRef}
-                      className="ps-community-editor-preview-pronouns"
-                      value={pronouns}
-                      maxLength={24}
-                      rows={1}
-                      wrap="soft"
-                      spellCheck={false}
-                      onChange={(event) => setPronouns(event.target.value)}
-                      aria-label="Editar pronombres"
-                    />
+                    {Boolean(pronouns.trim()) && (
+                      <textarea
+                        ref={pronounsTextareaRef}
+                        className="ps-community-editor-preview-pronouns"
+                        value={pronouns}
+                        maxLength={24}
+                        rows={1}
+                        wrap="soft"
+                        spellCheck={false}
+                        onChange={(event) => setPronouns(event.target.value)}
+                        aria-label="Editar pronombres"
+                      />
+                    )}
                   </div>
                   <section className="ps-community-editor-preview-about">
                     <div className="ps-community-editor-preview-about-heading"><span>Biografía</span><small>{about.length}/256</small></div>
@@ -7368,12 +7325,6 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
 }
 
 
-/* Mobile-only shortcuts stay out of the desktop settings sidebar. */
-.ps-community-editor-mobile-identity,
-.ps-community-editor-mobile-cosmetics {
-  display: none;
-}
-
 /* Mobile profile studio: one continuous Discord-like editor page.
    The live profile card comes first; every editable section follows beneath it.
    This override is intentionally mobile-only and leaves the desktop workspace intact. */
@@ -7550,97 +7501,6 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
     font-size: 14px !important;
     font-weight: 750 !important;
   }
-  .ps-community-editor-mobile-identity,
-  .ps-community-editor-mobile-cosmetics {
-    display: flex !important;
-  }
-  .ps-community-editor-mobile-field {
-    position: relative !important;
-    display: grid !important;
-    grid-template-columns: minmax(0, 1fr) auto !important;
-    gap: 7px 10px !important;
-    width: 100% !important;
-    min-width: 0 !important;
-  }
-  .ps-community-editor-mobile-field > span {
-    grid-column: 1 / -1 !important;
-    color: #b8bbc4 !important;
-    font-size: 12px !important;
-    font-weight: 650 !important;
-  }
-  .ps-community-editor-mobile-field > input,
-  .ps-community-editor-mobile-field > textarea {
-    grid-column: 1 / -1 !important;
-    display: block !important;
-    width: 100% !important;
-    min-width: 0 !important;
-    box-sizing: border-box !important;
-    padding: 12px 13px !important;
-    border: 1px solid #3a3d46 !important;
-    border-radius: 9px !important;
-    outline: none !important;
-    background: #101114 !important;
-    color: #f2f3f5 !important;
-    -webkit-text-fill-color: #f2f3f5 !important;
-    font: 500 14px/1.4 var(--font-geist-sans), sans-serif !important;
-  }
-  .ps-community-editor-mobile-field > input {
-    min-height: 46px !important;
-  }
-  .ps-community-editor-mobile-field > textarea {
-    min-height: 108px !important;
-    resize: vertical !important;
-  }
-  .ps-community-editor-mobile-field > input:focus,
-  .ps-community-editor-mobile-field > textarea:focus {
-    border-color: #6475f5 !important;
-    box-shadow: 0 0 0 2px rgb(88 101 242 / 16%) !important;
-  }
-  .ps-community-editor-mobile-field > small {
-    grid-column: 2 !important;
-    grid-row: 1 !important;
-    align-self: center !important;
-    color: #858b98 !important;
-    font-size: 10px !important;
-  }
-  .ps-community-editor-mobile-action {
-    display: flex !important;
-    align-items: center !important;
-    justify-content: space-between !important;
-    gap: 12px !important;
-    width: 100% !important;
-    min-height: 60px !important;
-    box-sizing: border-box !important;
-    padding: 11px 13px !important;
-    border: 1px solid #393c45 !important;
-    border-radius: 10px !important;
-    background: #111216 !important;
-    color: #f1f2f4 !important;
-    text-align: left !important;
-  }
-  .ps-community-editor-mobile-action > span:first-child {
-    display: flex !important;
-    flex: 1 1 auto !important;
-    flex-direction: column !important;
-    gap: 4px !important;
-    min-width: 0 !important;
-  }
-  .ps-community-editor-mobile-action strong {
-    color: #f1f2f4 !important;
-    font-size: 13px !important;
-    font-weight: 700 !important;
-  }
-  .ps-community-editor-mobile-action small {
-    color: #9da2ad !important;
-    font-size: 11px !important;
-    line-height: 1.35 !important;
-  }
-  .ps-community-editor-mobile-action > span:last-child {
-    flex: 0 0 auto !important;
-    color: #aeb3c0 !important;
-    font-size: 27px !important;
-    line-height: 1 !important;
-  }
   .ps-community-editor-avatar-tiles.is-avatar-only {
     justify-content: flex-start !important;
   }
@@ -7699,14 +7559,39 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
 
 
 
-/* The identity fields below Avatar are phone-only. On desktop, Firma visual
-   follows Avatar immediately without an empty or duplicate information panel. */
-.ps-community-editor-settings-sidebar > .ps-community-editor-mobile-identity {
-  display: none !important;
-}
-@media (max-width: 680px) {
-  .ps-community-editor-settings-sidebar > .ps-community-editor-mobile-identity {
-    display: flex !important;
+/* Mobile scrolling and settings presentation:
+   vertical drags must work from the whole preview/settings surface, not only the banner.
+   The individual controls keep their own affordances; only the outer section cards disappear. */
+@media (max-width: 760px) {
+  .ps-community-editor-workspace-discord {
+    flex: 1 1 0% !important;
+    height: 0 !important;
+    min-height: 0 !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior-y: contain !important;
+    -webkit-overflow-scrolling: touch !important;
+    touch-action: pan-y pinch-zoom !important;
+    pointer-events: auto !important;
+  }
+  .ps-community-editor-preview-column,
+  .ps-community-editor-preview-frame,
+  .ps-community-editor-preview-card,
+  .ps-community-editor-preview-body,
+  .ps-community-editor-settings-sidebar,
+  .ps-community-editor-settings-section {
+    touch-action: pan-y pinch-zoom !important;
+  }
+  .ps-community-editor-settings-sidebar > .ps-community-editor-settings-section {
+    margin: 0 !important;
+    padding: 10px 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+  .ps-community-editor-settings-sidebar > .ps-community-editor-settings-section + .ps-community-editor-settings-section {
+    margin-top: 8px !important;
   }
 }
 

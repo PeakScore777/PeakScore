@@ -2929,3 +2929,116 @@
     gap:7px;
   }
 }
+
+
+/* Dedicated access-denied screen for permanent PeakScore Community bans. */
+.community-access-restricted-page {
+  display:flex;
+  min-height:100dvh;
+  align-items:center;
+  justify-content:center;
+  padding:28px 18px;
+  background:
+    radial-gradient(ellipse at 50% 0%,rgb(122 62 49 / 18%),transparent 48%),
+    #111315;
+  color:#f1f0ed;
+}
+.community-access-restricted-card {
+  width:min(100%,560px);
+  padding:clamp(22px,4vw,38px);
+  border:1px solid rgb(255 255 255 / 9%);
+  border-radius:16px;
+  background:linear-gradient(155deg,#242526,#191a1b);
+  box-shadow:0 22px 70px rgb(0 0 0 / 42%);
+}
+.community-access-restricted-icon {
+  display:grid;
+  width:58px;
+  height:58px;
+  place-items:center;
+  margin-bottom:23px;
+  border:1px solid rgb(225 126 104 / 28%);
+  border-radius:15px;
+  background:rgb(225 126 104 / 10%);
+  color:#e58c79;
+}
+.community-access-restricted-eyebrow {
+  color:#a8a39b;
+  font-size:10px;
+  font-weight:800;
+  letter-spacing:.13em;
+}
+.community-access-restricted-card h1 {
+  margin:10px 0 8px;
+  color:#f6f3ee;
+  font-size:clamp(23px,4vw,30px);
+  font-weight:780;
+  line-height:1.2;
+}
+.community-access-restricted-description {
+  margin:0;
+  color:#c3c0ba;
+  font-size:14px;
+  line-height:1.65;
+}
+.community-access-restricted-details {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px;
+  margin-top:24px;
+}
+.community-access-restricted-details > div {
+  display:flex;
+  min-width:0;
+  flex-direction:column;
+  gap:6px;
+  padding:12px;
+  border:1px solid rgb(255 255 255 / 7%);
+  border-radius:9px;
+  background:rgb(255 255 255 / 3%);
+}
+.community-access-restricted-details > div > span {
+  color:#8e8b85;
+  font-size:10px;
+  font-weight:800;
+  letter-spacing:.08em;
+}
+.community-access-restricted-details > div > strong {
+  color:#eeece7;
+  font-size:13px;
+  font-weight:620;
+  line-height:1.5;
+  overflow-wrap:anywhere;
+}
+.community-access-restricted-details .community-access-restricted-reason {
+  grid-column:1/-1;
+}
+.community-access-restricted-note {
+  margin:17px 0 0;
+  color:#96938d;
+  font-size:12px;
+  line-height:1.65;
+}
+.community-access-restricted-logout {
+  display:flex;
+  width:100%;
+  min-height:44px;
+  align-items:center;
+  justify-content:center;
+  margin-top:23px;
+  border:1px solid rgb(255 255 255 / 12%);
+  border-radius:9px;
+  background:#303234;
+  color:#f3f1ec;
+  font-size:13px;
+  font-weight:700;
+  transition:background .16s ease,border-color .16s ease;
+}
+.community-access-restricted-logout:hover {
+  border-color:rgb(255 255 255 / 22%);
+  background:#3a3c3e;
+}
+@media (max-width:520px) {
+  .community-access-restricted-details { grid-template-columns:minmax(0,1fr); }
+  .community-access-restricted-details .community-access-restricted-reason { grid-column:auto; }
+}

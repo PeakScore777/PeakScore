@@ -124,7 +124,7 @@ testCase("member profiles use only complete cache entries and prepare media befo
   assert.match(page, /cached\.nameplateReady/);
   assert.match(page, /if \(cachedIsComplete && cached\)/);
   assert.match(page, /fetch\("\/api\/community\/profile\/" \+ memberId/);
-  assert.match(page, /await preloadCommunityProfileMedia\(resolvedProfile\)/);
+  assert.match(page, /void preloadCommunityProfileMedia\(resolvedProfile\)\.catch/);
   assert.match(page, /setSelectedCommunityProfile\(resolvedProfile\)/);
   assert.match(page, /requestId !== communityProfileRequestRef\.current/);
   assert.match(page, /CommunityProfileStudio/);
@@ -194,7 +194,7 @@ testCase("member directory is flat, alphabetically ordered, independently scroll
   assert.match(page, /isOnline \? "Conectado" : "Desconectado"/);
   assert.match(page, /void openCommunityProfile\(member\.id\)/);
   const memberRail = page.slice(
-    page.indexOf('<aside className="community-member-sidebar'),
+    page.indexOf('<aside className={"community-member-sidebar"'),
     page.indexOf("{founderStudioOpen && isFounder && ("),
   );
   assert.doesNotMatch(memberRail, /community-member-group|FOUNDER|ADMINS|MODERADORES|PROFESORES/);
@@ -234,7 +234,7 @@ testCase("signed-in member profile is ensured before loading the member roster",
 testCase("mobile member directory opens from a right swipe instead of the channel title", () => {
   assert.match(page, /onTouchStart=\{handleCommunityTouchStart\}/);
   assert.match(page, /onTouchEnd=\{handleCommunityTouchEnd\}/);
-  assert.match(page, /deltaX > 0 && !mobileChannelsOpen/);
+  assert.match(page, /touch\.clientX >= width \* 0\.58/);
   assert.match(page, /setMemberListOpen\(true\)/);
   assert.match(page, /setMemberListOpen\(false\)/);
   const titleStart = page.indexOf('<div className="community-chat-title">');
@@ -250,7 +250,7 @@ testCase("the signed-in member is pinned once above the other members", () => {
   assert.match(page, /community-member-self-row/);
   assert.match(page, /onClick=\{\(\) => void openCommunityProfile\(userId\)\}/);
   assert.match(page, /communityRoster\.map\(\(member\) =>/);
-  const memberRailStart = page.indexOf('<aside className="community-member-sidebar');
+  const memberRailStart = page.indexOf('<aside className={"community-member-sidebar"');
   const memberRailEnd = page.indexOf("{pollComposerOpen && isFounder && (", memberRailStart);
   assert.ok(memberRailStart >= 0 && memberRailEnd > memberRailStart);
   const memberRail = page.slice(memberRailStart, memberRailEnd);
@@ -278,7 +278,7 @@ testCase("mobile members open as a full-screen channel-details view", () => {
 testCase("mobile navigation is a synchronized full-page glass track; desktop retains its grid", () => {
   assert.match(page, /mobileChannelGestureRef = useRef/);
   assert.match(page, /onTouchMove=\{handleCommunityTouchMove\}/);
-  assert.match(page, /layout\.style\.setProperty\("--community-mobile-track-x", nextX \+ "px"\)/);
+  assert.match(page, /activeChannelGesture\.nextX \+ "px"/);
   assert.match(page, /ref=\{communityLayoutRef\}/);
   assert.doesNotMatch(page, /setMobileNavigationDragX/);
   assert.match(styles, /community-layout:not\(\.community-mobile-channels-open\)[\s\S]*?--community-mobile-track-x: -100vw/);
@@ -293,7 +293,7 @@ testCase("mobile navigation is a synchronized full-page glass track; desktop ret
 });
 
 testCase("mobile channel page drag follows the finger and releases with distance or velocity", () => {
-  assert.match(page, /const nextX = gesture\.origin === "chat"[\s\S]*?Math\.min\(0, -gesture\.width \+ deltaX\)/);
+  assert.match(page, /if \(channelGesture\) \{[\s\S]*?nextX = gesture\.origin === "chat"[\s\S]*?Math\.max\(-gesture\.width, Math\.min\(0, -gesture\.width \+ deltaX\)\)[\s\S]*?Math\.max\(-gesture\.width, Math\.min\(0, deltaX\)\)/);
   assert.match(page, /Math\.max\(-gesture\.width, Math\.min\(0, deltaX\)\)/);
   assert.match(page, /const commitDistance = Math\.max\(64, gesture\.width \* 0\.2\)/);
   assert.match(page, /gesture\.velocityX = gesture\.velocityX \* 0\.62 \+ sampledVelocity \* 0\.38/);
@@ -320,7 +320,7 @@ testCase("touchmove uses a direct composited style write and not React state", (
   assert.ok(moveStart >= 0 && moveEnd > moveStart);
   const hotPath = page.slice(moveStart, moveEnd);
   assert.match(hotPath, /window\.requestAnimationFrame\(\(\) =>/);
-  assert.match(hotPath, /activeLayout\.style\.setProperty\("--community-mobile-track-x", activeGesture\.nextX \+ "px"\)/);
+  assert.match(hotPath, /activeChannelGesture\.nextX \+ "px"/);\n  assert.match(hotPath, /activeMemberGesture\.nextX \+ "px"/);
   assert.match(page, /window\.cancelAnimationFrame\(mobileSwipeFrameRef\.current\)/);
   assert.doesNotMatch(hotPath, /setMobileNavigationDragX|setMobileChannelsOpen|setMemberListOpen/);
   assert.match(hotPath, /layout\.classList\.add\("community-mobile-navigating"\)/);
@@ -343,7 +343,7 @@ testCase("mobile members open from the right on a left finger swipe while chat m
 
 testCase("swiping right from the mobile members page returns to the same chat", () => {
   assert.match(page, /else if \(memberListOpen && fromMembers\)[\s\S]*?origin: "members"/);
-  assert.match(page, /origin: "members",[\s\S]*?nextX: -width/);
+  assert.match(page, /origin: "members",[\s\S]*?nextX: width/);
   assert.match(page, /: Math\.max\(-gesture\.width, Math\.min\(0, -gesture\.width \+ deltaX\)\)/);
   assert.match(page, /!\(deltaX >= commitDistance \|\| velocityX >= 0\.52\)/);
   assert.match(page, /setMobileChannelsOpen\(false\);\s*setMemberListOpen\(shouldOpen\)/);

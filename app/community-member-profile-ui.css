@@ -2770,3 +2770,11 @@
     align-items:flex-start!important;
   }
 }
+
+
+/* Keep biography, roles and membership metadata on one shared content guide. */
+.ps-community-profile-live-readonly-body > .ps-community-editor-preview-about,
+.ps-community-profile-live-readonly-body > .ps-community-profile-role-section,
+.ps-community-profile-live-readonly-body > .ps-community-editor-preview-meta {
+  margin-left:10px!important;
+}

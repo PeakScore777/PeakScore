@@ -4937,7 +4937,7 @@ export default function CommunityPage() {
                         <CommunityStaticName
                           tag="span"
                           value={ownCommunityDisplayName}
-                          className={"ps-community-name-render community-member-nameplate community-member-name-render is-plate-" + (ownCommunityMember?.plate_style ?? "classic") + " is-name-style-" + (ownCommunityMember?.display_name_style ?? "classic") + " effect-" + (ownCommunityMember?.display_name_effect ?? "plain") + " color-" + displayNameColorForEffect(ownCommunityMember?.display_name_effect, ownCommunityMember?.display_name_color)}
+                          className={"ps-community-name-render community-member-nameplate community-member-name-render is-name-style-" + (ownCommunityMember?.display_name_style ?? "classic") + " effect-" + (ownCommunityMember?.display_name_effect ?? "plain") + " color-" + displayNameColorForEffect(ownCommunityMember?.display_name_effect, ownCommunityMember?.display_name_color)}
                           style={{
                             "--name-gradient-start": ownCommunityMember?.display_name_gradient_start ?? "#B86BFF",
                             "--name-gradient-end": ownCommunityMember?.display_name_gradient_end ?? "#4E9BFF",

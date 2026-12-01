@@ -5886,8 +5886,9 @@ export default function CommunityPage() {
               } as CSSProperties}>
               <div className="ps-community-editor-banner-anchor">
                 <div className="ps-community-editor-preview-banner has-user-banner" style={{ backgroundColor: "#20242D" }}>
-                  {selectedCommunityProfile.bannerType === "video" ? (
-                    <video
+                  {selectedCommunityProfile.bannerUrl ? (
+                    selectedCommunityProfile.bannerType === "video" ? (
+                      <video
                       key={selectedCommunityProfile.bannerUrl || "community-profile-banner-video"}
                       src={selectedCommunityProfile.bannerUrl || undefined}
                       poster={selectedCommunityProfile.isSystemBot ? "/images/bots/keruv-banner-poster.svg" : undefined}
@@ -5922,15 +5923,25 @@ export default function CommunityPage() {
                         }
                       }}
                     />
+                    ) : (
+                      <Image
+                        src={selectedCommunityProfile.bannerUrl}
+                        alt=""
+                        fill
+                        unoptimized
+                        sizes="458px"
+                        className="ps-community-profile-default-banner-art"
+                      />
+                    )
                   ) : (
-                  <Image
-                    src={selectedCommunityProfile.bannerUrl || DEFAULT_COMMUNITY_BANNER}
-                    alt=""
-                    fill
-                    unoptimized
-                    sizes="458px"
-                    className="ps-community-profile-default-banner-art"
-                  />
+                    <Image
+                      src={DEFAULT_COMMUNITY_BANNER}
+                      alt=""
+                      fill
+                      unoptimized
+                      sizes="458px"
+                      className="ps-community-profile-default-banner-art"
+                    />
                   )}
                 </div>
                 <div className="ps-community-editor-preview-avatar-row">

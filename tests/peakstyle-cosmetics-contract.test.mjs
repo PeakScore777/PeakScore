@@ -90,7 +90,7 @@ testCase("nameplate catalog deletion accepts generated and safe legacy IDs", () 
   assert.equal(nameplateId.test("../founder-tech"), false);
   assert.match(nameplateRoute, /\.rpc\("admin_remove_community_nameplate"/);
   assert.match(nameplateRoute, /Solo el administrador puede retirar placas/);
-  assert.match(nameplateRoute, /from\("user_profile_cosmetic_equipment"\)[\s\S]*?delete\(\)[\s\S]*?eq\("cosmetic_id", id\)/);
+  assert.doesNotMatch(nameplateRoute, /from\("user_profile_cosmetic_equipment"\)[\s\S]*?delete\(/);
   assert.match(nameplateRoute, /\.rpc\("admin_remove_community_nameplate", \{ p_cosmetic_id: id, p_actor_user_id: user\.id \}\)/);
   assert.match(nameplateDeleteMigration, /security definer[\s\S]*?set search_path = ''/);
   assert.match(nameplateDeleteMigration, /coalesce\(v_role, ''\) <> 'admin'/);

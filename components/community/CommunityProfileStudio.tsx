@@ -7320,6 +7320,12 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
 }
 
 
+/* Mobile-only shortcuts stay out of the desktop settings sidebar. */
+.ps-community-editor-mobile-identity,
+.ps-community-editor-mobile-cosmetics {
+  display: none;
+}
+
 /* Mobile profile studio: one continuous Discord-like editor page.
    The live profile card comes first; every editable section follows beneath it.
    This override is intentionally mobile-only and leaves the desktop workspace intact. */

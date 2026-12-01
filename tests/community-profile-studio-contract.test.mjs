@@ -1419,6 +1419,13 @@ test("name finish CSS remains compatible with animated glyph renderers without e
 });
 
 
+test("mobile-only profile shortcuts never duplicate controls in the desktop sidebar", () => {
+  const mobileLayout = studio.slice(studio.lastIndexOf("/* Mobile profile studio: one continuous"));
+  const baseRules = studio.slice(studio.lastIndexOf("/* Mobile-only shortcuts stay out of the desktop settings sidebar."), studio.lastIndexOf("/* Mobile profile studio: one continuous"));
+  assert.match(baseRules, /\.ps-community-editor-mobile-identity,[\s\S]*?\.ps-community-editor-mobile-cosmetics \{\s*display: none;/);
+  assert.match(mobileLayout, /\.ps-community-editor-mobile-identity,[\s\S]*?\.ps-community-editor-mobile-cosmetics \{\s*display: flex !important;/);
+});
+
 test("mobile profile editor is a single scrollable page with profile fields and cosmetic controls below the preview", () => {
   assert.match(studio, /ps-community-editor-mobile-identity/);
   assert.match(studio, /ps-community-editor-mobile-cosmetics/);

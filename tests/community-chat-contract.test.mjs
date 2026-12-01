@@ -361,6 +361,6 @@ testCase("remote inserts are coalesced without refetching the current user's opt
   const channelEffect = page.slice(channelEffectStart, presenceEffectStart);
   assert.match(channelEffect, /payload\.new && "author_id" in payload\.new && payload\.new\.author_id === userId/);
   assert.match(channelEffect, /window\.setTimeout\([\s\S]*?\}, 120\)/);
-  assert.match(page, /\.\.\.current\.filter\(\(item\) => item\.pending && item\.channel_id === channelId\)/);
+  assert.match(page, /\.\.\.current\.filter\(\(item\) => item\.channel_id === channelId && \([\s\S]*?item\.pending[\s\S]*?hydratedMessageIds\.has\(item\.id\)[\s\S]*?newestHydratedTimestamp[\s\S]*?\)\)/);
   assert.match(page, /The current tab already reconciles its own optimistic send/);
 });

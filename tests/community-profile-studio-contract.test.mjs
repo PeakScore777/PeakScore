@@ -1417,3 +1417,30 @@ test("name finish CSS remains compatible with animated glyph renderers without e
   assert.match(nameEffectsCss, /\.ps-inkline-name \.ps-inkline-fill/);
   assert.doesNotMatch(studio, /Acabado del nombre|Animación de perfil/);
 });
+
+
+test("mobile profile editor is a single scrollable page with profile fields and cosmetic controls below the preview", () => {
+  assert.match(studio, /ps-community-editor-mobile-identity/);
+  assert.match(studio, /ps-community-editor-mobile-cosmetics/);
+  assert.match(studio, /aria-label="Editar nombre de visualización"/);
+  assert.match(studio, /aria-label="Editar pronombres del perfil"/);
+  assert.match(studio, /aria-label="Editar biografía del perfil"/);
+  assert.match(studio, /openAppearancePicker\("avatarDecoration"\)/);
+  assert.match(studio, /openAppearancePicker\("avatarFrame"\)/);
+  assert.match(studio, /openAppearancePicker\("profileEffect"\)/);
+  assert.match(studio, /openAppearancePicker\("profileFrame"\)/);
+  assert.match(studio, /openAppearancePicker\("plate"\)/);
+  assert.match(studio, /onClick=\{openStatusEditor\}/);
+});
+
+test("mobile editor scrolls through preview and full settings instead of compressing the sidebar", () => {
+  const mobileLayout = studio.slice(studio.lastIndexOf("/* Mobile profile studio: one continuous"));
+  assert.match(mobileLayout, /@media \(max-width: 760px\)/);
+  assert.match(mobileLayout, /\.ps-community-editor-workspace-discord \{[\s\S]*?flex-direction: column !important;[\s\S]*?overflow-y: auto !important/);
+  assert.match(mobileLayout, /\.ps-community-editor-preview-column \{[\s\S]*?order: 1 !important/);
+  assert.match(mobileLayout, /\.ps-community-editor-settings-sidebar \{[\s\S]*?order: 2 !important;[\s\S]*?max-height: none !important;[\s\S]*?overflow: visible !important/);
+  assert.match(mobileLayout, /\.ps-community-editor-mobile-identity,[\s\S]*?display: flex !important/);
+  assert.match(mobileLayout, /\.ps-community-editor-mobile-cosmetics,[\s\S]*?display: flex !important/);
+  assert.match(mobileLayout, /\.ps-community-editor-workspace-discord::-webkit-scrollbar/);
+  assert.match(mobileLayout, /env\(safe-area-inset-bottom\)/);
+});

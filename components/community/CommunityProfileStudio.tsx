@@ -1913,6 +1913,53 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
               </div>
             </section>
 
+            <section className="ps-community-editor-settings-section ps-community-editor-mobile-identity" aria-label="Información del perfil">
+              <div className="ps-community-editor-settings-section-title">Información del perfil</div>
+              <label className="ps-community-editor-mobile-field">
+                <span>Nombre de visualización</span>
+                <input
+                  type="text"
+                  value={displayName}
+                  maxLength={32}
+                  autoComplete="off"
+                  onChange={(event) => setDisplayName(event.target.value.slice(0, 32))}
+                  placeholder="Tu nombre"
+                  aria-label="Editar nombre de visualización"
+                />
+                <small>{displayName.length}/32</small>
+              </label>
+              <label className="ps-community-editor-mobile-field">
+                <span>Pronombres</span>
+                <input
+                  type="text"
+                  value={pronouns}
+                  maxLength={24}
+                  onChange={(event) => setPronouns(event.target.value.slice(0, 24))}
+                  placeholder="Añadir pronombres"
+                  aria-label="Editar pronombres del perfil"
+                />
+              </label>
+              <label className="ps-community-editor-mobile-field">
+                <span>Biografía</span>
+                <textarea
+                  value={about}
+                  maxLength={256}
+                  rows={4}
+                  onChange={(event) => setAbout(event.target.value.slice(0, 256))}
+                  placeholder="Cuéntanos un poco sobre ti…"
+                  aria-label="Editar biografía del perfil"
+                />
+                <small>{about.length}/256</small>
+              </label>
+              <button type="button" className="ps-community-editor-mobile-action" onClick={openStatusEditor}>
+                <span>
+                  <strong>Estado personalizado</strong>
+                  <small>{status || "Añade lo que estás haciendo"}</small>
+                </span>
+                <span aria-hidden="true">›</span>
+              </button>
+            </section>
+
             <section className="ps-community-editor-settings-section">
               <div className="ps-community-editor-settings-section-title">Firma visual</div>
               <button
@@ -2042,6 +2089,30 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                 <strong>{displayName || "Tu nombre"}</strong><Type size={15}/>
               </button>
               <small className="ps-community-editor-settings-hint">Tipografías seleccionadas y acabados visuales en tiempo real.</small>
+            </section>
+
+            <section className="ps-community-editor-settings-section ps-community-editor-mobile-cosmetics" aria-label="Apariencia del perfil">
+              <div className="ps-community-editor-settings-section-title">Apariencia del perfil</div>
+              <button type="button" className="ps-community-editor-mobile-action" onClick={() => openAppearancePicker("avatarDecoration")}>
+                <span><strong>Decoración de avatar</strong><small>{AVATAR_DECORATIONS.find((item) => item.id === avatarDecorationId)?.label ?? "Ninguno"}</small></span>
+                <span aria-hidden="true">›</span>
+              </button>
+              <button type="button" className="ps-community-editor-mobile-action" onClick={() => openAppearancePicker("avatarFrame")}>
+                <span><strong>Marco de avatar</strong><small>{FRAMES.find((item) => item.id === avatarFrame)?.label ?? "Ninguno"}</small></span>
+                <span aria-hidden="true">›</span>
+              </button>
+              <button type="button" className="ps-community-editor-mobile-action" onClick={() => openAppearancePicker("profileEffect")}>
+                <span><strong>Efecto de perfil</strong><small>{PROFILE_EFFECTS.find((item) => item.id === profileEffectId)?.label ?? "Ninguno"}</small></span>
+                <span aria-hidden="true">›</span>
+              </button>
+              <button type="button" className="ps-community-editor-mobile-action" onClick={() => openAppearancePicker("profileFrame")}>
+                <span><strong>Marco de perfil</strong><small>{PROFILE_FRAMES.find((item) => item.id === profileFrameId)?.label ?? "Ninguno"}</small></span>
+                <span aria-hidden="true">›</span>
+              </button>
+              <button type="button" className="ps-community-editor-mobile-action" onClick={() => openAppearancePicker("plate")}>
+                <span><strong>Placa de identificación</strong><small>{PLATES.find((item) => item.id === plateStyle)?.label ?? "Clásica"}</small></span>
+                <span aria-hidden="true">›</span>
+              </button>
             </section>
 
             <input ref={avatarInput} hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => { handleAvatarFileSelection(event.target.files?.[0] ?? null); event.currentTarget.value = ""; }}/>
@@ -7245,6 +7316,329 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
   .ps-community-poster-collection-modal>footer>.ps-community-poster-clear-banner.ps-community-delete3d,
   .ps-community-poster-collection-modal>footer>.ps-community-poster-clear-banner.ps-community-delete3d *{
     transition:none!important;
+  }
+}
+
+
+/* Mobile profile studio: one continuous Discord-like editor page.
+   The live profile card comes first; every editable section follows beneath it.
+   This override is intentionally mobile-only and leaves the desktop workspace intact. */
+@media (max-width: 760px) {
+  .ps-community-editor-overlay {
+    display: flex !important;
+    align-items: stretch !important;
+    justify-content: center !important;
+    width: 100vw !important;
+    height: 100dvh !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    background: rgb(4 6 9 / 78%) !important;
+  }
+  .ps-community-editor-v2 {
+    display: flex !important;
+    flex: 1 1 auto !important;
+    flex-direction: column !important;
+    width: 100vw !important;
+    max-width: 100vw !important;
+    height: 100dvh !important;
+    min-height: 0 !important;
+    max-height: 100dvh !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    overflow: hidden !important;
+  }
+  .ps-community-editor-main {
+    display: flex !important;
+    flex: 1 1 auto !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+  .ps-community-editor-header {
+    position: relative !important;
+    z-index: 40 !important;
+    flex: 0 0 auto !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    min-height: 66px !important;
+    padding: 12px 16px !important;
+    border-bottom: 1px solid #292b31 !important;
+    background: #111214 !important;
+  }
+  .ps-community-editor-header .ps-community-editor-eyebrow,
+  .ps-community-editor-header p {
+    display: none !important;
+  }
+  .ps-community-editor-header h1 {
+    margin: 0 !important;
+    font-size: 21px !important;
+    line-height: 1.2 !important;
+  }
+  .ps-community-editor-workspace-discord {
+    position: relative !important;
+    display: flex !important;
+    flex: 1 1 auto !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    width: 100% !important;
+    height: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    gap: 18px !important;
+    padding: 14px 0 calc(112px + env(safe-area-inset-bottom)) !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior-y: contain !important;
+    -webkit-overflow-scrolling: touch !important;
+    touch-action: pan-y !important;
+    scrollbar-width: none !important;
+  }
+  .ps-community-editor-workspace-discord::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+  }
+  .ps-community-editor-preview-column {
+    order: 1 !important;
+    display: flex !important;
+    flex: 0 0 auto !important;
+    align-items: flex-start !important;
+    justify-content: center !important;
+    width: 100% !important;
+    height: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 12px !important;
+    overflow: visible !important;
+  }
+  .ps-community-editor-preview-frame {
+    display: flex !important;
+    flex: 0 0 auto !important;
+    align-items: flex-start !important;
+    justify-content: center !important;
+    width: 100% !important;
+    height: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-width: 420px !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+  .ps-community-editor-preview-frame > .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card {
+    position: relative !important;
+    display: flex !important;
+    flex: 0 0 auto !important;
+    width: min(420px, 100%) !important;
+    min-width: 0 !important;
+    max-width: 420px !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 auto !important;
+    transform: none !important;
+    overflow: hidden !important;
+  }
+  .ps-community-editor-preview-frame > .ps-community-profile-dialog.ps-community-profile-live-card > .ps-community-editor-preview-body {
+    flex: 0 0 auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    padding: 78px 20px 22px !important;
+  }
+  .ps-community-editor-preview-card .ps-community-editor-preview-meta {
+    margin-top: 30px !important;
+  }
+  .ps-community-editor-settings-sidebar {
+    order: 2 !important;
+    position: relative !important;
+    display: flex !important;
+    flex: 0 0 auto !important;
+    flex-direction: column !important;
+    align-self: stretch !important;
+    width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 14px 24px !important;
+    overflow: visible !important;
+    overscroll-behavior: auto !important;
+    scrollbar-width: none !important;
+    touch-action: pan-y !important;
+    background: transparent !important;
+  }
+  .ps-community-editor-settings-sidebar > .ps-community-editor-settings-section {
+    display: flex !important;
+    flex: 0 0 auto !important;
+    flex-direction: column !important;
+    gap: 11px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 16px !important;
+    border: 1px solid #30333a !important;
+    border-radius: 13px !important;
+    background: #17181c !important;
+    box-sizing: border-box !important;
+  }
+  .ps-community-editor-settings-section-title {
+    margin: 0 0 2px !important;
+    font-size: 14px !important;
+    font-weight: 750 !important;
+  }
+  .ps-community-editor-mobile-identity,
+  .ps-community-editor-mobile-cosmetics {
+    display: flex !important;
+  }
+  .ps-community-editor-mobile-field {
+    position: relative !important;
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    gap: 7px 10px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  .ps-community-editor-mobile-field > span {
+    grid-column: 1 / -1 !important;
+    color: #b8bbc4 !important;
+    font-size: 12px !important;
+    font-weight: 650 !important;
+  }
+  .ps-community-editor-mobile-field > input,
+  .ps-community-editor-mobile-field > textarea {
+    grid-column: 1 / -1 !important;
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    padding: 12px 13px !important;
+    border: 1px solid #3a3d46 !important;
+    border-radius: 9px !important;
+    outline: none !important;
+    background: #101114 !important;
+    color: #f2f3f5 !important;
+    -webkit-text-fill-color: #f2f3f5 !important;
+    font: 500 14px/1.4 var(--font-geist-sans), sans-serif !important;
+  }
+  .ps-community-editor-mobile-field > input {
+    min-height: 46px !important;
+  }
+  .ps-community-editor-mobile-field > textarea {
+    min-height: 108px !important;
+    resize: vertical !important;
+  }
+  .ps-community-editor-mobile-field > input:focus,
+  .ps-community-editor-mobile-field > textarea:focus {
+    border-color: #6475f5 !important;
+    box-shadow: 0 0 0 2px rgb(88 101 242 / 16%) !important;
+  }
+  .ps-community-editor-mobile-field > small {
+    grid-column: 2 !important;
+    grid-row: 1 !important;
+    align-self: center !important;
+    color: #858b98 !important;
+    font-size: 10px !important;
+  }
+  .ps-community-editor-mobile-action {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 12px !important;
+    width: 100% !important;
+    min-height: 60px !important;
+    box-sizing: border-box !important;
+    padding: 11px 13px !important;
+    border: 1px solid #393c45 !important;
+    border-radius: 10px !important;
+    background: #111216 !important;
+    color: #f1f2f4 !important;
+    text-align: left !important;
+  }
+  .ps-community-editor-mobile-action > span:first-child {
+    display: flex !important;
+    flex: 1 1 auto !important;
+    flex-direction: column !important;
+    gap: 4px !important;
+    min-width: 0 !important;
+  }
+  .ps-community-editor-mobile-action strong {
+    color: #f1f2f4 !important;
+    font-size: 13px !important;
+    font-weight: 700 !important;
+  }
+  .ps-community-editor-mobile-action small {
+    color: #9da2ad !important;
+    font-size: 11px !important;
+    line-height: 1.35 !important;
+  }
+  .ps-community-editor-mobile-action > span:last-child {
+    flex: 0 0 auto !important;
+    color: #aeb3c0 !important;
+    font-size: 27px !important;
+    line-height: 1 !important;
+  }
+  .ps-community-editor-avatar-tiles.is-avatar-only {
+    justify-content: flex-start !important;
+  }
+  .ps-community-editor-avatar-tile {
+    width: 100% !important;
+    max-width: none !important;
+    min-height: 64px !important;
+    flex-direction: row !important;
+    justify-content: flex-start !important;
+    gap: 12px !important;
+    padding: 8px 12px !important;
+    border: 1px solid #393c45 !important;
+    border-radius: 10px !important;
+    background: #111216 !important;
+    text-align: left !important;
+  }
+  .ps-community-editor-avatar-tile-image {
+    width: 44px !important;
+    height: 44px !important;
+    flex: 0 0 44px !important;
+    border-radius: 50% !important;
+  }
+  .ps-community-editor-avatar-tile > small {
+    color: #f1f2f4 !important;
+    font-size: 13px !important;
+    font-weight: 700 !important;
+  }
+  .ps-community-editor-nameplate-tile,
+  .ps-community-editor-banner-current {
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+  }
+  .ps-community-editor-name-style-preview {
+    width: 100% !important;
+    min-height: 58px !important;
+  }
+  .ps-community-editor-savebar {
+    position: fixed !important;
+    z-index: 10050 !important;
+    right: 10px !important;
+    bottom: max(10px, env(safe-area-inset-bottom)) !important;
+    left: 10px !important;
+    width: auto !important;
+    max-width: none !important;
+    min-height: 56px !important;
+    padding: 8px 10px !important;
+    transform: none !important;
+    background: #18191c !important;
+  }
+  .ps-community-editor-workspace-discord:has(.ps-community-editor-savebar) {
+    padding-bottom: calc(128px + env(safe-area-inset-bottom)) !important;
   }
 }
 

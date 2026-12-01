@@ -230,15 +230,14 @@ testCase("the equipped nameplate stays off the profile card and member-list font
 });
 
 testCase("profile editor orders avatar before nameplate and shows the full member identity without the add icon", () => {
-  const avatarTitle = communityStudio.indexOf(">Avatar</div>");
-  const plaqueTitle = communityStudio.indexOf(">Placa de identificación</div>");
-  const plaqueEnd = communityStudio.indexOf('className="ps-community-editor-settings-section-title">Tema de perfil', plaqueTitle);
-  const plaqueButtonEnd = communityStudio.indexOf("nameplateCatalogOpen && (", plaqueTitle);
-  const plaqueBlock = communityStudio.slice(plaqueTitle, plaqueButtonEnd);
-  assert.ok(avatarTitle >= 0 && plaqueTitle > avatarTitle, "Avatar section must appear before identification plate");
-  assert.match(plaqueBlock, /community-member-nameplate/);
-  assert.doesNotMatch(plaqueBlock, /profileAccountName/);
-  assert.doesNotMatch(plaqueBlock, /PlusCircle/);
+  const avatarControl = communityStudio.indexOf('className="ps-community-editor-avatar-tile"');
+  const nameplateControl = communityStudio.indexOf('className={"ps-community-editor-nameplate-tile');
+  const nameplateCatalog = communityStudio.indexOf("nameplateCatalogOpen && (", nameplateControl);
+  const nameplateBlock = communityStudio.slice(nameplateControl, nameplateCatalog);
+  assert.ok(avatarControl >= 0 && nameplateControl > avatarControl, "Avatar control must appear before identification plate control");
+  assert.match(nameplateBlock, /community-member-nameplate/);
+  assert.doesNotMatch(nameplateBlock, /profileAccountName/);
+  assert.doesNotMatch(nameplateBlock, /PlusCircle/);
   assert.match(nameStyleCss, /ps-community-editor-nameplate-copy > \.community-member-nameplate[\s\S]*?border: 0 !important;[\s\S]*?box-shadow: none !important;/);
 });
 

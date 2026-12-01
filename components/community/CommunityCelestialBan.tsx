@@ -10,10 +10,14 @@ export default function CommunityCelestialBan({ restriction }: Props) {
   const issuedAt = new Date(restriction.issued_at);
   const issuedLabel = Number.isNaN(issuedAt.getTime()) ? "Fecha no disponible" : issuedAt.toLocaleString("es-CO", { dateStyle: "long", timeStyle: "short" });
   useEffect(() => {
-    const audio = audioRef.current;
+    const sharedAudio = (window as Window & { __psCommunityBanAudio?: HTMLAudioElement }).__psCommunityBanAudio;
+    const audio = sharedAudio ?? audioRef.current;
     if (!audio) return;
+    audioRef.current = audio;
     audio.volume = 0.72;
-    void audio.play().catch(() => { /* Autoplay can be denied by browser policy; retry on the next permitted navigation gesture. */ });
+    if (audio.paused) {
+      void audio.play().catch(() => undefined);
+    }
     return () => { audio.pause(); audio.currentTime = 0; };
   }, []);
   return <main className="ps-keruv-ban" aria-labelledby="ps-keruv-ban-title">

@@ -3516,9 +3516,6 @@ export default function CommunityPage() {
           dragging: false,
         };
       } else if (!mobileChannelsOpen && !memberListOpen && fromChat && touch.clientX >= width * 0.58) {
-        // Mount the roster only when the user first gestures toward it.
-        // Once mounted, it stays ready for subsequent direct-manipulation swipes.
-        setMobileMembersMounted(true);
         // Reveal the member page under the chat. The chat follows the finger
         // to the right, exposing the members page from the left.
         mobileMemberGestureRef.current = {
@@ -3602,6 +3599,11 @@ export default function CommunityPage() {
         : gesture.origin === "members";
       if ((expectsRight && deltaX <= 0) || (!expectsRight && deltaX >= 0)) return;
       gesture.dragging = true;
+      if (memberGesture && gesture.origin === "chat") {
+        // Mount the roster only after a real horizontal swipe is confirmed.
+        // Vertical reading/scroll gestures must not instantiate the member list.
+        setMobileMembersMounted(true);
+      }
       memberSwipeStartRef.current = null;
       layout.classList.add("community-mobile-navigating");
     }

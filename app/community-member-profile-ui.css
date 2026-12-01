@@ -2589,8 +2589,8 @@
   top:4px!important;
 }
 .ps-community-profile-dialog.ps-community-profile-live-card.is-other-profile .ps-community-profile-role-list {
-  margin-left:-5px!important;
-  width:calc(100% + 5px)!important;
+  margin-left:0!important;
+  width:100%!important;
   padding-left:0!important;
   box-sizing:border-box!important;
 }

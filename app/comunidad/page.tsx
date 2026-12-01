@@ -2871,7 +2871,6 @@ export default function CommunityPage() {
     const visible = communityComposerVisibleText(nextValue, names);
     const textarea = composerRef.current;
     if (textarea && textarea.value !== visible) textarea.value = visible;
-    if (composerMirrorRef.current) composerMirrorRef.current.innerHTML = "";
   }
 
   function queueComposerDraftRender() {
@@ -2881,7 +2880,7 @@ export default function CommunityPage() {
       setDraft(draftRef.current);
       const visible = communityComposerVisibleText(draftRef.current, mentionDisplayNames);
       updateComposerMentionSearch(visible, composerCursorRef.current);
-    }, 72);
+    }, 96);
   }
 
   function updateComposerDraft(value: string, rawCursor: number) {

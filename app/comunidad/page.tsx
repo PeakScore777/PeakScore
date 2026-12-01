@@ -5175,8 +5175,7 @@ export default function CommunityPage() {
             onClick={() => setMemberListOpen(false)}
           />
         )}
-        {(memberListOpen || mobileMembersMounted) && (
-          <aside className={"community-member-sidebar" + (memberListOpen ? " community-member-sidebar-open" : "")} aria-label="Directorio de miembros de PeakScore">
+        <aside className={"community-member-sidebar" + (memberListOpen ? " community-member-sidebar-open" : "")} aria-label="Directorio de miembros de PeakScore">
             <div className="community-member-desktop-view">
               <header className="community-member-sidebar-header">
                 <span className="community-member-sidebar-heading">
@@ -5435,8 +5434,7 @@ export default function CommunityPage() {
             </div>
           
             </div>
-          </aside>
-        )}
+        </aside>
 
         {pollComposerOpen && isFounder && (
           <div

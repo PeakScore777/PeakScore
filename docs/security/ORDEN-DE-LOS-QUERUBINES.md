@@ -70,12 +70,12 @@ Pega el prompt y adjunta también el archivo del avatar en el panel de referenci
 
 #### Función real de RAFAEL
 
-RAFAEL se ejecuta en PostgreSQL después de insertar un mensaje en `community_messages`. La primera versión utiliza reglas deterministas y conservadoras para reconocer amenazas explícitas, ataques formulados directamente (por ejemplo, «eres un idiota») e insultos/frases insultantes aislados al inicio del mensaje (por ejemplo, «imbécil», «idiota» o «mamador de pene»). La rama de insultos aislados está anclada al inicio para no marcar automáticamente menciones explicativas dentro de una frase. No utiliza un clasificador de IA y no representa cobertura completa de insultos, acoso contextual, ironía o amenazas implícitas.
+RAFAEL se ejecuta en PostgreSQL después de insertar un mensaje en `community_messages`. La versión actual utiliza reglas deterministas y conservadoras para reconocer amenazas explícitas, amenazas de doxxing/seguimiento, ataques directos, insultos aislados, algunas variantes leetspeak y ciertos patrones de acoso. Excluye prefijos frecuentes de explicación, cita y reporte para evitar convertir automáticamente una denuncia en una infracción. No utiliza un clasificador de IA y no representa cobertura completa de insultos, acoso contextual, ironía o amenazas implícitas.
 
 - Publica una advertencia en el mismo canal. Solo la reciben los miembros que ya pueden leer ese canal según RLS.
 - El aviso se publica como un mensaje ordinario del chat, con la identidad, avatar, hora e insignia `APP` de RAFAEL. El cuerpo incluye una mención interna segura `@{user_id|account_name}` que el frontend muestra como `@account_name`; no se presenta como tarjeta de registro ni embed de moderación.
 - Cuenta advertencias por usuario en una ventana móvil de 30 días.
-- En la tercera advertencia, añade o actualiza un caso en una cola privada de revisión del Founder.
+- En la tercera advertencia ordinaria, añade o actualiza un caso en una cola privada de revisión del Founder. Las amenazas explícitas y posibles exposiciones de datos se remiten a revisión humana prioritaria desde la primera detección.
 - El registro privado conserva categoría, IDs, fechas y número de advertencias; no guarda el cuerpo original del mensaje.
 - El Founder puede consultar la cola mediante `/api/admin/community/rafael-review-queue` y cerrar un caso con una resolución.
 - RAFAEL no borra, bloquea ni retiene mensajes; tampoco aplica baneos, expulsiones o silencios automáticamente. Las sanciones requieren revisión humana y el flujo de moderación existente.
@@ -98,7 +98,10 @@ La migración `supabase/migrations/20261201162056_keruv_message_guard.sql` insta
 
 - Bloquea URLs externas en mensajes de estudiantes y miembros regulares. Los roles `fundador`, `administrador`, `moderador`, `profesor` y `docente` pueden compartir enlaces, pero siguen sujetos al límite antiflood.
 - Normaliza algunos intentos comunes de ofuscar enlaces: puntos entre corchetes/paréntesis, expresiones `dot`/`punto`, caracteres invisibles y espacios insertados en URLs.
-- Complementa el rate limit ya existente de PostgreSQL (5 mensajes por minuto) bloqueando mensajes sustancialmente idénticos durante 5 segundos en el mismo canal.
+- Complementa el rate limit existente de PostgreSQL (5 mensajes por minuto) bloqueando mensajes normalizados sustancialmente idénticos durante 12 segundos en el mismo canal.
+- Detecta enlaces camuflados (`hxxp`, puntos entre corchetes, `dot`/`punto`), acortadores conocidos, destinos IPv4 y URLs con credenciales incrustadas. Los destinos sospechosos se bloquean también para staff.
+- Protege biografías y estados de perfil de miembros regulares contra enlaces externos; los acortadores y destinos IP sospechosos se rechazan para todos los roles.
+- Limita a cinco menciones directas únicas por mensaje para miembros regulares, sin contar dos veces la misma cuenta.
 - El filtro de enlaces también se ejecuta al editar el cuerpo. La detección de duplicados se aplica a nuevas publicaciones. No almacena el texto bloqueado ni usa un proveedor de IA externo.
 - Las restricciones temporales y permisos de acceso siguen siendo responsabilidad de RLS y de los procedimientos existentes. KÉRUV no expulsa ni silencia automáticamente a personas.
 

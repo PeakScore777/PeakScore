@@ -1099,9 +1099,11 @@ export default function CommunityPage() {
         throw new Error("Estamos teniendo problemas para preparar la apariencia o la placa de este perfil. Inténtalo de nuevo.");
       }
 
-      // Warm avatar, banner and equipped nameplate media before the profile card
-      // is committed to the screen. The astronaut remains visible during decoding.
-      await preloadCommunityProfileMedia(resolvedProfile);
+      // Warm avatar, banner and equipped nameplate media without blocking the card.
+      // The profile layout appears as soon as its data is ready; media fills in afterward.
+      void preloadCommunityProfileMedia(resolvedProfile).catch((mediaError) => {
+        console.warn("[PeakScore Community] Profile media preload skipped.", mediaError);
+      });
       if (requestId !== communityProfileRequestRef.current) return;
 
       if (memberId === userId && resolvedProfile.accountName) {

@@ -354,7 +354,9 @@ testCase("realtime subscriptions are coalesced and presence is channel-independe
   assert.match(page, /The local unread marker remains immediate and survives tab close\/reload/);
   assert.match(page, /\.upsert\(\{ user_id: pending\.readerId, channel_id: channelId, last_read_at: pending\.readAt \}/);
   assert.match(presenceEffect, /refreshSession\(\)/);
-  assert.match(page, /supabase\.realtime\.setAuth\(session\.access_token\)/);
+  assert.match(page, /onAuthStateChange\(\(event, session\)/);
+  assert.match(page, /const accessToken = session\.access_token/);
+  assert.match(page, /supabase\.realtime\.setAuth\(accessToken\)/);
   assert.match(presenceEffect, /\}, \[userId, presenceReconnectKey\]\);/);
   assert.match(page, /requestId !== messageLoadRequestRef\.current \|\| activeChannelIdRef\.current !== channelId/);
 });

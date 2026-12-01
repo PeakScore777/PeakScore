@@ -105,6 +105,7 @@ type CommunityMemberSummary = {
   profile_effect_id?: CommunityProfileEffect;
   nameplate?: CommunityNameplateAsset | null;
   status_expires_at?: string | null;
+  isSystemBot?: boolean;
 };
 type CommunityMemberProfile = {
   userId: string;
@@ -141,6 +142,71 @@ type CommunityMemberProfile = {
   joinedAt: string;
   roles: { roleKey: string; label: string; badgeColor: string }[];
   isOwnProfile: boolean;
+  isSystemBot?: boolean;
+};
+
+const FIREWALL_BOT_ID = "system-bot:firewall";
+const FIREWALL_BOT_ABOUT = "Protejo los chats y perfiles de PeakScore. Bloqueo enlaces no autorizados, spam y contenido que incumple las normas de la comunidad.";
+const FIREWALL_BOT_MEMBER: CommunityMemberSummary = {
+  id: FIREWALL_BOT_ID,
+  member_number: null,
+  account_name: "firewall",
+  full_name: "FIREWALL",
+  avatar_url: "/images/bots/firewall-avatar.svg",
+  status_text: "Protección activa · Bot oficial",
+  pronouns: "",
+  about: FIREWALL_BOT_ABOUT,
+  joined_at: "2026-12-01T00:00:00.000Z",
+  card_color: "#1A1D21",
+  theme_color_secondary: "#242A30",
+  plate_style: "signal",
+  display_name_style: "mainframe",
+  display_name_effect: "plain",
+  display_name_animation: "decrypt",
+  display_name_color: "red",
+  display_name_gradient_start: "#F04432",
+  display_name_gradient_end: "#B5261B",
+  accent_color: "#F04432",
+  avatar_frame: "ember",
+  roles: [{ role_key: "bot", label: "Bot oficial", badge_color: "#F04432", display_as_badge: true, position: -1, mentionable: false, hoist: true }],
+  isSystemBot: true,
+};
+const FIREWALL_BOT_PROFILE: CommunityMemberProfile = {
+  userId: FIREWALL_BOT_ID,
+  memberNumber: null,
+  accountName: "firewall",
+  accountNameReady: true,
+  displayName: "FIREWALL",
+  avatarUrl: "/images/bots/firewall-avatar.svg",
+  bannerUrl: null,
+  bannerType: "image",
+  cardColor: "#1A1D21",
+  themeColorSecondary: "#242A30",
+  plateStyle: "signal",
+  displayNameStyle: "mainframe",
+  displayNameEffect: "plain",
+  displayNameAnimation: "decrypt",
+  displayNameFuzzySettings: DEFAULT_FUZZY_TEXT_SETTINGS,
+  displayNameColor: "red",
+  displayNameGradientStart: "#F04432",
+  displayNameGradientEnd: "#B5261B",
+  displayNamePrismColors: ["#F04432", "#FF765C", "#B5261B"],
+  accentColor: "#F04432",
+  avatarFrame: "ember",
+  avatarDecorationId: "none",
+  profileFrameId: "none",
+  profileEffectId: "none",
+  statusExpiresAt: null,
+  pronouns: "",
+  appearanceReady: true,
+  statusText: "Protección activa · Bot oficial",
+  about: FIREWALL_BOT_ABOUT,
+  joinedAt: "2026-12-01T00:00:00.000Z",
+  roles: [{ roleKey: "bot", label: "Bot oficial", badgeColor: "#F04432" }],
+  isOwnProfile: false,
+  isSystemBot: true,
+  nameplate: null,
+  nameplateReady: true,
 };
 type CommunityMessageMetrics = {
   message_id: string;
@@ -249,6 +315,7 @@ const COMMUNITY_ROLE_ICON_PATHS: Record<string, string> = {
   profesor: "/images/community/roles/professor.png",
   docente: "/images/community/roles/professor.png",
   miembro: "/images/community/roles/miembro.png",
+  bot: "/images/bots/firewall-avatar.svg",
 };
 
 const COMMUNITY_ROLE_PRESENTATION: Record<string, { label: string; badgeColor: string; position: number }> = {
@@ -258,11 +325,13 @@ const COMMUNITY_ROLE_PRESENTATION: Record<string, { label: string; badgeColor: s
   profesor: { label: "Profesor", badgeColor: "#E6B85C", position: 30 },
   docente: { label: "Docente", badgeColor: "#E6B85C", position: 30 },
   miembro: { label: "Miembro", badgeColor: "#929AA6", position: 100 },
+  bot: { label: "Bot oficial", badgeColor: "#F04432", position: -1 },
 };
 
 function effectiveCommunityRoleKeys(assignedRoleKeys: string[]) {
   const assigned = new Set(assignedRoleKeys);
   const inherited: string[] = [];
+  if (assigned.has("bot")) return ["bot"];
   if (assigned.has("fundador")) inherited.push("administrador", "moderador", "miembro");
   else if (assigned.has("administrador")) inherited.push("moderador", "miembro");
   else if (assigned.has("moderador")) inherited.push("miembro");
@@ -1075,9 +1144,8 @@ export default function CommunityPage() {
         throw new Error("Estamos teniendo problemas para preparar la apariencia o la placa de este perfil. Inténtalo de nuevo.");
       }
 
-      // Warm avatar, banner and equipped nameplate media without blocking the card.
-      // The profile layout appears as soon as its data is ready; media fills in afterward.
-      void preloadCommunityProfileMedia(resolvedProfile).catch((mediaError) => {
+      // Bot media is local and static; do not request signed user media for it.
+      if (!resolvedProfile.isSystemBot) void preloadCommunityProfileMedia(resolvedProfile).catch((mediaError) => {
         console.warn("[PeakScore Community] Profile media preload skipped.", mediaError);
       });
       if (requestId !== communityProfileRequestRef.current) return;
@@ -1520,12 +1588,19 @@ export default function CommunityPage() {
         roles: withInheritedCommunityMemberRoles(rolesByMember.get(member.user_id) ?? []),
         };
       });
-      setCommunityMembers(memberRows);
-      const ownMember = memberRows.find((member) => member.id === userId);
+      const visibleMemberRows = activeSpace?.space_type === "global"
+        ? [...memberRows, FIREWALL_BOT_MEMBER]
+        : memberRows;
+      setCommunityMembers(visibleMemberRows);
+      const ownMember = visibleMemberRows.find((member) => member.id === userId);
 
       // Prebuild complete profile cards while the member rail is loaded.
       // A click now opens from this cache instead of waiting for a profile API round-trip.
-      for (const member of memberRows) {
+      for (const member of visibleMemberRows) {
+        if (member.isSystemBot) {
+          communityProfileCacheRef.current.set(member.id, FIREWALL_BOT_PROFILE);
+          continue;
+        }
         communityProfileCacheRef.current.set(member.id, {
           userId: member.id,
           memberNumber: member.member_number ?? null,
@@ -1589,8 +1664,13 @@ export default function CommunityPage() {
     };
   }, [userId, activeSpace?.id, activeSpace?.space_type, isFounder, mobileMembersMounted]);
 
+  const communityBotRoster = useMemo(
+    () => communityMembers.filter((member) => member.isSystemBot),
+    [communityMembers],
+  );
+
   // Keep the signed-in account in its dedicated "Tu perfil" row exactly once.
-  // Both directories render only the remaining members in their role/presence order.
+  // Both directories render only the remaining human members in their role/presence order.
   const communityRoster = useMemo(() => {
     const onlineIds = new Set(onlineMemberIds);
     const rolePriority = (member: CommunityMemberSummary) => {
@@ -1602,7 +1682,7 @@ export default function CommunityPage() {
       return 4;
     };
 
-    return communityMembers.filter((member) => member.id !== userId).sort((a, b) => {
+    return communityMembers.filter((member) => member.id !== userId && !member.isSystemBot).sort((a, b) => {
         const roleDifference = rolePriority(a) - rolePriority(b);
         if (roleDifference !== 0) return roleDifference;
         const onlineDifference = Number(onlineIds.has(b.id)) - Number(onlineIds.has(a.id));
@@ -1623,7 +1703,7 @@ export default function CommunityPage() {
       if (roles.has("profesor") || roles.has("docente")) return 3;
       return 4;
     };
-    return communityMembers.filter((member) => member.id !== userId).sort((a, b) => {
+    return communityMembers.filter((member) => member.id !== userId && !member.isSystemBot).sort((a, b) => {
         const roleDifference = rolePriority(a) - rolePriority(b);
         if (roleDifference !== 0) return roleDifference;
         const presenceDifference = Number(onlineIds.has(b.id)) - Number(onlineIds.has(a.id));
@@ -5212,6 +5292,21 @@ export default function CommunityPage() {
                   <div className="community-member-empty" role="status">Todavía no hay miembros.</div>
                 ) : (
                   <div className="community-member-roster-list">
+{communityBotRoster.length > 0 && (
+                      <>
+                        <div className="community-member-roster-heading"><span>Bots oficiales</span><strong>{communityBotRoster.length}</strong></div>
+                        {communityBotRoster.map((member) => (
+                          <button type="button" key={member.id} className="community-member-row community-member-online community-member-system-bot" onClick={() => { void openCommunityProfile(member.id); }} aria-label="Abrir perfil de FIREWALL, bot oficial operativo">
+                            <span className="community-member-avatar frame-ember">
+                              <Image src="/images/bots/firewall-avatar.svg" alt="" width={34} height={34} unoptimized className="h-full w-full object-cover"/>
+                              <i role="img" aria-label="Bot operativo"/>
+                            </span>
+                            <span className="community-member-copy"><span className="ps-community-member-nameplate-stage"><CommunityStaticName tag="span" value={member.full_name} className="ps-community-name-render community-member-nameplate community-member-name-render is-plate-signal is-name-style-mainframe effect-plain color-red" style={{ "--name-solid-color": "#F04432", position: "relative", zIndex: 1 } as React.CSSProperties}/></span></span>
+                            <span style={{ marginLeft: "auto", color: "#FFB2A5", background: "rgba(240,68,50,.14)", border: "1px solid rgba(240,68,50,.3)", borderRadius: 5, padding: "2px 5px", fontSize: 9, fontWeight: 800, letterSpacing: ".09em" }}>BOT</span>
+                          </button>
+                        ))}
+                      </>
+                    )}
                     {communityDesktopRoster.map((member) => {
                       const isOnline = onlineMemberIds.includes(member.id);
                       const isOwnMember = member.id === userId;
@@ -5366,6 +5461,23 @@ export default function CommunityPage() {
                   </button>
                 </section>
               )}
+{communityBotRoster.length > 0 && (
+                <>
+                  <div className="community-member-roster-heading"><span>Bots oficiales</span><strong>{communityBotRoster.length}</strong></div>
+                  <div className="community-member-roster-list">
+                    {communityBotRoster.map((member) => (
+                      <button type="button" key={member.id} className="community-member-row community-member-online community-member-system-bot" onClick={() => { void openCommunityProfile(member.id); }} aria-label="Abrir perfil de FIREWALL, bot oficial operativo">
+                        <span className="community-member-avatar frame-ember">
+                          <Image src="/images/bots/firewall-avatar.svg" alt="" width={34} height={34} unoptimized className="h-full w-full object-cover"/>
+                          <i role="img" aria-label="Bot operativo"/>
+                        </span>
+                        <span className="community-member-copy"><span className="ps-community-member-nameplate-stage"><CommunityStaticName tag="span" value={member.full_name} className="ps-community-name-render community-member-nameplate community-member-name-render is-plate-signal is-name-style-mainframe effect-plain color-red" style={{ "--name-solid-color": "#F04432", position: "relative", zIndex: 1 } as React.CSSProperties}/></span></span>
+                        <span style={{ marginLeft: "auto", color: "#FFB2A5", background: "rgba(240,68,50,.14)", border: "1px solid rgba(240,68,50,.3)", borderRadius: 5, padding: "2px 5px", fontSize: 9, fontWeight: 800, letterSpacing: ".09em" }}>BOT</span>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
               <div className="community-member-roster-heading">
                 <span>Otros miembros</span>
                 <strong>{communityRoster.length}</strong>
@@ -5385,7 +5497,7 @@ export default function CommunityPage() {
                 </div>
               ) : communityMembersError ? (
                 <div className="community-member-empty" role="status">No se pudieron cargar los miembros.</div>
-              ) : communityRoster.length === 0 ? (
+              ) : communityRoster.length === 0 && communityBotRoster.length === 0 ? (
                 <div className="community-member-empty" role="status">No hay otros miembros por ahora.</div>
               ) : (
                 <div className="community-member-roster-list">
@@ -5579,7 +5691,7 @@ export default function CommunityPage() {
           <CommunityProfileStudio
             userId={selectedCommunityProfile.userId}
             initialProfile={selectedCommunityProfile}
-            isOnline={onlineMemberIds.includes(selectedCommunityProfile.userId)}
+            isOnline={(selectedCommunityProfile.isSystemBot || onlineMemberIds.includes(selectedCommunityProfile.userId))}
             onClose={() => setCommunityProfileStudioOpen(false)}
             onNameplateEquipped={(plate) => {
               const memberId = selectedCommunityProfile.userId;
@@ -5747,7 +5859,7 @@ export default function CommunityPage() {
                         {selectedCommunityProfile.avatarUrl
                           ? <Image src={selectedCommunityProfile.avatarUrl} alt="" fill unoptimized sizes="96px"/>
                           : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" fill unoptimized sizes="96px"/>}
-                        <i className={"ps-community-editor-presence-dot " + (onlineMemberIds.includes(selectedCommunityProfile.userId) ? "is-online" : "is-offline")} style={{ backgroundColor: onlineMemberIds.includes(selectedCommunityProfile.userId) ? "#23c77a" : "#747b86" }} role="img" aria-label={onlineMemberIds.includes(selectedCommunityProfile.userId) ? "Conectado" : "Desconectado"}/>
+                        <i className={"ps-community-editor-presence-dot " + ((selectedCommunityProfile.isSystemBot || onlineMemberIds.includes(selectedCommunityProfile.userId)) ? "is-online" : "is-offline")} style={{ backgroundColor: (selectedCommunityProfile.isSystemBot || onlineMemberIds.includes(selectedCommunityProfile.userId)) ? "#23c77a" : "#747b86" }} role="img" aria-label={(selectedCommunityProfile.isSystemBot || onlineMemberIds.includes(selectedCommunityProfile.userId)) ? "Conectado" : "Desconectado"}/>
                       </span>
                     </span>
                   </div>
@@ -5790,6 +5902,9 @@ export default function CommunityPage() {
                   {selectedCommunityProfile.accountName?.trim() && (
                     <>
                       <span className="ps-community-editor-preview-tag ps-community-profile-account-handle">{"@" + selectedCommunityProfile.accountName.trim().replace(/^@+/, "")}</span>
+                      {selectedCommunityProfile.isSystemBot && (
+                        <span className="ps-community-editor-preview-tag" style={{ color: "#FFD3CB", background: "rgba(240,68,50,.16)", border: "1px solid rgba(240,68,50,.36)", borderRadius: 5, padding: "2px 6px", fontSize: 9, fontWeight: 800, letterSpacing: ".09em" }}>BOT</span>
+                      )}
                       {selectedCommunityProfile.pronouns?.trim() && (
                         <span className="ps-community-editor-preview-identity-separator" aria-hidden="true">•</span>
                       )}

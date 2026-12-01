@@ -511,38 +511,6 @@ function sanitizeBrokenCommunityMentionTokens(value: string): string {
   );
 }
 
-function renderComposerBody(body: string, mentionNames: Record<string, string>): ReactNode {
-  const mentionPattern = /@everyone\b|@\{([0-9a-f-]{36})(?:\|([^{}|\n]{1,80}))?\}/gi;
-  const parts: ReactNode[] = [];
-  let cursor = 0;
-
-  for (const match of body.matchAll(mentionPattern)) {
-    const index = match.index ?? 0;
-    if (index > cursor) parts.push(sanitizeBrokenCommunityMentionTokens(body.slice(cursor, index)));
-
-    if (match[0].toLocaleLowerCase("en") === "@everyone") {
-      parts.push(
-        <span key={"composer-everyone-" + index} className="community-chat-mention community-chat-mention-everyone">
-          @everyone
-        </span>,
-      );
-    } else {
-      const mentionedUserId = match[1];
-      const fallbackName = match[2] || "usuario";
-      const displayName = mentionNames[mentionedUserId] || fallbackName;
-      parts.push(
-        <span key={"composer-mention-" + index} className="community-chat-mention community-chat-mention-token">
-          @{displayName}
-        </span>,
-      );
-    }
-    cursor = index + match[0].length;
-  }
-
-  if (cursor < body.length) parts.push(sanitizeBrokenCommunityMentionTokens(body.slice(cursor)));
-  return parts.length ? parts : body;
-}
-
 
 function communityThemeLuminance(hex: string) {
   const clean = /^#[0-9a-f]{6}$/i.test(hex) ? hex.slice(1) : 'B7D7C3';
@@ -745,7 +713,6 @@ export default function CommunityPage() {
   const [activeChannelId, setActiveChannelId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [mentionDisplayNames, setMentionDisplayNames] = useState<Record<string, string>>({});
-  const [draft, setDraft] = useState("");
   const draftRef = useRef("");
   const draftRenderTimeoutRef = useRef<number | null>(null);
   const composerCursorRef = useRef(0);
@@ -977,6 +944,8 @@ export default function CommunityPage() {
   const feedScrollRef = useRef<HTMLDivElement | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
   const composerMirrorRef = useRef<HTMLDivElement | null>(null);
+  const composerCharCountRef = useRef<HTMLSpanElement | null>(null);
+  const composerSendButtonRef = useRef<HTMLButtonElement | null>(null);
   const composerEmojiPickerRef = useRef<HTMLDivElement | null>(null);
   const editComposerRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -2884,6 +2853,65 @@ export default function CommunityPage() {
     if (mentionActiveIndex !== 0) setMentionActiveIndex(0);
   }
 
+  function syncComposerPreview(rawValue: string, names = mentionDisplayNames) {
+    const visible = communityComposerVisibleText(rawValue, names);
+    const mirror = composerMirrorRef.current;
+
+    if (mirror) {
+      const mentionPattern = /@everyone\b|@\{([0-9a-f-]{36})(?:\|([^{}|\n]{1,80}))?\}/gi;
+      const fragment = document.createDocumentFragment();
+      let cursor = 0;
+      let hasMentions = false;
+
+      for (const match of rawValue.matchAll(mentionPattern)) {
+        const index = match.index ?? 0;
+        if (index > cursor) {
+          fragment.append(document.createTextNode(sanitizeBrokenCommunityMentionTokens(rawValue.slice(cursor, index))));
+        }
+
+        const mention = document.createElement("span");
+        if (match[0].toLocaleLowerCase("en") === "@everyone") {
+          mention.className = "community-chat-mention community-chat-mention-everyone";
+          mention.textContent = "@everyone";
+        } else {
+          const userId = match[1];
+          const displayName = names[userId] || match[2] || "usuario";
+          mention.className = "community-chat-mention community-chat-mention-token";
+          mention.textContent = "@" + displayName;
+        }
+        fragment.append(mention);
+        cursor = index + match[0].length;
+        hasMentions = true;
+      }
+
+      if (!hasMentions) {
+        // Plain typing takes the shortest path: one text-node update, no React render.
+        mirror.textContent = sanitizeBrokenCommunityMentionTokens(rawValue);
+      } else {
+        if (cursor < rawValue.length) {
+          fragment.append(document.createTextNode(sanitizeBrokenCommunityMentionTokens(rawValue.slice(cursor))));
+        }
+        mirror.replaceChildren(fragment);
+      }
+
+      const textarea = composerRef.current;
+      if (textarea) {
+        mirror.scrollTop = textarea.scrollTop;
+        mirror.scrollLeft = textarea.scrollLeft;
+      }
+    }
+
+    const visibleLength = visible.length;
+    if (composerCharCountRef.current) {
+      composerCharCountRef.current.textContent = visibleLength ? visibleLength + "/2000" : "";
+    }
+    if (composerSendButtonRef.current) {
+      composerSendButtonRef.current.disabled = (
+        !rawValue.trim() && !attachmentFile
+      ) || sending || uploadingAttachment || Boolean(activeChannel?.is_read_only);
+    }
+  }
+
   function setComposerDraftNow(value: string, names = mentionDisplayNames) {
     const nextValue = value.slice(0, 2000);
     draftRef.current = nextValue;
@@ -2891,17 +2919,16 @@ export default function CommunityPage() {
       window.clearTimeout(draftRenderTimeoutRef.current);
       draftRenderTimeoutRef.current = null;
     }
-    setDraft(nextValue);
     const visible = communityComposerVisibleText(nextValue, names);
     const textarea = composerRef.current;
     if (textarea && textarea.value !== visible) textarea.value = visible;
+    syncComposerPreview(nextValue, names);
   }
 
   function queueComposerDraftRender() {
     if (draftRenderTimeoutRef.current !== null) return;
     draftRenderTimeoutRef.current = window.setTimeout(() => {
       draftRenderTimeoutRef.current = null;
-      setDraft(draftRef.current);
       const visible = communityComposerVisibleText(draftRef.current, mentionDisplayNames);
       updateComposerMentionSearch(visible, composerCursorRef.current);
     }, 96);
@@ -2921,6 +2948,9 @@ export default function CommunityPage() {
       textarea.value = visible;
       textarea.setSelectionRange(visibleCursor, visibleCursor);
     }
+    // Keep text, mention highlights, count and send state in the DOM during the
+    // same input frame. Never schedule a full Community page React render per key.
+    syncComposerPreview(nextValue);
     updateCommunityTyping(visible);
     queueComposerDraftRender();
   }
@@ -4754,9 +4784,7 @@ export default function CommunityPage() {
                   ref={composerMirrorRef}
                   className="community-chat-input-mirror"
                   aria-hidden="true"
-                >
-                  {draft ? renderComposerBody(draft, mentionDisplayNames) : null}
-                </div>
+                />
                 <textarea ref={composerRef}
                 defaultValue={communityComposerVisibleText(draftRef.current, mentionDisplayNames)}
                 onChange={(event) => updateComposerFromVisible(event.currentTarget.value, event.currentTarget.selectionStart)}
@@ -4848,7 +4876,7 @@ export default function CommunityPage() {
                 }}
               />
               </div>
-              <span className="community-chat-char-count">{draft.length > 0 ? draft.replace(/@\{[0-9a-f-]{36}(?:\|([^{}|\n]{1,80}))?\}/gi, (_match, name: string | undefined) => "@" + (name || "usuario")).length + "/2000" : ""}</span>
+              <span ref={composerCharCountRef} className="community-chat-char-count" />
               <div ref={composerEmojiPickerRef} className="community-chat-composer-emoji-anchor">
                 {composerEmojiOpen && (
                   <div
@@ -4882,8 +4910,8 @@ export default function CommunityPage() {
                   <Smile size={19}/>
                 </button>
               </div>
-              <button type="submit" className="community-chat-send"
-                disabled={(!draft.trim() && !attachmentFile) || sending || uploadingAttachment || activeChannel?.is_read_only}
+              <button ref={composerSendButtonRef} type="submit" className="community-chat-send"
+                disabled={(!draftRef.current.trim() && !attachmentFile) || sending || uploadingAttachment || activeChannel?.is_read_only}
                 aria-label="Enviar mensaje">{uploadingAttachment ? <span className="community-chat-spinner"/> : <Send size={17}/>}</button>
             </form>
           </div>

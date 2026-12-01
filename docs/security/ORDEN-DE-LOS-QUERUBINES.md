@@ -17,11 +17,11 @@ La Orden usa seis identidades originales:
 | KÉRUV | Ofanim del Umbral | Protege mensajes y perfiles: enlaces no autorizados, spam, flood y validaciones previas a publicación |
 | OREN | Guardián del Firmamento | Detecta ráfagas de registros, raids y actividad coordinada |
 | ELIOR | Guardián de la Llave | Vigila autorizaciones, accesos indebidos, escaladas de privilegio y bypasses |
-| SÉRIA | Guardiana de la Concordia | Moderación de insultos, acoso, amenazas, reincidencia y revisión de reportes |
+| RAFAEL | Serafín de la Restauración | Promueve la convivencia: advierte ante ataques personales y amenazas explícitas, registra reincidencias y remite casos al Founder para revisión humana |
 | LUMEN | Guardián del Archivo | Auditoría de datos, privacidad, RLS, privilegios, cambios de roles y accesos sensibles |
 | NÉBIR | Guardián de la Vigilia | Coordina eventos, correlaciona incidentes y entrega informes al equipo de moderación |
 
-Los nombres son identidades de fantasía originales del producto; no representan usuarios humanos.
+Los guardianes son identidades de sistema, no usuarios humanos. RAFAEL toma su nombre del ángel Rafael del libro de Tobías; su apariencia de Serafín de seis alas es una interpretación artística inspirada en Isaías 6, no una afirmación de que el texto bíblico identifique a Rafael como Serafín.
 
 ## 2. KÉRUV — primer perfil oficial
 
@@ -55,6 +55,32 @@ El banner que acompaña al perfil usa MP4 en 16:9. Para generar una nueva versi�
 > Wide cinematic fantasy banner for KÉRUV, an original celestial Ophanim guardian of PeakScore. A single radiant golden eye floats at the exact center, surrounded by several large interlocking antique-gold and silver orbital rings on different axes, engraved with subtle sacred geometry and tiny eye motifs. The rings rotate slowly and independently around the central eye; the eye blinks once and pulses with warm ivory-gold light. The entity remains an eye and rotating rings for the entire clip. No person, no humanoid, no human face, no head, no torso, no body, no robot, no wings. Deep charcoal celestial sanctuary, soft golden volumetric light, restrained drifting particles, premium realistic 3D materials, symmetrical and protective, polished but not overexposed. Camera almost locked with gentle cinematic parallax, smooth motion, consistent proportions, seamless-feeling loop. No text, no logo, no watermark, no cuts, no extra characters.
 
 Pega el prompt y adjunta también el archivo del avatar en el panel de referencias/ingredients. Pegar solo el texto no entrega a Flow una referencia visual.
+
+### Segundo guardián: RAFAEL
+
+- **Nombre visible:** RAFAEL
+- **Identificador visible:** `@rafael`
+- **Título:** Serafín de la Restauración
+- **Badge:** `SERAFÍN`
+- **Estado de interfaz:** `Convivencia y restauración · Serafín`
+- **Biografía:** `Soy Rafael, Serafín de la Restauración de PeakScore. Cuido la convivencia, detecto insultos, acoso y amenazas, y emito advertencias preventivas. La reincidencia se remite al equipo de moderación para revisión humana.`
+- **Avatar fijo:** `public/images/bots/rafael-avatar.webp`
+- **Banner fijo:** `public/images/bots/rafael-banner.mp4`
+- **Paleta:** marfil, oro antiguo y grafito oscuro.
+
+#### Función real de RAFAEL
+
+RAFAEL se ejecuta en PostgreSQL después de insertar un mensaje en `community_messages`. La primera versión utiliza reglas deterministas y conservadoras para reconocer un conjunto limitado de ataques personales directos y amenazas explícitas en español. No utiliza un clasificador de IA y no representa cobertura completa de insultos, acoso contextual o amenazas implícitas.
+
+- Publica una advertencia en el mismo canal. Solo la reciben los miembros que ya pueden leer ese canal según RLS.
+- Cuenta advertencias por usuario en una ventana móvil de 30 días.
+- En la tercera advertencia, añade o actualiza un caso en una cola privada de revisión del Founder.
+- El registro privado conserva categoría, IDs, fechas y número de advertencias; no guarda el cuerpo original del mensaje.
+- El Founder puede consultar la cola mediante `/api/admin/community/rafael-review-queue` y cerrar un caso con una resolución.
+- RAFAEL no borra, bloquea ni retiene mensajes; tampoco aplica baneos, expulsiones o silencios automáticamente. Las sanciones requieren revisión humana y el flujo de moderación existente.
+
+El trigger solo se ejecuta al insertar mensajes nuevos. Editar un mensaje antiguo no crea advertencias adicionales. Los patrones deben ampliarse con fixtures y pruebas de falsos positivos antes de activar categorías más ambiguas.
+
 ## 3. Identidad de sistema: qué cuenta usa
 
 **KÉRUV no usa ninguna cuenta de usuario de Supabase Auth.** Su `system-guardian:keruv` es una identidad sintética solo de presentación en el frontend, no un UUID humano ni un registro de `auth.users` o `public.profiles`. Por tanto:
@@ -63,9 +89,7 @@ Pega el prompt y adjunta también el archivo del avatar en el panel de referenci
 - Su perfil es de solo lectura y los miembros no pueden editarlo.
 - El estado `Protección de mensajes` describe la función programada; no significa que la migración ya esté desplegada ni que exista un worker autónomo.
 
-Este modelo sirve para mostrar avatar, banner, perfil y badge sin falsificar una persona. El bot todavía no puede publicar mensajes como autor. El esquema actual de `community_messages.author_id` es una FK a `public.profiles(id)` y la política RLS limita las inserciones a `author_id = auth.uid()`. No insertar KÉRUV con ID inventado ni usar la cuenta del Founder.
-
-Cuando toque enviar avisos desde el bot, crear explícitamente una identidad de autor de sistema autorizada por backend (por ejemplo, columna discriminada `author_kind` + `system_author_key` o tabla dedicada de autores del sistema), con política SQL que solo permita emitir al servicio interno. Preservar la FK y el comportamiento de los mensajes humanos; probar reacciones, respuestas, borrado, métricas, Realtime y renderizado antes de activar publicaciones. No dar `service_role` al navegador ni confiar en `author_id` enviado desde el cliente.
+Este modelo sirve para mostrar avatar, banner, perfil y badge sin falsificar una persona. Los guardianes no se insertan en `auth.users`, `profiles` ni `community_messages`; los avisos se guardan en `community_bot_messages`, con `bot_key` validado y escrituras desde triggers o backend confiable. La FK y las políticas de `community_messages.author_id` siguen reservadas a autores humanos. No insertar IDs sintéticos en `community_messages` ni usar la cuenta del Founder como autor del bot. La tabla `community_bot_messages` mantiene la salida administrativa de KÉRUV privada y permite que los avisos de RAFAEL se lean solo en los canales que el miembro ya puede consultar por RLS.
 
 ## 4. Protección que sí ejecuta KÉRUV
 
@@ -124,7 +148,7 @@ Tablas a evaluar tras la auditoría, sin duplicar las existentes: `community_sec
 1. **KÉRUV:** identidad visual, perfil de solo lectura y rutas fijas de avatar/banner (capa visual actual).
 2. **KÉRUV:** filtros de enlace por rol, spam/flood, validación de perfiles y rate limiting en backend.
 3. **KÉRUV:** identidad de autor de sistema segura y mensajes de aviso, sin suplantar usuarios.
-4. **SÉRIA:** advertencias, revisión humana, apelaciones y escalamiento de convivencia.
+4. **RAFAEL:** advertencias deterministas, revisión humana, apelaciones y escalamiento de convivencia.
 5. **OREN:** anti-raid, señales de cuentas desechables y contención temporal.
 6. **ELIOR y LUMEN:** auditoría de autorización, RLS, privilegios y privacidad.
 7. **NÉBIR:** correlación, deduplicación y resumen de incidentes.
@@ -150,6 +174,11 @@ Tablas a evaluar tras la auditoría, sin duplicar las existentes: `community_sec
 - [x] Banner MP4 de Flow integrado desde `public/images/bots/keruv-banner.mp4` (~1,59 MB), con reproducción silenciosa y poster de respaldo.
 - [ ] Asegurar conteo humano de miembros independiente del bot.
 - [x] Protección determinista de enlaces y duplicados implementada; migración `20261201162056` aplicada en Supabase PeakScore el 1 de diciembre de 2026.
-- [ ] Diseñar e implementar autoría de sistema segura para mensajes.
+- [x] RAFAEL integrado como segundo guardián visual con perfil de solo lectura, avatar WebP y banner MP4.
+- [x] RAFAEL publica avisos deterministas de ataques personales directos y amenazas explícitas; los avisos respetan el acceso RLS al canal.
+- [x] RAFAEL registra advertencias mínimas y remite reincidencias a una cola privada de revisión del Founder; no aplica sanciones automáticamente.
+- [x] Cola de revisión de RAFAEL protegida y API privada para consultar/cerrar casos.
+- [ ] Ampliar cobertura contextual/lingüística con fixtures y medición de falsos positivos.
+- [ ] Diseñar autoría de sistema más amplia para futuros guardianes, si necesitan publicar otros tipos de eventos.
 - [ ] Ejecutar suite de pruebas y build. La rama ya tenía un contrato de CI fallido `community-user-audio-controls` antes de la integración del perfil inicial; no asumir que el build queda aprobado sin ejecutar y revisar la suite completa.
 

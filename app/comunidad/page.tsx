@@ -1703,7 +1703,7 @@ export default function CommunityPage() {
       if (roles.has("profesor") || roles.has("docente")) return 3;
       return 4;
     };
-    return communityMembers.filter((member) => member.id !== userId).filter((member) => !member.isSystemBot).sort((a, b) => {
+    return communityMembers.filter((member) => !member.isSystemBot).sort((a, b) => {
         const roleDifference = rolePriority(a) - rolePriority(b);
         if (roleDifference !== 0) return roleDifference;
         const presenceDifference = Number(onlineIds.has(b.id)) - Number(onlineIds.has(a.id));

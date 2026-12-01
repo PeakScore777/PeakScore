@@ -324,12 +324,10 @@ export default function GlobalNavbar({
     if (communityRestrictionRef.current) {
       const audio = communityBanAudioRef.current ?? new Audio("/community/ban/audio/apocalypse-trumpet.mp3");
       communityBanAudioRef.current = audio;
+      (window as Window & { __psCommunityBanAudio?: HTMLAudioElement }).__psCommunityBanAudio = audio;
       audio.volume = 0.72;
       audio.currentTime = 0;
-      window.sessionStorage.setItem("ps-community-ban-audio-started", "1");
-      void audio.play().catch(() => {
-        window.sessionStorage.removeItem("ps-community-ban-audio-started");
-      });
+      void audio.play().catch(() => undefined);
     }
     closeMenus();
   };

@@ -232,6 +232,8 @@ export default function GlobalNavbar({
   const router = useRouter();
   const pathname = usePathname() ?? "/";
   const rootRef = useRef<HTMLElement | null>(null);
+  const communityRestrictionRef = useRef(false);
+  const communityBanAudioRef = useRef<HTMLAudioElement | null>(null);
 
   const theme = useSyncExternalStore(
     subscribeTheme,
@@ -302,6 +304,35 @@ export default function GlobalNavbar({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setProfile(initialProfile);
   }, [initialProfile]);
+
+  useEffect(() => {
+    let active = true;
+    communityRestrictionRef.current = false;
+    if (!profile?.id) return () => { active = false; };
+    void supabase.rpc("get_my_community_access_status").then(({ data, error }) => {
+      if (!active || error || !data || typeof data !== "object") return;
+      const status = data as { blocked?: boolean; restriction_type?: string | null };
+      communityRestrictionRef.current = status.blocked === true
+        && (status.restriction_type === "ban" || status.restriction_type === "kick");
+    }).catch(() => {
+      communityRestrictionRef.current = false;
+    });
+    return () => { active = false; };
+  }, [profile?.id]);
+
+  const handleCommunityNavigation = () => {
+    if (communityRestrictionRef.current) {
+      const audio = communityBanAudioRef.current ?? new Audio("/community/ban/audio/apocalypse-trumpet.mp3");
+      communityBanAudioRef.current = audio;
+      audio.volume = 0.72;
+      audio.currentTime = 0;
+      window.sessionStorage.setItem("ps-community-ban-audio-started", "1");
+      void audio.play().catch(() => {
+        window.sessionStorage.removeItem("ps-community-ban-audio-started");
+      });
+    }
+    closeMenus();
+  };
 
   useEffect(() => {
     let mounted = true;
@@ -677,6 +708,7 @@ export default function GlobalNavbar({
                     dark={isDark}
                     items={COMMUNITY_ITEMS}
                     onClose={() => setOpenDropdown(null)}
+                    onCommunityNavigate={handleCommunityNavigation}
                   />
                 )}
               </div>
@@ -1138,7 +1170,7 @@ export default function GlobalNavbar({
                 href="/comunidad"
                 dark={isDark}
                 active={pathname === "/comunidad"}
-                onClick={closeMenus}
+                onClick={handleCommunityNavigation}
               >
                 Comunidad
               </MobileNavLink>
@@ -1187,11 +1219,13 @@ function DropdownPanel({
   dark,
   items,
   onClose,
+  onCommunityNavigate,
   children,
 }: {
   dark: boolean;
   items: NavigationItem[];
   onClose: () => void;
+  onCommunityNavigate?: () => void;
   children?: ReactNode;
 }) {
   return (
@@ -1206,7 +1240,10 @@ function DropdownPanel({
         <Link
           key={item.href}
           href={item.href}
-          onClick={onClose}
+          onClick={() => {
+            if (item.href === "/comunidad") onCommunityNavigate?.();
+            onClose();
+          }}
           className={`block rounded-xl px-4 py-3 transition ${
             dark
               ? "hover:bg-white/[0.06]"

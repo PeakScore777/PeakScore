@@ -3072,7 +3072,7 @@
 .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
 .ps-community-editor-preview-avatar-row > .ps-community-note-bubble:hover,
 .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
-.ps-community-editor-preview-avatar-row > .ps-community-note-bubble:focus-visible {
+.ps-community-editor-preview-avatar-row > .ps-community-note-bubble:focus {
   max-width: min(330px, calc(100vw - 170px)) !important;
   overflow: visible !important;
   background: linear-gradient(180deg, #383b43 0%, #292c33 100%) !important;
@@ -3082,19 +3082,17 @@
 .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
 .ps-community-editor-preview-avatar-row > .ps-community-note-bubble:hover .ps-community-note-bubble-text,
 .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
-.ps-community-editor-preview-avatar-row > .ps-community-note-bubble:focus-visible .ps-community-note-bubble-text {
+.ps-community-editor-preview-avatar-row > .ps-community-note-bubble:focus .ps-community-note-bubble-text {
   display: block !important;
-  max-height: min(180px, 28vh) !important;
-  overflow-y: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
   -webkit-line-clamp: unset !important;
-  scrollbar-width: thin !important;
-  scrollbar-color: #707783 transparent !important;
 }
 @media (max-width: 560px) {
   .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
   .ps-community-editor-preview-avatar-row > .ps-community-note-bubble:hover,
   .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
-  .ps-community-editor-preview-avatar-row > .ps-community-note-bubble:focus-visible {
+  .ps-community-editor-preview-avatar-row > .ps-community-note-bubble:focus {
     max-width: min(270px, calc(100vw - 145px)) !important;
   }
 }

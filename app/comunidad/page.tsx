@@ -19,6 +19,7 @@ import "../community-name-style.css";
 import "../community-name-effects.css";
 import CommunityProfileLoader from "@/components/community/CommunityProfileLoader";
 import CommunityEarthLoader from "@/components/community/CommunityEarthLoader";
+import CommunityCelestialBan from "@/components/community/CommunityCelestialBan";
 import CommunityNameplateMedia, { type CommunityNameplateAsset } from "@/components/community/CommunityNameplateMedia";
 
 import { DEFAULT_FUZZY_TEXT_SETTINGS, type FuzzyTextSettings } from "@/components/community/fuzzy-text-settings";
@@ -801,6 +802,8 @@ export default function CommunityPage() {
   const communityServerMenuRef = useRef<HTMLDivElement | null>(null);
   const [profile, setProfile] = useState<CommunityMemberSummary | null>(null);
   const [selectedCommunityProfile, setSelectedCommunityProfile] = useState<CommunityMemberProfile | null>(null);
+  const keruvProfileAudioRef = useRef<HTMLAudioElement | null>(null);
+  const [keruvProfileAudioBlocked, setKeruvProfileAudioBlocked] = useState(false);
   const profileFromUrlRef = useRef<string | null>(null);
   const openCommunityProfileRef = useRef<(memberId: string) => Promise<void>>(async () => {});
   const communityProfileRequestRef = useRef(0);
@@ -1346,6 +1349,25 @@ export default function CommunityPage() {
     window.addEventListener("keydown", handleProfileKeyDown);
     return () => window.removeEventListener("keydown", handleProfileKeyDown);
   }, [selectedCommunityProfile, communityProfileLoading, communityProfileError, clearCommunityMemberProfileUrl]);
+
+  useEffect(() => {
+    if (!selectedCommunityProfile?.isSystemBot || selectedCommunityProfile.userId !== KERUV_BOT_ID) {
+      if (keruvProfileAudioRef.current) {
+        keruvProfileAudioRef.current.pause();
+        keruvProfileAudioRef.current.currentTime = 0;
+      }
+      setKeruvProfileAudioBlocked(false);
+      return;
+    }
+    const audio = keruvProfileAudioRef.current;
+    if (!audio) return;
+    audio.volume = 0.72;
+    void audio.play().then(() => setKeruvProfileAudioBlocked(false)).catch(() => setKeruvProfileAudioBlocked(true));
+    return () => {
+      audio.pause();
+      audio.currentTime = 0;
+    };
+  }, [selectedCommunityProfile?.userId, selectedCommunityProfile?.isSystemBot]);
 
   useEffect(() => {
     const openProfileUserId = selectedCommunityProfile?.userId;
@@ -4426,51 +4448,15 @@ export default function CommunityPage() {
   }
 
   if (communityAccessRestriction) {
-    const issuedAt = new Date(communityAccessRestriction.issued_at);
-    const issuedLabel = Number.isNaN(issuedAt.getTime())
-      ? "Fecha no disponible"
-      : issuedAt.toLocaleString("es-CO", { dateStyle: "long", timeStyle: "short" });
     return (
-      <main className="community-access-restricted-page">
-        <section className="community-access-restricted-card" role="status" aria-live="polite">
-          <div className="community-access-restricted-icon"><LockKeyhole size={28}/></div>
-          <span className="community-access-restricted-eyebrow">PEAKSCORE COMMUNITY · MODERACIÓN</span>
-          <h1>{communityAccessRestriction.restriction_type === "ban" ? "Acceso a la comunidad bloqueado" : "Has sido expulsado de la comunidad"}</h1>
-          <p className="community-access-restricted-description">
-            {communityAccessRestriction.restriction_type === "ban"
-              ? "Tu cuenta ya no puede entrar a PeakScore Community. El bloqueo es permanente hasta que el administrador de PeakScore lo revoque."
-              : "Tu acceso a PeakScore Community fue retirado. Solo el administrador de PeakScore puede restaurarlo."}
-          </p>
-          <div className="community-access-restricted-details">
-            <div>
-              <span>MEDIDA</span>
-              <strong>{communityAccessRestriction.restriction_type === "ban" ? "Baneo permanente" : "Expulsión"}</strong>
-            </div>
-            <div>
-              <span>FECHA</span>
-              <strong>{issuedLabel}</strong>
-            </div>
-            <div className="community-access-restricted-reason">
-              <span>MOTIVO</span>
-              <strong>{communityAccessRestriction.reason}</strong>
-            </div>
-          </div>
-          <p className="community-access-restricted-note">
-            Esto afecta únicamente tu acceso a PeakScore Community. Tu cuenta de PeakScore y tus avances fuera de esta comunidad no se eliminan.
-          </p>
-          <button
-            type="button"
-            className="community-access-restricted-logout"
-            onClick={async () => {
-              await supabase.auth.signOut();
-              router.replace("/login");
-              router.refresh();
-            }}
-          >
-            Cerrar sesión
-          </button>
-        </section>
-      </main>
+      <CommunityCelestialBan
+        restriction={communityAccessRestriction}
+        onLogout={async () => {
+          await supabase.auth.signOut();
+          router.replace("/login");
+          router.refresh();
+        }}
+      />
     );
   }
 
@@ -6310,6 +6296,17 @@ export default function CommunityPage() {
                 </div>
               </div>
 
+              {selectedCommunityProfile.isSystemBot && selectedCommunityProfile.userId === KERUV_BOT_ID && (
+                <>
+                  <audio ref={keruvProfileAudioRef} src="/community/ban/audio/apocalypse-trumpet.mp3" preload="auto" />
+                  {keruvProfileAudioBlocked && (
+                    <button type="button" className="ps-community-keruv-audio-replay" onClick={() => {
+                      const audio = keruvProfileAudioRef.current;
+                      if (audio) void audio.play().then(() => setKeruvProfileAudioBlocked(false)).catch(() => setKeruvProfileAudioBlocked(true));
+                    }}>Reproducir proclamación</button>
+                  )}
+                </>
+              )}
               <button type="button" className="ps-community-profile-close" ref={communityProfileCloseRef}
                 onClick={() => {
                   communityProfileRequestRef.current += 1;

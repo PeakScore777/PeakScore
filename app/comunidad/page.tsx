@@ -5119,9 +5119,11 @@ export default function CommunityPage() {
                   : "Mensaje #" + (activeChannel?.name ?? "comunidad")}
                 className="community-chat-input"
                 onScroll={(event) => {
-                  if (composerMirrorRef.current) {
-                    composerMirrorRef.current.scrollTop = event.currentTarget.scrollTop;
-                    composerMirrorRef.current.scrollLeft = event.currentTarget.scrollLeft;
+                  const layer = event.currentTarget.parentElement;
+                  const mirror = composerMirrorRef.current;
+                  if (mirror && layer?.classList.contains("has-rich-mentions")) {
+                    mirror.scrollTop = event.currentTarget.scrollTop;
+                    mirror.scrollLeft = event.currentTarget.scrollLeft;
                   }
                 }}
               />

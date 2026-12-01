@@ -232,7 +232,6 @@ export default function GlobalNavbar({
   const router = useRouter();
   const pathname = usePathname() ?? "/";
   const rootRef = useRef<HTMLElement | null>(null);
-  const communityRestrictionCheckedRef = useRef(false);
 
   const theme = useSyncExternalStore(
     subscribeTheme,

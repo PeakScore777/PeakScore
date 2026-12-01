@@ -7667,3 +7667,15 @@
     backdrop-filter:none!important;
   }
 }
+
+/* Mobile navigation menus: retain the same opaque surfaces without backdrop-filter repaints. */
+@media (max-width:680px) {
+  .root :global(.community-chat-header),
+  .root :global(.community-server-header .community-verified-badge),
+  .root :global(.community-server-branding-edit),
+  .root :global(.community-server-menu-trigger),
+  .root :global(.community-server-member-heading) {
+    -webkit-backdrop-filter:none!important;
+    backdrop-filter:none!important;
+  }
+}

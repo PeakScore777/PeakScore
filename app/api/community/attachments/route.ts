@@ -18,6 +18,16 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3
 function fail(message: string, status: number) {
   return NextResponse.json(
     { error: message },
+    {
+      status,
+      headers: {
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+      },
+    },
+  );
+}
+
 async function publishKeruvNotice(channelId: string, commandKey: string, body: string) {
   const since = new Date(Date.now() - 15_000).toISOString();
   const { data: recent } = await supabaseAdmin.from("community_bot_messages")
@@ -28,16 +38,6 @@ async function publishKeruvNotice(channelId: string, commandKey: string, body: s
     channel_id: channelId, bot_key: "keruv", command_key: commandKey, body,
   });
   if (error) console.error("[KÉRUV] Could not publish attachment protection notice.", { code: error.code ?? null });
-}
-
-    {
-      status,
-      headers: {
-        "Cache-Control": "no-store",
-        "X-Content-Type-Options": "nosniff",
-      },
-    },
-  );
 }
 
 export async function POST(request: Request) {

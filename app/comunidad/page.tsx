@@ -793,14 +793,12 @@ async function preloadCommunityProfileMedia(profile: CommunityMemberProfile) {
     if (roleIcon) tasks.push(preloadCommunityProfileImage(roleIcon));
   }
 
-  if (!profile.isSystemBot) {
-    if (profile.bannerUrl) {
-      tasks.push(profile.bannerType === "video"
-        ? preloadCommunityProfileVideo(profile.bannerUrl)
-        : preloadCommunityProfileImage(profile.bannerUrl));
-    } else {
-      tasks.push(preloadCommunityProfileImage(DEFAULT_COMMUNITY_BANNER));
-    }
+  if (profile.bannerUrl) {
+    tasks.push(profile.bannerType === "video"
+      ? preloadCommunityProfileVideo(profile.bannerUrl)
+      : preloadCommunityProfileImage(profile.bannerUrl));
+  } else {
+    tasks.push(preloadCommunityProfileImage(DEFAULT_COMMUNITY_BANNER));
   }
 
   if (profile.nameplate?.assetUrl) {
@@ -6268,12 +6266,12 @@ export default function CommunityPage() {
                 "--name-solid-color": displayNameSolidColor(selectedCommunityProfile.displayNameColor, selectedCommunityProfile.displayNameGradientStart, readableProfileTextColor(selectedCommunityProfile.cardColor, selectedCommunityProfile.themeColorSecondary)),
               } as CSSProperties}>
               <div className="ps-community-editor-banner-anchor">
-                <div className={"ps-community-editor-preview-banner has-user-banner" + (selectedCommunityProfile.isSystemBot ? " is-empty-banner" : "")} style={{ backgroundColor: "#20242D" }}>
-                  {!selectedCommunityProfile.isSystemBot && selectedCommunityProfile.bannerUrl ? (
+                <div className="ps-community-editor-preview-banner has-user-banner" style={{ backgroundColor: "#20242D" }}>
+                  {selectedCommunityProfile.bannerUrl ? (
                     selectedCommunityProfile.bannerType === "video" ? (
                       <video
                         key={selectedCommunityProfile.bannerUrl || "community-profile-banner-video"}
-                        src={selectedCommunityProfile.bannerUrl || undefined}
+                        src={selectedCommunityProfile.bannerUrl}
                         autoPlay
                         muted
                         loop
@@ -6315,7 +6313,7 @@ export default function CommunityPage() {
                         className="ps-community-profile-default-banner-art"
                       />
                     )
-                  ) : !selectedCommunityProfile.isSystemBot ? (
+                  ) : (
                     <Image
                       src={DEFAULT_COMMUNITY_BANNER}
                       alt=""
@@ -6324,7 +6322,7 @@ export default function CommunityPage() {
                       sizes="458px"
                       className="ps-community-profile-default-banner-art"
                     />
-                  ) : null}
+                  )}
                 </div>
                 <div className="ps-community-editor-preview-avatar-row">
                   <div className="ps-community-editor-preview-avatar-anchor">

@@ -3113,3 +3113,18 @@
 .ps-community-editor-preview-banner.is-empty-banner > * {
   display: none !important;
 }
+
+
+/* RAFAEL speaks as a normal chat author, like a Discord application account. */
+.community-chat-message-bot-normal .community-chat-message-body {
+  display: block !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  max-width: min(100%, 760px);
+  color: inherit;
+  font-size: inherit;
+  font-weight: 400;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

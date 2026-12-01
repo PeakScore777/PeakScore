@@ -377,7 +377,6 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
       // Other entry points keep their existing immediate equip behaviour.
       await sendAction({ action: "equip", cosmeticId: plate.id, slot: "nameplate", unlockIfFree: true });
       setEquippedId(plate.id);
-      setOwnedIds((current) => current.includes(plate.id) ? current : [...current, plate.id]);
       onEquippedRef.current?.(selection);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo activar la firma visual.");

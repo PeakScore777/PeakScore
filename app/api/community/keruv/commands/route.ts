@@ -39,6 +39,41 @@ async function publishBotMessage(channelId: string, commandKey: string, body: st
   return data;
 }
 
+type ParsedModerationTarget = {
+  userId?: string;
+  accountName?: string;
+  label: string;
+  reason: string;
+};
+
+function parseModerationTarget(input: string): ParsedModerationTarget | null {
+  // Mention autocomplete stores a selected user as @{UUID|visible name}.
+  // The UUID is authoritative; the visible name is only presentation.
+  const richMention = input.match(/^@\\{([0-9a-f-]{36})\\|([^{}\\r\\n]{1,80})\\}\\s+([\\s\\S]{3,500})$/i);
+  if (richMention && UUID_PATTERN.test(richMention[1])) {
+    const reason = richMention[3].trim();
+    if (reason.length < 3 || reason.length > 500) return null;
+    return { userId: richMention[1], label: richMention[2].trim(), reason };
+  }
+
+  // Manual @account_name is supported as a fallback.
+  const plainHandle = input.match(/^@?([a-z0-9][a-z0-9-]{0,35})\\s+([\\s\\S]{3,500})$/i);
+  if (!plainHandle) return null;
+  const reason = plainHandle[2].trim();
+  if (reason.length < 3 || reason.length > 500) return null;
+  return { accountName: plainHandle[1], label: plainHandle[1], reason };
+}
+
+async function resolveModerationTarget(parsed: ParsedModerationTarget) {
+  let query = supabaseAdmin
+    .from("community_member_profiles")
+    .select("user_id,account_name,display_name");
+  query = parsed.userId
+    ? query.eq("user_id", parsed.userId)
+    : query.ilike("account_name", parsed.accountName ?? "");
+  return query.maybeSingle();
+}
+
 export async function POST(request: Request) {
   if (!isSameOriginMutation(request)) return fail("La solicitud no es válida.", 403);
 
@@ -138,16 +173,11 @@ export async function POST(request: Request) {
     };
     commandKey = "founder_say";
   } else if (action === "banear" || action === "ban") {
-    const parsed = argument.match(/^@?([a-z0-9-]{1,36})\s+([\s\S]{3,500})$/i);
-    if (!parsed) return fail("Formato: /keruv banear @usuario motivo", 400);
-    const handle = parsed[1].toLocaleLowerCase("en");
-    const reason = parsed[2].trim();
-    const { data: target, error: lookupError } = await supabaseAdmin
-      .from("community_member_profiles")
-      .select("user_id,account_name,display_name")
-      .ilike("account_name", handle)
-      .maybeSingle();
-    if (lookupError || !target?.user_id) return fail("No encontré un miembro con ese @usuario.", 404);
+    const parsed = parseModerationTarget(argument);
+    if (!parsed) return fail("Formato: /keruv banear @miembro motivo. Selecciona la mención desde las sugerencias del chat.", 400);
+    const { data: target, error: lookupError } = await resolveModerationTarget(parsed);
+    if (lookupError || !target?.user_id) return fail("No encontré ese miembro. Selecciona su @ desde las sugerencias del chat o escribe su account_name exacto.", 404);
+    const reason = parsed.reason;
     if (target.user_id === user.id) return fail("No puedes banear tu propia cuenta.", 400);
 
     const { error } = await supabase.rpc("moderate_community_member", {
@@ -178,20 +208,17 @@ export async function POST(request: Request) {
     };
     commandKey = "founder_ban";
   } else if (action === "silenciar" || action === "timeout") {
-    const parsed = argument.match(/^@?([a-z0-9-]{1,36})\s+(\d{1,5})\s+([\s\S]{3,500})$/i);
-    if (!parsed) return fail("Formato: /keruv silenciar @usuario minutos motivo", 400);
-    const handle = parsed[1].toLocaleLowerCase("en");
-    const duration = Number(parsed[2]);
-    const reason = parsed[3].trim();
+    const durationMatch = argument.match(/^(@\\{[0-9a-f-]{36}\\|[^{}\\r\\n]{1,80}\\}|@?[a-z0-9][a-z0-9-]{0,35})\\s+(\\d{1,5})\\s+([\\s\\S]{3,500})$/i);
+    if (!durationMatch) return fail("Formato: /keruv silenciar @miembro minutos motivo. Selecciona la mención desde las sugerencias.", 400);
+    const parsed = parseModerationTarget(durationMatch[1] + " " + durationMatch[3]);
+    if (!parsed) return fail("El miembro o el motivo no son válidos.", 400);
+    const duration = Number(durationMatch[2]);
+    const reason = parsed.reason;
     if (!Number.isInteger(duration) || duration < 1 || duration > 40_320) {
       return fail("El silencio debe durar entre 1 minuto y 28 días.", 400);
     }
-    const { data: target, error: lookupError } = await supabaseAdmin
-      .from("community_member_profiles")
-      .select("user_id,account_name,display_name")
-      .ilike("account_name", handle)
-      .maybeSingle();
-    if (lookupError || !target?.user_id) return fail("No encontré un miembro con ese @usuario.", 404);
+    const { data: target, error: lookupError } = await resolveModerationTarget(parsed);
+    if (lookupError || !target?.user_id) return fail("No encontré ese miembro. Selecciona su @ desde las sugerencias o escribe su account_name exacto.", 404);
     if (target.user_id === user.id) return fail("No puedes silenciar tu propia cuenta.", 400);
 
     const { data: expiresAt, error } = await supabase.rpc("moderate_community_member", {
@@ -224,16 +251,11 @@ export async function POST(request: Request) {
     };
     commandKey = "founder_timeout";
   } else if (action === "restaurar" || action === "unban") {
-    const parsed = argument.match(/^@?([a-z0-9-]{1,36})\s+([\s\S]{3,500})$/i);
-    if (!parsed) return fail("Formato: /keruv restaurar @usuario motivo", 400);
-    const handle = parsed[1].toLocaleLowerCase("en");
-    const reason = parsed[2].trim();
-    const { data: target, error: lookupError } = await supabaseAdmin
-      .from("community_member_profiles")
-      .select("user_id,account_name,display_name")
-      .ilike("account_name", handle)
-      .maybeSingle();
-    if (lookupError || !target?.user_id) return fail("No encontré un miembro con ese @usuario.", 404);
+    const parsed = parseModerationTarget(argument);
+    if (!parsed) return fail("Formato: /keruv restaurar @miembro motivo. Selecciona la mención desde las sugerencias del chat.", 400);
+    const { data: target, error: lookupError } = await resolveModerationTarget(parsed);
+    if (lookupError || !target?.user_id) return fail("No encontré ese miembro. Selecciona su @ desde las sugerencias del chat o escribe su account_name exacto.", 404);
+    const reason = parsed.reason;
     if (target.user_id === user.id) return fail("No necesitas restaurar tu propia cuenta.", 400);
 
     const { data, error } = await supabase.rpc("restore_community_member", {

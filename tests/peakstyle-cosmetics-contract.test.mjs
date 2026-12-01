@@ -165,7 +165,11 @@ testCase("community identity editor is a native full-screen studio, separate fro
   assert.match(communityStudio, /Guardar cambios/);
   assert.match(communityStudio, /createPortal\(/);
   assert.doesNotMatch(communityStudio, /PeakCoins|selectedCharacter|mutateCosmetic|activeCosmeticTab|profileEffectUrl/);
-  assert.equal(communityStudio.includes("/api/profile/cosmetics"), false);
+  // The community studio may equip or unequip its single visual-nameplate slot,
+  // but it must not open or mutate the broader PeakStyle inventory.
+  assert.match(communityStudio, /if \(nameplateChanged\) \{[\s\S]*?fetch\("\/api\/profile\/cosmetics"/);
+  assert.match(communityStudio, /slot: "nameplate"/);
+  assert.doesNotMatch(communityStudio, /action: "buy"|selectedCharacter|activeCosmeticTab/);
   assert.match(editor, /PeakCoins|mutateCosmetic/);
   assert.match(styles, /\.ps-community-editor-preview-card/);
 });
@@ -293,7 +297,7 @@ testCase("banner collection marks the active poster and prevents applying it twi
   assert.match(bannerApplyRoute, /banner_poster_id: poster\.id/);
   assert.match(communityStudio, /activePosterId === poster\.id\s*\? <span className="ps-community-nameplate-equipped"[\s\S]*?<Check size=\{15\} strokeWidth=\{3\}\/>/);
   assert.match(communityStudio, /activePosterId === poster\.id \|\| posterCollectionBusy/);
-  assert.match(communityStudio, /if \(!profile\.isOwnProfile \|\| applyingPosterId \|\| posterCollectionBusy \|\| activePosterId === poster\.id\) return;/);
+  assert.match(communityStudio, /if \(!profile\.isOwnProfile \|\| applyingPosterId \|\| posterCollectionBusy \|\| activePosterId === poster\.id \|\| pendingPosterId === poster\.id\) return;/);
   assert.match(bannerSourceMigration, /add column if not exists banner_poster_id uuid/);
   assert.match(bannerSourceMigration, /clear_stale_banner_poster_source/);
 });

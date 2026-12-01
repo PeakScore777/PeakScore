@@ -2913,7 +2913,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                         {applyingPosterId === poster.id
                           ? <span className="ps-community-poster-applying"><LoaderCircle size={17} className="animate-spin"/> Aplicando…</span>
                           : activePosterId === poster.id
-                            ? <span className="ps-community-poster-active">En uso</span>
+                            ? <span className="ps-community-nameplate-equipped" role="img" aria-label="Banner en uso" title="Banner en uso"><Check size={15} strokeWidth={3}/></span>
                             : null}
                       </button>
                       {posterCollectionCanManage && (

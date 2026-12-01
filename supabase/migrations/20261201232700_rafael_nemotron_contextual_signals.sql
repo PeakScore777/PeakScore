@@ -23,7 +23,6 @@ create index if not exists community_guardian_ai_signals_expiry_idx
 
 alter table private.community_guardian_ai_signals enable row level security;
 revoke all on table private.community_guardian_ai_signals from public, anon, authenticated, service_role;
-grant select, insert, delete on table private.community_guardian_ai_signals to service_role;
 
 create or replace function public.register_rafael_ai_signal(
   p_message_id uuid,

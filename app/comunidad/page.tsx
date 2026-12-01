@@ -2110,6 +2110,38 @@ export default function CommunityPage() {
       return;
     }
 
+    if (!rows.length && botRows.length) {
+      const botOnlyMessages: Message[] = botRows.map((bot) => ({
+        id: bot.id,
+        channel_id: bot.channel_id,
+        author_id: KERUV_BOT_ID,
+        body: bot.body,
+        created_at: bot.created_at,
+        edited_at: null,
+        author: KERUV_BOT_MEMBER,
+        channel: channels.find((channel) => channel.id === bot.channel_id) ?? null,
+        reply_to_message_id: null,
+        attachment_path: null,
+        attachment_alt: null,
+        attachment_mime_type: null,
+        attachment_url: null,
+        reaction_count: 0,
+        reaction_counts: {},
+        viewer_reactions: [],
+        reply_count: 0,
+        isBotMessage: true,
+        botKey: bot.bot_key,
+        commandKey: bot.command_key,
+      })).sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+      setMessages((current) => [
+        ...botOnlyMessages,
+        ...current.filter((item) => item.channel_id === channelId && item.pending),
+      ]);
+      hydratedMessageChannelRef.current = channelId;
+      setError("");
+      return;
+    }
+
     // Paint the actual message text as soon as the history query returns.
     // Profiles, reactions, polls and signed attachment URLs hydrate in parallel below.
     if (hydratedMessageChannelRef.current !== channelId) {
@@ -3481,6 +3513,70 @@ export default function CommunityPage() {
       return;
     }
 
+    if (/^\/keruv(?:\s|$)/i.test(body)) {
+      if (!isFounder) {
+        setError("Los comandos de bots están reservados exclusivamente al Founder.");
+        return;
+      }
+      if (submittedFile || submittedReply) {
+        setError("Los comandos de KÉRUV no admiten imágenes ni respuestas citadas.");
+        return;
+      }
+
+      setSending(true);
+      setError("");
+      stopCommunityTyping();
+      try {
+        const response = await fetch("/api/community/keruv/commands", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ channel_id: channel.id, command: body }),
+        });
+        const payload = await response.json().catch(() => null) as {
+          error?: string;
+          message?: { id: string; channel_id: string; bot_key: string; command_key: string | null; body: string; created_at: string };
+        } | null;
+        if (!response.ok || !payload?.message) {
+          throw new Error(payload?.error ?? "No se pudo ejecutar el comando de KÉRUV.");
+        }
+        const botMessage: Message = {
+          id: payload.message.id,
+          channel_id: payload.message.channel_id,
+          author_id: KERUV_BOT_ID,
+          body: payload.message.body,
+          created_at: payload.message.created_at,
+          edited_at: null,
+          author: KERUV_BOT_MEMBER,
+          channel,
+          reply_to_message_id: null,
+          attachment_path: null,
+          attachment_alt: null,
+          attachment_mime_type: null,
+          attachment_url: null,
+          reaction_count: 0,
+          reaction_counts: {},
+          viewer_reactions: [],
+          reply_count: 0,
+          isBotMessage: true,
+          botKey: payload.message.bot_key,
+          commandKey: payload.message.command_key,
+        };
+        shouldStickToBottomRef.current = true;
+        setMessages((current) => [...current.filter((item) => item.id !== botMessage.id), botMessage]
+          .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)));
+        setComposerDraftNow("");
+        setReplyingTo(null);
+        setReactionPickerFor(null);
+        return true;
+      } catch (commandError) {
+        setError(commandError instanceof Error ? commandError.message : "No se pudo ejecutar el comando.");
+        return false;
+      } finally {
+        setSending(false);
+      }
+    }
+
     const pendingId = "pending-" + crypto.randomUUID();
     const pendingMessage: Message = {
       id: pendingId,
@@ -3574,40 +3670,25 @@ export default function CommunityPage() {
           reply_count: 0,
         };
       } else {
-        const insertPayload: {
-          channel_id: string; author_id: string; body: string; reply_to_message_id?: string;
-        } = { channel_id: channel.id, author_id: userId, body };
-        if (submittedReply) insertPayload.reply_to_message_id = submittedReply.id;
-
-        const { data: row, error: insertError } = await supabase
-          .from("community_messages")
-          .insert(insertPayload)
-          .select("id,channel_id,author_id,body,created_at,edited_at")
-          .single();
-        if (insertError || !row) {
-          const databaseMessage = insertError?.message ?? "";
-          const phoneVerificationRequired = /tel[eé]fono|phone verification|verify your phone/i.test(databaseMessage);
-          const keruvBlockedLink = databaseMessage.includes("KERUV_EXTERNAL_LINK");
-          const keruvDuplicate = databaseMessage.includes("KERUV_DUPLICATE_MESSAGE");
-          const rateLimited = databaseMessage.includes("Community rate limit reached.");
-          throw new Error(
-            keruvBlockedLink
-              ? "KÉRUV bloqueó este mensaje: los enlaces externos están reservados para el equipo autorizado."
-              : keruvDuplicate
-                ? "KÉRUV detectó un mensaje repetido. Espera unos segundos antes de enviarlo otra vez."
-                : rateLimited
-                  ? "KÉRUV está protegiendo el chat de los envíos acelerados. Espera un minuto e inténtalo de nuevo."
-                  : submittedReply && ["42703", "PGRST204"].includes(insertError?.code ?? "")
-                    ? "Las respuestas directas estarán disponibles cuando se aplique la migración de chat."
-                    : phoneVerificationRequired
-                      ? "Debes verificar tu identidad por teléfono antes de poder enviar mensajes en este servidor."
-                      : insertError?.code === "42501" || /row-level security/i.test(databaseMessage)
-                        ? "No tienes permiso para publicar en este canal. Comprueba los requisitos de acceso del servidor."
-                        : "No se pudo enviar el mensaje. Inténtalo de nuevo.",
-          );
+        const response = await fetch("/api/community/messages", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            channel_id: channel.id,
+            body,
+            reply_to_message_id: submittedReply?.id ?? null,
+          }),
+        });
+        const payload = await response.json().catch(() => null) as {
+          error?: string;
+          message?: { id: string; channel_id: string; author_id: string; body: string; created_at: string; edited_at: string | null };
+        } | null;
+        if (!response.ok || !payload?.message) {
+          throw new Error(payload?.error ?? "No se pudo enviar el mensaje. Inténtalo de nuevo.");
         }
         savedMessage = {
-          ...row,
+          ...payload.message,
           reply_to_message_id: submittedReply?.id ?? null,
           attachment_path: null,
           attachment_alt: null,
@@ -4591,7 +4672,7 @@ export default function CommunityPage() {
                           setMessageMenuFor((current) => current && current !== message.id ? null : current);
                         }}
                         onMouseLeave={() => setHoveredMessageActionsFor((current) => current === message.id ? null : current)}
-                        className={"community-chat-message group " + (groupedWithPrevious ? "community-chat-message-grouped" : "") + (message.pending ? " community-chat-message-pending" : "") + ((userId && message.body.includes("@{" + userId + "|")) || /@everyone\b/i.test(message.body) ? " community-chat-message-mentioned" : "") + (editingMessageId === message.id ? " is-message-editing" : "")}>
+                        className={"community-chat-message group " + (message.isBotMessage ? "community-chat-message-bot" : "") + (groupedWithPrevious ? " community-chat-message-grouped" : "") + (message.pending ? " community-chat-message-pending" : "") + ((userId && message.body.includes("@{" + userId + "|")) || /@everyone\b/i.test(message.body) ? " community-chat-message-mentioned" : "") + (editingMessageId === message.id ? " is-message-editing" : "")}>
                         <div className="community-chat-avatar-column">
                           {groupedWithPrevious ? null : (
                             <div className="community-chat-avatar-wrap">
@@ -4624,6 +4705,11 @@ export default function CommunityPage() {
                                   </button>
                                 </>
                               ) : <span className="community-chat-author">Estudiante</span>}
+                              {message.isBotMessage && (
+                                <span className="community-chat-bot-app-badge" aria-label="Aplicación verificada">
+                                  <Check size={10}/> APP
+                                </span>
+                              )}
                               {message.author?.roles?.filter((role) => role.display_as_badge).map((role) => {
                                 const roleDescriptions: Record<string, { short: string; detail: string }> = {
                                   fundador: {

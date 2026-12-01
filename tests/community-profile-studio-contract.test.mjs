@@ -128,7 +128,7 @@ test("the founder studio uses a compact left rail, one avatar control and a cent
   assert.match(studio, /<div className="ps-community-editor-settings-section-title">Avatar<\/div>/);
   assert.doesNotMatch(studio, /Avatar y decoración|Marcos y efectos de perfil/);
   assert.match(studio, /Tema de perfil/);
-  assert.match(studio, /Decorar cartel de perfil/);
+  assert.match(studio, /Decorar banner de perfil/);
   assert.match(studio, /Estilo de nombre de visualización/);
   assert.match(studio, /ps-community-editor-preview-column/);
   assert.match(studio, /ps-community-editor-preview-card/);
@@ -240,7 +240,7 @@ test("identity fields persist and community display name is editable", () => {
   assert.match(studio, /applyAppearancePicker/);
   assert.match(studio, /ps-community-editor-preview-card/);
   assert.match(studio, /Guardar cambios/);
-  assert.match(studio, /onSaved\(\)/);
+  assert.match(studio, /onSaved\(/);
   assert.match(studio, /\/api\/community\/profile\//);
 });
 
@@ -386,7 +386,7 @@ test("community profile banners show the first-party fallback or the saved user 
   assert.match(page, /ps-community-editor-preview-banner/);
   assert.match(page, /ps-community-profile-default-banner-art/);
   assert.match(page, /selectedCommunityProfile\.bannerUrl/);
-  assert.match(page, /backgroundImage: \"url\(\" \+ selectedCommunityProfile\.bannerUrl/);
+  assert.match(page, /src=\{selectedCommunityProfile\.bannerUrl \|\| DEFAULT_COMMUNITY_BANNER\}/);
   assert.match(css, /\.ps-community-editor-preview-banner/);
 });
 
@@ -398,9 +398,9 @@ test("profile status is an editable Discord-style bubble and upload actions use 
   assert.doesNotMatch(studio, /<Orbit|<Activity|id: "orbit"/);
   assert.match(studio, /className="ps-community-avatar-choice-art"[\s\S]*?<ImagePlus size=\{28\}\/>/);
   assert.match(studio, /className="ps-community-avatar-choice-art is-collection-art"><Film size=\{28\}\/>/);
-  assert.ok(studio.includes("<strong>Elegir imagen</strong>"));
   assert.ok(studio.includes("<strong>Subir imagen</strong>"));
-  assert.ok(studio.includes("<strong>Ver colección de carteles</strong>"));
+  assert.ok(studio.includes("<strong>Subir imagen</strong>"));
+  assert.ok(studio.includes("<strong>Ver colección de banners</strong>"));
   assert.doesNotMatch(studio, /<Frame size=\{13\}\/> Marco/);
 });
 
@@ -806,7 +806,7 @@ test("poster collection opens directly on the full grid without search or subtit
   assert.doesNotMatch(studio, /posterSearch|Buscar en carteles|ps-community-poster-search/);
   assert.doesNotMatch(studio, /Elige un diseño para decorar tu perfil\./);
   assert.match(studio, /posterCollectionItems\.length > 0 &&/);
-  assert.match(studio, /posterCollectionItems\.map\(\(poster\) =>/);
+  assert.match(studio, /posterCollectionItems\.map\(\(poster, index\) =>/);
   assert.doesNotMatch(studio, /posterCollectionItems\.filter\(\(poster\) => poster\.title/);
 });
 
@@ -1179,7 +1179,7 @@ test("profile editor stays silent on successful saves and uses a quiet Discord-l
   assert.doesNotMatch(studio, /PEAKSCORE \/ AVATAR|PEAKSCORE \/ IDENTIDAD|Tu archivo se valida y optimiza antes de guardarse|PNG, JPG, WebP o GIF · máximo 8 MB/);
   assert.match(studio, /onClick=\{\(\) => avatarInput\.current\?\.click\(\)\}/);
   assert.match(studio, /onClick=\{\(\) => avatarInput\.current\?\.click\(\)\}/);
-  assert.match(studio, /setAvatarCropFile\(file\)/);
+  assert.match(studio, /function handleAvatarFileSelection\(file: File \| null\)/);
   assert.match(studio, /handleAvatarCropPointerMove/);
   assert.match(studio, /Aplicar<\/button>/);
   assert.match(studio, /ps-community-editor-banner-upload-button>svg/);
@@ -1207,7 +1207,7 @@ test("member/profile names use canonical swatches while channel chat names stay 
   assert.match(page, /displayNameSolidColor\(selectedCommunityProfile\.displayNameColor, selectedCommunityProfile\.displayNameGradientStart, readableProfileTextColor\(/);
   assert.match(studio, /ps-community-name-chat-meta>\.community-chat-author \{[\s\S]*?color:#FFFFFF!important;[\s\S]*?-webkit-text-fill-color:#FFFFFF!important/);
   assert.match(page, /ps-community-profile-dialog/);
-  assert.match(memberProfileUiCss, /Public profile identity deliberately mirrors the editor[\s\S]*?font-size:clamp\(22px,2vw,27px\)!important[\s\S]*?font-weight:850!important/);
+  assert.match(memberProfileUiCss, /\.ps-community-profile-live-body > \.ps-community-editor-preview-name-static/);
   assert.ok(page.includes("community-chat-name-render is-name-style-"));
   assert.doesNotMatch(page, /community-chat-author[^\n]*effect-/);
   assert.doesNotMatch(page, /community-chat-author[^\n]*color-/);

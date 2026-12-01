@@ -273,7 +273,10 @@ testCase("mention autocomplete and persisted mention labels use independent soci
   assert.match(profileUiStyles, /\.ps-community-profile-role-item/);
   assert.match(page, /onlineMemberIds/);
   assert.match(page, /community-presence/);
-  assert.match(page, /community-member-presence/);
+  // Member rows now express connection state through the avatar indicator,
+  // not a separate text-presence column that wastes mobile width.
+  assert.match(page, /community-member-online/);
+  assert.match(page, /community-member-offline/);
   assert.match(page, /presence\.presenceState\(\)/);
   assert.match(profileRoute, /community_member_profiles/);
   assert.match(profileRoute, /isSameOriginMutation\(request\)/);

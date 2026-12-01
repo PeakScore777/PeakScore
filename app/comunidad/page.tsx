@@ -5691,7 +5691,7 @@ export default function CommunityPage() {
           <CommunityProfileStudio
             userId={selectedCommunityProfile.userId}
             initialProfile={selectedCommunityProfile}
-            isOnline={(selectedCommunityProfile.isSystemBot || onlineMemberIds.includes(selectedCommunityProfile.userId))}
+            isOnline={onlineMemberIds.includes(selectedCommunityProfile.userId)}
             onClose={() => setCommunityProfileStudioOpen(false)}
             onNameplateEquipped={(plate) => {
               const memberId = selectedCommunityProfile.userId;

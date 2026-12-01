@@ -4966,7 +4966,7 @@ export default function CommunityPage() {
                           setMessageMenuFor((current) => current && current !== message.id ? null : current);
                         }}
                         onMouseLeave={() => setHoveredMessageActionsFor((current) => current === message.id ? null : current)}
-                        className={"community-chat-message group " + (message.isBotMessage ? "community-chat-message-bot" : "") + (groupedWithPrevious ? " community-chat-message-grouped" : "") + (message.pending ? " community-chat-message-pending" : "") + ((userId && message.body.includes("@{" + userId + "|")) || /@everyone\b/i.test(message.body) ? " community-chat-message-mentioned" : "") + (editingMessageId === message.id ? " is-message-editing" : "")}>
+                        className={"community-chat-message group " + (message.isBotMessage ? "community-chat-message-bot" : "") + (message.isBotMessage && message.botKey === "rafael" ? " community-chat-message-bot-normal" : "") + (groupedWithPrevious ? " community-chat-message-grouped" : "") + (message.pending ? " community-chat-message-pending" : "") + ((userId && message.body.includes("@{" + userId + "|")) || /@everyone\b/i.test(message.body) ? " community-chat-message-mentioned" : "") + (editingMessageId === message.id ? " is-message-editing" : "")}>
                         <div className="community-chat-avatar-column">
                           {groupedWithPrevious ? null : (
                             <div className="community-chat-avatar-wrap">
@@ -5146,7 +5146,7 @@ export default function CommunityPage() {
                               </div>
                             </form>
                           ) : (
-                            message.isBotMessage && message.botMetadata?.title ? (
+                            message.isBotMessage && message.botKey !== "rafael" && message.botMetadata?.title ? (
                               <section className={"community-chat-bot-embed is-" + (message.botMetadata.tone ?? "info")} aria-label={"Aviso de " + (message.author?.full_name ?? "guardián") + ": " + message.botMetadata.title}>
                                 <div className="community-chat-bot-embed-topline">
                                   <span className="community-chat-bot-embed-kicker"><ShieldCheck size={13}/> REGISTRO DE {message.author?.full_name ?? "GUARDIÁN"}</span>
@@ -5172,7 +5172,13 @@ export default function CommunityPage() {
                                 </footer>
                               </section>
                             ) : (
-                              message.body && !communityPollsByMessageId[message.id] && <p className="community-chat-message-body">{renderMessageBody(message.body, userId, mentionDisplayNames)}</p>
+                              message.body && !communityPollsByMessageId[message.id] && <p className="community-chat-message-body">{renderMessageBody(
+                                message.isBotMessage && message.botKey === "rafael"
+                                  ? (message.botMetadata?.description ?? message.body)
+                                  : message.body,
+                                userId,
+                                mentionDisplayNames,
+                              )}</p>
                             )
                           )}
                           {message.attachment_url && (

@@ -114,7 +114,7 @@ export async function POST(request: Request) {
     responseText = argument;
     commandKey = "founder_say";
   } else if (action === "banear" || action === "ban") {
-    const parsed = argument.match(/^@?([a-z0-9-]{1,36})\\s+([\\s\\S]{3,500})$/i);
+    const parsed = argument.match(/^@?([a-z0-9-]{1,36})\s+([\s\S]{3,500})$/i);
     if (!parsed) return fail("Formato: /keruv banear @usuario motivo", 400);
     const handle = parsed[1].toLocaleLowerCase("en");
     const reason = parsed[2].trim();
@@ -139,7 +139,7 @@ export async function POST(request: Request) {
     responseText = "KÉRUV ejecutó un baneo permanente para @" + target.account_name + ".\nMotivo: " + reason;
     commandKey = "founder_ban";
   } else if (action === "silenciar" || action === "timeout") {
-    const parsed = argument.match(/^@?([a-z0-9-]{1,36})\\s+(\\d{1,5})\\s+([\\s\\S]{3,500})$/i);
+    const parsed = argument.match(/^@?([a-z0-9-]{1,36})\s+(\d{1,5})\s+([\s\S]{3,500})$/i);
     if (!parsed) return fail("Formato: /keruv silenciar @usuario minutos motivo", 400);
     const handle = parsed[1].toLocaleLowerCase("en");
     const duration = Number(parsed[2]);
@@ -171,7 +171,7 @@ export async function POST(request: Request) {
     responseText = "KÉRUV silenció a @" + target.account_name + " durante " + duration + " minutos.\nMotivo: " + reason;
     commandKey = "founder_timeout";
   } else if (action === "restaurar" || action === "unban") {
-    const parsed = argument.match(/^@?([a-z0-9-]{1,36})\\s+([\\s\\S]{3,500})$/i);
+    const parsed = argument.match(/^@?([a-z0-9-]{1,36})\s+([\s\S]{3,500})$/i);
     if (!parsed) return fail("Formato: /keruv restaurar @usuario motivo", 400);
     const handle = parsed[1].toLocaleLowerCase("en");
     const reason = parsed[2].trim();

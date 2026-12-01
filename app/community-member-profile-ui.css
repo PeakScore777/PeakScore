@@ -2701,3 +2701,25 @@
     background:rgb(4 6 9 / 86%)!important;
   }
 }
+
+
+/* Final shared profile alignment: every member's @handle/pronouns begin on
+   the same left content guide as Biography, Roles and the member date.
+   This intentionally overrides older owner/other-profile negative offsets. */
+.ps-community-profile-dialog.ps-community-profile-live-card
+.ps-community-profile-live-readonly-body > .ps-community-editor-preview-identity-line {
+  position: relative !important;
+  left: 0 !important;
+  inset-inline-start: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  margin-left: 0 !important;
+  padding-left: 0 !important;
+  transform: none !important;
+  box-sizing: border-box !important;
+}
+.ps-community-profile-dialog.ps-community-profile-live-card
+.ps-community-profile-live-readonly-body > .ps-community-editor-preview-identity-line > .ps-community-profile-account-handle {
+  margin-left: 0 !important;
+  padding-left: 0 !important;
+}

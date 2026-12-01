@@ -1608,13 +1608,15 @@ export default function CommunityPage() {
       if (roles.has("profesor") || roles.has("docente")) return 3;
       return 4;
     };
-    return [...communityMembers].sort((a, b) => {
-      const roleDifference = rolePriority(a) - rolePriority(b);
-      if (roleDifference !== 0) return roleDifference;
-      const presenceDifference = Number(onlineIds.has(b.id)) - Number(onlineIds.has(a.id));
-      if (presenceDifference !== 0) return presenceDifference;
-      return a.full_name.localeCompare(b.full_name, "es", { sensitivity: "base" });
-    });
+    return communityMembers
+      .filter((member) => member.id !== userId)
+      .sort((a, b) => {
+        const roleDifference = rolePriority(a) - rolePriority(b);
+        if (roleDifference !== 0) return roleDifference;
+        const presenceDifference = Number(onlineIds.has(b.id)) - Number(onlineIds.has(a.id));
+        if (presenceDifference !== 0) return presenceDifference;
+        return a.full_name.localeCompare(b.full_name, "es", { sensitivity: "base" });
+      });
   }, [communityMembers, onlineMemberIds]);
 
   const ownCommunityMember = communityMembers.find((member) => member.id === userId) ?? null;
@@ -4918,6 +4920,43 @@ export default function CommunityPage() {
                   </div>
                 )}
               </div>
+              {userId && (
+                <footer className="community-member-own-dock" aria-label="Tu perfil">
+                  <button
+                    type="button"
+                    className="community-member-own-dock-button"
+                    onClick={() => { void openCommunityProfile(userId); }}
+                    aria-label={"Abrir mi perfil, " + (ownCommunityIsOnline ? "conectado" : "desconectado")}
+                  >
+                    <span className={"community-member-avatar community-member-own-dock-avatar frame-" + (ownCommunityMember?.avatar_frame ?? "none")}>
+                      {ownCommunityAvatarUrl
+                        ? <Image src={ownCommunityAvatarUrl} alt="" width={36} height={36} unoptimized className="h-full w-full object-cover"/>
+                        : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" width={36} height={36} unoptimized className="h-full w-full object-cover"/>}
+                      <i className={ownCommunityIsOnline ? "" : "is-offline"} role="img" aria-label={ownCommunityIsOnline ? "Conectado" : "Desconectado"}/>
+                    </span>
+                    <span className="community-member-own-dock-copy">
+                      <span className="community-member-own-dock-name">
+                        <CommunityStaticName
+                          tag="span"
+                          value={ownCommunityDisplayName}
+                          className={"ps-community-name-render community-member-nameplate community-member-name-render is-plate-" + (ownCommunityMember?.plate_style ?? "classic") + " is-name-style-" + (ownCommunityMember?.display_name_style ?? "classic") + " effect-" + (ownCommunityMember?.display_name_effect ?? "plain") + " color-" + displayNameColorForEffect(ownCommunityMember?.display_name_effect, ownCommunityMember?.display_name_color)}
+                          style={{
+                            "--name-gradient-start": ownCommunityMember?.display_name_gradient_start ?? "#B86BFF",
+                            "--name-gradient-end": ownCommunityMember?.display_name_gradient_end ?? "#4E9BFF",
+                            "--name-prism-gradient": "linear-gradient(90deg," + (ownCommunityMember?.display_name_prism_colors ?? ["#FFBD62", "#FFF27D", "#71E7C0", "#79BAFF", "#D19AFF"]).join(",") + ")",
+                            "--name-solid-color": displayNameSolidColor(ownCommunityMember?.display_name_color, ownCommunityMember?.display_name_gradient_start, readableProfileTextColor(ownCommunityMember?.card_color, ownCommunityMember?.theme_color_secondary)),
+                            position: "relative",
+                            zIndex: 1,
+                          } as React.CSSProperties}
+                        />
+                      </span>
+                      <small className="community-member-own-dock-presence">
+                        {ownCommunityIsOnline ? "En línea" : "Desconectado"}
+                      </small>
+                    </span>
+                  </button>
+                </footer>
+              )}
             </div>
             <div className="community-member-mobile-view">
             <header className="community-member-sidebar-header">

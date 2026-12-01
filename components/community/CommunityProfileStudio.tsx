@@ -548,6 +548,10 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   const closeDirtyRef = useRef(false);
   const [profile, setProfile] = useState(initialProfile);
   const [savedSnapshot, setSavedSnapshot] = useState(initialProfile);
+  const [pendingAvatarFile, setPendingAvatarFile] = useState<File | null>(null);
+  const [pendingBannerFile, setPendingBannerFile] = useState<File | null>(null);
+  const [pendingBannerPreviewUrl, setPendingBannerPreviewUrl] = useState<string | null>(null);
+  const [pendingPosterId, setPendingPosterId] = useState<string | null>(null);
   const [nameplate, setNameplate] = useState<CommunityNameplateAsset | null>(initialProfile.nameplate ?? null);
   const [displayName, setDisplayName] = useState(initialProfile.displayName ?? "");
   const [pronouns, setPronouns] = useState(initialProfile.pronouns ?? "");
@@ -678,6 +682,12 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       if (avatarCropUrl) URL.revokeObjectURL(avatarCropUrl);
     };
   }, [avatarCropUrl]);
+
+  useEffect(() => {
+    return () => {
+      if (pendingBannerPreviewUrl) URL.revokeObjectURL(pendingBannerPreviewUrl);
+    };
+  }, [pendingBannerPreviewUrl]);
 
   useEffect(() => {
     if (bannerDeleteCountdown === null || bannerDeleteStatus !== "idle") return;
@@ -1071,7 +1081,13 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
     || avatarDecorationId !== (savedSnapshot.avatarDecorationId ?? "none")
     || profileFrameId !== (savedSnapshot.profileFrameId ?? "none")
     || profileEffectId !== (savedSnapshot.profileEffectId ?? "none")
-    || statusExpiresAt !== (savedSnapshot.statusExpiresAt ?? null);
+    || statusExpiresAt !== (savedSnapshot.statusExpiresAt ?? null)
+    || profile.bannerUrl !== (savedSnapshot.bannerUrl ?? null)
+    || profile.bannerType !== (savedSnapshot.bannerType ?? "image")
+    || pendingAvatarFile !== null
+    || pendingBannerFile !== null
+    || pendingPosterId !== null
+    || nameplate?.id !== savedSnapshot.nameplate?.id;
   const hasPendingCloseChanges = hasUnsavedChanges || hasPickerChanges;
 
   useLayoutEffect(() => {
@@ -1318,46 +1334,18 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   }
 
   async function applyPosterCollectionItem(poster: PosterCollectionItem) {
-    if (!profile.isOwnProfile || applyingPosterId || posterCollectionBusy || activePosterId === poster.id) return;
-    setApplyingPosterId(poster.id);
+    if (!profile.isOwnProfile || applyingPosterId || posterCollectionBusy || activePosterId === poster.id || pendingPosterId === poster.id) return;
+
+    // Stage the catalogue selection. Supabase is updated only from the main Save action.
+    setProfile((current) => ({ ...current, bannerUrl: poster.url, bannerType: "video" }));
+    setPendingPosterId(poster.id);
+    setPendingBannerFile(null);
+    setPendingBannerPreviewUrl(null);
+    setActivePosterId(poster.id);
+    setPosterCollectionOpen(false);
+    setPosterCollectionTarget(null);
     setPosterCollectionError("");
-    try {
-      const response = await fetch("/api/community/poster-collection/apply", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: poster.id }),
-      });
-      const payload = await response.json().catch(() => null) as {
-        bannerUrl?: string;
-        bannerType?: "video";
-        contentType?: string;
-        persisted?: boolean;
-        posterId?: string;
-        error?: string;
-      } | null;
-      if (!response.ok || !payload?.bannerUrl || payload.persisted !== true) {
-        throw new Error(payload?.error ?? "El banner no quedó guardado en Supabase. Inténtalo de nuevo.");
-      }
-
-      const nextBannerType = payload.bannerType === "video" || payload.contentType?.startsWith("video/")
-        ? "video" : "image";
-      const update = { bannerUrl: payload.bannerUrl, bannerType: nextBannerType as "video" | "image" };
-
-      // The server has persisted the reference. Update the preview immediately;
-      // the browser can decode the MP4 after the collection is closed.
-      setProfile((current) => ({ ...current, ...update }));
-      setActivePosterId(payload.posterId ?? poster.id);
-      setSavedSnapshot((current) => ({ ...current, ...update }));
-      setPosterCollectionOpen(false);
-      setPosterCollectionTarget(null);
-      setPosterCollectionError("");
-      setApplyingPosterId(null);
-      onSaved(update);
-    } catch (cause) {
-      setPosterCollectionError(cause instanceof Error ? cause.message : "No se pudo aplicar el banner.");
-      setApplyingPosterId(null);
-    }
+    setApplyingPosterId(null);
   }
 
   function handleAvatarFileSelection(file: File | null) {
@@ -1375,7 +1363,19 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 
   function handleBannerFileSelection(file: File | null) {
     if (!file) return;
-    void uploadAsset("banner", file);
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size <= 0 || file.size > 8 * 1024 * 1024) {
+      setError("Selecciona una imagen PNG, JPG o WebP de máximo 8 MB.");
+      clearAssetInputs("banner");
+      return;
+    }
+    const previewUrl = URL.createObjectURL(file);
+    setPendingBannerFile(file);
+    setPendingBannerPreviewUrl(previewUrl);
+    setPendingPosterId(null);
+    setActivePosterId(null);
+    setProfile((current) => ({ ...current, bannerUrl: previewUrl, bannerType: "image" }));
+    setBannerPickerOpen(false);
+    setError("");
   }
 
   function handleAvatarCropPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
@@ -1453,8 +1453,11 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
         lastModified: Date.now(),
       });
 
-      const saved = await uploadAsset("avatar", cropped, previewDataUrl);
-      if (saved) closeAvatarCrop(true);
+      // Keep the crop as a local draft. The actual upload waits for the main Save action.
+      setPendingAvatarFile(cropped);
+      setProfile((current) => ({ ...current, avatarUrl: previewDataUrl }));
+      setError("");
+      closeAvatarCrop(true);
     } catch {
       setError("No se pudo preparar el recorte. Prueba con otra imagen.");
     } finally {
@@ -1527,6 +1530,12 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 
   function discardChanges() {
     setError("");
+    setPendingAvatarFile(null);
+    setPendingBannerFile(null);
+    setPendingBannerPreviewUrl(null);
+    setPendingPosterId(null);
+    setNameplate(savedSnapshot.nameplate ?? null);
+    setDeleteConfirmKind(null);
     setDisplayName(savedSnapshot.displayName ?? "");
     setPronouns(savedSnapshot.pronouns ?? "");
     setStatus(savedSnapshot.statusText ?? "");
@@ -1689,30 +1698,19 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   async function uploadAsset(
     kind: "avatar" | "banner",
     file: File | null,
-    optimisticAvatarPreview?: string,
-  ): Promise<boolean> {
-    if (!file || !profile.isOwnProfile || busy || uploading || deleting) return false;
+    fromSave = false,
+  ): Promise<string | null> {
+    if (!file || !profile.isOwnProfile || (busy && !fromSave) || uploading || deleting) return null;
     const maxBytes = kind === "avatar" ? 5 * 1024 * 1024 : 8 * 1024 * 1024;
     const allowedTypes = kind === "avatar"
       ? ["image/png", "image/jpeg", "image/webp", "image/gif"]
       : ["image/png", "image/jpeg", "image/webp"];
-    const allowedType = allowedTypes.includes(file.type);
-    if (!allowedType || file.size <= 0 || file.size > maxBytes) {
+    if (!allowedTypes.includes(file.type) || file.size <= 0 || file.size > maxBytes) {
       setError(kind === "avatar"
         ? "Selecciona una imagen PNG, JPG, WebP o GIF de máximo 5 MB."
         : "Selecciona una imagen PNG, JPG o WebP de máximo 8 MB.");
       clearAssetInputs(kind);
-      return false;
-    }
-
-    const previousAvatarUrl = profile.avatarUrl;
-    const previousSavedAvatarUrl = savedSnapshot.avatarUrl ?? null;
-    if (kind === "avatar" && optimisticAvatarPreview) {
-      // Paint the freshly-cropped local image in every visible avatar immediately.
-      // Keep this compact data URL for the current session so no second network image load is needed.
-      setProfile((current) => ({ ...current, avatarUrl: optimisticAvatarPreview }));
-      setSavedSnapshot((current) => ({ ...current, avatarUrl: optimisticAvatarPreview }));
-      onSaved({ avatarUrl: optimisticAvatarPreview });
+      return null;
     }
 
     setUploading(kind);
@@ -1732,31 +1730,20 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       const nextUrl = kind === "avatar" ? payload?.avatarUrl : payload?.bannerUrl;
       if (!response.ok || !nextUrl) throw new Error(payload?.error ?? "No se pudo actualizar la imagen.");
 
-      const displayedAvatarUrl = kind === "avatar" && optimisticAvatarPreview
-        ? optimisticAvatarPreview
-        : nextUrl;
-      setProfile((current) => kind === "avatar"
-        ? { ...current, avatarUrl: displayedAvatarUrl }
-        : { ...current, bannerUrl: nextUrl, bannerType: "image" });
-      if (kind === "banner") setActivePosterId(null);
-      setSavedSnapshot((current) => kind === "avatar"
-        ? { ...current, avatarUrl: displayedAvatarUrl }
-        : { ...current, bannerUrl: nextUrl, bannerType: "image" });
-      setBannerPickerOpen(false);
-      if (!(kind === "avatar" && optimisticAvatarPreview)) {
-        onSaved(kind === "avatar" ? { avatarUrl: nextUrl } : { bannerUrl: nextUrl, bannerType: "image" });
+      if (kind === "avatar") {
+        setProfile((current) => ({ ...current, avatarUrl: nextUrl }));
+        setSavedSnapshot((current) => ({ ...current, avatarUrl: nextUrl }));
+        onSaved({ avatarUrl: nextUrl });
+      } else {
+        setProfile((current) => ({ ...current, bannerUrl: nextUrl, bannerType: "image" }));
+        setSavedSnapshot((current) => ({ ...current, bannerUrl: nextUrl, bannerType: "image" }));
+        setActivePosterId(null);
+        onSaved({ bannerUrl: nextUrl, bannerType: "image" });
       }
-      return true;
+      return nextUrl;
     } catch (cause) {
-      if (kind === "avatar" && optimisticAvatarPreview) {
-        setProfile((current) => ({ ...current, avatarUrl: previousAvatarUrl }));
-        setSavedSnapshot((current) => ({ ...current, avatarUrl: previousSavedAvatarUrl }));
-        onSaved({ avatarUrl: previousAvatarUrl });
-      }
-      setError(kind === "avatar"
-        ? "No se pudo actualizar tu foto. Prueba con otra imagen o inténtalo de nuevo."
-        : "No se pudo actualizar el banner. Inténtalo de nuevo.");
-      return false;
+      setError(cause instanceof Error ? cause.message : "No se pudo actualizar la imagen.");
+      return null;
     } finally {
       setUploading(null);
       clearAssetInputs(kind);
@@ -1797,37 +1784,23 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 
   async function removeAsset(kind: "avatar" | "banner"): Promise<boolean> {
     if (!profile.isOwnProfile || busy || uploading || deleting || applyingPosterId) return false;
-    setDeleting(kind);
-    if (kind === "banner") setPosterCollectionError("");
-    else setDeleteConfirmError("");
-    try {
-      const response = await fetch("/api/community/profile/" + userId, {
-        method: "DELETE",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind }),
-      });
-      const payload = await response.json().catch(() => null) as { error?: string } | null;
-      if (!response.ok) throw new Error(payload?.error ?? "No se pudo retirar la imagen.");
-      setProfile((current) => kind === "avatar"
-        ? { ...current, avatarUrl: null }
-        : { ...current, bannerUrl: null, bannerType: "image" });
-      if (kind === "banner") setActivePosterId(null);
-      setSavedSnapshot((current) => kind === "avatar"
-        ? { ...current, avatarUrl: null }
-        : { ...current, bannerUrl: null, bannerType: "image" });
-      onSaved(kind === "avatar" ? { avatarUrl: null } : { bannerUrl: null, bannerType: "image" });
-      setDeleteConfirmKind(null);
-      setDeleteConfirmError("");
-      return true;
-    } catch (cause) {
-      const message = cause instanceof Error ? cause.message : "No se pudo retirar la imagen.";
-      if (kind === "banner") setPosterCollectionError(message);
-      else setDeleteConfirmError(message);
-      return false;
-    } finally {
-      setDeleting(null);
+
+    // Removal is a draft too; the server is changed only after Save.
+    if (kind === "avatar") {
+      setPendingAvatarFile(null);
+      setProfile((current) => ({ ...current, avatarUrl: null }));
+    } else {
+      setPendingBannerFile(null);
+      setPendingBannerPreviewUrl(null);
+      setPendingPosterId(null);
+      setActivePosterId(null);
+      setProfile((current) => ({ ...current, bannerUrl: null, bannerType: "image" }));
     }
+    setDeleteConfirmKind(null);
+    setDeleteConfirmError("");
+    setPosterCollectionError("");
+    setError("");
+    return true;
   }
 
   async function confirmRemoveAsset() {
@@ -2003,7 +1976,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                 onClose={() => setNameplateCatalogOpen(false)}
                 onEquipped={(plate) => {
                   setNameplate(plate);
-                  onNameplateEquipped?.(plate);
+                  setNameplateCatalogOpen(false);
                 }}
               />
             )}
@@ -2315,10 +2288,8 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
             <span>¡No te olvides de guardar los cambios!</span>
             <div>
               <button type="button" className="is-secondary" onClick={() => {
-                const shouldCloseAfterReset = closeConfirmationOpen;
                 discardChanges();
                 setCloseConfirmationOpen(false);
-                if (shouldCloseAfterReset) onClose();
               }} disabled={busy || Boolean(uploading) || Boolean(deleting)}>
                 Restablecer
               </button>

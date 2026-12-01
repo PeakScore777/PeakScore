@@ -38,7 +38,7 @@ testCase("Chat and image-caption moderation runs after the HTTP response", () =>
   assert.ok(attachmentsRoute.indexOf('const { data: message, error: insertError }') < attachmentsRoute.indexOf("after(() => registerRafaelNemotronSignal"));
 });
 
-testCase("AI signals are private, short-lived and cryptographically bound to the original message", () => {
+testCase("AI signals are private, short-lived and bound to the exact original message", () => {
   assert.match(signalMigration, /create table if not exists private\.community_guardian_ai_signals/);
   assert.match(signalMigration, /expires_at timestamptz not null default \(clock_timestamp\(\) \+ interval '3 minutes'\)/);
   assert.match(signalMigration, /md5\(message\.body\) = new\.body_hash/);

@@ -1682,7 +1682,7 @@ export default function CommunityPage() {
       return 4;
     };
 
-    return communityMembers.filter((member) => member.id !== userId).filter((member) => !member.isSystemBot).sort((a, b) => {
+    return communityMembers.filter((member) => !member.isSystemBot).sort((a, b) => {
         const roleDifference = rolePriority(a) - rolePriority(b);
         if (roleDifference !== 0) return roleDifference;
         const onlineDifference = Number(onlineIds.has(b.id)) - Number(onlineIds.has(a.id));
@@ -1691,8 +1691,8 @@ export default function CommunityPage() {
       });
   }, [communityMembers, onlineMemberIds, userId]);
 
-  // Desktop also keeps the signed-in account in the dedicated profile dock,
-  // so it is excluded from the scrollable directory to prevent duplicate rows.
+  // Desktop shows the signed-in account in the scrollable member directory
+  // and keeps its separate fixed profile dock below, matching Discord's layout.
   const communityDesktopRoster = useMemo(() => {
     const onlineIds = new Set(onlineMemberIds);
     const rolePriority = (member: CommunityMemberSummary) => {

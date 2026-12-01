@@ -283,13 +283,15 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
       setEquippedId(nextEquipped);
       setCanManage(catalog?.profile?.canManageNameplates === true);
       const equippedPlate = nextPlates.find((item) => item.id === nextEquipped);
-      onEquippedRef.current?.(equippedPlate?.assetPath ? {
-        id: equippedPlate.id,
-        name: equippedPlate.name,
-        assetUrl: equippedPlate.assetPath,
-        previewUrl: equippedPlate.previewPath ?? equippedPlate.assetPath,
-        metadata: equippedPlate.metadata ?? {},
-      } : null);
+      if (!deferEquip) {
+        onEquippedRef.current?.(equippedPlate?.assetPath ? {
+          id: equippedPlate.id,
+          name: equippedPlate.name,
+          assetUrl: equippedPlate.assetPath,
+          previewUrl: equippedPlate.previewPath ?? equippedPlate.assetPath,
+          metadata: equippedPlate.metadata ?? {},
+        } : null);
+      }
       setSelectedId((current) => preserveSelection && current && nextPlates.some((item) => item.id === current)
         ? current
         : nextEquipped && nextPlates.some((item) => item.id === nextEquipped)
@@ -312,7 +314,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
         setLoading(false);
       }
     }
-  }, [handlePreviewReady]);
+  }, [handlePreviewReady, deferEquip]);
 
   useEffect(() => {
     void refresh(false);

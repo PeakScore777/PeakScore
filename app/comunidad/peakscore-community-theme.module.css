@@ -7746,3 +7746,26 @@
     display: contents;
   }
 }
+
+
+/* Mobile chat density: avoid oversized virtual placeholders for short messages.
+   A grouped one-line post occupies roughly one text line; an ungrouped post
+   keeps only enough reserve for its author row and a short body. */
+@media (max-width: 680px) {
+  .root :global(.community-chat-message) {
+    padding-top: 2px !important;
+    padding-bottom: 2px !important;
+  }
+  .root :global(.community-chat-message-grouped) {
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+  }
+  .root :global(.community-chat-message-meta) {
+    min-height: 16px;
+    margin-bottom: 0;
+  }
+  .root :global(.community-chat-message-body) {
+    margin-top: 0;
+    line-height: 1.28;
+  }
+}

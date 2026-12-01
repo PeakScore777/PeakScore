@@ -4737,7 +4737,7 @@ export default function CommunityPage() {
                   const visible = communityComposerVisibleText(draftRef.current, mentionDisplayNames);
                   const cursor = event.currentTarget.selectionStart;
                   const selectionEnd = event.currentTarget.selectionEnd;
-                  const visibleMention = getComposerMentionTokens(draft, mentionDisplayNames).find((token) => {
+                  const visibleMention = getComposerMentionTokens(draftRef.current, mentionDisplayNames).find((token) => {
                     if (cursor !== selectionEnd) return cursor < token.visibleEnd && selectionEnd > token.visibleStart;
                     return (cursor > token.visibleStart && cursor < token.visibleEnd)
                       || (event.key === "Backspace" && cursor === token.visibleEnd)

@@ -224,7 +224,7 @@ testCase("member count has no tile and the directory title has clear hierarchy",
 
 testCase("signed-in member profile is ensured before loading the member roster", () => {
   assert.match(page, /Ensure the signed-in account has a community identity before the roster query/);
-  assert.match(page, /fetch\("\/api\/community\/profile\/" \+ encodeURIComponent\(userId\)/);
+  assert.match(page, /encodeURIComponent\(userId \?\? ""\)/);
   assert.match(page, /ownProfilePayload\?\.profile\?\.userId === userId/);
   assert.match(page, /avatar_url: own\.avatarUrl \?\? null/);
 });

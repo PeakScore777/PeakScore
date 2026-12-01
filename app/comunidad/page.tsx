@@ -1140,6 +1140,13 @@ export default function CommunityPage() {
         };
       }
 
+      if (memberId === KERUV_BOT_ID) {
+        resolvedProfile = {
+          ...KERUV_BOT_PROFILE,
+          avatarUrl: KERUV_BOT_MEMBER.avatar_url ?? KERUV_BOT_PROFILE.avatarUrl,
+        };
+      }
+
       if (!resolvedProfile.appearanceReady || !resolvedProfile.nameplateReady) {
         throw new Error("Estamos teniendo problemas para preparar la apariencia o la placa de este perfil. Inténtalo de nuevo.");
       }
@@ -5345,15 +5352,14 @@ export default function CommunityPage() {
                   <div className="community-member-roster-list">
 {communityBotRoster.length > 0 && (
                       <>
-                        <div className="community-member-roster-heading"><span>Guardianes</span><strong>{communityBotRoster.length}</strong></div>
+                        
                         {communityBotRoster.map((member) => (
-                          <button type="button" key={member.id} className="community-member-row community-member-online community-member-system-bot" onClick={() => { void openCommunityProfile(member.id); }} aria-label="Abrir perfil de KÉRUV, Ofanim del Umbral">
+                          <button type="button" key={member.id} className="community-member-row community-member-online community-member-system-bot" onClick={() => { void openCommunityProfile(member.id); }} aria-label="Abrir perfil de KÉRUV">
                             <span className="community-member-avatar frame-ember">
                               <Image src="/images/bots/keruv-avatar.webp" alt="" width={34} height={34} unoptimized className="h-full w-full object-cover"/>
                               <i role="img" aria-label="En guardia"/>
                             </span>
                             <span className="community-member-copy"><span className="ps-community-member-nameplate-stage"><CommunityStaticName tag="span" value={member.full_name} className="ps-community-name-render community-member-nameplate community-member-name-render is-plate-signal is-name-style-mainframe effect-plain color-red" style={{ "--name-solid-color": "#F04432", position: "relative", zIndex: 1 } as React.CSSProperties}/></span></span>
-                            <span style={{ marginLeft: "auto", color: "#FFB2A5", background: "rgba(240,68,50,.14)", border: "1px solid rgba(240,68,50,.3)", borderRadius: 5, padding: "2px 5px", fontSize: 9, fontWeight: 800, letterSpacing: ".09em" }}>OFANIM</span>
                           </button>
                         ))}
                       </>
@@ -5514,7 +5520,7 @@ export default function CommunityPage() {
               )}
 {communityBotRoster.length > 0 && (
                 <>
-                  <div className="community-member-roster-heading"><span>Guardianes</span><strong>{communityBotRoster.length}</strong></div>
+                  
                   <div className="community-member-roster-list">
                     {communityBotRoster.map((member) => (
                       <button type="button" key={member.id} className="community-member-row community-member-online community-member-system-bot" onClick={() => { void openCommunityProfile(member.id); }} aria-label="Abrir perfil de KÉRUV, Ofanim del Umbral">
@@ -5523,7 +5529,6 @@ export default function CommunityPage() {
                           <i role="img" aria-label="En guardia"/>
                         </span>
                         <span className="community-member-copy"><span className="ps-community-member-nameplate-stage"><CommunityStaticName tag="span" value={member.full_name} className="ps-community-name-render community-member-nameplate community-member-name-render is-plate-signal is-name-style-mainframe effect-plain color-red" style={{ "--name-solid-color": "#F04432", position: "relative", zIndex: 1 } as React.CSSProperties}/></span></span>
-                        <span style={{ marginLeft: "auto", color: "#FFB2A5", background: "rgba(240,68,50,.14)", border: "1px solid rgba(240,68,50,.3)", borderRadius: 5, padding: "2px 5px", fontSize: 9, fontWeight: 800, letterSpacing: ".09em" }}>OFANIM</span>
                       </button>
                     ))}
                   </div>
@@ -5919,9 +5924,11 @@ export default function CommunityPage() {
                   <div className="ps-community-editor-preview-avatar-anchor">
                     <span className="ps-community-editor-preview-avatar-trigger" aria-hidden="true">
                       <span className={"ps-community-editor-preview-avatar frame-" + (selectedCommunityProfile.avatarFrame ?? "none")}>
-                        {selectedCommunityProfile.avatarUrl
-                          ? <Image src={selectedCommunityProfile.avatarUrl} alt="" fill unoptimized sizes="96px"/>
-                          : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" fill unoptimized sizes="96px"/>}
+                        {selectedCommunityProfile.isSystemBot
+                          ? <Image key={KERUV_BOT_MEMBER.avatar_url} src={KERUV_BOT_MEMBER.avatar_url ?? "/images/bots/keruv-avatar.webp"} alt="" fill unoptimized sizes="96px"/>
+                          : selectedCommunityProfile.avatarUrl
+                            ? <Image src={selectedCommunityProfile.avatarUrl} alt="" fill unoptimized sizes="96px"/>
+                            : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" fill unoptimized sizes="96px"/>}
                         <i className={"ps-community-editor-presence-dot " + ((selectedCommunityProfile.isSystemBot || onlineMemberIds.includes(selectedCommunityProfile.userId)) ? "is-online" : "is-offline")} style={{ backgroundColor: (selectedCommunityProfile.isSystemBot || onlineMemberIds.includes(selectedCommunityProfile.userId)) ? "#23c77a" : "#747b86" }} role="img" aria-label={(selectedCommunityProfile.isSystemBot || onlineMemberIds.includes(selectedCommunityProfile.userId)) ? "Conectado" : "Desconectado"}/>
                       </span>
                     </span>
@@ -5965,9 +5972,6 @@ export default function CommunityPage() {
                   {selectedCommunityProfile.accountName?.trim() && (
                     <>
                       <span className="ps-community-profile-public-handle ps-community-editor-preview-tag ps-community-profile-account-handle">{"@" + selectedCommunityProfile.accountName.trim()}</span>
-                      {selectedCommunityProfile.isSystemBot && (
-                        <span className="ps-community-editor-preview-tag" style={{ color: "#FFD3CB", background: "rgba(240,68,50,.16)", border: "1px solid rgba(240,68,50,.36)", borderRadius: 5, padding: "2px 6px", fontSize: 9, fontWeight: 800, letterSpacing: ".09em" }}>OFANIM</span>
-                      )}
                       {selectedCommunityProfile.pronouns?.trim() && (
                         <span className="ps-community-editor-preview-identity-separator" aria-hidden="true">•</span>
                       )}

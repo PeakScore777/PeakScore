@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import Image from "next/image";
 import "./CommunityCelestialBan.css";
 type Restriction = { restriction_type: "ban" | "kick"; reason: string; issued_at: string };
-type Props = { restriction: Restriction; onLogout: () => void };
+type Props = { restriction: Restriction };
 const TRUMPET_AUDIO = "/community/ban/audio/apocalypse-trumpet.mp3";
 export default function CommunityCelestialBan({ restriction }: Props) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -20,7 +20,7 @@ export default function CommunityCelestialBan({ restriction }: Props) {
     <Image src="/community/ban/backgrounds/heavenly-sky.png" alt="" fill priority unoptimized sizes="100vw" className="ps-keruv-ban__sky" />
     <div className="ps-keruv-ban__atmosphere" aria-hidden="true" />
     <div className="ps-keruv-ban__keruv-field" aria-hidden="true">{[0,1,2,3,4].map(item => <div key={item} className={"ps-keruv-ban__sprite ps-keruv-ban__sprite--"+item} />)}</div>
-    <audio ref={audioRef} src={TRUMPET_AUDIO} preload="auto" />
+    <audio ref={audioRef} src={TRUMPET_AUDIO} preload="auto" autoPlay />
     <section className="ps-keruv-ban__panel">
       
       <span className="ps-keruv-ban__eyebrow">PEAKSCORE COMMUNITY · SENTENCIA DE MODERACIÓN</span>

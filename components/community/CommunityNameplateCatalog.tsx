@@ -280,7 +280,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
       // Commit data first: React mounts the real preview elements under the pencil.
       setPlates(nextPlates);
       setOwnedIds(nextOwned);
-      setEquippedId(nextEquipped);
+      setEquippedId(deferEquip ? initialEquippedPlate?.id ?? null : nextEquipped);
       setCanManage(catalog?.profile?.canManageNameplates === true);
       const equippedPlate = nextPlates.find((item) => item.id === nextEquipped);
       if (!deferEquip) {
@@ -294,9 +294,11 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
       }
       setSelectedId((current) => preserveSelection && current && nextPlates.some((item) => item.id === current)
         ? current
-        : nextEquipped && nextPlates.some((item) => item.id === nextEquipped)
-          ? nextEquipped
-          : nextPlates[0]?.id ?? null);
+        : deferEquip && initialEquippedPlate?.id && nextPlates.some((item) => item.id === initialEquippedPlate.id)
+          ? initialEquippedPlate.id
+          : nextEquipped && nextPlates.some((item) => item.id === nextEquipped)
+            ? nextEquipped
+            : nextPlates[0]?.id ?? null);
 
       if (previewsReady) await previewsReady;
     } catch (cause) {

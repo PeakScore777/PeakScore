@@ -7868,12 +7868,12 @@
 }
 .root :global(.community-member-own-dock-name .community-member-nameplate) {
   position: relative;
-  top: 2px;
+  top: 4px;
   display: inline-block;
 }
 .root :global(.community-member-own-dock-presence) {
   position: relative;
-  top: -2px;
+  top: -3px;
 }
 .root :global(.community-member-own-dock-copy) {
   gap: 0;
@@ -7887,15 +7887,18 @@
     padding: 0 !important;
     min-height: 0 !important;
   }
-  .root :global(.community-chat-message),
-  .root :global(.community-chat-message.community-chat-message-grouped) {
+  .root :global(.community-chat-message) {
     min-height: 0 !important;
     height: auto !important;
     margin-top: 0 !important;
     margin-bottom: 0 !important;
-    padding-top: 0 !important;
-    padding-bottom: 0 !important;
+    padding-top: 5px !important;
+    padding-bottom: 4px !important;
     align-items: flex-start !important;
+  }
+  .root :global(.community-chat-message.community-chat-message-grouped) {
+    padding-top: 1px !important;
+    padding-bottom: 1px !important;
   }
   .root :global(.community-chat-message-grouped .community-chat-message-body),
   .root :global(.community-chat-message-body) {
@@ -7909,4 +7912,10 @@
     height: 0 !important;
     flex-basis: 36px !important;
   }
+}
+
+.root :global(.community-member-own-dock-name .community-member-nameplate::before),
+.root :global(.community-member-own-dock-name .community-member-nameplate::after) {
+  content: none !important;
+  display: none !important;
 }

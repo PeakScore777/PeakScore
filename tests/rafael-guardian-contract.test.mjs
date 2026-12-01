@@ -2,11 +2,13 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [page, guardMigration, queueMigration, reviewRoute] = await Promise.all([
+const [page, guardMigration, queueMigration, reviewRoute, chatStyles, plainChatMigration] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261201210000_rafael_community_conduct_guard.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261201211000_rafael_review_queue_access.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/api/admin/community/rafael-review-queue/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261201214000_rafael_warning_mentions.sql", import.meta.url), "utf8"),
 ]);
 
 testCase("Rafael is a read-only system guardian with the committed avatar and video banner", () => {
@@ -69,9 +71,25 @@ testCase("Founder-only queue API requires same-origin mutation and validates cas
   assert.match(reviewRoute, /resolution\.length > 500/);
 });
 
-testCase("bot messages are rendered with the corresponding system guardian identity", () => {
+testCase("Rafael writes into the normal chat stream with a member mention, not a moderation embed", () => {
   assert.match(page, /getCommunityGuardianByKey\(bot\.bot_key\)\.member/);
   assert.match(page, /communityBotMetadata\(bot\.bot_key, bot\.metadata/);
-  assert.match(page, /REGISTRO DE \{message\.author\?\.full_name/);
+  assert.match(page, /message\.isBotMessage && message\.botKey !== "rafael" && message\.botMetadata\?\.title/);
+  assert.match(page, /message\.isBotMessage && message\.botKey === "rafael"/);
+  assert.match(page, /community-chat-message-bot-normal/);
+  assert.match(page, /message\.botMetadata\?\.description \?\? message\.body/);
+  assert.match(chatStyles, /\.community-chat-message-bot-normal \.community-chat-message-body/);
+  assert.match(chatStyles, /display: block !important/);
+  assert.match(plainChatMigration, /channel_id, bot_key, command_key, body, metadata/);
+  assert.match(plainChatMigration, /v_description,/);
+  assert.match(plainChatMigration, /'description', v_description/);
+  assert.match(plainChatMigration, /'rafael'/);
+  assert.match(plainChatMigration, /RAFAEL no aplica baneos automáticamente/);
   assert.match(page, /\.from\("community_bot_messages"\)/);
+});
+
+testCase("Rafael warnings directly mention the targeted member using the app's safe mention token", () => {
+  assert.match(plainChatMigration, /v_mention := '@\{' \|\| new\.author_id::text/);
+  assert.equal((plainChatMigration.match(/v_description := v_mention/g) ?? []).length, 3);
+  assert.match(page, /@\{\(\[0-9a-f-\]\{36\}\)/);
 });

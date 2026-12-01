@@ -2,7 +2,7 @@ import { after, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { isSameOriginMutation, readBodyWithinLimit } from "@/lib/security/request-guards";
-import { registerRafaelNemotronSignal } from "@/lib/community/rafael-nemotron";
+import { registerRafaelGeminiSignal } from "@/lib/community/rafael-gemini";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -97,9 +97,9 @@ export async function POST(request: Request) {
       error?.code === "42501" ? 403 : error?.code === "22023" ? 400 : 503,
     );
   }
-  // Deterministic Rafael rules run during INSERT. Nemotron is scheduled after
+  // Deterministic Rafael rules run during INSERT. Gemini is scheduled after
   // the response so chat latency never depends on the external model.
-  after(() => registerRafaelNemotronSignal({
+  after(() => registerRafaelGeminiSignal({
     messageId: row.id,
     userId: user.id,
     channelId: row.channel_id,

@@ -806,9 +806,9 @@ export default function CommunityPage() {
       cancelIdleCallback?: (handle: number) => void;
     };
     if (idleWindow.requestIdleCallback) {
-      idleToken = idleWindow.requestIdleCallback(warmMemberRoster, { timeout: 1400 });
+      idleToken = idleWindow.requestIdleCallback(warmMemberRoster, { timeout: 500 });
     } else {
-      fallbackTimer = window.setTimeout(warmMemberRoster, 900);
+      fallbackTimer = window.setTimeout(warmMemberRoster, 500);
     }
     return () => {
       cancelled = true;
@@ -3789,9 +3789,6 @@ export default function CommunityPage() {
           width,
           dragging: false,
         };
-        // Mount and begin loading the roster before the finger starts moving.
-        // This keeps the first animation frame free of a large React commit.
-        if (!mobileMembersMounted) setMobileMembersMounted(true);
       } else if (mobileChannelsOpen && fromChannels) {
         mobileChannelGestureRef.current = {
           origin: "channels",
@@ -3894,17 +3891,36 @@ export default function CommunityPage() {
     gesture.lastX = touch.clientX;
     gesture.lastAt = now;
 
-    // One frame-synced transform write, independent from React rendering.
+    // Write transforms only to the layers being moved. Updating inherited CSS
+    // variables on the layout root invalidates style across the entire chat tree
+    // on every finger sample, which is costly on mid-range mobile devices.
     if (mobileSwipeFrameRef.current === null) {
       mobileSwipeFrameRef.current = window.requestAnimationFrame(() => {
         mobileSwipeFrameRef.current = null;
         const activeChannelGesture = mobileChannelGestureRef.current;
         const activeMemberGesture = mobileMemberGestureRef.current;
         const activeLayout = communityLayoutRef.current;
-        if (activeChannelGesture?.dragging && activeLayout) {
-          activeLayout.style.setProperty("--community-mobile-track-x", activeChannelGesture.nextX + "px");
-        } else if (activeMemberGesture?.dragging && activeLayout) {
-          activeLayout.style.setProperty("--community-mobile-member-track-x", activeMemberGesture.nextX + "px");
+        if (!activeLayout) return;
+
+        const writeLayerTransform = (selector: string, translateX: number) => {
+          const layer = activeLayout.querySelector<HTMLElement>(selector);
+          if (!layer) return;
+          layer.style.setProperty("transform", `translate3d(${translateX}px, 0, 0)`, "important");
+        };
+
+        if (activeChannelGesture?.dragging) {
+          const trackX = activeChannelGesture.nextX;
+          writeLayerTransform(".community-server-rail", trackX);
+          writeLayerTransform(".community-sidebar", trackX);
+          writeLayerTransform(".community-chat-column", trackX);
+          writeLayerTransform(".community-user-panel-dock", trackX);
+        } else if (activeMemberGesture?.dragging) {
+          const memberTrackX = activeMemberGesture.nextX;
+          // The chat already sits one viewport to the left of its layout slot
+          // while the channel drawer is closed. Add the member track to that
+          // base offset; the member page itself starts one viewport to the right.
+          writeLayerTransform(".community-chat-column", -activeMemberGesture.width + memberTrackX);
+          writeLayerTransform(".community-member-sidebar", memberTrackX);
         }
       });
     }
@@ -3919,6 +3935,9 @@ export default function CommunityPage() {
     const layout = communityLayoutRef.current;
     if (!layout) return;
     layout.classList.remove("community-mobile-navigating", "community-mobile-gesture-arming");
+    layout.querySelectorAll<HTMLElement>(
+      ".community-server-rail, .community-sidebar, .community-chat-column, .community-member-sidebar, .community-user-panel-dock",
+    ).forEach((layer) => layer.style.removeProperty("transform"));
     layout.style.removeProperty("--community-mobile-track-x");
     layout.style.removeProperty("--community-mobile-member-track-x");
   }

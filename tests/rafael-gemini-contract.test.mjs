@@ -1,0 +1,84 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import testCase from "node:test";
+
+const [adapter, messagesRoute, attachmentsRoute, migration, envExample] = await Promise.all([
+  readFile(new URL("../lib/community/rafael-gemini.ts", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261201240000_rafael_gemini_contextual_moderation.sql", import.meta.url), "utf8"),
+  readFile(new URL("../.env.example", import.meta.url), "utf8"),
+]);
+
+testCase("Rafael uses Gemini Flash-Lite as a classifier, never as a conversational bot", () => {
+  assert.match(adapter, /gemini-3\.1-flash-lite/);
+  assert.match(adapter, /No eres un chatbot/);
+  assert.match(adapter, /Nunca respondas al mensaje/);
+  assert.match(adapter, /Rafael dame la hora/);
+  assert.match(adapter, /violation/);
+  assert.doesNotMatch(adapter, /GoogleGenAI/);
+  assert.doesNotMatch(adapter, /Nemotron|LLM7/i);
+});
+
+testCase("Gemini evaluates sexual harassment with context and protects educational vocabulary", () => {
+  assert.match(adapter, /sexual_harassment/);
+  assert.match(adapter, /secuencia reciente del mismo autor/i);
+  assert.match(adapter, /clase de Biología/i);
+  assert.match(adapter, /recent_messages_from_same_author_in_this_channel/);
+  assert.match(adapter, /MAX_CONTEXT_MESSAGES = 6/);
+  assert.match(adapter, /CONTEXT_WINDOW_MINUTES = 5/);
+  assert.match(migration, /muestren sus tetas/);
+  assert.match(migration, /me encanta reventar panochas/);
+  assert.match(migration, /v_recent_sexual_term_count >= 3/);
+  assert.match(migration, /'general', 'memes', 'noticias', 'logros', 'eventos', 'anuncios-de-clases'/);
+  assert.doesNotMatch(migration, /v_channel_slug in \([^)]*ciencias-naturales/);
+});
+
+testCase("Gemini is gated by the verified Free Tier, privacy approval and hard request budgets", () => {
+  assert.match(adapter, /PEAKSCORE_RAFAEL_GEMINI_ENABLED === "true"/);
+  assert.match(adapter, /PEAKSCORE_GEMINI_FREE_TIER_CONFIRMED === "true"/);
+  assert.match(adapter, /PEAKSCORE_GEMINI_DATA_USE_APPROVED === "true"/);
+  assert.match(adapter, /RAFAEL_GEMINI_MODEL/);
+  assert.match(adapter, /AbortSignal\.timeout\(REQUEST_TIMEOUT_MS\)/);
+  assert.match(adapter, /One direct request, no SDK retry loop/);
+  assert.match(migration, /request_count < 10/);
+  assert.match(migration, /request_count < 400/);
+  assert.match(migration, /consume_rafael_gemini_budget/);
+  assert.match(envExample, /PEAKSCORE_RAFAEL_GEMINI_ENABLED=false/);
+  assert.match(envExample, /PEAKSCORE_GEMINI_FREE_TIER_CONFIRMED=false/);
+  assert.match(envExample, /PEAKSCORE_GEMINI_DATA_USE_APPROVED=false/);
+  assert.match(envExample, /RAFAEL_GEMINI_MODEL=gemini-3.1-flash-lite/);
+  assert.doesNotMatch(envExample, /LLM7|Nemotron/i);
+});
+
+testCase("Chat and image messages are sent before contextual Gemini classification starts", () => {
+  assert.match(messagesRoute, /after\(\(\) => registerRafaelGeminiSignal\(/);
+  assert.ok(messagesRoute.indexOf(".insert(insertPayload)") < messagesRoute.indexOf("after(() => registerRafaelGeminiSignal"));
+  assert.match(attachmentsRoute, /after\(\(\) => registerRafaelGeminiSignal\(/);
+  assert.ok(attachmentsRoute.indexOf('const { data: message, error: insertError }') < attachmentsRoute.indexOf("after(() => registerRafaelGeminiSignal"));
+});
+
+testCase("Gemini signals are private, short-lived, single-use and bound to the exact message", () => {
+  assert.match(migration, /create table if not exists private\.community_guardian_gemini_signals/);
+  assert.match(migration, /expires_at timestamptz not null default \(clock_timestamp\(\) \+ interval '3 minutes'\)/);
+  assert.match(migration, /md5\(message\.body\) = new\.body_hash/);
+  assert.match(migration, /message\.author_id = new\.user_id/);
+  assert.match(migration, /message\.channel_id = new\.channel_id/);
+  assert.match(migration, /register_rafael_gemini_signal/);
+  assert.match(migration, /after insert on private\.community_guardian_gemini_signals/);
+  assert.match(migration, /to service_role/);
+  assert.match(migration, /confidence >= 0\.820/);
+  assert.match(migration, /enable row level security/);
+});
+
+testCase("Rafael publishes ordinary warnings and keeps access sanctions under human control", () => {
+  assert.match(migration, /insert into public\.community_bot_messages/);
+  assert.match(migration, /'rafael'/);
+  assert.match(migration, /'warning_' \|\| v_category/);
+  assert.match(migration, /insert into private\.community_guardian_warning_events/);
+  assert.match(migration, /insert into private\.community_guardian_review_queue/);
+  assert.match(migration, /interval '30 days'/);
+  assert.match(migration, /No se aplicó un baneo automático|RAFAEL no aplica baneos automáticamente/);
+  assert.doesNotMatch(migration, /moderate_community_member\s*\(/i);
+  assert.doesNotMatch(migration, /p_action\s*:=\s*['"](?:ban|kick|timeout)/i);
+});

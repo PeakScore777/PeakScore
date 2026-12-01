@@ -7647,3 +7647,23 @@
     contain-intrinsic-size:auto 58px;
   }
 }
+
+/* Mobile interaction surfaces: promote only on navigation, and avoid live backdrop blur. */
+@media (max-width:680px) {
+  .root :global(.community-layout.community-mobile-channels-open .community-server-rail),
+  .root :global(.community-layout.community-mobile-channels-open .community-sidebar),
+  .root :global(.community-layout.community-mobile-channels-open .community-chat-column),
+  .root :global(.community-layout.community-mobile-members-open .community-chat-column),
+  .root :global(.community-layout.community-mobile-members-open .community-member-sidebar) {
+    will-change:transform;
+  }
+  .root :global(.community-chat-composer-wrap) {
+    -webkit-backdrop-filter:none!important;
+    backdrop-filter:none!important;
+  }
+  .root :global(.community-message-delete-overlay),
+  .root :global(.community-poll-modal-overlay) {
+    -webkit-backdrop-filter:none!important;
+    backdrop-filter:none!important;
+  }
+}

@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { sanitizeRasterImage } from "@/lib/security/sanitize-raster-image";
@@ -139,18 +139,9 @@ export async function POST(request: Request) {
     return fail("No se pudo guardar la imagen. Inténtalo de nuevo.", 503);
   }
 
-  const messageId = crypto.randomUUID();
-  await registerRafaelNemotronSignal({
-    messageId,
-    userId: user.id,
-    channelId,
-    body,
-  });
-
   const { data: message, error: insertError } = await supabase
     .from("community_messages")
     .insert({
-      id: messageId,
       channel_id: channelId,
       author_id: user.id,
       body,
@@ -205,6 +196,14 @@ export async function POST(request: Request) {
       rateLimited ? 429 : blockedLink ? 422 : duplicate || repeatedContent ? 409 : denied ? 403 : 400,
     );
   }
+
+  // Do not make an image send wait for contextual model classification.
+  after(() => registerRafaelNemotronSignal({
+    messageId: message.id,
+    userId: user.id,
+    channelId: message.channel_id,
+    body: message.body,
+  }));
 
   return NextResponse.json(
     {

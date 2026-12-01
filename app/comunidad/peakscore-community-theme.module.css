@@ -7854,3 +7854,59 @@
     display: none !important;
   }
 }
+
+/* Reference alignment: keep the name unboxed and balance its two text baselines. */
+.root :global(.community-member-own-dock-name .community-member-nameplate),
+.root :global(.community-member-own-dock-name .community-member-nameplate::before),
+.root :global(.community-member-own-dock-name .community-member-nameplate::after) {
+  border: 0 !important;
+  outline: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+.root :global(.community-member-own-dock-name .community-member-nameplate) {
+  position: relative;
+  top: 2px;
+  display: inline-block;
+}
+.root :global(.community-member-own-dock-presence) {
+  position: relative;
+  top: -2px;
+}
+.root :global(.community-member-own-dock-copy) {
+  gap: 0;
+}
+
+/* Match PC message rhythm on mobile: grouped posts must shrink to their text
+   line only, without inherited paragraph spacing or a virtual row minimum. */
+@media (max-width: 680px) {
+  .root :global(.community-chat-messages > div:has(> .community-chat-message)) {
+    margin: 0 !important;
+    padding: 0 !important;
+    min-height: 0 !important;
+  }
+  .root :global(.community-chat-message),
+  .root :global(.community-chat-message.community-chat-message-grouped) {
+    min-height: 0 !important;
+    height: auto !important;
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    align-items: flex-start !important;
+  }
+  .root :global(.community-chat-message-grouped .community-chat-message-body),
+  .root :global(.community-chat-message-body) {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    line-height: 1.34 !important;
+  }
+  .root :global(.community-chat-message-grouped .community-chat-avatar-column) {
+    min-height: 0 !important;
+    height: 0 !important;
+    flex-basis: 36px !important;
+  }
+}

@@ -9,7 +9,7 @@ import {
   Hash, ArrowLeft, Search, Send, Users, X, ShieldCheck, LockKeyhole, ClipboardList, FileUp,
   Megaphone, Trophy, BookOpen, GraduationCap, Radio, MessageCircle,
   MoreHorizontal, Layers3, SmilePlus, Smile, Reply, FileImage, Pencil, Check, Copy,
-  Palette, Mic, Settings2, ChevronDown, Settings, Plus, FolderPlus, Trash2, Star,
+  Palette, Mic, Headphones, Settings2, ChevronDown, Settings, Plus, FolderPlus, Trash2, Star,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 import communityTheme from "./peakscore-community-theme.module.css";
@@ -4353,49 +4353,7 @@ export default function CommunityPage() {
           </nav>
 
           
-          {audioPanelMode && (
-            <div className="community-audio-popover" role="dialog" aria-label="Preferencias de audio">
-              <div className="community-audio-popover-header">
-                <span>{audioPanelMode === "output" ? "Audífonos y salida" : "Micrófono"}</span>
-                <button type="button" onClick={() => setAudioPanelMode(null)} aria-label="Cerrar audio"><X size={15}/></button>
-              </div>
-              {audioPanelMode === "output" ? (
-                <label className="community-audio-field">
-                  <span>Dispositivo de salida</span>
-                  <select value={audioOutputDeviceId} onChange={(event) => setAudioOutputDeviceId(event.target.value)}>
-                    <option value="">Predeterminado del sistema</option>
-                    {audioOutputDevices.map((device, index) => (
-                      <option key={device.deviceId || index} value={device.deviceId}>
-                        {device.label || "Salida de audio " + (index + 1)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ) : (
-                <>
-                  <label className="community-audio-field">
-                    <span>Dispositivo de entrada</span>
-                    <select value={audioInputDeviceId} onChange={(event) => setAudioInputDeviceId(event.target.value)}>
-                      <option value="">Predeterminado del sistema</option>
-                      {audioInputDevices.map((device, index) => (
-                        <option key={device.deviceId || index} value={device.deviceId}>
-                          {device.label || "Micrófono " + (index + 1)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <button type="button" className="community-audio-check" onClick={() => void verifyMicrophoneDevice()}>
-                    <Mic size={15}/> Comprobar micrófono
-                  </button>
-                </>
-              )}
-              <button type="button" className="community-audio-refresh" onClick={() => void refreshAudioDevices()}>
-                <Settings2 size={14}/> Actualizar dispositivos
-              </button>
-              {audioFeedback && <p role="status" className="community-audio-feedback">{audioFeedback}</p>}
-              <p className="community-audio-note">Preferencias guardadas en este dispositivo. La salida seleccionada se aplica a reproductores compatibles del navegador.</p>
-            </div>
-          )}
+          
         </aside>
 
         <section className="community-chat-column">
@@ -5262,6 +5220,113 @@ export default function CommunityPage() {
           </div>
         </section>
 
+        {userId && (
+          <div className="community-user-panel-dock" aria-label="Panel de usuario">
+            <button
+              type="button"
+              className="community-user-panel-button"
+              onClick={() => void openCommunityProfile(userId)}
+              aria-label={"Abrir mi perfil, " + (ownCommunityIsOnline ? "conectado" : "desconectado")}
+            >
+              <span className={"community-user-avatar frame-" + (ownCommunityMember?.avatar_frame ?? "none")}>
+                {ownCommunityAvatarUrl
+                  ? <Image src={ownCommunityAvatarUrl} alt="" width={38} height={38} unoptimized className="h-full w-full object-cover"/>
+                  : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" width={38} height={38} unoptimized className="h-full w-full object-cover"/>}
+                <i className={ownCommunityIsOnline ? "" : "is-offline"} role="img" aria-label={ownCommunityIsOnline ? "Conectado" : "Desconectado"}/>
+              </span>
+              <span className="community-user-copy">
+                <CommunityStaticName
+                  tag="span"
+                  value={ownCommunityDisplayName}
+                  className={"community-user-name ps-community-name-render " + (ownCommunityMember?.display_name_style ?? "classic") + " effect-" + (ownCommunityMember?.display_name_effect ?? "plain") + " color-" + displayNameColorForEffect(ownCommunityMember?.display_name_effect, ownCommunityMember?.display_name_color)}
+                  style={{
+                    "--name-gradient-start": ownCommunityMember?.display_name_gradient_start ?? "#D6B56C",
+                    "--name-gradient-end": ownCommunityMember?.display_name_gradient_end ?? "#9D7840",
+                    "--name-solid-color": displayNameSolidColor(ownCommunityMember?.display_name_color, ownCommunityMember?.display_name_gradient_start, readableProfileTextColor(ownCommunityMember?.card_color, ownCommunityMember?.theme_color_secondary)),
+                  } as React.CSSProperties}
+                />
+                <span className="community-user-presence">
+                  <span aria-hidden="true" />
+                  {ownCommunityIsOnline ? "En línea" : "Desconectado"}
+                </span>
+              </span>
+            </button>
+            <div className="community-user-audio-controls" aria-label="Controles de audio">
+              <div className="community-user-control-group">
+                {canUseMicrophone && (
+                  <button
+                    type="button"
+                    className={audioPanelMode === "input" ? "is-active" : ""}
+                    aria-label="Ajustes del micrófono"
+                    title="Micrófono"
+                    onClick={() => {
+                      setAudioPanelMode((current) => current === "input" ? null : "input");
+                      void refreshAudioDevices();
+                    }}
+                  >
+                    <Mic size={16}/>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={audioPanelMode === "output" ? "is-active" : ""}
+                  aria-label="Ajustes de audífonos"
+                  title="Audífonos"
+                  onClick={() => {
+                    setAudioPanelMode((current) => current === "output" ? null : "output");
+                    void refreshAudioDevices();
+                  }}
+                >
+                  <Headphones size={17}/>
+                </button>
+              </div>
+            </div>
+            {audioPanelMode && (
+            <div className="community-audio-popover" role="dialog" aria-label="Preferencias de audio">
+              <div className="community-audio-popover-header">
+                <span>{audioPanelMode === "output" ? "Audífonos y salida" : "Micrófono"}</span>
+                <button type="button" onClick={() => setAudioPanelMode(null)} aria-label="Cerrar audio"><X size={15}/></button>
+              </div>
+              {audioPanelMode === "output" ? (
+                <label className="community-audio-field">
+                  <span>Dispositivo de salida</span>
+                  <select value={audioOutputDeviceId} onChange={(event) => setAudioOutputDeviceId(event.target.value)}>
+                    <option value="">Predeterminado del sistema</option>
+                    {audioOutputDevices.map((device, index) => (
+                      <option key={device.deviceId || index} value={device.deviceId}>
+                        {device.label || "Salida de audio " + (index + 1)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
+                <>
+                  <label className="community-audio-field">
+                    <span>Dispositivo de entrada</span>
+                    <select value={audioInputDeviceId} onChange={(event) => setAudioInputDeviceId(event.target.value)}>
+                      <option value="">Predeterminado del sistema</option>
+                      {audioInputDevices.map((device, index) => (
+                        <option key={device.deviceId || index} value={device.deviceId}>
+                          {device.label || "Micrófono " + (index + 1)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button type="button" className="community-audio-check" onClick={() => void verifyMicrophoneDevice()}>
+                    <Mic size={15}/> Comprobar micrófono
+                  </button>
+                </>
+              )}
+              <button type="button" className="community-audio-refresh" onClick={() => void refreshAudioDevices()}>
+                <Settings2 size={14}/> Actualizar dispositivos
+              </button>
+              {audioFeedback && <p role="status" className="community-audio-feedback">{audioFeedback}</p>}
+              <p className="community-audio-note">Preferencias guardadas en este dispositivo. La salida seleccionada se aplica a reproductores compatibles del navegador.</p>
+            </div>
+          )}
+          </div>
+        )}
+
         {memberListOpen && (
           <button
             type="button"
@@ -5315,7 +5380,7 @@ export default function CommunityPage() {
                               <i role="img" aria-label="En guardia"/>
                             </span>
                             <span className="community-member-copy"><span className="ps-community-member-nameplate-stage"><CommunityStaticName tag="span" value={member.full_name} className="ps-community-name-render community-member-nameplate community-member-name-render is-plate-signal is-name-style-mainframe effect-plain color-red" style={{ "--name-solid-color": "#F04432", position: "relative", zIndex: 1 } as React.CSSProperties}/></span></span>
-                            <span style={{ marginLeft: "auto", color: "#FFB2A5", background: "rgba(240,68,50,.14)", border: "1px solid rgba(240,68,50,.3)", borderRadius: 5, padding: "2px 5px", fontSize: 9, fontWeight: 800, letterSpacing: ".09em" }}>QUERUBÍN</span>
+                            <span style={{ marginLeft: "auto", color: "#FFB2A5", background: "rgba(240,68,50,.14)", border: "1px solid rgba(240,68,50,.3)", borderRadius: 5, padding: "2px 5px", fontSize: 9, fontWeight: 800, letterSpacing: ".09em" }}>OFANIM</span>
                           </button>
                         ))}
                       </>
@@ -5485,7 +5550,7 @@ export default function CommunityPage() {
                           <i role="img" aria-label="En guardia"/>
                         </span>
                         <span className="community-member-copy"><span className="ps-community-member-nameplate-stage"><CommunityStaticName tag="span" value={member.full_name} className="ps-community-name-render community-member-nameplate community-member-name-render is-plate-signal is-name-style-mainframe effect-plain color-red" style={{ "--name-solid-color": "#F04432", position: "relative", zIndex: 1 } as React.CSSProperties}/></span></span>
-                        <span style={{ marginLeft: "auto", color: "#FFB2A5", background: "rgba(240,68,50,.14)", border: "1px solid rgba(240,68,50,.3)", borderRadius: 5, padding: "2px 5px", fontSize: 9, fontWeight: 800, letterSpacing: ".09em" }}>QUERUBÍN</span>
+                        <span style={{ marginLeft: "auto", color: "#FFB2A5", background: "rgba(240,68,50,.14)", border: "1px solid rgba(240,68,50,.3)", borderRadius: 5, padding: "2px 5px", fontSize: 9, fontWeight: 800, letterSpacing: ".09em" }}>OFANIM</span>
                       </button>
                     ))}
                   </div>
@@ -5917,7 +5982,7 @@ export default function CommunityPage() {
                     <>
                       <span className="ps-community-editor-preview-tag ps-community-profile-account-handle">{"@" + selectedCommunityProfile.accountName.trim().replace(/^@+/, "")}</span>
                       {selectedCommunityProfile.isSystemBot && (
-                        <span className="ps-community-editor-preview-tag" style={{ color: "#FFD3CB", background: "rgba(240,68,50,.16)", border: "1px solid rgba(240,68,50,.36)", borderRadius: 5, padding: "2px 6px", fontSize: 9, fontWeight: 800, letterSpacing: ".09em" }}>QUERUBÍN</span>
+                        <span className="ps-community-editor-preview-tag" style={{ color: "#FFD3CB", background: "rgba(240,68,50,.16)", border: "1px solid rgba(240,68,50,.36)", borderRadius: 5, padding: "2px 6px", fontSize: 9, fontWeight: 800, letterSpacing: ".09em" }}>OFANIM</span>
                       )}
                       {selectedCommunityProfile.pronouns?.trim() && (
                         <span className="ps-community-editor-preview-identity-separator" aria-hidden="true">•</span>

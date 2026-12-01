@@ -7642,7 +7642,8 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
   .ps-community-avatar-picker-overlay,
   .ps-community-banner-picker-overlay,
   .ps-community-poster-collection-overlay,
-  .ps-community-avatar-crop-overlay {
+  .ps-community-avatar-crop-overlay,
+  .ps-community-delete-confirm-overlay {
     -webkit-backdrop-filter:none!important;
     backdrop-filter:none!important;
   }

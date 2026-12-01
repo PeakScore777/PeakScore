@@ -7,7 +7,7 @@
 .ps-keruv-ban__sprite--1{right:3%;top:14%;width:clamp(135px,14vw,220px);opacity:.96;animation-delay:-.375s,-3.2s}
 .ps-keruv-ban__sprite--2{left:5%;bottom:13%;width:clamp(105px,11vw,175px);opacity:.78;animation-delay:-.625s,-2.1s}
 .ps-keruv-ban__sprite--3{right:5%;bottom:13%;width:clamp(105px,11vw,175px);opacity:.78;animation-delay:-.25s,-4.1s}
-.ps-keruv-ban__sprite--4{left:50%;top:-4%;width:clamp(90px,9vw,145px);transform:translateX(-50%);opacity:.58;animation-delay:-.75s,-5.1s}
+.ps-keruv-ban__sprite--4{left:50%;top:8%;width:clamp(90px,9vw,145px);transform:translateX(-50%);opacity:.58;animation-delay:-.75s,-5.1s}
 .ps-keruv-ban__panel{position:relative;z-index:2;width:min(100%,760px);padding:8px clamp(14px,2.4vw,28px);border:0;border-radius:0;background:transparent;box-shadow:none;backdrop-filter:none;text-align:center;text-shadow:0 2px 20px rgba(8,12,22,.9)}
 .ps-keruv-ban__panel::before{position:absolute;z-index:-1;inset:-12% -10%;content:"";pointer-events:none;background:radial-gradient(ellipse at center,rgba(14,18,30,.58) 0%,rgba(14,18,30,.28) 54%,transparent 78%);filter:blur(16px)}
 

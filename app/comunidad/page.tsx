@@ -2608,15 +2608,20 @@ export default function CommunityPage() {
           });
           const expiryTimeout = window.setTimeout(() => {
             typingExpiryTimersRef.current.delete(senderId);
-            setCommunityTypingUsers((current) => current.filter(
-              (item) => item.userId !== senderId || item.channelId !== channelId,
-            ));
+            setCommunityTypingUsers((current) => {
+              const next = current.filter((item) => item.userId !== senderId || item.channelId !== channelId);
+              return next.length === current.length ? current : next;
+            });
           }, 12000);
           typingExpiryTimersRef.current.set(senderId, expiryTimeout);
         } else if (payload.typing === false) {
-          setCommunityTypingUsers((current) => current.filter(
-            (item) => item.userId !== senderId || item.channelId !== channelId,
-          ));
+          const expiryTimeout = typingExpiryTimersRef.current.get(senderId);
+          if (expiryTimeout !== undefined) window.clearTimeout(expiryTimeout);
+          typingExpiryTimersRef.current.delete(senderId);
+          setCommunityTypingUsers((current) => {
+            const next = current.filter((item) => item.userId !== senderId || item.channelId !== channelId);
+            return next.length === current.length ? current : next;
+          });
         }
       })
       .on("postgres_changes", {

@@ -15,19 +15,11 @@ function fail(message: string, status: number) {
   );
 }
 
-async function verifyFounder(userId: string) {
-  // Same immutable founder source used by the community lifecycle and role routes.
-  const { data: admins, error } = await supabaseAdmin
-    .from("profiles")
-    .select("id")
-    .eq("role", "admin")
-    .limit(2);
-  if (error || admins?.length !== 1 || admins[0]?.id !== userId) return false;
-
-  const { data, error: bootstrapError } = await supabaseAdmin.rpc("bootstrap_community_founder", {
-    p_founder_user_id: userId,
-  });
-  return !bootstrapError && data === true;
+async function verifyPlatformAdmin(supabase: Awaited<ReturnType<typeof createClient>>) {
+  // Authorize using the immutable private platform-owner singleton, never a
+  // community role assignment or a browser-supplied role value.
+  const { data, error } = await supabase.rpc("is_current_platform_admin");
+  return !error && data === true;
 }
 
 async function publishBotMessage(channelId: string, commandKey: string, body: string) {
@@ -45,7 +37,7 @@ export async function POST(request: Request) {
   const supabase = await createClient();
   const { data: { user }, error: authError } = await supabase.auth.getUser();
   if (authError || !user) return fail("Debes iniciar sesión.", 401);
-  if (!(await verifyFounder(user.id))) return fail("Los comandos de bots están reservados exclusivamente al Founder.", 403);
+  if (!(await verifyPlatformAdmin(supabase))) return fail("Los comandos de bots están reservados exclusivamente al Founder.", 403);
 
   const rawBody = await readBodyWithinLimit(request, 4_096);
   if (rawBody === null) return fail("La solicitud no es válida o supera el tamaño permitido.", 413);

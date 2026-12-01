@@ -234,6 +234,12 @@ type CommunityBotMetadata = {
   fields?: Array<{ label: string; value: string }>;
   footer?: string;
 };
+type CommunityAccessRestriction = {
+  restriction_type: "ban" | "kick";
+  reason: string;
+  issued_at: string;
+  expires_at: string | null;
+};
 function communityKeruvMetadata(
   metadata: CommunityBotMetadata | null | undefined,
   commandKey: string | null | undefined,
@@ -786,6 +792,7 @@ export default function CommunityPage() {
   const router = useRouter();
   const [userId, setUserId] = useState<string | null>(null);
   const [isFounder, setIsFounder] = useState(false);
+  const [communityAccessRestriction, setCommunityAccessRestriction] = useState<CommunityAccessRestriction | null>(null);
   const [founderStudioOpen, setFounderStudioOpen] = useState(false);
   const [founderStudioTab, setFounderStudioTab] = useState<"branding" | "channels">("branding");
   const [founderStudioAction, setFounderStudioAction] = useState<"create-channel" | "create-category" | null>(null);
@@ -2487,10 +2494,23 @@ export default function CommunityPage() {
       }
       setUserId(user.id);
 
-      const spaceResult = await supabase.from("community_spaces")
-        .select("id,slug,name,space_type,visibility,verification_status,icon_key,accent_color,background_color,icon_path,banner_path")
-        .eq("is_enabled", true)
-        .order("created_at", { ascending: false });
+      const [spaceResult, accessStatusResult] = await Promise.all([
+        supabase.from("community_spaces")
+          .select("id,slug,name,space_type,visibility,verification_status,icon_key,accent_color,background_color,icon_path,banner_path")
+          .eq("is_enabled", true)
+          .order("created_at", { ascending: false }),
+        supabase.rpc("get_my_community_access_status"),
+      ]);
+      const accessStatus = !accessStatusResult.error && accessStatusResult.data
+        && typeof accessStatusResult.data === "object"
+        ? accessStatusResult.data as {
+            blocked?: boolean;
+            restriction_type?: "ban" | "kick" | "timeout" | null;
+            reason?: string | null;
+            issued_at?: string | null;
+            expires_at?: string | null;
+          }
+        : null;
       const fallbackGlobalSpace: CommunitySpace = {
         id: GLOBAL_COMMUNITY_SPACE_ID,
         slug: "peakscore",
@@ -2537,6 +2557,23 @@ export default function CommunityPage() {
       const resolvedSpace = requestedSpace ?? accessibleSpaces.find((space) => space.space_type === "global") ?? fallbackGlobalSpace;
       setCommunitySpaces(accessibleSpaces);
       setActiveSpace(resolvedSpace);
+
+      // A permanent ban/kick blocks only the global PeakScore Community.
+      // Separate PreICFES spaces keep their own memberships and restrictions.
+      if (
+        resolvedSpace.space_type === "global"
+        && accessStatus?.blocked === true
+        && (accessStatus.restriction_type === "ban" || accessStatus.restriction_type === "kick")
+      ) {
+        setCommunityAccessRestriction({
+          restriction_type: accessStatus.restriction_type,
+          reason: typeof accessStatus.reason === "string" ? accessStatus.reason : "Incumplimiento de las normas de la comunidad.",
+          issued_at: typeof accessStatus.issued_at === "string" ? accessStatus.issued_at : new Date().toISOString(),
+          expires_at: typeof accessStatus.expires_at === "string" ? accessStatus.expires_at : null,
+        });
+        setLoading(false);
+        return;
+      }
 
       if (resolvedSpace.space_type === "preicfes" && resolvedSpace.visibility === "public") {
         const { error: joinError } = await supabase.rpc("join_community_space", {
@@ -4363,6 +4400,55 @@ export default function CommunityPage() {
     return (
       <main className="flex min-h-[calc(100vh-72px)] items-center justify-center overflow-hidden bg-[#0B1020] px-6 py-10 text-white">
         <CommunityEarthLoader />
+      </main>
+    );
+  }
+
+  if (communityAccessRestriction) {
+    const issuedAt = new Date(communityAccessRestriction.issued_at);
+    const issuedLabel = Number.isNaN(issuedAt.getTime())
+      ? "Fecha no disponible"
+      : issuedAt.toLocaleString("es-CO", { dateStyle: "long", timeStyle: "short" });
+    return (
+      <main className="community-access-restricted-page">
+        <section className="community-access-restricted-card" role="status" aria-live="polite">
+          <div className="community-access-restricted-icon"><LockKeyhole size={28}/></div>
+          <span className="community-access-restricted-eyebrow">PEAKSCORE COMMUNITY · MODERACIÓN</span>
+          <h1>{communityAccessRestriction.restriction_type === "ban" ? "Acceso a la comunidad bloqueado" : "Has sido expulsado de la comunidad"}</h1>
+          <p className="community-access-restricted-description">
+            {communityAccessRestriction.restriction_type === "ban"
+              ? "Tu cuenta ya no puede entrar a PeakScore Community. El bloqueo es permanente hasta que el administrador de PeakScore lo revoque."
+              : "Tu acceso a PeakScore Community fue retirado. Solo el administrador de PeakScore puede restaurarlo."}
+          </p>
+          <div className="community-access-restricted-details">
+            <div>
+              <span>MEDIDA</span>
+              <strong>{communityAccessRestriction.restriction_type === "ban" ? "Baneo permanente" : "Expulsión"}</strong>
+            </div>
+            <div>
+              <span>FECHA</span>
+              <strong>{issuedLabel}</strong>
+            </div>
+            <div className="community-access-restricted-reason">
+              <span>MOTIVO</span>
+              <strong>{communityAccessRestriction.reason}</strong>
+            </div>
+          </div>
+          <p className="community-access-restricted-note">
+            Esto afecta únicamente tu acceso a PeakScore Community. Tu cuenta de PeakScore y tus avances fuera de esta comunidad no se eliminan.
+          </p>
+          <button
+            type="button"
+            className="community-access-restricted-logout"
+            onClick={async () => {
+              await supabase.auth.signOut();
+              router.replace("/login");
+              router.refresh();
+            }}
+          >
+            Cerrar sesión
+          </button>
+        </section>
       </main>
     );
   }

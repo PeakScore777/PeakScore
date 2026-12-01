@@ -110,10 +110,10 @@ test("catalogue MP4 posters persist by catalogue reference and update the live b
   assert.match(applyHandler, /setPosterCollectionTarget\(null\)/);
 
   // Selecting a poster stages a draft; persistence happens only from Save.
-  assert.match(communityStudio, /if \(pendingPosterId\) \{[\s\S]*?fetch\("\/api\/community\/poster-collection\/apply"/);
-  assert.match(communityStudio, /posterPayload\.persisted !== true/);
-  assert.match(communityStudio, /setSavedSnapshot\(\(current\) => \(\{ \.\.\.current, bannerUrl: nextBannerUrl, bannerType: nextBannerType \}\)\)/);
-  assert.match(communityStudio, /onSaved\(\{ bannerUrl: nextBannerUrl, bannerType: nextBannerType \}\)/);
+  assert.match(studio, /if \(pendingPosterId\) \{[\s\S]*?fetch\("\/api\/community\/poster-collection\/apply"/);
+  assert.match(studio, /posterPayload\.persisted !== true/);
+  assert.match(studio, /setSavedSnapshot\(\(current\) => \(\{ \.\.\.current, bannerUrl: nextBannerUrl, bannerType: nextBannerType \}\)\)/);
+  assert.match(studio, /onSaved\(\{ bannerUrl: nextBannerUrl, bannerType: nextBannerType \}\)/);
 
   assert.match(studio, /autoPlay[\s\S]{0,80}muted[\s\S]{0,80}loop[\s\S]{0,80}playsInline/);
   assert.match(studio, /profile\.bannerUrl && profile\.bannerType === "video" \? \([\s\S]*?<video[\s\S]*?preload="metadata"[\s\S]*?onLoadedData=\{\(event\) => event\.currentTarget\.pause\(\)\}[\s\S]*?\) : \([\s\S]*?src=\{profile\.bannerUrl \|\| DEFAULT_COMMUNITY_BANNER\}/);

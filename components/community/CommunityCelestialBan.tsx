@@ -10,21 +10,37 @@ export default function CommunityCelestialBan({ restriction }: Props) {
   const issuedAt = new Date(restriction.issued_at);
   const issuedLabel = Number.isNaN(issuedAt.getTime()) ? "Fecha no disponible" : issuedAt.toLocaleString("es-CO", { dateStyle: "long", timeStyle: "short" });
   useEffect(() => {
-    const sharedAudio = (window as Window & { __psCommunityBanAudio?: HTMLAudioElement }).__psCommunityBanAudio;
-    const audio = sharedAudio ?? audioRef.current;
+    const audio = audioRef.current;
     if (!audio) return;
-    audioRef.current = audio;
-    audio.volume = 0.72;
-    if (audio.paused) {
-      void audio.play().catch(() => undefined);
+    let disposed = false;
+    audio.volume = 0.9;
+    audio.preload = "auto";
+    audio.load();
+    const attemptAutoplay = () => {
+      if (disposed || !audio.paused) return;
+      void audio.play().catch((error) => {
+        console.warn("[KérUV] El navegador bloqueó el autoplay de la proclamación:", error);
+      });
+    };
+    if (audio.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) {
+      attemptAutoplay();
+    } else {
+      audio.addEventListener("canplay", attemptAutoplay, { once: true });
+      audio.addEventListener("loadeddata", attemptAutoplay, { once: true });
     }
-    return () => { audio.pause(); audio.currentTime = 0; };
+    return () => {
+      disposed = true;
+      audio.removeEventListener("canplay", attemptAutoplay);
+      audio.removeEventListener("loadeddata", attemptAutoplay);
+      audio.pause();
+      audio.currentTime = 0;
+    };
   }, []);
   return <main className="ps-keruv-ban" aria-labelledby="ps-keruv-ban-title">
     <Image src="/community/ban/backgrounds/heavenly-sky.png" alt="" fill priority unoptimized sizes="100vw" className="ps-keruv-ban__sky" />
     <div className="ps-keruv-ban__atmosphere" aria-hidden="true" />
     <div className="ps-keruv-ban__keruv-field" aria-hidden="true">{[0,1,2,3,4].map(item => <div key={item} className={"ps-keruv-ban__sprite ps-keruv-ban__sprite--"+item} />)}</div>
-    <audio ref={audioRef} src={TRUMPET_AUDIO} preload="auto" autoPlay />
+    <audio ref={audioRef} src={TRUMPET_AUDIO} preload="auto" autoPlay playsInline />
     <section className="ps-keruv-ban__panel">
       
       <span className="ps-keruv-ban__eyebrow">PEAKSCORE COMMUNITY · SENTENCIA DE MODERACIÓN</span>

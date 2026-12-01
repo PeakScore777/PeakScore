@@ -2913,8 +2913,8 @@ export default function CommunityPage() {
     const visible = communityComposerVisibleText(draftRef.current, mentionDisplayNames);
     const visibleStart = textarea?.selectionStart ?? visible.length;
     const visibleEnd = textarea?.selectionEnd ?? visibleStart;
-    const start = communityVisibleIndexToRaw(draft, mentionDisplayNames, visibleStart);
-    const end = communityVisibleIndexToRaw(draft, mentionDisplayNames, visibleEnd);
+    const start = communityVisibleIndexToRaw(draftRef.current, mentionDisplayNames, visibleStart);
+    const end = communityVisibleIndexToRaw(draftRef.current, mentionDisplayNames, visibleEnd);
     const nextDraft = (draftRef.current.slice(0, start) + emoji + draftRef.current.slice(end)).slice(0, 2000);
     const nextVisibleCursor = Math.min(communityComposerVisibleText(nextDraft, mentionDisplayNames).length, visibleStart + emoji.length);
     updateComposerDraft(nextDraft, communityVisibleIndexToRaw(nextDraft, mentionDisplayNames, nextVisibleCursor));
@@ -2928,7 +2928,7 @@ export default function CommunityPage() {
 
   function insertMention(member: MentionMember) {
     const textarea = composerRef.current;
-    const visible = communityComposerVisibleText(draft, mentionDisplayNames);
+    const visible = communityComposerVisibleText(draftRef.current, mentionDisplayNames);
     const visibleCursor = textarea?.selectionStart ?? visible.length;
     const visibleEnd = textarea?.selectionEnd ?? visibleCursor;
     const visibleStart = mentionAnchorIndex ?? Math.max(0, visibleCursor - (mentionSearchQuery?.length ?? 0) - 1);

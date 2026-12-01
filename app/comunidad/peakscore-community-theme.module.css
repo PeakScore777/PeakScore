@@ -7919,3 +7919,46 @@
   content: none !important;
   display: none !important;
 }
+
+
+/* Desktop self row: presence is already signalled by the avatar dot.
+   Keep "En línea · Tú" legible and vertically balance the display name. */
+.root :global(.community-member-desktop-view .community-member-current-user .community-member-copy) {
+  justify-content: center;
+  gap: 1px;
+}
+.root :global(.community-member-desktop-view .community-member-current-user .community-member-nameplate) {
+  top: 0 !important;
+  line-height: 1.25 !important;
+}
+.root :global(.community-member-desktop-view .community-member-current-user .community-member-presence),
+.root :global(.community-member-desktop-view .community-member-current-user.community-member-online .community-member-presence) {
+  position: relative;
+  top: 0;
+  color: #aeb4bf !important;
+  font-size: 10px;
+  line-height: 1.2;
+  opacity: 1 !important;
+}
+.root :global(.community-member-desktop-view .community-member-current-user .community-member-presence) {
+  visibility: visible !important;
+}
+
+/* Bottom account dock: swap the presence label for the Supabase account handle
+   only while the pointer is over the row. */
+.root :global(.community-member-own-dock-handle) {
+  display: none;
+  overflow: hidden;
+  color: #aeb4bf;
+  font: 450 10px/1.2 Inter, "DM Sans", sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.root :global(.community-member-own-dock-button:hover .community-member-own-dock-presence),
+.root :global(.community-member-own-dock-button:focus-visible .community-member-own-dock-presence) {
+  display: none;
+}
+.root :global(.community-member-own-dock-button:hover .community-member-own-dock-handle),
+.root :global(.community-member-own-dock-button:focus-visible .community-member-own-dock-handle) {
+  display: block;
+}

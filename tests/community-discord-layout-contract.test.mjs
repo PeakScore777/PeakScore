@@ -280,7 +280,8 @@ testCase("mobile members open as a full-screen channel-details view", () => {
 testCase("mobile navigation is a synchronized full-page glass track; desktop retains its grid", () => {
   assert.match(page, /mobileChannelGestureRef = useRef/);
   assert.match(page, /onTouchMove=\{handleCommunityTouchMove\}/);
-  assert.match(page, /activeChannelGesture\.nextX \+ "px"/);
+  assert.match(page, /writeLayerTransform\("\\.community-server-rail", trackX\)/);
+  assert.match(page, /writeLayerTransform\("\\.community-chat-column", trackX\)/);
   assert.match(page, /ref=\{communityLayoutRef\}/);
   assert.doesNotMatch(page, /setMobileNavigationDragX/);
   assert.match(styles, /community-layout:not\(\.community-mobile-channels-open\)[\s\S]*?--community-mobile-track-x: -100vw/);
@@ -316,16 +317,17 @@ testCase("reselecting the current mobile channel closes the page track without c
 });
 
 
-testCase("touchmove uses a direct composited style write and not React state", () => {
+testCase("touchmove updates only the moving layers on animation frames, without React state or inherited root variables", () => {
   const moveStart = page.indexOf("function handleCommunityTouchMove(");
   const moveEnd = page.indexOf("function clearMobileChannelDrag()", moveStart);
   assert.ok(moveStart >= 0 && moveEnd > moveStart);
   const hotPath = page.slice(moveStart, moveEnd);
   assert.match(hotPath, /window\.requestAnimationFrame\(\(\) =>/);
-  assert.match(hotPath, /activeChannelGesture\.nextX \+ "px"/);
-  assert.match(hotPath, /activeMemberGesture\.nextX \+ "px"/);
+  assert.match(hotPath, /writeLayerTransform\("\\.community-chat-column", trackX\)/);
+  assert.match(hotPath, /writeLayerTransform\("\\.community-member-sidebar", memberTrackX\)/);
+  assert.match(hotPath, /writeLayerTransform\("\\.community-sidebar", trackX\)/);
   assert.match(page, /window\.cancelAnimationFrame\(mobileSwipeFrameRef\.current\)/);
-  assert.doesNotMatch(hotPath, /setMobileNavigationDragX|setMobileChannelsOpen|setMemberListOpen/);
+  assert.doesNotMatch(hotPath, /setMobileNavigationDragX|setMobileChannelsOpen|setMemberListOpen|activeLayout\.style\.setProperty/);
   assert.match(hotPath, /layout\.classList\.add\("community-mobile-navigating"\)/);
   assert.match(styles, /community-mobile-navigating \.community-chat-column[\s\S]*?transition: none !important/);
   assert.match(styles, /transition: transform 260ms cubic-bezier\(\.2, \.78, \.2, 1\) !important/);
@@ -338,7 +340,8 @@ testCase("mobile members open from the right on a left finger swipe while chat m
   assert.match(page, /const expectsRight = channelGesture[\s\S]*?gesture\.origin === "members"/);
   assert.match(page, /nextX = gesture\.origin === "chat"[\s\S]*?Math\.min\(0, deltaX\)/);
   assert.match(page, /deltaX <= -commitDistance \|\| velocityX <= -0\.52/);
-  assert.match(page, /activeLayout\.style\.setProperty\("--community-mobile-member-track-x", activeMemberGesture\.nextX \+ "px"\)/);
+  assert.match(page, /writeLayerTransform\("\\.community-member-sidebar", memberTrackX\)/);
+  assert.match(page, /writeLayerTransform\("\\.community-chat-column", -activeMemberGesture\.width \+ memberTrackX\)/);
   assert.match(styles, /community-member-sidebar\)[\s\S]*?left: 100% !important/);
   assert.match(styles, /community-member-sidebar\)[\s\S]*?translate3d\(var\(--community-mobile-member-track-x, 0px\), 0, 0\)/);
   assert.match(styles, /community-mobile-members-open\)[\s\S]*?--community-mobile-member-track-x: -100vw/);
@@ -371,21 +374,22 @@ testCase("mobile chat is visible by default and is offset only by the members dr
   assert.match(styles, /community-mobile-members-open\)[\s\S]*?--community-mobile-member-track-x: -100vw/);
 });
 
-testCase("mobile swipes prepare member content before movement and keep the track composited", () => {
+testCase("mobile member content is warmed during idle time, not mounted in touchstart", () => {
   const touchStart = page.slice(page.indexOf("function handleCommunityTouchStart"), page.indexOf("function handleCommunityTouchMove"));
   const touchMove = page.slice(page.indexOf("function handleCommunityTouchMove"), page.indexOf("function clearMobileChannelDrag"));
-  assert.match(touchStart, /if \(!mobileMembersMounted\) setMobileMembersMounted\(true\)/);
+  assert.doesNotMatch(touchStart, /setMobileMembersMounted/);
   assert.doesNotMatch(touchMove, /setMobileMembersMounted/);
+  assert.match(page, /requestIdleCallback\(warmMemberRoster, \{ timeout: 500 \}\)/);
   assert.match(communityThemeStyles, /\.root :global\(\.community-layout\) \{\s*touch-action: pan-y;/);
   assert.match(communityThemeStyles, /\.root :global\(\.community-layout \.community-chat-column\)[\s\S]*?will-change: transform;/);
   assert.match(communityThemeStyles, /\.community-member-mobile-view \.community-member-row \.community-member-nameplate\)[\s\S]*?font-size: 14px !important/);
 });
 
-testCase("mobile swipe layers are prepared at touchstart and released after vertical scrolling", () => {
+testCase("mobile swipe layers are armed without forcing a roster render and released after vertical scrolling", () => {
   const touchStart = page.slice(page.indexOf("function handleCommunityTouchStart"), page.indexOf("function handleCommunityTouchMove"));
   const touchMove = page.slice(page.indexOf("function handleCommunityTouchMove"), page.indexOf("function clearMobileChannelDrag"));
   assert.match(touchStart, /classList\.add\("community-mobile-gesture-arming"\)/);
-  assert.match(touchStart, /setMobileMembersMounted\(true\)/);
+  assert.doesNotMatch(touchStart, /setMobileMembersMounted\(true\)/);
   assert.match(touchMove, /classList\.remove\("community-mobile-gesture-arming"\)/);
   assert.doesNotMatch(touchMove, /setMobileMembersMounted/);
   assert.match(communityThemeStyles, /community-mobile-gesture-arming \.community-chat-column[\s\S]*?will-change: transform/);
@@ -393,7 +397,7 @@ testCase("mobile swipe layers are prepared at touchstart and released after vert
 });
 
 testCase("mobile member roster warms up during idle time before the first swipe", () => {
-  assert.match(page, /requestIdleCallback\(warmMemberRoster, \{ timeout: 1400 \}\)/);
+  assert.match(page, /requestIdleCallback\(warmMemberRoster, \{ timeout: 500 \}\)/);
   assert.match(page, /setMobileMembersMounted\(true\)/);
   assert.match(page, /cancelIdleCallback/);
   assert.match(communityThemeStyles, /transition-duration: 200ms !important/);

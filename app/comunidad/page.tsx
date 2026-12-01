@@ -825,14 +825,38 @@ export default function CommunityPage() {
     const mobileQuery = window.matchMedia("(max-width: 680px)");
     const syncMemberPanelToViewport = () => {
       setMemberListOpen(!mobileQuery.matches);
-      // Keep the large roster DOM out of the initial mobile render. Mount it
-      // on first intent, then retain it for instant subsequent swipes.
+      // Desktop keeps the roster visible. Mobile warms it later during idle time,
+      // so the first swipe does not mount a large member tree mid-gesture.
       setMobileMembersMounted(!mobileQuery.matches);
     };
     syncMemberPanelToViewport();
     mobileQuery.addEventListener("change", syncMemberPanelToViewport);
     return () => mobileQuery.removeEventListener("change", syncMemberPanelToViewport);
   }, []);
+
+  useEffect(() => {
+    if (!userId || !activeSpace?.id || !window.matchMedia("(max-width: 680px)").matches || mobileMembersMounted) return;
+    let cancelled = false;
+    let idleToken: number | null = null;
+    let fallbackTimer: number | null = null;
+    const warmMemberRoster = () => {
+      if (!cancelled) setMobileMembersMounted(true);
+    };
+    const idleWindow = window as typeof window & {
+      requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
+      cancelIdleCallback?: (handle: number) => void;
+    };
+    if (idleWindow.requestIdleCallback) {
+      idleToken = idleWindow.requestIdleCallback(warmMemberRoster, { timeout: 1400 });
+    } else {
+      fallbackTimer = window.setTimeout(warmMemberRoster, 900);
+    }
+    return () => {
+      cancelled = true;
+      if (idleToken !== null) idleWindow.cancelIdleCallback?.(idleToken);
+      if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
+    };
+  }, [userId, activeSpace?.id, mobileMembersMounted]);
   const openFounderStudio = useCallback((
     tab: "branding" | "channels",
     action: "create-channel" | "create-category" | null = null,

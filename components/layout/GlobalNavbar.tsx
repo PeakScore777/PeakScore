@@ -339,9 +339,8 @@ export default function GlobalNavbar({
     const audio = communityBanAudioRef.current;
     if (communityRestrictionRef.current && audio) {
       audio.volume = 0.9;
-      audio.currentTime = 0;
       void audio.play().catch((error) => {
-        console.warn("[PeakScore Community] No se pudo iniciar el audio de KérUV.", error);
+        console.error("[PeakScore Community] Falló la reproducción de apocalypse-trumpet.mp3:", error);
       });
     }
     closeMenus();

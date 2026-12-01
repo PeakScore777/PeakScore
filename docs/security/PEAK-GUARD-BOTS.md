@@ -34,7 +34,7 @@ Los nombres son identidades de fantasía originales del producto; no representan
 - **Paleta:** oro antiguo `#D6B56C`, marfil, plata, grafito oscuro.
 - **Avatar fijo:** `public/images/bots/keruv-avatar.webp`
 - **Banner fijo:** `public/images/bots/keruv-banner.mp4`
-- **Póster/fallback del banner:** `public/images/bots/keruv-banner-poster.svg`
+- **Póster/fallback del banner:** `public/images/bots/keruv-banner-poster.webp`
 
 ### Cómo actualizar solo avatar y banner
 
@@ -44,7 +44,7 @@ No uses el editor de banners de los miembros. Los recursos de KÉRUV son estáti
 2. Reemplaza `keruv-avatar.webp` con el avatar final manteniendo exactamente ese nombre. Recomendación: WebP, cuadrado 512×512, optimizado para perfil.
 3. Copia el vídeo exportado de Google Flow como `keruv-banner.mp4` en esa misma carpeta. Recomendación: MP4/H.264, 16:9 horizontal, 6–8 s, silencioso, 720p o 1080p optimizado. Mantenerlo ligero para que la tarjeta no se vuelva lenta.
 4. Sube los dos archivos por GitHub a `feat/founder-intro`. No hay que cambiar componentes, rutas ni base de datos.
-5. El banner usa `keruv-banner-poster.svg` mientras el MP4 no esté presente o no se pueda reproducir.
+5. El banner usa `keruv-banner-poster.webp` mientras el MP4 no esté presente o no se pueda reproducir.
 
 El avatar de referencia ya se guarda en `public/images/bots/keruv-avatar.webp`. El banner definitivo queda reservado para el clip que se generará en Google Flow.
 
@@ -137,9 +137,9 @@ Tablas a evaluar tras la auditoría, sin duplicar las existentes: `community_sec
 - [x] Identidad de sistema virtual integrada al directorio global de la comunidad.
 - [x] Sección visual `Querubines` separada de los miembros humanos.
 - [x] Perfil de KÉRUV de solo lectura y rutas fijas para avatar/banner configuradas.
-- [ ] Avatar WebP definitivo subido a la ruta fija.
-- [ ] Póster provisional de banner subido.
-- [ ] Vídeo final creado en Google Flow y copiado como `keruv-banner.mp4`.
+- [x] Avatar WebP optimizado subido a `public/images/bots/keruv-avatar.webp` (192×192, ~8 KB).
+- [x] Póster provisional optimizado subido a `public/images/bots/keruv-banner-poster.webp` (~26 KB).
+- [ ] Vídeo final creado en Google Flow y copiado como `keruv-banner.mp4` (pendiente del archivo exportado).
 - [ ] Asegurar conteo humano de miembros independiente del bot.
 - [ ] Conectar reglas de moderación en endpoints y RLS.
 - [ ] Diseñar e implementar autoría de sistema segura para mensajes.

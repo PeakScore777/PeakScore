@@ -2021,21 +2021,22 @@ export default function CommunityPage() {
     const compatibleColumns = "id,channel_id,author_id,body,created_at,edited_at,reply_to_message_id,attachment_path,attachment_alt";
     const legacyColumns = "id,channel_id,author_id,body,created_at,edited_at";
 
-    const extendedResult = await supabase
-      .from("community_messages")
-      .select(extendedColumns)
-      .eq("channel_id", channelId)
-      .order("created_at", { ascending: false })
-      .order("id", { ascending: false })
-      .limit(60);
-
-    const botMessagesResult = await supabase
-      .from("community_bot_messages")
-      .select("id,channel_id,bot_key,command_key,body,created_at")
-      .eq("channel_id", channelId)
-      .order("created_at", { ascending: false })
-      .order("id", { ascending: false })
-      .limit(60);
+    const [extendedResult, botMessagesResult] = await Promise.all([
+      supabase
+        .from("community_messages")
+        .select(extendedColumns)
+        .eq("channel_id", channelId)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .limit(60),
+      supabase
+        .from("community_bot_messages")
+        .select("id,channel_id,bot_key,command_key,body,created_at")
+        .eq("channel_id", channelId)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .limit(60),
+    ]);
     const botRows = botMessagesResult.error ? [] : (botMessagesResult.data ?? []) as Array<{
       id: string; channel_id: string; bot_key: string; command_key: string | null;
       body: string; created_at: string;

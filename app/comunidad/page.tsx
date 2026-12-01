@@ -840,7 +840,6 @@ export default function CommunityPage() {
   const [communityMembers, setCommunityMembers] = useState<CommunityMemberSummary[]>([]);
   const [communityMembersLoading, setCommunityMembersLoading] = useState(true);
   const [communityMembersError, setCommunityMembersError] = useState(false);
-  const [communityRosterWaitExpired, setCommunityRosterWaitExpired] = useState(false);
   const [memberListOpen, setMemberListOpen] = useState(false);
   const [mobileMembersMounted, setMobileMembersMounted] = useState(false);
 
@@ -951,16 +950,6 @@ export default function CommunityPage() {
     if (!searchOpen) return;
     searchInputRef.current?.focus();
   }, [searchOpen]);
-
-  useEffect(() => {
-    if (!communityMembersLoading) {
-      setCommunityRosterWaitExpired(false);
-      return;
-    }
-    setCommunityRosterWaitExpired(false);
-    const timeout = window.setTimeout(() => setCommunityRosterWaitExpired(true), 4200);
-    return () => window.clearTimeout(timeout);
-  }, [communityMembersLoading, activeSpace?.id]);
 
     const [unreadCounts, setUnreadCounts] = useState<Record<string, number>>({});
   const [appearanceOpen, setAppearanceOpen] = useState(false);
@@ -2329,78 +2318,14 @@ export default function CommunityPage() {
         })));
       }
 
-      // Restore cross-device read markers; local storage remains a backward-compatible fallback.
+      // Restore local read markers immediately; remote unread counts hydrate after
+      // the first useful community frame so a slow counter never blocks the chat.
       const readStorageKey = "peakscore:community:read:" + user.id + ":" + resolvedSpace.id;
       let seenAt: Record<string, string> = {};
       try {
         seenAt = JSON.parse(window.localStorage.getItem(readStorageKey) || "{}") as Record<string, string>;
       } catch {
         seenAt = {};
-      }
-      const readClient = supabase as unknown as CommunityReadClient;
-      const remoteReads = await readClient.from("community_channel_reads")
-        .select("channel_id,last_read_at")
-        .eq("user_id", user.id)
-        .in("channel_id", list.map((channel) => channel.id));
-      if (!remoteReads.error) {
-        for (const marker of remoteReads.data ?? []) {
-          const previous = Date.parse(seenAt[marker.channel_id] ?? "");
-          const remote = Date.parse(marker.last_read_at);
-          if (Number.isFinite(remote) && (!Number.isFinite(previous) || remote > previous)) {
-            seenAt[marker.channel_id] = marker.last_read_at;
-          }
-        }
-      }
-      const trackedChannels = list.filter((channel) => typeof seenAt[channel.id] === "string");
-      const unread: Record<string, number> = {};
-      if (trackedChannels.length) {
-        const remoteReadByChannel = new Map((remoteReads.data ?? []).map((marker) => [
-          marker.channel_id,
-          Date.parse(marker.last_read_at),
-        ]));
-        const localMarkersAreSynced = !remoteReads.error && trackedChannels.every((channel) =>
-          (remoteReadByChannel.get(channel.id) ?? Number.NEGATIVE_INFINITY) >= Date.parse(seenAt[channel.id]),
-        );
-        const unreadRpc = localMarkersAreSynced
-          ? await supabase.rpc("get_community_unread_counts", {
-              p_channel_ids: trackedChannels.map((channel) => channel.id),
-            })
-          : { data: null, error: { code: "LOCAL_MARKER_NEWER" } };
-        if (!unreadRpc.error) {
-          for (const row of (unreadRpc.data ?? []) as Array<{ channel_id: string; unread_count: number | string }>) {
-            unread[row.channel_id] = Math.min(99, Number(row.unread_count) || 0);
-          }
-        } else {
-          // Compatibility path while the aggregated unread RPC has not been deployed.
-          const oldestSeen = trackedChannels
-            .map((channel) => Date.parse(seenAt[channel.id]))
-            .filter(Number.isFinite)
-            .reduce((oldest, value) => Math.min(oldest, value), Date.now());
-          if (Number.isFinite(oldestSeen) && oldestSeen < Date.now()) {
-            const unreadResult = await supabase.from("community_messages")
-              .select("channel_id,author_id,created_at")
-              .in("channel_id", trackedChannels.map((channel) => channel.id))
-              .gt("created_at", new Date(oldestSeen).toISOString())
-              .neq("author_id", user.id)
-              .order("created_at", { ascending: true })
-              .limit(1000);
-            if (!unreadResult.error) {
-              for (const row of (unreadResult.data ?? []) as Array<{ channel_id: string; author_id: string; created_at: string }>) {
-                if (Date.parse(row.created_at) > Date.parse(seenAt[row.channel_id] ?? "")) {
-                  unread[row.channel_id] = Math.min(99, (unread[row.channel_id] ?? 0) + 1);
-                }
-              }
-            }
-          }
-        }
-      }
-      const initialNow = new Date().toISOString();
-      for (const channel of list) {
-        if (typeof seenAt[channel.id] !== "string") seenAt[channel.id] = initialNow;
-      }
-      setUnreadCounts(unread);
-      try { window.localStorage.setItem(readStorageKey, JSON.stringify(seenAt)); } catch {
-        // A blocked storage API disables cross-session unread restoration only.
       }
 
       if (!alive) return;
@@ -2415,6 +2340,121 @@ export default function CommunityPage() {
         setActiveChannelId(selected.id);
       }
       setLoading(false);
+
+      void (async () => {
+        try {
+          // Include a channel read performed after the initial local snapshot.
+          try {
+            const latestLocalMarkers = JSON.parse(window.localStorage.getItem(readStorageKey) || "{}") as Record<string, unknown>;
+            for (const [channelId, timestamp] of Object.entries(latestLocalMarkers)) {
+              if (typeof timestamp !== "string") continue;
+              const previous = Date.parse(seenAt[channelId] ?? "");
+              const latest = Date.parse(timestamp);
+              if (Number.isFinite(latest) && (!Number.isFinite(previous) || latest > previous)) {
+                seenAt[channelId] = timestamp;
+              }
+            }
+          } catch {
+            // The remote read projection remains the source of truth when storage is blocked.
+          }
+
+          const readClient = supabase as unknown as CommunityReadClient;
+          const remoteReads = await readClient.from("community_channel_reads")
+            .select("channel_id,last_read_at")
+            .eq("user_id", user.id)
+            .in("channel_id", list.map((channel) => channel.id));
+          if (!alive) return;
+
+          if (!remoteReads.error) {
+            for (const marker of remoteReads.data ?? []) {
+              const previous = Date.parse(seenAt[marker.channel_id] ?? "");
+              const remote = Date.parse(marker.last_read_at);
+              if (Number.isFinite(remote) && (!Number.isFinite(previous) || remote > previous)) {
+                seenAt[marker.channel_id] = marker.last_read_at;
+              }
+            }
+          }
+
+          const trackedChannels = list.filter((channel) =>
+            channel.id !== selected?.id && typeof seenAt[channel.id] === "string",
+          );
+          const unread: Record<string, number> = {};
+          if (trackedChannels.length) {
+            const remoteReadByChannel = new Map((remoteReads.data ?? []).map((marker) => [
+              marker.channel_id,
+              Date.parse(marker.last_read_at),
+            ]));
+            const localMarkersAreSynced = !remoteReads.error && trackedChannels.every((channel) =>
+              (remoteReadByChannel.get(channel.id) ?? Number.NEGATIVE_INFINITY) >= Date.parse(seenAt[channel.id]),
+            );
+            const unreadRpc = localMarkersAreSynced
+              ? await supabase.rpc("get_community_unread_counts", {
+                  p_channel_ids: trackedChannels.map((channel) => channel.id),
+                })
+              : { data: null, error: { code: "LOCAL_MARKER_NEWER" } };
+            if (!alive) return;
+
+            if (!unreadRpc.error) {
+              for (const row of (unreadRpc.data ?? []) as Array<{ channel_id: string; unread_count: number | string }>) {
+                unread[row.channel_id] = Math.min(99, Number(row.unread_count) || 0);
+              }
+            } else {
+              // Compatibility path while the aggregated unread RPC has not been deployed.
+              const oldestSeen = trackedChannels
+                .map((channel) => Date.parse(seenAt[channel.id]))
+                .filter(Number.isFinite)
+                .reduce((oldest, value) => Math.min(oldest, value), Date.now());
+              if (Number.isFinite(oldestSeen) && oldestSeen < Date.now()) {
+                const unreadResult = await supabase.from("community_messages")
+                  .select("channel_id,author_id,created_at")
+                  .in("channel_id", trackedChannels.map((channel) => channel.id))
+                  .gt("created_at", new Date(oldestSeen).toISOString())
+                  .neq("author_id", user.id)
+                  .order("created_at", { ascending: true })
+                  .limit(1000);
+                if (!alive) return;
+                if (!unreadResult.error) {
+                  for (const row of (unreadResult.data ?? []) as Array<{ channel_id: string; author_id: string; created_at: string }>) {
+                    if (Date.parse(row.created_at) > Date.parse(seenAt[row.channel_id] ?? "")) {
+                      unread[row.channel_id] = Math.min(99, (unread[row.channel_id] ?? 0) + 1);
+                    }
+                  }
+                }
+              }
+            }
+          }
+
+          const initialNow = new Date().toISOString();
+          for (const channel of list) {
+            if (typeof seenAt[channel.id] !== "string") seenAt[channel.id] = initialNow;
+          }
+          // Merge again so a quick channel switch cannot be overwritten by this background refresh.
+          try {
+            const latestLocalMarkers = JSON.parse(window.localStorage.getItem(readStorageKey) || "{}") as Record<string, unknown>;
+            for (const [channelId, timestamp] of Object.entries(latestLocalMarkers)) {
+              if (typeof timestamp !== "string") continue;
+              const previous = Date.parse(seenAt[channelId] ?? "");
+              const latest = Date.parse(timestamp);
+              if (Number.isFinite(latest) && (!Number.isFinite(previous) || latest > previous)) {
+                seenAt[channelId] = timestamp;
+              }
+            }
+            window.localStorage.setItem(readStorageKey, JSON.stringify(seenAt));
+          } catch {
+            // A blocked storage API disables cross-session unread restoration only.
+          }
+
+          if (!alive) return;
+          setUnreadCounts((current) => {
+            const next = { ...current, ...unread };
+            const currentlyOpenChannelId = activeChannelIdRef.current;
+            if (currentlyOpenChannelId) next[currentlyOpenChannelId] = 0;
+            return next;
+          });
+        } catch (readMarkerError) {
+          console.warn("[PeakScore Community] Unread markers could not be restored.", readMarkerError);
+        }
+      })();
     }
     void initialize();
     return () => { alive = false; };
@@ -3600,7 +3640,7 @@ export default function CommunityPage() {
   }
 
 
-  if (loading || (communityMembersLoading && !communityRosterWaitExpired)) {
+  if (loading) {
     return (
       <main className="flex min-h-[calc(100vh-72px)] items-center justify-center overflow-hidden bg-[#0B1020] px-6 py-10 text-white">
         <CommunityEarthLoader />

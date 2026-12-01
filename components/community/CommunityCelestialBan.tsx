@@ -1,20 +1,19 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import Image from "next/image";
 import "./CommunityCelestialBan.css";
 type Restriction = { restriction_type: "ban" | "kick"; reason: string; issued_at: string };
 type Props = { restriction: Restriction; onLogout: () => void };
 const TRUMPET_AUDIO = "/community/ban/audio/apocalypse-trumpet.mp3";
-export default function CommunityCelestialBan({ restriction, onLogout }: Props) {
+export default function CommunityCelestialBan({ restriction }: Props) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const [audioBlocked, setAudioBlocked] = useState(false);
   const issuedAt = new Date(restriction.issued_at);
   const issuedLabel = Number.isNaN(issuedAt.getTime()) ? "Fecha no disponible" : issuedAt.toLocaleString("es-CO", { dateStyle: "long", timeStyle: "short" });
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
     audio.volume = 0.72;
-    void audio.play().then(() => setAudioBlocked(false)).catch(() => setAudioBlocked(true));
+    void audio.play().catch(() => { /* Autoplay can be denied by browser policy; retry on the next permitted navigation gesture. */ });
     return () => { audio.pause(); audio.currentTime = 0; };
   }, []);
   return <main className="ps-keruv-ban" aria-labelledby="ps-keruv-ban-title">
@@ -33,8 +32,8 @@ export default function CommunityCelestialBan({ restriction, onLogout }: Props) 
         <div className="ps-keruv-ban__reason"><span>MOTIVO REGISTRADO</span><strong>{restriction.reason}</strong></div>
       </div>
       <p className="ps-keruv-ban__note">Esta medida afecta únicamente tu acceso a PeakScore Community. Tu cuenta y tus avances fuera de la comunidad permanecen intactos.</p>
-      {audioBlocked && <button type="button" className="ps-keruv-ban__audio" onClick={() => { const audio=audioRef.current; if(audio) void audio.play().then(()=>setAudioBlocked(false)).catch(()=>setAudioBlocked(true)); }}>Reproducir proclamación</button>}
-      <button type="button" className="ps-keruv-ban__logout" onClick={onLogout}>Cerrar sesión</button>
+      
+      
       <span className="ps-keruv-ban__signature">KÉRUV · GUARDIÁN DEL UMBRAL</span>
     </section>
   </main>;

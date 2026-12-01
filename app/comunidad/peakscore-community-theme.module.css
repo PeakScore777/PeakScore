@@ -7935,17 +7935,17 @@
   top: 5px !important;
 }
 
-/* Mobile community polish: prepare the sliding pages before the swipe starts.
-   Keeping the same composited layers avoids a promotion hitch on the first drag frame. */
+/* Mobile community polish: arm only the layers involved in a pending swipe.
+   Vertical scroll remains native; GPU promotion is temporary instead of permanent. */
 @media (max-width: 680px) {
   .root :global(.community-layout) {
     touch-action: pan-y;
   }
-  .root :global(.community-layout .community-server-rail),
-  .root :global(.community-layout .community-sidebar),
-  .root :global(.community-layout .community-chat-column),
-  .root :global(.community-layout .community-member-sidebar),
-  .root :global(.community-layout .community-user-panel-dock) {
+  .root :global(.community-layout.community-mobile-gesture-arming .community-server-rail),
+  .root :global(.community-layout.community-mobile-gesture-arming .community-sidebar),
+  .root :global(.community-layout.community-mobile-gesture-arming .community-chat-column),
+  .root :global(.community-layout.community-mobile-gesture-arming .community-member-sidebar),
+  .root :global(.community-layout.community-mobile-gesture-arming .community-user-panel-dock) {
     will-change: transform;
   }
   .root :global(.community-member-sidebar-scroll) {

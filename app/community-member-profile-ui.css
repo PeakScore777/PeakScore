@@ -2723,3 +2723,50 @@
   margin-left: 0 !important;
   padding-left: 0 !important;
 }
+
+
+/* Public @handle: keep it visually light and aligned with the profile identity. */
+.ps-community-profile-dialog.ps-community-profile-live-card
+.ps-community-profile-public-identity {
+  display:flex!important;
+  flex-direction:row;
+  align-items:center!important;
+  justify-content:flex-start!important;
+  flex-wrap:wrap!important;
+  gap:6px!important;
+  min-width:0!important;
+  width:100%!important;
+  max-width:100%!important;
+  margin:0!important;
+  padding:0!important;
+  text-align:left!important;
+}
+.ps-community-profile-public-identity > .ps-community-profile-public-handle {
+  display:inline-flex!important;
+  background:transparent!important;
+  border:0!important;
+  box-shadow:none!important;
+  color:#c5cbd3!important;
+  padding:0!important;
+  margin:0!important;
+  font-size:12px!important;
+  line-height:1.35!important;
+  font-weight:550!important;
+}
+.ps-community-profile-public-identity > .ps-community-editor-preview-identity-separator {
+  color:#7e8792!important;
+  margin:0 1px!important;
+}
+.ps-community-profile-public-identity > .ps-community-editor-preview-pronouns {
+  margin:0!important;
+  color:#aeb5bf!important;
+  font-size:12px!important;
+  line-height:1.35!important;
+}
+@media(max-width:560px) {
+  .ps-community-profile-dialog.ps-community-profile-live-card
+  .ps-community-profile-public-identity {
+    flex-direction:column!important;
+    align-items:flex-start!important;
+  }
+}

@@ -5979,10 +5979,10 @@ export default function CommunityPage() {
                       "--name-solid-color": displayNameSolidColor(selectedCommunityProfile.displayNameColor, selectedCommunityProfile.displayNameGradientStart, readableProfileTextColor(selectedCommunityProfile.cardColor, selectedCommunityProfile.themeColorSecondary)),
                     } as CSSProperties}/>
                 </div>
-                <div className="ps-community-editor-preview-identity-line">
+                <div className="ps-community-profile-public-identity ps-community-editor-preview-identity-line">
                   {selectedCommunityProfile.accountName?.trim() && (
                     <>
-                      <span className="ps-community-editor-preview-tag ps-community-profile-account-handle">{"@" + selectedCommunityProfile.accountName.trim().replace(/^@+/, "")}</span>
+                      <span className="ps-community-profile-public-handle ps-community-editor-preview-tag ps-community-profile-account-handle">{"@" + selectedCommunityProfile.accountName.trim()}</span>
                       {selectedCommunityProfile.isSystemBot && (
                         <span className="ps-community-editor-preview-tag" style={{ color: "#FFD3CB", background: "rgba(240,68,50,.16)", border: "1px solid rgba(240,68,50,.36)", borderRadius: 5, padding: "2px 6px", fontSize: 9, fontWeight: 800, letterSpacing: ".09em" }}>OFANIM</span>
                       )}

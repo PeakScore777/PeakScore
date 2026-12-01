@@ -49,7 +49,7 @@ type ParsedModerationTarget = {
 function parseModerationTarget(input: string): ParsedModerationTarget | null {
   // Mention autocomplete stores a selected user as @{UUID|visible name}.
   // The UUID is authoritative; the visible name is only presentation.
-  const richMention = input.match(/^@\\{([0-9a-f-]{36})\\|([^{}\\r\\n]{1,80})\\}\\s+([\\s\\S]{3,500})$/i);
+  const richMention = input.match(/^@\{([0-9a-f-]{36})\|([^{}\r\n]{1,80})\}\s+([\s\S]{3,500})$/i);
   if (richMention && UUID_PATTERN.test(richMention[1])) {
     const reason = richMention[3].trim();
     if (reason.length < 3 || reason.length > 500) return null;
@@ -57,7 +57,7 @@ function parseModerationTarget(input: string): ParsedModerationTarget | null {
   }
 
   // Manual @account_name is supported as a fallback.
-  const plainHandle = input.match(/^@?([a-z0-9][a-z0-9-]{0,35})\\s+([\\s\\S]{3,500})$/i);
+  const plainHandle = input.match(/^@?([a-z0-9][a-z0-9-]{0,35})\s+([\s\S]{3,500})$/i);
   if (!plainHandle) return null;
   const reason = plainHandle[2].trim();
   if (reason.length < 3 || reason.length > 500) return null;
@@ -208,7 +208,7 @@ export async function POST(request: Request) {
     };
     commandKey = "founder_ban";
   } else if (action === "silenciar" || action === "timeout") {
-    const durationMatch = argument.match(/^(@\\{[0-9a-f-]{36}\\|[^{}\\r\\n]{1,80}\\}|@?[a-z0-9][a-z0-9-]{0,35})\\s+(\\d{1,5})\\s+([\\s\\S]{3,500})$/i);
+    const durationMatch = argument.match(/^(@\{[0-9a-f-]{36}\|[^{}\r\n]{1,80}\}|@?[a-z0-9][a-z0-9-]{0,35})\s+(\d{1,5})\s+([\s\S]{3,500})$/i);
     if (!durationMatch) return fail("Formato: /keruv silenciar @miembro minutos motivo. Selecciona la mención desde las sugerencias.", 400);
     const parsed = parseModerationTarget(durationMatch[1] + " " + durationMatch[3]);
     if (!parsed) return fail("El miembro o el motivo no son válidos.", 400);

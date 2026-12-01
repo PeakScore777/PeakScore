@@ -1,6 +1,7 @@
 "use client";
 
 import { createPortal } from "react-dom";
+import Image from "next/image";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Check, Film, LoaderCircle, Pause, Play, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { PencilLoader } from "@/components/loading-ui/pencil-loader";
@@ -39,7 +40,8 @@ function NameplateVideoPreview({
   onReady?: () => void;
 }) {
   const ref = useRef<HTMLVideoElement | null>(null);
-  const [near, setNear] = useState(eager);
+  const [near, setNear] = useState(false);
+  const shouldLoad = eager || near;
   const [failed, setFailed] = useState(false);
   const [frameReady, setFrameReady] = useState(false);
   const reportedRef = useRef(false);
@@ -58,16 +60,12 @@ function NameplateVideoPreview({
   };
 
   useEffect(() => {
-    if (!isVideo) return;
+    if (!isVideo || eager) return;
     const video = ref.current;
     if (!video) return;
-    if (eager) {
-      setNear(true);
-      return;
-    }
     if (typeof IntersectionObserver === "undefined") {
-      setNear(true);
-      return;
+      const frame = window.requestAnimationFrame(() => setNear(true));
+      return () => window.cancelAnimationFrame(frame);
     }
     const observer = new IntersectionObserver((entries) => {
       setNear(entries.some((entry) => entry.isIntersecting));
@@ -78,23 +76,27 @@ function NameplateVideoPreview({
 
   useEffect(() => {
     const video = ref.current;
-    if (!video || !isVideo || !near) return;
+    if (!video || !isVideo || !shouldLoad) return;
     video.muted = true;
     video.defaultMuted = true;
     video.volume = 0;
     if (active && frameReady) void video.play().catch(() => undefined);
     else video.pause();
-  }, [active, frameReady, isVideo, near, src]);
+  }, [active, frameReady, isVideo, shouldLoad, src]);
 
   if (!isVideo) {
     return <>
-      <img
+      <Image
         src={src}
         alt=""
+        width={480}
+        height={270}
+        unoptimized
         loading={eager ? "eager" : "lazy"}
         decoding="async"
         fetchPriority={eager ? "high" : "auto"}
         aria-label={"Miniatura de " + title}
+        style={{ width: "100%", height: "100%", objectFit: "cover" }}
         onLoad={(event) => {
           const image = event.currentTarget;
           if (typeof image.decode === "function") {
@@ -110,10 +112,10 @@ function NameplateVideoPreview({
   return <>
     <video
       ref={ref}
-      src={near ? src : undefined}
+      src={shouldLoad ? src : undefined}
       muted
       playsInline
-      preload={near ? "auto" : "none"}
+      preload={shouldLoad ? "auto" : "none"}
       disablePictureInPicture
       style={{
         "--ps-nameplate-crop-position": cropX + "% " + cropY + "%",
@@ -179,7 +181,6 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
     limited: false,
   } : null);
   const [plates, setPlates] = useState<Plate[]>([]);
-  const [ownedIds, setOwnedIds] = useState<string[]>([]);
   const [equippedId, setEquippedId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [canManage, setCanManage] = useState(false);
@@ -204,12 +205,15 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
   const [uploadPreviewPlaying, setUploadPreviewPlaying] = useState(true);
   const cropDragRef = useRef<{ pointerId: number; startX: number; startY: number; cropX: number; cropY: number } | null>(null);
   const onEquippedRef = useRef(onEquipped);
-  onEquippedRef.current = onEquipped;
   const pendingPreviewIdsRef = useRef<Set<string>>(new Set());
   const readyPreviewIdsRef = useRef<Set<string>>(new Set());
   const previewWaitResolveRef = useRef<(() => void) | null>(null);
   const previewWaitTimeoutRef = useRef<number | null>(null);
   const refreshRequestRef = useRef(0);
+
+  useEffect(() => {
+    onEquippedRef.current = onEquipped;
+  }, [onEquipped]);
 
   const handlePreviewReady = useCallback((id: string) => {
     readyPreviewIdsRef.current.add(id);
@@ -255,7 +259,6 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
       const nextPlates = cachedPlate && !catalogPlates.some((item) => item.id === cachedPlate.id)
         ? [cachedPlate, ...catalogPlates]
         : catalogPlates;
-      const nextOwned = (catalog?.inventory ?? []).map((item) => item.cosmeticId);
       const nextEquipped = (catalog?.equipped ?? []).find((item) => item.slot === "nameplate")?.cosmeticId ?? null;
 
       // Only the initial visible rows are a gate. Lower rows load on scroll to
@@ -279,7 +282,6 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
 
       // Commit data first: React mounts the real preview elements under the pencil.
       setPlates(nextPlates);
-      setOwnedIds(nextOwned);
       setEquippedId(deferEquip ? initialEquippedPlate?.id ?? null : nextEquipped);
       setCanManage(catalog?.profile?.canManageNameplates === true);
       const equippedPlate = nextPlates.find((item) => item.id === nextEquipped);
@@ -316,11 +318,12 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
         setLoading(false);
       }
     }
-  }, [handlePreviewReady, deferEquip]);
+  }, [handlePreviewReady, deferEquip, initialEquippedPlate?.id]);
 
   useEffect(() => {
-    void refresh(false);
+    const refreshTimer = window.setTimeout(() => { void refresh(false); }, 0);
     return () => {
+      window.clearTimeout(refreshTimer);
       refreshRequestRef.current += 1;
       if (previewWaitTimeoutRef.current !== null) window.clearTimeout(previewWaitTimeoutRef.current);
       previewWaitResolveRef.current?.();
@@ -329,25 +332,23 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
     };
   }, [refresh]);
 
-  useEffect(() => {
-    if (!uploadFile) {
-      setUploadPreviewUrl(null);
-      setUploadDuration(0);
-      setTrimStart(0);
-      setTrimEnd(0);
-      setUploadCropX(50); setUploadCropY(80); setUploadCropZoom(1);
-      setUploadPreviewPlaying(true); cropDragRef.current = null;
-      return;
-    }
-    const objectUrl = URL.createObjectURL(uploadFile);
-    setUploadPreviewUrl(objectUrl);
+  function selectUploadFile(file: File | null) {
+    setUploadFile(file);
+    setUploadPreviewUrl(file ? URL.createObjectURL(file) : null);
     setUploadDuration(0);
     setTrimStart(0);
     setTrimEnd(0);
-    setUploadCropX(50); setUploadCropY(80); setUploadCropZoom(1);
-    setUploadPreviewPlaying(true); cropDragRef.current = null;
-    return () => URL.revokeObjectURL(objectUrl);
-  }, [uploadFile]);
+    setUploadCropX(50);
+    setUploadCropY(80);
+    setUploadCropZoom(1);
+    setUploadPreviewPlaying(true);
+    cropDragRef.current = null;
+  }
+
+  useEffect(() => {
+    if (!uploadPreviewUrl) return;
+    return () => URL.revokeObjectURL(uploadPreviewUrl);
+  }, [uploadPreviewUrl]);
 
   async function sendAction(payload: { action: string; cosmeticId?: string; slot?: string; unlockIfFree?: boolean }) {
     const response = await fetch("/api/profile/cosmetics", {
@@ -406,9 +407,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
       if (!response.ok) throw new Error(result?.error ?? "No se pudo publicar la firma visual.");
       const createdId = result?.cosmetic?.id ?? null;
       setUploadTitle(""); setUploadRarity("rare");
-      setUploadFile(null);
-      setUploadPreviewUrl(null); setUploadDuration(0); setTrimStart(0); setTrimEnd(0);
-      setUploadCropX(50); setUploadCropY(80); setUploadCropZoom(1); setUploadPreviewPlaying(true);
+      selectUploadFile(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
       setUploadOpen(false);
       await refresh(false);
@@ -455,9 +454,6 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
   }
 
   const closeCatalog = () => { if (!busy) onClose(); };
-  const rarityLabel = (rarity: Plate["rarity"]) => rarity === "legendary"
-    ? "Legendaria" : rarity === "epic" ? "Épica" : rarity === "rare" ? "Rara" : "Común";
-
   return createPortal(
     <div className="ps-community-avatar-picker-overlay ps-community-poster-collection-overlay ps-community-nameplate-collection-overlay"
       onPointerDown={(event) => { if (event.target === event.currentTarget && !busy) closeCatalog(); }}>
@@ -486,7 +482,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
                 <option value="epic">Épica</option><option value="legendary">Legendaria</option>
               </select>
               <input ref={fileInputRef} type="file" accept="video/mp4,video/webm,.mp4,.webm" hidden
-                onChange={(event) => setUploadFile(event.target.files?.[0] ?? null)}/>
+                onChange={(event) => selectUploadFile(event.target.files?.[0] ?? null)}/>
               <button type="button" className="ps-community-poster-file-button"
                 onClick={() => fileInputRef.current?.click()} disabled={busy}>
                 <Film size={16}/>{uploadFile?.name ?? "Elegir vídeo"}

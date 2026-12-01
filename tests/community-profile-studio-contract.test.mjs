@@ -371,10 +371,10 @@ test("identity studio uses a left appearance rail and a central live profile can
 test("avatar and banner uploads support sanitized user-owned images and GIFs", () => {
   assert.match(studio, /handleAvatarFileSelection/);
   assert.match(studio, /handleBannerFileSelection/);
-  assert.match(studio, /uploadAsset\("avatar", file\)/);
+  assert.match(studio, /uploadAsset\("avatar", cropped, previewDataUrl\)/);
   assert.match(studio, /uploadAsset\("banner", file\)/);
   assert.match(studio, /bannerImageInput/);
-  assert.match(studio, /bannerGifInput/);
+  assert.doesNotMatch(studio, /bannerGifInput/);
   assert.match(route, /kind !== "avatar" && kind !== "banner"/);
   assert.match(route, /MAX_BANNER_BYTES/);
   assert.match(route, /image\/gif/);
@@ -1179,7 +1179,7 @@ test("profile editor stays silent on successful saves and uses a quiet Discord-l
   assert.doesNotMatch(studio, /PEAKSCORE \/ AVATAR|PEAKSCORE \/ IDENTIDAD|Tu archivo se valida y optimiza antes de guardarse|PNG, JPG, WebP o GIF · máximo 8 MB/);
   assert.match(studio, /onClick=\{\(\) => avatarInput\.current\?\.click\(\)\}/);
   assert.match(studio, /onClick=\{\(\) => avatarInput\.current\?\.click\(\)\}/);
-  assert.match(studio, /setAvatarPickerOpen\(false\);\s*setAvatarCropFile\(file\)/);
+  assert.match(studio, /setAvatarCropFile\(file\)/);
   assert.match(studio, /handleAvatarCropPointerMove/);
   assert.match(studio, /Aplicar<\/button>/);
   assert.match(studio, /ps-community-editor-banner-upload-button>svg/);
@@ -1426,7 +1426,7 @@ test("mobile-only profile shortcuts never duplicate controls in the desktop side
   assert.match(mobileLayout, /\.ps-community-editor-mobile-identity,[\s\S]*?\.ps-community-editor-mobile-cosmetics \{\s*display: flex !important;/);
 });
 
-test("mobile profile editor is a single scrollable page with profile fields and cosmetic controls below the preview", () => {
+test("mobile profile editor keeps the identity fields directly below the live preview", () => {
   assert.match(studio, /ps-community-editor-mobile-identity/);
   assert.match(studio, /ps-community-editor-mobile-cosmetics/);
   assert.match(studio, /aria-label="Editar nombre de visualización"/);
@@ -1447,7 +1447,7 @@ test("mobile editor scrolls through preview and full settings instead of compres
   assert.match(mobileLayout, /\.ps-community-editor-preview-column \{[\s\S]*?order: 1 !important/);
   assert.match(mobileLayout, /\.ps-community-editor-settings-sidebar \{[\s\S]*?order: 2 !important;[\s\S]*?max-height: none !important;[\s\S]*?overflow: visible !important/);
   assert.match(mobileLayout, /\.ps-community-editor-mobile-identity,[\s\S]*?display: flex !important/);
-  assert.doesNotMatch(mobileLayout, /\.ps-community-editor-mobile-cosmetics,[\s\S]*?display: flex !important/);
+  assert.doesNotMatch(studio, /className="ps-community-editor-settings-section ps-community-editor-mobile-cosmetics"/);
   assert.match(mobileLayout, /\.ps-community-editor-workspace-discord::-webkit-scrollbar/);
   assert.match(mobileLayout, /env\(safe-area-inset-bottom\)/);
 });

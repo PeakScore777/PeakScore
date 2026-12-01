@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { supabaseAdmin } from "@/lib/supabase/admin";
 import { isSameOriginMutation, readBodyWithinLimit } from "@/lib/security/request-guards";
 
 export const runtime = "nodejs";
@@ -15,22 +14,8 @@ function fail(message: string, status: number) {
   );
 }
 
-async function verifyFounderBootstrap(userId: string) {
-  // The unique platform owner is the single source of truth. Do not depend on
-  // a manually maintained env var that can drift between Preview/Production.
-  const { data: platformAdmins, error: adminLookupError } = await supabaseAdmin
-    .from("profiles")
-    .select("id")
-    .eq("role", "admin")
-    .limit(2);
-
-  if (adminLookupError || platformAdmins?.length !== 1 || platformAdmins[0]?.id !== userId) {
-    return false;
-  }
-
-  const { data, error } = await supabaseAdmin.rpc("bootstrap_community_founder", {
-    p_founder_user_id: userId,
-  });
+async function verifyPlatformAdmin(supabase: Awaited<ReturnType<typeof createClient>>) {
+  const { data, error } = await supabase.rpc("is_current_platform_admin");
   return !error && data === true;
 }
 
@@ -60,7 +45,7 @@ export async function POST(request: Request) {
     return fail("La acción no está permitida.", 400);
   }
 
-  if (!(await verifyFounderBootstrap(user.id))) {
+  if (!(await verifyPlatformAdmin(supabase))) {
     return fail("Solo el fundador puede asignar o retirar roles.", 403);
   }
 

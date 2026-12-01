@@ -7640,7 +7640,10 @@
   }
   .root :global(.community-chat-message) {
     content-visibility:auto;
-    contain-intrinsic-size:auto 112px;
+    contain-intrinsic-size:auto 56px;
+  }
+  .root :global(.community-chat-message-grouped) {
+    contain-intrinsic-size:auto 30px;
   }
   .root :global(.community-member-roster-list > .community-member-row) {
     content-visibility:auto;

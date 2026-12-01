@@ -7653,6 +7653,26 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
   }
 }
 `}
+
+
+/* Final identity alignment: @handle/pronouns share the exact left content guide
+   used by Biography, Roles and member metadata in the editor preview. */
+.ps-community-editor-preview-card .ps-community-editor-preview-identity-line {
+  position: relative !important;
+  left: 0 !important;
+  inset-inline-start: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  margin-left: 0 !important;
+  padding-left: 0 !important;
+  transform: none !important;
+  box-sizing: border-box !important;
+}
+.ps-community-editor-preview-card .ps-community-editor-preview-identity-line > .ps-community-profile-account-handle {
+  margin-left: 0 !important;
+  padding-left: 0 !important;
+}
+
 </style>
     </div>
     </div>,

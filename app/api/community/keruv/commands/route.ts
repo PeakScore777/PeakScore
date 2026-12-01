@@ -129,7 +129,7 @@ export async function POST(request: Request) {
         { label: "Estado", value: "/keruv estado · Consulta las defensas activas." },
         { label: "Expulsar", value: "/keruv banear @usuario motivo · Retira el acceso a la comunidad." },
         { label: "Silenciar", value: "/keruv silenciar @usuario minutos motivo · Aplica una restricción temporal." },
-        { label: "Restaurar", value: "/keruv restaurar @usuario motivo · Levanta una restricción." },
+        { label: "Desbanear", value: "/keruv desbanear @usuario motivo · Levanta un baneo o una expulsión." },
         { label: "Mensaje", value: "/keruv decir mensaje · Publica una nota de KÉRUV." },
       ],
       footer: "Los cambios quedan sujetos a las reglas de autorización y auditoría de Supabase.",
@@ -250,7 +250,7 @@ export async function POST(request: Request) {
       footer: "Acción ejecutada y registrada por KÉRUV",
     };
     commandKey = "founder_timeout";
-  } else if (action === "restaurar" || action === "unban") {
+  } else if (action === "desbanear" || action === "restaurar" || action === "unban") {
     const parsed = parseModerationTarget(argument);
     if (!parsed) return fail("Formato: /keruv restaurar @miembro motivo. Selecciona la mención desde las sugerencias del chat.", 400);
     const { data: target, error: lookupError } = await resolveModerationTarget(parsed);

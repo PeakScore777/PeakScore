@@ -2504,7 +2504,14 @@ export default function CommunityPage() {
 
           if (!alive) return;
           setUnreadCounts((current) => {
-            const next = { ...current, ...unread };
+            // Keep notifications received while this background snapshot was
+            // loading; only seed channels that have not changed locally yet.
+            const next = { ...current };
+            for (const channel of list) {
+              if (next[channel.id] === undefined) {
+                next[channel.id] = unread[channel.id] ?? 0;
+              }
+            }
             const currentlyOpenChannelId = activeChannelIdRef.current;
             if (currentlyOpenChannelId) next[currentlyOpenChannelId] = 0;
             return next;

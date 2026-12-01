@@ -245,7 +245,11 @@ testCase("mention autocomplete and persisted mention labels use independent soci
   assert.match(page, /@everyone/);
   assert.match(page, /community-chat-mention-option-everyone/);
   assert.match(page, /community-chat-input-mirror/);
-  assert.match(page, /renderComposerBody\(draft, mentionDisplayNames\)/);
+  assert.match(page, /function syncComposerPreview\(rawValue: string, names = mentionDisplayNames\)/);
+  assert.match(page, /mirror\.textContent = sanitizeBrokenCommunityMentionTokens\(rawValue\)/);
+  assert.match(page, /mirror\.replaceChildren\(fragment\)/);
+  assert.doesNotMatch(page, /const \[draft, setDraft\] = useState/);
+  assert.doesNotMatch(page, /setDraft\(draftRef\.current\)/);
   assert.match(page, /setMentionDisplayNames\(\(current\) => \(\{ \.\.\.current, \[member\.user_id\]: safeName \}\)\)/);
   assert.match(communityThemeCss, /community-chat-input-layer/);
   assert.match(communityThemeCss, /#01c8ef/);

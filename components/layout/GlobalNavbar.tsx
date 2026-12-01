@@ -234,6 +234,7 @@ export default function GlobalNavbar({
   const rootRef = useRef<HTMLElement | null>(null);
   const communityRestrictionRef = useRef(false);
   const communityBanAudioRef = useRef<HTMLAudioElement | null>(null);
+  const communityRestrictionCheckedRef = useRef(false);
 
   const theme = useSyncExternalStore(
     subscribeTheme,
@@ -308,26 +309,40 @@ export default function GlobalNavbar({
   useEffect(() => {
     let active = true;
     communityRestrictionRef.current = false;
+    communityRestrictionCheckedRef.current = false;
     if (!profile?.id) return () => { active = false; };
     void supabase.rpc("get_my_community_access_status").then(({ data, error }) => {
       if (!active || error || !data || typeof data !== "object") return;
       const status = data as { blocked?: boolean; restriction_type?: string | null };
       communityRestrictionRef.current = status.blocked === true
         && (status.restriction_type === "ban" || status.restriction_type === "kick");
+      communityRestrictionCheckedRef.current = true;
     }).catch(() => {
       communityRestrictionRef.current = false;
+      communityRestrictionCheckedRef.current = true;
     });
     return () => { active = false; };
   }, [profile?.id]);
 
+  const prefetchCommunityRestriction = () => {
+    if (communityRestrictionCheckedRef.current || !profile?.id) return;
+    void supabase.rpc("get_my_community_access_status").then(({ data, error }) => {
+      if (error || !data || typeof data !== "object") return;
+      const status = data as { blocked?: boolean; restriction_type?: string | null };
+      communityRestrictionRef.current = status.blocked === true
+        && (status.restriction_type === "ban" || status.restriction_type === "kick");
+      communityRestrictionCheckedRef.current = true;
+    }).catch(() => undefined);
+  };
+
   const handleCommunityNavigation = () => {
-    if (communityRestrictionRef.current) {
-      const audio = communityBanAudioRef.current ?? new Audio("/community/ban/audio/apocalypse-trumpet.mp3");
-      communityBanAudioRef.current = audio;
-      (window as Window & { __psCommunityBanAudio?: HTMLAudioElement }).__psCommunityBanAudio = audio;
-      audio.volume = 0.72;
+    const audio = communityBanAudioRef.current;
+    if (communityRestrictionRef.current && audio) {
+      audio.volume = 0.9;
       audio.currentTime = 0;
-      void audio.play().catch(() => undefined);
+      void audio.play().catch((error) => {
+        console.warn("[PeakScore Community] No se pudo iniciar el audio de KérUV.", error);
+      });
     }
     closeMenus();
   };
@@ -445,6 +460,7 @@ export default function GlobalNavbar({
     setOpenDropdown((current) =>
       current === name ? null : name,
     );
+    if (name === "community") prefetchCommunityRestriction();
   }
 
   function handleThemeToggle() {
@@ -535,6 +551,12 @@ export default function GlobalNavbar({
 
   return (
     <>
+      <audio
+        ref={communityBanAudioRef}
+        src="/community/ban/audio/apocalypse-trumpet.mp3"
+        preload="auto"
+        playsInline
+      />
       <header
         ref={rootRef}
         data-peakscore-global-navbar="true"
@@ -674,8 +696,9 @@ export default function GlobalNavbar({
               {/* COMUNIDAD */}
               <div
                 className="relative after:absolute after:left-0 after:right-0 after:top-full after:h-2 after:content-['']"
-                onMouseEnter={() =>
-                  setOpenDropdown("community")
+                onMouseEnter={() => {
+                  prefetchCommunityRestriction();
+                  setOpenDropdown("community");
                 }
                 onMouseLeave={() => setOpenDropdown(null)}
                 onFocus={() =>
@@ -1152,6 +1175,7 @@ export default function GlobalNavbar({
                 Retos
               </MobileNavLink>
 
+              <div onClickCapture={prefetchCommunityRestriction}>
               <MobileNavLink
                 href="/comunidad/ranking"
                 dark={isDark}
@@ -1172,6 +1196,7 @@ export default function GlobalNavbar({
               >
                 Comunidad
               </MobileNavLink>
+              </div>
 
               <MobileNavLink
                 href="/precios"

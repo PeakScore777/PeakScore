@@ -743,25 +743,30 @@ function preloadCommunityProfileVideo(src: string) {
   const task = new Promise<void>((resolve, reject) => {
     const video = document.createElement("video");
     let settled = false;
-    const timeout = window.setTimeout(() => finish(new Error("El banner animado tardó demasiado en preparar su primer fotograma.")), 12000);
-    const cleanup = () => {
+    let timeout = 0;
+    function cleanup() {
       window.clearTimeout(timeout);
       video.removeEventListener("loadeddata", onReady);
       video.removeEventListener("canplay", onReady);
       video.removeEventListener("error", onError);
-    };
-    const finish = (error?: Error) => {
+    }
+    function finish(error?: Error) {
       if (settled) return;
       settled = true;
       cleanup();
       video.pause();
       if (error) reject(error);
       else resolve();
-    };
-    const onReady = () => {
+    }
+    function onReady() {
       if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) finish();
-    };
-    const onError = () => finish(new Error("No se pudo preparar el banner animado del perfil."));
+    }
+    function onError() {
+      finish(new Error("No se pudo preparar el banner animado del perfil."));
+    }
+    timeout = window.setTimeout(() => {
+      finish(new Error("El banner animado tardó demasiado en preparar su primer fotograma."));
+    }, 12000);
     video.muted = true;
     video.defaultMuted = true;
     video.playsInline = true;
@@ -789,9 +794,12 @@ async function preloadCommunityProfileMedia(profile: CommunityMemberProfile) {
   }
 
   if (profile.bannerUrl) {
-    tasks.push(profile.bannerType === "video"
-      ? preloadCommunityProfileVideo(profile.bannerUrl)
-      : preloadCommunityProfileImage(profile.bannerUrl));
+    if (profile.bannerType === "video") {
+      tasks.push(preloadCommunityProfileVideo(profile.bannerUrl));
+      if (profile.isSystemBot) tasks.push(preloadCommunityProfileImage("/images/bots/keruv-banner-poster.svg"));
+    } else {
+      tasks.push(preloadCommunityProfileImage(profile.bannerUrl));
+    }
   } else {
     tasks.push(preloadCommunityProfileImage(DEFAULT_COMMUNITY_BANNER));
   }

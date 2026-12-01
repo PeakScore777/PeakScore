@@ -91,5 +91,5 @@ testCase("Rafael writes into the normal chat stream with a member mention, not a
 testCase("Rafael warnings directly mention the targeted member using the app's safe mention token", () => {
   assert.match(plainChatMigration, /v_mention := '@\{' \|\| new\.author_id::text/);
   assert.equal((plainChatMigration.match(/v_description := v_mention/g) ?? []).length, 3);
-  assert.match(page, /@\{\(\[0-9a-f-\]\{36\}\)/);
+  assert.ok(page.includes("const mentionPattern = /@everyone\\b|@\\{([0-9a-f-]{36})"));
 });

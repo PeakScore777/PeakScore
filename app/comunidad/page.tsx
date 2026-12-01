@@ -5925,7 +5925,7 @@ export default function CommunityPage() {
                     />
                     ) : (
                       <Image
-                        src={selectedCommunityProfile.bannerUrl}
+                        src={selectedCommunityProfile.bannerUrl || DEFAULT_COMMUNITY_BANNER}
                         alt=""
                         fill
                         unoptimized

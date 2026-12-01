@@ -23,7 +23,7 @@ export default function CommunityCelestialBan({ restriction, onLogout }: Props) 
     <div className="ps-keruv-ban__keruv-field" aria-hidden="true">{[0,1,2,3,4].map(item => <div key={item} className={"ps-keruv-ban__sprite ps-keruv-ban__sprite--"+item} />)}</div>
     <audio ref={audioRef} src={TRUMPET_AUDIO} preload="auto" />
     <section className="ps-keruv-ban__panel">
-      <div className="ps-keruv-ban__seal"><Image src="/images/bots/keruv-avatar.webp" alt="" width={74} height={74} unoptimized /></div>
+      
       <span className="ps-keruv-ban__eyebrow">PEAKSCORE COMMUNITY · SENTENCIA DE MODERACIÓN</span>
       <h1 id="ps-keruv-ban-title">{restriction.restriction_type === "ban" ? "Tu acceso ha sido sellado" : "Has sido expulsado de la comunidad"}</h1>
       <p className="ps-keruv-ban__description">{restriction.restriction_type === "ban" ? "KÉRUV ha registrado un bloqueo permanente para esta cuenta. El acceso solo podrá ser restituido por el administrador de PeakScore." : "Tu acceso a PeakScore Community ha sido retirado. Solo el administrador de PeakScore puede restaurarlo."}</p>

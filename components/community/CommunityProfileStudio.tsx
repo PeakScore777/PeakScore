@@ -1580,9 +1580,78 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
     if (!canSave) return;
     const removeAvatarDraft = profile.avatarUrl === null
       && Boolean(savedSnapshot.avatarUrl && savedSnapshot.avatarUrl !== DEFAULT_COMMUNITY_AVATAR);
+    const removeBannerDraft = profile.bannerUrl === null && Boolean(savedSnapshot.bannerUrl);
+    const selectedNameplateId = nameplate?.id ?? null;
+    const savedNameplateId = savedSnapshot.nameplate?.id ?? null;
+    const nameplateChanged = selectedNameplateId !== savedNameplateId;
+
     setBusy(true);
     setError("");
     try {
+      let nextAvatarUrl = profile.avatarUrl;
+      let nextBannerUrl = profile.bannerUrl;
+      let nextBannerType = profile.bannerType ?? "image";
+
+      // Image selection and cropping are drafts. Upload only after the user presses Save.
+      if (pendingAvatarFile) {
+        const uploadedAvatarUrl = await uploadAsset("avatar", pendingAvatarFile, true);
+        if (!uploadedAvatarUrl) throw new Error("No se pudo guardar el nuevo avatar.");
+        nextAvatarUrl = uploadedAvatarUrl;
+        setPendingAvatarFile(null);
+      }
+
+      if (pendingPosterId) {
+        const posterResponse = await fetch("/api/community/poster-collection/apply", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: pendingPosterId }),
+        });
+        const posterPayload = await posterResponse.json().catch(() => null) as {
+          bannerUrl?: string;
+          bannerType?: "video";
+          persisted?: boolean;
+          posterId?: string;
+          error?: string;
+        } | null;
+        if (!posterResponse.ok || !posterPayload?.bannerUrl || posterPayload.persisted !== true) {
+          throw new Error(posterPayload?.error ?? "No se pudo guardar el banner seleccionado.");
+        }
+        nextBannerUrl = posterPayload.bannerUrl;
+        nextBannerType = posterPayload.bannerType === "video" ? "video" : "image";
+        setProfile((current) => ({ ...current, bannerUrl: nextBannerUrl, bannerType: nextBannerType }));
+        setSavedSnapshot((current) => ({ ...current, bannerUrl: nextBannerUrl, bannerType: nextBannerType }));
+        setPendingPosterId(null);
+        setPendingBannerPreviewUrl(null);
+        setActivePosterId(posterPayload.posterId ?? pendingPosterId);
+        onSaved({ bannerUrl: nextBannerUrl, bannerType: nextBannerType });
+      } else if (pendingBannerFile) {
+        const uploadedBannerUrl = await uploadAsset("banner", pendingBannerFile, true);
+        if (!uploadedBannerUrl) throw new Error("No se pudo guardar el nuevo banner.");
+        nextBannerUrl = uploadedBannerUrl;
+        nextBannerType = "image";
+        setPendingBannerFile(null);
+        setPendingBannerPreviewUrl(null);
+      } else if (removeBannerDraft) {
+        const removeResponse = await fetch("/api/community/profile/" + userId, {
+          method: "DELETE",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ kind: "banner" }),
+        });
+        const removePayload = await removeResponse.json().catch(() => null) as { error?: string } | null;
+        if (!removeResponse.ok) throw new Error(removePayload?.error ?? "No se pudo retirar el banner.");
+        nextBannerUrl = null;
+        nextBannerType = "image";
+        setProfile((current) => ({ ...current, bannerUrl: null, bannerType: "image" }));
+        setSavedSnapshot((current) => ({ ...current, bannerUrl: null, bannerType: "image" }));
+        setPendingBannerFile(null);
+        setPendingBannerPreviewUrl(null);
+        setPendingPosterId(null);
+        setActivePosterId(null);
+        onSaved({ bannerUrl: null, bannerType: "image" });
+      }
+
       const response = await fetch("/api/community/profile/" + userId, {
         method: "PATCH",
         credentials: "same-origin",
@@ -1627,6 +1696,10 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       const updated: CommunityIdentity = {
         ...profile,
         ...payload.profile,
+        avatarUrl: removeAvatarDraft && payload.avatarRemoved ? null : nextAvatarUrl,
+        bannerUrl: nextBannerUrl,
+        bannerType: nextBannerType,
+        nameplate,
         displayName: payload.profile.displayName ?? displayName.trim(),
         pronouns: payload.profile.pronouns ?? pronouns.trim(),
         statusText: payload.profile.statusText ?? status.trim(),
@@ -1645,6 +1718,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
         accentColor: payload.appearanceSaved === false ? accentColor : safeAccent(payload.profile.accentColor ?? accentColor),
         avatarFrame: payload.appearanceSaved === false ? avatarFrame : safeFrame(payload.profile.avatarFrame ?? avatarFrame),
       };
+
       setDisplayName(updated.displayName);
       setProfile(updated);
       if (payload.appearanceSaved === false) {
@@ -1655,10 +1729,18 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
           statusText: updated.statusText,
           statusExpiresAt: updated.statusExpiresAt,
           about: updated.about,
+          avatarUrl: updated.avatarUrl,
+          bannerUrl: updated.bannerUrl,
+          bannerType: updated.bannerType,
         }));
       } else {
-        setSavedSnapshot(updated);
+        setSavedSnapshot((current) => ({
+          ...updated,
+          // A cosmetic is committed separately below. Keep the saved version until that call succeeds.
+          nameplate: nameplateChanged ? current.nameplate ?? null : nameplate,
+        }));
       }
+
       updateCardColor(updated.cardColor ?? cardColor);
       setPlateStyle(safePlate(updated.plateStyle));
       setDisplayNameStyle(safeDisplayNameStyle(updated.displayNameStyle));
@@ -1677,8 +1759,25 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       setProfileEffectId(updated.profileEffectId ?? "none");
       setStatusExpiresAt(updated.statusExpiresAt ?? null);
 
+      if (nameplateChanged) {
+        const cosmeticResponse = await fetch("/api/profile/cosmetics", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(nameplate
+            ? { action: "equip", cosmeticId: nameplate.id, slot: "nameplate", unlockIfFree: true }
+            : { action: "unequip", slot: "nameplate" }),
+        });
+        const cosmeticPayload = await cosmeticResponse.json().catch(() => null) as { error?: string } | null;
+        if (!cosmeticResponse.ok) {
+          throw new Error(cosmeticPayload?.error ?? "El perfil se guardó, pero no se pudo aplicar la firma visual.");
+        }
+        setSavedSnapshot((current) => ({ ...current, nameplate }));
+        onNameplateEquipped?.(nameplate);
+      }
+
       if (payload.appearanceSaved !== false) {
-        onSaved(removeAvatarDraft && payload.avatarRemoved ? { avatarUrl: null } : undefined);
+        if (removeAvatarDraft && payload.avatarRemoved) onSaved({ avatarUrl: null });
         if (removeAvatarDraft && payload.avatarCleanupPending) {
           setError("El avatar se quitó del perfil, pero la limpieza del archivo quedó pendiente.");
         }

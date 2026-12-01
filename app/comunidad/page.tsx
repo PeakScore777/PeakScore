@@ -793,15 +793,14 @@ async function preloadCommunityProfileMedia(profile: CommunityMemberProfile) {
     if (roleIcon) tasks.push(preloadCommunityProfileImage(roleIcon));
   }
 
-  if (profile.bannerUrl) {
-    if (profile.bannerType === "video") {
-      tasks.push(preloadCommunityProfileVideo(profile.bannerUrl));
-      if (profile.isSystemBot) tasks.push(preloadCommunityProfileImage("/images/bots/keruv-banner-poster.svg"));
+  if (!profile.isSystemBot) {
+    if (profile.bannerUrl) {
+      tasks.push(profile.bannerType === "video"
+        ? preloadCommunityProfileVideo(profile.bannerUrl)
+        : preloadCommunityProfileImage(profile.bannerUrl));
     } else {
-      tasks.push(preloadCommunityProfileImage(profile.bannerUrl));
+      tasks.push(preloadCommunityProfileImage(DEFAULT_COMMUNITY_BANNER));
     }
-  } else {
-    tasks.push(preloadCommunityProfileImage(DEFAULT_COMMUNITY_BANNER));
   }
 
   if (profile.nameplate?.assetUrl) {
@@ -6269,47 +6268,46 @@ export default function CommunityPage() {
                 "--name-solid-color": displayNameSolidColor(selectedCommunityProfile.displayNameColor, selectedCommunityProfile.displayNameGradientStart, readableProfileTextColor(selectedCommunityProfile.cardColor, selectedCommunityProfile.themeColorSecondary)),
               } as CSSProperties}>
               <div className="ps-community-editor-banner-anchor">
-                <div className="ps-community-editor-preview-banner has-user-banner" style={{ backgroundColor: "#20242D" }}>
-                  {selectedCommunityProfile.bannerUrl ? (
+                <div className={"ps-community-editor-preview-banner has-user-banner" + (selectedCommunityProfile.isSystemBot ? " is-empty-banner" : "")} style={{ backgroundColor: "#20242D" }}>
+                  {!selectedCommunityProfile.isSystemBot && selectedCommunityProfile.bannerUrl ? (
                     selectedCommunityProfile.bannerType === "video" ? (
                       <video
-                      key={selectedCommunityProfile.bannerUrl || "community-profile-banner-video"}
-                      src={selectedCommunityProfile.bannerUrl || undefined}
-                      poster={selectedCommunityProfile.isSystemBot ? "/images/bots/keruv-banner-poster.svg" : undefined}
-                      autoPlay
-                      muted
-                      loop
-                      playsInline
-                      preload="auto"
-                      disablePictureInPicture
-                      aria-hidden="true"
-                      className="ps-community-profile-default-banner-art"
-                      style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}
-                      onLoadedMetadata={(event) => {
-                        const video = event.currentTarget;
-                        video.muted = true;
-                        video.defaultMuted = true;
-                        video.volume = 0;
-                        void video.play().catch(() => undefined);
-                      }}
-                      onCanPlay={(event) => {
-                        const video = event.currentTarget;
-                        video.muted = true;
-                        video.defaultMuted = true;
-                        video.volume = 0;
-                        if (video.paused) void video.play().catch(() => undefined);
-                      }}
-                      onVolumeChange={(event) => {
-                        const video = event.currentTarget;
-                        if (!video.muted || video.volume !== 0) {
+                        key={selectedCommunityProfile.bannerUrl || "community-profile-banner-video"}
+                        src={selectedCommunityProfile.bannerUrl || undefined}
+                        autoPlay
+                        muted
+                        loop
+                        playsInline
+                        preload="auto"
+                        disablePictureInPicture
+                        aria-hidden="true"
+                        className="ps-community-profile-default-banner-art"
+                        style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}
+                        onLoadedMetadata={(event) => {
+                          const video = event.currentTarget;
                           video.muted = true;
+                          video.defaultMuted = true;
                           video.volume = 0;
-                        }
-                      }}
-                    />
+                          void video.play().catch(() => undefined);
+                        }}
+                        onCanPlay={(event) => {
+                          const video = event.currentTarget;
+                          video.muted = true;
+                          video.defaultMuted = true;
+                          video.volume = 0;
+                          if (video.paused) void video.play().catch(() => undefined);
+                        }}
+                        onVolumeChange={(event) => {
+                          const video = event.currentTarget;
+                          if (!video.muted || video.volume !== 0) {
+                            video.muted = true;
+                            video.volume = 0;
+                          }
+                        }}
+                      />
                     ) : (
                       <Image
-                        src={selectedCommunityProfile.bannerUrl || DEFAULT_COMMUNITY_BANNER}
+                        src={selectedCommunityProfile.bannerUrl}
                         alt=""
                         fill
                         unoptimized
@@ -6317,7 +6315,7 @@ export default function CommunityPage() {
                         className="ps-community-profile-default-banner-art"
                       />
                     )
-                  ) : (
+                  ) : !selectedCommunityProfile.isSystemBot ? (
                     <Image
                       src={DEFAULT_COMMUNITY_BANNER}
                       alt=""
@@ -6326,7 +6324,7 @@ export default function CommunityPage() {
                       sizes="458px"
                       className="ps-community-profile-default-banner-art"
                     />
-                  )}
+                  ) : null}
                 </div>
                 <div className="ps-community-editor-preview-avatar-row">
                   <div className="ps-community-editor-preview-avatar-anchor">

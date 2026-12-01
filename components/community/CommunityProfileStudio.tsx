@@ -7652,8 +7652,6 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
     backdrop-filter:none!important;
   }
 }
-`}
-
 
 /* Final identity alignment: @handle/pronouns share the exact left content guide
    used by Biography, Roles and member metadata in the editor preview. */
@@ -7672,7 +7670,7 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
   margin-left: 0 !important;
   padding-left: 0 !important;
 }
-
+`}
 </style>
     </div>
     </div>,

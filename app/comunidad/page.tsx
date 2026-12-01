@@ -885,6 +885,8 @@ export default function CommunityPage() {
     action: "create-channel" | "create-category" | null = null,
     channelId: string | null = null,
   ) => {
+    // Start the studio chunk on intent, in parallel with its first data load.
+    void loadCommunityFounderStudio();
     setFounderStudioTab(tab);
     setFounderStudioAction(action);
     setFounderStudioChannelId(channelId);
@@ -1047,6 +1049,8 @@ export default function CommunityPage() {
     [messages],
   );
   async function openCommunityProfile(memberId: string) {
+    // Only the own-profile editor needs this heavier studio bundle.
+    if (memberId === userId) void loadCommunityProfileStudio();
     const requestId = ++communityProfileRequestRef.current;
     const cached = communityProfileCacheRef.current.get(memberId);
 

@@ -246,8 +246,15 @@ testCase("mention autocomplete and persisted mention labels use independent soci
   assert.match(page, /community-chat-mention-option-everyone/);
   assert.match(page, /community-chat-input-mirror/);
   assert.match(page, /function syncComposerPreview\(rawValue: string, names = mentionDisplayNames\)/);
-  assert.match(page, /mirror\.textContent = sanitizeBrokenCommunityMentionTokens\(rawValue\)/);
+  assert.match(page, /COMMUNITY_COMPOSER_RICH_MENTION_TEST/);
+  assert.match(page, /hasCommunityComposerRichMention\(rawValue\)/);
+  assert.match(page, /layer\?\.classList\.toggle\("has-rich-mentions", hasRichMentions\)/);
+  assert.match(page, /if \(mirror && hasRichMentions\)/);
   assert.match(page, /mirror\.replaceChildren\(fragment\)/);
+  assert.match(page, /!hasCommunityComposerRichMention\(previousDraft\)[\s\S]*?!hasCommunityComposerRichMention\(nextVisible\)/);
+  assert.match(communityThemeCss, /community-chat-input-layer\.has-rich-mentions \.community-chat-input-mirror/);
+  assert.match(communityThemeCss, /community-chat-input-layer \.community-chat-input[\s\S]*?color: var\(--community-canvas-text/);
+  assert.match(communityThemeCss, /\.community-chat-input-mirror\) \{\s*display: none/);
   assert.doesNotMatch(page, /const \[draft, setDraft\] = useState/);
   assert.doesNotMatch(page, /setDraft\(draftRef\.current\)/);
   assert.match(page, /setMentionDisplayNames\(\(current\) => \(\{ \.\.\.current, \[member\.user_id\]: safeName \}\)\)/);

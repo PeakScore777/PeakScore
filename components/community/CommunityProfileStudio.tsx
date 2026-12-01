@@ -7633,3 +7633,17 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
     document.body,
   );
 }
+
+/* Mobile studio overlays: keep the dark scrim, skip expensive full-viewport blur. */
+@media (max-width:760px) {
+  .ps-community-editor-overlay,
+  .ps-community-picker-overlay,
+  .ps-community-status-overlay,
+  .ps-community-avatar-picker-overlay,
+  .ps-community-banner-picker-overlay,
+  .ps-community-poster-collection-overlay,
+  .ps-community-avatar-crop-overlay {
+    -webkit-backdrop-filter:none!important;
+    backdrop-filter:none!important;
+  }
+}

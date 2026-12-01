@@ -1619,7 +1619,6 @@ export default function CommunityPage() {
   const ownCommunityIsOnline = Boolean(userId && onlineMemberIds.includes(userId));
   const ownCommunityDisplayName = ownCommunityMember?.full_name || profile?.full_name || "Mi perfil";
   const ownCommunityAvatarUrl = ownCommunityMember?.avatar_url ?? profile?.avatar_url ?? null;
-  const ownCommunityAccountName = ownCommunityMember?.account_name?.trim().replace(/^@+/, "") ?? "";
 
   const groupedChannels = useMemo(() => {
     const baseCategories: CommunityChannelCategory[] = communityChannelCategories.length
@@ -4919,7 +4918,7 @@ export default function CommunityPage() {
                 <footer className="community-member-own-dock" aria-label="Tu perfil">
                   <button
                     type="button"
-                    className={"community-member-own-dock-button" + (ownCommunityAccountName ? " has-account-name" : "")}
+                    className="community-member-own-dock-button"
                     onClick={() => { void openCommunityProfile(userId); }}
                     aria-label={"Abrir mi perfil, " + (ownCommunityIsOnline ? "conectado" : "desconectado")}
                   >
@@ -4946,11 +4945,6 @@ export default function CommunityPage() {
                         />
                       </span>
 
-                      {ownCommunityAccountName && (
-                        <small className="community-member-own-dock-handle">
-                          @{ownCommunityAccountName}
-                        </small>
-                      )}
                     </span>
                   </button>
                 </footer>

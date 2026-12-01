@@ -197,10 +197,11 @@ Entidades a evaluar (solo tras auditar las existentes): `community_bot_profiles`
 ## Estado
 - [x] Elegido FIREWALL como primer bot.
 - [x] Nombre, usuario, badge, biografía y acento visual definidos.
-- [x] Primer concepto de avatar generado.
-- [x] Avatar oficial inicial incorporado en `public/images/bots/firewall-avatar.svg`.
-- [ ] Auditar el modelo actual de perfiles/mensajes y RLS.
-- [ ] Crear identidad de sistema sin cuenta humana de autenticación.
-- [ ] Integrar perfil en miembros y mensajes.
+- [x] Avatar vectorial oficial incorporado en `public/images/bots/firewall-avatar.svg`.
+- [x] Ficha de sistema de solo lectura integrada al directorio global de miembros en escritorio y móvil; al pulsarla abre el perfil oficial.
+- [ ] Auditar el modelo actual de perfiles/mensajes, endpoints y RLS.
+- [ ] Persistir la identidad de sistema en backend, sin cuenta humana de autenticación.
+- [ ] Integrar FIREWALL como autor de mensajes mediante un canal interno seguro; todavía no puede publicar en los chats.
 - [ ] Implementar y probar filtros de mensajes/perfiles.
 - [ ] Definir proveedor y coste de OTP antes de activar SMS en producción.
+- [ ] Validar build completo. El CI actual queda bloqueado por el contrato preexistente `community-user-audio-controls`, que ya fallaba en el commit padre anterior a esta integración.

@@ -2226,7 +2226,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                     {profileAccountName && (
                       <>
                         <span className="ps-community-editor-preview-tag ps-community-profile-account-handle">{"@" + profileAccountName}</span>
-                        <span className="ps-community-editor-preview-identity-separator" aria-hidden="true">•</span>
                       </>
                     )}
                     <textarea
@@ -2238,7 +2237,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                       wrap="soft"
                       spellCheck={false}
                       onChange={(event) => setPronouns(event.target.value)}
-                      placeholder="Añadir pronombres"
                       aria-label="Editar pronombres"
                     />
                   </div>

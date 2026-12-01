@@ -200,6 +200,12 @@ type CommunityTypingUser = {
 };
 
 const CHAT_REACTIONS = ["👍", "❤️", "😂", "😮", "🙏", "🔥", "🎉", "💯", "😭", "👀", "🧠", "🚀", "👏", "🤝", "💡"];
+const COMMUNITY_COMPOSER_RICH_MENTION_TEST = /@everyone\b|@\{[0-9a-f-]{36}(?:\|[^{}|\n]{1,80})?\}/i;
+const COMMUNITY_COMPOSER_RICH_MENTION_PATTERN = /@everyone\b|@\{([0-9a-f-]{36})(?:\|([^{}|\n]{1,80}))?\}/gi;
+
+function hasCommunityComposerRichMention(value: string): boolean {
+  return COMMUNITY_COMPOSER_RICH_MENTION_TEST.test(value);
+}
 const CHAT_COMPOSER_EMOJIS = [
   "😀", "😃", "😄", "😁", "😆", "😅", "😂", "🤣", "🥹", "😊", "😍", "🥰",
   "😎", "🤔", "🥳", "😭", "😴", "😡", "🤯", "🥶", "🤩",
@@ -3035,16 +3041,22 @@ export default function CommunityPage() {
   }
 
   function syncComposerPreview(rawValue: string, names = mentionDisplayNames) {
-    const visible = communityComposerVisibleText(rawValue, names);
+    // Normal typing stays on the browser's native textarea paint path. The
+    // mirrored rich-text layer is enabled only while a real mention token exists.
+    const hasRichMentions = hasCommunityComposerRichMention(rawValue);
+    const visible = hasRichMentions ? communityComposerVisibleText(rawValue, names) : rawValue;
+    const textarea = composerRef.current;
+    const layer = textarea?.parentElement;
     const mirror = composerMirrorRef.current;
 
-    if (mirror) {
-      const mentionPattern = /@everyone\b|@\{([0-9a-f-]{36})(?:\|([^{}|\n]{1,80}))?\}/gi;
+    if (layer?.classList.contains("has-rich-mentions") !== hasRichMentions) {
+      layer?.classList.toggle("has-rich-mentions", hasRichMentions);
+    }
+
+    if (mirror && hasRichMentions) {
       const fragment = document.createDocumentFragment();
       let cursor = 0;
-      let hasMentions = false;
-
-      for (const match of rawValue.matchAll(mentionPattern)) {
+      for (const match of rawValue.matchAll(COMMUNITY_COMPOSER_RICH_MENTION_PATTERN)) {
         const index = match.index ?? 0;
         if (index > cursor) {
           fragment.append(document.createTextNode(sanitizeBrokenCommunityMentionTokens(rawValue.slice(cursor, index))));
@@ -3062,34 +3074,35 @@ export default function CommunityPage() {
         }
         fragment.append(mention);
         cursor = index + match[0].length;
-        hasMentions = true;
       }
 
-      if (!hasMentions) {
-        // Plain typing takes the shortest path: one text-node update, no React render.
-        mirror.textContent = sanitizeBrokenCommunityMentionTokens(rawValue);
-      } else {
-        if (cursor < rawValue.length) {
-          fragment.append(document.createTextNode(sanitizeBrokenCommunityMentionTokens(rawValue.slice(cursor))));
-        }
-        mirror.replaceChildren(fragment);
+      if (cursor < rawValue.length) {
+        fragment.append(document.createTextNode(sanitizeBrokenCommunityMentionTokens(rawValue.slice(cursor))));
       }
-
-      const textarea = composerRef.current;
+      mirror.replaceChildren(fragment);
       if (textarea) {
         mirror.scrollTop = textarea.scrollTop;
         mirror.scrollLeft = textarea.scrollLeft;
       }
+    } else if (mirror?.childNodes.length) {
+      // Clear once when the last mention disappears; do not rewrite a hidden
+      // mirror for every ordinary character.
+      mirror.replaceChildren();
     }
 
-    const visibleLength = visible.length;
     if (composerCharCountRef.current) {
-      composerCharCountRef.current.textContent = visibleLength ? visibleLength + "/2000" : "";
+      const nextCount = visible.length ? visible.length + "/2000" : "";
+      if (composerCharCountRef.current.textContent !== nextCount) {
+        composerCharCountRef.current.textContent = nextCount;
+      }
     }
     if (composerSendButtonRef.current) {
-      composerSendButtonRef.current.disabled = (
+      const disabled = (
         !rawValue.trim() && !attachmentFile
       ) || sending || uploadingAttachment || Boolean(activeChannel?.is_read_only);
+      if (composerSendButtonRef.current.disabled !== disabled) {
+        composerSendButtonRef.current.disabled = disabled;
+      }
     }
   }
 
@@ -3100,7 +3113,9 @@ export default function CommunityPage() {
       window.clearTimeout(draftRenderTimeoutRef.current);
       draftRenderTimeoutRef.current = null;
     }
-    const visible = communityComposerVisibleText(nextValue, names);
+    const visible = hasCommunityComposerRichMention(nextValue)
+      ? communityComposerVisibleText(nextValue, names)
+      : nextValue;
     const textarea = composerRef.current;
     if (textarea && textarea.value !== visible) textarea.value = visible;
     syncComposerPreview(nextValue, names);
@@ -3110,7 +3125,10 @@ export default function CommunityPage() {
     if (draftRenderTimeoutRef.current !== null) return;
     draftRenderTimeoutRef.current = window.setTimeout(() => {
       draftRenderTimeoutRef.current = null;
-      const visible = communityComposerVisibleText(draftRef.current, mentionDisplayNames);
+      const currentDraft = draftRef.current;
+      const visible = hasCommunityComposerRichMention(currentDraft)
+        ? communityComposerVisibleText(currentDraft, mentionDisplayNames)
+        : currentDraft;
       updateComposerMentionSearch(visible, composerCursorRef.current);
     }, 96);
   }
@@ -3118,26 +3136,43 @@ export default function CommunityPage() {
   function updateComposerDraft(value: string, rawCursor: number) {
     const nextValue = value.slice(0, 2000);
     draftRef.current = nextValue;
-    const visible = communityComposerVisibleText(nextValue, mentionDisplayNames);
-    const visibleCursor = Math.max(0, Math.min(
-      visible.length,
-      communityRawIndexToVisible(nextValue, mentionDisplayNames, rawCursor),
-    ));
+    const hasRichMentions = hasCommunityComposerRichMention(nextValue);
+    const visible = hasRichMentions
+      ? communityComposerVisibleText(nextValue, mentionDisplayNames)
+      : nextValue;
+    const visibleCursor = hasRichMentions
+      ? Math.max(0, Math.min(
+          visible.length,
+          communityRawIndexToVisible(nextValue, mentionDisplayNames, rawCursor),
+        ))
+      : Math.max(0, Math.min(visible.length, rawCursor));
     composerCursorRef.current = visibleCursor;
     const textarea = composerRef.current;
     if (textarea && textarea.value !== visible) {
       textarea.value = visible;
       textarea.setSelectionRange(visibleCursor, visibleCursor);
     }
-    // Keep text, mention highlights, count and send state in the DOM during the
-    // same input frame. Never schedule a full Community page React render per key.
+    // Plain text updates only refs and a few local DOM properties. No token
+    // reconciliation, mirror rebuild or React state update runs per key.
     syncComposerPreview(nextValue);
     updateCommunityTyping(visible);
     queueComposerDraftRender();
   }
 
   function updateComposerFromVisible(visibleValue: string, visibleCursor: number) {
-    const reconciled = reconcileVisibleComposerEdit(draftRef.current, visibleValue.slice(0, 2000), mentionDisplayNames);
+    const nextVisible = visibleValue.slice(0, 2000);
+    const previousDraft = draftRef.current;
+    if (
+      !hasCommunityComposerRichMention(previousDraft)
+      && !hasCommunityComposerRichMention(nextVisible)
+    ) {
+      // No mention token means the native textarea value is already the exact
+      // persisted draft. Skip diffing, token reconciliation and index mapping.
+      updateComposerDraft(nextVisible, visibleCursor);
+      return;
+    }
+
+    const reconciled = reconcileVisibleComposerEdit(previousDraft, nextVisible, mentionDisplayNames);
     const rawCursor = communityVisibleIndexToRaw(reconciled.raw, mentionDisplayNames, visibleCursor);
     updateComposerDraft(reconciled.raw, rawCursor);
   }
@@ -4989,15 +5024,21 @@ export default function CommunityPage() {
                 defaultValue={communityComposerVisibleText(draftRef.current, mentionDisplayNames)}
                 onChange={(event) => updateComposerFromVisible(event.currentTarget.value, event.currentTarget.selectionStart)}
                 onKeyDown={(event) => {
-                  const visible = communityComposerVisibleText(draftRef.current, mentionDisplayNames);
+                  const currentDraft = draftRef.current;
+                  const hasRichMentions = hasCommunityComposerRichMention(currentDraft);
+                  const visible = hasRichMentions
+                    ? communityComposerVisibleText(currentDraft, mentionDisplayNames)
+                    : currentDraft;
                   const cursor = event.currentTarget.selectionStart;
                   const selectionEnd = event.currentTarget.selectionEnd;
-                  const visibleMention = getComposerMentionTokens(draftRef.current, mentionDisplayNames).find((token) => {
-                    if (cursor !== selectionEnd) return cursor < token.visibleEnd && selectionEnd > token.visibleStart;
-                    return (cursor > token.visibleStart && cursor < token.visibleEnd)
-                      || (event.key === "Backspace" && cursor === token.visibleEnd)
-                      || (event.key === "Delete" && cursor === token.visibleStart);
-                  });
+                  const visibleMention = hasRichMentions
+                    ? getComposerMentionTokens(currentDraft, mentionDisplayNames).find((token) => {
+                        if (cursor !== selectionEnd) return cursor < token.visibleEnd && selectionEnd > token.visibleStart;
+                        return (cursor > token.visibleStart && cursor < token.visibleEnd)
+                          || (event.key === "Backspace" && cursor === token.visibleEnd)
+                          || (event.key === "Delete" && cursor === token.visibleStart);
+                      })
+                    : undefined;
 
                   if (visibleMention && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
                     event.preventDefault();

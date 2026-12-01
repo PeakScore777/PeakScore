@@ -18,6 +18,18 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3
 function fail(message: string, status: number) {
   return NextResponse.json(
     { error: message },
+async function publishKeruvNotice(channelId: string, commandKey: string, body: string) {
+  const since = new Date(Date.now() - 15_000).toISOString();
+  const { data: recent } = await supabaseAdmin.from("community_bot_messages")
+    .select("id").eq("channel_id", channelId).eq("bot_key", "keruv")
+    .eq("command_key", commandKey).gt("created_at", since).limit(1).maybeSingle();
+  if (recent) return;
+  const { error } = await supabaseAdmin.from("community_bot_messages").insert({
+    channel_id: channelId, bot_key: "keruv", command_key: commandKey, body,
+  });
+  if (error) console.error("[KÉRUV] Could not publish attachment protection notice.", { code: error.code ?? null });
+}
+
     {
       status,
       headers: {
@@ -153,18 +165,35 @@ export async function POST(request: Request) {
     const denied = insertError?.code === "42501";
     const blockedLink = databaseMessage.includes("KERUV_EXTERNAL_LINK");
     const duplicate = databaseMessage.includes("KERUV_DUPLICATE_MESSAGE");
+    const repeatedContent = databaseMessage.includes("KERUV_REPEATED_CONTENT");
     const rateLimited = databaseMessage.includes("Community rate limit reached.");
+    const keruvKey = blockedLink ? "protection_external_link"
+      : duplicate ? "protection_duplicate"
+      : repeatedContent ? "protection_repeated_content"
+      : rateLimited ? "protection_rate_limit" : null;
+    if (keruvKey) {
+      const notice = blockedLink
+        ? "KÉRUV detectó un enlace externo no autorizado y protegió el canal."
+        : duplicate
+          ? "KÉRUV detectó un mensaje duplicado y protegió el canal."
+          : repeatedContent
+            ? "KÉRUV detectó contenido repetido dentro de un mismo mensaje y protegió el canal."
+            : "KÉRUV detectó demasiados envíos en poco tiempo y protegió el canal.";
+      await publishKeruvNotice(channelId, keruvKey, notice);
+    }
     return fail(
       blockedLink
         ? "KÉRUV bloqueó el mensaje: los enlaces externos están reservados para el equipo autorizado."
         : duplicate
           ? "KÉRUV detectó un mensaje repetido. Espera unos segundos."
-          : rateLimited
-            ? "KÉRUV está protegiendo el chat de los envíos acelerados. Espera un minuto."
-            : denied
-              ? "No tienes permiso para publicar en este canal o responder a ese mensaje."
-              : "No se pudo publicar el mensaje con la imagen.",
-      rateLimited ? 429 : blockedLink ? 422 : duplicate ? 409 : denied ? 403 : 400,
+          : repeatedContent
+            ? "KÉRUV detectó que repetiste demasiado el mismo contenido dentro de un mensaje."
+            : rateLimited
+              ? "KÉRUV está protegiendo el chat de los envíos acelerados. Espera un minuto."
+              : denied
+                ? "No tienes permiso para publicar en este canal o responder a ese mensaje."
+                : "No se pudo publicar el mensaje con la imagen.",
+      rateLimited ? 429 : blockedLink ? 422 : duplicate || repeatedContent ? 409 : denied ? 403 : 400,
     );
   }
 

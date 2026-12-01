@@ -18,10 +18,17 @@ const CANDIDATE_TOKENS = [
   "malparido", "malparida", "perra", "basura", "retrasado", "retrasada",
   "maricon", "marica", "gonorrea", "zorra", "hijueputa", "hijueputo",
   "hijo de puta", "hija de puta", "careverga", "caremonda", "baboso",
-  "babosa", "bobo", "boba", "bruto", "bruta", "inutil", "hpta", "hdp",
+  "babosa", "bobo", "boba", "bruto", "bruta", "inutil", "desgraciado",
+  "desgraciada", "repugnante", "asco", "rata", "cerdo", "hpta", "hdp",
   "fuck", "fucking", "bitch", "whore", "asshole", "son of a bitch",
-  "kill", "matar", "matarte", "matame", "asesinar", "asesinarte", "golpear", "amenaz", "dox", "filtrar tus datos", "te voy a matar", "voy a matarte", "te voy a asesinar",
-  "publicar tus datos", "publicar tu direccion", "suicidate", "matate",
+  "kill", "matar", "matarte", "matame", "asesinar", "asesinarte", "golpear",
+  "amenaza", "amenazas", "amenazar", "amenazo", "dox", "doxear", "doxxear",
+  "acosar", "acoso", "acosador", "acosadora", "hostigar", "hostigamiento",
+  "callate", "vete a la mierda", "vete a la verga", "no sirves para nada",
+  "nadie te quiere", "nadie te soporta", "todos te odian", "deberias morirte",
+  "ojala te mueras", "filtrar tus datos", "te voy a matar", "voy a matarte",
+  "te voy a asesinar", "publicar tus datos", "publicar tu direccion",
+  "suicidate", "matate",
 ];
 
 const SYSTEM_PROMPT = [

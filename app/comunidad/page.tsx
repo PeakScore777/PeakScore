@@ -2579,7 +2579,9 @@ export default function CommunityPage() {
     // Coalesce bursts of incoming messages: one history hydration per short
     // burst instead of a full profile/metrics/media refetch for every INSERT.
     void Promise.resolve().then(() => loadMessages(channelId));
-    const messageSubscription = supabase.channel("community-messages-" + channelId)
+    const messageSubscription = supabase.channel("community-messages-" + channelId, {
+      config: { private: true },
+    })
       .on("broadcast", { event: "typing" }, (message) => {
         const payload = message.payload as { user_id?: unknown; typing?: unknown };
         const senderId = payload?.user_id;
@@ -2671,14 +2673,44 @@ export default function CommunityPage() {
           };
         });
       })
-      .subscribe((status) => {
+      ;
+    let isMessageSubscriptionActive = true;
+    const startMessageSubscription = async () => {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (!isMessageSubscriptionActive) return;
+      if (sessionError) throw sessionError;
+
+      let activeSession = sessionData.session;
+      const expiresSoon = Boolean(
+        activeSession?.expires_at
+        && activeSession.expires_at * 1000 <= Date.now() + 30000,
+      );
+      if (!activeSession?.access_token || expiresSoon) {
+        const { data: refreshedData, error: refreshError } = await supabase.auth.refreshSession();
+        if (refreshError) throw refreshError;
+        activeSession = refreshedData.session;
+      }
+      if (!isMessageSubscriptionActive || !activeSession?.access_token) return;
+
+      // Private-channel RLS is evaluated when joining, so send a valid JWT first.
+      supabase.realtime.setAuth(activeSession.access_token);
+      if (!isMessageSubscriptionActive) return;
+      messageSubscription.subscribe((status) => {
+        if (!isMessageSubscriptionActive) return;
         if (status === "SUBSCRIBED") {
           communityTypingChannelRef.current = messageSubscription;
         } else if (communityTypingChannelRef.current === messageSubscription) {
           communityTypingChannelRef.current = null;
         }
       });
+    };
+    void startMessageSubscription().catch((subscriptionError: unknown) => {
+      if (isMessageSubscriptionActive) {
+        console.warn("[PeakScore Community] Private chat subscription could not start.", subscriptionError);
+      }
+    });
     return () => {
+      isMessageSubscriptionActive = false;
       if (realtimeRefreshTimeoutRef.current !== null) {
         window.clearTimeout(realtimeRefreshTimeoutRef.current);
         realtimeRefreshTimeoutRef.current = null;

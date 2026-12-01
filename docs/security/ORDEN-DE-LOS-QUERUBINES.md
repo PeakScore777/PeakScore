@@ -2,7 +2,7 @@
 
 > Diseño de producto y arquitectura. Primer guardián: **KÉRUV, Ofanim del Umbral**.  
 > Repositorio: `PeakScore777/PeakScore` · Rama: `feat/founder-intro`.  
-> La identidad visual de KÉRUV está integrada con arte vectorial animado. La migración de protección de mensajes ya está aplicada en Supabase PeakScore el 1 de diciembre de 2026. KÉRUV no publica como autor de sistema.
+> El avatar Ofanim vectorial y el MP4 exportado para el banner están integrados al perfil. La migración de protección de mensajes ya está aplicada en Supabase PeakScore el 1 de diciembre de 2026. KÉRUV no publica como autor de sistema.
 
 ## 1. Identidad y concepto
 
@@ -33,7 +33,7 @@ Los nombres son identidades de fantasía originales del producto; no representan
 - **Biografía:** `Soy Kéruv, guardián celestial inspirado en los Ofanim. Protejo los mensajes frente a enlaces externos no autorizados, spam repetitivo y envíos acelerados.`
 - **Paleta:** oro antiguo `#D6B56C`, marfil, plata, grafito oscuro.
 - **Avatar fijo:** `public/images/bots/keruv-avatar.svg`
-- **Banner fijo:** `public/images/bots/keruv-banner.svg`
+- **Banner fijo:** `public/images/bots/keruv-banner.mp4`
 - **Póster/fallback del banner:** (ya no se necesita póster; el banner es SVG vectorial animado)
 
 ### Cómo actualizar solo avatar y banner
@@ -42,15 +42,15 @@ No uses el editor de banners de los miembros. Los recursos de KÉRUV son estáti
 
 1. En Visual Studio Code, abre `public/images/bots/`.
 2. Usa `keruv-avatar.svg` como recurso vectorial de perfil. Está diseñado en cuadrado con el ojo y los anillos centrados, sin cuerpo humano y sin perder nitidez al escalar.
-3. El banner activo es `keruv-banner.svg`: un SVG vectorial animado en 16:9 con anillos orbitales y parpadeo del ojo. Se reproduce directamente en la ficha, sin descargar ni decodificar un MP4.
+3. El banner activo es `keruv-banner.mp4`, el vídeo exportado y guardado en la rama. La ficha lo reproduce en silencio, en bucle y con `keruv-banner-poster.webp` como imagen inmediata mientras carga.
 4. Sube los dos archivos por GitHub a `feat/founder-intro`. No hay que cambiar componentes, rutas ni base de datos.
-5. El banner SVG no necesita póster ni fallback de vídeo.
+5. El banner MP4 utiliza `keruv-banner-poster.webp` para mostrar una imagen clara mientras el vídeo carga o si el navegador no lo reproduce.
 
 El avatar Ofanim y el banner 16:9 se sirven desde rutas estáticas. El banner es SVG vectorial animado, por lo que no requiere vídeo ni póster y evita carga de medios pesados.
 
 ### Prompt preparado para Google Flow
 
-El banner que acompaña al perfil es un SVG animado de 16:9. Para generar una alternativa MP4 en Flow, adjunta el avatar como referencia y usa esta instrucción:
+El banner que acompaña al perfil usa MP4 en 16:9. Para generar una nueva versión en Flow, adjunta el avatar como referencia y usa esta instrucción:
 
 > Wide cinematic fantasy banner for KÉRUV, an original celestial Ophanim guardian of PeakScore. A single radiant golden eye floats at the exact center, surrounded by several large interlocking antique-gold and silver orbital rings on different axes, engraved with subtle sacred geometry and tiny eye motifs. The rings rotate slowly and independently around the central eye; the eye blinks once and pulses with warm ivory-gold light. The entity remains an eye and rotating rings for the entire clip. No person, no humanoid, no human face, no head, no torso, no body, no robot, no wings. Deep charcoal celestial sanctuary, soft golden volumetric light, restrained drifting particles, premium realistic 3D materials, symmetrical and protective, polished but not overexposed. Camera almost locked with gentle cinematic parallax, smooth motion, consistent proportions, seamless-feeling loop. No text, no logo, no watermark, no cuts, no extra characters.
 
@@ -146,8 +146,8 @@ Tablas a evaluar tras la auditoría, sin duplicar las existentes: `community_sec
 - [x] Sección visual `Guardianes` separada de los miembros humanos.
 - [x] Perfil de KÉRUV de solo lectura y rutas fijas para avatar/banner configuradas.
 - [x] Avatar Ofanim SVG vectorial, con recorte óptico centrado y escalable, en `public/images/bots/keruv-avatar.svg`.
-- [x] Póster no requerido: el banner SVG vectorial ya contiene el movimiento y se ve inmediatamente.
-- [x] Banner SVG vectorial animado en `public/images/bots/keruv-banner.svg` (~5 KB), con anillos orbitando y parpadeo del ojo.
+- [x] Póster WebP existente en `public/images/bots/keruv-banner-poster.webp`.
+- [x] Banner MP4 de Flow integrado desde `public/images/bots/keruv-banner.mp4` (~1,59 MB), con reproducción silenciosa y poster de respaldo.
 - [ ] Asegurar conteo humano de miembros independiente del bot.
 - [x] Protección determinista de enlaces y duplicados implementada; migración `20261201162056` aplicada en Supabase PeakScore el 1 de diciembre de 2026.
 - [ ] Diseñar e implementar autoría de sistema segura para mensajes.

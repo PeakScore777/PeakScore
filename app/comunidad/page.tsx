@@ -178,8 +178,8 @@ const KERUV_BOT_PROFILE: CommunityMemberProfile = {
   accountNameReady: true,
   displayName: "KÉRUV",
   avatarUrl: "/images/bots/keruv-avatar.svg",
-  bannerUrl: "/images/bots/keruv-banner.svg",
-  bannerType: "image",
+  bannerUrl: "/images/bots/keruv-banner.mp4",
+  bannerType: "video",
   cardColor: "#17191D",
   themeColorSecondary: "#28251F",
   plateStyle: "classic",
@@ -5828,7 +5828,7 @@ export default function CommunityPage() {
                       muted
                       loop
                       playsInline
-                      preload="auto"
+                      preload={selectedCommunityProfile.isSystemBot ? "metadata" : "auto"}
                       disablePictureInPicture
                       aria-hidden="true"
                       className="ps-community-profile-default-banner-art"

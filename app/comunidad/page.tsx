@@ -4907,9 +4907,11 @@ export default function CommunityPage() {
                                 } as React.CSSProperties}
                               />
                             </span>
-                            <small className={"community-member-presence" + (isOwnMember ? " community-member-self-presence" : "")}>
-                              {isOnline ? (isOwnMember ? "En línea · Tú" : "En línea") : (isOwnMember ? "Desconectado · Tú" : "Desconectado")}
-                            </small>
+                            {!isOwnMember && (
+                              <small className="community-member-presence">
+                                {isOnline ? "En línea" : "Desconectado"}
+                              </small>
+                            )}
                           </span>
                         </button>
                       );

@@ -280,8 +280,9 @@ testCase("mobile members open as a full-screen channel-details view", () => {
 testCase("mobile navigation is a synchronized full-page glass track; desktop retains its grid", () => {
   assert.match(page, /mobileChannelGestureRef = useRef/);
   assert.match(page, /onTouchMove=\{handleCommunityTouchMove\}/);
-  assert.match(page, /writeLayerTransform\("\.community-server-rail", trackX\)/);
-  assert.match(page, /writeLayerTransform\("\.community-chat-column", trackX\)/);
+  assert.match(page, /writeTransform\(activeLayers\.serverRail, trackX\)/);
+  assert.match(page, /writeTransform\(activeLayers\.chatColumn, trackX\)/);
+  assert.match(page, /mobileSwipeLayersRef = useRef/);
   assert.match(page, /ref=\{communityLayoutRef\}/);
   assert.doesNotMatch(page, /setMobileNavigationDragX/);
   assert.match(styles, /community-layout:not\(\.community-mobile-channels-open\)[\s\S]*?--community-mobile-track-x: -100vw/);
@@ -323,9 +324,11 @@ testCase("touchmove updates only the moving layers on animation frames, without 
   assert.ok(moveStart >= 0 && moveEnd > moveStart);
   const hotPath = page.slice(moveStart, moveEnd);
   assert.match(hotPath, /window\.requestAnimationFrame\(\(\) =>/);
-  assert.match(hotPath, /writeLayerTransform\("\.community-chat-column", trackX\)/);
-  assert.match(hotPath, /writeLayerTransform\("\.community-member-sidebar", memberTrackX\)/);
-  assert.match(hotPath, /writeLayerTransform\("\.community-sidebar", trackX\)/);
+  assert.match(hotPath, /writeTransform\(activeLayers\.chatColumn, trackX\)/);
+  assert.match(hotPath, /writeTransform\(activeLayers\.memberSidebar, memberTrackX\)/);
+  assert.match(hotPath, /writeTransform\(activeLayers\.channelSidebar, trackX\)/);
+  assert.doesNotMatch(hotPath, /querySelector|getBoundingClientRect/);
+  assert.match(hotPath, /const activeLayers = mobileSwipeLayersRef\.current/);
   assert.match(page, /window\.cancelAnimationFrame\(mobileSwipeFrameRef\.current\)/);
   assert.doesNotMatch(hotPath, /setMobileNavigationDragX|setMobileChannelsOpen|setMemberListOpen|activeLayout\.style\.setProperty/);
   assert.match(hotPath, /layout\.classList\.add\("community-mobile-navigating"\)/);
@@ -337,11 +340,13 @@ testCase("touchmove updates only the moving layers on animation frames, without 
 testCase("mobile members open from the right on a left finger swipe while chat moves left", () => {
   assert.match(page, /mobileMemberGestureRef = useRef/);
   assert.match(page, /touch\.clientX >= width \* 0\.58/);
+  assert.match(page, /mobileSwipeLayersRef\.current = \{/);
+  assert.match(page, /memberSidebar: layout\.querySelector<HTMLElement>\("\.community-member-sidebar"\)/);
   assert.match(page, /const expectsRight = channelGesture[\s\S]*?gesture\.origin === "members"/);
   assert.match(page, /nextX = gesture\.origin === "chat"[\s\S]*?Math\.min\(0, deltaX\)/);
   assert.match(page, /deltaX <= -commitDistance \|\| velocityX <= -0\.52/);
-  assert.match(page, /writeLayerTransform\("\.community-member-sidebar", memberTrackX\)/);
-  assert.match(page, /writeLayerTransform\("\.community-chat-column", -activeMemberGesture\.width \+ memberTrackX\)/);
+  assert.match(page, /writeTransform\(activeLayers\.memberSidebar, memberTrackX\)/);
+  assert.match(page, /writeTransform\(activeLayers\.chatColumn, -activeMemberGesture\.width \+ memberTrackX\)/);
   assert.match(styles, /community-member-sidebar\)[\s\S]*?left: 100% !important/);
   assert.match(styles, /community-member-sidebar\)[\s\S]*?translate3d\(var\(--community-mobile-member-track-x, 0px\), 0, 0\)/);
   assert.match(styles, /community-mobile-members-open\)[\s\S]*?--community-mobile-member-track-x: -100vw/);
@@ -372,6 +377,12 @@ testCase("mobile chat is visible by default and is offset only by the members dr
   assert.doesNotMatch(styles, /community-mobile-track-x, -100vw\) \+ 100vw \+ var\(--community-mobile-member-track-x/);
   assert.match(styles, /community-layout:not\(\.community-mobile-channels-open\)[\s\S]*?--community-mobile-track-x: -100vw/);
   assert.match(styles, /community-mobile-members-open\)[\s\S]*?--community-mobile-member-track-x: -100vw/);
+});
+
+testCase("mobile member swipe layer exists before the roster prewarm finishes", () => {
+  assert.match(page, /<aside className=\{"community-member-sidebar"/);
+  assert.doesNotMatch(page, /\{\(memberListOpen \|\| mobileMembersMounted\) && \(/);
+  assert.match(styles, /community-member-sidebar\)[\s\S]*?left: 100% !important/);
 });
 
 testCase("mobile member content is warmed during idle time, not mounted in touchstart", () => {

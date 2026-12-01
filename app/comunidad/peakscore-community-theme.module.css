@@ -7938,7 +7938,7 @@
 }
 .root :global(.community-member-desktop-view .community-member-current-user .community-member-nameplate) {
   position: relative;
-  top: 0 !important;
+  top: 5px !important;
   display: block;
   line-height: 1.25 !important;
 }

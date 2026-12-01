@@ -365,5 +365,5 @@ testCase("mobile chat is visible by default and is offset only by the members dr
   assert.match(styles, /calc\(var\(--community-mobile-track-x, -100vw\) \+ var\(--community-mobile-member-track-x, 0px\)\)/);
   assert.doesNotMatch(styles, /community-mobile-track-x, -100vw\) \+ 100vw \+ var\(--community-mobile-member-track-x/);
   assert.match(styles, /community-layout:not\(\.community-mobile-channels-open\)[\s\S]*?--community-mobile-track-x: -100vw/);
-  assert.match(styles, /community-mobile-members-open\)[\s\S]*?--community-mobile-member-track-x: 100vw/);
+  assert.match(styles, /community-mobile-members-open\)[\s\S]*?--community-mobile-member-track-x: -100vw/);
 });

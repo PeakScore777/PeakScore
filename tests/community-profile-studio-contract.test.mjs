@@ -817,7 +817,9 @@ test("poster collection keeps one paused first-frame video thumbnail per animati
   assert.match(studio, /function PosterCollectionVideoPreview\(\s*\{[\s\S]*?src,/);
   assert.match(studio, /<PosterCollectionVideoPreview\s+src=\{poster\.url\}/);
   assert.match(studio, /new IntersectionObserver\(\(entries\) =>/);
-  assert.match(studio, /preload=\{isNearViewport \? "metadata" : "none"\}/);
+  assert.match(studio, /const shouldLoadVideo = eager \|\| isNearViewport/);
+  assert.match(studio, /preload=\{shouldLoadVideo \? "metadata" : "none"\}/);
+  assert.doesNotMatch(studio, /if \(eager\) \{\s*setIsNearViewport\(true\)/);
   assert.match(studio, /video\.pause\(\)/);
   assert.match(studio, /currentTime = 0\.08/);
   assert.match(studio, /observer\.observe\(video\)/);

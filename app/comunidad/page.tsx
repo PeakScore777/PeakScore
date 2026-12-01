@@ -209,6 +209,83 @@ const KERUV_BOT_PROFILE: CommunityMemberProfile = {
   nameplate: null,
   nameplateReady: true,
 };
+const RAFAEL_BOT_ID = "system-guardian:rafael";
+const RAFAEL_BOT_ABOUT = "Soy Rafael, Serafín de la Restauración de PeakScore. Cuido la convivencia, detecto insultos, acoso y amenazas, y emito advertencias preventivas. La reincidencia se remite al equipo de moderación para revisión humana.";
+const RAFAEL_BOT_MEMBER: CommunityMemberSummary = {
+  id: RAFAEL_BOT_ID,
+  member_number: null,
+  account_name: "rafael",
+  full_name: "RAFAEL",
+  avatar_url: "/images/bots/rafael-avatar.webp",
+  status_text: "Convivencia y restauración · Serafín",
+  pronouns: "",
+  about: RAFAEL_BOT_ABOUT,
+  joined_at: "2026-12-01T00:00:00.000Z",
+  card_color: "#17191D",
+  theme_color_secondary: "#29251E",
+  plate_style: "classic",
+  display_name_style: "epic-rpg",
+  display_name_effect: "plain",
+  display_name_animation: "decrypt",
+  display_name_color: "gold",
+  display_name_gradient_start: "#F5D99B",
+  display_name_gradient_end: "#B98742",
+  accent_color: "#E5BC75",
+  avatar_frame: "solar",
+  roles: [{ role_key: "bot", label: "Serafín", badge_color: "#E5BC75", display_as_badge: true, position: -1, mentionable: false, hoist: true }],
+  isSystemBot: true,
+};
+const RAFAEL_BOT_PROFILE: CommunityMemberProfile = {
+  userId: RAFAEL_BOT_ID,
+  memberNumber: null,
+  accountName: "rafael",
+  accountNameReady: true,
+  displayName: "RAFAEL",
+  avatarUrl: "/images/bots/rafael-avatar.webp",
+  bannerUrl: "/images/bots/rafael-banner.mp4",
+  bannerType: "video",
+  cardColor: "#17191D",
+  themeColorSecondary: "#29251E",
+  plateStyle: "classic",
+  displayNameStyle: "epic-rpg",
+  displayNameEffect: "plain",
+  displayNameAnimation: "decrypt",
+  displayNameFuzzySettings: DEFAULT_FUZZY_TEXT_SETTINGS,
+  displayNameColor: "gold",
+  displayNameGradientStart: "#F5D99B",
+  displayNameGradientEnd: "#B98742",
+  displayNamePrismColors: ["#FFF0CE", "#E5BC75", "#B98742"],
+  accentColor: "#E5BC75",
+  avatarFrame: "solar",
+  avatarDecorationId: "none",
+  profileFrameId: "none",
+  profileEffectId: "none",
+  statusExpiresAt: null,
+  pronouns: "",
+  appearanceReady: true,
+  statusText: "Convivencia y restauración · Serafín",
+  about: RAFAEL_BOT_ABOUT,
+  joinedAt: "2026-12-01T00:00:00.000Z",
+  roles: [{ roleKey: "bot", label: "Serafín", badgeColor: "#E5BC75" }],
+  isOwnProfile: false,
+  isSystemBot: true,
+  nameplate: null,
+  nameplateReady: true,
+};
+const COMMUNITY_SYSTEM_GUARDIANS: Record<string, {
+  id: string;
+  member: CommunityMemberSummary;
+  profile: CommunityMemberProfile;
+}> = {
+  keruv: { id: KERUV_BOT_ID, member: KERUV_BOT_MEMBER, profile: KERUV_BOT_PROFILE },
+  rafael: { id: RAFAEL_BOT_ID, member: RAFAEL_BOT_MEMBER, profile: RAFAEL_BOT_PROFILE },
+};
+function getCommunityGuardianByKey(botKey: string | null | undefined) {
+  return COMMUNITY_SYSTEM_GUARDIANS[botKey ?? ""] ?? COMMUNITY_SYSTEM_GUARDIANS.keruv;
+}
+function getCommunityGuardianById(memberId: string) {
+  return Object.values(COMMUNITY_SYSTEM_GUARDIANS).find((guardian) => guardian.id === memberId) ?? null;
+}
 type CommunityMessageMetrics = {
   message_id: string;
   reaction_count?: number;
@@ -241,21 +318,26 @@ type CommunityAccessRestriction = {
   issued_at: string;
   expires_at: string | null;
 };
-function communityKeruvMetadata(
+function communityBotMetadata(
+  botKey: string,
   metadata: CommunityBotMetadata | null | undefined,
   commandKey: string | null | undefined,
   body: string,
 ): CommunityBotMetadata {
   if (metadata?.title) return metadata;
-  const isProtection = Boolean(commandKey?.startsWith("protection_"));
+  const guardianName = getCommunityGuardianByKey(botKey).member.full_name;
+  const isRafaelWarning = botKey === "rafael" && Boolean(commandKey?.startsWith("warning_"));
+  const isProtection = Boolean(commandKey?.startsWith("protection_")) || isRafaelWarning;
   return {
     tone: isProtection ? "warning" : "info",
-    title: isProtection ? "Protección de KÉRUV" : "Aviso de KÉRUV",
+    title: isRafaelWarning ? "Advertencia de convivencia" : isProtection ? "Protección de " + guardianName : "Aviso de " + guardianName,
     description: body,
     fields: [],
-    footer: isProtection
-      ? "Protección automática · PeakScore Community"
-      : "KÉRUV · Registro privado del administrador de PeakScore",
+    footer: isRafaelWarning
+      ? "RAFAEL · Serafín de la Restauración · Aviso preventivo"
+      : isProtection
+        ? "Protección automática · PeakScore Community"
+        : guardianName + " · Registro privado del administrador de PeakScore",
   };
 }
 
@@ -871,6 +953,7 @@ export default function CommunityPage() {
   const [communityProfilePendingId, setCommunityProfilePendingId] = useState<string | null>(null);
   const communityProfileCacheRef = useRef(new Map<string, CommunityMemberProfile>([
     [KERUV_BOT_ID, KERUV_BOT_PROFILE],
+    [RAFAEL_BOT_ID, RAFAEL_BOT_PROFILE],
   ]));
   const [communityProfileStudioOpen, setCommunityProfileStudioOpen] = useState(false);
   const [communityProfileError, setCommunityProfileError] = useState("");
@@ -1239,10 +1322,11 @@ export default function CommunityPage() {
         };
       }
 
-      if (memberId === KERUV_BOT_ID) {
+      const systemGuardian = getCommunityGuardianById(memberId);
+      if (systemGuardian) {
         resolvedProfile = {
-          ...KERUV_BOT_PROFILE,
-          avatarUrl: KERUV_BOT_MEMBER.avatar_url ?? KERUV_BOT_PROFILE.avatarUrl,
+          ...systemGuardian.profile,
+          avatarUrl: systemGuardian.member.avatar_url ?? systemGuardian.profile.avatarUrl,
         };
       }
 
@@ -1713,7 +1797,7 @@ export default function CommunityPage() {
         };
       });
       const visibleMemberRows = activeSpace?.space_type === "global"
-        ? [...memberRows, KERUV_BOT_MEMBER]
+        ? [...memberRows, KERUV_BOT_MEMBER, RAFAEL_BOT_MEMBER]
         : memberRows;
       setCommunityMembers(visibleMemberRows);
       const ownMember = visibleMemberRows.find((member) => member.id === userId);
@@ -1723,7 +1807,8 @@ export default function CommunityPage() {
       const registeredAccountName = userId ? memberAccountNames.get(userId) ?? profile?.account_name ?? "" : "";
       for (const member of visibleMemberRows) {
         if (member.isSystemBot) {
-          communityProfileCacheRef.current.set(member.id, KERUV_BOT_PROFILE);
+          const guardian = getCommunityGuardianById(member.id);
+          if (guardian) communityProfileCacheRef.current.set(member.id, guardian.profile);
           continue;
         }
         const memberId = member.id;
@@ -2164,15 +2249,13 @@ export default function CommunityPage() {
         .order("created_at", { ascending: false })
         .order("id", { ascending: false })
         .limit(60),
-      isFounder
-        ? supabase
-          .from("community_bot_messages")
-          .select("id,channel_id,bot_key,command_key,body,created_at,metadata")
-          .eq("channel_id", channelId)
-          .order("created_at", { ascending: false })
-          .order("id", { ascending: false })
-          .limit(60)
-        : Promise.resolve({ data: [], error: null }),
+      supabase
+        .from("community_bot_messages")
+        .select("id,channel_id,bot_key,command_key,body,created_at,metadata")
+        .eq("channel_id", channelId)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .limit(60),
     ]);
     const botRows = botMessagesResult.error ? [] : (botMessagesResult.data ?? []) as Array<{
       id: string; channel_id: string; bot_key: string; command_key: string | null;
@@ -2252,11 +2335,11 @@ export default function CommunityPage() {
       const botOnlyMessages: Message[] = botRows.map((bot) => ({
         id: bot.id,
         channel_id: bot.channel_id,
-        author_id: KERUV_BOT_ID,
+        author_id: getCommunityGuardianByKey(bot.bot_key).id,
         body: bot.body,
         created_at: bot.created_at,
         edited_at: null,
-        author: KERUV_BOT_MEMBER,
+        author: getCommunityGuardianByKey(bot.bot_key).member,
         channel: channels.find((channel) => channel.id === bot.channel_id) ?? null,
         reply_to_message_id: null,
         attachment_path: null,
@@ -2270,7 +2353,7 @@ export default function CommunityPage() {
         isBotMessage: true,
         botKey: bot.bot_key,
         commandKey: bot.command_key,
-        botMetadata: communityKeruvMetadata(bot.metadata, bot.command_key, bot.body),
+        botMetadata: communityBotMetadata(bot.bot_key, bot.metadata, bot.command_key, bot.body),
       })).sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
       setMessages((current) => [
         ...botOnlyMessages,
@@ -2303,11 +2386,11 @@ export default function CommunityPage() {
         ...botRows.map((bot): Message => ({
           id: bot.id,
           channel_id: bot.channel_id,
-          author_id: KERUV_BOT_ID,
+          author_id: getCommunityGuardianByKey(bot.bot_key).id,
           body: bot.body,
           created_at: bot.created_at,
           edited_at: null,
-          author: KERUV_BOT_MEMBER,
+          author: getCommunityGuardianByKey(bot.bot_key).member,
           channel: channelById.get(bot.channel_id) ?? null,
           reply_to_message_id: null,
           attachment_path: null,
@@ -2543,11 +2626,11 @@ export default function CommunityPage() {
     hydratedMessages.push(...botRows.map((bot): Message => ({
       id: bot.id,
       channel_id: bot.channel_id,
-      author_id: KERUV_BOT_ID,
+      author_id: getCommunityGuardianByKey(bot.bot_key).id,
       body: bot.body,
       created_at: bot.created_at,
       edited_at: null,
-      author: KERUV_BOT_MEMBER,
+      author: getCommunityGuardianByKey(bot.bot_key).member,
       channel: channels.find((channel) => channel.id === bot.channel_id) ?? null,
       reply_to_message_id: null,
       attachment_path: null,
@@ -3019,7 +3102,6 @@ export default function CommunityPage() {
         table: "community_bot_messages",
         filter: "channel_id=eq." + channelId,
       }, () => {
-        if (!isFounder) return;
         if (realtimeRefreshTimeoutRef.current !== null) window.clearTimeout(realtimeRefreshTimeoutRef.current);
         realtimeRefreshTimeoutRef.current = window.setTimeout(() => {
           realtimeRefreshTimeoutRef.current = null;
@@ -3159,7 +3241,6 @@ export default function CommunityPage() {
         schema: "public",
         table: "community_bot_messages",
       }, (payload) => {
-        if (!isFounder) return;
         const row = payload.new as { channel_id?: string };
         const channelId = row.channel_id;
         if (!channelId || !allowedChannelIds.has(channelId)) return;
@@ -5060,9 +5141,9 @@ export default function CommunityPage() {
                             </form>
                           ) : (
                             message.isBotMessage && message.botMetadata?.title ? (
-                              <section className={"community-chat-bot-embed is-" + (message.botMetadata.tone ?? "info")} aria-label={"Respuesta de KÉRUV: " + message.botMetadata.title}>
+                              <section className={"community-chat-bot-embed is-" + (message.botMetadata.tone ?? "info")} aria-label={"Aviso de " + (message.author?.full_name ?? "guardián") + ": " + message.botMetadata.title}>
                                 <div className="community-chat-bot-embed-topline">
-                                  <span className="community-chat-bot-embed-kicker"><ShieldCheck size={13}/> REGISTRO DE KÉRUV</span>
+                                  <span className="community-chat-bot-embed-kicker"><ShieldCheck size={13}/> REGISTRO DE {message.author?.full_name ?? "GUARDIÁN"}</span>
                                   <span className="community-chat-bot-embed-status"><Check size={11}/> VERIFICADO</span>
                                 </div>
                                 <h3 className="community-chat-bot-embed-title">{message.botMetadata.title}</h3>
@@ -5081,7 +5162,7 @@ export default function CommunityPage() {
                                 )}
                                 <footer className="community-chat-bot-embed-footer">
                                   <ShieldCheck size={12}/>
-                                  <span>{message.botMetadata.footer ?? "KÉRUV · PeakScore"}</span>
+                                  <span>{message.botMetadata.footer ?? (message.author?.full_name ?? "GUARDIÁN") + " · PeakScore"}</span>
                                 </footer>
                               </section>
                             ) : (
@@ -6329,7 +6410,7 @@ export default function CommunityPage() {
                     <span className="ps-community-editor-preview-avatar-trigger" aria-hidden="true">
                       <span className={"ps-community-editor-preview-avatar frame-" + (selectedCommunityProfile.avatarFrame ?? "none")}>
                         {selectedCommunityProfile.isSystemBot
-                          ? <Image key={KERUV_BOT_MEMBER.avatar_url} src={KERUV_BOT_MEMBER.avatar_url ?? "/images/bots/keruv-avatar.webp"} alt="" fill unoptimized sizes="96px"/>
+                          ? <Image key={selectedCommunityProfile.avatarUrl ?? "community-system-guardian"} src={selectedCommunityProfile.avatarUrl ?? DEFAULT_COMMUNITY_AVATAR} alt="" fill unoptimized sizes="96px"/>
                           : selectedCommunityProfile.avatarUrl
                             ? <Image src={selectedCommunityProfile.avatarUrl} alt="" fill unoptimized sizes="96px"/>
                             : <Image src={DEFAULT_COMMUNITY_AVATAR} alt="" fill unoptimized sizes="96px"/>}

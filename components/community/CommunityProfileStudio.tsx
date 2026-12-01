@@ -1534,6 +1534,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
     setPendingBannerFile(null);
     setPendingBannerPreviewUrl(null);
     setPendingPosterId(null);
+    setActivePosterId(null);
     setNameplate(savedSnapshot.nameplate ?? null);
     setDeleteConfirmKind(null);
     setDisplayName(savedSnapshot.displayName ?? "");
@@ -2072,6 +2073,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                 displayName={displayName || "Tu nombre"}
                 accountName={profileAccountName}
                 initialEquippedPlate={nameplate}
+                deferEquip
                 onClose={() => setNameplateCatalogOpen(false)}
                 onEquipped={(plate) => {
                   setNameplate(plate);

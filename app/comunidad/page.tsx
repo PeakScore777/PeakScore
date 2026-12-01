@@ -3583,6 +3583,9 @@ export default function CommunityPage() {
         };
       }
     }
+    if (mobileChannelGestureRef.current || mobileMemberGestureRef.current) {
+      event.currentTarget.classList.add("community-mobile-gesture-arming");
+    }
 
     const fromLeftEdge = touch.clientX <= 64 && !fromMembers;
     const fromChannelSwipeZone = fromLeftEdge || (fromChat && touch.clientX <= width * 0.42);
@@ -3620,6 +3623,7 @@ export default function CommunityPage() {
       if (Math.abs(deltaY) > Math.abs(deltaX) * 1.15) {
         mobileChannelGestureRef.current = null;
         mobileMemberGestureRef.current = null;
+        layout.classList.remove("community-mobile-gesture-arming");
         return;
       }
       const expectsRight = channelGesture
@@ -3628,6 +3632,7 @@ export default function CommunityPage() {
       if ((expectsRight && deltaX <= 0) || (!expectsRight && deltaX >= 0)) return;
       gesture.dragging = true;
       memberSwipeStartRef.current = null;
+      layout.classList.remove("community-mobile-gesture-arming");
       layout.classList.add("community-mobile-navigating");
     }
 
@@ -3678,7 +3683,7 @@ export default function CommunityPage() {
     }
     const layout = communityLayoutRef.current;
     if (!layout) return;
-    layout.classList.remove("community-mobile-navigating");
+    layout.classList.remove("community-mobile-navigating", "community-mobile-gesture-arming");
     layout.style.removeProperty("--community-mobile-track-x");
     layout.style.removeProperty("--community-mobile-member-track-x");
   }

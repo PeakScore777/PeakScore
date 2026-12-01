@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { supabaseAdmin } from "@/lib/supabase/admin";
 import { isSameOriginMutation, readBodyWithinLimit } from "@/lib/security/request-guards";
 
 export const runtime = "nodejs";
@@ -19,14 +18,11 @@ export async function POST(request: Request) {
   const { data: { user }, error: authError } = await supabase.auth.getUser();
   if (authError || !user) return fail("Debes iniciar sesión.", 401);
 
-  // Anchor founder authority to the one platform admin, not a Preview-only env var.
-  const { data: platformAdmins, error: adminLookupError } = await supabaseAdmin
-    .from("profiles")
-    .select("id")
-    .eq("role", "admin")
-    .limit(2);
-  if (adminLookupError || platformAdmins?.length !== 1 || platformAdmins[0]?.id !== user.id) {
-    return fail("Solo el fundador puede cambiar el estado de la comunidad.", 403);
+  // Platform-wide lifecycle actions are reserved for the immutable
+  // PeakScore platform owner, not delegated community administrators.
+  const { data: isPlatformAdmin, error: platformAdminError } = await supabase.rpc("is_current_platform_admin");
+  if (platformAdminError || isPlatformAdmin !== true) {
+    return fail("Solo el administrador de PeakScore puede cambiar el estado de la comunidad.", 403);
   }
 
   const body = await readBodyWithinLimit(request, 1_024);
@@ -40,11 +36,6 @@ export async function POST(request: Request) {
   if (payload.action !== "disable" && payload.action !== "restore") {
     return fail("La acción no está permitida.", 400);
   }
-
-  const { data: bootstrapped, error: bootstrapError } = await supabaseAdmin.rpc("bootstrap_community_founder", {
-    p_founder_user_id: user.id,
-  });
-  if (bootstrapError || bootstrapped !== true) return fail("No se pudo verificar la identidad del fundador.", 503);
 
   const { data, error } = await supabase.rpc("set_community_lifecycle", { p_action: payload.action });
   if (error || data !== true) {

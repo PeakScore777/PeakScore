@@ -2672,8 +2672,7 @@ export default function CommunityPage() {
             },
           };
         });
-      })
-      ;
+      });
     let isMessageSubscriptionActive = true;
     const startMessageSubscription = async () => {
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();

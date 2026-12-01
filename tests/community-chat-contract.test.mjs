@@ -343,8 +343,18 @@ testCase("realtime subscriptions are coalesced and presence is channel-independe
   const channelEffect = page.slice(channelEffectStart, presenceEffectStart);
   const presenceEffect = page.slice(presenceEffectStart, visibleMessagesStart);
   assert.doesNotMatch(channelEffect, /refreshStats\(/);
-  assert.match(presenceEffect, /presence\.track/);
-  assert.match(presenceEffect, /\}, \[userId\]\);/);
+  assert.match(presenceEffect, /presence\.track\(\{ online_at: presenceOnlineAtRef\.current \}\)/);
+  assert.match(presenceEffect, /presenceReconnectKey/);
+  assert.doesNotMatch(presenceEffect, /typing_channel_id|typing_name|typing_expires_at/);
+  assert.doesNotMatch(page.slice(page.indexOf("function updateCommunityTyping"), page.indexOf("function updateComposerMentionSearch")), /presence\.track/);
+  assert.match(channelEffect, /\.on\("broadcast", \{ event: "typing" \}/);
+  assert.match(page, /typingLastSentAtRef\.current >= 8000/);
+  assert.match(page, /typingExpiryTimersRef/);
+  assert.match(page, /readMarkerWriteTimersRef\.current\.has\(channelId\)/);
+  assert.match(page, /\.upsert\(\{ user_id: pending\.readerId, channel_id: channelId, last_read_at: pending\.readAt \}/);
+  assert.match(presenceEffect, /refreshSession\(\)/);
+  assert.match(page, /supabase\.realtime\.setAuth\(session\.access_token\)/);
+  assert.match(presenceEffect, /\}, \[userId, presenceReconnectKey\]\);/);
   assert.match(page, /requestId !== messageLoadRequestRef\.current \|\| activeChannelIdRef\.current !== channelId/);
 });
 

@@ -1698,6 +1698,25 @@ export default function CommunityPage() {
         if (active) setCommunityMembersLoading(false);
       }
     }
+    let rosterRefreshTimeout: number | null = null;
+    const rosterEventChannel = supabase.channel("community-roster-events-" + activeSpace.id)
+      .on("postgres_changes", {
+        event: "INSERT",
+        schema: "public",
+        table: "community_roster_events",
+      }, () => {
+        if (!active) return;
+        if (rosterRefreshTimeout !== null) window.clearTimeout(rosterRefreshTimeout);
+        rosterRefreshTimeout = window.setTimeout(() => {
+          rosterRefreshTimeout = null;
+          if (!active) return;
+          setCommunityMembersLoading(true);
+          setCommunityMembersError(false);
+          void loadCommunityMembers();
+        }, 120);
+      })
+      .subscribe();
+
     const loadTimer = window.setTimeout(() => {
       if (!active) return;
       setCommunityMembersLoading(true);
@@ -1708,6 +1727,8 @@ export default function CommunityPage() {
     return () => {
       active = false;
       window.clearTimeout(loadTimer);
+      if (rosterRefreshTimeout !== null) window.clearTimeout(rosterRefreshTimeout);
+      void supabase.removeChannel(rosterEventChannel);
     };
   }, [userId, activeSpace?.id, activeSpace?.space_type, isFounder, mobileMembersMounted]);
 

@@ -190,8 +190,9 @@ testCase("member directory is flat, alphabetically ordered, independently scroll
   assert.match(page, /communityRoster\.map\(\(member\) =>/);
   assert.match(page, /Miembros/);
   assert.match(page, /community-member-sidebar-header/);
-  assert.match(page, /community-member-presence/);
-  assert.match(page, /isOnline \? "Conectado" : "Desconectado"/);
+  assert.match(page, /community-member-online/);
+  assert.match(page, /community-member-offline/);
+  assert.match(page, /aria-label=\{isOnline \? "Conectado" : "Desconectado"\}/);
   assert.match(page, /void openCommunityProfile\(member\.id\)/);
   const memberRail = page.slice(
     page.indexOf('<aside className={"community-member-sidebar"'),
@@ -245,7 +246,8 @@ testCase("mobile member directory opens from a right swipe instead of the channe
 });
 
 testCase("the signed-in member is pinned once above the other members", () => {
-  assert.match(page, /communityMembers\s*\.filter\(\(member\) => member\.id !== userId\)/);
+  assert.match(page, /communityMembers\.filter\(\(member\) => member\.id !== userId\)/);
+  assert.match(page, /const communityDesktopRoster = useMemo\([\s\S]*?communityMembers\.filter\(\(member\) => member\.id !== userId\)/);
   assert.match(page, /community-member-self-section/);
   assert.match(page, /community-member-self-row/);
   assert.match(page, /onClick=\{\(\) => void openCommunityProfile\(userId\)\}/);

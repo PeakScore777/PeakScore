@@ -1596,16 +1596,18 @@ export default function CommunityPage() {
 
       // Prebuild complete profile cards while the member rail is loaded.
       // A click now opens from this cache instead of waiting for a profile API round-trip.
+      const registeredAccountName = userId ? memberAccountNames.get(userId) ?? profile?.account_name ?? "" : "";
       for (const member of visibleMemberRows) {
         if (member.isSystemBot) {
           communityProfileCacheRef.current.set(member.id, KERUV_BOT_PROFILE);
           continue;
         }
+        const memberId = member.id;
         communityProfileCacheRef.current.set(member.id, {
           userId: member.id,
           memberNumber: member.member_number ?? null,
-          accountName: member.account_name?.trim() ?? "",
-          accountNameReady: Boolean(member.account_name?.trim()),
+          accountName: member?.account_name?.trim() || (memberId === userId ? registeredAccountName.trim() : ""),
+          accountNameReady: Boolean(member?.account_name?.trim() || (memberId === userId && registeredAccountName.trim())),
           displayName: member.full_name,
           avatarUrl: member.avatar_url,
           bannerUrl: member.banner_url ?? null,

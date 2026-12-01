@@ -863,7 +863,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
           error?: string;
         } | null;
         if (cancelled || requestId !== posterCollectionRequestRef.current) return;
-        if (!response.ok) throw new Error(payload?.error ?? "No se pudo cargar la colección.");
+        if (!response.ok || !payload) throw new Error(payload?.error ?? "No se pudo cargar la colección.");
 
         const posters = Array.isArray(payload?.posters) ? payload.posters : [];
         const firstScreenIds = posters.slice(0, 4).map((poster) => poster.id);

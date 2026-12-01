@@ -39,7 +39,7 @@ Cada perfil debe tener avatar, nombre visible, identificador único, insignia `B
 - **Insignia:** `BOT · Seguridad`
 - **Biografía:** `Protejo los chats y perfiles de PeakScore. Bloqueo enlaces no autorizados, spam y contenido que incumple las normas de la comunidad.`
 - **Acento:** rojo/rojo-naranja sobre grafito y acero; evitar morado/azul.
-- **Avatar de concepto:** `public/images/bots/firewall-avatar.png` (generado; falta incorporarlo al repositorio).
+- **Avatar oficial inicial:** `public/images/bots/firewall-avatar.svg` (emblema SVG optimizado, 512 × 512).
 - **Personalidad:** breve, neutral, clara y sin sarcasmo.
 - **Funciones:** autorización por rol, bloqueo de enlaces, anti-flood, repetición, menciones abusivas, validación de campos de perfil y avisos discretos.
 
@@ -198,7 +198,7 @@ Entidades a evaluar (solo tras auditar las existentes): `community_bot_profiles`
 - [x] Elegido FIREWALL como primer bot.
 - [x] Nombre, usuario, badge, biografía y acento visual definidos.
 - [x] Primer concepto de avatar generado.
-- [ ] Incorporar avatar a `public/images/bots/`.
+- [x] Avatar oficial inicial incorporado en `public/images/bots/firewall-avatar.svg`.
 - [ ] Auditar el modelo actual de perfiles/mensajes y RLS.
 - [ ] Crear identidad de sistema sin cuenta humana de autenticación.
 - [ ] Integrar perfil en miembros y mensajes.

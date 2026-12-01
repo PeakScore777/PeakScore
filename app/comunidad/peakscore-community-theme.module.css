@@ -7857,7 +7857,7 @@
 }
 .root :global(.community-member-own-dock-name .community-member-nameplate) {
   position: relative;
-  top: 4px;
+  top: 8px;
   display: inline-block;
 }
 .root :global(.community-member-own-dock-copy) {

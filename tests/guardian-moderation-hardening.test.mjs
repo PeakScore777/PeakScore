@@ -29,7 +29,7 @@ testCase("KÉRUV protects profile biographies and statuses", () => {
 testCase("KÉRUV detects normalized duplicate messages and repeated fragments", () => {
   assert.match(keruvHardening, /private\.keruv_normalize_chat_content\(previous_message\.body\)/);
   assert.match(keruvHardening, /interval '12 seconds'/);
-  assert.match(keruvHardening, /having count\(\) >= 3/);
+  assert.match(keruvHardening, /having count\(\*\) >= 3/);
   assert.match(keruvHardening, /community_messages_keruv_repeated_content/);
 });
 

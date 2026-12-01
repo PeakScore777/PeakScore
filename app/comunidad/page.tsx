@@ -871,7 +871,9 @@ async function preloadCommunityProfileMedia(profile: CommunityMemberProfile) {
   tasks.push(preloadCommunityProfileImage(avatarUrl));
 
   for (const role of profile.roles ?? []) {
-    const roleIcon = COMMUNITY_ROLE_ICON_PATHS[role.roleKey] ?? COMMUNITY_ROLE_ICON_PATHS.miembro;
+    const roleIcon = role.roleKey === "bot" && profile.isSystemBot
+      ? (profile.avatarUrl ?? COMMUNITY_ROLE_ICON_PATHS.bot)
+      : COMMUNITY_ROLE_ICON_PATHS[role.roleKey] ?? COMMUNITY_ROLE_ICON_PATHS.miembro;
     if (roleIcon) tasks.push(preloadCommunityProfileImage(roleIcon));
   }
 
@@ -2404,7 +2406,7 @@ export default function CommunityPage() {
           isBotMessage: true,
           botKey: bot.bot_key,
           commandKey: bot.command_key,
-          botMetadata: communityKeruvMetadata(bot.metadata, bot.command_key, bot.body),
+          botMetadata: communityBotMetadata(bot.bot_key, bot.metadata, bot.command_key, bot.body),
         })),
       ].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
       const initialMessageIds = new Set(initialMessages.map((item) => item.id));
@@ -2644,7 +2646,7 @@ export default function CommunityPage() {
       isBotMessage: true,
       botKey: bot.bot_key,
       commandKey: bot.command_key,
-      botMetadata: communityKeruvMetadata(bot.metadata, bot.command_key, bot.body),
+      botMetadata: communityBotMetadata(bot.bot_key, bot.metadata, bot.command_key, bot.body),
     })));
     hydratedMessages.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
     // A remote INSERT can refresh the canonical history while this user is
@@ -5040,7 +5042,9 @@ export default function CommunityPage() {
                                       aria-label={role.label + ". Ver información del rol"}
                                     >
                                       <Image
-                                        src={COMMUNITY_ROLE_ICON_PATHS[role.role_key] ?? COMMUNITY_ROLE_ICON_PATHS.miembro}
+                                        src={message.isBotMessage && role.role_key === "bot"
+                                          ? (message.author?.avatar_url ?? COMMUNITY_ROLE_ICON_PATHS.bot)
+                                          : COMMUNITY_ROLE_ICON_PATHS[role.role_key] ?? COMMUNITY_ROLE_ICON_PATHS.miembro}
                                         alt=""
                                         aria-hidden="true"
                                         width={20}
@@ -5053,7 +5057,9 @@ export default function CommunityPage() {
                                     <div className="community-chat-role-card" role="dialog" aria-label={"Información del rol " + role.label}>
                                       <div className="community-chat-role-card-heading">
                                         <Image
-                                          src={COMMUNITY_ROLE_ICON_PATHS[role.role_key] ?? COMMUNITY_ROLE_ICON_PATHS.miembro}
+                                          src={message.isBotMessage && role.role_key === "bot"
+                                          ? (message.author?.avatar_url ?? COMMUNITY_ROLE_ICON_PATHS.bot)
+                                          : COMMUNITY_ROLE_ICON_PATHS[role.role_key] ?? COMMUNITY_ROLE_ICON_PATHS.miembro}
                                           alt=""
                                           aria-hidden="true"
                                           width={48}
@@ -5840,9 +5846,9 @@ export default function CommunityPage() {
                       <>
                         
                         {communityBotRoster.map((member) => (
-                          <button type="button" key={member.id} className="community-member-row community-member-online community-member-system-bot" onClick={() => { void openCommunityProfile(member.id); }} aria-label="Abrir perfil de KÉRUV">
+                          <button type="button" key={member.id} className="community-member-row community-member-online community-member-system-bot" onClick={() => { void openCommunityProfile(member.id); }} aria-label={"Abrir perfil de " + member.full_name}>
                             <span className="community-member-avatar frame-ember">
-                              <Image src="/images/bots/keruv-avatar.webp" alt="" width={34} height={34} unoptimized className="h-full w-full object-cover"/>
+                              <Image src={member.avatar_url ?? COMMUNITY_ROLE_ICON_PATHS.bot} alt="" width={34} height={34} unoptimized className="h-full w-full object-cover"/>
                               <i role="img" aria-label="En guardia"/>
                             </span>
                             <span className="community-member-copy"><span className="ps-community-member-nameplate-stage"><CommunityStaticName tag="span" value={member.full_name} className="ps-community-name-render community-member-nameplate community-member-name-render is-plate-signal is-name-style-mainframe effect-plain color-red" style={{ "--name-solid-color": "#F04432", position: "relative", zIndex: 1 } as React.CSSProperties}/></span></span>
@@ -6009,9 +6015,9 @@ export default function CommunityPage() {
                   
                   <div className="community-member-roster-list">
                     {communityBotRoster.map((member) => (
-                      <button type="button" key={member.id} className="community-member-row community-member-online community-member-system-bot" onClick={() => { void openCommunityProfile(member.id); }} aria-label="Abrir perfil de KÉRUV, Ofanim del Umbral">
+                      <button type="button" key={member.id} className="community-member-row community-member-online community-member-system-bot" onClick={() => { void openCommunityProfile(member.id); }} aria-label={"Abrir perfil de " + member.full_name}>
                         <span className="community-member-avatar frame-ember">
-                          <Image src="/images/bots/keruv-avatar.webp" alt="" width={34} height={34} unoptimized className="h-full w-full object-cover"/>
+                          <Image src={member.avatar_url ?? COMMUNITY_ROLE_ICON_PATHS.bot} alt="" width={34} height={34} unoptimized className="h-full w-full object-cover"/>
                           <i role="img" aria-label="En guardia"/>
                         </span>
                         <span className="community-member-copy"><span className="ps-community-member-nameplate-stage"><CommunityStaticName tag="span" value={member.full_name} className="ps-community-name-render community-member-nameplate community-member-name-render is-plate-signal is-name-style-mainframe effect-plain color-red" style={{ "--name-solid-color": "#F04432", position: "relative", zIndex: 1 } as React.CSSProperties}/></span></span>
@@ -6497,7 +6503,9 @@ export default function CommunityPage() {
                         <span key={role.roleKey} className={"ps-community-profile-role-item" + (role.label.trim().toLocaleLowerCase("es") === "miembro" ? " is-member-role" : "")} style={{
                           "--role-color": /^#[0-9a-f]{6}$/i.test(role.badgeColor) ? role.badgeColor : (selectedCommunityProfile.accentColor ?? "#929AA6"),
                         } as CSSProperties}>
-                          <Image src={COMMUNITY_ROLE_ICON_PATHS[role.roleKey] ?? COMMUNITY_ROLE_ICON_PATHS.miembro} alt="" aria-hidden="true" width={18} height={18} className="ps-community-profile-role-icon"/>
+                          <Image src={selectedCommunityProfile.isSystemBot && role.roleKey === "bot"
+                            ? (selectedCommunityProfile.avatarUrl ?? COMMUNITY_ROLE_ICON_PATHS.bot)
+                            : COMMUNITY_ROLE_ICON_PATHS[role.roleKey] ?? COMMUNITY_ROLE_ICON_PATHS.miembro} alt="" aria-hidden="true" width={18} height={18} className="ps-community-profile-role-icon"/>
                           <span>{role.label}</span>
                         </span>
                       ))}

@@ -227,6 +227,13 @@ type PublicRoleBadge = {
   mentionable?: boolean | null;
   hoist?: boolean | null;
 };
+type CommunityBotMetadata = {
+  tone?: "success" | "info" | "warning";
+  title?: string;
+  description?: string;
+  fields?: Array<{ label: string; value: string }>;
+  footer?: string;
+};
 type Message = {
   id: string; channel_id: string; author_id: string; body: string;
   created_at: string; edited_at: string | null; author: CommunityMemberSummary | null;
@@ -244,6 +251,7 @@ type Message = {
   isBotMessage?: boolean;
   botKey?: string;
   commandKey?: string | null;
+  botMetadata?: CommunityBotMetadata | null;
 };
 type CommunityPoll = {
   id: string;
@@ -2033,7 +2041,7 @@ export default function CommunityPage() {
         .limit(60),
       supabase
         .from("community_bot_messages")
-        .select("id,channel_id,bot_key,command_key,body,created_at")
+        .select("id,channel_id,bot_key,command_key,body,created_at,metadata")
         .eq("channel_id", channelId)
         .order("created_at", { ascending: false })
         .order("id", { ascending: false })
@@ -2041,7 +2049,7 @@ export default function CommunityPage() {
     ]);
     const botRows = botMessagesResult.error ? [] : (botMessagesResult.data ?? []) as Array<{
       id: string; channel_id: string; bot_key: string; command_key: string | null;
-      body: string; created_at: string;
+      body: string; created_at: string; metadata: CommunityBotMetadata | null;
     }>;
     if (botMessagesResult.error && !["42P01", "PGRST205", "PGRST204"].includes(botMessagesResult.error.code ?? "")) {
       console.warn("[PeakScore Community] Bot messages could not be loaded.", botMessagesResult.error.code);
@@ -2135,6 +2143,7 @@ export default function CommunityPage() {
         isBotMessage: true,
         botKey: bot.bot_key,
         commandKey: bot.command_key,
+        botMetadata: bot.metadata,
       })).sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
       setMessages((current) => [
         ...botOnlyMessages,
@@ -2185,6 +2194,7 @@ export default function CommunityPage() {
           isBotMessage: true,
           botKey: bot.bot_key,
           commandKey: bot.command_key,
+          botMetadata: bot.metadata,
         })),
       ].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
       const initialMessageIds = new Set(initialMessages.map((item) => item.id));
@@ -2424,6 +2434,7 @@ export default function CommunityPage() {
       isBotMessage: true,
       botKey: bot.bot_key,
       commandKey: bot.command_key,
+      botMetadata: bot.metadata,
     })));
     hydratedMessages.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
     // A remote INSERT can refresh the canonical history while this user is
@@ -3555,7 +3566,7 @@ export default function CommunityPage() {
         });
         const payload = await response.json().catch(() => null) as {
           error?: string;
-          message?: { id: string; channel_id: string; bot_key: string; command_key: string | null; body: string; created_at: string };
+          message?: { id: string; channel_id: string; bot_key: string; command_key: string | null; body: string; created_at: string; metadata: CommunityBotMetadata | null };
         } | null;
         if (!response.ok || !payload?.message) {
           throw new Error(payload?.error ?? "No se pudo ejecutar el comando de KÉRUV.");
@@ -3581,6 +3592,7 @@ export default function CommunityPage() {
           isBotMessage: true,
           botKey: payload.message.bot_key,
           commandKey: payload.message.command_key,
+          botMetadata: payload.message.metadata,
         };
         shouldStickToBottomRef.current = true;
         setMessages((current) => [...current.filter((item) => item.id !== botMessage.id), botMessage]
@@ -4882,7 +4894,34 @@ export default function CommunityPage() {
                               </div>
                             </form>
                           ) : (
-                            message.body && !communityPollsByMessageId[message.id] && <p className="community-chat-message-body">{renderMessageBody(message.body, userId, mentionDisplayNames)}</p>
+                            message.isBotMessage && message.botMetadata?.title ? (
+                              <section className={"community-chat-bot-embed is-" + (message.botMetadata.tone ?? "info")} aria-label={"Respuesta de KÉRUV: " + message.botMetadata.title}>
+                                <div className="community-chat-bot-embed-topline">
+                                  <span className="community-chat-bot-embed-kicker"><ShieldCheck size={13}/> REGISTRO DE KÉRUV</span>
+                                  <span className="community-chat-bot-embed-status"><Check size={11}/> VERIFICADO</span>
+                                </div>
+                                <h3 className="community-chat-bot-embed-title">{message.botMetadata.title}</h3>
+                                {message.botMetadata.description && (
+                                  <p className="community-chat-bot-embed-description">{message.botMetadata.description}</p>
+                                )}
+                                {!!message.botMetadata.fields?.length && (
+                                  <dl className="community-chat-bot-embed-fields">
+                                    {message.botMetadata.fields.map((field, fieldIndex) => (
+                                      <div key={field.label + ":" + fieldIndex} className="community-chat-bot-embed-field">
+                                        <dt>{field.label}</dt>
+                                        <dd>{field.value}</dd>
+                                      </div>
+                                    ))}
+                                  </dl>
+                                )}
+                                <footer className="community-chat-bot-embed-footer">
+                                  <ShieldCheck size={12}/>
+                                  <span>{message.botMetadata.footer ?? "KÉRUV · PeakScore"}</span>
+                                </footer>
+                              </section>
+                            ) : (
+                              message.body && !communityPollsByMessageId[message.id] && <p className="community-chat-message-body">{renderMessageBody(message.body, userId, mentionDisplayNames)}</p>
+                            )
                           )}
                           {message.attachment_url && (
                             <a href={message.attachment_url} target="_blank" rel="noopener noreferrer"

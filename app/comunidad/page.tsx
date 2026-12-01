@@ -1585,9 +1585,7 @@ export default function CommunityPage() {
       return 4;
     };
 
-    return communityMembers
-      .filter((member) => member.id !== userId)
-      .sort((a, b) => {
+    return [...communityMembers].sort((a, b) => {
         const roleDifference = rolePriority(a) - rolePriority(b);
         if (roleDifference !== 0) return roleDifference;
         const onlineDifference = Number(onlineIds.has(b.id)) - Number(onlineIds.has(a.id));

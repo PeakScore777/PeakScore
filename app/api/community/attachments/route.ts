@@ -198,7 +198,7 @@ export async function POST(request: Request) {
   }
 
   // Do not make an image send wait for contextual model classification.
-  after(() => registerRafaelNemotronSignal({
+  after(() => registerRafaelGeminiSignal({
     messageId: message.id,
     userId: user.id,
     channelId: message.channel_id,

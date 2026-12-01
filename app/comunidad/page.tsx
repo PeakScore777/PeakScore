@@ -1676,11 +1676,22 @@ export default function CommunityPage() {
     setUnreadCounts((current) => current[channelId] === 0 ? current : { ...current, [channelId]: 0 });
     if (!readerId || !markerSpaceId) return;
 
+    const readAt = new Date().toISOString();
     pendingReadMarkersRef.current.set(channelId, {
       readerId,
       spaceId: markerSpaceId,
-      readAt: new Date().toISOString(),
+      readAt,
     });
+    // The local unread marker remains immediate and survives tab close/reload;
+    // only the remote database write is rate-limited.
+    try {
+      const key = "peakscore:community:read:" + readerId + ":" + markerSpaceId;
+      const current = JSON.parse(window.localStorage.getItem(key) || "{}") as Record<string, string>;
+      current[channelId] = readAt;
+      window.localStorage.setItem(key, JSON.stringify(current));
+    } catch {
+      // The remote marker still persists when local storage is blocked.
+    }
     if (readMarkerWriteTimersRef.current.has(channelId)) return;
 
     const lastWriteAt = lastReadMarkerWriteAtRef.current.get(channelId) ?? 0;
@@ -2841,7 +2852,12 @@ export default function CommunityPage() {
           return;
         }
 
-        if (message.includes("client presence rate limit exceeded") || message.includes("too many presence messages per second")) {
+        if (
+          message.includes("client presence rate limit exceeded")
+          || message.includes("clientpresenceratelimitreached")
+          || message.includes("client_rate_limit_exceeded")
+          || message.includes("too many presence messages per second")
+        ) {
           if (presenceReconnectTimeoutRef.current === null) {
             presenceReconnectTimeoutRef.current = window.setTimeout(() => {
               presenceReconnectTimeoutRef.current = null;

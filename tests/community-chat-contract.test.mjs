@@ -358,7 +358,8 @@ testCase("realtime subscriptions are coalesced and presence is channel-independe
   assert.match(typingRealtimeMigration, /private\.can_view_private_community_channel\(channel\.space_id\)/);
   assert.match(typingRealtimeMigration, /realtime\.topic\(\)/);
   assert.match(page, /typingLastSentAtRef\.current >= 8000/);
-  assert.match(page, /typingExpiryTimersRef/);
+  assert.match(page, /typingExpiryTimersRef\.current\.delete\(senderId\)/);
+  assert.match(page, /next\.length === current\.length \? current : next/);
   assert.match(page, /readMarkerWriteTimersRef\.current\.has\(channelId\)/);
   assert.match(page, /The local unread marker remains immediate and survives tab close\/reload/);
   assert.match(page, /\.upsert\(\{ user_id: pending\.readerId, channel_id: channelId, last_read_at: pending\.readAt \}/);

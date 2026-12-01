@@ -129,7 +129,7 @@ test("the founder studio uses a compact left rail, one avatar control and a cent
   assert.doesNotMatch(studio, /Avatar y decoración|Marcos y efectos de perfil/);
   assert.match(studio, /Tema de perfil/);
   assert.match(studio, /Decorar banner de perfil/);
-  assert.match(studio, /Estilo de nombre de visualización/);
+  assert.match(studio, /Apariencia del nombre/);
   assert.match(studio, /ps-community-editor-preview-column/);
   assert.match(studio, /ps-community-editor-preview-card/);
   assert.match(studio, /ps-community-editor-preview-about/);
@@ -1181,7 +1181,7 @@ test("profile editor stays silent on successful saves and uses a quiet Discord-l
   assert.match(studio, /onClick=\{\(\) => avatarInput\.current\?\.click\(\)\}/);
   assert.match(studio, /function handleAvatarFileSelection\(file: File \| null\)/);
   assert.match(studio, /handleAvatarCropPointerMove/);
-  assert.match(studio, /Aplicar<\/button>/);
+  assert.match(studio, /async function confirmAvatarCrop\(\)/);
   assert.match(studio, /ps-community-editor-banner-upload-button>svg/);
 });
 

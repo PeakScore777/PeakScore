@@ -1285,7 +1285,10 @@ export default function CommunityPage() {
   }, [selectedCommunityProfile?.userId, communityProfileStudioOpen]);
 
   useEffect(() => {
-    if (!userId || !activeSpace?.id) return;
+    // On mobile, do not fetch the full member directory until the user opens
+    // the member panel or commits to the horizontal chat-to-members gesture.
+    // Mentions use their own narrow search RPC and remain available meanwhile.
+    if (!userId || !activeSpace?.id || !mobileMembersMounted) return;
     let active = true;
     setCommunityMembersLoading(true);
     setCommunityMembersError(false);
@@ -1616,7 +1619,7 @@ export default function CommunityPage() {
     }
     void loadCommunityMembers();
     return () => { active = false; };
-  }, [userId, activeSpace?.id, activeSpace?.space_type, isFounder]);
+  }, [userId, activeSpace?.id, activeSpace?.space_type, isFounder, mobileMembersMounted]);
 
   const communityRoster = useMemo(() => {
     const onlineIds = new Set(onlineMemberIds);

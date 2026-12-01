@@ -746,6 +746,9 @@ export default function CommunityPage() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [mentionDisplayNames, setMentionDisplayNames] = useState<Record<string, string>>({});
   const [draft, setDraft] = useState("");
+  const draftRef = useRef("");
+  const draftRenderTimeoutRef = useRef<number | null>(null);
+  const composerCursorRef = useRef(0);
   const [composerEmojiOpen, setComposerEmojiOpen] = useState(false);
   const [attachmentFile, setAttachmentFile] = useState<File | null>(null);
   const [composerActionsOpen, setComposerActionsOpen] = useState(false);
@@ -971,6 +974,13 @@ export default function CommunityPage() {
   const typingStopTimeoutRef = useRef<number | null>(null);
   const typingLastSentAtRef = useRef(0);
   const currentTypingChannelRef = useRef<string | null>(null);
+
+  useEffect(() => () => {
+    if (draftRenderTimeoutRef.current !== null) {
+      window.clearTimeout(draftRenderTimeoutRef.current);
+      draftRenderTimeoutRef.current = null;
+    }
+  }, []);
 
   useEffect(() => {
     if (!composerEmojiOpen) return;
@@ -2835,45 +2845,77 @@ export default function CommunityPage() {
     if (atIndex >= 0 && (atIndex === 0 || /\s/.test(prefix[atIndex - 1]))) {
       const query = prefix.slice(atIndex + 1);
       if (query.length <= 32 && !/[\s@{}|]/.test(query)) {
-        setMentionAnchorIndex(atIndex);
-        setMentionSuggestions([]);
-        setMentionActiveIndex(0);
-        setMentionSearchQuery(query);
+        if (mentionAnchorIndex !== atIndex) setMentionAnchorIndex(atIndex);
+        if (mentionSearchQuery !== query) {
+          setMentionSearchQuery(query);
+          if (mentionSuggestions.length) setMentionSuggestions([]);
+          if (mentionActiveIndex !== 0) setMentionActiveIndex(0);
+        }
         return;
       }
     }
-    setMentionSearchQuery(null);
-    setMentionAnchorIndex(null);
-    setMentionSuggestions([]);
-    setMentionActiveIndex(0);
+    if (mentionSearchQuery !== null) setMentionSearchQuery(null);
+    if (mentionAnchorIndex !== null) setMentionAnchorIndex(null);
+    if (mentionSuggestions.length) setMentionSuggestions([]);
+    if (mentionActiveIndex !== 0) setMentionActiveIndex(0);
+  }
+
+  function setComposerDraftNow(value: string, names = mentionDisplayNames) {
+    const nextValue = value.slice(0, 2000);
+    draftRef.current = nextValue;
+    if (draftRenderTimeoutRef.current !== null) {
+      window.clearTimeout(draftRenderTimeoutRef.current);
+      draftRenderTimeoutRef.current = null;
+    }
+    setDraft(nextValue);
+    const visible = communityComposerVisibleText(nextValue, names);
+    const textarea = composerRef.current;
+    if (textarea && textarea.value !== visible) textarea.value = visible;
+    if (composerMirrorRef.current) composerMirrorRef.current.innerHTML = "";
+  }
+
+  function queueComposerDraftRender() {
+    if (draftRenderTimeoutRef.current !== null) return;
+    draftRenderTimeoutRef.current = window.setTimeout(() => {
+      draftRenderTimeoutRef.current = null;
+      setDraft(draftRef.current);
+      const visible = communityComposerVisibleText(draftRef.current, mentionDisplayNames);
+      updateComposerMentionSearch(visible, composerCursorRef.current);
+    }, 72);
   }
 
   function updateComposerDraft(value: string, rawCursor: number) {
     const nextValue = value.slice(0, 2000);
-    setDraft(nextValue);
+    draftRef.current = nextValue;
     const visible = communityComposerVisibleText(nextValue, mentionDisplayNames);
-    updateCommunityTyping(visible);
     const visibleCursor = Math.max(0, Math.min(
       visible.length,
       communityRawIndexToVisible(nextValue, mentionDisplayNames, rawCursor),
     ));
-    updateComposerMentionSearch(visible, visibleCursor);
+    composerCursorRef.current = visibleCursor;
+    const textarea = composerRef.current;
+    if (textarea && textarea.value !== visible) {
+      textarea.value = visible;
+      textarea.setSelectionRange(visibleCursor, visibleCursor);
+    }
+    updateCommunityTyping(visible);
+    queueComposerDraftRender();
   }
 
   function updateComposerFromVisible(visibleValue: string, visibleCursor: number) {
-    const reconciled = reconcileVisibleComposerEdit(draft, visibleValue.slice(0, 2000), mentionDisplayNames);
+    const reconciled = reconcileVisibleComposerEdit(draftRef.current, visibleValue.slice(0, 2000), mentionDisplayNames);
     const rawCursor = communityVisibleIndexToRaw(reconciled.raw, mentionDisplayNames, visibleCursor);
     updateComposerDraft(reconciled.raw, rawCursor);
   }
 
   function insertComposerEmoji(emoji: string) {
     const textarea = composerRef.current;
-    const visible = communityComposerVisibleText(draft, mentionDisplayNames);
+    const visible = communityComposerVisibleText(draftRef.current, mentionDisplayNames);
     const visibleStart = textarea?.selectionStart ?? visible.length;
     const visibleEnd = textarea?.selectionEnd ?? visibleStart;
     const start = communityVisibleIndexToRaw(draft, mentionDisplayNames, visibleStart);
     const end = communityVisibleIndexToRaw(draft, mentionDisplayNames, visibleEnd);
-    const nextDraft = (draft.slice(0, start) + emoji + draft.slice(end)).slice(0, 2000);
+    const nextDraft = (draftRef.current.slice(0, start) + emoji + draftRef.current.slice(end)).slice(0, 2000);
     const nextVisibleCursor = Math.min(communityComposerVisibleText(nextDraft, mentionDisplayNames).length, visibleStart + emoji.length);
     updateComposerDraft(nextDraft, communityVisibleIndexToRaw(nextDraft, mentionDisplayNames, nextVisibleCursor));
     setComposerEmojiOpen(false);
@@ -2897,7 +2939,7 @@ export default function CommunityPage() {
     const token = member.mention_kind === "everyone"
       ? "@everyone"
       : "@{" + member.user_id + "|" + safeName + "}";
-    const nextDraft = (draft.slice(0, start) + token + " " + draft.slice(end)).slice(0, 2000);
+    const nextDraft = (draftRef.current.slice(0, start) + token + " " + draftRef.current.slice(end)).slice(0, 2000);
     const namesAfterInsert = member.mention_kind === "everyone"
       ? mentionDisplayNames
       : { ...mentionDisplayNames, [member.user_id]: safeName };
@@ -2909,7 +2951,7 @@ export default function CommunityPage() {
       visibleStart + visibleMentionLabel.length,
     );
 
-    setDraft(nextDraft);
+    setComposerDraftNow(nextDraft, namesAfterInsert);
     if (member.mention_kind !== "everyone") {
       setMentionDisplayNames((current) => ({ ...current, [member.user_id]: safeName }));
     }
@@ -2977,7 +3019,7 @@ export default function CommunityPage() {
 
   async function sendMessage(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
-    const body = sanitizeBrokenCommunityMentionTokens(draft).trim();
+    const body = sanitizeBrokenCommunityMentionTokens(draftRef.current).trim();
     const submittedFile = attachmentFile;
     const submittedReply = replyingTo;
     const channel = activeChannel;
@@ -3015,7 +3057,7 @@ export default function CommunityPage() {
 
     shouldStickToBottomRef.current = true;
     setMessages((current) => [...current.filter((item) => item.id !== pendingId), pendingMessage]);
-    setDraft("");
+    setComposerDraftNow("");
     setMentionSearchQuery(null);
     setMentionAnchorIndex(null);
     setMentionSuggestions([]);
@@ -3135,7 +3177,7 @@ export default function CommunityPage() {
     } catch (sendError) {
       setMessages((current) => current.filter((item) => item.id !== pendingId));
       if (activeChannelIdRef.current === channel.id) {
-        setDraft((current) => current || body);
+        if (!draftRef.current) setComposerDraftNow(body);
         if (submittedFile) setAttachmentFile((current) => current ?? submittedFile);
         if (submittedReply) setReplyingTo((current) => current ?? submittedReply);
       }
@@ -4690,10 +4732,10 @@ export default function CommunityPage() {
                   {draft ? renderComposerBody(draft, mentionDisplayNames) : null}
                 </div>
                 <textarea ref={composerRef}
-                value={communityComposerVisibleText(draft, mentionDisplayNames)}
+                defaultValue={communityComposerVisibleText(draftRef.current, mentionDisplayNames)}
                 onChange={(event) => updateComposerFromVisible(event.currentTarget.value, event.currentTarget.selectionStart)}
                 onKeyDown={(event) => {
-                  const visible = communityComposerVisibleText(draft, mentionDisplayNames);
+                  const visible = communityComposerVisibleText(draftRef.current, mentionDisplayNames);
                   const cursor = event.currentTarget.selectionStart;
                   const selectionEnd = event.currentTarget.selectionEnd;
                   const visibleMention = getComposerMentionTokens(draft, mentionDisplayNames).find((token) => {
@@ -4762,7 +4804,7 @@ export default function CommunityPage() {
                   }
                   if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
                     event.preventDefault();
-                    if ((draft.trim() || attachmentFile) && !sending) void sendMessage();
+                    if ((draftRef.current.trim() || attachmentFile) && !sending) void sendMessage();
                   }
                 }}
                 rows={1}

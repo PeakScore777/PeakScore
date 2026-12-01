@@ -699,7 +699,7 @@ export default function GlobalNavbar({
                 onMouseEnter={() => {
                   prefetchCommunityRestriction();
                   setOpenDropdown("community");
-                }
+                }}
                 onMouseLeave={() => setOpenDropdown(null)}
                 onFocus={() =>
                   setOpenDropdown("community")

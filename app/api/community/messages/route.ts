@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { isSameOriginMutation, readBodyWithinLimit } from "@/lib/security/request-guards";
@@ -66,19 +66,8 @@ export async function POST(request: Request) {
   };
   if (replyId) insertPayload.reply_to_message_id = replyId;
 
-  // Generate the canonical message ID before insertion so the AI signal can
-  // be bound to this exact message. The classifier is candidate-gated and
-  // fail-open; deterministic PostgreSQL moderation always remains active.
-  const messageId = crypto.randomUUID();
-  await registerRafaelNemotronSignal({
-    messageId,
-    userId: user.id,
-    channelId,
-    body,
-  });
-
   const { data: row, error } = await supabase.from("community_messages")
-    .insert({ ...insertPayload, id: messageId })
+    .insert(insertPayload)
     .select("id,channel_id,author_id,body,created_at,edited_at").single();
 
   if (error || !row) {
@@ -108,6 +97,15 @@ export async function POST(request: Request) {
       error?.code === "42501" ? 403 : error?.code === "22023" ? 400 : 503,
     );
   }
+  // Deterministic Rafael rules run during INSERT. Nemotron is scheduled after
+  // the response so chat latency never depends on the external model.
+  after(() => registerRafaelNemotronSignal({
+    messageId: row.id,
+    userId: user.id,
+    channelId: row.channel_id,
+    body: row.body,
+  }));
+
   return NextResponse.json({ message: row }, { status: 201, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
 }
 

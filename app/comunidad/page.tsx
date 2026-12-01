@@ -3500,11 +3500,12 @@ export default function CommunityPage() {
         : Math.max(-gesture.width, Math.min(0, deltaX));
       gesture.nextX = nextX;
     } else {
-      // Keep the members page to the left of chat: finger moves left while
-      // the chat sheet travels right. A right swipe reverses back to chat.
+      // Members live to the right of chat: a leftward finger drag moves
+      // both the chat and member page left, revealing members from the right.
+      // A rightward drag from members reverses the same track back to chat.
       nextX = gesture.origin === "chat"
-        ? Math.max(0, Math.min(gesture.width, -deltaX))
-        : Math.max(0, Math.min(gesture.width, gesture.width - deltaX));
+        ? Math.max(-gesture.width, Math.min(0, deltaX))
+        : Math.max(-gesture.width, Math.min(0, -gesture.width + deltaX));
       gesture.nextX = nextX;
     }
 

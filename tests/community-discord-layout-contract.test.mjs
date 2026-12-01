@@ -378,3 +378,14 @@ testCase("mobile swipes prepare member content before movement and keep the trac
   assert.match(communityThemeStyles, /\.root :global\(\.community-layout \.community-chat-column\)[\s\S]*?will-change: transform;/);
   assert.match(communityThemeStyles, /\.community-member-mobile-view \.community-member-row \.community-member-nameplate\)[\s\S]*?font-size: 14px !important/);
 });
+
+testCase("mobile swipe layers are prepared at touchstart and released after vertical scrolling", () => {
+  const touchStart = page.slice(page.indexOf("function handleCommunityTouchStart"), page.indexOf("function handleCommunityTouchMove"));
+  const touchMove = page.slice(page.indexOf("function handleCommunityTouchMove"), page.indexOf("function clearMobileChannelDrag"));
+  assert.match(touchStart, /classList\.add\("community-mobile-gesture-arming"\)/);
+  assert.match(touchStart, /setMobileMembersMounted\(true\)/);
+  assert.match(touchMove, /classList\.remove\("community-mobile-gesture-arming"\)/);
+  assert.doesNotMatch(touchMove, /setMobileMembersMounted/);
+  assert.match(communityThemeStyles, /community-mobile-gesture-arming \.community-chat-column[\s\S]*?will-change: transform/);
+  assert.match(communityThemeStyles, /community-member-mobile-view \.community-member-row \.community-member-nameplate[\s\S]*?font-size: 14px/);
+});

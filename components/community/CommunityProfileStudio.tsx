@@ -2091,29 +2091,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
               <small className="ps-community-editor-settings-hint">Tipografías seleccionadas y acabados visuales en tiempo real.</small>
             </section>
 
-            <section className="ps-community-editor-settings-section ps-community-editor-mobile-cosmetics" aria-label="Apariencia del perfil">
-              <div className="ps-community-editor-settings-section-title">Apariencia del perfil</div>
-              <button type="button" className="ps-community-editor-mobile-action" onClick={() => openAppearancePicker("avatarDecoration")}>
-                <span><strong>Decoración de avatar</strong><small>{AVATAR_DECORATIONS.find((item) => item.id === avatarDecorationId)?.label ?? "Ninguno"}</small></span>
-                <span aria-hidden="true">›</span>
-              </button>
-              <button type="button" className="ps-community-editor-mobile-action" onClick={() => openAppearancePicker("avatarFrame")}>
-                <span><strong>Marco de avatar</strong><small>{FRAMES.find((item) => item.id === avatarFrame)?.label ?? "Ninguno"}</small></span>
-                <span aria-hidden="true">›</span>
-              </button>
-              <button type="button" className="ps-community-editor-mobile-action" onClick={() => openAppearancePicker("profileEffect")}>
-                <span><strong>Efecto de perfil</strong><small>{PROFILE_EFFECTS.find((item) => item.id === profileEffectId)?.label ?? "Ninguno"}</small></span>
-                <span aria-hidden="true">›</span>
-              </button>
-              <button type="button" className="ps-community-editor-mobile-action" onClick={() => openAppearancePicker("profileFrame")}>
-                <span><strong>Marco de perfil</strong><small>{PROFILE_FRAMES.find((item) => item.id === profileFrameId)?.label ?? "Ninguno"}</small></span>
-                <span aria-hidden="true">›</span>
-              </button>
-              <button type="button" className="ps-community-editor-mobile-action" onClick={() => openAppearancePicker("plate")}>
-                <span><strong>Placa de identificación</strong><small>{PLATES.find((item) => item.id === plateStyle)?.label ?? "Clásica"}</small></span>
-                <span aria-hidden="true">›</span>
-              </button>
-            </section>
+
 
             <input ref={avatarInput} hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => { handleAvatarFileSelection(event.target.files?.[0] ?? null); event.currentTarget.value = ""; }}/>
             <input ref={bannerImageInput} hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => { handleBannerFileSelection(event.target.files?.[0] ?? null); event.currentTarget.value = ""; }}/>

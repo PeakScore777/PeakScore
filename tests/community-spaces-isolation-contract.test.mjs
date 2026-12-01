@@ -140,7 +140,7 @@ testCase("founder console exposes isolated PreICFES settings, members, scoped ro
   assert.match(studio, /manage_community_space|\/api\/community\/spaces/);
   assert.match(mainPage, /community_spaces/);
   assert.match(mainPage, /join_community_space/);
-  assert.match(mainPage, /activeSpaceOnlineUsers/);
+  assert.match(mainPage, /onlineMemberIds/);
   assert.match(mainPage, /router\.push\("\/comunidad\?space="/);
 });
 

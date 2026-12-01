@@ -117,7 +117,8 @@ test("catalogue MP4 posters persist by catalogue reference and update the live b
 
   assert.match(studio, /autoPlay[\s\S]{0,80}muted[\s\S]{0,80}loop[\s\S]{0,80}playsInline/);
   assert.match(studio, /profile\.bannerUrl && profile\.bannerType === "video" \? \([\s\S]*?<video[\s\S]*?preload="metadata"[\s\S]*?onLoadedData=\{\(event\) => event\.currentTarget\.pause\(\)\}[\s\S]*?\) : \([\s\S]*?src=\{profile\.bannerUrl \|\| DEFAULT_COMMUNITY_BANNER\}/);
-  assert.match(studio, /function PosterCollectionVideoPreview[\s\S]*?new IntersectionObserver[\s\S]*?preload=\{isNearViewport \? "metadata" : "none"\}/);
+  assert.match(studio, /function PosterCollectionVideoPreview[\s\S]*?const shouldLoadVideo = eager \|\| isNearViewport[\s\S]*?new IntersectionObserver[\s\S]*?preload=\{shouldLoadVideo \? "metadata" : "none"\}/);
+  assert.doesNotMatch(studio, /if \(eager\) \{\s*setIsNearViewport\(true\)/);
   assert.match(page, /selectedCommunityProfile\.bannerType === "video"/);
   assert.match(page, /setSelectedCommunityProfile\(\(current\) => current\?\.userId === memberId/);
 });

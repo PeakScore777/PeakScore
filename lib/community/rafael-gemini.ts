@@ -1,10 +1,9 @@
 import "server-only";
 
 import { createHash } from "node:crypto";
-import { GoogleGenAI, Type } from "@google/genai";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
-const GEMINI_MODEL = "gemini-3.5-flash-lite";
+const GEMINI_MODEL = "gemini-3.1-flash-lite";
 const REQUEST_TIMEOUT_MS = 2_600;
 const CONFIDENCE_THRESHOLD = 0.82;
 const MAX_MODEL_INPUT_CHARS = 2_000;
@@ -80,8 +79,6 @@ const ALLOWED_CATEGORIES = new Set<RafaelCategory>([
   "doxxing",
 ]);
 
-let geminiClient: GoogleGenAI | null = null;
-
 function normalizeForCandidateScan(value: string): string {
   return value
     .normalize("NFKD")
@@ -117,22 +114,8 @@ function isGeminiEnabled(): boolean {
   return process.env.PEAKSCORE_RAFAEL_GEMINI_ENABLED === "true"
     && process.env.PEAKSCORE_GEMINI_FREE_TIER_CONFIRMED === "true"
     && process.env.PEAKSCORE_GEMINI_DATA_USE_APPROVED === "true"
-    && process.env.GEMINI_API_KEY?.trim().length
-      ? (process.env.RAFAEL_GEMINI_MODEL?.trim() ?? GEMINI_MODEL) === GEMINI_MODEL
-      : false;
-}
-
-function getGeminiClient(): GoogleGenAI | null {
-  if (!isGeminiEnabled()) return null;
-  if (!geminiClient) {
-    const apiKey = process.env.GEMINI_API_KEY?.trim();
-    if (!apiKey) return null;
-    geminiClient = new GoogleGenAI({
-      apiKey,
-      httpOptions: { timeout: REQUEST_TIMEOUT_MS },
-    });
-  }
-  return geminiClient;
+    && Boolean(process.env.GEMINI_API_KEY?.trim())
+    && (process.env.RAFAEL_GEMINI_MODEL?.trim() ?? GEMINI_MODEL) === GEMINI_MODEL;
 }
 
 async function consumeGeminiBudget(): Promise<boolean> {
@@ -149,7 +132,7 @@ async function loadRecentAuthorContext(input: RafaelSignalInput): Promise<string
   try {
     const { data, error } = await supabaseAdmin
       .from("community_messages")
-      .select("body,created_at")
+      .select("id,body")
       .eq("author_id", input.userId)
       .eq("channel_id", input.channelId)
       .gte("created_at", since)
@@ -157,7 +140,7 @@ async function loadRecentAuthorContext(input: RafaelSignalInput): Promise<string
       .limit(MAX_CONTEXT_MESSAGES);
 
     if (error || !data?.length) return [input.body.slice(0, 1_000)];
-    const currentIdIncluded = data.some((row) => row.body === input.body);
+    const currentIdIncluded = data.some((row) => row.id === input.messageId);
     const messages = data
       .map((row) => typeof row.body === "string" ? row.body.trim().slice(0, 600) : "")
       .filter(Boolean)
@@ -190,40 +173,83 @@ async function requestClassification(
   input: RafaelSignalInput,
   recentMessages: string[],
 ): Promise<RafaelClassification | null> {
-  const client = getGeminiClient();
-  if (!client) return null;
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey || !isGeminiEnabled()) return null;
 
-  const budgetAvailable = await consumeGeminiBudget();
-  if (!budgetAvailable) return null;
+  const url = "https://generativelanguage.googleapis.com/v1beta/models/"
+    + encodeURIComponent(GEMINI_MODEL)
+    + ":generateContent";
 
   try {
-    const response = await client.models.generateContent({
-      model: GEMINI_MODEL,
-      contents: JSON.stringify({
-        channel_recent_messages_from_same_author: recentMessages,
-        current_message: input.body,
-      }),
-      config: {
-        systemInstruction: SYSTEM_PROMPT,
-        temperature: 0,
-        maxOutputTokens: 160,
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            violation: { type: Type.BOOLEAN },
-            category: {
-              type: Type.STRING,
-              enum: ["none", "personal_attack", "harassment", "hate_speech", "sexual_harassment", "threat", "doxxing"],
-            },
-            confidence: { type: Type.NUMBER },
-          },
-          required: ["violation", "category", "confidence"],
-        },
+    // One direct request, no SDK retry loop. Each attempt is covered by the
+    // database-backed free-tier budget before leaving the server.
+    const response = await fetch(url, {
+      method: "POST",
+      cache: "no-store",
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey,
       },
+      body: JSON.stringify({
+        systemInstruction: {
+          parts: [{ text: SYSTEM_PROMPT }],
+        },
+        contents: [{
+          role: "user",
+          parts: [{
+            text: JSON.stringify({
+              recent_messages_from_same_author_in_this_channel: recentMessages,
+              current_message_id: input.messageId,
+              current_message: input.body,
+            }),
+          }],
+        }],
+        generationConfig: {
+          temperature: 0,
+          maxOutputTokens: 160,
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: {
+              violation: { type: "BOOLEAN" },
+              category: {
+                type: "STRING",
+                enum: [
+                  "none",
+                  "personal_attack",
+                  "harassment",
+                  "hate_speech",
+                  "sexual_harassment",
+                  "threat",
+                  "doxxing",
+                ],
+              },
+              confidence: { type: "NUMBER" },
+            },
+            required: ["violation", "category", "confidence"],
+          },
+        },
+      }),
     });
 
-    return parseClassification(response.text);
+    if (!response.ok) {
+      console.warn("[RAFAEL] Gemini classification unavailable.", { status: response.status });
+      return null;
+    }
+
+    const payload = await response.json() as {
+      candidates?: Array<{
+        finishReason?: string;
+        content?: { parts?: Array<{ text?: string }> };
+      }>;
+    };
+    const candidate = payload.candidates?.[0];
+    if (!candidate || candidate.finishReason === "SAFETY" || candidate.finishReason === "RECITATION") {
+      return null;
+    }
+    const text = candidate.content?.parts?.find((part) => typeof part.text === "string")?.text;
+    return parseClassification(text);
   } catch {
     // No retries and no paid fallback. Deterministic PostgreSQL moderation
     // remains active when Gemini is unavailable, slow or out of free quota.

@@ -425,10 +425,6 @@ function safeDisplayNameColor(value?: string): DisplayNameColor {
     : "white";
 }
 
-function initials(value: string) {
-  const parts = value.trim().split(/\s+/).filter(Boolean);
-  return (parts.length > 1 ? parts[0][0] + parts[1][0] : (parts[0] ?? "P").slice(0, 2)).toUpperCase();
-}
 function accountTag(value?: string | null) {
   const clean = typeof value === "string" ? value.trim().replace(/^@+/, "") : "";
   return clean;
@@ -459,7 +455,8 @@ function PosterCollectionVideoPreview({
   onReady?: () => void;
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const [isNearViewport, setIsNearViewport] = useState(eager);
+  const [isNearViewport, setIsNearViewport] = useState(false);
+  const shouldLoadVideo = eager || isNearViewport;
   const [failed, setFailed] = useState(false);
   const reportedReadyRef = useRef(false);
 
@@ -471,14 +468,10 @@ function PosterCollectionVideoPreview({
 
   useEffect(() => {
     const video = videoRef.current;
-    if (!video) return;
-    if (eager) {
-      setIsNearViewport(true);
-      return;
-    }
+    if (!video || eager) return;
     if (typeof IntersectionObserver === "undefined") {
-      setIsNearViewport(true);
-      return;
+      const frame = window.requestAnimationFrame(() => setIsNearViewport(true));
+      return () => window.cancelAnimationFrame(frame);
     }
     const observer = new IntersectionObserver((entries) => {
       setIsNearViewport(entries.some((entry) => entry.isIntersecting));
@@ -491,11 +484,11 @@ function PosterCollectionVideoPreview({
     <>
       <video
         ref={videoRef}
-        src={isNearViewport ? src : undefined}
+        src={shouldLoadVideo ? src : undefined}
         poster={poster}
         muted
         playsInline
-        preload={isNearViewport ? "metadata" : "none"}
+        preload={shouldLoadVideo ? "metadata" : "none"}
         disablePictureInPicture
         onLoadedMetadata={(event) => {
           const video = event.currentTarget;
@@ -646,7 +639,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   );
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState<"avatar" | "banner" | null>(null);
-  const [deleting, setDeleting] = useState<"avatar" | "banner" | null>(null);
+  const [deleting] = useState<"avatar" | "banner" | null>(null);
   const [deleteConfirmKind, setDeleteConfirmKind] = useState<"avatar" | "banner" | null>(null);
   const [deleteConfirmError, setDeleteConfirmError] = useState("");
   const [bannerDeleteCountdown, setBannerDeleteCountdown] = useState<number | null>(null);
@@ -677,6 +670,16 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   const previewScrollbarThumbRef = useRef<HTMLSpanElement>(null);
   const previewScrollbarDragRef = useRef<{ pointerId: number; grabOffset: number } | null>(null);
 
+  const closeAvatarCrop = useCallback((force = false) => {
+    if (!force && (avatarCropApplying || uploading === "avatar")) return;
+    avatarCropDragRef.current = null;
+    setAvatarCropFile(null);
+    setAvatarCropUrl(null);
+    setAvatarCropZoom(1);
+    setAvatarCropX(50);
+    setAvatarCropY(50);
+  }, [avatarCropApplying, uploading]);
+
   useEffect(() => {
     return () => {
       if (avatarCropUrl) URL.revokeObjectURL(avatarCropUrl);
@@ -699,21 +702,24 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       return () => window.clearTimeout(timeout);
     }
 
-    setBannerDeleteStatus("deleting");
-    void removeAsset("banner").then((removed) => {
-      if (!removed) {
-        setBannerDeleteStatus("idle");
-        setBannerDeleteCountdown(null);
-        return;
-      }
+    const timeout = window.setTimeout(() => {
+      setBannerDeleteStatus("deleting");
+      void removeAsset("banner").then((removed) => {
+        if (!removed) {
+          setBannerDeleteStatus("idle");
+          setBannerDeleteCountdown(null);
+          return;
+        }
 
-      setBannerDeleteStatus("deleted");
-      bannerDeleteSuccessTimerRef.current = window.setTimeout(() => {
-        setBannerDeleteStatus("idle");
-        setBannerDeleteCountdown(null);
-        bannerDeleteSuccessTimerRef.current = null;
-      }, 1800);
-    });
+        setBannerDeleteStatus("deleted");
+        bannerDeleteSuccessTimerRef.current = window.setTimeout(() => {
+          setBannerDeleteStatus("idle");
+          setBannerDeleteCountdown(null);
+          bannerDeleteSuccessTimerRef.current = null;
+        }, 1800);
+      });
+    }, 0);
+    return () => window.clearTimeout(timeout);
   // The removal command is invoked only once, when the visible countdown reaches zero.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bannerDeleteCountdown, bannerDeleteStatus]);
@@ -728,9 +734,13 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       return () => window.clearTimeout(timeout);
     }
 
-    setPosterDeleteStatusId(posterDeleteCountdownId);
-    setPosterDeleteStatus("deleting");
-    void removePosterCollectionItem(posterDeleteCountdownId);
+    const posterId = posterDeleteCountdownId;
+    const timeout = window.setTimeout(() => {
+      setPosterDeleteStatusId(posterId);
+      setPosterDeleteStatus("deleting");
+      void removePosterCollectionItem(posterId);
+    }, 0);
+    return () => window.clearTimeout(timeout);
   // The selected poster ID remains stable for this countdown; deletion runs once at zero.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [posterDeleteCountdownId, posterDeleteCountdown, posterDeleteStatus]);
@@ -788,7 +798,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
     };
 
     const onPointerDown = (event: PointerEvent) => {
-      const rect = track.getBoundingClientRect();
       const thumbRect = thumb.getBoundingClientRect();
       const onThumb = event.target instanceof Element && event.target.closest(".ps-community-preview-scrollbar-thumb");
       const grabOffset = onThumb
@@ -998,7 +1007,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [onClose, busy, uploading, deleting, deleteConfirmKind, closeConfirmationOpen, appearancePicker, nameplateCatalogOpen, statusEditorOpen, avatarCropUrl, bannerPickerOpen, posterCollectionOpen, applyingPosterId, colorPickerOpen, avatarMenuOpen]);
+  }, [onClose, busy, uploading, deleting, deleteConfirmKind, closeConfirmationOpen, appearancePicker, nameplateCatalogOpen, statusEditorOpen, avatarCropUrl, bannerPickerOpen, posterCollectionOpen, applyingPosterId, colorPickerOpen, avatarMenuOpen, closeAvatarCrop]);
 
   useEffect(() => {
     if (!appearancePicker) return;
@@ -1042,7 +1051,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 
     document.addEventListener("pointerdown", handleOutsidePointerDown, true);
     return () => document.removeEventListener("pointerdown", handleOutsidePointerDown, true);
-  }, [colorPickerOpen, avatarMenuOpen, statusEditorOpen, statusEmojiOpen, statusDurationOpen, appearancePicker, avatarCropUrl]);
+  }, [colorPickerOpen, avatarMenuOpen, statusEditorOpen, statusEmojiOpen, statusDurationOpen, appearancePicker, avatarCropUrl, closeAvatarCrop]);
 
   // Prefer the freshly resolved canonical handle prop over the editor's initial
   // local snapshot. This lets the @handle appear even when the profile request
@@ -1403,16 +1412,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 
   function handleAvatarCropPointerUp(event: ReactPointerEvent<HTMLDivElement>) {
     if (avatarCropDragRef.current?.pointerId === event.pointerId) avatarCropDragRef.current = null;
-  }
-
-  function closeAvatarCrop(force = false) {
-    if (!force && (avatarCropApplying || uploading === "avatar")) return;
-    avatarCropDragRef.current = null;
-    setAvatarCropFile(null);
-    setAvatarCropUrl(null);
-    setAvatarCropZoom(1);
-    setAvatarCropX(50);
-    setAvatarCropY(50);
   }
 
   async function confirmAvatarCrop() {

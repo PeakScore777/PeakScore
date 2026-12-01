@@ -1995,9 +1995,14 @@ export default function CommunityPage() {
         viewer_reactions: [],
         reply_count: 0,
       }));
+      const initialMessageIds = new Set(initialMessages.map((item) => item.id));
+      const newestHistoryTimestamp = Date.parse(rows[0]?.created_at ?? "");
       setMessages((current) => [
         ...initialMessages,
-        ...current.filter((item) => item.pending && item.channel_id === channelId),
+        ...current.filter((item) => item.channel_id === channelId && (
+          item.pending
+          || (!initialMessageIds.has(item.id) && Date.parse(item.created_at) >= newestHistoryTimestamp)
+        )),
       ]);
       hydratedMessageChannelRef.current = channelId;
       setError("");
@@ -2209,9 +2214,14 @@ export default function CommunityPage() {
     // A remote INSERT can refresh the canonical history while this user is
     // uploading or sending. Keep pending local rows until their own request
     // resolves, instead of making them disappear during hydration.
+    const hydratedMessageIds = new Set(hydratedMessages.map((item) => item.id));
+    const newestHydratedTimestamp = Date.parse(rows[0]?.created_at ?? "");
     setMessages((current) => [
       ...hydratedMessages,
-      ...current.filter((item) => item.pending && item.channel_id === channelId),
+      ...current.filter((item) => item.channel_id === channelId && (
+        item.pending
+        || (!hydratedMessageIds.has(item.id) && Date.parse(item.created_at) >= newestHydratedTimestamp)
+      )),
     ]);
     setError("");
   }, [channels, activeSpaceId, activeSpaceType]);

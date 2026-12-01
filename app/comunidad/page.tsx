@@ -663,62 +663,12 @@ function preloadCommunityProfileImage(src: string) {
   return task;
 }
 
-function preloadCommunityProfileVideo(src: string) {
-  if (!src) return Promise.resolve();
-  const key = "video:" + src;
-  const cached = COMMUNITY_PROFILE_MEDIA_PRELOADS.get(key);
-  if (cached) return cached;
-  const task = new Promise<void>((resolve, reject) => {
-    const video = document.createElement("video");
-    video.preload = "auto";
-    video.muted = true;
-    video.defaultMuted = true;
-    video.playsInline = true;
-    const timeout = window.setTimeout(() => finish(new Error("La animación del perfil tardó demasiado en preparar su primer fotograma.")), 10000);
-    const cleanup = () => {
-      window.clearTimeout(timeout);
-      video.removeEventListener("loadeddata", onReady);
-      video.removeEventListener("error", onError);
-    };
-    const onReady = () => {
-      video.pause();
-      cleanup();
-      resolve();
-    };
-    const onError = () => {
-      cleanup();
-      reject(new Error("No se pudo preparar una animación del perfil."));
-    };
-    function finish(error: Error) {
-      cleanup();
-      reject(error);
-    }
-    video.addEventListener("loadeddata", onReady, { once: true });
-    video.addEventListener("error", onError, { once: true });
-    video.src = src;
-    video.load();
-    if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) onReady();
-  });
-  COMMUNITY_PROFILE_MEDIA_PRELOADS.set(key, task);
-  void task.catch(() => COMMUNITY_PROFILE_MEDIA_PRELOADS.delete(key));
-  return task;
-}
-
 async function preloadCommunityProfileMedia(profile: CommunityMemberProfile) {
+  // Warm only the small, high-priority identity assets. Banners and animated
+  // nameplates load from their visible media elements to avoid duplicate
+  // downloads/decodes competing with mobile navigation and profile opening.
   const tasks: Promise<void>[] = [];
   if (profile.avatarUrl) tasks.push(preloadCommunityProfileImage(profile.avatarUrl));
-  if (profile.bannerUrl) {
-    if (profile.bannerType === "video" || /\.(mp4|webm)(?:[?#].*)?$/i.test(profile.bannerUrl)) {
-      tasks.push(preloadCommunityProfileVideo(profile.bannerUrl));
-    } else {
-      tasks.push(preloadCommunityProfileImage(profile.bannerUrl));
-    }
-  }
-  const nameplateUrl = profile.nameplate?.assetUrl;
-  if (nameplateUrl) {
-    if (/\.(mp4|webm)(?:[?#].*)?$/i.test(nameplateUrl)) tasks.push(preloadCommunityProfileVideo(nameplateUrl));
-    else tasks.push(preloadCommunityProfileImage(nameplateUrl));
-  }
   for (const role of profile.roles ?? []) {
     const roleIcon = COMMUNITY_ROLE_ICON_PATHS[role.roleKey] ?? COMMUNITY_ROLE_ICON_PATHS.miembro;
     if (roleIcon) tasks.push(preloadCommunityProfileImage(roleIcon));

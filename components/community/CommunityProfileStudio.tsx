@@ -7628,6 +7628,18 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
 
 
 
+
+/* The identity fields below Avatar are phone-only. On desktop, Firma visual
+   follows Avatar immediately without an empty or duplicate information panel. */
+.ps-community-editor-settings-sidebar > .ps-community-editor-mobile-identity {
+  display: none !important;
+}
+@media (max-width: 680px) {
+  .ps-community-editor-settings-sidebar > .ps-community-editor-mobile-identity {
+    display: flex !important;
+  }
+}
+
 /* Mobile studio overlays: keep the dark scrim, skip expensive full-viewport blur. */
 @media (max-width:760px) {
   .ps-community-editor-overlay,

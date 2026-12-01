@@ -120,8 +120,9 @@ El filtro de mensajes implementado normaliza algunas variantes comunes de puntos
 ### Spam, flood y menciones
 
 - Implementado en mensajes: el trigger existente limita a 5 publicaciones por minuto por usuario.
-- Implementado en mensajes: cooldown de 5 segundos para mensajes idénticos de 8 o más caracteres.
-- La protección específica contra menciones masivas, raids y abuso de endpoints de perfil aún está pendiente.
+- Implementado en mensajes: cooldown de 12 segundos para mensajes idénticos normalizados de 12 o más caracteres; también se detectan fragmentos sustanciales repetidos tres veces en un solo mensaje.
+- Implementado en mensajes: máximo de cinco menciones únicas directas por publicación para miembros regulares; repetir la misma mención no consume otro cupo.
+- La detección de raids entre varias cuentas, cuentas desechables y abuso coordinado de endpoints de perfil aún está pendiente.
 - Los límites de carga de imágenes existentes continúan funcionando por separado.
 
 ### Requisitos antes de escribir
@@ -177,9 +178,10 @@ Tablas a evaluar tras la auditoría, sin duplicar las existentes: `community_sec
 - [x] Póster estático SVG 16:9, a juego con el Ofanim, en `public/images/bots/keruv-banner-poster.svg` (~3,8 KB).
 - [x] Banner MP4 de Flow integrado desde `public/images/bots/keruv-banner.mp4` (~1,59 MB), con reproducción silenciosa y poster de respaldo.
 - [ ] Asegurar conteo humano de miembros independiente del bot.
-- [x] Protección determinista de enlaces y duplicados implementada; migración `20261201162056` aplicada en Supabase PeakScore el 1 de diciembre de 2026.
+- [x] KÉRUV endurecido en Supabase: normalización de `hxxp`, puntos camuflados y dominios escritos, detección de acortadores/IP/URLs con credenciales, protección de biografía/estado, cinco menciones únicas y duplicados normalizados durante 12 segundos.
 - [x] RAFAEL integrado como segundo guardián visual con perfil de solo lectura, avatar WebP y banner MP4.
-- [x] RAFAEL publica avisos deterministas de ataques personales directos y amenazas explícitas; los avisos respetan el acceso RLS al canal.
+- [x] RAFAEL clasifica amenazas explícitas, doxxing/seguimiento, ataques personales directos, insultos aislados y variantes limitadas de leetspeak; excluye prefijos comunes de cita/reporte.
+- [x] Las amenazas clasificadas como severidad alta se remiten a revisión humana prioritaria desde el primer evento; las advertencias ordinarias siguen el umbral de tres en 30 días.
 - [x] RAFAEL registra advertencias mínimas y remite reincidencias a una cola privada de revisión del Founder; no aplica sanciones automáticamente.
 - [x] Cola de revisión de RAFAEL protegida y API privada para consultar/cerrar casos.
 - [ ] Ampliar cobertura contextual/lingüística con fixtures y medición de falsos positivos.

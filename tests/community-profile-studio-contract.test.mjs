@@ -1443,3 +1443,11 @@ test("mobile editor scrolls vertically from the full preview and settings surfac
   assert.match(studio, /\.ps-community-editor-preview-card,[\s\S]*?touch-action: pan-y pinch-zoom !important/);
   assert.match(studio, /\.ps-community-editor-settings-sidebar,[\s\S]*?touch-action: pan-y pinch-zoom !important/);
 });
+
+test("mobile pronouns collapse when empty but can be added inline", () => {
+  assert.match(studio, /pronounsEditing/);
+  assert.match(studio, /ps-community-editor-preview-pronouns-add/);
+  assert.match(studio, /onClick=\{\(\) => setPronounsEditing\(true\)\}/);
+  assert.match(studio, /onBlur=\{\(\) => \{ if \(!pronouns\.trim\(\)\) setPronounsEditing\(false\); \}\}/);
+  assert.match(studio, /\.ps-community-editor-avatar-tile \{[\s\S]*?border: 0 !important;[\s\S]*?background: transparent !important/);
+});

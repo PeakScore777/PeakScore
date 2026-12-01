@@ -138,7 +138,7 @@ Tablas a evaluar tras la auditoría, sin duplicar las existentes: `community_sec
 - [x] Sección visual `Querubines` separada de los miembros humanos.
 - [x] Perfil de KÉRUV de solo lectura y rutas fijas para avatar/banner configuradas.
 - [x] Avatar WebP optimizado subido a `public/images/bots/keruv-avatar.webp` (192×192, ~8 KB).
-- [x] Póster provisional optimizado subido a `public/images/bots/keruv-banner-poster.webp` (~26 KB).
+- [x] Póster provisional optimizado subido a `public/images/bots/keruv-banner-poster.webp` (512×200, ~6.4 KB).
 - [ ] Vídeo final creado en Google Flow y copiado como `keruv-banner.mp4` (pendiente del archivo exportado).
 - [ ] Asegurar conteo humano de miembros independiente del bot.
 - [ ] Conectar reglas de moderación en endpoints y RLS.

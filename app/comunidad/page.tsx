@@ -4449,14 +4449,7 @@ export default function CommunityPage() {
 
   if (communityAccessRestriction) {
     return (
-      <CommunityCelestialBan
-        restriction={communityAccessRestriction}
-        onLogout={async () => {
-          await supabase.auth.signOut();
-          router.replace("/login");
-          router.refresh();
-        }}
-      />
+      <CommunityCelestialBan restriction={communityAccessRestriction} />
     );
   }
 

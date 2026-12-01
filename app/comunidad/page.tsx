@@ -325,7 +325,7 @@ const COMMUNITY_ROLE_PRESENTATION: Record<string, { label: string; badgeColor: s
   profesor: { label: "Profesor", badgeColor: "#E6B85C", position: 30 },
   docente: { label: "Docente", badgeColor: "#E6B85C", position: 30 },
   miembro: { label: "Miembro", badgeColor: "#929AA6", position: 100 },
-  bot: { label: "Bot oficial", badgeColor: "#F04432", position: -1 },
+  bot: { label: "Querubín", badgeColor: "#D6B56C", position: -1 },
 };
 
 function effectiveCommunityRoleKeys(assignedRoleKeys: string[]) {
@@ -1668,6 +1668,8 @@ export default function CommunityPage() {
     () => communityMembers.filter((member) => member.isSystemBot),
     [communityMembers],
   );
+  // System guardians are not human members and must not inflate community counts.
+  const communityHumanMemberCount = communityMembers.length - communityBotRoster.length;
 
   // Keep the signed-in account in its dedicated "Tu perfil" row exactly once.
   // Both directories render only the remaining human members in their role/presence order.
@@ -5267,10 +5269,10 @@ export default function CommunityPage() {
                   ? "Cargando miembros"
                   : communityMembersError
                     ? "No se pudo cargar el número de miembros"
-                    : communityMembers.length + " miembros"}>
+                    : communityHumanMemberCount + " miembros"}>
                   {communityMembersLoading
                     ? <span className="community-member-count-skeleton" aria-hidden="true"/>
-                    : communityMembersError ? "—" : communityMembers.length}
+                    : communityMembersError ? "—" : communityHumanMemberCount}
                 </strong>
               </header>
               <div className="community-member-sidebar-scroll community-member-desktop-scroll">
@@ -5288,7 +5290,7 @@ export default function CommunityPage() {
                   </div>
                 ) : communityMembersError ? (
                   <div className="community-member-empty" role="status">No se pudieron cargar los miembros.</div>
-                ) : communityMembers.length === 0 ? (
+                ) : communityDesktopRoster.length === 0 ? (
                   <div className="community-member-empty" role="status">Todavía no hay miembros.</div>
                 ) : (
                   <div className="community-member-roster-list">
@@ -5497,7 +5499,7 @@ export default function CommunityPage() {
                 </div>
               ) : communityMembersError ? (
                 <div className="community-member-empty" role="status">No se pudieron cargar los miembros.</div>
-              ) : communityRoster.length === 0 && communityBotRoster.length === 0 ? (
+              ) : communityRoster.length === 0 ? (
                 <div className="community-member-empty" role="status">No hay otros miembros por ahora.</div>
               ) : (
                 <div className="community-member-roster-list">
@@ -5810,7 +5812,7 @@ export default function CommunityPage() {
                     <video
                       key={selectedCommunityProfile.bannerUrl || "community-profile-banner-video"}
                       src={selectedCommunityProfile.bannerUrl || undefined}
-                      poster={selectedCommunityProfile.isSystemBot ? "/images/bots/keruv-banner-poster.svg" : undefined}
+                      poster={selectedCommunityProfile.isSystemBot ? "/images/bots/keruv-banner-poster.webp" : undefined}
                       autoPlay
                       muted
                       loop

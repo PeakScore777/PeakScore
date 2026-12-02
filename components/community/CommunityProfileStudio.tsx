@@ -4161,8 +4161,8 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   -webkit-text-fill-color:var(--status-theme-text,#f2f3f5)!important;
 }
 .ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta>strong.community-chat-author.color-default {
-  color:var(--status-theme-text,#f2f3f5)!important;
-  -webkit-text-fill-color:var(--status-theme-text,#f2f3f5)!important;
+  color:var(--name-solid-color,var(--status-theme-text,#f2f3f5))!important;
+  -webkit-text-fill-color:var(--name-solid-color,var(--status-theme-text,#f2f3f5))!important;
 }
 
 /* Eight equal swatches in one row: pipette + seven colours, no squeezed vertical bars. */
@@ -4372,8 +4372,8 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 .ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy>.ps-community-name-preview-live.color-default.effect-plain,
 .ps-community-picker-modal.is-name-style-modal .ps-community-name-member-copy>.community-member-nameplate.color-default.effect-plain,
 .ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta>.community-chat-author.color-default.effect-plain {
-  color:var(--status-theme-text,#202126)!important;
-  -webkit-text-fill-color:var(--status-theme-text,#202126)!important;
+  color:var(--name-solid-color,var(--status-theme-text,#202126))!important;
+  -webkit-text-fill-color:var(--name-solid-color,var(--status-theme-text,#202126))!important;
 }
 
 
@@ -5001,15 +5001,9 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 }
 .ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta>.community-chat-author.is-name-style-8bit {
   font-size:1.04em!important;line-height:1.28!important;letter-spacing:0!important;
-  color:#FFFFFF!important;-webkit-text-fill-color:#FFFFFF!important;
+  color:var(--name-solid-color,var(--status-theme-text,#FFFFFF))!important;
+  -webkit-text-fill-color:var(--name-solid-color,var(--status-theme-text,#FFFFFF))!important;
   background:none!important;filter:none!important;text-shadow:none!important;-webkit-text-stroke:0 transparent!important;
-}
-/* Final local override: no selectable profile color/effect may tint the chat preview. */
-.ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta>.community-chat-author {
-  color:#FFFFFF!important;-webkit-text-fill-color:#FFFFFF!important;
-  background:none!important;background-image:none!important;
-  text-shadow:none!important;-webkit-text-stroke:0 transparent!important;
-  filter:none!important;opacity:1!important;mix-blend-mode:normal!important;
 }
 
 /* Profile preview mirrors the public profile composition: larger card,

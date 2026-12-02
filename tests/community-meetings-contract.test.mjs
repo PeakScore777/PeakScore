@@ -172,14 +172,14 @@ testCase("LiveKit Cloud regional signalling and HTTPS region lookup are allowed 
 });
 
 
-testCase("connected meeting status and roster render beneath the selected voice channel, without duplicate headers or right roster", () => {
+testCase("connected meeting status and roster render beneath the selected voice channel, with an optional Zoom participants panel", () => {
   assert.match(meetingRoom, /ps-meetings-sidebar-presence-heading/);
   assert.match(meetingRoom, /Voz conectada/);
   assert.match(meetingRoom, /Participantes conectados a este canal/);
   assert.doesNotMatch(meetingRoom, /ps-meetings-topbar/);
-  assert.doesNotMatch(meetingRoom, /ps-meetings-participants/);
-  assert.doesNotMatch(meetingRoom, /participantsOpen/);
-  assert.doesNotMatch(meetingRoom, /"Participantes"<\/small>/);
+  assert.match(meetingRoom, /ps-meetings-participants/);
+  assert.match(meetingRoom, /participantsOpen/);
+  assert.match(meetingRoom, /Ocultar participantes/);
   assert.match(meetingsStyles, /\.ps-meetings-sidebar-presence-mount/);
   assert.match(meetingsStyles, /\.ps-meetings-room \{/);
 });

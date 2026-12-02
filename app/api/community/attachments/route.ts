@@ -137,11 +137,16 @@ export async function POST(request: Request) {
     || targetChannel.space_id === "00000000-0000-4000-8000-000000000001"
   ) {
     const { data: urgentHold, error: urgentHoldError } = await supabase.rpc("get_my_miguel_global_hold");
-    if (urgentHoldError) {
+    const urgentRpcNotDeployed = Boolean(urgentHoldError
+      && ["42883", "PGRST202", "PGRST203"].includes(urgentHoldError.code ?? ""));
+    if (urgentHoldError && !urgentRpcNotDeployed) {
       console.error("[community-attachment] Miguel urgent hold status unavailable.", { code: urgentHoldError.code });
       return fail("No se pudo verificar la protección urgente de seguridad. Inténtalo de nuevo.", 503);
     }
-    if (urgentHold && typeof urgentHold === "object"
+    // During a rolling deploy, the legacy moderation path remains available
+    // until the Miguel migration exposes this RPC. Real permission/network
+    // errors still fail closed above.
+    if (!urgentRpcNotDeployed && urgentHold && typeof urgentHold === "object"
       && (urgentHold as { active?: unknown }).active === true) {
       const hold = urgentHold as { expires_at?: unknown; reason?: unknown };
       return fail(

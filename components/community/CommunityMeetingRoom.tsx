@@ -638,6 +638,7 @@ export default function CommunityMeetingRoom({
               .getPublicUrl(profile.avatar_path).data.publicUrl;
           }
         }
+        if (!active) return;
 
         addMessage({
           id: row.id,

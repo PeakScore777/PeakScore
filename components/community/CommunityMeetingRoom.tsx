@@ -20,7 +20,6 @@ import {
   Check,
   Drum,
   ChevronDown,
-  Headphones,
   LoaderCircle,
   Maximize2,
   Megaphone,

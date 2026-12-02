@@ -5563,10 +5563,6 @@ export default function CommunityPage() {
           <div className="community-chat-composer-wrap">
             {isCommunityTimedOut && communityTimeoutRestriction && (
               <section className="community-chat-timeout-note" role="status" aria-live="polite" aria-label="Silencio temporal activo">
-                <div className="community-chat-timeout-topline">
-                  <span className="community-chat-timeout-status">MEDIDA ACTIVA</span>
-                  <span className="community-chat-timeout-source">RAFAEL / MODERACIÓN</span>
-                </div>
                 <div className="community-chat-timeout-main">
                   <div className="community-chat-timeout-copy">
                     <strong>Silencio temporal</strong>

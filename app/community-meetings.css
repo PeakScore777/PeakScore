@@ -2602,17 +2602,6 @@
   color:#87919e;
   line-height:1.55;
 }
-.ps-meetings-chat-error {
-  flex:0 0 auto;
-  margin:0 12px 8px;
-  padding:8px 10px;
-  border:1px solid #654047;
-  border-radius:8px;
-  background:#2d1e23;
-  color:#f0b7bd;
-  font-size:10px;
-  line-height:1.45;
-}
 .ps-meetings-chat-composer {
   display:grid;
   flex:0 0 auto;

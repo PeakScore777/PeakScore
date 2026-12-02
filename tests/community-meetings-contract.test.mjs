@@ -629,12 +629,15 @@ testCase("the meeting enters with the participant popover closed", () => {
   assert.match(meetingRoom, /const \[participantsOpen, setParticipantsOpen\] = useState\(false\)/);
 });
 
-testCase("fullscreen shows red REC and EN VIVO, removes plain participant text and hides dock backplate", () => {
+testCase("fullscreen shows the reference [red dot REC] badge, keeps EN VIVO and hides the dock backplate", () => {
   assert.match(meetingRoom, /ps-meetings-fullscreen-rec-mark/);
+  assert.match(meetingRoom, /ps-meetings-fullscreen-rec-bracket/);
+  assert.match(meetingRoom, /ps-meetings-fullscreen-rec-dot/);
   assert.match(meetingRoom, /no hay grabación activa/);
   assert.match(meetingRoom, /<span className="ps-meetings-fullscreen-live-label">EN VIVO<\/span>/);
   assert.doesNotMatch(meetingRoom, /<small>\{participants\.length\} \{participants\.length === 1 \? "participante"/);
-  assert.match(meetingsStyles, /\.ps-meetings-fullscreen-rec-mark[\s\S]*?border:1px solid #e14b55/);
+  assert.match(meetingsStyles, /\.ps-meetings-fullscreen-rec-dot[\s\S]*?background:#f01838/);
+  assert.match(meetingsStyles, /\.ps-meetings-fullscreen-rec-mark[\s\S]*?background:transparent!important/);
   assert.match(meetingsStyles, /\.ps-meetings-room\.is-fullscreen \.ps-meetings-controls[\s\S]*?background:transparent!important/);
 });
 

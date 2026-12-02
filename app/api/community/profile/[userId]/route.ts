@@ -308,7 +308,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ userI
   const profileFrameId = typeof payload.profileFrameId === "string" ? payload.profileFrameId.trim() : DEFAULT_PROFILE_FRAME;
   const profileEffectId = typeof payload.profileEffectId === "string" ? payload.profileEffectId.trim() : DEFAULT_PROFILE_EFFECT;
 
-  const displayNameWordCount = displayName?.split(/\\s+/u).filter(Boolean).length ?? 0;
+  const displayNameWordCount = displayName?.split(/\s+/u).filter(Boolean).length ?? 0;
   if (displayName !== null && (
     displayName.length < 2
     || displayName.length > 88

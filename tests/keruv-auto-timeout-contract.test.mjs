@@ -79,6 +79,16 @@ testCase("The timeout panel uses premium black graphite without status dots or c
   assert.match(timeoutStyles, /#303236/);
 });
 
+testCase("The timeout notice floats over the chat without a grey composer backdrop", () => {
+  assert.match(page, /community-chat-composer-wrap-muted/);
+  assert.match(page, /isCommunityTimedOut && communityTimeoutRestriction/);
+  assert.match(styles, /\.community-chat-composer-wrap-muted\s*\{[\s\S]*?background:transparent!important/);
+  assert.match(styles, /\.community-chat-composer-wrap-muted\s*\.community-chat-timeout-note\s*\{[\s\S]*?position:absolute!important/);
+  assert.match(styles, /bottom:calc\(100% \+ 10px\)!important/);
+  assert.match(styles, /z-index:20!important/);
+  assert.match(styles, /@media \(max-width:680px\)[\s\S]*?community-chat-composer-wrap-muted[\s\S]*?left:10px!important/);
+});
+
 testCase("The database rejects direct message, comment and reaction inserts during an active timeout", () => {
   assert.match(timeoutGuardMigration, /community_messages_00_timeout_guard/);
   assert.match(timeoutGuardMigration, /community_reactions_00_timeout_guard/);

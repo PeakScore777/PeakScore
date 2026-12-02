@@ -120,7 +120,7 @@ function VideoSurface({ track, muted = false }: { track: Track; muted?: boolean 
   return <video ref={elementRef} autoPlay playsInline muted={muted} className="ps-meetings-video-surface"/>;
 }
 
-function AudioSurface({ track }: { track: Track }) {
+function AudioSurface({ track, volume = 1 }: { track: Track; volume?: number }) {
   const elementRef = useRef<HTMLAudioElement>(null);
   useEffect(() => {
     const element = elementRef.current;
@@ -129,6 +129,9 @@ function AudioSurface({ track }: { track: Track }) {
     void element.play().catch(() => undefined);
     return () => { track.detach(element); };
   }, [track]);
+  useEffect(() => {
+    if (elementRef.current) elementRef.current.volume = Math.max(0, Math.min(1, volume));
+  }, [volume]);
   return <audio ref={elementRef} autoPlay className="ps-meetings-audio-surface"/>;
 }
 
@@ -174,6 +177,7 @@ export default function CommunityMeetingRoom({
   const [deviceMenu, setDeviceMenu] = useState<DeviceMenu>(null);
   const [soundboardOpen, setSoundboardOpen] = useState(false);
   const [devicesLoading, setDevicesLoading] = useState(false);
+  const [speakerVolume, setSpeakerVolume] = useState(100);
   const [audioInputs, setAudioInputs] = useState<MediaDeviceInfo[]>([]);
   const [audioOutputs, setAudioOutputs] = useState<MediaDeviceInfo[]>([]);
   const [videoInputs, setVideoInputs] = useState<MediaDeviceInfo[]>([]);
@@ -657,6 +661,11 @@ export default function CommunityMeetingRoom({
                         {activeAudioOutput === device.deviceId && <Check size={14}/>}
                       </button>
                     )) : <p className="ps-meetings-menu-empty">La salida se controla desde el navegador o el sistema.</p>}
+                    <label className="ps-meetings-volume-control">
+                      <span>Volumen de salida <strong>{speakerVolume}%</strong></span>
+                      <input type="range" min="0" max="100" step="1" value={speakerVolume}
+                        onChange={(event) => setSpeakerVolume(Number(event.target.value))}/>
+                    </label>
                   </div>
                 )}
               </div>
@@ -769,7 +778,7 @@ export default function CommunityMeetingRoom({
 
           </div>
           <div className="ps-meetings-audio-renderers" aria-hidden="true">
-            {remoteAudioTracks.map((item) => <AudioSurface key={item.id} track={item.track}/>)}
+            {remoteAudioTracks.map((item) => <AudioSurface key={item.id} track={item.track} volume={speakerVolume / 100}/>)}
           </div>
         </>
       )}

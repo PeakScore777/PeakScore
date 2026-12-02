@@ -65,6 +65,9 @@ export async function POST(request: Request) {
   });
 
   if (error || typeof data !== "string") {
+    if (error?.message?.includes("MIGUEL_ADMIN_ACTION_HOLD")) {
+      return fail("MIGUEL pausó temporalmente los cambios de espacios de esta cuenta. La comunidad y las aulas siguen disponibles.", 423);
+    }
     const denied = error?.code === "42501";
     const invalid = error?.code === "22023";
     return fail(

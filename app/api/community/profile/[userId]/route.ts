@@ -312,7 +312,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ userI
   const displayNameWordCount = displayName?.split(/\s+/u).filter(Boolean).length ?? 0;
   if (displayName !== null && (
     displayName.length < 2
-    || displayName.length > 88
+    || displayName.length > 256
     || displayNameWordCount > 11
     || /[<>]/.test(displayName)
   )) {

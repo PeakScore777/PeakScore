@@ -52,6 +52,7 @@ type KeruvInput = {
   userId: string;
   channelId: string;
   body: string;
+  meetingSessionId?: string;
 };
 
 export type KeruvGeminiDecision =
@@ -135,14 +136,24 @@ async function isPrivilegedStaff(userId: string): Promise<boolean> {
 async function loadRecentContext(input: KeruvInput): Promise<string[]> {
   const since = new Date(Date.now() - 2 * 60_000).toISOString();
   try {
-    const { data, error } = await supabaseAdmin
-      .from("community_messages")
-      .select("body")
-      .eq("author_id", input.userId)
-      .eq("channel_id", input.channelId)
-      .gte("created_at", since)
-      .order("created_at", { ascending: false })
-      .limit(MAX_CONTEXT_MESSAGES);
+    const query = input.meetingSessionId
+      ? await supabaseAdmin
+          .from("community_meeting_messages")
+          .select("body")
+          .eq("author_id", input.userId)
+          .eq("session_id", input.meetingSessionId)
+          .gte("created_at", since)
+          .order("created_at", { ascending: false })
+          .limit(MAX_CONTEXT_MESSAGES)
+      : await supabaseAdmin
+          .from("community_messages")
+          .select("body")
+          .eq("author_id", input.userId)
+          .eq("channel_id", input.channelId)
+          .gte("created_at", since)
+          .order("created_at", { ascending: false })
+          .limit(MAX_CONTEXT_MESSAGES);
+    const { data, error } = query;
     if (error || !data) return [];
     return data
       .map((row) => typeof row.body === "string" ? row.body.trim().slice(0, 320) : "")

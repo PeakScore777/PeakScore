@@ -318,7 +318,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
         setLoading(false);
       }
     }
-  }, [handlePreviewReady, deferEquip, initialEquippedPlate?.id]);
+  }, [deferEquip, initialEquippedPlate?.id]);
 
   useEffect(() => {
     const refreshTimer = window.setTimeout(() => { void refresh(false); }, 0);

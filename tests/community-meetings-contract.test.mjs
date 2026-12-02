@@ -13,6 +13,9 @@ const [
   meetingsStyles,
   nextConfig,
   communityThemeStyles,
+  packageJson,
+  peakScoreBackground,
+  learningRoomBackground,
 ] = await Promise.all([
   readFile(new URL("../app/api/community/meetings/token/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../components/community/CommunityMeetingRoom.tsx", import.meta.url), "utf8"),
@@ -24,6 +27,9 @@ const [
   readFile(new URL("../app/community-meetings.css", import.meta.url), "utf8"),
   readFile(new URL("../next.config.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/peakscore-community-theme.module.css", import.meta.url), "utf8"),
+  readFile(new URL("../package.json", import.meta.url), "utf8").then((value) => JSON.parse(value)),
+  readFile(new URL("../public/meetings/backgrounds/peakscore-studio.svg", import.meta.url), "utf8"),
+  readFile(new URL("../public/meetings/backgrounds/learning-room.svg", import.meta.url), "utf8"),
 ]);
 
 testCase("meeting tokens require a real user and an RLS-visible active voice or stage channel", () => {
@@ -55,7 +61,7 @@ testCase("screen sharing and stage publishing are server-signed role permissions
   assert.match(tokenRoute, /const canShareScreen = settings\.screen_share_roles\.some/);
   assert.match(tokenRoute, /const canSpeak = !isStage \|\| settings\.stage_speaker_roles\.some/);
   assert.match(tokenRoute, /canPublishSources: allowedSources/);
-  assert.match(tokenRoute, /canPublishData: true/);
+  assert.match(tokenRoute, /canPublishData: canUseSoundboard/);
   assert.match(tokenRoute, /GLOBAL_SOFT_PARTICIPANT_CAP = 90/);
   assert.match(tokenRoute, /maxParticipants: settings\.max_participants/);
 });
@@ -169,6 +175,8 @@ testCase("LiveKit Cloud regional signalling and HTTPS region lookup are allowed 
   assert.match(nextConfig, /wss:\/\/\$\{url\.host\}/);
   assert.match(nextConfig, /https:\/\/\$\{url\.host\}/);
   assert.match(nextConfig, /"connect-src"/);
+  assert.match(nextConfig, /https:\/\/cdn\.jsdelivr\.net/);
+  assert.match(nextConfig, /https:\/\/storage\.googleapis\.com/);
 });
 
 
@@ -243,7 +251,7 @@ testCase("microphone and camera split controls enumerate and switch real LiveKit
 });
 
 testCase("PeakScore soundboard broadcasts a short allow-listed sound ID to other room participants", () => {
-  assert.match(tokenRoute, /canPublishData: true/);
+  assert.match(tokenRoute, /canPublishData: canUseSoundboard/);
   assert.match(meetingRoom, /MEETING_SOUNDBOARD_TOPIC/);
   assert.match(meetingRoom, /RoomEvent\.DataReceived/);
   assert.match(meetingRoom, /isSoundId\(soundId\)/);
@@ -252,4 +260,43 @@ testCase("PeakScore soundboard broadcasts a short allow-listed sound ID to other
   assert.match(meetingRoom, /playPeakScoreSound\(context, soundId\)/);
   assert.match(meetingsStyles, /\.ps-meetings-sound-menu/);
   assert.match(meetingsStyles, /\.ps-meetings-sound-grid/);
+});
+
+
+testCase("premium meeting effects are granted only to founder, admin, moderator and professor roles", () => {
+  assert.match(tokenRoute, /PREMIUM_MEETING_EFFECT_ROLES = \["fundador", "administrador", "moderador", "profesor"\]/);
+  assert.match(tokenRoute, /const canUsePremiumMeetingEffects = PREMIUM_MEETING_EFFECT_ROLES\.some\(\(role\) => roleKeys\.has\(role\)\)/);
+  assert.match(tokenRoute, /const canUseSoundboard = canUsePremiumMeetingEffects/);
+  assert.match(tokenRoute, /const canUseBackgroundEffects = canUsePremiumMeetingEffects/);
+  assert.match(tokenRoute, /canPublishData: canUseSoundboard/);
+  assert.match(tokenRoute, /canUseSoundboard,/);
+  assert.match(tokenRoute, /canUseBackgroundEffects,/);
+  assert.match(meetingRoom, /permissions\?\.canUseSoundboard/);
+  assert.match(meetingRoom, /permissions\?\.canUseBackgroundEffects/);
+});
+
+testCase("staff-only virtual backgrounds load LiveKit's processor lazily and avoid the high-CPU canvas fallback", () => {
+  assert.match(packageJson.dependencies, /@livekit\/track-processors/);
+  assert.match(meetingRoom, /await import\("@livekit\/track-processors"\)/);
+  assert.match(meetingRoom, /supportsBackgroundProcessors\(\)/);
+  assert.match(meetingRoom, /supportsModernBackgroundProcessors\(\)/);
+  assert.match(meetingRoom, /maxFps: 15/);
+  assert.match(meetingRoom, /await cameraTrack\.setProcessor\(processor\)/);
+  assert.match(meetingRoom, /await currentTrack\.stopProcessor\(\)/);
+  assert.match(meetingRoom, /backgroundMode/);
+  assert.match(meetingRoom, /backgroundBusy/);
+  assert.match(meetingRoom, /Estudio PeakScore/);
+  assert.match(meetingRoom, /Aula PeakScore/);
+  assert.match(peakScoreBackground, /PEAKSCORE/);
+  assert.match(learningRoomBackground, /LEARNING SPACE/);
+});
+
+testCase("meeting controls expose animated feedback and accessible hover descriptions", () => {
+  assert.match(meetingRoom, /ps-meetings-mic-bars/);
+  assert.match(meetingRoom, /isLocalSpeaking/);
+  assert.match(meetingRoom, /data-tooltip=\{screenShareEnabled \? "Dejar de compartir" : "Compartir pantalla"\}/);
+  assert.match(meetingsStyles, /\.ps-meetings-control\[data-tooltip\]/);
+  assert.match(meetingsStyles, /@keyframes psMeetingsMicBar/);
+  assert.match(meetingsStyles, /@keyframes psMeetingsMicNod/);
+  assert.match(meetingsStyles, /\.ps-meetings-control\.is-sharing/);
 });

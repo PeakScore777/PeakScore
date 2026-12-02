@@ -1762,7 +1762,7 @@ export default function CommunityPage() {
     if (!communityProfileOpenRequest) return;
     const memberId = communityProfileOpenRequest;
     setCommunityProfileOpenRequest(null);
-    requestOpenCommunityProfile(memberId);
+    void openCommunityProfile(memberId);
   }, [communityProfileOpenRequest, openCommunityProfile]);
 
   const clearCommunityMemberProfileUrl = useCallback(() => {

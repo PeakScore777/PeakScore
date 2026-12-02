@@ -188,6 +188,8 @@ export async function POST(request: Request) {
     }
     const databaseMessage = insertError?.message ?? "";
     const denied = insertError?.code === "42501";
+    // The KÉRUV trigger has already created the public notice when it suppresses a row.
+    const suppressedByKeruvVulgarity = !message && insertError?.code === "PGRST116";
     const adultContent = databaseMessage.includes("KERUV_ADULT_CONTENT");
     const suspiciousLink = databaseMessage.includes("KERUV_SUSPICIOUS_LINK");
     const massMention = databaseMessage.includes("KERUV_MASS_MENTION");
@@ -196,7 +198,8 @@ export async function POST(request: Request) {
     const repeatedContent = databaseMessage.includes("KERUV_REPEATED_CONTENT");
     const phoneNumber = databaseMessage.includes("KERUV_PHONE_NUMBER");
     const rateLimited = databaseMessage.includes("Community rate limit reached.");
-    const keruvKey = adultContent ? "protection_adult_content"
+    const keruvKey = suppressedByKeruvVulgarity ? "protection_vulgarity"
+      : adultContent ? "protection_adult_content"
       : suspiciousLink ? "protection_suspicious_link"
       : massMention ? "protection_mass_mention"
       : blockedLink ? "protection_external_link"
@@ -205,7 +208,9 @@ export async function POST(request: Request) {
       : phoneNumber ? "protection_phone_number"
       : rateLimited ? "protection_rate_limit" : null;
     if (keruvKey) {
-      const notice = adultContent
+      const notice = suppressedByKeruvVulgarity
+        ? "KÉRUV bloqueó una grosería o juego de palabras ofensivo antes de publicar la imagen."
+        : adultContent
         ? "KÉRUV bloqueó un enlace de contenido pornográfico o para adultos para proteger a la comunidad."
         : suspiciousLink
           ? "KÉRUV detectó un enlace sospechoso y evitó que se publicara."
@@ -220,11 +225,13 @@ export async function POST(request: Request) {
                   : phoneNumber
                     ? "KÉRUV bloqueó la publicación de un número de teléfono para proteger la privacidad de los miembros."
                     : "KÉRUV detectó demasiados envíos en poco tiempo y protegió el canal.";
-      await publishKeruvNotice(channelId, keruvKey, notice);
+      if (!suppressedByKeruvVulgarity) await publishKeruvNotice(channelId, keruvKey, notice);
     }
     return fail(
-      adultContent
-        ? "KÉRUV bloqueó el enlace porque dirige a contenido pornográfico o para adultos."
+      suppressedByKeruvVulgarity
+        ? "KÉRUV bloqueó esta publicación porque contiene una grosería o un juego de palabras ofensivo."
+        : adultContent
+          ? "KÉRUV bloqueó el enlace porque dirige a contenido pornográfico o para adultos."
         : suspiciousLink
           ? "KÉRUV bloqueó el enlace porque parece sospechoso o intenta ocultar su destino."
           : massMention

@@ -18,7 +18,7 @@ import "../community-member-profile-ui.css";
 import "../community-name-style.css";
 import "../community-name-effects.css";
 import CommunityProfileLoader from "@/components/community/CommunityProfileLoader";
-import CommunityEarthLoader from "@/components/community/CommunityEarthLoader";
+import CommunitySaturnLoader from "@/components/community/CommunitySaturnLoader";
 import CommunityCelestialBan from "@/components/community/CommunityCelestialBan";
 import CommunityNameplateMedia, { type CommunityNameplateAsset } from "@/components/community/CommunityNameplateMedia";
 
@@ -4683,7 +4683,7 @@ export default function CommunityPage() {
   if (loading) {
     return (
       <main className="flex min-h-[calc(100vh-72px)] items-center justify-center overflow-hidden bg-[#0B1020] px-6 py-10 text-white">
-        <CommunityEarthLoader />
+        <CommunitySaturnLoader />
       </main>
     );
   }
@@ -4855,9 +4855,6 @@ export default function CommunityPage() {
           <nav className="community-channel-list" aria-label="Canales de PeakScore">
             <div className="community-nav-section">
               <p className="community-nav-heading">COMUNIDAD</p>
-              <Link href={activeSpace?.space_type === "preicfes" ? "/comunidad/en-vivo?space=" + encodeURIComponent(activeSpace.slug) : "/comunidad/en-vivo"} className="community-nav-item">
-                <Radio size={17}/><span>En vivo</span><span className="community-live-nav-pill">LIVE</span>
-              </Link>
               <Link href="/comunidad/ser-profesor" className="community-nav-item">
                 <GraduationCap size={17}/><span>Ser profesor</span>
               </Link>

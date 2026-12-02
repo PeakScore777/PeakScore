@@ -18,9 +18,9 @@ const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_REQUEST_BYTES = MAX_IMAGE_BYTES + 128 * 1024;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-function fail(message: string, status: number) {
+function fail(message: string, status: number, code?: string, details?: Record<string, unknown>) {
   return NextResponse.json(
-    { error: message },
+    { error: message, ...(code ? { code } : {}), ...(details ?? {}) },
     {
       status,
       headers: {
@@ -91,9 +91,19 @@ export async function POST(request: Request) {
 
   const { data: accessStatus, error: accessStatusError } = await supabase.rpc("get_my_community_access_status");
   if (!accessStatusError && accessStatus && typeof accessStatus === "object") {
-    const status = accessStatus as { restriction_type?: unknown; expires_at?: unknown };
+    const status = accessStatus as { restriction_type?: unknown; expires_at?: unknown; reason?: unknown };
     if (status.restriction_type === "timeout" && typeof status.expires_at === "string" && Date.parse(status.expires_at) > Date.now()) {
-      return fail("RAFAEL te silenció temporalmente. No puedes adjuntar ni publicar hasta que termine el temporizador.", 423);
+      return fail(
+        "RAFAEL te silenció temporalmente. No puedes adjuntar ni publicar hasta que termine el temporizador.",
+        423,
+        "COMMUNITY_TIMEOUT_ACTIVE",
+        {
+          timeout: {
+            expires_at: status.expires_at,
+            reason: typeof status.reason === "string" ? status.reason : "Silencio temporal aplicado por RAFAEL.",
+          },
+        },
+      );
     }
   }
 
@@ -236,7 +246,21 @@ export async function POST(request: Request) {
 
     const databaseMessage = insertError?.message ?? "";
     if (databaseMessage.includes("COMMUNITY_TIMEOUT_ACTIVE")) {
-      return fail("RAFAEL mantiene activo tu silencio temporal. No puedes publicar ni adjuntar hasta que termine el temporizador.", 423);
+      const { data: currentAccess } = await supabase.rpc("get_my_community_access_status");
+      const timeout = currentAccess && typeof currentAccess === "object"
+        ? currentAccess as { expires_at?: unknown; reason?: unknown }
+        : null;
+      return fail(
+        "RAFAEL mantiene activo tu silencio temporal. No puedes publicar ni adjuntar hasta que termine el temporizador.",
+        423,
+        "COMMUNITY_TIMEOUT_ACTIVE",
+        {
+          timeout: {
+            expires_at: typeof timeout?.expires_at === "string" ? timeout.expires_at : null,
+            reason: typeof timeout?.reason === "string" ? timeout.reason : "Silencio temporal aplicado por RAFAEL.",
+          },
+        },
+      );
     }
     const denied = insertError?.code === "42501";
     const suppressedByKeruv = !message && insertError?.code === "PGRST116";

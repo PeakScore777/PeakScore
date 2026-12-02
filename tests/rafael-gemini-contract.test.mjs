@@ -6,7 +6,7 @@ const [adapter, messagesRoute, attachmentsRoute, migration, envExample] = await 
   readFile(new URL("../lib/community/rafael-gemini.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261201240000_rafael_gemini_contextual_moderation.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202001222_rafael_gemini_contextual_moderation.sql", import.meta.url), "utf8"),
   readFile(new URL("../.env.example", import.meta.url), "utf8"),
 ]);
 

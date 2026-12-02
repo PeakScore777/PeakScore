@@ -414,7 +414,8 @@ testCase("meeting gallery renders each LiveKit participant once and marks the lo
 testCase("hybrid meeting keeps a compact Zoom participant panel and Discord voice presence", () => {
   assert.match(meetingRoom, /ps-meetings-sidebar-presence/);
   assert.match(meetingRoom, /className=\"ps-meetings-participants\"/);
-  assert.match(meetingsStyles, /grid-template-columns:minmax\(0,1fr\) minmax\(220px,258px\)/);
+  assert.match(meetingsStyles, /\.ps-meetings-content,[\s\S]*?grid-template-columns:minmax\(0,1fr\)!important/);
+  assert.match(meetingsStyles, /\.ps-meetings-content > \.ps-meetings-participants \{[\s\S]*?position:absolute!important/);
   assert.match(meetingsStyles, /\.ps-meetings-participants \{[\s\S]*?height:fit-content/);
   assert.match(meetingsStyles, /\.ps-meetings-content:not\(\.has-hidden-participants\) \{\s*align-items:stretch/);
   assert.match(meetingsStyles, /\.ps-meetings-stage \{\s*height:100%;\s*min-height:320px/);
@@ -428,4 +429,23 @@ testCase("screen sharing uses a Zoom-style main canvas and camera filmstrip", ()
   assert.match(meetingRoom, /cameraTracks\.map\(\(item\) =>/);
   assert.match(meetingsStyles, /\.ps-meetings-mini-grid \{[\s\S]*?display:grid/);
   assert.match(meetingsStyles, /\.ps-meetings-screen-share > \.ps-meetings-video-surface/);
+});
+
+
+testCase("opening participants is a floating overlay and never resizes the meeting stage", () => {
+  assert.match(meetingsStyles, /\.ps-meetings-content,[\s\S]*?position:relative!important/);
+  assert.match(meetingsStyles, /\.ps-meetings-content > \.ps-meetings-stage \{[\s\S]*?grid-column:1/);
+  assert.match(meetingsStyles, /\.ps-meetings-content > \.ps-meetings-participants \{[\s\S]*?position:absolute!important/);
+  assert.match(meetingsStyles, /\.ps-meetings-content > \.ps-meetings-participants \{[\s\S]*?z-index:35/);
+  assert.match(meetingsStyles, /\.ps-meetings-content > \.ps-meetings-participants \{[\s\S]*?right:12px/);
+  assert.match(meetingsStyles, /\.ps-meetings-content > \.ps-meetings-participants \{[\s\S]*?width:min\(300px,calc\(100% - 24px\)\)/);
+});
+
+testCase("participants panel is a single flat surface without borders, separator lines or header bands", () => {
+  assert.match(meetingsStyles, /\.ps-meetings-participants > header,[\s\S]*?background:transparent!important/);
+  assert.match(meetingsStyles, /\.ps-meetings-participants > header,[\s\S]*?border:0!important/);
+  assert.match(meetingsStyles, /\.ps-meetings-participants \{[\s\S]*?border:0!important/);
+  assert.match(meetingsStyles, /\.ps-meetings-participant \{[\s\S]*?border-bottom:0!important/);
+  assert.match(meetingsStyles, /\.ps-meetings-participant:hover,[\s\S]*?background:transparent!important/);
+  assert.match(meetingsStyles, /background:rgb\(37 40 46 \/ 96%\)!important/);
 });

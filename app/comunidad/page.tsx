@@ -5797,13 +5797,16 @@ export default function CommunityPage() {
                             </button>
                             <div className={"community-message-more-wrap" + (messageMenuFor === message.id ? " is-menu-open" : "")}>
                               <button type="button"
+                                id={"community-message-more-" + message.id}
                                 onClick={(event) => {
                                   if (messageMenuFor === message.id) {
                                     setMessageMenuFor(null);
                                     setMessageMenuPlacement(null);
                                     return;
                                   }
-                                  const rect = event.currentTarget.getBoundingClientRect();
+                                  const trigger = document.getElementById("community-message-more-" + message.id);
+                                  const rect = trigger?.getBoundingClientRect();
+                                  if (!rect) return;
                                   const menuWidth = 194;
                                   const menuHeight = 174;
                                   const viewportPadding = 14;

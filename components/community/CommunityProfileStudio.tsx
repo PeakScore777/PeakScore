@@ -2783,7 +2783,13 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                           <div className="ps-community-name-chat-meta">
                             <DisplayNameMotionPreview tag="strong" value={displayName || "Tu nombre"}
                               animation={draftDisplayNameAnimation}
-                              className={"ps-community-name-render community-chat-author is-name-style-" + draftDisplayNameStyle}
+                              className={"ps-community-name-render community-chat-author is-name-style-" + draftDisplayNameStyle + " effect-" + draftDisplayNameEffect + " color-" + displayNameColorForEffect(draftDisplayNameEffect, draftDisplayNameColor)}
+                              style={{
+                                "--name-gradient-start": draftDisplayNameGradientStart,
+                                "--name-gradient-end": draftDisplayNameGradientEnd,
+                                "--name-prism-gradient": "linear-gradient(90deg," + draftDisplayNamePrismColors.join(",") + ")",
+                                "--name-solid-color": draftDisplayNameColor === "default" ? profileThemeInk : draftDisplayNameColor === "custom-gradient" ? draftDisplayNameGradientStart : DISPLAY_NAME_COLORS.find((item) => item.id === draftDisplayNameColor)?.value ?? profileThemeInk,
+                              } as CSSProperties}
                             />
                           </div>
                           <p>Así se verá tu nombre al participar en la conversación.</p>

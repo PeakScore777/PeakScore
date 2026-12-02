@@ -93,7 +93,7 @@ testCase("Founder polls publish as channel messages and render in the message ti
   assert.match(page, /communityPollsByMessageId\[message\.id\]/);
   assert.match(page, /community-message-poll-card/);
   assert.match(page, /className="community-message-poll-question"/);
-  assert.match(page, /renderMessageBody\(message\.body, userId, mentionDisplayNames\)/);
+  assert.match(page, /renderMessageBody\(message\.body, userId, mentionDisplayNames, \(mentionedUserId\) =>/);
   assert.match(page, /!communityPollsByMessageId\[message\.id\]/);
   assert.doesNotMatch(page, /<ClipboardList size=\{16\}\/> Encuesta/);
   assert.doesNotMatch(page, /<small>\{closed \? "Finalizada" : "Activa"\}<\/small>/);
@@ -224,7 +224,7 @@ testCase("mention autocomplete and persisted mention labels use independent soci
   assert.match(page, /p_channel_id: activeChannelId/);
   assert.match(page, /@\{/);
   assert.match(page, /setMentionDisplayNames\(canonicalMentionNames\)/);
-  assert.match(page, /renderMessageBody\(message\.body, userId, mentionDisplayNames\)/);
+  assert.match(page, /renderMessageBody\(message\.body, userId, mentionDisplayNames, \(mentionedUserId\) =>/);
   assert.match(page, /community-chat-mention-suggestions/);
   assert.match(communityThemeCss, /community-chat-mention-self/);
   assert.doesNotMatch(page, /community_public_profiles|\/perfil\/ver\//);

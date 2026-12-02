@@ -384,7 +384,7 @@ export async function POST(request: Request) {
     const phoneNumber = databaseMessage.includes("KERUV_PHONE_NUMBER");
     const rateLimited = databaseMessage.includes("Community rate limit reached.");
     const keruvKey = triggerNoticeKey
-      ?? (suppressedByKeruv ? "protection_vulgarity"
+      ?? (suppressedByKeruv ? "protection_ai_content"
       : adultContent ? "protection_adult_content"
       : suspiciousLink ? "protection_suspicious_link"
       : massMention ? "protection_mass_mention"
@@ -416,6 +416,7 @@ export async function POST(request: Request) {
       }
       return fail(
         keruvKey === "protection_vulgarity" ? "KÉRUV bloqueó esta publicación por groserías o doble sentido ofensivo."
+          : keruvKey === "protection_ai_content" ? "KÉRUV bloqueó esta publicación antes de guardarla tras revisar su contenido."
           : keruvKey === "protection_adult_content" ? "KÉRUV bloqueó un enlace o contenido pornográfico."
           : keruvKey === "protection_suspicious_link" || keruvKey === "protection_external_link" ? "KÉRUV bloqueó el enlace: no se permiten enlaces externos."
           : keruvKey === "protection_phone_number" ? "KÉRUV bloqueó un número o dato de contacto privado."
@@ -423,7 +424,7 @@ export async function POST(request: Request) {
           : keruvKey === "protection_duplicate" ? "KÉRUV detectó un mensaje duplicado. Espera unos segundos."
           : keruvKey === "protection_repeated_content" ? "KÉRUV detectó contenido repetido."
           : "KÉRUV está protegiendo el canal de envíos acelerados.",
-        rateLimited ? 429 : ["protection_adult_content","protection_suspicious_link","protection_external_link","protection_phone_number","protection_vulgarity"].includes(keruvKey) ? 422 : duplicate || repeatedContent ? 409 : denied ? 403 : 400,
+        rateLimited ? 429 : ["protection_adult_content","protection_suspicious_link","protection_external_link","protection_phone_number","protection_vulgarity","protection_ai_content"].includes(keruvKey) ? 422 : duplicate || repeatedContent ? 409 : denied ? 403 : 400,
       );
     }
     return fail(

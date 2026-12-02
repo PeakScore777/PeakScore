@@ -48,6 +48,46 @@ async function authorizeSession(sessionId: string) {
   return { supabase, user, meeting, channel } as const;
 }
 
+type MeetingModerationFeedback = {
+  bot: "rafael";
+  recorded: boolean;
+  category: string | null;
+  severity: "moderate" | "high";
+  warning_count: number | null;
+  warning_limit: 3;
+  timeout_applied: boolean;
+  duration_minutes: number | null;
+  expires_at: string | null;
+};
+
+function safeModerationFeedback(value: unknown): MeetingModerationFeedback | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const result = value as Record<string, unknown>;
+  const rawCount = result.warning_count;
+  const rawDuration = result.duration_minutes;
+  const rawExpiry = result.expires_at;
+  const rawCategory = result.category;
+  return {
+    bot: "rafael",
+    recorded: result.recorded === true,
+    category: typeof rawCategory === "string" ? rawCategory.slice(0, 48) : null,
+    severity: result.severity === "high" ? "high" : "moderate",
+    warning_count: typeof rawCount === "number" && Number.isFinite(rawCount)
+      ? Math.max(0, Math.min(100, Math.floor(rawCount)))
+      : typeof rawCount === "string" && /^\\d+$/.test(rawCount)
+        ? Math.max(0, Math.min(100, Number(rawCount)))
+        : null,
+    warning_limit: 3,
+    timeout_applied: result.timeout_applied === true,
+    duration_minutes: typeof rawDuration === "number" && Number.isFinite(rawDuration)
+      ? Math.max(1, Math.min(10_080, Math.floor(rawDuration)))
+      : typeof rawDuration === "string" && /^\\d+$/.test(rawDuration)
+        ? Math.max(1, Math.min(10_080, Number(rawDuration)))
+        : null,
+    expires_at: typeof rawExpiry === "string" ? rawExpiry : null,
+  };
+}
+
 async function currentRestriction(supabase: Awaited<ReturnType<typeof createClient>>, spaceId: string | null) {
   const { data: access } = await supabase.rpc("get_my_community_access_status");
   if (access && typeof access === "object") {
@@ -182,13 +222,28 @@ export async function POST(request: Request) {
       return fail("No se pudo completar la revisión de seguridad. Inténtalo de nuevo.", 503);
     }
     if ((deterministic.data as { blocked?: unknown } | null)?.blocked === true) {
-      const updatedRestriction = await currentRestriction(authorized.supabase);
-      if (updatedRestriction) {
-        return fail(updatedRestriction.message, 423, updatedRestriction.code, {
-          restriction: { expires_at: updatedRestriction.expires_at },
-        });
+      const moderation = safeModerationFeedback(deterministic.data);
+      const updatedRestriction = await currentRestriction(authorized.supabase, authorized.channel.space_id);
+      if (updatedRestriction || moderation?.timeout_applied) {
+        const expiresAt = updatedRestriction?.expires_at ?? moderation?.expires_at ?? null;
+        return fail(
+          "RAFAEL aplicó un silencio temporal por reincidencia. El chat permanecerá pausado hasta que termine el temporizador.",
+          423,
+          updatedRestriction?.code ?? "COMMUNITY_TIMEOUT_ACTIVE",
+          {
+            restriction: { expires_at: expiresAt },
+            moderation,
+          },
+        );
       }
-      return fail("No se pudo enviar el mensaje. Revísalo e inténtalo de nuevo.", 422, "MEETING_MESSAGE_BLOCKED");
+      return fail(
+        moderation?.severity === "high"
+          ? "RAFAEL detuvo el mensaje y remitió la señal a revisión prioritaria."
+          : "RAFAEL detuvo el mensaje antes de publicarlo.",
+        422,
+        "MEETING_MESSAGE_BLOCKED",
+        { moderation },
+      );
     }
 
     const keruvReview = await moderateKeruvMessageWithGemini({
@@ -209,13 +264,28 @@ export async function POST(request: Request) {
         console.error("[meeting-chat] KÉRUV block could not be persisted.", { code: recorded.error.code ?? "unknown" });
         return fail("No se pudo completar la revisión de seguridad. Inténtalo de nuevo.", 503);
       }
-      const updatedRestriction = await currentRestriction(authorized.supabase);
-      if (updatedRestriction) {
-        return fail(updatedRestriction.message, 423, updatedRestriction.code, {
-          restriction: { expires_at: updatedRestriction.expires_at },
-        });
+      const moderation = safeModerationFeedback(recorded.data);
+      const updatedRestriction = await currentRestriction(authorized.supabase, authorized.channel.space_id);
+      if (updatedRestriction || moderation?.timeout_applied) {
+        const expiresAt = updatedRestriction?.expires_at ?? moderation?.expires_at ?? null;
+        return fail(
+          "RAFAEL aplicó un silencio temporal por reincidencia. El chat permanecerá pausado hasta que termine el temporizador.",
+          423,
+          updatedRestriction?.code ?? "COMMUNITY_TIMEOUT_ACTIVE",
+          {
+            restriction: { expires_at: expiresAt },
+            moderation,
+          },
+        );
       }
-      return fail("No se pudo enviar el mensaje. Revísalo e inténtalo de nuevo.", 422, "MEETING_MESSAGE_BLOCKED");
+      return fail(
+        moderation?.severity === "high"
+          ? "RAFAEL detuvo el mensaje y remitió la señal a revisión prioritaria."
+          : "RAFAEL detuvo el mensaje antes de publicarlo.",
+        422,
+        "MEETING_MESSAGE_BLOCKED",
+        { moderation },
+      );
     }
 
     const { data: row, error: insertError } = await supabaseAdmin

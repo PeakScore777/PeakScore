@@ -3331,3 +3331,85 @@
     left:10px!important;
   }
 }
+
+
+/* Archangel profiles: keep the portrait readable and the complete identity
+   inside the card. Their content body scrolls instead of being clipped. */
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card.is-system-bot {
+  height:min(720px,calc(100dvh - 24px))!important;
+  max-height:calc(100dvh - 24px)!important;
+  min-height:0!important;
+}
+.ps-community-profile-dialog.ps-community-profile-live-card.is-system-bot
+.ps-community-editor-preview-banner.has-user-banner > .ps-community-profile-default-banner-art {
+  object-fit:cover!important;
+  object-position:50% 13%!important;
+}
+.ps-community-profile-dialog.ps-community-profile-live-card.is-system-bot
+.ps-community-editor-preview-avatar-row {
+  min-height:88px!important;
+  margin-top:-42px!important;
+}
+.ps-community-profile-dialog.ps-community-profile-live-card.is-system-bot
+.ps-community-editor-preview-avatar-row > .ps-community-note-bubble {
+  max-width:min(230px,calc(100% - 112px))!important;
+}
+.ps-community-profile-dialog.ps-community-profile-live-card.is-system-bot
+.ps-community-editor-preview-avatar-row .ps-community-note-bubble-text {
+  white-space:nowrap!important;
+  overflow:hidden!important;
+  text-overflow:ellipsis!important;
+}
+.ps-community-profile-dialog.ps-community-profile-live-card.is-system-bot
+> .ps-community-editor-preview-body.ps-community-profile-live-readonly-body {
+  display:flex!important;
+  flex:1 1 auto!important;
+  flex-direction:column!important;
+  min-height:0!important;
+  height:auto!important;
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-color:#55585f transparent;
+  padding-bottom:16px!important;
+}
+.ps-community-profile-dialog.ps-community-profile-live-card.is-system-bot
+.ps-community-profile-nameplate-stage {
+  margin-bottom:4px!important;
+}
+.ps-community-profile-dialog.ps-community-profile-live-card.is-system-bot
+.ps-community-editor-preview-identity-line {
+  margin-bottom:12px!important;
+}
+.ps-community-profile-dialog.ps-community-profile-live-card.is-system-bot
+> .ps-community-editor-preview-body.ps-community-profile-live-readonly-body
+> .ps-community-editor-preview-about {
+  flex:0 0 auto!important;
+  margin:0!important;
+}
+.ps-community-profile-dialog.ps-community-profile-live-card.is-system-bot
+> .ps-community-editor-preview-body.ps-community-profile-live-readonly-body
+> .ps-community-profile-role-section {
+  flex:0 0 auto!important;
+  margin:10px 0 6px!important;
+}
+.ps-community-profile-dialog.ps-community-profile-live-card.is-system-bot
+.ps-community-profile-role-list {
+  margin-top:3px!important;
+}
+.ps-community-profile-dialog.ps-community-profile-live-card.is-system-bot
+> .ps-community-editor-preview-body.ps-community-profile-live-readonly-body
+> .ps-community-editor-preview-meta {
+  flex:0 0 auto!important;
+  min-height:0!important;
+  margin:6px 0 0!important;
+  padding:0!important;
+  gap:3px!important;
+}
+@media (max-height:760px) {
+  .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card.is-system-bot {
+    height:calc(100dvh - 24px)!important;
+    max-height:calc(100dvh - 24px)!important;
+  }
+}

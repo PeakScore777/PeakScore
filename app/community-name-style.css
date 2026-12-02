@@ -7002,8 +7002,8 @@ html:has(.ps-community-picker-overlay) * {
   padding:9px 10px !important;
 }
 .ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta > strong.community-chat-author {
-  color:#a96bd2 !important;
-  -webkit-text-fill-color:#a96bd2 !important;
+  color:var(--name-solid-color,#F8FAFC)!important;
+  -webkit-text-fill-color:var(--name-solid-color,#F8FAFC)!important;
   font-size:9px !important;
   font-weight:650 !important;
   text-decoration:underline !important;
@@ -7098,8 +7098,8 @@ html:has(.ps-community-picker-overlay) * {
   display:inline-block !important;
   width:max-content !important;
   max-width:100% !important;
-  color:#a96bd2 !important;
-  -webkit-text-fill-color:#a96bd2 !important;
+  color:var(--name-solid-color,#F8FAFC)!important;
+  -webkit-text-fill-color:var(--name-solid-color,#F8FAFC)!important;
   font-size:9px !important;
   font-weight:650 !important;
   line-height:1.2 !important;
@@ -7314,8 +7314,8 @@ html:has(.ps-community-picker-overlay) * {
   min-width:0 !important;
 }
 .ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta > strong.community-chat-author {
-  color:#a96bd2 !important;
-  -webkit-text-fill-color:#a96bd2 !important;
+  color:var(--name-solid-color,#F8FAFC)!important;
+  -webkit-text-fill-color:var(--name-solid-color,#F8FAFC)!important;
   font-size:9px !important;
   font-weight:650 !important;
   line-height:1.2 !important;
@@ -8044,8 +8044,8 @@ html:has(.ps-community-picker-overlay) * {
 .ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta > strong.community-chat-author {
   display:inline-block !important;
   max-width:100% !important;
-  color:#b77be0 !important;
-  -webkit-text-fill-color:#b77be0 !important;
+  color:var(--name-solid-color,#F8FAFC)!important;
+  -webkit-text-fill-color:var(--name-solid-color,#F8FAFC)!important;
   font-size:14px !important;
   font-weight:700 !important;
   line-height:1.25 !important;
@@ -8346,8 +8346,8 @@ html:has(.ps-community-picker-overlay) * {
   max-width:100% !important;
   margin:0 !important;
   padding:0 !important;
-  color:#c08ae7 !important;
-  -webkit-text-fill-color:#c08ae7 !important;
+  color:var(--name-solid-color,#F8FAFC)!important;
+  -webkit-text-fill-color:var(--name-solid-color,#F8FAFC)!important;
   font-size:14px !important;
   font-weight:750 !important;
   line-height:1.25 !important;

@@ -2073,7 +2073,7 @@ export default function CommunityPage() {
   const ownCommunityMember = communityMembers.find((member) => member.id === userId) ?? null;
   const ownCommunityIsOnline = Boolean(userId && onlineMemberIds.includes(userId));
   const ownCommunityDisplayName = ownCommunityMember?.full_name || profile?.full_name || "Mi perfil";
-  const ownCommunityAvatarUrl = ownCommunityMember?.avatar_url ?? profile?.avatar_url ?? null;
+  const ownCommunityAvatarUrl = ownCommunityMember?.avatar_url || profile?.avatar_url || DEFAULT_COMMUNITY_AVATAR;
 
   const groupedChannels = useMemo(() => {
     const baseCategories: CommunityChannelCategory[] = communityChannelCategories.length

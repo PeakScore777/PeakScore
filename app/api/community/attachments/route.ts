@@ -136,6 +136,27 @@ export async function POST(request: Request) {
     targetChannel.space_id === null
     || targetChannel.space_id === "00000000-0000-4000-8000-000000000001"
   ) {
+    const { data: urgentHold, error: urgentHoldError } = await supabase.rpc("get_my_miguel_global_hold");
+    if (urgentHoldError) {
+      console.error("[community-attachment] Miguel urgent hold status unavailable.", { code: urgentHoldError.code });
+      return fail("No se pudo verificar la protección urgente de seguridad. Inténtalo de nuevo.", 503);
+    }
+    if (urgentHold && typeof urgentHold === "object"
+      && (urgentHold as { active?: unknown }).active === true) {
+      const hold = urgentHold as { expires_at?: unknown; reason?: unknown };
+      return fail(
+        "MIGUEL aplicó una contención urgente por una señal grave de seguridad. Tu participación en PeakScore Community volverá a habilitarse al terminar el temporizador.",
+        423,
+        "MIGUEL_URGENT_GLOBAL_HOLD",
+        {
+          urgent_hold: {
+            expires_at: typeof hold.expires_at === "string" ? hold.expires_at : null,
+            reason: typeof hold.reason === "string" ? hold.reason : null,
+          },
+        },
+      );
+    }
+
     const { data: raidHold, error: raidHoldError } = await supabase.rpc("get_my_miguel_raid_hold");
     if (raidHoldError) {
       console.error("[community-attachment] Miguel raid status unavailable.", { code: raidHoldError.code });
@@ -271,6 +292,23 @@ export async function POST(request: Request) {
     }
 
     const databaseMessage = insertError?.message ?? "";
+    if (databaseMessage.includes("MIGUEL_URGENT_GLOBAL_HOLD")) {
+      const { data: urgentHold } = await supabase.rpc("get_my_miguel_global_hold");
+      const hold = urgentHold && typeof urgentHold === "object"
+        ? urgentHold as { expires_at?: unknown; reason?: unknown }
+        : null;
+      return fail(
+        "MIGUEL aplicó una contención urgente por una señal grave de seguridad. Tu participación en PeakScore Community volverá a habilitarse al terminar el temporizador.",
+        423,
+        "MIGUEL_URGENT_GLOBAL_HOLD",
+        {
+          urgent_hold: {
+            expires_at: typeof hold?.expires_at === "string" ? hold.expires_at : null,
+            reason: typeof hold?.reason === "string" ? hold.reason : null,
+          },
+        },
+      );
+    }
     const slowmodeMatch = databaseMessage.match(/COMMUNITY_CHANNEL_SLOWMODE:(\d{1,5})/);
     if (slowmodeMatch) {
       const retryAfterSeconds = Math.max(1, Math.min(21600, Number(slowmodeMatch[1]) || 1));

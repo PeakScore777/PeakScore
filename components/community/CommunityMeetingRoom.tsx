@@ -860,6 +860,7 @@ export default function CommunityMeetingRoom({
         return merged.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)).slice(-60);
       });
       setChatMuted(Boolean(payload.restriction));
+      if (payload.restriction) setChatError("Tu chat está pausado temporalmente.");
       chatHistoryLoadedRef.current = true;
       setChatLoading(false);
     };
@@ -1412,8 +1413,9 @@ export default function CommunityMeetingRoom({
                     aria-label="Escribir mensaje para la reunión"
                     maxLength={2000}
                     rows={2}
+                    disabled={!meetingSessionId || chatMuted}
                   />
-                  <button type="submit" disabled={!chatDraft.trim()} aria-label="Enviar mensaje" title="Enviar mensaje">
+                  <button type="submit" disabled={!chatDraft.trim() || !meetingSessionId || chatMuted} aria-label="Enviar mensaje" title="Enviar mensaje">
                     <Send size={17}/>
                   </button>
                 </div>

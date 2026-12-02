@@ -5818,7 +5818,7 @@ export default function CommunityPage() {
                             <div className={"community-message-more-wrap" + (messageMenuFor === message.id ? " is-menu-open" : "")}>
                               <button type="button"
                                 id={"community-message-more-" + message.id}
-                                onClick={(event) => {
+                                onClick={() => {
                                   if (messageMenuFor === message.id) {
                                     setMessageMenuFor(null);
                                     setMessageMenuPlacement(null);

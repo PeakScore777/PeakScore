@@ -387,6 +387,8 @@ export default function CommunityMeetingRoom({
   const [chatMuted, setChatMuted] = useState(false);
   const [chatDraft, setChatDraft] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
+  const [chatSending, setChatSending] = useState(false);
+  const chatSendingRef = useRef(false);
   const [chatFeedback, setChatFeedback] = useState<MeetingChatFeedback | null>(null);
   const [chatClockNow, setChatClockNow] = useState(() => Date.now());
   const [chatUnread, setChatUnread] = useState(0);
@@ -945,7 +947,9 @@ export default function CommunityMeetingRoom({
   const sendMeetingChat = useCallback(async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const body = chatDraft.trim();
-    if (!body || !meetingSessionId || chatMuted) return;
+    if (!body || !meetingSessionId || chatMuted || chatSendingRef.current) return;
+    chatSendingRef.current = true;
+    setChatSending(true);
     const optimisticId = "pending:" + window.crypto.randomUUID();
     const optimisticMessage: MeetingChatMessage = {
       id: optimisticId,
@@ -985,7 +989,14 @@ export default function CommunityMeetingRoom({
       } | null;
       if (!response.ok || !payload?.message) {
         setChatMessages((current) => current.filter((message) => message.id !== optimisticId));
-        if (response.status === 423) {
+        setChatDraft(body);
+        if (response.status === 503 && /revisi[oó]n de seguridad/i.test(payload?.error ?? "")) {
+          setChatFeedback({
+            tone: "error",
+            title: "La revisión está temporalmente indisponible",
+            message: "Tu mensaje no se publicó porque no pudimos completar la comprobación de seguridad. Espera un momento antes de volver a intentarlo; este error técnico no cuenta como una falta.",
+          });
+        } else if (response.status === 423) {
           const moderation = payload?.moderation;
           const isAutomatedTimeout = moderation?.timeout_applied === true;
           setChatMuted(true);
@@ -1040,11 +1051,15 @@ export default function CommunityMeetingRoom({
       setChatFeedback(null);
     } catch {
       setChatMessages((current) => current.filter((message) => message.id !== optimisticId));
+      setChatDraft(body);
       setChatFeedback({
         tone: "error",
         title: "Conexión interrumpida",
-        message: "El mensaje no salió de la sala. Comprueba tu conexión e inténtalo de nuevo.",
+        message: "El mensaje no salió de la sala. Comprueba tu conexión antes de volver a enviarlo.",
       });
+    } finally {
+      chatSendingRef.current = false;
+      setChatSending(false);
     }
   }, [meetingSessionId, chatMuted, chatDraft, ownDisplayName, ownAvatarUrl, room]);
 
@@ -1523,6 +1538,7 @@ export default function CommunityMeetingRoom({
                   <div className="ps-meetings-chat-feedback-content">
                     <div className="ps-meetings-chat-feedback-heading">
                       <strong>{chatFeedback.title}</strong>
+                      <span>SEGURIDAD</span>
                     </div>
                     <p>{chatFeedback.message}</p>
                     {typeof chatFeedback.warningCount === "number" && (
@@ -1574,10 +1590,11 @@ export default function CommunityMeetingRoom({
                     aria-label="Escribir mensaje para la reunión"
                     maxLength={2000}
                     rows={2}
-                    disabled={!meetingSessionId || chatMuted}
+                    disabled={!meetingSessionId || chatMuted || chatSending}
+                    aria-busy={chatSending}
                   />
-                  <button type="submit" disabled={!chatDraft.trim() || !meetingSessionId || chatMuted} aria-label="Enviar mensaje" title="Enviar mensaje">
-                    <Send size={17}/>
+                  <button type="submit" disabled={!chatDraft.trim() || !meetingSessionId || chatMuted || chatSending} aria-label={chatSending ? "Enviando mensaje" : "Enviar mensaje"} title={chatSending ? "Enviando…" : "Enviar mensaje"}>
+                    {chatSending ? <LoaderCircle size={16} className="ps-meetings-chat-send-spinner"/> : <Send size={17}/>}
                   </button>
                 </div>
               </form>

@@ -224,6 +224,7 @@ testCase("meeting removes adaptive quality copy and renders an audio-only tile w
   assert.doesNotMatch(meetingRoom, /ps-meetings-control-extra/);
   assert.match(meetingRoom, /is-audio-only/);
   assert.match(meetingsStyles, /\.ps-meetings-camera-tile\.is-audio-only/);
+  assert.match(meetingsStyles, /\.ps-meetings-stage \{\s*padding:0;\s*border-color:transparent;\s*background:transparent;/);
   assert.match(meetingsStyles, /background:transparent!important/);
 });
 

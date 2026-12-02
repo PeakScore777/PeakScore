@@ -1073,3 +1073,18 @@
   accent-color:#8be66b;
   cursor:pointer;
 }
+
+
+/* Do not draw a second dark card behind an audio-only participant.
+   Video tiles and screen-share surfaces retain their own framing. */
+.ps-meetings-stage {
+  padding:0;
+  border-color:transparent;
+  background:transparent;
+}
+.ps-meetings-camera-tile.is-audio-only,
+.ps-meetings-camera-tile.is-audio-only .ps-meetings-participant-placeholder {
+  border-color:transparent!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}

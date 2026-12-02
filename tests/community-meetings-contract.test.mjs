@@ -571,10 +571,10 @@ testCase("meeting soundboard uses curated Freesound effects with local fallbacks
 });
 
 testCase("meeting soundboard fallback keeps creator, source and exact CC BY licence links", () => {
-  assert.match(meetingRoom, /MEETING_SOUND_FALLBACK_CREDIT/);
-  assert.match(meetingRoom, /license: "CC BY 4\\.0"/);
-  assert.match(meetingRoom, /https:\\/\\/creativecommons\\.org\\/licenses\\/by\\/4\\.0\\//);
-  assert.match(meetingRoom, /https:\\/\\/freesound\\.org\\/people\\/xtrgamr\\/sounds\\/257793\\//);
+  assert.ok(meetingRoom.includes("MEETING_SOUND_FALLBACK_CREDIT"));
+  assert.ok(meetingRoom.includes('license: "CC BY 4.0"'));
+  assert.ok(meetingRoom.includes("https://creativecommons.org/licenses/by/4.0/"));
+  assert.ok(meetingRoom.includes("https://freesound.org/people/xtrgamr/sounds/257793/"));
 });
 
 testCase("Zoom-style meeting chat removes audience disclosure copy and shows KÉRUV moderation", () => {

@@ -697,6 +697,83 @@ revoke all on function private.audit_miguel_incident_detection()
   from public, anon, authenticated, service_role;
 
 
+-- Apply Rafael's deterministic high-severity classifier before the message
+-- row is persisted, including edits and comment bodies. KÉRUV still owns the
+-- normal content guards; this early gate only short-circuits high threats so
+-- their warning ledger row can trigger MIGUEL in the same transaction.
+create or replace function private.miguel_prevent_high_severity_threat()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_channel_id uuid;
+  v_classification_text text;
+  v_category text;
+  v_severity text;
+  v_label text;
+begin
+  if tg_table_name = 'community_messages' then
+    v_channel_id := new.channel_id;
+    v_classification_text := coalesce(new.body, '') || ' ' || coalesce(new.attachment_alt, '');
+  elsif tg_table_name = 'community_message_comments' then
+    select message.channel_id
+      into v_channel_id
+    from public.community_messages message
+    where message.id = new.message_id;
+
+    v_classification_text := coalesce(new.body, '');
+  else
+    return new;
+  end if;
+
+  if new.author_id is null or new.id is null or v_channel_id is null then
+    return new;
+  end if;
+
+  select classification.category, classification.severity, classification.label
+    into v_category, v_severity, v_label
+  from private.rafael_classify_community_message(v_classification_text) classification
+  limit 1;
+
+  if v_category = 'threat' and v_severity = 'high' then
+    perform private.keruv_record_blocked_attempt(
+      new.author_id,
+      v_channel_id,
+      new.id,
+      'threat',
+      coalesce(nullif(v_label, ''), 'Amenaza explícita o exposición de datos privados')
+    );
+    return null;
+  end if;
+
+  return new;
+end;
+$function$;
+
+revoke all on function private.miguel_prevent_high_severity_threat()
+  from public, anon, authenticated, service_role;
+
+drop trigger if exists community_messages_02_miguel_high_threat_guard
+  on public.community_messages;
+create trigger community_messages_02_miguel_high_threat_guard
+before insert or update of body, attachment_alt
+on public.community_messages
+for each row
+execute function private.miguel_prevent_high_severity_threat();
+
+drop trigger if exists community_comments_02_miguel_high_threat_guard
+  on public.community_message_comments;
+create trigger community_comments_02_miguel_high_threat_guard
+before insert or update of body
+on public.community_message_comments
+for each row
+execute function private.miguel_prevent_high_severity_threat();
+
+comment on function private.miguel_prevent_high_severity_threat() is
+  'Uses Rafael deterministic classification to stop high-severity threats before message/comment persistence and records them through the standard Rafael/KÉRUV warning ledger so Miguel can respond in the same transaction.';
+
 -- A severe Rafael-classified threat/doxxing signal can be handled without
 -- waiting for the Founder. The response is reversible and scoped to global chat.
 create table if not exists private.community_miguel_global_holds (

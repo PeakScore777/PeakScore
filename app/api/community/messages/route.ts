@@ -78,7 +78,7 @@ async function publishKeruvNotice(channelId: string, key: string) {
   if (error) console.error("[KÉRUV] Could not publish protection notice.", { code: error.code ?? null });
 }
 
-export async function POST(request: Request) {
+async function createCommunityMessage(request: Request) {
   if (!isSameOriginMutation(request)) return fail("La solicitud no es válida.", 403);
   const supabase = await createClient();
   const { data: { user }, error: authError } = await supabase.auth.getUser();
@@ -243,7 +243,7 @@ export async function POST(request: Request) {
   return NextResponse.json({ message: row }, { status: 201, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
 }
 
-export async function DELETE(request: Request) {
+async function deleteCommunityMessage(request: Request) {
   if (!isSameOriginMutation(request)) return fail("La solicitud no es válida.", 403);
 
   const supabase = await createClient();
@@ -308,4 +308,22 @@ export async function DELETE(request: Request) {
     { deleted: true, attachmentCleanup },
     { status: 200, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } },
   );
+}
+
+
+export async function POST(request: Request) {
+  try {
+    return await createCommunityMessage(request);
+  } catch {
+    // Supabase, moderation-provider and infrastructure exceptions remain server-side.
+    return fail("No se pudo enviar el mensaje. Inténtalo de nuevo.", 503);
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    return await deleteCommunityMessage(request);
+  } catch {
+    return fail("No se pudo eliminar el mensaje. Inténtalo de nuevo.", 503);
+  }
 }

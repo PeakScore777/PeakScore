@@ -510,8 +510,11 @@ testCase("meeting chat reads the selected channel history and subscribes to new 
 testCase("meeting chat sends through the existing moderation and timeout-protected community message API", () => {
   assert.match(meetingRoom, /fetch\("\/api\/community\/messages"/);
   assert.match(meetingRoom, /JSON\.stringify\(\{ channel_id: channelId, body \}\)/);
-  assert.match(meetingRoom, /payload\?\.error/);
+  assert.doesNotMatch(meetingRoom, /payload\?\.error/);
+  assert.match(meetingRoom, /No se pudo enviar el mensaje\. Comprueba tu conexión/);
   assert.match(messagesApi, /moderateKeruvMessageWithGemini/);
+  assert.match(messagesApi, /export async function POST\(request: Request\)[\s\S]*?catch \{[\s\S]*?No se pudo enviar el mensaje/);
+  assert.match(messagesApi, /export async function DELETE\(request: Request\)[\s\S]*?catch \{[\s\S]*?No se pudo eliminar el mensaje/);
   assert.match(messagesApi, /get_my_community_access_status/);
   assert.match(messagesApi, /from\("community_messages"\)[\s\S]*?\.insert\(insertPayload\)/);
   assert.match(meetingRoom, /placeholder="Escriba el mensaje aquí\.\.\."/);

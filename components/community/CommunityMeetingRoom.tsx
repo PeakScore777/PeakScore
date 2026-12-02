@@ -155,7 +155,6 @@ function playPeakScoreSound(soundId: SoundId): Promise<void> {
 }
 type JoinPayload = {
   success: boolean;
-  error?: string;
   url?: string;
   token?: string;
   roomName?: string;
@@ -838,11 +837,10 @@ export default function CommunityMeetingRoom({
         body: JSON.stringify({ channel_id: channelId, body }),
       });
       const payload = await response.json().catch(() => null) as {
-        error?: string;
         message?: { id: string; author_id: string; body: string; created_at: string };
       } | null;
       if (!response.ok || !payload?.message) {
-        setChatError(payload?.error ?? "No se pudo enviar el mensaje.");
+        setChatError("No se pudo enviar el mensaje. Comprueba tu conexión e inténtalo de nuevo.");
         return;
       }
       setChatMessages((current) => mergeMeetingChatMessage(current, {
@@ -979,9 +977,7 @@ export default function CommunityMeetingRoom({
         setError("");
         setMediaPermissionDialog("camera");
       } else {
-        setError(cause instanceof Error
-          ? cause.message
-          : "No se pudo aplicar el fondo. Comprueba la cámara y vuelve a intentarlo.");
+        setError("No se pudo aplicar el fondo. Comprueba la cámara y vuelve a intentarlo.");
       }
     } finally {
       setBackgroundBusy(false);

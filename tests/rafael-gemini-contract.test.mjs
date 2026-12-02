@@ -89,3 +89,17 @@ testCase("Gemini contextual warnings use the same KÉRUV three-strike escalation
   assert.match(escalationMigration, /v_message\.author_id, v_message\.channel_id, v_message\.id, v_category/);
   assert.match(escalationMigration, /RAFAEL confirmó la reincidencia y entregó el caso a KÉRUV/);
 });
+  
+testCase("Gemini receives novel insults through directed-language and short-message context, not only a closed word list", () => {
+  assert.match(adapter, /hasDirectedAttackShape/);
+  assert.match(adapter, /recentShortMessages >= 3/);
+  assert.match(adapter, /regionalismos colombianos y latinoamericanos/);
+  assert.match(adapter, /no dependas de una lista cerrada/);
+  assert.match(adapter, /"culo"/);
+});
+
+testCase("Every Gemini request consumes the server-side free-tier budget before external inference", () => {
+  const budgetCall = adapter.indexOf("if (!(await consumeGeminiBudget())) return;");
+  const modelCall = adapter.indexOf("const classification = await requestClassification");
+  assert.ok(budgetCall >= 0 && modelCall > budgetCall);
+});

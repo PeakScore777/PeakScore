@@ -152,10 +152,19 @@ async function createCommunityMessage(request: Request) {
   if (error || !row) {
     const message = error?.message ?? "";
     if (message.includes("MIGUEL_RAID_NEW_MEMBER_HOLD")) {
+      const { data: raidHold } = await supabase.rpc("get_my_miguel_raid_hold");
+      const hold = raidHold && typeof raidHold === "object"
+        ? raidHold as { expires_at?: unknown }
+        : null;
       return fail(
         "MIGUEL activó una protección temporal por actividad sospechosa de incorporación. Las cuentas recién creadas podrán participar cuando termine la contención.",
         423,
         "COMMUNITY_RAID_NEW_MEMBER_HOLD",
+        {
+          raid_hold: {
+            expires_at: typeof hold?.expires_at === "string" ? hold.expires_at : null,
+          },
+        },
       );
     }
     if (message.includes("COMMUNITY_TIMEOUT_ACTIVE")) {

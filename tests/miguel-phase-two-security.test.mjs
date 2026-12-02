@@ -4,6 +4,8 @@ import test from "node:test";
 
 const [
   phaseTwoMigration,
+  phaseOneMigration,
+  concurrencyMigration,
   resolutionMigration,
   detectionMigration,
   channelRoute,
@@ -18,6 +20,8 @@ const [
   envExample,
 ] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261202180000_miguel_phase_two_security_controls.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202170000_miguel_raid_guardian.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202170500_miguel_raid_concurrency_and_edit_guard.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202172000_miguel_resolution_audit.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202173500_miguel_incident_detection_audit.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/channels/route.ts", import.meta.url), "utf8"),
@@ -113,4 +117,13 @@ test("Password registration and login keep the existing Turnstile challenge wire
   assert.match(loginPage, /supabase\.auth\.signInWithPassword/);
   assert.match(envExample, /NEXT_PUBLIC_TURNSTILE_SITE_KEY=/);
   assert.match(architecture, /Google OAuth signup\/login handlers do not pass/);
+});
+
+test("Miguel applies raid protection to PeakScore Community's explicit global space ID", () => {
+  const globalSpaceId = "00000000-0000-4000-8000-000000000001";
+  assert.ok(phaseOneMigration.includes(globalSpaceId));
+  assert.ok(concurrencyMigration.includes(globalSpaceId));
+  assert.match(phaseOneMigration, /channel\.space_id\s*=\s*'00000000-0000-4000-8000-000000000001'::uuid[\s\S]*?or channel\.space_id is null/);
+  assert.match(concurrencyMigration, /channel\.space_id\s*=\s*'00000000-0000-4000-8000-000000000001'::uuid[\s\S]*?or channel\.space_id is null/);
+  assert.match(attachmentsRoute, /targetChannel\.space_id\s*===\s*"00000000-0000-4000-8000-000000000001"/);
 });

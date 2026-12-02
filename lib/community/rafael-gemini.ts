@@ -116,22 +116,31 @@ function normalizeForCandidateScan(value: string): string {
 function isShortMessage(value: string): boolean {
   const normalized = normalizeForCandidateScan(value);
   if (!normalized) return false;
-  return value.length <= 120 && normalized.split(/\\s+/).filter(Boolean).length <= 4;
+  return value.length <= 120 && normalized.split(/\s+/).filter(Boolean).length <= 4;
 }
 
 function hasRiskLexiconMatch(value: string): boolean {
   const normalized = " " + normalizeForCandidateScan(value) + " ";
   return CANDIDATE_TOKENS.some((token) => {
     const normalizedToken = normalizeForCandidateScan(token);
-    return normalized.includes(" " + normalizedToken + " ");
+    const variants = [normalizedToken];
+
+    // Catch ordinary Spanish plural forms (e.g. culo -> culos, vagina -> vaginas)
+    // without fuzzy substring matching that would flag unrelated words.
+    if (!normalizedToken.includes(" ")) {
+      variants.push(normalizedToken + "s");
+      if (/[^aeiou]$/.test(normalizedToken)) variants.push(normalizedToken + "es");
+    }
+
+    return variants.some((candidate) => normalized.includes(" " + candidate + " "));
   });
 }
 
 function hasDirectedAttackShape(value: string): boolean {
   const normalized = normalizeForCandidateScan(value);
-  return /\\b(?:eres|sos|pareces|resultaste|te volviste)\\s+(?:un|una)\\s+\\w{3,}\\b/.test(normalized)
-    || /\\b(?:callate|vete a la mierda|vete a la verga|no sirves para nada|das asco|me das asco|ojala no existieras)\\b/.test(normalized)
-    || /\\b(?:te odio|te detesto|nadie te quiere|todos te odian)\\b/.test(normalized);
+  return /\b(?:eres|sos|pareces|resultaste|te volviste)\s+(?:un|una)\s+\w{3,}\b/.test(normalized)
+    || /\b(?:callate|vete a la mierda|vete a la verga|no sirves para nada|das asco|me das asco|ojala no existieras)\b/.test(normalized)
+    || /\b(?:te odio|te detesto|nadie te quiere|todos te odian)\b/.test(normalized);
 }
 
 function hasModerationCandidate(value: string, recentMessages: string[]): boolean {

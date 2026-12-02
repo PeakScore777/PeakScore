@@ -3298,3 +3298,36 @@
     gap:5px;
   }
 }
+
+
+/* A timed-out member sees a floating moderation notice, not a second footer card.
+   The composer stays in the layout; only the notice is lifted into the chat surface. */
+.community-chat-composer-wrap-muted {
+  position:relative!important;
+  z-index:12!important;
+  border-top-color:transparent!important;
+  background:transparent!important;
+  -webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important;
+}
+.community-chat-composer-wrap-muted .community-chat-timeout-note {
+  position:absolute!important;
+  z-index:20!important;
+  right:20px!important;
+  bottom:calc(100% + 10px)!important;
+  left:20px!important;
+  width:auto!important;
+  margin:0!important;
+  pointer-events:auto;
+  box-shadow:
+    0 16px 38px rgb(0 0 0 / 34%),
+    0 3px 12px rgb(0 0 0 / 22%),
+    inset 0 1px 0 rgb(255 255 255 / 4%)!important;
+}
+@media (max-width:680px) {
+  .community-chat-composer-wrap-muted .community-chat-timeout-note {
+    right:10px!important;
+    bottom:calc(100% + 9px)!important;
+    left:10px!important;
+  }
+}

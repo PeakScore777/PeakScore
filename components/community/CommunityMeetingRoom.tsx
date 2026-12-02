@@ -37,7 +37,6 @@ import {
   MonitorUp,
   PhoneOff,
   Radio,
-  ShieldCheck,
   Users,
   Volume2,
   Waves,
@@ -1330,10 +1329,6 @@ export default function CommunityMeetingRoom({
                 <p className="ps-meetings-chat-intro">
                   Los mensajes enviados aquí se comparten con todos los participantes de la reunión.
                 </p>
-                <div className="ps-meetings-chat-guardian" role="status" aria-label="Protección de KÉRUV activa">
-                  <ShieldCheck size={15}/>
-                  <span><strong>KÉRUV · Protección activa</strong><small>Este chat aplica las reglas de convivencia y moderación de PeakScore.</small></span>
-                </div>
                 {chatLoading ? (
                   <div className="ps-meetings-chat-empty"><LoaderCircle size={18} className="ps-meetings-spinner"/> Cargando mensajes…</div>
                 ) : chatMessages.length === 0 ? (

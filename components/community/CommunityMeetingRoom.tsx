@@ -1044,7 +1044,7 @@ export default function CommunityMeetingRoom({
     } finally {
       setBusyControl(null);
     }
-  }, [room, permissions?.canUseCamera, permissions?.canUseBackgroundEffects, busyControl, backgroundMode, applyBackgroundEffect, refreshRoom]);
+  }, [room, permissions, busyControl, backgroundMode, applyBackgroundEffect, refreshRoom]);
 
   const toggleScreenShare = useCallback(async () => {
     if (!room || !permissions?.canShareScreen || busyControl) return;

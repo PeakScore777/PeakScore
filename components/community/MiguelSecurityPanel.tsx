@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Activity, CheckCircle2, RefreshCw, ShieldCheck, X } from "lucide-react";
 import styles from "./MiguelSecurityPanel.module.css";
+import { supabase } from "@/lib/supabase/browser";
 
 type MiguelIncident = {
   id: string;
@@ -95,6 +96,13 @@ export default function MiguelSecurityPanel() {
   const [selectedIncidentId, setSelectedIncidentId] = useState<string | null>(null);
   const [urgentResolution, setUrgentResolution] = useState("");
   const [resolvingUrgentUserId, setResolvingUrgentUserId] = useState<string | null>(null);
+  const [mfaEnabled, setMfaEnabled] = useState<boolean | null>(null);
+  const [mfaLoading, setMfaLoading] = useState(false);
+  const [mfaBusy, setMfaBusy] = useState(false);
+  const [mfaSetup, setMfaSetup] = useState<{ factorId: string; qrCode: string; secret: string } | null>(null);
+  const [mfaCode, setMfaCode] = useState("");
+  const [mfaError, setMfaError] = useState("");
+  const [mfaNotice, setMfaNotice] = useState("");
 
   const refresh = useCallback(async (quiet = false) => {
     if (quiet) setRefreshing(true);
@@ -125,6 +133,99 @@ export default function MiguelSecurityPanel() {
       setRefreshing(false);
     }
   }, []);
+
+  const refreshMfa = useCallback(async () => {
+    setMfaLoading(true);
+    setMfaError("");
+    try {
+      const { data, error } = await supabase.auth.mfa.listFactors();
+      if (error) throw error;
+      const enabled = data.totp.some((factor) => factor.status === "verified");
+      setMfaEnabled(enabled);
+      if (enabled) {
+        setMfaSetup(null);
+        setMfaCode("");
+      }
+    } catch {
+      setMfaEnabled(null);
+      setMfaError("No se pudo comprobar el segundo factor de esta cuenta.");
+    } finally {
+      setMfaLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (open) void refreshMfa();
+  }, [open, refreshMfa]);
+
+  async function beginMfaEnrollment() {
+    if (mfaBusy) return;
+    setMfaBusy(true);
+    setMfaError("");
+    setMfaNotice("");
+    try {
+      const { data, error } = await supabase.auth.mfa.enroll({
+        factorType: "totp",
+        friendlyName: "PeakScore Founder",
+      });
+      if (error) throw error;
+      if (!data?.id || !data.totp?.qr_code || !data.totp?.secret) {
+        throw new Error("No se pudo generar el código QR de configuración.");
+      }
+      setMfaSetup({
+        factorId: data.id,
+        qrCode: data.totp.qr_code,
+        secret: data.totp.secret,
+      });
+      setMfaCode("");
+      setMfaNotice("Escanea el código con tu aplicación autenticadora y escribe el código de seis dígitos.");
+    } catch (cause) {
+      setMfaError(cause instanceof Error
+        ? cause.message.slice(0, 220)
+        : "No se pudo iniciar la configuración de seguridad.");
+    } finally {
+      setMfaBusy(false);
+    }
+  }
+
+  async function verifyMfaEnrollment() {
+    const code = mfaCode.replace(/\\D/g, "").slice(0, 6);
+    if (!mfaSetup || code.length !== 6 || mfaBusy) return;
+    setMfaBusy(true);
+    setMfaError("");
+    setMfaNotice("");
+    try {
+      const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({
+        factorId: mfaSetup.factorId,
+      });
+      if (challengeError || !challenge?.id) {
+        throw challengeError ?? new Error("No se pudo crear el desafío de verificación.");
+      }
+
+      const { error: verifyError } = await supabase.auth.mfa.verify({
+        factorId: mfaSetup.factorId,
+        challengeId: challenge.id,
+        code,
+      });
+      if (verifyError) throw verifyError;
+
+      await supabase.auth.refreshSession();
+      const { data: assurance } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      setMfaEnabled(assurance?.currentLevel === "aal2");
+      setMfaSetup(null);
+      setMfaCode("");
+      setMfaNotice(assurance?.currentLevel === "aal2"
+        ? "Segundo factor verificado. Esta sesión ya alcanzó el nivel AAL2."
+        : "Segundo factor verificado. La sesión se actualizará con el nuevo nivel de seguridad.");
+      await refreshMfa();
+    } catch (cause) {
+      setMfaError(cause instanceof Error
+        ? cause.message.slice(0, 220)
+        : "El código no se pudo verificar. Comprueba la hora de tu dispositivo e inténtalo otra vez.");
+    } finally {
+      setMfaBusy(false);
+    }
+  }
 
   // Defer the first request until after mount; the callback can update React state
   // without scheduling a synchronous cascading render inside the effect body.
@@ -472,6 +573,68 @@ export default function MiguelSecurityPanel() {
                   </footer>
                 </>
               )}
+              <section className={styles.mfaCard} aria-label="Seguridad de la cuenta Founder">
+                <div className={styles.mfaHeader}>
+                  <div>
+                    <span className={styles.eyebrow}>CUENTA FOUNDER</span>
+                    <strong>Autenticación en dos pasos</strong>
+                    <p>Protege el acceso administrativo con una app autenticadora TOTP.</p>
+                  </div>
+                  <span className={mfaEnabled
+                    ? styles.mfaBadgeActive
+                    : styles.mfaBadgePending}>
+                    {mfaLoading ? "COMPROBANDO" : mfaEnabled ? "ACTIVADA" : "PENDIENTE"}
+                  </span>
+                </div>
+
+                {mfaEnabled ? (
+                  <p className={styles.mfaSuccess}>Hay un factor TOTP verificado en esta cuenta. La verificación MFA se realiza directamente con Supabase Auth.</p>
+                ) : mfaSetup ? (
+                  <div className={styles.mfaSetup}>
+                    <img className={styles.mfaQr} src={mfaSetup.qrCode} alt="Código QR de configuración de autenticación TOTP"/>
+                    <p>Escanéalo con Google Authenticator, Microsoft Authenticator, 1Password u otra app TOTP.</p>
+                    <label className={styles.mfaSecretLabel} htmlFor="miguel-founder-totp-secret">Clave manual de configuración</label>
+                    <code className={styles.mfaSecret} id="miguel-founder-totp-secret">{mfaSetup.secret}</code>
+                    <label className={styles.mfaSecretLabel} htmlFor="miguel-founder-totp-code">Código de seis dígitos</label>
+                    <input
+                      className={styles.mfaCode}
+                      id="miguel-founder-totp-code"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      pattern="[0-9]*"
+                      maxLength={6}
+                      value={mfaCode}
+                      onChange={(event) => setMfaCode(event.target.value.replace(/\\D/g, "").slice(0, 6))}
+                      placeholder="000000"
+                    />
+                    <button
+                      type="button"
+                      className={styles.mfaButton}
+                      onClick={() => void verifyMfaEnrollment()}
+                      disabled={mfaBusy || mfaCode.replace(/\\D/g, "").length !== 6}
+                    >
+                      {mfaBusy ? "Verificando…" : "Verificar y activar"}
+                    </button>
+                    <p className={styles.mfaFootnote}>La clave solo se muestra durante esta configuración. Guárdala en tu gestor seguro; no la compartas ni la envíes por chat.</p>
+                  </div>
+                ) : (
+                  <div className={styles.mfaActions}>
+                    <p>{mfaEnabled === null
+                      ? "No se pudo confirmar el estado MFA. No lo consideres protegido hasta verificarlo."
+                      : "La cuenta administrativa no tiene un factor TOTP verificado. Actívalo antes de exigir AAL2 en las operaciones de Founder."}</p>
+                    <button
+                      type="button"
+                      className={styles.mfaButton}
+                      onClick={() => void beginMfaEnrollment()}
+                      disabled={mfaBusy || mfaLoading || mfaEnabled === null}
+                    >
+                      {mfaBusy ? "Preparando…" : "Activar autenticación de dos pasos"}
+                    </button>
+                  </div>
+                )}
+                {mfaError && <p className={styles.mfaError} role="alert">{mfaError}</p>}
+                {mfaNotice && <p className={styles.mfaSuccess} role="status">{mfaNotice}</p>}
+              </section>
               {error && status && <p className={styles.error} role="alert">{error}</p>}
               {notice && <p className={styles.notice} role="status">{notice}</p>}
             </div>

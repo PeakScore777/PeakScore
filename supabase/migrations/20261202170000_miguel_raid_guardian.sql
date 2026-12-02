@@ -38,6 +38,37 @@ create policy community_bot_messages_read_guardian_scoped
           )
       )
     )
+    or (
+      bot_key = 'miguel'
+      and command_key in (
+        'raid_protection',
+        'admin_change_burst',
+        'admin_change_burst_updated',
+        'urgent_containment'
+      )
+      and private.is_community_enabled()
+      and not private.is_community_kicked()
+      and exists (
+        select 1
+        from public.community_channels channel
+        where channel.id = community_bot_messages.channel_id
+          and not channel.is_archived
+          and not channel.is_private
+          and (
+            channel.space_id = '00000000-0000-4000-8000-000000000001'::uuid
+            or channel.space_id is null
+          )
+      )
+      and (
+        (community_bot_messages.metadata ->> 'target_user_id') = (select auth.uid())::text
+        or exists (
+          select 1
+          from public.community_member_roles member_role
+          where member_role.user_id = (select auth.uid())
+            and member_role.role_key in ('administrador', 'moderador')
+        )
+      )
+    )
   );
 
 create table if not exists private.community_miguel_join_events (

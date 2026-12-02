@@ -269,7 +269,8 @@ testCase("mention autocomplete and persisted mention labels use independent soci
   assert.match(page, /ps-community-profile-role-section/);
   assert.match(page, /ps-community-profile-role-list/);
   assert.match(page, /ps-community-profile-role-item/);
-  assert.match(page, /message\.author\?\.roles\?\.filter\(\(role\) => role\.display_as_badge\)/);
+  assert.match(page, /message\.author\?\.roles\?\.filter\(\(role\) => role\.display_as_badge &&/);
+  assert.match(page, /!(message\.isBotMessage && role\.role_key === "bot")/);
   assert.match(page, /COMMUNITY_ROLE_ICON_PATHS\[role\.role_key\] \?\? COMMUNITY_ROLE_ICON_PATHS\.miembro/);
   assert.match(page, /className="community-chat-role-icon"/);
   assert.match(page, /className="community-chat-role-icon"[\s\S]*?community-chat-role-icon-image[\s\S]*?<time dateTime=\{message\.created_at\}/);
@@ -323,7 +324,9 @@ testCase("chat actions are optimistic and do not wait for full timeline hydratio
   const sendBlock = page.slice(sendStart, pollStart);
   assert.ok(sendBlock.includes('const pendingId = "pending-" + crypto.randomUUID();'));
   assert.match(sendBlock, /setMessages\(\(current\) => \[\.\.\.current\.filter\([\s\S]*?pendingMessage/);
-  assert.match(sendBlock, /\.select\("id,channel_id,author_id,body,created_at,edited_at"\)\s*\.single\(\)/);
+  assert.match(sendBlock, /fetch\("\/api\/community\/messages"/);
+  assert.match(sendBlock, /payload\?\.message/);
+  assert.match(sendBlock, /setMessages\(\(current\) => \[/);
   assert.doesNotMatch(sendBlock, /await loadMessages\(/);
   assert.doesNotMatch(sendBlock, /await refreshStats\(/);
 

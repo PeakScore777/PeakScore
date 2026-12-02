@@ -80,3 +80,21 @@ test("The Founder panel remains visible only to the Founder and surfaces active 
   assert.match(panel, /hasActiveSecurityAction/);
   assert.match(panel, /ESTADO NO VERIFICADO/);
 });
+
+
+test("The Founder can enroll and verify a TOTP second factor inside Miguel's security center", () => {
+  assert.match(panel, /supabase\\.auth\\.mfa\\.listFactors\\(\\)/);
+  assert.match(panel, /supabase\\.auth\\.mfa\\.enroll\\(/);
+  assert.match(panel, /supabase\\.auth\\.mfa\\.challenge\\(/);
+  assert.match(panel, /supabase\\.auth\\.mfa\\.verify\\(/);
+  assert.match(panel, /getAuthenticatorAssuranceLevel\\(\\)/);
+  assert.match(panel, /Autenticación en dos pasos/);
+  assert.match(panel, /AAL2/);
+});
+
+test("MFA enrollment secret stays in the Founder panel and is not sent to a PeakScore API route", () => {
+  assert.match(panel, /mfaSetup\\.secret/);
+  assert.match(panel, /mfaSetup\\.qrCode/);
+  assert.doesNotMatch(panel, /fetch\\([^)]*mfaSetup\\.secret/);
+  assert.match(panel, /setMfaSetup\\(null\\)/);
+});

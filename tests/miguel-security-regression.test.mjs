@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const [phaseTwo, phaseOne, concurrency, messageRoute, attachmentRoute, page, panel, panelCss, keruvGemini] =
+const [phaseTwo, phaseOne, concurrency, messageRoute, attachmentRoute, page, panel, panelCss, keruvGemini, deleteHardening] =
   await Promise.all([
     readFile(new URL("../supabase/migrations/20261202180000_miguel_phase_two_security_controls.sql", import.meta.url), "utf8"),
     readFile(new URL("../supabase/migrations/20261202170000_miguel_raid_guardian.sql", import.meta.url), "utf8"),
@@ -13,6 +13,7 @@ const [phaseTwo, phaseOne, concurrency, messageRoute, attachmentRoute, page, pan
     readFile(new URL("../components/community/MiguelSecurityPanel.tsx", import.meta.url), "utf8"),
     readFile(new URL("../components/community/MiguelSecurityPanel.module.css", import.meta.url), "utf8"),
     readFile(new URL("../lib/community/keruv-gemini.ts", import.meta.url), "utf8"),
+    readFile(new URL("../supabase/migrations/20261202190000_community_content_delete_rls_hardening.sql", import.meta.url), "utf8"),
   ]);
 
 test("Miguel panel fits the viewport and scrolls internally with a visible sticky header", () => {
@@ -178,4 +179,41 @@ test("Global online presence uses a private channel with membership-gated read a
     assert.match(policy, /private\\.has_space_permission\\(/);
     assert.match(policy, new RegExp(`for ${action}\\\\s`));
   }
+});
+
+
+test("Ordinary members cannot delete other members' messages, comments or reactions", () => {
+  for (const policy of [
+    "community_founder_guard_messages",
+    "community_space_guard_messages",
+    "community_founder_guard_comments",
+    "community_space_guard_comments",
+    "community_founder_guard_reactions",
+    "community_space_guard_reactions",
+  ]) {
+    assert.match(deleteHardening, new RegExp(`drop policy if exists ${policy}\\s+on public\\.`));
+  }
+
+  for (const [table, ownPolicy, ownColumn, founderPolicy] of [
+    ["community_messages", "community_messages_delete_own", "author_id", "community_founder_delete_messages"],
+    ["community_message_comments", "community_comments_delete_own", "author_id", "community_founder_delete_comments"],
+    ["community_reactions", "community_reactions_delete_own", "user_id", "community_founder_delete_reactions"],
+  ]) {
+    const ownStart = deleteHardening.indexOf(`create policy ${ownPolicy}`);
+    const ownEnd = deleteHardening.indexOf(");", ownStart);
+    assert.ok(ownStart >= 0 && ownEnd > ownStart);
+    const own = deleteHardening.slice(ownStart, ownEnd + 2);
+    assert.match(own, /for delete\\s+to authenticated/);
+    assert.match(own, new RegExp(`${ownColumn} = \\\\(select auth\\\\.uid\\\\(\\\\)\\\\)`));
+    assert.match(own, /private\\.has_space_permission\\(channel\\.space_id, 'view_channels'\\)/);
+
+    const founderStart = deleteHardening.indexOf(`create policy ${founderPolicy}`);
+    const founderEnd = deleteHardening.indexOf(");", founderStart);
+    assert.ok(founderStart >= 0 && founderEnd > founderStart);
+    const founder = deleteHardening.slice(founderStart, founderEnd + 2);
+    assert.match(founder, /for delete\\s+to authenticated/);
+    assert.match(founder, /private\\.is_community_founder\\(\\)/);
+  }
+
+  assert.doesNotMatch(deleteHardening, /create policy [\\s\\S]{0,240}for all/i);
 });

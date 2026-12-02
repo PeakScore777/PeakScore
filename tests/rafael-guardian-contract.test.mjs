@@ -39,6 +39,16 @@ testCase("Rafael and Miguel are registered as archangels with their uploaded ava
   assert.match(page, /\[MIGUEL_BOT_ID, MIGUEL_BOT_PROFILE\]/);
 });
 
+testCase("Archangel profiles keep their banner focal points and fit membership metadata inside the card", () => {
+  assert.match(page, /selectedCommunityProfile\.isSystemBot \? " is-system-bot" : ""/);
+  assert.match(page, /statusText: "Restauración"/);
+  assert.match(page, /statusText: "Seguridad"/);
+  assert.match(chatStyles, /is-system-bot[\\s\\S]*?object-position:50% 13%/);
+  assert.match(chatStyles, /is-system-bot[\\s\\S]*?overflow-y:auto/);
+  assert.match(chatStyles, /is-system-bot[\\s\\S]*?margin:6px 0 0/);
+  assert.match(chatStyles, /is-system-bot[\\s\\S]*?margin:10px 0 6px/);
+});
+
 testCase("Each guardian uses its own avatar in desktop and mobile rosters", () => {
   assert.equal((page.match(/<Image src=\{member\.avatar_url \?\? COMMUNITY_ROLE_ICON_PATHS\.bot\}/g) ?? []).length, 2);
   assert.doesNotMatch(page, /src="\/images\/bots\/keruv-avatar\.webp"/);

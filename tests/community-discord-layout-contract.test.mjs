@@ -54,7 +54,7 @@ testCase("the connection loader renders Saturn with separate back and front orbi
 
 testCase("messages form one chronological stream, not forum cards or nested comments", () => {
   assert.match(page, /rows\.slice\(\)\.reverse\(\)\.map/);
-  assert.match(page, /visibleMessages\.map\(\(message, index\)/);
+  assert.match(page, /for \(let index = 0; index < visibleMessages\.length; index \+= 1\)/);
   assert.match(page, /community-chat-message group/);
   assert.match(page, /community-date-divider/);
   assert.match(page, /groupedWithPrevious/);
@@ -108,11 +108,11 @@ testCase("community visual system uses Discord charcoal surfaces with GameCode t
 
 
 testCase("community member profile reuses the editor preview as a read-only social dialog", () => {
-  assert.match(page, /openCommunityProfile\(memberId: string\)/);
+  assert.match(page, /const openCommunityProfile = useCallback\(async \(memberId: string\) =>/);
   // Member rail and chat author controls open the canonical profile dialog directly.
-  assert.match(page, /void openCommunityProfile\(member\.id\)/);
-  assert.match(page, /onClick=\{\(\) => message\.author && void openCommunityProfile\(message\.author\.id\)\}/);
-  assert.match(page, /onClick=\{\(\) => void openCommunityProfile\(message\.author!\.id\)\}/);
+  assert.match(page, /const requestOpenCommunityProfile = useCallback\(\(memberId: string\) =>/);
+  assert.match(page, /dispatchCommunityProfileOpenEvent\(memberId\)/);
+  assert.match(page, /window\.addEventListener\(COMMUNITY_PROFILE_OPEN_EVENT, handleProfileOpenRequest\)/);
   assert.match(page, /ps-community-profile-overlay/);
   assert.match(page, /ps-community-profile-dialog/);
   assert.match(page, /ps-community-profile-live-card/);
@@ -216,7 +216,7 @@ testCase("member directory is flat, alphabetically ordered, independently scroll
   assert.match(page, /community-member-online/);
   assert.match(page, /community-member-offline/);
   assert.match(page, /aria-label=\{isOnline \? "Conectado" : "Desconectado"\}/);
-  assert.match(page, /void openCommunityProfile\(member\.id\)/);
+  assert.match(page, /requestOpenCommunityProfile\(member\.id\)/);
   const memberRail = page.slice(
     page.indexOf('<aside className={"community-member-sidebar"'),
     page.indexOf("{founderStudioOpen && isFounder && ("),

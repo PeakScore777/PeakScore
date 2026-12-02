@@ -27,6 +27,7 @@ function keruvBlockCopy(key: string) {
   if (key === "protection_external_link") return "KÉRUV detectó un enlace externo no autorizado y protegió el canal.";
   if (key === "protection_duplicate") return "KÉRUV detectó un mensaje duplicado y protegió el canal.";
   if (key === "protection_repeated_content") return "KÉRUV detectó contenido repetido dentro de un mismo mensaje y protegió el canal.";
+  if (key === "protection_phone_number") return "KÉRUV bloqueó la publicación de un número de teléfono para proteger la privacidad de los miembros.";
   return "KÉRUV detectó demasiados envíos en poco tiempo y protegió el canal.";
 }
 
@@ -75,6 +76,7 @@ export async function POST(request: Request) {
     const key = message.includes("KERUV_EXTERNAL_LINK") ? "protection_external_link"
       : message.includes("KERUV_DUPLICATE_MESSAGE") ? "protection_duplicate"
       : message.includes("KERUV_REPEATED_CONTENT") ? "protection_repeated_content"
+      : message.includes("KERUV_PHONE_NUMBER") ? "protection_phone_number"
       : message.includes("Community rate limit reached.") ? "protection_rate_limit"
       : null;
     if (key) {
@@ -83,6 +85,7 @@ export async function POST(request: Request) {
         key === "protection_external_link" ? "KÉRUV bloqueó este mensaje: los enlaces externos están reservados para el equipo autorizado."
           : key === "protection_duplicate" ? "KÉRUV detectó un mensaje repetido. Espera unos segundos antes de enviarlo otra vez."
           : key === "protection_repeated_content" ? "KÉRUV detectó que repetiste demasiado el mismo contenido dentro de un mensaje."
+          : key === "protection_phone_number" ? "KÉRUV bloqueó este mensaje porque contiene un número de teléfono. No compartas datos de contacto personales en la comunidad."
           : "KÉRUV está protegiendo el chat de los envíos acelerados. Espera un minuto e inténtalo de nuevo.",
         400, key,
       );

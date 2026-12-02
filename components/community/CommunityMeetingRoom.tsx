@@ -176,6 +176,7 @@ type JoinPayload = {
     isStageSpeaker: boolean;
   };
   capacity?: { maxParticipants: number };
+  sessionId?: string;
 };
 type MeetingChatMessage = {
   id: string;
@@ -358,6 +359,9 @@ export default function CommunityMeetingRoom({
   const [participantsOpen, setParticipantsOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [chatMessages, setChatMessages] = useState<MeetingChatMessage[]>([]);
+  const [meetingSessionId, setMeetingSessionId] = useState<string | null>(null);
+  const meetingSessionIdRef = useRef<string | null>(null);
+  const [chatMuted, setChatMuted] = useState(false);
   const [chatDraft, setChatDraft] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
   const [chatError, setChatError] = useState("");
@@ -510,10 +514,16 @@ export default function CommunityMeetingRoom({
         body: JSON.stringify({ channel_id: channelId }),
       });
       const payload = await response.json().catch(() => null) as JoinPayload | null;
-      if (!response.ok || !payload?.success || !payload.url || !payload.token || !payload.permissions) {
+      if (!response.ok || !payload?.success || !payload.url || !payload.token || !payload.permissions || !payload.sessionId) {
         throw new Error("MEETING_CONNECTION_UNAVAILABLE");
       }
       if (!isCurrentAttempt()) return;
+      meetingSessionIdRef.current = payload.sessionId;
+      setMeetingSessionId(payload.sessionId);
+      setChatMessages([]);
+      setChatUnread(0);
+      setChatMuted(false);
+      chatHistoryLoadedRef.current = false;
 
       connectingRoom = new Room({
         adaptiveStream: true,
@@ -610,6 +620,16 @@ export default function CommunityMeetingRoom({
     connectAttemptRef.current += 1;
     connectionInFlightRef.current = false;
     const currentRoom = roomRef.current;
+    const closingSessionId = meetingSessionIdRef.current;
+    meetingSessionIdRef.current = null;
+    setMeetingSessionId(null);
+    chatHistoryLoadedRef.current = false;
+    setChatMessages([]);
+    setChatDraft("");
+    setChatUnread(0);
+    setChatOpen(false);
+    chatOpenRef.current = false;
+    setChatMuted(false);
     roomRef.current = null;
     setRoom(null);
     setPermissions(undefined);
@@ -621,6 +641,14 @@ export default function CommunityMeetingRoom({
     backgroundProcessorRef.current = null;
     processedCameraTrackRef.current = null;
     if (currentRoom) await currentRoom.disconnect();
+    if (closingSessionId) {
+      void fetch("/api/community/meetings/chat", {
+        method: "DELETE",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ session_id: closingSessionId }),
+      }).catch(() => undefined);
+    }
   }, []);
 
   const leaveMeeting = useCallback(() => {
@@ -695,28 +723,31 @@ export default function CommunityMeetingRoom({
   // Subscribe immediately for unread counts, but do not download history until
   // the member opens the chat panel. This keeps room connection startup lighter.
   useEffect(() => {
+    if (!meetingSessionId) return;
     let active = true;
     const addMessage = (message: MeetingChatMessage) => {
       if (!active) return;
       setChatMessages((current) => mergeMeetingChatMessage(current, message));
     };
 
-    const historyChannel = supabase.channel("peakscore-meeting-chat-" + channelId);
+    const historyChannel = supabase.channel("peakscore-meeting-chat-" + meetingSessionId);
     historyChannel
       .on("postgres_changes", {
         event: "INSERT",
         schema: "public",
-        table: "community_messages",
-        filter: "channel_id=eq." + channelId,
+        table: "community_meeting_messages",
+        filter: "session_id=eq." + meetingSessionId,
       }, async (event) => {
         const row = event.new as {
           id?: unknown;
           author_id?: unknown;
           body?: unknown;
           created_at?: unknown;
+          session_id?: unknown;
         };
         if (
-          typeof row.id !== "string"
+          row.session_id !== meetingSessionId
+          || typeof row.id !== "string"
           || typeof row.author_id !== "string"
           || typeof row.body !== "string"
           || typeof row.created_at !== "string"
@@ -762,89 +793,64 @@ export default function CommunityMeetingRoom({
           setChatUnread((count) => Math.min(99, count + 1));
         }
       })
+      .on("postgres_changes", {
+        event: "DELETE",
+        schema: "public",
+        table: "community_meeting_messages",
+        filter: "session_id=eq." + meetingSessionId,
+      }, (event) => {
+        const oldRow = event.old as { id?: unknown; session_id?: unknown };
+        if (oldRow.session_id !== meetingSessionId || typeof oldRow.id !== "string") return;
+        setChatMessages((current) => current.filter((message) => message.id !== oldRow.id));
+      })
       .subscribe();
 
     return () => {
       active = false;
       void supabase.removeChannel(historyChannel);
     };
-  }, [channelId, ownDisplayName, ownAvatarUrl]);
+  }, [meetingSessionId, ownDisplayName, ownAvatarUrl]);
 
   useEffect(() => {
-    if (!chatOpen || chatHistoryLoadedRef.current) return;
+    if (!chatOpen || !meetingSessionId || chatHistoryLoadedRef.current) return;
     let active = true;
     setChatLoading(true);
     setChatError("");
 
     const loadChatHistory = async () => {
-      const { data, error: historyError } = await supabase
-        .from("community_messages")
-        .select("id,author_id,body,created_at")
-        .eq("channel_id", channelId)
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: false })
-        .limit(60);
+      const response = await fetch(
+        "/api/community/meetings/chat?session_id=" + encodeURIComponent(meetingSessionId),
+        { credentials: "same-origin", cache: "no-store" },
+      );
+      const payload = await response.json().catch(() => null) as {
+        messages?: MeetingChatMessage[];
+        restriction?: { expires_at?: string | null } | null;
+      } | null;
       if (!active) return;
-      if (historyError) {
-        setChatError("No se pudo cargar el historial del chat.");
+      if (!response.ok || !payload?.messages) {
+        setChatError("No se pudo cargar el historial de esta reunión.");
         setChatLoading(false);
         return;
       }
-
-      const rows = (data ?? []).slice().reverse() as Array<{
-        id: string;
-        author_id: string;
-        body: string;
-        created_at: string;
-      }>;
-      const authorIds = Array.from(new Set(rows.map((row) => row.author_id)));
-      const { data: profiles } = authorIds.length
-        ? await supabase.from("community_member_profiles")
-            .select("user_id,display_name,avatar_path")
-            .in("user_id", authorIds)
-        : { data: [] as Array<{ user_id: string; display_name: string | null; avatar_path: string | null }> };
-      if (!active) return;
-
-      const profileById = new Map((profiles ?? []).map((profile) => [profile.user_id, profile]));
-      const currentRoom = roomRef.current;
-      const localId = currentRoom?.localParticipant.identity ?? "";
-      const liveParticipants = currentRoom
-        ? [currentRoom.localParticipant, ...Array.from(currentRoom.remoteParticipants.values())]
-        : [];
-      const hydrated = rows.map((row): MeetingChatMessage => {
-        const liveParticipant = liveParticipants.find((participant) => participant.identity === row.author_id);
-        const profile = profileById.get(row.author_id);
-        const isLocal = row.author_id === localId;
-        const avatarPath = profile?.avatar_path;
-        const profileAvatar = avatarPath
-          ? supabase.storage.from("community-profile-avatars").getPublicUrl(avatarPath).data.publicUrl
-          : null;
-        return {
-          ...row,
-          author_name: isLocal
-            ? ownDisplayName
-            : liveParticipant?.name || profile?.display_name || "Miembro",
-          avatar_url: isLocal
-            ? (ownAvatarUrl || DEFAULT_MEETING_AVATAR)
-            : liveParticipant
-              ? participantAvatarUrl(liveParticipant)
-              : profileAvatar || DEFAULT_MEETING_AVATAR,
-        };
-      });
       setChatMessages((current) => {
         const merged = [...current];
-        hydrated.forEach((message) => {
+        payload.messages!.forEach((message) => {
           if (!merged.some((item) => item.id === message.id)) merged.push(message);
         });
         return merged.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)).slice(-60);
       });
+      setChatMuted(Boolean(payload.restriction));
       chatHistoryLoadedRef.current = true;
       setChatLoading(false);
     };
 
-    void loadChatHistory();
+    void loadChatHistory().catch(() => {
+      if (!active) return;
+      setChatError("No se pudo cargar el historial de esta reunión.");
+      setChatLoading(false);
+    });
     return () => { active = false; };
-  }, [chatOpen, channelId, ownDisplayName, ownAvatarUrl]);
+  }, [chatOpen, meetingSessionId]);
 
   useEffect(() => {
     if (!chatOpen) return;
@@ -854,7 +860,7 @@ export default function CommunityMeetingRoom({
   const sendMeetingChat = useCallback(async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const body = chatDraft.trim();
-    if (!body) return;
+    if (!body || !meetingSessionId || chatMuted) return;
     const optimisticId = "pending:" + window.crypto.randomUUID();
     const optimisticMessage: MeetingChatMessage = {
       id: optimisticId,
@@ -873,24 +879,31 @@ export default function CommunityMeetingRoom({
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ channel_id: channelId, body }),
+        body: JSON.stringify({ session_id: meetingSessionId, body }),
       });
       const payload = await response.json().catch(() => null) as {
-        message?: { id: string; author_id: string; body: string; created_at: string };
+        message?: MeetingChatMessage;
+        code?: string;
+        restriction?: { expires_at?: string | null };
       } | null;
       if (!response.ok || !payload?.message) {
         setChatMessages((current) => current.filter((message) => message.id !== optimisticId));
-        setChatError("KÉRUV o las reglas de la sala no permitieron publicar el mensaje. Revísalo e inténtalo de nuevo.");
+        if (response.status === 423) {
+          setChatMuted(true);
+          setChatError("El chat está pausado temporalmente. Respeta el tiempo de espera indicado.");
+        } else {
+          setChatError("No se pudo enviar el mensaje. Revísalo e inténtalo de nuevo.");
+        }
         return;
       }
       setChatMessages((current) => mergeMeetingChatMessage(current.filter((message) => message.id !== optimisticId), {
-        ...payload.message!, author_name: ownDisplayName, avatar_url: ownAvatarUrl || DEFAULT_MEETING_AVATAR, pending: false,
+        ...payload.message!, pending: false,
       }));
     } catch {
       setChatMessages((current) => current.filter((message) => message.id !== optimisticId));
       setChatError("No se pudo enviar el mensaje. Comprueba tu conexión e inténtalo de nuevo.");
     }
-  }, [channelId, chatDraft, ownDisplayName, ownAvatarUrl, room]);
+  }, [meetingSessionId, chatMuted, chatDraft, ownDisplayName, ownAvatarUrl, room]);
 
   const toggleChatPanel = useCallback(() => {
     const next = !chatOpenRef.current;

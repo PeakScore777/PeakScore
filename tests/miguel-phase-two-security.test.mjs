@@ -12,13 +12,12 @@ const [
   messagesRoute,
   attachmentsRoute,
   founderStudio,
-  securityPanel,
-  panelStyles,
   architecture,
   signupPage,
   loginPage,
   envExample,
   securityRoute,
+  miguelCommandsRoute,
   rolesRoute,
   moderationRoute,
   communityPage,
@@ -40,13 +39,12 @@ const [
   readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../components/community/CommunityFounderStudio.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../components/community/MiguelSecurityPanel.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../components/community/MiguelSecurityPanel.module.css", import.meta.url), "utf8"),
   readFile(new URL("../docs/MIGUEL-DISCORD-SECURITY-ARCHITECTURE.md", import.meta.url), "utf8"),
   readFile(new URL("../app/register/user/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/login/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../.env.example", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/miguel/security/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/miguel/commands/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/roles/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/moderation/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
@@ -114,21 +112,23 @@ test("Miguel detects bursts of high-impact human admin operations without auto-p
   assert.match(phaseTwoMigration, /security_incident_detected/);
   assert.match(phaseTwoMigration, /security_incident_resolved/);
   assert.match(phaseTwoMigration, /if v_channel_id is null then[\s\S]*?order by channel\.position asc, channel\.created_at asc/);
-  assert.match(securityPanel, /active_admin_change_incident/);
-  assert.match(securityPanel, /Cambios administrativos/);
-  assert.match(securityPanel, /No se ejecutan expulsiones ni baneos|no revierte operaciones/i);
-  assert.match(securityPanel, /SIN BANEOS AUTOMÁTICOS/);
+  assert.match(miguelCommandsRoute, /active_admin_change_incident/);
+  assert.match(miguelCommandsRoute, /Cambios administrativos acelerados/);
+  assert.match(miguelCommandsRoute, /No realiza baneos ni expulsiones automáticas/);
+  assert.match(miguelCommandsRoute, /No realiza baneos ni expulsiones automáticas/);
 });
 
-test("Miguel's Founder panel can select and resolve either incident type", () => {
-  assert.match(securityPanel, /activeIncidents/);
-  assert.match(securityPanel, /selectedIncidentId/);
-  assert.match(securityPanel, /entry\.incident_key === "join_raid"/);
-  assert.match(securityPanel, /Cambios administrativos/);
-  assert.match(securityPanel, /incident_key: "join_raid" \| "admin_change_burst"/);
-  assert.match(securityPanel, /action: "resolve"/);
-  assert.match(panelStyles, /\.incidentChoices/);
-  assert.match(panelStyles, /\.incidentChoiceActive/);
+test("Founder uses /miguel help to inspect security tools without a separate panel", () => {
+  assert.ok(communityPage.includes("/api/community/miguel/commands"));
+  assert.ok(communityPage.includes("/miguel help"));
+  assert.ok(miguelCommandsRoute.includes("function helpEmbed()"));
+  for (const command of ["/miguel help", "/miguel estado", "/miguel incidentes", "/miguel acciones", "/miguel bots", "/miguel novedades"]) {
+    assert.ok(miguelCommandsRoute.includes(command));
+  }
+  assert.match(miguelCommandsRoute, /verifyFounder\(supabase\)/);
+  assert.match(miguelCommandsRoute, /Comandos de MIGUEL están reservados exclusivamente al Founder/);
+  assert.match(miguelCommandsRoute, /no ejecuta baneos, expulsiones ni cambios destructivos/);
+  assert.doesNotMatch(communityPage, /MiguelSecurityPanel/);
 });
 
 test("The docs explicitly keep unsupported protections pending", () => {
@@ -235,13 +235,13 @@ test("Only the Founder can revoke an urgent hold, with a required audit reason",
   assert.match(phaseTwoMigration, /char_length\(v_reason\) < 3 or char_length\(v_reason\) > 500/);
   assert.match(securityRoute, /action === "resolve_urgent_hold"/);
   assert.match(securityRoute, /resolve_miguel_urgent_hold/);
-  assert.match(securityPanel, /action: "resolve_urgent_hold"/);
-  assert.match(securityPanel, /Levantar/);
-  assert.match(securityPanel, /urgent_actions_last_24_hours/);
-  assert.match(securityPanel, /recent_urgent_actions/);
-  assert.match(securityPanel, /action\.category === "private_information"/);
-  assert.match(securityPanel, /target_user_id: string \| null/);
-  assert.match(securityPanel, /action\.is_active && action\.target_user_id/);
+  assert.match(securityRoute, /payload\.action === "resolve_urgent_hold"/);
+  
+  assert.match(miguelCommandsRoute, /urgent_actions_last_24_hours/);
+  assert.match(miguelCommandsRoute, /recent_urgent_actions/);
+  
+  
+  
   assert.match(communityPage, /communityMiguelUrgentHoldReason \|\|/);
   assert.match(communityPage, /setCommunityMiguelUrgentHoldReason/);
 });
@@ -260,9 +260,9 @@ test("Miguel pauses only sensitive admin writes after six operations in two minu
   assert.match(phaseTwoMigration, /new\.actor_user_id = \([\s\S]*?founder\.founder_user_id/);
   assert.match(phaseTwoMigration, /coalesce\(audit_event\.details ->> 'automated', 'false'\) <> 'true'/);
   assert.match(phaseTwoMigration, /active_admin_holds/);
-  assert.match(securityPanel, /active_admin_holds/);
-  assert.match(securityPanel, /Administradores en pausa/);
-  assert.match(panelStyles, /\.adminHolds/);
+  assert.match(miguelCommandsRoute, /active_admin_holds/);
+  assert.match(miguelCommandsRoute, /Contenciones activas/);
+  
   assert.match(rolesRoute, /MIGUEL_ADMIN_ACTION_HOLD/);
   assert.match(moderationRoute, /MIGUEL_ADMIN_ACTION_HOLD/);
   assert.match(channelRoute, /MIGUEL_ADMIN_ACTION_HOLD/);
@@ -342,20 +342,22 @@ test("Miguel detects bursts of high-impact human admin operations without auto-p
   assert.match(phaseTwoMigration, /security_incident_detected/);
   assert.match(phaseTwoMigration, /security_incident_resolved/);
   assert.match(phaseTwoMigration, /if v_channel_id is null then[\s\S]*?order by channel\.position asc, channel\.created_at asc/);
-  assert.match(securityPanel, /active_admin_change_incident/);
-  assert.match(securityPanel, /Cambios administrativos/);
-  assert.match(securityPanel, /No se ejecutan expulsiones ni baneos|no revierte operaciones/i);
-  assert.match(securityPanel, /SIN BANEOS AUTOMÁTICOS/);
+  assert.match(miguelCommandsRoute, /active_admin_change_incident/);
+  assert.match(miguelCommandsRoute, /Cambios administrativos acelerados/);
+  assert.match(miguelCommandsRoute, /No realiza baneos ni expulsiones automáticas/);
+  assert.match(miguelCommandsRoute, /No realiza baneos ni expulsiones automáticas/);
 });
 
-test("Miguel's Founder panel can select and resolve either incident type", () => {
-  assert.match(securityPanel, /activeIncidents/);
-  assert.match(securityPanel, /selectedIncidentId/);
-  assert.match(securityPanel, /entry\.incident_key === "join_raid"/);
-  assert.match(securityPanel, /isRaidIncident = incident\?\.incident_key === "join_raid"/);
-  assert.match(securityPanel, /action: "resolve"/);
-  assert.match(panelStyles, /\.incidentChoices/);
-  assert.match(panelStyles, /\.incidentChoiceActive/);
+test("Miguel command responses publish the Founder help and read-only security inventory", () => {
+  assert.match(miguelCommandsRoute, /action === "help"/);
+  assert.match(miguelCommandsRoute, /action === "estado"/);
+  assert.match(miguelCommandsRoute, /action === "incidentes"/);
+  assert.match(miguelCommandsRoute, /action === "acciones"/);
+  assert.match(miguelCommandsRoute, /action === "bots"/);
+  assert.match(miguelCommandsRoute, /action === "novedades"/);
+  assert.match(miguelCommandsRoute, /publishBotMessage\(channelId, commandKey, responseText, metadata\)/);
+  assert.match(miguelCommandsRoute, /loadSecurityStatus\(supabase\)/);
+  assert.match(miguelCommandsRoute, /active_admin_holds/);
 });
 
 test("The docs explicitly keep unsupported protections pending", () => {
@@ -442,12 +444,12 @@ test("Only the Founder can revoke an urgent hold, with a required audit reason",
   assert.match(phaseTwoMigration, /char_length\(v_reason\) < 3 or char_length\(v_reason\) > 500/);
   assert.match(securityRoute, /action === "resolve_urgent_hold"/);
   assert.match(securityRoute, /resolve_miguel_urgent_hold/);
-  assert.match(securityPanel, /action: "resolve_urgent_hold"/);
-  assert.match(securityPanel, /Levantar/);
-  assert.match(securityPanel, /urgent_actions_last_24_hours/);
-  assert.match(securityPanel, /recent_urgent_actions/);
-  assert.match(securityPanel, /target_user_id: string \| null/);
-  assert.match(securityPanel, /action\.is_active && action\.target_user_id/);
+  assert.match(securityRoute, /payload\.action === "resolve_urgent_hold"/);
+  
+  assert.match(miguelCommandsRoute, /urgent_actions_last_24_hours/);
+  assert.match(miguelCommandsRoute, /recent_urgent_actions/);
+  
+  
   assert.match(communityPage, /communityMiguelUrgentHoldReason \|\|/);
   assert.match(communityPage, /setCommunityMiguelUrgentHoldReason/);
 });
@@ -466,9 +468,9 @@ test("Miguel pauses only sensitive admin writes after six operations in two minu
   assert.match(phaseTwoMigration, /new\.actor_user_id = \([\s\S]*?founder\.founder_user_id/);
   assert.match(phaseTwoMigration, /coalesce\(audit_event\.details ->> 'automated', 'false'\) <> 'true'/);
   assert.match(phaseTwoMigration, /active_admin_holds/);
-  assert.match(securityPanel, /active_admin_holds/);
-  assert.match(securityPanel, /Administradores en pausa/);
-  assert.match(panelStyles, /\.adminHolds/);
+  assert.match(miguelCommandsRoute, /active_admin_holds/);
+  assert.match(miguelCommandsRoute, /Contenciones activas/);
+  
   assert.match(rolesRoute, /MIGUEL_ADMIN_ACTION_HOLD/);
   assert.match(moderationRoute, /MIGUEL_ADMIN_ACTION_HOLD/);
   assert.match(channelRoute, /MIGUEL_ADMIN_ACTION_HOLD/);

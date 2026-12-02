@@ -221,6 +221,21 @@ export async function POST(request: Request) {
     channelId,
     body: [body, altText ?? ""].filter(Boolean).join("\\n"),
   });
+  if (keruvReview.status === "rate_limited") {
+    return NextResponse.json({
+      error: "Has alcanzado el límite de revisiones contextuales de KÉRUV. Espera un minuto antes de volver a intentarlo.",
+      code: "KERUV_AI_RATE_LIMITED",
+      retry_after_seconds: keruvReview.retryAfter,
+    }, {
+      status: 429,
+      headers: {
+        "Retry-After": String(keruvReview.retryAfter),
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
+  }
+
   if (keruvReview.status === "blocked") {
     const noticeKey = keruvReview.category === "adult_content"
       ? "protection_adult_content"

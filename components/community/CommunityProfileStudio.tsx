@@ -76,7 +76,7 @@ type Props = {
   userId: string;
   initialProfile: CommunityIdentity;
   onClose: () => void;
-  onSaved: (assetUpdate?: { avatarUrl?: string | null; bannerUrl?: string | null; bannerType?: "image" | "video" }) => void;
+  onSaved: (profileUpdate?: Partial<CommunityIdentity>) => void;
   onNameplateEquipped?: (plate: CommunityNameplateAsset | null) => void;
   isOnline: boolean;
 };
@@ -1759,6 +1759,13 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       setProfileEffectId(updated.profileEffectId ?? "none");
       setStatusExpiresAt(updated.statusExpiresAt ?? null);
 
+      // Publish the successful profile PATCH immediately so the roster, chat and cache
+      // stay in sync without forcing a second profile load or a hard browser refresh.
+      onSaved({
+        ...updated,
+        ...(nameplateChanged ? { nameplate: savedSnapshot.nameplate ?? null } : {}),
+      });
+
       if (nameplateChanged) {
         const cosmeticResponse = await fetch("/api/profile/cosmetics", {
           method: "POST",
@@ -2228,11 +2235,16 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                     className={"ps-community-editor-preview-name-input ps-community-profile-name is-plate-" + plateStyle + " is-name-style-" + displayNameStyle + " effect-" + displayNameEffect + " color-" + displayNameColorForEffect(displayNameEffect, displayNameColor)}
                     value={displayName}
                     size={Math.max(8, Math.min(32, displayName.length + 1))}
-                    maxLength={32}
+                    maxLength={88}
                     minLength={2}
                     autoComplete="off"
                     spellCheck={false}
-                    onChange={(event) => setDisplayName(event.target.value.slice(0, 32))}
+                    aria-description="Máximo 11 palabras"
+                    onChange={(event) => {
+                      const nextValue = event.target.value.slice(0, 88);
+                      const words = nextValue.trim().split(/\\s+/u).filter(Boolean);
+                      setDisplayName(words.length > 11 ? words.slice(0, 11).join(" ") : nextValue);
+                    }}
                     onKeyDown={(event) => {
                       if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); }
                       if (event.key === "Escape") { setDisplayName(savedSnapshot.displayName ?? ""); event.currentTarget.blur(); }

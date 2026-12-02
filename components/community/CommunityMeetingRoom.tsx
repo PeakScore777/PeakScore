@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   ConnectionState,
   Room,
@@ -24,7 +25,6 @@ import {
   Radio,
   ShieldCheck,
   Signal,
-  Users,
   Volume2,
 } from "lucide-react";
 
@@ -101,15 +101,28 @@ export default function CommunityMeetingRoom({ channelId, channelName, channelTy
   const [, setRoomRevision] = useState(0);
   const [audioUnlocked, setAudioUnlocked] = useState(true);
   const [busyControl, setBusyControl] = useState<"mic" | "camera" | "screen" | null>(null);
-  const [participantsOpen, setParticipantsOpen] = useState(true);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const meetingShellRef = useRef<HTMLElement | null>(null);
+  const [sidebarMount, setSidebarMount] = useState<HTMLElement | null>(null);
 
   const mountedRef = useRef(true);
   const connectAttemptRef = useRef(0);
   const connectionInFlightRef = useRef(false);
   const previousChannelIdRef = useRef(channelId);
+
+  useEffect(() => {
+    const activeChannelButton = document.querySelector<HTMLButtonElement>(
+      ".community-channel-row > .community-nav-active[aria-current='page']",
+    );
+    const channelRow = activeChannelButton?.closest(".community-channel-row");
+    if (!channelRow) return;
+    const mount = document.createElement("div");
+    mount.className = "ps-meetings-sidebar-presence-mount";
+    channelRow.appendChild(mount);
+    setSidebarMount(mount);
+    return () => mount.remove();
+  }, [channelId]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -333,21 +346,6 @@ export default function CommunityMeetingRoom({ channelId, channelName, channelTy
 
   return (
     <section ref={meetingShellRef} className={"ps-meetings-room" + (isStage ? " is-stage" : " is-voice")} aria-label={isStage ? "Escenario de reunión" : "Sala de voz"}>
-      <div className="ps-meetings-topbar">
-        <div className="ps-meetings-heading">
-          <span className="ps-meetings-heading-icon">{isStage ? <Radio size={19}/> : <Volume2 size={19}/>}</span>
-          <div>
-            <h2>{channelName}</h2>
-            <p>{isStage ? "Escenario de PeakScore · ponentes y audiencia" : "Canal de voz · cámara opcional"}</p>
-          </div>
-        </div>
-        <div className="ps-meetings-status">
-          <span className={"ps-meetings-status-dot" + (status === "connected" ? " is-live" : "")}/>
-          {status === "connected" ? "Conectado" : status === "connecting" ? "Conectando" : status === "reconnecting" ? "Reconectando" : "Sala disponible"}
-          {status === "connected" && <span className="ps-meetings-count"><Users size={13}/>{participants.length}</span>}
-        </div>
-      </div>
-
       {error && <p className="ps-meetings-error" role="alert">{error}</p>}
 
       {status !== "connected" && status !== "reconnecting" ? (
@@ -370,7 +368,7 @@ export default function CommunityMeetingRoom({ channelId, channelName, channelTy
         </div>
       ) : (
         <>
-          <div className={"ps-meetings-content" + (participantsOpen ? "" : " has-hidden-participants")}>
+          <div className="ps-meetings-content">
             <div className="ps-meetings-stage">
               {screenShare ? (
                 <div className="ps-meetings-screen-share">
@@ -415,33 +413,10 @@ export default function CommunityMeetingRoom({ channelId, channelName, channelTy
               )}
             </div>
 
-            <aside className="ps-meetings-participants">
-              <header><Users size={15}/> Participantes <strong>{participants.length}</strong></header>
-              <div className="ps-meetings-participant-list">
-                {participants.map((participant) => (
-                  <div className={"ps-meetings-participant" + (participant.isSpeaking ? " is-speaking" : "")} key={participant.identity}>
-                    <ParticipantAvatar name={participant.name || participant.identity} speaking={participant.isSpeaking}/>
-                    <span className="ps-meetings-participant-name">
-                      <strong>{participant.name || "Miembro"}</strong>
-                      <small>{participant.isLocal ? "Tú" : participant.isSpeaking ? "Hablando" : "Conectado"}</small>
-                    </span>
-                    {participant.isLocal
-                      ? <Mic size={14} className={microphoneEnabled ? "is-active" : ""}/>
-                      : <span className="ps-meetings-presence"/>}
-                  </div>
-                ))}
-              </div>
-              {isStage && <p className="ps-meetings-stage-note">La audiencia escucha. Los ponentes se habilitan mediante permisos de PeakScore.</p>}
-            </aside>
+
           </div>
 
           <div className="ps-meetings-controlbar">
-            <div className="ps-meetings-control-context">
-              <span className="ps-meetings-live-indicator"/>
-              <span>{isStage ? "Escenario en vivo" : "Voz conectada"}</span>
-              <small>{participants.length} conectados</small>
-            </div>
-
             <div className="ps-meetings-controls">
               <div className="ps-meetings-control-group">
                 <button type="button" className={"ps-meetings-control" + (microphoneEnabled ? " is-active" : "")}
@@ -472,16 +447,6 @@ export default function CommunityMeetingRoom({ channelId, channelName, channelTy
                 </div>
               )}
 
-              <div className="ps-meetings-control-group">
-                <button type="button" className={"ps-meetings-control" + (participantsOpen ? " is-active" : "")}
-                  onClick={() => setParticipantsOpen((open) => !open)}
-                  aria-label={participantsOpen ? "Ocultar participantes" : "Mostrar participantes"} aria-expanded={participantsOpen} title="Participantes">
-                  <Users size={19}/>
-                  <span className="ps-meetings-control-count">{participants.length}</span>
-                </button>
-                <small>Participantes</small>
-              </div>
-
               <div className="ps-meetings-control-group ps-meetings-more-wrap">
                 <button type="button" className={"ps-meetings-control" + (moreMenuOpen ? " is-active" : "")}
                   onClick={() => setMoreMenuOpen((open) => !open)}
@@ -494,9 +459,6 @@ export default function CommunityMeetingRoom({ channelId, channelName, channelTy
                     <button type="button" role="menuitem" onClick={() => { void toggleFullscreen(); setMoreMenuOpen(false); }}>
                       {isFullscreen ? <Minimize2 size={15}/> : <Maximize2 size={15}/>}
                       {isFullscreen ? "Salir de pantalla completa" : "Pantalla completa"}
-                    </button>
-                    <button type="button" role="menuitem" onClick={() => { setParticipantsOpen((open) => !open); setMoreMenuOpen(false); }}>
-                      <Users size={15}/>{participantsOpen ? "Ocultar participantes" : "Mostrar participantes"}
                     </button>
                     {!audioUnlocked && (
                       <button type="button" role="menuitem" onClick={() => {
@@ -528,5 +490,25 @@ export default function CommunityMeetingRoom({ channelId, channelName, channelTy
         </>
       )}
     </section>
+    {sidebarMount && status !== "idle" && createPortal(
+      <div className="ps-meetings-sidebar-presence" aria-label="Participantes conectados a este canal">
+        <div className="ps-meetings-sidebar-presence-heading">
+          <span className={"ps-meetings-sidebar-presence-dot" + (status === "connected" ? " is-connected" : "")}/>
+          <span>{status === "connecting" ? "Conectando…" : status === "reconnecting" ? "Reconectando…" : "Voz conectada"}</span>
+          <small>{participants.length}</small>
+        </div>
+        {participants.map((participant) => (
+          <div className="ps-meetings-sidebar-participant" key={participant.identity}>
+            <ParticipantAvatar name={participant.name || participant.identity} speaking={participant.isSpeaking}/>
+            <span className="ps-meetings-sidebar-participant-name">
+              <strong>{participant.name || "Miembro"}</strong>
+              <small>{participant.isLocal ? "Tú" : participant.isSpeaking ? "Hablando" : "Conectado"}</small>
+            </span>
+            {participant.isSpeaking && <span className="ps-meetings-sidebar-speaking" aria-label="Está hablando"/>}
+          </div>
+        ))}
+      </div>,
+      sidebarMount,
+    )}
   );
 }

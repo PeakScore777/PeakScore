@@ -7,6 +7,7 @@ New-Item -ItemType Directory -Force -Path $target | Out-Null
 
 $assets = @(
   @{ File = "race-start.mp3"; Url = "https://cdn.freesound.org/previews/854/854137_3428684-lq.mp3"; Creator = "vintprox" },
+  @{ File = "race-countdown.mp3"; Url = "https://cdn.freesound.org/previews/231/231277_696454-lq.mp3"; Creator = "steel2008" },
   @{ File = "sad-horn-fanfare.mp3"; Url = "https://cdn.freesound.org/previews/242/242208_3271346-lq.mp3"; Creator = "Wagna" },
   @{ File = "applause.mp3"; Url = "https://cdn.freesound.org/previews/777/777709_5287430-lq.mp3"; Creator = "Sadiquecat" },
   @{ File = "record-scratch.mp3"; Url = "https://cdn.freesound.org/previews/483/483448_8466114-lq.mp3"; Creator = "f-r-a-g-i-l-e" }

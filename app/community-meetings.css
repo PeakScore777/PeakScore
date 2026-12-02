@@ -1045,3 +1045,31 @@
   .ps-meetings-device-menu {left:0;transform:none;width:min(285px,calc(100vw - 32px))}
   .ps-meetings-sound-menu {left:auto;right:-55px;width:min(302px,calc(100vw - 24px))}
 }
+
+
+.ps-meetings-volume-control {
+  display:flex;
+  flex-direction:column;
+  gap:7px;
+  margin:9px 7px 5px;
+  padding:10px 2px 3px;
+  border-top:1px solid #3b4049;
+}
+.ps-meetings-volume-control > span {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  color:#c8d0d9;
+  font-size:10px;
+  font-weight:650;
+}
+.ps-meetings-volume-control strong {
+  color:#9be37d;
+  font-variant-numeric:tabular-nums;
+}
+.ps-meetings-volume-control input {
+  width:100%;
+  accent-color:#8be66b;
+  cursor:pointer;
+}

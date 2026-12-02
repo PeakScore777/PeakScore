@@ -3012,3 +3012,50 @@
   box-shadow:0 0 0 6px color-mix(in srgb,var(--meeting-participant-accent) 15%,transparent),0 12px 32px rgb(0 0 0 / 28%)!important;
 }
 .ps-meetings-camera-tile.is-audio-only.is-local {box-shadow:inset 0 0 0 1px rgb(190 155 255 / 30%),0 0 34px rgb(153 107 235 / 11%)!important}
+
+
+/* Discord-inspired PeakScore soundboard. */
+.ps-meetings-sound-menu {right:-72px!important;width:min(432px,calc(100vw - 28px))!important;max-height:min(610px,76vh)!important;padding:13px!important;border:1px solid #343944!important;border-radius:15px!important;background:linear-gradient(155deg,#181b21 0%,#11141a 100%)!important;box-shadow:0 24px 70px rgb(0 0 0 / 62%),inset 0 1px 0 rgb(255 255 255 / 4%)!important;scrollbar-width:thin}
+.ps-meetings-sound-heading {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:3px 3px 10px}
+.ps-meetings-sound-heading > div {display:flex;align-items:center;gap:9px;min-width:0}
+.ps-meetings-sound-heading > div > svg {color:#b99aff}
+.ps-meetings-sound-heading strong {color:#f3f4f7;font-size:14px;font-weight:850}
+.ps-meetings-sound-heading small {margin-left:2px;color:#858d9a;font-size:9px}
+.ps-meetings-sound-heading > button {display:grid;width:28px;height:28px;place-items:center;border:0;border-radius:7px;background:transparent;color:#8d96a3}
+.ps-meetings-sound-heading > button:hover {background:#292e37;color:#fff}
+.ps-meetings-sound-search {display:flex;min-height:42px;align-items:center;gap:10px;padding:0 11px;border:1px solid #6657a0;border-radius:9px;background:#0c0e13;color:#a9b0bd;box-shadow:0 0 0 2px rgb(135 111 220 / 9%)}
+.ps-meetings-sound-search:focus-within {border-color:#9a82ed;box-shadow:0 0 0 3px rgb(139 112 230 / 16%)}
+.ps-meetings-sound-search input {width:100%;min-width:0;border:0;outline:0;background:transparent;color:#f3f4f6;font-size:12px}
+.ps-meetings-sound-search input::placeholder {color:#858d9a}
+.ps-meetings-sound-volume {display:flex;align-items:center;gap:9px;margin:10px 2px 12px;color:#9da6b2}
+.ps-meetings-sound-volume input {flex:1;min-width:0;accent-color:#9a82ed}
+.ps-meetings-sound-section {margin:9px 0 0}
+.ps-meetings-sound-section > h4 {margin:0 2px 8px;color:#c8ced8;font-size:10px;font-weight:800}
+.ps-meetings-sound-category {margin:0 0 12px}
+.ps-meetings-sound-category > h5 {margin:0 3px 7px;color:#858e9b;font-size:9px;font-weight:750;text-transform:uppercase;letter-spacing:.12em}
+.ps-meetings-sound-grid {display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:7px!important}
+.ps-meetings-sound-grid button {display:flex!important;min-width:0;min-height:66px!important;align-items:center;gap:9px!important;padding:9px!important;border:1px solid #2e333d!important;border-radius:9px!important;background:#20242b!important;text-align:left;transition:background .15s ease,border-color .15s ease,transform .15s ease}
+.ps-meetings-sound-grid button:hover {border-color:#7562b6!important;background:#292637!important;transform:translateY(-1px)}
+.ps-meetings-sound-grid button .ps-meetings-sound-icon {display:grid;flex:0 0 29px;width:29px;height:29px;place-items:center;border:1px solid #3a344a;border-radius:8px;background:linear-gradient(145deg,#30273d,#201d2a);color:#c5a9ff}
+.ps-meetings-sound-grid button strong {min-width:0;overflow:hidden;color:#e8ebf1;font-size:10px;font-weight:780;text-overflow:ellipsis;white-space:nowrap}
+.ps-meetings-sound-grid button small {display:block;align-self:center;overflow:hidden;color:#939ba8;font-size:8px;text-overflow:ellipsis;white-space:nowrap}
+.ps-meetings-sound-grid.is-recent button {min-height:42px!important;justify-content:center;padding:6px!important}
+.ps-meetings-sound-grid.is-recent button .ps-meetings-sound-icon {width:23px;height:23px;flex-basis:23px}
+.ps-meetings-sound-grid.is-recent button strong {font-size:9px}
+.ps-meetings-sound-empty {margin:13px 3px;color:#8b95a2;font-size:10px}
+.ps-meetings-sound-credit {margin:13px 3px 0!important;padding-top:9px;border-top:1px solid #292e37;color:#747e8c!important;font-size:8px!important}
+.ps-meetings-sound-credit a {color:#aeb6c4}
+@media (max-width:760px) {.ps-meetings-sound-menu{right:-45px!important;width:min(390px,calc(100vw - 18px))!important;max-height:min(68vh,580px)!important}.ps-meetings-sound-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}.ps-meetings-sound-grid button{min-height:58px!important}}
+.ps-meetings-content.has-hidden-participants {grid-template-columns:minmax(0,1fr)!important}
+.ps-meetings-fullscreen-rec-mark {display:inline-flex;min-width:34px;height:20px;align-items:center;justify-content:center;padding:0 6px;border:1px solid #e14b55;border-radius:5px;background:rgb(111 24 32 / 28%);color:#ff727b;box-shadow:0 0 0 3px rgb(225 75 85 / 12%),0 0 14px rgb(225 75 85 / 18%);font-size:9px;font-weight:950;letter-spacing:.1em;line-height:1}
+.ps-meetings-fullscreen-rec-mark::before {content:"";width:5px;height:5px;margin-right:4px;border-radius:50%;background:#f25d68;box-shadow:0 0 7px rgb(242 93 104 / 80%);animation:psMeetingsRecPulse 1.5s ease-in-out infinite}
+@keyframes psMeetingsRecPulse {0%,100%{opacity:1}50%{opacity:.35}}
+.ps-meetings-fullscreen-brand small {display:none!important}
+.ps-meetings-room.is-fullscreen .ps-meetings-controls {padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.ps-meetings-chat-guardian {display:flex;align-items:center;gap:9px;margin:5px 0 12px;padding:9px 10px;border:1px solid rgb(151 125 218 / 24%);border-radius:9px;background:linear-gradient(100deg,rgb(84 63 132 / 20%),rgb(31 34 43 / 86%));color:#c7b2fa}
+.ps-meetings-chat-guardian > svg {flex:0 0 auto;color:#b99aff}
+.ps-meetings-chat-guardian > span {display:flex;min-width:0;flex-direction:column;gap:3px}
+.ps-meetings-chat-guardian strong {color:#e7defd;font-size:9px;font-weight:850}
+.ps-meetings-chat-guardian small {color:#a5a0b4;font-size:8px;line-height:1.4}
+.ps-meetings-chat-pending {color:#9c8bc6;font-size:9px;font-style:italic}
+@media (prefers-reduced-motion:reduce) {.ps-meetings-fullscreen-rec-mark::before{animation:none}}

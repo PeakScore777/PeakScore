@@ -553,18 +553,18 @@ testCase("meeting chat subscribes immediately but only downloads its history aft
 });
 
 
-testCase("the meeting soundboard plays six real Freesound meme-style effects instead of synthetic oscillator tones", () => {
-  for (const soundId of ["quack", "sad-horn", "airhorn", "cricket", "golf-clap", "ba-dum-tss"]) {
-    assert.match(meetingRoom, new RegExp('id: "' + soundId + '"'));
+testCase("meeting soundboard has searchable categories and the local trumpet and game-over assets", () => {
+  for (const id of ["race-start", "game-over", "sad-horn", "airhorn", "cricket", "golf-clap", "ba-dum-tss"]) {
+    assert.match(meetingRoom, new RegExp('id: "' + id + '"'));
   }
-  for (const soundId of ["quack", "sad-horn", "airhorn", "cricket", "golf-clap", "ba-dum-tss"]) {
-    assert.ok(meetingRoom.includes('source: "/meetings/sounds/' + soundId + '.mp3"'));
-  }
+  assert.match(meetingRoom, /\/community\/ban\/audio\/apocalypse-trumpet\.mp3/);
+  assert.match(meetingRoom, /\/sounds\/game-over\.wav/);
+  assert.match(meetingRoom, /placeholder="Encuentra el sonido perfecto"/);
+  assert.match(meetingRoom, /recentSoundIds/);
+  assert.match(meetingRoom, /setSoundboardVolume/);
+  assert.match(meetingRoom, /audio\.volume = 1/);
   assert.doesNotMatch(meetingRoom, /cdn\.freesound\.org\/previews/);
-  assert.match(meetingRoom, /attributionUrl:/);
-  assert.match(meetingRoom, /license: "CC BY 4\.0"/);
-  assert.doesNotMatch(meetingRoom, /createOscillator\(\)|AudioContext/);
-  assert.match(meetingRoom, /meetingSoundElements/);
+  assert.match(meetingRoom, /new Audio\(sound\.source\)/);
 });
 
 testCase("meeting soundboard keeps attribution for the one CC BY Freesound sample", () => {
@@ -572,8 +572,9 @@ testCase("meeting soundboard keeps attribution for the one CC BY Freesound sampl
   assert.match(meetingRoom, /xtrgamr/);
 });
 
-testCase("Zoom-style meeting chat removes channel count and keyboard helper copy", () => {
-  assert.match(meetingRoom, /¿Quién puede ver sus mensajes\?/);
+testCase("Zoom-style meeting chat removes audience disclosure copy and shows KÉRUV moderation", () => {
+  assert.doesNotMatch(meetingRoom, /¿Quién puede ver sus mensajes\?/);
+  assert.match(meetingRoom, /KÉRUV · Protección activa/);
   assert.match(meetingRoom, /Chat de grupo de la reunión/);
   assert.match(meetingRoom, /placeholder="Escriba el mensaje aquí\.\.\."/);
   assert.doesNotMatch(meetingRoom, /Mensajes de este canal|Enter para enviar|Shift \+ Enter para saltar línea/);
@@ -584,15 +585,16 @@ testCase("Zoom-style meeting chat removes channel count and keyboard helper copy
 
 testCase("participant gallery gives each member a deterministic color and an avatar-first visual treatment", () => {
   assert.match(meetingRoom, /function participantAccent\(identity: string\)/);
-  assert.match(meetingRoom, /style=\{participantAccentStyle\(participant\.identity\)\}/);
+  assert.match(meetingRoom, /style=\{participantAccentStyle\(participant\.identity, participant\.isLocal\)\}/);
   assert.match(meetingRoom, /identity=\{participant\.identity\}/);
   assert.match(meetingsStyles, /\.ps-meetings-camera-tile\.is-audio-only[\s\S]*?var\(--meeting-participant-accent\)/);
   assert.match(meetingsStyles, /\.ps-meetings-avatar-image[\s\S]*?object-fit:cover/);
 });
 
 
-testCase("meeting soundboard shows visible CC BY credit and links the original Freesound source", () => {
-  assert.match(meetingRoom, /Aplauso irónico:[\s\S]*?xtrgamr[\s\S]*?CC BY 4\.0/);
+testCase("soundboard labels the golf-clap recording honestly and preserves attribution", () => {
+  assert.match(meetingRoom, /Aplauso irónico/);
+  assert.match(meetingRoom, /no es ovación/);
   assert.match(meetingRoom, /href="https:\/\/freesound\.org\/people\/xtrgamr\/sounds\/257793\//);
   assert.match(meetingsStyles, /\.ps-meetings-sound-credit/);
 });
@@ -607,9 +609,29 @@ testCase("Freesound playback no longer depends on WebAudio oscillator synthesis"
 });
 
 
-testCase("CC BY attribution includes links to the creator, source and exact licence", () => {
+testCase("CC BY attribution includes links to golf-clap creator, source and exact licence", () => {
   assert.match(meetingRoom, /xtrgamr/);
-  assert.match(meetingRoom, /https:\/\/freesound\.org\/people\/xtrgamr\/sounds\/257793\//);
   assert.match(meetingRoom, /https:\/\/creativecommons\.org\/licenses\/by\/4\.0\//);
   assert.match(meetingRoom, /CC BY 4\.0/);
+});
+
+
+testCase("the meeting enters with the participant popover closed", () => {
+  assert.match(meetingRoom, /const \[participantsOpen, setParticipantsOpen\] = useState\(false\)/);
+});
+
+testCase("fullscreen shows red REC and EN VIVO, removes plain participant text and hides dock backplate", () => {
+  assert.match(meetingRoom, /ps-meetings-fullscreen-rec-mark/);
+  assert.match(meetingRoom, /<span className="ps-meetings-fullscreen-live-label">EN VIVO<\/span>/);
+  assert.doesNotMatch(meetingRoom, /<small>\{participants\.length\} \{participants\.length === 1 \? "participante"/);
+  assert.match(meetingsStyles, /\.ps-meetings-fullscreen-rec-mark[\s\S]*?border:1px solid #e14b55/);
+  assert.match(meetingsStyles, /\.ps-meetings-room\.is-fullscreen \.ps-meetings-controls[\s\S]*?background:transparent!important/);
+});
+
+testCase("meeting chat sends optimistically through the existing moderated API", () => {
+  assert.match(meetingRoom, /const optimisticId = "pending:" \+ window\.crypto\.randomUUID\(\)/);
+  assert.match(meetingRoom, /pending: true/);
+  assert.match(meetingRoom, /mergeMeetingChatMessage\(current, optimisticMessage\)/);
+  assert.match(meetingRoom, /fetch\("\/api\/community\/messages"/);
+  assert.match(messagesApi, /moderateKeruvMessageWithGemini/);
 });

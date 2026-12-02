@@ -14,7 +14,6 @@ import {
   type Participant,
 } from "livekit-client";
 import {
-  Bird,
   Bug,
   Camera,
   CameraOff,
@@ -22,13 +21,14 @@ import {
   Drum,
   ChevronDown,
   Headphones,
-  Hand,
   LoaderCircle,
   Maximize2,
   Megaphone,
   Minimize2,
   MoreHorizontal,
   MessageCircle,
+  Search,
+  Disc3,
   Music2,
   Send,
   X,
@@ -44,7 +44,7 @@ import {
 } from "lucide-react";
 
 type MeetingChannelType = "voice" | "stage";
-type SoundId = "quack" | "sad-horn" | "airhorn" | "cricket" | "golf-clap" | "ba-dum-tss";
+type SoundId = "race-start" | "game-over" | "sad-horn" | "airhorn" | "cricket" | "golf-clap" | "ba-dum-tss";
 type DeviceMenu = "microphone" | "camera" | null;
 type MediaPermissionTarget = "microphone" | "camera";
 type BackgroundMode = "none" | "blur" | "blur-strong" | "studio" | "learning-room";
@@ -65,70 +65,26 @@ const BACKGROUND_OPTIONS: Array<{ id: BackgroundMode; label: string; detail: str
 const DEFAULT_MEETING_AVATAR = "/avatars/default-user.png";
 const MEETING_CONTROLS_IDLE_MS = 2_600;
 const MEETING_SOUNDBOARD_TOPIC = "peakscore.meetings.soundboard";
-const MEETING_SOUNDS: Array<{
+type MeetingSound = {
   id: SoundId;
   label: string;
   description: string;
+  category: "Inicio y energía" | "Reacciones" | "Silencios";
   source: string;
-  creator: string;
-  license: "CC0" | "CC BY 4.0";
-  attributionUrl: string;
-}> = [
-  {
-    id: "quack",
-    label: "Quack",
-    description: "Remate absurdo",
-    source: "/meetings/sounds/quack.mp3",
-    creator: "Breviceps",
-    attributionUrl: "https://freesound.org/people/Breviceps/sounds/445960/",
-    license: "CC0",
-  },
-  {
-    id: "sad-horn",
-    label: "Sad horn",
-    description: "Fail clásico",
-    source: "/meetings/sounds/sad-horn.mp3",
-    creator: "TaranP",
-    attributionUrl: "https://freesound.org/people/TaranP/sounds/362205/",
-    license: "CC0",
-  },
-  {
-    id: "airhorn",
-    label: "Airhorn",
-    description: "Entrada y celebración",
-    source: "/meetings/sounds/airhorn.mp3",
-    creator: "pfranzen",
-    attributionUrl: "https://freesound.org/people/pfranzen/sounds/528807/",
-    license: "CC0",
-  },
-  {
-    id: "cricket",
-    label: "Cricket",
-    description: "Silencio incómodo",
-    source: "/meetings/sounds/cricket.mp3",
-    creator: "Sojan",
-    attributionUrl: "https://freesound.org/people/Sojan/sounds/400663/",
-    license: "CC0",
-  },
-  {
-    id: "golf-clap",
-    label: "Golf clap",
-    description: "Aplauso irónico",
-    source: "/meetings/sounds/golf-clap.mp3",
-    creator: "xtrgamr",
-    attributionUrl: "https://freesound.org/people/xtrgamr/sounds/257793/",
-    license: "CC BY 4.0",
-  },
-  {
-    id: "ba-dum-tss",
-    label: "Ba dum tss",
-    description: "Remate de broma",
-    source: "/meetings/sounds/ba-dum-tss.mp3",
-    creator: "DJczyszy",
-    attributionUrl: "https://freesound.org/people/DJczyszy/sounds/431811/",
-    license: "CC0",
-  },
+  creator?: string;
+  license?: "CC0" | "CC BY 4.0";
+  attributionUrl?: string;
+};
+const MEETING_SOUNDS: MeetingSound[] = [
+  { id: "race-start", label: "¡A correr!", description: "Trompeta de salida", category: "Inicio y energía", source: "/community/ban/audio/apocalypse-trumpet.mp3" },
+  { id: "airhorn", label: "Airhorn", description: "Entrada con fuerza", category: "Inicio y energía", source: "/meetings/sounds/airhorn.mp3", creator: "pfranzen", attributionUrl: "https://freesound.org/people/pfranzen/sounds/528807/", license: "CC0" },
+  { id: "game-over", label: "Game Over", description: "Derrota de videojuego", category: "Reacciones", source: "/sounds/game-over.wav" },
+  { id: "sad-horn", label: "Sad horn", description: "Wah-wah de fail", category: "Reacciones", source: "/meetings/sounds/sad-horn.mp3", creator: "TaranP", attributionUrl: "https://freesound.org/people/TaranP/sounds/362205/", license: "CC0" },
+  { id: "golf-clap", label: "Aplauso irónico", description: "Golf clap · no es ovación", category: "Reacciones", source: "/meetings/sounds/golf-clap.mp3", creator: "xtrgamr", attributionUrl: "https://freesound.org/people/xtrgamr/sounds/257793/", license: "CC BY 4.0" },
+  { id: "ba-dum-tss", label: "Ba-dum-tss", description: "Remate de comedia", category: "Reacciones", source: "/meetings/sounds/ba-dum-tss.mp3", creator: "DJczyszy", attributionUrl: "https://freesound.org/people/DJczyszy/sounds/431811/", license: "CC0" },
+  { id: "cricket", label: "Grillos", description: "Silencio incómodo", category: "Silencios", source: "/meetings/sounds/cricket.mp3", creator: "Sojan", attributionUrl: "https://freesound.org/people/Sojan/sounds/400663/", license: "CC0" },
 ];
+const MEETING_SOUND_CATEGORIES = ["Inicio y energía", "Reacciones", "Silencios"] as const;
 
 const meetingSoundElements = new Map<SoundId, HTMLAudioElement>();
 
@@ -136,7 +92,7 @@ function isSoundId(value: string): value is SoundId {
   return MEETING_SOUNDS.some((sound) => sound.id === value);
 }
 
-function playPeakScoreSound(soundId: SoundId): Promise<void> {
+function playPeakScoreSound(soundId: SoundId, volume = 1): Promise<void> {
   if (typeof window === "undefined") return Promise.reject(new Error("Audio is only available in the browser."));
   const sound = MEETING_SOUNDS.find((item) => item.id === soundId);
   if (!sound) return Promise.reject(new Error("Unknown meeting sound."));
@@ -145,10 +101,11 @@ function playPeakScoreSound(soundId: SoundId): Promise<void> {
   if (!audio) {
     audio = new Audio(sound.source);
     audio.preload = "auto";
-    audio.volume = 0.76;
+    audio.volume = 1;
     meetingSoundElements.set(soundId, audio);
   }
 
+  audio.volume = Math.max(0, Math.min(1, volume));
   audio.pause();
   audio.currentTime = 0;
   return audio.play().then(() => undefined);
@@ -176,6 +133,7 @@ type MeetingChatMessage = {
   created_at: string;
   author_name: string;
   avatar_url: string | null;
+  pending?: boolean;
 };
 type Props = {
   channelId: string;
@@ -346,7 +304,7 @@ export default function CommunityMeetingRoom({
   const [busyControl, setBusyControl] = useState<"mic" | "camera" | "screen" | null>(null);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
-  const [participantsOpen, setParticipantsOpen] = useState(true);
+  const [participantsOpen, setParticipantsOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [chatMessages, setChatMessages] = useState<MeetingChatMessage[]>([]);
   const [chatDraft, setChatDraft] = useState("");
@@ -354,12 +312,14 @@ export default function CommunityMeetingRoom({
   const [chatSending, setChatSending] = useState(false);
   const [chatError, setChatError] = useState("");
   const [chatUnread, setChatUnread] = useState(0);
-  const [chatAudienceOpen, setChatAudienceOpen] = useState(false);
   const chatOpenRef = useRef(false);
   const chatHistoryLoadedRef = useRef(false);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const [deviceMenu, setDeviceMenu] = useState<DeviceMenu>(null);
   const [soundboardOpen, setSoundboardOpen] = useState(false);
+  const [soundboardSearch, setSoundboardSearch] = useState("");
+  const [soundboardVolume, setSoundboardVolume] = useState(100);
+  const [recentSoundIds, setRecentSoundIds] = useState<SoundId[]>([]);
   const [backgroundMode, setBackgroundMode] = useState<BackgroundMode>("none");
   const [backgroundBusy, setBackgroundBusy] = useState(false);
   const [devicesLoading, setDevicesLoading] = useState(false);
@@ -531,7 +491,7 @@ export default function CommunityMeetingRoom({
           if (topic !== MEETING_SOUNDBOARD_TOPIC) return;
           const soundId = new TextDecoder().decode(payload);
           if (!isSoundId(soundId)) return;
-          void playPeakScoreSound(soundId).catch(() => {
+          void playPeakScoreSound(soundId, 1).catch(() => {
             if (mountedRef.current) setAudioUnlocked(false);
           });
         })
@@ -827,8 +787,19 @@ export default function CommunityMeetingRoom({
     event.preventDefault();
     const body = chatDraft.trim();
     if (!body || chatSending) return;
+    const optimisticId = "pending:" + window.crypto.randomUUID();
+    const optimisticMessage: MeetingChatMessage = {
+      id: optimisticId,
+      author_id: room?.localParticipant.identity ?? "local",
+      body,
+      created_at: new Date().toISOString(),
+      author_name: ownDisplayName,
+      avatar_url: ownAvatarUrl || DEFAULT_MEETING_AVATAR,
+      pending: true,
+    };
     setChatSending(true);
     setChatError("");
+    setChatMessages((current) => mergeMeetingChatMessage(current, optimisticMessage));
     try {
       const response = await fetch("/api/community/messages", {
         method: "POST",
@@ -840,21 +811,21 @@ export default function CommunityMeetingRoom({
         message?: { id: string; author_id: string; body: string; created_at: string };
       } | null;
       if (!response.ok || !payload?.message) {
-        setChatError("No se pudo enviar el mensaje. Comprueba tu conexión e inténtalo de nuevo.");
+        setChatMessages((current) => current.filter((message) => message.id !== optimisticId));
+        setChatError("KÉRUV o las reglas de la sala no permitieron publicar el mensaje. Revísalo e inténtalo de nuevo.");
         return;
       }
-      setChatMessages((current) => mergeMeetingChatMessage(current, {
-        ...payload.message!,
-        author_name: ownDisplayName,
-        avatar_url: ownAvatarUrl || DEFAULT_MEETING_AVATAR,
+      setChatMessages((current) => mergeMeetingChatMessage(current.filter((message) => message.id !== optimisticId), {
+        ...payload.message!, author_name: ownDisplayName, avatar_url: ownAvatarUrl || DEFAULT_MEETING_AVATAR, pending: false,
       }));
       setChatDraft("");
     } catch {
+      setChatMessages((current) => current.filter((message) => message.id !== optimisticId));
       setChatError("No se pudo enviar el mensaje. Comprueba tu conexión e inténtalo de nuevo.");
     } finally {
       setChatSending(false);
     }
-  }, [channelId, chatDraft, chatSending, ownDisplayName, ownAvatarUrl]);
+  }, [channelId, chatDraft, chatSending, ownDisplayName, ownAvatarUrl, room]);
 
   const toggleChatPanel = useCallback(() => {
     const next = !chatOpenRef.current;
@@ -876,7 +847,6 @@ export default function CommunityMeetingRoom({
       chatOpenRef.current = false;
       setChatOpen(false);
     }
-    setChatAudienceOpen(false);
     setDeviceMenu(null);
     setMoreMenuOpen(false);
     setSoundboardOpen(false);
@@ -1084,10 +1054,11 @@ export default function CommunityMeetingRoom({
     const now = Date.now();
     if (now - lastSoundSentAtRef.current < 850) return;
     lastSoundSentAtRef.current = now;
+    setRecentSoundIds((current) => [soundId, ...current.filter((id) => id !== soundId)].slice(0, 4));
     try {
       // Start local playback in the click gesture, but do not let browser autoplay
       // restrictions prevent the effect from being shared with other participants.
-      const localPlayback = playPeakScoreSound(soundId).then(() => true).catch(() => false);
+      const localPlayback = playPeakScoreSound(soundId, soundboardVolume / 100).then(() => true).catch(() => false);
       await room.localParticipant.publishData(
         new TextEncoder().encode(soundId),
         { topic: MEETING_SOUNDBOARD_TOPIC, reliable: false },
@@ -1097,7 +1068,7 @@ export default function CommunityMeetingRoom({
     } catch {
       setError("No se pudo compartir el efecto. Inténtalo de nuevo.");
     }
-  }, [room, status, permissions?.canUseSoundboard]);
+  }, [room, status, permissions?.canUseSoundboard, soundboardVolume]);
 
   const toggleFullscreen = useCallback(async () => {
     try {
@@ -1108,6 +1079,11 @@ export default function CommunityMeetingRoom({
     }
   }, []);
 
+  const normalizedSoundSearch = soundboardSearch.trim().toLocaleLowerCase();
+  const filteredMeetingSounds = MEETING_SOUNDS.filter((sound) =>
+    [sound.label, sound.description, sound.category, sound.creator ?? ""].some((value) => value.toLocaleLowerCase().includes(normalizedSoundSearch))
+  );
+  const recentMeetingSounds = recentSoundIds.map((id) => MEETING_SOUNDS.find((sound) => sound.id === id)).filter((sound): sound is MeetingSound => Boolean(sound));
   const microphoneEnabled = room?.localParticipant.isMicrophoneEnabled ?? false;
   const cameraEnabled = room?.localParticipant.isCameraEnabled ?? false;
   const screenShareEnabled = room?.localParticipant.isScreenShareEnabled ?? false;
@@ -1130,11 +1106,10 @@ export default function CommunityMeetingRoom({
       {isFullscreen && (status === "connected" || status === "reconnecting") && (
         <header className={"ps-meetings-fullscreen-topbar" + (!controlsVisible ? " is-hidden" : "")}>
           <div className="ps-meetings-fullscreen-brand">
-            <span className="ps-meetings-fullscreen-live-dot"/>
+            <span className="ps-meetings-fullscreen-rec-mark" aria-label="Grabando">REC</span>
             <span className="ps-meetings-fullscreen-live-label">EN VIVO</span>
             <span className="ps-meetings-fullscreen-divider"/>
             <strong>{channelName}</strong>
-            <small>{participants.length} {participants.length === 1 ? "participante" : "participantes"}</small>
           </div>
           <div className="ps-meetings-fullscreen-actions">
             <button type="button" onClick={toggleParticipantsPanel} aria-label={participantsOpen ? "Ocultar participantes" : "Mostrar participantes"} title="Participantes">
@@ -1290,6 +1265,10 @@ export default function CommunityMeetingRoom({
                 <p className="ps-meetings-chat-intro">
                   Los mensajes enviados aquí se comparten con todos los participantes de la reunión.
                 </p>
+                <div className="ps-meetings-chat-guardian" role="status" aria-label="Protección de KÉRUV activa">
+                  <ShieldCheck size={15}/>
+                  <span><strong>KÉRUV · Protección activa</strong><small>Este chat aplica las reglas de convivencia y moderación de PeakScore.</small></span>
+                </div>
                 {chatLoading ? (
                   <div className="ps-meetings-chat-empty"><LoaderCircle size={18} className="ps-meetings-spinner"/> Cargando mensajes…</div>
                 ) : chatMessages.length === 0 ? (
@@ -1307,9 +1286,7 @@ export default function CommunityMeetingRoom({
                     <div className="ps-meetings-chat-message-content">
                       <div className="ps-meetings-chat-message-meta">
                         <strong>{message.author_name}</strong>
-                        <time dateTime={message.created_at}>
-                          {new Date(message.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                        </time>
+                        {message.pending ? <small className="ps-meetings-chat-pending">Enviando…</small> : <time dateTime={message.created_at}>{new Date(message.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time>}
                       </div>
                       <p>{message.body}</p>
                     </div>
@@ -1320,24 +1297,7 @@ export default function CommunityMeetingRoom({
 
               {chatError && <p className="ps-meetings-chat-error" role="alert">{chatError}</p>}
 
-              <div className="ps-meetings-chat-audience-wrap">
-                <button
-                  type="button"
-                  className="ps-meetings-chat-audience"
-                  onClick={() => setChatAudienceOpen((open) => !open)}
-                  aria-expanded={chatAudienceOpen}
-                  aria-label="Consultar quién puede ver los mensajes"
-                >
-                  <Users size={14}/>
-                  <span>¿Quién puede ver sus mensajes?</span>
-                  <ChevronDown size={13}/>
-                </button>
-                {chatAudienceOpen && (
-                  <div className="ps-meetings-chat-audience-popover" role="status">
-                    Todos los participantes de esta reunión pueden leer los mensajes del chat grupal.
-                  </div>
-                )}
-              </div>
+
 
               <div className="ps-meetings-chat-recipient">
                 <span>A:</span>
@@ -1520,35 +1480,77 @@ export default function CommunityMeetingRoom({
                 <small>Sonidos</small>
                 {soundboardOpen && (
                   <div className="ps-meetings-sound-menu" role="dialog" aria-label="Soundboard de PeakScore">
-                    <header><Waves size={15}/> Sonidos de la sala</header>
-                    <p>Efectos cortos para acompañar la conversación.</p>
-                    <div className="ps-meetings-sound-grid">
-                      {MEETING_SOUNDS.map((sound) => (
-                        <button type="button" key={sound.id} onClick={() => void playSoundboard(sound.id)}>
-                          <span className="ps-meetings-sound-icon">
-                            {sound.id === "quack" ? <Bird size={17}/>
-                              : sound.id === "sad-horn" ? <Music2 size={17}/>
-                              : sound.id === "airhorn" ? <Megaphone size={17}/>
-                              : sound.id === "cricket" ? <Bug size={17}/>
-                              : sound.id === "golf-clap" ? <Hand size={17}/>
-                              : <Drum size={17}/>}
-                          </span>
-                          <strong>{sound.label}</strong>
-                          <small>{sound.description}</small>
-                        </button>
-                      ))}
+                    <div className="ps-meetings-sound-heading">
+                      <div><Waves size={17}/><strong>Soundboard</strong><small>PeakScore Meetings</small></div>
+                      <button type="button" onClick={() => setSoundboardOpen(false)} aria-label="Cerrar sonidos"><X size={17}/></button>
                     </div>
+                    <label className="ps-meetings-sound-search">
+                      <Search size={16}/>
+                      <input type="search" value={soundboardSearch} onChange={(event) => setSoundboardSearch(event.target.value)}
+                        placeholder="Encuentra el sonido perfecto" aria-label="Buscar efectos de sonido"/>
+                    </label>
+                    <label className="ps-meetings-sound-volume">
+                      <Volume2 size={15}/>
+                      <input type="range" min="35" max="100" step="5" value={soundboardVolume}
+                        onChange={(event) => setSoundboardVolume(Number(event.target.value))} aria-label="Volumen de los efectos"/>
+                    </label>
+                    {!normalizedSoundSearch && recentMeetingSounds.length > 0 && (
+                      <section className="ps-meetings-sound-section">
+                        <h4>Usados recientemente</h4>
+                        <div className="ps-meetings-sound-grid is-recent">
+                          {recentMeetingSounds.map((sound) => (
+                            <button type="button" key={"recent-"+sound.id} onClick={() => void playSoundboard(sound.id)} title={sound.description}>
+                              <span className="ps-meetings-sound-icon">
+                                {sound.id === "race-start" ? <Radio size={17}/>
+                                  : sound.id === "sad-horn" ? <Music2 size={17}/>
+                                  : sound.id === "airhorn" ? <Megaphone size={17}/>
+                                  : sound.id === "cricket" ? <Bug size={17}/>
+                                  : sound.id === "golf-clap" ? <Hand size={17}/>
+                                  : <Drum size={17}/>}
+                              </span>
+                              <strong>{sound.label}</strong>
+                            </button>
+                          ))}
+                        </div>
+                      </section>
+                    )}
+                    <section className="ps-meetings-sound-section">
+                      <h4>{normalizedSoundSearch ? "Resultados" : "Biblioteca de sonidos"}</h4>
+                      {MEETING_SOUND_CATEGORIES.map((category) => {
+                        const sounds = filteredMeetingSounds.filter((sound) => sound.category === category);
+                        if (!sounds.length) return null;
+                        return (
+                          <div className="ps-meetings-sound-category" key={category}>
+                            <h5>{category}</h5>
+                            <div className="ps-meetings-sound-grid">
+                              {sounds.map((sound) => (
+                                <button type="button" key={sound.id} onClick={() => void playSoundboard(sound.id)} title={sound.description} aria-label={"Reproducir " + sound.label}>
+                                  <span className="ps-meetings-sound-icon">
+                                    {sound.id === "race-start" ? <Radio size={17}/>
+                                      : sound.id === "sad-horn" ? <Music2 size={17}/>
+                                      : sound.id === "airhorn" ? <Megaphone size={17}/>
+                                      : sound.id === "cricket" ? <Bug size={17}/>
+                                      : sound.id === "game-over" ? <Drum size={17}/>
+                                      : sound.id === "golf-clap" ? <Hand size={17}/>
+                                      : <Drum size={17}/>}
+                                  </span>
+                                  <strong>{sound.label}</strong><small>{sound.description}</small>
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })}
+                      {!filteredMeetingSounds.length && <p className="ps-meetings-sound-empty">No hay sonidos que coincidan con esa búsqueda.</p>}
+                    </section>
                     <p className="ps-meetings-sound-credit">
-                      CC0:{" "}
-                      {MEETING_SOUNDS.filter((sound) => sound.license === "CC0").map((sound, index) => (
-                        <span key={sound.id}>
-                          {index > 0 ? " · " : ""}
-                          <a href={sound.attributionUrl} target="_blank" rel="noreferrer">{sound.creator}</a>
-                        </span>
+                      Freesound:{" "}
+                      {MEETING_SOUNDS.filter((sound) => sound.creator && sound.attributionUrl).map((sound, index) => (
+                        <span key={sound.id}>{index > 0 ? " · " : ""}<a href={sound.attributionUrl} target="_blank" rel="noreferrer">{sound.creator}</a></span>
                       ))}
-                      {" · "}Aplauso irónico: <a href="https://freesound.org/people/xtrgamr/sounds/257793/" target="_blank" rel="noreferrer">xtrgamr</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>
+                      {" · "}Trompeta y Game Over: audio local de PeakScore.
                     </p>
-                  </div>
+                  </div>iv>
                 )}
               </div>
 

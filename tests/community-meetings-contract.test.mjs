@@ -17,6 +17,10 @@ const [
   packageJson,
   peakScoreBackground,
   learningRoomBackground,
+  meetingChatApi,
+  meetingSessionsMigration,
+  keruvGemini,
+  rafaelGemini,
 ] = await Promise.all([
   readFile(new URL("../app/api/community/meetings/token/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../components/community/CommunityMeetingRoom.tsx", import.meta.url), "utf8"),
@@ -32,6 +36,10 @@ const [
   readFile(new URL("../package.json", import.meta.url), "utf8").then((value) => JSON.parse(value)),
   readFile(new URL("../public/meetings/backgrounds/peakscore-studio.svg", import.meta.url), "utf8"),
   readFile(new URL("../public/meetings/backgrounds/learning-room.svg", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/meetings/chat/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202190000_community_meeting_private_chat_sessions.sql", import.meta.url), "utf8"),
+  readFile(new URL("../lib/community/keruv-gemini.ts", import.meta.url), "utf8"),
+  readFile(new URL("../lib/community/rafael-gemini.ts", import.meta.url), "utf8"),
 ]);
 
 testCase("meeting tokens require a real user and an RLS-visible active voice or stage channel", () => {
@@ -500,26 +508,34 @@ testCase("full-screen meeting has its own Discord-style topbar and immersive roo
   assert.match(meetingsStyles, /\.ps-meetings-room\.is-fullscreen \.ps-meetings-controlbar/);
 });
 
-testCase("meeting chat reads the selected channel history and subscribes to new community messages", () => {
-  assert.match(meetingRoom, /from\("community_messages"\)[\s\S]*?\.eq\("channel_id", channelId\)/);
-  assert.match(meetingRoom, /table: "community_messages"/);
-  assert.match(meetingRoom, /filter: "channel_id=eq\." \+ channelId/);
-  assert.match(meetingRoom, /peakscore-meeting-chat-/);
-  assert.match(meetingRoom, /community_member_profiles/);
+testCase("meeting chat is isolated to a unique call session instead of channel text history", () => {
+  assert.match(tokenRoute, /community_meeting_sessions/);
+  assert.match(tokenRoute, /sessionId: meetingSession\.id/);
+  assert.match(tokenRoute, /roomHasParticipants/);
+  assert.match(meetingRoom, /meetingSessionId/);
+  assert.match(meetingRoom, /table: "community_meeting_messages"/);
+  assert.match(meetingRoom, /filter: "session_id=eq\." \+ meetingSessionId/);
+  assert.doesNotMatch(meetingRoom, /table: "community_messages"/);
+  assert.doesNotMatch(meetingRoom, /from\("community_messages"\)/);
+  assert.match(meetingChatApi, /from\("community_meeting_messages"\)/);
+  assert.match(meetingChatApi, /moderate_community_meeting_message/);
+  assert.match(meetingSessionsMigration, /community_meeting_sessions_one_open_room_idx/);
+  assert.match(meetingSessionsMigration, /foreign key \(session_id, channel_id\)/);
+  assert.match(meetingSessionsMigration, /alter publication supabase_realtime add table public\.community_meeting_messages/);
 });
 
-testCase("meeting chat sends through the existing moderation and timeout-protected community message API", () => {
-  assert.match(meetingRoom, /fetch\("\/api\/community\/messages"/);
-  assert.match(meetingRoom, /JSON\.stringify\(\{ channel_id: channelId, body \}\)/);
-  assert.doesNotMatch(meetingRoom, /payload\?\.error/);
-  assert.match(meetingRoom, /No se pudo enviar el mensaje\. Comprueba tu conexión/);
-  assert.match(messagesApi, /moderateKeruvMessageWithGemini/);
-  assert.match(messagesApi, /export async function POST\(request: Request\)[\s\S]*?catch \{[\s\S]*?No se pudo enviar el mensaje/);
-  assert.match(messagesApi, /export async function DELETE\(request: Request\)[\s\S]*?catch \{[\s\S]*?No se pudo eliminar el mensaje/);
-  assert.match(messagesApi, /get_my_community_access_status/);
-  assert.match(messagesApi, /from\("community_messages"\)[\s\S]*?\.insert\(insertPayload\)/);
+testCase("meeting chat applies Rafael, KÉRUV and Miguel safeguards without exposing bot status to members", () => {
+  assert.match(meetingChatApi, /moderateKeruvMessageWithGemini/);
+  assert.match(meetingChatApi, /registerRafaelGeminiSignal/);
+  assert.match(meetingChatApi, /get_my_community_access_status/);
+  assert.match(meetingChatApi, /get_my_miguel_global_hold/);
+  assert.match(meetingSessionsMigration, /private\.keruv_record_blocked_attempt/);
+  assert.match(meetingSessionsMigration, /register_rafael_meeting_gemini_signal/);
+  assert.match(keruvGemini, /meetingSessionId/);
+  assert.match(rafaelGemini, /register_rafael_meeting_gemini_signal/);
+  assert.doesNotMatch(meetingRoom, /KÉRUV · Protección activa|ps-meetings-chat-guardian/);
+  assert.match(meetingRoom, /disabled=\{!chatDraft\.trim\(\) \|\| !meetingSessionId \|\| chatMuted\}/);
   assert.match(meetingRoom, /placeholder="Escriba el mensaje aquí\.\.\."/);
-  assert.match(tokenRoute, /canPublishData: canUseSoundboard/);
 });
 
 testCase("meeting chat is a floating Zoom-style panel and never resizes the call gallery", () => {
@@ -543,16 +559,16 @@ testCase("meeting toolbar and fullscreen topbar expose chat with unread count", 
 });
 
 
-testCase("meeting chat subscribes immediately but only downloads its history after the member opens the panel", () => {
+testCase("meeting chat subscribes by session ID and only loads that session after the panel opens", () => {
   const realtimeStart = meetingRoom.indexOf("const historyChannel = supabase.channel(\"peakscore-meeting-chat-\"");
-  const historyGate = meetingRoom.indexOf("if (!chatOpen || chatHistoryLoadedRef.current) return;");
+  const historyGate = meetingRoom.indexOf("if (!chatOpen || !meetingSessionId || chatHistoryLoadedRef.current) return;");
   assert.ok(realtimeStart >= 0 && historyGate > realtimeStart);
   const realtimeSetup = meetingRoom.slice(realtimeStart, historyGate);
-  assert.doesNotMatch(realtimeSetup, /from\("community_messages"\)/);
-  assert.match(meetingRoom, /if \(!chatOpen \|\| chatHistoryLoadedRef\.current\) return/);
+  assert.match(realtimeSetup, /table: "community_meeting_messages"/);
+  assert.match(realtimeSetup, /filter: "session_id=eq\." \+ meetingSessionId/);
+  assert.match(meetingRoom, /\/api\/community\/meetings\/chat\?session_id=/);
   assert.match(meetingRoom, /chatHistoryLoadedRef\.current = true/);
 });
-
 
 testCase("meeting soundboard uses curated Freesound effects with local fallbacks", () => {
   for (const id of ["race-start", "race-countdown", "sad-horn", "airhorn", "cricket", "applause", "game-over", "record-scratch", "ba-dum-tss"]) {
@@ -580,12 +596,9 @@ testCase("meeting soundboard fallback keeps creator, source and exact CC BY lice
   assert.ok(meetingRoom.includes("https://freesound.org/people/xtrgamr/sounds/257793/"));
 });
 
-testCase("Zoom-style meeting chat removes the static KÉRUV banner while server moderation stays active", () => {
+testCase("meeting chat keeps moderation invisible and preserves the Zoom-style group composer", () => {
   assert.doesNotMatch(meetingRoom, /¿Quién puede ver sus mensajes\?/);
   assert.doesNotMatch(meetingRoom, /KÉRUV · Protección activa|ps-meetings-chat-guardian|Este chat aplica las reglas de convivencia/);
-  assert.match(meetingRoom, /fetch\("\/api\/community\/messages"/);
-  assert.match(messagesApi, /await moderateKeruvMessageWithGemini\(/);
-  assert.match(messagesApi, /await recordKeruvBlockedAttempt\(/);
   assert.match(meetingRoom, /Chat de grupo de la reunión/);
   assert.match(meetingRoom, /placeholder="Escriba el mensaje aquí\.\.\."/);
   assert.doesNotMatch(meetingRoom, /Mensajes de este canal|Enter para enviar|Shift \+ Enter para saltar línea/);
@@ -649,8 +662,8 @@ testCase("meeting chat sends optimistically through the existing moderated API",
   assert.match(meetingRoom, /const optimisticId = "pending:" \+ window\.crypto\.randomUUID\(\)/);
   assert.match(meetingRoom, /pending: true/);
   assert.match(meetingRoom, /mergeMeetingChatMessage\(current, optimisticMessage\)/);
-  assert.match(meetingRoom, /fetch\("\/api\/community\/messages"/);
-  assert.match(messagesApi, /moderateKeruvMessageWithGemini/);
+  assert.match(meetingRoom, /fetch\("\/api\/community\/meetings\/chat"/);
+  assert.match(meetingChatApi, /moderateKeruvMessageWithGemini/);
 });
 
 

@@ -2,6 +2,7 @@ import { after, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { sanitizeRasterImage } from "@/lib/security/sanitize-raster-image";
+import { moderateKeruvMessageWithGemini } from "@/lib/community/keruv-gemini";
 import {
   getContentLengthError,
   isSameOriginMutation,
@@ -98,6 +99,20 @@ export async function POST(request: Request) {
     return fail("Tu rol no permite adjuntar archivos en la comunidad.", 403);
   }
 
+  const keruvReview = await moderateKeruvMessageWithGemini({
+    userId: user.id,
+    channelId,
+    body: [body, altText ?? ""].filter(Boolean).join("\\n"),
+  });
+  if (keruvReview.status === "blocked") {
+    await publishKeruvNotice(
+      channelId,
+      "protection_ai_content",
+      "KÉRUV revisó el mensaje con imagen antes de publicarlo y bloqueó contenido que puede perjudicar la seguridad de la comunidad.",
+    );
+    return fail("KÉRUV bloqueó esta publicación antes de guardar la imagen por motivos de seguridad.", 422);
+  }
+
   // Rate limits are enforced in PostgreSQL and cannot be bypassed by the browser.
   const { data: withinLimit, error: limitError } = await supabase.rpc(
     "consume_community_attachment_rate_limit",
@@ -163,43 +178,61 @@ export async function POST(request: Request) {
     }
     const databaseMessage = insertError?.message ?? "";
     const denied = insertError?.code === "42501";
+    const adultContent = databaseMessage.includes("KERUV_ADULT_CONTENT");
+    const suspiciousLink = databaseMessage.includes("KERUV_SUSPICIOUS_LINK");
+    const massMention = databaseMessage.includes("KERUV_MASS_MENTION");
     const blockedLink = databaseMessage.includes("KERUV_EXTERNAL_LINK");
     const duplicate = databaseMessage.includes("KERUV_DUPLICATE_MESSAGE");
     const repeatedContent = databaseMessage.includes("KERUV_REPEATED_CONTENT");
     const phoneNumber = databaseMessage.includes("KERUV_PHONE_NUMBER");
     const rateLimited = databaseMessage.includes("Community rate limit reached.");
-    const keruvKey = blockedLink ? "protection_external_link"
+    const keruvKey = adultContent ? "protection_adult_content"
+      : suspiciousLink ? "protection_suspicious_link"
+      : massMention ? "protection_mass_mention"
+      : blockedLink ? "protection_external_link"
       : duplicate ? "protection_duplicate"
       : repeatedContent ? "protection_repeated_content"
       : phoneNumber ? "protection_phone_number"
       : rateLimited ? "protection_rate_limit" : null;
     if (keruvKey) {
-      const notice = blockedLink
-        ? "KÉRUV detectó un enlace externo no autorizado y protegió el canal."
-        : duplicate
-          ? "KÉRUV detectó un mensaje duplicado y protegió el canal."
-          : repeatedContent
-            ? "KÉRUV detectó contenido repetido dentro de un mismo mensaje y protegió el canal."
-            : phoneNumber
-              ? "KÉRUV bloqueó la publicación de un número de teléfono para proteger la privacidad de los miembros."
-              : "KÉRUV detectó demasiados envíos en poco tiempo y protegió el canal.";
+      const notice = adultContent
+        ? "KÉRUV bloqueó un enlace de contenido pornográfico o para adultos para proteger a la comunidad."
+        : suspiciousLink
+          ? "KÉRUV detectó un enlace sospechoso y evitó que se publicara."
+          : massMention
+            ? "KÉRUV bloqueó una mención masiva no autorizada."
+            : blockedLink
+              ? "KÉRUV detectó un enlace externo no autorizado y protegió el canal."
+              : duplicate
+                ? "KÉRUV detectó un mensaje duplicado y protegió el canal."
+                : repeatedContent
+                  ? "KÉRUV detectó contenido repetido dentro de un mismo mensaje y protegió el canal."
+                  : phoneNumber
+                    ? "KÉRUV bloqueó la publicación de un número de teléfono para proteger la privacidad de los miembros."
+                    : "KÉRUV detectó demasiados envíos en poco tiempo y protegió el canal.";
       await publishKeruvNotice(channelId, keruvKey, notice);
     }
     return fail(
-      blockedLink
-        ? "KÉRUV bloqueó el mensaje: los enlaces externos están reservados para el equipo autorizado."
-        : duplicate
-          ? "KÉRUV detectó un mensaje repetido. Espera unos segundos."
-          : repeatedContent
-            ? "KÉRUV detectó que repetiste demasiado el mismo contenido dentro de un mensaje."
-            : phoneNumber
-              ? "KÉRUV bloqueó el mensaje porque contiene un número de teléfono. No compartas datos de contacto personales en la comunidad."
-              : rateLimited
-              ? "KÉRUV está protegiendo el chat de los envíos acelerados. Espera un minuto."
-              : denied
-                ? "No tienes permiso para publicar en este canal o responder a ese mensaje."
-                : "No se pudo publicar el mensaje con la imagen.",
-      rateLimited ? 429 : blockedLink || phoneNumber ? 422 : duplicate || repeatedContent ? 409 : denied ? 403 : 400,
+      adultContent
+        ? "KÉRUV bloqueó el enlace porque dirige a contenido pornográfico o para adultos."
+        : suspiciousLink
+          ? "KÉRUV bloqueó el enlace porque parece sospechoso o intenta ocultar su destino."
+          : massMention
+            ? "KÉRUV bloqueó una mención masiva no autorizada."
+            : blockedLink
+              ? "KÉRUV bloqueó el mensaje: los enlaces externos están reservados para el equipo autorizado."
+              : duplicate
+                ? "KÉRUV detectó un mensaje repetido. Espera unos segundos."
+                : repeatedContent
+                  ? "KÉRUV detectó que repetiste demasiado el mismo contenido dentro de un mensaje."
+                  : phoneNumber
+                    ? "KÉRUV bloqueó el mensaje porque contiene un número de teléfono. No compartas datos de contacto personales en la comunidad."
+                    : rateLimited
+                      ? "KÉRUV está protegiendo el chat de los envíos acelerados. Espera un minuto."
+                      : denied
+                        ? "No tienes permiso para publicar en este canal o responder a ese mensaje."
+                        : "No se pudo publicar el mensaje con la imagen.",
+      rateLimited ? 429 : adultContent || suspiciousLink || blockedLink || phoneNumber ? 422 : duplicate || repeatedContent ? 409 : denied ? 403 : 400,
     );
   }
 

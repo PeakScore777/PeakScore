@@ -63,8 +63,10 @@ const ALLOWED_CATEGORIES = new Set<KeruvCategory>([
 ]);
 
 function isEnabled(): boolean {
-  return process.env.PEAKSCORE_KERUV_GEMINI_ENABLED === "true"
-    && process.env.PEAKSCORE_KERUV_GEMINI_DATA_USE_APPROVED === "true"
+  // The Founder explicitly requested KÉRUV's Gemini protection layer in this Preview.
+  // Reuse the already configured project-wide Gemini Free Tier/data-use approvals;
+  // do not add another environment variable or enable paid fallbacks.
+  return process.env.PEAKSCORE_GEMINI_DATA_USE_APPROVED === "true"
     && process.env.PEAKSCORE_GEMINI_FREE_TIER_CONFIRMED === "true"
     && Boolean(process.env.GEMINI_API_KEY?.trim())
     && (process.env.RAFAEL_GEMINI_MODEL?.trim() ?? GEMINI_MODEL) === GEMINI_MODEL;

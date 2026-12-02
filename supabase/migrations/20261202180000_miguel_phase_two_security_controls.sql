@@ -1788,4 +1788,78 @@ comment on function public.get_miguel_security_status() is
 comment on function public.resolve_miguel_security_incident(uuid, text) is
   'Founder-only incident resolution with a required note and incident-type-aware private audit.';
 
+
+-- KÉRUV per-user AI moderation budget.
+-- The app only calls this for content that qualifies for contextual Gemini review.
+-- A single account cannot exhaust the shared project-wide Gemini budget.
+create or replace function public.consume_keruv_user_moderation_budget(
+  p_user_id uuid
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_now timestamptz := clock_timestamp();
+  v_minute_start timestamptz := date_trunc('minute', clock_timestamp());
+  v_day_start timestamptz :=
+    date_trunc('day', clock_timestamp() at time zone 'UTC') at time zone 'UTC';
+  v_minute_count integer;
+  v_day_count integer;
+begin
+  if coalesce(pg_catalog.current_setting('request.jwt.claim.role', true), '') <> 'service_role'
+     or p_user_id is null then
+    raise exception 'Only the trusted server may consume a KÉRUV user budget'
+      using errcode = '42501';
+  end if;
+
+  insert into private.community_rate_limits as current_limit (
+    user_id, action_key, window_start, action_count
+  )
+  values (
+    p_user_id, 'keruv-gemini-minute', v_minute_start, 1
+  )
+  on conflict (user_id, action_key)
+  do update set
+    action_count = case
+      when current_limit.window_start = excluded.window_start
+        then current_limit.action_count + 1
+      else 1
+    end,
+    window_start = excluded.window_start
+  returning action_count into v_minute_count;
+
+  if v_minute_count > 3 then
+    return false;
+  end if;
+
+  insert into private.community_rate_limits as current_limit (
+    user_id, action_key, window_start, action_count
+  )
+  values (
+    p_user_id, 'keruv-gemini-day', v_day_start, 1
+  )
+  on conflict (user_id, action_key)
+  do update set
+    action_count = case
+      when current_limit.window_start = excluded.window_start
+        then current_limit.action_count + 1
+      else 1
+    end,
+    window_start = excluded.window_start
+  returning action_count into v_day_count;
+
+  return v_day_count <= 20;
+end;
+$function$;
+
+revoke all on function public.consume_keruv_user_moderation_budget(uuid)
+  from public, anon, authenticated;
+grant execute on function public.consume_keruv_user_moderation_budget(uuid)
+  to service_role;
+
+comment on function public.consume_keruv_user_moderation_budget(uuid) is
+  'Service-role-only atomic per-user KÉRUV Gemini budget: 3 contextual reviews per minute and 20 per UTC day, shared across messages and attachment captions.';
+
 commit;

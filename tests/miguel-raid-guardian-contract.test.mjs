@@ -149,7 +149,7 @@ test("Miguel protects poll votes through the scoped database trigger, including 
 
 test("Miguel's temporary hold is scoped to the global community and does not lock private classes", () => {
   assert.match(migration, /channel\.space_id is null/);
-  assert.match(migration, /community_message_poll_votes_00_miguel_raid_guard/);
+  assert.match(migration, /community_poll_votes_00_miguel_raid_guard/);
   assert.match(migration, /tg_table_name = 'community_message_poll_votes'/);
   assert.match(attachmentRoute, /targetChannel\.space_id === null/);
   assert.match(page, /activeSpace\?\.space_type === "preicfes"/);

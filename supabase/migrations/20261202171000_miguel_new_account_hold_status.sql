@@ -28,7 +28,13 @@ begin
   from auth.users users
   where users.id = v_user_id;
 
-  if v_created_at is null or v_created_at < now() - interval '20 minutes' then
+  if v_created_at is null or v_created_at < now() - interval '20 minutes'
+     or exists (
+       select 1
+       from public.community_member_roles member_role
+       where member_role.user_id = v_user_id
+         and member_role.role_key in ('fundador', 'administrador', 'moderador', 'profesor', 'docente')
+     ) then
     return jsonb_build_object('active', false, 'expires_at', null);
   end if;
 

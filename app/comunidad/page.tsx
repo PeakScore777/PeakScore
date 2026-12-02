@@ -20,6 +20,7 @@ import "../community-name-effects.css";
 import CommunityProfileLoader from "@/components/community/CommunityProfileLoader";
 import CommunitySaturnLoader from "@/components/community/CommunitySaturnLoader";
 import CommunityCelestialBan from "@/components/community/CommunityCelestialBan";
+import MiguelSecurityPanel from "@/components/community/MiguelSecurityPanel";
 import CommunityNameplateMedia, { type CommunityNameplateAsset } from "@/components/community/CommunityNameplateMedia";
 
 import { DEFAULT_FUZZY_TEXT_SETTINGS, type FuzzyTextSettings } from "@/components/community/fuzzy-text-settings";
@@ -375,7 +376,7 @@ type PublicRoleBadge = {
   hoist?: boolean | null;
 };
 type CommunityBotMetadata = {
-  tone?: "success" | "info" | "warning";
+  tone?: "success" | "info" | "warning" | "security";
   title?: string;
   description?: string;
   fields?: Array<{ label: string; value: string }>;
@@ -5057,6 +5058,7 @@ export default function CommunityPage() {
                   <Bot size={18}/>
                 </button>
               )}
+              {isFounder && <MiguelSecurityPanel/>}
               <button type="button"
                 className={"community-chat-tool community-member-toggle " + (memberListOpen ? "community-chat-tool-active" : "")}
                 onClick={() => {

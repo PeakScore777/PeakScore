@@ -137,7 +137,7 @@ testCase("Gemini-confirmed violations are removed and KÉRUV accepts new moderat
 testCase("Rafael catches explicit vulgarity and plurals before chat messages can remain public", () => {
   assert.match(immediateGuardMigration, /community_guardian_review_queue_category_check/);
   assert.match(immediateGuardMigration, /'culos','verga','vergas'/);
-  assert.match(immediateGuardMigration, /'vaginas','vulvas'/);
+  assert.match(immediateGuardMigration, /'vagina','vaginas','vulva','vulvas'/);
   assert.match(immediateGuardMigration, /Expresión vulgar u obscena aislada/);
   assert.match(immediateGuardMigration, /delete from public\.community_messages where id = new\.id/);
 });

@@ -122,10 +122,14 @@ This response is committed in the pending phase-2 migration
 production until the migration is applied and the deployment is validated.
 
 ### 8. Emergency response when the Founder is unavailable
-- Rafael remains the classifier and removes the offending message. Miguel does
-  not independently interpret free-form text or invent a new offence category.
-- When Rafael records a `high` severity event in the `threat` category, a
-  PostgreSQL trigger starts Miguel's emergency response in the same transaction.
+- Rafael remains the classifier and removes the offending content. Miguel
+  does not independently interpret free-form text or invent a new offence category.
+- A pre-persistence guard also runs Rafael's deterministic high-severity
+  classifier on new messages, message edits and comments. When it finds an
+  explicit `threat`, it records the case through KÉRUV's existing blocked-attempt
+  ledger and stops the content before it is saved.
+- When Rafael/KÉRUV records a `high` severity event in the `threat` category,
+  a PostgreSQL trigger starts Miguel's emergency response in the same transaction.
 - First high-severity event in 30 days: a reversible 60-minute write hold in
   the global PeakScore Community.
 - Repeat high-severity event within 30 days: the global hold is extended to

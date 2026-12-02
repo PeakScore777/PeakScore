@@ -5380,8 +5380,11 @@ export default function CommunityPage() {
                     : "Este es el comienzo del canal. Comparte una pregunta, una idea o ayuda a otro estudiante."}</p>
                 </div>
               ) : (
-                visibleMessages.map((message, index) => {
-                  const repliedMessage = message.reply_to_message_id
+                (() => {
+                  const renderedMessages: ReactNode[] = [];
+                  for (let index = 0; index < visibleMessages.length; index += 1) {
+                    const message = visibleMessages[index];
+                    const repliedMessage = message.reply_to_message_id
                     ? messageById.get(message.reply_to_message_id) ?? null
                     : null;
                   const currentDate = new Date(message.created_at);
@@ -5396,7 +5399,7 @@ export default function CommunityPage() {
                     && previousDay === currentDay
                     && currentDate.getTime() - new Date(previousMessage.created_at).getTime() <= 5 * 60 * 1000,
                   );
-                  return (
+                  renderedMessages.push(
                     <div key={message.id}>
                       {(index === 0 || currentDay !== previousDay) && (
                         <div className="community-date-divider"><span>{dayLabel(message.created_at)}</span></div>
@@ -5863,7 +5866,9 @@ export default function CommunityPage() {
                       </article>
                     </div>
                   );
-                })
+                  }
+                  return renderedMessages;
+                })()
               )}
               <div className="community-chat-scroll-anchor" aria-hidden="true"/>
             </div>

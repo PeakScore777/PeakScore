@@ -383,7 +383,7 @@ export default function CommunityMeetingRoom({
   const [activeVideoInput, setActiveVideoInput] = useState("");
   const [isFullscreen, setIsFullscreen] = useState(false);
   const meetingShellRef = useRef<HTMLElement | null>(null);
-  const controlsHideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const controlsHideTimerRef = useRef<ReturnType<typeof window.setTimeout> | null>(null);
   const controlsHoveringRef = useRef(false);
   const backgroundProcessorRef = useRef<BackgroundProcessorController | null>(null);
   const processedCameraTrackRef = useRef<LocalVideoTrack | null>(null);
@@ -966,7 +966,6 @@ export default function CommunityMeetingRoom({
       if (processedCameraTrackRef.current !== cameraTrack || !backgroundProcessorRef.current) {
         const processor = BackgroundProcessor({
           mode: "disabled",
-          temporalSmoothing: false,
           maxFps: 15,
         });
         await cameraTrack.setProcessor(processor);

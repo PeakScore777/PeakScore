@@ -132,10 +132,13 @@ production until the migration is applied and the deployment is validated.
   ledger and stops the content before it is saved.
 - When Rafael/KÉRUV records a `high` severity event in the `threat` category,
   a PostgreSQL trigger starts Miguel's emergency response in the same transaction.
-- First high-severity event in 30 days: a reversible 60-minute write hold in
-  the global PeakScore Community.
-- Repeat high-severity event within 30 days: the global hold is extended to
-  24 hours.
+- First explicit high-severity threat or KÉRUV-blocked private contact-data
+  event in 30 days: a reversible 60-minute write hold in the global PeakScore
+  Community. The phone guard supplies the signal only after its specific
+  telephone/contact regex has matched and KÉRUV has blocked the post; arbitrary
+  numbers do not trigger this path.
+- A repeat threat/contact-data event within 30 days: the global hold is
+  extended to 24 hours.
 - The hold blocks new messages, edits, comments, reactions and poll votes in
   the global community. The same person can still access PreICFES spaces and
   their classroom activity is not locked by this Miguel hold.

@@ -149,6 +149,11 @@ test("Miguel applies raid protection to PeakScore Community's explicit global sp
 
 test("High-severity RAFAEL threat events trigger an immediate reversible MIGUEL global hold", () => {
   assert.match(phaseTwoMigration, /after insert on private\.community_guardian_warning_events/);
+  assert.match(phaseTwoMigration, /private\.miguel_prevent_high_severity_threat\(\)/);
+  assert.match(phaseTwoMigration, /community_messages_02_miguel_high_threat_guard/);
+  assert.match(phaseTwoMigration, /community_comments_02_miguel_high_threat_guard/);
+  assert.match(phaseTwoMigration, /private\.rafael_classify_community_message\(v_classification_text\)/);
+  assert.match(phaseTwoMigration, /private\.keruv_record_blocked_attempt\([\s\S]*?'threat'/);
   assert.match(phaseTwoMigration, /new\.severity <> 'high' or new\.category <> 'threat'/);
   assert.match(phaseTwoMigration, /if new\.user_id = v_founder_id then/);
   assert.match(phaseTwoMigration, /v_duration_minutes := case when v_prior_high_count = 0 then 60 else 1440 end/);

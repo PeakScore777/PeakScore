@@ -138,7 +138,7 @@ test("Message and attachment endpoints stop publishing when a per-user Gemini bu
 
 test("Realtime typing broadcasts require channel membership and private-channel access to read", () => {
   const start = phaseTwo.indexOf("create policy community_chat_typing_broadcast_read");
-  const end = phaseTwo.indexOf("comment on policy community_chat_typing_broadcast_read", start);
+  const end = phaseTwo.indexOf("drop policy if exists community_chat_typing_broadcast_send", start);
   assert.ok(start >= 0 && end > start);
   const policy = phaseTwo.slice(start, end);
   assert.match(policy, /private\\.has_space_permission\\(channel\\.space_id, 'view_channels'\\)/);

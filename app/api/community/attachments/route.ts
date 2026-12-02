@@ -200,12 +200,42 @@ export async function POST(request: Request) {
     return fail("Tu rol no permite adjuntar archivos en la comunidad.", 403);
   }
 
+  // Rate limits are enforced in PostgreSQL and cannot be bypassed by the browser.
+  const { data: withinLimit, error: limitError } = await supabase.rpc(
+    "consume_community_attachment_rate_limit",
+  );
+  if (limitError) {
+    console.error("[community-attachment] Rate limit unavailable.", { code: limitError.code });
+    return fail("La protección de carga no está disponible. Inténtalo de nuevo.", 503);
+  }
+  if (withinLimit !== true) {
+    return NextResponse.json(
+      { error: "Has subido demasiadas imágenes. Inténtalo más tarde." },
+      { status: 429, headers: { "Retry-After": "3600", "Cache-Control": "no-store" } },
+    );
+  }
+
   const attemptId = randomUUID();
   const keruvReview = await moderateKeruvMessageWithGemini({
     userId: user.id,
     channelId,
     body: [body, altText ?? ""].filter(Boolean).join("\\n"),
   });
+  if (keruvReview.status === "rate_limited") {
+    return NextResponse.json({
+      error: "Has alcanzado el límite de revisiones contextuales de KÉRUV. Espera un minuto antes de volver a intentarlo.",
+      code: "KERUV_AI_RATE_LIMITED",
+      retry_after_seconds: keruvReview.retryAfter,
+    }, {
+      status: 429,
+      headers: {
+        "Retry-After": String(keruvReview.retryAfter),
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
+  }
+
   if (keruvReview.status === "blocked") {
     const noticeKey = keruvReview.category === "adult_content"
       ? "protection_adult_content"
@@ -229,21 +259,6 @@ export async function POST(request: Request) {
         ? "KÉRUV bloqueó esta publicación porque incluye un enlace a contenido pornográfico o para adultos."
         : "KÉRUV bloqueó esta publicación antes de guardar la imagen por motivos de seguridad.",
       422,
-    );
-  }
-
-  // Rate limits are enforced in PostgreSQL and cannot be bypassed by the browser.
-  const { data: withinLimit, error: limitError } = await supabase.rpc(
-    "consume_community_attachment_rate_limit",
-  );
-  if (limitError) {
-    console.error("[community-attachment] Rate limit unavailable.", { code: limitError.code });
-    return fail("La protección de carga no está disponible. Inténtalo de nuevo.", 503);
-  }
-  if (withinLimit !== true) {
-    return NextResponse.json(
-      { error: "Has subido demasiadas imágenes. Inténtalo más tarde." },
-      { status: 429, headers: { "Retry-After": "3600", "Cache-Control": "no-store" } },
     );
   }
 

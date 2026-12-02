@@ -56,6 +56,7 @@ type KeruvInput = {
 
 export type KeruvGeminiDecision =
   | { status: "blocked"; category: KeruvCategory; reason: string; confidence: number }
+  | { status: "rate_limited"; retryAfter: 60 }
   | { status: "clear" | "not_checked" | "unavailable" };
 
 function normalizeKeruvScanText(value: string): string {
@@ -162,6 +163,17 @@ async function consumeBudget(): Promise<boolean> {
   }
 }
 
+async function consumeUserModerationBudget(userId: string): Promise<boolean> {
+  try {
+    const { data, error } = await supabaseAdmin.rpc("consume_keruv_user_moderation_budget", {
+      p_user_id: userId,
+    });
+    return !error && data === true;
+  } catch {
+    return false;
+  }
+}
+
 function parseDecision(content: string | undefined): KeruvGeminiDecision {
   if (!content) return { status: "unavailable" };
   try {
@@ -213,6 +225,13 @@ export async function moderateKeruvMessageWithGemini(input: KeruvInput): Promise
   }
 
   if (!hasRiskTerms && !(hasUrl && privilegedUrl)) return { status: "not_checked" };
+
+  // Enforce a per-user cap before touching the shared Gemini project budget.
+  // The database RPC is service-role-only and atomically caps this account at
+  // 3 contextual reviews per minute and 20 per UTC day across messages + images.
+  if (!(await consumeUserModerationBudget(input.userId))) {
+    return { status: "rate_limited", retryAfter: 60 };
+  }
   if (!(await consumeBudget())) return { status: "unavailable" };
 
   const recentMessages = await loadRecentContext(input);

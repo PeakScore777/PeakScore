@@ -20,7 +20,6 @@ import "../community-name-effects.css";
 import CommunityProfileLoader from "@/components/community/CommunityProfileLoader";
 import CommunitySaturnLoader from "@/components/community/CommunitySaturnLoader";
 import CommunityCelestialBan from "@/components/community/CommunityCelestialBan";
-import MiguelSecurityPanel from "@/components/community/MiguelSecurityPanel";
 import CommunityNameplateMedia, { type CommunityNameplateAsset } from "@/components/community/CommunityNameplateMedia";
 
 import { DEFAULT_FUZZY_TEXT_SETTINGS, type FuzzyTextSettings } from "@/components/community/fuzzy-text-settings";
@@ -3603,7 +3602,7 @@ export default function CommunityPage() {
     if (!userId) return;
     let isPresenceEffectActive = true;
     const presence = supabase.channel("community-presence", {
-      config: { presence: { key: userId } },
+      config: { private: true, presence: { key: userId } },
     });
     presence.on("presence", { event: "sync" }, () => {
       const state = presence.presenceState() as Record<string, unknown>;
@@ -4155,21 +4154,26 @@ export default function CommunityPage() {
       return;
     }
 
-    if (/^\/keruv(?:\s|$)/i.test(body)) {
+    const botCommand = body.match(/^\/(keruv|miguel)(?:\s|$)/i);
+    if (botCommand) {
       if (!isFounder) {
         setError("Los comandos de bots están reservados exclusivamente al Founder.");
         return;
       }
       if (submittedFile || submittedReply) {
-        setError("Los comandos de KÉRUV no admiten imágenes ni respuestas citadas.");
+        setError("Los comandos de bots no admiten imágenes ni respuestas citadas.");
         return;
       }
 
+      const botKey = botCommand[1].toLocaleLowerCase("en");
+      const commandEndpoint = botKey === "miguel"
+        ? "/api/community/miguel/commands"
+        : "/api/community/keruv/commands";
       setSending(true);
       setError("");
       stopCommunityTyping();
       try {
-        const response = await fetch("/api/community/keruv/commands", {
+        const response = await fetch(commandEndpoint, {
           method: "POST",
           credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
@@ -4180,16 +4184,17 @@ export default function CommunityPage() {
           message?: { id: string; channel_id: string; bot_key: string; command_key: string | null; body: string; created_at: string; metadata: CommunityBotMetadata | null };
         } | null;
         if (!response.ok || !payload?.message) {
-          throw new Error(payload?.error ?? "No se pudo ejecutar el comando de KÉRUV.");
+          throw new Error(payload?.error ?? `No se pudo ejecutar el comando de ${botKey.toUpperCase()}.`);
         }
+        const guardian = getCommunityGuardianByKey(payload.message.bot_key);
         const botMessage: Message = {
           id: payload.message.id,
           channel_id: payload.message.channel_id,
-          author_id: KERUV_BOT_ID,
+          author_id: guardian.id,
           body: payload.message.body,
           created_at: payload.message.created_at,
           edited_at: null,
-          author: KERUV_BOT_MEMBER,
+          author: guardian.member,
           channel,
           reply_to_message_id: null,
           attachment_path: null,
@@ -5310,16 +5315,15 @@ export default function CommunityPage() {
                   type="button"
                   className="community-chat-tool community-chat-bot-commands"
                   onClick={() => {
-                    setComposerDraftNow("/keruv ayuda");
+                    setComposerDraftNow("/miguel help");
                     composerRef.current?.focus();
                   }}
-                  aria-label="Abrir comandos de bots"
-                  title="Comandos de bots · Solo Founder"
+                  aria-label="Abrir comandos de MIGUEL y bots"
+                  title="MIGUEL · Comandos y estado de bots · Solo Founder"
                 >
                   <Bot size={18}/>
                 </button>
               )}
-              {isFounder && <MiguelSecurityPanel/>}
               <button type="button"
                 className={"community-chat-tool community-member-toggle " + (memberListOpen ? "community-chat-tool-active" : "")}
                 onClick={() => {

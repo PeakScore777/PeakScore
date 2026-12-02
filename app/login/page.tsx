@@ -131,23 +131,42 @@ export default function LoginPage() {
     if (loading || googleLoading) return;
 
     setError("");
+    if (!captchaToken) {
+      setError("Completa la verificación de seguridad antes de continuar con Google.");
+      return;
+    }
+
     setGoogleLoading(true);
 
     try {
-      const { error: oauthError } =
-        await supabase.auth.signInWithOAuth({
-          provider: "google",
-          options: {
-            redirectTo: `${window.location.origin}/auth/callback?next=/dashboard`,
-          },
-        });
+      const response = await fetch("/api/auth/google", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        cache: "no-store",
+        body: JSON.stringify({ captchaToken }),
+      });
 
-      if (oauthError) {
-        setError("No pudimos iniciar sesión con Google. Inténtalo de nuevo.");
-        setGoogleLoading(false);
+      const payload = await response.json().catch(() => null) as { url?: string; error?: string } | null;
+      if (!response.ok || !payload?.url) {
+        resetCaptcha();
+        setError(payload?.error ?? "No pudimos verificar tu acceso con Google. Inténtalo de nuevo.");
+        return;
       }
+
+      const authorizationUrl = new URL(payload.url);
+      const supabaseOrigin = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).origin;
+      if (authorizationUrl.origin !== supabaseOrigin) {
+        resetCaptcha();
+        setError("El proveedor de acceso devolvió una dirección no válida.");
+        return;
+      }
+
+      window.location.assign(authorizationUrl.toString());
     } catch {
+      resetCaptcha();
       setError("No pudimos conectar con Google. Inténtalo nuevamente.");
+    } finally {
       setGoogleLoading(false);
     }
   }
@@ -266,7 +285,7 @@ export default function LoginPage() {
           <button
             type="button"
             onClick={handleGoogleLogin}
-            disabled={googleLoading || loading}
+            disabled={googleLoading || loading || !captchaToken}
             className="group relative flex min-h-[52px] w-full items-center justify-center gap-3 overflow-hidden rounded-xl border border-white/15 bg-white px-5 py-3 text-[14px] font-semibold text-zinc-900 shadow-[0_6px_20px_rgba(0,0,0,0.18)] transition-all duration-200 hover:-translate-y-0.5 hover:border-white hover:bg-zinc-100 hover:shadow-xl active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
           >
             {googleLoading ? (
@@ -433,6 +452,7 @@ export default function LoginPage() {
                     );
                   }}
                   options={{
+                    action: "peakscore-login",
                     language: "es",
                     size: "flexible",
                     appearance: "always",

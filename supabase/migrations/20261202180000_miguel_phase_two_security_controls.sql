@@ -1788,4 +1788,188 @@ comment on function public.get_miguel_security_status() is
 comment on function public.resolve_miguel_security_incident(uuid, text) is
   'Founder-only incident resolution with a required note and incident-type-aware private audit.';
 
+
+-- KÉRUV per-user AI moderation budget.
+-- The app only calls this for content that qualifies for contextual Gemini review.
+-- A single account cannot exhaust the shared project-wide Gemini budget.
+create or replace function public.consume_keruv_user_moderation_budget(
+  p_user_id uuid
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_minute_start timestamptz := date_trunc('minute', clock_timestamp());
+  v_day_start timestamptz :=
+    date_trunc('day', clock_timestamp() at time zone 'UTC') at time zone 'UTC';
+  v_minute_count integer;
+  v_day_count integer;
+begin
+  if coalesce(pg_catalog.current_setting('request.jwt.claim.role', true), '') <> 'service_role'
+     or p_user_id is null then
+    raise exception 'Only the trusted server may consume a KÉRUV user budget'
+      using errcode = '42501';
+  end if;
+
+  insert into private.community_rate_limits as current_limit (
+    user_id, action_key, window_start, action_count
+  )
+  values (
+    p_user_id, 'keruv-gemini-minute', v_minute_start, 1
+  )
+  on conflict (user_id, action_key)
+  do update set
+    action_count = case
+      when current_limit.window_start = excluded.window_start
+        then least(current_limit.action_count + 1, 4)
+      else 1
+    end,
+    window_start = excluded.window_start
+  returning action_count into v_minute_count;
+
+  if v_minute_count > 3 then
+    return false;
+  end if;
+
+  insert into private.community_rate_limits as current_limit (
+    user_id, action_key, window_start, action_count
+  )
+  values (
+    p_user_id, 'keruv-gemini-day', v_day_start, 1
+  )
+  on conflict (user_id, action_key)
+  do update set
+    action_count = case
+      when current_limit.window_start = excluded.window_start
+        then least(current_limit.action_count + 1, 21)
+      else 1
+    end,
+    window_start = excluded.window_start
+  returning action_count into v_day_count;
+
+  return v_day_count <= 20;
+end;
+$function$;
+
+revoke all on function public.consume_keruv_user_moderation_budget(uuid)
+  from public, anon, authenticated;
+grant execute on function public.consume_keruv_user_moderation_budget(uuid)
+  to service_role;
+
+comment on function public.consume_keruv_user_moderation_budget(uuid) is
+  'Service-role-only atomic per-user KÉRUV Gemini budget: 3 contextual reviews per minute and 20 per UTC day, shared across messages and attachment captions.';
+
+
+-- Lock down the READ and SEND sides of per-channel typing broadcasts.
+-- The former SELECT policy only checked that a channel UUID existed and was
+-- not archived. That allowed authenticated accounts to subscribe to typing
+-- topics without view_channels/private-channel membership.
+drop policy if exists community_chat_typing_broadcast_read
+  on realtime.messages;
+
+create policy community_chat_typing_broadcast_read
+  on realtime.messages
+  for select
+  to authenticated
+  using (
+    private = true
+    and extension = 'broadcast'
+    and (select realtime.topic()) ~
+      '^community-messages-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    and exists (
+      select 1
+      from public.community_channels channel
+      where channel.id::text = substring((select realtime.topic()) from 20)
+        and not channel.is_archived
+        and private.has_space_permission(channel.space_id, 'view_channels')
+        and (
+          not channel.is_private
+          or private.can_view_private_community_channel(channel.space_id)
+        )
+    )
+  );
+
+drop policy if exists community_chat_typing_broadcast_send
+  on realtime.messages;
+
+create policy community_chat_typing_broadcast_send
+  on realtime.messages
+  for insert
+  to authenticated
+  with check (
+    private = true
+    and extension = 'broadcast'
+    and event = 'typing'
+    and jsonb_typeof(payload) = 'object'
+    and payload->>'user_id' = (select auth.uid())::text
+    and jsonb_typeof(payload->'typing') = 'boolean'
+    and payload - 'user_id' - 'typing' = '{}'::jsonb
+    and (select realtime.topic()) ~
+      '^community-messages-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    and exists (
+      select 1
+      from public.community_channels channel
+      where channel.id::text = substring((select realtime.topic()) from 20)
+        and not channel.is_archived
+        and not channel.is_read_only
+        and private.has_space_permission(channel.space_id, 'send_messages')
+        and (
+          not channel.is_private
+          or private.can_view_private_community_channel(channel.space_id)
+        )
+    )
+  );
+
+comment on policy community_chat_typing_broadcast_read on realtime.messages is
+  'Only members with view_channels permission can receive typing broadcasts; private channels also require the matching private-channel role or Founder access.';
+
+comment on policy community_chat_typing_broadcast_send on realtime.messages is
+  'Typing broadcasts must be private, belong to the member’s own authenticated user_id, contain only typing=true/false, and target a channel where that member can send.';
+
+
+-- Global online presence is community-only. The client must join this channel
+-- as private and both receive/publish checks require active global-space access.
+drop policy if exists community_presence_read
+  on realtime.messages;
+
+create policy community_presence_read
+  on realtime.messages
+  for select
+  to authenticated
+  using (
+    private = true
+    and extension = 'presence'
+    and (select realtime.topic()) = 'community-presence'
+    and private.is_community_enabled()
+    and private.has_space_permission(
+      '00000000-0000-4000-8000-000000000001'::uuid,
+      'view_channels'
+    )
+  );
+
+drop policy if exists community_presence_send
+  on realtime.messages;
+
+create policy community_presence_send
+  on realtime.messages
+  for insert
+  to authenticated
+  with check (
+    private = true
+    and extension = 'presence'
+    and (select realtime.topic()) = 'community-presence'
+    and private.is_community_enabled()
+    and private.has_space_permission(
+      '00000000-0000-4000-8000-000000000001'::uuid,
+      'view_channels'
+    )
+  );
+
+comment on policy community_presence_read on realtime.messages is
+  'Only authenticated members allowed to view the active global community space can receive global online presence.';
+comment on policy community_presence_send on realtime.messages is
+  'Only authenticated members allowed to view the active global community space can publish global online presence.';
+
 commit;

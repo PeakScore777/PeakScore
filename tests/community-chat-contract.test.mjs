@@ -414,7 +414,7 @@ testCase("Rafael warnings have a visible alert marker and KÉRUV timeouts keep r
   assert.match(page, /message\.commandKey\?\.startsWith\("warning_"\)/);
   assert.match(page, /communityTimeoutRestriction/);
   assert.match(page, /get_my_community_access_status/);
-  assert.match(page, /<strong>Silencio temporal<\/strong>/);
+  assert.match(page, /<strong>\{isCommunityRaidHeld \? "Protección temporal de MIGUEL" : "Silencio temporal"\}<\/strong>/);
   assert.match(page, /className="community-chat-timeout-countdown"/);
   assert.match(page, /className="community-chat-timeout-expiry"/);
   assert.match(page, /<span className="community-chat-timeout-readonly">Puedes seguir leyendo<\/span>/);

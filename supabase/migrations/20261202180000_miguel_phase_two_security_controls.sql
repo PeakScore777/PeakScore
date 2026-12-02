@@ -501,6 +501,20 @@ begin
   order by channel.created_at asc
   limit 1;
 
+  if v_channel_id is null then
+    select channel.id
+      into v_channel_id
+    from public.community_channels channel
+    where not channel.is_archived
+      and not channel.is_private
+      and (
+        channel.space_id = '00000000-0000-4000-8000-000000000001'::uuid
+        or channel.space_id is null
+      )
+    order by channel.position asc, channel.created_at asc
+    limit 1;
+  end if;
+
   if v_channel_id is not null then
     insert into public.community_bot_messages (
       channel_id, bot_key, command_key, body, metadata

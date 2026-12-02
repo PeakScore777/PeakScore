@@ -51,8 +51,22 @@ export type KeruvGeminiDecision =
   | { status: "blocked"; category: KeruvCategory; reason: string; confidence: number }
   | { status: "clear" | "not_checked" | "unavailable" };
 
+function normalizeKeruvScanText(value: string): string {
+  return value
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[\u200B-\u200D\u2060\uFEFF]/g, "")
+    .toLocaleLowerCase("es")
+    .replace(/[．｡。]/g, ".")
+    .replace(/[\[\(\{]\s*dot\s*[\]\)\}]|\s+dot\s+|\s+punto\s+/g, ".")
+    .replace(/[^a-z0-9.]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function deterministicBlock(body: string): KeruvGeminiDecision | null {
-  if (ADULT_DOMAIN_PATTERN.test(body)) {
+  const normalized = normalizeKeruvScanText(body);
+  if (ADULT_DOMAIN_PATTERN.test(normalized)) {
     return {
       status: "blocked",
       category: "adult_content",
@@ -60,7 +74,7 @@ function deterministicBlock(body: string): KeruvGeminiDecision | null {
       confidence: 1,
     };
   }
-  if (EXPLICIT_ADULT_REQUEST.test(body)) {
+  if (EXPLICIT_ADULT_REQUEST.test(normalized)) {
     return {
       status: "blocked",
       category: "sexual_harassment",

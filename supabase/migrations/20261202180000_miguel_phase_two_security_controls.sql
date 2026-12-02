@@ -1256,6 +1256,7 @@ declare
   v_new_members integer := 0;
   v_urgent_count integer := 0;
   v_recent_urgent_actions jsonb := '[]'::jsonb;
+  v_active_admin_holds jsonb := '[]'::jsonb;
 begin
   if not private.is_platform_admin() then
     raise exception 'Only the platform owner can inspect MIGUEL security status'
@@ -1317,6 +1318,31 @@ begin
 
   select coalesce(jsonb_agg(
     jsonb_build_object(
+      'user_id', active_hold.user_id,
+      'account_name', coalesce(nullif(btrim(profile.account_name), ''), 'miembro'),
+      'event_count', active_hold.event_count,
+      'detected_at', active_hold.detected_at,
+      'expires_at', active_hold.expires_at
+    )
+    order by active_hold.detected_at desc
+  ), '[]'::jsonb)
+    into v_active_admin_holds
+  from (
+    select hold.user_id, hold.event_count, hold.detected_at, hold.expires_at
+    from private.community_miguel_admin_holds hold
+    join private.community_miguel_incidents incident
+      on incident.id = hold.incident_id
+    where hold.expires_at > clock_timestamp()
+      and incident.status = 'active'
+      and incident.expires_at > clock_timestamp()
+    order by hold.detected_at desc
+    limit 10
+  ) active_hold
+  left join public.community_member_profiles profile
+    on profile.user_id = active_hold.user_id;
+
+  select coalesce(jsonb_agg(
+    jsonb_build_object(
       'id', recent.id,
       'target_user_id', recent.target_user_id,
       'account_name', coalesce(nullif(btrim(profile.account_name), ''), 'miembro'),
@@ -1352,6 +1378,7 @@ begin
     'active_incident', v_incident,
     'active_admin_change_incident', v_admin_incident,
     'admin_change_alert_active', v_admin_incident is not null,
+    'active_admin_holds', v_active_admin_holds,
     'new_accounts_last_10_minutes', v_new_members,
     'urgent_actions_last_24_hours', v_urgent_count,
     'recent_urgent_actions', v_recent_urgent_actions,

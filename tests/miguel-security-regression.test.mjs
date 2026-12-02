@@ -115,6 +115,8 @@ test("KÉRUV applies an atomic per-user Gemini budget before consuming the share
   assert.match(phaseTwo, /create or replace function public\\.consume_keruv_user_moderation_budget\\(p_user_id uuid\\)/);
   assert.match(phaseTwo, /v_minute_count > 3/);
   assert.match(phaseTwo, /v_day_count <= 20/);
+  assert.match(phaseTwo, /least\\(current_limit\\.action_count \\+ 1, 4\\)/);
+  assert.match(phaseTwo, /least\\(current_limit\\.action_count \\+ 1, 21\\)/);
   assert.match(phaseTwo, /revoke all on function public\\.consume_keruv_user_moderation_budget\\(uuid\\)[\\s\\S]*?from public, anon, authenticated/);
   assert.match(phaseTwo, /grant execute on function public\\.consume_keruv_user_moderation_budget\\(uuid\\)[\\s\\S]*?to service_role/);
   assert.match(keruvGemini, /consumeUserModerationBudget\\(input\\.userId\\)/);

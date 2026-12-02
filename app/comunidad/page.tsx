@@ -5852,7 +5852,7 @@ export default function CommunityPage() {
                   <div className="community-chat-timeout-copy">
                     <strong>{isCommunityMiguelUrgentHeld ? "Contención urgente de MIGUEL" : isCommunityRaidHeld ? "Protección temporal de MIGUEL" : "Silencio temporal"}</strong>
                     <p>{isCommunityMiguelUrgentHeld
-                      ? "RAFAEL clasificó una señal grave de seguridad y MIGUEL pausó temporalmente tu participación en PeakScore Community. Las aulas PreICFES no están afectadas; no es un baneo permanente."
+                      ? (communityMiguelUrgentHoldReason || "RAFAEL clasificó una señal grave de seguridad.") + " MIGUEL pausó temporalmente tu participación en PeakScore Community. Las aulas PreICFES no están afectadas; no es un baneo permanente."
                       : isCommunityRaidHeld
                         ? "Se detectó una llegada inusual de cuentas nuevas. Para proteger el espacio, la participación de cuentas recién creadas está pausada temporalmente. No es un baneo y puedes seguir leyendo."
                         : "Tu participación está pausada: no puedes enviar mensajes, responder ni reaccionar mientras esta medida esté activa."}</p>

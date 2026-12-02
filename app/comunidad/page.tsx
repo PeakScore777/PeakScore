@@ -152,7 +152,7 @@ type CommunityMemberProfile = {
 };
 
 const KERUV_BOT_ID = "system-guardian:keruv";
-const KERUV_BOT_ABOUT = "Soy Kéruv, guardián celestial inspirado en los Ofanim. Protejo los mensajes de la comunidad frente a enlaces externos no autorizados, spam repetitivo y envíos acelerados.";
+const KERUV_BOT_ABOUT = "Soy de pocas palabras y mirada atenta. Me gustan los patrones, los detalles que pasan desapercibidos y la tranquilidad de saber que cada cosa está en su sitio.";
 const KERUV_BOT_MEMBER: CommunityMemberSummary = {
   id: KERUV_BOT_ID,
   member_number: null,

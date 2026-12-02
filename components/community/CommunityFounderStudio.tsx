@@ -5,7 +5,7 @@ import Image from "next/image";
 import {
   Search, ShieldCheck, X, UserRound, Check, Plus, Minus, RefreshCw,
   Trash2, Hash, Megaphone, Lock, Eye, EyeOff, MessageSquare, Paperclip,
-  Smile, Archive, Save, SlidersHorizontal, GraduationCap, Palette, ImagePlus, FolderPlus, Pencil,
+  Smile, Archive, Save, SlidersHorizontal, GraduationCap, Palette, ImagePlus, FolderPlus, Pencil, Volume2, Podcast,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 import CommunitySpacesStudio from "@/components/community/CommunitySpacesStudio";
@@ -44,7 +44,7 @@ type Channel = {
   position: number;
   is_private: boolean;
   is_read_only: boolean;
-  channel_type: "text" | "announcement";
+  channel_type: "text" | "announcement" | "voice" | "stage";
   icon_key: string;
   accent_color: string;
 };
@@ -1061,13 +1061,23 @@ export default function CommunityFounderStudio({
                       </label>
                       <label className={labelClass}>Tipo
                         <select className={fieldClass} value={channelForm.channel_type} disabled={!channelsReady}
-                          onChange={(event) => setChannelForm((current) => ({ ...current, channel_type: event.target.value as "text" | "announcement" }))}>
-                          <option value="text">Texto</option><option value="announcement">Anuncios</option>
+                          onChange={(event) => {
+                            const nextType = event.target.value as Channel["channel_type"];
+                            setChannelForm((current) => ({
+                              ...current,
+                              channel_type: nextType,
+                              icon_key: nextType === "voice" ? "volume-2" : nextType === "stage" ? "podcast" : nextType === "announcement" ? "megaphone" : "hash",
+                            }));
+                          }}>
+                          <option value="text">Texto</option>
+                          <option value="announcement">Anuncios</option>
+                          <option value="voice">Voz</option>
+                          <option value="stage">Escenario</option>
                         </select>
                       </label>
                       <label className={labelClass}>Icono
                         <select className={fieldClass} value={channelForm.icon_key} disabled={!channelsReady} onChange={(event) => setChannelForm((current) => ({ ...current, icon_key: event.target.value }))}>
-                          <option value="hash">Hash</option><option value="megaphone">Megáfono</option><option value="book-open">Libro</option><option value="graduation-cap">Graduación</option><option value="calendar">Calendario</option>
+                          <option value="hash">Hash</option><option value="megaphone">Megáfono</option><option value="book-open">Libro</option><option value="graduation-cap">Graduación</option><option value="calendar">Calendario</option><option value="volume-2">Voz</option><option value="podcast">Escenario</option>
                         </select>
                       </label>
                     </div>

@@ -13,21 +13,36 @@ const [page, guardMigration, queueMigration, reviewRoute, chatStyles, plainChatM
   readFile(new URL("../supabase/migrations/20261202035000_rafael_current_message_context_guard.sql", import.meta.url), "utf8"),
 ]);
 
-testCase("Rafael is a read-only system guardian with the committed avatar and video banner", () => {
+testCase("Rafael is a read-only archangel guardian with the uploaded PNG artwork", () => {
   assert.match(page, /const RAFAEL_BOT_ID = "system-guardian:rafael"/);
-  assert.match(page, /avatar_url: "\/images\/bots\/rafael-avatar\.webp"/);
-  assert.match(page, /bannerUrl: "\/images\/bots\/rafael-banner\.mp4"/);
-  assert.match(page, /bannerType: "video"/);
-  assert.match(page, /\[\.\.\.memberRows, KERUV_BOT_MEMBER, RAFAEL_BOT_MEMBER\]/);
+  assert.match(page, /avatar_url: "\/images\/community\/bots\/rafael-avatar\.png"/);
+  assert.match(page, /bannerUrl: "\/images\/community\/bots\/rafael-banner\.png"/);
+  assert.match(page, /bannerType: "image"/);
+  assert.match(page, /\[\.\.\.memberRows, KERUV_BOT_MEMBER, RAFAEL_BOT_MEMBER, MIGUEL_BOT_MEMBER\]/);
   assert.match(page, /\[RAFAEL_BOT_ID, RAFAEL_BOT_PROFILE\]/);
   assert.match(page, /if \(systemGuardian\)/);
   assert.doesNotMatch(page, /communityKeruvMetadata/);
 });
 
+testCase("Rafael and Miguel are registered as archangels with their uploaded avatar and banner artwork", () => {
+  assert.match(page, /const RAFAEL_BOT_ABOUT = "Soy Rafael, Arcángel de la Restauración/);
+  assert.match(page, /status_text: "Convivencia y restauración · Arcángel"/);
+  assert.match(page, /roles: \[\{ role_key: "bot", label: "Arcángel"/);
+  assert.match(page, /const MIGUEL_BOT_ID = "system-guardian:miguel"/);
+  assert.match(page, /full_name: "MIGUEL"/);
+  assert.match(page, /avatar_url: "\/images\/community\/bots\/miguel-avatar\.png"/);
+  assert.match(page, /avatarUrl: "\/images\/community\/bots\/miguel-avatar\.png"/);
+  assert.match(page, /bannerUrl: "\/images\/community\/bots\/miguel-banner\.png"/);
+  assert.match(page, /statusText: "Seguridad comunitaria · Arcángel"/);
+  assert.match(page, /label: "Arcángel"/);
+  assert.match(page, /miguel: \{ id: MIGUEL_BOT_ID, member: MIGUEL_BOT_MEMBER, profile: MIGUEL_BOT_PROFILE \}/);
+  assert.match(page, /\[MIGUEL_BOT_ID, MIGUEL_BOT_PROFILE\]/);
+});
+
 testCase("Each guardian uses its own avatar in desktop and mobile rosters", () => {
   assert.equal((page.match(/<Image src=\{member\.avatar_url \?\? COMMUNITY_ROLE_ICON_PATHS\.bot\}/g) ?? []).length, 2);
   assert.doesNotMatch(page, /src="\/images\/bots\/keruv-avatar\.webp"/);
-  assert.match(page, /avatarUrl: "\/images\/bots\/rafael-avatar\.webp"/);
+  assert.match(page, /avatarUrl: "\/images\/community\/bots\/rafael-avatar\.png"/);
 });
 
 testCase("Guardian badges use the author-specific avatar instead of KERUV's fallback", () => {

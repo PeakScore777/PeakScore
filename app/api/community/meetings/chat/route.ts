@@ -49,7 +49,6 @@ async function authorizeSession(sessionId: string) {
 }
 
 type MeetingModerationFeedback = {
-  bot: "rafael";
   recorded: boolean;
   category: string | null;
   severity: "moderate" | "high";
@@ -68,7 +67,6 @@ function safeModerationFeedback(value: unknown): MeetingModerationFeedback | nul
   const rawExpiry = result.expires_at;
   const rawCategory = result.category;
   return {
-    bot: "rafael",
     recorded: result.recorded === true,
     category: typeof rawCategory === "string" ? rawCategory.slice(0, 48) : null,
     severity: result.severity === "high" ? "high" : "moderate",
@@ -230,7 +228,7 @@ export async function POST(request: Request) {
       if (updatedRestriction || moderation?.timeout_applied) {
         const expiresAt = updatedRestriction?.expires_at ?? moderation?.expires_at ?? null;
         return fail(
-          "RAFAEL aplicó un silencio temporal por reincidencia. El chat permanecerá pausado hasta que termine el temporizador.",
+          "Se aplicó un silencio temporal por reincidencia. El chat permanecerá pausado hasta que termine el temporizador.",
           423,
           updatedRestriction?.code ?? "COMMUNITY_TIMEOUT_ACTIVE",
           {
@@ -241,8 +239,8 @@ export async function POST(request: Request) {
       }
       return fail(
         moderation?.severity === "high"
-          ? "RAFAEL detuvo el mensaje y remitió la señal a revisión prioritaria."
-          : "RAFAEL detuvo el mensaje antes de publicarlo.",
+          ? "El mensaje fue detenido y remitido a revisión prioritaria."
+          : "El mensaje fue retenido antes de publicarse.",
         422,
         "MEETING_MESSAGE_BLOCKED",
         { moderation },

@@ -35,7 +35,9 @@ const posthogOrigin = process.env.NEXT_PUBLIC_POSTHOG_HOST
   ? new URL(process.env.NEXT_PUBLIC_POSTHOG_HOST).origin
   : "";
 
-// LiveKit signalling is allowlisted only for the exact configured server host.
+// LiveKit signalling starts on the configured project host, then LiveKit Cloud
+// may route the SDK to regional *.livekit.cloud endpoints. Allow only the exact
+// configured host plus LiveKit's own cloud domain (never arbitrary external hosts).
 // The API key/secret are never included in CSP or exposed to the browser.
 const liveKitConnectOrigins = (() => {
   const configuredUrl = process.env.LIVEKIT_URL;
@@ -44,10 +46,14 @@ const liveKitConnectOrigins = (() => {
   try {
     const url = new URL(configuredUrl);
     if (!["wss:", "https:"].includes(url.protocol)) return [];
-    return Array.from(new Set([
+    const origins = [
       `wss://${url.host}`,
       `https://${url.host}`,
-    ]));
+    ];
+    if (url.hostname === "livekit.cloud" || url.hostname.endsWith(".livekit.cloud")) {
+      origins.push("wss://*.livekit.cloud", "https://*.livekit.cloud");
+    }
+    return Array.from(new Set(origins));
   } catch {
     return [];
   }

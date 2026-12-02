@@ -85,6 +85,8 @@
     "*.{js,jsx,ts,tsx}": "eslint"
   },
   "overrides": {
-    "minimatch": "11.0.3"
+    "minimatch": "11.0.3",
+    "cross-spawn": "7.1.0",
+    "ws": "8.23.0"
   }
 }

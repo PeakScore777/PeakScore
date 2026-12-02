@@ -124,6 +124,8 @@ production until the migration is applied and the deployment is validated.
 ### 8. Emergency response when the Founder is unavailable
 - Rafael remains the classifier and removes the offending content. Miguel
   does not independently interpret free-form text or invent a new offence category.
+  Rafael's high-threat warning is also adjusted so it no longer says that no
+  automatic timeout occurred when Miguel has applied a reversible hold.
 - A pre-persistence guard also runs Rafael's deterministic high-severity
   classifier on new messages, message edits and comments. When it finds an
   explicit `threat`, it records the case through KÉRUV's existing blocked-attempt
@@ -140,8 +142,10 @@ production until the migration is applied and the deployment is validated.
 - An existing permanent ban/kick is not overwritten. The Founder account is
   exempt. Miguel never creates a ban or kick.
 - The member receives a system notice and expiry state. Administrators and
-  moderators receive the same incident notice. The Founder can revoke an active
-  hold with a required reason; the revocation is recorded in the private audit.
+  moderators receive the same incident notice. The Founder panel lists up to 25
+  recent emergency actions so simultaneous incidents remain reviewable. The
+  Founder can revoke an active hold with a required reason; the revocation is
+  recorded in the private audit.
 - The urgent-action log records the category, account ID, channel ID, timing,
   action and duration only. It does not copy the offending message, IP address,
   email address or phone number.

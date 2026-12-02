@@ -1066,6 +1066,8 @@ export default function CommunityPage() {
   const [communityAccessRestriction, setCommunityAccessRestriction] = useState<CommunityAccessRestriction | null>(null);
   const [communityTimeoutRestriction, setCommunityTimeoutRestriction] = useState<CommunityTimeoutRestriction | null>(null);
   const [communityRaidHoldExpiresAt, setCommunityRaidHoldExpiresAt] = useState<string | null>(null);
+  const [communityMiguelUrgentHoldExpiresAt, setCommunityMiguelUrgentHoldExpiresAt] = useState<string | null>(null);
+  const [communityMiguelUrgentHoldReason, setCommunityMiguelUrgentHoldReason] = useState<string | null>(null);
   const [communityClockNow, setCommunityClockNow] = useState(() => Date.now());
   const communityTimeoutExpiresAt = communityTimeoutRestriction?.expires_at ?? null;
   const communityTimeoutRemainingSeconds = communityTimeoutExpiresAt
@@ -1074,18 +1076,27 @@ export default function CommunityPage() {
   const communityRaidHoldRemainingSeconds = communityRaidHoldExpiresAt
     ? Math.max(0, Math.ceil((Date.parse(communityRaidHoldExpiresAt) - communityClockNow) / 1000))
     : 0;
+  const communityMiguelUrgentHoldRemainingSeconds = communityMiguelUrgentHoldExpiresAt
+    ? Math.max(0, Math.ceil((Date.parse(communityMiguelUrgentHoldExpiresAt) - communityClockNow) / 1000))
+    : 0;
   const isCommunityTimedOut = communityTimeoutRemainingSeconds > 0;
   const isCommunityRaidHeld = communityRaidHoldRemainingSeconds > 0;
-  const isCommunityInteractionBlocked = isCommunityTimedOut || isCommunityRaidHeld;
+  const isCommunityMiguelUrgentHeld = activeSpace?.space_type !== "preicfes"
+    && communityMiguelUrgentHoldRemainingSeconds > 0;
+  const isCommunityInteractionBlocked = isCommunityTimedOut || isCommunityRaidHeld || isCommunityMiguelUrgentHeld;
   const communityWriteHoldRemainingSeconds = isCommunityTimedOut
     ? communityTimeoutRemainingSeconds
-    : communityRaidHoldRemainingSeconds;
+    : isCommunityMiguelUrgentHeld
+      ? communityMiguelUrgentHoldRemainingSeconds
+      : communityRaidHoldRemainingSeconds;
   const communityWriteHoldExpiresAt = isCommunityTimedOut
     ? communityTimeoutRestriction?.expires_at ?? null
-    : isCommunityRaidHeld ? communityRaidHoldExpiresAt : null;
+    : isCommunityMiguelUrgentHeld
+      ? communityMiguelUrgentHoldExpiresAt
+      : isCommunityRaidHeld ? communityRaidHoldExpiresAt : null;
 
   useEffect(() => {
-    if (!communityTimeoutExpiresAt && !communityRaidHoldExpiresAt) {
+    if (!communityTimeoutExpiresAt && !communityRaidHoldExpiresAt && !communityMiguelUrgentHoldExpiresAt) {
       setCommunityClockNow(Date.now());
       return;
     }
@@ -1100,11 +1111,18 @@ export default function CommunityPage() {
         const expiresAt = Date.parse(communityRaidHoldExpiresAt);
         if (!Number.isFinite(expiresAt) || expiresAt <= now) setCommunityRaidHoldExpiresAt(null);
       }
+      if (communityMiguelUrgentHoldExpiresAt) {
+        const expiresAt = Date.parse(communityMiguelUrgentHoldExpiresAt);
+        if (!Number.isFinite(expiresAt) || expiresAt <= now) {
+          setCommunityMiguelUrgentHoldExpiresAt(null);
+          setCommunityMiguelUrgentHoldReason(null);
+        }
+      }
     };
     tick();
     const intervalId = window.setInterval(tick, 1000);
     return () => window.clearInterval(intervalId);
-  }, [communityTimeoutExpiresAt, communityRaidHoldExpiresAt]);
+  }, [communityTimeoutExpiresAt, communityRaidHoldExpiresAt, communityMiguelUrgentHoldExpiresAt]);
 
   useEffect(() => {
     if (!userId) return;
@@ -1284,6 +1302,43 @@ export default function CommunityPage() {
       if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
     };
   }, [userId, activeSpace?.id, mobileMembersMounted]);
+  const refreshMiguelUrgentHold = useCallback(async () => {
+    if (!userId || activeSpace?.space_type === "preicfes") {
+      setCommunityMiguelUrgentHoldExpiresAt(null);
+      setCommunityMiguelUrgentHoldReason(null);
+      return;
+    }
+    const { data, error } = await supabase.rpc("get_my_miguel_global_hold");
+    if (error) {
+      console.warn("[PeakScore Community] Miguel urgent hold status could not refresh.", { code: error.code });
+      return;
+    }
+    const status = data && typeof data === "object"
+      ? data as { active?: unknown; expires_at?: unknown; reason?: unknown }
+      : null;
+    if (status?.active === true && typeof status.expires_at === "string"
+      && Date.parse(status.expires_at) > Date.now()) {
+      setCommunityMiguelUrgentHoldExpiresAt(status.expires_at);
+      setCommunityMiguelUrgentHoldReason(typeof status.reason === "string" ? status.reason : null);
+    } else {
+      setCommunityMiguelUrgentHoldExpiresAt(null);
+      setCommunityMiguelUrgentHoldReason(null);
+    }
+  }, [userId, activeSpace?.space_type]);
+
+  const activateMiguelUrgentHoldFromResponse = useCallback((hold: { expires_at?: string | null; reason?: string | null } | undefined) => {
+    if (!hold?.expires_at || Date.parse(hold.expires_at) <= Date.now()) return false;
+    setCommunityMiguelUrgentHoldExpiresAt(hold.expires_at);
+    setCommunityMiguelUrgentHoldReason(typeof hold.reason === "string" ? hold.reason : null);
+    setReplyingTo(null);
+    setAttachmentFile(null);
+    setComposerActionsOpen(false);
+    setComposerEmojiOpen(false);
+    setReactionPickerFor(null);
+    setPollComposerOpen(false);
+    return true;
+  }, []);
+
   const refreshMiguelRaidHold = useCallback(async () => {
     if (!userId || activeSpace?.space_type === "preicfes") {
       setCommunityRaidHoldExpiresAt(null);
@@ -1306,6 +1361,32 @@ export default function CommunityPage() {
       setCommunityRaidHoldExpiresAt(null);
     }
   }, [userId, activeSpace?.space_type]);
+
+  useEffect(() => {
+    if (!userId) {
+      setCommunityMiguelUrgentHoldExpiresAt(null);
+      setCommunityMiguelUrgentHoldReason(null);
+      return;
+    }
+    const refresh = () => {
+      if (document.visibilityState === "visible") void refreshMiguelUrgentHold();
+    };
+    void refreshMiguelUrgentHold();
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [userId, refreshMiguelUrgentHold]);
+
+  useEffect(() => {
+    if (!isCommunityMiguelUrgentHeld) return;
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === "visible") void refreshMiguelUrgentHold();
+    }, 30_000);
+    return () => window.clearInterval(intervalId);
+  }, [isCommunityMiguelUrgentHeld, refreshMiguelUrgentHold]);
 
   const activateMiguelHoldFromResponse = useCallback((hold: { expires_at?: string | null } | undefined) => {
     if (!hold?.expires_at || Date.parse(hold.expires_at) <= Date.now()) return false;

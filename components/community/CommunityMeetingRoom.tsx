@@ -28,7 +28,6 @@ import {
   MoreHorizontal,
   MessageCircle,
   Search,
-  Hand,
   Disc3,
   Music2,
   Send,
@@ -119,6 +118,12 @@ const MEETING_SOUNDS: MeetingSound[] = [
   },
 ];
 const MEETING_SOUND_CATEGORIES = ["Inicio y energía", "Reacciones", "Silencios"] as const;
+const MEETING_SOUND_FALLBACK_CREDIT = {
+  creator: "xtrgamr",
+  license: "CC BY 4.0" as const,
+  attributionUrl: "https://freesound.org/people/xtrgamr/sounds/257793/",
+  licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
+};
 
 const meetingSoundElements = new Map<SoundId, HTMLAudioElement>();
 
@@ -1594,7 +1599,7 @@ export default function CommunityMeetingRoom({
                       {MEETING_SOUNDS.filter((sound) => sound.creator && sound.license === "CC0").map((sound, index) => (
                         <span key={sound.id}>{index > 0 ? " · " : ""}<a href={sound.attributionUrl} target="_blank" rel="noreferrer">{sound.creator}</a></span>
                       ))}
-                      {" · "}Aplauso de respaldo temporal: <a href="https://freesound.org/people/xtrgamr/sounds/257793/" target="_blank" rel="noreferrer">xtrgamr, CC BY 4.0</a>
+                      {" · "}Aplauso de respaldo temporal: <a href={MEETING_SOUND_FALLBACK_CREDIT.attributionUrl} target="_blank" rel="noreferrer">{MEETING_SOUND_FALLBACK_CREDIT.creator}</a> · <a href={MEETING_SOUND_FALLBACK_CREDIT.licenseUrl} target="_blank" rel="noreferrer">{MEETING_SOUND_FALLBACK_CREDIT.license}</a>
                     </p>
                   </div>
                 )}

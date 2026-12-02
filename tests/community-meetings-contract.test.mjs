@@ -5,6 +5,7 @@ import testCase from "node:test";
 const [
   tokenRoute,
   meetingRoom,
+  messagesApi,
   communityPage,
   channelApi,
   founderStudio,
@@ -19,6 +20,7 @@ const [
 ] = await Promise.all([
   readFile(new URL("../app/api/community/meetings/token/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../components/community/CommunityMeetingRoom.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/channels/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../components/community/CommunityFounderStudio.tsx", import.meta.url), "utf8"),
@@ -506,7 +508,9 @@ testCase("meeting chat sends through the existing moderation and timeout-protect
   assert.match(meetingRoom, /fetch\("\/api\/community\/messages"/);
   assert.match(meetingRoom, /JSON\.stringify\(\{ channel_id: channelId, body \}\)/);
   assert.match(meetingRoom, /payload\?\.error/);
-  assert.match(meetingRoom, /RAFAEL|KÉRUV/);
+  assert.match(messagesApi, /moderateKeruvMessageWithGemini/);
+  assert.match(messagesApi, /get_my_community_access_status/);
+  assert.match(messagesApi, /from\("community_messages"\)[\s\S]*?\.insert\(insertPayload\)/);
   assert.match(meetingRoom, /Enter para enviar/);
   assert.match(tokenRoute, /canPublishData: canUseSoundboard/);
 });
@@ -515,9 +519,9 @@ testCase("meeting chat is a floating Zoom-style panel and never resizes the call
   assert.match(meetingRoom, /className="ps-meetings-chat-panel"/);
   assert.match(meetingRoom, /role="log"/);
   assert.match(meetingRoom, /onSubmit=\{sendMeetingChat\}/);
-  assert.match(meetingStyles, /\.ps-meetings-chat-panel \{[\s\S]*?position:absolute/);
-  assert.match(meetingStyles, /\.ps-meetings-chat-panel \{[\s\S]*?backdrop-filter:blur/);
-  assert.match(meetingStyles, /\.ps-meetings-room\.is-fullscreen \.ps-meetings-chat-panel/);
+  assert.match(meetingsStyles, /\.ps-meetings-chat-panel \{[\s\S]*?position:absolute/);
+  assert.match(meetingsStyles, /\.ps-meetings-chat-panel \{[\s\S]*?backdrop-filter:blur/);
+  assert.match(meetingsStyles, /\.ps-meetings-room\.is-fullscreen \.ps-meetings-chat-panel/);
   assert.match(meetingRoom, /setParticipantsOpen\(false\)/);
 });
 

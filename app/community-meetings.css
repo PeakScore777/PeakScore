@@ -3248,3 +3248,74 @@
     transform:none!important;
   }
 }
+
+
+/* Premium Discord-inspired moderation feedback for the in-call chat. */
+.ps-meetings-chat-feedback {
+  grid-template-columns:32px minmax(0,1fr);
+  gap:10px;
+  margin:0 0 10px;
+  padding:12px 13px;
+  border:1px solid rgb(255 255 255 / 9%);
+  border-radius:14px;
+  background:linear-gradient(145deg,#292c32 0%,#22252b 58%,#202228 100%);
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / 5%),0 10px 26px rgb(0 0 0 / 22%);
+}
+.ps-meetings-chat-feedback.is-error {
+  border-color:rgb(213 133 130 / 22%);
+  background:linear-gradient(145deg,#30292c 0%,#252529 58%,#202228 100%);
+}
+.ps-meetings-chat-feedback.is-warning {
+  border-color:rgb(204 169 111 / 24%);
+  background:linear-gradient(145deg,#302d28 0%,#26262a 58%,#202228 100%);
+}
+.ps-meetings-chat-feedback.is-timeout {
+  border-color:rgb(210 117 117 / 28%);
+  background:linear-gradient(145deg,#34272b 0%,#28252a 58%,#202228 100%);
+}
+.ps-meetings-chat-feedback-icon {
+  width:32px;
+  height:32px;
+  border-radius:10px;
+  background:rgb(255 255 255 / 5%);
+}
+.ps-meetings-chat-feedback-heading {
+  align-items:center;
+  gap:10px;
+}
+.ps-meetings-chat-feedback-heading strong {
+  color:#f2f3f5;
+  font-size:11px;
+  font-weight:720;
+  letter-spacing:-.015em;
+  line-height:1.4;
+}
+.ps-meetings-chat-feedback-heading > span {
+  padding:3px 6px;
+  border:1px solid rgb(255 255 255 / 8%);
+  border-radius:5px;
+  background:rgb(255 255 255 / 4%);
+  color:#aeb5bf;
+  font-size:7px;
+  font-weight:750;
+  letter-spacing:.09em;
+}
+.ps-meetings-chat-feedback p {
+  margin:4px 0 0;
+  color:#b8bdc6;
+  font-size:10px;
+  line-height:1.55;
+}
+.ps-meetings-chat-strikes {margin-top:10px}
+.ps-meetings-chat-strikes-track {height:5px}
+.ps-meetings-chat-feedback-timer {
+  margin-top:9px;
+  padding-top:8px;
+  font-size:9px;
+}
+.ps-meetings-chat-feedback-timer strong {font-size:11px}
+.ps-meetings-chat-send-spinner {animation:psMeetingsChatSendSpin .8s linear infinite}
+@keyframes psMeetingsChatSendSpin {to {transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce) {
+  .ps-meetings-chat-send-spinner {animation:none}
+}

@@ -12,7 +12,6 @@ import {
 import {
   Camera,
   CameraOff,
-  ChevronDown,
   Headphones,
   LoaderCircle,
   Maximize2,

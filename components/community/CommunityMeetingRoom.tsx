@@ -12,8 +12,12 @@ import {
 import {
   Camera,
   CameraOff,
+  ChevronDown,
   Headphones,
   LoaderCircle,
+  Maximize2,
+  Minimize2,
+  MoreHorizontal,
   Mic,
   MicOff,
   MonitorUp,
@@ -98,6 +102,10 @@ export default function CommunityMeetingRoom({ channelId, channelName, channelTy
   const [, setRoomRevision] = useState(0);
   const [audioUnlocked, setAudioUnlocked] = useState(true);
   const [busyControl, setBusyControl] = useState<"mic" | "camera" | "screen" | null>(null);
+  const [participantsOpen, setParticipantsOpen] = useState(true);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const meetingShellRef = useRef<HTMLElement | null>(null);
 
   const mountedRef = useRef(true);
   const connectAttemptRef = useRef(0);
@@ -235,6 +243,12 @@ export default function CommunityMeetingRoom({ channelId, channelName, channelTy
     void disconnect();
   }, [channelId, disconnect]);
 
+  useEffect(() => {
+    const syncFullscreen = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", syncFullscreen);
+    return () => document.removeEventListener("fullscreenchange", syncFullscreen);
+  }, []);
+
   // Room events bump the refresh state above. Read LiveKit's mutable participant
   // collections directly on each render instead of memoizing against a force-refresh
   // counter that the memo callback does not otherwise consume.
@@ -303,6 +317,15 @@ export default function CommunityMeetingRoom({ channelId, channelName, channelTy
     }
   }, [room, permissions?.canShareScreen, busyControl, refreshRoom]);
 
+  const toggleFullscreen = useCallback(async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await meetingShellRef.current?.requestFullscreen();
+    } catch {
+      setError("No se pudo activar pantalla completa en este navegador.");
+    }
+  }, []);
+
   const microphoneEnabled = room?.localParticipant.isMicrophoneEnabled ?? false;
   const cameraEnabled = room?.localParticipant.isCameraEnabled ?? false;
   const screenShareEnabled = room?.localParticipant.isScreenShareEnabled ?? false;
@@ -310,7 +333,7 @@ export default function CommunityMeetingRoom({ channelId, channelName, channelTy
   const canSpeak = permissions?.canSpeak === true;
 
   return (
-    <section className={"ps-meetings-room" + (isStage ? " is-stage" : " is-voice")} aria-label={isStage ? "Escenario de reunión" : "Sala de voz"}>
+    <section ref={meetingShellRef} className={"ps-meetings-room" + (isStage ? " is-stage" : " is-voice")} aria-label={isStage ? "Escenario de reunión" : "Sala de voz"}>
       <div className="ps-meetings-topbar">
         <div className="ps-meetings-heading">
           <span className="ps-meetings-heading-icon">{isStage ? <Radio size={19}/> : <Volume2 size={19}/>}</span>
@@ -348,27 +371,30 @@ export default function CommunityMeetingRoom({ channelId, channelName, channelTy
         </div>
       ) : (
         <>
-          <div className="ps-meetings-content">
+          <div className={"ps-meetings-content" + (participantsOpen ? "" : " has-hidden-participants")}>
             <div className="ps-meetings-stage">
               {screenShare ? (
                 <div className="ps-meetings-screen-share">
                   <VideoSurface track={screenShare.track} muted={screenShare.isLocal}/>
                   <span className="ps-meetings-stream-label"><MonitorUp size={13}/> Pantalla de {screenShare.participant.name || "Participante"}</span>
                 </div>
-              ) : cameraTracks.length > 0 ? (
-                <div className="ps-meetings-camera-grid">
-                  {cameraTracks.map((item) => (
-                    <article className="ps-meetings-camera-tile" key={item.id}>
-                      <VideoSurface track={item.track} muted={item.isLocal}/>
-                      <span>{item.participant.name || item.participant.identity}{item.participant.isSpeaking ? " · Hablando" : ""}</span>
-                    </article>
-                  ))}
-                </div>
               ) : (
-                <div className="ps-meetings-empty-stage">
-                  <div className="ps-meetings-empty-orbit"><Volume2 size={30}/></div>
-                  <h3>{isStage ? "Escenario abierto" : "Estás conectado"}</h3>
-                  <p>{screenShareEnabled ? "Tu pantalla se está compartiendo." : "Activa tu micrófono o cámara cuando quieras participar."}</p>
+                <div className="ps-meetings-participant-grid">
+                  {participants.map((participant) => {
+                    const cameraTrack = cameraTracks.find((item) => item.participant.identity === participant.identity);
+                    return (
+                      <article className={"ps-meetings-camera-tile" + (participant.isSpeaking ? " is-speaking" : "")} key={participant.identity}>
+                        {cameraTrack ? (
+                          <VideoSurface track={cameraTrack.track} muted={cameraTrack.isLocal}/>
+                        ) : (
+                          <div className="ps-meetings-participant-placeholder">
+                            <ParticipantAvatar name={participant.name || participant.identity} speaking={participant.isSpeaking}/>
+                          </div>
+                        )}
+                        <span>{participant.name || participant.identity}{participant.isLocal ? " · Tú" : participant.isSpeaking ? " · Hablando" : ""}</span>
+                      </article>
+                    );
+                  })}
                 </div>
               )}
               {cameraTracks.length > 0 && screenShare && (
@@ -381,13 +407,20 @@ export default function CommunityMeetingRoom({ channelId, channelName, channelTy
                   ))}
                 </div>
               )}
+              {!screenShare && participants.length === 0 && (
+                <div className="ps-meetings-empty-stage">
+                  <div className="ps-meetings-empty-orbit"><Volume2 size={30}/></div>
+                  <h3>{isStage ? "Escenario abierto" : "Estás conectado"}</h3>
+                  <p>Esperando a los demás participantes.</p>
+                </div>
+              )}
             </div>
 
             <aside className="ps-meetings-participants">
               <header><Users size={15}/> Participantes <strong>{participants.length}</strong></header>
               <div className="ps-meetings-participant-list">
                 {participants.map((participant) => (
-                  <div className="ps-meetings-participant" key={participant.identity}>
+                  <div className={"ps-meetings-participant" + (participant.isSpeaking ? " is-speaking" : "")} key={participant.identity}>
                     <ParticipantAvatar name={participant.name || participant.identity} speaking={participant.isSpeaking}/>
                     <span className="ps-meetings-participant-name">
                       <strong>{participant.name || "Miembro"}</strong>
@@ -406,37 +439,88 @@ export default function CommunityMeetingRoom({ channelId, channelName, channelTy
           <div className="ps-meetings-controlbar">
             <div className="ps-meetings-control-context">
               <span className="ps-meetings-live-indicator"/>
-              <span>{isStage ? "Escenario" : "Voz conectada"}</span>
+              <span>{isStage ? "Escenario en vivo" : "Voz conectada"}</span>
+              <small>{participants.length} conectados</small>
             </div>
+
             <div className="ps-meetings-controls">
-              <button type="button" className={"ps-meetings-control" + (microphoneEnabled ? " is-active" : "")}
-                onClick={() => void toggleMicrophone()} disabled={!canSpeak || busyControl !== null}
-                aria-label={microphoneEnabled ? "Silenciar micrófono" : "Activar micrófono"} title={canSpeak ? "Micrófono" : "Necesitas permiso de ponente"}>
-                {busyControl === "mic" ? <LoaderCircle size={18} className="ps-meetings-spinner"/> : microphoneEnabled ? <Mic size={18}/> : <MicOff size={18}/>}
-              </button>
-              <button type="button" className={"ps-meetings-control" + (cameraEnabled ? " is-active" : "")}
-                onClick={() => void toggleCamera()} disabled={!permissions?.canUseCamera || busyControl !== null}
-                aria-label={cameraEnabled ? "Apagar cámara" : "Encender cámara"} title="Cámara">
-                {busyControl === "camera" ? <LoaderCircle size={18} className="ps-meetings-spinner"/> : cameraEnabled ? <Camera size={18}/> : <CameraOff size={18}/>}
-              </button>
-              {permissions?.canShareScreen && (
-                <button type="button" className={"ps-meetings-control" + (screenShareEnabled ? " is-active is-sharing" : "")}
-                  onClick={() => void toggleScreenShare()} disabled={busyControl !== null}
-                  aria-label={screenShareEnabled ? "Dejar de compartir pantalla" : "Compartir pantalla"} title="Compartir pantalla">
-                  {busyControl === "screen" ? <LoaderCircle size={18} className="ps-meetings-spinner"/> : <MonitorUp size={18}/>}
+              <div className="ps-meetings-control-group">
+                <button type="button" className={"ps-meetings-control" + (microphoneEnabled ? " is-active" : "")}
+                  onClick={() => void toggleMicrophone()} disabled={!canSpeak || busyControl !== null}
+                  aria-label={microphoneEnabled ? "Silenciar micrófono" : "Activar micrófono"} title={canSpeak ? "Micrófono" : "Necesitas permiso de ponente"}>
+                  {busyControl === "mic" ? <LoaderCircle size={19} className="ps-meetings-spinner"/> : microphoneEnabled ? <Mic size={19}/> : <MicOff size={19}/>}
                 </button>
+                <small>{microphoneEnabled ? "Silenciar" : "Activar audio"}</small>
+              </div>
+
+              <div className="ps-meetings-control-group">
+                <button type="button" className={"ps-meetings-control" + (cameraEnabled ? " is-active" : "")}
+                  onClick={() => void toggleCamera()} disabled={!permissions?.canUseCamera || busyControl !== null}
+                  aria-label={cameraEnabled ? "Apagar cámara" : "Encender cámara"} title="Cámara">
+                  {busyControl === "camera" ? <LoaderCircle size={19} className="ps-meetings-spinner"/> : cameraEnabled ? <Camera size={19}/> : <CameraOff size={19}/>}
+                </button>
+                <small>{cameraEnabled ? "Detener video" : "Iniciar video"}</small>
+              </div>
+
+              {permissions?.canShareScreen && (
+                <div className="ps-meetings-control-group">
+                  <button type="button" className={"ps-meetings-control" + (screenShareEnabled ? " is-active is-sharing" : "")}
+                    onClick={() => void toggleScreenShare()} disabled={busyControl !== null}
+                    aria-label={screenShareEnabled ? "Dejar de compartir pantalla" : "Compartir pantalla"} title="Compartir pantalla">
+                    {busyControl === "screen" ? <LoaderCircle size={19} className="ps-meetings-spinner"/> : <MonitorUp size={19}/>}
+                  </button>
+                  <small>{screenShareEnabled ? "Dejar de compartir" : "Compartir"}</small>
+                </div>
               )}
-              <button type="button" className="ps-meetings-control ps-meetings-leave" onClick={() => void disconnect()} aria-label="Salir de la reunión" title="Salir">
-                <PhoneOff size={18}/>
-              </button>
+
+              <div className="ps-meetings-control-group">
+                <button type="button" className={"ps-meetings-control" + (participantsOpen ? " is-active" : "")}
+                  onClick={() => setParticipantsOpen((open) => !open)}
+                  aria-label={participantsOpen ? "Ocultar participantes" : "Mostrar participantes"} aria-expanded={participantsOpen} title="Participantes">
+                  <Users size={19}/>
+                  <span className="ps-meetings-control-count">{participants.length}</span>
+                </button>
+                <small>Participantes</small>
+              </div>
+
+              <div className="ps-meetings-control-group ps-meetings-more-wrap">
+                <button type="button" className={"ps-meetings-control" + (moreMenuOpen ? " is-active" : "")}
+                  onClick={() => setMoreMenuOpen((open) => !open)}
+                  aria-label="Más opciones de reunión" aria-expanded={moreMenuOpen} title="Más opciones">
+                  <MoreHorizontal size={20}/>
+                </button>
+                <small>Más</small>
+                {moreMenuOpen && (
+                  <div className="ps-meetings-more-menu" role="menu">
+                    <button type="button" role="menuitem" onClick={() => { void toggleFullscreen(); setMoreMenuOpen(false); }}>
+                      {isFullscreen ? <Minimize2 size={15}/> : <Maximize2 size={15}/>}
+                      {isFullscreen ? "Salir de pantalla completa" : "Pantalla completa"}
+                    </button>
+                    <button type="button" role="menuitem" onClick={() => { setParticipantsOpen((open) => !open); setMoreMenuOpen(false); }}>
+                      <Users size={15}/>{participantsOpen ? "Ocultar participantes" : "Mostrar participantes"}
+                    </button>
+                    {!audioUnlocked && (
+                      <button type="button" role="menuitem" onClick={() => {
+                        void room?.startAudio().then(() => setAudioUnlocked(true)).catch(() => undefined);
+                        setMoreMenuOpen(false);
+                      }}>
+                        <Volume2 size={15}/>Activar audio de la reunión
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div className="ps-meetings-control-group">
+                <button type="button" className="ps-meetings-control ps-meetings-leave" onClick={() => void disconnect()} aria-label="Salir de la reunión" title="Salir de la reunión">
+                  <PhoneOff size={19}/>
+                </button>
+                <small>Salir</small>
+              </div>
             </div>
+
             <div className="ps-meetings-control-extra">
-              {!audioUnlocked && (
-                <button type="button" className="ps-meetings-audio-unlock" onClick={() => {
-                  void room?.startAudio().then(() => setAudioUnlocked(true)).catch(() => undefined);
-                }}>Activar audio</button>
-              )}
-              <span><Signal size={14}/> Adaptativo</span>
+              <span><Signal size={14}/> Calidad adaptativa</span>
             </div>
           </div>
           <div className="ps-meetings-audio-renderers" aria-hidden="true">

@@ -29,7 +29,7 @@ function keruvBlockCopy(key: string) {
   if (key === "protection_ai_content") return "KÉRUV revisó el mensaje antes de publicarlo y bloqueó contenido que incumple las normas de seguridad.";
   if (key === "protection_suspicious_link") return "KÉRUV detectó un enlace sospechoso y evitó que se publicara.";
   if (key === "protection_mass_mention") return "KÉRUV bloqueó una mención masiva no autorizada.";
-  if (key === "protection_external_link") return "KÉRUV detectó un enlace externo no autorizado y protegió el canal.";
+  if (key === "protection_external_link") return "KÉRUV bloqueó el enlace: no se permite compartir enlaces externos en los canales de la comunidad."
   if (key === "protection_duplicate") return "KÉRUV detectó un mensaje duplicado y protegió el canal.";
   if (key === "protection_repeated_content") return "KÉRUV detectó contenido repetido dentro de un mismo mensaje y protegió el canal.";
   if (key === "protection_phone_number") return "KÉRUV bloqueó la publicación de un número de teléfono para proteger la privacidad de los miembros.";
@@ -117,7 +117,7 @@ export async function POST(request: Request) {
           : key === "protection_adult_content" ? "KÉRUV bloqueó este enlace porque dirige a contenido pornográfico o para adultos."
           : key === "protection_suspicious_link" ? "KÉRUV bloqueó este enlace porque parece sospechoso o intenta ocultar su destino."
           : key === "protection_mass_mention" ? "KÉRUV bloqueó una mención masiva no autorizada."
-          : key === "protection_external_link" ? "KÉRUV bloqueó este mensaje: los enlaces externos están reservados para el equipo autorizado."
+          : key === "protection_external_link" ? "KÉRUV bloqueó este mensaje: no se permite compartir enlaces externos en los canales de la comunidad."
           : key === "protection_duplicate" ? "KÉRUV detectó un mensaje repetido. Espera unos segundos antes de enviarlo otra vez."
           : key === "protection_repeated_content" ? "KÉRUV detectó que repetiste demasiado el mismo contenido dentro de un mensaje."
           : key === "protection_phone_number" ? "KÉRUV bloqueó este mensaje porque contiene un número de teléfono. No compartas datos de contacto personales en la comunidad."

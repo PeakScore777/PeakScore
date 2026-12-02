@@ -1154,7 +1154,7 @@ export default function CommunityMeetingRoom({
       {isFullscreen && (status === "connected" || status === "reconnecting") && (
         <header className={"ps-meetings-fullscreen-topbar" + (!controlsVisible ? " is-hidden" : "")}>
           <div className="ps-meetings-fullscreen-brand">
-            <span className="ps-meetings-fullscreen-rec-mark" aria-label="Indicador visual REC; no hay grabación activa" title="Indicador visual de sesión: esta sala no está grabando">REC</span>
+            <span className="ps-meetings-fullscreen-rec-mark" role="img" aria-label="Indicador visual REC; no hay grabación activa" title="Indicador visual de sesión: esta sala no está grabando"><span className="ps-meetings-fullscreen-rec-bracket" aria-hidden="true">[</span><span className="ps-meetings-fullscreen-rec-dot" aria-hidden="true"/><span>REC</span><span className="ps-meetings-fullscreen-rec-bracket" aria-hidden="true">]</span></span>
             <span className="ps-meetings-fullscreen-live-label">EN VIVO</span>
             <span className="ps-meetings-fullscreen-divider"/>
             <strong>{channelName}</strong>

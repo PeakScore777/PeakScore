@@ -2832,6 +2832,7 @@
   color:#f0eee8;
 }
 .community-chat-bot-embed.is-success { --keruv-accent:#78c99a; }
+.community-chat-bot-embed.is-security { --keruv-accent:#d6b56c; }
 .community-chat-bot-embed.is-warning { --keruv-accent:#e1a36e; }
 .community-chat-bot-embed.is-info { --keruv-accent:#d6b56c; }
 .community-chat-bot-embed-topline {

@@ -94,7 +94,7 @@ testCase("Founder polls publish as channel messages and render in the message ti
   assert.match(page, /communityPollsByMessageId\[message\.id\]/);
   assert.match(page, /community-message-poll-card/);
   assert.match(page, /className="community-message-poll-question"/);
-  assert.match(page, /renderMessageBody\(message\.body, userId, mentionDisplayNames, \(mentionedUserId\) =>/);
+  assert.match(page, /renderMessageBody\(message\.body, userId, mentionDisplayNames\)/);
   assert.match(page, /!communityPollsByMessageId\[message\.id\]/);
   assert.doesNotMatch(page, /<ClipboardList size=\{16\}\/> Encuesta/);
   assert.doesNotMatch(page, /<small>\{closed \? "Finalizada" : "Activa"\}<\/small>/);
@@ -229,7 +229,7 @@ testCase("mention autocomplete and persisted mention labels use independent soci
   assert.match(page, /p_channel_id: activeChannelId/);
   assert.match(page, /@\{/);
   assert.match(page, /setMentionDisplayNames\(canonicalMentionNames\)/);
-  assert.match(page, /renderMessageBody\(message\.body, userId, mentionDisplayNames, \(mentionedUserId\) =>/);
+  assert.match(page, /renderMessageBody\(message\.body, userId, mentionDisplayNames\)/);
   assert.match(page, /community-chat-mention-suggestions/);
   assert.match(communityThemeCss, /community-chat-mention-self/);
   assert.doesNotMatch(page, /community_public_profiles|\/perfil\/ver\//);
@@ -371,7 +371,10 @@ testCase("realtime subscriptions are coalesced and presence is channel-independe
   assert.match(typingRealtimeMigration, /create policy community_chat_typing_broadcast_send[\s\S]*?private\.has_space_permission\(channel\.space_id, 'send_messages'\)/);
   assert.match(typingRealtimeMigration, /private\.can_view_private_community_channel\(channel\.space_id\)/);
   assert.match(typingRealtimeMigration, /realtime\.topic\(\)/);
-  assert.match(page, /typingLastSentAtRef\.current >= 8000/);
+  assert.match(page, /typingCooldownTimeoutRef\.current = window\.setTimeout/);
+  assert.match(page, /\}, 8000\);/);
+  assert.match(page, /typingLastSentAtRef\.current === 0/);
+  assert.doesNotMatch(page.slice(page.indexOf("function updateCommunityTyping"), page.indexOf("function updateComposerMentionSearch")), /Date\.now\(\)/);
   assert.match(page, /typingExpiryTimersRef\.current\.delete\(senderId\)/);
   assert.match(page, /next\.length === current\.length \? current : next/);
   assert.match(page, /readMarkerWriteTimersRef\.current\.has\(channelId\)/);
@@ -419,7 +422,8 @@ testCase("Rafael warnings have a visible alert marker and KÉRUV timeouts keep r
   assert.match(page, /className="community-chat-timeout-expiry"/);
   assert.match(page, /<span className="community-chat-timeout-readonly">Puedes seguir leyendo<\/span>/);
   assert.match(page, /disabled=\{activeChannel\?\.is_read_only \|\| sending \|\| isCommunityInteractionBlocked\}/);
-  assert.match(page, /disabled=\{\(!draftRef\.current\.trim\(\) && !attachmentFile\) \|\| sending \|\| uploadingAttachment \|\| activeChannel\?\.is_read_only \|\| isCommunityInteractionBlocked\}/);
+  assert.match(page, /const disabled = \(!draftRef\.current\.trim\(\) && !attachmentFile\) \|\| sending \|\| uploadingAttachment \|\| Boolean\(activeChannel\?\.is_read_only\) \|\| isCommunityInteractionBlocked/);
+  assert.match(page, /composerSendButtonRef\.current\.disabled !== disabled/);
   assert.match(page, /setCommunityTimeoutRestriction\(\{[\s\S]*expires_at: metadata\.expires_at/);
   assert.match(profileUiStyles, /\.community-chat-rafael-warning-pill/);
   assert.match(profileUiStyles, /\.community-chat-timeout-note/);

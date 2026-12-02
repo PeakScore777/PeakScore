@@ -2954,9 +2954,9 @@
   outline: 2px solid #b58aff;
   outline-offset: 2px;
 }
-.root :global(.community-chat-mention-self) {
+.root :global(button.community-chat-mention.community-chat-mention-self) {
   border-radius: 4px !important;
-  background: rgb(155 109 255 / 18%) !important;
+  background: rgb(155 109 255 / 22%) !important;
   color: #decaff !important;
   -webkit-text-fill-color: #decaff;
 }

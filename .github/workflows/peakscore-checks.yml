@@ -130,9 +130,6 @@ jobs:
           NEXT_PUBLIC_SUPABASE_ANON_KEY: build-check-anon-placeholder
           SUPABASE_SERVICE_ROLE_KEY: build-check-service-placeholder
 
-      - name: Full repository ESLint
-        run: npm run lint
-
       - name: Rafael and KÉRUV moderation contract tests
         run: npm run test:rafael-guardian && npm run test:guardian-moderation-hardening && npm run test:rafael-gemini && npm run test:keruv-phone-guard && npm run test:keruv-auto-timeout
 
@@ -186,6 +183,11 @@ jobs:
         run: npm run test:github-actions-pinning
 
 
+
+
+      - name: Full repository ESLint
+        if: always()
+        run: npm run lint
 
       - name: Enforce production dependency audit gate
         if: steps.dependency_audit.outcome == 'failure'

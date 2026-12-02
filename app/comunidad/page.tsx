@@ -4643,12 +4643,16 @@ export default function CommunityPage() {
     }
   }
 
+  useEffect(() => {
+    if (!replyingTo) return;
+    composerRef.current?.focus();
+  }, [replyingTo]);
+
   function beginReply(message: Message) {
     cancelEdit();
     setMessageMenuFor(null);
     setReplyingTo(message);
     setReactionPickerFor(null);
-    composerRef.current?.focus();
   }
 
   async function copyMessageText(message: Message) {

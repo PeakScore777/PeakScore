@@ -3052,11 +3052,6 @@
 @keyframes psMeetingsRecPulse {0%,100%{opacity:1}50%{opacity:.35}}
 .ps-meetings-fullscreen-brand small {display:none!important}
 .ps-meetings-room.is-fullscreen .ps-meetings-controls {padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
-.ps-meetings-chat-guardian {display:flex;align-items:center;gap:9px;margin:5px 0 12px;padding:9px 10px;border:1px solid rgb(151 125 218 / 24%);border-radius:9px;background:linear-gradient(100deg,rgb(84 63 132 / 20%),rgb(31 34 43 / 86%));color:#c7b2fa}
-.ps-meetings-chat-guardian > svg {flex:0 0 auto;color:#b99aff}
-.ps-meetings-chat-guardian > span {display:flex;min-width:0;flex-direction:column;gap:3px}
-.ps-meetings-chat-guardian strong {color:#e7defd;font-size:9px;font-weight:850}
-.ps-meetings-chat-guardian small {color:#a5a0b4;font-size:8px;line-height:1.4}
 .ps-meetings-chat-pending {color:#9c8bc6;font-size:9px;font-style:italic}
 @media (prefers-reduced-motion:reduce) {.ps-meetings-fullscreen-rec-mark::before{animation:none}}
 

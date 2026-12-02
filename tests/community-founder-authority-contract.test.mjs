@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [migration, roleRoute, moderationRoute, lifecycleRoute, page, theme] = await Promise.all([
+const [migration, platformAuthorityMigration, roleRoute, moderationRoute, lifecycleRoute, page, theme] = await Promise.all([
+  readFile(new URL("../supabase/migrations/20261201175616_community_platform_admin_separation.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261124230000_peakscore_community_authority_consolidated.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/roles/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/moderation/route.ts", import.meta.url), "utf8"),
@@ -17,11 +18,14 @@ testCase("founder identity is immutable and bootstrapped only by the unique plat
   assert.match(migration, /coalesce\(auth\.jwt\(\) ->> 'role', ''\) <> 'service_role'/i);
   assert.doesNotMatch(migration, /auth\.role\(\)/i);
   assert.match(migration, /where profile\.role = 'admin'/i);
-  assert.match(roleRoute, /\.from\("profiles"\)/);
-  assert.match(roleRoute, /\.eq\("role", "admin"\)/);
-  assert.match(roleRoute, /bootstrap_community_founder/);
-  assert.match(lifecycleRoute, /\.from\("profiles"\)/);
-  assert.match(lifecycleRoute, /bootstrap_community_founder/);
+  // Runtime checks use the immutable platform-admin singleton, not a mutable profile role.
+  assert.match(platformAuthorityMigration, /create or replace function public\.is_current_platform_admin\(\)/);
+  assert.match(platformAuthorityMigration, /select private\.is_platform_admin\(\)/);
+  assert.match(platformAuthorityMigration, /founder_user_id = auth\.uid\(\)/);
+  assert.match(roleRoute, /supabase\.rpc\("is_current_platform_admin"\)/);
+  assert.match(roleRoute, /verifyPlatformAdmin/);
+  assert.match(lifecycleRoute, /supabase\.rpc\("is_current_platform_admin"\)/);
+  assert.match(lifecycleRoute, /set_community_lifecycle/);
   assert.doesNotMatch(roleRoute + lifecycleRoute, /COMMUNITY_FOUNDER_USER_ID/);
   assert.doesNotMatch(migration, /grant\s+(insert|update|delete|all)\s+on\s+private\.community_founder_control/i);
 });
@@ -33,7 +37,8 @@ testCase("only the founder can grant or revoke roles, and the founder role canno
   assert.match(migration, /revoke all on function public\.manage_community_member_role\(uuid, text, text\)[\s\S]*?from public, anon, authenticated/i);
   assert.match(migration, /grant execute on function public\.manage_community_member_role\(uuid, text, text\) to authenticated/i);
   assert.match(roleRoute, /manage_community_member_role/);
-  assert.match(page, /setIsFounder\(platformProfile\?\.role === "admin"\)/);
+  assert.match(page, /supabase\.rpc\("is_current_platform_admin"\)/);
+  assert.match(page, /setIsFounder\(isPlatformAdmin === true\)/);
   assert.match(page, /CommunityFounderStudio/);
 });
 

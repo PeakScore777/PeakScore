@@ -1338,7 +1338,9 @@ export default function CommunityPage() {
 
   useEffect(() => {
     if (!isCommunityRaidHeld) return;
-    const intervalId = window.setInterval(() => void refreshMiguelRaidHold(), 15_000);
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === "visible") void refreshMiguelRaidHold();
+    }, 30_000);
     return () => window.clearInterval(intervalId);
   }, [isCommunityRaidHeld, refreshMiguelRaidHold]);
 

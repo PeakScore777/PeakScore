@@ -1932,3 +1932,23 @@
     transition:none!important;
   }
 }
+
+
+/* Let the gallery use the full remaining call viewport while the roster
+   keeps its content-based height on the right, like Zoom's side panel. */
+.ps-meetings-content:not(.has-hidden-participants) {
+  align-items:stretch;
+}
+.ps-meetings-stage {
+  height:100%;
+  min-height:320px;
+}
+.ps-meetings-participants {
+  align-self:start;
+}
+@media (max-width:900px) {
+  .ps-meetings-content:not(.has-hidden-participants) {
+    align-items:stretch;
+  }
+  .ps-meetings-stage {height:auto;min-height:0}
+}

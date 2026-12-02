@@ -467,3 +467,153 @@
   .ps-meetings-room:fullscreen {padding:9px}
   .ps-meetings-room:fullscreen .ps-meetings-topbar {margin:-9px -9px 0;padding:0 10px}
 }
+
+
+/* The room uses the community channel header; do not render a second meeting
+   header or a second participant column. The selected voice channel owns roster. */
+.ps-meetings-room {
+  min-height:0;
+  height:100%;
+  padding:10px 12px 12px;
+  gap:10px;
+  background:#1e1f22;
+}
+.ps-meetings-topbar {display:none!important}
+.ps-meetings-content {
+  display:grid;
+  flex:1 1 auto;
+  min-width:0;
+  min-height:0;
+  grid-template-columns:minmax(0,1fr);
+  gap:0;
+}
+.ps-meetings-stage {
+  width:100%;
+  min-width:0;
+  min-height:0;
+  flex:1 1 auto;
+}
+.ps-meetings-controlbar {
+  display:flex;
+  justify-content:center;
+  min-height:76px;
+}
+.ps-meetings-control-context {display:none!important}
+.ps-meetings-controls {margin-inline:auto}
+.ps-meetings-control-extra {
+  position:absolute;
+  right:14px;
+  top:50%;
+  transform:translateY(-50%);
+}
+.ps-meetings-more-menu {z-index:30}
+
+/* Discord-style voice status and participants directly beneath the selected
+   channel in the left community channel list. */
+.ps-meetings-sidebar-presence-mount {
+  display:block;
+  padding:1px 0 7px;
+}
+.ps-meetings-sidebar-presence {
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+  margin:0 5px 0 29px;
+  padding:5px 6px 5px 8px;
+  border-left:2px solid #3b8050;
+  border-radius:0 6px 6px 0;
+  background:rgb(20 28 23 / 55%);
+}
+.ps-meetings-sidebar-presence-heading {
+  display:flex;
+  min-width:0;
+  align-items:center;
+  gap:6px;
+  min-height:20px;
+  color:#76d68a;
+  font-size:9px;
+  font-weight:750;
+  letter-spacing:.01em;
+}
+.ps-meetings-sidebar-presence-heading small {
+  margin-left:auto;
+  color:#899b8d;
+  font-size:9px;
+  font-variant-numeric:tabular-nums;
+}
+.ps-meetings-sidebar-presence-dot {
+  width:7px;
+  height:7px;
+  flex:0 0 7px;
+  border-radius:50%;
+  background:#c99a43;
+}
+.ps-meetings-sidebar-presence-dot.is-connected {
+  background:#38bf66;
+  box-shadow:0 0 0 3px rgb(56 191 102 / 12%);
+}
+.ps-meetings-sidebar-participant {
+  display:flex;
+  min-width:0;
+  align-items:center;
+  gap:7px;
+  min-height:27px;
+  padding:3px 4px;
+  border-radius:5px;
+  color:#c7cdd5;
+}
+.ps-meetings-sidebar-participant:hover {background:#343840}
+.ps-meetings-sidebar-participant .ps-meetings-avatar {
+  width:21px;
+  height:21px;
+  flex-basis:21px;
+  border:1px solid #535b66;
+  background:#343a44;
+  font-size:8px;
+}
+.ps-meetings-sidebar-participant .ps-meetings-avatar.is-speaking {
+  border-color:#48c875;
+  box-shadow:0 0 0 2px rgb(56 191 102 / 12%);
+}
+.ps-meetings-sidebar-participant-name {
+  display:flex;
+  min-width:0;
+  flex:1 1 auto;
+  flex-direction:column;
+  gap:1px;
+}
+.ps-meetings-sidebar-participant-name strong {
+  overflow:hidden;
+  color:#d7dce3;
+  font-size:9px;
+  font-weight:650;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.ps-meetings-sidebar-participant-name small {
+  color:#89939f;
+  font-size:8px;
+}
+.ps-meetings-sidebar-speaking {
+  width:6px;
+  height:6px;
+  flex:0 0 6px;
+  border-radius:50%;
+  background:#48c875;
+  box-shadow:0 0 7px rgb(72 200 117 / 55%);
+}
+@media (max-width:760px) {
+  .ps-meetings-room {height:auto;min-height:0;padding:8px;gap:8px}
+  .ps-meetings-content {display:flex;flex:1 1 auto}
+  .ps-meetings-stage {min-height:280px}
+  .ps-meetings-controlbar {
+    position:sticky;
+    bottom:0;
+    display:flex;
+    min-height:72px;
+    justify-content:center;
+  }
+  .ps-meetings-controls {width:auto;justify-content:center;gap:6px}
+  .ps-meetings-control-extra {display:none}
+  .ps-meetings-sidebar-presence {margin-left:25px}
+}

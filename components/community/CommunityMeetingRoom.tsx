@@ -1549,14 +1549,12 @@ export default function CommunityMeetingRoom({
                             <button type="button" key={"recent-"+sound.id} onClick={() => void playSoundboard(sound.id)} title={sound.description}>
                               <span className="ps-meetings-sound-icon">
                                 {sound.id === "race-start" ? <Radio size={17}/>
-                                      : sound.id === "race-countdown" ? <Clock3 size={17}/>
                                   : sound.id === "race-countdown" ? <Clock3 size={17}/>
                                   : sound.id === "sad-horn" ? <Music2 size={17}/>
                                   : sound.id === "airhorn" ? <Megaphone size={17}/>
                                   : sound.id === "cricket" ? <Bug size={17}/>
                                   : sound.id === "applause" ? <Users size={17}/>
                                   : sound.id === "record-scratch" ? <Disc3 size={17}/>
-                                  : sound.id === "game-over" ? <Drum size={17}/>
                                   : <Drum size={17}/>}
                               </span>
                               <strong>{sound.label}</strong>
@@ -1579,14 +1577,11 @@ export default function CommunityMeetingRoom({
                                   <span className="ps-meetings-sound-icon">
                                     {sound.id === "race-start" ? <Radio size={17}/>
                                       : sound.id === "race-countdown" ? <Clock3 size={17}/>
-                                  : sound.id === "race-countdown" ? <Clock3 size={17}/>
                                       : sound.id === "sad-horn" ? <Music2 size={17}/>
                                       : sound.id === "airhorn" ? <Megaphone size={17}/>
                                       : sound.id === "cricket" ? <Bug size={17}/>
-                                      : sound.id === "game-over" ? <Drum size={17}/>
                                       : sound.id === "applause" ? <Users size={17}/>
-                                  : sound.id === "record-scratch" ? <Disc3 size={17}/>
-                                  : sound.id === "game-over" ? <Drum size={17}/>
+                                      : sound.id === "record-scratch" ? <Disc3 size={17}/>
                                       : <Drum size={17}/>}
                                   </span>
                                   <strong>{sound.label}</strong><small>{sound.description}</small>

@@ -1546,7 +1546,6 @@ export default function CommunityPage() {
   const composerCharCountRef = useRef<HTMLSpanElement | null>(null);
   const composerSendButtonRef = useRef<HTMLButtonElement | null>(null);
   const composerEmojiPickerRef = useRef<HTMLDivElement | null>(null);
-  const editComposerRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const composerActionsRef = useRef<HTMLDivElement | null>(null);
   const communityLayoutRef = useRef<HTMLDivElement | null>(null);
@@ -4062,8 +4061,11 @@ export default function CommunityPage() {
     setReactionPickerFor(null);
     window.setTimeout(() => {
       document.getElementById("post-" + message.id)?.scrollIntoView({ behavior: "smooth", block: "center" });
-      editComposerRef.current?.focus();
-      editComposerRef.current?.setSelectionRange(visibleBody.length, visibleBody.length);
+      const editor = document.getElementById("community-message-edit-" + message.id);
+      if (editor instanceof HTMLTextAreaElement) {
+        editor.focus();
+        editor.setSelectionRange(visibleBody.length, visibleBody.length);
+      }
     }, 40);
   }
 
@@ -5564,7 +5566,7 @@ export default function CommunityPage() {
                                 </div>
                               </div>
                               <textarea
-                                ref={editComposerRef}
+                                id={"community-message-edit-" + message.id}
                                 value={editingDraft}
                                 onChange={(event) => setEditingDraft(event.target.value.slice(0, 2000))}
                                 onKeyDown={(event) => {

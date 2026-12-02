@@ -76,6 +76,18 @@ async function currentRestriction(supabase: Awaited<ReturnType<typeof createClie
       };
     }
   }
+
+  const { data: raid } = await supabase.rpc("get_my_miguel_raid_hold");
+  if (raid && typeof raid === "object") {
+    const state = raid as { active?: unknown; expires_at?: unknown };
+    if (state.active === true) {
+      return {
+        code: "COMMUNITY_RAID_NEW_MEMBER_HOLD",
+        expires_at: typeof state.expires_at === "string" ? state.expires_at : null,
+        message: "Tu participación está pausada temporalmente mientras se contiene una actividad de incorporación sospechosa.",
+      };
+    }
+  }
   return null;
 }
 

@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const [phoneMigration, phoneFormatFix, rafaelMigration, messagesRoute, attachmentsRoute] = await Promise.all([
+const [phoneMigration, phoneFormatFix, rafaelMigration, messagesRoute, attachmentsRoute, keruvGemini, prepublicationMigration] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261202002033_keruv_phone_number_guard.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202003202_keruv_phone_regex_literal_plus.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202002731_rafael_short_sexual_spam_guard.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../lib/community/keruv-gemini.ts", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202132512_keruv_gemini_prepublication_guard.sql", import.meta.url), "utf8"),
 ]);
 
 test("KÉRUV blocks Colombian mobile and explicit international phone numbers in PostgreSQL", () => {
@@ -52,4 +54,57 @@ test("Rafael's sexual-spam burst detector does not skip three-character messages
   assert.doesNotMatch(rafaelMigration, /char_length\(new\.body\) < 4/);
   assert.match(rafaelMigration, /from public\.community_messages candidate/);
   assert.match(rafaelMigration, /interval '2 minutes'/);
+});
+
+
+test("KÉRUV blocks known adult-content domains for every role, including Founder", () => {
+  assert.match(prepublicationMigration, /create or replace function private\\.keruv_text_has_adult_link/);
+  assert.match(prepublicationMigration, /KERUV_ADULT_CONTENT/);
+  assert.match(prepublicationMigration, /if private\\.keruv_text_has_adult_link\\(new\\.body\\) then/);
+  assert.ok(
+    prepublicationMigration.indexOf("KERUV_ADULT_CONTENT")
+      < prepublicationMigration.indexOf("select exists (\\n    select 1\\n    from public.community_member_roles"),
+    "the adult-domain check must run before the staff-role exception",
+  );
+  assert.match(prepublicationMigration, /porn[^\n]*hub/);
+  assert.match(prepublicationMigration, /consume_keruv_gemini_budget/);
+  assert.match(prepublicationMigration, /request_count < 3/);
+  assert.match(prepublicationMigration, /request_count < 60/);
+});
+
+test("KÉRUV uses the approved Gemini Free Tier as a pre-publication AI layer", () => {
+  assert.match(keruvGemini, /moderateKeruvMessageWithGemini/);
+  assert.match(keruvGemini, /PEAKSCORE_GEMINI_DATA_USE_APPROVED === "true"/);
+  assert.match(keruvGemini, /PEAKSCORE_GEMINI_FREE_TIER_CONFIRMED === "true"/);
+  assert.match(keruvGemini, /consume_keruv_gemini_budget/);
+  assert.match(keruvGemini, /AbortSignal\\.timeout/);
+  assert.doesNotMatch(keruvGemini, /PEAKSCORE_KERUV_GEMINI_ENABLED/);
+  assert.doesNotMatch(keruvGemini, /fallback.*paid|paid.*fallback/i);
+});
+
+test("text and image messages are checked by KÉRUV Gemini before database or storage publication", () => {
+  const textReview = messagesRoute.indexOf("moderateKeruvMessageWithGemini");
+  const textInsert = messagesRoute.indexOf('.from("community_messages")\\n    .insert(insertPayload)');
+  assert.ok(textReview >= 0 && textReview < textInsert, "text review must run before message insert");
+
+  const imageReview = attachmentsRoute.indexOf("moderateKeruvMessageWithGemini");
+  const imageUpload = attachmentsRoute.indexOf('.from("community-attachments")\\n    .upload(');
+  const imageInsert = attachmentsRoute.indexOf('.from("community_messages")\\n    .insert(');
+  assert.ok(imageReview >= 0 && imageReview < imageUpload, "image caption review must run before storage upload");
+  assert.ok(imageReview < imageInsert, "image review must run before message insert");
+
+  assert.match(messagesRoute, /KERUV_AI_CONTENT/);
+  assert.match(messagesRoute, /protection_ai_content/);
+  assert.match(attachmentsRoute, /protection_ai_content/);
+});
+
+test("KÉRUV translates adult, suspicious-link and mass-mention SQL blocks into visible chat notices", () => {
+  assert.match(messagesRoute, /KERUV_ADULT_CONTENT/);
+  assert.match(messagesRoute, /KERUV_SUSPICIOUS_LINK/);
+  assert.match(messagesRoute, /KERUV_MASS_MENTION/);
+  assert.match(messagesRoute, /protection_adult_content/);
+  assert.match(messagesRoute, /protection_suspicious_link/);
+  assert.match(messagesRoute, /protection_mass_mention/);
+  assert.match(attachmentsRoute, /KERUV_ADULT_CONTENT/);
+  assert.match(attachmentsRoute, /KERUV_SUSPICIOUS_LINK/);
 });

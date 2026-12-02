@@ -13,11 +13,10 @@ testCase("a reply is a normal community message in the same timeline", () => {
   assert.match(page, /reply_to_message_id\?: string/);
   assert.match(page, /reply_to_message_id: submittedReply\?\.id \?\? null/);
   assert.match(page, /if \(submittedReply\) form\.set\("reply_to_message_id", submittedReply\.id\)/);
-  assert.match(page, /for \(let index = 0; index < visibleMessages\.length; index \+= 1\)/);
-  assert.match(page, /const message = visibleMessages\[index\]/);
-  assert.match(page, /renderedMessages\.push\(/);
-  assert.match(page, /return renderedMessages/);
-  assert.match(page, /message\.reply_to_message_id/);
+  assert.match(page, /visibleMessages\.map\(\(message, index\) => \{/);
+  assert.match(page, /const repliedMessage = message\.reply_to_message_id[\s\S]*?messageById\.get\(message\.reply_to_message_id\)/);
+  assert.match(page, /const previousMessage = index > 0 \? visibleMessages\[index - 1\] : null/);
+  assert.match(page, /message\.reply_to_message_id && \(/);
   assert.match(page, /community-chat-reply-reference/);
 });
 

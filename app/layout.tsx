@@ -13,6 +13,7 @@ import GlobalOrbyClassroomLauncher from "@/components/layout/GlobalOrbyClassroom
 import { createClient } from "@/lib/supabase/server";
 
 import "./globals.css";
+import "./community-meetings.css";
 import "react-inner-image-zoom/lib/styles.min.css";
 import "yet-another-react-lightbox/styles.css";
 

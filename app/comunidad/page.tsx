@@ -1062,6 +1062,7 @@ export default function CommunityPage() {
 
   const router = useRouter();
   const [userId, setUserId] = useState<string | null>(null);
+  const [activeSpace, setActiveSpace] = useState<CommunitySpace | null>(null);
   const [isFounder, setIsFounder] = useState(false);
   const [communityAccessRestriction, setCommunityAccessRestriction] = useState<CommunityAccessRestriction | null>(null);
   const [communityTimeoutRestriction, setCommunityTimeoutRestriction] = useState<CommunityTimeoutRestriction | null>(null);
@@ -1189,7 +1190,6 @@ export default function CommunityPage() {
   const [channels, setChannels] = useState<Channel[]>([]);
   const [communityChannelCategories, setCommunityChannelCategories] = useState<CommunityChannelCategory[]>([]);
   const [communitySpaces, setCommunitySpaces] = useState<CommunitySpace[]>([]);
-  const [activeSpace, setActiveSpace] = useState<CommunitySpace | null>(null);
   const [activeChannelId, setActiveChannelId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [mentionDisplayNames, setMentionDisplayNames] = useState<Record<string, string>>({});

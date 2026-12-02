@@ -101,7 +101,11 @@ testCase("Founder polls publish as channel messages and render in the message ti
   assert.doesNotMatch(page, /community-message-poll-meta|<span>\{totalVotes\}/);
   assert.match(page, /showResults \? \(!hasVote \|\| poll\.allow_multiple\) : true/);
   assert.doesNotMatch(page, /aria-hidden="true">·</);
-  assert.doesNotMatch(page, /poll\.expires_at|remainingLabel|remainingMs|Tiempo restante/);
+  const pollCardStart = page.indexOf('<section className="community-message-poll-card"');
+  const pollCardEnd = page.indexOf("</section>", pollCardStart);
+  assert.ok(pollCardStart >= 0 && pollCardEnd > pollCardStart);
+  const pollCard = page.slice(pollCardStart, pollCardEnd);
+  assert.doesNotMatch(pollCard, /poll\.expires_at|remainingLabel|remainingMs|Tiempo restante/);
   assert.match(page, /event: "DELETE",\s*schema: "public",\s*table: "community_messages"/s);
   assert.match(page, /toggleCommunityPollOption\(poll, optionIndex\)/);
   assert.match(page, /onClick=\{\(\) => void toggleCommunityPollOption\(poll, optionIndex\)\}/);
@@ -410,8 +414,10 @@ testCase("Rafael warnings have a visible alert marker and KÉRUV timeouts keep r
   assert.match(page, /message\.commandKey\?\.startsWith\("warning_"\)/);
   assert.match(page, /communityTimeoutRestriction/);
   assert.match(page, /get_my_community_access_status/);
-  assert.match(page, /KÉRUV aplicó un silencio temporal/);
-  assert.match(page, /Podrás volver a escribir y reaccionar el/);
+  assert.match(page, /<strong>Silencio temporal<\/strong>/);
+  assert.match(page, /className="community-chat-timeout-countdown"/);
+  assert.match(page, /className="community-chat-timeout-expiry"/);
+  assert.match(page, /<span className="community-chat-timeout-readonly">Puedes seguir leyendo<\/span>/);
   assert.match(page, /disabled=\{activeChannel\?\.is_read_only \|\| sending \|\| isCommunityTimedOut\}/);
   assert.match(page, /disabled=\{\(!draftRef\.current\.trim\(\) && !attachmentFile\) \|\| sending \|\| uploadingAttachment \|\| activeChannel\?\.is_read_only \|\| isCommunityTimedOut\}/);
   assert.match(page, /setCommunityTimeoutRestriction\(\{[\s\S]*expires_at: metadata\.expires_at/);

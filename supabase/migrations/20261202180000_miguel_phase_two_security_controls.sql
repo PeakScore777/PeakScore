@@ -868,11 +868,17 @@ begin
   select count(*)::integer
     into v_prior_high_count
   from private.community_guardian_warning_events event
+  join public.community_channels prior_channel
+    on prior_channel.id = event.channel_id
   where event.user_id = new.user_id
     and event.severity = 'high'
     and event.category = 'threat'
     and event.created_at >= v_now - interval '30 days'
-    and event.id <> new.id;
+    and event.id <> new.id
+    and (
+      prior_channel.space_id = '00000000-0000-4000-8000-000000000001'::uuid
+      or prior_channel.space_id is null
+    );
 
   v_duration_minutes := case when v_prior_high_count = 0 then 60 else 1440 end;
   v_expires_at := v_now + pg_catalog.make_interval(mins => v_duration_minutes);

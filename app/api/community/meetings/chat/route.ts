@@ -48,7 +48,7 @@ async function authorizeSession(sessionId: string) {
   return { supabase, user, meeting, channel } as const;
 }
 
-async function currentRestriction(supabase: Awaited<ReturnType<typeof createClient>>) {
+async function currentRestriction(supabase: Awaited<ReturnType<typeof createClient>>, spaceId: string | null) {
   const { data: access } = await supabase.rpc("get_my_community_access_status");
   if (access && typeof access === "object") {
     const state = access as { restriction_type?: unknown; expires_at?: unknown; reason?: unknown };
@@ -65,27 +65,30 @@ async function currentRestriction(supabase: Awaited<ReturnType<typeof createClie
     }
   }
 
-  const { data: urgent } = await supabase.rpc("get_my_miguel_global_hold");
-  if (urgent && typeof urgent === "object") {
-    const state = urgent as { active?: unknown; expires_at?: unknown };
-    if (state.active === true) {
-      return {
-        code: "MIGUEL_URGENT_GLOBAL_HOLD",
-        expires_at: typeof state.expires_at === "string" ? state.expires_at : null,
-        message: "Tu participación está pausada temporalmente por seguridad.",
-      };
+  const isGlobalCommunity = spaceId === "00000000-0000-4000-8000-000000000001" || spaceId === null;
+  if (isGlobalCommunity) {
+    const { data: urgent } = await supabase.rpc("get_my_miguel_global_hold");
+    if (urgent && typeof urgent === "object") {
+      const state = urgent as { active?: unknown; expires_at?: unknown };
+      if (state.active === true) {
+        return {
+          code: "MIGUEL_URGENT_GLOBAL_HOLD",
+          expires_at: typeof state.expires_at === "string" ? state.expires_at : null,
+          message: "Tu participación está pausada temporalmente por seguridad.",
+        };
+      }
     }
-  }
 
-  const { data: raid } = await supabase.rpc("get_my_miguel_raid_hold");
-  if (raid && typeof raid === "object") {
-    const state = raid as { active?: unknown; expires_at?: unknown };
-    if (state.active === true) {
-      return {
-        code: "COMMUNITY_RAID_NEW_MEMBER_HOLD",
-        expires_at: typeof state.expires_at === "string" ? state.expires_at : null,
-        message: "Tu participación está pausada temporalmente mientras se contiene una actividad de incorporación sospechosa.",
-      };
+    const { data: raid } = await supabase.rpc("get_my_miguel_raid_hold");
+    if (raid && typeof raid === "object") {
+      const state = raid as { active?: unknown; expires_at?: unknown };
+      if (state.active === true) {
+        return {
+          code: "COMMUNITY_RAID_NEW_MEMBER_HOLD",
+          expires_at: typeof state.expires_at === "string" ? state.expires_at : null,
+          message: "Tu participación está pausada temporalmente mientras se contiene una actividad de incorporación sospechosa.",
+        };
+      }
     }
   }
   return null;
@@ -132,7 +135,7 @@ export async function GET(request: Request) {
     const authorized = await authorizeSession(sessionId);
     if ("error" in authorized) return authorized.error;
     const messages = await loadMeetingChat(sessionId, authorized.meeting.channel_id);
-    const restriction = await currentRestriction(authorized.supabase);
+    const restriction = await currentRestriction(authorized.supabase, authorized.channel.space_id);
     return NextResponse.json({
       messages,
       restriction: restriction ? { code: restriction.code, expires_at: restriction.expires_at } : null,

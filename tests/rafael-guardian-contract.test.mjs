@@ -53,13 +53,13 @@ testCase("Archangel avatar and status positions follow the shared profile layout
   const tailStart = chatStyles.indexOf("/* The status bubble tail is part of the idle profile design");
   const archangelStyleStart = chatStyles.indexOf("/* Archangel profiles:");
   assert.ok(rowStart >= 0 && avatarStart > rowStart && bubbleStart > avatarStart);
-  assert.ok(bubbleStyleStart > 0 && tailStart > bubbleStyleStart && archangelStyleStart > tailStart);
+  assert.ok(bubbleStyleStart > 0 && archangelStyleStart > bubbleStyleStart && tailStart > archangelStyleStart);
   const sharedRow = chatStyles.slice(rowStart, avatarStart);
   const sharedAvatar = chatStyles.slice(avatarStart, bubbleStart);
   const bubbleBodyStart = chatStyles.indexOf(".ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card > .ps-community-editor-preview-body", bubbleStart);
   const sharedBubble = chatStyles.slice(bubbleStart, bubbleBodyStart);
-  const bubbleTail = chatStyles.slice(tailStart, archangelStyleStart);
   const archangelStyles = chatStyles.slice(archangelStyleStart, tailStart);
+  const bubbleTail = chatStyles.slice(tailStart);
   assert.ok(sharedRow.includes("top:136px!important"));
   assert.ok(sharedRow.includes("margin:0!important"));
   assert.ok(sharedAvatar.includes("left:22px!important"));

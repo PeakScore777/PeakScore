@@ -174,3 +174,13 @@ test("Only an affected member sees their own live hold countdown, while Founder 
   assert.match(panel, /Resolver incidente/);
   assert.match(auditMigration, /security_incident_resolved/);
 });
+
+
+test("Miguel never reports normal surveillance when the security status cannot be verified", () => {
+  assert.match(securityRoute, /error\.code === "42883" \|\| error\.code === "PGRST202"/);
+  assert.match(securityRoute, /MIGUEL_NOT_DEPLOYED/);
+  assert.match(securityRoute, /No podemos confirmar que sus defensas automáticas estén activas/);
+  assert.match(panel, /: !status \?/);
+  assert.match(panel, /ESTADO NO VERIFICADO/);
+  assert.match(panel, /error && status/);
+});

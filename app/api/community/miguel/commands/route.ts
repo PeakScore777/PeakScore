@@ -142,7 +142,7 @@ function botsEmbed(): MiguelEmbed {
 
 function novedadesEmbed(statusAvailable: boolean): MiguelEmbed {
   return {
-    tone: statusAvailable ? "success" : "warning",
+    tone: statusAvailable ? "info" : "warning",
     title: "Novedades de seguridad",
     description: "Mejoras incorporadas al código de seguridad de PeakScore. La presencia del código no demuestra por sí sola que cada cambio esté activo en Producción.",
     fields: [
@@ -245,7 +245,8 @@ export async function POST(request: Request) {
             ? "Hay incidentes o contenciones activas que requieren seguimiento."
             : "La consulta no encontró incidentes ni contenciones activos.",
           fields: [
-            { label: "Anti-raid", value: status.raid_protection_active ? "Incidente activo" : "Sin incidente activo" },
+            { label: "Alerta anti-raid", value: status.raid_protection_active ? "Incidente activo" : "Sin incidente detectado" },
+            { label: "Motor de estado", value: "Respuesta confirmada en esta consulta" },
             { label: "Altas recientes", value: String(status.new_accounts_last_10_minutes ?? 0) + " en los últimos 10 minutos" },
             { label: "Incidentes", value: String(incidents.length) },
             { label: "Contenciones activas", value: String(activeHolds.length) },

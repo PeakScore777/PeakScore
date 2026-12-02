@@ -351,6 +351,19 @@ function communityBotMetadata(
   };
 }
 
+function formatCommunityTimeoutCountdown(totalSeconds: number): string {
+  const safeSeconds = Math.max(0, Math.floor(totalSeconds));
+  const hours = Math.floor(safeSeconds / 3600);
+  const minutes = Math.floor((safeSeconds % 3600) / 60);
+  const seconds = safeSeconds % 60;
+  if (hours > 0) {
+    return hours + " h " + String(minutes).padStart(2, "0") + " min " + String(seconds).padStart(2, "0") + " s";
+  }
+  if (minutes > 0) return minutes + " min " + String(seconds).padStart(2, "0") + " s";
+  return seconds + " s";
+}
+
+
 type Message = {
   id: string; channel_id: string; author_id: string; body: string;
   created_at: string; edited_at: string | null; author: CommunityMemberSummary | null;
@@ -987,23 +1000,68 @@ export default function CommunityPage() {
   const [isFounder, setIsFounder] = useState(false);
   const [communityAccessRestriction, setCommunityAccessRestriction] = useState<CommunityAccessRestriction | null>(null);
   const [communityTimeoutRestriction, setCommunityTimeoutRestriction] = useState<CommunityTimeoutRestriction | null>(null);
-  const isCommunityTimedOut = Boolean(
-    communityTimeoutRestriction && Date.parse(communityTimeoutRestriction.expires_at) > Date.now()
-  );
+  const [communityClockNow, setCommunityClockNow] = useState(() => Date.now());
+  const communityTimeoutRemainingSeconds = communityTimeoutRestriction
+    ? Math.max(0, Math.ceil((Date.parse(communityTimeoutRestriction.expires_at) - communityClockNow) / 1000))
+    : 0;
+  const isCommunityTimedOut = communityTimeoutRemainingSeconds > 0;
 
   useEffect(() => {
-    if (!communityTimeoutRestriction) return;
-    const expiresAt = Date.parse(communityTimeoutRestriction.expires_at);
-    const remaining = expiresAt - Date.now();
-    if (!Number.isFinite(expiresAt) || remaining <= 0) {
-      setCommunityTimeoutRestriction(null);
+    if (!communityTimeoutRestriction) {
+      setCommunityClockNow(Date.now());
       return;
     }
-    const timeoutId = window.setTimeout(() => {
-      setCommunityTimeoutRestriction(null);
-    }, Math.min(remaining + 50, 2_147_483_647));
-    return () => window.clearTimeout(timeoutId);
+    const expiresAt = Date.parse(communityTimeoutRestriction.expires_at);
+    const tick = () => {
+      const now = Date.now();
+      setCommunityClockNow(now);
+      if (!Number.isFinite(expiresAt) || expiresAt <= now) {
+        setCommunityTimeoutRestriction(null);
+      }
+    };
+    tick();
+    const intervalId = window.setInterval(tick, 1000);
+    return () => window.clearInterval(intervalId);
   }, [communityTimeoutRestriction?.expires_at]);
+
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    const refreshTimeoutStatus = async () => {
+      const { data, error } = await supabase.rpc("get_my_community_access_status");
+      if (!active || error || !data || typeof data !== "object") return;
+      const status = data as {
+        restriction_type?: unknown;
+        reason?: unknown;
+        issued_at?: unknown;
+        expires_at?: unknown;
+      };
+      if (
+        status.restriction_type === "timeout"
+        && typeof status.expires_at === "string"
+        && Date.parse(status.expires_at) > Date.now()
+      ) {
+        setCommunityTimeoutRestriction({
+          reason: typeof status.reason === "string" ? status.reason : "Silencio temporal aplicado por RAFAEL.",
+          issued_at: typeof status.issued_at === "string" ? status.issued_at : new Date().toISOString(),
+          expires_at: status.expires_at,
+        });
+      } else {
+        setCommunityTimeoutRestriction(null);
+      }
+    };
+    const onFocus = () => void refreshTimeoutStatus();
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") void refreshTimeoutStatus();
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [userId]);
   const [founderStudioOpen, setFounderStudioOpen] = useState(false);
   const [founderStudioTab, setFounderStudioTab] = useState<"branding" | "channels">("branding");
   const [founderStudioAction, setFounderStudioAction] = useState<"create-channel" | "create-category" | null>(null);
@@ -3097,7 +3155,7 @@ export default function CommunityPage() {
           command_key?: string | null;
           metadata?: unknown;
         };
-        if (row.bot_key === "keruv" && row.command_key === "automatic_timeout"
+        if (row.bot_key === "rafael" && row.command_key === "automatic_timeout"
           && row.metadata && typeof row.metadata === "object") {
           const metadata = row.metadata as Record<string, unknown>;
           if (metadata.target_user_id === userId && typeof metadata.expires_at === "string"
@@ -3105,10 +3163,14 @@ export default function CommunityPage() {
             setCommunityTimeoutRestriction({
               reason: typeof metadata.description === "string"
                 ? metadata.description
-                : "KÉRUV aplicó un silencio temporal por reincidencia.",
+                : "RAFAEL aplicó un silencio temporal por reincidencia.",
               issued_at: new Date().toISOString(),
               expires_at: metadata.expires_at,
             });
+            setReplyingTo(null);
+            setAttachmentFile(null);
+            setComposerActionsOpen(false);
+            setComposerEmojiOpen(false);
           }
         }
         if (realtimeRefreshTimeoutRef.current !== null) window.clearTimeout(realtimeRefreshTimeoutRef.current);
@@ -5474,8 +5536,12 @@ export default function CommunityPage() {
               <div className="community-chat-timeout-note" role="status" aria-live="polite">
                 <ShieldCheck size={17} aria-hidden="true"/>
                 <span>
-                  <strong>KÉRUV aplicó un silencio temporal</strong>
-                  <small>Podrás volver a escribir y reaccionar el {new Date(communityTimeoutRestriction.expires_at).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" })}. Puedes seguir leyendo la comunidad.</small>
+                  <strong>RAFAEL te silenció temporalmente</strong>
+                  <small>Tiempo restante</small>
+                  <b className="community-chat-timeout-countdown" aria-label={"Tiempo restante " + formatCommunityTimeoutCountdown(communityTimeoutRemainingSeconds)}>
+                    {formatCommunityTimeoutCountdown(communityTimeoutRemainingSeconds)}
+                  </b>
+                  <small>El chat, las respuestas y las reacciones están bloqueados. Podrás volver a participar el {new Date(communityTimeoutRestriction.expires_at).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" })}. Puedes seguir leyendo.</small>
                 </span>
               </div>
             )}
@@ -5545,9 +5611,12 @@ export default function CommunityPage() {
               </div>
             )}
             <form onSubmit={(event) => void sendMessage(event)} className="community-chat-composer"
-              onDragOver={(event) => event.preventDefault()}
+              onDragOver={(event) => {
+                if (!isCommunityTimedOut) event.preventDefault();
+              }}
               onDrop={(event) => {
                 event.preventDefault();
+                if (isCommunityTimedOut) return;
                 const dropped = event.dataTransfer.files?.[0];
                 const imageTypes = ["image/png", "image/jpeg", "image/webp"];
                 if (dropped && !imageTypes.includes(dropped.type)) {
@@ -5565,6 +5634,7 @@ export default function CommunityPage() {
                 accept="image/png,image/jpeg,image/webp"
                 className="sr-only"
                 aria-label="Seleccionar imagen"
+                disabled={isCommunityTimedOut}
                 onChange={(event) => {
                   const file = event.target.files?.[0] ?? null;
                   const imageTypes = ["image/png", "image/jpeg", "image/webp"];
@@ -5717,7 +5787,7 @@ export default function CommunityPage() {
                 maxLength={2000}
                 disabled={activeChannel?.is_read_only || sending || isCommunityTimedOut}
                 placeholder={isCommunityTimedOut
-                  ? "Silenciado temporalmente por KÉRUV"
+                  ? "Silenciado por RAFAEL · " + formatCommunityTimeoutCountdown(communityTimeoutRemainingSeconds)
                   : activeChannel?.is_read_only
                   ? "Este canal es de solo lectura"
                   : "Mensaje #" + (activeChannel?.name ?? "comunidad")}
@@ -5759,6 +5829,7 @@ export default function CommunityPage() {
                   className={"community-chat-composer-emoji-trigger" + (composerEmojiOpen ? " is-open" : "")}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => setComposerEmojiOpen((open) => !open)}
+                  disabled={isCommunityTimedOut}
                   aria-label="Abrir emojis"
                   aria-haspopup="true"
                   aria-expanded={composerEmojiOpen}

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const [phaseTwo, phaseOne, concurrency, messageRoute, attachmentRoute, page, panel, panelCss, keruvGemini, deleteHardening] =
+const [phaseTwo, phaseOne, concurrency, messageRoute, attachmentRoute, page, keruvGemini, deleteHardening] =
   await Promise.all([
     readFile(new URL("../supabase/migrations/20261202180000_miguel_phase_two_security_controls.sql", import.meta.url), "utf8"),
     readFile(new URL("../supabase/migrations/20261202170000_miguel_raid_guardian.sql", import.meta.url), "utf8"),
@@ -10,21 +10,9 @@ const [phaseTwo, phaseOne, concurrency, messageRoute, attachmentRoute, page, pan
     readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
-    readFile(new URL("../components/community/MiguelSecurityPanel.tsx", import.meta.url), "utf8"),
-    readFile(new URL("../components/community/MiguelSecurityPanel.module.css", import.meta.url), "utf8"),
     readFile(new URL("../lib/community/keruv-gemini.ts", import.meta.url), "utf8"),
     readFile(new URL("../supabase/migrations/20261202190000_community_content_delete_rls_hardening.sql", import.meta.url), "utf8"),
   ]);
-
-test("Miguel panel fits the viewport and scrolls internally with a visible sticky header", () => {
-  assert.match(panelCss, /z-index:\s*5000/);
-  assert.match(panelCss, /width:\s*min\(760px/);
-  assert.match(panelCss, /max-height:\s*min\(900px, calc\(100dvh - 32px\)\)/);
-  assert.match(panelCss, /\.backdrop\s*\{[\s\S]*?z-index:\s*5000/);
-  assert.match(panelCss, /@media \(max-width: 700px\)/);
-  assert.match(panelCss, /\.header\s*\{[\s\S]*?position:\s*sticky/);
-  assert.match(panelCss, /\.body\s*\{[\s\S]*?overflow-y:\s*auto/);
-});
 
 test("High-severity threats are blocked before persistence and recorded once for urgent response", () => {
   assert.match(phaseTwo, /private\.miguel_prevent_high_severity_threat\(\)/);
@@ -76,30 +64,13 @@ test("New account raid controls remain race-safe and scoped", () => {
   assert.match(phaseOne, /MIGUEL_RAID_NEW_MEMBER_HOLD/);
 });
 
-test("The Founder panel remains visible only to the Founder and surfaces active controls", () => {
-  assert.match(page, /isFounder && <MiguelSecurityPanel\/>/);
-  assert.match(panel, /activeUrgentAction/);
-  assert.match(panel, /hasActiveSecurityAction/);
-  assert.match(panel, /ESTADO NO VERIFICADO/);
+test("The legacy Miguel panel is no longer mounted; Founder commands use the bot identity", () => {
+  assert.doesNotMatch(page, /MiguelSecurityPanel/);
+  assert.match(page, /setComposerDraftNow\("\/miguel help"\)/);
+  assert.match(page, /\/api\/community\/miguel\/commands/);
+  assert.match(page, /getCommunityGuardianByKey\(payload\.message\.bot_key\)/);
 });
 
-
-test("The Founder can enroll and verify a TOTP second factor inside Miguel's security center", () => {
-  assert.match(panel, /supabase\\.auth\\.mfa\\.listFactors\\(\\)/);
-  assert.match(panel, /supabase\\.auth\\.mfa\\.enroll\\(/);
-  assert.match(panel, /supabase\\.auth\\.mfa\\.challenge\\(/);
-  assert.match(panel, /supabase\\.auth\\.mfa\\.verify\\(/);
-  assert.match(panel, /getAuthenticatorAssuranceLevel\\(\\)/);
-  assert.match(panel, /Autenticación en dos pasos/);
-  assert.match(panel, /AAL2/);
-});
-
-test("MFA enrollment secret stays in the Founder panel and is not sent to a PeakScore API route", () => {
-  assert.match(panel, /mfaSetup\\.secret/);
-  assert.match(panel, /mfaSetup\\.qrCode/);
-  assert.doesNotMatch(panel, /fetch\\([^)]*mfaSetup\\.secret/);
-  assert.match(panel, /setMfaSetup\\(null\\)/);
-});
 
 
 test("Community attachment throttling happens before any Gemini moderation request", () => {

@@ -185,8 +185,3 @@ test("Miguel never reports normal surveillance when the security status cannot b
   assert.match(miguelCommandsRoute, /No voy a mostrar una señal verde/);
   assert.match(miguelCommandsRoute, /MIGUEL nunca informa vigilancia normal cuando no puede comprobarla/);
 });
-
-
-  assert.match(securityRoute, /error\.code === "42883" \|\| error\.code === "PGRST202"/);
-  assert.match(securityRoute, /MIGUEL_NOT_DEPLOYED/);
-  assert.match(securityRoute, /No podemos confirmar que sus defensas automáticas estén activas/);

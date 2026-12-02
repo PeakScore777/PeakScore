@@ -195,11 +195,11 @@ export default function CommunityMeetingRoom({ channelId, channelName, channelTy
 
   const publishedTracks = useMemo<PublishedTrack[]>(() => {
     return participants.flatMap((participant) =>
-      Array.from(participant.trackPublications.values()).flatMap((publication) => {
+      participant.getTrackPublications().flatMap((publication) => {
         const track = publication.track;
         if (!track) return [];
         return [{
-          id: track.sid,
+          id: publication.trackSid,
           track,
           source: publication.source,
           participant,

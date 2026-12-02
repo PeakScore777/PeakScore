@@ -28,7 +28,7 @@ import {
   MoreHorizontal,
   MessageCircle,
   Search,
-  Disc3,
+  Hand,
   Music2,
   Send,
   X,
@@ -1550,7 +1550,7 @@ export default function CommunityMeetingRoom({
                       ))}
                       {" · "}Trompeta y Game Over: audio local de PeakScore.
                     </p>
-                  </div>iv>
+                  </div>
                 )}
               </div>
 

@@ -277,7 +277,7 @@ testCase("desktop roster includes the signed-in member while keeping the fixed p
   assert.match(page, /communityDesktopRoster\.map\(\(member\) =>/);
   assert.match(page, /community-member-current-user/);
   assert.match(page, /community-member-own-dock/);
-  assert.match(page, /onClick=\{\(\) => \{ void openCommunityProfile\(userId\); \}\}/);
+  assert.match(page, /onClick=\{\(\) => \{ requestOpenCommunityProfile\(userId\); \}\}/);
 
   // Mobile keeps its separate "Tu perfil" entry and does not duplicate it in "Otros miembros".
   assert.match(page, /communityMembers\.filter\(\(member\) => member\.id !== userId\)/);

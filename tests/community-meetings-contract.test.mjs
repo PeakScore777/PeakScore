@@ -402,7 +402,7 @@ testCase("meeting controls use improved elastic hover and press animations while
 });
 
 testCase("meeting control jelly motion animates only the icon glyph, never the whole button", () => {
-  const hoverBlock = meetingsStyles.slice(meetingsStyles.lastIndexOf("/* Hover elasticity belongs to the glyph"));
+  const hoverBlock = meetingsStyles.slice(meetingsStyles.lastIndexOf("/* Final icon-only meeting control override"));
   assert.match(hoverBlock, /\.ps-meetings-control:hover:not\(:disabled\)[\s\S]*?animation:none!important/);
   assert.match(hoverBlock, /\.ps-meetings-control\.is-active:hover:not\(:disabled\) svg[\s\S]*?animation:psMeetingsControlJelly/);
   assert.match(hoverBlock, /\.ps-meetings-control:active:not\(:disabled\) svg[\s\S]*?psMeetingsControlPress/);

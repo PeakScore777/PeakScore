@@ -534,3 +534,14 @@ testCase("meeting toolbar and fullscreen topbar expose chat with unread count", 
   assert.match(meetingRoom, /onClick=\{toggleChatPanel\}/);
   assert.match(meetingRoom, /onClick=\{toggleParticipantsPanel\}/);
 });
+
+
+testCase("meeting chat subscribes immediately but only downloads its history after the member opens the panel", () => {
+  const realtimeStart = meetingRoom.indexOf("const historyChannel = supabase.channel(\"peakscore-meeting-chat-\"");
+  const historyGate = meetingRoom.indexOf("if (!chatOpen || chatHistoryLoadedRef.current) return;");
+  assert.ok(realtimeStart >= 0 && historyGate > realtimeStart);
+  const realtimeSetup = meetingRoom.slice(realtimeStart, historyGate);
+  assert.doesNotMatch(realtimeSetup, /from\("community_messages"\)/);
+  assert.match(meetingRoom, /if \(!chatOpen \|\| chatHistoryLoadedRef\.current\) return/);
+  assert.match(meetingRoom, /chatHistoryLoadedRef\.current = true/);
+});

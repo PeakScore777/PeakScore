@@ -1324,7 +1324,6 @@ export default function CommunityPage() {
       setCommunityRaidHoldExpiresAt(null);
       return;
     }
-    let active = true;
     const refresh = () => {
       if (document.visibilityState === "visible") void refreshMiguelRaidHold();
     };
@@ -1332,7 +1331,6 @@ export default function CommunityPage() {
     window.addEventListener("focus", refresh);
     document.addEventListener("visibilitychange", refresh);
     return () => {
-      active = false;
       window.removeEventListener("focus", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
@@ -4330,7 +4328,12 @@ export default function CommunityPage() {
       });
       if (voteError) {
         setPollSelectionsByMessageId((current) => ({ ...current, [poll.message_id]: poll.viewer_option_indices }));
-        setError(voteError.code === "P0001" ? "Esta encuesta ya cerró." : "No se pudo registrar tu voto.");
+        if (voteError.message.includes("MIGUEL_RAID_NEW_MEMBER_HOLD")) {
+          await refreshMiguelRaidHold();
+          setError("MIGUEL pausó temporalmente la participación de cuentas recién creadas para contener una actividad inusual.");
+        } else {
+          setError(voteError.code === "P0001" ? "Esta encuesta ya cerró." : "No se pudo registrar tu voto.");
+        }
         return;
       }
       const voteSnapshot = data as {
@@ -4416,9 +4419,14 @@ export default function CommunityPage() {
           || Boolean(addError?.message.toLowerCase().includes("duplicate"));
         if (addError && !duplicate) {
           applyLocalReaction(message.id, reaction, false);
-          setError(["23514", "22P02"].includes(addError.code ?? "")
-            ? "Las reacciones nuevas estarán disponibles cuando se aplique la migración de chat."
-            : "No se pudo registrar la reacción.");
+          if (addError.message.includes("MIGUEL_RAID_NEW_MEMBER_HOLD")) {
+            await refreshMiguelRaidHold();
+            setError("MIGUEL pausó temporalmente la participación de cuentas recién creadas para contener una actividad inusual.");
+          } else {
+            setError(["23514", "22P02"].includes(addError.code ?? "")
+              ? "Las reacciones nuevas estarán disponibles cuando se aplique la migración de chat."
+              : "No se pudo registrar la reacción.");
+          }
         } else if (duplicate) {
           // Reconcile a stale local snapshot using aggregate-only data for one row.
           const { data: metricRows } = await supabase.rpc("get_community_message_metrics", {
@@ -5524,7 +5532,7 @@ export default function CommunityPage() {
                                             key={optionIndex}
                                             className={"community-message-poll-ballot-option" + (selected ? " is-selected" : "")}
                                             onClick={() => void toggleCommunityPollOption(poll, optionIndex)}
-                                            disabled={voting}
+                                            disabled={voting || isCommunityInteractionBlocked}
                                             aria-pressed={selected}
                                           >
                                             <span>{option}</span>
@@ -5597,7 +5605,7 @@ export default function CommunityPage() {
                                 onClick={() => setReactionPickerFor((current) => current === message.id ? null : message.id)}
                                 className="community-chat-action community-chat-reaction-action"
                                 aria-label="Añadir reacción"
-                                disabled={isCommunityTimedOut}
+                                disabled={isCommunityInteractionBlocked}
                                 aria-expanded={reactionPickerFor === message.id}
                                 data-tooltip="Añadir reacción"
                               >
@@ -5895,7 +5903,7 @@ export default function CommunityPage() {
                   className="community-chat-add"
                   aria-label="Adjuntar imagen"
                   title="Adjuntar imagen"
-                  disabled={activeChannel?.is_read_only || sending || isCommunityTimedOut}
+                  disabled={activeChannel?.is_read_only || sending || isCommunityInteractionBlocked}
                   onClick={() => fileInputRef.current?.click()}
                 >
                   <span>+</span>

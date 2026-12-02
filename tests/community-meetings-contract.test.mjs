@@ -483,3 +483,48 @@ testCase("missing or busy media devices show a device-specific message instead o
   assert.match(meetingRoom, /mediaDeviceFailureMessage\("microphone", cause\)/);
   assert.match(meetingRoom, /mediaDeviceFailureMessage\("camera", cause\)/);
 });
+
+
+testCase("full-screen meeting has its own Discord-style topbar and immersive room canvas", () => {
+  assert.match(meetingRoom, /className=\{"ps-meetings-room"[\s\S]*?isFullscreen \? " is-fullscreen"/);
+  assert.match(meetingRoom, /ps-meetings-fullscreen-topbar/);
+  assert.match(meetingRoom, /EN VIVO/);
+  assert.match(meetingRoom, /Salir de pantalla completa/);
+  assert.match(meetingsStyles, /\.ps-meetings-room\.is-fullscreen \{[\s\S]*?width:100vw/);
+  assert.match(meetingsStyles, /\.ps-meetings-room\.is-fullscreen \.ps-meetings-controlbar/);
+});
+
+testCase("meeting chat reads the selected channel history and subscribes to new community messages", () => {
+  assert.match(meetingRoom, /from\("community_messages"\)[\s\S]*?\.eq\("channel_id", channelId\)/);
+  assert.match(meetingRoom, /table: "community_messages"/);
+  assert.match(meetingRoom, /filter: "channel_id=eq\." \+ channelId/);
+  assert.match(meetingRoom, /peakscore-meeting-chat-/);
+  assert.match(meetingRoom, /community_member_profiles/);
+});
+
+testCase("meeting chat sends through the existing moderation and timeout-protected community message API", () => {
+  assert.match(meetingRoom, /fetch\("\/api\/community\/messages"/);
+  assert.match(meetingRoom, /JSON\.stringify\(\{ channel_id: channelId, body \}\)/);
+  assert.match(meetingRoom, /payload\?\.error/);
+  assert.match(meetingRoom, /RAFAEL|KÉRUV/);
+  assert.match(meetingRoom, /Enter para enviar/);
+  assert.match(tokenRoute, /canPublishData: canUseSoundboard/);
+});
+
+testCase("meeting chat is a floating Zoom-style panel and never resizes the call gallery", () => {
+  assert.match(meetingRoom, /className="ps-meetings-chat-panel"/);
+  assert.match(meetingRoom, /role="log"/);
+  assert.match(meetingRoom, /onSubmit=\{sendMeetingChat\}/);
+  assert.match(meetingStyles, /\.ps-meetings-chat-panel \{[\s\S]*?position:absolute/);
+  assert.match(meetingStyles, /\.ps-meetings-chat-panel \{[\s\S]*?backdrop-filter:blur/);
+  assert.match(meetingStyles, /\.ps-meetings-room\.is-fullscreen \.ps-meetings-chat-panel/);
+  assert.match(meetingRoom, /setParticipantsOpen\(false\)/);
+});
+
+testCase("meeting toolbar and fullscreen topbar expose chat with unread count", () => {
+  assert.match(meetingRoom, /<MessageCircle size=\{19\}\/>/);
+  assert.match(meetingRoom, /chatUnread > 0/);
+  assert.match(meetingRoom, /aria-label="Abrir chat de la reunión"/);
+  assert.match(meetingRoom, /onClick=\{toggleChatPanel\}/);
+  assert.match(meetingRoom, /onClick=\{toggleParticipantsPanel\}/);
+});

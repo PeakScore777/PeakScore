@@ -82,6 +82,7 @@ type RafaelSignalInput = {
   userId: string;
   channelId: string;
   body: string;
+  meetingSessionId?: string;
 };
 
 const ALLOWED_CATEGORIES = new Set<RafaelCategory>([
@@ -177,14 +178,24 @@ async function consumeGeminiBudget(): Promise<boolean> {
 async function loadRecentAuthorContext(input: RafaelSignalInput): Promise<string[]> {
   const since = new Date(Date.now() - CONTEXT_WINDOW_MINUTES * 60_000).toISOString();
   try {
-    const { data, error } = await supabaseAdmin
-      .from("community_messages")
-      .select("id,body")
-      .eq("author_id", input.userId)
-      .eq("channel_id", input.channelId)
-      .gte("created_at", since)
-      .order("created_at", { ascending: false })
-      .limit(MAX_CONTEXT_MESSAGES);
+    const query = input.meetingSessionId
+      ? await supabaseAdmin
+          .from("community_meeting_messages")
+          .select("id,body")
+          .eq("author_id", input.userId)
+          .eq("session_id", input.meetingSessionId)
+          .gte("created_at", since)
+          .order("created_at", { ascending: false })
+          .limit(MAX_CONTEXT_MESSAGES)
+      : await supabaseAdmin
+          .from("community_messages")
+          .select("id,body")
+          .eq("author_id", input.userId)
+          .eq("channel_id", input.channelId)
+          .gte("created_at", since)
+          .order("created_at", { ascending: false })
+          .limit(MAX_CONTEXT_MESSAGES);
+    const { data, error } = query;
 
     if (error || !data?.length) return [input.body.slice(0, 1_000)];
     const currentIdIncluded = data.some((row) => row.id === input.messageId);
@@ -327,14 +338,23 @@ export async function registerRafaelGeminiSignal(input: RafaelSignalInput): Prom
 
   const bodyHash = createHash("md5").update(body, "utf8").digest("hex");
   try {
-    const { error } = await supabaseAdmin.rpc("register_rafael_gemini_signal", {
-      p_message_id: input.messageId,
-      p_user_id: input.userId,
-      p_channel_id: input.channelId,
-      p_body_hash: bodyHash,
-      p_category: classification.category,
-      p_confidence: classification.confidence,
-    });
+    const { error } = input.meetingSessionId
+      ? await supabaseAdmin.rpc("register_rafael_meeting_gemini_signal", {
+          p_session_id: input.meetingSessionId,
+          p_message_id: input.messageId,
+          p_user_id: input.userId,
+          p_channel_id: input.channelId,
+          p_body_hash: bodyHash,
+          p_category: classification.category,
+        })
+      : await supabaseAdmin.rpc("register_rafael_gemini_signal", {
+          p_message_id: input.messageId,
+          p_user_id: input.userId,
+          p_channel_id: input.channelId,
+          p_body_hash: bodyHash,
+          p_category: classification.category,
+          p_confidence: classification.confidence,
+        });
 
     if (error) {
       console.warn("[RAFAEL] Gemini signal could not be stored.", { code: error.code ?? "unknown" });

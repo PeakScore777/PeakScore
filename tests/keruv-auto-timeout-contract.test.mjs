@@ -2,20 +2,26 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [migration, escalationMigration, page, styles] = await Promise.all([
+const [migration, escalationMigration, page, styles, rafaelTimeoutMigration, timeoutGuardMigration, rafaelVisibilityMigration, messageRoute, attachmentRoute] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261202011616_keruv_timeout_notice_visibility_and_vote_guard.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202004500_rafael_keruv_escalation.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202145505_rafael_owns_automatic_timeout_notice.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202145525_community_timeout_insert_guard.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202145624_rafael_timeout_notice_visibility.sql", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
 ]);
 
-testCase("Only the target member can read their own automatic KÉRUV timeout notice", () => {
-  assert.match(migration, /create policy community_bot_messages_read_own_keruv_timeout/);
-  assert.match(migration, /bot_key = 'keruv'/);
-  assert.match(migration, /command_key = 'automatic_timeout'/);
-  assert.match(migration, /metadata ->> 'target_user_id' = auth\.uid\(\)::text/);
-  assert.match(migration, /private\.has_space_permission\(channel\.space_id, 'view_channels'\)/);
-  assert.match(migration, /private\.can_view_private_community_channel/);
+testCase("Only the target member and platform admin can read their own Rafael timeout notice", () => {
+  assert.match(rafaelVisibilityMigration, /community_bot_messages_read_own_rafael_timeout/);
+  assert.match(rafaelVisibilityMigration, /bot_key = 'rafael'/);
+  assert.match(rafaelVisibilityMigration, /command_key = 'automatic_timeout'/);
+  assert.match(rafaelVisibilityMigration, /metadata ->> 'target_user_id' = auth\\.uid\\(\\)::text/);
+  assert.match(rafaelVisibilityMigration, /private\\.has_space_permission\\(channel\\.space_id, 'view_channels'\\)/);
+  assert.match(rafaelVisibilityMigration, /private\\.can_view_private_community_channel/);
+  assert.match(rafaelVisibilityMigration, /command_key <> 'automatic_timeout'/);
 });
 
 testCase("Poll votes use the same server-side send permission and reject timed-out members", () => {
@@ -24,23 +30,54 @@ testCase("Poll votes use the same server-side send permission and reject timed-o
   assert.match(migration, /create or replace function public\.vote_community_message_poll/);
 });
 
-testCase("Timeout escalation writes a reversible, audited restriction and a separate KÉRUV chat notice", () => {
-  assert.match(escalationMigration, /restriction_type = 'timeout'/);
-  assert.match(escalationMigration, /expires_at/);
-  assert.match(escalationMigration, /automated_by', 'keruv'/);
-  assert.match(escalationMigration, /member_timed_out/);
-  assert.match(escalationMigration, /'automatic_timeout'/);
-  assert.match(escalationMigration, /founder_exempt/);
+testCase("RAFAEL owns the automatic timeout notice and records the audited temporary restriction", () => {
+  assert.match(rafaelTimeoutMigration, /restriction_type = 'timeout'/);
+  assert.match(rafaelTimeoutMigration, /expires_at/);
+  assert.match(rafaelTimeoutMigration, /automated_by', 'rafael'/);
+  assert.match(rafaelTimeoutMigration, /member_timed_out/);
+  assert.match(rafaelTimeoutMigration, /'rafael',[\\s\\S]*?'automatic_timeout'/);
+  assert.match(rafaelTimeoutMigration, /RAFAEL aplicó el silencio/);
+  assert.match(rafaelTimeoutMigration, /founder_exempt/);
 });
 
 testCase("The member can continue reading but sees a timer and loses write actions during timeout", () => {
   assert.match(page, /get_my_community_access_status/);
   assert.match(page, /communityTimeoutRestriction/);
-  assert.match(page, /KÉRUV aplicó un silencio temporal/);
-  assert.match(page, /Podrás volver a escribir y reaccionar el/);
+  assert.match(page, /RAFAEL te silenció temporalmente/);
+  assert.match(page, /Podrás volver a participar el/);
+  assert.match(page, /formatCommunityTimeoutCountdown/);
+  assert.match(page, /setInterval\\(tick, 1000\\)/);
+  assert.match(page, /community-chat-timeout-countdown/);
+  assert.match(page, /row.bot_key === "rafael" && row.command_key === "automatic_timeout"/);
   assert.match(page, /disabled=\{activeChannel\?\.is_read_only \|\| sending \|\| isCommunityTimedOut\}/);
   assert.match(page, /isCommunityTimedOut \|\| !CHAT_REACTIONS\.includes\(reaction\)/);
   assert.match(page, /message\.commandKey\?\.startsWith\("warning_"\)/);
   assert.match(styles, /\.community-chat-rafael-warning-pill/);
   assert.match(styles, /\.community-chat-timeout-note/);
+});
+
+
+testCase("The database rejects direct message, comment and reaction inserts during an active timeout", () => {
+  assert.match(timeoutGuardMigration, /community_messages_00_timeout_guard/);
+  assert.match(timeoutGuardMigration, /community_reactions_00_timeout_guard/);
+  assert.match(timeoutGuardMigration, /community_comments_00_timeout_guard/);
+  assert.match(timeoutGuardMigration, /private\\.is_community_timed_out\\(\\)/);
+  assert.match(timeoutGuardMigration, /COMMUNITY_TIMEOUT_ACTIVE/);
+});
+
+testCase("Message and image APIs reject an active Rafael timeout before Gemini or file processing", () => {
+  assert.match(messageRoute, /get_my_community_access_status/);
+  assert.match(messageRoute, /COMMUNITY_TIMEOUT_ACTIVE/);
+  assert.match(messageRoute, /423/);
+  assert.match(attachmentRoute, /get_my_community_access_status/);
+  assert.match(attachmentRoute, /COMMUNITY_TIMEOUT_ACTIVE/);
+  assert.match(attachmentRoute, /423/);
+});
+
+testCase("The countdown remains visible in tabular seconds and disables attachments while muted", () => {
+  assert.match(page, /formatCommunityTimeoutCountdown/);
+  assert.match(page, /communityTimeoutRemainingSeconds/);
+  assert.match(page, /disabled=\\{isCommunityTimedOut\\}/);
+  assert.match(page, /Silenciado por RAFAEL/);
+  assert.match(styles, /community-chat-timeout-countdown/);
 });

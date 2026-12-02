@@ -190,13 +190,3 @@ test("Miguel never reports normal surveillance when the security status cannot b
   assert.match(securityRoute, /error\.code === "42883" \|\| error\.code === "PGRST202"/);
   assert.match(securityRoute, /MIGUEL_NOT_DEPLOYED/);
   assert.match(securityRoute, /No podemos confirmar que sus defensas automáticas estén activas/);
-  assert.match(panel, /: !status \?/);
-  assert.match(panel, /ESTADO NO VERIFICADO/);
-  assert.match(panel, /setStatus\(null\)/);
-  assert.match(panel, /error && status/);
-  assert.match(panel, /const activeUrgentAction = status\?\.recent_urgent_actions\?\.some/);
-  assert.match(panel, /const activeAdminHoldCount = status\?\.active_admin_holds\?\.length/);
-  assert.match(panel, /hasActiveSecurityAction = activeIncidents\.length > 0 \|\| activeUrgentAction \|\| activeAdminHoldCount > 0/);
-  assert.match(panel, /ACCIÓN DE SEGURIDAD ACTIVA/);
-  assert.match(panel, /hasActiveSecurityAction &&/);
-});

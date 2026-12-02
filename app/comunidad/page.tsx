@@ -3964,6 +3964,24 @@ export default function CommunityPage() {
     setUploadingAttachment(Boolean(submittedFile));
     setError("");
 
+    let timeoutActivatedDuringSend = false;
+    const activateTimeoutFromResponse = (timeout: { expires_at?: string | null; reason?: string } | undefined) => {
+      if (!timeout?.expires_at || Date.parse(timeout.expires_at) <= Date.now()) return false;
+      timeoutActivatedDuringSend = true;
+      setCommunityTimeoutRestriction({
+        reason: timeout.reason ?? "Silencio temporal aplicado por RAFAEL.",
+        issued_at: new Date().toISOString(),
+        expires_at: timeout.expires_at,
+      });
+      setReplyingTo(null);
+      setAttachmentFile(null);
+      setComposerActionsOpen(false);
+      setComposerEmojiOpen(false);
+      setReactionPickerFor(null);
+      setPollComposerOpen(false);
+      return true;
+    };
+
     try {
       let savedMessage: Message;
       if (submittedFile) {
@@ -3989,6 +4007,8 @@ export default function CommunityPage() {
         });
         const payload = await response.json().catch(() => null) as {
           error?: string;
+          code?: string;
+          timeout?: { expires_at?: string | null; reason?: string };
           message?: {
             id: string; channel_id: string; author_id: string; body: string;
             created_at: string; edited_at: string | null;
@@ -3996,6 +4016,9 @@ export default function CommunityPage() {
             attachment_alt: string | null; attachment_mime_type?: string | null;
           };
         } | null;
+        if (payload?.code === "COMMUNITY_TIMEOUT_ACTIVE") {
+          activateTimeoutFromResponse(payload.timeout);
+        }
         if (!response.ok || !payload?.message) {
           throw new Error(payload?.error ?? "No se pudo enviar la imagen.");
         }
@@ -4032,8 +4055,13 @@ export default function CommunityPage() {
         });
         const payload = await response.json().catch(() => null) as {
           error?: string;
+          code?: string;
+          timeout?: { expires_at?: string | null; reason?: string };
           message?: { id: string; channel_id: string; author_id: string; body: string; created_at: string; edited_at: string | null };
         } | null;
+        if (payload?.code === "COMMUNITY_TIMEOUT_ACTIVE") {
+          activateTimeoutFromResponse(payload.timeout);
+        }
         if (!response.ok || !payload?.message) {
           throw new Error(payload?.error ?? "No se pudo enviar el mensaje. Inténtalo de nuevo.");
         }
@@ -4068,8 +4096,8 @@ export default function CommunityPage() {
       setMessages((current) => current.filter((item) => item.id !== pendingId));
       if (activeChannelIdRef.current === channel.id) {
         if (!draftRef.current) setComposerDraftNow(body);
-        if (submittedFile) setAttachmentFile((current) => current ?? submittedFile);
-        if (submittedReply) setReplyingTo((current) => current ?? submittedReply);
+        if (submittedFile && !timeoutActivatedDuringSend) setAttachmentFile((current) => current ?? submittedFile);
+        if (submittedReply && !timeoutActivatedDuringSend) setReplyingTo((current) => current ?? submittedReply);
       }
       setError(sendError instanceof Error
         ? sendError.message

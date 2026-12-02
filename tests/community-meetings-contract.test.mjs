@@ -39,7 +39,7 @@ const [
   readFile(new URL("../public/meetings/backgrounds/learning-room.svg", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/meetings/chat/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202221607_community_meeting_private_chat_sessions.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261202233500_community_meeting_chat_send_permission.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202223605_community_meeting_chat_send_permission.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202222718_meeting_chat_rafael_strike_feedback.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202222723_rafael_meeting_automatic_timeout_owner.sql", import.meta.url), "utf8"),
   readFile(new URL("../lib/community/keruv-gemini.ts", import.meta.url), "utf8"),

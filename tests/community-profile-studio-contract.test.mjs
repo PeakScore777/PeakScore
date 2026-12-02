@@ -163,6 +163,28 @@ test("profile status and image controls use clean Discord-like affordances", () 
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
 });
 
+test("the add-status bubble keeps a stable hit target and never flickers on pointer exit", () => {
+  assert.match(studio, /className=\{"ps-community-note-bubble" \+ \(status \? " has-status" : " is-empty"\)/);
+  const bubbleStart = css.indexOf(".ps-community-note-bubble {\\n  position: relative !important;");
+  const hoverStart = css.indexOf(".ps-community-note-bubble:hover,\\n.ps-community-note-bubble:focus-visible {", bubbleStart);
+  assert.ok(bubbleStart >= 0 && hoverStart > bubbleStart);
+  const baseRule = css.slice(bubbleStart, css.indexOf("\\n}", bubbleStart) + 2);
+  const hoverRule = css.slice(hoverStart, css.indexOf("\\n}", hoverStart) + 2);
+  assert.match(baseRule, /background: #2b2d31 !important/);
+  assert.match(baseRule, /transform: none !important/);
+  assert.doesNotMatch(baseRule, /transition:[^;]*transform/);
+  assert.match(hoverRule, /transform: none !important/);
+  assert.match(hoverRule, /background: #35373d !important/);
+  assert.doesNotMatch(hoverRule, /translateY|scale\(/);
+  assert.match(css, /\.ps-community-note-bubble:active \{ transform: none !important; \}/);
+});
+
+test("Keruv's profile biography is a personal Discord-style introduction, not a feature list", () => {
+  assert.match(page, /const KERUV_BOT_ABOUT = "Soy de pocas palabras y mirada atenta/);
+  assert.match(page, /Me gustan los patrones, los detalles que pasan desapercibidos/);
+  assert.doesNotMatch(page, /Soy Kéruv, guardián celestial inspirado en los Ofanim\. Protejo los mensajes de la comunidad/);
+});
+
 test("desktop editor is a centered two-column modal with a profile settings rail", () => {
   const latest = css.slice(css.lastIndexOf("Discord profile editor composition: settings rail"));
   assert.match(latest, /width: min\(1240px,calc\(100vw - 48px\)\)/);

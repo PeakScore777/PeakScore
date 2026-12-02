@@ -243,11 +243,11 @@ begin
     return new;
   end if;
 
-  select case
-    when tg_table_name = 'community_reactions' then new.user_id
-    else new.author_id
-  end
-  into v_actor;
+  if tg_table_name = 'community_reactions' then
+    v_actor := new.user_id;
+  else
+    v_actor := new.author_id;
+  end if;
 
   if v_actor is null or v_actor is distinct from auth.uid() then
     raise exception using

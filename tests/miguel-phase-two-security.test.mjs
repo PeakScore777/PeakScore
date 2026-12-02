@@ -211,6 +211,13 @@ test("Miguel's urgent hold is enforced for global messages, edits, comments, rea
   assert.match(communityPage, /Contención urgente de MIGUEL/);
 });
 
+test("KÉRUV phone-number edits are recorded for Miguel without persisting the private data", () => {
+  assert.match(phaseTwoMigration, /create or replace function public\.edit_community_message\([\s\S]*?KERUV_PHONE_NUMBER[\s\S]*?keruv_record_blocked_attempt\([\s\S]*?'private_information'/);
+  assert.match(phaseTwoMigration, /return '1970-01-01 00:00:00\+00'::timestamptz/);
+  assert.match(communityPage, /typeof editResult === "string" && Date\.parse\(editResult\) === 0/);
+  assert.match(communityPage, /KÉRUV bloqueó la edición porque contiene un número de teléfono/);
+});
+
 test("Only the Founder can revoke an urgent hold, with a required audit reason", () => {
   assert.match(phaseTwoMigration, /public\.resolve_miguel_urgent_hold\(/);
   assert.match(phaseTwoMigration, /private\.is_platform_admin\(\)/);

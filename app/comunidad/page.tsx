@@ -1100,7 +1100,6 @@ export default function CommunityPage() {
 
   useEffect(() => {
     if (!communityTimeoutExpiresAt && !communityRaidHoldExpiresAt && !communityMiguelUrgentHoldExpiresAt) {
-      setCommunityClockNow(Date.now());
       return;
     }
     const tick = () => {
@@ -1366,17 +1365,20 @@ export default function CommunityPage() {
 
   useEffect(() => {
     if (!userId) {
-      setCommunityMiguelUrgentHoldExpiresAt(null);
-      setCommunityMiguelUrgentHoldReason(null);
-      return;
+      const clearFrame = window.requestAnimationFrame(() => {
+        setCommunityMiguelUrgentHoldExpiresAt(null);
+        setCommunityMiguelUrgentHoldReason(null);
+      });
+      return () => window.cancelAnimationFrame(clearFrame);
     }
     const refresh = () => {
       if (document.visibilityState === "visible") void refreshMiguelUrgentHold();
     };
-    void refreshMiguelUrgentHold();
+    const frame = window.requestAnimationFrame(refresh);
     window.addEventListener("focus", refresh);
     document.addEventListener("visibilitychange", refresh);
     return () => {
+      window.cancelAnimationFrame(frame);
       window.removeEventListener("focus", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
@@ -1404,16 +1406,19 @@ export default function CommunityPage() {
 
   useEffect(() => {
     if (!userId) {
-      setCommunityRaidHoldExpiresAt(null);
-      return;
+      const clearFrame = window.requestAnimationFrame(() => {
+        setCommunityRaidHoldExpiresAt(null);
+      });
+      return () => window.cancelAnimationFrame(clearFrame);
     }
     const refresh = () => {
       if (document.visibilityState === "visible") void refreshMiguelRaidHold();
     };
-    void refreshMiguelRaidHold();
+    const frame = window.requestAnimationFrame(refresh);
     window.addEventListener("focus", refresh);
     document.addEventListener("visibilitychange", refresh);
     return () => {
+      window.cancelAnimationFrame(frame);
       window.removeEventListener("focus", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
@@ -1846,8 +1851,8 @@ export default function CommunityPage() {
         keruvProfileAudioRef.current.pause();
         keruvProfileAudioRef.current.currentTime = 0;
       }
-      setKeruvProfileAudioBlocked(false);
-      return;
+      const resetFrame = window.requestAnimationFrame(() => setKeruvProfileAudioBlocked(false));
+      return () => window.cancelAnimationFrame(resetFrame);
     }
     const audio = keruvProfileAudioRef.current;
     if (!audio) return;

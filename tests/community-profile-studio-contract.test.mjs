@@ -222,7 +222,9 @@ test("identity fields persist and community display name is editable", () => {
   }
   assert.match(studio, /id="ps-community-display-name-inline"/);
   assert.match(studio, /value=\{displayName\}/);
-  assert.match(studio, /setDisplayName\(event\.target\.value\.slice\(0, 32\)\)/);
+  assert.match(studio, /maxLength={88}/);
+  assert.match(studio, /words.length > 11/);
+  assert.match(studio, /Máximo 11 palabras/);
   assert.match(studio, /displayName: displayName\.trim\(\)/);
   assert.match(route, /const displayName = typeof payload\.displayName === "string"/);
   assert.match(route, /display_name: displayName/);
@@ -704,12 +706,15 @@ test("display name typography and colour controls remain available without entra
 test("profile display name is editable while typography remains independently customizable", () => {
   assert.match(studio, /const \[displayName, setDisplayName\] = useState/);
   assert.match(studio, /id="ps-community-display-name-inline"/);
-  assert.match(studio, /setDisplayName\(event\.target\.value\.slice\(0, 32\)\)/);
+  assert.match(studio, /maxLength={88}/);
+  assert.match(studio, /words.length > 11/);
+  assert.match(studio, /Máximo 11 palabras/);
   assert.match(studio, /displayName: displayName\.trim\(\)/);
   const patchRoute = route.slice(route.indexOf("export async function PATCH"));
   assert.match(patchRoute, /userId !== user\.id/);
   assert.match(patchRoute, /display_name: displayName/);
-  assert.match(patchRoute, /displayName\.length < 2 \|\| displayName\.length > 32/);
+  assert.match(patchRoute, /displayName.length > 88/);
+  assert.match(patchRoute, /displayNameWordCount > 11/);
   assert.match(studio, /openAppearancePicker\("nameStyle"\)/);
 });
 

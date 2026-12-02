@@ -70,6 +70,72 @@ Use least privilege:
 - Founder is the only role that inspects and resolves Miguel incidents.
 - Resolve/reopen actions must be audited; no automatic destructive action.
 
+
+## Phase 2 — channel slowmode and administrative anomaly alerts
+
+The following code is committed to `feat/founder-intro` in migration
+`20261202180000_miguel_phase_two_security_controls.sql`. It is not active in
+the connected production database until the ordered migrations are applied.
+
+### 6. Channel slowmode
+- The Founder can set channel slowmode from the channel editor: disabled, 5–60
+  seconds, 2–30 minutes, 1 hour or up to 6 hours.
+- PostgreSQL checks the last message by the same member in the same channel.
+  An advisory transaction lock serializes concurrent sends so parallel
+  requests cannot bypass the delay.
+- Enforcement runs on message insertion in the database. Text messages and
+  image posts use the same message table, so both paths receive the same rule.
+- The API translates the database rejection into HTTP 429 with
+  `retry_after_seconds`, allowing the chat to show a precise wait message.
+- Founder, administrators, moderators and professors are exempt so they can
+  intervene during an incident. This is a community policy choice, not a claim
+  about Discord's internal implementation.
+- Slowmode is configured per channel; it does not change permissions or
+  freeze the entire community.
+
+### 7. Suspicious administrative-change bursts
+- Miguel watches a bounded set of high-impact administrative audit actions.
+- Six or more sensitive changes by the same actor in a rolling 120-second
+  window create a 15-minute private incident.
+- The Founder dashboard can inspect and resolve the incident with a required
+  note; opening and resolving it are written to the private audit.
+- The alert does not ban, timeout, roll back or block an administrator. It asks
+  the Founder to review the audit trail.
+- Rows explicitly marked as automated are excluded, so Rafael's automatic
+  moderation escalation is not counted as a human administrative-change burst.
+- The incident evidence stores actor ID and action keys, not message contents,
+  IP addresses, email addresses or phone numbers.
+- The audit action-key validation uses a bounded format rule instead of a
+  brittle short allow-list, preserving existing historical actions such as
+  `member_banned`, `community_global_branding_updated` and
+  `profile_cosmetic_purchased`.
+
+## Explicitly pending — do not advertise as active
+
+- **DM restrictions:** the inspected schema and app routes do not currently
+  contain a community direct-message system to protect. Add the rule when a
+  real DM feature exists, with its own rate limits and private-chat policy.
+- **Invitation pause:** the existing invitation action is limited to PreICFES
+  spaces. Miguel must not disable those classroom invitations as a side effect
+  of a global community incident. A global invitation system and its policy
+  must exist before adding a global pause control.
+- **Conditional CAPTCHA:** Supabase Auth CAPTCHA requires provider setup and a
+  secret in the Auth project configuration, plus a client token in the signup
+  flow. The current code does not dynamically toggle Turnstile from a Miguel
+  incident. Verify Auth settings and test the Turnstile integration in staging
+  before connecting it to a risk event.
+- **Malware scanning:** chat attachments currently allow PNG/JPEG/WebP and pass
+  through raster sanitization/re-encoding. That is not antivirus scanning and
+  does not establish that arbitrary documents or archives are safe. Keep
+  executable and untrusted document uploads disabled until a scanner and
+  quarantine workflow are designed.
+- **Production activation:** phase 1 Miguel migrations
+  `20261202170000`–`20261202173500` and the phase 2 migration must be applied
+  in timestamp order in a validated staging project first. The active project
+  currently has the Rafael/Kérūv migrations but not Miguel's migrations.
+  Deploy only after regression tests, a staging incident simulation and a
+  successful Vercel build.
+
 ## Operational safety and tuning
 
 - Start with alerts and reversible holds, not bans.

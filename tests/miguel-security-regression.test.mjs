@@ -98,3 +98,13 @@ test("MFA enrollment secret stays in the Founder panel and is not sent to a Peak
   assert.doesNotMatch(panel, /fetch\\([^)]*mfaSetup\\.secret/);
   assert.match(panel, /setMfaSetup\\(null\\)/);
 });
+
+
+test("Community attachment throttling happens before any Gemini moderation request", () => {
+  const limiter = attachmentRoute.indexOf("consume_community_attachment_rate_limit");
+  const gemini = attachmentRoute.indexOf("moderateKeruvMessageWithGemini");
+  const permission = attachmentRoute.indexOf('const { data: mayAttach');
+  assert.ok(permission >= 0 && limiter > permission && gemini > limiter,
+    "attachment permission and hourly throttle must run before Gemini moderation");
+  assert.match(attachmentRoute, /Retry-After.*3600/);
+});

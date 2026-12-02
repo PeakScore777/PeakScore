@@ -983,7 +983,7 @@ export default function CommunityFounderStudio({
                         }}
                           className={"mb-1 flex w-full items-center gap-2 rounded-[5px] border px-2.5 py-2 text-left " + (!isCreatingCategory && !isCreatingChannel && selectedChannelId === channel.id
                             ? "border-[#2b5665] bg-[#142a35]" : "border-transparent hover:border-[#253b49] hover:bg-[#13212c]")}>
-                          {channel.channel_type === "announcement" ? <Megaphone size={14} style={{ color: channel.accent_color }}/> : <Hash size={14} style={{ color: channel.accent_color }}/>}
+                          {channel.channel_type === "announcement" ? <Megaphone size={14} style={{ color: channel.accent_color }}/> : channel.channel_type === "voice" ? <Volume2 size={14} style={{ color: channel.accent_color }}/> : channel.channel_type === "stage" ? <Podcast size={14} style={{ color: channel.accent_color }}/> : <Hash size={14} style={{ color: channel.accent_color }}/>}
                           <span className="min-w-0 flex-1 truncate text-[10px] text-[#cbd9e0]">{channel.name}</span>
                           {channel.is_private && <Lock size={11} className="text-[#d5af67}"/>}
                           {channel.is_read_only && <EyeOff size={11} className="text-[#8298a7}"/>}

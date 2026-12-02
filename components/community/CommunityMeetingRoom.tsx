@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
+import { supabase } from "@/lib/supabase/browser";
 import {
   ConnectionState,
   Room,
@@ -22,6 +23,9 @@ import {
   Maximize2,
   Minimize2,
   MoreHorizontal,
+  MessageCircle,
+  Send,
+  X,
   Mic,
   MicOff,
   MonitorUp,
@@ -111,8 +115,17 @@ type JoinPayload = {
   };
   capacity?: { maxParticipants: number };
 };
+type MeetingChatMessage = {
+  id: string;
+  author_id: string;
+  body: string;
+  created_at: string;
+  author_name: string;
+  avatar_url: string | null;
+};
 type Props = {
   channelId: string;
+  channelName: string;
   channelType: MeetingChannelType;
   ownDisplayName: string;
   ownAvatarUrl: string | null;
@@ -187,6 +200,16 @@ function AudioSurface({ track, volume = 1 }: { track: Track; volume?: number }) 
   return <audio ref={elementRef} autoPlay className="ps-meetings-audio-surface"/>;
 }
 
+function mergeMeetingChatMessage(current: MeetingChatMessage[], incoming: MeetingChatMessage) {
+  const exists = current.some((message) => message.id === incoming.id);
+  const next = exists
+    ? current.map((message) => message.id === incoming.id ? incoming : message)
+    : [...current, incoming];
+  return next
+    .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))
+    .slice(-60);
+}
+
 function participantAvatarUrl(participant: Participant): string {
   if (!participant.metadata) return DEFAULT_MEETING_AVATAR;
   try {
@@ -211,6 +234,7 @@ function ParticipantAvatar({ name, speaking = false, avatarUrl }: { name: string
 
 export default function CommunityMeetingRoom({
   channelId,
+  channelName,
   channelType,
   ownDisplayName,
   ownAvatarUrl,
@@ -229,6 +253,15 @@ export default function CommunityMeetingRoom({
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
   const [participantsOpen, setParticipantsOpen] = useState(true);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatMessages, setChatMessages] = useState<MeetingChatMessage[]>([]);
+  const [chatDraft, setChatDraft] = useState("");
+  const [chatLoading, setChatLoading] = useState(false);
+  const [chatSending, setChatSending] = useState(false);
+  const [chatError, setChatError] = useState("");
+  const [chatUnread, setChatUnread] = useState(0);
+  const chatOpenRef = useRef(false);
+  const chatEndRef = useRef<HTMLDivElement | null>(null);
   const [deviceMenu, setDeviceMenu] = useState<DeviceMenu>(null);
   const [soundboardOpen, setSoundboardOpen] = useState(false);
   const [backgroundMode, setBackgroundMode] = useState<BackgroundMode>("none");
@@ -536,6 +569,224 @@ export default function CommunityMeetingRoom({
         ? "is-gallery"
         : "is-large-gallery";
 
+  useEffect(() => {
+    chatOpenRef.current = chatOpen;
+    if (chatOpen) setChatUnread(0);
+  }, [chatOpen]);
+
+  useEffect(() => {
+    let active = true;
+    setChatLoading(true);
+    setChatError("");
+    setChatMessages([]);
+
+    const addMessage = (message: MeetingChatMessage) => {
+      if (!active) return;
+      setChatMessages((current) => mergeMeetingChatMessage(current, message));
+    };
+
+    const historyChannel = supabase.channel("peakscore-meeting-chat-" + channelId);
+    historyChannel
+      .on("postgres_changes", {
+        event: "INSERT",
+        schema: "public",
+        table: "community_messages",
+        filter: "channel_id=eq." + channelId,
+      }, async (event) => {
+        const row = event.new as {
+          id?: unknown;
+          author_id?: unknown;
+          body?: unknown;
+          created_at?: unknown;
+        };
+        if (
+          typeof row.id !== "string"
+          || typeof row.author_id !== "string"
+          || typeof row.body !== "string"
+          || typeof row.created_at !== "string"
+        ) return;
+
+        const currentRoom = roomRef.current;
+        const localId = currentRoom?.localParticipant.identity ?? "";
+        const liveParticipant = currentRoom
+          ? [currentRoom.localParticipant, ...Array.from(currentRoom.remoteParticipants.values())]
+              .find((participant) => participant.identity === row.author_id)
+          : undefined;
+        let authorName = liveParticipant?.isLocal
+          ? ownDisplayName
+          : liveParticipant?.name || "Miembro";
+        let avatarUrl = liveParticipant?.isLocal
+          ? ownAvatarUrl
+          : liveParticipant ? participantAvatarUrl(liveParticipant) : null;
+
+        if (!liveParticipant && row.author_id !== localId) {
+          const { data: profile } = await supabase
+            .from("community_member_profiles")
+            .select("display_name,avatar_path")
+            .eq("user_id", row.author_id)
+            .maybeSingle();
+          if (profile?.display_name) authorName = profile.display_name;
+          if (profile?.avatar_path) {
+            avatarUrl = supabase.storage
+              .from("community-profile-avatars")
+              .getPublicUrl(profile.avatar_path).data.publicUrl;
+          }
+        }
+
+        addMessage({
+          id: row.id,
+          author_id: row.author_id,
+          body: row.body,
+          created_at: row.created_at,
+          author_name: authorName,
+          avatar_url: avatarUrl || (row.author_id === localId ? ownAvatarUrl : DEFAULT_MEETING_AVATAR),
+        });
+        if (row.author_id !== localId && !chatOpenRef.current) {
+          setChatUnread((count) => Math.min(99, count + 1));
+        }
+      })
+      .subscribe();
+
+    const loadChatHistory = async () => {
+      const { data, error: historyError } = await supabase
+        .from("community_messages")
+        .select("id,author_id,body,created_at")
+        .eq("channel_id", channelId)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .limit(60);
+      if (!active) return;
+      if (historyError) {
+        setChatError("No se pudo cargar el historial del chat.");
+        setChatLoading(false);
+        return;
+      }
+
+      const rows = (data ?? []).slice().reverse() as Array<{
+        id: string;
+        author_id: string;
+        body: string;
+        created_at: string;
+      }>;
+      const authorIds = Array.from(new Set(rows.map((row) => row.author_id)));
+      const { data: profiles } = authorIds.length
+        ? await supabase.from("community_member_profiles")
+            .select("user_id,display_name,avatar_path")
+            .in("user_id", authorIds)
+        : { data: [] as Array<{ user_id: string; display_name: string | null; avatar_path: string | null }> };
+      if (!active) return;
+
+      const profileById = new Map((profiles ?? []).map((profile) => [profile.user_id, profile]));
+      const currentRoom = roomRef.current;
+      const localId = currentRoom?.localParticipant.identity ?? "";
+      const liveParticipants = currentRoom
+        ? [currentRoom.localParticipant, ...Array.from(currentRoom.remoteParticipants.values())]
+        : [];
+      const hydrated = rows.map((row): MeetingChatMessage => {
+        const liveParticipant = liveParticipants.find((participant) => participant.identity === row.author_id);
+        const profile = profileById.get(row.author_id);
+        const isLocal = row.author_id === localId;
+        const avatarPath = profile?.avatar_path;
+        const profileAvatar = avatarPath
+          ? supabase.storage.from("community-profile-avatars").getPublicUrl(avatarPath).data.publicUrl
+          : null;
+        return {
+          ...row,
+          author_name: isLocal
+            ? ownDisplayName
+            : liveParticipant?.name || profile?.display_name || "Miembro",
+          avatar_url: isLocal
+            ? ownAvatarUrl
+            : liveParticipant
+              ? participantAvatarUrl(liveParticipant)
+              : profileAvatar,
+        };
+      });
+      setChatMessages((current) => {
+        const merged = [...current];
+        hydrated.forEach((message) => {
+          if (!merged.some((item) => item.id === message.id)) merged.push(message);
+        });
+        return merged.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)).slice(-60);
+      });
+      setChatLoading(false);
+    };
+
+    void loadChatHistory();
+    return () => {
+      active = false;
+      void supabase.removeChannel(historyChannel);
+    };
+  }, [channelId, ownDisplayName, ownAvatarUrl]);
+
+  useEffect(() => {
+    if (!chatOpen) return;
+    chatEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [chatOpen, chatMessages.length]);
+
+  const sendMeetingChat = useCallback(async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const body = chatDraft.trim();
+    if (!body || chatSending) return;
+    setChatSending(true);
+    setChatError("");
+    try {
+      const response = await fetch("/api/community/messages", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ channel_id: channelId, body }),
+      });
+      const payload = await response.json().catch(() => null) as {
+        error?: string;
+        message?: { id: string; author_id: string; body: string; created_at: string };
+      } | null;
+      if (!response.ok || !payload?.message) {
+        setChatError(payload?.error ?? "No se pudo enviar el mensaje.");
+        return;
+      }
+      setChatMessages((current) => mergeMeetingChatMessage(current, {
+        ...payload.message!,
+        author_name: ownDisplayName,
+        avatar_url: ownAvatarUrl,
+      }));
+      setChatDraft("");
+    } catch {
+      setChatError("No se pudo enviar el mensaje. Comprueba tu conexión e inténtalo de nuevo.");
+    } finally {
+      setChatSending(false);
+    }
+  }, [channelId, chatDraft, chatSending, ownDisplayName, ownAvatarUrl]);
+
+  const toggleChatPanel = useCallback(() => {
+    setChatOpen((current) => {
+      const next = !current;
+      chatOpenRef.current = next;
+      if (next) {
+        setParticipantsOpen(false);
+        setChatUnread(0);
+      }
+      return next;
+    });
+    setDeviceMenu(null);
+    setMoreMenuOpen(false);
+    setSoundboardOpen(false);
+  }, []);
+
+  const toggleParticipantsPanel = useCallback(() => {
+    setParticipantsOpen((current) => {
+      const next = !current;
+      if (next) {
+        setChatOpen(false);
+        chatOpenRef.current = false;
+      }
+      return next;
+    });
+    setDeviceMenu(null);
+    setMoreMenuOpen(false);
+    setSoundboardOpen(false);
+  }, []);
+
   const toggleMicrophone = useCallback(async () => {
     if (!room || !permissions?.canSpeak || busyControl) return;
     setBusyControl("mic");
@@ -777,7 +1028,7 @@ export default function CommunityMeetingRoom({
     <>
     <section
       ref={meetingShellRef}
-      className={"ps-meetings-room" + (isStage ? " is-stage" : " is-voice")}
+      className={"ps-meetings-room" + (isStage ? " is-stage" : " is-voice") + (isFullscreen ? " is-fullscreen" : "")}
       aria-label={isStage ? "Escenario de reunión" : "Sala de voz"}
       onPointerMove={(event) => {
         if (event.pointerType === "mouse" || event.pointerType === "pen") revealMeetingControls();
@@ -785,6 +1036,28 @@ export default function CommunityMeetingRoom({
       onPointerDown={revealMeetingControls}
       onFocusCapture={() => setControlsVisible(true)}
     >
+      {isFullscreen && (status === "connected" || status === "reconnecting") && (
+        <header className={"ps-meetings-fullscreen-topbar" + (!controlsVisible ? " is-hidden" : "")}>
+          <div className="ps-meetings-fullscreen-brand">
+            <span className="ps-meetings-fullscreen-live-dot"/>
+            <span className="ps-meetings-fullscreen-live-label">EN VIVO</span>
+            <span className="ps-meetings-fullscreen-divider"/>
+            <strong>{channelName}</strong>
+            <small>{participants.length} {participants.length === 1 ? "participante" : "participantes"}</small>
+          </div>
+          <div className="ps-meetings-fullscreen-actions">
+            <button type="button" onClick={toggleParticipantsPanel} aria-label="Mostrar participantes" title="Participantes">
+              <Users size={17}/><span>{participants.length}</span>
+            </button>
+            <button type="button" className={chatOpen ? "is-selected" : ""} onClick={toggleChatPanel} aria-label="Abrir chat de la reunión" title="Chat de la reunión">
+              <MessageCircle size={17}/><span>Chat</span>{chatUnread > 0 && <i>{chatUnread}</i>}
+            </button>
+            <button type="button" onClick={() => void toggleFullscreen()} aria-label="Salir de pantalla completa" title="Salir de pantalla completa">
+              <Minimize2 size={17}/>
+            </button>
+          </div>
+        </header>
+      )}
       {error && <p className="ps-meetings-error" role="alert">{error}</p>}
 
       {status !== "connected" && status !== "reconnecting" ? (
@@ -906,6 +1179,68 @@ export default function CommunityMeetingRoom({
             )}
           </div>
 
+
+          {chatOpen && (
+            <aside className="ps-meetings-chat-panel" aria-label="Chat de la reunión">
+              <header className="ps-meetings-chat-header">
+                <div>
+                  <span className="ps-meetings-chat-title"><MessageCircle size={16}/> Chat de la reunión</span>
+                  <small>Mensajes de este canal · {participants.length} en sala</small>
+                </div>
+                <button type="button" onClick={toggleChatPanel} aria-label="Cerrar chat"><X size={17}/></button>
+              </header>
+              <div className="ps-meetings-chat-history" role="log" aria-live="polite" aria-relevant="additions">
+                {chatLoading ? (
+                  <div className="ps-meetings-chat-empty"><LoaderCircle size={18} className="ps-meetings-spinner"/> Cargando mensajes…</div>
+                ) : chatMessages.length === 0 ? (
+                  <div className="ps-meetings-chat-empty">
+                    <MessageCircle size={25}/>
+                    <strong>Empieza la conversación</strong>
+                    <span>Los mensajes aparecerán aquí para todos los participantes de la sala.</span>
+                  </div>
+                ) : chatMessages.map((message) => (
+                  <article
+                    key={message.id}
+                    className={"ps-meetings-chat-message" + (message.author_id === room?.localParticipant.identity ? " is-own" : "")}
+                  >
+                    <ParticipantAvatar name={message.author_name} avatarUrl={message.avatar_url}/>
+                    <div className="ps-meetings-chat-message-content">
+                      <div className="ps-meetings-chat-message-meta">
+                        <strong>{message.author_name}</strong>
+                        <time dateTime={message.created_at}>
+                          {new Date(message.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                        </time>
+                      </div>
+                      <p>{message.body}</p>
+                    </div>
+                  </article>
+                ))}
+                <div ref={chatEndRef}/>
+              </div>
+              {chatError && <p className="ps-meetings-chat-error" role="alert">{chatError}</p>}
+              <form className="ps-meetings-chat-composer" onSubmit={sendMeetingChat}>
+                <textarea
+                  value={chatDraft}
+                  onChange={(event) => setChatDraft(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" && !event.shiftKey) {
+                      event.preventDefault();
+                      event.currentTarget.form?.requestSubmit();
+                    }
+                  }}
+                  placeholder="Escribe un mensaje para todos…"
+                  aria-label="Escribir mensaje para la reunión"
+                  maxLength={2000}
+                  rows={2}
+                  disabled={chatSending}
+                />
+                <button type="submit" disabled={!chatDraft.trim() || chatSending} aria-label="Enviar mensaje" title="Enviar mensaje">
+                  {chatSending ? <LoaderCircle size={17} className="ps-meetings-spinner"/> : <Send size={17}/>}
+                </button>
+                <small>Enter para enviar · Shift + Enter para saltar línea</small>
+              </form>
+            </aside>
+          )}
           <div
             className={"ps-meetings-controlbar" + (!controlsVisible ? " is-hidden" : "")}
             onPointerEnter={handleControlbarPointerEnter}
@@ -1024,9 +1359,21 @@ export default function CommunityMeetingRoom({
               )}
 
               <div className="ps-meetings-control-group">
+                <button type="button" className={"ps-meetings-control" + (chatOpen ? " is-active" : "")}
+                  data-tooltip="Chat de la reunión"
+                  onClick={toggleChatPanel}
+                  aria-label={chatOpen ? "Cerrar chat" : "Abrir chat"}
+                  aria-expanded={chatOpen} title="Chat">
+                  <MessageCircle size={19}/>
+                  {chatUnread > 0 && <span className="ps-meetings-control-count">{chatUnread}</span>}
+                </button>
+                <small>Chat</small>
+              </div>
+
+              <div className="ps-meetings-control-group">
                 <button type="button" className={"ps-meetings-control" + (participantsOpen ? " is-active" : "")}
                   data-tooltip="Participantes"
-                  onClick={() => { setParticipantsOpen((open) => !open); setDeviceMenu(null); setSoundboardOpen(false); setMoreMenuOpen(false); }}
+                  onClick={toggleParticipantsPanel}
                   aria-label={participantsOpen ? "Ocultar participantes" : "Mostrar participantes"}
                   aria-expanded={participantsOpen} title="Participantes">
                   <Users size={19}/>

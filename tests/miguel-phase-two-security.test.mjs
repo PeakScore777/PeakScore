@@ -222,6 +222,7 @@ test("Only the Founder can revoke an urgent hold, with a required audit reason",
   assert.match(securityPanel, /Levantar/);
   assert.match(securityPanel, /urgent_actions_last_24_hours/);
   assert.match(securityPanel, /recent_urgent_actions/);
+  assert.match(securityPanel, /action\.category === "private_information"/);
   assert.match(securityPanel, /target_user_id: string \| null/);
   assert.match(securityPanel, /action\.is_active && action\.target_user_id/);
   assert.match(communityPage, /communityMiguelUrgentHoldReason \|\|/);
@@ -273,6 +274,8 @@ test("The first threatening message can return its urgent hold after Rafael remo
   assert.match(messagesRoute, /get_my_miguel_global_hold/);
   assert.match(messagesRoute, /urgentStatus\.expires_at/);
   assert.match(attachmentsRoute, /urgentHoldAfterModeration/);
+  assert.match(attachmentsRoute, /urgentRpcNotDeployed/);
+  assert.match(attachmentsRoute, /PGRST202/);
   assert.match(attachmentsRoute, /remove\(\[storagePath\]\)/);
   assert.match(attachmentsRoute, /urgentStatus\.expires_at/);
   assert.match(communityPage, /activateMiguelUrgentHoldFromResponse\(payload\.urgent_hold\)/);

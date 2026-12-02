@@ -100,8 +100,8 @@ jobs:
       - name: Orby regression tests
         run: npm run test:orby
 
-      - name: Rafael moderation and Gemini contract tests
-        run: npm run test:rafael-guardian && npm run test:guardian-moderation-hardening && npm run test:rafael-gemini
+      - name: Rafael and KÉRUV moderation contract tests
+        run: npm run test:rafael-guardian && npm run test:guardian-moderation-hardening && npm run test:rafael-gemini && npm run test:keruv-phone-guard
 
       - name: CRT monitor projection regression tests
         run: npm run test:monitor-projection

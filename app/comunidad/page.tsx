@@ -222,7 +222,7 @@ const RAFAEL_BOT_MEMBER: CommunityMemberSummary = {
   account_name: "rafael",
   full_name: "RAFAEL",
   avatar_url: "/images/community/bots/rafael-avatar.png",
-  status_text: "Convivencia y restauración · Arcángel",
+  status_text: "Restauración",
   pronouns: "",
   about: RAFAEL_BOT_ABOUT,
   joined_at: "2026-12-01T00:00:00.000Z",
@@ -268,7 +268,7 @@ const RAFAEL_BOT_PROFILE: CommunityMemberProfile = {
   statusExpiresAt: null,
   pronouns: "",
   appearanceReady: true,
-  statusText: "Convivencia y restauración · Arcángel",
+  statusText: "Restauración",
   about: RAFAEL_BOT_ABOUT,
   joinedAt: "2026-12-01T00:00:00.000Z",
   roles: [{ roleKey: "bot", label: "Arcángel", badgeColor: "#E5BC75" }],
@@ -278,14 +278,14 @@ const RAFAEL_BOT_PROFILE: CommunityMemberProfile = {
   nameplateReady: true,
 };
 const MIGUEL_BOT_ID = "system-guardian:miguel";
-const MIGUEL_BOT_ABOUT = "Soy Miguel, Arcángel de la Seguridad de PeakScore. Represento la protección de los espacios de la comunidad frente a actividad coordinada e intentos de suplantación. Los incidentes de seguridad deben quedar registrados para revisión del equipo administrador.";
+const MIGUEL_BOT_ABOUT = "Soy Miguel, Arcángel de la Seguridad de PeakScore. Protejo la comunidad frente a raids, actividad coordinada e intentos de suplantación. Registro incidentes para revisión del equipo administrador.";
 const MIGUEL_BOT_MEMBER: CommunityMemberSummary = {
   id: MIGUEL_BOT_ID,
   member_number: null,
   account_name: "miguel",
   full_name: "MIGUEL",
   avatar_url: "/images/community/bots/miguel-avatar.png",
-  status_text: "Seguridad comunitaria · Arcángel",
+  status_text: "Seguridad",
   pronouns: "",
   about: MIGUEL_BOT_ABOUT,
   joined_at: "2026-12-02T00:00:00.000Z",
@@ -331,7 +331,7 @@ const MIGUEL_BOT_PROFILE: CommunityMemberProfile = {
   statusExpiresAt: null,
   pronouns: "",
   appearanceReady: true,
-  statusText: "Seguridad comunitaria · Arcángel",
+  statusText: "Seguridad",
   about: MIGUEL_BOT_ABOUT,
   joinedAt: "2026-12-02T00:00:00.000Z",
   roles: [{ roleKey: "bot", label: "Arcángel", badgeColor: "#D6B56C" }],
@@ -6513,7 +6513,7 @@ export default function CommunityPage() {
               clearCommunityMemberProfileUrl();
             }
           }}>
-            <section className={"ps-community-profile-dialog ps-community-profile-live-card ps-community-editor-preview-card" + (selectedCommunityProfile.isOwnProfile ? " is-own-profile" : " is-other-profile") + " is-plate-" + (selectedCommunityProfile.plateStyle ?? "classic")} role="dialog" aria-modal="true" aria-labelledby="ps-community-profile-title"
+            <section className={"ps-community-profile-dialog ps-community-profile-live-card ps-community-editor-preview-card" + (selectedCommunityProfile.isOwnProfile ? " is-own-profile" : " is-other-profile") + (selectedCommunityProfile.isSystemBot ? " is-system-bot" : "") + " is-plate-" + (selectedCommunityProfile.plateStyle ?? "classic")} role="dialog" aria-modal="true" aria-labelledby="ps-community-profile-title"
               style={{
                 "--editor-accent": selectedCommunityProfile.accentColor ?? "#3987FF",
                 "--editor-card": selectedCommunityProfile.cardColor ?? "#B7D7C3",

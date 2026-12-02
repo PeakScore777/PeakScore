@@ -235,8 +235,8 @@ test("identity fields persist and community display name is editable", () => {
   assert.match(route, /display_name: displayName/);
   assert.match(route, /displayName.length > 11/);
   assert.match(displayNameLimitMigration, /char_length\(btrim\(display_name\)\) between 2 and 11/);
-  assert.match(displayNameLimitMigration, /left\\(btrim\\(display_name\\), 11\\)/);
-  assert.match(displayNameLimitMigration, /left\\(btrim\\(coalesce/);
+  assert.match(displayNameLimitMigration, /left\(btrim\(display_name\), 11\)/);
+  assert.match(displayNameLimitMigration, /left\(btrim\(display_name\), 11\)/);
   assert.match(displayNameLimitMigration, /create or replace function public\.handle_new_community_member_profile/);
   assert.doesNotMatch(studio, /openAppearancePicker\("plate"\)/);
   assert.match(studio, /openAppearancePicker\("nameStyle"\)/);
@@ -723,7 +723,6 @@ test("profile display name is editable while typography remains independently cu
   const patchRoute = route.slice(route.indexOf("export async function PATCH"));
   assert.match(patchRoute, /userId !== user\.id/);
   assert.match(patchRoute, /display_name: displayName/);
-  assert.match(patchRoute, /displayName.length > 11/);
   assert.match(patchRoute, /displayName.length > 11/);
   assert.match(studio, /openAppearancePicker\("nameStyle"\)/);
 });

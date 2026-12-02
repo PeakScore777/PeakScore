@@ -10,6 +10,7 @@ export const dynamic = "force-dynamic";
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const DEFAULT_SCREEN_SHARE_ROLES = ["fundador", "administrador", "moderador", "profesor"];
 const DEFAULT_STAGE_SPEAKER_ROLES = ["fundador", "administrador", "moderador", "profesor", "docente"];
+const PREMIUM_MEETING_EFFECT_ROLES = ["fundador", "administrador", "moderador", "profesor"];
 const GLOBAL_SOFT_PARTICIPANT_CAP = 90;
 
 type VoiceSettings = {
@@ -126,6 +127,11 @@ export async function POST(request: Request) {
   const canSpeak = !isStage || settings.stage_speaker_roles.some((role) => roleKeys.has(role));
   const canShareScreen = settings.screen_share_roles.some((role) => roleKeys.has(role));
   const canUseCamera = canSpeak;
+  // Background replacement and the room soundboard are elevated community tools.
+  // These flags are server-derived from global/space-scoped role assignments, never client claims.
+  const canUsePremiumMeetingEffects = PREMIUM_MEETING_EFFECT_ROLES.some((role) => roleKeys.has(role));
+  const canUseSoundboard = canUsePremiumMeetingEffects;
+  const canUseBackgroundEffects = canUsePremiumMeetingEffects;
 
   const allowedSources: NonNullable<VideoGrant["canPublishSources"]> = [];
   if (canSpeak) allowedSources.push(TrackSource.MICROPHONE);
@@ -176,9 +182,8 @@ export async function POST(request: Request) {
       canSubscribe: true,
       canPublish: allowedSources.length > 0,
       canPublishSources: allowedSources,
-      // Small allowlisted soundboard events travel over LiveKit's data channel.
-      // The client accepts only PeakScore sound IDs, never arbitrary media payloads.
-      canPublishData: true,
+      // Only community staff can publish the allowlisted soundboard event IDs.
+      canPublishData: canUseSoundboard,
     };
     const accessToken = new AccessToken(apiKey, apiSecret, {
       identity: user.id,
@@ -199,7 +204,14 @@ export async function POST(request: Request) {
       token: await accessToken.toJwt(),
       roomName,
       channel: { id: channel.id, name: channel.name, type: channel.channel_type },
-      permissions: { canSpeak, canUseCamera, canShareScreen, isStageSpeaker: !isStage || canSpeak },
+      permissions: {
+        canSpeak,
+        canUseCamera,
+        canShareScreen,
+        canUseSoundboard,
+        canUseBackgroundEffects,
+        isStageSpeaker: !isStage || canSpeak,
+      },
       capacity: { maxParticipants: settings.max_participants },
     }, {
       status: 200,

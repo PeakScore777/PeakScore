@@ -180,6 +180,8 @@ testCase("connected meeting status and roster render beneath the selected voice 
   assert.match(meetingRoom, /ps-meetings-participants/);
   assert.match(meetingRoom, /participantsOpen/);
   assert.match(meetingRoom, /Ocultar participantes/);
+  assert.match(meetingRoom, /participant\.isMicrophoneEnabled/);
+  assert.match(meetingRoom, /cameraIsEnabled && <Camera/);
   assert.match(meetingsStyles, /\.ps-meetings-sidebar-presence-mount/);
   assert.match(meetingsStyles, /\.ps-meetings-room \{/);
 });

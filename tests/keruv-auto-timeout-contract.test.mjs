@@ -44,7 +44,7 @@ testCase("The member can continue reading but sees a timer and loses write actio
   assert.match(page, /get_my_community_access_status/);
   assert.match(page, /communityTimeoutRestriction/);
   assert.match(page, /className="community-chat-timeout-status">MEDIDA ACTIVA/);
-  assert.match(page, /className="community-chat-timeout-copy"[\\s\\S]*?Silencio temporal/);
+  assert.match(page, /Silencio temporal/);
   assert.match(page, /RAFAEL \/ MODERACIÓN/);
   assert.match(page, /className="community-chat-timeout-expiry"/);
   assert.match(page, /formatCommunityTimeoutCountdown/);

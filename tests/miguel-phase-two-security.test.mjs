@@ -18,6 +18,10 @@ const [
   signupPage,
   loginPage,
   envExample,
+  securityRoute,
+  rolesRoute,
+  moderationRoute,
+  communityPage,
 ] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261202180000_miguel_phase_two_security_controls.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202170000_miguel_raid_guardian.sql", import.meta.url), "utf8"),
@@ -34,6 +38,10 @@ const [
   readFile(new URL("../app/register/user/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/login/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../.env.example", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/miguel/security/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/roles/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/moderation/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
 ]);
 
 test("Miguel audit constraints preserve the existing action vocabulary", () => {
@@ -127,4 +135,75 @@ test("Miguel applies raid protection to PeakScore Community's explicit global sp
   assert.match(phaseOneMigration, /channel\.space_id\s*=\s*'00000000-0000-4000-8000-000000000001'::uuid[\s\S]*?or channel\.space_id is null/);
   assert.match(concurrencyMigration, /channel\.space_id\s*=\s*'00000000-0000-4000-8000-000000000001'::uuid[\s\S]*?or channel\.space_id is null/);
   assert.match(attachmentsRoute, /targetChannel\.space_id\s*===\s*"00000000-0000-4000-8000-000000000001"/);
+});
+
+test("High-severity RAFAEL threat events trigger an immediate reversible MIGUEL global hold", () => {
+  assert.match(phaseTwoMigration, /after insert on private\.community_guardian_warning_events/);
+  assert.match(phaseTwoMigration, /new\.severity <> 'high' or new\.category <> 'threat'/);
+  assert.match(phaseTwoMigration, /if new\.user_id = v_founder_id then/);
+  assert.match(phaseTwoMigration, /v_duration_minutes := case when v_prior_high_count = 0 then 60 else 1440 end/);
+  assert.match(phaseTwoMigration, /interval '30 days'/);
+  assert.match(phaseTwoMigration, /community_miguel_global_holds/);
+  assert.match(phaseTwoMigration, /community_miguel_urgent_actions/);
+  assert.match(phaseTwoMigration, /temporary_timeout_applied/);
+  assert.match(phaseTwoMigration, /already_restricted/);
+  assert.match(phaseTwoMigration, /founder_exempt/);
+  assert.doesNotMatch(phaseTwoMigration, /insert into private\.community_member_restrictions/i);
+  assert.doesNotMatch(phaseTwoMigration, /moderate_community_member\s*\(/i);
+});
+
+test("Miguel's urgent hold is enforced for global messages, edits, comments, reactions and polls only", () => {
+  const globalSpaceId = "00000000-0000-4000-8000-000000000001";
+  assert.match(phaseTwoMigration, /private\.enforce_miguel_global_hold\(\)/);
+  assert.match(phaseTwoMigration, /community_messages_01_miguel_urgent_hold/);
+  assert.match(phaseTwoMigration, /community_comments_01_miguel_urgent_hold/);
+  assert.match(phaseTwoMigration, /community_reactions_01_miguel_urgent_hold/);
+  assert.match(phaseTwoMigration, /community_poll_votes_01_miguel_urgent_hold/);
+  assert.ok(phaseTwoMigration.includes(globalSpaceId));
+  assert.match(phaseTwoMigration, /MIGUEL_URGENT_GLOBAL_HOLD/);
+  assert.match(phaseTwoMigration, /private\.community_miguel_global_holds/);
+  assert.match(phaseTwoMigration, /if not v_global_channel then\s+return new/);
+  assert.match(phaseTwoMigration, /public\.get_my_miguel_global_hold\(\)/);
+  assert.match(attachmentsRoute, /get_my_miguel_global_hold/);
+  assert.match(attachmentsRoute, /MIGUEL_URGENT_GLOBAL_HOLD/);
+  assert.match(messagesRoute, /MIGUEL_URGENT_GLOBAL_HOLD/);
+  assert.match(communityPage, /isCommunityMiguelUrgentHeld/);
+  assert.match(communityPage, /activeSpace\?\.space_type !== "preicfes"/);
+  assert.match(communityPage, /Contención urgente de MIGUEL/);
+});
+
+test("Only the Founder can revoke an urgent hold, with a required audit reason", () => {
+  assert.match(phaseTwoMigration, /public\.resolve_miguel_urgent_hold\(/);
+  assert.match(phaseTwoMigration, /private\.is_platform_admin\(\)/);
+  assert.match(phaseTwoMigration, /security_urgent_hold_resolved/);
+  assert.match(phaseTwoMigration, /char_length\(v_reason\) < 3 or char_length\(v_reason\) > 500/);
+  assert.match(securityRoute, /action === "resolve_urgent_hold"/);
+  assert.match(securityRoute, /resolve_miguel_urgent_hold/);
+  assert.match(securityPanel, /action: "resolve_urgent_hold"/);
+  assert.match(securityPanel, /Levantar/);
+  assert.match(securityPanel, /urgent_actions_last_24_hours/);
+  assert.match(securityPanel, /recent_urgent_actions/);
+});
+
+test("Miguel pauses only sensitive admin writes after six operations in two minutes", () => {
+  assert.match(phaseTwoMigration, /community_miguel_admin_holds/);
+  assert.match(phaseTwoMigration, /v_change_count < 6/);
+  assert.match(phaseTwoMigration, /interval '2 minutes'/);
+  assert.match(phaseTwoMigration, /v_now \+ interval '15 minutes'/);
+  assert.match(phaseTwoMigration, /private\.miguel_block_admin_changes_during_incident\(\)/);
+  assert.match(phaseTwoMigration, /MIGUEL_ADMIN_ACTION_HOLD/);
+  assert.match(phaseTwoMigration, /before insert on private\.community_security_audit/);
+  assert.match(phaseTwoMigration, /new\.actor_user_id = \([\s\S]*?founder\.founder_user_id/);
+  assert.match(phaseTwoMigration, /coalesce\(audit_event\.details ->> 'automated', 'false'\) <> 'true'/);
+  assert.match(rolesRoute, /MIGUEL_ADMIN_ACTION_HOLD/);
+  assert.match(moderationRoute, /MIGUEL_ADMIN_ACTION_HOLD/);
+  assert.match(channelRoute, /MIGUEL_ADMIN_ACTION_HOLD/);
+});
+
+test("Miguel emergency notices are visible only to the affected member, administrators, moderators and Founder", () => {
+  assert.match(phaseOneMigration, /bot_key = 'miguel'/);
+  assert.match(phaseOneMigration, /urgent_containment/);
+  assert.match(phaseOneMigration, /metadata ->> 'target_user_id'/);
+  assert.match(phaseOneMigration, /role_key in \('administrador', 'moderador'\)/);
+  assert.match(phaseTwoMigration, /'MIGUEL · Acción urgente automática · Sin baneo permanente'/);
 });

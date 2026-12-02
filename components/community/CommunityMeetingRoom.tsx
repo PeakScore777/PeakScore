@@ -14,6 +14,8 @@ import {
 import {
   Camera,
   CameraOff,
+  Check,
+  ChevronDown,
   Headphones,
   LoaderCircle,
   Maximize2,
@@ -25,11 +27,54 @@ import {
   PhoneOff,
   Radio,
   ShieldCheck,
-  Signal,
+  Users,
   Volume2,
+  Waves,
 } from "lucide-react";
 
 type MeetingChannelType = "voice" | "stage";
+type SoundId = "bell" | "horn" | "pop" | "sparkle";
+type DeviceMenu = "microphone" | "camera" | null;
+const MEETING_SOUNDBOARD_TOPIC = "peakscore.meetings.soundboard";
+const MEETING_SOUNDS: Array<{ id: SoundId; label: string; description: string }> = [
+  { id: "bell", label: "Campana", description: "Aviso corto" },
+  { id: "horn", label: "Bocina", description: "Señal de atención" },
+  { id: "pop", label: "Pop", description: "Efecto rápido" },
+  { id: "sparkle", label: "Destello", description: "Tono brillante" },
+];
+
+function isSoundId(value: string): value is SoundId {
+  return MEETING_SOUNDS.some((sound) => sound.id === value);
+}
+
+function playPeakScoreSound(context: AudioContext, soundId: SoundId) {
+  const now = context.currentTime;
+  const noteSets: Record<SoundId, number[]> = {
+    bell: [880, 1320],
+    horn: [220, 277],
+    pop: [170],
+    sparkle: [659, 988, 1318],
+  };
+  const duration = soundId === "horn" ? 0.46 : soundId === "pop" ? 0.16 : 0.34;
+
+  noteSets[soundId].forEach((frequency, index) => {
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = soundId === "horn" ? "sawtooth" : soundId === "pop" ? "triangle" : "sine";
+    oscillator.frequency.setValueAtTime(frequency, now);
+    if (soundId === "pop") {
+      oscillator.frequency.exponentialRampToValueAtTime(62, now + duration);
+    }
+    oscillator.detune.setValueAtTime(index * 4, now);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(soundId === "horn" ? 0.075 : 0.055, now + 0.018);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+    oscillator.start(now);
+    oscillator.stop(now + duration + 0.015);
+  });
+}
 type JoinPayload = {
   success: boolean;
   error?: string;
@@ -125,8 +170,20 @@ export default function CommunityMeetingRoom({
   const [audioUnlocked, setAudioUnlocked] = useState(true);
   const [busyControl, setBusyControl] = useState<"mic" | "camera" | "screen" | null>(null);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [participantsOpen, setParticipantsOpen] = useState(true);
+  const [deviceMenu, setDeviceMenu] = useState<DeviceMenu>(null);
+  const [soundboardOpen, setSoundboardOpen] = useState(false);
+  const [devicesLoading, setDevicesLoading] = useState(false);
+  const [audioInputs, setAudioInputs] = useState<MediaDeviceInfo[]>([]);
+  const [audioOutputs, setAudioOutputs] = useState<MediaDeviceInfo[]>([]);
+  const [videoInputs, setVideoInputs] = useState<MediaDeviceInfo[]>([]);
+  const [activeAudioInput, setActiveAudioInput] = useState("");
+  const [activeAudioOutput, setActiveAudioOutput] = useState("");
+  const [activeVideoInput, setActiveVideoInput] = useState("");
   const [isFullscreen, setIsFullscreen] = useState(false);
   const meetingShellRef = useRef<HTMLElement | null>(null);
+  const soundContextRef = useRef<AudioContext | null>(null);
+  const lastSoundSentAtRef = useRef(0);
   const [sidebarMount, setSidebarMount] = useState<HTMLElement | null>(null);
 
   const mountedRef = useRef(true);
@@ -156,6 +213,9 @@ export default function CommunityMeetingRoom({
       const currentRoom = roomRef.current;
       roomRef.current = null;
       if (currentRoom) void currentRoom.disconnect();
+      const soundContext = soundContextRef.current;
+      soundContextRef.current = null;
+      if (soundContext && soundContext.state !== "closed") void soundContext.close();
     };
   }, []);
 
@@ -219,6 +279,20 @@ export default function CommunityMeetingRoom({
         .on(RoomEvent.ParticipantDisconnected, refreshRoom)
         .on(RoomEvent.ActiveSpeakersChanged, refreshRoom)
         .on(RoomEvent.ConnectionQualityChanged, refreshRoom)
+        .on(RoomEvent.DataReceived, (payload, _participant, _kind, topic) => {
+          if (topic !== MEETING_SOUNDBOARD_TOPIC) return;
+          const soundId = new TextDecoder().decode(payload);
+          if (!isSoundId(soundId)) return;
+          try {
+            const AudioContextConstructor = window.AudioContext;
+            if (!AudioContextConstructor) return;
+            const context = soundContextRef.current ?? new AudioContextConstructor();
+            soundContextRef.current = context;
+            void context.resume().then(() => playPeakScoreSound(context, soundId)).catch(() => undefined);
+          } catch {
+            // Sound playback is optional and must never interrupt a meeting.
+          }
+        })
         .on(RoomEvent.ConnectionStateChanged, (connectionState) => {
           if (!isCurrentAttempt()) return;
           if (connectionState === ConnectionState.Reconnecting) setStatus("reconnecting");
@@ -269,7 +343,13 @@ export default function CommunityMeetingRoom({
     setPermissions(undefined);
     setStatus("idle");
     setBusyControl(null);
+    setDeviceMenu(null);
+    setSoundboardOpen(false);
+    setMoreMenuOpen(false);
     if (currentRoom) await currentRoom.disconnect();
+    const soundContext = soundContextRef.current;
+    soundContextRef.current = null;
+    if (soundContext && soundContext.state !== "closed") await soundContext.close().catch(() => undefined);
   }, []);
 
   useEffect(() => {
@@ -352,6 +432,72 @@ export default function CommunityMeetingRoom({
     }
   }, [room, permissions?.canShareScreen, busyControl, refreshRoom]);
 
+  const openDeviceMenu = useCallback(async (menu: Exclude<DeviceMenu, null>) => {
+    setDeviceMenu((current) => current === menu ? null : menu);
+    setSoundboardOpen(false);
+    setMoreMenuOpen(false);
+    if (!room) return;
+    setDevicesLoading(true);
+    try {
+      const [inputs, outputs, cameras] = await Promise.all([
+        Room.getLocalDevices("audioinput"),
+        Room.getLocalDevices("audiooutput", false),
+        Room.getLocalDevices("videoinput"),
+      ]);
+      setAudioInputs(inputs);
+      setAudioOutputs(outputs);
+      setVideoInputs(cameras);
+      setActiveAudioInput(room.getActiveDevice("audioinput") ?? "");
+      setActiveAudioOutput(room.getActiveDevice("audiooutput") ?? "");
+      setActiveVideoInput(room.getActiveDevice("videoinput") ?? "");
+    } catch {
+      setError("No se pudieron consultar los dispositivos. Revisa los permisos de micrófono y cámara del navegador.");
+    } finally {
+      setDevicesLoading(false);
+    }
+  }, [room]);
+
+  const selectMeetingDevice = useCallback(async (kind: MediaDeviceKind, deviceId: string) => {
+    if (!room || !deviceId) return;
+    try {
+      const switched = await room.switchActiveDevice(kind, deviceId);
+      if (!switched) {
+        setError(kind === "audiooutput"
+          ? "Este navegador no permite cambiar la salida de audio desde la página."
+          : "No se pudo cambiar el dispositivo seleccionado.");
+        return;
+      }
+      if (kind === "audioinput") setActiveAudioInput(deviceId);
+      else if (kind === "audiooutput") setActiveAudioOutput(deviceId);
+      else if (kind === "videoinput") setActiveVideoInput(deviceId);
+      refreshRoom();
+    } catch {
+      setError("No se pudo cambiar el dispositivo. Comprueba que siga conectado al equipo.");
+    }
+  }, [room, refreshRoom]);
+
+  const playSoundboard = useCallback(async (soundId: SoundId) => {
+    if (!room || status !== "connected") return;
+    const now = Date.now();
+    if (now - lastSoundSentAtRef.current < 850) return;
+    lastSoundSentAtRef.current = now;
+    try {
+      const AudioContextConstructor = window.AudioContext;
+      if (!AudioContextConstructor) throw new Error("AudioContext unavailable");
+      const context = soundContextRef.current ?? new AudioContextConstructor();
+      soundContextRef.current = context;
+      await context.resume();
+      playPeakScoreSound(context, soundId);
+      await room.localParticipant.publishData(
+        new TextEncoder().encode(soundId),
+        { topic: MEETING_SOUNDBOARD_TOPIC, reliable: false },
+      );
+      setSoundboardOpen(false);
+    } catch {
+      setError("No se pudo reproducir el sonido. Vuelve a intentarlo después de activar el audio.");
+    }
+  }, [room, status]);
+
   const toggleFullscreen = useCallback(async () => {
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
@@ -382,7 +528,6 @@ export default function CommunityMeetingRoom({
               : "Entra para escuchar. El micrófono y la cámara empiezan apagados; podrás activarlos cuando quieras."}</p>
             <div className="ps-meetings-lobby-rules">
               <span><ShieldCheck size={14}/> Permisos verificados por PeakScore</span>
-              <span><Signal size={14}/> Calidad adaptativa</span>
               {permissions?.canShareScreen && <span><MonitorUp size={14}/> Tu rol puede iniciar una transmisión</span>}
             </div>
             <button type="button" className="ps-meetings-primary" onClick={() => void connect()} disabled={status === "connecting"}>
@@ -392,7 +537,7 @@ export default function CommunityMeetingRoom({
         </div>
       ) : (
         <>
-          <div className="ps-meetings-content">
+          <div className={"ps-meetings-content" + (participantsOpen ? "" : " has-hidden-participants")}>
             <div className="ps-meetings-stage">
               {screenShare ? (
                 <div className="ps-meetings-screen-share">
@@ -404,7 +549,7 @@ export default function CommunityMeetingRoom({
                   {participants.map((participant) => {
                     const cameraTrack = cameraTracks.find((item) => item.participant.identity === participant.identity);
                     return (
-                      <article className={"ps-meetings-camera-tile" + (participant.isSpeaking ? " is-speaking" : "")} key={participant.identity}>
+                      <article className={"ps-meetings-camera-tile" + (!cameraTrack ? " is-audio-only" : "") + (participant.isSpeaking ? " is-speaking" : "")} key={participant.identity}>
                         {cameraTrack ? (
                           <VideoSurface track={cameraTrack.track} muted={cameraTrack.isLocal}/>
                         ) : (
@@ -441,27 +586,105 @@ export default function CommunityMeetingRoom({
               )}
             </div>
 
-
+            {participantsOpen && (
+              <aside className="ps-meetings-participants" aria-label="Participantes de la reunión">
+                <header><Users size={15}/> Participantes <strong>{participants.length}</strong></header>
+                <div className="ps-meetings-participant-list">
+                  {participants.map((participant) => {
+                    const displayName = participant.isLocal
+                      ? ownDisplayName
+                      : (participant.name || participant.identity);
+                    const avatarUrl = participant.isLocal
+                      ? ownAvatarUrl
+                      : participantAvatarUrl(participant);
+                    const cameraIsEnabled = participant.isCameraEnabled;
+                    return (
+                      <button
+                        type="button"
+                        className="ps-meetings-participant"
+                        key={participant.identity}
+                        onClick={() => onOpenMemberProfile(participant.identity)}
+                        aria-label={"Abrir perfil de " + displayName}
+                      >
+                        <ParticipantAvatar name={displayName} speaking={participant.isSpeaking} avatarUrl={avatarUrl}/>
+                        <span className="ps-meetings-participant-name">
+                          <strong>{displayName}{participant.isLocal ? " · Tú" : ""}</strong>
+                          <small>{participant.isSpeaking ? "Hablando" : participant.isLocal ? "Tu dispositivo" : "En la sala"}</small>
+                        </span>
+                        {participant.isLocal
+                          ? microphoneEnabled ? <Mic size={14} className="is-active"/> : <MicOff size={14}/>
+                          : cameraIsEnabled ? <Camera size={14} className="is-active"/> : <span className="ps-meetings-presence"/>}
+                      </button>
+                    );
+                  })}
+                </div>
+                {isStage && <p className="ps-meetings-stage-note">Los asistentes escuchan. Los ponentes se habilitan según los permisos de PeakScore.</p>}
+              </aside>
+            )}
           </div>
 
           <div className="ps-meetings-controlbar">
             <div className="ps-meetings-controls">
-              <div className="ps-meetings-control-group">
-                <button type="button" className={"ps-meetings-control" + (microphoneEnabled ? " is-active" : "")}
-                  onClick={() => void toggleMicrophone()} disabled={!canSpeak || busyControl !== null}
-                  aria-label={microphoneEnabled ? "Silenciar micrófono" : "Activar micrófono"} title={canSpeak ? "Micrófono" : "Necesitas permiso de ponente"}>
-                  {busyControl === "mic" ? <LoaderCircle size={19} className="ps-meetings-spinner"/> : microphoneEnabled ? <Mic size={19}/> : <MicOff size={19}/>}
-                </button>
+              <div className="ps-meetings-control-group ps-meetings-device-wrap">
+                <div className="ps-meetings-split-control">
+                  <button type="button" className={"ps-meetings-control" + (microphoneEnabled ? " is-active" : "")}
+                    onClick={() => void toggleMicrophone()} disabled={!canSpeak || busyControl !== null}
+                    aria-label={microphoneEnabled ? "Silenciar micrófono" : "Activar micrófono"} title={canSpeak ? "Micrófono" : "Necesitas permiso de ponente"}>
+                    {busyControl === "mic" ? <LoaderCircle size={19} className="ps-meetings-spinner"/> : microphoneEnabled ? <Mic size={19}/> : <MicOff size={19}/>}
+                  </button>
+                  <button type="button" className="ps-meetings-device-chevron" onClick={() => void openDeviceMenu("microphone")}
+                    aria-label="Opciones de micrófono y altavoces" aria-expanded={deviceMenu === "microphone"} title="Dispositivos de audio">
+                    <ChevronDown size={14}/>
+                  </button>
+                </div>
                 <small>{microphoneEnabled ? "Silenciar" : "Activar audio"}</small>
+                {deviceMenu === "microphone" && (
+                  <div className="ps-meetings-device-menu" role="dialog" aria-label="Dispositivos de audio">
+                    <header>Dispositivo de entrada</header>
+                    {devicesLoading ? <p className="ps-meetings-menu-empty">Buscando dispositivos…</p> : audioInputs.length ? audioInputs.map((device,index) => (
+                      <button type="button" key={device.deviceId || "audio-in-"+index} className="ps-meetings-device-option"
+                        onClick={() => void selectMeetingDevice("audioinput",device.deviceId)}>
+                        <span>{device.label || "Micrófono " + (index+1)}</span>
+                        {activeAudioInput === device.deviceId && <Check size={14}/>}
+                      </button>
+                    )) : <p className="ps-meetings-menu-empty">No se encontraron micrófonos.</p>}
+                    <header className="is-separated">Dispositivo de salida</header>
+                    {audioOutputs.length ? audioOutputs.map((device,index) => (
+                      <button type="button" key={device.deviceId || "audio-out-"+index} className="ps-meetings-device-option"
+                        onClick={() => void selectMeetingDevice("audiooutput",device.deviceId)}>
+                        <span>{device.label || "Salida de audio " + (index+1)}</span>
+                        {activeAudioOutput === device.deviceId && <Check size={14}/>}
+                      </button>
+                    )) : <p className="ps-meetings-menu-empty">La salida se controla desde el navegador o el sistema.</p>}
+                  </div>
+                )}
               </div>
 
-              <div className="ps-meetings-control-group">
-                <button type="button" className={"ps-meetings-control" + (cameraEnabled ? " is-active" : "")}
-                  onClick={() => void toggleCamera()} disabled={!permissions?.canUseCamera || busyControl !== null}
-                  aria-label={cameraEnabled ? "Apagar cámara" : "Encender cámara"} title="Cámara">
-                  {busyControl === "camera" ? <LoaderCircle size={19} className="ps-meetings-spinner"/> : cameraEnabled ? <Camera size={19}/> : <CameraOff size={19}/>}
-                </button>
+              <div className="ps-meetings-control-group ps-meetings-device-wrap">
+                <div className="ps-meetings-split-control">
+                  <button type="button" className={"ps-meetings-control" + (cameraEnabled ? " is-active" : "")}
+                    onClick={() => void toggleCamera()} disabled={!permissions?.canUseCamera || busyControl !== null}
+                    aria-label={cameraEnabled ? "Apagar cámara" : "Encender cámara"} title="Cámara">
+                    {busyControl === "camera" ? <LoaderCircle size={19} className="ps-meetings-spinner"/> : cameraEnabled ? <Camera size={19}/> : <CameraOff size={19}/>}
+                  </button>
+                  <button type="button" className="ps-meetings-device-chevron" onClick={() => void openDeviceMenu("camera")}
+                    aria-label="Opciones de cámara" aria-expanded={deviceMenu === "camera"} title="Dispositivos de cámara">
+                    <ChevronDown size={14}/>
+                  </button>
+                </div>
                 <small>{cameraEnabled ? "Detener video" : "Iniciar video"}</small>
+                {deviceMenu === "camera" && (
+                  <div className="ps-meetings-device-menu" role="dialog" aria-label="Dispositivos de cámara">
+                    <header>Cámara</header>
+                    {devicesLoading ? <p className="ps-meetings-menu-empty">Buscando cámaras…</p> : videoInputs.length ? videoInputs.map((device,index) => (
+                      <button type="button" key={device.deviceId || "video-"+index} className="ps-meetings-device-option"
+                        onClick={() => void selectMeetingDevice("videoinput",device.deviceId)}>
+                        <span>{device.label || "Cámara " + (index+1)}</span>
+                        {activeVideoInput === device.deviceId && <Check size={14}/>}
+                      </button>
+                    )) : <p className="ps-meetings-menu-empty">No se encontraron cámaras.</p>}
+                  </div>
+                )}
               </div>
 
               {permissions?.canShareScreen && (
@@ -474,6 +697,41 @@ export default function CommunityMeetingRoom({
                   <small>{screenShareEnabled ? "Dejar de compartir" : "Compartir"}</small>
                 </div>
               )}
+
+              <div className="ps-meetings-control-group">
+                <button type="button" className={"ps-meetings-control" + (participantsOpen ? " is-active" : "")}
+                  onClick={() => setParticipantsOpen((open) => !open)}
+                  aria-label={participantsOpen ? "Ocultar participantes" : "Mostrar participantes"}
+                  aria-expanded={participantsOpen} title="Participantes">
+                  <Users size={19}/>
+                  <span className="ps-meetings-control-count">{participants.length}</span>
+                </button>
+                <small>Participantes</small>
+              </div>
+
+              <div className="ps-meetings-control-group ps-meetings-more-wrap ps-meetings-sound-wrap">
+                <button type="button" className={"ps-meetings-control" + (soundboardOpen ? " is-active" : "")}
+                  onClick={() => { setSoundboardOpen((open) => !open); setDeviceMenu(null); setMoreMenuOpen(false); }}
+                  aria-label="Abrir soundboard" aria-expanded={soundboardOpen} title="Sonidos de PeakScore">
+                  <Waves size={19}/>
+                </button>
+                <small>Sonidos</small>
+                {soundboardOpen && (
+                  <div className="ps-meetings-sound-menu" role="dialog" aria-label="Soundboard de PeakScore">
+                    <header><Waves size={15}/> Sonidos de PeakScore</header>
+                    <p>Efectos originales que escuchan los participantes de esta sala.</p>
+                    <div className="ps-meetings-sound-grid">
+                      {MEETING_SOUNDS.map((sound) => (
+                        <button type="button" key={sound.id} onClick={() => void playSoundboard(sound.id)}>
+                          <span>{sound.id === "bell" ? "♬" : sound.id === "horn" ? "◖" : sound.id === "pop" ? "●" : "✦"}</span>
+                          <strong>{sound.label}</strong>
+                          <small>{sound.description}</small>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
 
               <div className="ps-meetings-control-group ps-meetings-more-wrap">
                 <button type="button" className={"ps-meetings-control" + (moreMenuOpen ? " is-active" : "")}
@@ -509,7 +767,6 @@ export default function CommunityMeetingRoom({
             </div>
 
             <div className="ps-meetings-control-extra">
-              <span><Signal size={14}/> Calidad adaptativa</span>
             </div>
           </div>
           <div className="ps-meetings-audio-renderers" aria-hidden="true">

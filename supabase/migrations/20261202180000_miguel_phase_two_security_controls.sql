@@ -262,7 +262,19 @@ begin
        'preicfes_channel_archived',
        'preicfes_channel_create',
        'preicfes_channel_update',
-       'community_space_archived'
+       'community_space_create',
+       'community_space_update',
+       'community_space_archived',
+       'community_space_member_invite',
+       'community_space_member_remove',
+       'community_space_member_grant_role',
+       'community_space_member_revoke_role',
+       'community_channel_category_create',
+       'community_channel_category_update',
+       'community_channel_category_archived',
+       'community_global_appearance_updated',
+       'community_global_branding_updated',
+       'community_space_asset_updated'
      ) then
     return new;
   end if;
@@ -297,7 +309,19 @@ begin
       'preicfes_channel_archived',
       'preicfes_channel_create',
       'preicfes_channel_update',
-      'community_space_archived'
+      'community_space_create',
+      'community_space_update',
+      'community_space_archived',
+      'community_space_member_invite',
+      'community_space_member_remove',
+      'community_space_member_grant_role',
+      'community_space_member_revoke_role',
+      'community_channel_category_create',
+      'community_channel_category_update',
+      'community_channel_category_archived',
+      'community_global_appearance_updated',
+      'community_global_branding_updated',
+      'community_space_asset_updated'
     );
 
   if v_change_count < 6 then
@@ -347,7 +371,19 @@ begin
       'preicfes_channel_archived',
       'preicfes_channel_create',
       'preicfes_channel_update',
-      'community_space_archived'
+      'community_space_create',
+      'community_space_update',
+      'community_space_archived',
+      'community_space_member_invite',
+      'community_space_member_remove',
+      'community_space_member_grant_role',
+      'community_space_member_revoke_role',
+      'community_channel_category_create',
+      'community_channel_category_update',
+      'community_channel_category_archived',
+      'community_global_appearance_updated',
+      'community_global_branding_updated',
+      'community_space_asset_updated'
     );
 
   select incident.id
@@ -529,7 +565,19 @@ begin
        'preicfes_channel_archived',
        'preicfes_channel_create',
        'preicfes_channel_update',
-       'community_space_archived'
+       'community_space_create',
+       'community_space_update',
+       'community_space_archived',
+       'community_space_member_invite',
+       'community_space_member_remove',
+       'community_space_member_grant_role',
+       'community_space_member_revoke_role',
+       'community_channel_category_create',
+       'community_channel_category_update',
+       'community_channel_category_archived',
+       'community_global_appearance_updated',
+       'community_global_branding_updated',
+       'community_space_asset_updated'
      ) then
     return new;
   end if;
@@ -765,6 +813,29 @@ begin
   if not exists (
     select 1 from public.profiles profile where profile.id = new.user_id
   ) then
+    return new;
+  end if;
+
+  if exists (
+    select 1
+    from private.community_member_restrictions restriction
+    where restriction.user_id = new.user_id
+      and restriction.revoked_at is null
+      and restriction.restriction_type in ('ban', 'kick')
+  ) then
+    insert into private.community_miguel_urgent_actions (
+      source_message_id, target_user_id, channel_id, category, severity,
+      action_key, details
+    )
+    values (
+      new.message_id, new.user_id, new.channel_id, new.category, new.severity,
+      'already_restricted',
+      jsonb_build_object(
+        'policy', 'miguel_urgent_high_severity_immediate_containment',
+        'reason', 'An existing permanent restriction already blocks community access.'
+      )
+    )
+    on conflict (source_message_id) do nothing;
     return new;
   end if;
 
@@ -1240,12 +1311,13 @@ begin
   ), '[]'::jsonb)
     into v_recent_urgent_actions
   from (
-    select action.id, action.target_user_id, action.category, action.action_key,
+    select distinct on (action.target_user_id)
+           action.id, action.target_user_id, action.category, action.action_key,
            action.duration_minutes, action.expires_at, action.created_at
     from private.community_miguel_urgent_actions action
     where action.created_at >= clock_timestamp() - interval '24 hours'
-    order by action.created_at desc
-    limit 5
+      and action.action_key = 'temporary_timeout_applied'
+    order by action.target_user_id, action.created_at desc
   ) recent
   left join public.community_member_profiles profile
     on profile.user_id = recent.target_user_id

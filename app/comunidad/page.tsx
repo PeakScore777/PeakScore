@@ -1121,9 +1121,12 @@ export default function CommunityPage() {
         }
       }
     };
-    tick();
+    const frame = window.requestAnimationFrame(tick);
     const intervalId = window.setInterval(tick, 1000);
-    return () => window.clearInterval(intervalId);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearInterval(intervalId);
+    };
   }, [communityTimeoutExpiresAt, communityRaidHoldExpiresAt, communityMiguelUrgentHoldExpiresAt]);
 
   useEffect(() => {
@@ -1568,7 +1571,9 @@ export default function CommunityPage() {
   const communityPresenceChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const communityTypingChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const communityMembersRef = useRef<CommunityMemberSummary[]>([]);
-  communityMembersRef.current = communityMembers;
+  useEffect(() => {
+    communityMembersRef.current = communityMembers;
+  }, [communityMembers]);
   const typingExpiryTimersRef = useRef(new Map<string, number>());
   const presenceReconnectTimeoutRef = useRef<number | null>(null);
   const presenceReconnectInFlightRef = useRef(false);

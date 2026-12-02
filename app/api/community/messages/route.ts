@@ -236,7 +236,8 @@ async function createCommunityMessage(request: Request) {
       triggerNoticeKey = typeof notice?.command_key === "string" ? notice.command_key : null;
     }
     const key = triggerNoticeKey
-      ?? (message.includes("KERUV_ADULT_CONTENT") ? "protection_adult_content"
+      ?? (suppressedByKeruv ? "protection_ai_content"
+      : message.includes("KERUV_ADULT_CONTENT") ? "protection_adult_content"
       : message.includes("KERUV_SUSPICIOUS_LINK") ? "protection_suspicious_link"
       : message.includes("KERUV_MASS_MENTION") ? "protection_mass_mention"
       : message.includes("KERUV_EXTERNAL_LINK") ? "protection_external_link"
@@ -265,7 +266,7 @@ async function createCommunityMessage(request: Request) {
           : key === "protection_duplicate" ? "KÉRUV detectó un mensaje repetido. Espera unos segundos."
           : key === "protection_repeated_content" ? "KÉRUV detectó contenido repetido dentro del mensaje."
           : "KÉRUV limitó temporalmente tus envíos por actividad acelerada.",
-        key === "protection_vulgarity" || key === "protection_adult_content" || key === "protection_suspicious_link" || key === "protection_external_link" || key === "protection_phone_number" ? 422 : 400,
+        key === "protection_ai_content" || key === "protection_vulgarity" || key === "protection_adult_content" || key === "protection_suspicious_link" || key === "protection_external_link" || key === "protection_phone_number" ? 422 : 400,
         key,
       );
     }

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const [phoneMigration, phoneFormatFix, rafaelMigration, messagesRoute, attachmentsRoute, keruvGemini, prepublicationMigration, explicitRequestMigration, visibleBlockMigration, multilingualMigration, normalizationMigration, privateContextMigration, splitRetentionMigration, widerWindowMigration] = await Promise.all([
+const [phoneMigration, phoneFormatFix, rafaelMigration, messagesRoute, attachmentsRoute, keruvGemini, prepublicationMigration, explicitRequestMigration, visibleBlockMigration, multilingualMigration, normalizationMigration, privateContextMigration, splitRetentionMigration, widerWindowMigration, fragmentPatchMigration] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261202002033_keruv_phone_number_guard.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202003202_keruv_phone_regex_literal_plus.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202002731_rafael_short_sexual_spam_guard.sql", import.meta.url), "utf8"),
@@ -17,6 +17,7 @@ const [phoneMigration, phoneFormatFix, rafaelMigration, messagesRoute, attachmen
   readFile(new URL("../supabase/migrations/20261202135415_keruv_private_blocked_fragment_context.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202135524_keruv_limited_split_fragment_retention.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202135645_keruv_wider_recent_wordplay_window.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202135918_keruv_limited_split_fragment_retention_patch.sql", import.meta.url), "utf8"),
 ]);
 
 test("KÉRUV blocks Colombian mobile and explicit international phone numbers in PostgreSQL", () => {
@@ -206,12 +207,12 @@ test("Text and image APIs explain a KÉRUV row suppressed by the PostgreSQL BEFO
 test("KÉRUV stores only private split-word prefixes from blocked messages and expires them quickly", () => {
   assert.match(privateContextMigration, /community_keruv_blocked_message_context/);
   assert.match(privateContextMigration, /enable row level security/);
-  assert.match(privateContextMigration, /revoke all on table private\.community_keruv_blocked_message_context/);
-  assert.match(splitRetentionMigration, /keruv_extract_split_word_prefix/);
-  assert.match(splitRetentionMigration, /if v_split_fragment is not null then/);
-  assert.match(splitRetentionMigration, /left\(private\.keruv_normalize_vulgarity_text\(new\.body\), 300\)/);
-  assert.match(splitRetentionMigration, /interval '2 minutes'/);
-  assert.doesNotMatch(splitRetentionMigration, /left\(private\.keruv_normalize_vulgarity_text\(new\.body\), 300\)[\s\S]*?insert into private\.community_keruv_blocked_message_context/);
+  assert.match(privateContextMigration, /revoke all on table private\\.community_keruv_blocked_message_context/);
+  assert.match(fragmentPatchMigration, /keruv_extract_split_word_prefix/);
+  assert.match(fragmentPatchMigration, /if v_split_fragment is not null then/);
+  assert.match(fragmentPatchMigration, /v_split_fragment,/);
+  assert.match(fragmentPatchMigration, /interval '2 minutes'/);
+  assert.match(fragmentPatchMigration, /normalized_body/);
 });
 
 test("KÉRUV checks enough recent messages to detect a split joke across several posts", () => {

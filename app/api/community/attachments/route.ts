@@ -107,22 +107,6 @@ export async function POST(request: Request) {
     }
   }
 
-  const { data: raidHold, error: raidHoldError } = await supabase.rpc("get_my_miguel_raid_hold");
-  if (raidHoldError) {
-    console.error("[community-attachment] Miguel raid status unavailable.", { code: raidHoldError.code });
-    return fail("No se pudo verificar la protección de seguridad. Inténtalo de nuevo.", 503);
-  }
-  if (raidHold && typeof raidHold === "object"
-    && (raidHold as { active?: unknown }).active === true) {
-    const expiresAt = (raidHold as { expires_at?: unknown }).expires_at;
-    return fail(
-      "MIGUEL activó una protección temporal para cuentas recién creadas. Podrás adjuntar imágenes cuando termine la contención.",
-      423,
-      "COMMUNITY_RAID_NEW_MEMBER_HOLD",
-      { raid_hold: { expires_at: typeof expiresAt === "string" ? expiresAt : null } },
-    );
-  }
-
   const parsed = await readFormDataWithinLimit(request, MAX_REQUEST_BYTES);
   if (!parsed.ok) {
     return fail(
@@ -142,6 +126,29 @@ export async function POST(request: Request) {
 
   if (!UUID_PATTERN.test(channelId)) return fail("El canal no es válido.", 400);
   if (replyTo && !UUID_PATTERN.test(replyTo)) return fail("El mensaje citado no es válido.", 400);
+
+  const { data: targetChannel, error: targetChannelError } = await supabase
+    .from("community_channels").select("space_id").eq("id", channelId).maybeSingle();
+  if (targetChannelError || !targetChannel) {
+    return fail("No se pudo verificar el canal de destino.", 503);
+  }
+  if (targetChannel.space_id === null) {
+    const { data: raidHold, error: raidHoldError } = await supabase.rpc("get_my_miguel_raid_hold");
+    if (raidHoldError) {
+      console.error("[community-attachment] Miguel raid status unavailable.", { code: raidHoldError.code });
+      return fail("No se pudo verificar la protección de seguridad. Inténtalo de nuevo.", 503);
+    }
+    if (raidHold && typeof raidHold === "object"
+      && (raidHold as { active?: unknown }).active === true) {
+      const expiresAt = (raidHold as { expires_at?: unknown }).expires_at;
+      return fail(
+        "MIGUEL activó una protección temporal para cuentas recién creadas. Podrás adjuntar imágenes cuando termine la contención.",
+        423,
+        "COMMUNITY_RAID_NEW_MEMBER_HOLD",
+        { raid_hold: { expires_at: typeof expiresAt === "string" ? expiresAt : null } },
+      );
+    }
+  }
   if (body.length > 2000) return fail("El mensaje supera los 2.000 caracteres.", 400);
   if (altText && altText.length > 240) return fail("La descripción de imagen supera los 240 caracteres.", 400);
   if (!(file instanceof File)) return fail("Selecciona una imagen.", 400);

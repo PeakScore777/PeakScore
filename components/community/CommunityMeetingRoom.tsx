@@ -36,6 +36,7 @@ import {
 type MeetingChannelType = "voice" | "stage";
 type SoundId = "bell" | "horn" | "pop" | "sparkle";
 type DeviceMenu = "microphone" | "camera" | null;
+type MediaPermissionTarget = "microphone" | "camera";
 type BackgroundMode = "none" | "blur" | "blur-strong" | "studio" | "learning-room";
 type BackgroundProcessorController = {
   switchTo(options:
@@ -125,6 +126,37 @@ type PublishedTrack = {
   isLocal: boolean;
 };
 
+function isBrowserMediaPermissionDenied(cause: unknown): boolean {
+  if (!cause || typeof cause !== "object") return false;
+  const candidate = cause as { name?: unknown; message?: unknown; cause?: unknown };
+  const name = typeof candidate.name === "string" ? candidate.name : "";
+  const message = typeof candidate.message === "string" ? candidate.message : "";
+  if (["NotAllowedError", "PermissionDeniedError", "SecurityError"].includes(name)) return true;
+  if (/permission denied|notallowederror|permission dismissed|access denied/i.test(message)) return true;
+  return candidate.cause !== undefined && candidate.cause !== cause
+    ? isBrowserMediaPermissionDenied(candidate.cause)
+    : false;
+}
+
+function mediaDeviceFailureMessage(target: MediaPermissionTarget, cause: unknown): string {
+  const name = cause && typeof cause === "object" && "name" in cause
+    ? String((cause as { name?: unknown }).name ?? "")
+    : "";
+  if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+    return target === "microphone"
+      ? "No encontramos un micrófono conectado. Comprueba el dispositivo y vuelve a intentarlo."
+      : "No encontramos una cámara conectada. Comprueba el dispositivo y vuelve a intentarlo.";
+  }
+  if (name === "NotReadableError" || name === "TrackStartError" || name === "AbortError") {
+    return target === "microphone"
+      ? "El micrófono está ocupado por otra aplicación. Ciérrala y vuelve a intentarlo."
+      : "La cámara está ocupada por otra aplicación. Ciérrala y vuelve a intentarlo.";
+  }
+  return target === "microphone"
+    ? "No se pudo iniciar el micrófono. Comprueba el dispositivo seleccionado."
+    : "No se pudo iniciar la cámara. Comprueba el dispositivo seleccionado.";
+}
+
 function initials(name: string) {
   return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0] ?? "").join("").toUpperCase() || "PS";
 }
@@ -189,6 +221,7 @@ export default function CommunityMeetingRoom({
   const [permissions, setPermissions] = useState<JoinPayload["permissions"]>(undefined);
   const [status, setStatus] = useState<"idle" | "connecting" | "connected" | "reconnecting">("idle");
   const [error, setError] = useState("");
+  const [mediaPermissionDialog, setMediaPermissionDialog] = useState<MediaPermissionTarget | null>(null);
   const [hasLeftMeeting, setHasLeftMeeting] = useState(false);
   const [, setRoomRevision] = useState(0);
   const [audioUnlocked, setAudioUnlocked] = useState(true);
@@ -497,6 +530,8 @@ export default function CommunityMeetingRoom({
   const toggleMicrophone = useCallback(async () => {
     if (!room || !permissions?.canSpeak || busyControl) return;
     setBusyControl("mic");
+    setError("");
+    setMediaPermissionDialog(null);
     try {
       await room.localParticipant.setMicrophoneEnabled(!room.localParticipant.isMicrophoneEnabled, {
         echoCancellation: true,
@@ -504,8 +539,13 @@ export default function CommunityMeetingRoom({
         autoGainControl: true,
       });
       refreshRoom();
-    } catch {
-      setError("No se pudo activar el micrófono. Revisa el permiso del navegador y el dispositivo seleccionado.");
+    } catch (cause) {
+      if (isBrowserMediaPermissionDenied(cause)) {
+        setError("");
+        setMediaPermissionDialog("microphone");
+      } else {
+        setError(mediaDeviceFailureMessage("microphone", cause));
+      }
     } finally {
       setBusyControl(null);
     }
@@ -578,9 +618,14 @@ export default function CommunityMeetingRoom({
       setDeviceMenu(null);
       refreshRoom();
     } catch (cause) {
-      setError(cause instanceof Error
-        ? cause.message
-        : "No se pudo aplicar el fondo. Comprueba la cámara y vuelve a intentarlo.");
+      if (isBrowserMediaPermissionDenied(cause)) {
+        setError("");
+        setMediaPermissionDialog("camera");
+      } else {
+        setError(cause instanceof Error
+          ? cause.message
+          : "No se pudo aplicar el fondo. Comprueba la cámara y vuelve a intentarlo.");
+      }
     } finally {
       setBackgroundBusy(false);
     }
@@ -589,6 +634,8 @@ export default function CommunityMeetingRoom({
   const toggleCamera = useCallback(async () => {
     if (!room || !permissions?.canUseCamera || busyControl) return;
     setBusyControl("camera");
+    setError("");
+    setMediaPermissionDialog(null);
     try {
       const nextEnabled = !room.localParticipant.isCameraEnabled;
       await room.localParticipant.setCameraEnabled(nextEnabled);
@@ -599,8 +646,13 @@ export default function CommunityMeetingRoom({
         await applyBackgroundEffect(backgroundMode);
       }
       refreshRoom();
-    } catch {
-      setError("No se pudo activar la cámara. Revisa el permiso del navegador.");
+    } catch (cause) {
+      if (isBrowserMediaPermissionDenied(cause)) {
+        setError("");
+        setMediaPermissionDialog("camera");
+      } else {
+        setError(mediaDeviceFailureMessage("camera", cause));
+      }
     } finally {
       setBusyControl(null);
     }
@@ -1065,6 +1117,85 @@ export default function CommunityMeetingRoom({
       </div>,
       sidebarMount,
     )}
+
+      {mediaPermissionDialog && (
+        <div
+          className="ps-meetings-permission-backdrop"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setMediaPermissionDialog(null);
+          }}
+        >
+          <section
+            className="ps-meetings-permission-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="ps-meetings-permission-title"
+            aria-describedby="ps-meetings-permission-description"
+          >
+            <button
+              type="button"
+              className="ps-meetings-permission-close"
+              onClick={() => setMediaPermissionDialog(null)}
+              aria-label="Cerrar aviso"
+            >
+              ×
+            </button>
+            <div className="ps-meetings-permission-icon" aria-hidden="true">
+              {mediaPermissionDialog === "microphone" ? <MicOff size={23}/> : <CameraOff size={23}/>}
+            </div>
+            <p className="ps-meetings-permission-eyebrow">PERMISOS DEL DISPOSITIVO</p>
+            <h2 id="ps-meetings-permission-title">
+              Acceso al {mediaPermissionDialog === "microphone" ? "micrófono" : "vídeo"} bloqueado
+            </h2>
+            <p id="ps-meetings-permission-description">
+              PeakScore no puede acceder a {mediaPermissionDialog === "microphone" ? "tu micrófono" : "tu cámara"}.
+              El permiso se administra desde el navegador y la configuración de tu dispositivo.
+            </p>
+            <div className="ps-meetings-permission-steps">
+              <strong>Cómo habilitarlo</strong>
+              <ol>
+                <li>En la barra de direcciones, selecciona el icono de controles o permisos del sitio, a la izquierda de la dirección.</li>
+                <li>Abre los permisos del sitio y cambia {mediaPermissionDialog === "microphone" ? "Micrófono" : "Cámara"} a <b>Permitir</b>.</li>
+                <li>Vuelve a PeakScore y pulsa «Reintentar». Si el navegador lo solicita, confirma el dispositivo correcto.</li>
+              </ol>
+              <p>
+                ¿Sigue bloqueado? Revisa también los permisos de {mediaPermissionDialog === "microphone" ? "micrófono" : "cámara"} de Windows
+                en Configuración → Privacidad y seguridad.
+              </p>
+            </div>
+            <div className="ps-meetings-permission-actions">
+              <button
+                type="button"
+                className="ps-meetings-permission-secondary"
+                onClick={() => {
+                  const target = mediaPermissionDialog;
+                  setMediaPermissionDialog(null);
+                  void openDeviceMenu(target);
+                }}
+              >
+                Elegir dispositivo
+              </button>
+              <button
+                type="button"
+                className="ps-meetings-permission-primary"
+                onClick={() => {
+                  const target = mediaPermissionDialog;
+                  setMediaPermissionDialog(null);
+                  if (target === "microphone") void toggleMicrophone();
+                  else void toggleCamera();
+                }}
+                disabled={busyControl !== null}
+              >
+                Reintentar
+              </button>
+            </div>
+            <p className="ps-meetings-permission-footnote">
+              PeakScore nunca activa el micrófono ni la cámara sin una acción tuya.
+            </p>
+          </section>
+        </div>
+      )}
     </>
   );
 }

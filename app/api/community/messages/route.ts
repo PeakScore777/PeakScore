@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { after, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -36,6 +37,32 @@ function keruvBlockCopy(key: string) {
   return "KÉRUV limitó temporalmente los envíos de esta cuenta por actividad acelerada. Espera un momento antes de volver a escribir.";
 }
 
+async function recordKeruvBlockedAttempt(
+  userId: string,
+  channelId: string,
+  messageId: string,
+  category: string,
+  label: string,
+) {
+  const { error } = await supabaseAdmin.rpc("register_keruv_blocked_attempt", {
+    p_user_id: userId,
+    p_channel_id: channelId,
+    p_message_id: messageId,
+    p_category: category,
+    p_label: label,
+  });
+  if (error) console.warn("[KÉRUV] Could not register shared Rafael warning.", { code: error.code ?? "unknown" });
+}
+
+function mapKeruvWarningCategory(category: string) {
+  if (category === "adult_content" || category === "sexual_harassment") return "sexual_harassment";
+  if (category === "vulgarity") return "vulgarity";
+  if (category === "dangerous_link") return "link_sharing";
+  if (category === "private_information" || category === "doxxing") return "private_information";
+  if (category === "illegal_activity" || category === "scam") return "illegal_activity";
+  return "personal_attack";
+}
+
 async function publishKeruvNotice(channelId: string, key: string) {
   const since = new Date(Date.now() - 15_000).toISOString();
   const { data: recent } = await supabaseAdmin.from("community_bot_messages")
@@ -67,6 +94,7 @@ export async function POST(request: Request) {
   if (!UUID_PATTERN.test(channelId) || !body || body.length > 2_000) return fail("El canal o el mensaje no son válidos.", 400);
   if (replyId !== null && !UUID_PATTERN.test(replyId)) return fail("La respuesta citada no es válida.", 400);
 
+  const attemptId = randomUUID();
   const keruvReview = await moderateKeruvMessageWithGemini({
     userId: user.id,
     channelId,
@@ -76,6 +104,9 @@ export async function POST(request: Request) {
     const noticeKey = keruvReview.category === "adult_content"
       ? "protection_adult_content"
       : "protection_ai_content";
+    await recordKeruvBlockedAttempt(user.id, channelId, attemptId,
+      mapKeruvWarningCategory(keruvReview.category),
+      keruvReview.reason ?? "Incumplimiento contextual detectado por KÉRUV");
     await publishKeruvNotice(channelId, noticeKey);
     return fail(
       keruvReview.category === "adult_content"
@@ -86,7 +117,8 @@ export async function POST(request: Request) {
     );
   }
 
-  const insertPayload: { channel_id: string; author_id: string; body: string; reply_to_message_id?: string } = {
+  const insertPayload: { id: string; channel_id: string; author_id: string; body: string; reply_to_message_id?: string } = {
+    id: attemptId,
     channel_id: channelId, author_id: user.id, body,
   };
   if (replyId) insertPayload.reply_to_message_id = replyId;
@@ -97,11 +129,20 @@ export async function POST(request: Request) {
 
   if (error || !row) {
     const message = error?.message ?? "";
-    // A BEFORE INSERT KÉRUV trigger returns NULL after writing its own visible
-    // notice. Supabase .single() reports PGRST116 when that user row is suppressed.
-    const suppressedByKeruvVulgarity = !row && error?.code === "PGRST116";
-    const key = suppressedByKeruvVulgarity ? "protection_vulgarity"
-      : message.includes("KERUV_ADULT_CONTENT") ? "protection_adult_content"
+    const suppressedByKeruv = !row && error?.code === "PGRST116";
+    let triggerNoticeKey: string | null = null;
+    if (suppressedByKeruv) {
+      const { data: notice } = await supabaseAdmin.from("community_bot_messages")
+        .select("command_key")
+        .eq("channel_id", channelId)
+        .eq("bot_key", "keruv")
+        .contains("metadata", { source_message_id: insertPayload.id })
+        .limit(1)
+        .maybeSingle();
+      triggerNoticeKey = typeof notice?.command_key === "string" ? notice.command_key : null;
+    }
+    const key = triggerNoticeKey
+      ?? (message.includes("KERUV_ADULT_CONTENT") ? "protection_adult_content"
       : message.includes("KERUV_SUSPICIOUS_LINK") ? "protection_suspicious_link"
       : message.includes("KERUV_MASS_MENTION") ? "protection_mass_mention"
       : message.includes("KERUV_EXTERNAL_LINK") ? "protection_external_link"
@@ -109,20 +150,29 @@ export async function POST(request: Request) {
       : message.includes("KERUV_REPEATED_CONTENT") ? "protection_repeated_content"
       : message.includes("KERUV_PHONE_NUMBER") ? "protection_phone_number"
       : message.includes("Community rate limit reached.") ? "protection_rate_limit"
-      : null;
+      : null);
     if (key) {
-      if (!suppressedByKeruvVulgarity) await publishKeruvNotice(channelId, key);
+      if (!suppressedByKeruv) {
+        const warningCategory = key === "protection_adult_content" ? "sexual_harassment"
+          : key === "protection_vulgarity" ? "vulgarity"
+          : key === "protection_phone_number" ? "private_information"
+          : key === "protection_external_link" || key === "protection_suspicious_link" ? "link_sharing"
+          : "personal_attack";
+        await recordKeruvBlockedAttempt(user.id, channelId, attemptId, warningCategory, keruvBlockCopy(key));
+        await publishKeruvNotice(channelId, key);
+      }
       return fail(
-        key === "protection_vulgarity" ? "KÉRUV bloqueó esta grosería o juego de palabras ofensivo. Mantén un lenguaje respetuoso."
-          : key === "protection_adult_content" ? "KÉRUV bloqueó este enlace porque dirige a contenido pornográfico o para adultos."
-          : key === "protection_suspicious_link" ? "KÉRUV bloqueó este enlace porque parece sospechoso o intenta ocultar su destino."
+        key === "protection_vulgarity" ? "KÉRUV bloqueó esta grosería, insulto o juego de palabras ofensivo."
+          : key === "protection_adult_content" ? "KÉRUV bloqueó el contenido pornográfico o la solicitud íntima."
+          : key === "protection_ai_content" ? "KÉRUV bloqueó este mensaje tras revisar su contexto."
+          : key === "protection_suspicious_link" || key === "protection_external_link" ? "KÉRUV bloqueó el enlace: no se permite compartir enlaces externos en la comunidad."
+          : key === "protection_phone_number" ? "KÉRUV bloqueó este número o dato de contacto privado."
           : key === "protection_mass_mention" ? "KÉRUV bloqueó una mención masiva no autorizada."
-          : key === "protection_external_link" ? "KÉRUV bloqueó este mensaje: no se permite compartir enlaces externos en los canales de la comunidad."
-          : key === "protection_duplicate" ? "KÉRUV detectó un mensaje repetido. Espera unos segundos antes de enviarlo otra vez."
-          : key === "protection_repeated_content" ? "KÉRUV detectó que repetiste demasiado el mismo contenido dentro de un mensaje."
-          : key === "protection_phone_number" ? "KÉRUV bloqueó este mensaje porque contiene un número de teléfono. No compartas datos de contacto personales en la comunidad."
-          : "KÉRUV limitó temporalmente tus envíos por actividad acelerada. Espera un momento antes de volver a escribir.",
-        key === "protection_vulgarity" || key === "protection_adult_content" || key === "protection_suspicious_link" ? 422 : 400, key,
+          : key === "protection_duplicate" ? "KÉRUV detectó un mensaje repetido. Espera unos segundos."
+          : key === "protection_repeated_content" ? "KÉRUV detectó contenido repetido dentro del mensaje."
+          : "KÉRUV limitó temporalmente tus envíos por actividad acelerada.",
+        key === "protection_vulgarity" || key === "protection_adult_content" || key === "protection_suspicious_link" || key === "protection_external_link" || key === "protection_phone_number" ? 422 : 400,
+        key,
       );
     }
     const phone = /tel[eé]fono|phone verification|verify your phone/i.test(message);

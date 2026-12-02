@@ -120,7 +120,11 @@ export async function GET(request: Request) {
     const authorized = await authorizeSession(sessionId);
     if ("error" in authorized) return authorized.error;
     const messages = await loadMeetingChat(sessionId, authorized.meeting.channel_id);
-    return NextResponse.json({ messages }, {
+    const restriction = await currentRestriction(authorized.supabase);
+    return NextResponse.json({
+      messages,
+      restriction: restriction ? { code: restriction.code, expires_at: restriction.expires_at } : null,
+    }, {
       headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
     });
   } catch {

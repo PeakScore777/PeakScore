@@ -116,6 +116,9 @@ export default function MiguelSecurityPanel() {
       }
       setStatus(payload.security);
     } catch (cause) {
+      // A failed refresh invalidates the previous snapshot: never display stale
+      // "normal" status as though the security controls were just verified.
+      setStatus(null);
       setError(cause instanceof Error ? cause.message : "No se pudo consultar el centro de seguridad.");
     } finally {
       setLoading(false);

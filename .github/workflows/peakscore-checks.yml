@@ -130,9 +130,6 @@ jobs:
           NEXT_PUBLIC_SUPABASE_ANON_KEY: build-check-anon-placeholder
           SUPABASE_SERVICE_ROLE_KEY: build-check-service-placeholder
 
-      - name: Rafael and KÉRUV moderation contract tests
-        run: npm run test:rafael-guardian && npm run test:guardian-moderation-hardening && npm run test:rafael-gemini && npm run test:keruv-phone-guard && npm run test:keruv-auto-timeout
-
       - name: CRT monitor projection regression tests
         run: npm run test:monitor-projection
 
@@ -181,6 +178,9 @@ jobs:
 
       - name: GitHub Actions immutable pinning tests
         run: npm run test:github-actions-pinning
+
+      - name: Rafael and KÉRUV moderation contract tests
+        run: npm run test:rafael-guardian && npm run test:guardian-moderation-hardening && npm run test:rafael-gemini && npm run test:keruv-phone-guard && npm run test:keruv-auto-timeout
 
 
 

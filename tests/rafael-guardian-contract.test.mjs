@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [page, guardMigration, queueMigration, reviewRoute, chatStyles, plainChatMigration, directInsultMigration] = await Promise.all([
+const [page, guardMigration, queueMigration, reviewRoute, chatStyles, plainChatMigration, directInsultMigration, currentMessageContextMigration] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261201210000_rafael_community_conduct_guard.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261201211000_rafael_review_queue_access.sql", import.meta.url), "utf8"),
@@ -10,6 +10,7 @@ const [page, guardMigration, queueMigration, reviewRoute, chatStyles, plainChatM
   readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261201214000_rafael_warning_mentions.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261201215000_rafael_direct_insult_patterns.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202035000_rafael_current_message_context_guard.sql", import.meta.url), "utf8"),
 ]);
 
 testCase("Rafael is a read-only system guardian with the committed avatar and video banner", () => {
@@ -128,4 +129,20 @@ testCase("Rafael warning marker is red and uses no generic shield-check icon", (
   assert.match(chatStyles, /community-chat-rafael-warning-pill/);
   assert.match(chatStyles, /#ff7777/);
   assert.match(chatStyles, /239 68 68/);
+});
+
+testCase("A neutral follow-up cannot inherit a previous sexual-spam burst", () => {
+  assert.match(currentMessageContextMigration, /v_current_sexual_term_count/);
+  assert.match(currentMessageContextMigration, /if v_current_sexual_term_count > 0 then/);
+  assert.match(currentMessageContextMigration, /v_recent_sexual_term_count \+ v_current_sexual_term_count >= 3/);
+  assert.match(currentMessageContextMigration, /candidate\.id <> new\.id/);
+  assert.match(currentMessageContextMigration, /current message itself must contain a sexual term/i);
+  assert.match(currentMessageContextMigration, /if v_category is null then\s+return new/);
+  assert.match(currentMessageContextMigration, /delete from public\.community_messages where id = new\.id/);
+});
+
+testCase("Rafael's SQL fallback excludes educational context from sexual-spam bursts", () => {
+  assert.match(currentMessageContextMigration, /clase\|tarea\|biologia\|anatomia\|salud\|estudio/);
+  assert.match(currentMessageContextMigration, /'docente', 'profesor'/);
+  assert.match(currentMessageContextMigration, /'sexo', 'sexual', 'pene', 'tetas'/);
 });

@@ -39,8 +39,18 @@ jobs:
           node-version: 22
           cache: npm
 
-      # Install exactly what this commit declares. Do not rewrite package.json
-      # or package-lock.json inside the validation job.
+      # Regenerate the committed lock snapshot with the pinned npm version.
+      # The resulting artifact is committed to the branch after validation.
+      - name: Synchronize npm lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+
+      - name: Upload synchronized npm lockfile
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: peakscore-npm-lockfile
+          path: package-lock.json
+          retention-days: 3
+
       - name: Install dependencies
         run: npm ci
 

@@ -205,6 +205,23 @@ comment on function private.enforce_community_channel_slowmode() is
 
 -- Watch only high-impact administrative operations. Rafael's automated actions
 -- are excluded so normal moderation escalations do not look like admin abuse.
+-- One active incident can cover multiple administrators, while this private
+-- table holds each actor individually so a noisy actor cannot hide another.
+create table if not exists private.community_miguel_admin_holds (
+  user_id uuid primary key references public.profiles(id) on delete cascade,
+  incident_id uuid not null references private.community_miguel_incidents(id) on delete cascade,
+  event_count integer not null default 0 check (event_count >= 6),
+  detected_at timestamptz not null default clock_timestamp(),
+  expires_at timestamptz not null
+);
+
+create index if not exists community_miguel_admin_holds_expiry_idx
+  on private.community_miguel_admin_holds (expires_at);
+
+alter table private.community_miguel_admin_holds enable row level security;
+revoke all on table private.community_miguel_admin_holds
+  from public, anon, authenticated, service_role;
+
 create or replace function private.miguel_watch_admin_change_burst()
 returns trigger
 language plpgsql
@@ -213,8 +230,8 @@ set search_path = ''
 as $function$
 declare
   v_change_count integer := 0;
-  v_active_incident boolean := false;
   v_incident_id uuid;
+  v_incident_was_active boolean := false;
   v_channel_id uuid;
   v_action_keys jsonb;
   v_now timestamptz := clock_timestamp();
@@ -245,8 +262,7 @@ begin
     return new;
   end if;
 
-  -- One short global lock prevents two administrators opening duplicate alerts
-  -- at the same instant. This trigger runs only for rare admin writes.
+  -- Admin changes are rare. Serialize this short rolling-window check.
   perform pg_catalog.pg_advisory_xact_lock(
     pg_catalog.hashtextextended('peakscore-community-miguel-admin-change-burst', 0)
   );
@@ -256,6 +272,7 @@ begin
   from private.community_security_audit audit_event
   where audit_event.actor_user_id = new.actor_user_id
     and audit_event.created_at >= v_now - interval '2 minutes'
+    and coalesce(audit_event.details ->> 'automated', 'false') <> 'true'
     and audit_event.action_key in (
       'founder_role_assigned',
       'founder_role_revoked',
@@ -287,15 +304,16 @@ begin
   where status = 'active'
     and expires_at <= v_now;
 
-  select exists (
+  -- Do not repeatedly open or extend the hold for the same already-contained actor.
+  if exists (
     select 1
-    from private.community_miguel_incidents incident
-    where incident.incident_key = 'admin_change_burst'
+    from private.community_miguel_admin_holds hold
+    join private.community_miguel_incidents incident on incident.id = hold.incident_id
+    where hold.user_id = new.actor_user_id
+      and hold.expires_at > v_now
       and incident.status = 'active'
       and incident.expires_at > v_now
-  ) into v_active_incident;
-
-  if v_active_incident then
+  ) then
     return new;
   end if;
 
@@ -304,6 +322,7 @@ begin
   from private.community_security_audit audit_event
   where audit_event.actor_user_id = new.actor_user_id
     and audit_event.created_at >= v_now - interval '2 minutes'
+    and coalesce(audit_event.details ->> 'automated', 'false') <> 'true'
     and audit_event.action_key in (
       'founder_role_assigned',
       'founder_role_revoked',
@@ -326,37 +345,99 @@ begin
       'community_space_archived'
     );
 
-  insert into private.community_miguel_incidents (
-    incident_key, severity, status, observed_count, threshold_count,
-    window_seconds, started_at, last_signal_at, expires_at, evidence
+  select incident.id
+    into v_incident_id
+  from private.community_miguel_incidents incident
+  where incident.incident_key = 'admin_change_burst'
+    and incident.status = 'active'
+    and incident.expires_at > v_now
+  order by incident.started_at desc
+  limit 1
+  for update;
+
+  v_incident_was_active := v_incident_id is not null;
+
+  if v_incident_id is null then
+    insert into private.community_miguel_incidents (
+      incident_key, severity, status, observed_count, threshold_count,
+      window_seconds, started_at, last_signal_at, expires_at, evidence
+    )
+    values (
+      'admin_change_burst',
+      'medium',
+      'active',
+      v_change_count,
+      6,
+      120,
+      v_now,
+      v_now,
+      v_now + interval '15 minutes',
+      jsonb_build_object(
+        'signal', 'admin_change_burst',
+        'actor_user_id', new.actor_user_id::text,
+        'action_keys', v_action_keys,
+        'observed_count', v_change_count,
+        'window_seconds', 120,
+        'affected_admins_count', 1
+      )
+    )
+    returning id into v_incident_id;
+  else
+    update private.community_miguel_incidents
+    set observed_count = greatest(observed_count, v_change_count),
+        last_signal_at = v_now,
+        expires_at = greatest(expires_at, v_now + interval '15 minutes'),
+        evidence = jsonb_set(
+          jsonb_set(coalesce(evidence, '{}'::jsonb), '{affected_admins_count}',
+            to_jsonb(coalesce((evidence ->> 'affected_admins_count')::integer, 1) + 1), true),
+          '{last_actor_user_id}', to_jsonb(new.actor_user_id::text), true
+        )
+    where id = v_incident_id;
+  end if;
+
+  insert into private.community_miguel_admin_holds (
+    user_id, incident_id, event_count, detected_at, expires_at
   )
   values (
-    'admin_change_burst',
-    'medium',
-    'active',
-    v_change_count,
-    6,
-    120,
-    v_now,
-    v_now,
-    v_now + interval '15 minutes',
-    jsonb_build_object(
-      'signal', 'admin_change_burst',
-      'actor_user_id', new.actor_user_id,
-      'action_keys', v_action_keys,
-      'observed_count', v_change_count,
-      'window_seconds', 120
-    )
+    new.actor_user_id, v_incident_id, v_change_count, v_now, v_now + interval '15 minutes'
   )
-  returning id into v_incident_id;
+  on conflict (user_id) do update
+  set incident_id = excluded.incident_id,
+      event_count = excluded.event_count,
+      detected_at = excluded.detected_at,
+      expires_at = excluded.expires_at;
 
-  -- Use the global General channel when available; the audit and dashboard
-  -- remain authoritative if the channel has been renamed or archived.
+  insert into private.community_security_audit (
+    actor_user_id, target_user_id, action_key, reason, details
+  )
+  select founder.founder_user_id,
+         new.actor_user_id,
+         case when v_incident_was_active then 'security_incident_updated' else 'security_incident_detected' end,
+         case when v_incident_was_active
+           then 'MIGUEL añadió una cuenta a la contención temporal de cambios administrativos.'
+           else 'MIGUEL abrió un incidente por una ráfaga de cambios administrativos.' end,
+         jsonb_build_object(
+           'incident_id', v_incident_id,
+           'guardian', 'miguel',
+           'incident_key', 'admin_change_burst',
+           'automated', true,
+           'automated_by', 'miguel',
+           'affected_actor_user_id', new.actor_user_id,
+           'observed_count', v_change_count,
+           'window_seconds', 120,
+           'hold_minutes', 15
+         )
+  from private.community_founder_control founder
+  where founder.singleton = true;
+
+  -- Notify moderators in the global General channel. The message is never a
+  -- public accusation: its RLS policy limits it to staff and the affected actor.
   select channel.id
     into v_channel_id
   from public.community_channels channel
   where channel.slug = 'general'
     and channel.is_archived = false
+    and not channel.is_private
     and (
       channel.space_id = '00000000-0000-4000-8000-000000000001'::uuid
       or channel.space_id is null
@@ -371,19 +452,25 @@ begin
     values (
       v_channel_id,
       'miguel',
-      'admin_change_burst',
-      'MIGUEL detectó una ráfaga inusual de cambios administrativos. El Founder debe revisar la auditoría privada.',
+      case when v_incident_was_active then 'admin_change_burst_updated' else 'admin_change_burst' end,
+      case when v_incident_was_active
+        then 'MIGUEL amplió la contención administrativa temporal a otra cuenta. Las modificaciones sensibles de esa cuenta quedan pausadas durante 15 minutos.'
+        else 'MIGUEL detectó seis o más cambios administrativos sensibles en dos minutos. Las modificaciones sensibles de la cuenta implicada quedan pausadas durante 15 minutos.' end,
       jsonb_build_object(
         'tone', 'security',
-        'title', 'Actividad administrativa inusual',
-        'description', 'Se registraron seis o más operaciones administrativas sensibles en una ventana de dos minutos. No se bloqueó ni revirtió ninguna acción automáticamente.',
+        'title', case when v_incident_was_active then 'Contención administrativa ampliada' else 'Actividad administrativa inusual' end,
+        'description', 'MIGUEL bloquea temporalmente nuevas operaciones administrativas sensibles del actor implicado. El chat, la lectura y las aulas PreICFES siguen disponibles. No revierte cambios ni aplica baneos.',
+        'target_user_id', new.actor_user_id::text,
+        'incident_id', v_incident_id,
+        'duration_minutes', 15,
+        'expires_at', v_now + interval '15 minutes',
         'fields', jsonb_build_array(
           jsonb_build_object('label', 'Cambios detectados', 'value', v_change_count::text),
           jsonb_build_object('label', 'Ventana observada', 'value', '2 minutos'),
-          jsonb_build_object('label', 'Revisión', 'value', 'Requiere al Founder')
+          jsonb_build_object('label', 'Contención', 'value', '15 minutos'),
+          jsonb_build_object('label', 'Alcance', 'value', 'Solo operaciones administrativas sensibles')
         ),
-        'incident_id', v_incident_id,
-        'footer', 'MIGUEL · Seguridad de PeakScore · Aviso privado para el Founder'
+        'footer', 'MIGUEL · Seguridad de PeakScore · Aviso para administración y moderación'
       )
     );
   end if;
@@ -401,6 +488,69 @@ create trigger community_security_audit_miguel_admin_burst
 after insert on private.community_security_audit
 for each row
 execute function private.miguel_watch_admin_change_burst();
+
+-- Freeze only high-impact administrative writes by an actor that Miguel has
+-- placed in an active 15-minute hold. Ordinary chat and classroom work remain.
+create or replace function private.miguel_block_admin_changes_during_incident()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+begin
+  if new.actor_user_id is null
+     or coalesce(new.details ->> 'automated', 'false') = 'true'
+     or new.action_key not in (
+       'founder_role_assigned',
+       'founder_role_revoked',
+       'member_banned',
+       'member_kicked',
+       'member_timed_out',
+       'member_restriction_cleared',
+       'role_grant',
+       'role_revoke',
+       'role_catalog_deleted',
+       'role_catalog_create',
+       'role_catalog_update',
+       'channel_archived',
+       'channel_create',
+       'channel_update',
+       'channel_slowmode_updated',
+       'preicfes_channel_archived',
+       'preicfes_channel_create',
+       'preicfes_channel_update',
+       'community_space_archived'
+     ) then
+    return new;
+  end if;
+
+  if exists (
+    select 1
+    from private.community_miguel_admin_holds hold
+    join private.community_miguel_incidents incident on incident.id = hold.incident_id
+    where hold.user_id = new.actor_user_id
+      and hold.expires_at > clock_timestamp()
+      and incident.status = 'active'
+      and incident.expires_at > clock_timestamp()
+  ) then
+    raise exception using
+      errcode = 'P0001',
+      message = 'MIGUEL_ADMIN_ACTION_HOLD';
+  end if;
+
+  return new;
+end;
+$function$;
+
+revoke all on function private.miguel_block_admin_changes_during_incident()
+  from public, anon, authenticated, service_role;
+
+drop trigger if exists community_security_audit_miguel_admin_hold
+  on private.community_security_audit;
+create trigger community_security_audit_miguel_admin_hold
+before insert on private.community_security_audit
+for each row
+execute function private.miguel_block_admin_changes_during_incident();
 
 -- Keep the central incident audit generic, so join-raid and admin-change
 -- incidents produce the same append-only Founder evidence.
@@ -462,6 +612,529 @@ $function$;
 revoke all on function private.audit_miguel_incident_detection()
   from public, anon, authenticated, service_role;
 
+
+-- A severe Rafael-classified threat/doxxing signal can be handled without
+-- waiting for the Founder. The response is reversible and scoped to global chat.
+create table if not exists private.community_miguel_global_holds (
+  user_id uuid primary key references public.profiles(id) on delete cascade,
+  source_message_id uuid not null unique,
+  channel_id uuid references public.community_channels(id) on delete set null,
+  category text not null check (category = 'threat'),
+  reason text not null check (char_length(reason) between 3 and 500),
+  issued_by uuid not null references public.profiles(id) on delete restrict,
+  issued_at timestamptz not null default clock_timestamp(),
+  expires_at timestamptz not null,
+  revoked_by uuid references public.profiles(id) on delete set null,
+  revoked_at timestamptz,
+  revocation_reason text,
+  details jsonb not null default '{}'::jsonb
+    check (jsonb_typeof(details) = 'object' and pg_column_size(details) <= 4096),
+  constraint community_miguel_global_hold_revocation_check
+    check ((revoked_at is null and revoked_by is null) or (revoked_at is not null and revoked_by is not null))
+);
+
+create index if not exists community_miguel_global_holds_expiry_idx
+  on private.community_miguel_global_holds (expires_at)
+  where revoked_at is null;
+
+alter table private.community_miguel_global_holds enable row level security;
+revoke all on table private.community_miguel_global_holds
+  from public, anon, authenticated, service_role;
+
+create table if not exists private.community_miguel_urgent_actions (
+  id uuid primary key default gen_random_uuid(),
+  source_message_id uuid not null unique,
+  target_user_id uuid references public.profiles(id) on delete set null,
+  channel_id uuid references public.community_channels(id) on delete set null,
+  category text not null check (category = 'threat'),
+  severity text not null check (severity = 'high'),
+  action_key text not null check (action_key in (
+    'temporary_timeout_applied',
+    'already_restricted',
+    'founder_exempt'
+  )),
+  duration_minutes integer,
+  expires_at timestamptz,
+  details jsonb not null default '{}'::jsonb
+    check (jsonb_typeof(details) = 'object' and pg_column_size(details) <= 4096),
+  created_at timestamptz not null default clock_timestamp(),
+  constraint community_miguel_urgent_action_duration_check
+    check (duration_minutes is null or duration_minutes between 1 and 1440)
+);
+
+create index if not exists community_miguel_urgent_actions_created_idx
+  on private.community_miguel_urgent_actions (created_at desc);
+create index if not exists community_miguel_urgent_actions_target_created_idx
+  on private.community_miguel_urgent_actions (target_user_id, created_at desc);
+
+alter table private.community_miguel_urgent_actions enable row level security;
+revoke all on table private.community_miguel_urgent_actions
+  from public, anon, authenticated, service_role;
+
+comment on table private.community_miguel_global_holds is
+  'Reversible emergency holds scoped to the global PeakScore Community. They never block PreICFES spaces.';
+comment on table private.community_miguel_urgent_actions is
+  'Private, append-only record of urgent responses by MIGUEL to high-severity RAFAEL signals. No message bodies or contact data are stored.';
+
+create or replace function private.miguel_respond_to_urgent_safety_event()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_founder_id uuid;
+  v_now timestamptz := clock_timestamp();
+  v_prior_high_count integer := 0;
+  v_duration_minutes integer := 60;
+  v_expires_at timestamptz;
+  v_existing_hold private.community_miguel_global_holds%rowtype;
+  v_reason text;
+  v_account_name text;
+  v_notice_channel_id uuid;
+  v_action_key text := 'temporary_timeout_applied';
+begin
+  if new.severity <> 'high' or new.category <> 'threat' then
+    return new;
+  end if;
+
+  -- The global emergency response must not spill into PreICFES spaces.
+  if not exists (
+    select 1
+    from public.community_channels channel
+    where channel.id = new.channel_id
+      and not channel.is_archived
+      and (
+        channel.space_id = '00000000-0000-4000-8000-000000000001'::uuid
+        or channel.space_id is null
+      )
+  ) then
+    return new;
+  end if;
+
+  if exists (
+    select 1
+    from private.community_miguel_urgent_actions action
+    where action.source_message_id = new.message_id
+  ) then
+    return new;
+  end if;
+
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('peakscore-miguel-urgent:' || new.user_id::text, 0)
+  );
+
+  select founder.founder_user_id
+    into v_founder_id
+  from private.community_founder_control founder
+  where founder.singleton = true
+  limit 1;
+
+  if v_founder_id is null then
+    raise exception 'MIGUEL urgent response requires a configured Founder'
+      using errcode = '23502';
+  end if;
+
+  if new.user_id = v_founder_id then
+    insert into private.community_miguel_urgent_actions (
+      source_message_id, target_user_id, channel_id, category, severity,
+      action_key, details
+    )
+    values (
+      new.message_id, new.user_id, new.channel_id, new.category, new.severity,
+      'founder_exempt',
+      jsonb_build_object(
+        'policy', 'miguel_urgent_high_severity_immediate_containment',
+        'reason', 'Founder accounts are exempt from automatic urgent restrictions.'
+      )
+    )
+    on conflict (source_message_id) do nothing;
+    return new;
+  end if;
+
+  if not exists (
+    select 1 from public.profiles profile where profile.id = new.user_id
+  ) then
+    return new;
+  end if;
+
+  select count(*)::integer
+    into v_prior_high_count
+  from private.community_guardian_warning_events event
+  where event.user_id = new.user_id
+    and event.severity = 'high'
+    and event.category = 'threat'
+    and event.created_at >= v_now - interval '30 days'
+    and event.id <> new.id;
+
+  v_duration_minutes := case when v_prior_high_count = 0 then 60 else 1440 end;
+  v_expires_at := v_now + pg_catalog.make_interval(mins => v_duration_minutes);
+  v_reason := left(
+    'MIGUEL: contención urgente y temporal tras una señal grave verificada por RAFAEL (amenaza o exposición de datos privados).',
+    450
+  );
+
+  select hold.*
+    into v_existing_hold
+  from private.community_miguel_global_holds hold
+  where hold.user_id = new.user_id
+  for update;
+
+  if found
+     and v_existing_hold.revoked_at is null
+     and v_existing_hold.expires_at > v_now then
+    v_expires_at := greatest(v_existing_hold.expires_at, v_expires_at);
+  end if;
+
+  insert into private.community_miguel_global_holds (
+    user_id, source_message_id, channel_id, category, reason,
+    issued_by, issued_at, expires_at, revoked_by, revoked_at,
+    revocation_reason, details
+  )
+  values (
+    new.user_id, new.message_id, new.channel_id, new.category, v_reason,
+    v_founder_id, v_now, v_expires_at, null, null, null,
+    jsonb_build_object(
+      'policy', 'miguel_urgent_high_severity_immediate_containment',
+      'prior_high_severity_events_30_days', v_prior_high_count,
+      'duration_minutes', v_duration_minutes,
+      'automated', true,
+      'automated_by', 'miguel',
+      'source_message_id', new.message_id
+    )
+  )
+  on conflict (user_id) do update
+  set source_message_id = excluded.source_message_id,
+      channel_id = excluded.channel_id,
+      category = excluded.category,
+      reason = excluded.reason,
+      issued_by = excluded.issued_by,
+      issued_at = excluded.issued_at,
+      expires_at = excluded.expires_at,
+      revoked_by = null,
+      revoked_at = null,
+      revocation_reason = null,
+      details = excluded.details;
+
+  insert into private.community_miguel_urgent_actions (
+    source_message_id, target_user_id, channel_id, category, severity,
+    action_key, duration_minutes, expires_at, details
+  )
+  values (
+    new.message_id, new.user_id, new.channel_id, new.category, new.severity,
+    'temporary_timeout_applied', v_duration_minutes, v_expires_at,
+    jsonb_build_object(
+      'policy', 'miguel_urgent_high_severity_immediate_containment',
+      'prior_high_severity_events_30_days', v_prior_high_count,
+      'duration_minutes', v_duration_minutes,
+      'automated', true,
+      'automated_by', 'miguel',
+      'source_message_id', new.message_id
+    )
+  )
+  on conflict (source_message_id) do nothing;
+
+  insert into private.community_security_audit (
+    actor_user_id, target_user_id, action_key, reason, details
+  )
+  values (
+    v_founder_id,
+    new.user_id,
+    'member_timed_out',
+    v_reason,
+    jsonb_build_object(
+      'actor_type', 'automated_guardian',
+      'automated', true,
+      'automated_by', 'miguel',
+      'policy', 'miguel_urgent_high_severity_immediate_containment',
+      'severity', 'high',
+      'category', new.category,
+      'prior_high_severity_events_30_days', v_prior_high_count,
+      'duration_minutes', v_duration_minutes,
+      'expires_at', v_expires_at,
+      'channel_id', new.channel_id,
+      'source_message_id', new.message_id,
+      'scope', 'global_community_only',
+      'authorized_by', 'community_founder'
+    )
+  );
+
+  select coalesce(nullif(btrim(profile.account_name), ''), 'miembro')
+    into v_account_name
+  from public.community_member_profiles profile
+  where profile.user_id = new.user_id
+  limit 1;
+  v_account_name := left(replace(replace(replace(replace(replace(
+    coalesce(v_account_name, 'miembro'), '{', ''), '}', ''), '|', ''), chr(10), ''), chr(13), ''), 80);
+  if v_account_name = '' then v_account_name := 'miembro'; end if;
+
+  select channel.id
+    into v_notice_channel_id
+  from public.community_channels channel
+  where channel.slug = 'general'
+    and not channel.is_archived
+    and not channel.is_private
+    and (
+      channel.space_id = '00000000-0000-4000-8000-000000000001'::uuid
+      or channel.space_id is null
+    )
+  order by channel.created_at asc
+  limit 1;
+
+  if v_notice_channel_id is null then
+    select channel.id
+      into v_notice_channel_id
+    from public.community_channels channel
+    where not channel.is_archived
+      and not channel.is_private
+      and (
+        channel.space_id = '00000000-0000-4000-8000-000000000001'::uuid
+        or channel.space_id is null
+      )
+    order by channel.position asc, channel.created_at asc
+    limit 1;
+  end if;
+
+  if v_notice_channel_id is not null then
+    insert into public.community_bot_messages (
+      channel_id, bot_key, command_key, body, metadata
+    )
+    values (
+      v_notice_channel_id,
+      'miguel',
+      'urgent_containment',
+      'MIGUEL aplicó una contención urgente de '
+        || v_duration_minutes::text || ' minutos a @' || v_account_name
+        || ' tras una señal grave verificada por RAFAEL. Solo afecta PeakScore Community y vence automáticamente; no es un baneo.',
+      jsonb_build_object(
+        'tone', 'security',
+        'title', 'MIGUEL · Contención urgente aplicada',
+        'description', 'RAFAEL retiró el mensaje infractor y clasificó la señal como grave. Miguel pausó temporalmente la escritura, comentarios y reacciones de la cuenta implicada en la comunidad global. Las aulas PreICFES no se ven afectadas.',
+        'target_user_id', new.user_id::text,
+        'duration_minutes', v_duration_minutes,
+        'expires_at', v_expires_at,
+        'category', new.category,
+        'fields', jsonb_build_array(
+          jsonb_build_object('label', 'Miembro', 'value', '@' || v_account_name),
+          jsonb_build_object('label', 'Motivo', 'value', 'Amenaza o posible doxxing'),
+          jsonb_build_object('label', 'Duración', 'value', v_duration_minutes::text || ' minutos'),
+          jsonb_build_object('label', 'Alcance', 'value', 'PeakScore Community; PreICFES libre')
+        ),
+        'footer', 'MIGUEL · Acción urgente automática · Sin baneo permanente'
+      )
+    );
+  end if;
+
+  return new;
+end;
+$function$;
+
+revoke all on function private.miguel_respond_to_urgent_safety_event()
+  from public, anon, authenticated, service_role;
+
+drop trigger if exists community_guardian_warning_events_miguel_urgent_response
+  on private.community_guardian_warning_events;
+create trigger community_guardian_warning_events_miguel_urgent_response
+after insert on private.community_guardian_warning_events
+for each row
+execute function private.miguel_respond_to_urgent_safety_event();
+
+comment on function private.miguel_respond_to_urgent_safety_event() is
+  'Applies a reversible global-chat-only hold for 60 minutes after the first high-severity RAFAEL threat/doxxing event and 24 hours after a repeat high-severity event within 30 days. Never bans or kicks and never blocks PreICFES.';
+
+create or replace function private.enforce_miguel_global_hold()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_actor uuid := auth.uid();
+  v_channel_id uuid;
+  v_global_channel boolean := false;
+  v_expires_at timestamptz;
+begin
+  if v_actor is null then
+    return new;
+  end if;
+
+  if tg_table_name in ('community_reactions', 'community_message_poll_votes') then
+    v_actor := new.user_id;
+  else
+    v_actor := new.author_id;
+  end if;
+
+  if v_actor is null or v_actor is distinct from auth.uid() then
+    raise exception using errcode = '42501', message = 'MIGUEL_INVALID_ACTIVITY_ACTOR';
+  end if;
+
+  if tg_table_name = 'community_messages' then
+    select channel.space_id
+      into v_channel_id
+    from public.community_channels channel
+    where channel.id = new.channel_id
+      and not channel.is_archived;
+  elsif tg_table_name in ('community_message_comments', 'community_reactions') then
+    select channel.space_id
+      into v_channel_id
+    from public.community_messages message
+    join public.community_channels channel on channel.id = message.channel_id
+    where message.id = new.message_id
+      and not channel.is_archived;
+  elsif tg_table_name = 'community_message_poll_votes' then
+    select channel.space_id
+      into v_channel_id
+    from public.community_message_polls poll
+    join public.community_channels channel on channel.id = poll.channel_id
+    where poll.id = new.poll_id
+      and not channel.is_archived;
+  end if;
+
+  v_global_channel := v_channel_id = '00000000-0000-4000-8000-000000000001'::uuid
+    or v_channel_id is null;
+
+  if not v_global_channel then
+    return new;
+  end if;
+
+  select hold.expires_at
+    into v_expires_at
+  from private.community_miguel_global_holds hold
+  where hold.user_id = v_actor
+    and hold.revoked_at is null
+    and hold.expires_at > clock_timestamp()
+  limit 1;
+
+  if v_expires_at is not null then
+    raise exception using
+      errcode = 'P0001',
+      message = 'MIGUEL_URGENT_GLOBAL_HOLD';
+  end if;
+
+  return new;
+end;
+$function$;
+
+revoke all on function private.enforce_miguel_global_hold()
+  from public, anon, authenticated, service_role;
+
+drop trigger if exists community_messages_01_miguel_urgent_hold
+  on public.community_messages;
+create trigger community_messages_01_miguel_urgent_hold
+before insert or update of body on public.community_messages
+for each row execute function private.enforce_miguel_global_hold();
+
+drop trigger if exists community_comments_01_miguel_urgent_hold
+  on public.community_message_comments;
+create trigger community_comments_01_miguel_urgent_hold
+before insert or update of body on public.community_message_comments
+for each row execute function private.enforce_miguel_global_hold();
+
+drop trigger if exists community_reactions_01_miguel_urgent_hold
+  on public.community_reactions;
+create trigger community_reactions_01_miguel_urgent_hold
+before insert on public.community_reactions
+for each row execute function private.enforce_miguel_global_hold();
+
+drop trigger if exists community_poll_votes_01_miguel_urgent_hold
+  on public.community_message_poll_votes;
+create trigger community_poll_votes_01_miguel_urgent_hold
+before insert on public.community_message_poll_votes
+for each row execute function private.enforce_miguel_global_hold();
+
+create or replace function public.get_my_miguel_global_hold()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $function$
+declare
+  v_hold private.community_miguel_global_holds%rowtype;
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required' using errcode = '28000';
+  end if;
+
+  select hold.*
+    into v_hold
+  from private.community_miguel_global_holds hold
+  where hold.user_id = auth.uid()
+    and hold.revoked_at is null
+    and hold.expires_at > clock_timestamp()
+  limit 1;
+
+  return jsonb_build_object(
+    'active', found,
+    'expires_at', case when found then v_hold.expires_at else null end,
+    'issued_at', case when found then v_hold.issued_at else null end,
+    'reason', case when found then v_hold.reason else null end
+  );
+end;
+$function$;
+
+revoke all on function public.get_my_miguel_global_hold() from public, anon;
+grant execute on function public.get_my_miguel_global_hold() to authenticated;
+
+create or replace function public.resolve_miguel_urgent_hold(
+  p_target_user_id uuid,
+  p_reason text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_reason text := btrim(coalesce(p_reason, ''));
+  v_expires_at timestamptz;
+begin
+  if not private.is_platform_admin() then
+    raise exception 'Only the Founder can resolve a Miguel urgent hold'
+      using errcode = '42501';
+  end if;
+
+  if p_target_user_id is null or p_target_user_id = auth.uid()
+     or char_length(v_reason) < 3 or char_length(v_reason) > 500 then
+    raise exception 'Invalid urgent hold or resolution reason'
+      using errcode = '22023';
+  end if;
+
+  update private.community_miguel_global_holds
+  set revoked_by = auth.uid(),
+      revoked_at = clock_timestamp(),
+      revocation_reason = v_reason
+  where user_id = p_target_user_id
+    and revoked_at is null
+    and expires_at > clock_timestamp()
+  returning expires_at into v_expires_at;
+
+  if not found then
+    return false;
+  end if;
+
+  insert into private.community_security_audit (
+    actor_user_id, target_user_id, action_key, reason, details
+  )
+  values (
+    auth.uid(), p_target_user_id, 'security_urgent_hold_resolved', v_reason,
+    jsonb_build_object(
+      'guardian', 'miguel',
+      'automated', false,
+      'scope', 'global_community_only',
+      'previous_expires_at', v_expires_at
+    )
+  );
+
+  return true;
+end;
+$function$;
+
+revoke all on function public.resolve_miguel_urgent_hold(uuid, text)
+  from public, anon;
+grant execute on function public.resolve_miguel_urgent_hold(uuid, text)
+  to authenticated;
+
 -- Founder dashboard exposes both incident families, never the private evidence
 -- of unrelated users or raw message content.
 create or replace function public.get_miguel_security_status()
@@ -475,6 +1148,8 @@ declare
   v_incident jsonb;
   v_admin_incident jsonb;
   v_new_members integer := 0;
+  v_urgent_count integer := 0;
+  v_recent_urgent_actions jsonb := '[]'::jsonb;
 begin
   if not private.is_platform_admin() then
     raise exception 'Only the platform owner can inspect MIGUEL security status'
@@ -528,6 +1203,42 @@ begin
   from private.community_miguel_join_events
   where joined_at >= clock_timestamp() - interval '10 minutes';
 
+  select count(*)::integer
+    into v_urgent_count
+  from private.community_miguel_urgent_actions action
+  where action.created_at >= clock_timestamp() - interval '24 hours'
+    and action.action_key = 'temporary_timeout_applied';
+
+  select coalesce(jsonb_agg(
+    jsonb_build_object(
+      'id', recent.id,
+      'target_user_id', recent.target_user_id,
+      'account_name', coalesce(nullif(btrim(profile.account_name), ''), 'miembro'),
+      'category', recent.category,
+      'action_key', recent.action_key,
+      'duration_minutes', recent.duration_minutes,
+      'expires_at', recent.expires_at,
+      'created_at', recent.created_at,
+      'is_active', hold.user_id is not null
+    )
+    order by recent.created_at desc
+  ), '[]'::jsonb)
+    into v_recent_urgent_actions
+  from (
+    select action.id, action.target_user_id, action.category, action.action_key,
+           action.duration_minutes, action.expires_at, action.created_at
+    from private.community_miguel_urgent_actions action
+    where action.created_at >= clock_timestamp() - interval '24 hours'
+    order by action.created_at desc
+    limit 5
+  ) recent
+  left join public.community_member_profiles profile
+    on profile.user_id = recent.target_user_id
+  left join private.community_miguel_global_holds hold
+    on hold.user_id = recent.target_user_id
+   and hold.revoked_at is null
+   and hold.expires_at > clock_timestamp();
+
   return jsonb_build_object(
     'guardian', 'miguel',
     'raid_protection_active', v_incident is not null,
@@ -535,6 +1246,10 @@ begin
     'active_admin_change_incident', v_admin_incident,
     'admin_change_alert_active', v_admin_incident is not null,
     'new_accounts_last_10_minutes', v_new_members,
+    'urgent_actions_last_24_hours', v_urgent_count,
+    'recent_urgent_actions', v_recent_urgent_actions,
+    'urgent_timeout_first_minutes', 60,
+    'urgent_timeout_repeat_minutes', 1440,
     'join_raid_threshold', 8,
     'join_raid_window_seconds', 120,
     'containment_minutes', 15,
@@ -542,7 +1257,8 @@ begin
     'admin_change_threshold', 6,
     'admin_change_window_seconds', 120,
     'admin_change_alert_minutes', 15,
-    'automatically_bans_members', false
+    'automatically_bans_members', false,
+    'automatically_kicks_members', false
   );
 end;
 $function$;

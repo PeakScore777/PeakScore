@@ -164,6 +164,14 @@ export default function MiguelSecurityPanel() {
     setMfaError("");
     setMfaNotice("");
     try {
+      const { data: existingFactors, error: factorsError } = await supabase.auth.mfa.listFactors();
+      if (factorsError) throw factorsError;
+      const staleUnverifiedFactors = existingFactors.totp.filter((factor) => factor.status === "unverified");
+      for (const factor of staleUnverifiedFactors) {
+        const { error: removeError } = await supabase.auth.mfa.unenroll({ factorId: factor.id });
+        if (removeError) throw removeError;
+      }
+
       const { data, error } = await supabase.auth.mfa.enroll({
         factorType: "totp",
         friendlyName: "PeakScore Founder",
@@ -583,7 +591,7 @@ export default function MiguelSecurityPanel() {
                   <span className={mfaEnabled
                     ? styles.mfaBadgeActive
                     : styles.mfaBadgePending}>
-                    {mfaLoading ? "COMPROBANDO" : mfaEnabled ? "ACTIVADA" : "PENDIENTE"}
+                    {mfaLoading ? "COMPROBANDO" : mfaEnabled === true ? "ACTIVADA" : mfaEnabled === false ? "PENDIENTE" : "SIN VERIFICAR"}
                   </span>
                 </div>
 

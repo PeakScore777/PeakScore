@@ -29,6 +29,7 @@ import {
   MessageCircle,
   Search,
   Hand,
+  Disc3,
   Music2,
   Send,
   X,
@@ -44,7 +45,7 @@ import {
 } from "lucide-react";
 
 type MeetingChannelType = "voice" | "stage";
-type SoundId = "race-start" | "game-over" | "sad-horn" | "airhorn" | "cricket" | "golf-clap" | "ba-dum-tss";
+type SoundId = "race-start" | "sad-horn" | "airhorn" | "cricket" | "applause" | "game-over" | "record-scratch" | "ba-dum-tss";
 type DeviceMenu = "microphone" | "camera" | null;
 type MediaPermissionTarget = "microphone" | "camera";
 type BackgroundMode = "none" | "blur" | "blur-strong" | "studio" | "learning-room";
@@ -71,18 +72,51 @@ type MeetingSound = {
   description: string;
   category: "Inicio y energía" | "Reacciones" | "Silencios";
   source: string;
+  fallbackSource?: string;
   creator?: string;
   license?: "CC0" | "CC BY 4.0";
   attributionUrl?: string;
 };
 const MEETING_SOUNDS: MeetingSound[] = [
-  { id: "race-start", label: "¡A correr!", description: "Trompeta de salida", category: "Inicio y energía", source: "/community/ban/audio/apocalypse-trumpet.mp3" },
-  { id: "airhorn", label: "Airhorn", description: "Entrada con fuerza", category: "Inicio y energía", source: "/meetings/sounds/airhorn.mp3", creator: "pfranzen", attributionUrl: "https://freesound.org/people/pfranzen/sounds/528807/", license: "CC0" },
-  { id: "game-over", label: "Game Over", description: "Derrota de videojuego", category: "Reacciones", source: "/sounds/game-over.wav" },
-  { id: "sad-horn", label: "Sad horn", description: "Wah-wah de fail", category: "Reacciones", source: "/meetings/sounds/sad-horn.mp3", creator: "TaranP", attributionUrl: "https://freesound.org/people/TaranP/sounds/362205/", license: "CC0" },
-  { id: "golf-clap", label: "Aplauso irónico", description: "Golf clap · no es ovación", category: "Reacciones", source: "/meetings/sounds/golf-clap.mp3", creator: "xtrgamr", attributionUrl: "https://freesound.org/people/xtrgamr/sounds/257793/", license: "CC BY 4.0" },
-  { id: "ba-dum-tss", label: "Ba-dum-tss", description: "Remate de comedia", category: "Reacciones", source: "/meetings/sounds/ba-dum-tss.mp3", creator: "DJczyszy", attributionUrl: "https://freesound.org/people/DJczyszy/sounds/431811/", license: "CC0" },
-  { id: "cricket", label: "Grillos", description: "Silencio incómodo", category: "Silencios", source: "/meetings/sounds/cricket.mp3", creator: "Sojan", attributionUrl: "https://freesound.org/people/Sojan/sounds/400663/", license: "CC0" },
+  {
+    id: "race-start", label: "¡A correr!", description: "Fanfarria de trompeta", category: "Inicio y energía",
+    source: "/meetings/sounds/race-start.mp3", fallbackSource: "/community/ban/audio/apocalypse-trumpet.mp3",
+    creator: "vintprox", attributionUrl: "https://freesound.org/people/vintprox/sounds/854137/", license: "CC0",
+  },
+  {
+    id: "airhorn", label: "Airhorn", description: "Entrada con fuerza", category: "Inicio y energía",
+    source: "/meetings/sounds/airhorn.mp3", creator: "pfranzen",
+    attributionUrl: "https://freesound.org/people/pfranzen/sounds/528807/", license: "CC0",
+  },
+  {
+    id: "sad-horn", label: "Fail de trompeta", description: "Fanfarria de derrota", category: "Reacciones",
+    source: "/meetings/sounds/sad-horn-fanfare.mp3", fallbackSource: "/meetings/sounds/sad-horn.mp3",
+    creator: "Wagna", attributionUrl: "https://freesound.org/people/Wagna/sounds/242208/", license: "CC0",
+  },
+  {
+    id: "applause", label: "Aplausos", description: "Ovación de público", category: "Reacciones",
+    source: "/meetings/sounds/applause.mp3", fallbackSource: "/meetings/sounds/golf-clap.mp3",
+    creator: "Sadiquecat", attributionUrl: "https://freesound.org/people/Sadiquecat/sounds/777709/", license: "CC0",
+  },
+  {
+    id: "record-scratch", label: "Scratch", description: "Corte inesperado", category: "Reacciones",
+    source: "/meetings/sounds/record-scratch.mp3", fallbackSource: "/meetings/sounds/ba-dum-tss.mp3",
+    creator: "f-r-a-g-i-l-e", attributionUrl: "https://freesound.org/people/f-r-a-g-i-l-e/sounds/483448/", license: "CC0",
+  },
+  {
+    id: "game-over", label: "Game Over", description: "Derrota de videojuego", category: "Reacciones",
+    source: "/sounds/game-over.wav",
+  },
+  {
+    id: "ba-dum-tss", label: "Ba-dum-tss", description: "Remate de comedia", category: "Reacciones",
+    source: "/meetings/sounds/ba-dum-tss.mp3", creator: "DJczyszy",
+    attributionUrl: "https://freesound.org/people/DJczyszy/sounds/431811/", license: "CC0",
+  },
+  {
+    id: "cricket", label: "Grillos", description: "Silencio incómodo", category: "Silencios",
+    source: "/meetings/sounds/cricket.mp3", creator: "Sojan",
+    attributionUrl: "https://freesound.org/people/Sojan/sounds/400663/", license: "CC0",
+  },
 ];
 const MEETING_SOUND_CATEGORIES = ["Inicio y energía", "Reacciones", "Silencios"] as const;
 
@@ -108,7 +142,15 @@ function playPeakScoreSound(soundId: SoundId, volume = 1): Promise<void> {
   audio.volume = Math.max(0, Math.min(1, volume));
   audio.pause();
   audio.currentTime = 0;
-  return audio.play().then(() => undefined);
+  return audio.play().then(() => undefined).catch(async (error) => {
+    if (!sound.fallbackSource || audio.dataset.fallbackApplied === "true") throw error;
+    const fallback = new Audio(sound.fallbackSource);
+    fallback.preload = "auto";
+    fallback.volume = Math.max(0, Math.min(1, volume));
+    fallback.dataset.fallbackApplied = "true";
+    meetingSoundElements.set(soundId, fallback);
+    await fallback.play();
+  });
 }
 type JoinPayload = {
   success: boolean;
@@ -1505,7 +1547,9 @@ export default function CommunityMeetingRoom({
                                   : sound.id === "sad-horn" ? <Music2 size={17}/>
                                   : sound.id === "airhorn" ? <Megaphone size={17}/>
                                   : sound.id === "cricket" ? <Bug size={17}/>
-                                  : sound.id === "golf-clap" ? <Hand size={17}/>
+                                  : sound.id === "applause" ? <Users size={17}/>
+                                  : sound.id === "record-scratch" ? <Disc3 size={17}/>
+                                  : sound.id === "game-over" ? <Drum size={17}/>
                                   : <Drum size={17}/>}
                               </span>
                               <strong>{sound.label}</strong>
@@ -1531,7 +1575,9 @@ export default function CommunityMeetingRoom({
                                       : sound.id === "airhorn" ? <Megaphone size={17}/>
                                       : sound.id === "cricket" ? <Bug size={17}/>
                                       : sound.id === "game-over" ? <Drum size={17}/>
-                                      : sound.id === "golf-clap" ? <Hand size={17}/>
+                                      : sound.id === "applause" ? <Users size={17}/>
+                                  : sound.id === "record-scratch" ? <Disc3 size={17}/>
+                                  : sound.id === "game-over" ? <Drum size={17}/>
                                       : <Drum size={17}/>}
                                   </span>
                                   <strong>{sound.label}</strong><small>{sound.description}</small>
@@ -1544,11 +1590,11 @@ export default function CommunityMeetingRoom({
                       {!filteredMeetingSounds.length && <p className="ps-meetings-sound-empty">No hay sonidos que coincidan con esa búsqueda.</p>}
                     </section>
                     <p className="ps-meetings-sound-credit">
-                      Freesound:{" "}
-                      {MEETING_SOUNDS.filter((sound) => sound.creator && sound.attributionUrl).map((sound, index) => (
+                      Freesound (CC0):{" "}
+                      {MEETING_SOUNDS.filter((sound) => sound.creator && sound.license === "CC0").map((sound, index) => (
                         <span key={sound.id}>{index > 0 ? " · " : ""}<a href={sound.attributionUrl} target="_blank" rel="noreferrer">{sound.creator}</a></span>
                       ))}
-                      {" · "}Trompeta y Game Over: audio local de PeakScore.
+                      {" · "}Aplauso de respaldo temporal: <a href="https://freesound.org/people/xtrgamr/sounds/257793/" target="_blank" rel="noreferrer">xtrgamr, CC BY 4.0</a>
                     </p>
                   </div>
                 )}

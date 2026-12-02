@@ -553,18 +553,21 @@ testCase("meeting chat subscribes immediately but only downloads its history aft
 });
 
 
-testCase("meeting soundboard has searchable categories and the local trumpet and game-over assets", () => {
-  for (const id of ["race-start", "game-over", "sad-horn", "airhorn", "cricket", "golf-clap", "ba-dum-tss"]) {
+testCase("meeting soundboard uses curated Freesound effects with local fallbacks", () => {
+  for (const id of ["race-start", "sad-horn", "airhorn", "cricket", "applause", "game-over", "record-scratch", "ba-dum-tss"]) {
     assert.match(meetingRoom, new RegExp('id: "' + id + '"'));
   }
-  assert.match(meetingRoom, /\/community\/ban\/audio\/apocalypse-trumpet\.mp3/);
-  assert.match(meetingRoom, /\/sounds\/game-over\.wav/);
+  assert.match(meetingRoom, /source: "\/meetings\/sounds\/applause\.mp3"/);
+  assert.match(meetingRoom, /fallbackSource: "\/meetings\/sounds\/golf-clap\.mp3"/);
+  assert.match(meetingRoom, /source: "\/meetings\/sounds\/sad-horn-fanfare\.mp3"/);
+  assert.match(meetingRoom, /fallbackSource: "\/meetings\/sounds\/sad-horn\.mp3"/);
+  assert.match(meetingRoom, /source: "\/meetings\/sounds\/race-start\.mp3"/);
   assert.match(meetingRoom, /placeholder="Encuentra el sonido perfecto"/);
   assert.match(meetingRoom, /recentSoundIds/);
-  assert.match(meetingRoom, /setSoundboardVolume/);
+  assert.match(meetingRoom, /soundboardVolume/);
   assert.match(meetingRoom, /audio\.volume = 1/);
+  assert.match(meetingRoom, /await fallback\.play\(\)/);
   assert.doesNotMatch(meetingRoom, /cdn\.freesound\.org\/previews/);
-  assert.match(meetingRoom, /new Audio\(sound\.source\)/);
 });
 
 testCase("meeting soundboard keeps attribution for the one CC BY Freesound sample", () => {
@@ -592,11 +595,12 @@ testCase("participant gallery gives each member a deterministic color and an ava
 });
 
 
-testCase("soundboard labels the golf-clap recording honestly and preserves attribution", () => {
-  assert.match(meetingRoom, /Aplauso irónico/);
-  assert.match(meetingRoom, /no es ovación/);
-  assert.match(meetingRoom, /href="https:\/\/freesound\.org\/people\/xtrgamr\/sounds\/257793\//);
-  assert.match(meetingsStyles, /\.ps-meetings-sound-credit/);
+testCase("Freesound library credits the crowd applause, trumpet fail and vinyl scratch creators", () => {
+  for (const creator of ["Sadiquecat", "vintprox", "Wagna", "f-r-a-g-i-l-e"]) {
+    assert.match(meetingRoom, new RegExp(creator));
+  }
+  assert.match(meetingRoom, /Ovación de público/);
+  assert.match(meetingRoom, /Aplauso de respaldo temporal/);
 });
 
 testCase("Freesound playback no longer depends on WebAudio oscillator synthesis", () => {

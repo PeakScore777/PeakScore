@@ -5038,8 +5038,10 @@ export default function CommunityPage() {
             <CommunityMeetingRoom
               key={activeChannel?.id ?? "meeting"}
               channelId={activeChannel?.id ?? ""}
-              channelName={activeChannel?.name ?? "Reunión"}
               channelType={activeChannel?.channel_type === "stage" ? "stage" : "voice"}
+              ownDisplayName={ownCommunityDisplayName}
+              ownAvatarUrl={ownCommunityAvatarUrl}
+              onOpenOwnProfile={() => { if (userId) void openCommunityProfile(userId); }}
             />
           ) : (
             <>

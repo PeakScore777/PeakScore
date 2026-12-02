@@ -1862,10 +1862,10 @@ comment on function public.consume_keruv_user_moderation_budget(uuid) is
   'Service-role-only atomic per-user KÉRUV Gemini budget: 3 contextual reviews per minute and 20 per UTC day, shared across messages and attachment captions.';
 
 
--- Lock down the READ side of private per-channel typing broadcasts.
--- The previous SELECT policy only checked that a channel UUID existed and was
--- not archived. That allowed any authenticated account that knew/guessed a
--- private channel topic to subscribe and receive typing user IDs.
+-- Lock down the READ and SEND sides of per-channel typing broadcasts.
+-- The former SELECT policy only checked that a channel UUID existed and was
+-- not archived. That allowed authenticated accounts to subscribe to typing
+-- topics without view_channels/private-channel membership.
 drop policy if exists community_chat_typing_broadcast_read
   on realtime.messages;
 
@@ -1874,7 +1874,9 @@ create policy community_chat_typing_broadcast_read
   for select
   to authenticated
   using (
-    extension = 'broadcast'
+    private = true
+    and extension = 'broadcast'
+    and event = 'typing'
     and (select realtime.topic()) ~
       '^community-messages-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
     and exists (
@@ -1890,7 +1892,41 @@ create policy community_chat_typing_broadcast_read
     )
   );
 
+drop policy if exists community_chat_typing_broadcast_send
+  on realtime.messages;
+
+create policy community_chat_typing_broadcast_send
+  on realtime.messages
+  for insert
+  to authenticated
+  with check (
+    private = true
+    and extension = 'broadcast'
+    and event = 'typing'
+    and jsonb_typeof(payload) = 'object'
+    and payload->>'user_id' = (select auth.uid())::text
+    and jsonb_typeof(payload->'typing') = 'boolean'
+    and payload - 'user_id' - 'typing' = '{}'::jsonb
+    and (select realtime.topic()) ~
+      '^community-messages-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    and exists (
+      select 1
+      from public.community_channels channel
+      where channel.id::text = substring((select realtime.topic()) from 20)
+        and not channel.is_archived
+        and not channel.is_read_only
+        and private.has_space_permission(channel.space_id, 'send_messages')
+        and (
+          not channel.is_private
+          or private.can_view_private_community_channel(channel.space_id)
+        )
+    )
+  );
+
 comment on policy community_chat_typing_broadcast_read on realtime.messages is
   'Only members with view_channels permission can receive typing broadcasts; private channels also require the matching private-channel role or Founder access.';
+
+comment on policy community_chat_typing_broadcast_send on realtime.messages is
+  'Typing broadcasts must be private, belong to the member’s own authenticated user_id, contain only typing=true/false, and target a channel where that member can send.';
 
 commit;

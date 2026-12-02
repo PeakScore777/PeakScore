@@ -43,7 +43,9 @@ testCase("RAFAEL owns the automatic timeout notice and records the audited tempo
 testCase("The member can continue reading but sees a timer and loses write actions during timeout", () => {
   assert.match(page, /get_my_community_access_status/);
   assert.match(page, /communityTimeoutRestriction/);
-  assert.match(page, /RAFAEL te silenció temporalmente/);
+  assert.match(page, /className="community-chat-timeout-status">MEDIDA ACTIVA/);
+  assert.match(page, /<strong>Silencio temporal<\\/strong>/);
+  assert.match(page, /RAFAEL \/ MODERACIÓN/);
   assert.match(page, /Podrás volver a participar el/);
   assert.match(page, /formatCommunityTimeoutCountdown/);
   assert.ok(page.includes("setInterval(tick, 1000)"));
@@ -56,6 +58,24 @@ testCase("The member can continue reading but sees a timer and loses write actio
   assert.match(styles, /\.community-chat-timeout-note/);
 });
 
+
+testCase("The timeout panel uses PeakScore's premium graphite/lime design without generic icons", () => {
+  const start = page.indexOf('<section className="community-chat-timeout-note"');
+  const end = page.indexOf('</section>', start);
+  assert.ok(start >= 0 && end > start);
+  const panel = page.slice(start, end);
+  assert.match(panel, /MEDIDA ACTIVA/);
+  assert.match(panel, /Silencio temporal/);
+  assert.match(panel, /TIEMPO RESTANTE/);
+  assert.match(panel, /community-chat-timeout-expiry/);
+  assert.match(panel, /Puedes seguir leyendo/);
+  assert.doesNotMatch(panel, /ShieldCheck|<svg|<Image|[🔒🔇⚠️🛡️]/u);
+  assert.match(styles, /community-chat-timeout-status::before/);
+  assert.match(styles, /#8fce69/);
+  assert.match(styles, /#a9df83/);
+  assert.match(styles, /font-family:ui-monospace/);
+  assert.doesNotMatch(styles, /#d99f68|#f0ba79/);
+});
 
 testCase("The database rejects direct message, comment and reaction inserts during an active timeout", () => {
   assert.match(timeoutGuardMigration, /community_messages_00_timeout_guard/);
@@ -89,6 +109,6 @@ testCase("The countdown remains visible in tabular seconds and disables attachme
   assert.match(page, /formatCommunityTimeoutCountdown/);
   assert.match(page, /communityTimeoutRemainingSeconds/);
   assert.ok(page.includes("disabled={isCommunityTimedOut}"));
-  assert.match(page, /Silenciado por RAFAEL/);
+  assert.match(page, /Participación pausada/);
   assert.match(styles, /community-chat-timeout-countdown/);
 });

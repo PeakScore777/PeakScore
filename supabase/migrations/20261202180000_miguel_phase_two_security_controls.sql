@@ -1876,7 +1876,6 @@ create policy community_chat_typing_broadcast_read
   using (
     private = true
     and extension = 'broadcast'
-    and event = 'typing'
     and (select realtime.topic()) ~
       '^community-messages-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
     and exists (

@@ -113,6 +113,9 @@ jobs:
       - name: PeakScore Meetings contract tests
         run: npm run test:community-meetings
 
+      - name: Miguel security and autonomous-response contract tests
+        run: npm run test:miguel-raid-guardian && npm run test:miguel-phase-two
+
       - name: TypeScript
         run: npx tsc --noEmit
 

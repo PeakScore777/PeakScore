@@ -364,3 +364,31 @@ testCase("meeting controls use improved elastic hover and press animations while
   assert.match(meetingsStyles, /@keyframes psMeetingsControlPress/);
   assert.match(meetingsStyles, /prefers-reduced-motion:reduce[\s\S]*?ps-meetings-control:active/);
 });
+
+
+testCase("selecting a voice channel automatically joins without the old connect lobby", () => {
+  assert.match(meetingRoom, /useEffect\(\(\) => \{\s*if \(!channelId\) return;\s*void connect\(\);\s*\}, \[channelId, connect\]\)/);
+  assert.doesNotMatch(meetingRoom, /Conectarte a la sala/);
+  assert.doesNotMatch(meetingRoom, /Entrar a la reunión/);
+  assert.match(meetingRoom, /Preparando la sala/);
+  assert.match(meetingRoom, /Volver a entrar/);
+  assert.match(meetingRoom, /onClick=\{leaveMeeting\}/);
+});
+
+testCase("voice channel chunks are prefetched on pointer hover and keyboard focus", () => {
+  assert.match(communityPage, /onPointerEnter=\{\(\) => \{[\s\S]*?loadCommunityMeetingRoom\(\)/);
+  assert.match(communityPage, /onFocus=\{\(\) => \{[\s\S]*?loadCommunityMeetingRoom\(\)/);
+  assert.match(communityPage, /onClick=\{\(\) => void selectChannel\(channel\)\}/);
+});
+
+testCase("participants header is text-only without the people icon or dividing border", () => {
+  assert.match(meetingRoom, /<header><span>Participantes<\/span><strong>\{participants\.length\}<\/strong><\/header>/);
+  assert.doesNotMatch(meetingRoom, /<header><Users size=\{15\}\/> Participantes/);
+  assert.match(meetingsStyles, /\.ps-meetings-participants > header \{[\s\S]*?border-bottom:0!important/);
+});
+
+testCase("one audio-only participant gets a centered stage without a dark participant tile", () => {
+  assert.match(meetingsStyles, /\.ps-meetings-participant-grid:has\(\.ps-meetings-camera-tile:only-child\)/);
+  assert.match(meetingsStyles, /\.ps-meetings-camera-tile\.is-audio-only:only-child/);
+  assert.match(meetingRoom, /participants\.map\(\(participant\) =>/);
+});

@@ -5438,7 +5438,7 @@ export default function CommunityPage() {
                               <div className="community-chat-edit-footer">
                                 <span>Esc para cancelar · Enter para guardar</span>
                                 <button type="button" onClick={cancelEdit} disabled={savingEdit}>Cancelar</button>
-                                <button type="submit" disabled={!editingDraft.trim() || savingEdit}
+                                <button type="submit" disabled={!editingDraft.trim() || savingEdit || isCommunityInteractionBlocked}
                                   className="community-chat-edit-save">
                                   {savingEdit ? "Guardando..." : <><Check size={14}/> Guardar</>}
                                 </button>
@@ -5626,7 +5626,7 @@ export default function CommunityPage() {
                                 </div>
                               )}
                             </div>
-                            <button type="button" onClick={() => beginReply(message)} className="community-chat-action">
+                            <button type="button" onClick={() => beginReply(message)} className="community-chat-action" disabled={isCommunityInteractionBlocked}>
                               <Reply size={15}/><span>Responder{message.reply_count > 0 ? " · " + message.reply_count : ""}</span>
                             </button>
                             <div className={"community-message-more-wrap" + (messageMenuFor === message.id ? " is-menu-open" : "")}>
@@ -5687,7 +5687,7 @@ export default function CommunityPage() {
                                   {message.author_id === userId && (
                                     <>
                                       <div className="community-message-menu-divider"/>
-                                      <button type="button" role="menuitem" onClick={() => { beginEdit(message); setMessageMenuFor(null); }}>
+                                      <button type="button" role="menuitem" disabled={isCommunityInteractionBlocked} onClick={() => { beginEdit(message); setMessageMenuFor(null); }}>
                                         <Pencil size={16}/>Editar mensaje
                                       </button>
                                       <button type="button" role="menuitem" className="is-danger" onClick={(event) => {

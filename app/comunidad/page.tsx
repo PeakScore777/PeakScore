@@ -1581,6 +1581,7 @@ export default function CommunityPage() {
   const ownPresenceTrackedRef = useRef<string | null>(null);
   const presenceOnlineAtRef = useRef(new Date().toISOString());
   const typingStopTimeoutRef = useRef<number | null>(null);
+  const typingCooldownTimeoutRef = useRef<number | null>(null);
   const typingLastSentAtRef = useRef(0);
   const currentTypingChannelRef = useRef<string | null>(null);
 
@@ -3154,7 +3155,7 @@ export default function CommunityPage() {
       if (selected) {
         shouldStickToBottomRef.current = true;
         markChannelRead(selected.id, user.id, resolvedSpace.id);
-        stopCommunityTyping();
+        stopCommunityTypingRef.current();
         activeChannelIdRef.current = selected.id;
         setActiveChannelId(selected.id);
       }
@@ -3286,24 +3287,31 @@ export default function CommunityPage() {
     return () => { alive = false; };
   }, [router, markChannelRead]);
 
-  const stopCommunityTyping = useCallback(() => {
-    if (typingStopTimeoutRef.current !== null) {
-      window.clearTimeout(typingStopTimeoutRef.current);
-      typingStopTimeoutRef.current = null;
-    }
-    const channelId = currentTypingChannelRef.current;
-    const typingChannel = communityTypingChannelRef.current;
-    if (channelId && typingChannel && userId) {
-      void typingChannel.send({
-        type: "broadcast",
-        event: "typing",
-        payload: { user_id: userId, typing: false },
-      }).catch(() => {
-        // A lost connection is harmless; remote indicators also expire automatically.
-      });
-    }
-    typingLastSentAtRef.current = 0;
-    currentTypingChannelRef.current = null;
+  const stopCommunityTypingRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    stopCommunityTypingRef.current = () => {
+      if (typingStopTimeoutRef.current !== null) {
+        window.clearTimeout(typingStopTimeoutRef.current);
+        typingStopTimeoutRef.current = null;
+      }
+      if (typingCooldownTimeoutRef.current !== null) {
+        window.clearTimeout(typingCooldownTimeoutRef.current);
+        typingCooldownTimeoutRef.current = null;
+      }
+      const channelId = currentTypingChannelRef.current;
+      const typingChannel = communityTypingChannelRef.current;
+      if (channelId && typingChannel && userId) {
+        void typingChannel.send({
+          type: "broadcast",
+          event: "typing",
+          payload: { user_id: userId, typing: false },
+        }).catch(() => {
+          // A lost connection is harmless; remote indicators also expire automatically.
+        });
+      }
+      typingLastSentAtRef.current = 0;
+      currentTypingChannelRef.current = null;
+    };
   }, [userId]);
 
   useEffect(() => {
@@ -3514,7 +3522,7 @@ export default function CommunityPage() {
       setCommunityTypingUsers((current) => current.filter((item) => item.channelId !== channelId));
       void supabase.removeChannel(messageSubscription);
     };
-  }, [activeChannelId, userId, loadMessages, stopCommunityTyping]);
+  }, [activeChannelId, userId, loadMessages]);
 
   // Listen for inserts across the channels the member can currently see.
   // The local last-read timestamp is only advanced when a channel is opened.
@@ -3749,7 +3757,7 @@ export default function CommunityPage() {
     // Re-selecting the current channel is only a navigation action. Keeping
     // the loaded messages avoids blanking a chat whose channel ID never changed.
     if (!isCurrentChannel) {
-      stopCommunityTyping();
+      stopCommunityTypingRef.current();
       activeChannelIdRef.current = channel.id;
       messageLoadRequestRef.current += 1;
       hydratedMessageChannelRef.current = null;
@@ -3777,16 +3785,26 @@ export default function CommunityPage() {
     const channelId = activeChannelIdRef.current;
     const typingChannel = communityTypingChannelRef.current;
     if (!value.trim() || !channelId || !typingChannel || !userId) {
-      if (!value.trim()) stopCommunityTyping();
+      if (!value.trim()) stopCommunityTypingRef.current();
       return;
     }
 
-    const now = Date.now();
     // Broadcast is scoped to the active channel. Presence is reserved for the
-    // slow-changing online state; typing emits at most once every 8 seconds.
-    if (currentTypingChannelRef.current !== channelId || now - typingLastSentAtRef.current >= 8000) {
+    // slow-changing online state; one announcement is sent at most every 8 seconds.
+    if (currentTypingChannelRef.current !== channelId) {
       currentTypingChannelRef.current = channelId;
-      typingLastSentAtRef.current = now;
+      typingLastSentAtRef.current = 0;
+      if (typingCooldownTimeoutRef.current !== null) {
+        window.clearTimeout(typingCooldownTimeoutRef.current);
+        typingCooldownTimeoutRef.current = null;
+      }
+    }
+    if (typingLastSentAtRef.current === 0) {
+      typingLastSentAtRef.current = 1;
+      typingCooldownTimeoutRef.current = window.setTimeout(() => {
+        typingLastSentAtRef.current = 0;
+        typingCooldownTimeoutRef.current = null;
+      }, 8000);
       void typingChannel.send({
         type: "broadcast",
         event: "typing",
@@ -3800,7 +3818,7 @@ export default function CommunityPage() {
       window.clearTimeout(typingStopTimeoutRef.current);
     }
     typingStopTimeoutRef.current = window.setTimeout(() => {
-      stopCommunityTyping();
+      stopCommunityTypingRef.current();
     }, 2400);
   }
 
@@ -4116,7 +4134,7 @@ export default function CommunityPage() {
 
       setSending(true);
       setError("");
-      stopCommunityTyping();
+      stopCommunityTypingRef.current();
       try {
         const response = await fetch("/api/community/keruv/commands", {
           method: "POST",
@@ -4198,7 +4216,7 @@ export default function CommunityPage() {
     setMentionAnchorIndex(null);
     setMentionSuggestions([]);
     setMentionActiveIndex(0);
-    stopCommunityTyping();
+    stopCommunityTypingRef.current();
     setAttachmentFile(null);
     setReplyingTo(null);
     setReactionPickerFor(null);

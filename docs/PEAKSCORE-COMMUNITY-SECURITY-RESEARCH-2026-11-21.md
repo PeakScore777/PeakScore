@@ -133,3 +133,47 @@ Important limitation: metadata stripping protects the copy stored and shared by 
 The image sanitizer metadata verification and a contract test were committed to `feat/founder-intro`. This is not a claim that the entire security roadmap or multi-image/link/GIF features are complete. CI and runtime tests must pass on the resulting commit before marking the change verified.
 
 No Supabase production migration, `main` update or production deployment is authorized by this document.
+
+
+## Implementation status update — MIGUEL join-raid guardian (2026-12-02)
+
+Branch: `feat/founder-intro`
+
+### Implemented in the branch
+
+- A private, short-lived join-event window stores only account IDs and timestamps. It deletes entries older than 10 minutes; it does not store IP addresses, email addresses, user agents, or message bodies for raid detection.
+- MIGUEL evaluates newly created accounts (account age up to 24 hours). Eight such account profiles appearing within a rolling two-minute window open a `join_raid` incident.
+- A transaction advisory lock serializes the rolling-window evaluation so simultaneous profile creations cannot all read the same partial count.
+- The incident lasts 15 minutes unless the Founder resolves it sooner. During an active incident, accounts created within the last 20 minutes are temporarily blocked from sending messages, editing message bodies, commenting, and adding reactions. Established accounts and trusted staff roles are not subject to this new-account hold.
+- PostgreSQL triggers enforce the hold independently of the browser. A self-only RPC exposes only the requesting account's active hold and expiry so the UI can display a countdown without exposing incident IDs or other members' information.
+- The authenticated message and image-attachment routes translate the database guard into a clear `423` response with the hold expiry. The chat disables composing, attachments, reactions, poll voting, and message editing while the hold is active; members can still read.
+- A Founder-only security endpoint and a dedicated MIGUEL panel show the current incident, count/window, containment expiry and the number of new accounts observed. The Founder can resolve an active incident with a 3–500 character note.
+- Resolving an incident writes a private `security_incident_resolved` entry to `private.community_security_audit` in the same transaction as the incident state change.
+- MIGUEL's incident alert is a private system-bot message. The database incident record remains available even if no global General channel exists for the notification.
+
+### Current thresholds and behavior
+
+| Signal / control | Current value |
+|---|---:|
+| Account age counted as a new-join signal | 24 hours |
+| New accounts to open a raid incident | 8 |
+| Join observation window | 2 minutes |
+| Incident/containment period | 15 minutes |
+| Accounts subject to the activity hold | Created within 20 minutes |
+| Automatically banned or kicked | Never |
+
+These are initial PeakScore thresholds, not Discord's internal thresholds. They should be tuned using observed false-positive rates and legitimate school/community signup patterns before public scale.
+
+### Still not implemented
+
+The current MIGUEL release is a first anti-raid layer, not a full replica of Discord Security Actions. The following remain separate work:
+- Pausing invite creation or invalidating existing invite links during a confirmed incident.
+- Temporarily limiting member-to-member direct messages.
+- Requiring CAPTCHA or another verification challenge for new joiners during an incident.
+- Per-channel slowmode / posting cooldowns for all members (the current hold is limited to newly created accounts).
+- Detection of coordinated message-content bursts across established accounts, and suspicious administrative permission changes.
+- Image/video sensitive-content classification, malicious-file scanning, and an end-to-end report/appeal workflow.
+
+### Deployment and verification boundary
+
+The SQL migrations, API routes, Founder panel and regression tests are committed to `feat/founder-intro`. The migrations still need to be applied to the intended Supabase project, then verified with controlled signup-burst tests, message/edit/comment/reaction tests, expiry and manual-resolution tests. A GitHub commit alone does not mean the production database or Vercel deployment is updated. Do not claim production protection until those runtime checks pass.

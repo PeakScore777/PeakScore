@@ -418,7 +418,7 @@ export default function MiguelSecurityPanel() {
                             <div key={action.id} className={styles.urgentRow}>
                               <div className={styles.urgentIdentity}>
                                 <strong>{action.account_name}</strong>
-                                <span>{action.duration_minutes === 1440 ? "Contención · 24 horas" : "Contención · 60 minutos"}</span>
+                                <span>{action.category === "private_information" ? "Dato de contacto privado" : "Amenaza de seguridad"} · {action.duration_minutes === 1440 ? "24 horas" : "60 minutos"}</span>
                                 <small>{action.is_active && action.expires_at
                                   ? "Activa hasta " + formatDate(action.expires_at)
                                   : "Finalizada · " + formatDate(action.created_at)}</small>

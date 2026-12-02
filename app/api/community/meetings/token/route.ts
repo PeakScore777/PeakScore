@@ -97,7 +97,7 @@ export async function POST(request: Request) {
       .select("role_key")
       .eq("user_id", user.id)
       .eq("space_id", channel.space_id),
-    supabase.from("community_member_profiles").select("display_name").eq("user_id", user.id).maybeSingle(),
+    supabase.from("community_member_profiles").select("display_name,avatar_url").eq("user_id", user.id).maybeSingle(),
     supabase.rpc("is_current_platform_admin"),
     supabaseAdmin.from("community_voice_channel_settings")
       .select("max_participants,screen_share_roles,stage_speaker_roles")
@@ -182,7 +182,10 @@ export async function POST(request: Request) {
       identity: user.id,
       name: displayName,
       ttl: "15m",
-      metadata: JSON.stringify({ displayName }),
+      metadata: JSON.stringify({
+        displayName,
+        avatarUrl: typeof profile?.avatar_url === "string" ? profile.avatar_url : null,
+      }),
     });
     accessToken.addGrant(grant);
 

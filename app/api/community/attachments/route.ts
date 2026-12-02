@@ -132,7 +132,10 @@ export async function POST(request: Request) {
   if (targetChannelError || !targetChannel) {
     return fail("No se pudo verificar el canal de destino.", 503);
   }
-  if (targetChannel.space_id === null) {
+  if (
+    targetChannel.space_id === null
+    || targetChannel.space_id === "00000000-0000-4000-8000-000000000001"
+  ) {
     const { data: raidHold, error: raidHoldError } = await supabase.rpc("get_my_miguel_raid_hold");
     if (raidHoldError) {
       console.error("[community-attachment] Miguel raid status unavailable.", { code: raidHoldError.code });

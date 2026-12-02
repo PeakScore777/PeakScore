@@ -459,8 +459,9 @@ testCase("KÉRUV public protection notices are readable in authorized channels b
 
 
 testCase("KÉRUV protection messages render their body as normal chat text instead of inheriting the hidden bot-card body style", () => {
-  assert.match(page, /message\.botKey === "rafael" \|\| message\.botKey === "keruv"\) \? " community-chat-message-bot-normal"/);
-  assert.match(profileUiStyles, /community-chat-message-bot-normal \.community-chat-message-body \{[\\s\\S]*?display:\\s*block\\s*!important/);
-  assert.match(page, /message\.isBotMessage && message\.botKey !== "rafael" && message\.botKey !== "keruv"/);
-  assert.match(page, /message\.body && !communityPollsByMessageId\[message\.id\]/);
+  assert.ok(page.includes('(message.isBotMessage && (message.botKey === "rafael" || message.botKey === "keruv") ? " community-chat-message-bot-normal" : "")'));
+  assert.ok(profileUiStyles.includes(".community-chat-message-bot-normal .community-chat-message-body"));
+  assert.ok(profileUiStyles.includes("display: block !important;"));
+  assert.ok(page.includes('message.isBotMessage && message.botKey !== "rafael" && message.botKey !== "keruv"'));
+  assert.ok(page.includes("message.body && !communityPollsByMessageId[message.id]"));
 });

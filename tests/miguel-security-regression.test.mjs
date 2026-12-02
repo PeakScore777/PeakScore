@@ -134,3 +134,14 @@ test("Message and attachment endpoints stop publishing when a per-user Gemini bu
     assert.match(route, /"Retry-After": String\\(keruvReview\\.retryAfter\\)/);
   }
 });
+
+
+test("Realtime typing broadcasts require channel membership and private-channel access to read", () => {
+  const start = phaseTwo.indexOf("create policy community_chat_typing_broadcast_read");
+  const end = phaseTwo.indexOf("comment on policy community_chat_typing_broadcast_read", start);
+  assert.ok(start >= 0 && end > start);
+  const policy = phaseTwo.slice(start, end);
+  assert.match(policy, /private\\.has_space_permission\\(channel\\.space_id, 'view_channels'\\)/);
+  assert.match(policy, /not channel\\.is_private\\s+or private\\.can_view_private_community_channel\\(channel\\.space_id\\)/);
+  assert.match(policy, /channel\\.is_archived/);
+});

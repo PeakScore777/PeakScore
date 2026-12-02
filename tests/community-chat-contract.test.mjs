@@ -250,7 +250,7 @@ testCase("mention autocomplete and persisted mention labels use independent soci
   assert.match(page, /@everyone/);
   assert.match(page, /community-chat-mention-option-everyone/);
   assert.match(page, /community-chat-input-mirror/);
-  assert.match(page, /function syncComposerPreview\(rawValue: string, names = mentionDisplayNames\)/);
+  assert.match(page, /const syncComposerPreview = useCallback\(\(rawValue: string, names = mentionDisplayNames\) =>/);
   assert.match(page, /COMMUNITY_COMPOSER_RICH_MENTION_TEST/);
   assert.match(page, /hasCommunityComposerRichMention\(rawValue\)/);
   assert.match(page, /layer\?\.classList\.toggle\("has-rich-mentions", hasRichMentions\)/);
@@ -422,7 +422,7 @@ testCase("Rafael warnings have a visible alert marker and KÉRUV timeouts keep r
   assert.match(page, /className="community-chat-timeout-expiry"/);
   assert.match(page, /<span className="community-chat-timeout-readonly">Puedes seguir leyendo<\/span>/);
   assert.match(page, /disabled=\{activeChannel\?\.is_read_only \|\| sending \|\| isCommunityInteractionBlocked\}/);
-  assert.match(page, /const disabled = \(!draftRef\.current\.trim\(\) && !attachmentFile\) \|\| sending \|\| uploadingAttachment \|\| Boolean\(activeChannel\?\.is_read_only\) \|\| isCommunityInteractionBlocked/);
+  assert.match(page, /const disabled = \(\s*!rawValue\.trim\(\) && !attachmentFile\s*\) \|\| sending \|\| uploadingAttachment \|\| Boolean\(activeChannel\?\.is_read_only\) \|\| isCommunityInteractionBlocked/);
   assert.match(page, /composerSendButtonRef\.current\.disabled !== disabled/);
   assert.match(page, /setCommunityTimeoutRestriction\(\{[\s\S]*expires_at: metadata\.expires_at/);
   assert.match(profileUiStyles, /\.community-chat-rafael-warning-pill/);
@@ -444,9 +444,9 @@ testCase("KÉRUV protection notices render as normal chat messages instead of re
 });
 
 testCase("guardian mentions are clickable and open the same member profile dialog as the roster", () => {
-  assert.match(page, /onMentionClick\?: \(userId: string\) => void/);
-  assert.match(page, /onClick=\{\(\) => onMentionClick\(mentionedUserId\)\}/);
-  assert.match(page, /void openCommunityProfile\(mentionedUserId\)/);
+  assert.match(page, /onClick=\{\(\) => dispatchCommunityProfileOpenEvent\(mentionedUserId\)\}/);
+  assert.match(page, /window\.addEventListener\(COMMUNITY_PROFILE_OPEN_EVENT, handleProfileOpenRequest\)/);
+  assert.match(page, /void openCommunityProfile\(memberId\)/);
   assert.match(page, /resolve_community_mention_members/);
 });
 
@@ -487,5 +487,8 @@ testCase("CommunityPage initializes activeSpace before effects and derived moder
 testCase("community composer and send button honor all active write restrictions", () => {
   assert.match(page, /isCommunityInteractionBlocked = isCommunityTimedOut \|\| isCommunityRaidHeld \|\| isCommunityMiguelUrgentHeld/);
   assert.match(page, /disabled=\{activeChannel\?\.is_read_only \|\| sending \|\| isCommunityInteractionBlocked\}/);
-  assert.match(page, /disabled=\{\(!draftRef\.current\.trim\(\) && !attachmentFile\)[\s\S]*?isCommunityInteractionBlocked\}/);
+  assert.ok(page.includes("const disabled = ("));
+  assert.ok(page.includes("!rawValue.trim() && !attachmentFile"));
+  assert.ok(page.includes("Boolean(activeChannel?.is_read_only) || isCommunityInteractionBlocked;"));
+  assert.ok(page.includes("composerSendButtonRef.current.disabled = disabled;"));
 });

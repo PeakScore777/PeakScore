@@ -23,6 +23,7 @@ declare
   v_recent_sexual_term_count integer := 0;
   v_current_sexual_term_count integer := 0;
   v_current_normalized_body text;
+  v_cleanup_sexual_burst boolean := false;
   v_keruv_result jsonb;
   v_keruv_applied boolean := false;
   v_keruv_duration integer;

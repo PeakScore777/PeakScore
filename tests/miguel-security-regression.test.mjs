@@ -145,3 +145,15 @@ test("Realtime typing broadcasts require channel membership and private-channel 
   assert.match(policy, /not channel\\.is_private\\s+or private\\.can_view_private_community_channel\\(channel\\.space_id\\)/);
   assert.match(policy, /channel\\.is_archived/);
 });
+
+test("Realtime typing events cannot impersonate another member or smuggle extra payload fields", () => {
+  const start = phaseTwo.indexOf("create policy community_chat_typing_broadcast_send");
+  const end = phaseTwo.indexOf("comment on policy community_chat_typing_broadcast_send", start);
+  assert.ok(start >= 0 && end > start);
+  const policy = phaseTwo.slice(start, end);
+  assert.match(policy, /event = 'typing'/);
+  assert.match(policy, /payload->>'user_id' = \\(select auth\\.uid\\(\\)\\)::text/);
+  assert.match(policy, /jsonb_typeof\\(payload->'typing'\\) = 'boolean'/);
+  assert.match(policy, /payload - 'user_id' - 'typing' = '\\{\\}'::jsonb/);
+  assert.match(policy, /private = true/);
+});

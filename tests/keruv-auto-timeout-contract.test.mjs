@@ -52,8 +52,9 @@ testCase("The member can continue reading but sees a timer and loses write actio
   assert.ok(page.includes("setInterval(tick, 1000)"));
   assert.match(page, /community-chat-timeout-countdown/);
   assert.match(page, /row.bot_key === "rafael" && row.command_key === "automatic_timeout"/);
-  assert.match(page, /disabled=\{activeChannel\?\.is_read_only \|\| sending \|\| isCommunityTimedOut\}/);
-  assert.match(page, /isCommunityTimedOut \|\| !CHAT_REACTIONS\.includes\(reaction\)/);
+  assert.match(page, /const isCommunityInteractionBlocked = isCommunityTimedOut \|\| isCommunityRaidHeld \|\| isCommunityMiguelUrgentHeld/);
+  assert.match(page, /disabled=\{activeChannel\?\.is_read_only \|\| sending \|\| isCommunityInteractionBlocked\}/);
+  assert.match(page, /isCommunityInteractionBlocked \|\| !CHAT_REACTIONS\.includes\(reaction\)/);
   assert.match(page, /message\.commandKey\?\.startsWith\("warning_"\)/);
   assert.match(styles, /\.community-chat-rafael-warning-pill/);
   assert.match(styles, /\.community-chat-timeout-note/);
@@ -84,7 +85,7 @@ testCase("The timeout panel uses premium black graphite without status dots or c
 
 testCase("The timeout notice floats over the chat without a grey composer backdrop", () => {
   assert.match(page, /community-chat-composer-wrap-muted/);
-  assert.match(page, /isCommunityTimedOut && communityTimeoutRestriction/);
+  assert.match(page, /isCommunityInteractionBlocked && communityWriteHoldExpiresAt/);
   assert.match(styles, /\.community-chat-composer-wrap-muted\s*\{[\s\S]*?background:transparent!important/);
   assert.match(styles, /\.community-chat-composer-wrap-muted\s*\.community-chat-timeout-note\s*\{[\s\S]*?position:absolute!important/);
   assert.match(styles, /bottom:calc\(100% \+ 10px\)!important/);
@@ -123,7 +124,7 @@ testCase("A 423 during send immediately activates Rafael's local timeout state w
 testCase("The countdown remains visible in tabular seconds and disables attachments while muted", () => {
   assert.match(page, /formatCommunityTimeoutCountdown/);
   assert.match(page, /communityTimeoutRemainingSeconds/);
-  assert.ok(page.includes("disabled={isCommunityTimedOut}"));
+  assert.ok(page.includes("disabled={isCommunityInteractionBlocked}"));
   assert.match(page, /Participación pausada/);
   assert.match(styles, /community-chat-timeout-countdown/);
 });

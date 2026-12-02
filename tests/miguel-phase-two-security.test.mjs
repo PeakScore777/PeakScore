@@ -22,6 +22,11 @@ const [
   rolesRoute,
   moderationRoute,
   communityPage,
+  categoriesRoute,
+  spacesRoute,
+  spacesMembersRoute,
+  brandingRoute,
+  lifecycleRoute,
 ] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261202180000_miguel_phase_two_security_controls.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202170000_miguel_raid_guardian.sql", import.meta.url), "utf8"),
@@ -42,6 +47,11 @@ const [
   readFile(new URL("../app/api/community/roles/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/moderation/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/categories/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/spaces/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/spaces/members/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/branding/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/lifecycle/route.ts", import.meta.url), "utf8"),
 ]);
 
 test("Miguel audit constraints preserve the existing action vocabulary", () => {
@@ -183,6 +193,10 @@ test("Only the Founder can revoke an urgent hold, with a required audit reason",
   assert.match(securityPanel, /Levantar/);
   assert.match(securityPanel, /urgent_actions_last_24_hours/);
   assert.match(securityPanel, /recent_urgent_actions/);
+  assert.match(securityPanel, /target_user_id: string \| null/);
+  assert.match(securityPanel, /action\.is_active && action\.target_user_id/);
+  assert.match(communityPage, /communityMiguelUrgentHoldReason \|\|/);
+  assert.match(communityPage, /setCommunityMiguelUrgentHoldReason/);
 });
 
 test("Miguel pauses only sensitive admin writes after six operations in two minutes", () => {
@@ -206,4 +220,28 @@ test("Miguel emergency notices are visible only to the affected member, administ
   assert.match(phaseOneMigration, /metadata ->> 'target_user_id'/);
   assert.match(phaseOneMigration, /role_key in \('administrador', 'moderador'\)/);
   assert.match(phaseTwoMigration, /'MIGUEL · Acción urgente automática · Sin baneo permanente'/);
+});
+
+test("All sensitive community-admin APIs explain the Miguel administrative hold", () => {
+  for (const route of [rolesRoute, moderationRoute, categoriesRoute, spacesRoute, spacesMembersRoute, brandingRoute, lifecycleRoute, channelRoute]) {
+    assert.match(route, /MIGUEL_ADMIN_ACTION_HOLD/);
+    assert.match(route, /423/);
+  }
+});
+
+test("The first threatening message can return its urgent hold after Rafael removes the row", () => {
+  assert.match(messagesRoute, /urgentHoldAfterModeration/);
+  assert.match(messagesRoute, /get_my_miguel_global_hold/);
+  assert.match(messagesRoute, /urgentStatus\.expires_at/);
+  assert.match(attachmentsRoute, /urgentHoldAfterModeration/);
+  assert.match(attachmentsRoute, /remove\(\[storagePath\]\)/);
+  assert.match(attachmentsRoute, /urgentStatus\.expires_at/);
+  assert.match(communityPage, /activateMiguelUrgentHoldFromResponse\(payload\.urgent_hold\)/);
+});
+
+test("Urgent hold countdown state is initialized after the active-space state and is scoped to PreICFES", () => {
+  assert.ok(communityPage.indexOf("const [activeSpace, setActiveSpace]") < communityPage.indexOf("const isCommunityMiguelUrgentHeld"));
+  assert.match(communityPage, /activeSpace\?\.space_type === "preicfes"/);
+  assert.match(communityPage, /const isCommunityMiguelUrgentHeld = activeSpace\?\.space_type !== "preicfes"/);
+  assert.match(communityPage, /communityMiguelUrgentHoldReason \|\|/);
 });

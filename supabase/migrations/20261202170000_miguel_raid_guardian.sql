@@ -247,7 +247,7 @@ begin
     return new;
   end if;
 
-  if tg_table_name = 'community_reactions' then
+  if tg_table_name in ('community_reactions', 'community_message_poll_votes') then
     v_actor := new.user_id;
   else
     v_actor := new.author_id;
@@ -282,7 +282,7 @@ begin
       return new;
     end if;
   else
-    if tg_table_name = 'community_message_comments' then
+    if tg_table_name in ('community_message_comments', 'community_reactions') then
       if not exists (
         select 1
         from public.community_messages message
@@ -293,12 +293,12 @@ begin
       ) then
         return new;
       end if;
-    elsif tg_table_name = 'community_reactions' then
+    elsif tg_table_name = 'community_message_poll_votes' then
       if not exists (
         select 1
-        from public.community_messages message
-        join public.community_channels channel on channel.id = message.channel_id
-        where message.id = new.message_id
+        from public.community_message_polls poll
+        join public.community_channels channel on channel.id = poll.channel_id
+        where poll.id = new.poll_id
           and channel.space_id is null
           and not channel.is_archived
       ) then
@@ -356,6 +356,13 @@ drop trigger if exists community_reactions_00_miguel_raid_guard
   on public.community_reactions;
 create trigger community_reactions_00_miguel_raid_guard
 before insert on public.community_reactions
+for each row
+execute function private.miguel_guard_new_member_activity();
+
+drop trigger if exists community_poll_votes_00_miguel_raid_guard
+  on public.community_message_poll_votes;
+create trigger community_poll_votes_00_miguel_raid_guard
+before insert on public.community_message_poll_votes
 for each row
 execute function private.miguel_guard_new_member_activity();
 

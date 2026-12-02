@@ -2792,8 +2792,7 @@ export default function CommunityPage() {
       }
 
       if (
-        resolvedSpace.space_type === "global"
-        && accessStatus?.restriction_type === "timeout"
+        accessStatus?.restriction_type === "timeout"
         && typeof accessStatus.expires_at === "string"
         && Date.parse(accessStatus.expires_at) > Date.now()
       ) {

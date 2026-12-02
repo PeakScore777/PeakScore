@@ -396,3 +396,34 @@ testCase("one audio-only participant gets a centered stage without a dark partic
   assert.match(meetingsStyles, /\.ps-meetings-camera-tile\.is-audio-only:only-child/);
   assert.match(meetingRoom, /participants\.map\(\(participant\) =>/);
 });
+
+
+testCase("meeting gallery switches between single-speaker, small-group and large Zoom layouts", () => {
+  assert.match(meetingRoom, /const galleryLayout = participants\.length <= 1[\s\S]*?participants\.length <= 4[\s\S]*?participants\.length <= 9[\s\S]*?is-large-gallery/);
+  assert.match(meetingRoom, /ps-meetings-participant-grid \" \+ galleryLayout/);
+  assert.match(meetingRoom, /data-participant-count=\{participants\.length\}/);
+  assert.match(meetingRoom, /cameraTrack \? \" has-video\" : \" is-audio-only\"/);
+});
+
+testCase("meeting gallery renders each LiveKit participant once and marks the local user", () => {
+  assert.match(meetingRoom, /const participants = room\s*\? \[room\.localParticipant, \.\.\.Array\.from\(room\.remoteParticipants\.values\(\)\)\]/);
+  assert.match(meetingRoom, /participant\.isLocal \? ownDisplayName : \(participant\.name \|\| participant\.identity\)/);
+  assert.match(meetingRoom, /participant\.isLocal \? \" · Tú\"/);
+});
+
+testCase("hybrid meeting keeps a compact Zoom participant panel and Discord voice presence", () => {
+  assert.match(meetingRoom, /ps-meetings-sidebar-presence/);
+  assert.match(meetingRoom, /className=\"ps-meetings-participants\"/);
+  assert.match(meetingsStyles, /grid-template-columns:minmax\(0,1fr\) minmax\(220px,258px\)/);
+  assert.match(meetingsStyles, /\.ps-meetings-participants \{[\s\S]*?height:fit-content/);
+  assert.match(meetingsStyles, /\.ps-meetings-participant-grid\.is-small-group/);
+  assert.match(meetingsStyles, /\.ps-meetings-participant-grid\.is-gallery/);
+  assert.match(meetingsStyles, /\.ps-meetings-participant-grid\.is-large-gallery/);
+});
+
+testCase("screen sharing uses a Zoom-style main canvas and camera filmstrip", () => {
+  assert.match(meetingRoom, /screenShare \? \([\s\S]*?ps-meetings-screen-share/);
+  assert.match(meetingRoom, /cameraTracks\.map\(\(item\) =>/);
+  assert.match(meetingsStyles, /\.ps-meetings-mini-grid \{[\s\S]*?display:grid/);
+  assert.match(meetingsStyles, /\.ps-meetings-screen-share > \.ps-meetings-video-surface/);
+});

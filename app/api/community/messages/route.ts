@@ -151,6 +151,23 @@ async function createCommunityMessage(request: Request) {
 
   if (error || !row) {
     const message = error?.message ?? "";
+    if (message.includes("MIGUEL_URGENT_GLOBAL_HOLD")) {
+      const { data: urgentHold } = await supabase.rpc("get_my_miguel_global_hold");
+      const hold = urgentHold && typeof urgentHold === "object"
+        ? urgentHold as { expires_at?: unknown; reason?: unknown }
+        : null;
+      return fail(
+        "MIGUEL aplicó una contención urgente por una señal grave de seguridad. Tu participación en PeakScore Community volverá a habilitarse al terminar el temporizador.",
+        423,
+        "MIGUEL_URGENT_GLOBAL_HOLD",
+        {
+          urgent_hold: {
+            expires_at: typeof hold?.expires_at === "string" ? hold.expires_at : null,
+            reason: typeof hold?.reason === "string" ? hold.reason : null,
+          },
+        },
+      );
+    }
     const slowmodeMatch = message.match(/COMMUNITY_CHANNEL_SLOWMODE:(\d{1,5})/);
     if (slowmodeMatch) {
       const retryAfterSeconds = Math.max(1, Math.min(21600, Number(slowmodeMatch[1]) || 1));

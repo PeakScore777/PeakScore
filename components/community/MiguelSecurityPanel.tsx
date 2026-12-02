@@ -633,7 +633,7 @@ export default function MiguelSecurityPanel() {
                     >
                       {mfaBusy ? "Verificando…" : "Verificar y activar"}
                     </button>
-                    <p className={styles.mfaFootnote}>La clave solo se muestra durante esta configuración. Guárdala en tu gestor seguro; no la compartas ni la envíes por chat.</p>
+                    <p className={styles.mfaFootnote}>La clave solo se muestra durante esta configuración. Guárdala en un gestor seguro; no la compartas ni la envíes por chat. Supabase no entrega códigos de recuperación: configura un segundo TOTP en otro dispositivo o guarda una copia segura antes de depender de este factor.</p>
                   </div>
                 ) : (
                   <div className={styles.mfaActions}>

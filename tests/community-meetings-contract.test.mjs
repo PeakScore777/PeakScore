@@ -55,7 +55,7 @@ testCase("screen sharing and stage publishing are server-signed role permissions
   assert.match(tokenRoute, /const canShareScreen = settings\.screen_share_roles\.some/);
   assert.match(tokenRoute, /const canSpeak = !isStage \|\| settings\.stage_speaker_roles\.some/);
   assert.match(tokenRoute, /canPublishSources: allowedSources/);
-  assert.match(tokenRoute, /canPublishData: false/);
+  assert.match(tokenRoute, /canPublishData: true/);
   assert.match(tokenRoute, /GLOBAL_SOFT_PARTICIPANT_CAP = 90/);
   assert.match(tokenRoute, /maxParticipants: settings\.max_participants/);
 });
@@ -214,4 +214,36 @@ testCase("LiveKit token metadata uses the same community avatar storage path as 
   assert.match(tokenRoute, /getPublicUrl\(profile\.avatar_path\)/);
   assert.match(tokenRoute, /metadata: JSON\.stringify\(/);
   assert.doesNotMatch(tokenRoute, /NEXT_PUBLIC_LIVEKIT_API_SECRET/);
+});
+
+
+testCase("meeting removes adaptive quality copy and renders an audio-only tile without a dark backing card", () => {
+  assert.doesNotMatch(meetingRoom, /Calidad adaptativa/);
+  assert.doesNotMatch(meetingRoom, /ps-meetings-control-extra/);
+  assert.match(meetingRoom, /is-audio-only/);
+  assert.match(meetingsStyles, /\.ps-meetings-camera-tile\.is-audio-only/);
+  assert.match(meetingsStyles, /background:transparent!important/);
+});
+
+testCase("microphone and camera split controls enumerate and switch real LiveKit devices", () => {
+  assert.match(meetingRoom, /Room\.getLocalDevices\("audioinput"\)/);
+  assert.match(meetingRoom, /Room\.getLocalDevices\("audiooutput", false\)/);
+  assert.match(meetingRoom, /Room\.getLocalDevices\("videoinput"\)/);
+  assert.match(meetingRoom, /room\.switchActiveDevice\(kind, deviceId\)/);
+  assert.match(meetingRoom, /Opciones de micrófono y altavoces/);
+  assert.match(meetingRoom, /Opciones de cámara/);
+  assert.match(meetingsStyles, /\.ps-meetings-device-menu/);
+  assert.match(meetingsStyles, /\.ps-meetings-device-chevron/);
+});
+
+testCase("PeakScore soundboard broadcasts a short allow-listed sound ID to other room participants", () => {
+  assert.match(tokenRoute, /canPublishData: true/);
+  assert.match(meetingRoom, /MEETING_SOUNDBOARD_TOPIC/);
+  assert.match(meetingRoom, /RoomEvent\.DataReceived/);
+  assert.match(meetingRoom, /isSoundId\(soundId\)/);
+  assert.match(meetingRoom, /room\.localParticipant\.publishData\(/);
+  assert.match(meetingRoom, /new TextEncoder\(\)\.encode\(soundId\)/);
+  assert.match(meetingRoom, /playPeakScoreSound\(context, soundId\)/);
+  assert.match(meetingsStyles, /\.ps-meetings-sound-menu/);
+  assert.match(meetingsStyles, /\.ps-meetings-sound-grid/);
 });

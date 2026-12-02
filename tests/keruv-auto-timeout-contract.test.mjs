@@ -57,7 +57,7 @@ testCase("The member can continue reading but sees a timer and loses write actio
 });
 
 
-testCase("The timeout panel uses PeakScore's premium graphite/lime design without generic icons", () => {
+testCase("The timeout panel uses premium black graphite without status dots or colored rails", () => {
   const start = page.indexOf('<section className="community-chat-timeout-note"');
   const end = page.indexOf('</section>', start);
   assert.ok(start >= 0 && end > start);
@@ -67,11 +67,16 @@ testCase("The timeout panel uses PeakScore's premium graphite/lime design withou
   assert.match(panel, /community-chat-timeout-expiry/);
   assert.match(panel, /Puedes seguir leyendo/);
   assert.doesNotMatch(panel, /ShieldCheck|<svg|<Image|[🔒🔇⚠️🛡️]/u);
-  assert.match(styles, /font-family:ui-monospace/);
+  const timeoutStyleStart = styles.indexOf("/* Premium monochrome timeout panel:");
+  const timeoutStyleEnd = styles.indexOf("@media (max-width:620px)", timeoutStyleStart);
+  assert.ok(timeoutStyleStart >= 0 && timeoutStyleEnd > timeoutStyleStart);
+  const timeoutStyles = styles.slice(timeoutStyleStart, timeoutStyleEnd);
+  assert.match(timeoutStyles, /font-family:ui-monospace/);
   assert.doesNotMatch(panel, /MEDIDA ACTIVA|RAFAEL \/ MODERACIÓN/);
-  assert.doesNotMatch(styles, /#8fce69|#a9df83|#d99f68|#f0ba79/);
-  assert.match(styles, /background:[\\s\\S]*#1b1c1f[\\s\\S]*#111214/);
-  assert.match(styles, /border-left|#303236/);
+  assert.doesNotMatch(timeoutStyles, /border-left|#8fce69|#a9df83|#d99f68|#f0ba79/);
+  assert.match(timeoutStyles, /#1b1c1f/);
+  assert.match(timeoutStyles, /#111214/);
+  assert.match(timeoutStyles, /#303236/);
 });
 
 testCase("The database rejects direct message, comment and reaction inserts during an active timeout", () => {

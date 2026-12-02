@@ -75,7 +75,7 @@ function communityNameAnimation(value?: string | null): CommunityDisplayNameAnim
     ? value as CommunityDisplayNameAnimation
     : "decrypt";
 }
-type CommunityDisplayNameColor = "default" | "pink" | "green" | "blue" | "purple" | "magenta" | "red" | "gold" | "coral" | "salmon" | "orange" | "amber" | "yellow" | "lime" | "emerald" | "mint" | "teal" | "cyan" | "sky" | "ice" | "indigo" | "violet" | "lavender" | "fuchsia" | "plum" | "crimson" | "peach" | "periwinkle" | "orchid" | "silver" | "white" | "gray" | "brown" | "cream" | "custom-gradient";
+type CommunityDisplayNameColor = "default" | "pink" | "green" | "blue" | "purple" | "magenta" | "red" | "gold" | "coral" | "salmon" | "orange" | "amber" | "yellow" | "lime" | "emerald" | "mint" | "teal" | "cyan" | "sky" | "ice" | "indigo" | "violet" | "lavender" | "fuchsia" | "plum" | "crimson" | "peach" | "periwinkle" | "orchid" | "silver" | "white" | "black" | "gray" | "brown" | "cream" | "custom-gradient";
 type CommunityAvatarFrame = "none" | "solar" | "violet" | "cyan" | "ember";
 type CommunityAvatarDecoration = "none" | "bloom" | "electric" | "glitch";
 type CommunityProfileFrame = "none" | "obsidian" | "lunar" | "crimson" | "aurora";
@@ -1818,7 +1818,7 @@ export default function CommunityPage() {
         });
         rolesByMember.set(role.user_id, list);
       });
-      const memberRows = memberData.map((member) => {
+      const memberRows: CommunityMemberSummary[] = memberData.map((member) => {
         const appearance = appearanceByMember.get(member.user_id);
         const storedDisplayNameColor = appearance?.display_name_color;
         const displayNameColor = storedDisplayNameColor == null || storedDisplayNameColor === "default"
@@ -2572,7 +2572,7 @@ export default function CommunityPage() {
         .map((item) => [item.path, item.signedUrl]),
     );
 
-    const hydratedMessages = rows.slice().reverse().map((row) => {
+    const hydratedMessages: Message[] = rows.slice().reverse().map((row) => {
       const itemMetrics = metricsByMessage.get(row.id);
       const legacyReactionCount = itemMetrics?.reaction_count ?? 0;
       return {

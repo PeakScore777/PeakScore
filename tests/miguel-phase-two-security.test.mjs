@@ -13,6 +13,9 @@ const [
   securityPanel,
   panelStyles,
   architecture,
+  signupPage,
+  loginPage,
+  envExample,
 ] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261202180000_miguel_phase_two_security_controls.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202172000_miguel_resolution_audit.sql", import.meta.url), "utf8"),
@@ -24,6 +27,9 @@ const [
   readFile(new URL("../components/community/MiguelSecurityPanel.tsx", import.meta.url), "utf8"),
   readFile(new URL("../components/community/MiguelSecurityPanel.module.css", import.meta.url), "utf8"),
   readFile(new URL("../docs/MIGUEL-DISCORD-SECURITY-ARCHITECTURE.md", import.meta.url), "utf8"),
+  readFile(new URL("../app/register/user/page.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../app/login/page.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../.env.example", import.meta.url), "utf8"),
 ]);
 
 test("Miguel audit constraints preserve the existing action vocabulary", () => {
@@ -94,4 +100,17 @@ test("The docs explicitly keep unsupported protections pending", () => {
   assert.match(architecture, /Malware scanning/);
   assert.match(architecture, /not active in\s+the connected production database/i);
   assert.match(architecture, /PreICFES/);
+});
+
+test("Password registration and login keep the existing Turnstile challenge wired to Supabase Auth", () => {
+  for (const page of [signupPage, loginPage]) {
+    assert.match(page, /@marsidev\/react-turnstile/);
+    assert.match(page, /NEXT_PUBLIC_TURNSTILE_SITE_KEY/);
+    assert.match(page, /captchaToken/);
+  }
+  assert.match(signupPage, /supabase\.auth\.signUp/);
+  assert.match(signupPage, /supabase\.auth\.resend/);
+  assert.match(loginPage, /supabase\.auth\.signInWithPassword/);
+  assert.match(envExample, /NEXT_PUBLIC_TURNSTILE_SITE_KEY=/);
+  assert.match(architecture, /Google OAuth signup\/login handlers do not pass/);
 });

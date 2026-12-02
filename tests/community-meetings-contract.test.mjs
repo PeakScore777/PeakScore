@@ -1,0 +1,113 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import testCase from "node:test";
+
+const [
+  tokenRoute,
+  meetingRoom,
+  communityPage,
+  channelApi,
+  founderStudio,
+  channelTypesMigration,
+  settingsMigration,
+  meetingsStyles,
+] = await Promise.all([
+  readFile(new URL("../app/api/community/meetings/token/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../components/community/CommunityMeetingRoom.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/channels/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../components/community/CommunityFounderStudio.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202134507_community_meetings_channel_types.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202134513_community_meetings_channel_settings.sql", import.meta.url), "utf8"),
+  readFile(new URL("../app/community-meetings.css", import.meta.url), "utf8"),
+]);
+
+testCase("meeting tokens require a real user and an RLS-visible active voice or stage channel", () => {
+  assert.match(tokenRoute, /supabase\.auth\.getUser\(\)/);
+  assert.match(tokenRoute, /from\("community_channels"\)/);
+  assert.match(tokenRoute, /\.eq\("is_archived", false\)/);
+  assert.match(tokenRoute, /\.in\("channel_type", \["voice", "stage"\]\)/);
+  assert.match(tokenRoute, /if \(channelError \|\| !channel\)/);
+  assert.match(tokenRoute, /Cache-Control": "no-store"/);
+});
+
+testCase("meeting access stays disabled until both free-tier and server credentials are configured", () => {
+  assert.match(tokenRoute, /PEAKSCORE_MEETINGS_ENABLED !== "true"/);
+  assert.match(tokenRoute, /PEAKSCORE_LIVEKIT_FREE_TIER_CONFIRMED !== "true"/);
+  assert.match(tokenRoute, /LIVEKIT_URL/);
+  assert.match(tokenRoute, /LIVEKIT_API_KEY/);
+  assert.match(tokenRoute, /LIVEKIT_API_SECRET/);
+  assert.doesNotMatch(tokenRoute, /NEXT_PUBLIC_LIVEKIT/);
+  assert.match(tokenRoute, /ttl: "15m"/);
+});
+
+testCase("screen sharing and stage publishing are server-signed role permissions", () => {
+  assert.match(tokenRoute, /supabaseAdmin\.from\("community_voice_channel_settings"\)/);
+  assert.match(tokenRoute, /screen_share_roles/);
+  assert.match(tokenRoute, /stage_speaker_roles/);
+  assert.match(tokenRoute, /const canShareScreen = settings\.screen_share_roles\.some/);
+  assert.match(tokenRoute, /const canSpeak = !isStage \|\| settings\.stage_speaker_roles\.some/);
+  assert.match(tokenRoute, /canPublishSources: allowedSources/);
+  assert.match(tokenRoute, /canPublishData: false/);
+  assert.match(tokenRoute, /GLOBAL_SOFT_PARTICIPANT_CAP = 90/);
+  assert.match(tokenRoute, /maxParticipants: settings\.max_participants/);
+});
+
+testCase("voice members can speak but only approved roles receive screen-share tracks", () => {
+  assert.match(tokenRoute, /DEFAULT_SCREEN_SHARE_ROLES = \["fundador", "administrador", "moderador", "profesor"\]/);
+  assert.match(tokenRoute, /DEFAULT_STAGE_SPEAKER_ROLES = \["fundador", "administrador", "moderador", "profesor", "docente"\]/);
+  assert.match(tokenRoute, /if \(canSpeak\) allowedSources\.push\("microphone"\)/);
+  assert.match(tokenRoute, /if \(canUseCamera\) allowedSources\.push\("camera"\)/);
+  assert.match(tokenRoute, /if \(canShareScreen\) allowedSources\.push\("screen_share", "screen_share_audio"\)/);
+});
+
+testCase("client starts with camera and microphone disabled and checks grants before enabling them", () => {
+  assert.match(meetingRoom, /RoomEvent\.TrackSubscribed/);
+  assert.match(meetingRoom, /adaptiveStream: true/);
+  assert.match(meetingRoom, /dynacast: true/);
+  assert.match(meetingRoom, /if \(!room \|\| !permissions\?\.canSpeak/);
+  assert.match(meetingRoom, /if \(!room \|\| !permissions\?\.canUseCamera/);
+  assert.match(meetingRoom, /if \(!room \|\| !permissions\?\.canShareScreen/);
+  assert.match(meetingRoom, /setScreenShareEnabled\(!room\.localParticipant\.isScreenShareEnabled, \{ audio: true \}\)/);
+  assert.match(meetingRoom, /async function disconnect|const disconnect = useCallback/);
+  assert.match(meetingRoom, /currentRoom\.disconnect\(\)/);
+});
+
+testCase("voice and stage channels mount inside the existing community channel view", () => {
+  assert.match(communityPage, /import\("@\/components\/community\/CommunityMeetingRoom"\)/);
+  assert.match(communityPage, /const isMeetingChannel = activeChannel\?\.channel_type === "voice" \|\| activeChannel\?\.channel_type === "stage"/);
+  assert.match(communityPage, /\{isMeetingChannel \? \(/);
+  assert.match(communityPage, /<CommunityMeetingRoom/);
+  assert.match(communityPage, /channelType=\{activeChannel\?\.channel_type === "stage" \? "stage" : "voice"\}/);
+  assert.match(communityPage, /\{memberListOpen && !isMeetingChannel &&/);
+});
+
+testCase("founder studio and channel API can create voice and stage channels", () => {
+  assert.match(channelApi, /"voice", "stage"/);
+  assert.match(founderStudio, /channel_type: "text" \| "announcement" \| "voice" \| "stage"/);
+  assert.match(founderStudio, /<option value="voice">Voz<\/option>/);
+  assert.match(founderStudio, /<option value="stage">Escenario<\/option>/);
+  assert.match(founderStudio, /channel\.channel_type === "voice"/);
+  assert.match(founderStudio, /channel\.channel_type === "stage"/);
+});
+
+testCase("voice channel migrations preserve founder-only administration and keep settings server-only", () => {
+  assert.match(channelTypesMigration, /channel_type in \('text','announcement','voice','stage'\)/);
+  assert.match(channelTypesMigration, /manage_community_channel/);
+  assert.match(channelTypesMigration, /manage_community_space_channel/);
+  assert.match(channelTypesMigration, /'sala-general'.*'Sala general'/s);
+  assert.match(channelTypesMigration, /'escenario-eventos'.*'Escenario de eventos'/s);
+  assert.match(settingsMigration, /alter table public\.community_voice_channel_settings enable row level security/);
+  assert.match(settingsMigration, /revoke all on public\.community_voice_channel_settings from public, anon, authenticated/);
+  assert.match(settingsMigration, /grant select, insert, update, delete on public\.community_voice_channel_settings to service_role/);
+  assert.match(settingsMigration, /screen_share_roles text\[\] not null default/);
+  assert.match(settingsMigration, /stage_speaker_roles text\[\] not null default/);
+});
+
+testCase("meeting layout has responsive desktop and mobile modes", () => {
+  assert.match(meetingsStyles, /\.ps-meetings-content/);
+  assert.match(meetingsStyles, /\.ps-meetings-screen-share/);
+  assert.match(meetingsStyles, /\.ps-meetings-participants/);
+  assert.match(meetingsStyles, /@media \(max-width:760px\)/);
+  assert.match(meetingsStyles, /\.ps-meetings-hide-community-roster/);
+});

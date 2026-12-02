@@ -65,13 +65,24 @@ testCase("The database rejects direct message, comment and reaction inserts duri
   assert.match(timeoutGuardMigration, /COMMUNITY_TIMEOUT_ACTIVE/);
 });
 
-testCase("Message and image APIs reject an active Rafael timeout before Gemini or file processing", () => {
+testCase("Message and image APIs reject active timeouts and return the exact expiry for the live countdown", () => {
   assert.match(messageRoute, /get_my_community_access_status/);
   assert.match(messageRoute, /COMMUNITY_TIMEOUT_ACTIVE/);
   assert.match(messageRoute, /423/);
+  assert.match(messageRoute, /timeout:\s*\{/);
+  assert.match(messageRoute, /expires_at: status\.expires_at/);
   assert.match(attachmentRoute, /get_my_community_access_status/);
   assert.match(attachmentRoute, /COMMUNITY_TIMEOUT_ACTIVE/);
   assert.match(attachmentRoute, /423/);
+  assert.match(attachmentRoute, /timeout:\s*\{/);
+  assert.match(attachmentRoute, /expires_at: status\.expires_at/);
+});
+
+testCase("A 423 during send immediately activates Rafael's local timeout state without restoring uploads", () => {
+  assert.match(page, /activateTimeoutFromResponse\(payload\.timeout\)/);
+  assert.match(page, /timeoutActivatedDuringSend/);
+  assert.match(page, /submittedFile && !timeoutActivatedDuringSend/);
+  assert.match(page, /submittedReply && !timeoutActivatedDuringSend/);
 });
 
 testCase("The countdown remains visible in tabular seconds and disables attachments while muted", () => {

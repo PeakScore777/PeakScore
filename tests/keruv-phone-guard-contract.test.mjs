@@ -128,8 +128,8 @@ test("KÉRUV suppresses explicit porn requests in PostgreSQL and publishes a vis
   assert.match(explicitRequestMigration, /before the staff link exception/);
 });
 
-test("KÉRUV keeps contextual and educational language available when it is not an explicit porn request", () => {
-  assert.match(explicitRequestMigration, /fotos\? intimas\?/);
-  assert.match(explicitRequestMigration, /Repasemos|education/i);
-  assert.match(prepublicationMigration, /academic|educational/i);
+test("KÉRUV does not classify neutral anatomy vocabulary as an explicit porn request", () => {
+  assert.doesNotMatch(explicitRequestMigration, /\\b(?:vagina|pene|anatomia|biologia)\\b/i);
+  assert.match(explicitRequestMigration, /(?:envien|manden|pasen|compartan|suban)/);
+  assert.match(explicitRequestMigration, /(?:porno|pornografia|nudes|packs|desnudos)/);
 });

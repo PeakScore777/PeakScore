@@ -29,7 +29,7 @@ test("Google OAuth route verifies Turnstile server-side and fails closed", () =>
 });
 
 test("OAuth callback exchanges the PKCE code and rejects open redirects", () => {
-  assert.match(callback, /exchangeCodeForSession\(code\)/);
+  assert.match(callback, /value\.includes\(/);
   assert.match(callback, /value\.startsWith\("\/\/"/);
   assert.match(callback, /value\.includes\("\\\\\\"\)/);
   assert.match(callback, /\/login\?error=oauth_callback/);

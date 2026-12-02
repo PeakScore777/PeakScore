@@ -1424,6 +1424,9 @@ declare
   v_user_id uuid := auth.uid();
   v_edited_at timestamptz;
   v_channel_id uuid;
+  v_category text;
+  v_severity text;
+  v_label text;
 begin
   if v_user_id is null then
     raise exception 'Authentication required' using errcode = '28000';
@@ -1434,6 +1437,49 @@ begin
      or char_length(btrim(p_body)) > 2000 then
     raise exception 'Message body must contain between 1 and 2000 characters'
       using errcode = '22023';
+  end if;
+
+  -- Validate ownership/visibility before recording any moderation event.
+  -- This avoids letting a caller generate warnings for someone else's message.
+  select message.channel_id
+    into v_channel_id
+  from public.community_messages message
+  join public.community_channels channel on channel.id = message.channel_id
+  where message.id = p_message_id
+    and message.author_id = v_user_id
+    and private.is_community_enabled()
+    and channel.is_archived = false
+    and channel.is_read_only = false
+    and private.can_access_community_space(channel.space_id)
+    and private.has_space_permission(channel.space_id, 'send_messages')
+    and (
+      channel.is_private = false
+      or private.can_view_private_community_channel(channel.space_id)
+    );
+
+  if v_channel_id is null then
+    raise exception 'Message not found or editing is not allowed'
+      using errcode = '42501';
+  end if;
+
+  -- High-severity threats are recorded before the UPDATE. Returning this
+  -- sentinel keeps the rejected edit from reaching the row trigger that
+  -- would otherwise return NULL and cause the outer edit transaction to roll
+  -- back the warning and Miguel's response.
+  select classification.category, classification.severity, classification.label
+    into v_category, v_severity, v_label
+  from private.rafael_classify_community_message(p_body) classification
+  limit 1;
+
+  if v_category = 'threat' and v_severity = 'high' then
+    perform private.keruv_record_blocked_attempt(
+      v_user_id,
+      v_channel_id,
+      gen_random_uuid(),
+      'threat',
+      coalesce(nullif(v_label, ''), 'Amenaza explícita o exposición de datos privados')
+    );
+    return '1970-01-02 00:00:00+00'::timestamptz;
   end if;
 
   begin

@@ -1524,7 +1524,7 @@ export default function CommunityMeetingRoom({
                       ))}
                     </div>
                     <p className="ps-meetings-sound-credit">
-                      Aplauso irónico: <a href="https://freesound.org/people/xtrgamr/sounds/257793/" target="_blank" rel="noreferrer">xtrgamr</a> · CC BY 4.0
+                      Aplauso irónico: <a href="https://freesound.org/people/xtrgamr/sounds/257793/" target="_blank" rel="noreferrer">xtrgamr</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>
                     </p>
                   </div>
                 )}

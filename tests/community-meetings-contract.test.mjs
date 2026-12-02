@@ -566,6 +566,7 @@ testCase("meeting chat enforces channel send permission before moderating or sto
 
 testCase("meeting chat applies Rafael, KÉRUV and Miguel safeguards without exposing bot status to members", () => {
   assert.match(meetingChatApi, /moderateKeruvMessageWithGemini/);
+  assert.doesNotMatch(meetingChatApi, /RAFAEL aplicó un silencio temporal|RAFAEL detuvo el mensaje/);
   assert.match(meetingChatApi, /registerRafaelGeminiSignal/);
   assert.match(meetingChatApi, /get_my_community_access_status/);
   assert.match(meetingChatApi, /get_my_miguel_global_hold/);
@@ -577,7 +578,7 @@ testCase("meeting chat applies Rafael, KÉRUV and Miguel safeguards without expo
   assert.match(meetingSessionsMigration, /register_rafael_meeting_gemini_signal/);
   assert.match(keruvGemini, /meetingSessionId/);
   assert.match(rafaelGemini, /register_rafael_meeting_gemini_signal/);
-  assert.doesNotMatch(meetingRoom, /KÉRUV · Protección activa|ps-meetings-chat-guardian/);
+  assert.doesNotMatch(meetingRoom, /KÉRUV · Protección activa|ps-meetings-chat-guardian|RAFAEL registró una falta|Silencio aplicado por RAFAEL/);
   assert.match(meetingRoom, /disabled=\{!chatDraft\.trim\(\) \|\| !meetingSessionId \|\| chatMuted\}/);
   assert.match(meetingRoom, /placeholder="Escriba el mensaje aquí\.\.\."/);
 });
@@ -607,15 +608,16 @@ testCase("RAFAEL, not KÉRUV, owns the automatic timeout and its member-visible 
   assert.match(rafaelTimeoutOwnerMigration, /else 1440/);
 });
 
-testCase("Meeting feedback is a compact premium Rafael notice with strike progress and a live timeout countdown", () => {
+testCase("Meeting feedback explains hidden moderation with strike progress and a live timeout countdown", () => {
   assert.match(meetingRoom, /ps-meetings-chat-feedback is-/);
-  assert.match(meetingRoom, /RAFAEL registró una falta/);
-  assert.match(meetingRoom, /Silencio aplicado por RAFAEL/);
+  assert.match(meetingRoom, /Incumplimiento de normas detectado/);
+  assert.match(meetingRoom, /Silencio temporal aplicado/);
   assert.match(meetingRoom, /Faltas verificadas/);
   assert.match(meetingRoom, /role="progressbar"/);
   assert.match(meetingRoom, /formatMeetingCountdown\(chatRemainingSeconds\)/);
   assert.match(meetingRoom, /setChatMuted\(false\)/);
   assert.match(meetingRoom, /Silencio finalizado/);
+  assert.doesNotMatch(meetingRoom, /RAFAEL registró una falta|Silencio aplicado por RAFAEL|RAFAEL y KÉRUV/);
   assert.match(meetingsStyles, /\.ps-meetings-chat-feedback/);
   assert.match(meetingsStyles, /\.ps-meetings-chat-strikes-track/);
   assert.match(meetingsStyles, /\.ps-meetings-chat-feedback-timer/);
@@ -627,7 +629,7 @@ testCase("Meeting chat returns warning details on blocked posts and the actual e
   assert.match(meetingChatApi, /const moderation = safeModerationFeedback\(recorded\.data\)/);
   assert.match(meetingChatApi, /moderation\?\.timeout_applied/);
   assert.match(meetingChatApi, /restriction: \{ expires_at: expiresAt \}/);
-  assert.match(meetingChatApi, /RAFAEL aplicó un silencio temporal por reincidencia/);
+  assert.match(meetingChatApi, /Se aplicó un silencio temporal por reincidencia/);
   assert.match(meetingRoom, /warning_count\?: number \| null/);
   assert.match(meetingRoom, /expiresAt: payload\?\.restriction\?\.expires_at \?\? moderation\?\.expires_at/);
 });

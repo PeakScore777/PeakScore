@@ -174,16 +174,17 @@ export default function CommunityProfileLoader() {
             border-radius:13px!important;
           }
           .ps-community-astro-astronaut{
-            width:195px!important;height:234px!important;
-            top:calc(50% - 117px)!important;left:calc(50% - 97.5px)!important;
-            transform-origin:center center!important;
-            animation:psCommunityAstroAstronautMobile 5s linear infinite!important;
+            /* Keep the original coordinate system so every suit piece scales together. */
+            width:250px!important;height:300px!important;
+            top:calc(50% - 150px)!important;left:calc(50% - 125px)!important;
+            transform-origin:50% 50%!important;
+            animation:psCommunityAstroAstronautMobile 3.6s ease-in-out infinite!important;
           }
           .ps-community-astro-loader-label{top:calc(50% + 135px)!important}
         }
         @keyframes psCommunityAstroAstronautMobile{
-          0%{transform:scale(.78) rotate(0deg)}
-          100%{transform:scale(.78) rotate(360deg)}
+          0%,100%{transform:scale(.66) translateY(0)}
+          50%{transform:scale(.66) translateY(-8px)}
         }
         @media(prefers-reduced-motion:reduce){
           .ps-community-astro-stars,.ps-community-astro-astronaut{animation:none!important}

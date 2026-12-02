@@ -310,3 +310,33 @@ testCase("meeting controls expose animated feedback and accessible hover descrip
   assert.match(meetingsStyles, /\.ps-meetings-control\.is-sharing/);
   assert.match(meetingsStyles, /prefers-reduced-motion:reduce[\s\S]*?\.ps-meetings-mic-bars\.is-active i/);
 });
+
+
+testCase("meeting control dock hides after pointer inactivity and returns on movement or focus", () => {
+  assert.match(meetingRoom, /controlsVisible/);
+  assert.match(meetingRoom, /MEETING_CONTROLS_IDLE_MS = 2_600/);
+  assert.match(meetingRoom, /onPointerMove=\{\(event\) =>/);
+  assert.match(meetingRoom, /revealMeetingControls\(\)/);
+  assert.match(meetingRoom, /handleControlbarPointerEnter/);
+  assert.match(meetingRoom, /handleControlbarPointerLeave/);
+  assert.match(meetingRoom, /ps-meetings-controlbar\" \+ \(!controlsVisible \? \" is-hidden\"/);
+  assert.match(meetingsStyles, /\.ps-meetings-controlbar\.is-hidden/);
+  assert.match(meetingsStyles, /@media \(hover:none\)/);
+});
+
+testCase("meeting control hover uses a neutral jelly animation without turning controls green", () => {
+  assert.match(meetingsStyles, /@keyframes psMeetingsControlJelly/);
+  assert.match(meetingsStyles, /\.ps-meetings-control\.is-active:hover:not\(:disabled\)/);
+  assert.match(meetingsStyles, /background:#3a3f48!important/);
+  assert.match(meetingsStyles, /psMeetingsControlJelly \.58s/);
+  assert.match(meetingsStyles, /ps-meetings-control\[aria-label\*="Compartir"\]:hover/);
+});
+
+testCase("meeting avatars always use the same PeakScore default avatar as the member profile API", () => {
+  assert.match(communityPage, /ownCommunityAvatarUrl = ownCommunityMember\?\.avatar_url \|\| profile\?\.avatar_url \|\| DEFAULT_COMMUNITY_AVATAR/);
+  assert.match(meetingRoom, /DEFAULT_MEETING_AVATAR = "\/avatars\/default-user\.png"/);
+  assert.match(meetingRoom, /return DEFAULT_MEETING_AVATAR/);
+  assert.match(meetingRoom, /ownAvatarUrl \|\| participantAvatarUrl\(participant\)/);
+  assert.match(tokenRoute, /avatarUrl:[\s\S]*?"\/avatars\/default-user\.png"/);
+  assert.match(tokenRoute, /select\("display_name,avatar_path"\)/);
+});

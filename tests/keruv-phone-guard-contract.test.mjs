@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const [phoneMigration, rafaelMigration, messagesRoute, attachmentsRoute] = await Promise.all([
+const [phoneMigration, phoneFormatFix, rafaelMigration, messagesRoute, attachmentsRoute] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261202002033_keruv_phone_number_guard.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202006000_keruv_phone_regex_literal_plus.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202004000_rafael_short_sexual_spam_guard.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
@@ -12,12 +13,14 @@ const [phoneMigration, rafaelMigration, messagesRoute, attachmentsRoute] = await
 test("KÉRUV blocks Colombian mobile and explicit international phone numbers in PostgreSQL", () => {
   assert.match(phoneMigration, /create or replace function private\.keruv_guard_phone_number/);
   assert.match(phoneMigration, /KERUV_PHONE_NUMBER/);
-  assert.match(phoneMigration, /\+|00/);
-  assert.match(phoneMigration, /3\(\[\[:space:\]\.\(\)\/-\]\*\[0-9\]\)\{9\}/);
-  assert.match(phoneMigration, /60\[1245678\]/);
-  assert.match(phoneMigration, /\{8,13\}/);
+  assert.match(phoneFormatFix, /\(\[\+\]\|00\)/);
+  assert.doesNotMatch(phoneFormatFix, /\\\+/);
+  assert.match(phoneFormatFix, /3\(\[\[:space:\]\.\(\)\/-\]\*\[0-9\]\)\{9\}/);
+  assert.match(phoneFormatFix, /60\[1245678\]/);
+  assert.match(phoneFormatFix, /\{8,13\}/);
   assert.match(phoneMigration, /０１２３４５６７８９/);
   assert.match(phoneMigration, /٠١٢٣٤٥٦٧٨٩/);
+  assert.match(phoneFormatFix, /Ordinary years and academic numbers are not blocked/);
 });
 
 test("The phone guard applies on send and edit and also checks image alt text", () => {

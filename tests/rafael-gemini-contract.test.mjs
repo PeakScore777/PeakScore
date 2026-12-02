@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [adapter, messagesRoute, attachmentsRoute, migration, envExample, deleteAndKeruvMigration, immediateGuardMigration, confidenceMigration, rafaelCategoriesMigration] = await Promise.all([
+const [adapter, messagesRoute, attachmentsRoute, migration, envExample, deleteAndKeruvMigration, immediateGuardMigration, confidenceMigration, rafaelCategoriesMigration, rafaelNoticeMetadataMigration] = await Promise.all([
   readFile(new URL("../lib/community/rafael-gemini.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
@@ -12,6 +12,7 @@ const [adapter, messagesRoute, attachmentsRoute, migration, envExample, deleteAn
   readFile(new URL("../supabase/migrations/20261202035009_rafael_immediate_vulgarity_guard.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202035017_rafael_gemini_confidence_alignment.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202144237_rafael_preserve_moderation_categories.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202144351_rafael_gemini_notice_source_metadata.sql", import.meta.url), "utf8"),
 ]);
 
 testCase("Rafael uses Gemini Flash-Lite as a classifier, never as a conversational bot", () => {
@@ -168,4 +169,11 @@ testCase("Rafael Gemini processor preserves harassment and hate-speech categorie
   assert.match(rafaelCategoriesMigration, /new\.category = 'harassment' then 'harassment'/);
   assert.match(rafaelCategoriesMigration, /new\.category = 'hate_speech' then 'hate_speech'/);
   assert.match(rafaelCategoriesMigration, /when v_category = 'threat' then 'high'/);
+});
+
+
+testCase("Rafael Gemini warning carries the exact source message and member ids", () => {
+  assert.match(rafaelNoticeMetadataMigration, /'source_message_id', v_message\.id::text/);
+  assert.match(rafaelNoticeMetadataMigration, /'target_user_id', v_message\.author_id::text/);
+  assert.match(rafaelNoticeMetadataMigration, /'category', v_category/);
 });

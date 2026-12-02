@@ -2928,6 +2928,38 @@
   box-shadow: none !important;
   -webkit-text-fill-color: #c4a1ff;
 }
+
+.root :global(button.community-chat-mention) {
+  appearance: none;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: #c4a1ff !important;
+  font: inherit;
+  font-weight: 650;
+  line-height: inherit;
+  cursor: pointer;
+  -webkit-text-fill-color: #c4a1ff;
+}
+.root :global(button.community-chat-mention:hover) {
+  border-radius: 4px !important;
+  background: rgb(155 109 255 / 15%) !important;
+  color: #decaff !important;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.root :global(button.community-chat-mention:focus-visible) {
+  border-radius: 4px !important;
+  outline: 2px solid #b58aff;
+  outline-offset: 2px;
+}
+.root :global(.community-chat-mention-self) {
+  border-radius: 4px !important;
+  background: rgb(155 109 255 / 18%) !important;
+  color: #decaff !important;
+  -webkit-text-fill-color: #decaff;
+}
 .root :global(.community-chat-message-mentioned) {
   border-left: 2px solid #9b6dff;
   background: linear-gradient(90deg, rgb(155 109 255 / 11%), transparent 74%);

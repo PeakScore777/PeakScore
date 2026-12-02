@@ -27,6 +27,9 @@ const [
   spacesMembersRoute,
   brandingRoute,
   lifecycleRoute,
+  rolesCatalogRoute,
+  spacesModerationRoute,
+  spacesAssetsRoute,
 ] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261202180000_miguel_phase_two_security_controls.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202170000_miguel_raid_guardian.sql", import.meta.url), "utf8"),
@@ -52,6 +55,9 @@ const [
   readFile(new URL("../app/api/community/spaces/members/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/branding/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/lifecycle/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/roles/catalog/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/spaces/moderation/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/spaces/assets/route.ts", import.meta.url), "utf8"),
 ]);
 
 test("Miguel audit constraints preserve the existing action vocabulary", () => {
@@ -252,7 +258,7 @@ test("Miguel emergency notices are visible only to the affected member, administ
 });
 
 test("All sensitive community-admin APIs explain the Miguel administrative hold", () => {
-  for (const route of [rolesRoute, moderationRoute, categoriesRoute, spacesRoute, spacesMembersRoute, brandingRoute, lifecycleRoute, channelRoute]) {
+  for (const route of [rolesRoute, moderationRoute, categoriesRoute, spacesRoute, spacesMembersRoute, brandingRoute, lifecycleRoute, channelRoute, rolesCatalogRoute, spacesModerationRoute, spacesAssetsRoute]) {
     assert.match(route, /MIGUEL_ADMIN_ACTION_HOLD/);
     assert.match(route, /423/);
   }

@@ -3844,7 +3844,7 @@ export default function CommunityPage() {
   async function sendMessage(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
     if (isCommunityTimedOut) {
-      setError("KÉRUV mantiene un silencio temporal activo en tu cuenta.");
+      setError("RAFAEL mantiene activo tu silencio temporal. Espera a que termine la cuenta regresiva para volver a escribir.");
       return false;
     }
     const body = sanitizeBrokenCommunityMentionTokens(draftRef.current).trim();

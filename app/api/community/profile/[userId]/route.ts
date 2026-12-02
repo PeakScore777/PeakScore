@@ -77,7 +77,7 @@ export async function GET(_request: Request, context: { params: Promise<{ userId
     const candidate = [metadata.full_name, metadata.name, metadata.user_name]
       .find((value) => typeof value === "string" && value.trim().length > 0);
     const candidateName = typeof candidate === "string" ? candidate.trim() : "Miembro";
-    const displayName = candidateName.split(/\s+/u).filter(Boolean).slice(0, 11).join(" ").slice(0, 88) || "Miembro";
+    const displayName = candidateName.split(/\s+/u).filter(Boolean).slice(0, 11).join(" ").slice(0, 256) || "Miembro";
     const { error: seedError } = await supabaseAdmin.from("community_member_profiles").upsert({
       user_id: user.id,
       display_name: displayName.length >= 2 ? displayName : "Miembro",
@@ -316,7 +316,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ userI
     || displayNameWordCount > 11
     || /[<>]/.test(displayName)
   )) {
-    return fail("El nombre debe tener entre 2 y 88 caracteres, máximo 11 palabras y no puede contener HTML.", 400);
+    return fail("El nombre debe tener entre 2 y 256 caracteres, máximo 11 palabras y no puede contener HTML.", 400);
   }
   if (pronouns.length > 32 || statusText.length > 80 || about.length > 256) {
     return fail("Revisa los límites: pronombres 32, estado 80 y biografía 256 caracteres.", 400);

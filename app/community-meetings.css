@@ -2454,7 +2454,7 @@
   z-index:42;
   top:12px;
   right:12px;
-  bottom:12px;
+  bottom:82px;
   display:flex;
   width:min(360px,calc(100% - 24px));
   min-width:0;
@@ -2682,7 +2682,7 @@
   .ps-meetings-chat-panel {
     top:8px;
     right:8px;
-    bottom:8px;
+    bottom:82px;
     width:min(360px,calc(100% - 16px));
   }
   .ps-meetings-room.is-fullscreen .ps-meetings-controlbar {bottom:12px}

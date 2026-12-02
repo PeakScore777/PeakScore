@@ -511,7 +511,7 @@ testCase("meeting chat sends through the existing moderation and timeout-protect
   assert.match(messagesApi, /moderateKeruvMessageWithGemini/);
   assert.match(messagesApi, /get_my_community_access_status/);
   assert.match(messagesApi, /from\("community_messages"\)[\s\S]*?\.insert\(insertPayload\)/);
-  assert.match(meetingRoom, /Enter para enviar/);
+  assert.match(meetingRoom, /placeholder="Escriba el mensaje aquí\.\.\."/);
   assert.match(tokenRoute, /canPublishData: canUseSoundboard/);
 });
 

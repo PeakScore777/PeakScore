@@ -1589,6 +1589,7 @@ export default function CommunityPage() {
   const typingCooldownTimeoutRef = useRef<number | null>(null);
   const typingLastSentAtRef = useRef(0);
   const currentTypingChannelRef = useRef<string | null>(null);
+  const currentTypingUserIdRef = useRef<string | null>(null);
 
   useEffect(() => () => {
     if (draftRenderTimeoutRef.current !== null) {
@@ -2946,18 +2947,20 @@ export default function CommunityPage() {
     }
     const channelId = currentTypingChannelRef.current;
     const typingChannel = communityTypingChannelRef.current;
-    if (channelId && typingChannel && userId) {
+    const typingUserId = currentTypingUserIdRef.current;
+    if (channelId && typingChannel && typingUserId) {
       void typingChannel.send({
         type: "broadcast",
         event: "typing",
-        payload: { user_id: userId, typing: false },
+        payload: { user_id: typingUserId, typing: false },
       }).catch(() => {
         // A lost connection is harmless; remote indicators also expire automatically.
       });
     }
     typingLastSentAtRef.current = 0;
     currentTypingChannelRef.current = null;
-  }, [userId]);
+    currentTypingUserIdRef.current = null;
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -3795,6 +3798,7 @@ export default function CommunityPage() {
 
     // Broadcast is scoped to the active channel. Presence is reserved for the
     // slow-changing online state; one announcement is sent at most every 8 seconds.
+    currentTypingUserIdRef.current = userId;
     if (currentTypingChannelRef.current !== channelId) {
       currentTypingChannelRef.current = channelId;
       typingLastSentAtRef.current = 0;

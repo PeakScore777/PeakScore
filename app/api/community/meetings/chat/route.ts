@@ -296,7 +296,7 @@ export async function POST(request: Request) {
       .select("id,session_id,channel_id,author_id,body,created_at")
       .single();
     if (insertError || !row) {
-      const updatedRestriction = await currentRestriction(authorized.supabase);
+      const updatedRestriction = await currentRestriction(authorized.supabase, authorized.channel.space_id);
       if (updatedRestriction) {
         return fail(updatedRestriction.message, 423, updatedRestriction.code, {
           restriction: { expires_at: updatedRestriction.expires_at },

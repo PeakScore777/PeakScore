@@ -153,6 +153,8 @@ test("High-severity RAFAEL threat events trigger an immediate reversible MIGUEL 
   assert.match(phaseTwoMigration, /if new\.user_id = v_founder_id then/);
   assert.match(phaseTwoMigration, /v_duration_minutes := case when v_prior_high_count = 0 then 60 else 1440 end/);
   assert.match(phaseTwoMigration, /interval '30 days'/);
+  assert.match(phaseTwoMigration, /join public\.community_channels prior_channel/);
+  assert.match(phaseTwoMigration, /prior_channel\.space_id\s*=\s*'00000000-0000-4000-8000-000000000001'::uuid/);
   assert.match(phaseTwoMigration, /community_miguel_global_holds/);
   assert.match(phaseTwoMigration, /community_miguel_urgent_actions/);
   assert.match(phaseTwoMigration, /temporary_timeout_applied/);
@@ -214,7 +216,6 @@ test("Miguel pauses only sensitive admin writes after six operations in two minu
   assert.match(phaseTwoMigration, /coalesce\(audit_event\.details ->> 'automated', 'false'\) <> 'true'/);
   assert.match(phaseTwoMigration, /active_admin_holds/);
   assert.match(securityPanel, /active_admin_holds/);
-  assert.match(securityPanel, /Administradores en pausa/);
   assert.match(securityPanel, /Administradores en pausa/);
   assert.match(panelStyles, /\.adminHolds/);
   assert.match(rolesRoute, /MIGUEL_ADMIN_ACTION_HOLD/);

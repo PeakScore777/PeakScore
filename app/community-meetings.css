@@ -2240,3 +2240,459 @@
   .ps-meetings-permission-dialog,
   .ps-meetings-permission-actions button {animation:none!important;transition:none!important}
 }
+
+
+/* Premium meeting shell and Discord-style full-screen canvas. */
+.ps-meetings-room {
+  position:relative;
+  isolation:isolate;
+  background:
+    radial-gradient(ellipse at 50% -18%,rgb(66 76 91 / 19%),transparent 42%),
+    linear-gradient(155deg,#191c22 0%,#11141a 58%,#0c0f14 100%);
+}
+.ps-meetings-room.is-fullscreen {
+  width:100vw;
+  height:100vh;
+  height:100dvh;
+  max-width:100vw;
+  max-height:100vh;
+  min-height:0;
+  padding:0 16px 12px;
+  gap:0;
+  overflow:hidden;
+  border:0;
+  border-radius:0;
+  background:
+    radial-gradient(ellipse at 50% -25%,rgb(64 75 93 / 22%),transparent 48%),
+    linear-gradient(155deg,#14171d 0%,#0b0e13 100%);
+}
+.ps-meetings-fullscreen-topbar {
+  position:relative;
+  z-index:45;
+  display:flex;
+  flex:0 0 58px;
+  min-width:0;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  border-bottom:1px solid rgb(255 255 255 / 7%);
+  background:linear-gradient(180deg,rgb(25 29 36 / 92%),rgb(19 22 28 / 80%));
+  opacity:1;
+  transform:translateY(0);
+  transition:opacity .22s ease,transform .26s cubic-bezier(.2,.8,.2,1);
+}
+.ps-meetings-fullscreen-topbar.is-hidden {
+  opacity:0;
+  transform:translateY(-8px);
+  pointer-events:none;
+}
+.ps-meetings-fullscreen-brand {
+  display:flex;
+  min-width:0;
+  align-items:center;
+  gap:10px;
+  color:#dce1e8;
+}
+.ps-meetings-fullscreen-live-dot {
+  width:7px;
+  height:7px;
+  flex:0 0 7px;
+  border-radius:50%;
+  background:#a1aab6;
+  box-shadow:0 0 0 4px rgb(161 170 182 / 10%);
+}
+.ps-meetings-fullscreen-live-label {
+  color:#c4cbd5;
+  font-size:9px;
+  font-weight:850;
+  letter-spacing:.12em;
+}
+.ps-meetings-fullscreen-divider {
+  width:1px;
+  height:19px;
+  background:#414752;
+}
+.ps-meetings-fullscreen-brand strong {
+  max-width:min(44vw,420px);
+  overflow:hidden;
+  color:#f2f4f7;
+  font-size:12px;
+  font-weight:760;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.ps-meetings-fullscreen-brand small {
+  color:#8f99a6;
+  font-size:10px;
+}
+.ps-meetings-fullscreen-actions {
+  display:flex;
+  flex:0 0 auto;
+  align-items:center;
+  gap:6px;
+}
+.ps-meetings-fullscreen-actions button {
+  display:inline-flex;
+  min-width:35px;
+  height:34px;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  padding:0 10px;
+  border:1px solid transparent;
+  border-radius:8px;
+  background:transparent;
+  color:#b8c0cb;
+  font-size:10px;
+  font-weight:700;
+  transition:background .16s ease,border-color .16s ease,color .16s ease,transform .16s ease;
+}
+.ps-meetings-fullscreen-actions button:hover,
+.ps-meetings-fullscreen-actions button.is-selected {
+  border-color:#404752;
+  background:#2b3039;
+  color:#f4f6f8;
+  transform:translateY(-1px);
+}
+.ps-meetings-fullscreen-actions button i {
+  display:grid;
+  min-width:16px;
+  height:16px;
+  place-items:center;
+  border-radius:6px;
+  background:#737e8b;
+  color:white;
+  font-size:9px;
+  font-style:normal;
+}
+.ps-meetings-room.is-fullscreen .ps-meetings-content,
+.ps-meetings-room.is-fullscreen .ps-meetings-content.has-hidden-participants {
+  position:relative!important;
+  flex:1 1 auto;
+  min-height:0;
+  padding:12px 0 82px;
+}
+.ps-meetings-room.is-fullscreen .ps-meetings-stage {
+  min-height:0;
+  height:100%;
+  padding:0;
+  border:0;
+  border-radius:12px;
+  background:transparent;
+}
+.ps-meetings-room.is-fullscreen .ps-meetings-participant-grid {
+  min-height:0;
+  padding:0;
+  gap:12px;
+}
+.ps-meetings-room.is-fullscreen .ps-meetings-camera-tile {
+  border-color:#363d47;
+  border-radius:12px;
+  box-shadow:0 12px 34px rgb(0 0 0 / 15%);
+}
+.ps-meetings-room.is-fullscreen .ps-meetings-camera-tile.is-audio-only {
+  background:radial-gradient(ellipse at 50% 43%,#313741 0%,#20242c 72%);
+}
+.ps-meetings-room.is-fullscreen .ps-meetings-participants {
+  top:12px;
+  right:12px;
+  max-height:min(65vh,560px);
+}
+.ps-meetings-room.is-fullscreen .ps-meetings-controlbar {
+  position:absolute;
+  z-index:50;
+  bottom:20px;
+  left:50%;
+  margin:0;
+  transform:translateX(-50%);
+}
+.ps-meetings-room.is-fullscreen .ps-meetings-controlbar.is-hidden {
+  transform:translate(-50%,14px);
+}
+.ps-meetings-room.is-fullscreen .ps-meetings-controls {
+  padding:8px 12px;
+  gap:9px;
+  border:1px solid rgb(255 255 255 / 9%);
+  border-radius:16px;
+  background:rgb(27 31 38 / 88%);
+  box-shadow:0 15px 42px rgb(0 0 0 / 36%);
+  backdrop-filter:blur(18px);
+  -webkit-backdrop-filter:blur(18px);
+}
+.ps-meetings-room.is-fullscreen .ps-meetings-control {
+  width:42px;
+  height:42px;
+  border-radius:12px;
+  background:#343a44!important;
+}
+.ps-meetings-room.is-fullscreen .ps-meetings-control-group > small {
+  color:#c0c7d1;
+  font-size:9px;
+  font-weight:650;
+}
+.ps-meetings-room.is-fullscreen .ps-meetings-control.ps-meetings-leave {
+  border-color:#a6424a!important;
+  background:#b8424a!important;
+}
+.ps-meetings-room.is-fullscreen .ps-meetings-chat-panel {
+  top:72px;
+  right:18px;
+  bottom:92px;
+  width:min(370px,calc(100vw - 32px));
+}
+.ps-meetings-room.is-fullscreen .ps-meetings-error {
+  position:absolute;
+  z-index:60;
+  top:66px;
+  right:18px;
+  width:min(440px,calc(100% - 36px));
+}
+
+/* Zoom-style in-call chat: a floating panel, independent of the video grid. */
+.ps-meetings-chat-panel {
+  position:absolute;
+  z-index:42;
+  top:12px;
+  right:12px;
+  bottom:12px;
+  display:flex;
+  width:min(360px,calc(100% - 24px));
+  min-width:0;
+  flex-direction:column;
+  overflow:hidden;
+  border:1px solid rgb(255 255 255 / 11%);
+  border-radius:15px;
+  background:rgb(25 28 34 / 96%);
+  box-shadow:0 22px 64px rgb(0 0 0 / 42%);
+  backdrop-filter:blur(20px);
+  -webkit-backdrop-filter:blur(20px);
+  animation:psMeetingsChatEnter .2s cubic-bezier(.2,.8,.2,1) both;
+}
+.ps-meetings-chat-header {
+  display:flex;
+  flex:0 0 auto;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding:15px 15px 13px;
+  border-bottom:1px solid rgb(255 255 255 / 8%);
+}
+.ps-meetings-chat-header > div {display:flex;min-width:0;flex-direction:column;gap:5px}
+.ps-meetings-chat-title {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  color:#f1f3f6;
+  font-size:12px;
+  font-weight:780;
+}
+.ps-meetings-chat-title svg {color:#abb4c0}
+.ps-meetings-chat-header small {
+  color:#858f9c;
+  font-size:9px;
+}
+.ps-meetings-chat-header > button {
+  display:grid;
+  width:30px;
+  height:30px;
+  flex:0 0 30px;
+  place-items:center;
+  border:1px solid transparent;
+  border-radius:8px;
+  background:transparent;
+  color:#98a2af;
+  transition:background .15s ease,color .15s ease;
+}
+.ps-meetings-chat-header > button:hover {
+  border-color:#414853;
+  background:#303640;
+  color:#fff;
+}
+.ps-meetings-chat-history {
+  display:flex;
+  flex:1 1 auto;
+  min-height:0;
+  flex-direction:column;
+  gap:15px;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  padding:15px 13px 12px;
+  scrollbar-width:thin;
+  scrollbar-color:#525b68 transparent;
+}
+.ps-meetings-chat-message {
+  display:flex;
+  min-width:0;
+  align-items:flex-start;
+  gap:9px;
+}
+.ps-meetings-chat-message .ps-meetings-avatar {
+  width:31px;
+  height:31px;
+  flex:0 0 31px;
+  border-width:1px;
+}
+.ps-meetings-chat-message-content {
+  display:flex;
+  min-width:0;
+  flex:1 1 auto;
+  flex-direction:column;
+  gap:4px;
+}
+.ps-meetings-chat-message-meta {
+  display:flex;
+  min-width:0;
+  align-items:baseline;
+  gap:8px;
+}
+.ps-meetings-chat-message-meta strong {
+  overflow:hidden;
+  color:#dce2e9;
+  font-size:10px;
+  font-weight:760;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.ps-meetings-chat-message-meta time {
+  flex:0 0 auto;
+  color:#77818e;
+  font-size:9px;
+  font-variant-numeric:tabular-nums;
+}
+.ps-meetings-chat-message-content > p {
+  margin:0;
+  overflow-wrap:anywhere;
+  color:#c3cad4;
+  font-size:11px;
+  line-height:1.55;
+  white-space:pre-wrap;
+}
+.ps-meetings-chat-message.is-own .ps-meetings-chat-message-content > p {
+  color:#eef1f5;
+}
+.ps-meetings-chat-empty {
+  display:flex;
+  flex:1 1 auto;
+  min-height:180px;
+  align-items:center;
+  justify-content:center;
+  flex-direction:column;
+  gap:10px;
+  color:#8993a1;
+  font-size:10px;
+  text-align:center;
+}
+.ps-meetings-chat-empty strong {
+  color:#e2e7ed;
+  font-size:12px;
+}
+.ps-meetings-chat-empty span {
+  max-width:245px;
+  color:#87919e;
+  line-height:1.55;
+}
+.ps-meetings-chat-error {
+  flex:0 0 auto;
+  margin:0 12px 8px;
+  padding:8px 10px;
+  border:1px solid #654047;
+  border-radius:8px;
+  background:#2d1e23;
+  color:#f0b7bd;
+  font-size:10px;
+  line-height:1.45;
+}
+.ps-meetings-chat-composer {
+  display:grid;
+  flex:0 0 auto;
+  grid-template-columns:minmax(0,1fr) 38px;
+  gap:7px;
+  padding:11px 12px 12px;
+  border-top:1px solid rgb(255 255 255 / 8%);
+  background:rgb(18 21 26 / 84%);
+}
+.ps-meetings-chat-composer textarea {
+  grid-column:1;
+  width:100%;
+  min-height:58px;
+  max-height:120px;
+  resize:vertical;
+  padding:10px 11px;
+  border:1px solid #414854;
+  border-radius:10px;
+  outline:none;
+  background:#222730;
+  color:#f0f3f6;
+  font:inherit;
+  font-size:11px;
+  line-height:1.45;
+}
+.ps-meetings-chat-composer textarea:focus {
+  border-color:#74808e;
+  box-shadow:0 0 0 3px rgb(116 128 142 / 13%);
+}
+.ps-meetings-chat-composer textarea::placeholder {color:#788390}
+.ps-meetings-chat-composer > button {
+  display:grid;
+  width:38px;
+  height:38px;
+  align-self:end;
+  place-items:center;
+  border:1px solid #67717e;
+  border-radius:10px;
+  background:#737e8b;
+  color:#11151a;
+  transition:background .15s ease,transform .15s ease,opacity .15s ease;
+}
+.ps-meetings-chat-composer > button:hover:not(:disabled) {
+  background:#929daa;
+  transform:translateY(-1px);
+}
+.ps-meetings-chat-composer > button:disabled {
+  opacity:.42;
+  cursor:not-allowed;
+}
+.ps-meetings-chat-composer > small {
+  grid-column:1 / -1;
+  color:#717c89;
+  font-size:8px;
+}
+@keyframes psMeetingsChatEnter {
+  from {opacity:0;transform:translateX(8px) scale(.985)}
+  to {opacity:1;transform:translateX(0) scale(1)}
+}
+@media (max-width:760px) {
+  .ps-meetings-room.is-fullscreen {
+    padding:0 8px 8px;
+  }
+  .ps-meetings-fullscreen-topbar {flex-basis:50px}
+  .ps-meetings-fullscreen-brand {gap:6px}
+  .ps-meetings-fullscreen-brand small {display:none}
+  .ps-meetings-fullscreen-actions {gap:2px}
+  .ps-meetings-fullscreen-actions button {padding:0 7px}
+  .ps-meetings-room.is-fullscreen .ps-meetings-content {
+    padding:8px 0 78px;
+  }
+  .ps-meetings-room.is-fullscreen .ps-meetings-chat-panel {
+    top:58px;
+    right:8px;
+    bottom:84px;
+    width:min(360px,calc(100vw - 16px));
+  }
+  .ps-meetings-chat-panel {
+    top:8px;
+    right:8px;
+    bottom:8px;
+    width:min(360px,calc(100% - 16px));
+  }
+  .ps-meetings-room.is-fullscreen .ps-meetings-controlbar {bottom:12px}
+}
+@media (prefers-reduced-motion:reduce) {
+  .ps-meetings-fullscreen-topbar,
+  .ps-meetings-chat-panel,
+  .ps-meetings-chat-header > button,
+  .ps-meetings-chat-composer > button {
+    animation:none!important;
+    transition:none!important;
+  }
+}

@@ -115,6 +115,52 @@ the connected production database until the ordered migrations are applied.
   `member_banned`, `community_global_branding_updated` and
   `profile_cosmetic_purchased`.
 
+## Phase 3 — autonomous urgent response and administrative containment
+
+This response is committed in the pending phase-2 migration
+`20261202180000_miguel_phase_two_security_controls.sql`. It is not active in
+production until the migration is applied and the deployment is validated.
+
+### 8. Emergency response when the Founder is unavailable
+- Rafael remains the classifier and removes the offending message. Miguel does
+  not independently interpret free-form text or invent a new offence category.
+- When Rafael records a `high` severity event in the `threat` category, a
+  PostgreSQL trigger starts Miguel's emergency response in the same transaction.
+- First high-severity event in 30 days: a reversible 60-minute write hold in
+  the global PeakScore Community.
+- Repeat high-severity event within 30 days: the global hold is extended to
+  24 hours.
+- The hold blocks new messages, edits, comments, reactions and poll votes in
+  the global community. The same person can still access PreICFES spaces and
+  their classroom activity is not locked by this Miguel hold.
+- An existing permanent ban/kick is not overwritten. The Founder account is
+  exempt. Miguel never creates a ban or kick.
+- The member receives a system notice and expiry state. Administrators and
+  moderators receive the same incident notice. The Founder can revoke an active
+  hold with a required reason; the revocation is recorded in the private audit.
+- The urgent-action log records the category, account ID, channel ID, timing,
+  action and duration only. It does not copy the offending message, IP address,
+  email address or phone number.
+
+This is a reversible containment action, not a determination of guilt or a
+substitute for human review. A false positive can be released by the Founder,
+and every automatic action is retained for review.
+
+### 9. Administrative-action containment
+- Six or more sensitive administrative operations by the same account inside
+  two minutes trigger a 15-minute administrative hold for that actor.
+- Only high-impact changes are paused: role assignment, moderation actions,
+  channel/category changes, and space/member administration. Ordinary chat,
+  reading, and classroom participation continue.
+- PostgreSQL checks the hold before the corresponding security-audit insert.
+  Because the audit insert is part of each protected administrative transaction,
+  raising the hold error rolls back the attempted change.
+- Automated Rafael/Kérūv actions and the configured Founder account are
+  excluded. Multiple suspicious actors are held independently under the same
+  incident, and each is included in the private audit.
+- The Founder dashboard records the alert and allows incident resolution.
+  Miguel does not undo prior changes or permanently punish an administrator.
+
 ## Explicitly pending — do not advertise as active
 
 - **DM restrictions:** the inspected schema and app routes do not currently

@@ -1,10 +1,11 @@
 # PeakScore Meetings — Freesound credits
 
-The four additional preview MP3s are downloaded by `scripts/download-meeting-sounds.ps1` and hosted locally in this folder. Local hosting avoids external media/CSP playback errors.
+The five additional preview MP3s are downloaded by `scripts/download-meeting-sounds.ps1` and hosted locally in this folder. Local hosting avoids external media/CSP playback errors.
 
 | Sound | Creator | License | Source |
 |---|---|---|---|
 | Short trumpet fanfare | vintprox | CC0 | https://freesound.org/people/vintprox/sounds/854137/ |
+| Race countdown, “3, 2, 1, go!” | steel2008 | CC0 | https://freesound.org/people/steel2008/sounds/231277/ |
 | Fail trumpet fanfare | Wagna | CC0 | https://freesound.org/people/Wagna/sounds/242208/ |
 | Crowd applause, about 120 people | Sadiquecat | CC0 | https://freesound.org/people/Sadiquecat/sounds/777709/ |
 | Vinyl record scratch | f-r-a-g-i-l-e | CC0 | https://freesound.org/people/f-r-a-g-i-l-e/sounds/483448/ |

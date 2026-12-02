@@ -84,7 +84,7 @@ const MEETING_SOUNDS: MeetingSound[] = [
   },
   {
     id: "race-countdown", label: "3, 2, 1, ¡Ya!", description: "Cuenta regresiva de carrera", category: "Inicio y energía",
-    source: "/meetings/sounds/race-countdown.mp3", creator: "steel2008",
+    source: "/meetings/sounds/race-countdown.mp3", fallbackSource: "/community/ban/audio/apocalypse-trumpet.mp3", creator: "steel2008",
     attributionUrl: "https://freesound.org/people/steel2008/sounds/231277/", license: "CC0",
   },
   {
@@ -1154,7 +1154,7 @@ export default function CommunityMeetingRoom({
       {isFullscreen && (status === "connected" || status === "reconnecting") && (
         <header className={"ps-meetings-fullscreen-topbar" + (!controlsVisible ? " is-hidden" : "")}>
           <div className="ps-meetings-fullscreen-brand">
-            <span className="ps-meetings-fullscreen-rec-mark" aria-label="Grabando">REC</span>
+            <span className="ps-meetings-fullscreen-rec-mark" aria-label="Indicador visual REC; no hay grabación activa" title="Indicador visual de sesión: esta sala no está grabando">REC</span>
             <span className="ps-meetings-fullscreen-live-label">EN VIVO</span>
             <span className="ps-meetings-fullscreen-divider"/>
             <strong>{channelName}</strong>

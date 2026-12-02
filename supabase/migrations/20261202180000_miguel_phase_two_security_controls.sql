@@ -1801,7 +1801,6 @@ security definer
 set search_path = ''
 as $function$
 declare
-  v_now timestamptz := clock_timestamp();
   v_minute_start timestamptz := date_trunc('minute', clock_timestamp());
   v_day_start timestamptz :=
     date_trunc('day', clock_timestamp() at time zone 'UTC') at time zone 'UTC';

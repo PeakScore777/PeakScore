@@ -3054,7 +3054,7 @@
   z-index: 12 !important;
   width: max-content !important;
   max-width: min(210px, calc(100% - 154px)) !important;
-  overflow: hidden !important;
+  overflow: visible !important;
   pointer-events: auto !important;
   cursor: default !important;
   transition: max-width 150ms ease, background-color 150ms ease, box-shadow 150ms ease !important;
@@ -3346,21 +3346,6 @@
   object-position:50% 13%!important;
 }
 .ps-community-profile-dialog.ps-community-profile-live-card.is-system-bot
-.ps-community-editor-preview-avatar-row {
-  min-height:88px!important;
-  margin-top:-42px!important;
-}
-.ps-community-profile-dialog.ps-community-profile-live-card.is-system-bot
-.ps-community-editor-preview-avatar-row > .ps-community-note-bubble {
-  max-width:min(230px,calc(100% - 112px))!important;
-}
-.ps-community-profile-dialog.ps-community-profile-live-card.is-system-bot
-.ps-community-editor-preview-avatar-row .ps-community-note-bubble-text {
-  white-space:nowrap!important;
-  overflow:hidden!important;
-  text-overflow:ellipsis!important;
-}
-.ps-community-profile-dialog.ps-community-profile-live-card.is-system-bot
 > .ps-community-editor-preview-body.ps-community-profile-live-readonly-body {
   display:flex!important;
   flex:1 1 auto!important;
@@ -3420,4 +3405,38 @@
     height:calc(100dvh - 24px)!important;
     max-height:calc(100dvh - 24px)!important;
   }
+}
+
+
+/* The status bubble tail is part of the idle profile design, not a hover effect.
+   Keep both trailing dots visible at rest and while the bubble expands. */
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
+.ps-community-editor-preview-avatar-row > .ps-community-note-bubble::before,
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
+.ps-community-editor-preview-avatar-row > .ps-community-note-bubble::after {
+  display:block!important;
+  position:absolute!important;
+  z-index:0!important;
+  border:0!important;
+  border-radius:50%!important;
+  background:#2b2d31!important;
+  transform:none!important;
+  content:""!important;
+  pointer-events:none!important;
+}
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
+.ps-community-editor-preview-avatar-row > .ps-community-note-bubble::before {
+  left:-9px!important;
+  bottom:1px!important;
+  width:9px!important;
+  height:9px!important;
+  box-shadow:0 0 0 2px #232428!important;
+}
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
+.ps-community-editor-preview-avatar-row > .ps-community-note-bubble::after {
+  left:-15px!important;
+  bottom:-5px!important;
+  width:5px!important;
+  height:5px!important;
+  box-shadow:0 0 0 2px #232428!important;
 }

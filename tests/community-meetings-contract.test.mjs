@@ -211,7 +211,7 @@ testCase("voice sidebar shows the signed-in profile dock and real participant av
 });
 testCase("LiveKit token metadata carries each member's community avatar URL without exposing credentials", () => {
   assert.match(tokenRoute, /select\("display_name,avatar_url"\)/);
-  assert.match(tokenRoute, /avatarUrl: typeof profile\?\.avatar_url === "string" \? profile\.avatar_url : null/);
+  assert.match(tokenRoute, /avatarUrl: typeof profile\?\.avatar_url === "string" && profile\.avatar_url\.length <= 2_048/);
   assert.match(tokenRoute, /metadata: JSON\.stringify\(/);
   assert.doesNotMatch(tokenRoute, /NEXT_PUBLIC_LIVEKIT_API_SECRET/);
 });

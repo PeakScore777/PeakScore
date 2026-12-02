@@ -103,7 +103,7 @@ test("MFA enrollment secret stays in the Founder panel and is not sent to a Peak
 
 test("Community attachment throttling happens before any Gemini moderation request", () => {
   const limiter = attachmentRoute.indexOf("consume_community_attachment_rate_limit");
-  const gemini = attachmentRoute.indexOf("moderateKeruvMessageWithGemini");
+  const gemini = attachmentRoute.indexOf("const keruvReview = await moderateKeruvMessageWithGemini");
   const permission = attachmentRoute.indexOf('const { data: mayAttach');
   assert.ok(permission >= 0 && limiter > permission && gemini > limiter,
     "attachment permission and hourly throttle must run before Gemini moderation");
@@ -119,8 +119,8 @@ test("KÉRUV applies an atomic per-user Gemini budget before consuming the share
   assert.match(phaseTwo, /grant execute on function public\\.consume_keruv_user_moderation_budget\\(uuid\\)[\\s\\S]*?to service_role/);
   assert.match(keruvGemini, /consumeUserModerationBudget\\(input\\.userId\\)/);
   assert.ok(
-    keruvGemini.indexOf("consumeUserModerationBudget(input.userId)")
-      < keruvGemini.indexOf("consumeBudget()"),
+    keruvGemini.indexOf("if (!(await consumeUserModerationBudget(input.userId)))")
+      < keruvGemini.indexOf("if (!(await consumeBudget()))"),
     "per-user quota must be consumed before the shared Gemini quota",
   );
 });

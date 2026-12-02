@@ -55,6 +55,9 @@ export async function POST(request: Request) {
   });
 
   if (error || typeof data !== "string") {
+    if (error?.message?.includes("MIGUEL_ADMIN_ACTION_HOLD")) {
+      return fail("MIGUEL pausó temporalmente los cambios de categorías de esta cuenta. La comunidad sigue disponible.", 423);
+    }
     const denied = error?.code === "42501";
     const invalid = error?.code === "22023";
     const duplicate = error?.code === "23505";

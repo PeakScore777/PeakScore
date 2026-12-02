@@ -3070,3 +3070,24 @@
 .ps-meetings-sound-search input:focus-visible {
   outline:none;
 }
+
+
+/* Fullscreen REC matches the supplied reference: [ red dot REC ]. */
+.ps-meetings-fullscreen-rec-mark {
+  display:inline-flex!important;min-width:0!important;height:auto!important;align-items:center!important;justify-content:center!important;
+  gap:4px!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;
+  color:#f4f5f7!important;box-shadow:none!important;font-size:clamp(13px,1.15vw,17px)!important;
+  font-weight:750!important;letter-spacing:-.025em!important;line-height:1!important;white-space:nowrap;
+}
+.ps-meetings-fullscreen-rec-mark::before {content:none!important;display:none!important}
+.ps-meetings-fullscreen-rec-bracket {color:#f4f5f7;font-weight:750}
+.ps-meetings-fullscreen-rec-dot {
+  display:inline-block;width:10px;height:10px;flex:0 0 10px;border-radius:50%;background:#f01838;
+  box-shadow:0 0 0 2px rgb(240 24 56 / 13%),0 0 10px rgb(240 24 56 / 44%);
+  animation:psMeetingsRecDotPulse 1.7s ease-in-out infinite;
+}
+@keyframes psMeetingsRecDotPulse {
+  0%,100% {opacity:1;box-shadow:0 0 0 2px rgb(240 24 56 / 13%),0 0 10px rgb(240 24 56 / 44%)}
+  50% {opacity:.78;box-shadow:0 0 0 4px rgb(240 24 56 / 8%),0 0 14px rgb(240 24 56 / 60%)}
+}
+@media (prefers-reduced-motion:reduce) {.ps-meetings-fullscreen-rec-dot {animation:none}}

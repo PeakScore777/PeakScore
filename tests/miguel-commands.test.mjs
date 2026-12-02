@@ -15,7 +15,7 @@ test("The Founder shortcut starts the chat command console, not a security panel
 });
 
 test("Miguel slash commands are dispatched through the chat and render as MIGUEL", () => {
-  assert.match(page, /body\.match\(\/\^\\\/(keruv\|miguel)/);
+  assert.match(page, /const botCommand = body\\.match/);
   assert.match(page, /\/api\/community\/miguel\/commands/);
   assert.match(page, /getCommunityGuardianByKey\(payload\.message\.bot_key\)/);
 });

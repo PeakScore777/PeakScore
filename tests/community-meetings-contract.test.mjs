@@ -302,6 +302,8 @@ testCase("meeting controls expose animated feedback and accessible hover descrip
   assert.match(meetingsStyles, /@keyframes psMeetingsMicBar/);
   assert.match(meetingsStyles, /@keyframes psMeetingsMicNod/);
   assert.match(meetingsStyles, /\.ps-meetings-control\.is-camera-on/);
+  assert.match(meetingsStyles, /@keyframes psMeetingsCameraPulse/);
+  assert.match(meetingsStyles, /\.ps-meetings-control\.is-camera-on::before/);
   assert.match(meetingsStyles, /\.ps-meetings-control\.is-sharing/);
   assert.match(meetingsStyles, /prefers-reduced-motion:reduce[\\s\\S]*?\.ps-meetings-mic-bars\.is-active i/);
 });

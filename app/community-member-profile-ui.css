@@ -3399,11 +3399,19 @@
   margin-top:3px!important;
 }
 .ps-community-profile-dialog.ps-community-profile-live-card.is-system-bot
+.ps-community-profile-bio-readonly {
+  text-align:justify!important;
+  text-align-last:left!important;
+  text-justify:inter-word;
+  hyphens:auto;
+  overflow-wrap:break-word!important;
+}
+.ps-community-profile-dialog.ps-community-profile-live-card.is-system-bot
 > .ps-community-editor-preview-body.ps-community-profile-live-readonly-body
 > .ps-community-editor-preview-meta {
   flex:0 0 auto!important;
   min-height:0!important;
-  margin:6px 0 0!important;
+  margin:21px 0 0!important;
   padding:0!important;
   gap:3px!important;
 }

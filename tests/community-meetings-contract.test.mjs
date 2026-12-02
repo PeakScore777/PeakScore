@@ -584,3 +584,15 @@ testCase("participant gallery gives each member a deterministic color and an ava
   assert.match(meetingsStyles, /\.ps-meetings-camera-tile\.is-audio-only[\s\S]*?var\(--meeting-participant-accent\)/);
   assert.match(meetingsStyles, /\.ps-meetings-avatar-image[\s\S]*?object-fit:cover/);
 });
+
+
+testCase("meeting soundboard shows visible CC BY credit and links the original Freesound source", () => {
+  assert.match(meetingRoom, /Aplauso irónico:[\s\S]*?xtrgamr[\s\S]*?CC BY 4\.0/);
+  assert.match(meetingRoom, /href="https:\/\/freesound\.org\/people\/xtrgamr\/sounds\/257793\//);
+  assert.match(meetingsStyles, /\.ps-meetings-sound-credit/);
+});
+
+testCase("Freesound playback no longer depends on WebAudio oscillator synthesis", () => {
+  assert.doesNotMatch(meetingRoom, /AudioContext|createOscillator/);
+  assert.match(meetingRoom, /new Audio\(sound\.source\)/);
+});

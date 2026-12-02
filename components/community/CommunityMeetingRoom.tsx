@@ -810,7 +810,6 @@ export default function CommunityMeetingRoom({
         event: "DELETE",
         schema: "public",
         table: "community_meeting_messages",
-        filter: "session_id=eq." + meetingSessionId,
       }, (event) => {
         const oldRow = event.old as { id?: unknown; session_id?: unknown };
         if (typeof oldRow.id !== "string") return;

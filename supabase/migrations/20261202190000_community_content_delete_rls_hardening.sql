@@ -1,25 +1,12 @@
--- Prevent authenticated members from deleting other members' messages,
--- comments or reactions through overly broad permissive FOR ALL policies.
--- Keep ordinary self-delete and explicit Founder moderation as separate,
--- action-scoped DELETE policies so permissive-policy OR semantics cannot
--- widen the delete surface.
+-- Keep the existing RESTRICTIVE community/space guards intact.
+-- Tighten the action-scoped DELETE policies for members and give the actual
+-- Founder an explicit moderation DELETE policy without changing SELECT,
+-- INSERT or the community-timeout/space-access gates.
 
 begin;
 
--- Remove the legacy broad policies. Their predicates were not Founder-only
--- and they also applied to DELETE because they used FOR ALL.
-drop policy if exists community_founder_guard_messages
-  on public.community_messages;
-drop policy if exists community_space_guard_messages
-  on public.community_messages;
-drop policy if exists community_founder_guard_comments
-  on public.community_message_comments;
-drop policy if exists community_space_guard_comments
-  on public.community_message_comments;
-drop policy if exists community_founder_guard_reactions
-  on public.community_reactions;
-drop policy if exists community_space_guard_reactions
-  on public.community_reactions;
+-- Replace only the row-owner DELETE policies; leave the restrictive
+-- community-enabled, timeout, and PreICFES-space guard policies untouched.
 
 -- Members may delete only their own messages, and only where they currently
 -- have permission to view the channel. Private channels still require the

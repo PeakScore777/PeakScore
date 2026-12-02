@@ -18,6 +18,7 @@ import {
   Camera,
   CameraOff,
   Check,
+  Clock3,
   Drum,
   ChevronDown,
   LoaderCircle,
@@ -43,7 +44,7 @@ import {
 } from "lucide-react";
 
 type MeetingChannelType = "voice" | "stage";
-type SoundId = "race-start" | "sad-horn" | "airhorn" | "cricket" | "applause" | "game-over" | "record-scratch" | "ba-dum-tss";
+type SoundId = "race-start" | "race-countdown" | "sad-horn" | "airhorn" | "cricket" | "applause" | "game-over" | "record-scratch" | "ba-dum-tss";
 type DeviceMenu = "microphone" | "camera" | null;
 type MediaPermissionTarget = "microphone" | "camera";
 type BackgroundMode = "none" | "blur" | "blur-strong" | "studio" | "learning-room";
@@ -80,6 +81,11 @@ const MEETING_SOUNDS: MeetingSound[] = [
     id: "race-start", label: "¡A correr!", description: "Fanfarria de trompeta", category: "Inicio y energía",
     source: "/meetings/sounds/race-start.mp3", fallbackSource: "/community/ban/audio/apocalypse-trumpet.mp3",
     creator: "vintprox", attributionUrl: "https://freesound.org/people/vintprox/sounds/854137/", license: "CC0",
+  },
+  {
+    id: "race-countdown", label: "3, 2, 1, ¡Ya!", description: "Cuenta regresiva de carrera", category: "Inicio y energía",
+    source: "/meetings/sounds/race-countdown.mp3", creator: "steel2008",
+    attributionUrl: "https://freesound.org/people/steel2008/sounds/231277/", license: "CC0",
   },
   {
     id: "airhorn", label: "Airhorn", description: "Entrada con fuerza", category: "Inicio y energía",
@@ -1543,6 +1549,8 @@ export default function CommunityMeetingRoom({
                             <button type="button" key={"recent-"+sound.id} onClick={() => void playSoundboard(sound.id)} title={sound.description}>
                               <span className="ps-meetings-sound-icon">
                                 {sound.id === "race-start" ? <Radio size={17}/>
+                                      : sound.id === "race-countdown" ? <Clock3 size={17}/>
+                                  : sound.id === "race-countdown" ? <Clock3 size={17}/>
                                   : sound.id === "sad-horn" ? <Music2 size={17}/>
                                   : sound.id === "airhorn" ? <Megaphone size={17}/>
                                   : sound.id === "cricket" ? <Bug size={17}/>
@@ -1570,6 +1578,8 @@ export default function CommunityMeetingRoom({
                                 <button type="button" key={sound.id} onClick={() => void playSoundboard(sound.id)} title={sound.description} aria-label={"Reproducir " + sound.label}>
                                   <span className="ps-meetings-sound-icon">
                                     {sound.id === "race-start" ? <Radio size={17}/>
+                                      : sound.id === "race-countdown" ? <Clock3 size={17}/>
+                                  : sound.id === "race-countdown" ? <Clock3 size={17}/>
                                       : sound.id === "sad-horn" ? <Music2 size={17}/>
                                       : sound.id === "airhorn" ? <Megaphone size={17}/>
                                       : sound.id === "cricket" ? <Bug size={17}/>

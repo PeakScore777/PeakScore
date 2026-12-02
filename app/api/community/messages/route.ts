@@ -151,6 +151,16 @@ async function createCommunityMessage(request: Request) {
 
   if (error || !row) {
     const message = error?.message ?? "";
+    const slowmodeMatch = message.match(/COMMUNITY_CHANNEL_SLOWMODE:(\d{1,5})/);
+    if (slowmodeMatch) {
+      const retryAfterSeconds = Math.max(1, Math.min(21600, Number(slowmodeMatch[1]) || 1));
+      return fail(
+        "Este canal tiene modo lento. Podrás enviar otro mensaje en " + retryAfterSeconds + " segundos.",
+        429,
+        "COMMUNITY_CHANNEL_SLOWMODE",
+        { retry_after_seconds: retryAfterSeconds },
+      );
+    }
     if (message.includes("MIGUEL_RAID_NEW_MEMBER_HOLD")) {
       const { data: raidHold } = await supabase.rpc("get_my_miguel_raid_hold");
       const hold = raidHold && typeof raidHold === "object"

@@ -68,7 +68,7 @@ export async function POST(request: Request) {
     || description === null || description.length > 240
     || !category || category.trim().length < 2 || category.trim().length > 40
     || position === null || position < 0 || position > 1000
-    || !channelType || !["text", "announcement"].includes(channelType)
+    || !channelType || !["text", "announcement", "voice", "stage"].includes(channelType)
     || !iconKey || !ICON_PATTERN.test(iconKey)
     || !accentColor || !HEX_COLOR.test(accentColor)
     || typeof payload.is_private !== "boolean"

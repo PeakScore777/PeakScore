@@ -603,6 +603,7 @@ export default function CommunityMeetingRoom({
                       ? ownAvatarUrl
                       : participantAvatarUrl(participant);
                     const cameraIsEnabled = participant.isCameraEnabled;
+                    const participantMicrophoneEnabled = participant.isMicrophoneEnabled;
                     return (
                       <button
                         type="button"
@@ -616,9 +617,10 @@ export default function CommunityMeetingRoom({
                           <strong>{displayName}{participant.isLocal ? " · Tú" : ""}</strong>
                           <small>{participant.isSpeaking ? "Hablando" : participant.isLocal ? "Tu dispositivo" : "En la sala"}</small>
                         </span>
-                        {participant.isLocal
-                          ? microphoneEnabled ? <Mic size={14} className="is-active"/> : <MicOff size={14}/>
-                          : cameraIsEnabled ? <Camera size={14} className="is-active"/> : <span className="ps-meetings-presence"/>}
+                        {participantMicrophoneEnabled
+                          ? <Mic size={14} className="is-active"/>
+                          : <MicOff size={14}/>}
+                        {cameraIsEnabled && <Camera size={13} className="is-active"/>}
                       </button>
                     );
                   })}

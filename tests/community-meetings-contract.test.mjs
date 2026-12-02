@@ -373,7 +373,7 @@ testCase("meeting controls use improved elastic hover and press animations while
 
 
 testCase("selecting a voice channel automatically joins without the old connect lobby", () => {
-  assert.match(meetingRoom, /useEffect\(\(\) => \{\s*if \(!channelId\) return;\s*void connect\(\);\s*\}, \[channelId, connect\]\)/);
+  assert.match(meetingRoom, /useEffect\(\(\) => \{\s*if \(!channelId\) return;\s*const frame = window\.requestAnimationFrame\(\(\) => void connect\(\)\);\s*return \(\) => window\.cancelAnimationFrame\(frame\);\s*\}, \[channelId, connect\]\)/);
   assert.doesNotMatch(meetingRoom, /Conectarte a la sala/);
   assert.doesNotMatch(meetingRoom, /Entrar a la reunión/);
   assert.match(meetingRoom, /Preparando la sala/);

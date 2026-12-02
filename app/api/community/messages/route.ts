@@ -11,9 +11,9 @@ export const dynamic = "force-dynamic";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-function fail(message: string, status: number, code?: string) {
+function fail(message: string, status: number, code?: string, details?: Record<string, unknown>) {
   return NextResponse.json(
-    { error: message, ...(code ? { code } : {}) },
+    { error: message, ...(code ? { code } : {}), ...(details ?? {}) },
     {
       status,
       headers: {
@@ -86,12 +86,18 @@ export async function POST(request: Request) {
 
   const { data: accessStatus, error: accessStatusError } = await supabase.rpc("get_my_community_access_status");
   if (!accessStatusError && accessStatus && typeof accessStatus === "object") {
-    const status = accessStatus as { restriction_type?: unknown; expires_at?: unknown };
+    const status = accessStatus as { restriction_type?: unknown; expires_at?: unknown; reason?: unknown };
     if (status.restriction_type === "timeout" && typeof status.expires_at === "string" && Date.parse(status.expires_at) > Date.now()) {
       return fail(
         "RAFAEL te silenció temporalmente. Podrás volver a escribir cuando termine la cuenta regresiva.",
         423,
         "COMMUNITY_TIMEOUT_ACTIVE",
+        {
+          timeout: {
+            expires_at: status.expires_at,
+            reason: typeof status.reason === "string" ? status.reason : "Silencio temporal aplicado por RAFAEL.",
+          },
+        },
       );
     }
   }
@@ -146,7 +152,21 @@ export async function POST(request: Request) {
   if (error || !row) {
     const message = error?.message ?? "";
     if (message.includes("COMMUNITY_TIMEOUT_ACTIVE")) {
-      return fail("RAFAEL mantiene activo tu silencio temporal. El chat volverá a habilitarse al terminar el temporizador.", 423, "COMMUNITY_TIMEOUT_ACTIVE");
+      const { data: currentAccess } = await supabase.rpc("get_my_community_access_status");
+      const timeout = currentAccess && typeof currentAccess === "object"
+        ? currentAccess as { expires_at?: unknown; reason?: unknown }
+        : null;
+      return fail(
+        "RAFAEL mantiene activo tu silencio temporal. El chat volverá a habilitarse al terminar el temporizador.",
+        423,
+        "COMMUNITY_TIMEOUT_ACTIVE",
+        {
+          timeout: {
+            expires_at: typeof timeout?.expires_at === "string" ? timeout.expires_at : null,
+            reason: typeof timeout?.reason === "string" ? timeout.reason : "Silencio temporal aplicado por RAFAEL.",
+          },
+        },
+      );
     }
     const suppressedByKeruv = !row && error?.code === "PGRST116";
     let triggerNoticeKey: string | null = null;

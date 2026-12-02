@@ -113,6 +113,23 @@ jobs:
       - name: PeakScore Meetings contract tests
         run: npm run test:community-meetings
 
+      - name: TypeScript
+        run: npx tsc --noEmit
+
+      - name: ESLint
+        run: npm run lint
+
+      - name: Next.js production build
+        # The dedicated Orby step above already ran the test suite. Invoke
+        # Next directly here to avoid running the same suite a second time.
+        run: npx next build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+          # Build-only placeholders: no secrets or production credentials.
+          NEXT_PUBLIC_SUPABASE_URL: https://build-check.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: build-check-anon-placeholder
+          SUPABASE_SERVICE_ROLE_KEY: build-check-service-placeholder
+
       - name: Rafael and KÉRUV moderation contract tests
         run: npm run test:rafael-guardian && npm run test:guardian-moderation-hardening && npm run test:rafael-gemini && npm run test:keruv-phone-guard && npm run test:keruv-auto-timeout
 
@@ -165,23 +182,6 @@ jobs:
       - name: GitHub Actions immutable pinning tests
         run: npm run test:github-actions-pinning
 
-
-      - name: TypeScript
-        run: npx tsc --noEmit
-
-      - name: ESLint
-        run: npm run lint
-
-      - name: Next.js production build
-        # The dedicated Orby step above already ran the test suite. Invoke
-        # Next directly here to avoid running the same suite a second time.
-        run: npx next build
-        env:
-          NEXT_TELEMETRY_DISABLED: "1"
-          # Build-only placeholders: no secrets or production credentials.
-          NEXT_PUBLIC_SUPABASE_URL: https://build-check.supabase.co
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: build-check-anon-placeholder
-          SUPABASE_SERVICE_ROLE_KEY: build-check-service-placeholder
 
 
       - name: Enforce production dependency audit gate

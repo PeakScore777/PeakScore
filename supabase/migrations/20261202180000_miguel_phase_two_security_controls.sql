@@ -602,6 +602,12 @@ begin
     return new;
   end if;
 
+  -- Share the detector's transaction lock so simultaneous admin changes cannot
+  -- slip through the hold check while a threshold incident is being recorded.
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('peakscore-community-miguel-admin-change-burst', 0)
+  );
+
   if exists (
     select 1
     from private.community_miguel_admin_holds hold

@@ -128,4 +128,4 @@ testCase("Rafael warning marker is red and uses no generic shield-check icon", (
   assert.match(chatStyles, /community-chat-rafael-warning-pill/);
   assert.match(chatStyles, /#ff7777/);
   assert.match(chatStyles, /239 68 68/);
-}});
+});

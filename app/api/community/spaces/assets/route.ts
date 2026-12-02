@@ -122,6 +122,9 @@ export async function POST(request: Request) {
   });
   if (updateError || updated !== true) {
     await supabaseAdmin.storage.from(BUCKET).remove([assetPath]);
+    if (updateError?.message?.includes("MIGUEL_ADMIN_ACTION_HOLD")) {
+      return fail("MIGUEL pausó temporalmente los cambios de identidad de esta cuenta. La comunidad y las aulas siguen activas.", 423);
+    }
     const denied = updateError?.code === "42501";
     return fail(denied ? "Solo el founder puede cambiar esta imagen." : "No se pudo actualizar la identidad del servidor.", denied ? 403 : 503);
   }

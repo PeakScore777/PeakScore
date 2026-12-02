@@ -40,5 +40,21 @@ foreach ($asset in $assets) {
   if (Test-Path $temporary) { Remove-Item $temporary -Force }
   Write-Host "OK: $($asset.File) ($([math]::Round((Get-Item $destination).Length / 1KB)) KB)"
 }
+$cricket = Join-Path $target "cricket.mp3"
+if ($ffmpeg -and (Test-Path $cricket)) {
+  $normalizedCricket = "$cricket.normalized.mp3"
+  Write-Host "Normalizando el efecto de grillos para que se escuche con claridad..."
+  & $ffmpeg.Source -hide_banner -loglevel error -y -i $cricket -af "loudnorm=I=-14:TP=-1.5:LRA=7" -ar 44100 -ac 2 -b:a 128k $normalizedCricket
+  if ($LASTEXITCODE -eq 0 -and (Test-Path $normalizedCricket) -and (Get-Item $normalizedCricket).Length -gt 1200) {
+    Move-Item -Force $normalizedCricket $cricket
+    Write-Host "OK: cricket.mp3 normalizado a -14 LUFS"
+  } else {
+    Remove-Item $normalizedCricket -Force -ErrorAction SilentlyContinue
+    Write-Warning "No se pudo normalizar cricket.mp3; se conserva el archivo original."
+  }
+} elseif (Test-Path $cricket) {
+  Write-Warning "Instala ffmpeg para normalizar también el efecto de grillos."
+}
+
 Write-Host ""
 Write-Host "Efectos descargados. Agrega public/meetings/sounds/*.mp3 y haz push a feat/founder-intro."

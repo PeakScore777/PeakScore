@@ -2,11 +2,30 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const [page, migration, messageRoute, securityRoute] = await Promise.all([
+const [
+  page,
+  migration,
+  concurrencyMigration,
+  holdStatusMigration,
+  auditMigration,
+  messageRoute,
+  attachmentRoute,
+  securityRoute,
+  panel,
+  panelStyles,
+  chatStyles,
+] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202170000_miguel_raid_guardian.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202170500_miguel_raid_concurrency_and_edit_guard.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202171000_miguel_new_account_hold_status.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202172000_miguel_resolution_audit.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/miguel/security/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../components/community/MiguelSecurityPanel.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../components/community/MiguelSecurityPanel.module.css", import.meta.url), "utf8"),
+  readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8"),
 ]);
 
 test("Miguel remains a system guardian with the uploaded archangel artwork", () => {
@@ -58,3 +77,58 @@ test("Miguel does not automatically kick, ban or time out members", () => {
   assert.match(migration, /'automatically_bans_members', false/);
   assert.doesNotMatch(migration, /moderate_community_member|community_member_restrictions|p_action\s*:=\s*'ban'/);
 });
+
+
+test("Miguel serializes concurrent signup bursts and prevents message-edit bypasses", () => {
+  assert.match(concurrencyMigration, /pg_advisory_xact_lock/);
+  assert.match(concurrencyMigration, /peakscore-community-miguel-join-raid/);
+  assert.match(concurrencyMigration, /before insert or update of body on public\.community_messages/i);
+  assert.match(concurrencyMigration, /private\.miguel_guard_new_member_activity\(\)/);
+});
+
+test("Miguel exposes only the current account's own temporary hold state", () => {
+  assert.match(holdStatusMigration, /v_user_id uuid := auth\.uid\(\)/);
+  assert.match(holdStatusMigration, /users\.created_at/);
+  assert.match(holdStatusMigration, /interval '20 minutes'/);
+  assert.match(holdStatusMigration, /'active', v_expires_at is not null/);
+  assert.match(holdStatusMigration, /grant execute on function public\.get_my_miguel_raid_hold\(\)\s+to authenticated/i);
+});
+
+test("Founder incident resolution is recorded in the private security audit", () => {
+  assert.match(auditMigration, /security_incident_resolved/);
+  assert.match(auditMigration, /insert into private\.community_security_audit/);
+  assert.match(auditMigration, /actor_user_id, target_user_id, action_key, reason, details/);
+  assert.match(auditMigration, /private\.is_platform_admin\(\)/);
+});
+
+test("Miguel dashboard is Founder-only, refreshes status and resolves incidents with a note", () => {
+  assert.match(page, /import MiguelSecurityPanel from "@\/components\/community\/MiguelSecurityPanel"/);
+  assert.match(page, /isFounder && <MiguelSecurityPanel\/>/);
+  assert.match(panel, /GET/);
+  assert.match(panel, /setInterval\(\(\) => void refresh\(true\), 30_000\)/);
+  assert.match(panel, /action: "resolve"/);
+  assert.match(panel, /incident_id: incident\.id/);
+  assert.match(panel, /reason: resolution\.trim\(\)/);
+  assert.match(panel, /Resolver incidente/);
+  assert.match(panelStyles, /\.trigger/);
+  assert.match(panelStyles, /\.panel/);
+});
+
+test("Miguel hold state reaches the chat, attachments, reactions and message editor", () => {
+  assert.match(page, /supabase\.rpc\("get_my_miguel_raid_hold"\)/);
+  assert.match(page, /isCommunityInteractionBlocked/);
+  assert.match(page, /Protección temporal de MIGUEL/);
+  assert.match(page, /communityWriteHoldRemainingSeconds/);
+  assert.match(page, /disabled=\{activeChannel\?\.is_read_only \|\| sending \|\| isCommunityInteractionBlocked\}/);
+  assert.match(messageRoute, /COMMUNITY_RAID_NEW_MEMBER_HOLD/);
+  assert.match(attachmentRoute, /COMMUNITY_RAID_NEW_MEMBER_HOLD/);
+  assert.match(attachmentRoute, /MIGUEL_RAID_NEW_MEMBER_HOLD/);
+});
+
+test("Miguel's security alert uses the premium security embed style", () => {
+  assert.match(page, /tone\?: "success" \| "info" \| "warning" \| "security"/);
+  assert.match(page, /botKey !== "rafael" && message\.botKey !== "keruv"/);
+  assert.match(chatStyles, /community-chat-bot-embed\.is-security/);
+  assert.match(panel, /SIN BANEOS AUTOMÁTICOS/);
+});
+

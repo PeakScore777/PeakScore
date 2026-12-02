@@ -163,6 +163,8 @@ function playPeakScoreSound(soundId: SoundId, volume = 1): Promise<void> {
 }
 type JoinPayload = {
   success: boolean;
+  error?: string;
+  code?: string;
   url?: string;
   token?: string;
   roomName?: string;
@@ -506,6 +508,7 @@ export default function CommunityMeetingRoom({
     setHasLeftMeeting(false);
     setError("");
 
+    let connectionFailureMessage = "No pudimos conectar con la sala. Comprueba tu conexión e inténtalo de nuevo.";
     try {
       const response = await fetch("/api/community/meetings/token", {
         method: "POST",
@@ -515,6 +518,11 @@ export default function CommunityMeetingRoom({
       });
       const payload = await response.json().catch(() => null) as JoinPayload | null;
       if (!response.ok || !payload?.success || !payload.url || !payload.token || !payload.permissions || !payload.sessionId) {
+        connectionFailureMessage = payload?.error || (
+          payload?.code === "LIVEKIT_ENV_MISSING"
+            ? "Faltan las credenciales de LiveKit en .env.local. Reinicia Next.js después de guardarlas."
+            : "No se pudo preparar el acceso a la sala. Revisa la configuración de Meetings."
+        );
         throw new Error("MEETING_CONNECTION_UNAVAILABLE");
       }
       if (!isCurrentAttempt()) return;
@@ -604,7 +612,7 @@ export default function CommunityMeetingRoom({
         chatHistoryLoadedRef.current = false;
         setChatMessages([]);
         setStatus("idle");
-        setError("No pudimos conectar con la sala. Comprueba tu conexión e inténtalo de nuevo.");
+        setError(connectionFailureMessage);
         if (failedSessionId) {
           void fetch("/api/community/meetings/chat", {
             method: "DELETE",
@@ -1229,7 +1237,7 @@ export default function CommunityMeetingRoom({
               <Image src="/meetings/illustrations/ups-error.svg" alt="" width={300} height={170} priority unoptimized/>
               <span className="ps-meetings-connection-error-code">UPS</span>
               <h2 id="ps-meetings-connection-error-title">Algo ha salido mal</h2>
-              <p>No pudimos conectar con la sala. Inténtalo de nuevo en unos segundos.</p>
+              <p>{error}</p>
               <div className="ps-meetings-connection-error-actions">
                 <button type="button" className="ps-meetings-retry" onClick={() => void connect()}>Reintentar</button>
                 <button type="button" className="ps-meetings-connection-exit" onClick={leaveMeeting}>Salir de la sala</button>

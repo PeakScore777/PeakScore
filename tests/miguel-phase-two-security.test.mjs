@@ -157,6 +157,7 @@ test("High-severity RAFAEL threat events trigger an immediate reversible MIGUEL 
   assert.match(phaseTwoMigration, /before insert or update of body\s+on public\.community_message_comments/i);
   assert.match(phaseTwoMigration, /private\.rafael_classify_community_message\(v_classification_text\)/);
   assert.match(phaseTwoMigration, /private\.keruv_record_blocked_attempt\([\s\S]*?'threat'/);
+  assert.match(phaseTwoMigration, /v_attempt_id := case when tg_op = 'UPDATE' then gen_random_uuid\(\) else new\.id end/);
   assert.match(phaseTwoMigration, /new\.severity <> 'high' or new\.category <> 'threat'/);
   assert.match(phaseTwoMigration, /if new\.user_id = v_founder_id then/);
   assert.match(phaseTwoMigration, /v_duration_minutes := case when v_prior_high_count = 0 then 60 else 1440 end/);

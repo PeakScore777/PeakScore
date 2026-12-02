@@ -45,14 +45,50 @@ export async function POST(request: Request) {
   const body = await readBodyWithinLimit(request, 2_048);
   if (body === null) return fail("La solicitud supera el tamaño permitido o no es válida.", 413);
 
-  let payload: { action?: unknown; incident_id?: unknown; reason?: unknown };
+  let payload: {
+    action?: unknown;
+    incident_id?: unknown;
+    target_user_id?: unknown;
+    reason?: unknown;
+  };
   try { payload = JSON.parse(body); }
   catch { return fail("El formato de la solicitud no es válido.", 400); }
 
-  const incidentId = typeof payload.incident_id === "string" ? payload.incident_id : "";
   const reason = typeof payload.reason === "string" ? payload.reason.trim().slice(0, 500) : "";
-  if (payload.action !== "resolve" || !UUID.test(incidentId) || reason.length < 3) {
-    return fail("El incidente o el motivo de resolución no son válidos.", 400);
+  if (reason.length < 3) {
+    return fail("Escribe una razón de al menos 3 caracteres para dejar constancia.", 400);
+  }
+
+  if (payload.action === "resolve_urgent_hold") {
+    const targetUserId = typeof payload.target_user_id === "string" ? payload.target_user_id : "";
+    if (!UUID.test(targetUserId) || targetUserId === user.id) {
+      return fail("El miembro indicado no es válido.", 400);
+    }
+
+    const { data, error } = await supabase.rpc("resolve_miguel_urgent_hold", {
+      p_target_user_id: targetUserId,
+      p_reason: reason,
+    });
+    if (error || data !== true) {
+      const denied = error?.code === "42501";
+      const invalid = error?.code === "22023";
+      return fail(
+        denied ? "Solo el Founder puede levantar una contención urgente." :
+          invalid ? "El miembro o la razón no son válidos." :
+            "No se pudo levantar la contención urgente.",
+        denied ? 403 : invalid ? 400 : 503,
+      );
+    }
+
+    return NextResponse.json({ success: true, action: "resolve_urgent_hold", target_user_id: targetUserId }, {
+      status: 200,
+      headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
+    });
+  }
+
+  const incidentId = typeof payload.incident_id === "string" ? payload.incident_id : "";
+  if (payload.action !== "resolve" || !UUID.test(incidentId)) {
+    return fail("El incidente o la acción de resolución no son válidos.", 400);
   }
 
   const { data, error } = await supabase.rpc("resolve_miguel_security_incident", {

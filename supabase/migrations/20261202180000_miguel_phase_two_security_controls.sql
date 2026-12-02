@@ -900,7 +900,7 @@ revoke all on table private.community_miguel_urgent_actions
 comment on table private.community_miguel_global_holds is
   'Reversible emergency holds scoped to the global PeakScore Community. They never block PreICFES spaces.';
 comment on table private.community_miguel_urgent_actions is
-  'Private, append-only record of urgent responses by MIGUEL to high-severity RAFAEL signals. No message bodies or contact data are stored.';
+  'Private, append-only record of urgent responses by MIGUEL to explicit RAFAEL threats and KÉRUV-blocked private contact-data signals. No message bodies, phone numbers, emails or IP addresses are stored.';
 
 create or replace function private.miguel_respond_to_urgent_safety_event()
 returns trigger

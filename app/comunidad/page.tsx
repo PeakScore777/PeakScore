@@ -546,7 +546,12 @@ function extractCommunityMentionIds(bodies: string[]): string[] {
   return Array.from(ids);
 }
 
-function renderMessageBody(body: string, viewerId: string | null, mentionNames: Record<string, string>): ReactNode {
+function renderMessageBody(
+  body: string,
+  viewerId: string | null,
+  mentionNames: Record<string, string>,
+  onMentionClick?: (userId: string) => void,
+): ReactNode {
   const mentionPattern = /@everyone\b|@\{([0-9a-f-]{36})(?:\|([^{}|\n]{1,80}))?\}/gi;
   const parts: ReactNode[] = [];
   let cursor = 0;
@@ -571,14 +576,29 @@ function renderMessageBody(body: string, viewerId: string | null, mentionNames: 
     const mentionedUserId = match[1];
     const displayName = mentionNames[mentionedUserId] || match[2] || "usuario";
     if (displayName) {
+      const mentionClassName = "community-chat-mention" +
+        (mentionedUserId === viewerId ? " community-chat-mention-self" : "");
       parts.push(
-        <span
-          key={"mention-" + index}
-          className={"community-chat-mention " + (mentionedUserId === viewerId ? "community-chat-mention-self" : "")}
-          title={"Mención a " + displayName}
-        >
-          @{displayName}
-        </span>,
+        onMentionClick ? (
+          <button
+            type="button"
+            key={"mention-" + index}
+            className={mentionClassName}
+            title={"Abrir perfil de " + displayName}
+            aria-label={"Abrir perfil de " + displayName}
+            onClick={() => onMentionClick(mentionedUserId)}
+          >
+            @{displayName}
+          </button>
+        ) : (
+          <span
+            key={"mention-" + index}
+            className={mentionClassName}
+            title={"Mención a " + displayName}
+          >
+            @{displayName}
+          </span>
+        ),
       );
     } else {
       // Never expose an internal Supabase UUID, even when its profile is no longer resolvable.
@@ -589,6 +609,12 @@ function renderMessageBody(body: string, viewerId: string | null, mentionNames: 
 
   if (cursor < body.length) parts.push(sanitizeBrokenCommunityMentionTokens(body.slice(cursor)));
   return parts.length ? parts : body;
+}
+
+function communityMessageMentionsUser(body: string, viewerId: string | null): boolean {
+  if (!viewerId) return false;
+  // Accept both persisted forms: @{UUID} and @{UUID|display label}.
+  return new RegExp("@\\{" + viewerId + "(?:\\|[^{}|\\n]{1,80})?\\}", "i").test(body);
 }
 
 type ComposerMentionToken = {
@@ -4940,7 +4966,7 @@ export default function CommunityPage() {
                           setMessageMenuFor((current) => current && current !== message.id ? null : current);
                         }}
                         onMouseLeave={() => setHoveredMessageActionsFor((current) => current === message.id ? null : current)}
-                        className={"community-chat-message group " + (message.isBotMessage ? "community-chat-message-bot" : "") + (message.isBotMessage && message.botKey === "rafael" ? " community-chat-message-bot-normal" : "") + (message.isBotMessage && message.botKey === "rafael" && message.commandKey?.startsWith("warning_") ? " community-chat-message-rafael-warning" : "") + (groupedWithPrevious ? " community-chat-message-grouped" : "") + (message.pending ? " community-chat-message-pending" : "") + ((userId && message.body.includes("@{" + userId + "|")) || /@everyone\b/i.test(message.body) ? " community-chat-message-mentioned" : "") + (editingMessageId === message.id ? " is-message-editing" : "")}>
+                        className={"community-chat-message group " + (message.isBotMessage ? "community-chat-message-bot" : "") + (message.isBotMessage && message.botKey === "rafael" ? " community-chat-message-bot-normal" : "") + (message.isBotMessage && message.botKey === "rafael" && message.commandKey?.startsWith("warning_") ? " community-chat-message-rafael-warning" : "") + (groupedWithPrevious ? " community-chat-message-grouped" : "") + (message.pending ? " community-chat-message-pending" : "") + ((userId && communityMessageMentionsUser(message.body, userId)) || /@everyone\b/i.test(message.body) ? " community-chat-message-mentioned" : "") + (editingMessageId === message.id ? " is-message-editing" : "")}>
                         <div className="community-chat-avatar-column">
                           {groupedWithPrevious ? null : (
                             <div className="community-chat-avatar-wrap">
@@ -5089,7 +5115,7 @@ export default function CommunityPage() {
                                   </span>
                                   <div className="community-chat-edit-context-copy">
                                     <strong>{message.author?.full_name ?? "Tu mensaje"}</strong>
-                                    <p>{message.body ? renderMessageBody(message.body, userId, mentionDisplayNames) : "Mensaje sin texto"}</p>
+                                    <p>{message.body ? renderMessageBody(message.body, userId, mentionDisplayNames, (mentionedUserId) => { void openCommunityProfile(mentionedUserId); }) : "Mensaje sin texto"}</p>
                                     {message.attachment_url && <small><FileImage size={12}/> Imagen adjunta</small>}
                                   </div>
                                   {message.attachment_url && (
@@ -5126,7 +5152,7 @@ export default function CommunityPage() {
                               </div>
                             </form>
                           ) : (
-                            message.isBotMessage && message.botKey !== "rafael" && message.botMetadata?.title ? (
+                            message.isBotMessage && message.botKey !== "rafael" && message.botKey !== "keruv" && message.botMetadata?.title ? (
                               <section className={"community-chat-bot-embed is-" + (message.botMetadata.tone ?? "info")} aria-label={"Aviso de " + (message.author?.full_name ?? "guardián") + ": " + message.botMetadata.title}>
                                 <div className="community-chat-bot-embed-topline">
                                   <span className="community-chat-bot-embed-kicker"><ShieldCheck size={13}/> REGISTRO DE {message.author?.full_name ?? "GUARDIÁN"}</span>
@@ -5158,6 +5184,7 @@ export default function CommunityPage() {
                                   : message.body,
                                 userId,
                                 mentionDisplayNames,
+                                (mentionedUserId) => { void openCommunityProfile(mentionedUserId); },
                               )}</p>
                             )
                           )}
@@ -5180,7 +5207,7 @@ export default function CommunityPage() {
                               <section className="community-message-poll-card" aria-label={message.body || "Encuesta"}>
                                 <header className="community-message-poll-header">
                                   <h3 className="community-message-poll-question">
-                                    {renderMessageBody(message.body, userId, mentionDisplayNames)}
+                                    {renderMessageBody(message.body, userId, mentionDisplayNames, (mentionedUserId) => { void openCommunityProfile(mentionedUserId); })}
                                   </h3>
                                 </header>
                                 {showResults ? (
@@ -5444,7 +5471,7 @@ export default function CommunityPage() {
                     <time dateTime={replyingTo.created_at}>{timeLabel(replyingTo.created_at)}</time>
                   </div>
                   <p>{replyingTo.body
-                    ? renderMessageBody(replyingTo.body, userId, mentionDisplayNames)
+                    ? renderMessageBody(replyingTo.body, userId, mentionDisplayNames, (mentionedUserId) => { void openCommunityProfile(mentionedUserId); })
                     : replyingTo.attachment_url ? "Imagen adjunta" : "Mensaje"}
                   </p>
                   {replyingTo.attachment_url && <small><FileImage size={12}/> Incluye una imagen adjunta</small>}

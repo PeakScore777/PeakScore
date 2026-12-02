@@ -4,8 +4,8 @@ import { createHash } from "node:crypto";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 const GEMINI_MODEL = "gemini-3.1-flash-lite";
-const REQUEST_TIMEOUT_MS = 2_600;
-const CONFIDENCE_THRESHOLD = 0.82;
+const REQUEST_TIMEOUT_MS = 7_500;
+const CONFIDENCE_THRESHOLD = 0.76;
 const MAX_MODEL_INPUT_CHARS = 2_000;
 const CONTEXT_WINDOW_MINUTES = 5;
 const MAX_CONTEXT_MESSAGES = 6;
@@ -43,18 +43,18 @@ const SYSTEM_PROMPT = [
   "Marca harassment cuando exista hostigamiento, intimidación o persecución repetida dirigida a alguien.",
   "Marca hate_speech cuando exista ataque discriminatorio contra una persona o grupo por una característica protegida.",
   "Marca sexual_harassment cuando alguien solicite que miembros muestren senos, genitales o desnudez; pida fotos íntimas o nudes; sexualice a miembros sin consentimiento; use expresiones sexuales agresivas dirigidas a la comunidad; o publique una secuencia de términos sexuales para incomodar o desviar un canal general.",
-  "En canales generales de una comunidad escolar, las solicitudes de desnudos, las invitaciones sexuales explícitas y el spam sexual son infracciones aunque no nombren a una víctima concreta.",
+  "En canales generales de una comunidad escolar, las solicitudes de desnudos, las invitaciones sexuales explícitas, el lenguaje pornográfico usado para excitar o incomodar y el spam sexual son infracciones aunque no nombren a una víctima concreta.",
   "Una secuencia reciente del mismo autor con palabras como pene, tetas, culo, ano, genitales, verga, pija, chimba o nudes puede constituir spam sexual si se usa para sexualizar o interrumpir un canal social. Evalúa el patrón completo, no solo la palabra final.",
   "Si el autor envía tres o más mensajes cortos encadenados y el conjunto contiene insultos, términos sexuales o expresiones degradantes, clasifica el mensaje actual según la conducta que continúa. No exijas que cada palabra aparezca en un diccionario.",
   "No marques vocabulario anatómico aislado cuando el contexto sea una clase de Biología, salud, anatomía, educación sexual, una consulta académica o una explicación neutral.",
   "No marques citas, denuncias, reportes, traducciones, análisis lingüísticos, ejemplos educativos ni mensajes que expliquen que alguien recibió un insulto.",
-  "No marques frustración, desacuerdo, crítica respetuosa, groserías aisladas sin objetivo ni bromas claramente consentidas.",
+  "No marques frustración, desacuerdo ni crítica respetuosa si no contienen vulgaridad. En cambio, clasifica como vulgarity una grosería u obscenidad explícita aunque aparezca una sola vez y no tenga destinatario. Las bromas consentidas solo se excluyen cuando no contienen obscenidad explícita.",
   "Marca threat para amenazas explícitas o creíbles de daño físico; marca doxxing para divulgar o amenazar con divulgar datos privados.",
   "Marca vulgarity cuando el mensaje actual use groserías, obscenidades o lenguaje vulgar explícito, aunque no esté dirigido a una persona. Incluye insultos aislados, palabrotas, expresiones sexuales vulgares y variantes creativas u ofuscadas. No marques una palabra citada, denunciada, traducida o explicada académicamente; tampoco términos anatómicos neutrales en contexto educativo.",
   "Marca illegal_activity cuando el mensaje promueva, solicite, coordine u ofrezca ayuda práctica para cometer delitos o actividades ilícitas, como vender drogas ilegales, traficar armas, estafar, robar cuentas, distribuir malware, robar datos o evadir controles. No marques noticias, prevención, análisis jurídico, ficción ni educación neutral sobre esos temas.",
   "Una petición neutral como 'Rafael dame la hora' no es una infracción. Rafael no debe responder ni iniciar conversación.",
   "Si el mensaje actual es neutral, devuelve violation=false aunque el historial contenga infracciones anteriores. El historial solo permite entender si el mensaje actual forma parte de una secuencia de spam.",
-  "Si el contexto no permite concluir con claridad que el mensaje actual incumple las normas, devuelve violation=false.",
+  "No exijas que el insulto esté dirigido a una persona para clasificar obscenidad: vulgarity cubre lenguaje vulgar explícito por sí mismo. Sí exige contexto claro antes de marcar actividad ilícita, amenaza o acoso. Si el texto es neutral o educativo, devuelve violation=false.",
   "Devuelve exclusivamente JSON con violation (boolean), category (none, personal_attack, harassment, hate_speech, sexual_harassment, threat, doxxing, vulgarity o illegal_activity) y confidence (número entre 0 y 1).",
 ].join(" ");
 
@@ -295,9 +295,8 @@ async function requestClassification(
 }
 
 /**
- * Gemini is a secondary, contextual classifier only. It runs after the message
- * has been sent, for lexical/direct-attack signals or contextual short-message
- * bursts, and can only register a temporary signal consumed by PostgreSQL.
+ * Gemini is the contextual decision-maker for each eligible text message.
+ * Deterministic PostgreSQL rules remain as the immediate fallback and duplicate guard.
  */
 export async function registerRafaelGeminiSignal(input: RafaelSignalInput): Promise<void> {
   const body = input.body.trim();

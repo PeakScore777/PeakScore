@@ -9,6 +9,7 @@ import {
   RoomEvent,
   Track,
   VideoPresets,
+  type LocalVideoTrack,
   type Participant,
 } from "livekit-client";
 import {
@@ -35,6 +36,21 @@ import {
 type MeetingChannelType = "voice" | "stage";
 type SoundId = "bell" | "horn" | "pop" | "sparkle";
 type DeviceMenu = "microphone" | "camera" | null;
+type BackgroundMode = "none" | "blur" | "blur-strong" | "studio" | "learning-room";
+type BackgroundProcessorController = {
+  switchTo(options:
+    | { mode: "disabled" }
+    | { mode: "background-blur"; blurRadius: number }
+    | { mode: "virtual-background"; imagePath: string }
+  ): Promise<void>;
+};
+const BACKGROUND_OPTIONS: Array<{ id: BackgroundMode; label: string; detail: string; image?: string }> = [
+  { id: "none", label: "Original", detail: "Sin efecto" },
+  { id: "blur", label: "Desenfoque", detail: "Suave" },
+  { id: "blur-strong", label: "Desenfoque intenso", detail: "Más privacidad" },
+  { id: "studio", label: "Estudio PeakScore", detail: "Fondo virtual", image: "/meetings/backgrounds/peakscore-studio.svg" },
+  { id: "learning-room", label: "Aula PeakScore", detail: "Fondo virtual", image: "/meetings/backgrounds/learning-room.svg" },
+];
 const MEETING_SOUNDBOARD_TOPIC = "peakscore.meetings.soundboard";
 const MEETING_SOUNDS: Array<{ id: SoundId; label: string; description: string }> = [
   { id: "bell", label: "Campana", description: "Aviso corto" },
@@ -86,6 +102,8 @@ type JoinPayload = {
     canSpeak: boolean;
     canUseCamera: boolean;
     canShareScreen: boolean;
+    canUseSoundboard: boolean;
+    canUseBackgroundEffects: boolean;
     isStageSpeaker: boolean;
   };
   capacity?: { maxParticipants: number };
@@ -176,6 +194,8 @@ export default function CommunityMeetingRoom({
   const [participantsOpen, setParticipantsOpen] = useState(true);
   const [deviceMenu, setDeviceMenu] = useState<DeviceMenu>(null);
   const [soundboardOpen, setSoundboardOpen] = useState(false);
+  const [backgroundMode, setBackgroundMode] = useState<BackgroundMode>("none");
+  const [backgroundBusy, setBackgroundBusy] = useState(false);
   const [devicesLoading, setDevicesLoading] = useState(false);
   const [speakerVolume, setSpeakerVolume] = useState(100);
   const [audioInputs, setAudioInputs] = useState<MediaDeviceInfo[]>([]);
@@ -187,6 +207,8 @@ export default function CommunityMeetingRoom({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const meetingShellRef = useRef<HTMLElement | null>(null);
   const soundContextRef = useRef<AudioContext | null>(null);
+  const backgroundProcessorRef = useRef<BackgroundProcessorController | null>(null);
+  const processedCameraTrackRef = useRef<LocalVideoTrack | null>(null);
   const lastSoundSentAtRef = useRef(0);
   const [sidebarMount, setSidebarMount] = useState<HTMLElement | null>(null);
 
@@ -350,6 +372,8 @@ export default function CommunityMeetingRoom({
     setDeviceMenu(null);
     setSoundboardOpen(false);
     setMoreMenuOpen(false);
+    backgroundProcessorRef.current = null;
+    processedCameraTrackRef.current = null;
     if (currentRoom) await currentRoom.disconnect();
     const soundContext = soundContextRef.current;
     soundContextRef.current = null;
@@ -410,18 +434,100 @@ export default function CommunityMeetingRoom({
     }
   }, [room, permissions?.canSpeak, busyControl, refreshRoom]);
 
+  const applyBackgroundEffect = useCallback(async (mode: BackgroundMode) => {
+    if (!room || !permissions?.canUseBackgroundEffects || backgroundBusy) return;
+    setBackgroundBusy(true);
+    setError("");
+    try {
+      if (mode === "none") {
+        const currentTrack = room.localParticipant.getTrackPublication(Track.Source.Camera)?.track as LocalVideoTrack | undefined;
+        if (currentTrack && backgroundProcessorRef.current && processedCameraTrackRef.current === currentTrack) {
+          await currentTrack.stopProcessor();
+        }
+        backgroundProcessorRef.current = null;
+        processedCameraTrackRef.current = null;
+        setBackgroundMode("none");
+        setDeviceMenu(null);
+        return;
+      }
+
+      if (!room.localParticipant.isCameraEnabled) {
+        await room.localParticipant.setCameraEnabled(true);
+        refreshRoom();
+      }
+      const cameraTrack = room.localParticipant.getTrackPublication(Track.Source.Camera)?.track as LocalVideoTrack | undefined;
+      if (!cameraTrack) throw new Error("No se encontró una pista de cámara activa.");
+
+      // Load MediaPipe only after an authorized member explicitly selects a background effect.
+      const {
+        BackgroundProcessor,
+        supportsBackgroundProcessors,
+        supportsModernBackgroundProcessors,
+      } = await import("@livekit/track-processors");
+
+      if (!supportsBackgroundProcessors()) {
+        throw new Error("Este navegador no admite los efectos de fondo de vídeo.");
+      }
+      // Avoid the canvas fallback on modest computers: it can consume excessive CPU.
+      if (!supportsModernBackgroundProcessors()) {
+        throw new Error("Para proteger el rendimiento de este equipo, los fondos virtuales requieren el modo de vídeo moderno del navegador.");
+      }
+
+      if (processedCameraTrackRef.current !== cameraTrack || !backgroundProcessorRef.current) {
+        const processor = BackgroundProcessor({
+          mode: "disabled",
+          temporalSmoothing: false,
+          maxFps: 15,
+        });
+        await cameraTrack.setProcessor(processor);
+        backgroundProcessorRef.current = processor as BackgroundProcessorController;
+        processedCameraTrackRef.current = cameraTrack;
+      }
+
+      const processor = backgroundProcessorRef.current;
+      if (!processor) throw new Error("No se pudo iniciar el procesador de vídeo.");
+
+      if (mode === "blur") {
+        await processor.switchTo({ mode: "background-blur", blurRadius: 8 });
+      } else if (mode === "blur-strong") {
+        await processor.switchTo({ mode: "background-blur", blurRadius: 16 });
+      } else {
+        const imagePath = BACKGROUND_OPTIONS.find((option) => option.id === mode)?.image;
+        if (!imagePath) throw new Error("El fondo seleccionado no está disponible.");
+        await processor.switchTo({ mode: "virtual-background", imagePath });
+      }
+
+      setBackgroundMode(mode);
+      setDeviceMenu(null);
+      refreshRoom();
+    } catch (cause) {
+      setError(cause instanceof Error
+        ? cause.message
+        : "No se pudo aplicar el fondo. Comprueba la cámara y vuelve a intentarlo.");
+    } finally {
+      setBackgroundBusy(false);
+    }
+  }, [room, permissions?.canUseBackgroundEffects, backgroundBusy, refreshRoom]);
+
   const toggleCamera = useCallback(async () => {
     if (!room || !permissions?.canUseCamera || busyControl) return;
     setBusyControl("camera");
     try {
-      await room.localParticipant.setCameraEnabled(!room.localParticipant.isCameraEnabled);
+      const nextEnabled = !room.localParticipant.isCameraEnabled;
+      await room.localParticipant.setCameraEnabled(nextEnabled);
+      if (!nextEnabled) {
+        backgroundProcessorRef.current = null;
+        processedCameraTrackRef.current = null;
+      } else if (backgroundMode !== "none" && permissions?.canUseBackgroundEffects) {
+        await applyBackgroundEffect(backgroundMode);
+      }
       refreshRoom();
     } catch {
       setError("No se pudo activar la cámara. Revisa el permiso del navegador.");
     } finally {
       setBusyControl(null);
     }
-  }, [room, permissions?.canUseCamera, busyControl, refreshRoom]);
+  }, [room, permissions?.canUseCamera, permissions?.canUseBackgroundEffects, busyControl, backgroundMode, applyBackgroundEffect, refreshRoom]);
 
   const toggleScreenShare = useCallback(async () => {
     if (!room || !permissions?.canShareScreen || busyControl) return;
@@ -482,7 +588,7 @@ export default function CommunityMeetingRoom({
   }, [room, refreshRoom]);
 
   const playSoundboard = useCallback(async (soundId: SoundId) => {
-    if (!room || status !== "connected") return;
+    if (!room || status !== "connected" || !permissions?.canUseSoundboard) return;
     const now = Date.now();
     if (now - lastSoundSentAtRef.current < 850) return;
     lastSoundSentAtRef.current = now;
@@ -501,7 +607,7 @@ export default function CommunityMeetingRoom({
     } catch {
       setError("No se pudo reproducir el sonido. Vuelve a intentarlo después de activar el audio.");
     }
-  }, [room, status]);
+  }, [room, status, permissions?.canUseSoundboard]);
 
   const toggleFullscreen = useCallback(async () => {
     try {
@@ -515,6 +621,7 @@ export default function CommunityMeetingRoom({
   const microphoneEnabled = room?.localParticipant.isMicrophoneEnabled ?? false;
   const cameraEnabled = room?.localParticipant.isCameraEnabled ?? false;
   const screenShareEnabled = room?.localParticipant.isScreenShareEnabled ?? false;
+  const isLocalSpeaking = room?.localParticipant.isSpeaking ?? false;
   const isStage = channelType === "stage";
   const canSpeak = permissions?.canSpeak === true;
 
@@ -634,10 +741,12 @@ export default function CommunityMeetingRoom({
             <div className="ps-meetings-controls">
               <div className="ps-meetings-control-group ps-meetings-device-wrap">
                 <div className="ps-meetings-split-control">
-                  <button type="button" className={"ps-meetings-control" + (microphoneEnabled ? " is-active" : "")}
+                  <button type="button" className={"ps-meetings-control" + (microphoneEnabled ? " is-active" : "") + (microphoneEnabled && isLocalSpeaking ? " is-speaking" : "")}
+                    data-tooltip={microphoneEnabled ? (isLocalSpeaking ? "Estás hablando" : "Silenciar micrófono") : "Activar micrófono"}
                     onClick={() => void toggleMicrophone()} disabled={!canSpeak || busyControl !== null}
                     aria-label={microphoneEnabled ? "Silenciar micrófono" : "Activar micrófono"} title={canSpeak ? "Micrófono" : "Necesitas permiso de ponente"}>
                     {busyControl === "mic" ? <LoaderCircle size={19} className="ps-meetings-spinner"/> : microphoneEnabled ? <Mic size={19}/> : <MicOff size={19}/>}
+                    {microphoneEnabled && <span className="ps-meetings-mic-bars" aria-hidden="true"><i/><i/><i/><i/></span>}
                   </button>
                   <button type="button" className="ps-meetings-device-chevron" onClick={() => void openDeviceMenu("microphone")}
                     aria-label="Opciones de micrófono y altavoces" aria-expanded={deviceMenu === "microphone"} title="Dispositivos de audio">
@@ -675,6 +784,7 @@ export default function CommunityMeetingRoom({
               <div className="ps-meetings-control-group ps-meetings-device-wrap">
                 <div className="ps-meetings-split-control">
                   <button type="button" className={"ps-meetings-control" + (cameraEnabled ? " is-active" : "")}
+                    data-tooltip={cameraEnabled ? "Apagar cámara" : "Iniciar vídeo"}
                     onClick={() => void toggleCamera()} disabled={!permissions?.canUseCamera || busyControl !== null}
                     aria-label={cameraEnabled ? "Apagar cámara" : "Encender cámara"} title="Cámara">
                     {busyControl === "camera" ? <LoaderCircle size={19} className="ps-meetings-spinner"/> : cameraEnabled ? <Camera size={19}/> : <CameraOff size={19}/>}
@@ -695,6 +805,33 @@ export default function CommunityMeetingRoom({
                         {activeVideoInput === device.deviceId && <Check size={14}/>}
                       </button>
                     )) : <p className="ps-meetings-menu-empty">No se encontraron cámaras.</p>}
+                    {permissions?.canUseBackgroundEffects && (
+                      <>
+                        <header className="is-separated">Fondo y efectos</header>
+                        {backgroundBusy && <p className="ps-meetings-menu-empty">Preparando efecto de fondo…</p>}
+                        <div className="ps-meetings-background-grid">
+                          {BACKGROUND_OPTIONS.map((option) => (
+                            <button
+                              type="button"
+                              key={option.id}
+                              className={"ps-meetings-background-option" + (backgroundMode === option.id ? " is-selected" : "")}
+                              onClick={() => void applyBackgroundEffect(option.id)}
+                              disabled={backgroundBusy}
+                              aria-pressed={backgroundMode === option.id}
+                            >
+                              <span
+                                className={"ps-meetings-background-preview is-" + option.id}
+                                style={option.image ? { backgroundImage: "url(" + option.image + ")" } : undefined}
+                              >
+                                {backgroundMode === option.id && <Check size={15}/>}
+                              </span>
+                              <strong>{option.label}</strong>
+                              <small>{option.detail}</small>
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    )}
                   </div>
                 )}
               </div>
@@ -702,6 +839,7 @@ export default function CommunityMeetingRoom({
               {permissions?.canShareScreen && (
                 <div className="ps-meetings-control-group">
                   <button type="button" className={"ps-meetings-control" + (screenShareEnabled ? " is-active is-sharing" : "")}
+                    data-tooltip={screenShareEnabled ? "Dejar de compartir" : "Compartir pantalla"}
                     onClick={() => void toggleScreenShare()} disabled={busyControl !== null}
                     aria-label={screenShareEnabled ? "Dejar de compartir pantalla" : "Compartir pantalla"} title="Compartir pantalla">
                     {busyControl === "screen" ? <LoaderCircle size={19} className="ps-meetings-spinner"/> : <MonitorUp size={19}/>}
@@ -712,6 +850,7 @@ export default function CommunityMeetingRoom({
 
               <div className="ps-meetings-control-group">
                 <button type="button" className={"ps-meetings-control" + (participantsOpen ? " is-active" : "")}
+                  data-tooltip="Participantes"
                   onClick={() => { setParticipantsOpen((open) => !open); setDeviceMenu(null); setSoundboardOpen(false); setMoreMenuOpen(false); }}
                   aria-label={participantsOpen ? "Ocultar participantes" : "Mostrar participantes"}
                   aria-expanded={participantsOpen} title="Participantes">
@@ -721,8 +860,10 @@ export default function CommunityMeetingRoom({
                 <small>Participantes</small>
               </div>
 
+              {permissions?.canUseSoundboard && (
               <div className="ps-meetings-control-group ps-meetings-more-wrap ps-meetings-sound-wrap">
                 <button type="button" className={"ps-meetings-control" + (soundboardOpen ? " is-active" : "")}
+                  data-tooltip="Soundboard del personal"
                   onClick={() => { setSoundboardOpen((open) => !open); setDeviceMenu(null); setMoreMenuOpen(false); }}
                   aria-label="Abrir soundboard" aria-expanded={soundboardOpen} title="Sonidos de PeakScore">
                   <Waves size={19}/>
@@ -744,6 +885,8 @@ export default function CommunityMeetingRoom({
                   </div>
                 )}
               </div>
+
+              )}
 
               <div className="ps-meetings-control-group ps-meetings-more-wrap">
                 <button type="button" className={"ps-meetings-control" + (moreMenuOpen ? " is-active" : "")}
@@ -771,7 +914,7 @@ export default function CommunityMeetingRoom({
               </div>
 
               <div className="ps-meetings-control-group">
-                <button type="button" className="ps-meetings-control ps-meetings-leave" onClick={() => void disconnect()} aria-label="Salir de la reunión" title="Salir de la reunión">
+                <button type="button" className="ps-meetings-control ps-meetings-leave" data-tooltip="Salir de la reunión" onClick={() => void disconnect()} aria-label="Salir de la reunión" title="Salir de la reunión">
                   <PhoneOff size={19}/>
                 </button>
                 <small>Salir</small>

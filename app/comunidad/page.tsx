@@ -629,11 +629,17 @@ function extractCommunityMentionIds(bodies: string[]): string[] {
   return Array.from(ids);
 }
 
+const COMMUNITY_PROFILE_OPEN_EVENT = "peakscore:community-profile-open";
+
+function dispatchCommunityProfileOpenEvent(memberId: string) {
+  if (typeof window === "undefined" || !memberId) return;
+  window.dispatchEvent(new CustomEvent<string>(COMMUNITY_PROFILE_OPEN_EVENT, { detail: memberId }));
+}
+
 function renderMessageBody(
   body: string,
   viewerId: string | null,
   mentionNames: Record<string, string>,
-  onMentionClick?: (userId: string) => void,
 ): ReactNode {
   const mentionPattern = /@everyone\b|@\{([0-9a-f-]{36})(?:\|([^{}|\n]{1,80}))?\}/gi;
   const parts: ReactNode[] = [];
@@ -662,26 +668,16 @@ function renderMessageBody(
       const mentionClassName = "community-chat-mention" +
         (mentionedUserId === viewerId ? " community-chat-mention-self" : "");
       parts.push(
-        onMentionClick ? (
-          <button
-            type="button"
-            key={"mention-" + index}
-            className={mentionClassName}
-            title={"Abrir perfil de " + displayName}
-            aria-label={"Abrir perfil de " + displayName}
-            onClick={() => onMentionClick(mentionedUserId)}
-          >
-            @{displayName}
-          </button>
-        ) : (
-          <span
-            key={"mention-" + index}
-            className={mentionClassName}
-            title={"Mención a " + displayName}
-          >
-            @{displayName}
-          </span>
-        ),
+        <button
+          type="button"
+          key={"mention-" + index}
+          className={mentionClassName}
+          title={"Abrir perfil de " + displayName}
+          aria-label={"Abrir perfil de " + displayName}
+          onClick={() => dispatchCommunityProfileOpenEvent(mentionedUserId)}
+        >
+          @{displayName}
+        </button>,
       );
     } else {
       // Never expose an internal Supabase UUID, even when its profile is no longer resolvable.
@@ -1755,8 +1751,7 @@ export default function CommunityPage() {
   }, [userId, setCommunityMembers]);
 
   const requestOpenCommunityProfile = useCallback((memberId: string) => {
-    if (typeof window === "undefined" || !memberId) return;
-    window.dispatchEvent(new CustomEvent("peakscore:community-profile-open", { detail: memberId }));
+    dispatchCommunityProfileOpenEvent(memberId);
   }, []);
 
   useEffect(() => {
@@ -1765,8 +1760,8 @@ export default function CommunityPage() {
       if (typeof memberId !== "string" || !memberId) return;
       void openCommunityProfile(memberId);
     };
-    window.addEventListener("peakscore:community-profile-open", handleProfileOpenRequest);
-    return () => window.removeEventListener("peakscore:community-profile-open", handleProfileOpenRequest);
+    window.addEventListener(COMMUNITY_PROFILE_OPEN_EVENT, handleProfileOpenRequest);
+    return () => window.removeEventListener(COMMUNITY_PROFILE_OPEN_EVENT, handleProfileOpenRequest);
   }, [openCommunityProfile]);
 
   const clearCommunityMemberProfileUrl = useCallback(() => {
@@ -5559,7 +5554,7 @@ export default function CommunityPage() {
                                   </span>
                                   <div className="community-chat-edit-context-copy">
                                     <strong>{message.author?.full_name ?? "Tu mensaje"}</strong>
-                                    <p>{message.body ? renderMessageBody(message.body, userId, mentionDisplayNames, (mentionedUserId) => { requestOpenCommunityProfile(mentionedUserId); }) : "Mensaje sin texto"}</p>
+                                    <p>{message.body ? renderMessageBody(message.body, userId, mentionDisplayNames) : "Mensaje sin texto"}</p>
                                     {message.attachment_url && <small><FileImage size={12}/> Imagen adjunta</small>}
                                   </div>
                                   {message.attachment_url && (
@@ -5628,7 +5623,6 @@ export default function CommunityPage() {
                                   : message.body,
                                 userId,
                                 mentionDisplayNames,
-                                (mentionedUserId) => { requestOpenCommunityProfile(mentionedUserId); },
                               )}</p>
                             )
                           )}
@@ -5651,7 +5645,7 @@ export default function CommunityPage() {
                               <section className="community-message-poll-card" aria-label={message.body || "Encuesta"}>
                                 <header className="community-message-poll-header">
                                   <h3 className="community-message-poll-question">
-                                    {renderMessageBody(message.body, userId, mentionDisplayNames, (mentionedUserId) => { requestOpenCommunityProfile(mentionedUserId); })}
+                                    {renderMessageBody(message.body, userId, mentionDisplayNames)}
                                   </h3>
                                 </header>
                                 {showResults ? (
@@ -5936,7 +5930,7 @@ export default function CommunityPage() {
                     <time dateTime={replyingTo.created_at}>{timeLabel(replyingTo.created_at)}</time>
                   </div>
                   <p>{replyingTo.body
-                    ? renderMessageBody(replyingTo.body, userId, mentionDisplayNames, (mentionedUserId) => { requestOpenCommunityProfile(mentionedUserId); })
+                    ? renderMessageBody(replyingTo.body, userId, mentionDisplayNames)
                     : replyingTo.attachment_url ? "Imagen adjunta" : "Mensaje"}
                   </p>
                   {replyingTo.attachment_url && <small><FileImage size={12}/> Incluye una imagen adjunta</small>}

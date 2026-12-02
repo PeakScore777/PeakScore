@@ -28,6 +28,9 @@ import {
   MoreHorizontal,
   MessageCircle,
   Search,
+  AlertCircle,
+  ShieldAlert,
+  ShieldCheck,
   Disc3,
   Music2,
   Send,
@@ -189,6 +192,24 @@ type MeetingChatMessage = {
   avatar_url: string | null;
   pending?: boolean;
 };
+type MeetingChatFeedback = {
+  tone: "error" | "warning" | "timeout" | "success";
+  title: string;
+  message: string;
+  warningCount?: number;
+  warningLimit?: number;
+  expiresAt?: string | null;
+};
+
+function formatMeetingCountdown(totalSeconds: number) {
+  const seconds = Math.max(0, Math.floor(totalSeconds));
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const remainder = seconds % 60;
+  if (hours > 0) return hours + " h " + minutes + " min";
+  if (minutes > 0) return minutes + " min " + remainder + " s";
+  return remainder + " s";
+}
 type Props = {
   channelId: string;
   channelName: string;
@@ -366,11 +387,17 @@ export default function CommunityMeetingRoom({
   const [chatMuted, setChatMuted] = useState(false);
   const [chatDraft, setChatDraft] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
-  const [chatError, setChatError] = useState("");
+  const [chatFeedback, setChatFeedback] = useState<MeetingChatFeedback | null>(null);
+  const [chatClockNow, setChatClockNow] = useState(() => Date.now());
   const [chatUnread, setChatUnread] = useState(0);
   const chatOpenRef = useRef(false);
   const chatHistoryLoadedRef = useRef(false);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
+  const chatFeedbackExpiresAt = chatFeedback?.expiresAt ?? null;
+  const chatFeedbackExpiresAtMs = chatFeedbackExpiresAt ? Date.parse(chatFeedbackExpiresAt) : Number.NaN;
+  const chatRemainingSeconds = Number.isFinite(chatFeedbackExpiresAtMs)
+    ? Math.max(0, Math.ceil((chatFeedbackExpiresAtMs - chatClockNow) / 1000))
+    : 0;
   const [deviceMenu, setDeviceMenu] = useState<DeviceMenu>(null);
   const [soundboardOpen, setSoundboardOpen] = useState(false);
   const [soundboardSearch, setSoundboardSearch] = useState("");
@@ -832,10 +859,29 @@ export default function CommunityMeetingRoom({
   }, [meetingSessionId, ownDisplayName, ownAvatarUrl]);
 
   useEffect(() => {
+    if (!chatFeedbackExpiresAt || !Number.isFinite(chatFeedbackExpiresAtMs)) return;
+    const tick = () => {
+      const now = Date.now();
+      setChatClockNow(now);
+      if (chatFeedbackExpiresAtMs <= now) {
+        setChatMuted(false);
+        setChatFeedback({
+          tone: "success",
+          title: "Silencio finalizado",
+          message: "El temporizador terminó. Ya puedes volver a escribir en esta sala.",
+        });
+      }
+    };
+    tick();
+    const intervalId = window.setInterval(tick, 1000);
+    return () => window.clearInterval(intervalId);
+  }, [chatFeedbackExpiresAt, chatFeedbackExpiresAtMs]);
+
+  useEffect(() => {
     if (!chatOpen || !meetingSessionId || chatHistoryLoadedRef.current) return;
     let active = true;
     setChatLoading(true);
-    setChatError("");
+    setChatFeedback(null);
 
     const loadChatHistory = async () => {
       const response = await fetch(
@@ -844,11 +890,15 @@ export default function CommunityMeetingRoom({
       );
       const payload = await response.json().catch(() => null) as {
         messages?: MeetingChatMessage[];
-        restriction?: { expires_at?: string | null } | null;
+        restriction?: { code?: string; expires_at?: string | null } | null;
       } | null;
       if (!active) return;
       if (!response.ok || !payload?.messages) {
-        setChatError("No se pudo cargar el historial de esta reunión.");
+        setChatFeedback({
+          tone: "error",
+          title: "No se pudo cargar la conversación",
+          message: "El historial no está disponible ahora. Cierra y vuelve a abrir el chat para intentarlo de nuevo.",
+        });
         setChatLoading(false);
         return;
       }
@@ -860,14 +910,28 @@ export default function CommunityMeetingRoom({
         return merged.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)).slice(-60);
       });
       setChatMuted(Boolean(payload.restriction));
-      if (payload.restriction) setChatError("Tu chat está pausado temporalmente.");
+      if (payload.restriction) {
+        const isTimeout = payload.restriction.code === "COMMUNITY_TIMEOUT_ACTIVE";
+        setChatFeedback({
+          tone: "timeout",
+          title: isTimeout ? "Silencio temporal activo" : "Acceso al chat restringido",
+          message: isTimeout
+            ? "Tu participación está pausada hasta que finalice el temporizador."
+            : "No puedes enviar mensajes en esta sala mientras siga activa la restricción.",
+          expiresAt: payload.restriction.expires_at ?? null,
+        });
+      }
       chatHistoryLoadedRef.current = true;
       setChatLoading(false);
     };
 
     void loadChatHistory().catch(() => {
       if (!active) return;
-      setChatError("No se pudo cargar el historial de esta reunión.");
+      setChatFeedback({
+        tone: "error",
+        title: "No se pudo cargar la conversación",
+        message: "Comprueba tu conexión e inténtalo de nuevo.",
+      });
       setChatLoading(false);
     });
     return () => { active = false; };
@@ -892,7 +956,7 @@ export default function CommunityMeetingRoom({
       avatar_url: ownAvatarUrl || DEFAULT_MEETING_AVATAR,
       pending: true,
     };
-    setChatError("");
+    setChatFeedback(null);
     setChatMessages((current) => mergeMeetingChatMessage(current, optimisticMessage));
     setChatDraft("");
     try {
@@ -905,24 +969,82 @@ export default function CommunityMeetingRoom({
       const payload = await response.json().catch(() => null) as {
         message?: MeetingChatMessage;
         code?: string;
+        error?: string;
         restriction?: { expires_at?: string | null };
+        moderation?: {
+          bot?: string;
+          recorded?: boolean;
+          category?: string | null;
+          severity?: "moderate" | "high";
+          warning_count?: number | null;
+          warning_limit?: number;
+          timeout_applied?: boolean;
+          duration_minutes?: number | null;
+          expires_at?: string | null;
+        };
       } | null;
       if (!response.ok || !payload?.message) {
         setChatMessages((current) => current.filter((message) => message.id !== optimisticId));
         if (response.status === 423) {
+          const moderation = payload?.moderation;
+          const isRafaelTimeout = moderation?.timeout_applied === true;
           setChatMuted(true);
-          setChatError("El chat está pausado temporalmente. Respeta el tiempo de espera indicado.");
+          setChatFeedback({
+            tone: "timeout",
+            title: isRafaelTimeout ? "Silencio aplicado por RAFAEL" : "Silencio temporal activo",
+            message: isRafaelTimeout
+              ? "Se confirmaron tres faltas moderadas. Tu participación queda pausada hasta que termine el temporizador."
+              : "Tu participación en esta sala está pausada hasta que finalice la medida.",
+            warningCount: typeof moderation?.warning_count === "number" ? moderation.warning_count : undefined,
+            warningLimit: moderation?.warning_limit ?? 3,
+            expiresAt: payload?.restriction?.expires_at ?? moderation?.expires_at ?? null,
+          });
+        } else if (response.status === 422 && payload?.moderation) {
+          const moderation = payload.moderation;
+          if (moderation.severity === "high") {
+            setChatFeedback({
+              tone: "error",
+              title: "Mensaje remitido a revisión prioritaria",
+              message: "RAFAEL detuvo la publicación por una señal grave. Este tipo de caso no se suma a las faltas moderadas.",
+            });
+          } else if (moderation.recorded === true && typeof moderation.warning_count === "number") {
+            const warningCount = moderation.warning_count;
+            setChatFeedback({
+              tone: "warning",
+              title: "RAFAEL registró una falta",
+              message: warningCount >= 3
+                ? "La falta quedó registrada. Revisa el estado de tu cuenta antes de volver a participar."
+                : "El mensaje fue retenido antes de publicarse. Evita repetir la conducta para no recibir un silencio temporal.",
+              warningCount,
+              warningLimit: moderation.warning_limit ?? 3,
+            });
+          } else {
+            setChatFeedback({
+              tone: "warning",
+              title: "Mensaje detenido",
+              message: "RAFAEL y KÉRUV retuvieron el mensaje antes de publicarlo.",
+            });
+          }
         } else {
-          setChatError("No se pudo enviar el mensaje. Revísalo e inténtalo de nuevo.");
+          setChatFeedback({
+            tone: "error",
+            title: "No se pudo enviar el mensaje",
+            message: payload?.error || "El mensaje no salió de la sala. Inténtalo de nuevo en un momento.",
+          });
         }
         return;
       }
       setChatMessages((current) => mergeMeetingChatMessage(current.filter((message) => message.id !== optimisticId), {
         ...payload.message!, pending: false,
       }));
+      setChatFeedback(null);
     } catch {
       setChatMessages((current) => current.filter((message) => message.id !== optimisticId));
-      setChatError("No se pudo enviar el mensaje. Comprueba tu conexión e inténtalo de nuevo.");
+      setChatFeedback({
+        tone: "error",
+        title: "Conexión interrumpida",
+        message: "El mensaje no salió de la sala. Comprueba tu conexión e inténtalo de nuevo.",
+      });
     }
   }, [meetingSessionId, chatMuted, chatDraft, ownDisplayName, ownAvatarUrl, room]);
 
@@ -1389,7 +1511,47 @@ export default function CommunityMeetingRoom({
                 <div ref={chatEndRef}/>
               </div>
 
-              {chatError && <p className="ps-meetings-chat-error" role="alert">{chatError}</p>}
+              {chatFeedback && (
+                <div className={"ps-meetings-chat-feedback is-" + chatFeedback.tone} role="alert" aria-live="polite">
+                  <div className="ps-meetings-chat-feedback-icon" aria-hidden="true">
+                    {chatFeedback.tone === "success"
+                      ? <ShieldCheck size={16}/>
+                      : chatFeedback.tone === "error"
+                        ? <AlertCircle size={16}/>
+                        : <ShieldAlert size={16}/>}
+                  </div>
+                  <div className="ps-meetings-chat-feedback-content">
+                    <div className="ps-meetings-chat-feedback-heading">
+                      <strong>{chatFeedback.title}</strong>
+                      {chatFeedback.tone !== "error" && <span>RAFAEL</span>}
+                    </div>
+                    <p>{chatFeedback.message}</p>
+                    {typeof chatFeedback.warningCount === "number" && (
+                      <div className="ps-meetings-chat-strikes">
+                        <span>Faltas verificadas</span>
+                        <div
+                          className="ps-meetings-chat-strikes-track"
+                          role="progressbar"
+                          aria-label="Advertencias verificadas"
+                          aria-valuemin={0}
+                          aria-valuemax={chatFeedback.warningLimit ?? 3}
+                          aria-valuenow={Math.min(chatFeedback.warningLimit ?? 3, chatFeedback.warningCount)}
+                        >
+                          <span style={{ width: (Math.min(chatFeedback.warningLimit ?? 3, chatFeedback.warningCount) / (chatFeedback.warningLimit ?? 3)) * 100 + "%" }}/>
+                        </div>
+                        <strong>{Math.min(chatFeedback.warningLimit ?? 3, chatFeedback.warningCount)}/{chatFeedback.warningLimit ?? 3}</strong>
+                      </div>
+                    )}
+                    {chatFeedback.tone === "timeout" && chatRemainingSeconds > 0 && (
+                      <div className="ps-meetings-chat-feedback-timer">
+                        <Clock3 size={13}/>
+                        <span>Tiempo restante</span>
+                        <strong>{formatMeetingCountdown(chatRemainingSeconds)}</strong>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
 
 
 

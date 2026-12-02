@@ -12,7 +12,8 @@ test("KÉRUV blocks Colombian mobile and explicit international phone numbers in
   assert.match(migration, /create or replace function private\.keruv_guard_phone_number/);
   assert.match(migration, /KERUV_PHONE_NUMBER/);
   assert.match(migration, /\+|00/);
-  assert.match(migration, /3\[0-9\]\{2\}/);
+  assert.match(migration, /3\(\[\[:space:\]\.\(\)\/-\]\*\[0-9\]\)\{9\}/);
+  assert.match(migration, /60\[1245678\]/);
   assert.match(migration, /\{8,13\}/);
   assert.match(migration, /０１２３４５６７８９/);
   assert.match(migration, /٠١٢٣٤٥٦٧٨٩/);

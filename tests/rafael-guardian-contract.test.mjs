@@ -117,3 +117,11 @@ testCase("Rafael escalates three moderate violations to KÉRUV with progressive 
   assert.match(escalationMigration, /private\.keruv_apply_rafael_escalation\(new\.author_id, new\.channel_id, new\.id, v_category\)/);
   assert.match(escalationMigration, /v_message\.author_id, v_message\.channel_id, v_message\.id, v_category/);
 });
+  
+testCase("Rafael warning marker is red and uses no generic shield-check icon", () => {
+  assert.match(page, /community-chat-rafael-warning-pill/);
+  assert.doesNotMatch(page, /community-chat-rafael-warning-pill[^]*?<ShieldCheck size=\\{11\\}\\/>/);
+  assert.match(chatStyles, /community-chat-rafael-warning-pill/);
+  assert.match(chatStyles, /#ff7777/);
+  assert.match(chatStyles, /239 68 68/);
+});

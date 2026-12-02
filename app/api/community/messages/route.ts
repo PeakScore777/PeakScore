@@ -151,6 +151,13 @@ export async function POST(request: Request) {
 
   if (error || !row) {
     const message = error?.message ?? "";
+    if (message.includes("MIGUEL_RAID_NEW_MEMBER_HOLD")) {
+      return fail(
+        "MIGUEL activó una protección temporal por actividad sospechosa de incorporación. Las cuentas recién creadas podrán participar cuando termine la contención.",
+        423,
+        "COMMUNITY_RAID_NEW_MEMBER_HOLD",
+      );
+    }
     if (message.includes("COMMUNITY_TIMEOUT_ACTIVE")) {
       const { data: currentAccess } = await supabase.rpc("get_my_community_access_status");
       const timeout = currentAccess && typeof currentAccess === "object"

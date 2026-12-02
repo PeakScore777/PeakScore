@@ -221,7 +221,8 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_REF_NAME: ${{ github.ref_name }}
           GITHUB_SHA: ${{ github.sha }}
-        run: node <<'NODE'
+        run: |
+          node <<'NODE'
           const fs = require("node:fs");
 
           async function api(path, options = {}) {

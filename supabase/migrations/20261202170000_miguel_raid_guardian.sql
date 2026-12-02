@@ -341,14 +341,14 @@ revoke all on function private.miguel_guard_new_member_activity()
 drop trigger if exists community_messages_00_miguel_raid_guard
   on public.community_messages;
 create trigger community_messages_00_miguel_raid_guard
-before insert on public.community_messages
+before insert or update of body on public.community_messages
 for each row
 execute function private.miguel_guard_new_member_activity();
 
 drop trigger if exists community_comments_00_miguel_raid_guard
   on public.community_message_comments;
 create trigger community_comments_00_miguel_raid_guard
-before insert on public.community_message_comments
+before insert or update of body on public.community_message_comments
 for each row
 execute function private.miguel_guard_new_member_activity();
 

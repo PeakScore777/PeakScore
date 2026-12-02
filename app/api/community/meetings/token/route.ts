@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { AccessToken, LiveKitAPI, type VideoGrant } from "livekit-server-sdk";
+import { AccessToken, LiveKitAPI, TrackSource, type VideoGrant } from "livekit-server-sdk";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { isSameOriginMutation, readBodyWithinLimit } from "@/lib/security/request-guards";
@@ -113,9 +113,10 @@ export async function POST(request: Request) {
   );
   if (isPlatformAdmin === true) roleKeys.add("fundador");
 
+  const configuredMaxParticipants = settingsRow?.max_participants;
   const settings: VoiceSettings = {
-    max_participants: Number.isInteger(settingsRow?.max_participants)
-      ? Math.max(2, Math.min(25, Number(settingsRow.max_participants)))
+    max_participants: typeof configuredMaxParticipants === "number" && Number.isInteger(configuredMaxParticipants)
+      ? Math.max(2, Math.min(25, configuredMaxParticipants))
       : 25,
     screen_share_roles: parseRoleList(settingsRow?.screen_share_roles, DEFAULT_SCREEN_SHARE_ROLES),
     stage_speaker_roles: parseRoleList(settingsRow?.stage_speaker_roles, DEFAULT_STAGE_SPEAKER_ROLES),
@@ -126,10 +127,10 @@ export async function POST(request: Request) {
   const canShareScreen = settings.screen_share_roles.some((role) => roleKeys.has(role));
   const canUseCamera = canSpeak;
 
-  const allowedSources: string[] = [];
-  if (canSpeak) allowedSources.push("microphone");
-  if (canUseCamera) allowedSources.push("camera");
-  if (canShareScreen) allowedSources.push("screen_share", "screen_share_audio");
+  const allowedSources: NonNullable<VideoGrant["canPublishSources"]> = [];
+  if (canSpeak) allowedSources.push(TrackSource.MICROPHONE);
+  if (canUseCamera) allowedSources.push(TrackSource.CAMERA);
+  if (canShareScreen) allowedSources.push(TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO);
 
   const roomName = "peakscore-" + channel.space_id + "-" + channel.id;
   const displayName = (profile?.display_name || user.user_metadata?.full_name || "Miembro")
@@ -174,7 +175,7 @@ export async function POST(request: Request) {
       room: roomName,
       canSubscribe: true,
       canPublish: allowedSources.length > 0,
-      canPublishSources: allowedSources as NonNullable<VideoGrant["canPublishSources"]>,
+      canPublishSources: allowedSources,
       canPublishData: false,
     };
     const accessToken = new AccessToken(apiKey, apiSecret, {

@@ -19,6 +19,7 @@ const [
   learningRoomBackground,
   meetingChatApi,
   meetingSessionsMigration,
+  meetingSendPermissionMigration,
   meetingModerationMigration,
   rafaelTimeoutOwnerMigration,
   keruvGemini,
@@ -40,6 +41,7 @@ const [
   readFile(new URL("../public/meetings/backgrounds/learning-room.svg", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/meetings/chat/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202221607_community_meeting_private_chat_sessions.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202233500_community_meeting_chat_send_permission.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202222718_meeting_chat_rafael_strike_feedback.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202222723_rafael_meeting_automatic_timeout_owner.sql", import.meta.url), "utf8"),
   readFile(new URL("../lib/community/keruv-gemini.ts", import.meta.url), "utf8"),
@@ -556,9 +558,12 @@ testCase("meeting chat is isolated to a unique call session instead of channel t
 testCase("meeting chat enforces channel send permission before moderating or storing a message", () => {
   assert.match(meetingChatApi, /can_send_community_meeting_message/);
   assert.match(meetingChatApi, /MEETING_CHAT_SEND_FORBIDDEN/);
-  assert.match(meetingSessionsMigration, /private\.has_space_permission\(channel\.space_id, 'send_messages'\)/);
-  assert.match(meetingSessionsMigration, /not channel\.is_read_only/);
-  assert.match(meetingSessionsMigration, /grant execute on function public\.can_send_community_meeting_message\(uuid\)[\s\S]*?to authenticated/);
+  assert.match(meetingSendPermissionMigration, /private\.has_space_permission\(channel\.space_id, 'send_messages'\)/);
+  assert.match(meetingSendPermissionMigration, /private\.has_space_permission\(channel\.space_id, 'view_channels'\)/);
+  assert.match(meetingSendPermissionMigration, /not channel\.is_read_only/);
+  assert.match(meetingSendPermissionMigration, /not channel\.is_archived/);
+  assert.match(meetingSendPermissionMigration, /private\.can_view_private_community_channel/);
+  assert.match(meetingSendPermissionMigration, /grant execute on function public\.can_send_community_meeting_message\(uuid\)[\s\S]*?to authenticated/);
 });
 
 testCase("meeting chat applies Rafael, KÉRUV and Miguel safeguards without exposing bot status to members", () => {

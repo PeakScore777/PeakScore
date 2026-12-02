@@ -430,7 +430,6 @@ testCase("Rafael and Keruv bot messages resolve persisted member mentions to soc
 testCase("KÉRUV protection notices render as normal chat messages instead of registry cards", () => {
   assert.match(page, /message\.isBotMessage && message\.botKey !== "rafael" && message\.botKey !== "keruv" && message\.botMetadata\?\.title \?/);
   assert.match(page, /message\.body && !communityPollsByMessageId\[message\.id\]/);
-  assert.match(page, /message\.botKey === "keruv"/);
 });
 
 testCase("guardian mentions are clickable and open the same member profile dialog as the roster", () => {

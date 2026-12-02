@@ -82,3 +82,10 @@ testCase("Rafael publishes ordinary warnings and keeps access sanctions under hu
   assert.doesNotMatch(migration, /moderate_community_member\s*\(/i);
   assert.doesNotMatch(migration, /p_action\s*:=\s*['"](?:ban|kick|timeout)/i);
 });
+
+testCase("Gemini contextual warnings use the same KÉRUV three-strike escalation pipeline", async () => {
+  const escalationMigration = await readFile(new URL("../supabase/migrations/20261202004500_rafael_keruv_escalation.sql", import.meta.url), "utf8");
+  assert.match(escalationMigration, /private\.keruv_apply_rafael_escalation/);
+  assert.match(escalationMigration, /v_message\.author_id, v_message\.channel_id, v_message\.id, v_category/);
+  assert.match(escalationMigration, /RAFAEL confirmó la reincidencia y entregó el caso a KÉRUV/);
+});

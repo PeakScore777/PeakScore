@@ -141,14 +141,14 @@ Branch: `feat/founder-intro`
 
 ### Implemented in the branch
 
-- A private, short-lived join-event window stores only account IDs and timestamps. It deletes entries older than 10 minutes; it does not store IP addresses, email addresses, user agents, or message bodies for raid detection.
-- MIGUEL evaluates newly created accounts (account age up to 24 hours). Eight such account profiles appearing within a rolling two-minute window open a `join_raid` incident.
+- A private, short-lived new-account-profile window stores only account IDs and timestamps from the automatic community-profile creation on signup. It deletes entries older than 10 minutes; it does not store IP addresses, email addresses, user agents, or message bodies for raid detection.
+- MIGUEL evaluates newly created accounts (account age up to 24 hours). Eight such account profiles appearing within a rolling two-minute window open a `join_raid` incident. This is a signup/profile-creation burst signal, not proof that eight users explicitly joined at the same moment.
 - A transaction advisory lock serializes the rolling-window evaluation so simultaneous profile creations cannot all read the same partial count.
 - The incident lasts 15 minutes unless the Founder resolves it sooner. During an active incident, accounts created within the last 20 minutes are temporarily blocked from sending messages, editing message bodies, commenting, adding reactions, and voting in polls (including direct calls to the SECURITY DEFINER poll RPC). Established accounts and trusted staff roles are not subject to this new-account hold.
-- PostgreSQL triggers enforce the hold independently of the browser. A self-only RPC exposes only the requesting account's active hold and expiry so the UI can display a countdown without exposing incident IDs or other members' information.
+- PostgreSQL triggers enforce the hold independently of the browser, and the scope is limited to the global PeakScore Community (private PreICFES/class spaces are not frozen by this global incident). A self-only RPC exposes only the requesting account's active hold and expiry so the UI can display a countdown without exposing incident IDs or other members' information.
 - The authenticated message and image-attachment routes translate the database guard into a clear `423` response with the hold expiry. The chat disables composing, attachments, reactions, poll voting, and message editing while the hold is active; members can still read.
 - A Founder-only security endpoint and a dedicated MIGUEL panel show the current incident, count/window, containment expiry and the number of new accounts observed. The Founder can resolve an active incident with a 3–500 character note.
-- Resolving an incident writes a private `security_incident_resolved` entry to `private.community_security_audit` in the same transaction as the incident state change.
+- Opening an incident writes a private `security_incident_detected` entry; resolving it writes a `security_incident_resolved` entry to `private.community_security_audit` with the Founder's note in the same transaction as the incident state change.
 - MIGUEL's incident alert is a private system-bot message. The database incident record remains available even if no global General channel exists for the notification.
 
 ### Current thresholds and behavior

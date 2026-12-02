@@ -142,3 +142,31 @@ test("Miguel also protects poll votes through the SECURITY DEFINER RPC", () => {
   assert.match(page, /await refreshMiguelRaidHold\(\)/);
 });
 
+
+test("Miguel's temporary hold is scoped to the global community and does not lock private classes", () => {
+  assert.match(migration, /channel\.space_id is null/);
+  assert.match(migration, /community_message_poll_votes_00_miguel_raid_guard/);
+  assert.match(migration, /tg_table_name = 'community_message_poll_votes'/);
+  assert.match(attachmentRoute, /targetChannel\.space_id === null/);
+  assert.match(page, /activeSpace\?\.space_type === "preicfes"/);
+});
+
+test("Miguel stops bypasses through edits, image uploads, replies, reactions and poll votes", () => {
+  assert.match(concurrencyMigration, /before insert or update of body on public\.community_messages/i);
+  assert.match(migration, /community_comments_00_miguel_raid_guard/);
+  assert.match(migration, /community_reactions_00_miguel_raid_guard/);
+  assert.match(migration, /community_poll_votes_00_miguel_raid_guard/);
+  assert.match(attachmentRoute, /get_my_miguel_raid_hold/);
+  assert.match(page, /disabled=\{voting \|\| isCommunityInteractionBlocked\}/);
+  assert.match(page, /disabled=\{activeChannel\?\.is_read_only \|\| sending \|\| isCommunityInteractionBlocked\}/);
+});
+
+test("Only an affected member sees their own live hold countdown, while Founder gets the incident dashboard", () => {
+  assert.match(holdStatusMigration, /v_user_id uuid := auth\.uid\(\)/);
+  assert.match(page, /isCommunityRaidHeld/);
+  assert.match(page, /communityWriteHoldRemainingSeconds/);
+  assert.match(page, /Protección temporal de MIGUEL/);
+  assert.match(page, /isFounder && <MiguelSecurityPanel\/>/);
+  assert.match(panel, /Resolver incidente/);
+  assert.match(auditMigration, /security_incident_resolved/);
+});

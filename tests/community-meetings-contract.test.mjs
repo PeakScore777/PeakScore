@@ -298,7 +298,9 @@ testCase("meeting controls expose animated feedback and accessible hover descrip
   assert.match(meetingRoom, /isLocalSpeaking/);
   assert.match(meetingRoom, /data-tooltip=\{screenShareEnabled \? "Dejar de compartir" : "Compartir pantalla"\}/);
   assert.match(meetingsStyles, /\.ps-meetings-control\[data-tooltip\]/);
+  assert.match(meetingsStyles, /\.ps-meetings-mic-bars\.is-active i/);
   assert.match(meetingsStyles, /@keyframes psMeetingsMicBar/);
   assert.match(meetingsStyles, /@keyframes psMeetingsMicNod/);
+  assert.match(meetingsStyles, /\.ps-meetings-control\.is-camera-on/);
   assert.match(meetingsStyles, /\.ps-meetings-control\.is-sharing/);
 });

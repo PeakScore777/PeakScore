@@ -540,7 +540,7 @@ export default function CommunityMeetingRoom({
           </span>
           <span className="ps-meetings-account-copy">
             <strong>{ownDisplayName}</strong>
-            <small>En una sala de voz</small>
+            <small>{status === "connected" ? "Voz conectada" : status === "reconnecting" ? "Reconectando voz" : status === "connecting" ? "Conectando…" : "Perfil PeakScore"}</small>
           </span>
         </button>
       </footer>,

@@ -84,9 +84,10 @@ test("KÉRUV blocks known adult-content domains for every role, including Founde
   assert.ok(prepublicationMigration.includes("create or replace function private.keruv_text_has_adult_link(p_text text)"));
   assert.match(prepublicationMigration, /KERUV_ADULT_CONTENT/);
   assert.ok(prepublicationMigration.includes("if private.keruv_text_has_adult_link(new.body) then"));
-  const adultGuardStart = prepublicationMigration.indexOf("create or replace function private.keruv_guard_community_message()");
-  const adultCheckIndex = prepublicationMigration.indexOf("if private.keruv_text_has_adult_link(new.body) then", adultGuardStart);
-  const staffLookupIndex = prepublicationMigration.indexOf("  select exists (", adultCheckIndex);
+  const prepublicationLower = prepublicationMigration.toLowerCase();
+  const adultGuardStart = prepublicationLower.indexOf("create or replace function private.keruv_guard_community_message()");
+  const adultCheckIndex = prepublicationLower.indexOf("if private.keruv_text_has_adult_link(new.body) then", adultGuardStart);
+  const staffLookupIndex = prepublicationLower.indexOf("  select exists (", adultCheckIndex);
   assert.ok(adultGuardStart >= 0 && adultCheckIndex > adultGuardStart && staffLookupIndex > adultCheckIndex,
     "the adult-domain check must run before the staff-role exception");
   assert.match(prepublicationMigration, /porn[^\n]*hub/);
@@ -105,7 +106,7 @@ test("KÉRUV uses the approved Gemini Free Tier as a pre-publication AI layer", 
   assert.match(keruvGemini, /EXPLICIT_ADULT_REQUEST/);
   assert.match(keruvGemini, /normalizeKeruvScanText/);
   assert.match(keruvGemini, /NFKD/);
-  assert.match(keruvGemini, /dot\\\\s/);
+  assert.ok(keruvGemini.includes(String.raw`dot\s`));
   assert.match(keruvGemini, /envien/);
   assert.ok(keruvGemini.indexOf("deterministicBlock(body)") < keruvGemini.indexOf("if (!isEnabled())"));
   assert.doesNotMatch(keruvGemini, /PEAKSCORE_KERUV_GEMINI_ENABLED/);

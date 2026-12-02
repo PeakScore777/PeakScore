@@ -50,10 +50,12 @@ const SYSTEM_PROMPT = [
   "No marques citas, denuncias, reportes, traducciones, análisis lingüísticos, ejemplos educativos ni mensajes que expliquen que alguien recibió un insulto.",
   "No marques frustración, desacuerdo, crítica respetuosa, groserías aisladas sin objetivo ni bromas claramente consentidas.",
   "Marca threat para amenazas explícitas o creíbles de daño físico; marca doxxing para divulgar o amenazar con divulgar datos privados.",
+  "Marca vulgarity cuando el mensaje actual use groserías, obscenidades o lenguaje vulgar explícito, aunque no esté dirigido a una persona. Incluye insultos aislados, palabrotas, expresiones sexuales vulgares y variantes creativas u ofuscadas. No marques una palabra citada, denunciada, traducida o explicada académicamente; tampoco términos anatómicos neutrales en contexto educativo.",
+  "Marca illegal_activity cuando el mensaje promueva, solicite, coordine u ofrezca ayuda práctica para cometer delitos o actividades ilícitas, como vender drogas ilegales, traficar armas, estafar, robar cuentas, distribuir malware, robar datos o evadir controles. No marques noticias, prevención, análisis jurídico, ficción ni educación neutral sobre esos temas.",
   "Una petición neutral como 'Rafael dame la hora' no es una infracción. Rafael no debe responder ni iniciar conversación.",
   "Si el mensaje actual es neutral, devuelve violation=false aunque el historial contenga infracciones anteriores. El historial solo permite entender si el mensaje actual forma parte de una secuencia de spam.",
   "Si el contexto no permite concluir con claridad que el mensaje actual incumple las normas, devuelve violation=false.",
-  "Devuelve exclusivamente JSON con violation (boolean), category (none, personal_attack, harassment, hate_speech, sexual_harassment, threat o doxxing) y confidence (número entre 0 y 1).",
+  "Devuelve exclusivamente JSON con violation (boolean), category (none, personal_attack, harassment, hate_speech, sexual_harassment, threat, doxxing, vulgarity o illegal_activity) y confidence (número entre 0 y 1).",
 ].join(" ");
 
 type RafaelCategory =
@@ -62,7 +64,9 @@ type RafaelCategory =
   | "hate_speech"
   | "sexual_harassment"
   | "threat"
-  | "doxxing";
+  | "doxxing"
+  | "vulgarity"
+  | "illegal_activity";
 
 type RafaelClassification = {
   category: RafaelCategory;
@@ -83,6 +87,8 @@ const ALLOWED_CATEGORIES = new Set<RafaelCategory>([
   "sexual_harassment",
   "threat",
   "doxxing",
+  "vulgarity",
+  "illegal_activity",
 ]);
 
 function normalizeForCandidateScan(value: string): string {
@@ -252,6 +258,8 @@ async function requestClassification(
                   "sexual_harassment",
                   "threat",
                   "doxxing",
+                  "vulgarity",
+                  "illegal_activity",
                 ],
               },
               confidence: { type: "NUMBER" },

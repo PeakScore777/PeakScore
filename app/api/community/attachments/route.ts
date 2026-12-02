@@ -166,10 +166,12 @@ export async function POST(request: Request) {
     const blockedLink = databaseMessage.includes("KERUV_EXTERNAL_LINK");
     const duplicate = databaseMessage.includes("KERUV_DUPLICATE_MESSAGE");
     const repeatedContent = databaseMessage.includes("KERUV_REPEATED_CONTENT");
+    const phoneNumber = databaseMessage.includes("KERUV_PHONE_NUMBER");
     const rateLimited = databaseMessage.includes("Community rate limit reached.");
     const keruvKey = blockedLink ? "protection_external_link"
       : duplicate ? "protection_duplicate"
       : repeatedContent ? "protection_repeated_content"
+      : phoneNumber ? "protection_phone_number"
       : rateLimited ? "protection_rate_limit" : null;
     if (keruvKey) {
       const notice = blockedLink
@@ -178,7 +180,9 @@ export async function POST(request: Request) {
           ? "KÉRUV detectó un mensaje duplicado y protegió el canal."
           : repeatedContent
             ? "KÉRUV detectó contenido repetido dentro de un mismo mensaje y protegió el canal."
-            : "KÉRUV detectó demasiados envíos en poco tiempo y protegió el canal.";
+            : phoneNumber
+              ? "KÉRUV bloqueó la publicación de un número de teléfono para proteger la privacidad de los miembros."
+              : "KÉRUV detectó demasiados envíos en poco tiempo y protegió el canal.";
       await publishKeruvNotice(channelId, keruvKey, notice);
     }
     return fail(
@@ -188,12 +192,14 @@ export async function POST(request: Request) {
           ? "KÉRUV detectó un mensaje repetido. Espera unos segundos."
           : repeatedContent
             ? "KÉRUV detectó que repetiste demasiado el mismo contenido dentro de un mensaje."
-            : rateLimited
+            : phoneNumber
+              ? "KÉRUV bloqueó el mensaje porque contiene un número de teléfono. No compartas datos de contacto personales en la comunidad."
+              : rateLimited
               ? "KÉRUV está protegiendo el chat de los envíos acelerados. Espera un minuto."
               : denied
                 ? "No tienes permiso para publicar en este canal o responder a ese mensaje."
                 : "No se pudo publicar el mensaje con la imagen.",
-      rateLimited ? 429 : blockedLink ? 422 : duplicate || repeatedContent ? 409 : denied ? 403 : 400,
+      rateLimited ? 429 : blockedLink || phoneNumber ? 422 : duplicate || repeatedContent ? 409 : denied ? 403 : 400,
     );
   }
 

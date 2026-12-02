@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const [phaseTwo, phaseOne, concurrency, messageRoute, attachmentRoute, page, panel, panelCss] =
+const [phaseTwo, phaseOne, concurrency, messageRoute, attachmentRoute, page, panel, panelCss, keruvGemini] =
   await Promise.all([
     readFile(new URL("../supabase/migrations/20261202180000_miguel_phase_two_security_controls.sql", import.meta.url), "utf8"),
     readFile(new URL("../supabase/migrations/20261202170000_miguel_raid_guardian.sql", import.meta.url), "utf8"),
@@ -12,6 +12,7 @@ const [phaseTwo, phaseOne, concurrency, messageRoute, attachmentRoute, page, pan
     readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../components/community/MiguelSecurityPanel.tsx", import.meta.url), "utf8"),
     readFile(new URL("../components/community/MiguelSecurityPanel.module.css", import.meta.url), "utf8"),
+    readFile(new URL("../lib/community/keruv-gemini.ts", import.meta.url), "utf8"),
   ]);
 
 test("Miguel panel fits the viewport and scrolls internally with a visible sticky header", () => {
@@ -107,4 +108,27 @@ test("Community attachment throttling happens before any Gemini moderation reque
   assert.ok(permission >= 0 && limiter > permission && gemini > limiter,
     "attachment permission and hourly throttle must run before Gemini moderation");
   assert.match(attachmentRoute, /Retry-After.*3600/);
+});
+
+
+test("KÉRUV applies an atomic per-user Gemini budget before consuming the shared project budget", () => {
+  assert.match(phaseTwo, /create or replace function public\\.consume_keruv_user_moderation_budget\\(p_user_id uuid\\)/);
+  assert.match(phaseTwo, /v_minute_count > 3/);
+  assert.match(phaseTwo, /v_day_count <= 20/);
+  assert.match(phaseTwo, /revoke all on function public\\.consume_keruv_user_moderation_budget\\(uuid\\)[\\s\\S]*?from public, anon, authenticated/);
+  assert.match(phaseTwo, /grant execute on function public\\.consume_keruv_user_moderation_budget\\(uuid\\)[\\s\\S]*?to service_role/);
+  assert.match(keruvGemini, /consumeUserModerationBudget\\(input\\.userId\\)/);
+  assert.ok(
+    keruvGemini.indexOf("consumeUserModerationBudget(input.userId)")
+      < keruvGemini.indexOf("consumeBudget()"),
+    "per-user quota must be consumed before the shared Gemini quota",
+  );
+});
+
+test("Message and attachment endpoints stop publishing when a per-user Gemini budget is exhausted", () => {
+  for (const route of [messageRoute, attachmentRoute]) {
+    assert.match(route, /keruvReview\\.status === "rate_limited"/);
+    assert.match(route, /status: 429/);
+    assert.match(route, /"Retry-After": String\\(keruvReview\\.retryAfter\\)/);
+  }
 });

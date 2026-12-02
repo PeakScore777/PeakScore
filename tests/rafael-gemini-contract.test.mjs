@@ -151,3 +151,13 @@ testCase("Gemini confidence acceptance matches the database's 0.76 threshold", (
   assert.match(confidenceMigration, /confidence >= 0\.760/);
   assert.match(confidenceMigration, /p_confidence < 0\.760/);
 });
+
+
+testCase("Rafael identifies double-meaning jokes, sexual innuendo and split-word evasion", () => {
+  assert.match(adapter, /Detecta también albures, dobles sentidos/);
+  assert.match(adapter, /Combina los últimos mensajes del mismo autor/);
+  assert.match(adapter, /palabras partidas/);
+  assert.match(adapter, /"vibra", "dores", "gieron"/);
+  assert.match(adapter, /"albur", "doble sentido"/);
+  assert.match(adapter, /No sanciones palabras neutrales aisladas como vato, loco o vibra/);
+});

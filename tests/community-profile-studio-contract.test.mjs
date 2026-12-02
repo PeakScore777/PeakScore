@@ -234,8 +234,8 @@ test("identity fields persist and community display name is editable", () => {
   assert.match(route, /const displayName = typeof payload\.displayName === "string"/);
   assert.match(route, /display_name: displayName/);
   assert.match(route, /displayNameWordCount > 11/);
-  assert.match(displayNameLimitMigration, /cardinality\\(regexp_split_to_array/);
-  assert.match(displayNameLimitMigration, /create or replace function public\\.handle_new_community_member_profile/);
+  assert.match(displayNameLimitMigration, /cardinality\(regexp_split_to_array/);
+  assert.match(displayNameLimitMigration, /create or replace function public\.handle_new_community_member_profile/);
   assert.doesNotMatch(studio, /openAppearancePicker\("plate"\)/);
   assert.match(studio, /openAppearancePicker\("nameStyle"\)/);
   assert.match(studio, /confirmAvatarCrop/);

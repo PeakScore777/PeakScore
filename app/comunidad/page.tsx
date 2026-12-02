@@ -614,7 +614,10 @@ function renderMessageBody(
 function communityMessageMentionsUser(body: string, viewerId: string | null): boolean {
   if (!viewerId) return false;
   // Accept both persisted forms: @{UUID} and @{UUID|display label}.
-  return new RegExp("@\\{" + viewerId + "(?:\\|[^{}|\\n]{1,80})?\\}", "i").test(body);
+  for (const match of body.matchAll(/@\{([0-9a-f-]{36})(?:\|[^{}|\n]{1,80})?\}/gi)) {
+    if (match[1].toLocaleLowerCase("en") === viewerId.toLocaleLowerCase("en")) return true;
+  }
+  return false;
 }
 
 type ComposerMentionToken = {

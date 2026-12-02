@@ -2242,7 +2242,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                     aria-description="Máximo 11 palabras"
                     onChange={(event) => {
                       const nextValue = event.target.value.slice(0, 88);
-                      const words = nextValue.trim().split(/\\s+/u).filter(Boolean);
+                      const words = nextValue.trim().split(/\s+/u).filter(Boolean);
                       setDisplayName(words.length > 11 ? words.slice(0, 11).join(" ") : nextValue);
                     }}
                     onKeyDown={(event) => {

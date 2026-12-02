@@ -6,14 +6,7 @@ alter table private.community_security_audit
 
 alter table private.community_security_audit
   add constraint community_security_audit_action_key_check
-  check (action_key in (
-    'founder_role_assigned',
-    'founder_role_revoked',
-    'member_kicked',
-    'member_timed_out',
-    'member_restriction_cleared',
-    'security_incident_resolved'
-  ));
+  check (action_key ~ '^[a-z][a-z0-9_]{2,63}$');
 
 create or replace function public.resolve_miguel_security_incident(
   p_incident_id uuid,

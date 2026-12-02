@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const [phoneMigration, phoneFormatFix, rafaelMigration, messagesRoute, attachmentsRoute, keruvGemini, prepublicationMigration, explicitRequestMigration] = await Promise.all([
+const [phoneMigration, phoneFormatFix, rafaelMigration, messagesRoute, attachmentsRoute, keruvGemini, prepublicationMigration, explicitRequestMigration, visibleBlockMigration] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261202002033_keruv_phone_number_guard.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202003202_keruv_phone_regex_literal_plus.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202002731_rafael_short_sexual_spam_guard.sql", import.meta.url), "utf8"),
@@ -11,6 +11,7 @@ const [phoneMigration, phoneFormatFix, rafaelMigration, messagesRoute, attachmen
   readFile(new URL("../lib/community/keruv-gemini.ts", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202132512_keruv_gemini_prepublication_guard.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202133633_keruv_explicit_adult_request_guard.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202133748_keruv_visible_adult_content_block.sql", import.meta.url), "utf8"),
 ]);
 
 test("KÉRUV blocks Colombian mobile and explicit international phone numbers in PostgreSQL", () => {
@@ -132,4 +133,16 @@ test("KÉRUV does not classify neutral anatomy vocabulary as an explicit porn re
   assert.doesNotMatch(explicitRequestMigration, /\\b(?:vagina|pene|anatomia|biologia)\\b/i);
   assert.match(explicitRequestMigration, /(?:envien|manden|pasen|compartan|suban)/);
   assert.match(explicitRequestMigration, /(?:porno|pornografia|nudes|packs|desnudos)/);
+});
+
+
+test("KÉRUV posts a visible chat notice while suppressing adult links and explicit porn requests in PostgreSQL", () => {
+  assert.match(visibleBlockMigration, /v_adult_link := private\\.keruv_text_has_adult_link/);
+  assert.match(visibleBlockMigration, /v_explicit_adult_request := private\\.keruv_text_has_explicit_adult_request/);
+  assert.match(visibleBlockMigration, /if v_adult_link or v_explicit_adult_request then/);
+  assert.match(visibleBlockMigration, /insert into public\\.community_bot_messages/);
+  assert.match(visibleBlockMigration, /protection_adult_content/);
+  assert.match(visibleBlockMigration, /return null/);
+  assert.match(visibleBlockMigration, /created_at > v_now - interval '15 seconds'/);
+  assert.doesNotMatch(visibleBlockMigration, /raise exception[^;]*KERUV_ADULT_CONTENT/);
 });

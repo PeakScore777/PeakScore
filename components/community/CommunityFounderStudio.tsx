@@ -47,6 +47,7 @@ type Channel = {
   channel_type: "text" | "announcement" | "voice" | "stage";
   icon_key: string;
   accent_color: string;
+  slowmode_seconds: number;
 };
 
 type ChannelForm = Omit<Channel, "id">;
@@ -114,6 +115,7 @@ const emptyChannel = (): ChannelForm => ({
   channel_type: "text",
   icon_key: "hash",
   accent_color: "#01C8EF",
+  slowmode_seconds: 0,
 });
 
 function normalizePermissions(value: unknown): RolePermissions {
@@ -154,6 +156,7 @@ function toChannelForm(channel: Channel | null): ChannelForm {
     channel_type: channel.channel_type,
     icon_key: channel.icon_key,
     accent_color: channel.accent_color,
+    slowmode_seconds: channel.slowmode_seconds ?? 0,
   } : emptyChannel();
 }
 
@@ -206,7 +209,7 @@ export default function CommunityFounderStudio({
         .select("role_key,label,description,badge_color,display_as_badge,position,mentionable,hoist,is_system,permissions")
         .order("position", { ascending: true }),
       supabase.from("community_channels")
-        .select("id,slug,name,description,category,position,is_private,is_read_only,channel_type,icon_key,accent_color")
+        .select("id,slug,name,description,category,position,is_private,is_read_only,channel_type,icon_key,accent_color,slowmode_seconds")
         .eq("space_id", GLOBAL_COMMUNITY_SPACE_ID)
         .eq("is_archived", false)
         .order("category", { ascending: true })
@@ -290,6 +293,7 @@ export default function CommunityFounderStudio({
         channel_type: "text" as const,
         icon_key: "hash",
         accent_color: "#01C8EF",
+        slowmode_seconds: 0,
       }));
       channelsAreReady = false;
     }
@@ -1095,6 +1099,27 @@ export default function CommunityFounderStudio({
                         <input type="checkbox" checked={channelForm.is_read_only} disabled={!channelsReady} onChange={(event) => setChannelForm((current) => ({ ...current, is_read_only: event.target.checked }))}/> Solo lectura
                       </label>
                     </div>
+                    <label className={labelClass}>Modo lento del canal
+                      <select className={fieldClass} value={channelForm.slowmode_seconds} disabled={!channelsReady}
+                        onChange={(event) => setChannelForm((current) => ({ ...current, slowmode_seconds: Number(event.target.value) }))}>
+                        <option value={0}>Desactivado</option>
+                        <option value={5}>5 segundos</option>
+                        <option value={10}>10 segundos</option>
+                        <option value={15}>15 segundos</option>
+                        <option value={30}>30 segundos</option>
+                        <option value={60}>1 minuto</option>
+                        <option value={120}>2 minutos</option>
+                        <option value={300}>5 minutos</option>
+                        <option value={600}>10 minutos</option>
+                        <option value={900}>15 minutos</option>
+                        <option value={1800}>30 minutos</option>
+                        <option value={3600}>1 hora</option>
+                        <option value={21600}>6 horas</option>
+                      </select>
+                      <span className="mt-1 block text-[9px] leading-4 text-[#788b98]">
+                        Limita la frecuencia de mensajes por miembro. Founder, administración, moderación y profesores pueden intervenir sin espera.
+                      </span>
+                    </label>
                     {selectedChannel && !isCreatingChannel && <div className="flex flex-wrap justify-between gap-3 border-t border-[#293a47] pt-4">
                       <p className="text-[9px] leading-5 text-[#708797]">Archivar oculta el canal a los miembros; no elimina mensajes ni archivos.</p>
                       <button type="button" onClick={() => void archiveChannel(selectedChannel)} disabled={!channelsReady || pendingKey !== null}

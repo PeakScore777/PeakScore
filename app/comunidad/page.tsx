@@ -1178,7 +1178,7 @@ export default function CommunityPage() {
   const keruvProfileAudioRef = useRef<HTMLAudioElement | null>(null);
   const [keruvProfileAudioBlocked, setKeruvProfileAudioBlocked] = useState(false);
   const profileFromUrlRef = useRef<string | null>(null);
-  const openCommunityProfileRef = useRef<(memberId: string) => Promise<void>>(async () => {});
+  const [communityProfileOpenRequest, setCommunityProfileOpenRequest] = useState<string | null>(null);
   const communityProfileRequestRef = useRef(0);
   const communityProfileCloseRef = useRef<HTMLButtonElement | null>(null);
   const [communityProfileLoading, setCommunityProfileLoading] = useState(false);
@@ -1633,7 +1633,7 @@ export default function CommunityPage() {
     () => new Map(messages.map((message) => [message.id, message])),
     [messages],
   );
-  async function openCommunityProfile(memberId: string) {
+  const openCommunityProfile = useCallback(async (memberId: string) => {
     // Only the own-profile editor needs this heavier studio bundle.
     if (memberId === userId) void loadCommunityProfileStudio();
     const requestId = ++communityProfileRequestRef.current;
@@ -1752,17 +1752,18 @@ export default function CommunityPage() {
         setCommunityProfileError(cause instanceof Error ? cause.message : "No se pudo preparar el perfil.");
       }
     }
-  }
+  }, [userId]);
+
+  const requestOpenCommunityProfile = useCallback((memberId: string) => {
+    setCommunityProfileOpenRequest(memberId);
+  }, []);
 
   useEffect(() => {
-    openCommunityProfileRef.current = openCommunityProfile;
-  });
-
-  function communityMemberProfileUrl(memberId: string) {
-    const url = new URL(window.location.href);
-    url.searchParams.set("member", memberId);
-    return url.toString();
-  }
+    if (!communityProfileOpenRequest) return;
+    const memberId = communityProfileOpenRequest;
+    setCommunityProfileOpenRequest(null);
+    requestOpenCommunityProfile(memberId);
+  }, [communityProfileOpenRequest, openCommunityProfile]);
 
   const clearCommunityMemberProfileUrl = useCallback(() => {
     const url = new URL(window.location.href);
@@ -1776,7 +1777,7 @@ export default function CommunityPage() {
     const memberId = new URLSearchParams(window.location.search).get("member");
     if (!memberId || profileFromUrlRef.current === memberId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(memberId)) return;
     profileFromUrlRef.current = memberId;
-    void openCommunityProfileRef.current(memberId);
+    setCommunityProfileOpenRequest(memberId);
   }, [userId, activeSpace?.id]);
 
   const canMentionEveryone = isFounder || Boolean(profile?.roles?.some((role) => role.role_key === "administrador"));
@@ -2160,7 +2161,6 @@ export default function CommunityPage() {
         ? [...memberRows, KERUV_BOT_MEMBER, RAFAEL_BOT_MEMBER, MIGUEL_BOT_MEMBER]
         : memberRows;
       setCommunityMembers(visibleMemberRows);
-      const ownMember = visibleMemberRows.find((member) => member.id === userId);
 
       // Prebuild complete profile cards while the member rail is loaded.
       // A click now opens from this cache instead of waiting for a profile API round-trip.
@@ -2254,7 +2254,7 @@ export default function CommunityPage() {
       if (rosterRefreshTimeout !== null) window.clearTimeout(rosterRefreshTimeout);
       void supabase.removeChannel(rosterEventChannel);
     };
-  }, [userId, activeSpace?.id, activeSpace?.space_type, isFounder, mobileMembersMounted]);
+  }, [userId, activeSpace?.id, activeSpace?.space_type, isFounder, mobileMembersMounted, profile?.account_name]);
 
   const communityBotRoster = useMemo(
     () => communityMembers.filter((member) => member.isSystemBot),
@@ -2304,7 +2304,7 @@ export default function CommunityPage() {
         if (presenceDifference !== 0) return presenceDifference;
         return a.full_name.localeCompare(b.full_name, "es", { sensitivity: "base" });
       });
-  }, [communityMembers, onlineMemberIds, userId]);
+  }, [communityMembers, onlineMemberIds]);
 
   const ownCommunityMember = communityMembers.find((member) => member.id === userId) ?? null;
   const ownCommunityIsOnline = Boolean(userId && onlineMemberIds.includes(userId));
@@ -2933,7 +2933,31 @@ export default function CommunityPage() {
       )),
     ]);
     setError("");
-  }, [channels, activeSpaceId, activeSpaceType, isFounder]);
+  }, [channels, activeSpaceId, activeSpaceType]);
+
+  const stopCommunityTyping = useCallback(() => {
+    if (typingStopTimeoutRef.current !== null) {
+      window.clearTimeout(typingStopTimeoutRef.current);
+      typingStopTimeoutRef.current = null;
+    }
+    if (typingCooldownTimeoutRef.current !== null) {
+      window.clearTimeout(typingCooldownTimeoutRef.current);
+      typingCooldownTimeoutRef.current = null;
+    }
+    const channelId = currentTypingChannelRef.current;
+    const typingChannel = communityTypingChannelRef.current;
+    if (channelId && typingChannel && userId) {
+      void typingChannel.send({
+        type: "broadcast",
+        event: "typing",
+        payload: { user_id: userId, typing: false },
+      }).catch(() => {
+        // A lost connection is harmless; remote indicators also expire automatically.
+      });
+    }
+    typingLastSentAtRef.current = 0;
+    currentTypingChannelRef.current = null;
+  }, [userId]);
 
   useEffect(() => {
     let alive = true;
@@ -3160,7 +3184,7 @@ export default function CommunityPage() {
       if (selected) {
         shouldStickToBottomRef.current = true;
         markChannelRead(selected.id, user.id, resolvedSpace.id);
-        stopCommunityTypingRef.current();
+        stopCommunityTyping();
         activeChannelIdRef.current = selected.id;
         setActiveChannelId(selected.id);
       }
@@ -3290,34 +3314,9 @@ export default function CommunityPage() {
     }
     void initialize();
     return () => { alive = false; };
-  }, [router, markChannelRead]);
+  }, [router, markChannelRead, stopCommunityTyping]);
 
-  const stopCommunityTypingRef = useRef<() => void>(() => {});
-  useEffect(() => {
-    stopCommunityTypingRef.current = () => {
-      if (typingStopTimeoutRef.current !== null) {
-        window.clearTimeout(typingStopTimeoutRef.current);
-        typingStopTimeoutRef.current = null;
-      }
-      if (typingCooldownTimeoutRef.current !== null) {
-        window.clearTimeout(typingCooldownTimeoutRef.current);
-        typingCooldownTimeoutRef.current = null;
-      }
-      const channelId = currentTypingChannelRef.current;
-      const typingChannel = communityTypingChannelRef.current;
-      if (channelId && typingChannel && userId) {
-        void typingChannel.send({
-          type: "broadcast",
-          event: "typing",
-          payload: { user_id: userId, typing: false },
-        }).catch(() => {
-          // A lost connection is harmless; remote indicators also expire automatically.
-        });
-      }
-      typingLastSentAtRef.current = 0;
-      currentTypingChannelRef.current = null;
-    };
-  }, [userId]);
+
 
   useEffect(() => {
     if (!activeChannelId || !userId) return;
@@ -3762,7 +3761,7 @@ export default function CommunityPage() {
     // Re-selecting the current channel is only a navigation action. Keeping
     // the loaded messages avoids blanking a chat whose channel ID never changed.
     if (!isCurrentChannel) {
-      stopCommunityTypingRef.current();
+      stopCommunityTyping();
       activeChannelIdRef.current = channel.id;
       messageLoadRequestRef.current += 1;
       hydratedMessageChannelRef.current = null;
@@ -3790,7 +3789,7 @@ export default function CommunityPage() {
     const channelId = activeChannelIdRef.current;
     const typingChannel = communityTypingChannelRef.current;
     if (!value.trim() || !channelId || !typingChannel || !userId) {
-      if (!value.trim()) stopCommunityTypingRef.current();
+      if (!value.trim()) stopCommunityTyping();
       return;
     }
 
@@ -3823,7 +3822,7 @@ export default function CommunityPage() {
       window.clearTimeout(typingStopTimeoutRef.current);
     }
     typingStopTimeoutRef.current = window.setTimeout(() => {
-      stopCommunityTypingRef.current();
+      stopCommunityTyping();
     }, 2400);
   }
 
@@ -3848,7 +3847,7 @@ export default function CommunityPage() {
     if (mentionActiveIndex !== 0) setMentionActiveIndex(0);
   }
 
-  function syncComposerPreview(rawValue: string, names = mentionDisplayNames) {
+  const syncComposerPreview = useCallback((rawValue: string, names = mentionDisplayNames) => {
     // Normal typing stays on the browser's native textarea paint path. The
     // mirrored rich-text layer is enabled only while a real mention token exists.
     const hasRichMentions = hasCommunityComposerRichMention(rawValue);
@@ -3907,12 +3906,20 @@ export default function CommunityPage() {
     if (composerSendButtonRef.current) {
       const disabled = (
         !rawValue.trim() && !attachmentFile
-      ) || sending || uploadingAttachment || Boolean(activeChannel?.is_read_only);
+      ) || sending || uploadingAttachment || Boolean(activeChannel?.is_read_only) || isCommunityInteractionBlocked;
       if (composerSendButtonRef.current.disabled !== disabled) {
         composerSendButtonRef.current.disabled = disabled;
       }
     }
-  }
+  }, [mentionDisplayNames, attachmentFile, sending, uploadingAttachment, activeChannel?.is_read_only, isCommunityInteractionBlocked]);
+
+  useEffect(() => {
+    const currentDraft = draftRef.current;
+    const visibleDraft = communityComposerVisibleText(currentDraft, mentionDisplayNames);
+    const textarea = composerRef.current;
+    if (textarea && textarea.value !== visibleDraft) textarea.value = visibleDraft;
+    syncComposerPreview(currentDraft, mentionDisplayNames);
+  }, [mentionDisplayNames, syncComposerPreview]);
 
   function setComposerDraftNow(value: string, names = mentionDisplayNames) {
     const nextValue = value.slice(0, 2000);
@@ -4139,7 +4146,7 @@ export default function CommunityPage() {
 
       setSending(true);
       setError("");
-      stopCommunityTypingRef.current();
+      stopCommunityTyping();
       try {
         const response = await fetch("/api/community/keruv/commands", {
           method: "POST",
@@ -4221,7 +4228,7 @@ export default function CommunityPage() {
     setMentionAnchorIndex(null);
     setMentionSuggestions([]);
     setMentionActiveIndex(0);
-    stopCommunityTypingRef.current();
+    stopCommunityTyping();
     setAttachmentFile(null);
     setReplyingTo(null);
     setReactionPickerFor(null);
@@ -5350,7 +5357,7 @@ export default function CommunityPage() {
               channelType={activeChannel?.channel_type === "stage" ? "stage" : "voice"}
               ownDisplayName={ownCommunityDisplayName}
               ownAvatarUrl={ownCommunityAvatarUrl}
-              onOpenMemberProfile={(memberId) => { void openCommunityProfile(memberId); }}
+              onOpenMemberProfile={(memberId) => { requestOpenCommunityProfile(memberId); }}
             />
           ) : (
             <>
@@ -5401,7 +5408,7 @@ export default function CommunityPage() {
                             <div className="community-chat-avatar-wrap">
                               <button type="button" className="community-chat-avatar-trigger"
                                 disabled={!message.author}
-                                onClick={() => message.author && void openCommunityProfile(message.author.id)}
+                                onClick={() => message.author && requestOpenCommunityProfile(message.author.id)}
                                 aria-label={message.author ? "Abrir perfil de " + message.author.full_name : "Perfil de miembro"}>
                                 <span className="community-avatar community-chat-avatar">
                                   {message.author?.avatar_url
@@ -5418,7 +5425,7 @@ export default function CommunityPage() {
                               {message.author ? (
                                 <>
                                   <button type="button"
-                                    onClick={() => void openCommunityProfile(message.author!.id)}
+                                    onClick={() => requestOpenCommunityProfile(message.author!.id)}
                                     className="community-chat-author-link">
                                     <CommunityStaticName
                                       tag="span"
@@ -5544,7 +5551,7 @@ export default function CommunityPage() {
                                   </span>
                                   <div className="community-chat-edit-context-copy">
                                     <strong>{message.author?.full_name ?? "Tu mensaje"}</strong>
-                                    <p>{message.body ? renderMessageBody(message.body, userId, mentionDisplayNames, (mentionedUserId) => { void openCommunityProfile(mentionedUserId); }) : "Mensaje sin texto"}</p>
+                                    <p>{message.body ? renderMessageBody(message.body, userId, mentionDisplayNames, (mentionedUserId) => { requestOpenCommunityProfile(mentionedUserId); }) : "Mensaje sin texto"}</p>
                                     {message.attachment_url && <small><FileImage size={12}/> Imagen adjunta</small>}
                                   </div>
                                   {message.attachment_url && (
@@ -5613,7 +5620,7 @@ export default function CommunityPage() {
                                   : message.body,
                                 userId,
                                 mentionDisplayNames,
-                                (mentionedUserId) => { void openCommunityProfile(mentionedUserId); },
+                                (mentionedUserId) => { requestOpenCommunityProfile(mentionedUserId); },
                               )}</p>
                             )
                           )}
@@ -5636,7 +5643,7 @@ export default function CommunityPage() {
                               <section className="community-message-poll-card" aria-label={message.body || "Encuesta"}>
                                 <header className="community-message-poll-header">
                                   <h3 className="community-message-poll-question">
-                                    {renderMessageBody(message.body, userId, mentionDisplayNames, (mentionedUserId) => { void openCommunityProfile(mentionedUserId); })}
+                                    {renderMessageBody(message.body, userId, mentionDisplayNames, (mentionedUserId) => { requestOpenCommunityProfile(mentionedUserId); })}
                                   </h3>
                                 </header>
                                 {showResults ? (
@@ -5921,7 +5928,7 @@ export default function CommunityPage() {
                     <time dateTime={replyingTo.created_at}>{timeLabel(replyingTo.created_at)}</time>
                   </div>
                   <p>{replyingTo.body
-                    ? renderMessageBody(replyingTo.body, userId, mentionDisplayNames, (mentionedUserId) => { void openCommunityProfile(mentionedUserId); })
+                    ? renderMessageBody(replyingTo.body, userId, mentionDisplayNames, (mentionedUserId) => { requestOpenCommunityProfile(mentionedUserId); })
                     : replyingTo.attachment_url ? "Imagen adjunta" : "Mensaje"}
                   </p>
                   {replyingTo.attachment_url && <small><FileImage size={12}/> Incluye una imagen adjunta</small>}
@@ -6060,7 +6067,7 @@ export default function CommunityPage() {
                   aria-hidden="true"
                 />
                 <textarea ref={composerRef}
-                defaultValue={communityComposerVisibleText(draftRef.current, mentionDisplayNames)}
+                defaultValue=""
                 onChange={(event) => updateComposerFromVisible(event.currentTarget.value, event.currentTarget.selectionStart)}
                 onKeyDown={(event) => {
                   const currentDraft = draftRef.current;
@@ -6198,7 +6205,6 @@ export default function CommunityPage() {
                 </button>
               </div>
               <button ref={composerSendButtonRef} type="submit" className="community-chat-send"
-                disabled={(!draftRef.current.trim() && !attachmentFile) || sending || uploadingAttachment || activeChannel?.is_read_only || isCommunityInteractionBlocked}
                 aria-label="Enviar mensaje">{uploadingAttachment ? <span className="community-chat-spinner"/> : <Send size={17}/>}</button>
             </form>
           </div>
@@ -6253,7 +6259,7 @@ export default function CommunityPage() {
                       <>
                         
                         {communityBotRoster.map((member) => (
-                          <button type="button" key={member.id} className="community-member-row community-member-online community-member-system-bot" onClick={() => { void openCommunityProfile(member.id); }} aria-label={"Abrir perfil de " + member.full_name}>
+                          <button type="button" key={member.id} className="community-member-row community-member-online community-member-system-bot" onClick={() => { requestOpenCommunityProfile(member.id); }} aria-label={"Abrir perfil de " + member.full_name}>
                             <span className="community-member-avatar frame-ember">
                               <Image src={member.avatar_url ?? COMMUNITY_ROLE_ICON_PATHS.bot} alt="" width={34} height={34} unoptimized className="h-full w-full object-cover"/>
                               <i role="img" aria-label="En guardia"/>
@@ -6272,7 +6278,7 @@ export default function CommunityPage() {
                           type="button"
                           key={member.id}
                           className={"community-member-row" + (isOnline ? " community-member-online" : " community-member-offline") + (isOwnMember ? " community-member-current-user" : "")}
-                          onClick={() => { void openCommunityProfile(member.id); }}
+                          onClick={() => { requestOpenCommunityProfile(member.id); }}
                           aria-label={isOwnMember
                             ? "Abrir mi perfil, " + (isOnline ? "conectado" : "desconectado")
                             : "Abrir perfil de " + member.full_name + ", " + (isOnline ? "conectado" : "desconectado")}
@@ -6317,7 +6323,7 @@ export default function CommunityPage() {
                   <button
                     type="button"
                     className="community-member-own-dock-button"
-                    onClick={() => { void openCommunityProfile(userId); }}
+                    onClick={() => { requestOpenCommunityProfile(userId); }}
                     aria-label={"Abrir mi perfil, " + (ownCommunityIsOnline ? "conectado" : "desconectado")}
                   >
                     <span className={"community-member-avatar community-member-own-dock-avatar frame-" + (ownCommunityMember?.avatar_frame ?? "none")}>
@@ -6390,7 +6396,7 @@ export default function CommunityPage() {
                   <button
                     type="button"
                     className={"community-member-row community-member-self-row" + (ownCommunityIsOnline ? " community-member-online" : " community-member-offline")}
-                    onClick={() => void openCommunityProfile(userId)}
+                    onClick={() => requestOpenCommunityProfile(userId)}
                     aria-label={"Abrir mi perfil, " + (ownCommunityIsOnline ? "conectado" : "desconectado")}
                   >
                     <span className={"community-member-avatar frame-" + (ownCommunityMember?.avatar_frame ?? "none")}>
@@ -6424,7 +6430,7 @@ export default function CommunityPage() {
                   
                   <div className="community-member-roster-list">
                     {communityBotRoster.map((member) => (
-                      <button type="button" key={member.id} className="community-member-row community-member-online community-member-system-bot" onClick={() => { void openCommunityProfile(member.id); }} aria-label={"Abrir perfil de " + member.full_name}>
+                      <button type="button" key={member.id} className="community-member-row community-member-online community-member-system-bot" onClick={() => { requestOpenCommunityProfile(member.id); }} aria-label={"Abrir perfil de " + member.full_name}>
                         <span className="community-member-avatar frame-ember">
                           <Image src={member.avatar_url ?? COMMUNITY_ROLE_ICON_PATHS.bot} alt="" width={34} height={34} unoptimized className="h-full w-full object-cover"/>
                           <i role="img" aria-label="En guardia"/>
@@ -6466,7 +6472,7 @@ export default function CommunityPage() {
                         type="button"
                         key={member.id}
                         className={"community-member-row" + (isOnline ? " community-member-online" : " community-member-offline")}
-                        onClick={() => { void openCommunityProfile(member.id); }}
+                        onClick={() => { requestOpenCommunityProfile(member.id); }}
                         aria-label={"Abrir perfil de " + member.full_name + ", " + (isOnline ? "conectado" : "desconectado")}
                       >
                         <span className={"community-member-avatar frame-" + (member.avatar_frame ?? "none")}>
@@ -6667,7 +6673,7 @@ export default function CommunityPage() {
               const memberId = selectedCommunityProfile.userId;
               if (!profileUpdate) {
                 communityProfileCacheRef.current.delete(memberId);
-                void openCommunityProfile(memberId);
+                requestOpenCommunityProfile(memberId);
                 return;
               }
 
@@ -6731,7 +6737,7 @@ export default function CommunityPage() {
               <strong>No se pudo preparar el perfil</strong>
               <span>{communityProfileError}</span>
               <div>
-                <button type="button" onClick={() => void openCommunityProfile(communityProfilePendingId)}>Reintentar</button>
+                <button type="button" onClick={() => requestOpenCommunityProfile(communityProfilePendingId)}>Reintentar</button>
                 <button type="button" onClick={() => {
                   communityProfileRequestRef.current += 1;
                   setCommunityProfilePendingId(null);
@@ -6944,7 +6950,7 @@ export default function CommunityPage() {
                 {communityProfileError && (
                   <div className="ps-community-profile-retry" role="status">
                     <span>{communityProfileError}</span>
-                    <button type="button" onClick={() => void openCommunityProfile(selectedCommunityProfile.userId)}>Reintentar</button>
+                    <button type="button" onClick={() => requestOpenCommunityProfile(selectedCommunityProfile.userId)}>Reintentar</button>
                   </div>
                 )}
               </div>

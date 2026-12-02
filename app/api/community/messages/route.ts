@@ -73,9 +73,14 @@ export async function POST(request: Request) {
     body,
   });
   if (keruvReview.status === "blocked") {
-    await publishKeruvNotice(channelId, "protection_ai_content");
+    const noticeKey = keruvReview.category === "adult_content"
+      ? "protection_adult_content"
+      : "protection_ai_content";
+    await publishKeruvNotice(channelId, noticeKey);
     return fail(
-      "KÉRUV bloqueó este mensaje antes de publicarlo porque detectó contenido que puede perjudicar la seguridad de la comunidad.",
+      keruvReview.category === "adult_content"
+        ? "KÉRUV bloqueó este enlace porque dirige a contenido pornográfico o para adultos."
+        : "KÉRUV bloqueó este mensaje antes de publicarlo porque detectó contenido que incumple las normas de seguridad.",
       422,
       "KERUV_AI_CONTENT",
     );

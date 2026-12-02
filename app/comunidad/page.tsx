@@ -1338,7 +1338,7 @@ export default function CommunityPage() {
     setReactionPickerFor(null);
     setPollComposerOpen(false);
     return true;
-  }, []);
+  }, [setReplyingTo, setAttachmentFile, setComposerActionsOpen, setComposerEmojiOpen, setReactionPickerFor, setPollComposerOpen]);
 
   const refreshMiguelRaidHold = useCallback(async () => {
     if (!userId || activeSpace?.space_type === "preicfes") {
@@ -1402,7 +1402,7 @@ export default function CommunityPage() {
     setReactionPickerFor(null);
     setPollComposerOpen(false);
     return true;
-  }, []);
+  }, [setReplyingTo, setAttachmentFile, setComposerActionsOpen, setComposerEmojiOpen, setReactionPickerFor, setPollComposerOpen]);
 
   useEffect(() => {
     if (!userId) {

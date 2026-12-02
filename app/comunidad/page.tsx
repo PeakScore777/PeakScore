@@ -151,6 +151,22 @@ type CommunityMemberProfile = {
   isSystemBot?: boolean;
 };
 
+const miguelMissingStatusRpcWarnings = new Set<string>();
+
+function reportMiguelStatusRpcError(rpcName: string, error: { code?: string | null }) {
+  const code = error.code ?? "UNKNOWN";
+  if (code === "PGRST202") {
+    if (miguelMissingStatusRpcWarnings.has(rpcName)) return;
+    miguelMissingStatusRpcWarnings.add(rpcName);
+    console.warn("[PeakScore Community] MIGUEL status RPC is missing from the connected Supabase schema. Apply the pending MIGUEL migrations before relying on client-side hold timers.", {
+      rpc: rpcName,
+      code,
+    });
+    return;
+  }
+  console.warn("[PeakScore Community] MIGUEL status could not refresh.", { rpc: rpcName, code });
+}
+
 const KERUV_BOT_ID = "system-guardian:keruv";
 const KERUV_BOT_ABOUT = "Soy de pocas palabras y mirada atenta. Me gustan los patrones, los detalles que pasan desapercibidos y la tranquilidad de saber que cada cosa está en su sitio.";
 const KERUV_BOT_MEMBER: CommunityMemberSummary = {
@@ -1308,7 +1324,7 @@ export default function CommunityPage() {
     }
     const { data, error } = await supabase.rpc("get_my_miguel_global_hold");
     if (error) {
-      console.warn("[PeakScore Community] Miguel urgent hold status could not refresh.", { code: error.code });
+      reportMiguelStatusRpcError("get_my_miguel_global_hold", error);
       return;
     }
     const status = data && typeof data === "object"
@@ -1346,7 +1362,7 @@ export default function CommunityPage() {
     if (error) {
       // Keep the last confirmed state on transient failures. The database
       // triggers remain authoritative even when the UI cannot refresh.
-      console.warn("[PeakScore Community] Miguel's self-protection status could not refresh.", { code: error.code });
+      reportMiguelStatusRpcError("get_my_miguel_raid_hold", error);
       return;
     }
     const status = data && typeof data === "object"

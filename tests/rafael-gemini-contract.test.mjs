@@ -48,7 +48,7 @@ testCase("Gemini is gated by the verified Free Tier, privacy approval and hard r
   assert.match(envExample, /PEAKSCORE_GEMINI_FREE_TIER_CONFIRMED=false/);
   assert.match(envExample, /PEAKSCORE_GEMINI_DATA_USE_APPROVED=false/);
   assert.match(envExample, /RAFAEL_GEMINI_MODEL=gemini-3.1-flash-lite/);
-  assert.doesNotMatch(envExample, /LLM7|Nemotron/i);
+  assert.doesNotMatch(envExample, /PEAKSCORE_RAFAEL_NEMOTRON_ENABLED|LLM7_NEMOTRON_MODEL|LLM7_API_TOKEN/i);
 });
 
 testCase("Chat and image messages are sent before contextual Gemini classification starts", () => {

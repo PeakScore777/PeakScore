@@ -12,6 +12,7 @@ const [
   settingsMigration,
   meetingsStyles,
   nextConfig,
+  communityThemeStyles,
 ] = await Promise.all([
   readFile(new URL("../app/api/community/meetings/token/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../components/community/CommunityMeetingRoom.tsx", import.meta.url), "utf8"),
@@ -22,6 +23,7 @@ const [
   readFile(new URL("../supabase/migrations/20261202134513_community_meetings_channel_settings.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/community-meetings.css", import.meta.url), "utf8"),
   readFile(new URL("../next.config.ts", import.meta.url), "utf8"),
+  readFile(new URL("../app/comunidad/peakscore-community-theme.module.css", import.meta.url), "utf8"),
 ]);
 
 testCase("meeting tokens require a real user and an RLS-visible active voice or stage channel", () => {
@@ -180,4 +182,14 @@ testCase("connected meeting status and roster render beneath the selected voice 
   assert.doesNotMatch(meetingRoom, /"Participantes"<\/small>/);
   assert.match(meetingsStyles, /\.ps-meetings-sidebar-presence-mount/);
   assert.match(meetingsStyles, /\.ps-meetings-room \{/);
+});
+
+
+testCase("meeting room reclaims the hidden member sidebar grid track and fills the available desktop width", () => {
+  assert.match(communityThemeStyles, /\.community-layout:has\(\.ps-meetings-room\)/);
+  assert.match(communityThemeStyles, /grid-template-columns:\s*80px\s+320px\s+minmax\(0,\s*1fr\)/);
+  assert.match(communityThemeStyles, /community-layout:has\(\.ps-meetings-room\) \.community-member-sidebar/);
+  assert.match(communityThemeStyles, /display:\s*none\s*!important/);
+  assert.match(communityThemeStyles, /community-layout:has\(\.ps-meetings-room\) \.community-chat-column/);
+  assert.match(communityThemeStyles, /width:\s*100%\s*!important/);
 });

@@ -107,6 +107,10 @@ begin
     return new;
   end if;
 
+  -- Serialize the short rolling-window count so simultaneous sign-ups cannot
+  -- all observe a pre-threshold snapshot and slip through together.
+  perform pg_advisory_xact_lock(731204, 99177);
+
   select users.created_at
     into v_account_created_at
   from auth.users users
@@ -264,6 +268,43 @@ begin
 
   if v_is_trusted_staff then
     return new;
+  end if;
+
+  -- The hold is limited to the global community. Private school/class spaces
+  -- keep their own membership and access policies.
+  if tg_table_name = 'community_messages' then
+    if not exists (
+      select 1 from public.community_channels channel
+      where channel.id = new.channel_id
+        and channel.space_id is null
+        and not channel.is_archived
+    ) then
+      return new;
+    end if;
+  else
+    if tg_table_name = 'community_message_comments' then
+      if not exists (
+        select 1
+        from public.community_messages message
+        join public.community_channels channel on channel.id = message.channel_id
+        where message.id = new.message_id
+          and channel.space_id is null
+          and not channel.is_archived
+      ) then
+        return new;
+      end if;
+    elsif tg_table_name = 'community_reactions' then
+      if not exists (
+        select 1
+        from public.community_messages message
+        join public.community_channels channel on channel.id = message.channel_id
+        where message.id = new.message_id
+          and channel.space_id is null
+          and not channel.is_archived
+      ) then
+        return new;
+      end if;
+    end if;
   end if;
 
   select users.created_at

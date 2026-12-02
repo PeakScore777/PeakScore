@@ -719,3 +719,85 @@
   border-radius:inherit;
   object-fit:cover;
 }
+
+
+/* Voice participants mirror the community member roster: one clickable
+   avatar/name row per connected account, directly under its voice channel. */
+.ps-meetings-sidebar-presence-mount {
+  display:block;
+  width:100%;
+  flex:0 0 100%;
+  margin:0 0 7px;
+  padding:0;
+}
+.ps-meetings-sidebar-presence {
+  display:flex;
+  width:100%;
+  flex-direction:column;
+  gap:1px;
+  margin:0;
+  padding:0 6px 0 17px;
+  border:0;
+  border-radius:0;
+  background:transparent;
+}
+.ps-meetings-sidebar-participant {
+  min-height:38px;
+  margin:1px 0;
+  padding:4px 8px;
+  gap:9px;
+  color:#dbdee1;
+  cursor:pointer;
+}
+.ps-meetings-sidebar-participant:hover {
+  border-color:transparent;
+  background:#35373c;
+}
+.ps-meetings-sidebar-participant .ps-meetings-sidebar-avatar {
+  position:relative;
+  flex:0 0 29px;
+  width:29px;
+  height:29px;
+  overflow:visible;
+  border:0;
+  border-radius:50%;
+  background:#262d37;
+  box-shadow:0 0 0 1px rgb(255 255 255 / 8%);
+}
+.ps-meetings-sidebar-participant .ps-meetings-sidebar-avatar > img {
+  width:100%;
+  height:100%;
+  overflow:hidden;
+  border-radius:50%;
+  object-fit:cover;
+}
+.ps-meetings-sidebar-participant .ps-meetings-sidebar-avatar > i {
+  position:absolute;
+  right:-1px;
+  bottom:-1px;
+  width:9px;
+  height:9px;
+  border:2px solid #2b2d31;
+  border-radius:50%;
+  background:#23a55a;
+}
+.ps-meetings-sidebar-participant.is-speaking .ps-meetings-sidebar-avatar {
+  box-shadow:0 0 0 2px rgb(35 165 90 / 58%);
+}
+.ps-meetings-sidebar-participant .community-member-copy {
+  display:flex;
+  min-width:0;
+  flex:1 1 auto;
+  align-items:center;
+}
+.ps-meetings-sidebar-participant .community-member-copy strong {
+  overflow:hidden;
+  color:#dbdee1;
+  font:600 12px/1.35 Inter,"Segoe UI",system-ui,sans-serif;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.ps-meetings-account-mount,
+.ps-meetings-account-dock {
+  display:none!important;
+}

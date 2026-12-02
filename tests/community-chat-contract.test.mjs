@@ -32,7 +32,7 @@ const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, so
   readFile(new URL("../supabase/migrations/20261130200000_community_poll_no_change.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261130200201_community_poll_expiration_cleanup.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261201040654_community_typing_broadcast_private_channels.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261202040253_keruv_public_protection_chat.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202145624_rafael_timeout_notice_visibility.sql", import.meta.url), "utf8"),
 ]);
 
 testCase("channel replies are first-class messages and target checks preserve channel isolation", () => {
@@ -454,7 +454,7 @@ testCase("KÉRUV public protection notices are readable in authorized channels b
   assert.match(keruvPublicChatPolicy, /private\.has_space_permission\(channel\.space_id, 'view_channels'\)/);
   assert.match(keruvPublicChatPolicy, /private\.can_view_private_community_channel\(channel\.space_id\)/);
   assert.match(keruvPublicChatPolicy, /not private\.is_community_kicked\(\)/);
-  assert.match(keruvPublicChatPolicy, /community_bot_messages_read_own_keruv_timeout/);
+  assert.match(keruvPublicChatPolicy, /community_bot_messages_read_own_rafael_timeout/);
 });
 
 

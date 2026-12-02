@@ -4,8 +4,8 @@ import test from "node:test";
 
 const [phoneMigration, phoneFormatFix, rafaelMigration, messagesRoute, attachmentsRoute] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261202002033_keruv_phone_number_guard.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261202006000_keruv_phone_regex_literal_plus.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261202004000_rafael_short_sexual_spam_guard.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202003202_keruv_phone_regex_literal_plus.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202002731_rafael_short_sexual_spam_guard.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
 ]);

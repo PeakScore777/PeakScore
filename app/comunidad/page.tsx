@@ -3947,7 +3947,7 @@ export default function CommunityPage() {
   async function saveMessageEdit(message: Message) {
     const reconciledEdit = reconcileVisibleComposerEdit(message.body, editingDraft, mentionDisplayNames);
     const body = sanitizeBrokenCommunityMentionTokens(reconciledEdit.raw).trim();
-    if (message.author_id !== userId || !body || body.length > 2000 || savingEdit) return;
+    if (isCommunityInteractionBlocked || message.author_id !== userId || !body || body.length > 2000 || savingEdit) return;
     if (body === message.body) {
       cancelEdit();
       return;
@@ -5614,7 +5614,7 @@ export default function CommunityPage() {
                               {reactionPickerFor === message.id && (
                                 <div className="community-chat-reaction-picker">
                                   {CHAT_REACTIONS.map((emoji) => (
-                                    <button type="button" key={emoji} disabled={isCommunityTimedOut} onClick={() => void toggleReaction(message, emoji)}
+                                    <button type="button" key={emoji} disabled={isCommunityInteractionBlocked} onClick={() => void toggleReaction(message, emoji)}
                                       aria-label={"Reaccionar con " + emoji}>{emoji}</button>
                                   ))}
                                 </div>
@@ -5848,7 +5848,7 @@ export default function CommunityPage() {
                 accept="image/png,image/jpeg,image/webp"
                 className="sr-only"
                 aria-label="Seleccionar imagen"
-                disabled={isCommunityTimedOut}
+                disabled={isCommunityInteractionBlocked}
                 onChange={(event) => {
                   const file = event.target.files?.[0] ?? null;
                   const imageTypes = ["image/png", "image/jpeg", "image/webp"];
@@ -5999,7 +5999,7 @@ export default function CommunityPage() {
                 }}
                 rows={1}
                 maxLength={2000}
-                disabled={activeChannel?.is_read_only || sending || isCommunityTimedOut}
+                disabled={activeChannel?.is_read_only || sending || isCommunityInteractionBlocked}
                 placeholder={isCommunityRaidHeld
                   ? "Protección temporal de MIGUEL · " + formatCommunityTimeoutCountdown(communityWriteHoldRemainingSeconds)
                   : isCommunityTimedOut
@@ -6045,7 +6045,7 @@ export default function CommunityPage() {
                   className={"community-chat-composer-emoji-trigger" + (composerEmojiOpen ? " is-open" : "")}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => setComposerEmojiOpen((open) => !open)}
-                  disabled={isCommunityTimedOut}
+                  disabled={isCommunityInteractionBlocked}
                   aria-label="Abrir emojis"
                   aria-haspopup="true"
                   aria-expanded={composerEmojiOpen}

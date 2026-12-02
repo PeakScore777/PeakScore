@@ -41,6 +41,8 @@ testCase("meeting tokens require a real user and an RLS-visible active voice or 
   assert.match(tokenRoute, /\.in\("channel_type", \["voice", "stage"\]\)/);
   assert.match(tokenRoute, /if \(channelError \|\| !channel\)/);
   assert.match(tokenRoute, /Cache-Control": "no-store"/);
+  assert.match(tokenRoute, /export async function POST\(request: Request\)[\s\S]*?catch \{[\s\S]*?No se pudo preparar la reunión/);
+  assert.doesNotMatch(tokenRoute, /error\.message|authError\.message|channelError\.message/);
 });
 
 testCase("meeting access stays disabled until both free-tier and server credentials are configured", () => {
@@ -259,6 +261,7 @@ testCase("microphone and camera split controls enumerate and switch real LiveKit
 testCase("PeakScore soundboard broadcasts a short allow-listed sound ID to other room participants", () => {
   assert.match(tokenRoute, /canPublishData: canUseSoundboard/);
   assert.match(meetingRoom, /MEETING_SOUNDBOARD_TOPIC/);
+  assert.match(meetingRoom, /playPeakScoreSound\(soundId\)\.then\(\(\) => true\)\.catch\(\(\) => false\)/);
   assert.match(meetingRoom, /RoomEvent\.DataReceived/);
   assert.match(meetingRoom, /isSoundId\(soundId\)/);
   assert.match(meetingRoom, /room\.localParticipant\.publishData\(/);
@@ -551,12 +554,11 @@ testCase("the meeting soundboard plays six real Freesound meme-style effects ins
   for (const soundId of ["quack", "sad-horn", "airhorn", "cricket", "golf-clap", "ba-dum-tss"]) {
     assert.match(meetingRoom, new RegExp('id: "' + soundId + '"'));
   }
-  assert.match(meetingRoom, /cdn\.freesound\.org\/previews\/445\/445960_9159316-lq\.mp3/);
-  assert.match(meetingRoom, /cdn\.freesound\.org\/previews\/362\/362205_6629901-lq\.mp3/);
-  assert.match(meetingRoom, /cdn\.freesound\.org\/previews\/528\/528807_3482490-lq\.mp3/);
-  assert.match(meetingRoom, /cdn\.freesound\.org\/previews\/400\/400663_5477651-lq\.mp3/);
-  assert.match(meetingRoom, /cdn\.freesound\.org\/previews\/257\/257793_4157918-lq\.mp3/);
-  assert.match(meetingRoom, /cdn\.freesound\.org\/previews\/431\/431811_1975664-lq\.mp3/);
+  for (const soundId of ["quack", "sad-horn", "airhorn", "cricket", "golf-clap", "ba-dum-tss"]) {
+    assert.ok(meetingRoom.includes('source: "/meetings/sounds/' + soundId + '.mp3"'));
+  }
+  assert.doesNotMatch(meetingRoom, /cdn\.freesound\.org\/previews/);
+  assert.match(meetingRoom, /attributionUrl:/);
   assert.match(meetingRoom, /license: "CC BY 4\.0"/);
   assert.doesNotMatch(meetingRoom, /createOscillator\(\)|AudioContext/);
   assert.match(meetingRoom, /meetingSoundElements/);
@@ -595,6 +597,10 @@ testCase("meeting soundboard shows visible CC BY credit and links the original F
 testCase("Freesound playback no longer depends on WebAudio oscillator synthesis", () => {
   assert.doesNotMatch(meetingRoom, /AudioContext|createOscillator/);
   assert.match(meetingRoom, /new Audio\(sound\.source\)/);
+  assert.match(meetingRoom, /\/meetings\/illustrations\/ups-error\.svg/);
+  assert.match(meetingRoom, /Algo ha salido mal/);
+  assert.match(meetingRoom, /No pudimos conectar con la sala/);
+  assert.doesNotMatch(meetingRoom, /payload\?\.error/);
 });
 
 

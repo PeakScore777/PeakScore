@@ -72,53 +72,60 @@ const MEETING_SOUNDS: Array<{
   source: string;
   creator: string;
   license: "CC0" | "CC BY 4.0";
+  attributionUrl: string;
 }> = [
   {
     id: "quack",
     label: "Quack",
     description: "Remate absurdo",
-    source: "https://cdn.freesound.org/previews/445/445960_9159316-lq.mp3",
+    source: "/meetings/sounds/quack.mp3",
     creator: "Breviceps",
+    attributionUrl: "https://freesound.org/people/Breviceps/sounds/445960/",
     license: "CC0",
   },
   {
     id: "sad-horn",
     label: "Sad horn",
     description: "Fail clásico",
-    source: "https://cdn.freesound.org/previews/362/362205_6629901-lq.mp3",
+    source: "/meetings/sounds/sad-horn.mp3",
     creator: "TaranP",
+    attributionUrl: "https://freesound.org/people/TaranP/sounds/362205/",
     license: "CC0",
   },
   {
     id: "airhorn",
     label: "Airhorn",
     description: "Entrada y celebración",
-    source: "https://cdn.freesound.org/previews/528/528807_3482490-lq.mp3",
+    source: "/meetings/sounds/airhorn.mp3",
     creator: "pfranzen",
+    attributionUrl: "https://freesound.org/people/pfranzen/sounds/528807/",
     license: "CC0",
   },
   {
     id: "cricket",
     label: "Cricket",
     description: "Silencio incómodo",
-    source: "https://cdn.freesound.org/previews/400/400663_5477651-lq.mp3",
+    source: "/meetings/sounds/cricket.mp3",
     creator: "Sojan",
+    attributionUrl: "https://freesound.org/people/Sojan/sounds/400663/",
     license: "CC0",
   },
   {
     id: "golf-clap",
     label: "Golf clap",
     description: "Aplauso irónico",
-    source: "https://cdn.freesound.org/previews/257/257793_4157918-lq.mp3",
+    source: "/meetings/sounds/golf-clap.mp3",
     creator: "xtrgamr",
+    attributionUrl: "https://freesound.org/people/xtrgamr/sounds/257793/",
     license: "CC BY 4.0",
   },
   {
     id: "ba-dum-tss",
     label: "Ba dum tss",
     description: "Remate de broma",
-    source: "https://cdn.freesound.org/previews/431/431811_1975664-lq.mp3",
+    source: "/meetings/sounds/ba-dum-tss.mp3",
     creator: "DJczyszy",
+    attributionUrl: "https://freesound.org/people/DJczyszy/sounds/431811/",
     license: "CC0",
   },
 ];
@@ -137,7 +144,7 @@ function playPeakScoreSound(soundId: SoundId): Promise<void> {
   let audio = meetingSoundElements.get(soundId);
   if (!audio) {
     audio = new Audio(sound.source);
-    audio.preload = "none";
+    audio.preload = "auto";
     audio.volume = 0.76;
     meetingSoundElements.set(soundId, audio);
   }
@@ -237,8 +244,8 @@ function participantAccent(identity: string) {
   return MEETING_PARTICIPANT_ACCENTS[(hash >>> 0) % MEETING_PARTICIPANT_ACCENTS.length];
 }
 
-function participantAccentStyle(identity: string): CSSProperties {
-  return { "--meeting-participant-accent": participantAccent(identity) } as CSSProperties;
+function participantAccentStyle(identity: string, isLocal = false): CSSProperties {
+  return { "--meeting-participant-accent": isLocal ? "#a78bfa" : participantAccent(identity) } as CSSProperties;
 }
 
 function initials(name: string) {
@@ -298,17 +305,19 @@ function ParticipantAvatar({
   speaking = false,
   avatarUrl,
   identity,
+  isLocal = false,
 }: {
   name: string;
   speaking?: boolean;
   avatarUrl?: string | null;
   identity?: string;
+  isLocal?: boolean;
 }) {
   const stableIdentity = identity || name;
   return (
     <div
       className={"ps-meetings-avatar" + (speaking ? " is-speaking" : "")}
-      style={participantAccentStyle(stableIdentity)}
+      style={participantAccentStyle(stableIdentity, isLocal)}
       aria-label={name}
     >
       {avatarUrl
@@ -481,7 +490,7 @@ export default function CommunityMeetingRoom({
       });
       const payload = await response.json().catch(() => null) as JoinPayload | null;
       if (!response.ok || !payload?.success || !payload.url || !payload.token || !payload.permissions) {
-        throw new Error(payload?.error ?? "No se pudo preparar la conexión.");
+        throw new Error("MEETING_CONNECTION_UNAVAILABLE");
       }
       if (!isCurrentAttempt()) return;
 
@@ -523,7 +532,9 @@ export default function CommunityMeetingRoom({
           if (topic !== MEETING_SOUNDBOARD_TOPIC) return;
           const soundId = new TextDecoder().decode(payload);
           if (!isSoundId(soundId)) return;
-          void playPeakScoreSound(soundId).catch(() => undefined);
+          void playPeakScoreSound(soundId).catch(() => {
+            if (mountedRef.current) setAudioUnlocked(false);
+          });
         })
         .on(RoomEvent.ConnectionStateChanged, (connectionState) => {
           if (!isCurrentAttempt()) return;
@@ -550,14 +561,14 @@ export default function CommunityMeetingRoom({
       setStatus("connected");
       setAudioUnlocked(false);
       refreshRoom();
-    } catch (cause) {
+    } catch {
       if (connectingRoom) {
         if (roomRef.current === connectingRoom) roomRef.current = null;
         await connectingRoom.disconnect().catch(() => undefined);
       }
       if (isCurrentAttempt()) {
         setStatus("idle");
-        setError(cause instanceof Error ? cause.message : "No se pudo conectar a la reunión.");
+        setError("No pudimos conectar con la sala. Comprueba tu conexión e inténtalo de nuevo.");
       }
     } finally {
       if (connectAttemptRef.current === attemptId) {
@@ -1078,14 +1089,17 @@ export default function CommunityMeetingRoom({
     if (now - lastSoundSentAtRef.current < 850) return;
     lastSoundSentAtRef.current = now;
     try {
-      await playPeakScoreSound(soundId);
+      // Start local playback in the click gesture, but do not let browser autoplay
+      // restrictions prevent the effect from being shared with other participants.
+      const localPlayback = playPeakScoreSound(soundId).then(() => true).catch(() => false);
       await room.localParticipant.publishData(
         new TextEncoder().encode(soundId),
         { topic: MEETING_SOUNDBOARD_TOPIC, reliable: false },
       );
+      if (!(await localPlayback)) setAudioUnlocked(false);
       setSoundboardOpen(false);
     } catch {
-      setError("No se pudo reproducir el sonido. Revisa el audio del navegador e inténtalo de nuevo.");
+      setError("No se pudo compartir el efecto. Inténtalo de nuevo.");
     }
   }, [room, status, permissions?.canUseSoundboard]);
 
@@ -1139,7 +1153,7 @@ export default function CommunityMeetingRoom({
           </div>
         </header>
       )}
-      {error && <p className="ps-meetings-error" role="alert">{error}</p>}
+      {error && (status === "connected" || status === "reconnecting") && <p className="ps-meetings-error" role="alert">{error}</p>}
 
       {status !== "connected" && status !== "reconnecting" ? (
         <div className="ps-meetings-connecting" role="status" aria-live="polite">
@@ -1151,12 +1165,16 @@ export default function CommunityMeetingRoom({
               </button>
             </>
           ) : error ? (
-            <>
-              <p>No se pudo completar la conexión.</p>
-              <button type="button" className="ps-meetings-retry" onClick={() => void connect()}>
-                Reintentar
-              </button>
-            </>
+            <section className="ps-meetings-connection-error" aria-labelledby="ps-meetings-connection-error-title">
+              <Image src="/meetings/illustrations/ups-error.svg" alt="" width={300} height={170} priority unoptimized/>
+              <span className="ps-meetings-connection-error-code">UPS</span>
+              <h2 id="ps-meetings-connection-error-title">Algo ha salido mal</h2>
+              <p>No pudimos conectar con la sala. Inténtalo de nuevo en unos segundos.</p>
+              <div className="ps-meetings-connection-error-actions">
+                <button type="button" className="ps-meetings-retry" onClick={() => void connect()}>Reintentar</button>
+                <button type="button" className="ps-meetings-connection-exit" onClick={leaveMeeting}>Salir de la sala</button>
+              </div>
+            </section>
           ) : (
             <>
               <LoaderCircle size={19} className="ps-meetings-spinner" aria-hidden="true"/>
@@ -1180,10 +1198,10 @@ export default function CommunityMeetingRoom({
                     const cameraTrack = cameraTracks.find((item) => item.participant.identity === participant.identity);
                     return (
                       <article
-                        className={"ps-meetings-camera-tile" + (cameraTrack ? " has-video" : " is-audio-only") + (participant.isSpeaking ? " is-speaking" : "")}
+                        className={"ps-meetings-camera-tile" + (cameraTrack ? " has-video" : " is-audio-only") + (participant.isSpeaking ? " is-speaking" : "") + (participant.isLocal ? " is-local" : "")}
                         key={participant.identity}
                         data-participant-identity={participant.identity}
-                        style={participantAccentStyle(participant.identity)}
+                        style={participantAccentStyle(participant.identity, participant.isLocal)}
                         aria-label={(participant.isLocal ? ownDisplayName : (participant.name || participant.identity)) + (cameraTrack ? ", cámara activa" : ", cámara apagada")}
                       >
                         {cameraTrack ? (
@@ -1195,6 +1213,7 @@ export default function CommunityMeetingRoom({
                               speaking={participant.isSpeaking}
                               avatarUrl={participant.isLocal ? (ownAvatarUrl || participantAvatarUrl(participant)) : participantAvatarUrl(participant)}
                               identity={participant.identity}
+                              isLocal={participant.isLocal}
                             />
                           </div>
                         )}
@@ -1524,7 +1543,14 @@ export default function CommunityMeetingRoom({
                       ))}
                     </div>
                     <p className="ps-meetings-sound-credit">
-                      Aplauso irónico: <a href="https://freesound.org/people/xtrgamr/sounds/257793/" target="_blank" rel="noreferrer">xtrgamr</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>
+                      CC0:{" "}
+                      {MEETING_SOUNDS.filter((sound) => sound.license === "CC0").map((sound, index) => (
+                        <span key={sound.id}>
+                          {index > 0 ? " · " : ""}
+                          <a href={sound.attributionUrl} target="_blank" rel="noreferrer">{sound.creator}</a>
+                        </span>
+                      ))}
+                      {" · "}Aplauso irónico: <a href="https://freesound.org/people/xtrgamr/sounds/257793/" target="_blank" rel="noreferrer">xtrgamr</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>
                     </p>
                   </div>
                 )}

@@ -44,7 +44,7 @@ function httpLiveKitHost(value: string) {
   return url.toString().replace(/\/$/, "");
 }
 
-export async function POST(request: Request) {
+async function createMeetingToken(request: Request) {
   if (!isSameOriginMutation(request)) return fail("La solicitud no es válida.", 403);
 
   const supabase = await createClient();
@@ -79,17 +79,17 @@ export async function POST(request: Request) {
   }
 
   if (process.env.PEAKSCORE_MEETINGS_ENABLED !== "true") {
-    return fail("PeakScore Meetings aún no está habilitado en este entorno.", 503);
+    return fail("La sala no está disponible en este momento. Inténtalo más tarde.", 503);
   }
   if (process.env.PEAKSCORE_LIVEKIT_FREE_TIER_CONFIRMED !== "true") {
-    return fail("El administrador debe confirmar el plan gratuito de LiveKit antes de habilitar reuniones.", 503);
+    return fail("La sala no está disponible en este momento. Inténtalo más tarde.", 503);
   }
 
   const liveKitUrl = process.env.LIVEKIT_URL?.trim() ?? "";
   const apiKey = process.env.LIVEKIT_API_KEY?.trim() ?? "";
   const apiSecret = process.env.LIVEKIT_API_SECRET?.trim() ?? "";
   if (!liveKitUrl || !apiKey || !apiSecret) {
-    return fail("Falta configurar LIVEKIT_URL, LIVEKIT_API_KEY y LIVEKIT_API_SECRET en el entorno del servidor.", 503);
+    return fail("La sala no está disponible en este momento. Inténtalo más tarde.", 503);
   }
 
   const [{ data: roleRows }, { data: spaceRoleRows }, { data: profile }, { data: isPlatformAdmin }, { data: settingsRow }] = await Promise.all([
@@ -221,5 +221,15 @@ export async function POST(request: Request) {
     });
   } catch {
     return fail("No se pudo preparar la reunión. Comprueba la configuración de LiveKit e inténtalo de nuevo.", 503);
+  }
+}
+
+
+export async function POST(request: Request) {
+  try {
+    return await createMeetingToken(request);
+  } catch {
+    // Never serialize Supabase, SDK or infrastructure exception details to the client.
+    return fail("No se pudo preparar la reunión. Inténtalo de nuevo.", 503);
   }
 }

@@ -22,7 +22,8 @@ begin
 
   -- Colombian mobile numbers: 10 digits beginning with 3, including
   -- common spacing, punctuation and optional +57 / 0057 prefix.
-  if v_text ~ '(^|[^0-9])((\+|00)57[[:space:].()/-]*)?3[0-9]{2}([[:space:].()/-]*[0-9]){7}([^0-9]|$)' then
+  if v_text ~ '(^|[^0-9])((\+|00)57[[:space:].()/-]*)?3([[:space:].()/-]*[0-9]){9}([^0-9]|$)'
+     or v_text ~ '(^|[^0-9])((\+|00)57[[:space:].()/-]*)?60[1245678]([[:space:].()/-]*[0-9]){7}([^0-9]|$)' then
     raise exception using
       errcode = 'P0001',
       message = 'KERUV_PHONE_NUMBER';

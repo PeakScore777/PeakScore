@@ -12,8 +12,8 @@ const [phoneMigration, phoneFormatFix, rafaelMigration, messagesRoute, attachmen
   readFile(new URL("../supabase/migrations/20261202132512_keruv_gemini_prepublication_guard.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202133633_keruv_explicit_adult_request_guard.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202133748_keruv_visible_adult_content_block.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261202140000_keruv_multilingual_profanity_and_split_words.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261202141000_keruv_multilingual_normalization_hardening.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202134911_keruv_multilingual_profanity_and_split_words.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202135018_keruv_multilingual_normalization_hardening.sql", import.meta.url), "utf8"),
 ]);
 
 test("KÉRUV blocks Colombian mobile and explicit international phone numbers in PostgreSQL", () => {

@@ -55,10 +55,214 @@ const [
 ]);
 
 test("Miguel audit constraints preserve the existing action vocabulary", () => {
-  for (const migration of [resolutionMigration, detectionMigration, phaseTwoMigration]) {
-    assert.match(migration, /check \(action_key ~ '\^\[a-z\]\[a-z0-9_\]\{2,63\}\$'\)/);
-    assert.doesNotMatch(migration, /check \(action_key in \(/);
+  for (const migration of [resolutionMigration, detectionMigration]) {
+    assert.match(migration, /check \(action_key ~ '\^\[a-z\]\[a-z0-9_\]\{2,63\}\
+
+test("Founder can set per-channel slowmode from disabled to six hours", () => {
+  assert.match(phaseTwoMigration, /add column if not exists slowmode_seconds integer not null default 0/i);
+  assert.match(phaseTwoMigration, /slowmode_seconds between 0 and 21600/i);
+  assert.match(phaseTwoMigration, /public\.set_community_channel_slowmode\(/);
+  assert.match(phaseTwoMigration, /private\.is_community_founder\(\)/);
+  assert.match(channelRoute, /set_community_channel_slowmode/);
+  assert.match(channelRoute, /slowmode_seconds/);
+  assert.match(founderStudio, /Modo lento del canal/);
+  assert.match(founderStudio, /value=\{3600\}>1 hora/);
+  assert.match(founderStudio, /value=\{21600\}>6 horas/);
+});
+
+test("Postgres enforces slowmode atomically and exempts trusted staff", () => {
+  assert.match(phaseTwoMigration, /create or replace function private\.enforce_community_channel_slowmode\(\)/);
+  assert.match(phaseTwoMigration, /pg_advisory_xact_lock/);
+  assert.match(phaseTwoMigration, /peakscore-community-slowmode:/);
+  assert.match(phaseTwoMigration, /role_key in \('fundador', 'administrador', 'moderador', 'profesor', 'docente'\)/);
+  assert.match(phaseTwoMigration, /before insert on public\.community_messages/);
+  assert.match(phaseTwoMigration, /COMMUNITY_CHANNEL_SLOWMODE:/);
+  assert.match(messagesRoute, /retry_after_seconds/);
+  assert.match(attachmentsRoute, /retry_after_seconds/);
+  assert.match(messagesRoute, /status: 429|\n\s*429,/);
+  assert.match(attachmentsRoute, /\n\s*429,/);
+});
+
+test("Miguel detects bursts of high-impact human admin operations without auto-punishing", () => {
+  assert.match(phaseTwoMigration, /admin_change_burst/);
+  assert.match(phaseTwoMigration, /v_change_count < 6/);
+  assert.match(phaseTwoMigration, /interval '2 minutes'/);
+  assert.match(phaseTwoMigration, /v_now \+ interval '15 minutes'/);
+  assert.match(phaseTwoMigration, /coalesce\(new\.details ->> 'automated', 'false'\) = 'true'/);
+  assert.match(phaseTwoMigration, /active_admin_change_incident/);
+  assert.match(phaseTwoMigration, /admin_change_threshold/);
+  assert.match(phaseTwoMigration, /community_security_audit_actor_created_idx/);
+  assert.match(phaseTwoMigration, /security_incident_detected/);
+  assert.match(phaseTwoMigration, /security_incident_resolved/);
+  assert.match(phaseTwoMigration, /if v_channel_id is null then[\s\S]*?order by channel\.position asc, channel\.created_at asc/);
+  assert.match(securityPanel, /active_admin_change_incident/);
+  assert.match(securityPanel, /Cambios administrativos/);
+  assert.match(securityPanel, /No se ejecutan expulsiones ni baneos|no revierte operaciones/i);
+  assert.match(securityPanel, /SIN BANEOS AUTOMÁTICOS/);
+});
+
+test("Miguel's Founder panel can select and resolve either incident type", () => {
+  assert.match(securityPanel, /activeIncidents/);
+  assert.match(securityPanel, /selectedIncidentId/);
+  assert.match(securityPanel, /entry\.incident_key === "join_raid"/);
+  assert.match(securityPanel, /entry\.incident_key === "admin_change_burst"/);
+  assert.match(securityPanel, /action: "resolve"/);
+  assert.match(panelStyles, /\.incidentChoices/);
+  assert.match(panelStyles, /\.incidentChoiceActive/);
+});
+
+test("The docs explicitly keep unsupported protections pending", () => {
+  assert.match(architecture, /DM restrictions/);
+  assert.match(architecture, /Invitation pause/);
+  assert.match(architecture, /Conditional CAPTCHA/);
+  assert.match(architecture, /Malware scanning/);
+  assert.match(architecture, /not active in\s+the connected production database/i);
+  assert.match(architecture, /PreICFES/);
+});
+
+test("Password registration and login keep the existing Turnstile challenge wired to Supabase Auth", () => {
+  for (const page of [signupPage, loginPage]) {
+    assert.match(page, /@marsidev\/react-turnstile/);
+    assert.match(page, /NEXT_PUBLIC_TURNSTILE_SITE_KEY/);
+    assert.match(page, /captchaToken/);
   }
+  assert.match(signupPage, /supabase\.auth\.signUp/);
+  assert.match(signupPage, /supabase\.auth\.resend/);
+  assert.match(loginPage, /supabase\.auth\.signInWithPassword/);
+  assert.match(envExample, /NEXT_PUBLIC_TURNSTILE_SITE_KEY=/);
+  assert.match(architecture, /Google OAuth signup\/login handlers do not pass/);
+});
+
+test("Miguel applies raid protection to PeakScore Community's explicit global space ID", () => {
+  const globalSpaceId = "00000000-0000-4000-8000-000000000001";
+  assert.ok(phaseOneMigration.includes(globalSpaceId));
+  assert.ok(concurrencyMigration.includes(globalSpaceId));
+  assert.match(phaseOneMigration, /channel\.space_id\s*=\s*'00000000-0000-4000-8000-000000000001'::uuid[\s\S]*?or channel\.space_id is null/);
+  assert.match(concurrencyMigration, /channel\.space_id\s*=\s*'00000000-0000-4000-8000-000000000001'::uuid[\s\S]*?or channel\.space_id is null/);
+  assert.match(attachmentsRoute, /targetChannel\.space_id\s*===\s*"00000000-0000-4000-8000-000000000001"/);
+});
+
+test("High-severity RAFAEL threat events trigger an immediate reversible MIGUEL global hold", () => {
+  assert.match(phaseTwoMigration, /after insert on private\.community_guardian_warning_events/);
+  assert.match(phaseTwoMigration, /private\.miguel_prevent_high_severity_threat\(\)/);
+  assert.match(phaseTwoMigration, /community_messages_02_miguel_high_threat_guard/);
+  assert.match(phaseTwoMigration, /community_comments_02_miguel_high_threat_guard/);
+  assert.match(phaseTwoMigration, /before insert or update of body, attachment_alt\s+on public\.community_messages/i);
+  assert.match(phaseTwoMigration, /before insert or update of body\s+on public\.community_message_comments/i);
+  assert.match(phaseTwoMigration, /private\.rafael_classify_community_message\(v_classification_text\)/);
+  assert.match(phaseTwoMigration, /private\.keruv_record_blocked_attempt\([\s\S]*?'threat'/);
+  assert.match(phaseTwoMigration, /v_attempt_id := case when tg_op = 'UPDATE' then gen_random_uuid\(\) else new\.id end/);
+  assert.match(phaseTwoMigration, /new\.severity <> 'high' or new\.category <> 'threat'/);
+  assert.match(phaseTwoMigration, /if new\.user_id = v_founder_id then/);
+  assert.match(phaseTwoMigration, /v_duration_minutes := case when v_prior_high_count = 0 then 60 else 1440 end/);
+  assert.match(phaseTwoMigration, /interval '30 days'/);
+  assert.match(phaseTwoMigration, /join public\.community_channels prior_channel/);
+  assert.match(phaseTwoMigration, /prior_channel\.space_id\s*=\s*'00000000-0000-4000-8000-000000000001'::uuid/);
+  assert.match(phaseTwoMigration, /community_miguel_global_holds/);
+  assert.match(phaseTwoMigration, /community_miguel_urgent_actions/);
+  assert.match(phaseTwoMigration, /temporary_timeout_applied/);
+  assert.match(phaseTwoMigration, /already_restricted/);
+  assert.match(phaseTwoMigration, /founder_exempt/);
+  assert.doesNotMatch(phaseTwoMigration, /insert into private\.community_member_restrictions/i);
+  assert.doesNotMatch(phaseTwoMigration, /moderate_community_member\s*\(/i);
+});
+
+test("Miguel's urgent hold is enforced for global messages, edits, comments, reactions and polls only", () => {
+  const globalSpaceId = "00000000-0000-4000-8000-000000000001";
+  assert.match(phaseTwoMigration, /private\.enforce_miguel_global_hold\(\)/);
+  assert.match(phaseTwoMigration, /community_messages_01_miguel_urgent_hold/);
+  assert.match(phaseTwoMigration, /community_comments_01_miguel_urgent_hold/);
+  assert.match(phaseTwoMigration, /community_reactions_01_miguel_urgent_hold/);
+  assert.match(phaseTwoMigration, /community_poll_votes_01_miguel_urgent_hold/);
+  assert.ok(phaseTwoMigration.includes(globalSpaceId));
+  assert.match(phaseTwoMigration, /MIGUEL_URGENT_GLOBAL_HOLD/);
+  assert.match(phaseTwoMigration, /private\.community_miguel_global_holds/);
+  assert.match(phaseTwoMigration, /if not v_global_channel then\s+return new/);
+  assert.match(phaseTwoMigration, /public\.get_my_miguel_global_hold\(\)/);
+  assert.match(attachmentsRoute, /get_my_miguel_global_hold/);
+  assert.match(attachmentsRoute, /MIGUEL_URGENT_GLOBAL_HOLD/);
+  assert.match(messagesRoute, /MIGUEL_URGENT_GLOBAL_HOLD/);
+  assert.match(communityPage, /isCommunityMiguelUrgentHeld/);
+  assert.match(communityPage, /activeSpace\?\.space_type !== "preicfes"/);
+  assert.match(communityPage, /Contención urgente de MIGUEL/);
+});
+
+test("Only the Founder can revoke an urgent hold, with a required audit reason", () => {
+  assert.match(phaseTwoMigration, /public\.resolve_miguel_urgent_hold\(/);
+  assert.match(phaseTwoMigration, /private\.is_platform_admin\(\)/);
+  assert.match(phaseTwoMigration, /security_urgent_hold_resolved/);
+  assert.match(phaseTwoMigration, /char_length\(v_reason\) < 3 or char_length\(v_reason\) > 500/);
+  assert.match(securityRoute, /action === "resolve_urgent_hold"/);
+  assert.match(securityRoute, /resolve_miguel_urgent_hold/);
+  assert.match(securityPanel, /action: "resolve_urgent_hold"/);
+  assert.match(securityPanel, /Levantar/);
+  assert.match(securityPanel, /urgent_actions_last_24_hours/);
+  assert.match(securityPanel, /recent_urgent_actions/);
+  assert.match(securityPanel, /target_user_id: string \| null/);
+  assert.match(securityPanel, /action\.is_active && action\.target_user_id/);
+  assert.match(communityPage, /communityMiguelUrgentHoldReason \|\|/);
+  assert.match(communityPage, /setCommunityMiguelUrgentHoldReason/);
+});
+
+test("Miguel pauses only sensitive admin writes after six operations in two minutes", () => {
+  assert.match(phaseTwoMigration, /community_miguel_admin_holds/);
+  assert.match(phaseTwoMigration, /v_change_count < 6/);
+  assert.match(phaseTwoMigration, /interval '2 minutes'/);
+  assert.match(phaseTwoMigration, /v_now \+ interval '15 minutes'/);
+  assert.match(phaseTwoMigration, /private\.miguel_block_admin_changes_during_incident\(\)/);
+  const adminGuardStart = phaseTwoMigration.indexOf("create or replace function private.miguel_block_admin_changes_during_incident()");
+  assert.ok(adminGuardStart >= 0);
+  assert.match(phaseTwoMigration.slice(adminGuardStart), /pg_advisory_xact_lock\([\s\S]*?peakscore-community-miguel-admin-change-burst/);
+  assert.match(phaseTwoMigration, /MIGUEL_ADMIN_ACTION_HOLD/);
+  assert.match(phaseTwoMigration, /before insert on private\.community_security_audit/);
+  assert.match(phaseTwoMigration, /new\.actor_user_id = \([\s\S]*?founder\.founder_user_id/);
+  assert.match(phaseTwoMigration, /coalesce\(audit_event\.details ->> 'automated', 'false'\) <> 'true'/);
+  assert.match(phaseTwoMigration, /active_admin_holds/);
+  assert.match(securityPanel, /active_admin_holds/);
+  assert.match(securityPanel, /Administradores en pausa/);
+  assert.match(panelStyles, /\.adminHolds/);
+  assert.match(rolesRoute, /MIGUEL_ADMIN_ACTION_HOLD/);
+  assert.match(moderationRoute, /MIGUEL_ADMIN_ACTION_HOLD/);
+  assert.match(channelRoute, /MIGUEL_ADMIN_ACTION_HOLD/);
+});
+
+test("Miguel emergency notices are visible only to the affected member, administrators, moderators and Founder", () => {
+  assert.match(phaseOneMigration, /bot_key = 'miguel'/);
+  assert.match(phaseOneMigration, /urgent_containment/);
+  assert.match(phaseOneMigration, /metadata ->> 'target_user_id'/);
+  assert.match(phaseOneMigration, /role_key in \('administrador', 'moderador'\)/);
+  assert.match(phaseTwoMigration, /'MIGUEL · Acción urgente automática · Sin baneo permanente'/);
+});
+
+test("All sensitive community-admin APIs explain the Miguel administrative hold", () => {
+  for (const route of [rolesRoute, moderationRoute, categoriesRoute, spacesRoute, spacesMembersRoute, brandingRoute, lifecycleRoute, channelRoute]) {
+    assert.match(route, /MIGUEL_ADMIN_ACTION_HOLD/);
+    assert.match(route, /423/);
+  }
+});
+
+test("The first threatening message can return its urgent hold after Rafael removes the row", () => {
+  assert.match(messagesRoute, /urgentHoldAfterModeration/);
+  assert.match(messagesRoute, /get_my_miguel_global_hold/);
+  assert.match(messagesRoute, /urgentStatus\.expires_at/);
+  assert.match(attachmentsRoute, /urgentHoldAfterModeration/);
+  assert.match(attachmentsRoute, /remove\(\[storagePath\]\)/);
+  assert.match(attachmentsRoute, /urgentStatus\.expires_at/);
+  assert.match(communityPage, /activateMiguelUrgentHoldFromResponse\(payload\.urgent_hold\)/);
+});
+
+test("Urgent hold countdown state is initialized after the active-space state and is scoped to PreICFES", () => {
+  assert.ok(communityPage.indexOf("const [activeSpace, setActiveSpace]") < communityPage.indexOf("const isCommunityMiguelUrgentHeld"));
+  assert.match(communityPage, /activeSpace\?\.space_type === "preicfes"/);
+  assert.match(communityPage, /const isCommunityMiguelUrgentHeld = activeSpace\?\.space_type !== "preicfes"/);
+  assert.match(communityPage, /communityMiguelUrgentHoldReason \|\|/);
+});
+\)/);
+    assert.doesNotMatch(migration, /alter table private\.community_security_audit[\s\S]*?check \(action_key in \(/i);
+  }
+  // The new private urgent-action ledger intentionally narrows its own
+  // action vocabulary without changing the shared community audit contract.
+  assert.match(phaseTwoMigration, /create table if not exists private\.community_miguel_urgent_actions[\s\S]*?check \(action_key in \([\s\S]*?temporary_timeout_applied/);
   assert.match(architecture, /member_banned/);
   assert.match(architecture, /community_global_branding_updated/);
   assert.match(architecture, /profile_cosmetic_purchased/);

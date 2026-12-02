@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import {
   Hash, ArrowLeft, Search, Send, Users, X, ShieldCheck, LockKeyhole, ClipboardList, FileUp,
-  Megaphone, Trophy, BookOpen, GraduationCap, Radio, MessageCircle,
+  Megaphone, Trophy, BookOpen, GraduationCap, Radio, Volume2, Podcast, MessageCircle,
   MoreHorizontal, Layers3, SmilePlus, Smile, Reply, FileImage, Pencil, Check, Copy,
   Palette, Settings2, ChevronDown, Settings, Plus, FolderPlus, Trash2, Star, Bot,
 } from "lucide-react";
@@ -27,8 +27,13 @@ import { displayNameColorForEffect, displayNameSolidColor, readableProfileTextCo
 
 const loadCommunityFounderStudio = () => import("@/components/community/CommunityFounderStudio");
 const loadCommunityProfileStudio = () => import("@/components/community/CommunityProfileStudio");
+const loadCommunityMeetingRoom = () => import("@/components/community/CommunityMeetingRoom");
 const CommunityFounderStudio = dynamic(loadCommunityFounderStudio, { ssr: false });
 const CommunityProfileStudio = dynamic(loadCommunityProfileStudio, { ssr: false });
+const CommunityMeetingRoom = dynamic(loadCommunityMeetingRoom, {
+  ssr: false,
+  loading: () => <div className="ps-meetings-lobby"><span className="ps-meetings-primary">Preparando PeakScore Meetings…</span></div>,
+});
 
 type CommunitySpace = {
   id: string;
@@ -48,7 +53,7 @@ type CommunitySpace = {
 type Channel = {
   id: string; slug: string; name: string; description: string;
   category: string; position: number; is_read_only: boolean; is_private: boolean;
-  channel_type?: "text" | "announcement"; icon_key?: string; accent_color?: string;
+  channel_type?: "text" | "announcement" | "voice" | "stage"; icon_key?: string; accent_color?: string;
 };
 type CommunityChannelCategory = { id: string; name: string; position: number };
 type CommunityRole = {
@@ -1328,6 +1333,7 @@ export default function CommunityPage() {
   }, [composerEmojiOpen]);
 
   const activeChannel = channels.find((channel) => channel.id === activeChannelId) ?? null;
+  const isMeetingChannel = activeChannel?.channel_type === "voice" || activeChannel?.channel_type === "stage";
   const messageById = useMemo(
     () => new Map(messages.map((message) => [message.id, message])),
     [messages],
@@ -4772,7 +4778,11 @@ export default function CommunityPage() {
                   <span className="community-nav-count">{group.channels.length}</span>
                 </div>
                 {group.channels.map((channel) => {
-                  const Icon = CHANNEL_ICON_KEYS[channel.icon_key ?? ""] ?? CHANNEL_ICONS[channel.slug] ?? Hash;
+                  const Icon = channel.channel_type === "voice"
+                    ? Volume2
+                    : channel.channel_type === "stage"
+                      ? Podcast
+                      : CHANNEL_ICON_KEYS[channel.icon_key ?? ""] ?? CHANNEL_ICONS[channel.slug] ?? Hash;
                   const active = channel.id === activeChannelId;
                   return (
                     <div className="community-channel-row" key={channel.id}>
@@ -4821,12 +4831,16 @@ export default function CommunityPage() {
                 onClick={() => { setMemberListOpen(false); setMobileChannelsOpen(true); }}>
                 <ArrowLeft size={19}/>
               </button>
-              <Hash size={21} className="community-chat-hash"/>
+              {activeChannel?.channel_type === "voice"
+                ? <Volume2 size={21} className="community-chat-hash"/>
+                : activeChannel?.channel_type === "stage"
+                  ? <Podcast size={21} className="community-chat-hash"/>
+                  : <Hash size={21} className="community-chat-hash"/>}
               <h1>{activeChannel?.name ?? "Comunidad"}</h1>
               {activeChannel?.is_private && <LockKeyhole size={14} className="community-channel-lock"/>}
               {activeChannel?.is_read_only && <ShieldCheck size={14} className="community-channel-readonly"/>}
             </div>
-            <div className="community-chat-header-actions">
+            {!isMeetingChannel && <div className="community-chat-header-actions">
               <div
                 ref={searchControlRef}
                 className={"community-search-control " + (searchOpen ? "community-search-control-open" : "") + (search.trim() ? " community-search-has-query" : "")}
@@ -4888,10 +4902,10 @@ export default function CommunityPage() {
                 aria-pressed={memberListOpen} title="Miembros">
                 <Users size={19} strokeWidth={2.2}/>
               </button>
-            </div>
+            </div>}
           </header>
 
-          {appearanceOpen && (
+          {!isMeetingChannel && appearanceOpen && (
             <div className="community-appearance-popover" role="dialog" aria-label="Apariencia de la comunidad">
               <div className="community-appearance-title">
                 <span>Fondo de la comunidad</span>
@@ -4928,6 +4942,15 @@ export default function CommunityPage() {
             </div>
           )}
 
+          {isMeetingChannel ? (
+            <CommunityMeetingRoom
+              key={activeChannel?.id ?? "meeting"}
+              channelId={activeChannel?.id ?? ""}
+              channelName={activeChannel?.name ?? "Reunión"}
+              channelType={activeChannel?.channel_type === "stage" ? "stage" : "voice"}
+            />
+          ) : (
+            <>
           <div ref={feedScrollRef} onScroll={handleFeedScroll} className={"community-chat-scroll" + (editingMessageId ? " is-editing-message" : "")}>
             <div className="community-chat-messages">
 
@@ -5748,9 +5771,11 @@ export default function CommunityPage() {
                 aria-label="Enviar mensaje">{uploadingAttachment ? <span className="community-chat-spinner"/> : <Send size={17}/>}</button>
             </form>
           </div>
+            </>
+          )}
         </section>
 
-        {memberListOpen && (
+        {memberListOpen && !isMeetingChannel && (
           <button
             type="button"
             className="community-member-scrim"
@@ -5758,7 +5783,7 @@ export default function CommunityPage() {
             onClick={() => setMemberListOpen(false)}
           />
         )}
-        <aside className={"community-member-sidebar" + (memberListOpen ? " community-member-sidebar-open" : "")} aria-label="Directorio de miembros de PeakScore">
+        <aside className={"community-member-sidebar" + (memberListOpen ? " community-member-sidebar-open" : "") + (isMeetingChannel ? " ps-meetings-hide-community-roster" : "")} aria-label="Directorio de miembros de PeakScore">
             <div className="community-member-desktop-view">
               <header className="community-member-sidebar-header">
                 <span className="community-member-sidebar-heading">
@@ -5916,10 +5941,12 @@ export default function CommunityPage() {
               </strong>
             </header>
             <div className="community-member-channel-info">
-              <span className="community-member-channel-icon" aria-hidden="true"><Hash size={21}/></span>
+              <span className="community-member-channel-icon" aria-hidden="true">
+                {activeChannel?.channel_type === "voice" ? <Volume2 size={21}/> : activeChannel?.channel_type === "stage" ? <Podcast size={21}/> : <Hash size={21}/>}
+              </span>
               <span className="community-member-channel-copy">
                 <strong>{activeChannel?.name ?? "Comunidad"}</strong>
-                <small>{activeChannel?.is_private ? "Canal privado" : activeChannel?.is_read_only ? "Canal de solo lectura" : "Canal de texto"}</small>
+                <small>{activeChannel?.is_private ? "Canal privado" : activeChannel?.channel_type === "voice" ? "Canal de voz" : activeChannel?.channel_type === "stage" ? "Escenario de reunión" : activeChannel?.is_read_only ? "Canal de solo lectura" : "Canal de texto"}</small>
               </span>
             </div>
             <div className="community-member-details-tabs" aria-label="Detalles del canal">

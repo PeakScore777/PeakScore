@@ -70,7 +70,8 @@
     "recharts": "^3.10.1",
     "tesseract.js": "^7.0.0",
     "three": "^0.185.1",
-    "yet-another-react-lightbox": "^3.32.2"
+    "yet-another-react-lightbox": "^3.32.2",
+    "@livekit/track-processors": "0.8.3"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
@@ -82,7 +83,9 @@
     "husky": "^9.1.7",
     "lint-staged": "17.6.1",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "@types/dom-mediacapture-transform": "^0.1.12",
+    "@types/dom-webcodecs": "^0.1.9"
   },
   "lint-staged": {
     "*.{js,jsx,ts,tsx}": "eslint"

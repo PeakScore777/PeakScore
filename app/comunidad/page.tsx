@@ -1235,7 +1235,6 @@ export default function CommunityPage() {
     channelSidebar: HTMLElement | null;
     chatColumn: HTMLElement | null;
     memberSidebar: HTMLElement | null;
-    userPanelDock: HTMLElement | null;
   } | null>(null);
   const shouldStickToBottomRef = useRef(true);
   const messageLoadRequestRef = useRef(0);
@@ -4384,7 +4383,6 @@ export default function CommunityPage() {
         channelSidebar: layout.querySelector<HTMLElement>(".community-sidebar"),
         chatColumn: layout.querySelector<HTMLElement>(".community-chat-column"),
         memberSidebar: layout.querySelector<HTMLElement>(".community-member-sidebar"),
-        userPanelDock: layout.querySelector<HTMLElement>(".community-user-panel-dock"),
       };
       layout.classList.add("community-mobile-gesture-arming");
     }
@@ -4475,7 +4473,6 @@ export default function CommunityPage() {
           writeTransform(activeLayers.serverRail, trackX);
           writeTransform(activeLayers.channelSidebar, trackX);
           writeTransform(activeLayers.chatColumn, trackX);
-          writeTransform(activeLayers.userPanelDock, trackX);
         } else if (activeMemberGesture?.dragging) {
           const memberTrackX = activeMemberGesture.nextX;
           writeTransform(activeLayers.chatColumn, -activeMemberGesture.width + memberTrackX);
@@ -4496,7 +4493,7 @@ export default function CommunityPage() {
     const layout = communityLayoutRef.current;
     layout?.classList.remove("community-mobile-navigating", "community-mobile-gesture-arming");
     const movingLayers = layers
-      ? [layers.serverRail, layers.channelSidebar, layers.chatColumn, layers.memberSidebar, layers.userPanelDock]
+      ? [layers.serverRail, layers.channelSidebar, layers.chatColumn, layers.memberSidebar]
       : [];
     for (const layer of movingLayers) layer?.style.removeProperty("transform");
   }

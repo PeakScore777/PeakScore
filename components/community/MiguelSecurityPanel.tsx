@@ -257,6 +257,17 @@ export default function MiguelSecurityPanel() {
             <div className={styles.body}>
               {loading && !status ? (
                 <div className={styles.loading}><RefreshCw size={17} className={styles.spin}/> Consultando defensas…</div>
+              ) : !status ? (
+                <div className={styles.activeStatus} role="alert">
+                  <span className={styles.statusIcon}><Activity size={17}/></span>
+                  <div>
+                    <strong>ESTADO NO VERIFICADO</strong>
+                    <p>{error || "No se pudo confirmar que Miguel esté operativo. Sus defensas no deben darse por activas."}</p>
+                  </div>
+                  <button type="button" className={styles.refreshButton} onClick={() => void refresh(true)} disabled={refreshing} aria-label="Reintentar consulta">
+                    <RefreshCw size={15} className={refreshing ? styles.spin : ""}/>
+                  </button>
+                </div>
               ) : (
                 <>
                   <div className={activeIncidents.length > 0 ? styles.activeStatus : styles.normalStatus}>
@@ -451,7 +462,7 @@ export default function MiguelSecurityPanel() {
                   </footer>
                 </>
               )}
-              {error && <p className={styles.error} role="alert">{error}</p>}
+              {error && status && <p className={styles.error} role="alert">{error}</p>}
               {notice && <p className={styles.notice} role="status">{notice}</p>}
             </div>
           </section>

@@ -18,6 +18,8 @@ test("Miguel panel fits the viewport and scrolls internally with a visible stick
   assert.match(panelCss, /z-index:\s*5000/);
   assert.match(panelCss, /width:\s*min\(760px/);
   assert.match(panelCss, /max-height:\s*min\(900px, calc\(100dvh - 32px\)\)/);
+  assert.match(panelCss, /\.backdrop\s*\{[\s\S]*?z-index:\s*5000/);
+  assert.match(panelCss, /@media \(max-width: 700px\)/);
   assert.match(panelCss, /\.header\s*\{[\s\S]*?position:\s*sticky/);
   assert.match(panelCss, /\.body\s*\{[\s\S]*?overflow-y:\s*auto/);
 });

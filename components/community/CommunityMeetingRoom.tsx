@@ -639,7 +639,7 @@ export default function CommunityMeetingRoom({
           body: row.body,
           created_at: row.created_at,
           author_name: authorName,
-          avatar_url: avatarUrl || (row.author_id === localId ? ownAvatarUrl : DEFAULT_MEETING_AVATAR),
+          avatar_url: avatarUrl || (row.author_id === localId ? (ownAvatarUrl || DEFAULT_MEETING_AVATAR) : DEFAULT_MEETING_AVATAR),
         });
         if (row.author_id !== localId && !chatOpenRef.current) {
           setChatUnread((count) => Math.min(99, count + 1));
@@ -696,7 +696,7 @@ export default function CommunityMeetingRoom({
             ? ownDisplayName
             : liveParticipant?.name || profile?.display_name || "Miembro",
           avatar_url: isLocal
-            ? ownAvatarUrl
+            ? (ownAvatarUrl || DEFAULT_MEETING_AVATAR)
             : liveParticipant
               ? participantAvatarUrl(liveParticipant)
               : profileAvatar,
@@ -748,7 +748,7 @@ export default function CommunityMeetingRoom({
       setChatMessages((current) => mergeMeetingChatMessage(current, {
         ...payload.message!,
         author_name: ownDisplayName,
-        avatar_url: ownAvatarUrl,
+        avatar_url: ownAvatarUrl || DEFAULT_MEETING_AVATAR,
       }));
       setChatDraft("");
     } catch {
@@ -1046,7 +1046,7 @@ export default function CommunityMeetingRoom({
             <small>{participants.length} {participants.length === 1 ? "participante" : "participantes"}</small>
           </div>
           <div className="ps-meetings-fullscreen-actions">
-            <button type="button" onClick={toggleParticipantsPanel} aria-label="Mostrar participantes" title="Participantes">
+            <button type="button" onClick={toggleParticipantsPanel} aria-label={participantsOpen ? "Ocultar participantes" : "Mostrar participantes"} title="Participantes">
               <Users size={17}/><span>{participants.length}</span>
             </button>
             <button type="button" className={chatOpen ? "is-selected" : ""} onClick={toggleChatPanel} aria-label="Abrir chat de la reunión" title="Chat de la reunión">

@@ -136,7 +136,10 @@ production until the migration is applied and the deployment is validated.
   event in 30 days: a reversible 60-minute write hold in the global PeakScore
   Community. The phone guard supplies the signal only after its specific
   telephone/contact regex has matched and KÉRUV has blocked the post; arbitrary
-  numbers do not trigger this path.
+  numbers do not trigger this path. The existing phone guard also covers edits:
+  the edit RPC catches only its `KERUV_PHONE_NUMBER` signal, records the private
+  event, leaves the original message unchanged, and reports the blocked edit to
+  the client without storing the phone number.
 - A repeat threat/contact-data event within 30 days: the global hold is
   extended to 24 hours.
 - The hold blocks new messages, edits, comments, reactions and poll votes in

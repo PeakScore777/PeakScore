@@ -275,7 +275,7 @@ test("Miguel emergency notices are visible only to the affected member, administ
   assert.match(phaseOneMigration, /role_key in \('administrador', 'moderador'\)/);
   assert.match(phaseTwoMigration, /private\.miguel_align_rafael_urgent_notice\(\)/);
   assert.match(phaseTwoMigration, /community_bot_messages_02_miguel_rafael_urgent_copy/);
-  assert.match(phaseTwoMigration, /MIGUEL puede activar una contención temporal y reversible/);
+  assert.ok(phaseTwoMigration.includes("MIGUEL aplicó una contención temporal y reversible en PeakScore Community cuando corresponde a una amenaza grave."));
   assert.match(phaseTwoMigration, /'MIGUEL · Acción urgente automática · Sin baneo permanente'/);
 });
 

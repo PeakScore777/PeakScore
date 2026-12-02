@@ -1243,7 +1243,7 @@ test("member/profile names use canonical swatches while channel chat names stay 
   assert.ok(!page.includes("displayNameSolidColor(message.author.display_name_color"));
   assert.match(page, /ps-community-name-render ps-community-profile-name ps-community-editor-preview-name-static/);
   assert.match(page, /displayNameSolidColor\(selectedCommunityProfile\.displayNameColor, selectedCommunityProfile\.displayNameGradientStart, readableProfileTextColor\(/);
-  assert.match(studio, /ps-community-name-chat-meta>\.community-chat-author \{[\s\S]*?color:#FFFFFF!important;[\s\S]*?-webkit-text-fill-color:#FFFFFF!important/);
+  assert.match(studio, /ps-community-name-chat-meta>\\.community-chat-author\\.color-default.effect-plain \\{[\\s\\S]*?--name-solid-color/);
   assert.match(page, /ps-community-profile-dialog/);
   assert.match(memberProfileUiCss, /\.ps-community-profile-live-body > \.ps-community-editor-preview-name-static/);
   assert.ok(page.includes("community-chat-name-render is-name-style-"));

@@ -79,6 +79,7 @@ test("Miguel detects bursts of high-impact human admin operations without auto-p
   assert.match(phaseTwoMigration, /coalesce\(new\.details ->> 'automated', 'false'\) = 'true'/);
   assert.match(phaseTwoMigration, /active_admin_change_incident/);
   assert.match(phaseTwoMigration, /admin_change_threshold/);
+  assert.match(phaseTwoMigration, /community_security_audit_actor_created_idx/);
   assert.match(phaseTwoMigration, /security_incident_detected/);
   assert.match(phaseTwoMigration, /security_incident_resolved/);
   assert.match(securityPanel, /active_admin_change_incident/);

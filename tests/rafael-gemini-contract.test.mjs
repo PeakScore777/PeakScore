@@ -2,13 +2,15 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [adapter, messagesRoute, attachmentsRoute, migration, envExample, deleteAndKeruvMigration] = await Promise.all([
+const [adapter, messagesRoute, attachmentsRoute, migration, envExample, deleteAndKeruvMigration, immediateGuardMigration, confidenceMigration] = await Promise.all([
   readFile(new URL("../lib/community/rafael-gemini.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202001222_rafael_gemini_contextual_moderation.sql", import.meta.url), "utf8"),
   readFile(new URL("../.env.example", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202033000_rafael_gemini_deletion_keruv_categories.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202040000_rafael_immediate_vulgarity_guard.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202040100_rafael_gemini_confidence_alignment.sql", import.meta.url), "utf8"),
 ]);
 
 testCase("Rafael uses Gemini Flash-Lite as a classifier, never as a conversational bot", () => {
@@ -127,4 +129,25 @@ testCase("Gemini-confirmed violations are removed and KÉRUV accepts new moderat
   assert.match(deleteAndKeruvMigration, /p_category not in \([^)]*vulgarity[^)]*illegal_activity/);
   assert.match(deleteAndKeruvMigration, /when 'vulgarity' then 'lenguaje vulgar u obsceno'/);
   assert.match(deleteAndKeruvMigration, /when 'illegal_activity' then 'promoción de actividad ilícita'/);
+});
+
+
+testCase("Rafael catches explicit vulgarity and plurals before chat messages can remain public", () => {
+  assert.match(immediateGuardMigration, /community_guardian_review_queue_category_check/);
+  assert.match(immediateGuardMigration, /'culos','verga','vergas'/);
+  assert.match(immediateGuardMigration, /'vaginas','vulvas'/);
+  assert.match(immediateGuardMigration, /Expresión vulgar u obscena aislada/);
+  assert.match(immediateGuardMigration, /delete from public\.community_messages where id = new\.id/);
+});
+
+testCase("Gemini candidate scanning handles short messages, word boundaries and Spanish plurals", () => {
+  assert.match(adapter, /normalized\.split\(\/\\s\+\/\)/);
+  assert.match(adapter, /normalizedToken \+ "s"/);
+  assert.match(adapter, /\b\(\?:eres\|sos/);
+  assert.match(adapter, /CONFIDENCE_THRESHOLD = 0\.76/);
+});
+
+testCase("Gemini confidence acceptance matches the database's 0.76 threshold", () => {
+  assert.match(confidenceMigration, /confidence >= 0\.760/);
+  assert.match(confidenceMigration, /p_confidence < 0\.760/);
 });

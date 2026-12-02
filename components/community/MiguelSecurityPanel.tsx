@@ -89,8 +89,14 @@ export default function MiguelSecurityPanel() {
     }
   }, []);
 
+  // Fetch once so the Founder can see the alert indicator without opening the panel.
   useEffect(() => {
     void refresh();
+  }, [refresh]);
+
+  // Poll only while the security center is open; a closed dashboard should be idle.
+  useEffect(() => {
+    if (!open) return;
     const interval = window.setInterval(() => void refresh(true), 30_000);
     const focus = () => void refresh(true);
     window.addEventListener("focus", focus);
@@ -98,7 +104,7 @@ export default function MiguelSecurityPanel() {
       window.clearInterval(interval);
       window.removeEventListener("focus", focus);
     };
-  }, [refresh]);
+  }, [open, refresh]);
 
   useEffect(() => {
     if (!open || !status?.active_incident) return;

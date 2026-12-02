@@ -209,6 +209,10 @@ test("Miguel pauses only sensitive admin writes after six operations in two minu
   assert.match(phaseTwoMigration, /before insert on private\.community_security_audit/);
   assert.match(phaseTwoMigration, /new\.actor_user_id = \([\s\S]*?founder\.founder_user_id/);
   assert.match(phaseTwoMigration, /coalesce\(audit_event\.details ->> 'automated', 'false'\) <> 'true'/);
+  assert.match(phaseTwoMigration, /active_admin_holds/);
+  assert.match(securityPanel, /active_admin_holds/);
+  assert.match(securityPanel, /Administradores en pausa/);
+  assert.match(panelStyles, /\.adminHolds/);
   assert.match(rolesRoute, /MIGUEL_ADMIN_ACTION_HOLD/);
   assert.match(moderationRoute, /MIGUEL_ADMIN_ACTION_HOLD/);
   assert.match(channelRoute, /MIGUEL_ADMIN_ACTION_HOLD/);

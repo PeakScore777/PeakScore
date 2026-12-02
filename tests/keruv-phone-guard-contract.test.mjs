@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const [phoneMigration, phoneFormatFix, rafaelMigration, messagesRoute, attachmentsRoute, keruvGemini, prepublicationMigration, explicitRequestMigration, visibleBlockMigration] = await Promise.all([
+const [phoneMigration, phoneFormatFix, rafaelMigration, messagesRoute, attachmentsRoute, keruvGemini, prepublicationMigration, explicitRequestMigration, visibleBlockMigration, multilingualMigration, normalizationMigration] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261202002033_keruv_phone_number_guard.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202003202_keruv_phone_regex_literal_plus.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202002731_rafael_short_sexual_spam_guard.sql", import.meta.url), "utf8"),
@@ -12,6 +12,8 @@ const [phoneMigration, phoneFormatFix, rafaelMigration, messagesRoute, attachmen
   readFile(new URL("../supabase/migrations/20261202132512_keruv_gemini_prepublication_guard.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202133633_keruv_explicit_adult_request_guard.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202133748_keruv_visible_adult_content_block.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202140000_keruv_multilingual_profanity_and_split_words.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202141000_keruv_multilingual_normalization_hardening.sql", import.meta.url), "utf8"),
 ]);
 
 test("KÉRUV blocks Colombian mobile and explicit international phone numbers in PostgreSQL", () => {
@@ -145,4 +147,54 @@ test("KÉRUV posts a visible chat notice while suppressing adult links and expli
   assert.match(visibleBlockMigration, /return null/);
   assert.match(visibleBlockMigration, /created_at > v_now - interval '15 seconds'/);
   assert.doesNotMatch(visibleBlockMigration, /raise exception[^;]*KERUV_ADULT_CONTENT/);
+});
+
+
+test("KÉRUV blocks common regional vulgarity and insults across multiple languages", () => {
+  for (const term of [
+    "pelotudo", "boludo", "chingo", "nepe", "nopor", "setzo", "chochas",
+    "fuck", "putain", "scheisse", "cazzo", "caralho", "kurwa", "chutiya",
+  ]) {
+    assert.ok(multilingualMigration.includes(term), "missing multilingual term: " + term);
+  }
+  assert.match(multilingualMigration, /keruv_text_has_multilingual_vulgarity/);
+  assert.match(multilingualMigration, /protection_vulgarity/);
+  assert.match(multilingualMigration, /return null/);
+});
+
+test("KÉRUV joins same-author recent messages to detect split-word jokes without banning neutral words alone", () => {
+  assert.match(multilingualMigration, /candidate\.author_id = p_author_id/);
+  assert.match(multilingualMigration, /candidate\.channel_id = p_channel_id/);
+  assert.match(multilingualMigration, /interval '35 seconds'/);
+  assert.match(multilingualMigration, /limit 5/);
+  assert.match(multilingualMigration, /vibra\[[:space:]]\+dores/);
+  assert.match(multilingualMigration, /vato\[[:space:]]\+loco\[[:space:]]\+gieron/);
+  assert.doesNotMatch(multilingualMigration, /\(\^\| \)vato\( \|\$\)/);
+});
+
+test("KÉRUV handles German sharp-s and keeps ñ distinct from ordinary geometry words", () => {
+  assert.match(normalizationMigration, /replace\(v_text, 'ß', 'ss'\)/);
+  assert.match(normalizationMigration, /translate\(v_text, 'áéíóúü', 'aeiouu'\)/);
+  assert.match(normalizationMigration, /coño\|coños/);
+  assert.doesNotMatch(normalizationMigration, /translate\(v_text, 'áéíóúüñ'/);
+});
+
+test("KÉRUV Gemini sees multilingual slang, split-word fragments and recent context before publication", () => {
+  assert.match(keruvGemini, /pelotud/);
+  assert.match(keruvGemini, /bolud/);
+  assert.match(keruvGemini, /chingo/);
+  assert.match(keruvGemini, /dores\\\\b/);
+  assert.match(keruvGemini, /gieron\\\\b/);
+  assert.match(keruvGemini, /vato\\\\s+loco/);
+  assert.match(keruvGemini, /portugués/);
+  assert.match(keruvGemini, /palabras partidas entre dos publicaciones/);
+});
+
+test("Text and image APIs explain a KÉRUV row suppressed by the PostgreSQL BEFORE INSERT trigger", () => {
+  assert.match(messagesRoute, /suppressedByKeruvVulgarity/);
+  assert.match(messagesRoute, /error\?\.code === "PGRST116"/);
+  assert.match(messagesRoute, /protection_vulgarity/);
+  assert.match(attachmentsRoute, /suppressedByKeruvVulgarity/);
+  assert.match(attachmentsRoute, /protection_vulgarity/);
+  assert.match(attachmentsRoute, /storage[\s\S]*?remove\(\[storagePath\]\)/);
 });

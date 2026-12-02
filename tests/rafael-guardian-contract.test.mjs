@@ -39,13 +39,17 @@ testCase("Rafael and Miguel are registered as archangels with their uploaded ava
   assert.match(page, /\[MIGUEL_BOT_ID, MIGUEL_BOT_PROFILE\]/);
 });
 
-testCase("Archangel profiles keep their banner focal points and fit membership metadata inside the card", () => {
+testCase("Archangel profiles keep their banner focal points, natural bios and aligned member metadata", () => {
   assert.match(page, /selectedCommunityProfile\.isSystemBot \? " is-system-bot" : ""/);
   assert.match(page, /statusText: "Restauración"/);
   assert.match(page, /statusText: "Seguridad"/);
+  assert.match(page, /Me gusta que las cosas estén en armonía/);
+  assert.match(page, /Prefiero observar antes de actuar/);
   assert.match(chatStyles, /is-system-bot[\\s\\S]*?object-position:50% 13%/);
   assert.match(chatStyles, /is-system-bot[\\s\\S]*?overflow-y:auto/);
-  assert.match(chatStyles, /is-system-bot[\\s\\S]*?margin:6px 0 0/);
+  assert.match(chatStyles, /\.ps-community-profile-bio-readonly[\\s\\S]*?text-align:justify!important/);
+  assert.match(chatStyles, /text-align-last:left!important/);
+  assert.match(chatStyles, /is-system-bot[\\s\\S]*?margin:21px 0 0/);
   assert.match(chatStyles, /is-system-bot[\\s\\S]*?margin:10px 0 6px/);
 });
 

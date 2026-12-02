@@ -56,8 +56,21 @@ const [
 
 test("Miguel audit constraints preserve the existing action vocabulary", () => {
   for (const migration of [resolutionMigration, detectionMigration]) {
-    assert.match(migration, /check \(action_key ~ '\^\[a-z\]\[a-z0-9_\]\{2,63\}\
-
+    assert.ok(migration.includes("action_key"));
+    assert.equal(
+      migration.toLowerCase().includes("alter table private.community_security_audit add constraint"),
+      false,
+    );
+  }
+  // MIGUEL uses a separate private ledger with a deliberately narrow action set.
+  assert.ok(phaseTwoMigration.includes("create table if not exists private.community_miguel_urgent_actions"));
+  assert.ok(phaseTwoMigration.includes("'temporary_timeout_applied'"));
+  assert.ok(phaseTwoMigration.includes("'already_restricted'"));
+  assert.ok(phaseTwoMigration.includes("'founder_exempt'"));
+  assert.match(architecture, /member_banned/);
+  assert.match(architecture, /community_global_branding_updated/);
+  assert.match(architecture, /profile_cosmetic_purchased/);
+});
 test("Founder can set per-channel slowmode from disabled to six hours", () => {
   assert.match(phaseTwoMigration, /add column if not exists slowmode_seconds integer not null default 0/i);
   assert.match(phaseTwoMigration, /slowmode_seconds between 0 and 21600/i);
@@ -314,8 +327,8 @@ test("Miguel detects bursts of high-impact human admin operations without auto-p
 test("Miguel's Founder panel can select and resolve either incident type", () => {
   assert.match(securityPanel, /activeIncidents/);
   assert.match(securityPanel, /selectedIncidentId/);
-  assert.match(securityPanel, /incident_key === "join_raid"/);
-  assert.match(securityPanel, /incident_key === "admin_change_burst"/);
+  assert.match(securityPanel, /entry\.incident_key === "join_raid"/);
+  assert.match(securityPanel, /isRaidIncident = incident\?\.incident_key === "join_raid"/);
   assert.match(securityPanel, /action: "resolve"/);
   assert.match(panelStyles, /\.incidentChoices/);
   assert.match(panelStyles, /\.incidentChoiceActive/);

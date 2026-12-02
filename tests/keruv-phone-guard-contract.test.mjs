@@ -213,8 +213,11 @@ test("KÉRUV Gemini sees multilingual slang, split-word fragments and recent con
 test("Text and image APIs explain a KÉRUV row suppressed by the PostgreSQL BEFORE INSERT trigger", () => {
   assert.match(messagesRoute, /suppressedByKeruv/);
   assert.match(messagesRoute, /error\?\.code === "PGRST116"/);
+  assert.match(messagesRoute, /suppressedByKeruv \? "protection_ai_content"/);
   assert.match(messagesRoute, /protection_vulgarity/);
   assert.match(attachmentsRoute, /suppressedByKeruv/);
+  assert.match(attachmentsRoute, /insertError\?\.code === "PGRST116"/);
+  assert.match(attachmentsRoute, /suppressedByKeruv \? "protection_ai_content"/);
   assert.match(attachmentsRoute, /protection_vulgarity/);
   assert.match(attachmentsRoute, /storage[\s\S]*?remove\(\[storagePath\]\)/);
 });

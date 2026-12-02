@@ -216,8 +216,16 @@ test("Miguel's urgent hold is enforced for global messages, edits, comments, rea
 test("KÉRUV phone-number edits are recorded for Miguel without persisting the private data", () => {
   assert.match(phaseTwoMigration, /create or replace function public\.edit_community_message\([\s\S]*?KERUV_PHONE_NUMBER[\s\S]*?keruv_record_blocked_attempt\([\s\S]*?'private_information'/);
   assert.match(phaseTwoMigration, /return '1970-01-01 00:00:00\+00'::timestamptz/);
-  assert.match(communityPage, /typeof editResult === "string" && Date\.parse\(editResult\) === 0/);
+  assert.match(communityPage, /editResultTimestamp === 0/);
   assert.match(communityPage, /KÉRUV bloqueó la edición porque contiene un número de teléfono/);
+});
+
+test("High-severity threat edits persist the Rafael warning and Miguel response without saving the edited text", () => {
+  assert.match(phaseTwoMigration, /private\.rafael_classify_community_message\(p_body\)/);
+  assert.match(phaseTwoMigration, /if v_category = 'threat' and v_severity = 'high' then[\s\S]*?keruv_record_blocked_attempt\([\s\S]*?gen_random_uuid\(\)[\s\S]*?'threat'/);
+  assert.match(phaseTwoMigration, /return '1970-01-02 00:00:00\+00'::timestamptz/);
+  assert.match(communityPage, /editResultTimestamp === 86_400_000/);
+  assert.match(communityPage, /RAFAEL detectó una amenaza grave en la edición/);
 });
 
 test("Only the Founder can revoke an urgent hold, with a required audit reason", () => {

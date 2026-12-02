@@ -49,8 +49,11 @@ testCase("meeting tokens require a real user and an RLS-visible active voice or 
   assert.match(tokenRoute, /\.in\("channel_type", \["voice", "stage"\]\)/);
   assert.match(tokenRoute, /if \(channelError \|\| !channel\)/);
   assert.match(tokenRoute, /Cache-Control": "no-store"/);
-  assert.match(tokenRoute, /export async function POST\(request: Request\)[\s\S]*?catch \{[\s\S]*?No se pudo preparar la reunión/);
+  assert.match(tokenRoute, /export async function POST\(request: Request\)[\s\S]*?catch \(error\)[\s\S]*?MEETING_TOKEN_UNEXPECTED_ERROR/);
   assert.doesNotMatch(tokenRoute, /error\.message|authError\.message|channelError\.message/);
+  assert.match(tokenRoute, /LIVEKIT_PROVIDER_ERROR/);
+  assert.match(tokenRoute, /MEETING_SESSION_ERROR/);
+  assert.match(tokenRoute, /MEETING_TOKEN_SIGNING_ERROR/);
 });
 
 testCase("meeting access stays disabled until both free-tier and server credentials are configured", () => {
@@ -59,8 +62,23 @@ testCase("meeting access stays disabled until both free-tier and server credenti
   assert.match(tokenRoute, /LIVEKIT_URL/);
   assert.match(tokenRoute, /LIVEKIT_API_KEY/);
   assert.match(tokenRoute, /LIVEKIT_API_SECRET/);
+  assert.match(tokenRoute, /LIVEKIT_ENV_MISSING/);
+  assert.match(tokenRoute, /MEETINGS_DISABLED/);
+  assert.match(tokenRoute, /LIVEKIT_FREE_TIER_NOT_CONFIRMED/);
+  assert.match(tokenRoute, /LIVEKIT_URL_INVALID/);
   assert.doesNotMatch(tokenRoute, /NEXT_PUBLIC_LIVEKIT/);
   assert.match(tokenRoute, /ttl: "15m"/);
+  assert.match(meetingRoom, /connectionFailureMessage = payload\?\.error/);
+  assert.match(meetingRoom, /<p>\{error\}<\/p>/);
+});
+
+
+testCase("MIGUEL missing status RPCs are reported only once per client session", () => {
+  assert.match(communityPage, /const miguelMissingStatusRpcWarnings = new Set<string>\(\)/);
+  assert.match(communityPage, /if \(miguelMissingStatusRpcWarnings\.has\(rpcName\)\) return/);
+  assert.match(communityPage, /reportMiguelStatusRpcError\("get_my_miguel_global_hold", error\)/);
+  assert.match(communityPage, /reportMiguelStatusRpcError\("get_my_miguel_raid_hold", error\)/);
+  assert.match(communityPage, /Apply the pending MIGUEL migrations/);
 });
 
 testCase("screen sharing and stage publishing are server-signed role permissions", () => {

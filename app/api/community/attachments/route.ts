@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { sanitizeRasterImage } from "@/lib/security/sanitize-raster-image";
 import { moderateKeruvMessageWithGemini } from "@/lib/community/keruv-gemini";
+import { registerRafaelGeminiSignal } from "@/lib/community/rafael-gemini";
 import {
   getContentLengthError,
   isSameOriginMutation,

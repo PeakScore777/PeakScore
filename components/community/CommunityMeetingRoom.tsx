@@ -436,14 +436,19 @@ export default function CommunityMeetingRoom({
   }, [scheduleControlsHide]);
 
   useEffect(() => {
-    if (status === "connected" || status === "reconnecting") {
-      setControlsVisible(true);
-      scheduleControlsHide();
-    } else {
+    const frame = window.requestAnimationFrame(() => {
+      if (status === "connected" || status === "reconnecting") {
+        setControlsVisible(true);
+        scheduleControlsHide();
+      } else {
+        clearControlsHideTimer();
+        setControlsVisible(true);
+      }
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
       clearControlsHideTimer();
-      setControlsVisible(true);
-    }
-    return () => clearControlsHideTimer();
+    };
   }, [status, scheduleControlsHide, clearControlsHideTimer]);
 
   const mountedRef = useRef(true);
@@ -460,8 +465,15 @@ export default function CommunityMeetingRoom({
     const mount = document.createElement("div");
     mount.className = "ps-meetings-sidebar-presence-mount";
     channelRow.insertAdjacentElement("afterend", mount);
-    setSidebarMount(mount);
-    return () => mount.remove();
+    let active = true;
+    const frame = window.requestAnimationFrame(() => {
+      if (active) setSidebarMount(mount);
+    });
+    return () => {
+      active = false;
+      window.cancelAnimationFrame(frame);
+      mount.remove();
+    };
   }, [channelId]);
 
   useEffect(() => {
@@ -591,7 +603,8 @@ export default function CommunityMeetingRoom({
   // Microphone and camera remain disabled until the user explicitly enables them.
   useEffect(() => {
     if (!channelId) return;
-    void connect();
+    const frame = window.requestAnimationFrame(() => void connect());
+    return () => window.cancelAnimationFrame(frame);
   }, [channelId, connect]);
 
   const disconnect = useCallback(async () => {
@@ -665,14 +678,19 @@ export default function CommunityMeetingRoom({
 
   useEffect(() => {
     chatOpenRef.current = chatOpen;
-    if (chatOpen) setChatUnread(0);
+    if (!chatOpen) return;
+    const frame = window.requestAnimationFrame(() => setChatUnread(0));
+    return () => window.cancelAnimationFrame(frame);
   }, [chatOpen]);
 
   useEffect(() => {
     chatHistoryLoadedRef.current = false;
-    setChatMessages([]);
-    setChatError("");
-    setChatLoading(false);
+    const frame = window.requestAnimationFrame(() => {
+      setChatMessages([]);
+      setChatError("");
+      setChatLoading(false);
+    });
+    return () => window.cancelAnimationFrame(frame);
   }, [channelId]);
 
   // Subscribe immediately for unread counts, but do not download history until
@@ -999,7 +1017,7 @@ export default function CommunityMeetingRoom({
     } finally {
       setBackgroundBusy(false);
     }
-  }, [room, permissions?.canUseBackgroundEffects, backgroundBusy, refreshRoom]);
+  }, [room, permissions, backgroundBusy, refreshRoom]);
 
   const toggleCamera = useCallback(async () => {
     if (!room || !permissions?.canUseCamera || busyControl) return;

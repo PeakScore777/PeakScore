@@ -373,6 +373,10 @@ testCase("selecting a voice channel automatically joins without the old connect 
   assert.match(meetingRoom, /Preparando la sala/);
   assert.match(meetingRoom, /Volver a entrar/);
   assert.match(meetingRoom, /onClick=\{leaveMeeting\}/);
+  const connectStart = meetingRoom.indexOf("const connect = useCallback");
+  const connectEnd = meetingRoom.indexOf("const disconnect = useCallback", connectStart);
+  const joinFlow = meetingRoom.slice(connectStart, connectEnd);
+  assert.doesNotMatch(joinFlow, /setMicrophoneEnabled\(true\)|setCameraEnabled\(true\)/);
 });
 
 testCase("voice channel chunks are prefetched on pointer hover and keyboard focus", () => {

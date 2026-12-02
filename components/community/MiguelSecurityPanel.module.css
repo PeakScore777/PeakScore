@@ -469,3 +469,158 @@
   .body { gap: 12px; padding: 14px 18px 18px; }
   .header { padding: 12px 18px; }
 }
+
+
+/* Founder account MFA setup: local-only TOTP secret, no server-side secret storage. */
+.mfaCard {
+  display: grid;
+  gap: 13px;
+  min-width: 0;
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid #3b3b35;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #1d1e1e, #171819);
+}
+.mfaHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+.mfaHeader > div { min-width: 0; }
+.mfaHeader strong {
+  display: block;
+  margin-top: 5px;
+  color: #f2f0e9;
+  font-size: 13px;
+  font-weight: 750;
+}
+.mfaHeader p,
+.mfaActions p,
+.mfaSetup > p {
+  margin: 6px 0 0;
+  color: #aaa89e;
+  font-size: 11px;
+  line-height: 1.55;
+}
+.mfaBadgeActive,
+.mfaBadgePending {
+  flex: 0 0 auto;
+  border: 1px solid;
+  border-radius: 999px;
+  padding: 5px 8px;
+  font-size: 8px;
+  font-weight: 850;
+  letter-spacing: .07em;
+  white-space: nowrap;
+}
+.mfaBadgeActive {
+  border-color: rgb(97 191 133 / 32%);
+  background: rgb(97 191 133 / 10%);
+  color: #8fd5a8;
+}
+.mfaBadgePending {
+  border-color: rgb(224 171 85 / 35%);
+  background: rgb(224 171 85 / 10%);
+  color: #e8c58a;
+}
+.mfaActions,
+.mfaSetup {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  min-width: 0;
+}
+.mfaQr {
+  display: block;
+  width: 176px;
+  height: 176px;
+  padding: 9px;
+  border: 1px solid #e4e1d8;
+  border-radius: 10px;
+  background: #fff;
+  object-fit: contain;
+}
+.mfaSecretLabel {
+  color: #c9c5b9;
+  font-size: 10px;
+  font-weight: 750;
+}
+.mfaSecret {
+  display: block;
+  max-width: 100%;
+  padding: 9px 10px;
+  border: 1px solid #41413a;
+  border-radius: 7px;
+  background: #111212;
+  color: #f0dfb5;
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.mfaCode {
+  width: 190px;
+  max-width: 100%;
+  height: 42px;
+  border: 1px solid #4a4940;
+  border-radius: 8px;
+  outline: none;
+  background: #111212;
+  color: #fff;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 20px;
+  font-weight: 750;
+  letter-spacing: .25em;
+  text-align: center;
+}
+.mfaCode:focus {
+  border-color: #bca36e;
+  box-shadow: 0 0 0 3px rgb(188 163 110 / 14%);
+}
+.mfaCode::placeholder { color: #5f5c52; }
+.mfaButton {
+  min-height: 38px;
+  border: 1px solid #8d7951;
+  border-radius: 7px;
+  padding: 0 13px;
+  background: linear-gradient(180deg, #6c5b3d, #50432e);
+  color: #fff4da;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: filter .16s ease, transform .16s ease;
+}
+.mfaButton:hover:not(:disabled) { filter: brightness(1.13); transform: translateY(-1px); }
+.mfaButton:disabled { cursor: not-allowed; opacity: .52; }
+.mfaFootnote {
+  margin: 0;
+  color: #88867d;
+  font-size: 9px;
+  line-height: 1.5;
+}
+.mfaError,
+.mfaSuccess {
+  margin: 0;
+  border-radius: 7px;
+  padding: 9px 10px;
+  font-size: 10px;
+  line-height: 1.5;
+}
+.mfaError {
+  border: 1px solid rgb(217 103 103 / 25%);
+  background: rgb(217 103 103 / 8%);
+  color: #efaaaa;
+}
+.mfaSuccess {
+  border: 1px solid rgb(100 183 132 / 25%);
+  background: rgb(100 183 132 / 8%);
+  color: #a5d9b6;
+}
+@media (max-width: 520px) {
+  .mfaCard { padding: 13px; }
+  .mfaHeader { flex-wrap: wrap; }
+  .mfaQr { width: 156px; height: 156px; }
+}

@@ -1201,15 +1201,15 @@ test("chat name-style preview follows the selected swatch and finish instead of 
   const chatEnd = studio.indexOf("</section>", chatStart);
   assert.ok(chatStart >= 0 && chatEnd > chatStart);
   const chatPreview = studio.slice(chatStart, chatEnd);
-  assert.match(chatPreview, /community-chat-author is-name-style-" \\+ draftDisplayNameStyle \\+ " effect-" \\+ draftDisplayNameEffect \\+ " color-" \\+ displayNameColorForEffect/);
+  assert.match(chatPreview, /community-chat-author is-name-style-" \+ draftDisplayNameStyle \+ " effect-" \+ draftDisplayNameEffect \+ " color-" \+ displayNameColorForEffect/);
   assert.match(chatPreview, /--name-solid-color/);
   assert.match(chatPreview, /--name-gradient-start/);
   assert.match(chatPreview, /--name-prism-gradient/);
   const chatColorRules = nameStyleCss.split("}").filter((block) =>
     block.includes(".ps-community-name-chat-meta") && block.includes("strong.community-chat-author")
   ).join("}");
-  assert.doesNotMatch(chatColorRules, /color:\\s*#(?:a96bd2|b77be0|c08ae7)/i);
-  assert.match(chatColorRules, /color:var\\(--name-solid-color/);
+  assert.doesNotMatch(chatColorRules, /color:\s*#(?:a96bd2|b77be0|c08ae7)/i);
+  assert.match(chatColorRules, /color:var\(--name-solid-color/);
 });
 
 test("profile editor stays silent on successful saves and uses a quiet Discord-like avatar flow", () => {

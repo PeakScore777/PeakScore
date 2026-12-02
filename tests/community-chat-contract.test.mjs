@@ -403,3 +403,17 @@ testCase("remote inserts are coalesced without refetching the current user's opt
   assert.match(page, /\.\.\.current\.filter\(\(item\) => item\.channel_id === channelId && \([\s\S]*?item\.pending[\s\S]*?hydratedMessageIds\.has\(item\.id\)[\s\S]*?newestHydratedTimestamp[\s\S]*?\)\)/);
   assert.match(page, /The current tab already reconciles its own optimistic send/);
 });
+
+testCase("Rafael warnings have a visible alert marker and KÉRUV timeouts keep read access while disabling chat actions", () => {
+  assert.match(page, /community-chat-rafael-warning-pill/);
+  assert.match(page, /message\.commandKey\?\.startsWith\("warning_"\)/);
+  assert.match(page, /communityTimeoutRestriction/);
+  assert.match(page, /get_my_community_access_status/);
+  assert.match(page, /KÉRUV aplicó un silencio temporal/);
+  assert.match(page, /Podrás volver a escribir y reaccionar el/);
+  assert.match(page, /disabled=\{activeChannel\?\.is_read_only \|\| sending \|\| isCommunityTimedOut\}/);
+  assert.match(page, /disabled=\{\(!draftRef\.current\.trim\(\) && !attachmentFile\) \|\| sending \|\| uploadingAttachment \|\| activeChannel\?\.is_read_only \|\| isCommunityTimedOut\}/);
+  assert.match(page, /setCommunityTimeoutRestriction\(\{[\s\S]*expires_at: metadata\.expires_at/);
+  assert.match(communityStyles, /\.community-chat-rafael-warning-pill/);
+  assert.match(communityStyles, /\.community-chat-timeout-note/);
+});

@@ -126,3 +126,10 @@ testCase("leaving the community during connection cancels the pending attempt an
   assert.match(meetingRoom, /if \(connectingRoom\) \{[\s\S]*?await connectingRoom\.disconnect\(\)\.catch/);
   assert.match(meetingRoom, /if \(connectAttemptRef\.current === attemptId\) \{\s*connectionInFlightRef\.current = false/);
 });
+
+
+testCase("switching voice or stage channels leaves the previous LiveKit room", () => {
+  assert.match(meetingRoom, /const previousChannelIdRef = useRef\(channelId\)/);
+  assert.match(meetingRoom, /if \(previousChannelIdRef\.current === channelId\) return;\s*previousChannelIdRef\.current = channelId;\s*void disconnect\(\);/);
+  assert.match(meetingRoom, /\}, \[channelId, disconnect\]\)/);
+});

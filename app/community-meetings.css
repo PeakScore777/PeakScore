@@ -3059,3 +3059,14 @@
 .ps-meetings-chat-guardian small {color:#a5a0b4;font-size:8px;line-height:1.4}
 .ps-meetings-chat-pending {color:#9c8bc6;font-size:9px;font-style:italic}
 @media (prefers-reduced-motion:reduce) {.ps-meetings-fullscreen-rec-mark::before{animation:none}}
+
+
+/* Keyboard navigation for the soundboard controls. */
+.ps-meetings-sound-grid button:focus-visible,
+.ps-meetings-sound-heading > button:focus-visible {
+  outline:2px solid #b59aff!important;
+  outline-offset:2px;
+}
+.ps-meetings-sound-search input:focus-visible {
+  outline:none;
+}

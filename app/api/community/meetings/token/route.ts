@@ -180,18 +180,25 @@ async function createMeetingToken(request: Request) {
     // its unrelated text-channel history. Reuse only while LiveKit has members.
     const roomHasParticipants = Number(room.numParticipants ?? 0) > 0;
     let meetingSession: { id: string } | null = null;
-    if (roomHasParticipants) {
-      const { data: activeSession } = await supabaseAdmin
-        .from("community_meeting_sessions")
-        .select("id")
-        .eq("room_name", roomName)
-        .is("ended_at", null)
-        .maybeSingle();
-      if (activeSession?.id) meetingSession = { id: activeSession.id };
-    } else {
+    const { data: activeSession } = await supabaseAdmin
+      .from("community_meeting_sessions")
+      .select("id,started_at")
+      .eq("room_name", roomName)
+      .is("ended_at", null)
+      .maybeSingle();
+    const sessionStartedAt = activeSession?.started_at ? Date.parse(activeSession.started_at) : 0;
+    const sessionIsBeingCreatedByAnotherJoin = sessionStartedAt > 0
+      && Date.now() - sessionStartedAt < 20_000;
+
+    // Two users can request a token before either LiveKit connection is counted.
+    // Reuse a just-created session for that short join race; otherwise an empty
+    // room means the previous call has ended and gets a fresh chat session.
+    if (activeSession?.id && (roomHasParticipants || sessionIsBeingCreatedByAnotherJoin)) {
+      meetingSession = { id: activeSession.id };
+    } else if (activeSession?.id) {
       await supabaseAdmin.from("community_meeting_sessions")
         .update({ ended_at: new Date().toISOString() })
-        .eq("room_name", roomName)
+        .eq("id", activeSession.id)
         .is("ended_at", null);
     }
 

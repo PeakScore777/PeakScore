@@ -318,6 +318,11 @@ type CommunityAccessRestriction = {
   issued_at: string;
   expires_at: string | null;
 };
+type CommunityTimeoutRestriction = {
+  reason: string;
+  issued_at: string;
+  expires_at: string;
+};
 function communityBotMetadata(
   botKey: string,
   metadata: CommunityBotMetadata | null | undefined,
@@ -936,6 +941,24 @@ export default function CommunityPage() {
   const [userId, setUserId] = useState<string | null>(null);
   const [isFounder, setIsFounder] = useState(false);
   const [communityAccessRestriction, setCommunityAccessRestriction] = useState<CommunityAccessRestriction | null>(null);
+  const [communityTimeoutRestriction, setCommunityTimeoutRestriction] = useState<CommunityTimeoutRestriction | null>(null);
+  const isCommunityTimedOut = Boolean(
+    communityTimeoutRestriction && Date.parse(communityTimeoutRestriction.expires_at) > Date.now()
+  );
+
+  useEffect(() => {
+    if (!communityTimeoutRestriction) return;
+    const expiresAt = Date.parse(communityTimeoutRestriction.expires_at);
+    const remaining = expiresAt - Date.now();
+    if (!Number.isFinite(expiresAt) || remaining <= 0) {
+      setCommunityTimeoutRestriction(null);
+      return;
+    }
+    const timeoutId = window.setTimeout(() => {
+      setCommunityTimeoutRestriction(null);
+    }, Math.min(remaining + 50, 2_147_483_647));
+    return () => window.clearTimeout(timeoutId);
+  }, [communityTimeoutRestriction?.expires_at]);
   const [founderStudioOpen, setFounderStudioOpen] = useState(false);
   const [founderStudioTab, setFounderStudioTab] = useState<"branding" | "channels">("branding");
   const [founderStudioAction, setFounderStudioAction] = useState<"create-channel" | "create-category" | null>(null);
@@ -2760,6 +2783,21 @@ export default function CommunityPage() {
         return;
       }
 
+      if (
+        resolvedSpace.space_type === "global"
+        && accessStatus?.restriction_type === "timeout"
+        && typeof accessStatus.expires_at === "string"
+        && Date.parse(accessStatus.expires_at) > Date.now()
+      ) {
+        setCommunityTimeoutRestriction({
+          reason: typeof accessStatus.reason === "string" ? accessStatus.reason : "Reincidencia en las normas de convivencia.",
+          issued_at: typeof accessStatus.issued_at === "string" ? accessStatus.issued_at : new Date().toISOString(),
+          expires_at: accessStatus.expires_at,
+        });
+      } else {
+        setCommunityTimeoutRestriction(null);
+      }
+
       if (resolvedSpace.space_type === "preicfes" && resolvedSpace.visibility === "public") {
         const { error: joinError } = await supabase.rpc("join_community_space", {
           p_space_id: resolvedSpace.id,
@@ -3103,7 +3141,27 @@ export default function CommunityPage() {
         schema: "public",
         table: "community_bot_messages",
         filter: "channel_id=eq." + channelId,
-      }, () => {
+      }, (payload) => {
+        const row = payload.new as {
+          channel_id?: string;
+          bot_key?: string;
+          command_key?: string | null;
+          metadata?: unknown;
+        };
+        if (row.bot_key === "keruv" && row.command_key === "automatic_timeout"
+          && row.metadata && typeof row.metadata === "object") {
+          const metadata = row.metadata as Record<string, unknown>;
+          if (metadata.target_user_id === userId && typeof metadata.expires_at === "string"
+            && Date.parse(metadata.expires_at) > Date.now()) {
+            setCommunityTimeoutRestriction({
+              reason: typeof metadata.description === "string"
+                ? metadata.description
+                : "KÉRUV aplicó un silencio temporal por reincidencia.",
+              issued_at: new Date().toISOString(),
+              expires_at: metadata.expires_at,
+            });
+          }
+        }
         if (realtimeRefreshTimeoutRef.current !== null) window.clearTimeout(realtimeRefreshTimeoutRef.current);
         realtimeRefreshTimeoutRef.current = window.setTimeout(() => {
           realtimeRefreshTimeoutRef.current = null;
@@ -3772,6 +3830,10 @@ export default function CommunityPage() {
 
   async function sendMessage(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
+    if (isCommunityTimedOut) {
+      setError("KÉRUV mantiene un silencio temporal activo en tu cuenta.");
+      return false;
+    }
     const body = sanitizeBrokenCommunityMentionTokens(draftRef.current).trim();
     const submittedFile = attachmentFile;
     const submittedReply = replyingTo;
@@ -4133,7 +4195,7 @@ export default function CommunityPage() {
   }
 
   async function toggleReaction(message: Message, reaction: string) {
-    if (!userId || !CHAT_REACTIONS.includes(reaction)) return;
+    if (!userId || isCommunityTimedOut || !CHAT_REACTIONS.includes(reaction)) return;
     const lockKey = message.id + ":" + reaction;
     if (pendingReactionKeysRef.current.has(lockKey)) return;
 
@@ -4966,7 +5028,7 @@ export default function CommunityPage() {
                           setMessageMenuFor((current) => current && current !== message.id ? null : current);
                         }}
                         onMouseLeave={() => setHoveredMessageActionsFor((current) => current === message.id ? null : current)}
-                        className={"community-chat-message group " + (message.isBotMessage ? "community-chat-message-bot" : "") + (message.isBotMessage && message.botKey === "rafael" ? " community-chat-message-bot-normal" : "") + (groupedWithPrevious ? " community-chat-message-grouped" : "") + (message.pending ? " community-chat-message-pending" : "") + ((userId && message.body.includes("@{" + userId + "|")) || /@everyone\b/i.test(message.body) ? " community-chat-message-mentioned" : "") + (editingMessageId === message.id ? " is-message-editing" : "")}>
+                        className={"community-chat-message group " + (message.isBotMessage ? "community-chat-message-bot" : "") + (message.isBotMessage && message.botKey === "rafael" ? " community-chat-message-bot-normal" : "") + (message.isBotMessage && message.botKey === "rafael" && message.commandKey?.startsWith("warning_") ? " community-chat-message-rafael-warning" : "") + (groupedWithPrevious ? " community-chat-message-grouped" : "") + (message.pending ? " community-chat-message-pending" : "") + ((userId && message.body.includes("@{" + userId + "|")) || /@everyone\b/i.test(message.body) ? " community-chat-message-mentioned" : "") + (editingMessageId === message.id ? " is-message-editing" : "")}>
                         <div className="community-chat-avatar-column">
                           {groupedWithPrevious ? null : (
                             <div className="community-chat-avatar-wrap">
@@ -5002,6 +5064,12 @@ export default function CommunityPage() {
                               {message.isBotMessage && (
                                 <span className="community-chat-bot-app-badge" aria-label="Aplicación verificada">
                                   <Check size={10}/> APP
+                                </span>
+                              )}
+                              {message.isBotMessage && message.botKey === "rafael"
+                                && message.commandKey?.startsWith("warning_") && (
+                                <span className="community-chat-rafael-warning-pill" aria-label="Alerta de convivencia">
+                                  <ShieldCheck size={11}/> ADVERTENCIA
                                 </span>
                               )}
                               {message.author?.roles?.filter((role) => role.display_as_badge && !(message.isBotMessage && role.role_key === "bot")).map((role) => {
@@ -5290,6 +5358,7 @@ export default function CommunityPage() {
                           <div className="community-chat-reactions">
                             {Object.entries(message.reaction_counts).map(([emoji, count]) => (
                               <button type="button" key={emoji}
+                                disabled={isCommunityTimedOut}
                                 onClick={() => void toggleReaction(message, emoji)}
                                 className={"community-chat-reaction-chip " + (message.viewer_reactions.includes(emoji) ? "community-chat-reaction-chip-active" : "")}
                                 aria-pressed={message.viewer_reactions.includes(emoji)}
@@ -5310,6 +5379,7 @@ export default function CommunityPage() {
                                 onClick={() => setReactionPickerFor((current) => current === message.id ? null : message.id)}
                                 className="community-chat-action community-chat-reaction-action"
                                 aria-label="Añadir reacción"
+                                disabled={isCommunityTimedOut}
                                 aria-expanded={reactionPickerFor === message.id}
                                 data-tooltip="Añadir reacción"
                               >
@@ -5318,7 +5388,7 @@ export default function CommunityPage() {
                               {reactionPickerFor === message.id && (
                                 <div className="community-chat-reaction-picker">
                                   {CHAT_REACTIONS.map((emoji) => (
-                                    <button type="button" key={emoji} onClick={() => void toggleReaction(message, emoji)}
+                                    <button type="button" key={emoji} disabled={isCommunityTimedOut} onClick={() => void toggleReaction(message, emoji)}
                                       aria-label={"Reaccionar con " + emoji}>{emoji}</button>
                                   ))}
                                 </div>
@@ -5435,6 +5505,15 @@ export default function CommunityPage() {
             </div>
           )}
           <div className="community-chat-composer-wrap">
+            {isCommunityTimedOut && communityTimeoutRestriction && (
+              <div className="community-chat-timeout-note" role="status" aria-live="polite">
+                <ShieldCheck size={17} aria-hidden="true"/>
+                <span>
+                  <strong>KÉRUV aplicó un silencio temporal</strong>
+                  <small>Podrás volver a escribir y reaccionar el {new Date(communityTimeoutRestriction.expires_at).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" })}. Puedes seguir leyendo la comunidad.</small>
+                </span>
+              </div>
+            )}
             {activeChannel?.is_read_only && (
               <p className="community-chat-readonly-note">Este canal es de solo lectura.</p>
             )}
@@ -5544,7 +5623,7 @@ export default function CommunityPage() {
                     aria-haspopup="menu"
                     aria-expanded={composerActionsOpen}
                     title="Acciones del chat"
-                    disabled={activeChannel?.is_read_only || sending}
+                    disabled={activeChannel?.is_read_only || sending || isCommunityTimedOut}
                     onClick={() => setComposerActionsOpen((open) => !open)}
                   >
                     <span>+</span>
@@ -5575,7 +5654,7 @@ export default function CommunityPage() {
                   className="community-chat-add"
                   aria-label="Adjuntar imagen"
                   title="Adjuntar imagen"
-                  disabled={activeChannel?.is_read_only || sending}
+                  disabled={activeChannel?.is_read_only || sending || isCommunityTimedOut}
                   onClick={() => fileInputRef.current?.click()}
                 >
                   <span>+</span>
@@ -5671,8 +5750,10 @@ export default function CommunityPage() {
                 }}
                 rows={1}
                 maxLength={2000}
-                disabled={activeChannel?.is_read_only || sending}
-                placeholder={activeChannel?.is_read_only
+                disabled={activeChannel?.is_read_only || sending || isCommunityTimedOut}
+                placeholder={isCommunityTimedOut
+                  ? "Silenciado temporalmente por KÉRUV"
+                  : activeChannel?.is_read_only
                   ? "Este canal es de solo lectura"
                   : "Mensaje #" + (activeChannel?.name ?? "comunidad")}
                 className="community-chat-input"
@@ -5721,7 +5802,7 @@ export default function CommunityPage() {
                 </button>
               </div>
               <button ref={composerSendButtonRef} type="submit" className="community-chat-send"
-                disabled={(!draftRef.current.trim() && !attachmentFile) || sending || uploadingAttachment || activeChannel?.is_read_only}
+                disabled={(!draftRef.current.trim() && !attachmentFile) || sending || uploadingAttachment || activeChannel?.is_read_only || isCommunityTimedOut}
                 aria-label="Enviar mensaje">{uploadingAttachment ? <span className="community-chat-spinner"/> : <Send size={17}/>}</button>
             </form>
           </div>

@@ -203,6 +203,7 @@ testCase("voice sidebar shows the signed-in profile dock and real participant av
   assert.match(meetingRoom, /ps-meetings-account-avatar/);
   assert.match(meetingRoom, /participantAvatarUrl\(participant\)/);
   assert.match(meetingRoom, /Image src=\{avatarUrl\}/);
+  assert.match(meetingRoom, /import Image from "next\/image"/);
   assert.match(meetingRoom, /insertAdjacentElement\("afterend", mount\)/);
   assert.match(meetingsStyles, /\.ps-meetings-account-mount/);
   assert.match(meetingsStyles, /\.ps-meetings-account-dock/);

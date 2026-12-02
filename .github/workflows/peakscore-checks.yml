@@ -156,6 +156,9 @@ jobs:
       - name: Community live security contract tests
         run: npm run test:community-live-security
 
+      - name: PeakScore Meetings contract tests
+        run: npm run test:community-meetings
+
       - name: File upload security contract tests
         run: npm run test:upload-security
 

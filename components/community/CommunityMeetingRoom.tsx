@@ -102,6 +102,7 @@ export default function CommunityMeetingRoom({ channelId, channelName, channelTy
   const mountedRef = useRef(true);
   const connectAttemptRef = useRef(0);
   const connectionInFlightRef = useRef(false);
+  const previousChannelIdRef = useRef(channelId);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -227,6 +228,12 @@ export default function CommunityMeetingRoom({ channelId, channelName, channelTy
     setBusyControl(null);
     if (currentRoom) await currentRoom.disconnect();
   }, []);
+
+  useEffect(() => {
+    if (previousChannelIdRef.current === channelId) return;
+    previousChannelIdRef.current = channelId;
+    void disconnect();
+  }, [channelId, disconnect]);
 
   // Room events bump the refresh state above. Read LiveKit's mutable participant
   // collections directly on each render instead of memoizing against a force-refresh

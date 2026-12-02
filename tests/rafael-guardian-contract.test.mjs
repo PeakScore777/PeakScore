@@ -48,7 +48,7 @@ testCase("Archangel bios are justified and membership date retains its intended 
 testCase("Archangel avatar and status positions follow the shared profile layout, with a permanent two-dot bubble tail", () => {
   const rowStart = chatStyles.indexOf(".ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row {");
   const avatarStart = chatStyles.indexOf(".ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card .ps-community-editor-preview-avatar-anchor {");
-  const bubbleStart = chatStyles.indexOf(".ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card\\n.ps-community-editor-preview-avatar-row > .ps-community-note-bubble {");
+  const bubbleStart = chatStyles.indexOf(".ps-community-editor-preview-avatar-row > .ps-community-note-bubble {", avatarStart);
   const bubbleStyleStart = chatStyles.indexOf("/* Discord-style status note:");
   const tailStart = chatStyles.indexOf("/* The status bubble tail is part of the idle profile design");
   const archangelStyleStart = chatStyles.indexOf("/* Archangel profiles:");
@@ -56,7 +56,8 @@ testCase("Archangel avatar and status positions follow the shared profile layout
   assert.ok(bubbleStyleStart > 0 && tailStart > bubbleStyleStart && archangelStyleStart > tailStart);
   const sharedRow = chatStyles.slice(rowStart, avatarStart);
   const sharedAvatar = chatStyles.slice(avatarStart, bubbleStart);
-  const sharedBubble = chatStyles.slice(bubbleStyleStart, chatStyles.indexOf("/* KÉRUV public profile:", bubbleStyleStart));
+  const bubbleBodyStart = chatStyles.indexOf(".ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card > .ps-community-editor-preview-body", bubbleStart);
+  const sharedBubble = chatStyles.slice(bubbleStart, bubbleBodyStart);
   const bubbleTail = chatStyles.slice(tailStart, archangelStyleStart);
   const archangelStyles = chatStyles.slice(archangelStyleStart, tailStart);
   assert.ok(sharedRow.includes("top:136px!important"));
@@ -65,7 +66,8 @@ testCase("Archangel avatar and status positions follow the shared profile layout
   assert.ok(sharedAvatar.includes("top:-11px!important"));
   assert.ok(sharedBubble.includes("left:149px!important"));
   assert.ok(sharedBubble.includes("top:23.5px!important"));
-  assert.ok(sharedBubble.includes("overflow: visible !important"));
+  const idleBubbleStyles = chatStyles.slice(bubbleStyleStart, chatStyles.indexOf("/* KÉRUV public profile:", bubbleStyleStart));
+  assert.ok(idleBubbleStyles.includes("overflow: visible !important"));
   assert.ok(!archangelStyles.includes(".ps-community-editor-preview-avatar-row"));
   assert.ok(!archangelStyles.includes(".ps-community-note-bubble"));
   assert.ok(bubbleTail.includes(".ps-community-note-bubble::before"));

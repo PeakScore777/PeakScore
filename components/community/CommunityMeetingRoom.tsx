@@ -92,7 +92,7 @@ function ParticipantAvatar({ name, speaking = false }: { name: string; speaking?
   );
 }
 
-export default function CommunityMeetingRoom({ channelId, channelName, channelType }: Props) {
+export default function CommunityMeetingRoom({ channelId, channelType }: Props) {
   const [room, setRoom] = useState<Room | null>(null);
   const roomRef = useRef<Room | null>(null);
   const [permissions, setPermissions] = useState<JoinPayload["permissions"]>(undefined);
@@ -345,6 +345,7 @@ export default function CommunityMeetingRoom({ channelId, channelName, channelTy
   const canSpeak = permissions?.canSpeak === true;
 
   return (
+    <>
     <section ref={meetingShellRef} className={"ps-meetings-room" + (isStage ? " is-stage" : " is-voice")} aria-label={isStage ? "Escenario de reunión" : "Sala de voz"}>
       {error && <p className="ps-meetings-error" role="alert">{error}</p>}
 
@@ -510,5 +511,6 @@ export default function CommunityMeetingRoom({ channelId, channelName, channelTy
       </div>,
       sidebarMount,
     )}
+    </>
   );
 }

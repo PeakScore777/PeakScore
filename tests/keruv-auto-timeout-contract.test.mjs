@@ -18,9 +18,9 @@ testCase("Only the target member and platform admin can read their own Rafael ti
   assert.match(rafaelVisibilityMigration, /community_bot_messages_read_own_rafael_timeout/);
   assert.match(rafaelVisibilityMigration, /bot_key = 'rafael'/);
   assert.match(rafaelVisibilityMigration, /command_key = 'automatic_timeout'/);
-  assert.match(rafaelVisibilityMigration, /metadata ->> 'target_user_id' = auth\\.uid\\(\\)::text/);
-  assert.match(rafaelVisibilityMigration, /private\\.has_space_permission\\(channel\\.space_id, 'view_channels'\\)/);
-  assert.match(rafaelVisibilityMigration, /private\\.can_view_private_community_channel/);
+  assert.ok(rafaelVisibilityMigration.includes("metadata ->> 'target_user_id' = auth.uid()::text"));
+  assert.ok(rafaelVisibilityMigration.includes("private.has_space_permission(channel.space_id, 'view_channels')"));
+  assert.ok(rafaelVisibilityMigration.includes("private.can_view_private_community_channel"));
   assert.match(rafaelVisibilityMigration, /command_key <> 'automatic_timeout'/);
 });
 
@@ -35,7 +35,7 @@ testCase("RAFAEL owns the automatic timeout notice and records the audited tempo
   assert.match(rafaelTimeoutMigration, /expires_at/);
   assert.match(rafaelTimeoutMigration, /automated_by', 'rafael'/);
   assert.match(rafaelTimeoutMigration, /member_timed_out/);
-  assert.match(rafaelTimeoutMigration, /'rafael',[\\s\\S]*?'automatic_timeout'/);
+  assert.ok(rafaelTimeoutMigration.includes("    'rafael',\n    'automatic_timeout',"));
   assert.match(rafaelTimeoutMigration, /RAFAEL aplicó el silencio/);
   assert.match(rafaelTimeoutMigration, /founder_exempt/);
 });
@@ -46,7 +46,7 @@ testCase("The member can continue reading but sees a timer and loses write actio
   assert.match(page, /RAFAEL te silenció temporalmente/);
   assert.match(page, /Podrás volver a participar el/);
   assert.match(page, /formatCommunityTimeoutCountdown/);
-  assert.match(page, /setInterval\\(tick, 1000\\)/);
+  assert.ok(page.includes("setInterval(tick, 1000)"));
   assert.match(page, /community-chat-timeout-countdown/);
   assert.match(page, /row.bot_key === "rafael" && row.command_key === "automatic_timeout"/);
   assert.match(page, /disabled=\{activeChannel\?\.is_read_only \|\| sending \|\| isCommunityTimedOut\}/);
@@ -61,7 +61,7 @@ testCase("The database rejects direct message, comment and reaction inserts duri
   assert.match(timeoutGuardMigration, /community_messages_00_timeout_guard/);
   assert.match(timeoutGuardMigration, /community_reactions_00_timeout_guard/);
   assert.match(timeoutGuardMigration, /community_comments_00_timeout_guard/);
-  assert.match(timeoutGuardMigration, /private\\.is_community_timed_out\\(\\)/);
+  assert.ok(timeoutGuardMigration.includes("private.is_community_timed_out()"));
   assert.match(timeoutGuardMigration, /COMMUNITY_TIMEOUT_ACTIVE/);
 });
 
@@ -77,7 +77,7 @@ testCase("Message and image APIs reject an active Rafael timeout before Gemini o
 testCase("The countdown remains visible in tabular seconds and disables attachments while muted", () => {
   assert.match(page, /formatCommunityTimeoutCountdown/);
   assert.match(page, /communityTimeoutRemainingSeconds/);
-  assert.match(page, /disabled=\\{isCommunityTimedOut\\}/);
+  assert.ok(page.includes("disabled={isCommunityTimedOut}"));
   assert.match(page, /Silenciado por RAFAEL/);
   assert.match(styles, /community-chat-timeout-countdown/);
 });

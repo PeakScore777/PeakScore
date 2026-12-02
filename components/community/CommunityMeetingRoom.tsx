@@ -762,7 +762,7 @@ export default function CommunityMeetingRoom({
     chatHistoryLoadedRef.current = false;
     const frame = window.requestAnimationFrame(() => {
       setChatMessages([]);
-      setChatError("");
+      setChatFeedback(null);
       setChatLoading(false);
     });
     return () => window.cancelAnimationFrame(frame);
@@ -1523,7 +1523,7 @@ export default function CommunityMeetingRoom({
                   <div className="ps-meetings-chat-feedback-content">
                     <div className="ps-meetings-chat-feedback-heading">
                       <strong>{chatFeedback.title}</strong>
-                      {chatFeedback.tone !== "error" && <span>RAFAEL</span>}
+                      {(chatFeedback.title.includes("RAFAEL") || typeof chatFeedback.warningCount === "number") && <span>RAFAEL</span>}
                     </div>
                     <p>{chatFeedback.message}</p>
                     {typeof chatFeedback.warningCount === "number" && (

@@ -215,7 +215,7 @@ const KERUV_BOT_PROFILE: CommunityMemberProfile = {
   nameplateReady: true,
 };
 const RAFAEL_BOT_ID = "system-guardian:rafael";
-const RAFAEL_BOT_ABOUT = "Soy Rafael, Arcángel de la Restauración de PeakScore. Cuido la convivencia, detecto insultos, acoso y amenazas, y emito advertencias preventivas. La reincidencia se remite al equipo de moderación para revisión humana.";
+const RAFAEL_BOT_ABOUT = "Me gusta que las cosas estén en armonía. Creo en el respeto, la palabra justa y en dar espacio para corregir el rumbo cuando hace falta.";
 const RAFAEL_BOT_MEMBER: CommunityMemberSummary = {
   id: RAFAEL_BOT_ID,
   member_number: null,
@@ -278,7 +278,7 @@ const RAFAEL_BOT_PROFILE: CommunityMemberProfile = {
   nameplateReady: true,
 };
 const MIGUEL_BOT_ID = "system-guardian:miguel";
-const MIGUEL_BOT_ABOUT = "Soy Miguel, Arcángel de la Seguridad de PeakScore. Protejo la comunidad frente a raids, actividad coordinada e intentos de suplantación. Registro incidentes para revisión del equipo administrador.";
+const MIGUEL_BOT_ABOUT = "Prefiero observar antes de actuar. La calma, la firmeza y la lealtad son buenas formas de cuidar lo que realmente importa.";
 const MIGUEL_BOT_MEMBER: CommunityMemberSummary = {
   id: MIGUEL_BOT_ID,
   member_number: null,

@@ -150,6 +150,18 @@ async function createCommunityMessage(request: Request) {
     .select("id,channel_id,author_id,body,created_at,edited_at").single();
 
   if (error || !row) {
+    const { data: urgentHoldAfterModeration } = await supabase.rpc("get_my_miguel_global_hold");
+    const urgentStatus = urgentHoldAfterModeration && typeof urgentHoldAfterModeration === "object"
+      ? urgentHoldAfterModeration as { active?: unknown; expires_at?: unknown; reason?: unknown }
+      : null;
+    if (urgentStatus?.active === true && typeof urgentStatus.expires_at === "string") {
+      return fail(
+        "MIGUEL aplicó una contención urgente tras la revisión de seguridad de RAFAEL. Tu participación en PeakScore Community volverá a habilitarse al terminar el temporizador.",
+        423,
+        "MIGUEL_URGENT_GLOBAL_HOLD",
+        { urgent_hold: { expires_at: urgentStatus.expires_at, reason: typeof urgentStatus.reason === "string" ? urgentStatus.reason : null } },
+      );
+    }
     const message = error?.message ?? "";
     if (message.includes("MIGUEL_URGENT_GLOBAL_HOLD")) {
       const { data: urgentHold } = await supabase.rpc("get_my_miguel_global_hold");

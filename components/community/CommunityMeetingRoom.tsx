@@ -746,7 +746,7 @@ export default function CommunityMeetingRoom({
                     onClick={() => void toggleMicrophone()} disabled={!canSpeak || busyControl !== null}
                     aria-label={microphoneEnabled ? "Silenciar micrófono" : "Activar micrófono"} title={canSpeak ? "Micrófono" : "Necesitas permiso de ponente"}>
                     {busyControl === "mic" ? <LoaderCircle size={19} className="ps-meetings-spinner"/> : microphoneEnabled ? <Mic size={19}/> : <MicOff size={19}/>}
-                    {microphoneEnabled && <span className="ps-meetings-mic-bars" aria-hidden="true"><i/><i/><i/><i/></span>}
+                    {microphoneEnabled && <span className={"ps-meetings-mic-bars" + (isLocalSpeaking ? " is-active" : "")} aria-hidden="true"><i/><i/><i/><i/></span>}
                   </button>
                   <button type="button" className="ps-meetings-device-chevron" onClick={() => void openDeviceMenu("microphone")}
                     aria-label="Opciones de micrófono y altavoces" aria-expanded={deviceMenu === "microphone"} title="Dispositivos de audio">
@@ -783,7 +783,7 @@ export default function CommunityMeetingRoom({
 
               <div className="ps-meetings-control-group ps-meetings-device-wrap">
                 <div className="ps-meetings-split-control">
-                  <button type="button" className={"ps-meetings-control" + (cameraEnabled ? " is-active" : "")}
+                  <button type="button" className={"ps-meetings-control" + (cameraEnabled ? " is-active is-camera-on" : "")}
                     data-tooltip={cameraEnabled ? "Apagar cámara" : "Iniciar vídeo"}
                     onClick={() => void toggleCamera()} disabled={!permissions?.canUseCamera || busyControl !== null}
                     aria-label={cameraEnabled ? "Apagar cámara" : "Encender cámara"} title="Cámara">
@@ -890,6 +890,7 @@ export default function CommunityMeetingRoom({
 
               <div className="ps-meetings-control-group ps-meetings-more-wrap">
                 <button type="button" className={"ps-meetings-control" + (moreMenuOpen ? " is-active" : "")}
+                  data-tooltip="Más opciones"
                   onClick={() => setMoreMenuOpen((open) => !open)}
                   aria-label="Más opciones de reunión" aria-expanded={moreMenuOpen} title="Más opciones">
                   <MoreHorizontal size={20}/>

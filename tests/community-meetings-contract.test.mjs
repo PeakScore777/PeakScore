@@ -580,12 +580,16 @@ testCase("meeting soundboard fallback keeps creator, source and exact CC BY lice
   assert.ok(meetingRoom.includes("https://freesound.org/people/xtrgamr/sounds/257793/"));
 });
 
-testCase("Zoom-style meeting chat removes audience disclosure copy and shows KÉRUV moderation", () => {
+testCase("Zoom-style meeting chat removes the static KÉRUV banner while server moderation stays active", () => {
   assert.doesNotMatch(meetingRoom, /¿Quién puede ver sus mensajes\?/);
-  assert.match(meetingRoom, /KÉRUV · Protección activa/);
+  assert.doesNotMatch(meetingRoom, /KÉRUV · Protección activa|ps-meetings-chat-guardian|Este chat aplica las reglas de convivencia/);
+  assert.match(meetingRoom, /fetch\("\/api\/community\/messages"/);
+  assert.match(messagesApi, /await moderateKeruvMessageWithGemini\(/);
+  assert.match(messagesApi, /await recordKeruvBlockedAttempt\(/);
   assert.match(meetingRoom, /Chat de grupo de la reunión/);
   assert.match(meetingRoom, /placeholder="Escriba el mensaje aquí\.\.\."/);
   assert.doesNotMatch(meetingRoom, /Mensajes de este canal|Enter para enviar|Shift \+ Enter para saltar línea/);
+  assert.doesNotMatch(meetingsStyles, /ps-meetings-chat-guardian/);
   assert.match(meetingsStyles, /\.ps-meetings-chat-header \{[\s\S]*?border:0!important/);
   assert.match(meetingsStyles, /\.ps-meetings-chat-composer \{[\s\S]*?border:0!important/);
   assert.match(meetingsStyles, /textarea:focus-visible[\s\S]*?box-shadow:none!important/);

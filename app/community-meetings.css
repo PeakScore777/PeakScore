@@ -3214,3 +3214,37 @@
   50% {opacity:.78;box-shadow:0 0 0 4px rgb(240 24 56 / 8%),0 0 14px rgb(240 24 56 / 60%)}
 }
 @media (prefers-reduced-motion:reduce) {.ps-meetings-fullscreen-rec-dot {animation:none}}
+
+
+/* Final icon-only meeting control override. Keep the button shell completely still. */
+.ps-meetings-control:hover:not(:disabled),
+.ps-meetings-control.is-active:hover:not(:disabled),
+.ps-meetings-control.is-speaking:hover:not(:disabled),
+.ps-meetings-control.is-camera-on:hover:not(:disabled),
+.ps-meetings-control.is-sharing:hover:not(:disabled),
+.ps-meetings-control:active:not(:disabled) {
+  transform:none!important;
+  animation:none!important;
+}
+.ps-meetings-control:hover:not(:disabled) svg,
+.ps-meetings-control.is-active:hover:not(:disabled) svg,
+.ps-meetings-control.is-speaking:hover:not(:disabled) svg,
+.ps-meetings-control.is-camera-on:hover:not(:disabled) svg,
+.ps-meetings-control.is-sharing:hover:not(:disabled) svg {
+  transform-origin:center;
+  animation:psMeetingsControlJelly .58s cubic-bezier(.2,.75,.25,1) both!important;
+}
+.ps-meetings-control:active:not(:disabled) svg {
+  animation:psMeetingsControlPress .24s cubic-bezier(.2,.8,.2,1)!important;
+}
+@media (prefers-reduced-motion:reduce) {
+  .ps-meetings-control:hover:not(:disabled) svg,
+  .ps-meetings-control.is-active:hover:not(:disabled) svg,
+  .ps-meetings-control.is-speaking:hover:not(:disabled) svg,
+  .ps-meetings-control.is-camera-on:hover:not(:disabled) svg,
+  .ps-meetings-control.is-sharing:hover:not(:disabled) svg,
+  .ps-meetings-control:active:not(:disabled) svg {
+    animation:none!important;
+    transform:none!important;
+  }
+}

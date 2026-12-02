@@ -277,6 +277,14 @@ export default function MiguelSecurityPanel() {
     return () => window.clearInterval(timer);
   }, [open, activeIncidents]);
 
+  function closePanel() {
+    setOpen(false);
+    setMfaSetup(null);
+    setMfaCode("");
+    setMfaError("");
+    setMfaNotice("");
+  }
+
   async function resolveIncident() {
     if (!incident || resolution.trim().length < 3 || saving) return;
     setSaving(true);
@@ -354,7 +362,7 @@ export default function MiguelSecurityPanel() {
 
       {open && (
         <div className={styles.backdrop} onMouseDown={(event) => {
-          if (event.target === event.currentTarget) setOpen(false);
+          if (event.target === event.currentTarget) closePanel();
         }}>
           <section className={styles.panel} role="dialog" aria-modal="true" aria-labelledby="miguel-security-title">
             <header className={styles.header}>
@@ -364,7 +372,7 @@ export default function MiguelSecurityPanel() {
                 <h2 id="miguel-security-title">MIGUEL</h2>
                 <p>Centro de respuesta a incidentes</p>
               </div>
-              <button type="button" className={styles.iconButton} onClick={() => setOpen(false)} aria-label="Cerrar">
+              <button type="button" className={styles.iconButton} onClick={closePanel} aria-label="Cerrar">
                 <X size={18}/>
               </button>
             </header>

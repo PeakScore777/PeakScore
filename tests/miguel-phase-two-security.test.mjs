@@ -280,16 +280,6 @@ test("Urgent hold countdown state is initialized after the active-space state an
   assert.match(communityPage, /const isCommunityMiguelUrgentHeld = activeSpace\?\.space_type !== "preicfes"/);
   assert.match(communityPage, /communityMiguelUrgentHoldReason \|\|/);
 });
-\)/);
-    assert.doesNotMatch(migration, /alter table private\.community_security_audit[\s\S]*?check \(action_key in \(/i);
-  }
-  // The new private urgent-action ledger intentionally narrows its own
-  // action vocabulary without changing the shared community audit contract.
-  assert.match(phaseTwoMigration, /create table if not exists private\.community_miguel_urgent_actions[\s\S]*?check \(action_key in \([\s\S]*?temporary_timeout_applied/);
-  assert.match(architecture, /member_banned/);
-  assert.match(architecture, /community_global_branding_updated/);
-  assert.match(architecture, /profile_cosmetic_purchased/);
-});
 
 test("Founder can set per-channel slowmode from disabled to six hours", () => {
   assert.match(phaseTwoMigration, /add column if not exists slowmode_seconds integer not null default 0/i);

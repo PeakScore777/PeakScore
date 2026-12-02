@@ -176,7 +176,9 @@ export async function POST(request: Request) {
       canSubscribe: true,
       canPublish: allowedSources.length > 0,
       canPublishSources: allowedSources,
-      canPublishData: false,
+      // Small allowlisted soundboard events travel over LiveKit's data channel.
+      // The client accepts only PeakScore sound IDs, never arbitrary media payloads.
+      canPublishData: true,
     };
     const accessToken = new AccessToken(apiKey, apiSecret, {
       identity: user.id,

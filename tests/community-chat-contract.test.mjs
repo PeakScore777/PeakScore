@@ -32,7 +32,7 @@ const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, so
   readFile(new URL("../supabase/migrations/20261130200000_community_poll_no_change.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261130200201_community_poll_expiration_cleanup.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261201040654_community_typing_broadcast_private_channels.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261202035200_keruv_public_protection_chat.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202040253_keruv_public_protection_chat.sql", import.meta.url), "utf8"),
 ]);
 
 testCase("channel replies are first-class messages and target checks preserve channel isolation", () => {

@@ -99,18 +99,36 @@ export default function CommunityMeetingRoom({ channelId, channelName, channelTy
   const [audioUnlocked, setAudioUnlocked] = useState(true);
   const [busyControl, setBusyControl] = useState<"mic" | "camera" | "screen" | null>(null);
 
-  useEffect(() => () => {
-    const currentRoom = roomRef.current;
-    roomRef.current = null;
-    if (currentRoom) void currentRoom.disconnect();
+  const mountedRef = useRef(true);
+  const connectAttemptRef = useRef(0);
+  const connectionInFlightRef = useRef(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      connectAttemptRef.current += 1;
+      connectionInFlightRef.current = false;
+      const currentRoom = roomRef.current;
+      roomRef.current = null;
+      if (currentRoom) void currentRoom.disconnect();
+    };
   }, []);
 
-  const refreshRoom = useCallback(() => setRoomRevision((value) => value + 1), []);
+  const refreshRoom = useCallback(() => {
+    if (mountedRef.current) setRoomRevision((value) => value + 1);
+  }, []);
 
   const connect = useCallback(async () => {
-    if (status === "connecting" || roomRef.current) return;
+    if (status === "connecting" || roomRef.current || connectionInFlightRef.current) return;
+    connectionInFlightRef.current = true;
+    const attemptId = ++connectAttemptRef.current;
+    const isCurrentAttempt = () =>
+      mountedRef.current && connectAttemptRef.current === attemptId;
+    let connectingRoom: Room | null = null;
     setStatus("connecting");
     setError("");
+
     try {
       const response = await fetch("/api/community/meetings/token", {
         method: "POST",
@@ -122,8 +140,9 @@ export default function CommunityMeetingRoom({ channelId, channelName, channelTy
       if (!response.ok || !payload?.success || !payload.url || !payload.token || !payload.permissions) {
         throw new Error(payload?.error ?? "No se pudo preparar la conexión.");
       }
+      if (!isCurrentAttempt()) return;
 
-      const nextRoom = new Room({
+      connectingRoom = new Room({
         adaptiveStream: true,
         dynacast: true,
         videoCaptureDefaults: { resolution: VideoPresets.h720.resolution },
@@ -133,16 +152,19 @@ export default function CommunityMeetingRoom({ channelId, channelName, channelTy
           autoGainControl: true,
         },
       });
+      roomRef.current = connectingRoom;
+      const activeRoom = connectingRoom;
       const handleDisconnected = () => {
-        if (roomRef.current === nextRoom) {
-          roomRef.current = null;
+        if (roomRef.current !== activeRoom) return;
+        roomRef.current = null;
+        if (mountedRef.current) {
           setRoom(null);
           setPermissions(undefined);
           setStatus("idle");
           refreshRoom();
         }
       };
-      nextRoom
+      activeRoom
         .on(RoomEvent.TrackSubscribed, refreshRoom)
         .on(RoomEvent.TrackUnsubscribed, refreshRoom)
         .on(RoomEvent.TrackPublished, refreshRoom)
@@ -154,32 +176,49 @@ export default function CommunityMeetingRoom({ channelId, channelName, channelTy
         .on(RoomEvent.ActiveSpeakersChanged, refreshRoom)
         .on(RoomEvent.ConnectionQualityChanged, refreshRoom)
         .on(RoomEvent.ConnectionStateChanged, (connectionState) => {
+          if (!isCurrentAttempt()) return;
           if (connectionState === ConnectionState.Reconnecting) setStatus("reconnecting");
           else if (connectionState === ConnectionState.Connected) setStatus("connected");
           refreshRoom();
         })
         .on(RoomEvent.Disconnected, handleDisconnected);
 
-      await nextRoom.prepareConnection(payload.url, payload.token);
-      await nextRoom.connect(payload.url, payload.token, { autoSubscribe: true });
-      roomRef.current = nextRoom;
-      setRoom(nextRoom);
+      await activeRoom.prepareConnection(payload.url, payload.token);
+      if (!isCurrentAttempt() || roomRef.current !== activeRoom) {
+        await activeRoom.disconnect().catch(() => undefined);
+        return;
+      }
+
+      await activeRoom.connect(payload.url, payload.token, { autoSubscribe: true });
+      if (!isCurrentAttempt() || roomRef.current !== activeRoom) {
+        await activeRoom.disconnect().catch(() => undefined);
+        return;
+      }
+
+      setRoom(activeRoom);
       setPermissions(payload.permissions);
       setStatus("connected");
       setAudioUnlocked(false);
       refreshRoom();
     } catch (cause) {
-      const currentRoom = roomRef.current;
-      if (currentRoom) {
-        roomRef.current = null;
-        await currentRoom.disconnect().catch(() => undefined);
+      if (connectingRoom) {
+        if (roomRef.current === connectingRoom) roomRef.current = null;
+        await connectingRoom.disconnect().catch(() => undefined);
       }
-      setStatus("idle");
-      setError(cause instanceof Error ? cause.message : "No se pudo conectar a la reunión.");
+      if (isCurrentAttempt()) {
+        setStatus("idle");
+        setError(cause instanceof Error ? cause.message : "No se pudo conectar a la reunión.");
+      }
+    } finally {
+      if (connectAttemptRef.current === attemptId) {
+        connectionInFlightRef.current = false;
+      }
     }
   }, [channelId, refreshRoom, status]);
 
   const disconnect = useCallback(async () => {
+    connectAttemptRef.current += 1;
+    connectionInFlightRef.current = false;
     const currentRoom = roomRef.current;
     roomRef.current = null;
     setRoom(null);

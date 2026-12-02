@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const [phoneMigration, phoneFormatFix, rafaelMigration, messagesRoute, attachmentsRoute, keruvGemini, prepublicationMigration, explicitRequestMigration, visibleBlockMigration, multilingualMigration, normalizationMigration] = await Promise.all([
+const [phoneMigration, phoneFormatFix, rafaelMigration, messagesRoute, attachmentsRoute, keruvGemini, prepublicationMigration, explicitRequestMigration, visibleBlockMigration, multilingualMigration, normalizationMigration, privateContextMigration, splitRetentionMigration, widerWindowMigration] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261202002033_keruv_phone_number_guard.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202003202_keruv_phone_regex_literal_plus.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202002731_rafael_short_sexual_spam_guard.sql", import.meta.url), "utf8"),
@@ -14,6 +14,9 @@ const [phoneMigration, phoneFormatFix, rafaelMigration, messagesRoute, attachmen
   readFile(new URL("../supabase/migrations/20261202133748_keruv_visible_adult_content_block.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202134911_keruv_multilingual_profanity_and_split_words.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202135018_keruv_multilingual_normalization_hardening.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202135415_keruv_private_blocked_fragment_context.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202135524_keruv_limited_split_fragment_retention.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202135645_keruv_wider_recent_wordplay_window.sql", import.meta.url), "utf8"),
 ]);
 
 test("KÉRUV blocks Colombian mobile and explicit international phone numbers in PostgreSQL", () => {
@@ -197,4 +200,23 @@ test("Text and image APIs explain a KÉRUV row suppressed by the PostgreSQL BEFO
   assert.match(attachmentsRoute, /suppressedByKeruvVulgarity/);
   assert.match(attachmentsRoute, /protection_vulgarity/);
   assert.match(attachmentsRoute, /storage[\s\S]*?remove\(\[storagePath\]\)/);
+});
+
+
+test("KÉRUV stores only private split-word prefixes from blocked messages and expires them quickly", () => {
+  assert.match(privateContextMigration, /community_keruv_blocked_message_context/);
+  assert.match(privateContextMigration, /enable row level security/);
+  assert.match(privateContextMigration, /revoke all on table private\.community_keruv_blocked_message_context/);
+  assert.match(splitRetentionMigration, /keruv_extract_split_word_prefix/);
+  assert.match(splitRetentionMigration, /if v_split_fragment is not null then/);
+  assert.match(splitRetentionMigration, /left\(private\.keruv_normalize_vulgarity_text\(new\.body\), 300\)/);
+  assert.match(splitRetentionMigration, /interval '2 minutes'/);
+  assert.doesNotMatch(splitRetentionMigration, /left\(private\.keruv_normalize_vulgarity_text\(new\.body\), 300\)[\s\S]*?insert into private\.community_keruv_blocked_message_context/);
+});
+
+test("KÉRUV checks enough recent messages to detect a split joke across several posts", () => {
+  assert.match(widerWindowMigration, /limit 10/);
+  assert.match(privateContextMigration, /community_messages candidate/);
+  assert.match(privateContextMigration, /community_keruv_blocked_message_context blocked/);
+  assert.match(privateContextMigration, /interval '35 seconds'/);
 });

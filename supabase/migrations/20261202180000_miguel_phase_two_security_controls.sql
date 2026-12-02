@@ -269,12 +269,17 @@ begin
        'community_space_member_remove',
        'community_space_member_grant_role',
        'community_space_member_revoke_role',
+       'community_space_member_kick',
+       'community_space_member_timeout',
        'community_channel_category_create',
        'community_channel_category_update',
        'community_channel_category_archived',
        'community_global_appearance_updated',
        'community_global_branding_updated',
-       'community_space_asset_updated'
+       'community_space_asset_updated',
+       'community_disable',
+       'community_restore',
+       'community_space_restriction_restored'
      ) then
     return new;
   end if;
@@ -316,12 +321,17 @@ begin
       'community_space_member_remove',
       'community_space_member_grant_role',
       'community_space_member_revoke_role',
+      'community_space_member_kick',
+      'community_space_member_timeout',
       'community_channel_category_create',
       'community_channel_category_update',
       'community_channel_category_archived',
       'community_global_appearance_updated',
       'community_global_branding_updated',
-      'community_space_asset_updated'
+      'community_space_asset_updated',
+      'community_disable',
+      'community_restore',
+      'community_space_restriction_restored'
     );
 
   if v_change_count < 6 then
@@ -378,12 +388,17 @@ begin
       'community_space_member_remove',
       'community_space_member_grant_role',
       'community_space_member_revoke_role',
+      'community_space_member_kick',
+      'community_space_member_timeout',
       'community_channel_category_create',
       'community_channel_category_update',
       'community_channel_category_archived',
       'community_global_appearance_updated',
       'community_global_branding_updated',
-      'community_space_asset_updated'
+      'community_space_asset_updated',
+      'community_disable',
+      'community_restore',
+      'community_space_restriction_restored'
     );
 
   select incident.id
@@ -572,12 +587,17 @@ begin
        'community_space_member_remove',
        'community_space_member_grant_role',
        'community_space_member_revoke_role',
+       'community_space_member_kick',
+       'community_space_member_timeout',
        'community_channel_category_create',
        'community_channel_category_update',
        'community_channel_category_archived',
        'community_global_appearance_updated',
        'community_global_branding_updated',
-       'community_space_asset_updated'
+       'community_space_asset_updated',
+       'community_disable',
+       'community_restore',
+       'community_space_restriction_restored'
      ) then
     return new;
   end if;

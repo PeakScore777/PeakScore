@@ -70,6 +70,7 @@ const MEETING_SOUNDS: Array<{
   label: string;
   description: string;
   source: string;
+  creator: string;
   license: "CC0" | "CC BY 4.0";
 }> = [
   {
@@ -77,6 +78,7 @@ const MEETING_SOUNDS: Array<{
     label: "Quack",
     description: "Remate absurdo",
     source: "https://cdn.freesound.org/previews/445/445960_9159316-lq.mp3",
+    creator: "Breviceps",
     license: "CC0",
   },
   {
@@ -84,6 +86,7 @@ const MEETING_SOUNDS: Array<{
     label: "Sad horn",
     description: "Fail clásico",
     source: "https://cdn.freesound.org/previews/362/362205_6629901-lq.mp3",
+    creator: "TaranP",
     license: "CC0",
   },
   {
@@ -91,6 +94,7 @@ const MEETING_SOUNDS: Array<{
     label: "Airhorn",
     description: "Entrada y celebración",
     source: "https://cdn.freesound.org/previews/528/528807_3482490-lq.mp3",
+    creator: "pfranzen",
     license: "CC0",
   },
   {
@@ -98,6 +102,7 @@ const MEETING_SOUNDS: Array<{
     label: "Cricket",
     description: "Silencio incómodo",
     source: "https://cdn.freesound.org/previews/400/400663_5477651-lq.mp3",
+    creator: "Sojan",
     license: "CC0",
   },
   {
@@ -105,6 +110,7 @@ const MEETING_SOUNDS: Array<{
     label: "Golf clap",
     description: "Aplauso irónico",
     source: "https://cdn.freesound.org/previews/257/257793_4157918-lq.mp3",
+    creator: "xtrgamr",
     license: "CC BY 4.0",
   },
   {
@@ -112,6 +118,7 @@ const MEETING_SOUNDS: Array<{
     label: "Ba dum tss",
     description: "Remate de broma",
     source: "https://cdn.freesound.org/previews/431/431811_1975664-lq.mp3",
+    creator: "DJczyszy",
     license: "CC0",
   },
 ];
@@ -581,9 +588,6 @@ export default function CommunityMeetingRoom({
     backgroundProcessorRef.current = null;
     processedCameraTrackRef.current = null;
     if (currentRoom) await currentRoom.disconnect();
-    const soundContext = soundContextRef.current;
-    soundContextRef.current = null;
-    if (soundContext && soundContext.state !== "closed") await soundContext.close().catch(() => undefined);
   }, []);
 
   const leaveMeeting = useCallback(() => {

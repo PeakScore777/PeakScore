@@ -414,12 +414,12 @@ testCase("Rafael warnings have a visible alert marker and KÉRUV timeouts keep r
   assert.match(page, /message\.commandKey\?\.startsWith\("warning_"\)/);
   assert.match(page, /communityTimeoutRestriction/);
   assert.match(page, /get_my_community_access_status/);
-  assert.match(page, /<strong>\{isCommunityRaidHeld \? "Protección temporal de MIGUEL" : "Silencio temporal"\}<\/strong>/);
+  assert.match(page, /<strong>\{isCommunityMiguelUrgentHeld \? "Contención urgente de MIGUEL" : isCommunityRaidHeld \? "Protección temporal de MIGUEL" : "Silencio temporal"\}<\/strong>/);
   assert.match(page, /className="community-chat-timeout-countdown"/);
   assert.match(page, /className="community-chat-timeout-expiry"/);
   assert.match(page, /<span className="community-chat-timeout-readonly">Puedes seguir leyendo<\/span>/);
-  assert.match(page, /disabled=\{activeChannel\?\.is_read_only \|\| sending \|\| isCommunityTimedOut\}/);
-  assert.match(page, /disabled=\{\(!draftRef\.current\.trim\(\) && !attachmentFile\) \|\| sending \|\| uploadingAttachment \|\| activeChannel\?\.is_read_only \|\| isCommunityTimedOut\}/);
+  assert.match(page, /disabled=\{activeChannel\?\.is_read_only \|\| sending \|\| isCommunityInteractionBlocked\}/);
+  assert.match(page, /disabled=\{\(!draftRef\.current\.trim\(\) && !attachmentFile\) \|\| sending \|\| uploadingAttachment \|\| activeChannel\?\.is_read_only \|\| isCommunityInteractionBlocked\}/);
   assert.match(page, /setCommunityTimeoutRestriction\(\{[\s\S]*expires_at: metadata\.expires_at/);
   assert.match(profileUiStyles, /\.community-chat-rafael-warning-pill/);
   assert.match(profileUiStyles, /\.community-chat-timeout-note/);
@@ -470,4 +470,18 @@ testCase("KÉRUV protection messages render their body as normal chat text inste
   assert.ok(profileUiStyles.includes("display: block !important;"));
   assert.ok(page.includes('message.isBotMessage && message.botKey !== "rafael" && message.botKey !== "keruv"'));
   assert.ok(page.includes("message.body && !communityPollsByMessageId[message.id]"));
+});
+
+
+testCase("CommunityPage initializes activeSpace before effects and derived moderation holds", () => {
+  const stateIndex = page.indexOf("const [activeSpace, setActiveSpace] = useState<CommunitySpace | null>(null)");
+  const urgentHoldIndex = page.indexOf("const isCommunityMiguelUrgentHeld =");
+  assert.ok(stateIndex >= 0, "activeSpace state must exist");
+  assert.ok(urgentHoldIndex > stateIndex, "activeSpace is initialized before urgent-hold derivation");
+});
+
+testCase("community composer and send button honor all active write restrictions", () => {
+  assert.match(page, /isCommunityInteractionBlocked = isCommunityTimedOut \|\| isCommunityRaidHeld \|\| isCommunityMiguelUrgentHeld/);
+  assert.match(page, /disabled=\{activeChannel\?\.is_read_only \|\| sending \|\| isCommunityInteractionBlocked\}/);
+  assert.match(page, /disabled=\{\(!draftRef\.current\.trim\(\) && !attachmentFile\)[\s\S]*?isCommunityInteractionBlocked\}/);
 });

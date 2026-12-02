@@ -727,6 +727,7 @@ declare
   v_category text;
   v_severity text;
   v_label text;
+  v_attempt_id uuid;
 begin
   if tg_table_name = 'community_messages' then
     v_channel_id := new.channel_id;
@@ -752,10 +753,14 @@ begin
   limit 1;
 
   if v_category = 'threat' and v_severity = 'high' then
+    -- Message/comment edits reuse their row ID. A prior warning on the same row
+    -- must not suppress a newly edited high-severity threat, so give each blocked
+    -- update its own warning-ledger event identifier.
+    v_attempt_id := case when tg_op = 'UPDATE' then gen_random_uuid() else new.id end;
     perform private.keruv_record_blocked_attempt(
       new.author_id,
       v_channel_id,
-      new.id,
+      v_attempt_id,
       'threat',
       coalesce(nullif(v_label, ''), 'Amenaza explícita o exposición de datos privados')
     );

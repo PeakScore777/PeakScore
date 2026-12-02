@@ -270,7 +270,7 @@ testCase("mention autocomplete and persisted mention labels use independent soci
   assert.match(page, /ps-community-profile-role-list/);
   assert.match(page, /ps-community-profile-role-item/);
   assert.match(page, /message\.author\?\.roles\?\.filter\(\(role\) => role\.display_as_badge &&/);
-  assert.match(page, /!(message\.isBotMessage && role\.role_key === "bot")/);
+  assert.match(page, /!\(message\.isBotMessage && role\.role_key === "bot"\)/);
   assert.match(page, /COMMUNITY_ROLE_ICON_PATHS\[role\.role_key\] \?\? COMMUNITY_ROLE_ICON_PATHS\.miembro/);
   assert.match(page, /className="community-chat-role-icon"/);
   assert.match(page, /className="community-chat-role-icon"[\s\S]*?community-chat-role-icon-image[\s\S]*?<time dateTime=\{message\.created_at\}/);

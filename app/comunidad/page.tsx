@@ -535,6 +535,17 @@ function dayLabel(value: string) {
   }).format(date);
 }
 
+function extractCommunityMentionIds(bodies: string[]): string[] {
+  const ids = new Set<string>();
+  for (const body of bodies) {
+    for (const match of body.matchAll(/@\{([0-9a-f-]{36})(?:\|[^{}|\n]{1,80})?\}/gi)) {
+      ids.add(match[1]);
+      if (ids.size >= 80) return Array.from(ids);
+    }
+  }
+  return Array.from(ids);
+}
+
 function renderMessageBody(body: string, viewerId: string | null, mentionNames: Record<string, string>): ReactNode {
   const mentionPattern = /@everyone\b|@\{([0-9a-f-]{36})(?:\|([^{}|\n]{1,80}))?\}/gi;
   const parts: ReactNode[] = [];
@@ -2386,6 +2397,28 @@ export default function CommunityPage() {
       ]);
       hydratedMessageChannelRef.current = channelId;
       setError("");
+
+      // Bot warnings can contain persisted member mentions too. Resolve them
+      // through the same social-profile RPC so visible labels use display_name.
+      const botMentionIds = extractCommunityMentionIds(botRows.map((bot) => bot.body));
+      if (botMentionIds.length) {
+        const { data: botMentionProfiles, error: botMentionProfilesError } = await supabase.rpc(
+          "resolve_community_mention_members",
+          { p_channel_id: channelId, p_user_ids: botMentionIds },
+        );
+        if (requestId !== messageLoadRequestRef.current || activeChannelIdRef.current !== channelId) return;
+        if (botMentionProfilesError) {
+          console.warn("[PeakScore Community] Bot mention resolution is unavailable.", botMentionProfilesError.code);
+          setMentionDisplayNames({});
+        } else {
+          setMentionDisplayNames(Object.fromEntries(
+            ((botMentionProfiles ?? []) as Array<{ user_id: string; full_name: string }>)
+              .map((mention) => [mention.user_id, mention.full_name]),
+          ) as Record<string, string>);
+        }
+      } else {
+        setMentionDisplayNames({});
+      }
       return;
     }
 
@@ -2447,9 +2480,10 @@ export default function CommunityPage() {
 
     const authorIds = Array.from(new Set(rows.map((row) => row.author_id)));
     const messageIds = rows.map((row) => row.id);
-    const mentionIds = Array.from(new Set(rows.flatMap((row) =>
-      Array.from(row.body.matchAll(/@\{([0-9a-f-]{36})(?:\|[^{}|\n]{1,80})?\}/gi), (match) => match[1]),
-    ))).slice(0, 80);
+    const mentionIds = extractCommunityMentionIds([
+      ...rows.map((row) => row.body),
+      ...botRows.map((bot) => bot.body),
+    ]);
     const attachmentPaths = Array.from(new Set(
       rows.map((row) => row.attachment_path).filter((value): value is string => Boolean(value)),
     ));

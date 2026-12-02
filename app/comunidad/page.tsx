@@ -5560,7 +5560,7 @@ export default function CommunityPage() {
               </span>
             </div>
           )}
-          <div className="community-chat-composer-wrap">
+          <div className={"community-chat-composer-wrap" + (isCommunityTimedOut && communityTimeoutRestriction ? " community-chat-composer-wrap-muted" : "")}>
             {isCommunityTimedOut && communityTimeoutRestriction && (
               <section className="community-chat-timeout-note" role="status" aria-live="polite" aria-label="Silencio temporal activo">
                 <div className="community-chat-timeout-main">

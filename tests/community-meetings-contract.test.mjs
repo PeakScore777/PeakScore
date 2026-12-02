@@ -164,7 +164,7 @@ testCase("meeting room combines Discord participant layout with a Zoom-style con
 testCase("meeting participants remain visible as avatar tiles when cameras are off", () => {
   assert.match(meetingRoom, /participants\.map\(\(participant\) => \{/);
   assert.match(meetingRoom, /cameraTracks\.find\(\(item\) => item\.participant\.identity === participant\.identity\)/);
-  assert.match(meetingRoom, /<ParticipantAvatar\s+name=\{participant\.name \|\| participant\.identity\}\s+speaking=\{participant\.isSpeaking\}\s+avatarUrl=\{participant\.isLocal \? ownAvatarUrl : participantAvatarUrl\(participant\)\}/);
+  assert.match(meetingRoom, /<ParticipantAvatar\s+name=\{participant\.name \|\| participant\.identity\}\s+speaking=\{participant\.isSpeaking\}\s+avatarUrl=\{participant\.isLocal \? \(ownAvatarUrl \|\| participantAvatarUrl\(participant\)\) : participantAvatarUrl\(participant\)\}/);
 });
 
 

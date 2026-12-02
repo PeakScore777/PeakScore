@@ -132,7 +132,7 @@ begin
 
   return;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION private.rafael_guard_community_message()
@@ -435,7 +435,7 @@ begin
   end if;
   return null;
 end;
-$function$
+$function$;
 
 
 commit;

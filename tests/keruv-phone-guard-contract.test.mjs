@@ -280,7 +280,8 @@ test("KÉRUV sends ambiguous double-meaning candidates to Gemini and correctly d
 test("KÉRUV blocked attempts create a shared Rafael warning and count toward the existing escalation", () => {
   assert.ok(sharedBlockedAttemptsMigration.includes("create or replace function private.keruv_record_blocked_attempt("));
   assert.match(sharedBlockedAttemptsMigration, /register_keruv_blocked_attempt/);
-  assert.match(sharedBlockedAttemptsMigration, /grant execute .*service_role/i);
+  assert.ok(sharedBlockedAttemptsMigration.includes("grant execute on function public.register_keruv_blocked_attempt(uuid,uuid,uuid,text,text)"));
+  assert.ok(sharedBlockedAttemptsMigration.includes("to service_role;"));
   assert.match(sharedBlockedAttemptsMigration, /link_sharing/);
   assert.match(sharedBlockedAttemptsMigration, /private_information/);
   assert.match(sharedBlockedAttemptsMigration, /community_guardian_warning_events/);

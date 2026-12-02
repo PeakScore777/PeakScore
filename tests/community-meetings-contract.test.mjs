@@ -536,7 +536,11 @@ testCase("meeting chat applies Rafael, KÉRUV and Miguel safeguards without expo
   assert.match(meetingChatApi, /registerRafaelGeminiSignal/);
   assert.match(meetingChatApi, /get_my_community_access_status/);
   assert.match(meetingChatApi, /get_my_miguel_global_hold/);
+  assert.match(meetingChatApi, /get_my_miguel_raid_hold/);
+  assert.match(meetingChatApi, /spaceId === "00000000-0000-4000-8000-000000000001"/);
   assert.match(meetingSessionsMigration, /private\.keruv_record_blocked_attempt/);
+  assert.match(meetingSessionsMigration, /vulgarity.*illegal_activity.*link_sharing.*private_information/);
+  assert.match(meetingSessionsMigration, /create or replace function public\.get_my_miguel_raid_hold/);
   assert.match(meetingSessionsMigration, /register_rafael_meeting_gemini_signal/);
   assert.match(keruvGemini, /meetingSessionId/);
   assert.match(rafaelGemini, /register_rafael_meeting_gemini_signal/);

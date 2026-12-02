@@ -205,12 +205,16 @@ test("Miguel pauses only sensitive admin writes after six operations in two minu
   assert.match(phaseTwoMigration, /interval '2 minutes'/);
   assert.match(phaseTwoMigration, /v_now \+ interval '15 minutes'/);
   assert.match(phaseTwoMigration, /private\.miguel_block_admin_changes_during_incident\(\)/);
+  const adminGuardStart = phaseTwoMigration.indexOf("create or replace function private.miguel_block_admin_changes_during_incident()");
+  assert.ok(adminGuardStart >= 0);
+  assert.match(phaseTwoMigration.slice(adminGuardStart), /pg_advisory_xact_lock\([\s\S]*?peakscore-community-miguel-admin-change-burst/);
   assert.match(phaseTwoMigration, /MIGUEL_ADMIN_ACTION_HOLD/);
   assert.match(phaseTwoMigration, /before insert on private\.community_security_audit/);
   assert.match(phaseTwoMigration, /new\.actor_user_id = \([\s\S]*?founder\.founder_user_id/);
   assert.match(phaseTwoMigration, /coalesce\(audit_event\.details ->> 'automated', 'false'\) <> 'true'/);
   assert.match(phaseTwoMigration, /active_admin_holds/);
   assert.match(securityPanel, /active_admin_holds/);
+  assert.match(securityPanel, /Administradores en pausa/);
   assert.match(securityPanel, /Administradores en pausa/);
   assert.match(panelStyles, /\.adminHolds/);
   assert.match(rolesRoute, /MIGUEL_ADMIN_ACTION_HOLD/);

@@ -61,6 +61,11 @@ export async function POST(request: Request) {
   const channelType = typeof payload.channel_type === "string" ? payload.channel_type : null;
   const iconKey = typeof payload.icon_key === "string" ? payload.icon_key : null;
   const accentColor = typeof payload.accent_color === "string" ? payload.accent_color : null;
+  const slowmodeSeconds = payload.slowmode_seconds === undefined
+    ? 0
+    : Number.isInteger(payload.slowmode_seconds)
+      ? Number(payload.slowmode_seconds)
+      : null;
 
   if (action !== "archive" && (
     !slug || !SLUG_PATTERN.test(slug)
@@ -71,6 +76,7 @@ export async function POST(request: Request) {
     || !channelType || !["text", "announcement", "voice", "stage"].includes(channelType)
     || !iconKey || !ICON_PATTERN.test(iconKey)
     || !accentColor || !HEX_COLOR.test(accentColor)
+    || slowmodeSeconds === null || slowmodeSeconds < 0 || slowmodeSeconds > 21600
     || typeof payload.is_private !== "boolean"
     || typeof payload.is_read_only !== "boolean"
   )) {
@@ -107,8 +113,21 @@ export async function POST(request: Request) {
     );
   }
 
+  if (action !== "archive") {
+    const { data: slowmodeSaved, error: slowmodeError } = await supabase.rpc(
+      "set_community_channel_slowmode",
+      { p_channel_id: data, p_slowmode_seconds: slowmodeSeconds },
+    );
+    if (slowmodeError || slowmodeSaved !== true) {
+      return fail(
+        "El canal se guardó, pero no se pudo actualizar el modo lento. Comprueba la migración de seguridad de Miguel.",
+        503,
+      );
+    }
+  }
+
   return NextResponse.json(
-    { success: true, action, channel_id: data },
+    { success: true, action, channel_id: data, slowmode_seconds: action === "archive" ? null : slowmodeSeconds },
     { status: 200, headers: { "Cache-Control": "no-store" } },
   );
 }

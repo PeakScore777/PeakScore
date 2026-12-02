@@ -238,6 +238,11 @@ declare
 begin
   if new.actor_user_id is null
      or coalesce(new.details ->> 'automated', 'false') = 'true'
+     or new.actor_user_id = (
+       select founder.founder_user_id
+       from private.community_founder_control founder
+       where founder.singleton = true
+     )
      or new.action_key not in (
        'founder_role_assigned',
        'founder_role_revoked',
@@ -500,6 +505,11 @@ as $function$
 begin
   if new.actor_user_id is null
      or coalesce(new.details ->> 'automated', 'false') = 'true'
+     or new.actor_user_id = (
+       select founder.founder_user_id
+       from private.community_founder_control founder
+       where founder.singleton = true
+     )
      or new.action_key not in (
        'founder_role_assigned',
        'founder_role_revoked',
@@ -951,6 +961,7 @@ as $function$
 declare
   v_actor uuid := auth.uid();
   v_channel_id uuid;
+  v_channel_found boolean := false;
   v_global_channel boolean := false;
   v_expires_at timestamptz;
 begin
@@ -969,25 +980,29 @@ begin
   end if;
 
   if tg_table_name = 'community_messages' then
-    select channel.space_id
-      into v_channel_id
+    select channel.space_id, true
+      into v_channel_id, v_channel_found
     from public.community_channels channel
     where channel.id = new.channel_id
       and not channel.is_archived;
   elsif tg_table_name in ('community_message_comments', 'community_reactions') then
-    select channel.space_id
-      into v_channel_id
+    select channel.space_id, true
+      into v_channel_id, v_channel_found
     from public.community_messages message
     join public.community_channels channel on channel.id = message.channel_id
     where message.id = new.message_id
       and not channel.is_archived;
   elsif tg_table_name = 'community_message_poll_votes' then
-    select channel.space_id
-      into v_channel_id
+    select channel.space_id, true
+      into v_channel_id, v_channel_found
     from public.community_message_polls poll
     join public.community_channels channel on channel.id = poll.channel_id
     where poll.id = new.poll_id
       and not channel.is_archived;
+  end if;
+
+  if not v_channel_found then
+    return new;
   end if;
 
   v_global_channel := v_channel_id = '00000000-0000-4000-8000-000000000001'::uuid

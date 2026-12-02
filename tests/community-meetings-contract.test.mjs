@@ -232,6 +232,9 @@ testCase("microphone and camera split controls enumerate and switch real LiveKit
   assert.match(meetingRoom, /room\.switchActiveDevice\(kind, deviceId\)/);
   assert.match(meetingRoom, /Opciones de micrófono y altavoces/);
   assert.match(meetingRoom, /Opciones de cámara/);
+  assert.match(meetingRoom, /Volumen de salida/);
+  assert.match(meetingRoom, /volume=\{speakerVolume \/ 100\}/);
+  assert.match(meetingsStyles, /\.ps-meetings-volume-control/);
   assert.match(meetingsStyles, /\.ps-meetings-device-menu/);
   assert.match(meetingsStyles, /\.ps-meetings-device-chevron/);
 });

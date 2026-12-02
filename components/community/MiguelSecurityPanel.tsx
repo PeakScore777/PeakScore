@@ -357,6 +357,61 @@ export default function MiguelSecurityPanel() {
                     </>
                   )}
 
+                  <section className={styles.urgentActions} aria-labelledby="miguel-urgent-actions-title">
+                    <div className={styles.urgentActionsHeader}>
+                      <div>
+                        <span className={styles.incidentLabel}>RESPUESTA AUTOMÁTICA</span>
+                        <h3 id="miguel-urgent-actions-title">Acciones urgentes · últimas 24 h</h3>
+                      </div>
+                      <strong>{status?.urgent_actions_last_24_hours ?? 0}</strong>
+                    </div>
+                    <p className={styles.urgentPolicy}>
+                      Una amenaza o posible doxxing clasificado como grave por RAFAEL genera una contención automática de {status?.urgent_timeout_first_minutes ?? 60} minutos. Si se repite en 30 días, sube a {Math.round((status?.urgent_timeout_repeat_minutes ?? 1440) / 60)} horas. Solo afecta PeakScore Community; PreICFES queda libre. No hay baneos ni expulsiones automáticas.
+                    </p>
+                    {(status?.recent_urgent_actions?.length ?? 0) > 0 ? (
+                      <>
+                        {status?.recent_urgent_actions?.some((action) => action.is_active) && (
+                          <div className={styles.urgentResolution}>
+                            <label htmlFor="miguel-urgent-resolution">Motivo para levantar una contención</label>
+                            <textarea
+                              id="miguel-urgent-resolution"
+                              rows={2}
+                              maxLength={500}
+                              value={urgentResolution}
+                              onChange={(event) => setUrgentResolution(event.target.value.slice(0, 500))}
+                              placeholder="Explica qué revisaste y por qué se restaura el acceso…"
+                            />
+                            <span>{urgentResolution.trim().length}/500 · Mínimo 3 caracteres</span>
+                          </div>
+                        )}
+                        <div className={styles.urgentList}>
+                          {status?.recent_urgent_actions?.map((action) => (
+                            <div key={action.id} className={styles.urgentRow}>
+                              <div className={styles.urgentIdentity}>
+                                <strong>{action.account_name}</strong>
+                                <span>{action.duration_minutes === 1440 ? "Contención · 24 horas" : "Contención · 60 minutos"}</span>
+                                <small>{action.is_active && action.expires_at
+                                  ? "Activa hasta " + formatDate(action.expires_at)
+                                  : "Finalizada · " + formatDate(action.created_at)}</small>
+                              </div>
+                              {action.is_active && (
+                                <button
+                                  type="button"
+                                  className={styles.urgentRelease}
+                                  onClick={() => void resolveUrgentHold(action.target_user_id)}
+                                  disabled={urgentResolution.trim().length < 3 || resolvingUrgentUserId !== null}
+                                >
+                                  {resolvingUrgentUserId === action.target_user_id ? "Levantando…" : "Levantar"}
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </>
+                    ) : (
+                      <p className={styles.urgentEmpty}>No se han ejecutado contenciones urgentes en las últimas 24 horas.</p>
+                    )}
+                  </section>
                   <footer className={styles.footer}>
                     <span>{incident
                       ? isRaidIncident

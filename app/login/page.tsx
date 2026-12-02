@@ -452,6 +452,7 @@ export default function LoginPage() {
                     );
                   }}
                   options={{
+                    action: "peakscore-login",
                     language: "es",
                     size: "flexible",
                     appearance: "always",

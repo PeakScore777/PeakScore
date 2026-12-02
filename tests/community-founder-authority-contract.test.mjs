@@ -3,8 +3,8 @@ import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
 const [migration, platformAuthorityMigration, roleRoute, moderationRoute, lifecycleRoute, page, theme] = await Promise.all([
-  readFile(new URL("../supabase/migrations/20261201175616_community_platform_admin_separation.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261124230000_peakscore_community_authority_consolidated.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261201175616_community_platform_admin_separation.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/roles/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/moderation/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/lifecycle/route.ts", import.meta.url), "utf8"),

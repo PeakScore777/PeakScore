@@ -308,8 +308,14 @@ export async function PATCH(request: Request, context: { params: Promise<{ userI
   const profileFrameId = typeof payload.profileFrameId === "string" ? payload.profileFrameId.trim() : DEFAULT_PROFILE_FRAME;
   const profileEffectId = typeof payload.profileEffectId === "string" ? payload.profileEffectId.trim() : DEFAULT_PROFILE_EFFECT;
 
-  if (displayName !== null && (displayName.length < 2 || displayName.length > 32 || /[<>]/.test(displayName))) {
-    return fail("El nombre de comunidad debe tener entre 2 y 32 caracteres y no puede contener HTML.", 400);
+  const displayNameWordCount = displayName?.split(/\\s+/u).filter(Boolean).length ?? 0;
+  if (displayName !== null && (
+    displayName.length < 2
+    || displayName.length > 88
+    || displayNameWordCount > 11
+    || /[<>]/.test(displayName)
+  )) {
+    return fail("El nombre debe tener entre 2 y 88 caracteres, máximo 11 palabras y no puede contener HTML.", 400);
   }
   if (pronouns.length > 32 || statusText.length > 80 || about.length > 256) {
     return fail("Revisa los límites: pronombres 32, estado 80 y biografía 256 caracteres.", 400);

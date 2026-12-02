@@ -4105,7 +4105,15 @@ export default function CommunityPage() {
       return;
     }
 
-    if (typeof editResult === "string" && Date.parse(editResult) === 0) {
+    const editResultTimestamp = typeof editResult === "string" ? Date.parse(editResult) : Number.NaN;
+    if (editResultTimestamp === 86_400_000) {
+      await refreshMiguelUrgentHold();
+      cancelEdit();
+      setError("RAFAEL detectó una amenaza grave en la edición y bloqueó su publicación. MIGUEL ya puede aplicar la contención urgente correspondiente.");
+      setSavingEdit(false);
+      return;
+    }
+    if (editResultTimestamp === 0) {
       await refreshMiguelUrgentHold();
       cancelEdit();
       setError("KÉRUV bloqueó la edición porque contiene un número de teléfono o dato de contacto privado. El contenido no se guardó.");

@@ -159,3 +159,23 @@ test("Realtime typing events cannot impersonate another member or smuggle extra 
   assert.match(policy, /payload - 'user_id' - 'typing' = '\\{\\}'::jsonb/);
   assert.match(policy, /private = true/);
 });
+
+
+test("Global online presence uses a private channel with membership-gated read and send policies", () => {
+  assert.match(page, /community-presence",\s*\{\s*config:\s*\{\s*private:\s*true,\s*presence:/);
+  for (const [name,action] of [
+    ["community_presence_read", "select"],
+    ["community_presence_send", "insert"],
+  ]) {
+    const start = phaseTwo.indexOf(`create policy ${name}`);
+    const end = phaseTwo.indexOf(`comment on policy ${name}`, start);
+    assert.ok(start >= 0 && end > start);
+    const policy = phaseTwo.slice(start, end);
+    assert.match(policy, /private = true/);
+    assert.match(policy, /extension = 'presence'/);
+    assert.match(policy, /community-presence/);
+    assert.match(policy, /private\\.is_community_enabled\\(\\)/);
+    assert.match(policy, /private\\.has_space_permission\\(/);
+    assert.match(policy, new RegExp(`for ${action}\\\\s`));
+  }
+});

@@ -1928,4 +1928,48 @@ comment on policy community_chat_typing_broadcast_read on realtime.messages is
 comment on policy community_chat_typing_broadcast_send on realtime.messages is
   'Typing broadcasts must be private, belong to the member’s own authenticated user_id, contain only typing=true/false, and target a channel where that member can send.';
 
+
+-- Global online presence is community-only. The client must join this channel
+-- as private and both receive/publish checks require active global-space access.
+drop policy if exists community_presence_read
+  on realtime.messages;
+
+create policy community_presence_read
+  on realtime.messages
+  for select
+  to authenticated
+  using (
+    private = true
+    and extension = 'presence'
+    and (select realtime.topic()) = 'community-presence'
+    and private.is_community_enabled()
+    and private.has_space_permission(
+      '00000000-0000-4000-8000-000000000001'::uuid,
+      'view_channels'
+    )
+  );
+
+drop policy if exists community_presence_send
+  on realtime.messages;
+
+create policy community_presence_send
+  on realtime.messages
+  for insert
+  to authenticated
+  with check (
+    private = true
+    and extension = 'presence'
+    and (select realtime.topic()) = 'community-presence'
+    and private.is_community_enabled()
+    and private.has_space_permission(
+      '00000000-0000-4000-8000-000000000001'::uuid,
+      'view_channels'
+    )
+  );
+
+comment on policy community_presence_read on realtime.messages is
+  'Only authenticated members allowed to view the active global community space can receive global online presence.';
+comment on policy community_presence_send on realtime.messages is
+  'Only authenticated members allowed to view the active global community space can publish global online presence.';
+
 commit;

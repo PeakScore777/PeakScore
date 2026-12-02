@@ -44,7 +44,7 @@ test("Founder can set per-channel slowmode from disabled to six hours", () => {
   assert.match(channelRoute, /set_community_channel_slowmode/);
   assert.match(channelRoute, /slowmode_seconds/);
   assert.match(founderStudio, /Modo lento del canal/);
-  assert.match(founderStudio, /value=\{21600\}>1 hora/);
+  assert.match(founderStudio, /value=\{3600\}>1 hora/);
   assert.match(founderStudio, /value=\{21600\}>6 horas/);
 });
 

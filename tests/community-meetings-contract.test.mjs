@@ -522,6 +522,8 @@ testCase("meeting chat is a floating Zoom-style panel and never resizes the call
   assert.match(meetingsStyles, /\.ps-meetings-chat-panel \{[\s\S]*?position:absolute/);
   assert.match(meetingsStyles, /\.ps-meetings-chat-panel \{[\s\S]*?backdrop-filter:blur/);
   assert.match(meetingsStyles, /\.ps-meetings-room\.is-fullscreen \.ps-meetings-chat-panel/);
+  assert.match(meetingsStyles, /\.ps-meetings-chat-panel \{[\s\S]*?bottom:82px/);
+  assert.match(meetingsStyles, /\.ps-meetings-room\.is-fullscreen \.ps-meetings-chat-panel \{[\s\S]*?bottom:92px/);
   assert.match(meetingRoom, /setParticipantsOpen\(false\)/);
 });
 

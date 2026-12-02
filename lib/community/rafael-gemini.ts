@@ -200,6 +200,7 @@ function parseClassification(content: string | undefined): RafaelClassification 
 async function requestClassification(
   input: RafaelSignalInput,
   recentMessages: string[],
+  candidateHint: boolean,
 ): Promise<RafaelClassification | null> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey || !isGeminiEnabled()) return null;
@@ -229,6 +230,7 @@ async function requestClassification(
             text: JSON.stringify({
               recent_messages_from_same_author_in_this_channel: recentMessages,
               current_message: input.body,
+              deterministic_risk_hint: candidateHint,
             }),
           }],
         }],
@@ -293,19 +295,14 @@ export async function registerRafaelGeminiSignal(input: RafaelSignalInput): Prom
   const body = input.body.trim();
   if (!isGeminiEnabled() || body.length < 3 || body.length > MAX_MODEL_INPUT_CHARS) return;
 
-  // Long neutral messages avoid the context query; short messages are checked
-  // for a burst so new slang is not filtered out by a closed dictionary.
-  const needsContext = isShortMessage(body) || hasRiskLexiconMatch(body) || hasDirectedAttackShape(body);
-  if (!needsContext) return;
-
-  const recentMessages = await loadRecentAuthorContext(input);
-  if (!hasModerationCandidate(body, recentMessages)) return;
-
-  // This budget is mandatory and fail-closed: never call Google outside the
-  // server's verified free-tier request allowance.
+  // Classify every eligible message instead of letting a closed candidate
+  // dictionary decide which new insults Gemini is allowed to see. The hard
+  // free-tier budget is consumed first and fails closed when exhausted.
   if (!(await consumeGeminiBudget())) return;
 
-  const classification = await requestClassification(input, recentMessages);
+  const recentMessages = await loadRecentAuthorContext(input);
+  const candidateHint = hasModerationCandidate(body, recentMessages);
+  const classification = await requestClassification(input, recentMessages, candidateHint);
   if (!classification) return;
 
   const bodyHash = createHash("md5").update(body, "utf8").digest("hex");

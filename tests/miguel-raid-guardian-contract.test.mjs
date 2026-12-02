@@ -8,6 +8,7 @@ const [
   concurrencyMigration,
   holdStatusMigration,
   auditMigration,
+  detectionAuditMigration,
   messageRoute,
   attachmentRoute,
   securityRoute,
@@ -20,6 +21,7 @@ const [
   readFile(new URL("../supabase/migrations/20261202170500_miguel_raid_concurrency_and_edit_guard.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202171000_miguel_new_account_hold_status.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202172000_miguel_resolution_audit.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202173500_miguel_incident_detection_audit.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/miguel/security/route.ts", import.meta.url), "utf8"),
@@ -94,7 +96,10 @@ test("Miguel exposes only the current account's own temporary hold state", () =>
   assert.match(holdStatusMigration, /grant execute on function public\.get_my_miguel_raid_hold\(\)\s+to authenticated/i);
 });
 
-test("Founder incident resolution is recorded in the private security audit", () => {
+test("Incident detection and Founder resolution are recorded in the private security audit", () => {
+  assert.match(detectionAuditMigration, /security_incident_detected/);
+  assert.match(detectionAuditMigration, /after insert on private\.community_miguel_incidents/);
+  assert.match(detectionAuditMigration, /automated_by', 'miguel'/);
   assert.match(auditMigration, /security_incident_resolved/);
   assert.match(auditMigration, /insert into private\.community_security_audit/);
   assert.match(auditMigration, /actor_user_id, target_user_id, action_key, reason, details/);

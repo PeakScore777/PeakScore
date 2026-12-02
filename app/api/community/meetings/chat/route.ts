@@ -165,7 +165,7 @@ export async function POST(request: Request) {
 
     const authorized = await authorizeSession(sessionId);
     if ("error" in authorized) return authorized.error;
-    const restriction = await currentRestriction(authorized.supabase);
+    const restriction = await currentRestriction(authorized.supabase, authorized.channel.space_id);
     if (restriction) {
       return fail(restriction.message, 423, restriction.code, { restriction: { expires_at: restriction.expires_at } });
     }

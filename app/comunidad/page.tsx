@@ -5103,7 +5103,7 @@ export default function CommunityPage() {
                               {message.isBotMessage && message.botKey === "rafael"
                                 && message.commandKey?.startsWith("warning_") && (
                                 <span className="community-chat-rafael-warning-pill" aria-label="Alerta de convivencia">
-                                  <ShieldCheck size={11}/> ADVERTENCIA
+                                  ADVERTENCIA
                                 </span>
                               )}
                               {message.author?.roles?.filter((role) => role.display_as_badge && !(message.isBotMessage && role.role_key === "bot")).map((role) => {

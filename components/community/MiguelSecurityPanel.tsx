@@ -20,7 +20,7 @@ type MiguelIncident = {
 
 type MiguelUrgentAction = {
   id: string;
-  target_user_id: string;
+  target_user_id: string | null;
   account_name: string;
   category: string;
   action_key: string;
@@ -394,7 +394,7 @@ export default function MiguelSecurityPanel() {
                                   ? "Activa hasta " + formatDate(action.expires_at)
                                   : "Finalizada · " + formatDate(action.created_at)}</small>
                               </div>
-                              {action.is_active && (
+                              {action.is_active && action.target_user_id && (
                                 <button
                                   type="button"
                                   className={styles.urgentRelease}

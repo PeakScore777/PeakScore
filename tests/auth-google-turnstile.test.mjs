@@ -22,6 +22,8 @@ test("Google OAuth route verifies Turnstile server-side and fails closed", () =>
   assert.match(oauthRoute, /challenges\.cloudflare\.com\/turnstile\/v0\/siteverify/);
   assert.match(oauthRoute, /verification\.success !== true/);
   assert.match(oauthRoute, /verification\.hostname\.toLowerCase\(\) !== request\.nextUrl\.hostname\.toLowerCase\(\)/);
+  assert.match(oauthRoute, /verification\.action !== "peakscore-login"/);
+  assert.match(login, /action: "peakscore-login"/);
   assert.match(oauthRoute, /if \(!secret\)/);
   assert.match(oauthRoute, /return jsonError\([^\n]+, 503\)/);
   assert.match(oauthRoute, /skipBrowserRedirect: true/);

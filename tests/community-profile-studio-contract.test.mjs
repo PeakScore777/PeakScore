@@ -217,7 +217,7 @@ test("saved frames and accent colors render on the member list and full profile 
 });
 
 const displayNameLimitMigration = await readFile(
-  new URL("../supabase/migrations/20261202045500_community_display_name_word_limit.sql", import.meta.url),
+  new URL("../supabase/migrations/20261202050000_community_display_name_eleven_character_limit.sql", import.meta.url),
   "utf8",
 );
 
@@ -227,14 +227,16 @@ test("identity fields persist and community display name is editable", () => {
   }
   assert.match(studio, /id="ps-community-display-name-inline"/);
   assert.match(studio, /value=\{displayName\}/);
-  assert.match(studio, /maxLength=\{256\}/);
-  assert.match(studio, /words.length > 11/);
-  assert.match(studio, /Máximo 11 palabras/);
+  assert.match(studio, /maxLength=\{11\}/);
+  assert.match(studio, /event.target.value.slice\(0, 11\)/);
+  assert.match(studio, /Máximo 11 caracteres/);
   assert.match(studio, /displayName: displayName\.trim\(\)/);
   assert.match(route, /const displayName = typeof payload\.displayName === "string"/);
   assert.match(route, /display_name: displayName/);
-  assert.match(route, /displayNameWordCount > 11/);
-  assert.match(displayNameLimitMigration, /cardinality\(regexp_split_to_array/);
+  assert.match(route, /displayName.length > 11/);
+  assert.match(displayNameLimitMigration, /char_length\(btrim\(display_name\)\) between 2 and 11/);
+  assert.match(displayNameLimitMigration, /left\\(btrim\\(display_name\\), 11\\)/);
+  assert.match(displayNameLimitMigration, /left\\(btrim\\(coalesce/);
   assert.match(displayNameLimitMigration, /create or replace function public\.handle_new_community_member_profile/);
   assert.doesNotMatch(studio, /openAppearancePicker\("plate"\)/);
   assert.match(studio, /openAppearancePicker\("nameStyle"\)/);
@@ -714,15 +716,15 @@ test("display name typography and colour controls remain available without entra
 test("profile display name is editable while typography remains independently customizable", () => {
   assert.match(studio, /const \[displayName, setDisplayName\] = useState/);
   assert.match(studio, /id="ps-community-display-name-inline"/);
-  assert.match(studio, /maxLength=\{256\}/);
-  assert.match(studio, /words.length > 11/);
-  assert.match(studio, /Máximo 11 palabras/);
+  assert.match(studio, /maxLength=\{11\}/);
+  assert.match(studio, /event.target.value.slice\(0, 11\)/);
+  assert.match(studio, /Máximo 11 caracteres/);
   assert.match(studio, /displayName: displayName\.trim\(\)/);
   const patchRoute = route.slice(route.indexOf("export async function PATCH"));
   assert.match(patchRoute, /userId !== user\.id/);
   assert.match(patchRoute, /display_name: displayName/);
-  assert.match(patchRoute, /displayName.length > 256/);
-  assert.match(patchRoute, /displayNameWordCount > 11/);
+  assert.match(patchRoute, /displayName.length > 11/);
+  assert.match(patchRoute, /displayName.length > 11/);
   assert.match(studio, /openAppearancePicker\("nameStyle"\)/);
 });
 

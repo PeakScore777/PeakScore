@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [adapter, messagesRoute, attachmentsRoute, migration, envExample, deleteAndKeruvMigration, immediateGuardMigration, confidenceMigration] = await Promise.all([
+const [adapter, messagesRoute, attachmentsRoute, migration, envExample, deleteAndKeruvMigration, immediateGuardMigration, confidenceMigration, rafaelCategoriesMigration] = await Promise.all([
   readFile(new URL("../lib/community/rafael-gemini.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
@@ -11,6 +11,7 @@ const [adapter, messagesRoute, attachmentsRoute, migration, envExample, deleteAn
   readFile(new URL("../supabase/migrations/20261202033000_rafael_gemini_deletion_keruv_categories.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202035009_rafael_immediate_vulgarity_guard.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202035017_rafael_gemini_confidence_alignment.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202144237_rafael_preserve_moderation_categories.sql", import.meta.url), "utf8"),
 ]);
 
 testCase("Rafael uses Gemini Flash-Lite as a classifier, never as a conversational bot", () => {
@@ -160,4 +161,11 @@ testCase("Rafael identifies double-meaning jokes, sexual innuendo and split-word
   assert.match(adapter, /"vibra", "dores", "gieron"/);
   assert.match(adapter, /"albur", "doble sentido"/);
   assert.match(adapter, /No sanciones palabras neutrales aisladas como vato, loco o vibra/);
+});
+
+
+testCase("Rafael Gemini processor preserves harassment and hate-speech categories", () => {
+  assert.match(rafaelCategoriesMigration, /new\.category = 'harassment' then 'harassment'/);
+  assert.match(rafaelCategoriesMigration, /new\.category = 'hate_speech' then 'hate_speech'/);
+  assert.match(rafaelCategoriesMigration, /when v_category = 'threat' then 'high'/);
 });

@@ -126,7 +126,7 @@ test("Founder uses /miguel help to inspect security tools without a separate pan
     assert.ok(miguelCommandsRoute.includes(command));
   }
   assert.match(miguelCommandsRoute, /verifyFounder\(supabase\)/);
-  assert.match(miguelCommandsRoute, /Comandos de MIGUEL están reservados exclusivamente al Founder/);
+  assert.match(miguelCommandsRoute, /comandos de MIGUEL están reservados exclusivamente al Founder/i);
   assert.match(miguelCommandsRoute, /no ejecuta baneos, expulsiones ni cambios destructivos/);
   assert.doesNotMatch(communityPage, /MiguelSecurityPanel/);
 });

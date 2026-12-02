@@ -216,6 +216,11 @@ test("saved frames and accent colors render on the member list and full profile 
   assert.match(route, /Optional public role badges unavailable/);
 });
 
+const displayNameLimitMigration = await readFile(
+  new URL("../supabase/migrations/20261202045500_community_display_name_word_limit.sql", import.meta.url),
+  "utf8",
+);
+
 test("identity fields persist and community display name is editable", () => {
   for (const key of ["displayName", "pronouns", "statusText", "about", "cardColor", "plateStyle", "avatarFrame"]) {
     assert.ok(studio.includes(key), "Missing editor state: " + key);
@@ -228,6 +233,9 @@ test("identity fields persist and community display name is editable", () => {
   assert.match(studio, /displayName: displayName\.trim\(\)/);
   assert.match(route, /const displayName = typeof payload\.displayName === "string"/);
   assert.match(route, /display_name: displayName/);
+  assert.match(route, /displayNameWordCount > 11/);
+  assert.match(displayNameLimitMigration, /cardinality\\(regexp_split_to_array/);
+  assert.match(displayNameLimitMigration, /create or replace function public\\.handle_new_community_member_profile/);
   assert.doesNotMatch(studio, /openAppearancePicker\("plate"\)/);
   assert.match(studio, /openAppearancePicker\("nameStyle"\)/);
   assert.match(studio, /confirmAvatarCrop/);

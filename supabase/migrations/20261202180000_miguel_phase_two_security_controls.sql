@@ -873,7 +873,7 @@ create table if not exists private.community_miguel_urgent_actions (
   target_user_id uuid references public.profiles(id) on delete set null,
   channel_id uuid references public.community_channels(id) on delete set null,
   category text not null check (category in ('threat', 'private_information')),
-  severity text not null check (severity = 'high'),
+  severity text not null check (severity in ('high', 'moderate')),
   action_key text not null check (action_key in (
     'temporary_timeout_applied',
     'already_restricted',
@@ -911,7 +911,7 @@ as $function$
 declare
   v_founder_id uuid;
   v_now timestamptz := clock_timestamp();
-  v_prior_high_count integer := 0;
+  v_prior_urgent_count integer := 0;
   v_duration_minutes integer := 60;
   v_expires_at timestamptz;
   v_existing_hold private.community_miguel_global_holds%rowtype;
@@ -978,7 +978,7 @@ begin
       action_key, details
     )
     values (
-      new.message_id, new.user_id, new.channel_id, new.category, 'high',
+      new.message_id, new.user_id, new.channel_id, new.category, new.severity,
       'founder_exempt',
       jsonb_build_object(
         'policy', 'miguel_urgent_high_severity_immediate_containment',
@@ -1007,7 +1007,7 @@ begin
       action_key, details
     )
     values (
-      new.message_id, new.user_id, new.channel_id, new.category, 'high',
+      new.message_id, new.user_id, new.channel_id, new.category, new.severity,
       'already_restricted',
       jsonb_build_object(
         'policy', 'miguel_urgent_high_severity_immediate_containment',
@@ -1019,7 +1019,7 @@ begin
   end if;
 
   select count(*)::integer
-    into v_prior_high_count
+    into v_prior_urgent_count
   from private.community_guardian_warning_events event
   join public.community_channels prior_channel
     on prior_channel.id = event.channel_id
@@ -1035,7 +1035,7 @@ begin
       or prior_channel.space_id is null
     );
 
-  v_duration_minutes := case when v_prior_high_count = 0 then 60 else 1440 end;
+  v_duration_minutes := case when v_prior_urgent_count = 0 then 60 else 1440 end;
   v_expires_at := v_now + pg_catalog.make_interval(mins => v_duration_minutes);
   v_reason := left(
     'MIGUEL: contención urgente y temporal tras una señal de amenaza o exposición de datos privados bloqueada por Rafael/KÉRUV.',
@@ -1064,7 +1064,7 @@ begin
     v_founder_id, v_now, v_expires_at, null, null, null,
     jsonb_build_object(
       'policy', 'miguel_urgent_high_severity_immediate_containment',
-      'prior_high_severity_events_30_days', v_prior_high_count,
+      'prior_urgent_events_30_days', v_prior_urgent_count,
       'duration_minutes', v_duration_minutes,
       'automated', true,
       'automated_by', 'miguel',
@@ -1089,11 +1089,11 @@ begin
     action_key, duration_minutes, expires_at, details
   )
   values (
-    new.message_id, new.user_id, new.channel_id, new.category, 'high',
+    new.message_id, new.user_id, new.channel_id, new.category, new.severity,
     'temporary_timeout_applied', v_duration_minutes, v_expires_at,
     jsonb_build_object(
       'policy', 'miguel_urgent_high_severity_immediate_containment',
-      'prior_high_severity_events_30_days', v_prior_high_count,
+      'prior_urgent_events_30_days', v_prior_urgent_count,
       'duration_minutes', v_duration_minutes,
       'automated', true,
       'automated_by', 'miguel',
@@ -1115,9 +1115,9 @@ begin
       'automated', true,
       'automated_by', 'miguel',
       'policy', 'miguel_urgent_high_severity_immediate_containment',
-      'severity', 'high',
+      'severity', new.severity,
       'category', new.category,
-      'prior_high_severity_events_30_days', v_prior_high_count,
+      'prior_urgent_events_30_days', v_prior_urgent_count,
       'duration_minutes', v_duration_minutes,
       'expires_at', v_expires_at,
       'channel_id', new.channel_id,

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const [phoneMigration, phoneFormatFix, rafaelMigration, messagesRoute, attachmentsRoute, keruvGemini, prepublicationMigration, explicitRequestMigration, visibleBlockMigration, multilingualMigration, normalizationMigration, privateContextMigration, splitRetentionMigration, widerWindowMigration, fragmentPatchMigration, nativeScriptMigration, precisionMigration, ambiguousContextCleanupMigration, allRoleLinkPhoneMigration, urlSchemePrecisionMigration, sharedBlockedAttemptsMigration, blockNoticeMetadataMigration] = await Promise.all([
+const [phoneMigration, phoneFormatFix, rafaelMigration, messagesRoute, attachmentsRoute, keruvGemini, prepublicationMigration, explicitRequestMigration, visibleBlockMigration, multilingualMigration, normalizationMigration, privateContextMigration, splitRetentionMigration, widerWindowMigration, fragmentPatchMigration, nativeScriptMigration, precisionMigration, ambiguousContextCleanupMigration, allRoleLinkPhoneMigration, urlSchemePrecisionMigration, sharedBlockedAttemptsMigration, blockNoticeMetadataMigration, fullConductCategoriesMigration] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261202002033_keruv_phone_number_guard.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202003202_keruv_phone_regex_literal_plus.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202002731_rafael_short_sexual_spam_guard.sql", import.meta.url), "utf8"),
@@ -25,6 +25,7 @@ const [phoneMigration, phoneFormatFix, rafaelMigration, messagesRoute, attachmen
   readFile(new URL("../supabase/migrations/20261202142735_keruv_url_scheme_precision.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202143055_keruv_rafael_shared_blocked_attempts.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202143139_keruv_block_notice_source_metadata.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202143858_keruv_full_conduct_categories_and_threat_review.sql", import.meta.url), "utf8"),
 ]);
 
 test("KÉRUV blocks Colombian mobile and explicit international phone numbers in PostgreSQL", () => {
@@ -307,4 +308,29 @@ test("Image API connects KÉRUV blocks to the shared ledger and deletes rejected
   assert.match(attachmentsRoute, /source_message_id: attemptId/);
   assert.match(attachmentsRoute, /remove\\(\\[storagePath\\]\\)/);
   assert.match(attachmentsRoute, /mapKeruvWarningCategory/);
+});
+
+
+test("KÉRUV and Rafael preserve harassment and hate-speech categories in the shared warning ledger", () => {
+  assert.match(fullConductCategoriesMigration, /'harassment','hate_speech'/);
+  assert.match(fullConductCategoriesMigration, /community_guardian_warning_events_category_check/);
+  assert.match(fullConductCategoriesMigration, /community_guardian_review_queue_category_check/);
+  assert.match(fullConductCategoriesMigration, /p_category not in/);
+});
+
+test("Threats are marked high severity and sent to human review instead of automatic timeout", () => {
+  assert.match(fullConductCategoriesMigration, /p_category = 'threat' then 'high'/);
+  assert.match(fullConductCategoriesMigration, /RAFAEL · Amenaza remitida a revisión humana/);
+  assert.match(fullConductCategoriesMigration, /review_queue/);
+  assert.match(fullConductCategoriesMigration, /No se aplicó un silencio automático/);
+  assert.ok(!fullConductCategoriesMigration.includes("v_severity = 'high' and v_warning_count >= 3"));
+});
+
+test("Rafael and KÉRUV retain threat, harassment and hate-speech classifications from Gemini", () => {
+  assert.match(messagesRoute, /category === "threat"\) return "threat"/);
+  assert.match(messagesRoute, /category === "harassment"\) return "harassment"/);
+  assert.match(messagesRoute, /category === "hate_speech"\) return "hate_speech"/);
+  assert.match(attachmentsRoute, /category === "threat"\) return "threat"/);
+  assert.match(attachmentsRoute, /category === "harassment"\) return "harassment"/);
+  assert.match(attachmentsRoute, /category === "hate_speech"\) return "hate_speech"/);
 });

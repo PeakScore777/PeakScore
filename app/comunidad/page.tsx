@@ -1039,6 +1039,9 @@ type CommunityReadClient = {
 };
 
 export default function CommunityPage() {
+  // Initialize the selected space before effects and derived moderation values.
+  const [activeSpace, setActiveSpace] = useState<CommunitySpace | null>(null);
+
   useEffect(() => {
     let cancelled = false;
     const warmProfileStudios = () => {
@@ -1062,7 +1065,6 @@ export default function CommunityPage() {
 
   const router = useRouter();
   const [userId, setUserId] = useState<string | null>(null);
-  const [activeSpace, setActiveSpace] = useState<CommunitySpace | null>(null);
   const [isFounder, setIsFounder] = useState(false);
   const [communityAccessRestriction, setCommunityAccessRestriction] = useState<CommunityAccessRestriction | null>(null);
   const [communityTimeoutRestriction, setCommunityTimeoutRestriction] = useState<CommunityTimeoutRestriction | null>(null);

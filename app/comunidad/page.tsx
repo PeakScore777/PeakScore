@@ -1065,30 +1065,43 @@ export default function CommunityPage() {
   const [isFounder, setIsFounder] = useState(false);
   const [communityAccessRestriction, setCommunityAccessRestriction] = useState<CommunityAccessRestriction | null>(null);
   const [communityTimeoutRestriction, setCommunityTimeoutRestriction] = useState<CommunityTimeoutRestriction | null>(null);
+  const [communityRaidHoldExpiresAt, setCommunityRaidHoldExpiresAt] = useState<string | null>(null);
   const [communityClockNow, setCommunityClockNow] = useState(() => Date.now());
   const communityTimeoutExpiresAt = communityTimeoutRestriction?.expires_at ?? null;
   const communityTimeoutRemainingSeconds = communityTimeoutExpiresAt
     ? Math.max(0, Math.ceil((Date.parse(communityTimeoutExpiresAt) - communityClockNow) / 1000))
     : 0;
+  const communityRaidHoldRemainingSeconds = communityRaidHoldExpiresAt
+    ? Math.max(0, Math.ceil((Date.parse(communityRaidHoldExpiresAt) - communityClockNow) / 1000))
+    : 0;
   const isCommunityTimedOut = communityTimeoutRemainingSeconds > 0;
+  const isCommunityRaidHeld = communityRaidHoldRemainingSeconds > 0;
+  const isCommunityInteractionBlocked = isCommunityTimedOut || isCommunityRaidHeld;
+  const communityWriteHoldRemainingSeconds = isCommunityTimedOut
+    ? communityTimeoutRemainingSeconds
+    : communityRaidHoldRemainingSeconds;
 
   useEffect(() => {
-    if (!communityTimeoutExpiresAt) {
+    if (!communityTimeoutExpiresAt && !communityRaidHoldExpiresAt) {
       setCommunityClockNow(Date.now());
       return;
     }
-    const expiresAt = Date.parse(communityTimeoutExpiresAt);
     const tick = () => {
       const now = Date.now();
       setCommunityClockNow(now);
-      if (!Number.isFinite(expiresAt) || expiresAt <= now) {
-        setCommunityTimeoutRestriction(null);
+      if (communityTimeoutExpiresAt) {
+        const expiresAt = Date.parse(communityTimeoutExpiresAt);
+        if (!Number.isFinite(expiresAt) || expiresAt <= now) setCommunityTimeoutRestriction(null);
+      }
+      if (communityRaidHoldExpiresAt) {
+        const expiresAt = Date.parse(communityRaidHoldExpiresAt);
+        if (!Number.isFinite(expiresAt) || expiresAt <= now) setCommunityRaidHoldExpiresAt(null);
       }
     };
     tick();
     const intervalId = window.setInterval(tick, 1000);
     return () => window.clearInterval(intervalId);
-  }, [communityTimeoutExpiresAt]);
+  }, [communityTimeoutExpiresAt, communityRaidHoldExpiresAt]);
 
   useEffect(() => {
     if (!userId) return;
@@ -1268,6 +1281,60 @@ export default function CommunityPage() {
       if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
     };
   }, [userId, activeSpace?.id, mobileMembersMounted]);
+  const refreshMiguelRaidHold = useCallback(async () => {
+    if (!userId || activeSpace?.space_type === "preicfes") {
+      setCommunityRaidHoldExpiresAt(null);
+      return;
+    }
+    const { data, error } = await supabase.rpc("get_my_miguel_raid_hold");
+    if (error) {
+      // Keep the last confirmed state on transient failures. The database
+      // triggers remain authoritative even when the UI cannot refresh.
+      console.warn("[PeakScore Community] Miguel's self-protection status could not refresh.", { code: error.code });
+      return;
+    }
+    const status = data && typeof data === "object"
+      ? data as { active?: unknown; expires_at?: unknown }
+      : null;
+    if (status?.active === true && typeof status.expires_at === "string"
+      && Date.parse(status.expires_at) > Date.now()) {
+      setCommunityRaidHoldExpiresAt(status.expires_at);
+    } else {
+      setCommunityRaidHoldExpiresAt(null);
+    }
+  }, [userId, activeSpace?.space_type]);
+
+  const activateMiguelHoldFromResponse = useCallback((hold: { expires_at?: string | null } | undefined) => {
+    if (!hold?.expires_at || Date.parse(hold.expires_at) <= Date.now()) return false;
+    setCommunityRaidHoldExpiresAt(hold.expires_at);
+    setReplyingTo(null);
+    setAttachmentFile(null);
+    setComposerActionsOpen(false);
+    setComposerEmojiOpen(false);
+    setReactionPickerFor(null);
+    setPollComposerOpen(false);
+    return true;
+  }, []);
+
+  useEffect(() => {
+    if (!userId) {
+      setCommunityRaidHoldExpiresAt(null);
+      return;
+    }
+    let active = true;
+    const refresh = () => {
+      if (document.visibilityState === "visible") void refreshMiguelRaidHold();
+    };
+    void refreshMiguelRaidHold();
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [userId, refreshMiguelRaidHold]);
+
   const openFounderStudio = useCallback((
     tab: "branding" | "channels",
     action: "create-channel" | "create-category" | null = null,

@@ -201,6 +201,13 @@ export async function POST(request: Request) {
 
     const authorized = await authorizeSession(sessionId);
     if ("error" in authorized) return authorized.error;
+    const { data: canSend, error: sendPermissionError } = await authorized.supabase.rpc(
+      "can_send_community_meeting_message",
+      { p_channel_id: authorized.meeting.channel_id },
+    );
+    if (sendPermissionError || canSend !== true) {
+      return fail("No tienes permiso para escribir en el chat de esta reunión.", 403, "MEETING_CHAT_SEND_FORBIDDEN");
+    }
     const restriction = await currentRestriction(authorized.supabase, authorized.channel.space_id);
     if (restriction) {
       return fail(restriction.message, 423, restriction.code, { restriction: { expires_at: restriction.expires_at } });

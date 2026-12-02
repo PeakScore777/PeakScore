@@ -263,7 +263,7 @@ testCase("PeakScore soundboard broadcasts a short allow-listed sound ID to other
   assert.match(meetingRoom, /isSoundId\(soundId\)/);
   assert.match(meetingRoom, /room\.localParticipant\.publishData\(/);
   assert.match(meetingRoom, /new TextEncoder\(\)\.encode\(soundId\)/);
-  assert.match(meetingRoom, /playPeakScoreSound\(context, soundId\)/);
+  assert.match(meetingRoom, /playPeakScoreSound\(soundId\)/);
   assert.match(meetingsStyles, /\.ps-meetings-sound-menu/);
   assert.match(meetingsStyles, /\.ps-meetings-sound-grid/);
 });

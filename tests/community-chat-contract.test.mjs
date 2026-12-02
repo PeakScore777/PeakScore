@@ -425,3 +425,23 @@ testCase("Rafael and Keruv bot messages resolve persisted member mentions to soc
   assert.match(page, /resolve_community_mention_members/);
   assert.match(page, /setMentionDisplayNames\(Object\.fromEntries/);
 });
+
+
+testCase("KÉRUV protection notices render as normal chat messages instead of registry cards", () => {
+  assert.match(page, /message\.isBotMessage && message\.botKey !== "rafael" && message\.botKey !== "keruv" && message\.botMetadata\?\.title \?/);
+  assert.match(page, /message\.body && !communityPollsByMessageId\[message\.id\]/);
+  assert.match(page, /message\.botKey === "keruv"/);
+});
+
+testCase("guardian mentions are clickable and open the same member profile dialog as the roster", () => {
+  assert.match(page, /onMentionClick\?: \(userId: string\) => void/);
+  assert.match(page, /onClick=\{\(\) => onMentionClick\(mentionedUserId\)\}/);
+  assert.match(page, /void openCommunityProfile\(mentionedUserId\)/);
+  assert.match(page, /resolve_community_mention_members/);
+});
+
+testCase("recipient mention highlights support both rich mention token formats and stay violet", () => {
+  assert.match(page, /function communityMessageMentionsUser\(body: string, viewerId: string \| null\)/);
+  assert.match(page, /communityMessageMentionsUser\(message\.body, userId\)/);
+  assert.match(page, /community-chat-message-mentioned/);
+});

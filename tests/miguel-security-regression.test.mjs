@@ -1,0 +1,80 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+
+const [phaseTwo, phaseOne, concurrency, messageRoute, attachmentRoute, page, panel, panelCss] =
+  await Promise.all([
+    readFile(new URL("../supabase/migrations/20261202180000_miguel_phase_two_security_controls.sql", import.meta.url), "utf8"),
+    readFile(new URL("../supabase/migrations/20261202170000_miguel_raid_guardian.sql", import.meta.url), "utf8"),
+    readFile(new URL("../supabase/migrations/20261202170500_miguel_raid_concurrency_and_edit_guard.sql", import.meta.url), "utf8"),
+    readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../components/community/MiguelSecurityPanel.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../components/community/MiguelSecurityPanel.module.css", import.meta.url), "utf8"),
+  ]);
+
+test("Miguel panel fits the viewport and scrolls internally with a visible sticky header", () => {
+  assert.match(panelCss, /z-index:\s*5000/);
+  assert.match(panelCss, /width:\s*min\(760px/);
+  assert.match(panelCss, /max-height:\s*min\(900px, calc\(100dvh - 32px\)\)/);
+  assert.match(panelCss, /\.header\s*\{[\s\S]*?position:\s*sticky/);
+  assert.match(panelCss, /\.body\s*\{[\s\S]*?overflow-y:\s*auto/);
+});
+
+test("High-severity threats are blocked before persistence and recorded once for urgent response", () => {
+  assert.match(phaseTwo, /private\.miguel_prevent_high_severity_threat\(\)/);
+  assert.match(phaseTwo, /private\.rafael_classify_community_message\(v_classification_text\)/);
+  assert.match(phaseTwo, /if v_category = 'threat' and v_severity = 'high' then/);
+  assert.match(phaseTwo, /private\.keruv_record_blocked_attempt\([\s\S]*?'threat'/);
+  assert.match(phaseTwo, /after insert on private\.community_guardian_warning_events/);
+  assert.match(phaseTwo, /private\.miguel_respond_to_urgent_safety_event\(\)/);
+  assert.match(phaseTwo, /create trigger community_messages_02_miguel_high_threat_guard/);
+  assert.match(phaseTwo, /create trigger community_comments_02_miguel_high_threat_guard/);
+});
+
+test("A high-severity warning does not publish a stale no-timeout statement", () => {
+  const start = phaseTwo.indexOf("create or replace function private.miguel_align_rafael_urgent_notice()");
+  assert.ok(start >= 0);
+  const end = phaseTwo.indexOf("revoke all on function private.miguel_align_rafael_urgent_notice()", start);
+  assert.ok(end > start);
+  const alignment = phaseTwo.slice(start, end);
+  assert.match(alignment, /MIGUEL aplicó una contención temporal y reversible/);
+  assert.doesNotMatch(alignment, /MIGUEL puede activar una contención/);
+});
+
+test("The 3-strike moderator does not turn every severe threat into a moderate-strike count", () => {
+  const start = phaseTwo.indexOf("create or replace function private.miguel_respond_to_urgent_safety_event()");
+  const urgent = phaseTwo.slice(start, phaseTwo.indexOf("create or replace function private.enforce_miguel_global_hold()", start));
+  assert.match(urgent, /new\.category = 'threat' and new\.severity = 'high'/);
+  assert.match(urgent, /duration_minutes/);
+  assert.match(urgent, /'scope', 'global_community_only'/);
+  assert.match(urgent, /Never bans or kicks/);
+});
+
+test("Urgent containment blocks messages, message edits, comments, reactions and poll votes", () => {
+  assert.match(phaseTwo, /before insert or update of body on public\.community_messages/);
+  assert.match(phaseTwo, /before insert or update of body on public\.community_message_comments/);
+  assert.match(phaseTwo, /before insert on public\.community_reactions/);
+  assert.match(phaseTwo, /before insert on public\.community_message_poll_votes/);
+});
+
+test("PreICFES remains outside global urgent-containment scope", () => {
+  assert.match(phaseTwo, /if not v_global_channel then\s+return new/);
+  assert.match(phaseTwo, /channel\.space_id = '00000000-0000-4000-8000-000000000001'::uuid/);
+  assert.match(phaseTwo, /or channel\.space_id is null/);
+});
+
+test("New account raid controls remain race-safe and scoped", () => {
+  assert.match(main.result.content, /pg_advisory_xact_lock/);
+  assert.match(main.result.content, /v_join_count < 8/);
+  assert.match(concurrency.result.content, /before insert or update of body on public\.community_messages/i);
+  assert.match(main.result.content, /MIGUEL_RAID_NEW_MEMBER_HOLD/);
+});
+
+test("The Founder panel remains visible only to the Founder and surfaces active controls", () => {
+  assert.match(page, /isFounder && <MiguelSecurityPanel\/>/);
+  assert.match(panel, /activeUrgentAction/);
+  assert.match(panel, /hasActiveSecurityAction/);
+  assert.match(panel, /ESTADO NO VERIFICADO/);
+});

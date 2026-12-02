@@ -51,6 +51,9 @@ async function recordKeruvBlockedAttempt(
 function mapKeruvWarningCategory(category: string) {
   if (category === "adult_content" || category === "sexual_harassment") return "sexual_harassment";
   if (category === "vulgarity") return "vulgarity";
+  if (category === "harassment") return "harassment";
+  if (category === "hate_speech") return "hate_speech";
+  if (category === "threat") return "threat";
   if (category === "dangerous_link") return "link_sharing";
   if (category === "private_information" || category === "doxxing") return "private_information";
   if (category === "illegal_activity" || category === "scam") return "illegal_activity";

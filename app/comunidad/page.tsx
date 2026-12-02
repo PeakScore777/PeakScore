@@ -1080,6 +1080,9 @@ export default function CommunityPage() {
   const communityWriteHoldRemainingSeconds = isCommunityTimedOut
     ? communityTimeoutRemainingSeconds
     : communityRaidHoldRemainingSeconds;
+  const communityWriteHoldExpiresAt = isCommunityTimedOut
+    ? communityTimeoutRestriction?.expires_at ?? null
+    : isCommunityRaidHeld ? communityRaidHoldExpiresAt : null;
 
   useEffect(() => {
     if (!communityTimeoutExpiresAt && !communityRaidHoldExpiresAt) {
@@ -5719,26 +5722,29 @@ export default function CommunityPage() {
               </span>
             </div>
           )}
-          <div className={"community-chat-composer-wrap" + (isCommunityTimedOut && communityTimeoutRestriction ? " community-chat-composer-wrap-muted" : "")}>
-            {isCommunityTimedOut && communityTimeoutRestriction && (
-              <section className="community-chat-timeout-note" role="status" aria-live="polite" aria-label="Silencio temporal activo">
+          <div className={"community-chat-composer-wrap" + (isCommunityInteractionBlocked ? " community-chat-composer-wrap-muted" : "")}>
+            {isCommunityInteractionBlocked && communityWriteHoldExpiresAt && (
+              <section className="community-chat-timeout-note" role="status" aria-live="polite"
+                aria-label={isCommunityRaidHeld ? "Protección temporal de seguridad activa" : "Silencio temporal activo"}>
                 <div className="community-chat-timeout-main">
                   <div className="community-chat-timeout-copy">
-                    <strong>Silencio temporal</strong>
-                    <p>Tu participación está pausada: no puedes enviar mensajes, responder ni reaccionar mientras esta medida esté activa.</p>
+                    <strong>{isCommunityRaidHeld ? "Protección temporal de MIGUEL" : "Silencio temporal"}</strong>
+                    <p>{isCommunityRaidHeld
+                      ? "Se detectó una llegada inusual de cuentas nuevas. Para proteger el espacio, la participación de cuentas recién creadas está pausada temporalmente. No es un baneo y puedes seguir leyendo."
+                      : "Tu participación está pausada: no puedes enviar mensajes, responder ni reaccionar mientras esta medida esté activa."}</p>
                   </div>
                   <div className="community-chat-timeout-clock">
                     <small>TIEMPO RESTANTE</small>
-                    <b className="community-chat-timeout-countdown" aria-label={"Tiempo restante " + formatCommunityTimeoutCountdown(communityTimeoutRemainingSeconds)}>
-                      {formatCommunityTimeoutCountdown(communityTimeoutRemainingSeconds)}
+                    <b className="community-chat-timeout-countdown" aria-label={"Tiempo restante " + formatCommunityTimeoutCountdown(communityWriteHoldRemainingSeconds)}>
+                      {formatCommunityTimeoutCountdown(communityWriteHoldRemainingSeconds)}
                     </b>
                   </div>
                 </div>
                 <div className="community-chat-timeout-footer">
                   <span className="community-chat-timeout-expiry">
                     <small>FINALIZA</small>
-                    <time dateTime={communityTimeoutRestriction.expires_at}>
-                      {new Date(communityTimeoutRestriction.expires_at).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" })}
+                    <time dateTime={communityWriteHoldExpiresAt}>
+                      {new Date(communityWriteHoldExpiresAt).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" })}
                     </time>
                   </span>
                   <span className="community-chat-timeout-readonly">Puedes seguir leyendo</span>
@@ -5987,9 +5993,9 @@ export default function CommunityPage() {
                 maxLength={2000}
                 disabled={activeChannel?.is_read_only || sending || isCommunityTimedOut}
                 placeholder={isCommunityRaidHeld
-                  ? "Protección temporal de MIGUEL · " + formatCommunityTimeoutCountdown(communityRaidHoldRemainingSeconds)
+                  ? "Protección temporal de MIGUEL · " + formatCommunityTimeoutCountdown(communityWriteHoldRemainingSeconds)
                   : isCommunityTimedOut
-                  ? "Participación pausada · " + formatCommunityTimeoutCountdown(communityTimeoutRemainingSeconds)
+                  ? "Participación pausada · " + formatCommunityTimeoutCountdown(communityWriteHoldRemainingSeconds)
                   : activeChannel?.is_read_only
                   ? "Este canal es de solo lectura"
                   : "Mensaje #" + (activeChannel?.name ?? "comunidad")}

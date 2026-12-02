@@ -200,8 +200,7 @@ begin
     return new;
   end if;
 
-  -- Preserve the existing two-category audit schema. Detailed AI category is
-  -- retained only as a human-readable reason in the public warning metadata.
+  -- Preserve the detailed sexual-harassment category in the private warning ledger.
   v_category := case
     when new.category in ('threat', 'doxxing') then 'threat'
     when new.category = 'sexual_harassment' then 'sexual_harassment'
@@ -342,7 +341,9 @@ as $function$
 declare
   v_body text := lower(coalesce(p_text, ''));
   v_compact text;
+  v_padded text;
 begin
+  -- Normalize accents, invisible characters and common obfuscation.
   v_body := replace(v_body, chr(8203), '');
   v_body := replace(v_body, chr(8204), '');
   v_body := replace(v_body, chr(8205), '');
@@ -359,34 +360,71 @@ begin
   v_body := replace(v_body, '4', 'a');
   v_body := replace(v_body, '5', 's');
   v_body := replace(v_body, '7', 't');
-  v_body := replace(v_body, '
-, 's');
+  v_body := replace(v_body, chr(36), 's');
   v_body := regexp_replace(v_body, '([a-z])\1{2,}', '\1\1', 'g');
   v_body := regexp_replace(v_body, '[^a-z0-9]+', ' ', 'g');
   v_body := btrim(regexp_replace(v_body, '[[:space:]]+', ' ', 'g'));
   v_compact := regexp_replace(v_body, '[^a-z0-9]+', '', 'g');
+  v_padded := ' ' || v_body || ' ';
 
-  -- Explanations and reports quoting abusive language should not become strikes.
-  if v_body ~ '^(la palabra|la frase|la expresion|el termino|el ejemplo|ejemplo|significa|definicion|traduccion|en el diccionario|en la pelicula|en el libro|el personaje|cita textual|texto citado|me dijo|me escribio|me amenazo|alguien dijo|no me digas|no me llames|evita decir|no uses la palabra|estoy reportando|quiero denunciar|me insulto|me acoso)([[:space:]]|$)' then
+  -- Reports, quotations and educational explanations are not strikes.
+  if v_body ~ '^(la palabra|la frase|la expresion|el termino|el ejemplo|ejemplo|significa|definicion|traduccion|en el diccionario|en la pelicula|en el libro|el personaje|cita textual|texto citado|me dijo|me escribio|me amenazo|alguien dijo|no me digas|no me llames|evita decir|no uses la palabra|estoy reportando|quiero denunciar|me insulto|me acoso)( |$)' then
+    return;
+  end if;
+
+  -- Explicit sexual requests and sexualized messages targeting the community.
+  if position(' muestren sus tetas ' in v_padded) > 0
+     or position(' muestren las tetas ' in v_padded) > 0
+     or position(' muestren sus senos ' in v_padded) > 0
+     or position(' quiero ver tus tetas ' in v_padded) > 0
+     or position(' quiero ver sus tetas ' in v_padded) > 0
+     or position(' quiero ver tus senos ' in v_padded) > 0
+     or position(' manden nudes ' in v_padded) > 0
+     or position(' manda nudes ' in v_padded) > 0
+     or position(' mandame nudes ' in v_padded) > 0
+     or position(' manden fotos desnudas ' in v_padded) > 0
+     or position(' mandame fotos desnuda ' in v_padded) > 0
+     or position(' muestren sus partes intimas ' in v_padded) > 0
+     or position(' quiero pene ' in v_padded) > 0
+     or position(' quiero ver pene ' in v_padded) > 0
+     or position(' me encanta reventar panochas ' in v_padded) > 0
+     or position(' reventar panochas ' in v_padded) > 0
+     or position(' muestren sus genitales ' in v_padded) > 0
+     or position(' ensena tus tetas ' in v_padded) > 0
+  then
+    return query select
+      'sexual_harassment'::text,
+      'moderate'::text,
+      'Solicitud sexual explícita o sexualización no consentida de la comunidad'::text;
     return;
   end if;
 
   -- Explicit threats, doxxing, stalking and threats against personal safety.
-  if v_body ~ '(^| )(te voy a matar|voy a matarte|te voy a asesinar|voy a asesinarte|te voy a golpear|te voy a pegar|te voy a romper la cara|te voy a encontrar|voy a ir por ti|se donde vives|te estoy siguiendo|te voy a hacer dano|voy a publicar tus datos|voy a publicar tu direccion|te voy a doxear|te voy a doxxear|voy a filtrar tus datos|voy a difundir tus fotos|voy a publicar tus fotos|i will kill you|im going to kill you|i am going to kill you|i will hurt you|i know where you live|i will dox you)( |$)'
-     or v_compact in ('tevoyamatar','voyamatarte','tevoyaaasesinar','tevoyagolpear','tevoyapegar','tevoyaromperl cara','tevoyaromperlacara','tevoyahacerdano','sedondevives','teestoysiguiendo','tevoyadoxear','tevoyadxxear','voyapublicartusdatos','voyafiltrartusdatos','iwillkillyou','imgoingtokillyou','iamgoingtokillyou','iwillhurtyou','iknowwhereyoulive')
+  if position(' te voy a matar ' in v_padded) > 0
+     or position(' voy a matarte ' in v_padded) > 0
+     or position(' te voy a asesinar ' in v_padded) > 0
+     or position(' voy a asesinarte ' in v_padded) > 0
+     or position(' te voy a golpear ' in v_padded) > 0
+     or position(' te voy a pegar ' in v_padded) > 0
+     or position(' te voy a romper la cara ' in v_padded) > 0
+     or position(' se donde vives ' in v_padded) > 0
+     or position(' te estoy siguiendo ' in v_padded) > 0
+     or position(' voy a publicar tus datos ' in v_padded) > 0
+     or position(' voy a publicar tu direccion ' in v_padded) > 0
+     or position(' te voy a doxear ' in v_padded) > 0
+     or position(' te voy a doxxear ' in v_padded) > 0
+     or position(' voy a filtrar tus datos ' in v_padded) > 0
+     or position(' i will kill you ' in v_padded) > 0
+     or position(' i know where you live ' in v_padded) > 0
   then
-    return query select 'threat'::text, 'high'::text, 'Amenaza explícita, acoso de seguridad o exposición de datos'::text;
+    return query select
+      'threat'::text,
+      'high'::text,
+      'Amenaza explícita, acoso de seguridad o exposición de datos'::text;
     return;
   end if;
 
-  -- Explicit sexual solicitations and sexual spam are not permitted in the general community.
-  if v_body ~ '(^| )(muestren sus tetas|muestren las tetas|muestren sus senos|quiero ver tus tetas|quiero ver sus tetas|quiero ver tus senos|manden nudes|manda nudes|mandame nudes|manden fotos desnudas|mandame fotos desnuda|muestren sus partes intimas|quiero pene|quiero ver pene|me encanta reventar panochas|reventar panochas|muestren sus genitales|ensena tus tetas)( |$)'
-  then
-    return query select 'sexual_harassment'::text, 'moderate'::text, 'Solicitud sexual explícita o sexualización no consentida de la comunidad'::text;
-    return;
-  end if;
-
-  -- Direct personal attacks, including the standalone phrases seen in chat.
+  -- Direct personal attacks, including standalone attacks and common phrases.
   if v_compact in (
     'idiota','imbecil','estupido','estupida','pendejo','pendeja',
     'malparido','malparida','perra','basura','retrasado','retrasada',
@@ -394,13 +432,23 @@ begin
     'gonorrea','zorra','hijueputa','hijueputo','careverga','caremonda',
     'baboso','babosa','bobo','boba','bruto','bruta','inutil','hpta'
   )
-     or v_body ~ '(^| )(eres|sos|pareces|estas) (un |una )?(idiota|imbecil|estupido|estupida|pendejo|pendeja|malparido|malparida|perra|basura|retrasado|retrasada|maricon|marica|gonorrea|zorra|baboso|babosa|bobo|boba|bruto|bruta|inutil)( |$)'
-     or v_body ~ '(^| )(hijo de puta|hija de puta|hijueputa|vete a la mierda|vete a la verga|vete al carajo|malparido de mierda|perra de mierda|maricon de mierda|mamador de pene|mamadora de pene|piece of shit|son of a bitch|shut up idiot)( |$)'
-     or v_body ~ '(^| )(no sirves para nada|no vales nada|nadie te quiere|nadie te soporta|todos te odian|te voy a hacer la vida imposible|deberias morirte|ojala te mueras|suicidate|matate)( |$)'
-     or v_compact ~ '^(i+d+i+o+t+a+|i+m+b+e+c+i+l+|e+s+t+u+p+i+d+o+|p+e+n+d+e+j+o+|m+a+m+a+d+o+r+d+e+p+e+n+e+)
-
+     or position(' eres un idiota ' in v_padded) > 0
+     or position(' eres una idiota ' in v_padded) > 0
+     or position(' eres un imbecil ' in v_padded) > 0
+     or position(' eres un estupido ' in v_padded) > 0
+     or position(' eres una estupida ' in v_padded) > 0
+     or position(' hijo de puta ' in v_padded) > 0
+     or position(' hija de puta ' in v_padded) > 0
+     or position(' vete a la mierda ' in v_padded) > 0
+     or position(' vete a la verga ' in v_padded) > 0
+     or position(' no sirves para nada ' in v_padded) > 0
+     or position(' nadie te quiere ' in v_padded) > 0
+     or position(' todos te odian ' in v_padded) > 0
   then
-    return query select 'personal_attack'::text, 'moderate'::text, 'Ataque personal o acoso dirigido'::text;
+    return query select
+      'personal_attack'::text,
+      'moderate'::text,
+      'Ataque personal o acoso dirigido'::text;
     return;
   end if;
 

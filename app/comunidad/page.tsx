@@ -4049,11 +4049,16 @@ export default function CommunityPage() {
       p_body: body,
     });
     if (editError) {
-      setError(["42883", "PGRST202", "PGRST204"].includes(editError.code ?? "")
-        ? "La edición estará disponible cuando se aplique la migración de chat."
-        : editError.code === "42501"
-          ? "No tienes permiso para editar este mensaje."
-          : "No se pudo guardar la edición. Inténtalo de nuevo.");
+      if (editError.message.includes("MIGUEL_URGENT_GLOBAL_HOLD")) {
+        await refreshMiguelUrgentHold();
+        setError("MIGUEL pausó temporalmente las acciones en PeakScore Community por una señal grave de seguridad.");
+      } else {
+        setError(["42883", "PGRST202", "PGRST204"].includes(editError.code ?? "")
+          ? "La edición estará disponible cuando se aplique la migración de chat."
+          : editError.code === "42501"
+            ? "No tienes permiso para editar este mensaje."
+            : "No se pudo guardar la edición. Inténtalo de nuevo.");
+      }
       setSavingEdit(false);
       return;
     }
@@ -4066,6 +4071,10 @@ export default function CommunityPage() {
 
   async function sendMessage(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
+    if (isCommunityMiguelUrgentHeld) {
+      setError("MIGUEL mantiene una contención urgente por una señal grave de seguridad. Podrás volver a participar en PeakScore Community cuando termine el temporizador.");
+      return false;
+    }
     if (isCommunityRaidHeld) {
       setError("MIGUEL mantiene activa una protección temporal para cuentas recién creadas. Podrás participar cuando termine la contención.");
       return false;
@@ -4237,6 +4246,7 @@ export default function CommunityPage() {
           code?: string;
           timeout?: { expires_at?: string | null; reason?: string };
           raid_hold?: { expires_at?: string | null };
+          urgent_hold?: { expires_at?: string | null; reason?: string | null };
           message?: {
             id: string; channel_id: string; author_id: string; body: string;
             created_at: string; edited_at: string | null;
@@ -4249,6 +4259,9 @@ export default function CommunityPage() {
         }
         if (payload?.code === "COMMUNITY_RAID_NEW_MEMBER_HOLD") {
           raidHoldActivatedDuringSend = activateMiguelHoldFromResponse(payload.raid_hold);
+        }
+        if (payload?.code === "MIGUEL_URGENT_GLOBAL_HOLD") {
+          activateMiguelUrgentHoldFromResponse(payload.urgent_hold);
         }
         if (!response.ok || !payload?.message) {
           throw new Error(payload?.error ?? "No se pudo enviar la imagen.");
@@ -4289,6 +4302,7 @@ export default function CommunityPage() {
           code?: string;
           timeout?: { expires_at?: string | null; reason?: string };
           raid_hold?: { expires_at?: string | null };
+          urgent_hold?: { expires_at?: string | null; reason?: string | null };
           message?: { id: string; channel_id: string; author_id: string; body: string; created_at: string; edited_at: string | null };
         } | null;
         if (payload?.code === "COMMUNITY_TIMEOUT_ACTIVE") {
@@ -4296,6 +4310,9 @@ export default function CommunityPage() {
         }
         if (payload?.code === "COMMUNITY_RAID_NEW_MEMBER_HOLD") {
           raidHoldActivatedDuringSend = activateMiguelHoldFromResponse(payload.raid_hold);
+        }
+        if (payload?.code === "MIGUEL_URGENT_GLOBAL_HOLD") {
+          activateMiguelUrgentHoldFromResponse(payload.urgent_hold);
         }
         if (!response.ok || !payload?.message) {
           throw new Error(payload?.error ?? "No se pudo enviar el mensaje. Inténtalo de nuevo.");
@@ -4417,7 +4434,10 @@ export default function CommunityPage() {
       });
       if (voteError) {
         setPollSelectionsByMessageId((current) => ({ ...current, [poll.message_id]: poll.viewer_option_indices }));
-        if (voteError.message.includes("MIGUEL_RAID_NEW_MEMBER_HOLD")) {
+        if (voteError.message.includes("MIGUEL_URGENT_GLOBAL_HOLD")) {
+          await refreshMiguelUrgentHold();
+          setError("MIGUEL pausó temporalmente tu participación en PeakScore Community por una señal grave de seguridad.");
+        } else if (voteError.message.includes("MIGUEL_RAID_NEW_MEMBER_HOLD")) {
           await refreshMiguelRaidHold();
           setError("MIGUEL pausó temporalmente la participación de cuentas recién creadas para contener una actividad inusual.");
         } else {
@@ -4508,7 +4528,10 @@ export default function CommunityPage() {
           || Boolean(addError?.message.toLowerCase().includes("duplicate"));
         if (addError && !duplicate) {
           applyLocalReaction(message.id, reaction, false);
-          if (addError.message.includes("MIGUEL_RAID_NEW_MEMBER_HOLD")) {
+          if (addError.message.includes("MIGUEL_URGENT_GLOBAL_HOLD")) {
+            await refreshMiguelUrgentHold();
+            setError("MIGUEL pausó temporalmente tu participación en PeakScore Community por una señal grave de seguridad.");
+          } else if (addError.message.includes("MIGUEL_RAID_NEW_MEMBER_HOLD")) {
             await refreshMiguelRaidHold();
             setError("MIGUEL pausó temporalmente la participación de cuentas recién creadas para contener una actividad inusual.");
           } else {
@@ -5822,13 +5845,15 @@ export default function CommunityPage() {
           <div className={"community-chat-composer-wrap" + (isCommunityInteractionBlocked ? " community-chat-composer-wrap-muted" : "")}>
             {isCommunityInteractionBlocked && communityWriteHoldExpiresAt && (
               <section className="community-chat-timeout-note" role="status" aria-live="polite"
-                aria-label={isCommunityRaidHeld ? "Protección temporal de seguridad activa" : "Silencio temporal activo"}>
+                aria-label={isCommunityMiguelUrgentHeld ? "Contención urgente de MIGUEL activa" : isCommunityRaidHeld ? "Protección temporal de seguridad activa" : "Silencio temporal activo"}>
                 <div className="community-chat-timeout-main">
                   <div className="community-chat-timeout-copy">
-                    <strong>{isCommunityRaidHeld ? "Protección temporal de MIGUEL" : "Silencio temporal"}</strong>
-                    <p>{isCommunityRaidHeld
-                      ? "Se detectó una llegada inusual de cuentas nuevas. Para proteger el espacio, la participación de cuentas recién creadas está pausada temporalmente. No es un baneo y puedes seguir leyendo."
-                      : "Tu participación está pausada: no puedes enviar mensajes, responder ni reaccionar mientras esta medida esté activa."}</p>
+                    <strong>{isCommunityMiguelUrgentHeld ? "Contención urgente de MIGUEL" : isCommunityRaidHeld ? "Protección temporal de MIGUEL" : "Silencio temporal"}</strong>
+                    <p>{isCommunityMiguelUrgentHeld
+                      ? "RAFAEL clasificó una señal grave de seguridad y MIGUEL pausó temporalmente tu participación en PeakScore Community. Las aulas PreICFES no están afectadas; no es un baneo permanente."
+                      : isCommunityRaidHeld
+                        ? "Se detectó una llegada inusual de cuentas nuevas. Para proteger el espacio, la participación de cuentas recién creadas está pausada temporalmente. No es un baneo y puedes seguir leyendo."
+                        : "Tu participación está pausada: no puedes enviar mensajes, responder ni reaccionar mientras esta medida esté activa."}</p>
                   </div>
                   <div className="community-chat-timeout-clock">
                     <small>TIEMPO RESTANTE</small>

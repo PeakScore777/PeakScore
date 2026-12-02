@@ -5046,6 +5046,7 @@ export default function CommunityPage() {
             <CommunityMeetingRoom
               key={activeChannel?.id ?? "meeting"}
               channelId={activeChannel?.id ?? ""}
+              channelName={activeChannel?.name ?? "Sala de voz"}
               channelType={activeChannel?.channel_type === "stage" ? "stage" : "voice"}
               ownDisplayName={ownCommunityDisplayName}
               ownAvatarUrl={ownCommunityAvatarUrl}

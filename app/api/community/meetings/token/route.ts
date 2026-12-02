@@ -176,6 +176,51 @@ async function createMeetingToken(request: Request) {
       return fail("Esta sala alcanzó su capacidad máxima de " + settings.max_participants + " participantes.", 409);
     }
 
+    // A meeting chat belongs to one actual call, not to the voice channel or
+    // its unrelated text-channel history. Reuse only while LiveKit has members.
+    const roomHasParticipants = Number(room.numParticipants ?? 0) > 0;
+    let meetingSession: { id: string } | null = null;
+    if (roomHasParticipants) {
+      const { data: activeSession } = await supabaseAdmin
+        .from("community_meeting_sessions")
+        .select("id")
+        .eq("room_name", roomName)
+        .is("ended_at", null)
+        .maybeSingle();
+      if (activeSession?.id) meetingSession = { id: activeSession.id };
+    } else {
+      await supabaseAdmin.from("community_meeting_sessions")
+        .update({ ended_at: new Date().toISOString() })
+        .eq("room_name", roomName)
+        .is("ended_at", null);
+    }
+
+    if (!meetingSession) {
+      const { data: createdSession, error: sessionInsertError } = await supabaseAdmin
+        .from("community_meeting_sessions")
+        .insert({
+          channel_id: channel.id,
+          room_name: roomName,
+          created_by: user.id,
+        })
+        .select("id")
+        .single();
+      if (createdSession?.id) {
+        meetingSession = { id: createdSession.id };
+      } else {
+        // A simultaneous first join may have won the unique active-room index.
+        const { data: concurrentSession } = await supabaseAdmin
+          .from("community_meeting_sessions")
+          .select("id")
+          .eq("room_name", roomName)
+          .is("ended_at", null)
+          .maybeSingle();
+        if (concurrentSession?.id) meetingSession = { id: concurrentSession.id };
+        else if (sessionInsertError) throw new Error("Meeting session could not be created");
+      }
+    }
+    if (!meetingSession) throw new Error("Meeting session is unavailable");
+
     const grant: VideoGrant = {
       roomJoin: true,
       room: roomName,
@@ -205,6 +250,7 @@ async function createMeetingToken(request: Request) {
       url: liveKitUrl,
       token: await accessToken.toJwt(),
       roomName,
+      sessionId: meetingSession.id,
       channel: { id: channel.id, name: channel.name, type: channel.channel_type },
       permissions: {
         canSpeak,

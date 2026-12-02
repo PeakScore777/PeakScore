@@ -164,7 +164,7 @@ testCase("meeting room combines Discord participant layout with a Zoom-style con
 testCase("meeting participants remain visible as avatar tiles when cameras are off", () => {
   assert.match(meetingRoom, /participants\.map\(\(participant\) => \{/);
   assert.match(meetingRoom, /cameraTracks\.find\(\(item\) => item\.participant\.identity === participant\.identity\)/);
-  assert.match(meetingRoom, /<ParticipantAvatar name=\{participant\.name \|\| participant\.identity\} speaking=\{participant\.isSpeaking\}\/\>/);
+  assert.match(meetingRoom, /<ParticipantAvatar[\s\S]*?name=\{displayName\}[\s\S]*?speaking=\{participant\.isSpeaking\}[\s\S]*?avatarUrl=\{avatarUrl\}/);
 });
 
 
@@ -177,19 +177,22 @@ testCase("LiveKit Cloud regional signalling and HTTPS region lookup are allowed 
   assert.match(nextConfig, /"connect-src"/);
   assert.match(nextConfig, /https:\/\/cdn\.jsdelivr\.net/);
   assert.match(nextConfig, /https:\/\/storage\.googleapis\.com/);
-  assert.match(nextConfig, /"wasm-unsafe-eval"/);
+  assert.match(nextConfig, /wasm-unsafe-eval/);
 });
 
 
-testCase("connected meeting status and roster render beneath the selected voice channel, with an optional Zoom participants panel", () => {
-  assert.match(meetingRoom, /ps-meetings-sidebar-presence-heading/);
-  assert.match(meetingRoom, /Voz conectada/);
-  assert.match(meetingRoom, /Participantes conectados a este canal/);
+testCase("connected meeting members render beneath the selected voice channel using the Discord member-row treatment", () => {
+  assert.match(meetingRoom, /sidebarMount && status !== "idle" && createPortal\(/);
+  assert.match(meetingRoom, /className="ps-meetings-sidebar-presence"/);
+  assert.match(meetingRoom, /community-member-row ps-meetings-sidebar-participant/);
+  assert.match(meetingRoom, /ps-meetings-sidebar-avatar/);
+  assert.match(meetingRoom, /aria-label="Conectado"/);
+  assert.match(meetingRoom, /onOpenMemberProfile\(participant\.identity\)/);
   assert.doesNotMatch(meetingRoom, /ps-meetings-topbar/);
   assert.match(meetingRoom, /ps-meetings-participants/);
   assert.match(meetingRoom, /participantsOpen/);
   assert.match(meetingRoom, /Ocultar participantes/);
-  assert.match(meetingRoom, /participant\.isMicrophoneEnabled/);
+  assert.match(meetingRoom, /participantMicrophoneEnabled/);
   assert.match(meetingRoom, /cameraIsEnabled && <Camera/);
   assert.match(meetingsStyles, /\.ps-meetings-sidebar-presence-mount/);
   assert.match(meetingsStyles, /\.ps-meetings-room \{/);
@@ -305,5 +308,5 @@ testCase("meeting controls expose animated feedback and accessible hover descrip
   assert.match(meetingsStyles, /@keyframes psMeetingsCameraPulse/);
   assert.match(meetingsStyles, /\.ps-meetings-control\.is-camera-on::before/);
   assert.match(meetingsStyles, /\.ps-meetings-control\.is-sharing/);
-  assert.match(meetingsStyles, /prefers-reduced-motion:reduce[\\s\\S]*?\.ps-meetings-mic-bars\.is-active i/);
+  assert.match(meetingsStyles, /prefers-reduced-motion:reduce[\s\S]*?\.ps-meetings-mic-bars\.is-active i/);
 });

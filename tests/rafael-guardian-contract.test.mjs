@@ -53,6 +53,18 @@ testCase("Archangel profiles keep their banner focal points, natural bios and al
   assert.match(chatStyles, /is-system-bot[\\s\\S]*?margin:10px 0 6px/);
 });
 
+testCase("Archangel avatar and status positions follow the shared profile layout, with a permanent two-dot bubble tail", () => {
+  assert.match(chatStyles, /\.ps-community-editor-preview-avatar-row \{[\\s\\S]*?top:136px!important/);
+  assert.match(chatStyles, /\.ps-community-editor-preview-avatar-anchor \{[\\s\\S]*?left:22px!important[\\s\\S]*?top:-11px!important/);
+  assert.match(chatStyles, /\.ps-community-editor-preview-avatar-row > \.ps-community-note-bubble \{[\\s\\S]*?left:149px!important[\\s\\S]*?top:23\.5px!important/);
+  assert.doesNotMatch(chatStyles, /is-system-bot[\\s\\S]{0,180}\.ps-community-editor-preview-avatar-row/);
+  assert.match(chatStyles, /\.ps-community-editor-preview-avatar-row > \.ps-community-note-bubble \{[\\s\\S]*?overflow: visible !important/);
+  assert.match(chatStyles, /avatar-row > \.ps-community-note-bubble::before/);
+  assert.match(chatStyles, /avatar-row > \.ps-community-note-bubble::after/);
+  assert.match(chatStyles, /width:9px!important[\\s\\S]*?height:9px!important[\\s\\S]*?box-shadow:0 0 0 2px #232428!important/);
+  assert.match(chatStyles, /width:5px!important[\\s\\S]*?height:5px!important[\\s\\S]*?box-shadow:0 0 0 2px #232428!important/);
+});
+
 testCase("Each guardian uses its own avatar in desktop and mobile rosters", () => {
   assert.equal((page.match(/<Image src=\{member\.avatar_url \?\? COMMUNITY_ROLE_ICON_PATHS\.bot\}/g) ?? []).length, 2);
   assert.doesNotMatch(page, /src="\/images\/bots\/keruv-avatar\.webp"/);

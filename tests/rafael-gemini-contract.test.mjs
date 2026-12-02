@@ -9,8 +9,8 @@ const [adapter, messagesRoute, attachmentsRoute, migration, envExample, deleteAn
   readFile(new URL("../supabase/migrations/20261202001222_rafael_gemini_contextual_moderation.sql", import.meta.url), "utf8"),
   readFile(new URL("../.env.example", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202033000_rafael_gemini_deletion_keruv_categories.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261202040000_rafael_immediate_vulgarity_guard.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261202040100_rafael_gemini_confidence_alignment.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202035009_rafael_immediate_vulgarity_guard.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202035017_rafael_gemini_confidence_alignment.sql", import.meta.url), "utf8"),
 ]);
 
 testCase("Rafael uses Gemini Flash-Lite as a classifier, never as a conversational bot", () => {

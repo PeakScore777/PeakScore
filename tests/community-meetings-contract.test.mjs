@@ -37,7 +37,7 @@ const [
   readFile(new URL("../public/meetings/backgrounds/peakscore-studio.svg", import.meta.url), "utf8"),
   readFile(new URL("../public/meetings/backgrounds/learning-room.svg", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/meetings/chat/route.ts", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261202190000_community_meeting_private_chat_sessions.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202221607_community_meeting_private_chat_sessions.sql", import.meta.url), "utf8"),
   readFile(new URL("../lib/community/keruv-gemini.ts", import.meta.url), "utf8"),
   readFile(new URL("../lib/community/rafael-gemini.ts", import.meta.url), "utf8"),
 ]);

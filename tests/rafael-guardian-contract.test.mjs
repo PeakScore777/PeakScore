@@ -103,3 +103,17 @@ testCase("Rafael catches standalone direct insults from the community regression
   assert.ok(directInsultMigration.includes("mamadora de pene)([[:space:][:punct:]]|$)'"));
 });
 
+
+testCase("Rafael escalates three moderate violations to KÉRUV with progressive temporary timeouts", async () => {
+  const escalationMigration = await readFile(new URL("../supabase/migrations/20261202004500_rafael_keruv_escalation.sql", import.meta.url), "utf8");
+  assert.match(escalationMigration, /private\.keruv_apply_rafael_escalation/);
+  assert.match(escalationMigration, /v_warning_count = 3 then 10/);
+  assert.match(escalationMigration, /v_warning_count = 4 then 60/);
+  assert.match(escalationMigration, /else 1440/);
+  assert.match(escalationMigration, /automated_by', 'keruv'/);
+  assert.match(escalationMigration, /'automatic_timeout'/);
+  assert.match(escalationMigration, /founder_exempt/);
+  assert.match(escalationMigration, /v_severity <> 'high'/);
+  assert.match(escalationMigration, /private\.keruv_apply_rafael_escalation\(new\.author_id, new\.channel_id, new\.id, v_category\)/);
+  assert.match(escalationMigration, /v_message\.author_id, v_message\.channel_id, v_message\.id, v_category/);
+});

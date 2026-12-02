@@ -18,6 +18,9 @@ alter table private.community_miguel_incidents
   add constraint community_miguel_incidents_incident_key_check
   check (incident_key in ('join_raid', 'admin_change_burst'));
 
+create index if not exists community_security_audit_actor_created_idx
+  on private.community_security_audit (actor_user_id, created_at desc);
+
 -- Discord-style slowmode is opt-in per channel. 0 means disabled.
 alter table public.community_channels
   add column if not exists slowmode_seconds integer not null default 0;

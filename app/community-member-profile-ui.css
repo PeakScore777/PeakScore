@@ -3181,6 +3181,17 @@
   font-size:11px;
   line-height:1.4;
 }
+.community-chat-timeout-countdown {
+  display:block;
+  width:fit-content;
+  margin:1px 0 2px;
+  color:#f0ba79;
+  font-size:18px;
+  font-variant-numeric:tabular-nums;
+  font-weight:900;
+  letter-spacing:.025em;
+  line-height:1.15;
+}
 .community-chat-timeout-note ~ .community-chat-composer {
   opacity:.78;
 }

@@ -25,6 +25,7 @@ declare
   v_duration_label text;
   v_description text;
   v_existing private.community_member_restrictions%rowtype;
+  v_applied_expires_at timestamptz;
 begin
   if p_target_user_id is null or p_channel_id is null or p_source_message_id is null
      or p_category not in ('personal_attack','sexual_harassment','harassment','hate_speech') then
@@ -128,11 +129,12 @@ begin
   where private.community_member_restrictions.revoked_at is not null
      or (private.community_member_restrictions.restriction_type = 'timeout'
          and private.community_member_restrictions.expires_at <= clock_timestamp())
-  returning expires_at into v_expires_at;
+  returning expires_at into v_applied_expires_at;
 
-  if v_expires_at is null then
+  if v_applied_expires_at is null then
     return jsonb_build_object('applied', false, 'reason', 'restriction_race');
   end if;
+  v_expires_at := v_applied_expires_at;
 
   insert into private.community_security_audit (
     actor_user_id, target_user_id, action_key, reason, details
@@ -377,7 +379,7 @@ begin
 
   return new;
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION private.rafael_apply_gemini_signal()
  RETURNS trigger
@@ -557,7 +559,7 @@ begin
 
   return new;
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.get_keruv_security_status()
  RETURNS jsonb
@@ -646,7 +648,7 @@ begin
     )
   );
 end;
-$function$
+$function$;
 
 
 revoke all on function private.rafael_guard_community_message() from public, anon, authenticated, service_role;

@@ -1370,9 +1370,11 @@ export default function CommunityPage() {
         throw new Error("Estamos teniendo problemas para preparar la apariencia o la placa de este perfil. Inténtalo de nuevo.");
       }
 
-      // Keep the loading surface visible until the banner's first frame,
-      // avatar, role art and any animated nameplate are decoded.
-      await preloadCommunityProfileMedia(resolvedProfile);
+      // Prepare media without holding the profile dialog open. The card can
+      // render immediately while cached assets decode in the background.
+      void preloadCommunityProfileMedia(resolvedProfile).catch((preloadError: unknown) => {
+        console.debug("[PeakScore Community] Profile media preloading skipped.", preloadError);
+      });
       if (requestId !== communityProfileRequestRef.current) return;
 
       if (memberId === userId && resolvedProfile.accountName) {

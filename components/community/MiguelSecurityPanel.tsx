@@ -6,6 +6,7 @@ import styles from "./MiguelSecurityPanel.module.css";
 
 type MiguelIncident = {
   id: string;
+  incident_key: "join_raid" | "admin_change_burst";
   severity: "medium" | "high";
   status: "active" | "resolved" | "expired";
   observed_count: number;
@@ -21,6 +22,11 @@ type MiguelSecurityStatus = {
   guardian: "miguel";
   raid_protection_active: boolean;
   active_incident: MiguelIncident | null;
+  active_admin_change_incident?: MiguelIncident | null;
+  admin_change_alert_active?: boolean;
+  admin_change_threshold?: number;
+  admin_change_window_seconds?: number;
+  admin_change_alert_minutes?: number;
   new_accounts_last_10_minutes: number;
   join_raid_threshold: number;
   join_raid_window_seconds: number;
@@ -61,6 +67,7 @@ export default function MiguelSecurityPanel() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [clockNow, setClockNow] = useState(() => Date.now());
+  const [selectedIncidentId, setSelectedIncidentId] = useState<string | null>(null);
 
   const refresh = useCallback(async (quiet = false) => {
     if (quiet) setRefreshing(true);
@@ -106,17 +113,31 @@ export default function MiguelSecurityPanel() {
     };
   }, [open, refresh]);
 
-  useEffect(() => {
-    if (!open || !status?.active_incident) return;
-    const timer = window.setInterval(() => setClockNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, [open, status?.active_incident?.expires_at]);
-
-  const incident = status?.active_incident ?? null;
+  const activeIncidents = useMemo(
+    () => [status?.active_incident, status?.active_admin_change_incident]
+      .filter((entry): entry is MiguelIncident => entry !== null && entry !== undefined),
+    [status?.active_incident, status?.active_admin_change_incident],
+  );
+  const incident = activeIncidents.find((entry) => entry.id === selectedIncidentId)
+    ?? activeIncidents[0]
+    ?? null;
+  const isRaidIncident = incident?.incident_key === "join_raid";
   const remainingSeconds = useMemo(() => {
     if (!incident?.expires_at) return 0;
     return Math.max(0, Math.ceil((Date.parse(incident.expires_at) - clockNow) / 1000));
   }, [clockNow, incident?.expires_at]);
+
+  useEffect(() => {
+    if (selectedIncidentId && !activeIncidents.some((entry) => entry.id === selectedIncidentId)) {
+      setSelectedIncidentId(activeIncidents[0]?.id ?? null);
+    }
+  }, [activeIncidents, selectedIncidentId]);
+
+  useEffect(() => {
+    if (!open || activeIncidents.length === 0) return;
+    const timer = window.setInterval(() => setClockNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [open, activeIncidents]);
 
   async function resolveIncident() {
     if (!incident || resolution.trim().length < 3 || saving) return;
@@ -158,7 +179,9 @@ export default function MiguelSecurityPanel() {
         title="MIGUEL · Centro de seguridad"
       >
         <ShieldCheck size={18} strokeWidth={2}/>
-        {status?.raid_protection_active && <span className={styles.alertDot} aria-label="Incidente activo"/>}
+        {(status?.raid_protection_active || status?.admin_change_alert_active || status?.active_admin_change_incident) && (
+          <span className={styles.alertDot} aria-label="Incidente activo"/>
+        )}
       </button>
 
       {open && (
@@ -183,11 +206,13 @@ export default function MiguelSecurityPanel() {
                 <div className={styles.loading}><RefreshCw size={17} className={styles.spin}/> Consultando defensas…</div>
               ) : (
                 <>
-                  <div className={incident ? styles.activeStatus : styles.normalStatus}>
-                    <span className={styles.statusIcon}>{incident ? <Activity size={17}/> : <CheckCircle2 size={17}/>}</span>
+                  <div className={activeIncidents.length > 0 ? styles.activeStatus : styles.normalStatus}>
+                    <span className={styles.statusIcon}>{activeIncidents.length > 0 ? <Activity size={17}/> : <CheckCircle2 size={17}/>}</span>
                     <div>
-                      <strong>{incident ? "INCIDENTE ACTIVO" : "VIGILANCIA NORMAL"}</strong>
-                      <p>{incident ? "Protección temporal de cuentas nuevas" : "No hay incidentes de incorporación activos"}</p>
+                      <strong>{activeIncidents.length > 0 ? "INCIDENTE ACTIVO" : "VIGILANCIA NORMAL"}</strong>
+                      <p>{activeIncidents.length > 0
+                        ? activeIncidents.length > 1 ? "Hay varios incidentes que requieren revisión" : "Miguel mantiene una alerta de seguridad activa"
+                        : "No hay incidentes de seguridad activos"}</p>
                     </div>
                     <button type="button" className={styles.refreshButton} onClick={() => void refresh(true)} disabled={refreshing} aria-label="Actualizar estado">
                       <RefreshCw size={15} className={refreshing ? styles.spin : ""}/>
@@ -196,15 +221,33 @@ export default function MiguelSecurityPanel() {
 
                   {incident ? (
                     <>
+                      {activeIncidents.length > 1 && (
+                        <div className={styles.incidentChoices} aria-label="Incidentes activos">
+                          {activeIncidents.map((entry) => (
+                            <button
+                              key={entry.id}
+                              type="button"
+                              className={entry.id === incident.id ? styles.incidentChoiceActive : styles.incidentChoice}
+                              aria-pressed={entry.id === incident.id}
+                              onClick={() => { setSelectedIncidentId(entry.id); setResolution(""); setNotice(""); }}
+                            >
+                              {entry.incident_key === "join_raid" ? "Ráfaga de altas" : "Cambios administrativos"}
+                              <span>{entry.observed_count}</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
                       <div className={styles.incidentHeading}>
-                        <span className={styles.incidentLabel}>DETECCIÓN</span>
-                        <h3>Posible ataque de incorporación</h3>
-                        <p>Se registró una concentración inusual de cuentas recién creadas.</p>
+                        <span className={styles.incidentLabel}>DETECCIÓN · {isRaidIncident ? "ACCESO" : "ADMINISTRACIÓN"}</span>
+                        <h3>{isRaidIncident ? "Posible ataque de incorporación" : "Actividad administrativa inusual"}</h3>
+                        <p>{isRaidIncident
+                          ? "Se registró una concentración inusual de cuentas recién creadas."
+                          : "Se detectó una secuencia acelerada de cambios administrativos sensibles que requiere revisión del Founder."}</p>
                       </div>
                       <div className={styles.metrics}>
                         <div className={styles.metric}>
                           <strong>{incident.observed_count}</strong>
-                          <span>CUENTAS NUEVAS</span>
+                          <span>{isRaidIncident ? "CUENTAS NUEVAS" : "CAMBIOS SENSIBLES"}</span>
                         </div>
                         <div className={styles.metric}>
                           <strong>{formatDuration(incident.window_seconds)}</strong>
@@ -212,17 +255,21 @@ export default function MiguelSecurityPanel() {
                         </div>
                         <div className={styles.metric}>
                           <strong>{formatDuration(remainingSeconds)}</strong>
-                          <span>PROTECCIÓN RESTANTE</span>
+                          <span>{isRaidIncident ? "PROTECCIÓN RESTANTE" : "ALERTA RESTANTE"}</span>
                         </div>
                       </div>
                       <div className={styles.details}>
-                        <div><span>Umbral</span><strong>{incident.threshold_count} cuentas nuevas</strong></div>
-                        <div><span>Contención iniciada</span><strong>{formatDate(incident.started_at)}</strong></div>
+                        <div><span>Umbral</span><strong>{incident.threshold_count} {isRaidIncident ? "cuentas nuevas" : "operaciones administrativas"}</strong></div>
+                        <div><span>Detección</span><strong>{formatDate(incident.started_at)}</strong></div>
                         <div><span>Finalización automática</span><strong>{formatDate(incident.expires_at)}</strong></div>
-                        <div><span>Alcance</span><strong>Cuentas creadas hace menos de {status?.new_account_age_minutes ?? 20} minutos</strong></div>
+                        <div><span>Alcance</span><strong>{isRaidIncident
+                          ? "Cuentas creadas hace menos de " + (status?.new_account_age_minutes ?? 20) + " minutos"
+                          : "Alerta privada para el Founder; no revierte operaciones"}</strong></div>
                       </div>
                       <div className={styles.policyNote}>
-                        La medida limita temporalmente mensajes, comentarios y reacciones de cuentas recién creadas. Los miembros establecidos pueden seguir participando. No se ejecutan expulsiones ni baneos.
+                        {isRaidIncident
+                          ? "La medida limita temporalmente mensajes, comentarios y reacciones de cuentas recién creadas. Los miembros establecidos pueden seguir participando. No se ejecutan expulsiones ni baneos."
+                          : "Miguel no bloquea cuentas, no revierte cambios y no sanciona administradores. Agrupa operaciones sensibles del mismo actor para que el Founder revise la auditoría privada. Las acciones automáticas de Rafael se excluyen del conteo."}
                       </div>
                       <div className={styles.resolve}>
                         <label htmlFor="miguel-resolution">Nota de resolución del Founder</label>
@@ -269,7 +316,11 @@ export default function MiguelSecurityPanel() {
                   )}
 
                   <footer className={styles.footer}>
-                    <span>CONTENCIÓN AUTOMÁTICA · {status?.containment_minutes ?? 15} MIN</span>
+                    <span>{incident
+                      ? isRaidIncident
+                        ? "CONTENCIÓN AUTOMÁTICA · " + (status?.containment_minutes ?? 15) + " MIN"
+                        : "ALERTA ADMINISTRATIVA · " + (status?.admin_change_alert_minutes ?? 15) + " MIN"
+                      : "UMBRAL DE ALTAS · 8 / 2 MIN"}</span>
                     <span>SIN BANEOS AUTOMÁTICOS</span>
                   </footer>
                 </>

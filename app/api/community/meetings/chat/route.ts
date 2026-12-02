@@ -74,16 +74,12 @@ function safeModerationFeedback(value: unknown): MeetingModerationFeedback | nul
     severity: result.severity === "high" ? "high" : "moderate",
     warning_count: typeof rawCount === "number" && Number.isFinite(rawCount)
       ? Math.max(0, Math.min(100, Math.floor(rawCount)))
-      : typeof rawCount === "string" && /^\\d+$/.test(rawCount)
-        ? Math.max(0, Math.min(100, Number(rawCount)))
-        : null,
+      : null,
     warning_limit: 3,
     timeout_applied: result.timeout_applied === true,
     duration_minutes: typeof rawDuration === "number" && Number.isFinite(rawDuration)
       ? Math.max(1, Math.min(10_080, Math.floor(rawDuration)))
-      : typeof rawDuration === "string" && /^\\d+$/.test(rawDuration)
-        ? Math.max(1, Math.min(10_080, Number(rawDuration)))
-        : null,
+      : null,
     expires_at: typeof rawExpiry === "string" ? rawExpiry : null,
   };
 }

@@ -279,7 +279,10 @@ begin
     if not exists (
       select 1 from public.community_channels channel
       where channel.id = new.channel_id
-        and channel.space_id is null
+        and (
+        channel.space_id = '00000000-0000-4000-8000-000000000001'::uuid
+        or channel.space_id is null
+      )
         and not channel.is_archived
     ) then
       return new;
@@ -291,7 +294,10 @@ begin
         from public.community_messages message
         join public.community_channels channel on channel.id = message.channel_id
         where message.id = new.message_id
-          and channel.space_id is null
+          and (
+        channel.space_id = '00000000-0000-4000-8000-000000000001'::uuid
+        or channel.space_id is null
+      )
           and not channel.is_archived
       ) then
         return new;
@@ -302,7 +308,10 @@ begin
         from public.community_message_polls poll
         join public.community_channels channel on channel.id = poll.channel_id
         where poll.id = new.poll_id
-          and channel.space_id is null
+          and (
+        channel.space_id = '00000000-0000-4000-8000-000000000001'::uuid
+        or channel.space_id is null
+      )
           and not channel.is_archived
       ) then
         return new;

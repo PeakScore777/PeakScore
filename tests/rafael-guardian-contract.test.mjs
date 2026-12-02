@@ -143,6 +143,6 @@ testCase("A neutral follow-up cannot inherit a previous sexual-spam burst", () =
 
 testCase("Rafael's SQL fallback excludes educational context from sexual-spam bursts", () => {
   assert.match(currentMessageContextMigration, /clase\|tarea\|biologia\|anatomia\|salud\|estudio/);
-  assert.match(currentMessageContextMigration, /'docente', 'profesor'/);
+  assert.match(currentMessageContextMigration, /docente\\|profesor/);
   assert.match(currentMessageContextMigration, /'sexo', 'sexual', 'pene', 'tetas'/);
 });

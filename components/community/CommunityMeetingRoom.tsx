@@ -484,6 +484,16 @@ export default function CommunityMeetingRoom({
   const cameraTracks = publishedTracks.filter((item) => item.source === Track.Source.Camera && item.track.kind === Track.Kind.Video);
   const remoteAudioTracks = publishedTracks.filter((item) => !item.isLocal && item.track.kind === Track.Kind.Audio);
 
+  // Zoom-style gallery breakpoints: one focus tile, 2x2 small group,
+  // 3-column gallery, and 4-column large gallery.
+  const galleryLayout = participants.length <= 1
+    ? "is-single"
+    : participants.length <= 4
+      ? "is-small-group"
+      : participants.length <= 9
+        ? "is-gallery"
+        : "is-large-gallery";
+
   const toggleMicrophone = useCallback(async () => {
     if (!room || !permissions?.canSpeak || busyControl) return;
     setBusyControl("mic");
@@ -740,11 +750,16 @@ export default function CommunityMeetingRoom({
                   <span className="ps-meetings-stream-label"><MonitorUp size={13}/> Pantalla de {screenShare.participant.name || "Participante"}</span>
                 </div>
               ) : (
-                <div className="ps-meetings-participant-grid">
+                <div className={"ps-meetings-participant-grid " + galleryLayout} data-participant-count={participants.length}>
                   {participants.map((participant) => {
                     const cameraTrack = cameraTracks.find((item) => item.participant.identity === participant.identity);
                     return (
-                      <article className={"ps-meetings-camera-tile" + (!cameraTrack ? " is-audio-only" : "") + (participant.isSpeaking ? " is-speaking" : "")} key={participant.identity}>
+                      <article
+                        className={"ps-meetings-camera-tile" + (cameraTrack ? " has-video" : " is-audio-only") + (participant.isSpeaking ? " is-speaking" : "")}
+                        key={participant.identity}
+                        data-participant-identity={participant.identity}
+                        aria-label={(participant.isLocal ? ownDisplayName : (participant.name || participant.identity)) + (cameraTrack ? ", cámara activa" : ", cámara apagada")}
+                      >
                         {cameraTrack ? (
                           <VideoSurface track={cameraTrack.track} muted={cameraTrack.isLocal}/>
                         ) : (
@@ -756,7 +771,7 @@ export default function CommunityMeetingRoom({
                             />
                           </div>
                         )}
-                        <span>{participant.name || participant.identity}{participant.isLocal ? " · Tú" : participant.isSpeaking ? " · Hablando" : ""}</span>
+                        <span>{participant.isLocal ? ownDisplayName : (participant.name || participant.identity)}{participant.isLocal ? " · Tú" : participant.isSpeaking ? " · Hablando" : ""}</span>
                       </article>
                     );
                   })}

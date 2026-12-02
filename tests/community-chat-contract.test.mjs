@@ -417,3 +417,11 @@ testCase("Rafael warnings have a visible alert marker and KÉRUV timeouts keep r
   assert.match(profileUiStyles, /\.community-chat-rafael-warning-pill/);
   assert.match(profileUiStyles, /\.community-chat-timeout-note/);
 });
+
+testCase("Rafael and Keruv bot messages resolve persisted member mentions to social display names", () => {
+  assert.match(page, /function extractCommunityMentionIds\(bodies: string\[\]\)/);
+  assert.match(page, /const botMentionIds = extractCommunityMentionIds\(botRows\.map\(\(bot\) => bot\.body\)\)/);
+  assert.match(page, /...rows\.map\(\(row\) => row\.body\),\s*\.\.\.botRows\.map\(\(bot\) => bot\.body\)/);
+  assert.match(page, /resolve_community_mention_members/);
+  assert.match(page, /setMentionDisplayNames\(Object\.fromEntries/);
+});

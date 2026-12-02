@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { isSameOriginMutation, readBodyWithinLimit } from "@/lib/security/request-guards";
 import { registerRafaelGeminiSignal } from "@/lib/community/rafael-gemini";
+import { moderateKeruvMessageWithGemini } from "@/lib/community/keruv-gemini";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,6 +25,10 @@ function fail(message: string, status: number, code?: string) {
 
 
 function keruvBlockCopy(key: string) {
+  if (key === "protection_adult_content") return "KÉRUV bloqueó un enlace de contenido pornográfico o para adultos para proteger a la comunidad.";
+  if (key === "protection_ai_content") return "KÉRUV revisó el mensaje antes de publicarlo y bloqueó contenido que incumple las normas de seguridad.";
+  if (key === "protection_suspicious_link") return "KÉRUV detectó un enlace sospechoso y evitó que se publicara.";
+  if (key === "protection_mass_mention") return "KÉRUV bloqueó una mención masiva no autorizada.";
   if (key === "protection_external_link") return "KÉRUV detectó un enlace externo no autorizado y protegió el canal.";
   if (key === "protection_duplicate") return "KÉRUV detectó un mensaje duplicado y protegió el canal.";
   if (key === "protection_repeated_content") return "KÉRUV detectó contenido repetido dentro de un mismo mensaje y protegió el canal.";
@@ -62,6 +67,20 @@ export async function POST(request: Request) {
   if (!UUID_PATTERN.test(channelId) || !body || body.length > 2_000) return fail("El canal o el mensaje no son válidos.", 400);
   if (replyId !== null && !UUID_PATTERN.test(replyId)) return fail("La respuesta citada no es válida.", 400);
 
+  const keruvReview = await moderateKeruvMessageWithGemini({
+    userId: user.id,
+    channelId,
+    body,
+  });
+  if (keruvReview.status === "blocked") {
+    await publishKeruvNotice(channelId, "protection_ai_content");
+    return fail(
+      "KÉRUV bloqueó este mensaje antes de publicarlo porque detectó contenido que puede perjudicar la seguridad de la comunidad.",
+      422,
+      "KERUV_AI_CONTENT",
+    );
+  }
+
   const insertPayload: { channel_id: string; author_id: string; body: string; reply_to_message_id?: string } = {
     channel_id: channelId, author_id: user.id, body,
   };
@@ -73,7 +92,10 @@ export async function POST(request: Request) {
 
   if (error || !row) {
     const message = error?.message ?? "";
-    const key = message.includes("KERUV_EXTERNAL_LINK") ? "protection_external_link"
+    const key = message.includes("KERUV_ADULT_CONTENT") ? "protection_adult_content"
+      : message.includes("KERUV_SUSPICIOUS_LINK") ? "protection_suspicious_link"
+      : message.includes("KERUV_MASS_MENTION") ? "protection_mass_mention"
+      : message.includes("KERUV_EXTERNAL_LINK") ? "protection_external_link"
       : message.includes("KERUV_DUPLICATE_MESSAGE") ? "protection_duplicate"
       : message.includes("KERUV_REPEATED_CONTENT") ? "protection_repeated_content"
       : message.includes("KERUV_PHONE_NUMBER") ? "protection_phone_number"
@@ -82,12 +104,15 @@ export async function POST(request: Request) {
     if (key) {
       await publishKeruvNotice(channelId, key);
       return fail(
-        key === "protection_external_link" ? "KÉRUV bloqueó este mensaje: los enlaces externos están reservados para el equipo autorizado."
+        key === "protection_adult_content" ? "KÉRUV bloqueó este enlace porque dirige a contenido pornográfico o para adultos."
+          : key === "protection_suspicious_link" ? "KÉRUV bloqueó este enlace porque parece sospechoso o intenta ocultar su destino."
+          : key === "protection_mass_mention" ? "KÉRUV bloqueó una mención masiva no autorizada."
+          : key === "protection_external_link" ? "KÉRUV bloqueó este mensaje: los enlaces externos están reservados para el equipo autorizado."
           : key === "protection_duplicate" ? "KÉRUV detectó un mensaje repetido. Espera unos segundos antes de enviarlo otra vez."
           : key === "protection_repeated_content" ? "KÉRUV detectó que repetiste demasiado el mismo contenido dentro de un mensaje."
           : key === "protection_phone_number" ? "KÉRUV bloqueó este mensaje porque contiene un número de teléfono. No compartas datos de contacto personales en la comunidad."
           : "KÉRUV limitó temporalmente tus envíos por actividad acelerada. Espera un momento antes de volver a escribir.",
-        400, key,
+        key === "protection_adult_content" || key === "protection_suspicious_link" ? 422 : 400, key,
       );
     }
     const phone = /tel[eé]fono|phone verification|verify your phone/i.test(message);

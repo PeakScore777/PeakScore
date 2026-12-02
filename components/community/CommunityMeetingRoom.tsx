@@ -189,6 +189,7 @@ export default function CommunityMeetingRoom({
   const [permissions, setPermissions] = useState<JoinPayload["permissions"]>(undefined);
   const [status, setStatus] = useState<"idle" | "connecting" | "connected" | "reconnecting">("idle");
   const [error, setError] = useState("");
+  const [hasLeftMeeting, setHasLeftMeeting] = useState(false);
   const [, setRoomRevision] = useState(0);
   const [audioUnlocked, setAudioUnlocked] = useState(true);
   const [busyControl, setBusyControl] = useState<"mic" | "camera" | "screen" | null>(null);
@@ -302,13 +303,14 @@ export default function CommunityMeetingRoom({
   }, []);
 
   const connect = useCallback(async () => {
-    if (status === "connecting" || roomRef.current || connectionInFlightRef.current) return;
+    if (roomRef.current || connectionInFlightRef.current) return;
     connectionInFlightRef.current = true;
     const attemptId = ++connectAttemptRef.current;
     const isCurrentAttempt = () =>
       mountedRef.current && connectAttemptRef.current === attemptId;
     let connectingRoom: Room | null = null;
     setStatus("connecting");
+    setHasLeftMeeting(false);
     setError("");
 
     try {
@@ -343,6 +345,7 @@ export default function CommunityMeetingRoom({
           setRoom(null);
           setPermissions(undefined);
           setStatus("idle");
+          setError("La conexión con la sala se interrumpió. Puedes volver a intentarlo.");
           refreshRoom();
         }
       };
@@ -410,7 +413,14 @@ export default function CommunityMeetingRoom({
         connectionInFlightRef.current = false;
       }
     }
-  }, [channelId, refreshRoom, status]);
+  }, [channelId, refreshRoom]);
+
+  // Enter the selected voice/stage channel as soon as its room component mounts.
+  // Microphone and camera remain disabled until the user explicitly enables them.
+  useEffect(() => {
+    if (!channelId) return;
+    void connect();
+  }, [channelId, connect]);
 
   const disconnect = useCallback(async () => {
     connectAttemptRef.current += 1;
@@ -431,6 +441,11 @@ export default function CommunityMeetingRoom({
     soundContextRef.current = null;
     if (soundContext && soundContext.state !== "closed") await soundContext.close().catch(() => undefined);
   }, []);
+
+  const leaveMeeting = useCallback(() => {
+    setHasLeftMeeting(true);
+    void disconnect();
+  }, [disconnect]);
 
   useEffect(() => {
     if (previousChannelIdRef.current === channelId) return;
@@ -692,21 +707,28 @@ export default function CommunityMeetingRoom({
       {error && <p className="ps-meetings-error" role="alert">{error}</p>}
 
       {status !== "connected" && status !== "reconnecting" ? (
-        <div className="ps-meetings-lobby">
-          <div className="ps-meetings-lobby-card">
-            <div className="ps-meetings-lobby-icon">{isStage ? <Radio size={30}/> : <Headphones size={30}/>}</div>
-            <h3>{isStage ? "Entrar al escenario" : "Conectarte a la sala"}</h3>
-            <p>{isStage
-              ? "Únete como audiencia. Tu micrófono permanecerá cerrado hasta que tengas permiso para hablar."
-              : "Entra para escuchar. El micrófono y la cámara empiezan apagados; podrás activarlos cuando quieras."}</p>
-            <div className="ps-meetings-lobby-rules">
-              <span><ShieldCheck size={14}/> Permisos verificados por PeakScore</span>
-              {permissions?.canShareScreen && <span><MonitorUp size={14}/> Tu rol puede iniciar una transmisión</span>}
-            </div>
-            <button type="button" className="ps-meetings-primary" onClick={() => void connect()} disabled={status === "connecting"}>
-              {status === "connecting" ? <><LoaderCircle size={17} className="ps-meetings-spinner"/> Conectando…</> : "Entrar a la reunión"}
-            </button>
-          </div>
+        <div className="ps-meetings-connecting" role="status" aria-live="polite">
+          {hasLeftMeeting ? (
+            <>
+              <p>Has salido de la sala.</p>
+              <button type="button" className="ps-meetings-retry" onClick={() => void connect()}>
+                Volver a entrar
+              </button>
+            </>
+          ) : error ? (
+            <>
+              <p>No se pudo completar la conexión.</p>
+              <button type="button" className="ps-meetings-retry" onClick={() => void connect()}>
+                Reintentar
+              </button>
+            </>
+          ) : (
+            <>
+              <LoaderCircle size={19} className="ps-meetings-spinner" aria-hidden="true"/>
+              <strong>{status === "connecting" ? "Entrando a la sala…" : "Preparando la sala…"}</strong>
+              <small>Audio y cámara permanecen apagados hasta que los actives.</small>
+            </>
+          )}
         </div>
       ) : (
         <>
@@ -761,7 +783,7 @@ export default function CommunityMeetingRoom({
 
             {participantsOpen && (
               <aside className="ps-meetings-participants" aria-label="Participantes de la reunión">
-                <header><Users size={15}/> Participantes <strong>{participants.length}</strong></header>
+                <header><span>Participantes</span><strong>{participants.length}</strong></header>
                 <div className="ps-meetings-participant-list">
                   {participants.map((participant) => {
                     const displayName = participant.isLocal
@@ -982,7 +1004,7 @@ export default function CommunityMeetingRoom({
               </div>
 
               <div className="ps-meetings-control-group">
-                <button type="button" className="ps-meetings-control ps-meetings-leave" data-tooltip="Salir de la reunión" onClick={() => void disconnect()} aria-label="Salir de la reunión" title="Salir de la reunión">
+                <button type="button" className="ps-meetings-control ps-meetings-leave" data-tooltip="Salir de la reunión" onClick={leaveMeeting} aria-label="Salir de la reunión" title="Salir de la reunión">
                   <PhoneOff size={19}/>
                 </button>
                 <small>Salir</small>

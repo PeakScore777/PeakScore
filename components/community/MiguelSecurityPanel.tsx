@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Activity, CheckCircle2, Clock3, RefreshCw, ShieldCheck, X } from "lucide-react";
+import { Activity, CheckCircle2, RefreshCw, ShieldCheck, X } from "lucide-react";
 import styles from "./MiguelSecurityPanel.module.css";
 
 type MiguelIncident = {
@@ -123,9 +123,11 @@ export default function MiguelSecurityPanel() {
     }
   }, []);
 
-  // Fetch once so the Founder can see the alert indicator without opening the panel.
+  // Defer the first request until after mount; the callback can update React state
+  // without scheduling a synchronous cascading render inside the effect body.
   useEffect(() => {
-    void refresh();
+    const frame = window.requestAnimationFrame(() => void refresh());
+    return () => window.cancelAnimationFrame(frame);
   }, [refresh]);
 
   // Poll only while the security center is open; a closed dashboard should be idle.
@@ -425,7 +427,7 @@ export default function MiguelSecurityPanel() {
                                 <button
                                   type="button"
                                   className={styles.urgentRelease}
-                                  onClick={() => void resolveUrgentHold(action.target_user_id)}
+                                  onClick={() => void resolveUrgentHold(action.target_user_id!)}
                                   disabled={urgentResolution.trim().length < 3 || resolvingUrgentUserId !== null}
                                 >
                                   {resolvingUrgentUserId === action.target_user_id ? "Levantando…" : "Levantar"}

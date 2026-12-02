@@ -268,6 +268,18 @@ export async function POST(request: Request) {
     }
 
     const databaseMessage = insertError?.message ?? "";
+    if (databaseMessage.includes("MIGUEL_RAID_NEW_MEMBER_HOLD")) {
+      const { data: raidHold } = await supabase.rpc("get_my_miguel_raid_hold");
+      const hold = raidHold && typeof raidHold === "object"
+        ? raidHold as { expires_at?: unknown }
+        : null;
+      return fail(
+        "MIGUEL activó una protección temporal para cuentas recién creadas. Podrás adjuntar imágenes cuando termine la contención.",
+        423,
+        "COMMUNITY_RAID_NEW_MEMBER_HOLD",
+        { raid_hold: { expires_at: typeof hold?.expires_at === "string" ? hold.expires_at : null } },
+      );
+    }
     if (databaseMessage.includes("COMMUNITY_TIMEOUT_ACTIVE")) {
       const { data: currentAccess } = await supabase.rpc("get_my_community_access_status");
       const timeout = currentAccess && typeof currentAccess === "object"

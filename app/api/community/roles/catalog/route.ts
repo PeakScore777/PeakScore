@@ -87,6 +87,9 @@ export async function POST(request: Request) {
   });
 
   if (error || data !== true) {
+    if (error?.message?.includes("MIGUEL_ADMIN_ACTION_HOLD")) {
+      return fail("MIGUEL pausó temporalmente los cambios del catálogo de roles de esta cuenta. El chat y las aulas siguen disponibles.", 423);
+    }
     const denied = error?.code === "42501";
     const invalid = error?.code === "22023";
     return fail(

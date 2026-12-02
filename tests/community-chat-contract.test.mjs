@@ -456,3 +456,11 @@ testCase("KÉRUV public protection notices are readable in authorized channels b
   assert.match(keruvPublicChatPolicy, /not private\.is_community_kicked\(\)/);
   assert.match(keruvPublicChatPolicy, /community_bot_messages_read_own_keruv_timeout/);
 });
+
+
+testCase("KÉRUV protection messages render their body as normal chat text instead of inheriting the hidden bot-card body style", () => {
+  assert.match(page, /message\.botKey === "rafael" \|\| message\.botKey === "keruv"\) \? " community-chat-message-bot-normal"/);
+  assert.match(profileUiStyles, /community-chat-message-bot-normal \.community-chat-message-body \{[\\s\\S]*?display:\\s*block\\s*!important/);
+  assert.match(page, /message\.isBotMessage && message\.botKey !== "rafael" && message\.botKey !== "keruv"/);
+  assert.match(page, /message\.body && !communityPollsByMessageId\[message\.id\]/);
+});

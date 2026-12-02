@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const [phoneMigration, phoneFormatFix, rafaelMigration, messagesRoute, attachmentsRoute, keruvGemini, prepublicationMigration, explicitRequestMigration, visibleBlockMigration, multilingualMigration, normalizationMigration, privateContextMigration, splitRetentionMigration, widerWindowMigration, fragmentPatchMigration, nativeScriptMigration, precisionMigration, ambiguousContextCleanupMigration, allRoleLinkPhoneMigration, urlSchemePrecisionMigration] = await Promise.all([
+const [phoneMigration, phoneFormatFix, rafaelMigration, messagesRoute, attachmentsRoute, keruvGemini, prepublicationMigration, explicitRequestMigration, visibleBlockMigration, multilingualMigration, normalizationMigration, privateContextMigration, splitRetentionMigration, widerWindowMigration, fragmentPatchMigration, nativeScriptMigration, precisionMigration, ambiguousContextCleanupMigration, allRoleLinkPhoneMigration, urlSchemePrecisionMigration, sharedBlockedAttemptsMigration, blockNoticeMetadataMigration] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261202002033_keruv_phone_number_guard.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202003202_keruv_phone_regex_literal_plus.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202002731_rafael_short_sexual_spam_guard.sql", import.meta.url), "utf8"),
@@ -21,8 +21,10 @@ const [phoneMigration, phoneFormatFix, rafaelMigration, messagesRoute, attachmen
   readFile(new URL("../supabase/migrations/20261202140027_keruv_native_script_profanity.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202140546_keruv_split_word_precision.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202140606_keruv_clear_ambiguous_no_fragment_context.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261202141020_keruv_all_role_links_and_global_phone_guard.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261202141100_keruv_url_scheme_precision.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202142348_keruv_all_role_links_and_global_phone_guard.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202142735_keruv_url_scheme_precision.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202143055_keruv_rafael_shared_blocked_attempts.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202143139_keruv_block_notice_source_metadata.sql", import.meta.url), "utf8"),
 ]);
 
 test("KÉRUV blocks Colombian mobile and explicit international phone numbers in PostgreSQL", () => {
@@ -266,9 +268,43 @@ test("KÉRUV blocks unprefixed global phone numbers but preserves years and shor
 });
 
 test("KÉRUV sends ambiguous double-meaning candidates to Gemini and correctly detects Unicode scripts", () => {
-  assert.ok(keruvGemini.includes(String.raw`/[Ͱ-ϿЀ-ԯ`));
+  assert.match(keruvGemini, /NON_LATIN_SCRIPT_PATTERN/);
   assert.match(keruvGemini, /DOUBLE_MEANING_CANDIDATE_PATTERN/);
   assert.match(keruvGemini, /DOUBLE_MEANING_CANDIDATE_PATTERN\.test\(body\)/);
   assert.match(keruvGemini, /Detecta albures, chistes de doble sentido/);
   assert.match(keruvGemini, /No confundas por sí solos coloquialismos neutrales/);
+});
+
+
+test("KÉRUV blocked attempts create a shared Rafael warning and count toward the existing escalation", () => {
+  assert.match(sharedBlockedAttemptsMigration, /create or replace function private\\.keruv_record_blocked_attempt/);
+  assert.match(sharedBlockedAttemptsMigration, /register_keruv_blocked_attempt/);
+  assert.match(sharedBlockedAttemptsMigration, /grant execute .*service_role/i);
+  assert.match(sharedBlockedAttemptsMigration, /link_sharing/);
+  assert.match(sharedBlockedAttemptsMigration, /private_information/);
+  assert.match(sharedBlockedAttemptsMigration, /community_guardian_warning_events/);
+  assert.match(sharedBlockedAttemptsMigration, /keruv_apply_rafael_escalation/);
+  assert.match(sharedBlockedAttemptsMigration, /insert into public\\.community_bot_messages/);
+});
+
+test("KÉRUV notices retain the exact blocked-attempt source id for the chat API", () => {
+  assert.match(blockNoticeMetadataMigration, /source_message_id/);
+  assert.match(blockNoticeMetadataMigration, /target_user_id/);
+  assert.match(blockNoticeMetadataMigration, /protection_adult_content/);
+  assert.match(blockNoticeMetadataMigration, /protection_vulgarity/);
+});
+
+test("Text API connects KÉRUV Gemini and database blocks to Rafael's shared warning ledger", () => {
+  assert.match(messagesRoute, /randomUUID/);
+  assert.match(messagesRoute, /register_keruv_blocked_attempt/);
+  assert.match(messagesRoute, /source_message_id: insertPayload\\.id/);
+  assert.match(messagesRoute, /mapKeruvWarningCategory/);
+});
+
+test("Image API connects KÉRUV blocks to the shared ledger and deletes rejected uploads", () => {
+  assert.match(attachmentsRoute, /randomUUID/);
+  assert.match(attachmentsRoute, /register_keruv_blocked_attempt/);
+  assert.match(attachmentsRoute, /source_message_id: attemptId/);
+  assert.match(attachmentsRoute, /remove\\(\\[storagePath\\]\\)/);
+  assert.match(attachmentsRoute, /mapKeruvWarningCategory/);
 });

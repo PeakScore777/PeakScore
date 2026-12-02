@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const [phoneMigration, phoneFormatFix, rafaelMigration, messagesRoute, attachmentsRoute, keruvGemini, prepublicationMigration, explicitRequestMigration, visibleBlockMigration, multilingualMigration, normalizationMigration, privateContextMigration, splitRetentionMigration, widerWindowMigration, fragmentPatchMigration] = await Promise.all([
+const [phoneMigration, phoneFormatFix, rafaelMigration, messagesRoute, attachmentsRoute, keruvGemini, prepublicationMigration, explicitRequestMigration, visibleBlockMigration, multilingualMigration, normalizationMigration, privateContextMigration, splitRetentionMigration, widerWindowMigration, fragmentPatchMigration, nativeScriptMigration] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261202002033_keruv_phone_number_guard.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202003202_keruv_phone_regex_literal_plus.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202002731_rafael_short_sexual_spam_guard.sql", import.meta.url), "utf8"),
@@ -18,6 +18,7 @@ const [phoneMigration, phoneFormatFix, rafaelMigration, messagesRoute, attachmen
   readFile(new URL("../supabase/migrations/20261202135524_keruv_limited_split_fragment_retention.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202135645_keruv_wider_recent_wordplay_window.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202135918_keruv_limited_split_fragment_retention_patch.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202140027_keruv_native_script_profanity.sql", import.meta.url), "utf8"),
 ]);
 
 test("KÉRUV blocks Colombian mobile and explicit international phone numbers in PostgreSQL", () => {
@@ -220,4 +221,18 @@ test("KÉRUV checks enough recent messages to detect a split joke across several
   assert.match(privateContextMigration, /community_messages candidate/);
   assert.match(privateContextMigration, /community_keruv_blocked_message_context blocked/);
   assert.match(privateContextMigration, /interval '35 seconds'/);
+});
+
+
+test("KÉRUV deterministically recognizes common profanity written in non-Latin scripts", () => {
+  for (const term of ["блядь", "شرموطة", "चूतिया", "くそ", "傻逼", "씨발", "μαλάκα"]) {
+    assert.ok(nativeScriptMigration.includes(term), "missing native-script term: " + term);
+  }
+  assert.match(nativeScriptMigration, /v_raw text := lower/);
+  assert.match(nativeScriptMigration, /keruv_text_has_multilingual_vulgarity/);
+});
+
+test("KÉRUV sends non-Latin scripts to Gemini's contextual moderation layer", () => {
+  assert.match(keruvGemini, /NON_LATIN_SCRIPT_PATTERN/);
+  assert.ok(keruvGemini.includes("RISK_TERMS.test(body) || NON_LATIN_SCRIPT_PATTERN.test(body)"));
 });

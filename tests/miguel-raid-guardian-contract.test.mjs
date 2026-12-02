@@ -12,8 +12,7 @@ const [
   messageRoute,
   attachmentRoute,
   securityRoute,
-  panel,
-  panelStyles,
+  miguelCommandsRoute,
   chatStyles,
 ] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
@@ -25,8 +24,7 @@ const [
   readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/miguel/security/route.ts", import.meta.url), "utf8"),
-  readFile(new URL("../components/community/MiguelSecurityPanel.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../components/community/MiguelSecurityPanel.module.css", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/miguel/commands/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8"),
 ]);
 
@@ -106,17 +104,20 @@ test("Incident detection and Founder resolution are recorded in the private secu
   assert.match(auditMigration, /private\.is_platform_admin\(\)/);
 });
 
-test("Miguel dashboard is Founder-only, refreshes status and resolves incidents with a note", () => {
-  assert.match(page, /import MiguelSecurityPanel from "@\/components\/community\/MiguelSecurityPanel"/);
-  assert.match(page, /isFounder && <MiguelSecurityPanel\/>/);
-  assert.match(panel, /GET/);
-  assert.match(panel, /setInterval\(\(\) => void refresh\(true\), 30_000\)/);
-  assert.match(panel, /action: "resolve"/);
-  assert.match(panel, /incident_id: incident\.id/);
-  assert.match(panel, /reason: resolution\.trim\(\)/);
-  assert.match(panel, /Resolver incidente/);
-  assert.match(panelStyles, /\.trigger/);
-  assert.match(panelStyles, /\.panel/);
+test("Miguel command console is Founder-only, and incident resolution stays on the authenticated server route", () => {
+  assert.doesNotMatch(page, /MiguelSecurityPanel/);
+  assert.match(page, /setComposerDraftNow\("\/miguel help"\)/);
+  assert.match(page, /\/api\/community\/miguel\/commands/);
+  assert.match(page, /getCommunityGuardianByKey\(payload\.message\.bot_key\)/);
+  assert.match(miguelCommandsRoute, /is_current_platform_admin/);
+  assert.match(miguelCommandsRoute, /Los comandos de MIGUEL están reservados exclusivamente al Founder/);
+  assert.match(miguelCommandsRoute, /get_miguel_security_status/);
+  assert.match(securityRoute, /export async function GET\(\)/);
+  assert.match(securityRoute, /export async function POST\(request: Request\)/);
+  assert.match(securityRoute, /resolve_miguel_security_incident/);
+  assert.match(securityRoute, /resolve_miguel_urgent_hold/);
+  assert.match(securityRoute, /isSameOriginMutation\(request\)/);
+  assert.match(auditMigration, /security_incident_resolved/);
 });
 
 test("Miguel hold state reaches the chat, attachments, reactions and message editor", () => {
@@ -130,11 +131,11 @@ test("Miguel hold state reaches the chat, attachments, reactions and message edi
   assert.match(attachmentRoute, /MIGUEL_RAID_NEW_MEMBER_HOLD/);
 });
 
-test("Miguel's security alert uses the premium security embed style", () => {
+test("Miguel's security alerts use the premium security embed style and command-only dashboard reports no automatic bans", () => {
   assert.match(page, /tone\?: "success" \| "info" \| "warning" \| "security"/);
   assert.match(page, /botKey !== "rafael" && message\.botKey !== "keruv"/);
   assert.match(chatStyles, /community-chat-bot-embed\.is-security/);
-  assert.match(panel, /SIN BANEOS AUTOMÁTICOS/);
+  assert.match(miguelCommandsRoute, /No realiza baneos ni expulsiones automáticas/);
 });
 
 test("Miguel protects poll votes through the scoped database trigger, including SECURITY DEFINER RPC inserts", () => {
@@ -165,18 +166,27 @@ test("Miguel stops bypasses through edits, image uploads, replies, reactions and
   assert.match(page, /disabled=\{activeChannel\?\.is_read_only \|\| sending \|\| isCommunityInteractionBlocked\}/);
 });
 
-test("Only an affected member sees their own live hold countdown, while Founder gets the incident dashboard", () => {
+test("Only an affected member sees their own live hold countdown; Founder inspects incidents through the command console", () => {
   assert.match(holdStatusMigration, /v_user_id uuid := auth\.uid\(\)/);
   assert.match(page, /isCommunityRaidHeld/);
   assert.match(page, /communityWriteHoldRemainingSeconds/);
   assert.match(page, /Protección temporal de MIGUEL/);
-  assert.match(page, /isFounder && <MiguelSecurityPanel\/>/);
-  assert.match(panel, /Resolver incidente/);
+  assert.doesNotMatch(page, /MiguelSecurityPanel/);
+  assert.match(miguelCommandsRoute, /\/miguel incidentes/);
+  assert.match(securityRoute, /resolve_miguel_security_incident/);
   assert.match(auditMigration, /security_incident_resolved/);
 });
 
-
 test("Miguel never reports normal surveillance when the security status cannot be verified", () => {
+  assert.match(securityRoute, /error.code === "42883" \|\| error.code === "PGRST202"/);
+  assert.match(securityRoute, /MIGUEL_NOT_DEPLOYED/);
+  assert.match(securityRoute, /No podemos confirmar que sus defensas automáticas estén activas/);
+  assert.match(miguelCommandsRoute, /statusUnavailableMessage/);
+  assert.match(miguelCommandsRoute, /No voy a mostrar una señal verde/);
+  assert.match(miguelCommandsRoute, /MIGUEL nunca informa vigilancia normal cuando no puede comprobarla/);
+});
+
+
   assert.match(securityRoute, /error\.code === "42883" \|\| error\.code === "PGRST202"/);
   assert.match(securityRoute, /MIGUEL_NOT_DEPLOYED/);
   assert.match(securityRoute, /No podemos confirmar que sus defensas automáticas estén activas/);

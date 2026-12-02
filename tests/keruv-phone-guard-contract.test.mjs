@@ -205,7 +205,7 @@ test("KÉRUV Gemini sees multilingual slang, split-word fragments and recent con
   assert.match(keruvGemini, /chingo/);
   assert.match(keruvGemini, /dores\\b/);
   assert.match(keruvGemini, /gieron\\b/);
-  assert.match(keruvGemini, /vato\s+loco/);
+  assert.match(keruvGemini, /vato\\s+loco/);
   assert.match(keruvGemini, /portugués/);
   assert.match(keruvGemini, /separando sílabas entre mensajes/);
 });

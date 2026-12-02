@@ -1823,7 +1823,7 @@ begin
   do update set
     action_count = case
       when current_limit.window_start = excluded.window_start
-        then current_limit.action_count + 1
+        then least(current_limit.action_count + 1, 4)
       else 1
     end,
     window_start = excluded.window_start
@@ -1843,7 +1843,7 @@ begin
   do update set
     action_count = case
       when current_limit.window_start = excluded.window_start
-        then current_limit.action_count + 1
+        then least(current_limit.action_count + 1, 21)
       else 1
     end,
     window_start = excluded.window_start

@@ -5562,17 +5562,33 @@ export default function CommunityPage() {
           )}
           <div className="community-chat-composer-wrap">
             {isCommunityTimedOut && communityTimeoutRestriction && (
-              <div className="community-chat-timeout-note" role="status" aria-live="polite">
-                <ShieldCheck size={17} aria-hidden="true"/>
-                <span>
-                  <strong>RAFAEL te silenció temporalmente</strong>
-                  <small>Tiempo restante</small>
-                  <b className="community-chat-timeout-countdown" aria-label={"Tiempo restante " + formatCommunityTimeoutCountdown(communityTimeoutRemainingSeconds)}>
-                    {formatCommunityTimeoutCountdown(communityTimeoutRemainingSeconds)}
-                  </b>
-                  <small>El chat, las respuestas y las reacciones están bloqueados. Podrás volver a participar el {new Date(communityTimeoutRestriction.expires_at).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" })}. Puedes seguir leyendo.</small>
-                </span>
-              </div>
+              <section className="community-chat-timeout-note" role="status" aria-live="polite" aria-label="Silencio temporal activo">
+                <div className="community-chat-timeout-topline">
+                  <span className="community-chat-timeout-status">MEDIDA ACTIVA</span>
+                  <span className="community-chat-timeout-source">RAFAEL / MODERACIÓN</span>
+                </div>
+                <div className="community-chat-timeout-main">
+                  <div className="community-chat-timeout-copy">
+                    <strong>Silencio temporal</strong>
+                    <p>Tu participación está pausada: no puedes enviar mensajes, responder ni reaccionar mientras esta medida esté activa.</p>
+                  </div>
+                  <div className="community-chat-timeout-clock">
+                    <small>TIEMPO RESTANTE</small>
+                    <b className="community-chat-timeout-countdown" aria-label={"Tiempo restante " + formatCommunityTimeoutCountdown(communityTimeoutRemainingSeconds)}>
+                      {formatCommunityTimeoutCountdown(communityTimeoutRemainingSeconds)}
+                    </b>
+                  </div>
+                </div>
+                <div className="community-chat-timeout-footer">
+                  <span className="community-chat-timeout-expiry">
+                    <small>FINALIZA</small>
+                    <time dateTime={communityTimeoutRestriction.expires_at}>
+                      {new Date(communityTimeoutRestriction.expires_at).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" })}
+                    </time>
+                  </span>
+                  <span className="community-chat-timeout-readonly">Puedes seguir leyendo</span>
+                </div>
+              </section>
             )}
             {activeChannel?.is_read_only && (
               <p className="community-chat-readonly-note">Este canal es de solo lectura.</p>
@@ -5816,7 +5832,7 @@ export default function CommunityPage() {
                 maxLength={2000}
                 disabled={activeChannel?.is_read_only || sending || isCommunityTimedOut}
                 placeholder={isCommunityTimedOut
-                  ? "Silenciado por RAFAEL · " + formatCommunityTimeoutCountdown(communityTimeoutRemainingSeconds)
+                  ? "Participación pausada · " + formatCommunityTimeoutCountdown(communityTimeoutRemainingSeconds)
                   : activeChannel?.is_read_only
                   ? "Este canal es de solo lectura"
                   : "Mensaje #" + (activeChannel?.name ?? "comunidad")}

@@ -9,7 +9,7 @@ import {
   Hash, ArrowLeft, Search, Send, Users, X, ShieldCheck, LockKeyhole, ClipboardList, FileUp,
   Megaphone, Trophy, BookOpen, GraduationCap, Radio, MessageCircle,
   MoreHorizontal, Layers3, SmilePlus, Smile, Reply, FileImage, Pencil, Check, Copy,
-  Palette, Mic, Headphones, Settings2, ChevronDown, Settings, Plus, FolderPlus, Trash2, Star, Bot,
+  Palette, Settings2, ChevronDown, Settings, Plus, FolderPlus, Trash2, Star, Bot,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 import communityTheme from "./peakscore-community-theme.module.css";
@@ -1215,13 +1215,6 @@ export default function CommunityPage() {
   const [appearanceCustomColor, setAppearanceCustomColor] = useState("#252a32");
   const [chromaEnabled, setChromaEnabled] = useState(true);
   const [appearanceLoadedKey, setAppearanceLoadedKey] = useState<string | null>(null);
-  const [audioPanelMode, setAudioPanelMode] = useState<"input" | "output" | null>(null);
-  const [audioLoadedKey, setAudioLoadedKey] = useState<string | null>(null);
-  const [audioInputDevices, setAudioInputDevices] = useState<MediaDeviceInfo[]>([]);
-  const [audioOutputDevices, setAudioOutputDevices] = useState<MediaDeviceInfo[]>([]);
-  const [audioInputDeviceId, setAudioInputDeviceId] = useState("");
-  const [audioOutputDeviceId, setAudioOutputDeviceId] = useState("");
-  const [audioFeedback, setAudioFeedback] = useState("");
   const [verificationFeedback, setVerificationFeedback] = useState("");
   const [verificationRequestBusy, setVerificationRequestBusy] = useState(false);
   const searchControlRef = useRef<HTMLDivElement | null>(null);
@@ -2011,10 +2004,6 @@ export default function CommunityPage() {
   const appearanceStorageKey = userId && activeSpaceId
     ? "peakscore:community:appearance:" + userId + ":" + activeSpaceId
     : null;
-  const audioStorageKey = userId ? "peakscore:community:audio:" + userId : null;
-  const canUseMicrophone = isFounder || Boolean(profile?.roles?.some((role) =>
-    ["administrador", "moderador", "profesor", "docente"].includes(role.role_key),
-  ));
   const markChannelRead = useCallback((
     channelId: string,
     readerId: string | null,
@@ -2139,96 +2128,6 @@ export default function CommunityPage() {
     }
   }, [appearanceStorageKey, appearanceLoadedKey, appearanceMode, appearanceCustomColor, chromaEnabled]);
 
-  useEffect(() => {
-    if (!audioStorageKey) return;
-    let cancelled = false;
-    queueMicrotask(() => {
-      if (cancelled) return;
-      let saved: { input?: string; output?: string } = {};
-      try {
-        saved = JSON.parse(window.localStorage.getItem(audioStorageKey) || "{}");
-      } catch {
-        saved = {};
-      }
-      setAudioInputDeviceId(typeof saved.input === "string" ? saved.input : "");
-      setAudioOutputDeviceId(typeof saved.output === "string" ? saved.output : "");
-      setAudioLoadedKey(audioStorageKey);
-    });
-    return () => { cancelled = true; };
-  }, [audioStorageKey]);
-
-  useEffect(() => {
-    if (!audioStorageKey || audioLoadedKey !== audioStorageKey) return;
-    try {
-      window.localStorage.setItem(audioStorageKey, JSON.stringify({
-        input: audioInputDeviceId,
-        output: audioOutputDeviceId,
-      }));
-    } catch {
-      // Audio device choices remain selected for the current page session.
-    }
-  }, [audioStorageKey, audioLoadedKey, audioInputDeviceId, audioOutputDeviceId]);
-
-  const refreshAudioDevices = useCallback(async () => {
-    if (!navigator.mediaDevices?.enumerateDevices) {
-      setAudioFeedback("Este navegador no permite consultar dispositivos de audio.");
-      return;
-    }
-    try {
-      const devices = await navigator.mediaDevices.enumerateDevices();
-      setAudioInputDevices(devices.filter((device) => device.kind === "audioinput"));
-      setAudioOutputDevices(devices.filter((device) => device.kind === "audiooutput"));
-      setAudioFeedback(devices.length ? "" : "No se encontraron dispositivos de audio.");
-    } catch {
-      setAudioFeedback("No se pudieron consultar los dispositivos de audio.");
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!audioOutputDeviceId) return;
-    type SinkCapableMediaElement = HTMLMediaElement & {
-      setSinkId?: (deviceId: string) => Promise<void>;
-    };
-    const applyOutput = (root: ParentNode) => {
-      root.querySelectorAll("audio,video").forEach((element) => {
-        const media = element as SinkCapableMediaElement;
-        if (typeof media.setSinkId !== "function") return;
-        void media.setSinkId(audioOutputDeviceId).catch(() => {
-          setAudioFeedback("El navegador no permitió aplicar esa salida a un reproductor.");
-        });
-      });
-    };
-    applyOutput(document);
-    const observer = new MutationObserver((records) => {
-      for (const record of records) {
-        record.addedNodes.forEach((node) => {
-          if (node instanceof HTMLElement) {
-            if (node.matches("audio,video")) {
-              const media = node as SinkCapableMediaElement;
-              if (typeof media.setSinkId === "function") {
-                void media.setSinkId(audioOutputDeviceId).catch(() => {
-                  setAudioFeedback("El navegador no permitió aplicar esa salida a un reproductor.");
-                });
-              }
-            }
-            applyOutput(node);
-          }
-        });
-      }
-    });
-    observer.observe(document.body, { childList: true, subtree: true });
-    return () => observer.disconnect();
-  }, [audioOutputDeviceId]);
-
-  useEffect(() => {
-    if (!audioPanelMode) return;
-    const mediaDevices = navigator.mediaDevices;
-    if (!mediaDevices?.addEventListener) return;
-    const handleDeviceChange = () => void refreshAudioDevices();
-    mediaDevices.addEventListener("devicechange", handleDeviceChange);
-    return () => mediaDevices.removeEventListener("devicechange", handleDeviceChange);
-  }, [audioPanelMode, refreshAudioDevices]);
-
   async function requestCommunityVerification() {
     if (!activeSpace || activeSpace.space_type !== "preicfes" || verificationRequestBusy) return;
     setVerificationRequestBusy(true);
@@ -2250,26 +2149,6 @@ export default function CommunityPage() {
       setVerificationFeedback("Solicitud enviada a revisión de PeakScore.");
     }
     setVerificationRequestBusy(false);
-  }
-
-  async function verifyMicrophoneDevice() {
-    if (!canUseMicrophone) return;
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setAudioFeedback("Este navegador no permite comprobar el micrófono.");
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: audioInputDeviceId ? { deviceId: { exact: audioInputDeviceId } } : true,
-      });
-      const track = stream.getAudioTracks()[0];
-      const label = track?.label || "Micrófono disponible";
-      stream.getTracks().forEach((mediaTrack) => mediaTrack.stop());
-      setAudioFeedback("Permiso correcto · " + label);
-      await refreshAudioDevices();
-    } catch {
-      setAudioFeedback("No se pudo acceder al micrófono. Revisa los permisos del navegador.");
-    }
   }
 
   const loadMessages = useCallback(async (channelId: string) => {
@@ -5844,84 +5723,6 @@ export default function CommunityPage() {
           </div>
         </section>
 
-        {userId && (
-          <div className="community-user-panel-dock" aria-label="Controles de audio">
-            <div className="community-user-audio-controls" aria-label="Controles de audio">
-              <div className="community-user-control-group">
-                {canUseMicrophone && (
-                  <button
-                    type="button"
-                    className={audioPanelMode === "input" ? "is-active" : ""}
-                    aria-label="Ajustes del micrófono"
-                    title="Micrófono"
-                    onClick={() => {
-                      setAudioPanelMode((current) => current === "input" ? null : "input");
-                      void refreshAudioDevices();
-                    }}
-                  >
-                    <Mic size={16}/>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className={audioPanelMode === "output" ? "is-active" : ""}
-                  aria-label="Ajustes de audífonos"
-                  title="Audífonos"
-                  onClick={() => {
-                    setAudioPanelMode((current) => current === "output" ? null : "output");
-                    void refreshAudioDevices();
-                  }}
-                >
-                  <Headphones size={17}/>
-                </button>
-              </div>
-            </div>
-            {audioPanelMode && (
-            <div className="community-audio-popover" role="dialog" aria-label="Preferencias de audio">
-              <div className="community-audio-popover-header">
-                <span>{audioPanelMode === "output" ? "Audífonos y salida" : "Micrófono"}</span>
-                <button type="button" onClick={() => setAudioPanelMode(null)} aria-label="Cerrar audio"><X size={15}/></button>
-              </div>
-              {audioPanelMode === "output" ? (
-                <label className="community-audio-field">
-                  <span>Dispositivo de salida</span>
-                  <select value={audioOutputDeviceId} onChange={(event) => setAudioOutputDeviceId(event.target.value)}>
-                    <option value="">Predeterminado del sistema</option>
-                    {audioOutputDevices.map((device, index) => (
-                      <option key={device.deviceId || index} value={device.deviceId}>
-                        {device.label || "Salida de audio " + (index + 1)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ) : (
-                <>
-                  <label className="community-audio-field">
-                    <span>Dispositivo de entrada</span>
-                    <select value={audioInputDeviceId} onChange={(event) => setAudioInputDeviceId(event.target.value)}>
-                      <option value="">Predeterminado del sistema</option>
-                      {audioInputDevices.map((device, index) => (
-                        <option key={device.deviceId || index} value={device.deviceId}>
-                          {device.label || "Micrófono " + (index + 1)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <button type="button" className="community-audio-check" onClick={() => void verifyMicrophoneDevice()}>
-                    <Mic size={15}/> Comprobar micrófono
-                  </button>
-                </>
-              )}
-              <button type="button" className="community-audio-refresh" onClick={() => void refreshAudioDevices()}>
-                <Settings2 size={14}/> Actualizar dispositivos
-              </button>
-              {audioFeedback && <p role="status" className="community-audio-feedback">{audioFeedback}</p>}
-              <p className="community-audio-note">Preferencias guardadas en este dispositivo. La salida seleccionada se aplica a reproductores compatibles del navegador.</p>
-            </div>
-          )}
-          </div>
-        )}
-
         {memberListOpen && (
           <button
             type="button"
@@ -6377,50 +6178,58 @@ export default function CommunityPage() {
                 communityProfileCacheRef.current.set(memberId, { ...cached, nameplate: plate, nameplateReady: true });
               }
             }}
-            onSaved={(assetUpdate) => {
+            onSaved={(profileUpdate) => {
               const memberId = selectedCommunityProfile.userId;
-              if (assetUpdate) {
-                const hasAvatarUpdate = Object.prototype.hasOwnProperty.call(assetUpdate, "avatarUrl");
-                const hasBannerUpdate = Object.prototype.hasOwnProperty.call(assetUpdate, "bannerUrl");
-                const nextAvatarUrl = assetUpdate.avatarUrl;
-                const nextBannerUrl = assetUpdate.bannerUrl;
-
-                // Keep the signed-in user card, member rail and already-rendered
-                // chat messages in sync immediately with the asset URL returned by storage.
-                if (hasAvatarUpdate) {
-                  setProfile((current) => current ? { ...current, avatar_url: nextAvatarUrl ?? null } : current);
-                  setCommunityMembers((current) => current.map((member) => member.id === memberId
-                    ? { ...member, avatar_url: nextAvatarUrl ?? null }
-                    : member));
-                  setMessages((current) => current.map((message) => message.author_id === memberId && message.author
-                    ? { ...message, author: { ...message.author, avatar_url: nextAvatarUrl ?? null } }
-                    : message));
-                }
-                if (hasBannerUpdate) {
-                  setCommunityMembers((current) => current.map((member) => member.id === memberId
-                    ? { ...member, banner_url: nextBannerUrl ?? null, banner_type: assetUpdate.bannerType ?? "image" }
-                    : member));
-                }
-
-                setSelectedCommunityProfile((current) => current?.userId === memberId ? {
-                  ...current,
-                  ...(hasAvatarUpdate ? { avatarUrl: nextAvatarUrl ?? null } : {}),
-                  ...(hasBannerUpdate ? { bannerUrl: nextBannerUrl ?? null, bannerType: assetUpdate.bannerType ?? "image" } : {}),
-                } : current);
-                const cached = communityProfileCacheRef.current.get(memberId);
-                if (cached) {
-                  communityProfileCacheRef.current.set(memberId, {
-                    ...cached,
-                    ...(hasAvatarUpdate ? { avatarUrl: nextAvatarUrl ?? null } : {}),
-                    ...(hasBannerUpdate ? { bannerUrl: nextBannerUrl ?? null, bannerType: assetUpdate.bannerType ?? "image" } : {}),
-                  });
-                }
+              if (!profileUpdate) {
+                communityProfileCacheRef.current.delete(memberId);
+                void openCommunityProfile(memberId);
                 return;
               }
 
-              // Text and appearance saves still refresh the canonical profile payload.
-              communityProfileCacheRef.current.delete(memberId);
-              void openCommunityProfile(memberId);
+              const has = (key: string) => Object.prototype.hasOwnProperty.call(profileUpdate, key);
+              const summaryUpdate: Partial<CommunityMemberSummary> = {
+                ...(has("displayName") ? { full_name: profileUpdate.displayName ?? "" } : {}),
+                ...(has("avatarUrl") ? { avatar_url: profileUpdate.avatarUrl ?? null } : {}),
+                ...(has("statusText") ? { status_text: profileUpdate.statusText ?? "" } : {}),
+                ...(has("pronouns") ? { pronouns: profileUpdate.pronouns ?? "" } : {}),
+                ...(has("about") ? { about: profileUpdate.about ?? "" } : {}),
+                ...(has("bannerUrl") ? { banner_url: profileUpdate.bannerUrl ?? null } : {}),
+                ...(has("bannerType") ? { banner_type: profileUpdate.bannerType ?? "image" } : {}),
+                ...(has("cardColor") ? { card_color: profileUpdate.cardColor } : {}),
+                ...(has("themeColorSecondary") ? { theme_color_secondary: profileUpdate.themeColorSecondary } : {}),
+                ...(has("plateStyle") ? { plate_style: profileUpdate.plateStyle } : {}),
+                ...(has("displayNameStyle") ? { display_name_style: profileUpdate.displayNameStyle } : {}),
+                ...(has("displayNameEffect") ? { display_name_effect: profileUpdate.displayNameEffect } : {}),
+                ...(has("displayNameAnimation") ? { display_name_animation: profileUpdate.displayNameAnimation } : {}),
+                ...(has("displayNameFuzzySettings") ? { display_name_fuzzy_settings: profileUpdate.displayNameFuzzySettings } : {}),
+                ...(has("displayNameColor") ? { display_name_color: profileUpdate.displayNameColor } : {}),
+                ...(has("displayNameGradientStart") ? { display_name_gradient_start: profileUpdate.displayNameGradientStart } : {}),
+                ...(has("displayNameGradientEnd") ? { display_name_gradient_end: profileUpdate.displayNameGradientEnd } : {}),
+                ...(has("displayNamePrismColors") ? { display_name_prism_colors: profileUpdate.displayNamePrismColors } : {}),
+                ...(has("accentColor") ? { accent_color: profileUpdate.accentColor } : {}),
+                ...(has("avatarFrame") ? { avatar_frame: profileUpdate.avatarFrame } : {}),
+                ...(has("avatarDecorationId") ? { avatar_decoration_id: profileUpdate.avatarDecorationId } : {}),
+                ...(has("profileFrameId") ? { profile_frame_id: profileUpdate.profileFrameId } : {}),
+                ...(has("profileEffectId") ? { profile_effect_id: profileUpdate.profileEffectId } : {}),
+                ...(has("statusExpiresAt") ? { status_expires_at: profileUpdate.statusExpiresAt ?? null } : {}),
+                ...(has("nameplate") ? { nameplate: profileUpdate.nameplate ?? null } : {}),
+              };
+
+              // Update every already-rendered surface from the confirmed server response.
+              setSelectedCommunityProfile((current) => current?.userId === memberId
+                ? { ...current, ...profileUpdate }
+                : current);
+              const cached = communityProfileCacheRef.current.get(memberId) ?? selectedCommunityProfile;
+              communityProfileCacheRef.current.set(memberId, { ...cached, ...profileUpdate });
+              setCommunityMembers((current) => current.map((member) => member.id === memberId
+                ? { ...member, ...summaryUpdate }
+                : member));
+              setProfile((current) => current?.id === memberId
+                ? { ...current, ...summaryUpdate }
+                : current);
+              setMessages((current) => current.map((message) => message.author_id === memberId && message.author
+                ? { ...message, author: { ...message.author, ...summaryUpdate } }
+                : message));
             }}
           />
         )}

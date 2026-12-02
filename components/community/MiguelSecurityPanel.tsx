@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Image from "next/image";
 import { Activity, CheckCircle2, RefreshCw, ShieldCheck, X } from "lucide-react";
 import styles from "./MiguelSecurityPanel.module.css";
 import { supabase } from "@/lib/supabase/browser";
@@ -609,7 +610,7 @@ export default function MiguelSecurityPanel() {
                   <p className={styles.mfaSuccess}>Hay un factor TOTP verificado en esta cuenta. La verificación MFA se realiza directamente con Supabase Auth.</p>
                 ) : mfaSetup ? (
                   <div className={styles.mfaSetup}>
-                    <img className={styles.mfaQr} src={mfaSetup.qrCode} alt="Código QR de configuración de autenticación TOTP"/>
+                    <Image className={styles.mfaQr} src={mfaSetup.qrCode} alt="Código QR de configuración de autenticación TOTP" width={176} height={176} unoptimized/>
                     <p>Escanéalo con Google Authenticator, Microsoft Authenticator, 1Password u otra app TOTP.</p>
                     <label className={styles.mfaSecretLabel} htmlFor="miguel-founder-totp-secret">Clave manual de configuración</label>
                     <code className={styles.mfaSecret} id="miguel-founder-totp-secret">{mfaSetup.secret}</code>

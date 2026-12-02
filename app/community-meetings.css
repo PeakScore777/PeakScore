@@ -1307,3 +1307,80 @@
 @media (prefers-reduced-motion:reduce) {
   .ps-meetings-control.is-camera-on::before {animation:none}
 }
+
+
+/* Discord-like idle controls: visible while moving/hovering, hidden while idle. */
+.ps-meetings-controlbar {
+  opacity:1;
+  transform:translateY(0);
+  transition:opacity .24s ease,transform .32s cubic-bezier(.2,.8,.2,1);
+  will-change:opacity,transform;
+}
+.ps-meetings-controlbar.is-hidden {
+  opacity:0;
+  transform:translateY(15px);
+  pointer-events:none;
+}
+.ps-meetings-controlbar.is-hidden .ps-meetings-device-menu,
+.ps-meetings-controlbar.is-hidden .ps-meetings-sound-menu,
+.ps-meetings-controlbar.is-hidden .ps-meetings-more-menu {
+  visibility:hidden;
+}
+
+/* Neutral hover: green remains reserved for live states, never for cursor hover. */
+.ps-meetings-control:hover:not(:disabled),
+.ps-meetings-control.is-active:hover:not(:disabled),
+.ps-meetings-control.is-speaking:hover:not(:disabled),
+.ps-meetings-control.is-camera-on:hover:not(:disabled),
+.ps-meetings-control.is-sharing:hover:not(:disabled) {
+  border-color:#59616d!important;
+  background:#3a3f48!important;
+  color:#f4f6f8!important;
+  box-shadow:0 5px 14px rgb(0 0 0 / 22%)!important;
+  animation:psMeetingsControlJelly .58s cubic-bezier(.2,.75,.25,1) both;
+}
+.ps-meetings-control:hover:not(:disabled) svg,
+.ps-meetings-control.is-speaking:hover:not(:disabled) svg {
+  transform:none!important;
+  filter:drop-shadow(0 1px 3px rgb(255 255 255 / 12%));
+  animation:none!important;
+}
+.ps-meetings-control[aria-label*="Compartir"]:hover:not(:disabled),
+.ps-meetings-control[aria-label*="Dejar de compartir"]:hover:not(:disabled) {
+  border-color:#59616d!important;
+  background:#3a3f48!important;
+  box-shadow:0 5px 14px rgb(0 0 0 / 22%)!important;
+}
+.ps-meetings-control.is-speaking,
+.ps-meetings-control.is-camera-on,
+.ps-meetings-control.is-sharing {
+  transition:background .2s ease,border-color .2s ease,box-shadow .2s ease;
+}
+@keyframes psMeetingsControlJelly {
+  0% {transform:scale3d(1,1,1)}
+  24% {transform:scale3d(1.12,.88,1) rotate(-2deg)}
+  42% {transform:scale3d(.9,1.1,1) rotate(1.5deg)}
+  60% {transform:scale3d(1.06,.96,1) rotate(-.8deg)}
+  78% {transform:scale3d(.98,1.03,1) rotate(.3deg)}
+  100% {transform:scale3d(1,1,1) rotate(0)}
+}
+@media (hover:none) {
+  .ps-meetings-controlbar,
+  .ps-meetings-controlbar.is-hidden {
+    opacity:1;
+    transform:none;
+    pointer-events:auto;
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  .ps-meetings-controlbar,
+  .ps-meetings-control:hover:not(:disabled),
+  .ps-meetings-control.is-active:hover:not(:disabled),
+  .ps-meetings-control.is-speaking:hover:not(:disabled),
+  .ps-meetings-control.is-camera-on:hover:not(:disabled),
+  .ps-meetings-control.is-sharing:hover:not(:disabled) {
+    animation:none;
+    transition:none;
+    transform:none;
+  }
+}

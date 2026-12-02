@@ -10,6 +10,7 @@ const MAX_CONTEXT_MESSAGES = 4;
 const RISK_TERMS = /(?:porn(?:hub)?|porno|pornografia|xnxx|xvideos|xhamster|redtube|youporn|nudes?|desnudos?|packs?|contenido\s+intimo|fotos?\s+intimas?|nepe|nopor|setzo|chochas?|companochas|vibradores?|vibra\s+dores|dores\b|gieron\b|vato\s+loco|pene|vagina|vulva|genitales|tetas|verga|pija|culo|ano|masturb|sexo\s+expl[ií]cito|chingo|ching[aeiou]|chingar|pinche|pelotud[oa]s?|bolud[oa]s?|put[oa]s?|mierda|gonorrea|hijueput[ao]|malparid[oa]s?|maric[oó]n|pendej[oa]s?|careverga|caremonda|carechimba|joder|coño|fuck(?:ing)?|shit|bitch|asshole|motherfucker|whore|cunt|twat|wanker|putain|merde|connard|salope|encul[eé]|schei(?:ss|ß)e|fick(?:en)?|arschloch|hurensohn|fotze|schwanz|cazzo|coglione|stronz[oa]|puttana|vaffanculo|porra|caralho|buceta|foda|arrombado|kurwa|pierdol|jebac|chuj|blyat|suka|cyka|siktir|orospu|chutiya|madarchod|bhenchod|gandu|randi|ssibal|threat|doxx?ear|filtrar\s+tus\s+datos|robar\s+cuentas?|phishing|malware|ransomware|estafar|vender\s+drogas|armas\s+ilegales)/i;
 const URL_PATTERN = /(?:https?:\/\/|ftp:\/\/|www\.|\b[a-z0-9-]+\.(?:com|co|net|org|edu|gov|io|ai|app|dev|gg|tv|me|xyz|online|site|shop|top|click)\b)/i;
 
+const NON_LATIN_SCRIPT_PATTERN = /[\\u0370-\\u03FF\\u0400-\\u052F\\u0600-\\u06FF\\u0750-\\u077F\\u0900-\\u097F\\u3040-\\u30FF\\u3400-\\u4DBF\\u4E00-\\u9FFF\\uAC00-\\uD7AF]/u;
 const ADULT_DOMAIN_PATTERN = /\b(?:pornhub|xnxx|xvideos|xhamster|redtube|youporn|tube8|spankbang|eporner|thumbzilla|brazzers|bangbros|chaturbate|stripchat|cam4|livejasmin|onlyfans)\.(?:com|net|org|tv|xxx|adult)\b/i;
 const EXPLICIT_ADULT_REQUEST = /\b(?:envien|manden|pasen|compartan|suban|quiero|muestren|pongan|envia|mandame|pasa|pasame|comparte)\b(?:\s+[a-z0-9]+){0,3}\s+\b(?:porno|pornografia|nudes?|packs?|desnudos?|fotos?\s+intimas?)\b/i;
 
@@ -202,7 +203,7 @@ export async function moderateKeruvMessageWithGemini(input: KeruvInput): Promise
   if (!isEnabled()) return { status: "not_checked" };
 
   const hasUrl = URL_PATTERN.test(body);
-  const hasRiskTerms = RISK_TERMS.test(body);
+  const hasRiskTerms = RISK_TERMS.test(body) || NON_LATIN_SCRIPT_PATTERN.test(body);
   let privilegedUrl = false;
 
   if (hasUrl && !hasRiskTerms) {

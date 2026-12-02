@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [adapter, messagesRoute, attachmentsRoute, migration, envExample] = await Promise.all([
+const [adapter, messagesRoute, attachmentsRoute, migration, envExample, deleteAndKeruvMigration] = await Promise.all([
   readFile(new URL("../lib/community/rafael-gemini.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202001222_rafael_gemini_contextual_moderation.sql", import.meta.url), "utf8"),
   readFile(new URL("../.env.example", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202033000_rafael_gemini_deletion_keruv_categories.sql", import.meta.url), "utf8"),
 ]);
 
 testCase("Rafael uses Gemini Flash-Lite as a classifier, never as a conversational bot", () => {
@@ -112,4 +113,18 @@ testCase("Every eligible message reaches Gemini without a closed-dictionary pref
   assert.match(pipeline, /requestClassification\(input, recentMessages, candidateHint\)/);
   assert.doesNotMatch(pipeline, /if \(!hasModerationCandidate/);
   assert.ok(pipeline.indexOf("consumeGeminiBudget") < pipeline.indexOf("requestClassification"));
+});
+
+testCase("Gemini profanity and explicit sexual or illegal content use contextual categories", () => {
+  assert.match(adapter, /grosería u obscenidad explícita aunque aparezca una sola vez/);
+  assert.match(adapter, /Marca vulgarity cuando el mensaje actual use groserías/);
+  assert.match(adapter, /Marca illegal_activity cuando el mensaje promueva/);
+  assert.match(adapter, /0\.76/);
+});
+
+testCase("Gemini-confirmed violations are removed and KÉRUV accepts new moderation categories", () => {
+  assert.match(deleteAndKeruvMigration, /delete from public\.community_messages where id = v_message\.id/);
+  assert.match(deleteAndKeruvMigration, /p_category not in \([^)]*vulgarity[^)]*illegal_activity/);
+  assert.match(deleteAndKeruvMigration, /when 'vulgarity' then 'lenguaje vulgar u obsceno'/);
+  assert.match(deleteAndKeruvMigration, /when 'illegal_activity' then 'promoción de actividad ilícita'/);
 });

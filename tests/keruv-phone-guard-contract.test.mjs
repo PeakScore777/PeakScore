@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const [phoneMigration, phoneFormatFix, rafaelMigration, messagesRoute, attachmentsRoute, keruvGemini, prepublicationMigration, explicitRequestMigration, visibleBlockMigration, multilingualMigration, normalizationMigration, privateContextMigration, splitRetentionMigration, widerWindowMigration, fragmentPatchMigration, nativeScriptMigration, precisionMigration, ambiguousContextCleanupMigration, allRoleLinkPhoneMigration, urlSchemePrecisionMigration, sharedBlockedAttemptsMigration, blockNoticeMetadataMigration, fullConductCategoriesMigration] = await Promise.all([
+const [phoneMigration, phoneFormatFix, rafaelMigration, messagesRoute, attachmentsRoute, keruvGemini, prepublicationMigration, explicitRequestMigration, visibleBlockMigration, multilingualMigration, normalizationMigration, privateContextMigration, widerWindowMigration, fragmentPatchMigration, nativeScriptMigration, precisionMigration, ambiguousContextCleanupMigration, allRoleLinkPhoneMigration, urlSchemePrecisionMigration, sharedBlockedAttemptsMigration, blockNoticeMetadataMigration, fullConductCategoriesMigration] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261202002033_keruv_phone_number_guard.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202003202_keruv_phone_regex_literal_plus.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202002731_rafael_short_sexual_spam_guard.sql", import.meta.url), "utf8"),
@@ -15,7 +15,6 @@ const [phoneMigration, phoneFormatFix, rafaelMigration, messagesRoute, attachmen
   readFile(new URL("../supabase/migrations/20261202134911_keruv_multilingual_profanity_and_split_words.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202135018_keruv_multilingual_normalization_hardening.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202135415_keruv_private_blocked_fragment_context.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261202135524_keruv_limited_split_fragment_retention.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202135645_keruv_wider_recent_wordplay_window.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202135918_keruv_limited_split_fragment_retention_patch.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202140027_keruv_native_script_profanity.sql", import.meta.url), "utf8"),

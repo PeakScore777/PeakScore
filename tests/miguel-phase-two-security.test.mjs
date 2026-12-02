@@ -100,6 +100,7 @@ test("Miguel detects bursts of high-impact human admin operations without auto-p
   assert.match(phaseTwoMigration, /community_security_audit_actor_created_idx/);
   assert.match(phaseTwoMigration, /security_incident_detected/);
   assert.match(phaseTwoMigration, /security_incident_resolved/);
+  assert.match(phaseTwoMigration, /if v_channel_id is null then[\s\S]*?order by channel\.position asc, channel\.created_at asc/);
   assert.match(securityPanel, /active_admin_change_incident/);
   assert.match(securityPanel, /Cambios administrativos/);
   assert.match(securityPanel, /No se ejecutan expulsiones ni baneos|no revierte operaciones/i);
@@ -152,6 +153,8 @@ test("High-severity RAFAEL threat events trigger an immediate reversible MIGUEL 
   assert.match(phaseTwoMigration, /private\.miguel_prevent_high_severity_threat\(\)/);
   assert.match(phaseTwoMigration, /community_messages_02_miguel_high_threat_guard/);
   assert.match(phaseTwoMigration, /community_comments_02_miguel_high_threat_guard/);
+  assert.match(phaseTwoMigration, /before insert or update of body, attachment_alt\s+on public\.community_messages/i);
+  assert.match(phaseTwoMigration, /before insert or update of body\s+on public\.community_message_comments/i);
   assert.match(phaseTwoMigration, /private\.rafael_classify_community_message\(v_classification_text\)/);
   assert.match(phaseTwoMigration, /private\.keruv_record_blocked_attempt\([\s\S]*?'threat'/);
   assert.match(phaseTwoMigration, /new\.severity <> 'high' or new\.category <> 'threat'/);

@@ -553,6 +553,14 @@ testCase("meeting chat is isolated to a unique call session instead of channel t
   assert.match(meetingSessionsMigration, /alter publication supabase_realtime add table public\.community_meeting_messages/);
 });
 
+testCase("meeting chat enforces channel send permission before moderating or storing a message", () => {
+  assert.match(meetingChatApi, /can_send_community_meeting_message/);
+  assert.match(meetingChatApi, /MEETING_CHAT_SEND_FORBIDDEN/);
+  assert.match(meetingSessionsMigration, /private\.has_space_permission\(channel\.space_id, 'send_messages'\)/);
+  assert.match(meetingSessionsMigration, /not channel\.is_read_only/);
+  assert.match(meetingSessionsMigration, /grant execute on function public\.can_send_community_meeting_message\(uuid\)[\s\S]*?to authenticated/);
+});
+
 testCase("meeting chat applies Rafael, KÉRUV and Miguel safeguards without exposing bot status to members", () => {
   assert.match(meetingChatApi, /moderateKeruvMessageWithGemini/);
   assert.match(meetingChatApi, /registerRafaelGeminiSignal/);

@@ -102,6 +102,9 @@ export async function POST(request: Request) {
     : await supabase.rpc("manage_community_channel", channelArgs);
 
   if (error || typeof data !== "string") {
+    if (error?.message?.includes("MIGUEL_ADMIN_ACTION_HOLD")) {
+      return fail("MIGUEL pausó temporalmente las modificaciones administrativas sensibles de esta cuenta. El chat y las aulas siguen disponibles.", 423);
+    }
     const denied = error?.code === "42501";
     const invalid = error?.code === "22023";
     return fail(

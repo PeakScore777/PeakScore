@@ -215,14 +215,14 @@ const KERUV_BOT_PROFILE: CommunityMemberProfile = {
   nameplateReady: true,
 };
 const RAFAEL_BOT_ID = "system-guardian:rafael";
-const RAFAEL_BOT_ABOUT = "Soy Rafael, Serafín de la Restauración de PeakScore. Cuido la convivencia, detecto insultos, acoso y amenazas, y emito advertencias preventivas. La reincidencia se remite al equipo de moderación para revisión humana.";
+const RAFAEL_BOT_ABOUT = "Soy Rafael, Arcángel de la Restauración de PeakScore. Cuido la convivencia, detecto insultos, acoso y amenazas, y emito advertencias preventivas. La reincidencia se remite al equipo de moderación para revisión humana.";
 const RAFAEL_BOT_MEMBER: CommunityMemberSummary = {
   id: RAFAEL_BOT_ID,
   member_number: null,
   account_name: "rafael",
   full_name: "RAFAEL",
-  avatar_url: "/images/bots/rafael-avatar.webp",
-  status_text: "Convivencia y restauración · Serafín",
+  avatar_url: "/images/community/bots/rafael-avatar.png",
+  status_text: "Convivencia y restauración · Arcángel",
   pronouns: "",
   about: RAFAEL_BOT_ABOUT,
   joined_at: "2026-12-01T00:00:00.000Z",
@@ -237,7 +237,7 @@ const RAFAEL_BOT_MEMBER: CommunityMemberSummary = {
   display_name_gradient_end: "#B98742",
   accent_color: "#E5BC75",
   avatar_frame: "solar",
-  roles: [{ role_key: "bot", label: "Serafín", badge_color: "#E5BC75", display_as_badge: true, position: -1, mentionable: false, hoist: true }],
+  roles: [{ role_key: "bot", label: "Arcángel", badge_color: "#E5BC75", display_as_badge: true, position: -1, mentionable: false, hoist: true }],
   isSystemBot: true,
 };
 const RAFAEL_BOT_PROFILE: CommunityMemberProfile = {
@@ -246,9 +246,9 @@ const RAFAEL_BOT_PROFILE: CommunityMemberProfile = {
   accountName: "rafael",
   accountNameReady: true,
   displayName: "RAFAEL",
-  avatarUrl: "/images/bots/rafael-avatar.webp",
-  bannerUrl: "/images/bots/rafael-banner.mp4",
-  bannerType: "video",
+  avatarUrl: "/images/community/bots/rafael-avatar.png",
+  bannerUrl: "/images/community/bots/rafael-banner.png",
+  bannerType: "image",
   cardColor: "#17191D",
   themeColorSecondary: "#29251E",
   plateStyle: "classic",
@@ -268,10 +268,73 @@ const RAFAEL_BOT_PROFILE: CommunityMemberProfile = {
   statusExpiresAt: null,
   pronouns: "",
   appearanceReady: true,
-  statusText: "Convivencia y restauración · Serafín",
+  statusText: "Convivencia y restauración · Arcángel",
   about: RAFAEL_BOT_ABOUT,
   joinedAt: "2026-12-01T00:00:00.000Z",
-  roles: [{ roleKey: "bot", label: "Serafín", badgeColor: "#E5BC75" }],
+  roles: [{ roleKey: "bot", label: "Arcángel", badgeColor: "#E5BC75" }],
+  isOwnProfile: false,
+  isSystemBot: true,
+  nameplate: null,
+  nameplateReady: true,
+};
+const MIGUEL_BOT_ID = "system-guardian:miguel";
+const MIGUEL_BOT_ABOUT = "Soy Miguel, Arcángel de la Seguridad de PeakScore. Represento la protección de los espacios de la comunidad frente a actividad coordinada e intentos de suplantación. Los incidentes de seguridad deben quedar registrados para revisión del equipo administrador.";
+const MIGUEL_BOT_MEMBER: CommunityMemberSummary = {
+  id: MIGUEL_BOT_ID,
+  member_number: null,
+  account_name: "miguel",
+  full_name: "MIGUEL",
+  avatar_url: "/images/community/bots/miguel-avatar.png",
+  status_text: "Seguridad comunitaria · Arcángel",
+  pronouns: "",
+  about: MIGUEL_BOT_ABOUT,
+  joined_at: "2026-12-02T00:00:00.000Z",
+  card_color: "#17191D",
+  theme_color_secondary: "#28251F",
+  plate_style: "classic",
+  display_name_style: "epic-rpg",
+  display_name_effect: "plain",
+  display_name_animation: "decrypt",
+  display_name_color: "gold",
+  display_name_gradient_start: "#F4E6C8",
+  display_name_gradient_end: "#A98651",
+  accent_color: "#D6B56C",
+  avatar_frame: "solar",
+  roles: [{ role_key: "bot", label: "Arcángel", badge_color: "#D6B56C", display_as_badge: true, position: -1, mentionable: false, hoist: true }],
+  isSystemBot: true,
+};
+const MIGUEL_BOT_PROFILE: CommunityMemberProfile = {
+  userId: MIGUEL_BOT_ID,
+  memberNumber: null,
+  accountName: "miguel",
+  accountNameReady: true,
+  displayName: "MIGUEL",
+  avatarUrl: "/images/community/bots/miguel-avatar.png",
+  bannerUrl: "/images/community/bots/miguel-banner.png",
+  bannerType: "image",
+  cardColor: "#17191D",
+  themeColorSecondary: "#28251F",
+  plateStyle: "classic",
+  displayNameStyle: "epic-rpg",
+  displayNameEffect: "plain",
+  displayNameAnimation: "decrypt",
+  displayNameFuzzySettings: DEFAULT_FUZZY_TEXT_SETTINGS,
+  displayNameColor: "gold",
+  displayNameGradientStart: "#F4E6C8",
+  displayNameGradientEnd: "#A98651",
+  displayNamePrismColors: ["#FFF6E4", "#D6B56C", "#A98651"],
+  accentColor: "#D6B56C",
+  avatarFrame: "solar",
+  avatarDecorationId: "none",
+  profileFrameId: "none",
+  profileEffectId: "none",
+  statusExpiresAt: null,
+  pronouns: "",
+  appearanceReady: true,
+  statusText: "Seguridad comunitaria · Arcángel",
+  about: MIGUEL_BOT_ABOUT,
+  joinedAt: "2026-12-02T00:00:00.000Z",
+  roles: [{ roleKey: "bot", label: "Arcángel", badgeColor: "#D6B56C" }],
   isOwnProfile: false,
   isSystemBot: true,
   nameplate: null,
@@ -284,6 +347,7 @@ const COMMUNITY_SYSTEM_GUARDIANS: Record<string, {
 }> = {
   keruv: { id: KERUV_BOT_ID, member: KERUV_BOT_MEMBER, profile: KERUV_BOT_PROFILE },
   rafael: { id: RAFAEL_BOT_ID, member: RAFAEL_BOT_MEMBER, profile: RAFAEL_BOT_PROFILE },
+  miguel: { id: MIGUEL_BOT_ID, member: MIGUEL_BOT_MEMBER, profile: MIGUEL_BOT_PROFILE },
 };
 function getCommunityGuardianByKey(botKey: string | null | undefined) {
   return COMMUNITY_SYSTEM_GUARDIANS[botKey ?? ""] ?? COMMUNITY_SYSTEM_GUARDIANS.keruv;
@@ -1083,6 +1147,7 @@ export default function CommunityPage() {
   const communityProfileCacheRef = useRef(new Map<string, CommunityMemberProfile>([
     [KERUV_BOT_ID, KERUV_BOT_PROFILE],
     [RAFAEL_BOT_ID, RAFAEL_BOT_PROFILE],
+    [MIGUEL_BOT_ID, MIGUEL_BOT_PROFILE],
   ]));
   const [communityProfileStudioOpen, setCommunityProfileStudioOpen] = useState(false);
   const [communityProfileError, setCommunityProfileError] = useState("");
@@ -1921,7 +1986,7 @@ export default function CommunityPage() {
         };
       });
       const visibleMemberRows = activeSpace?.space_type === "global"
-        ? [...memberRows, KERUV_BOT_MEMBER, RAFAEL_BOT_MEMBER]
+        ? [...memberRows, KERUV_BOT_MEMBER, RAFAEL_BOT_MEMBER, MIGUEL_BOT_MEMBER]
         : memberRows;
       setCommunityMembers(visibleMemberRows);
       const ownMember = visibleMemberRows.find((member) => member.id === userId);

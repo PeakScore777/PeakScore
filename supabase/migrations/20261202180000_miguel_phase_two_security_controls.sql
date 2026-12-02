@@ -1408,6 +1408,101 @@ revoke all on function public.resolve_miguel_urgent_hold(uuid, text)
 grant execute on function public.resolve_miguel_urgent_hold(uuid, text)
   to authenticated;
 
+-- Capture the phone guard's update exception outside its statement subtransaction.
+-- This records the same KÉRUV/Rafael event used for new posts, while leaving the
+-- original message untouched. The sentinel timestamp is consumed by the client.
+create or replace function public.edit_community_message(
+  p_message_id uuid,
+  p_body text
+)
+returns timestamptz
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_user_id uuid := auth.uid();
+  v_edited_at timestamptz;
+  v_channel_id uuid;
+begin
+  if v_user_id is null then
+    raise exception 'Authentication required' using errcode = '28000';
+  end if;
+
+  if p_message_id is null or p_body is null
+     or char_length(btrim(p_body)) < 1
+     or char_length(btrim(p_body)) > 2000 then
+    raise exception 'Message body must contain between 1 and 2000 characters'
+      using errcode = '22023';
+  end if;
+
+  begin
+    update public.community_messages message
+    set body = btrim(p_body),
+        edited_at = clock_timestamp()
+    where message.id = p_message_id
+      and message.author_id = v_user_id
+      and private.is_community_enabled()
+      and exists (
+        select 1
+        from public.community_channels channel
+        where channel.id = message.channel_id
+          and channel.is_archived = false
+          and channel.is_read_only = false
+          and private.can_access_community_space(channel.space_id)
+          and private.has_space_permission(channel.space_id, 'send_messages')
+          and (
+            channel.is_private = false
+            or private.can_view_private_community_channel(channel.space_id)
+          )
+      )
+    returning message.edited_at into v_edited_at;
+  exception
+    when sqlstate 'P0001' then
+      if sqlerrm <> 'KERUV_PHONE_NUMBER' then
+        raise;
+      end if;
+
+      -- The phone trigger only raises for a row that passed the UPDATE's
+      -- ownership and channel-permission predicates.
+      select message.channel_id
+        into v_channel_id
+      from public.community_messages message
+      where message.id = p_message_id
+        and message.author_id = v_user_id;
+
+      if v_channel_id is null then
+        raise;
+      end if;
+
+      perform private.keruv_record_blocked_attempt(
+        v_user_id,
+        v_channel_id,
+        gen_random_uuid(),
+        'private_information',
+        'Número de contacto'
+      );
+
+      return '1970-01-01 00:00:00+00'::timestamptz;
+  end;
+
+  if v_edited_at is null then
+    raise exception 'Message not found or editing is not allowed'
+      using errcode = '42501';
+  end if;
+
+  return v_edited_at;
+end;
+$function$;
+
+revoke all on function public.edit_community_message(uuid, text)
+  from public, anon;
+grant execute on function public.edit_community_message(uuid, text)
+  to authenticated;
+
+comment on function public.edit_community_message(uuid, text) is
+  'Edits an owned community message; if KÉRUV phone-number protection blocks the update, records the private-information event and returns the Unix epoch sentinel without persisting the phone number.';
+
 -- Founder dashboard exposes both incident families, never the private evidence
 -- of unrelated users or raw message content.
 create or replace function public.get_miguel_security_status()

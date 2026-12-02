@@ -4086,7 +4086,7 @@ export default function CommunityPage() {
 
     setSavingEdit(true);
     setError("");
-    const { error: editError } = await supabase.rpc("edit_community_message", {
+    const { data: editResult, error: editError } = await supabase.rpc("edit_community_message", {
       p_message_id: message.id,
       p_body: body,
     });
@@ -4101,6 +4101,14 @@ export default function CommunityPage() {
             ? "No tienes permiso para editar este mensaje."
             : "No se pudo guardar la edición. Inténtalo de nuevo.");
       }
+      setSavingEdit(false);
+      return;
+    }
+
+    if (typeof editResult === "string" && Date.parse(editResult) === 0) {
+      await refreshMiguelUrgentHold();
+      cancelEdit();
+      setError("KÉRUV bloqueó la edición porque contiene un número de teléfono o dato de contacto privado. El contenido no se guardó.");
       setSavingEdit(false);
       return;
     }

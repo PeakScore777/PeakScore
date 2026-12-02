@@ -814,7 +814,7 @@ begin
     v_description := replace(
       v_description,
       'No se aplicó un silencio automático.',
-      'MIGUEL puede activar una contención temporal y reversible cuando el caso afecta PeakScore Community. Las aulas PreICFES quedan fuera del bloqueo y no se aplican baneos automáticos.'
+      'MIGUEL aplicó una contención temporal y reversible en PeakScore Community cuando corresponde a una amenaza grave. Las aulas PreICFES quedan fuera del bloqueo; no es un baneo permanente.'
     );
     new.body := v_description;
     new.metadata := jsonb_set(

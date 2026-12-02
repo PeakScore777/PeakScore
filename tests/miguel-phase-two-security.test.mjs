@@ -175,10 +175,12 @@ test("High-severity RAFAEL threat events trigger an immediate reversible MIGUEL 
   assert.match(phaseTwoMigration, /new\.category = 'private_information'/);
   assert.match(phaseTwoMigration, /event\.category = 'private_information'/);
   assert.match(phaseTwoMigration, /category in \('threat', 'private_information'\)/);
+  assert.match(phaseTwoMigration, /severity text not null check \(severity in \('high', 'moderate'\)\)/);
+  assert.match(phaseTwoMigration, /'severity', new\.severity/);
   assert.match(phaseTwoMigration, /\(new\.category = 'threat' and new\.severity = 'high'\)/);
   assert.match(phaseTwoMigration, /or new\.category = 'private_information'/);
   assert.match(phaseTwoMigration, /if new\.user_id = v_founder_id then/);
-  assert.match(phaseTwoMigration, /v_duration_minutes := case when v_prior_high_count = 0 then 60 else 1440 end/);
+  assert.match(phaseTwoMigration, /v_duration_minutes := case when v_prior_urgent_count = 0 then 60 else 1440 end/);
   assert.match(phaseTwoMigration, /interval '30 days'/);
   assert.match(phaseTwoMigration, /join public\.community_channels prior_channel/);
   assert.match(phaseTwoMigration, /prior_channel\.space_id\s*=\s*'00000000-0000-4000-8000-000000000001'::uuid/);
@@ -392,7 +394,7 @@ test("High-severity RAFAEL threat events trigger an immediate reversible MIGUEL 
   assert.match(phaseTwoMigration, /\(new\.category = 'threat' and new\.severity = 'high'\)/);
   assert.match(phaseTwoMigration, /or new\.category = 'private_information'/);
   assert.match(phaseTwoMigration, /if new\.user_id = v_founder_id then/);
-  assert.match(phaseTwoMigration, /v_duration_minutes := case when v_prior_high_count = 0 then 60 else 1440 end/);
+  assert.match(phaseTwoMigration, /v_duration_minutes := case when v_prior_urgent_count = 0 then 60 else 1440 end/);
   assert.match(phaseTwoMigration, /interval '30 days'/);
   assert.match(phaseTwoMigration, /join public\.community_channels prior_channel/);
   assert.match(phaseTwoMigration, /prior_channel\.space_id\s*=\s*'00000000-0000-4000-8000-000000000001'::uuid/);

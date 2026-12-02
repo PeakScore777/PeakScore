@@ -3603,7 +3603,7 @@ export default function CommunityPage() {
     if (!userId) return;
     let isPresenceEffectActive = true;
     const presence = supabase.channel("community-presence", {
-      config: { presence: { key: userId } },
+      config: { private: true, presence: { key: userId } },
     });
     presence.on("presence", { event: "sync" }, () => {
       const state = presence.presenceState() as Record<string, unknown>;

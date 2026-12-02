@@ -470,6 +470,7 @@ export default function CommunityMeetingRoom({
       if (kind === "audioinput") setActiveAudioInput(deviceId);
       else if (kind === "audiooutput") setActiveAudioOutput(deviceId);
       else if (kind === "videoinput") setActiveVideoInput(deviceId);
+      setDeviceMenu(null);
       refreshRoom();
     } catch {
       setError("No se pudo cambiar el dispositivo. Comprueba que siga conectado al equipo.");
@@ -700,7 +701,7 @@ export default function CommunityMeetingRoom({
 
               <div className="ps-meetings-control-group">
                 <button type="button" className={"ps-meetings-control" + (participantsOpen ? " is-active" : "")}
-                  onClick={() => setParticipantsOpen((open) => !open)}
+                  onClick={() => { setParticipantsOpen((open) => !open); setDeviceMenu(null); setSoundboardOpen(false); setMoreMenuOpen(false); }}
                   aria-label={participantsOpen ? "Ocultar participantes" : "Mostrar participantes"}
                   aria-expanded={participantsOpen} title="Participantes">
                   <Users size={19}/>
@@ -766,8 +767,6 @@ export default function CommunityMeetingRoom({
               </div>
             </div>
 
-            <div className="ps-meetings-control-extra">
-            </div>
           </div>
           <div className="ps-meetings-audio-renderers" aria-hidden="true">
             {remoteAudioTracks.map((item) => <AudioSurface key={item.id} track={item.track}/>)}

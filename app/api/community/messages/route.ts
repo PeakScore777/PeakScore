@@ -28,7 +28,7 @@ function keruvBlockCopy(key: string) {
   if (key === "protection_duplicate") return "KÉRUV detectó un mensaje duplicado y protegió el canal.";
   if (key === "protection_repeated_content") return "KÉRUV detectó contenido repetido dentro de un mismo mensaje y protegió el canal.";
   if (key === "protection_phone_number") return "KÉRUV bloqueó la publicación de un número de teléfono para proteger la privacidad de los miembros.";
-  return "KÉRUV detectó demasiados envíos en poco tiempo y protegió el canal.";
+  return "KÉRUV limitó temporalmente los envíos de esta cuenta por actividad acelerada. Espera un momento antes de volver a escribir.";
 }
 
 async function publishKeruvNotice(channelId: string, key: string) {
@@ -86,7 +86,7 @@ export async function POST(request: Request) {
           : key === "protection_duplicate" ? "KÉRUV detectó un mensaje repetido. Espera unos segundos antes de enviarlo otra vez."
           : key === "protection_repeated_content" ? "KÉRUV detectó que repetiste demasiado el mismo contenido dentro de un mensaje."
           : key === "protection_phone_number" ? "KÉRUV bloqueó este mensaje porque contiene un número de teléfono. No compartas datos de contacto personales en la comunidad."
-          : "KÉRUV está protegiendo el chat de los envíos acelerados. Espera un minuto e inténtalo de nuevo.",
+          : "KÉRUV limitó temporalmente tus envíos por actividad acelerada. Espera un momento antes de volver a escribir.",
         400, key,
       );
     }

@@ -356,7 +356,6 @@ export default function CommunityMeetingRoom({
   const [chatMessages, setChatMessages] = useState<MeetingChatMessage[]>([]);
   const [chatDraft, setChatDraft] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
-  const [chatSending, setChatSending] = useState(false);
   const [chatError, setChatError] = useState("");
   const [chatUnread, setChatUnread] = useState(0);
   const chatOpenRef = useRef(false);
@@ -833,7 +832,7 @@ export default function CommunityMeetingRoom({
   const sendMeetingChat = useCallback(async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const body = chatDraft.trim();
-    if (!body || chatSending) return;
+    if (!body) return;
     const optimisticId = "pending:" + window.crypto.randomUUID();
     const optimisticMessage: MeetingChatMessage = {
       id: optimisticId,
@@ -844,9 +843,9 @@ export default function CommunityMeetingRoom({
       avatar_url: ownAvatarUrl || DEFAULT_MEETING_AVATAR,
       pending: true,
     };
-    setChatSending(true);
     setChatError("");
     setChatMessages((current) => mergeMeetingChatMessage(current, optimisticMessage));
+    setChatDraft("");
     try {
       const response = await fetch("/api/community/messages", {
         method: "POST",
@@ -865,14 +864,11 @@ export default function CommunityMeetingRoom({
       setChatMessages((current) => mergeMeetingChatMessage(current.filter((message) => message.id !== optimisticId), {
         ...payload.message!, author_name: ownDisplayName, avatar_url: ownAvatarUrl || DEFAULT_MEETING_AVATAR, pending: false,
       }));
-      setChatDraft("");
     } catch {
       setChatMessages((current) => current.filter((message) => message.id !== optimisticId));
       setChatError("No se pudo enviar el mensaje. Comprueba tu conexión e inténtalo de nuevo.");
-    } finally {
-      setChatSending(false);
     }
-  }, [channelId, chatDraft, chatSending, ownDisplayName, ownAvatarUrl, room]);
+  }, [channelId, chatDraft, ownDisplayName, ownAvatarUrl, room]);
 
   const toggleChatPanel = useCallback(() => {
     const next = !chatOpenRef.current;
@@ -1366,10 +1362,9 @@ export default function CommunityMeetingRoom({
                     aria-label="Escribir mensaje para la reunión"
                     maxLength={2000}
                     rows={2}
-                    disabled={chatSending}
                   />
-                  <button type="submit" disabled={!chatDraft.trim() || chatSending} aria-label="Enviar mensaje" title="Enviar mensaje">
-                    {chatSending ? <LoaderCircle size={17} className="ps-meetings-spinner"/> : <Send size={17}/>}
+                  <button type="submit" disabled={!chatDraft.trim()} aria-label="Enviar mensaje" title="Enviar mensaje">
+                    <Send size={17}/>
                   </button>
                 </div>
               </form>

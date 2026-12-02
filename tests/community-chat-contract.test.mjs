@@ -414,6 +414,6 @@ testCase("Rafael warnings have a visible alert marker and KÉRUV timeouts keep r
   assert.match(page, /disabled=\{activeChannel\?\.is_read_only \|\| sending \|\| isCommunityTimedOut\}/);
   assert.match(page, /disabled=\{\(!draftRef\.current\.trim\(\) && !attachmentFile\) \|\| sending \|\| uploadingAttachment \|\| activeChannel\?\.is_read_only \|\| isCommunityTimedOut\}/);
   assert.match(page, /setCommunityTimeoutRestriction\(\{[\s\S]*expires_at: metadata\.expires_at/);
-  assert.match(communityStyles, /\.community-chat-rafael-warning-pill/);
-  assert.match(communityStyles, /\.community-chat-timeout-note/);
+  assert.match(profileUiStyles, /\.community-chat-rafael-warning-pill/);
+  assert.match(profileUiStyles, /\.community-chat-timeout-note/);
 });

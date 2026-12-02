@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const [phoneMigration, phoneFormatFix, rafaelMigration, messagesRoute, attachmentsRoute, keruvGemini, prepublicationMigration, explicitRequestMigration, visibleBlockMigration, multilingualMigration, normalizationMigration, privateContextMigration, splitRetentionMigration, widerWindowMigration, fragmentPatchMigration, nativeScriptMigration, precisionMigration, ambiguousContextCleanupMigration] = await Promise.all([
+const [phoneMigration, phoneFormatFix, rafaelMigration, messagesRoute, attachmentsRoute, keruvGemini, prepublicationMigration, explicitRequestMigration, visibleBlockMigration, multilingualMigration, normalizationMigration, privateContextMigration, splitRetentionMigration, widerWindowMigration, fragmentPatchMigration, nativeScriptMigration, precisionMigration, ambiguousContextCleanupMigration, allRoleLinkPhoneMigration, urlSchemePrecisionMigration] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261202002033_keruv_phone_number_guard.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202003202_keruv_phone_regex_literal_plus.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202002731_rafael_short_sexual_spam_guard.sql", import.meta.url), "utf8"),
@@ -21,6 +21,8 @@ const [phoneMigration, phoneFormatFix, rafaelMigration, messagesRoute, attachmen
   readFile(new URL("../supabase/migrations/20261202140027_keruv_native_script_profanity.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202140546_keruv_split_word_precision.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202140606_keruv_clear_ambiguous_no_fragment_context.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202141020_keruv_all_role_links_and_global_phone_guard.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202141100_keruv_url_scheme_precision.sql", import.meta.url), "utf8"),
 ]);
 
 test("KÉRUV blocks Colombian mobile and explicit international phone numbers in PostgreSQL", () => {
@@ -245,4 +247,28 @@ test("KÉRUV avoids false positives on ordinary phrases containing no and por", 
   assert.doesNotMatch(precisionMigration, /v_text ~ '\(\^\| \)no\$'/);
   assert.match(ambiguousContextCleanupMigration, /delete from private\.community_keruv_blocked_message_context/);
   assert.match(ambiguousContextCleanupMigration, /normalized_body = 'no'/);
+});
+
+
+test("KÉRUV blocks external URLs for every role and checks image alt text", () => {
+  assert.match(allRoleLinkPhoneMigration, /if private\.keruv_text_has_external_link\(coalesce\(new\.body, ''\) \|\| ' ' \|\| coalesce\(new\.attachment_alt, ''\)\) then/);
+  assert.doesNotMatch(allRoleLinkPhoneMigration, /if not v_is_staff and private\.keruv_text_has_external_link/);
+  assert.match(urlSchemePrecisionMigration, /https\?\|ftp\|tg\|discord\|signal\|steam\|intent/);
+  assert.match(urlSchemePrecisionMigration, /\[a-z\]\{2,63\}/);
+  assert.match(urlSchemePrecisionMigration, /mailto\|tel/);
+});
+
+test("KÉRUV blocks unprefixed global phone numbers but preserves years and short math answers", () => {
+  assert.match(allRoleLinkPhoneMigration, /\{9,14\}/);
+  assert.match(allRoleLinkPhoneMigration, /WhatsApp\|wa\\\.me\|wsp\|telefono/);
+  assert.match(allRoleLinkPhoneMigration, /KERUV_PHONE_NUMBER/);
+  assert.match(allRoleLinkPhoneMigration, /Years and short numeric answers/);
+});
+
+test("KÉRUV sends ambiguous double-meaning candidates to Gemini and correctly detects Unicode scripts", () => {
+  assert.ok(keruvGemini.includes(String.raw`/[Ͱ-ϿЀ-ԯ`));
+  assert.match(keruvGemini, /DOUBLE_MEANING_CANDIDATE_PATTERN/);
+  assert.match(keruvGemini, /DOUBLE_MEANING_CANDIDATE_PATTERN\.test\(body\)/);
+  assert.match(keruvGemini, /Detecta albures, chistes de doble sentido/);
+  assert.match(keruvGemini, /No confundas por sí solos coloquialismos neutrales/);
 });

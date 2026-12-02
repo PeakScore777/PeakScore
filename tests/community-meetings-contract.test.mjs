@@ -261,7 +261,8 @@ testCase("microphone and camera split controls enumerate and switch real LiveKit
 testCase("PeakScore soundboard broadcasts a short allow-listed sound ID to other room participants", () => {
   assert.match(tokenRoute, /canPublishData: canUseSoundboard/);
   assert.match(meetingRoom, /MEETING_SOUNDBOARD_TOPIC/);
-  assert.match(meetingRoom, /playPeakScoreSound\(soundId\)\.then\(\(\) => true\)\.catch\(\(\) => false\)/);
+  assert.match(meetingRoom, /playPeakScoreSound\(soundId, soundboardVolume \/ 100\)\.then\(\(\) => true\)\.catch\(\(\) => false\)/);
+  assert.match(meetingRoom, /playPeakScoreSound\(soundId, 1\)\.catch/);
   assert.match(meetingRoom, /RoomEvent\.DataReceived/);
   assert.match(meetingRoom, /isSoundId\(soundId\)/);
   assert.match(meetingRoom, /room\.localParticipant\.publishData\(/);

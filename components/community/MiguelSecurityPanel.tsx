@@ -395,7 +395,7 @@ export default function MiguelSecurityPanel() {
                       <strong>{status?.urgent_actions_last_24_hours ?? 0}</strong>
                     </div>
                     <p className={styles.urgentPolicy}>
-                      Una amenaza o posible doxxing clasificado como grave por RAFAEL genera una contención automática de {status?.urgent_timeout_first_minutes ?? 60} minutos. Si se repite en 30 días, sube a {Math.round((status?.urgent_timeout_repeat_minutes ?? 1440) / 60)} horas. Solo afecta PeakScore Community; PreICFES queda libre. No hay baneos ni expulsiones automáticas.
+                      Una amenaza explícita o un número/dato de contacto privado bloqueado por KÉRUV genera una contención automática de {status?.urgent_timeout_first_minutes ?? 60} minutos. Si se repite en 30 días, sube a {Math.round((status?.urgent_timeout_repeat_minutes ?? 1440) / 60)} horas. Solo afecta PeakScore Community; PreICFES queda libre. No hay baneos ni expulsiones automáticas.
                     </p>
                     {(status?.recent_urgent_actions?.length ?? 0) > 0 ? (
                       <>

@@ -1336,6 +1336,12 @@ export default function CommunityPage() {
     };
   }, [userId, refreshMiguelRaidHold]);
 
+  useEffect(() => {
+    if (!isCommunityRaidHeld) return;
+    const intervalId = window.setInterval(() => void refreshMiguelRaidHold(), 15_000);
+    return () => window.clearInterval(intervalId);
+  }, [isCommunityRaidHeld, refreshMiguelRaidHold]);
+
   const openFounderStudio = useCallback((
     tab: "branding" | "channels",
     action: "create-channel" | "create-category" | null = null,

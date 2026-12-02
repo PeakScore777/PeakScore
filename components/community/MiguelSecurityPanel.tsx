@@ -128,12 +128,6 @@ export default function MiguelSecurityPanel() {
   }, [clockNow, incident?.expires_at]);
 
   useEffect(() => {
-    if (selectedIncidentId && !activeIncidents.some((entry) => entry.id === selectedIncidentId)) {
-      setSelectedIncidentId(activeIncidents[0]?.id ?? null);
-    }
-  }, [activeIncidents, selectedIncidentId]);
-
-  useEffect(() => {
     if (!open || activeIncidents.length === 0) return;
     const timer = window.setInterval(() => setClockNow(Date.now()), 1000);
     return () => window.clearInterval(timer);

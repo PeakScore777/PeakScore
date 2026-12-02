@@ -7,7 +7,7 @@ const REQUEST_TIMEOUT_MS = 2_200;
 const CONFIDENCE_THRESHOLD = 0.82;
 const MAX_CONTEXT_MESSAGES = 4;
 
-const RISK_TERMS = /(?:porn(?:hub)?|porno|pornografia|xnxx|xvideos|xhamster|redtube|youporn|nudes?|desnudos?|pack(?:s)?|contenido\s+intimo|fotos?\s+intimas?|pene|vagina|vulva|genitales|tetas|verga|pija|culo|ano|masturb|sexo\s+expl[ií]cito|puta(?:s)?|puto(?:s)?|mierda|gonorrea|hijueputa|malparid[oa]s?|maric[oó]n|fuck(?:ing)?|bitch|asshole|whore|te\s+voy\s+a\s+matar|matarte|amenaza|doxx?ear|filtrar\s+tus\s+datos|robar\s+cuentas?|phishing|malware|ransomware|estafar|vender\s+drogas|armas\s+ilegales)/i;
+const RISK_TERMS = /(?:porn(?:hub)?|porno|pornografia|xnxx|xvideos|xhamster|redtube|youporn|nudes?|desnudos?|packs?|contenido\s+intimo|fotos?\s+intimas?|nepe|nopor|setzo|chochas?|companochas|vibradores?|vibra\s+dores|dores\b|gieron\b|vato\s+loco|pene|vagina|vulva|genitales|tetas|verga|pija|culo|ano|masturb|sexo\s+expl[ií]cito|chingo|ching[aeiou]|chingar|pinche|pelotud[oa]s?|bolud[oa]s?|put[oa]s?|mierda|gonorrea|hijueput[ao]|malparid[oa]s?|maric[oó]n|pendej[oa]s?|careverga|caremonda|carechimba|joder|coño|fuck(?:ing)?|shit|bitch|asshole|motherfucker|whore|cunt|twat|wanker|putain|merde|connard|salope|encul[eé]|schei(?:ss|ß)e|fick(?:en)?|arschloch|hurensohn|fotze|schwanz|cazzo|coglione|stronz[oa]|puttana|vaffanculo|porra|caralho|buceta|foda|arrombado|kurwa|pierdol|jebac|chuj|blyat|suka|cyka|siktir|orospu|chutiya|madarchod|bhenchod|gandu|randi|ssibal|threat|doxx?ear|filtrar\s+tus\s+datos|robar\s+cuentas?|phishing|malware|ransomware|estafar|vender\s+drogas|armas\s+ilegales)/i;
 const URL_PATTERN = /(?:https?:\/\/|ftp:\/\/|www\.|\b[a-z0-9-]+\.(?:com|co|net|org|edu|gov|io|ai|app|dev|gg|tv|me|xyz|online|site|shop|top|click)\b)/i;
 
 const ADULT_DOMAIN_PATTERN = /\b(?:pornhub|xnxx|xvideos|xhamster|redtube|youporn|tube8|spankbang|eporner|thumbzilla|brazzers|bangbros|chaturbate|stripchat|cam4|livejasmin|onlyfans)\.(?:com|net|org|tv|xxx|adult)\b/i;
@@ -20,6 +20,10 @@ const SYSTEM_PROMPT = [
   "Bloquea enlaces a sitios pornográficos, páginas de desnudos, explotación sexual o contenido sexual explícito, aunque quien los publique sea administrador o Founder.",
   "Bloquea solicitudes de nudes, packs, desnudos, imágenes íntimas, sexualización no consentida y spam sexual en canales sociales.",
   "Bloquea obscenidad explícita, insultos degradantes, acoso, amenazas, doxxing, publicación de datos de contacto privados, phishing, malware, estafas y coordinación de delitos.",
+  "Aplica la política de lenguaje limpio en cualquier idioma que puedas identificar: español regional (México, Colombia, Caribe, Argentina, Chile y otros), inglés, portugués, francés, alemán, italiano, polaco, ruso transliterado, turco, hindi/urdu transliterado y otros idiomas reconocibles.",
+  "Bloquea palabrotas, insultos, vulgaridades sexuales, apodos degradantes y chistes cuyo remate dependa de una grosería. No permitas evadir la norma separando sílabas entre mensajes, usando homófonos, números, símbolos, tildes omitidas, letras repetidas o palabras inventadas.",
+  "Lee en conjunto los mensajes recientes del mismo autor. Une fragmentos separados si claramente forman una grosería, insinuación sexual o insulto (por ejemplo, vibra + dores, o una palabra partida entre dos publicaciones).",
+  "No confundas por sí solos coloquialismos neutrales como vato o loco con una grosería; evalúa la frase completa y el chiste/insinuación que formen en contexto.",
   "Evalúa enlaces por su destino aparente y contexto. Un dominio educativo, gubernamental, sanitario o de documentación no es peligroso solo por ser externo.",
   "No bloquees términos anatómicos neutrales dentro de una explicación académica de Biología, salud, anatomía o educación sexual.",
   "No bloquees noticias, denuncias, prevención, reportes, traducciones ni análisis educativos neutrales sobre contenido dañino.",
@@ -183,9 +187,10 @@ function parseDecision(content: string | undefined): KeruvGeminiDecision {
 }
 
 /**
- * Pre-publication Gemini check. It runs only for potentially risky messages
- * or external URLs from privileged staff. The model is pinned to the existing
- * confirmed Free Tier model; there is no paid fallback and no retry loop.
+ * Pre-publication Gemini check. It runs for multilingual profanity candidates,
+ * split-word fragments, risky content, and external URLs from privileged staff.
+ * The model is pinned to the existing confirmed Free Tier model; there is no
+ * paid fallback and no retry loop.
  */
 export async function moderateKeruvMessageWithGemini(input: KeruvInput): Promise<KeruvGeminiDecision> {
   const body = input.body.trim();

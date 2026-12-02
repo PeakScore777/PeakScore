@@ -165,11 +165,11 @@ test("profile status and image controls use clean Discord-like affordances", () 
 
 test("the add-status bubble keeps a stable hit target and never flickers on pointer exit", () => {
   assert.match(studio, /className=\{"ps-community-note-bubble" \+ \(status \? " has-status" : " is-empty"\)/);
-  const bubbleStart = css.indexOf(".ps-community-note-bubble {\\n  position: relative !important;");
-  const hoverStart = css.indexOf(".ps-community-note-bubble:hover,\\n.ps-community-note-bubble:focus-visible {", bubbleStart);
+  const bubbleStart = css.indexOf(".ps-community-note-bubble {\n  position: relative !important;");
+  const hoverStart = css.indexOf(".ps-community-note-bubble:hover,\n.ps-community-note-bubble:focus-visible {", bubbleStart);
   assert.ok(bubbleStart >= 0 && hoverStart > bubbleStart);
-  const baseRule = css.slice(bubbleStart, css.indexOf("\\n}", bubbleStart) + 2);
-  const hoverRule = css.slice(hoverStart, css.indexOf("\\n}", hoverStart) + 2);
+  const baseRule = css.slice(bubbleStart, css.indexOf("\n}", bubbleStart) + 2);
+  const hoverRule = css.slice(hoverStart, css.indexOf("\n}", hoverStart) + 2);
   assert.match(baseRule, /background: #2b2d31 !important/);
   assert.match(baseRule, /transform: none !important/);
   assert.doesNotMatch(baseRule, /transition:[^;]*transform/);

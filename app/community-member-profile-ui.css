@@ -3128,3 +3128,61 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+
+/* RAFAEL moderation alerts stay in the ordinary chat stream, with a small
+   warning marker beside the verified app badge. */
+.community-chat-rafael-warning-pill {
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+  margin-left:3px;
+  padding:2px 6px;
+  border:1px solid rgb(225 163 110 / 26%);
+  border-radius:5px;
+  background:rgb(225 163 110 / 9%);
+  color:#e7b982;
+  font-size:9px;
+  font-weight:800;
+  letter-spacing:.045em;
+  line-height:1.2;
+  white-space:nowrap;
+}
+.community-chat-message-rafael-warning .community-chat-message-body {
+  border-left:2px solid rgb(225 163 110 / 62%);
+  padding-left:8px !important;
+}
+.community-chat-timeout-note {
+  display:flex;
+  align-items:flex-start;
+  gap:10px;
+  margin:0 0 9px;
+  padding:10px 12px;
+  border:1px solid rgb(225 163 110 / 24%);
+  border-left:3px solid #d99f68;
+  border-radius:8px;
+  background:rgb(225 163 110 / 7%);
+  color:#e7c49c;
+}
+.community-chat-timeout-note > svg {
+  flex:0 0 auto;
+  margin-top:1px;
+}
+.community-chat-timeout-note > span {
+  display:grid;
+  min-width:0;
+  gap:3px;
+}
+.community-chat-timeout-note strong {
+  color:#f0d2ae;
+  font-size:12px;
+  font-weight:750;
+}
+.community-chat-timeout-note small {
+  color:#c4ad93;
+  font-size:11px;
+  line-height:1.4;
+}
+.community-chat-timeout-note ~ .community-chat-composer {
+  opacity:.78;
+}

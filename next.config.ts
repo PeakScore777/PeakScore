@@ -108,6 +108,7 @@ const securityHeaders = [
         ...(isDevelopment ? ["'unsafe-eval'"] : []),
         "https://challenges.cloudflare.com",
         "https://us-assets.i.posthog.com",
+        "https://cdn.jsdelivr.net",
       ].join(" "),
 
       "style-src 'self' 'unsafe-inline'",
@@ -126,6 +127,8 @@ const securityHeaders = [
         "https://us-assets.i.posthog.com",
         "https://challenges.cloudflare.com",
         "https://generativelanguage.googleapis.com",
+        "https://cdn.jsdelivr.net",
+        "https://storage.googleapis.com",
         "wss://generativelanguage.googleapis.com",
         ...liveKitConnectOrigins,
       ]

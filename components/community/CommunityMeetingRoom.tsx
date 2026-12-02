@@ -987,13 +987,13 @@ export default function CommunityMeetingRoom({
         setChatMessages((current) => current.filter((message) => message.id !== optimisticId));
         if (response.status === 423) {
           const moderation = payload?.moderation;
-          const isRafaelTimeout = moderation?.timeout_applied === true;
+          const isAutomatedTimeout = moderation?.timeout_applied === true;
           setChatMuted(true);
           setChatFeedback({
             tone: "timeout",
-            title: isRafaelTimeout ? "Silencio aplicado por RAFAEL" : "Silencio temporal activo",
-            message: isRafaelTimeout
-              ? "Se confirmaron tres faltas moderadas. Tu participación queda pausada hasta que termine el temporizador."
+            title: isAutomatedTimeout ? "Silencio temporal aplicado" : "Silencio temporal activo",
+            message: isAutomatedTimeout
+              ? "Se alcanzó el límite de faltas moderadas. Tu participación queda pausada hasta que termine el temporizador."
               : "Tu participación en esta sala está pausada hasta que finalice la medida.",
             warningCount: typeof moderation?.warning_count === "number" ? moderation.warning_count : undefined,
             warningLimit: moderation?.warning_limit ?? 3,
@@ -1005,13 +1005,13 @@ export default function CommunityMeetingRoom({
             setChatFeedback({
               tone: "error",
               title: "Mensaje remitido a revisión prioritaria",
-              message: "RAFAEL detuvo la publicación por una señal grave. Este tipo de caso no se suma a las faltas moderadas.",
+              message: "El mensaje fue retenido y remitido a revisión prioritaria. Este tipo de caso no suma faltas ordinarias.",
             });
           } else if (moderation.recorded === true && typeof moderation.warning_count === "number") {
             const warningCount = moderation.warning_count;
             setChatFeedback({
               tone: "warning",
-              title: "RAFAEL registró una falta",
+              title: "Incumplimiento de normas detectado",
               message: warningCount >= 3
                 ? "La falta quedó registrada. Revisa el estado de tu cuenta antes de volver a participar."
                 : "El mensaje fue retenido antes de publicarse. Evita repetir la conducta para no recibir un silencio temporal.",
@@ -1022,7 +1022,7 @@ export default function CommunityMeetingRoom({
             setChatFeedback({
               tone: "warning",
               title: "Mensaje detenido",
-              message: "RAFAEL y KÉRUV retuvieron el mensaje antes de publicarlo.",
+              message: "El mensaje fue retenido antes de publicarse.",
             });
           }
         } else {
@@ -1523,7 +1523,6 @@ export default function CommunityMeetingRoom({
                   <div className="ps-meetings-chat-feedback-content">
                     <div className="ps-meetings-chat-feedback-heading">
                       <strong>{chatFeedback.title}</strong>
-                      {(chatFeedback.title.includes("RAFAEL") || typeof chatFeedback.warningCount === "number") && <span>RAFAEL</span>}
                     </div>
                     <p>{chatFeedback.message}</p>
                     {typeof chatFeedback.warningCount === "number" && (

@@ -264,7 +264,7 @@ export default function MiguelSecurityPanel() {
 
                   <footer className={styles.footer}>
                     <span>CONTENCIÓN AUTOMÁTICA · {status?.containment_minutes ?? 15} MIN</span>
-                    <span>PROHIBIDO EL BANE0 AUTOMÁTICO</span>
+                    <span>SIN BANEOS AUTOMÁTICOS</span>
                   </footer>
                 </>
               )}

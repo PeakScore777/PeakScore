@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss, massMentionMigration, imageOnlyMigration, pollMigration, pollRealtimeMigration, api, pollFounderHelperFix, pollIrreversibleMigration, pollNoChangeMigration, pollExpirationMigration, typingRealtimeMigration] = await Promise.all([
+const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss, massMentionMigration, imageOnlyMigration, pollMigration, pollRealtimeMigration, api, pollFounderHelperFix, pollIrreversibleMigration, pollNoChangeMigration, pollExpirationMigration, typingRealtimeMigration, keruvPublicChatPolicy] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
@@ -32,6 +32,7 @@ const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, so
   readFile(new URL("../supabase/migrations/20261130200000_community_poll_no_change.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261130200201_community_poll_expiration_cleanup.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261201040654_community_typing_broadcast_private_channels.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202035200_keruv_public_protection_chat.sql", import.meta.url), "utf8"),
 ]);
 
 testCase("channel replies are first-class messages and target checks preserve channel isolation", () => {
@@ -443,4 +444,15 @@ testCase("recipient mention highlights support both rich mention token formats a
   assert.match(page, /function communityMessageMentionsUser\(body: string, viewerId: string \| null\)/);
   assert.match(page, /communityMessageMentionsUser\(message\.body, userId\)/);
   assert.match(page, /community-chat-message-mentioned/);
+});
+
+
+testCase("KÉRUV public protection notices are readable in authorized channels but private actions remain scoped", () => {
+  assert.match(keruvPublicChatPolicy, /bot_key = 'rafael'/);
+  assert.match(keruvPublicChatPolicy, /bot_key = 'keruv'/);
+  assert.match(keruvPublicChatPolicy, /left\(coalesce\(command_key, ''\), 11\) = 'protection_'/);
+  assert.match(keruvPublicChatPolicy, /private\.has_space_permission\(channel\.space_id, 'view_channels'\)/);
+  assert.match(keruvPublicChatPolicy, /private\.can_view_private_community_channel\(channel\.space_id\)/);
+  assert.match(keruvPublicChatPolicy, /not private\.is_community_kicked\(\)/);
+  assert.match(keruvPublicChatPolicy, /community_bot_messages_read_own_keruv_timeout/);
 });

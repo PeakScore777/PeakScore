@@ -42,7 +42,8 @@
     "test:rafael-guardian": "node --test tests/rafael-guardian-contract.test.mjs",
     "test:upload-security": "node --test tests/upload-security-contract.test.mjs",
     "test:miguel-raid-guardian": "node --test tests/miguel-raid-guardian-contract.test.mjs",
-    "test:miguel-phase-two": "node --test tests/miguel-phase-two-security.test.mjs"
+    "test:miguel-phase-two": "node --test tests/miguel-phase-two-security.test.mjs",
+    "test:miguel-security-regression": "node --test tests/miguel-security-regression.test.mjs"
   },
   "dependencies": {
     "@cos-design/photo-clothesline": "^3.7.4",

@@ -211,3 +211,5 @@
   .ps-meetings-spinner {animation:none}
   .ps-meetings-control,.ps-meetings-primary {transition:none}
 }
+
+.ps-meetings-hide-community-roster{display:none!important}

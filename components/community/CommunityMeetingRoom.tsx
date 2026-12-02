@@ -51,6 +51,8 @@ const BACKGROUND_OPTIONS: Array<{ id: BackgroundMode; label: string; detail: str
   { id: "studio", label: "Estudio PeakScore", detail: "Fondo virtual", image: "/meetings/backgrounds/peakscore-studio.svg" },
   { id: "learning-room", label: "Aula PeakScore", detail: "Fondo virtual", image: "/meetings/backgrounds/learning-room.svg" },
 ];
+const DEFAULT_MEETING_AVATAR = "/avatars/default-user.png";
+const MEETING_CONTROLS_IDLE_MS = 2_600;
 const MEETING_SOUNDBOARD_TOPIC = "peakscore.meetings.soundboard";
 const MEETING_SOUNDS: Array<{ id: SoundId; label: string; description: string }> = [
   { id: "bell", label: "Campana", description: "Aviso corto" },
@@ -153,15 +155,15 @@ function AudioSurface({ track, volume = 1 }: { track: Track; volume?: number }) 
   return <audio ref={elementRef} autoPlay className="ps-meetings-audio-surface"/>;
 }
 
-function participantAvatarUrl(participant: Participant): string | null {
-  if (!participant.metadata) return null;
+function participantAvatarUrl(participant: Participant): string {
+  if (!participant.metadata) return DEFAULT_MEETING_AVATAR;
   try {
     const metadata = JSON.parse(participant.metadata) as { avatarUrl?: unknown };
     return typeof metadata.avatarUrl === "string" && metadata.avatarUrl.trim()
       ? metadata.avatarUrl.trim()
-      : null;
+      : DEFAULT_MEETING_AVATAR;
   } catch {
-    return null;
+    return DEFAULT_MEETING_AVATAR;
   }
 }
 
@@ -191,6 +193,7 @@ export default function CommunityMeetingRoom({
   const [audioUnlocked, setAudioUnlocked] = useState(true);
   const [busyControl, setBusyControl] = useState<"mic" | "camera" | "screen" | null>(null);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [controlsVisible, setControlsVisible] = useState(true);
   const [participantsOpen, setParticipantsOpen] = useState(true);
   const [deviceMenu, setDeviceMenu] = useState<DeviceMenu>(null);
   const [soundboardOpen, setSoundboardOpen] = useState(false);
@@ -206,11 +209,60 @@ export default function CommunityMeetingRoom({
   const [activeVideoInput, setActiveVideoInput] = useState("");
   const [isFullscreen, setIsFullscreen] = useState(false);
   const meetingShellRef = useRef<HTMLElement | null>(null);
+  const controlsHideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const controlsHoveringRef = useRef(false);
   const soundContextRef = useRef<AudioContext | null>(null);
   const backgroundProcessorRef = useRef<BackgroundProcessorController | null>(null);
   const processedCameraTrackRef = useRef<LocalVideoTrack | null>(null);
   const lastSoundSentAtRef = useRef(0);
   const [sidebarMount, setSidebarMount] = useState<HTMLElement | null>(null);
+
+  const clearControlsHideTimer = useCallback(() => {
+    if (controlsHideTimerRef.current !== null) {
+      window.clearTimeout(controlsHideTimerRef.current);
+      controlsHideTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleControlsHide = useCallback(() => {
+    clearControlsHideTimer();
+    if (status !== "connected" && status !== "reconnecting") return;
+    if (controlsHoveringRef.current || deviceMenu || soundboardOpen || moreMenuOpen) {
+      setControlsVisible(true);
+      return;
+    }
+    controlsHideTimerRef.current = window.setTimeout(() => {
+      if (!controlsHoveringRef.current) setControlsVisible(false);
+      controlsHideTimerRef.current = null;
+    }, MEETING_CONTROLS_IDLE_MS);
+  }, [clearControlsHideTimer, status, deviceMenu, soundboardOpen, moreMenuOpen]);
+
+  const revealMeetingControls = useCallback(() => {
+    setControlsVisible(true);
+    scheduleControlsHide();
+  }, [scheduleControlsHide]);
+
+  const handleControlbarPointerEnter = useCallback(() => {
+    controlsHoveringRef.current = true;
+    clearControlsHideTimer();
+    setControlsVisible(true);
+  }, [clearControlsHideTimer]);
+
+  const handleControlbarPointerLeave = useCallback(() => {
+    controlsHoveringRef.current = false;
+    scheduleControlsHide();
+  }, [scheduleControlsHide]);
+
+  useEffect(() => {
+    if (status === "connected" || status === "reconnecting") {
+      setControlsVisible(true);
+      scheduleControlsHide();
+    } else {
+      clearControlsHideTimer();
+      setControlsVisible(true);
+    }
+    return () => clearControlsHideTimer();
+  }, [status, scheduleControlsHide, clearControlsHideTimer]);
 
   const mountedRef = useRef(true);
   const connectAttemptRef = useRef(0);
@@ -627,7 +679,16 @@ export default function CommunityMeetingRoom({
 
   return (
     <>
-    <section ref={meetingShellRef} className={"ps-meetings-room" + (isStage ? " is-stage" : " is-voice")} aria-label={isStage ? "Escenario de reunión" : "Sala de voz"}>
+    <section
+      ref={meetingShellRef}
+      className={"ps-meetings-room" + (isStage ? " is-stage" : " is-voice")}
+      aria-label={isStage ? "Escenario de reunión" : "Sala de voz"}
+      onPointerMove={(event) => {
+        if (event.pointerType === "mouse" || event.pointerType === "pen") revealMeetingControls();
+      }}
+      onPointerDown={revealMeetingControls}
+      onFocusCapture={() => setControlsVisible(true)}
+    >
       {error && <p className="ps-meetings-error" role="alert">{error}</p>}
 
       {status !== "connected" && status !== "reconnecting" ? (
@@ -669,7 +730,7 @@ export default function CommunityMeetingRoom({
                             <ParticipantAvatar
                               name={participant.name || participant.identity}
                               speaking={participant.isSpeaking}
-                              avatarUrl={participant.isLocal ? ownAvatarUrl : participantAvatarUrl(participant)}
+                              avatarUrl={participant.isLocal ? (ownAvatarUrl || participantAvatarUrl(participant)) : participantAvatarUrl(participant)}
                             />
                           </div>
                         )}
@@ -707,7 +768,7 @@ export default function CommunityMeetingRoom({
                       ? ownDisplayName
                       : (participant.name || participant.identity);
                     const avatarUrl = participant.isLocal
-                      ? ownAvatarUrl
+                      ? (ownAvatarUrl || participantAvatarUrl(participant))
                       : participantAvatarUrl(participant);
                     const cameraIsEnabled = participant.isCameraEnabled;
                     const participantMicrophoneEnabled = participant.isMicrophoneEnabled;
@@ -737,7 +798,13 @@ export default function CommunityMeetingRoom({
             )}
           </div>
 
-          <div className="ps-meetings-controlbar">
+          <div
+            className={"ps-meetings-controlbar" + (!controlsVisible ? " is-hidden" : "")}
+            onPointerEnter={handleControlbarPointerEnter}
+            onPointerLeave={handleControlbarPointerLeave}
+            onFocusCapture={() => setControlsVisible(true)}
+            aria-hidden={!controlsVisible}
+          >
             <div className="ps-meetings-controls">
               <div className="ps-meetings-control-group ps-meetings-device-wrap">
                 <div className="ps-meetings-split-control">
@@ -936,7 +1003,7 @@ export default function CommunityMeetingRoom({
             ? ownDisplayName
             : (participant.name || participant.identity);
           const avatarUrl = participant.isLocal
-            ? ownAvatarUrl
+            ? (ownAvatarUrl || participantAvatarUrl(participant))
             : participantAvatarUrl(participant);
           return (
             <button

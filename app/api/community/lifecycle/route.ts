@@ -39,6 +39,9 @@ export async function POST(request: Request) {
 
   const { data, error } = await supabase.rpc("set_community_lifecycle", { p_action: payload.action });
   if (error || data !== true) {
+    if (error?.message?.includes("MIGUEL_ADMIN_ACTION_HOLD")) {
+      return fail("MIGUEL pausó temporalmente los cambios administrativos globales de esta cuenta. La comunidad continúa operativa.", 423);
+    }
     return fail(error?.code === "42501" ? "No tienes autorización." : "No se pudo cambiar el estado de la comunidad.", error?.code === "42501" ? 403 : 503);
   }
 

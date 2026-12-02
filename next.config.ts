@@ -105,6 +105,7 @@ const securityHeaders = [
         "script-src",
         "'self'",
         "'unsafe-inline'",
+        "'wasm-unsafe-eval'",
         ...(isDevelopment ? ["'unsafe-eval'"] : []),
         "https://challenges.cloudflare.com",
         "https://us-assets.i.posthog.com",

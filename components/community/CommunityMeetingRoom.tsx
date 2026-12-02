@@ -50,7 +50,7 @@ type Props = {
   channelType: MeetingChannelType;
   ownDisplayName: string;
   ownAvatarUrl: string | null;
-  onOpenOwnProfile: () => void;
+  onOpenMemberProfile: (memberId: string) => void;
 };
 type PublishedTrack = {
   id: string;
@@ -114,7 +114,7 @@ export default function CommunityMeetingRoom({
   channelType,
   ownDisplayName,
   ownAvatarUrl,
-  onOpenOwnProfile,
+  onOpenMemberProfile,
 }: Props) {
   const [room, setRoom] = useState<Room | null>(null);
   const roomRef = useRef<Room | null>(null);
@@ -128,7 +128,6 @@ export default function CommunityMeetingRoom({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const meetingShellRef = useRef<HTMLElement | null>(null);
   const [sidebarMount, setSidebarMount] = useState<HTMLElement | null>(null);
-  const [accountMount, setAccountMount] = useState<HTMLElement | null>(null);
 
   const mountedRef = useRef(true);
   const connectAttemptRef = useRef(0);
@@ -147,16 +146,6 @@ export default function CommunityMeetingRoom({
     setSidebarMount(mount);
     return () => mount.remove();
   }, [channelId]);
-
-  useEffect(() => {
-    const sidebar = document.querySelector<HTMLElement>(".community-page .community-sidebar");
-    if (!sidebar) return;
-    const mount = document.createElement("div");
-    mount.className = "ps-meetings-account-mount";
-    sidebar.appendChild(mount);
-    setAccountMount(mount);
-    return () => mount.remove();
-  }, []);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -529,44 +518,35 @@ export default function CommunityMeetingRoom({
         </>
       )}
     </section>
-    {accountMount && createPortal(
-      <footer className="ps-meetings-account-dock" aria-label="Tu perfil">
-        <button type="button" className="ps-meetings-account-button" onClick={onOpenOwnProfile} aria-label={"Abrir perfil de " + ownDisplayName}>
-          <span className="ps-meetings-account-avatar">
-            {ownAvatarUrl
-              ? <Image src={ownAvatarUrl} alt="" width={40} height={40} unoptimized/>
-              : <span>{initials(ownDisplayName)}</span>}
-            <i aria-label="Conectado"/>
-          </span>
-          <span className="ps-meetings-account-copy">
-            <strong>{ownDisplayName}</strong>
-            <small>{status === "connected" ? "Voz conectada" : status === "reconnecting" ? "Reconectando voz" : status === "connecting" ? "Conectando…" : "Perfil PeakScore"}</small>
-          </span>
-        </button>
-      </footer>,
-      accountMount,
-    )}
     {sidebarMount && status !== "idle" && createPortal(
-      <div className="ps-meetings-sidebar-presence" aria-label="Participantes conectados a este canal">
-        <div className="ps-meetings-sidebar-presence-heading">
-          <span className={"ps-meetings-sidebar-presence-dot" + (status === "connected" ? " is-connected" : "")}/>
-          <span>{status === "connecting" ? "Conectando…" : status === "reconnecting" ? "Reconectando…" : "Voz conectada"}</span>
-          <small>{participants.length}</small>
-        </div>
-        {participants.map((participant) => (
-          <div className="ps-meetings-sidebar-participant" key={participant.identity}>
-            <ParticipantAvatar
-              name={participant.name || participant.identity}
-              speaking={participant.isSpeaking}
-              avatarUrl={participant.isLocal ? ownAvatarUrl : participantAvatarUrl(participant)}
-            />
-            <span className="ps-meetings-sidebar-participant-name">
-              <strong>{participant.name || "Miembro"}</strong>
-              <small>{participant.isLocal ? "Tú" : participant.isSpeaking ? "Hablando" : "Conectado"}</small>
-            </span>
-            {participant.isSpeaking && <span className="ps-meetings-sidebar-speaking" aria-label="Está hablando"/>}
-          </div>
-        ))}
+      <div className="ps-meetings-sidebar-presence" aria-label="Miembros conectados al canal de voz">
+        {participants.map((participant) => {
+          const displayName = participant.isLocal
+            ? ownDisplayName
+            : (participant.name || participant.identity);
+          const avatarUrl = participant.isLocal
+            ? ownAvatarUrl
+            : participantAvatarUrl(participant);
+          return (
+            <button
+              type="button"
+              key={participant.identity}
+              className={"community-member-row ps-meetings-sidebar-participant" + (participant.isSpeaking ? " is-speaking" : "")}
+              onClick={() => onOpenMemberProfile(participant.identity)}
+              aria-label={"Abrir perfil de " + displayName}
+            >
+              <span className="community-member-avatar ps-meetings-sidebar-avatar">
+                {avatarUrl
+                  ? <Image src={avatarUrl} alt="" width={34} height={34} unoptimized className="h-full w-full object-cover"/>
+                  : <span>{initials(displayName)}</span>}
+                <i role="img" aria-label="Conectado"/>
+              </span>
+              <span className="community-member-copy">
+                <strong>{displayName}</strong>
+              </span>
+            </button>
+          );
+        })}
       </div>,
       sidebarMount,
     )}

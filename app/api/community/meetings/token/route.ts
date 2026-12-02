@@ -91,8 +91,12 @@ export async function POST(request: Request) {
     return fail("Falta configurar LIVEKIT_URL, LIVEKIT_API_KEY y LIVEKIT_API_SECRET en el entorno del servidor.", 503);
   }
 
-  const [{ data: roleRows }, { data: profile }, { data: isPlatformAdmin }, { data: settingsRow }] = await Promise.all([
+  const [{ data: roleRows }, { data: spaceRoleRows }, { data: profile }, { data: isPlatformAdmin }, { data: settingsRow }] = await Promise.all([
     supabase.from("community_member_roles").select("role_key").eq("user_id", user.id),
+    supabase.from("community_space_member_roles")
+      .select("role_key")
+      .eq("user_id", user.id)
+      .eq("space_id", channel.space_id),
     supabase.from("community_member_profiles").select("display_name").eq("user_id", user.id).maybeSingle(),
     supabase.rpc("is_current_platform_admin"),
     supabaseAdmin.from("community_voice_channel_settings")
@@ -101,7 +105,12 @@ export async function POST(request: Request) {
       .maybeSingle(),
   ]);
 
-  const roleKeys = new Set((roleRows ?? []).map((row) => row.role_key).filter(Boolean));
+  // Space-specific staff assignments count only inside the channel's own space.
+  const roleKeys = new Set(
+    [...(roleRows ?? []), ...(spaceRoleRows ?? [])]
+      .map((row) => row.role_key)
+      .filter((role): role is string => typeof role === "string"),
+  );
   if (isPlatformAdmin === true) roleKeys.add("fundador");
 
   const settings: VoiceSettings = {

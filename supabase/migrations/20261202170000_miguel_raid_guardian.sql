@@ -185,7 +185,10 @@ begin
       into v_channel_id
     from public.community_channels channel
     where channel.slug = 'general'
-      and channel.space_id is null
+      and (
+        channel.space_id = '00000000-0000-4000-8000-000000000001'::uuid
+        or channel.space_id is null
+      )
       and not channel.is_archived
     order by channel.created_at asc
     limit 1;

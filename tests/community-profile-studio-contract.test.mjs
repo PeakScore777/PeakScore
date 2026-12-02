@@ -389,7 +389,10 @@ test("community profile banners show the first-party fallback or the saved user 
   assert.match(page, /ps-community-editor-preview-banner/);
   assert.match(page, /ps-community-profile-default-banner-art/);
   assert.match(page, /selectedCommunityProfile\.bannerUrl/);
-  assert.match(page, /src=\{selectedCommunityProfile\.bannerUrl \|\| DEFAULT_COMMUNITY_BANNER\}/);
+  assert.match(page, /\{selectedCommunityProfile\.bannerUrl \? \(/);
+  assert.match(page, /src=\{selectedCommunityProfile\.bannerUrl\}/);
+  assert.match(page, /src=\{DEFAULT_COMMUNITY_BANNER\}/);
+  assert.match(page, /selectedCommunityProfile\.bannerType === "video" \?/);
   assert.match(css, /\.ps-community-editor-preview-banner/);
 });
 

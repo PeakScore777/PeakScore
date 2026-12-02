@@ -83,6 +83,19 @@ export async function POST(request: Request) {
   const supabase = await createClient();
   const { data: { user }, error: authError } = await supabase.auth.getUser();
   if (authError || !user) return fail("Debes iniciar sesión.", 401);
+
+  const { data: accessStatus, error: accessStatusError } = await supabase.rpc("get_my_community_access_status");
+  if (!accessStatusError && accessStatus && typeof accessStatus === "object") {
+    const status = accessStatus as { restriction_type?: unknown; expires_at?: unknown };
+    if (status.restriction_type === "timeout" && typeof status.expires_at === "string" && Date.parse(status.expires_at) > Date.now()) {
+      return fail(
+        "RAFAEL te silenció temporalmente. Podrás volver a escribir cuando termine la cuenta regresiva.",
+        423,
+        "COMMUNITY_TIMEOUT_ACTIVE",
+      );
+    }
+  }
+
   const rawBody = await readBodyWithinLimit(request, 8_192);
   if (rawBody === null) return fail("La solicitud no es válida o supera el tamaño permitido.", 413);
 
@@ -132,6 +145,9 @@ export async function POST(request: Request) {
 
   if (error || !row) {
     const message = error?.message ?? "";
+    if (message.includes("COMMUNITY_TIMEOUT_ACTIVE")) {
+      return fail("RAFAEL mantiene activo tu silencio temporal. El chat volverá a habilitarse al terminar el temporizador.", 423, "COMMUNITY_TIMEOUT_ACTIVE");
+    }
     const suppressedByKeruv = !row && error?.code === "PGRST116";
     let triggerNoticeKey: string | null = null;
     if (suppressedByKeruv) {

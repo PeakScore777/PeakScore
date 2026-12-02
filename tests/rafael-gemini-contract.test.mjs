@@ -141,9 +141,9 @@ testCase("Rafael catches explicit vulgarity and plurals before chat messages can
 });
 
 testCase("Gemini candidate scanning handles short messages, word boundaries and Spanish plurals", () => {
-  assert.match(adapter, /normalized\.split\(\/\\s\+\/\)/);
-  assert.match(adapter, /normalizedToken \+ "s"/);
-  assert.match(adapter, /\b\(\?:eres\|sos/);
+  assert.ok(adapter.includes(String.raw`normalized.split(/\s+/)`));
+  assert.ok(adapter.includes('variants.push(normalizedToken + "s")'));
+  assert.ok(adapter.includes(String.raw`/\b(?:eres|sos|pareces`));
   assert.match(adapter, /CONFIDENCE_THRESHOLD = 0\.76/);
 });
 

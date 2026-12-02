@@ -845,7 +845,7 @@ create table if not exists private.community_miguel_global_holds (
   user_id uuid primary key references public.profiles(id) on delete cascade,
   source_message_id uuid not null unique,
   channel_id uuid references public.community_channels(id) on delete set null,
-  category text not null check (category = 'threat'),
+  category text not null check (category in ('threat', 'private_information')),
   reason text not null check (char_length(reason) between 3 and 500),
   issued_by uuid not null references public.profiles(id) on delete restrict,
   issued_at timestamptz not null default clock_timestamp(),
@@ -872,7 +872,7 @@ create table if not exists private.community_miguel_urgent_actions (
   source_message_id uuid not null unique,
   target_user_id uuid references public.profiles(id) on delete set null,
   channel_id uuid references public.community_channels(id) on delete set null,
-  category text not null check (category = 'threat'),
+  category text not null check (category in ('threat', 'private_information')),
   severity text not null check (severity = 'high'),
   action_key text not null check (action_key in (
     'temporary_timeout_applied',
@@ -919,10 +919,21 @@ declare
   v_account_name text;
   v_notice_channel_id uuid;
   v_action_key text := 'temporary_timeout_applied';
+  v_category_label text;
 begin
-  if new.severity <> 'high' or new.category <> 'threat' then
+  -- Explicit high-severity threats and KÉRUV-blocked private contact data are
+  -- urgent. Ordinary numbers or unrelated digits never reach this event ledger.
+  if not (
+    (new.category = 'threat' and new.severity = 'high')
+    or new.category = 'private_information'
+  ) then
     return new;
   end if;
+
+  v_category_label := case new.category
+    when 'private_information' then 'Exposición de número de contacto o dato privado'
+    else 'Amenaza explícita o acoso de seguridad'
+  end;
 
   -- The global emergency response must not spill into PreICFES spaces.
   if not exists (
@@ -967,7 +978,7 @@ begin
       action_key, details
     )
     values (
-      new.message_id, new.user_id, new.channel_id, new.category, new.severity,
+      new.message_id, new.user_id, new.channel_id, new.category, 'high',
       'founder_exempt',
       jsonb_build_object(
         'policy', 'miguel_urgent_high_severity_immediate_containment',
@@ -996,7 +1007,7 @@ begin
       action_key, details
     )
     values (
-      new.message_id, new.user_id, new.channel_id, new.category, new.severity,
+      new.message_id, new.user_id, new.channel_id, new.category, 'high',
       'already_restricted',
       jsonb_build_object(
         'policy', 'miguel_urgent_high_severity_immediate_containment',
@@ -1013,8 +1024,10 @@ begin
   join public.community_channels prior_channel
     on prior_channel.id = event.channel_id
   where event.user_id = new.user_id
-    and event.severity = 'high'
-    and event.category = 'threat'
+    and (
+      (event.severity = 'high' and event.category = 'threat')
+      or event.category = 'private_information'
+    )
     and event.created_at >= v_now - interval '30 days'
     and event.id <> new.id
     and (
@@ -1025,7 +1038,7 @@ begin
   v_duration_minutes := case when v_prior_high_count = 0 then 60 else 1440 end;
   v_expires_at := v_now + pg_catalog.make_interval(mins => v_duration_minutes);
   v_reason := left(
-    'MIGUEL: contención urgente y temporal tras una señal grave verificada por RAFAEL (amenaza o exposición de datos privados).',
+    'MIGUEL: contención urgente y temporal tras una señal de amenaza o exposición de datos privados bloqueada por Rafael/KÉRUV.',
     450
   );
 
@@ -1076,7 +1089,7 @@ begin
     action_key, duration_minutes, expires_at, details
   )
   values (
-    new.message_id, new.user_id, new.channel_id, new.category, new.severity,
+    new.message_id, new.user_id, new.channel_id, new.category, 'high',
     'temporary_timeout_applied', v_duration_minutes, v_expires_at,
     jsonb_build_object(
       'policy', 'miguel_urgent_high_severity_immediate_containment',
@@ -1160,18 +1173,18 @@ begin
       'urgent_containment',
       'MIGUEL aplicó una contención urgente de '
         || v_duration_minutes::text || ' minutos a @' || v_account_name
-        || ' tras una señal grave verificada por RAFAEL. Solo afecta PeakScore Community y vence automáticamente; no es un baneo.',
+        || ' tras una señal de amenaza o exposición de datos privados bloqueada por Rafael/KÉRUV. Solo afecta PeakScore Community y vence automáticamente; no es un baneo.',
       jsonb_build_object(
         'tone', 'security',
         'title', 'MIGUEL · Contención urgente aplicada',
-        'description', 'RAFAEL retiró el mensaje infractor y clasificó la señal como grave. Miguel pausó temporalmente la escritura, comentarios y reacciones de la cuenta implicada en la comunidad global. Las aulas PreICFES no se ven afectadas.',
+        'description', 'Rafael/KÉRUV bloqueó una publicación con una amenaza explícita o un dato de contacto privado. Miguel pausó temporalmente la escritura, comentarios y reacciones de la cuenta implicada en la comunidad global. Las aulas PreICFES no se ven afectadas.',
         'target_user_id', new.user_id::text,
         'duration_minutes', v_duration_minutes,
         'expires_at', v_expires_at,
         'category', new.category,
         'fields', jsonb_build_array(
           jsonb_build_object('label', 'Miembro', 'value', '@' || v_account_name),
-          jsonb_build_object('label', 'Motivo', 'value', 'Amenaza o posible doxxing'),
+          jsonb_build_object('label', 'Motivo', 'value', v_category_label),
           jsonb_build_object('label', 'Duración', 'value', v_duration_minutes::text || ' minutos'),
           jsonb_build_object('label', 'Alcance', 'value', 'PeakScore Community; PreICFES libre')
         ),
@@ -1195,7 +1208,7 @@ for each row
 execute function private.miguel_respond_to_urgent_safety_event();
 
 comment on function private.miguel_respond_to_urgent_safety_event() is
-  'Applies a reversible global-chat-only hold for 60 minutes after the first high-severity RAFAEL threat/doxxing event and 24 hours after a repeat high-severity event within 30 days. Never bans or kicks and never blocks PreICFES.';
+  'Applies a reversible global-chat-only hold for 60 minutes after the first high-severity threat or KÉRUV-blocked private contact-data event, and 24 hours after a repeat such event within 30 days. Never bans or kicks and never blocks PreICFES.';
 
 create or replace function private.enforce_miguel_global_hold()
 returns trigger

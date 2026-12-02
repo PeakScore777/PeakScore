@@ -1384,3 +1384,179 @@
     transform:none;
   }
 }
+
+
+/* Discord-like compact participant roster: height follows the number of rows.
+   It grows as members join, then scrolls instead of filling the entire stage. */
+.ps-meetings-content {
+  align-items:start;
+}
+.ps-meetings-participants {
+  align-self:start;
+  height:fit-content;
+  max-height:min(470px,calc(100vh - 190px));
+  overflow:hidden;
+}
+.ps-meetings-participant-list {
+  flex:0 1 auto;
+  min-height:0;
+  max-height:390px;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+}
+.ps-meetings-participant {
+  min-height:48px;
+  padding:7px 9px;
+  border:1px solid transparent;
+  border-radius:8px;
+  transition:background .16s ease,border-color .16s ease;
+}
+.ps-meetings-participant:hover {
+  border-color:transparent;
+  background:#35383e;
+}
+.ps-meetings-participant-name strong {font-size:11px}
+.ps-meetings-participant-name small {font-size:9px}
+.ps-meetings-participants > header {
+  min-height:44px;
+  padding:0 12px;
+}
+.ps-meetings-stage-note {flex:0 0 auto}
+@media (max-width:760px) {
+  .ps-meetings-participants {
+    width:100%;
+    max-height:190px;
+  }
+  .ps-meetings-participant-list {
+    display:flex;
+    flex:0 1 auto;
+    max-height:138px;
+    flex-direction:column;
+  }
+}
+
+/* Remove the big grey dock card. The controls float directly above the room,
+   like Discord, while every individual control remains its own neutral button. */
+.ps-meetings-controlbar {
+  display:flex!important;
+  width:max-content;
+  max-width:100%;
+  min-height:0!important;
+  align-self:center;
+  justify-content:center!important;
+  margin:0 auto;
+  padding:0!important;
+  gap:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}
+.ps-meetings-controls {
+  width:auto;
+  justify-content:center;
+  gap:10px;
+  padding:0;
+}
+.ps-meetings-control-group {min-width:58px}
+.ps-meetings-control {
+  border:1px solid #4b5059!important;
+  background:#343840!important;
+  color:#e7eaf0!important;
+  box-shadow:none!important;
+}
+.ps-meetings-control.is-active,
+.ps-meetings-control.is-speaking,
+.ps-meetings-control.is-camera-on,
+.ps-meetings-control.is-sharing {
+  border-color:#4b5059!important;
+  background:#343840!important;
+  color:#e7eaf0!important;
+  box-shadow:none!important;
+}
+.ps-meetings-control-count {
+  border-color:#30343b!important;
+  background:#777f8b!important;
+  color:#fff!important;
+}
+.ps-meetings-control.ps-meetings-leave {
+  border-color:#9c4147!important;
+  background:#b84047!important;
+  color:#fff!important;
+}
+.ps-meetings-control.ps-meetings-leave:hover:not(:disabled) {
+  border-color:#b64b51!important;
+  background:#c74b52!important;
+}
+.ps-meetings-control:hover:not(:disabled),
+.ps-meetings-control.is-active:hover:not(:disabled),
+.ps-meetings-control.is-speaking:hover:not(:disabled),
+.ps-meetings-control.is-camera-on:hover:not(:disabled),
+.ps-meetings-control.is-sharing:hover:not(:disabled) {
+  border-color:#69717d!important;
+  background:#454b55!important;
+  color:#fff!important;
+  box-shadow:0 5px 13px rgb(0 0 0 / 25%)!important;
+  animation:psMeetingsControlJelly .62s cubic-bezier(.22,.85,.25,1) both;
+}
+.ps-meetings-control:active:not(:disabled) {
+  animation:psMeetingsControlPress .24s cubic-bezier(.2,.8,.2,1);
+}
+.ps-meetings-control:focus-visible {
+  outline:2px solid #929aa6;
+  outline-offset:3px;
+}
+.ps-meetings-control.is-speaking svg {animation:none!important}
+.ps-meetings-mic-bars {
+  border-color:#454b55;
+  background:#292e35;
+}
+.ps-meetings-mic-bars i {background:#9da6b2}
+.ps-meetings-mic-bars.is-active i {
+  animation:psMeetingsMicBar .52s ease-in-out infinite alternate;
+}
+.ps-meetings-control.is-camera-on::before {
+  border-color:#343840;
+  background:#9da6b2;
+  box-shadow:0 0 0 0 rgb(157 166 178 / 35%);
+}
+@keyframes psMeetingsCameraPulse {
+  0% {box-shadow:0 0 0 0 rgb(157 166 178 / 35%)}
+  72% {box-shadow:0 0 0 6px rgb(157 166 178 / 0%)}
+  100% {box-shadow:0 0 0 0 rgb(157 166 178 / 0%)}
+}
+@keyframes psMeetingsControlJelly {
+  0% {transform:scale3d(1,1,1)}
+  18% {transform:scale3d(.88,1.12,1) rotate(-2deg)}
+  36% {transform:scale3d(1.13,.9,1) rotate(1.6deg)}
+  54% {transform:scale3d(.96,1.05,1) rotate(-.8deg)}
+  72% {transform:scale3d(1.035,.98,1) rotate(.35deg)}
+  88% {transform:scale3d(.99,1.015,1)}
+  100% {transform:scale3d(1,1,1) rotate(0)}
+}
+@keyframes psMeetingsControlPress {
+  0% {transform:scale(1)}
+  55% {transform:scale(.9)}
+  100% {transform:scale(1)}
+}
+@media (max-width:760px) {
+  .ps-meetings-controlbar {
+    position:sticky;
+    bottom:0;
+    padding:8px 0!important;
+  }
+  .ps-meetings-controls {gap:5px}
+}
+@media (prefers-reduced-motion:reduce) {
+  .ps-meetings-control:hover:not(:disabled),
+  .ps-meetings-control.is-active:hover:not(:disabled),
+  .ps-meetings-control.is-speaking:hover:not(:disabled),
+  .ps-meetings-control.is-camera-on:hover:not(:disabled),
+  .ps-meetings-control.is-sharing:hover:not(:disabled),
+  .ps-meetings-control:active:not(:disabled) {
+    animation:none!important;
+    transition:none!important;
+    transform:none!important;
+  }
+}

@@ -142,7 +142,7 @@ export default function CommunityMeetingRoom({
     if (!channelRow) return;
     const mount = document.createElement("div");
     mount.className = "ps-meetings-sidebar-presence-mount";
-    channelRow.appendChild(mount);
+    channelRow.insertAdjacentElement("afterend", mount);
     setSidebarMount(mount);
     return () => mount.remove();
   }, [channelId]);
@@ -554,7 +554,11 @@ export default function CommunityMeetingRoom({
         </div>
         {participants.map((participant) => (
           <div className="ps-meetings-sidebar-participant" key={participant.identity}>
-            <ParticipantAvatar name={participant.name || participant.identity} speaking={participant.isSpeaking}/>
+            <ParticipantAvatar
+              name={participant.name || participant.identity}
+              speaking={participant.isSpeaking}
+              avatarUrl={participant.isLocal ? ownAvatarUrl : participantAvatarUrl(participant)}
+            />
             <span className="ps-meetings-sidebar-participant-name">
               <strong>{participant.name || "Miembro"}</strong>
               <small>{participant.isLocal ? "Tú" : participant.isSpeaking ? "Hablando" : "Conectado"}</small>

@@ -1560,3 +1560,98 @@
     transform:none!important;
   }
 }
+
+
+/* Compact participants header: text and count only, no icon or separator rule. */
+.ps-meetings-participants > header {
+  display:flex;
+  justify-content:space-between;
+  gap:8px;
+  border-bottom:0!important;
+}
+.ps-meetings-participants > header > span {
+  color:#c5cbd4;
+  font-size:11px;
+  font-weight:750;
+}
+.ps-meetings-participants > header strong {margin-left:auto}
+
+/* Auto-join state replaces the old explicit "Conectarte a la sala" lobby. */
+.ps-meetings-connecting {
+  display:flex;
+  flex:1 1 auto;
+  min-height:160px;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:12px;
+  color:#c9ced6;
+  text-align:center;
+}
+.ps-meetings-connecting > svg {
+  color:#aeb5bf;
+}
+.ps-meetings-connecting > strong {
+  color:#e9edf2;
+  font-size:13px;
+  font-weight:750;
+}
+.ps-meetings-connecting > p {
+  max-width:360px;
+  margin:0;
+  color:#a4acb7;
+  font-size:11px;
+  line-height:1.5;
+}
+.ps-meetings-connecting > small {
+  color:#858e9b;
+  font-size:10px;
+}
+.ps-meetings-retry {
+  min-height:36px;
+  padding:0 15px;
+  border:1px solid #515762;
+  border-radius:8px;
+  background:#343840;
+  color:#edf0f4;
+  font-size:11px;
+  font-weight:700;
+  transition:background .16s ease,transform .16s ease;
+}
+.ps-meetings-retry:hover {
+  background:#454b55;
+  transform:translateY(-1px);
+}
+
+
+/* One participant gets a centered stage rather than a stretched, invisible grid tile. */
+.ps-meetings-participant-grid:has(.ps-meetings-camera-tile:only-child) {
+  display:flex;
+  align-items:stretch;
+  justify-content:center;
+  min-height:0;
+}
+.ps-meetings-participant-grid .ps-meetings-camera-tile:only-child {
+  flex:1 1 auto;
+  width:100%;
+  min-width:0;
+  min-height:0;
+}
+.ps-meetings-participant-grid .ps-meetings-camera-tile.is-audio-only:only-child {
+  background:radial-gradient(ellipse at 50% 45%,rgb(65 70 80 / 16%),transparent 65%)!important;
+}
+.ps-meetings-participant-grid .ps-meetings-camera-tile.is-audio-only:only-child .ps-meetings-participant-placeholder {
+  background:transparent!important;
+}
+.ps-meetings-participant-grid .ps-meetings-camera-tile.is-audio-only:only-child .ps-meetings-avatar {
+  width:104px;
+  height:104px;
+  flex-basis:104px;
+}
+@media (max-width:760px) {
+  .ps-meetings-participant-grid .ps-meetings-camera-tile.is-audio-only:only-child .ps-meetings-avatar {
+    width:76px;
+    height:76px;
+    flex-basis:76px;
+  }
+}

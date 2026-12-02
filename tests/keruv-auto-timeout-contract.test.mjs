@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
 const [migration, escalationMigration, page, styles] = await Promise.all([
-  readFile(new URL("../supabase/migrations/20261202011000_keruv_timeout_notice_visibility_and_vote_guard.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202011616_keruv_timeout_notice_visibility_and_vote_guard.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202004500_rafael_keruv_escalation.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8"),

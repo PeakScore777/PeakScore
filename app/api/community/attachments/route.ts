@@ -105,12 +105,22 @@ export async function POST(request: Request) {
     body: [body, altText ?? ""].filter(Boolean).join("\\n"),
   });
   if (keruvReview.status === "blocked") {
+    const noticeKey = keruvReview.category === "adult_content"
+      ? "protection_adult_content"
+      : "protection_ai_content";
     await publishKeruvNotice(
       channelId,
-      "protection_ai_content",
-      "KÉRUV revisó el mensaje con imagen antes de publicarlo y bloqueó contenido que puede perjudicar la seguridad de la comunidad.",
+      noticeKey,
+      keruvReview.category === "adult_content"
+        ? "KÉRUV bloqueó un enlace de contenido pornográfico o para adultos."
+        : "KÉRUV revisó la publicación con imagen antes de guardarla y bloqueó contenido que incumple las normas de seguridad.",
     );
-    return fail("KÉRUV bloqueó esta publicación antes de guardar la imagen por motivos de seguridad.", 422);
+    return fail(
+      keruvReview.category === "adult_content"
+        ? "KÉRUV bloqueó esta publicación porque incluye un enlace a contenido pornográfico o para adultos."
+        : "KÉRUV bloqueó esta publicación antes de guardar la imagen por motivos de seguridad.",
+      422,
+    );
   }
 
   // Rate limits are enforced in PostgreSQL and cannot be bypassed by the browser.

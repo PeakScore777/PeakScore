@@ -55,6 +55,9 @@ export async function POST(request: Request) {
     p_action: action,
   });
   if (error || data !== true) {
+    if (error?.message?.includes("MIGUEL_ADMIN_ACTION_HOLD")) {
+      return fail("MIGUEL pausó temporalmente los cambios de roles de esta cuenta. El chat y las aulas siguen disponibles.", 423);
+    }
     const denied = error?.code === "42501";
     return fail(denied ? "No tienes autorización para administrar roles." : "No se pudo actualizar el rol.", denied ? 403 : 503);
   }

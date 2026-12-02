@@ -95,7 +95,7 @@ export default function CommunityMeetingRoom({ channelId, channelName, channelTy
   const [permissions, setPermissions] = useState<JoinPayload["permissions"]>(undefined);
   const [status, setStatus] = useState<"idle" | "connecting" | "connected" | "reconnecting">("idle");
   const [error, setError] = useState("");
-  const [roomRevision, setRoomRevision] = useState(0);
+  const [, setRoomRevision] = useState(0);
   const [audioUnlocked, setAudioUnlocked] = useState(true);
   const [busyControl, setBusyControl] = useState<"mic" | "camera" | "screen" | null>(null);
 
@@ -189,25 +189,26 @@ export default function CommunityMeetingRoom({ channelId, channelName, channelTy
     if (currentRoom) await currentRoom.disconnect();
   }, []);
 
-  const participants = useMemo(() => room
+  // Room events bump the refresh state above. Read LiveKit's mutable participant
+  // collections directly on each render instead of memoizing against a force-refresh
+  // counter that the memo callback does not otherwise consume.
+  const participants = room
     ? [room.localParticipant, ...Array.from(room.remoteParticipants.values())]
-    : [], [room, roomRevision]);
+    : [];
 
-  const publishedTracks = useMemo<PublishedTrack[]>(() => {
-    return participants.flatMap((participant) =>
-      participant.getTrackPublications().flatMap((publication) => {
-        const track = publication.track;
-        if (!track) return [];
-        return [{
-          id: publication.trackSid,
-          track,
-          source: publication.source,
-          participant,
-          isLocal: participant.isLocal,
-        }];
-      }),
-    );
-  }, [participants]);
+  const publishedTracks: PublishedTrack[] = participants.flatMap((participant) =>
+    participant.getTrackPublications().flatMap((publication) => {
+      const track = publication.track;
+      if (!track) return [];
+      return [{
+        id: publication.trackSid,
+        track,
+        source: publication.source,
+        participant,
+        isLocal: participant.isLocal,
+      }];
+    }),
+  );
 
   const screenShare = publishedTracks.find((item) => item.source === Track.Source.ScreenShare && item.track.kind === Track.Kind.Video);
   const cameraTracks = publishedTracks.filter((item) => item.source === Track.Source.Camera && item.track.kind === Track.Kind.Video);

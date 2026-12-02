@@ -1861,4 +1861,36 @@ grant execute on function public.consume_keruv_user_moderation_budget(uuid)
 comment on function public.consume_keruv_user_moderation_budget(uuid) is
   'Service-role-only atomic per-user KÉRUV Gemini budget: 3 contextual reviews per minute and 20 per UTC day, shared across messages and attachment captions.';
 
+
+-- Lock down the READ side of private per-channel typing broadcasts.
+-- The previous SELECT policy only checked that a channel UUID existed and was
+-- not archived. That allowed any authenticated account that knew/guessed a
+-- private channel topic to subscribe and receive typing user IDs.
+drop policy if exists community_chat_typing_broadcast_read
+  on realtime.messages;
+
+create policy community_chat_typing_broadcast_read
+  on realtime.messages
+  for select
+  to authenticated
+  using (
+    extension = 'broadcast'
+    and (select realtime.topic()) ~
+      '^community-messages-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    and exists (
+      select 1
+      from public.community_channels channel
+      where channel.id::text = substring((select realtime.topic()) from 20)
+        and not channel.is_archived
+        and private.has_space_permission(channel.space_id, 'view_channels')
+        and (
+          not channel.is_private
+          or private.can_view_private_community_channel(channel.space_id)
+        )
+    )
+  );
+
+comment on policy community_chat_typing_broadcast_read on realtime.messages is
+  'Only members with view_channels permission can receive typing broadcasts; private channels also require the matching private-channel role or Founder access.';
+
 commit;

@@ -379,6 +379,13 @@ testCase("meeting controls use improved elastic hover and press animations while
   assert.match(meetingsStyles, /prefers-reduced-motion:reduce[\s\S]*?ps-meetings-control:active/);
 });
 
+testCase("meeting control jelly motion animates only the icon glyph, never the whole button", () => {
+  const hoverBlock = meetingsStyles.slice(meetingsStyles.lastIndexOf("/* Hover elasticity belongs to the glyph"));
+  assert.match(hoverBlock, /\.ps-meetings-control:hover:not\(:disabled\)[\s\S]*?animation:none!important/);
+  assert.match(hoverBlock, /\.ps-meetings-control\.is-active:hover:not\(:disabled\) svg[\s\S]*?animation:psMeetingsControlJelly/);
+  assert.match(hoverBlock, /\.ps-meetings-control:active:not\(:disabled\) svg[\s\S]*?psMeetingsControlPress/);
+});
+
 
 testCase("selecting a voice channel automatically joins without the old connect lobby", () => {
   assert.match(meetingRoom, /useEffect\(\(\) => \{\s*if \(!channelId\) return;\s*const frame = window\.requestAnimationFrame\(\(\) => void connect\(\)\);\s*return \(\) => window\.cancelAnimationFrame\(frame\);\s*\}, \[channelId, connect\]\)/);
@@ -671,6 +678,6 @@ testCase("meeting chat keeps the composer responsive while moderation runs in th
   assert.doesNotMatch(meetingRoom, /chatSending/);
   assert.match(meetingRoom, /setChatMessages\(\(current\) => mergeMeetingChatMessage\(current, optimisticMessage\)\)/);
   assert.match(meetingRoom, /setChatDraft\("?"\)/);
-  assert.match(meetingRoom, /disabled=\{!chatDraft\.trim\(\)\}/);
-  assert.match(messagesApi, /moderateKeruvMessageWithGemini/);
+  assert.match(meetingRoom, /disabled=\{!chatDraft\.trim\(\) \|\| !meetingSessionId \|\| chatMuted\}/);
+  assert.match(meetingChatApi, /moderateKeruvMessageWithGemini/);
 });

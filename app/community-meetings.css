@@ -1279,7 +1279,7 @@
   .ps-meetings-control svg,
   .ps-meetings-control,
   .ps-meetings-background-option,
-  .ps-meetings-mic-bars i,
+  .ps-meetings-mic-bars.is-active i,
   .ps-meetings-control.is-speaking svg {animation:none;transition:none}
   .ps-meetings-control[data-tooltip]::after {transform:translateX(-50%)}
 }

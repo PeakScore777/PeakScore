@@ -222,7 +222,7 @@ test("identity fields persist and community display name is editable", () => {
   }
   assert.match(studio, /id="ps-community-display-name-inline"/);
   assert.match(studio, /value=\{displayName\}/);
-  assert.match(studio, /maxLength={88}/);
+  assert.match(studio, /maxLength=\\{88\\}/);
   assert.match(studio, /words.length > 11/);
   assert.match(studio, /Máximo 11 palabras/);
   assert.match(studio, /displayName: displayName\.trim\(\)/);
@@ -706,7 +706,7 @@ test("display name typography and colour controls remain available without entra
 test("profile display name is editable while typography remains independently customizable", () => {
   assert.match(studio, /const \[displayName, setDisplayName\] = useState/);
   assert.match(studio, /id="ps-community-display-name-inline"/);
-  assert.match(studio, /maxLength={88}/);
+  assert.match(studio, /maxLength=\\{88\\}/);
   assert.match(studio, /words.length > 11/);
   assert.match(studio, /Máximo 11 palabras/);
   assert.match(studio, /displayName: displayName\.trim\(\)/);

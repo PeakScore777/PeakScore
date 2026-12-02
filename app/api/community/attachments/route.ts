@@ -218,7 +218,7 @@ export async function POST(request: Request) {
           : massMention
             ? "KÉRUV bloqueó una mención masiva no autorizada."
             : blockedLink
-              ? "KÉRUV detectó un enlace externo no autorizado y protegió el canal."
+              ? "KÉRUV bloqueó un enlace externo: no se permite compartir enlaces en los canales de la comunidad."
               : duplicate
                 ? "KÉRUV detectó un mensaje duplicado y protegió el canal."
                 : repeatedContent
@@ -238,7 +238,7 @@ export async function POST(request: Request) {
           : massMention
             ? "KÉRUV bloqueó una mención masiva no autorizada."
             : blockedLink
-              ? "KÉRUV bloqueó el mensaje: los enlaces externos están reservados para el equipo autorizado."
+              ? "KÉRUV bloqueó el mensaje: no se permite compartir enlaces externos en los canales de la comunidad."
               : duplicate
                 ? "KÉRUV detectó un mensaje repetido. Espera unos segundos."
                 : repeatedContent

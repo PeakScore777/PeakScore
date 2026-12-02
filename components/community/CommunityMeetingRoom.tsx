@@ -598,8 +598,21 @@ export default function CommunityMeetingRoom({
         await connectingRoom.disconnect().catch(() => undefined);
       }
       if (isCurrentAttempt()) {
+        const failedSessionId = meetingSessionIdRef.current;
+        meetingSessionIdRef.current = null;
+        setMeetingSessionId(null);
+        chatHistoryLoadedRef.current = false;
+        setChatMessages([]);
         setStatus("idle");
         setError("No pudimos conectar con la sala. Comprueba tu conexión e inténtalo de nuevo.");
+        if (failedSessionId) {
+          void fetch("/api/community/meetings/chat", {
+            method: "DELETE",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ session_id: failedSessionId }),
+          }).catch(() => undefined);
+        }
       }
     } finally {
       if (connectAttemptRef.current === attemptId) {

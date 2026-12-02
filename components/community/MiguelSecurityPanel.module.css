@@ -624,3 +624,16 @@
   .mfaHeader { flex-wrap: wrap; }
   .mfaQr { width: 156px; height: 156px; }
 }
+
+.mfaBadgeUnknown {
+  flex: 0 0 auto;
+  border: 1px solid rgb(199 199 190 / 25%);
+  border-radius: 999px;
+  padding: 5px 8px;
+  background: rgb(199 199 190 / 7%);
+  color: #c3c0b6;
+  font-size: 8px;
+  font-weight: 850;
+  letter-spacing: .07em;
+  white-space: nowrap;
+}

@@ -800,7 +800,7 @@ export default function CommunityMeetingRoom({
         filter: "session_id=eq." + meetingSessionId,
       }, (event) => {
         const oldRow = event.old as { id?: unknown; session_id?: unknown };
-        if (oldRow.session_id !== meetingSessionId || typeof oldRow.id !== "string") return;
+        if (typeof oldRow.id !== "string") return;
         setChatMessages((current) => current.filter((message) => message.id !== oldRow.id));
       })
       .subscribe();
@@ -875,7 +875,7 @@ export default function CommunityMeetingRoom({
     setChatMessages((current) => mergeMeetingChatMessage(current, optimisticMessage));
     setChatDraft("");
     try {
-      const response = await fetch("/api/community/messages", {
+      const response = await fetch("/api/community/meetings/chat", {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },

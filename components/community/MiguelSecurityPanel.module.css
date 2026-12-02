@@ -232,3 +232,125 @@
   background:#493922;
   color:#f1d9a8;
 }
+
+.urgentActions {
+  display:grid;
+  gap:11px;
+  padding:13px;
+  border:1px solid #3b3429;
+  border-radius:10px;
+  background:linear-gradient(160deg,#1a1916 0%,#141517 100%);
+}
+.urgentActionsHeader {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+}
+.urgentActionsHeader h3 {
+  margin:3px 0 0;
+  color:#e8dfce;
+  font-size:13px;
+  font-weight:750;
+}
+.urgentActionsHeader > strong {
+  display:grid;
+  min-width:30px;
+  height:30px;
+  place-items:center;
+  border:1px solid #5b4931;
+  border-radius:8px;
+  background:#2b241b;
+  color:#f0d6a5;
+  font-size:13px;
+  font-variant-numeric:tabular-nums;
+}
+.urgentPolicy {
+  margin:0;
+  color:#b8b1a4;
+  font-size:11px;
+  line-height:1.6;
+}
+.urgentResolution {
+  display:grid;
+  gap:6px;
+  padding-top:2px;
+}
+.urgentResolution label {
+  color:#d7c69f;
+  font-size:10px;
+  font-weight:700;
+}
+.urgentResolution textarea {
+  width:100%;
+  min-height:58px;
+  resize:vertical;
+  border:1px solid #393a3d;
+  border-radius:8px;
+  outline:none;
+  background:#101113;
+  padding:8px 10px;
+  color:#eae6dd;
+  font:inherit;
+  font-size:11px;
+}
+.urgentResolution textarea:focus { border-color:#87704a; }
+.urgentResolution textarea::placeholder { color:#6c6c70; }
+.urgentResolution > span {
+  color:#74757a;
+  font-size:9px;
+  text-align:right;
+}
+.urgentList {
+  display:grid;
+  gap:7px;
+}
+.urgentRow {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding:9px 10px;
+  border:1px solid #323234;
+  border-radius:8px;
+  background:#111315;
+}
+.urgentIdentity {
+  display:grid;
+  min-width:0;
+  gap:2px;
+}
+.urgentIdentity strong {
+  overflow:hidden;
+  color:#e2ded6;
+  font-size:11px;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.urgentIdentity span {
+  color:#b99d70;
+  font-size:10px;
+  font-weight:650;
+}
+.urgentIdentity small {
+  color:#77777b;
+  font-size:9px;
+}
+.urgentRelease {
+  flex:0 0 auto;
+  min-height:30px;
+  padding:0 10px;
+  border:1px solid #765f3c;
+  border-radius:7px;
+  background:#2b241b;
+  color:#f0d6a5;
+  font-size:10px;
+  font-weight:750;
+}
+.urgentRelease:hover:not(:disabled) { background:#382d1e; }
+.urgentRelease:disabled { cursor:not-allowed; opacity:.45; }
+.urgentEmpty {
+  margin:0;
+  color:#77777b;
+  font-size:11px;
+}

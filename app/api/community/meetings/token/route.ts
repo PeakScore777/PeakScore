@@ -184,7 +184,9 @@ export async function POST(request: Request) {
       ttl: "15m",
       metadata: JSON.stringify({
         displayName,
-        avatarUrl: typeof profile?.avatar_url === "string" ? profile.avatar_url : null,
+        avatarUrl: typeof profile?.avatar_url === "string" && profile.avatar_url.length <= 2_048
+          ? profile.avatar_url
+          : null,
       }),
     });
     accessToken.addGrant(grant);

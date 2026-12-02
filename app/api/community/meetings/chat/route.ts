@@ -1,0 +1,286 @@
+import { randomUUID } from "node:crypto";
+import { after, NextResponse } from "next/server";
+import { LiveKitAPI } from "livekit-server-sdk";
+import { createClient } from "@/lib/supabase/server";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { isSameOriginMutation, readBodyWithinLimit } from "@/lib/security/request-guards";
+import { moderateKeruvMessageWithGemini } from "@/lib/community/keruv-gemini";
+import { registerRafaelGeminiSignal } from "@/lib/community/rafael-gemini";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function fail(message: string, status: number, code?: string, details?: Record<string, unknown>) {
+  return NextResponse.json(
+    { error: message, ...(code ? { code } : {}), ...(details ?? {}) },
+    { status, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } },
+  );
+}
+
+async function authorizeSession(sessionId: string) {
+  const supabase = await createClient();
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError || !user) return { error: fail("Debes iniciar sesión.", 401) } as const;
+
+  const { data: meeting, error: meetingError } = await supabaseAdmin
+    .from("community_meeting_sessions")
+    .select("id,channel_id,room_name,ended_at")
+    .eq("id", sessionId)
+    .maybeSingle();
+  if (meetingError || !meeting || meeting.ended_at) {
+    return { error: fail("Esta conversación de reunión ya terminó.", 404) } as const;
+  }
+
+  // Use the member JWT and RLS for channel visibility, private-space access and kicks.
+  const { data: channel, error: channelError } = await supabase
+    .from("community_channels")
+    .select("id,channel_type,space_id,is_archived")
+    .eq("id", meeting.channel_id)
+    .eq("is_archived", false)
+    .in("channel_type", ["voice", "stage"])
+    .maybeSingle();
+  if (channelError || !channel) {
+    return { error: fail("No tienes acceso a esta conversación de reunión.", 404) } as const;
+  }
+
+  return { supabase, user, meeting, channel } as const;
+}
+
+async function currentRestriction(supabase: Awaited<ReturnType<typeof createClient>>) {
+  const { data: access } = await supabase.rpc("get_my_community_access_status");
+  if (access && typeof access === "object") {
+    const state = access as { restriction_type?: unknown; expires_at?: unknown; reason?: unknown };
+    if (state.restriction_type === "timeout" && typeof state.expires_at === "string"
+      && Date.parse(state.expires_at) > Date.now()) {
+      return {
+        code: "COMMUNITY_TIMEOUT_ACTIVE",
+        expires_at: state.expires_at,
+        message: "Tu chat está pausado temporalmente. Podrás volver a escribir cuando termine el temporizador.",
+      };
+    }
+    if (state.restriction_type === "ban" || state.restriction_type === "kick") {
+      return { code: "COMMUNITY_ACCESS_RESTRICTED", expires_at: null, message: "Tu participación está restringida." };
+    }
+  }
+
+  const { data: urgent } = await supabase.rpc("get_my_miguel_global_hold");
+  if (urgent && typeof urgent === "object") {
+    const state = urgent as { active?: unknown; expires_at?: unknown };
+    if (state.active === true) {
+      return {
+        code: "MIGUEL_URGENT_GLOBAL_HOLD",
+        expires_at: typeof state.expires_at === "string" ? state.expires_at : null,
+        message: "Tu participación está pausada temporalmente por seguridad.",
+      };
+    }
+  }
+  return null;
+}
+
+async function loadMeetingChat(sessionId: string, channelId: string) {
+  const { data, error } = await supabaseAdmin
+    .from("community_meeting_messages")
+    .select("id,author_id,body,created_at")
+    .eq("session_id", sessionId)
+    .eq("channel_id", channelId)
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(60);
+  if (error) throw error;
+
+  const rows = (data ?? []).slice().reverse();
+  const authorIds = Array.from(new Set(rows.map((row) => row.author_id)));
+  const { data: profiles, error: profileError } = authorIds.length
+    ? await supabaseAdmin.from("community_member_profiles")
+        .select("user_id,display_name,avatar_path")
+        .in("user_id", authorIds)
+    : { data: [], error: null };
+  if (profileError) throw profileError;
+
+  const profileById = new Map((profiles ?? []).map((profile) => [profile.user_id, profile]));
+  return rows.map((row) => {
+    const profile = profileById.get(row.author_id);
+    const avatar = profile?.avatar_path
+      ? supabaseAdmin.storage.from("community-profile-avatars").getPublicUrl(profile.avatar_path).data.publicUrl
+      : "/avatars/default-user.png";
+    return {
+      ...row,
+      author_name: profile?.display_name || "Miembro",
+      avatar_url: avatar,
+    };
+  });
+}
+
+export async function GET(request: Request) {
+  try {
+    const sessionId = new URL(request.url).searchParams.get("session_id") ?? "";
+    if (!UUID_PATTERN.test(sessionId)) return fail("La sesión de reunión no es válida.", 400);
+    const authorized = await authorizeSession(sessionId);
+    if ("error" in authorized) return authorized.error;
+    const messages = await loadMeetingChat(sessionId, authorized.meeting.channel_id);
+    return NextResponse.json({ messages }, {
+      headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
+    });
+  } catch {
+    return fail("No se pudo cargar el chat de la reunión.", 503);
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    if (!isSameOriginMutation(request)) return fail("La solicitud no es válida.", 403);
+    const rawBody = await readBodyWithinLimit(request, 8_192);
+    if (rawBody === null) return fail("La solicitud no es válida o supera el tamaño permitido.", 413);
+
+    let payload: { session_id?: unknown; body?: unknown };
+    try { payload = JSON.parse(rawBody); }
+    catch { return fail("El formato de la solicitud no es válido.", 400); }
+
+    const sessionId = typeof payload.session_id === "string" ? payload.session_id : "";
+    const body = typeof payload.body === "string" ? payload.body.trim() : "";
+    if (!UUID_PATTERN.test(sessionId) || !body || body.length > 2_000) {
+      return fail("La sesión o el mensaje no son válidos.", 400);
+    }
+
+    const authorized = await authorizeSession(sessionId);
+    if ("error" in authorized) return authorized.error;
+    const restriction = await currentRestriction(authorized.supabase);
+    if (restriction) {
+      return fail(restriction.message, 423, restriction.code, { restriction: { expires_at: restriction.expires_at } });
+    }
+
+    const messageId = randomUUID();
+    const deterministic = await supabaseAdmin.rpc("moderate_community_meeting_message", {
+      p_session_id: sessionId,
+      p_message_id: messageId,
+      p_user_id: authorized.user.id,
+      p_body: body,
+    });
+    if (deterministic.error) {
+      console.error("[meeting-chat] Deterministic moderation could not complete.", { code: deterministic.error.code ?? "unknown" });
+      return fail("No se pudo completar la revisión de seguridad. Inténtalo de nuevo.", 503);
+    }
+    if ((deterministic.data as { blocked?: unknown } | null)?.blocked === true) {
+      const updatedRestriction = await currentRestriction(authorized.supabase);
+      if (updatedRestriction) {
+        return fail(updatedRestriction.message, 423, updatedRestriction.code, {
+          restriction: { expires_at: updatedRestriction.expires_at },
+        });
+      }
+      return fail("No se pudo enviar el mensaje. Revísalo e inténtalo de nuevo.", 422, "MEETING_MESSAGE_BLOCKED");
+    }
+
+    const keruvReview = await moderateKeruvMessageWithGemini({
+      userId: authorized.user.id,
+      channelId: authorized.meeting.channel_id,
+      meetingSessionId: sessionId,
+      body,
+    });
+    if (keruvReview.status === "blocked") {
+      const recorded = await supabaseAdmin.rpc("record_community_meeting_moderation_attempt", {
+        p_session_id: sessionId,
+        p_message_id: messageId,
+        p_user_id: authorized.user.id,
+        p_category: keruvReview.category,
+        p_label: keruvReview.reason,
+      });
+      if (recorded.error) {
+        console.error("[meeting-chat] KÉRUV block could not be persisted.", { code: recorded.error.code ?? "unknown" });
+        return fail("No se pudo completar la revisión de seguridad. Inténtalo de nuevo.", 503);
+      }
+      const updatedRestriction = await currentRestriction(authorized.supabase);
+      if (updatedRestriction) {
+        return fail(updatedRestriction.message, 423, updatedRestriction.code, {
+          restriction: { expires_at: updatedRestriction.expires_at },
+        });
+      }
+      return fail("No se pudo enviar el mensaje. Revísalo e inténtalo de nuevo.", 422, "MEETING_MESSAGE_BLOCKED");
+    }
+
+    const { data: row, error: insertError } = await supabaseAdmin
+      .from("community_meeting_messages")
+      .insert({
+        id: messageId,
+        session_id: sessionId,
+        channel_id: authorized.meeting.channel_id,
+        author_id: authorized.user.id,
+        body,
+      })
+      .select("id,session_id,channel_id,author_id,body,created_at")
+      .single();
+    if (insertError || !row) {
+      const updatedRestriction = await currentRestriction(authorized.supabase);
+      if (updatedRestriction) {
+        return fail(updatedRestriction.message, 423, updatedRestriction.code, {
+          restriction: { expires_at: updatedRestriction.expires_at },
+        });
+      }
+      return fail("No se pudo enviar el mensaje. Inténtalo de nuevo.", 503);
+    }
+
+    const profile = await supabaseAdmin.from("community_member_profiles")
+      .select("display_name,avatar_path")
+      .eq("user_id", authorized.user.id)
+      .maybeSingle();
+    const avatarUrl = profile.data?.avatar_path
+      ? supabaseAdmin.storage.from("community-profile-avatars").getPublicUrl(profile.data.avatar_path).data.publicUrl
+      : "/avatars/default-user.png";
+
+    after(() => registerRafaelGeminiSignal({
+      messageId: row.id,
+      userId: authorized.user.id,
+      channelId: row.channel_id,
+      meetingSessionId: sessionId,
+      body: row.body,
+    }));
+
+    return NextResponse.json({
+      message: {
+        ...row,
+        author_name: profile.data?.display_name || "Miembro",
+        avatar_url: avatarUrl,
+      },
+    }, {
+      status: 201,
+      headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
+    });
+  } catch {
+    return fail("No se pudo enviar el mensaje. Inténtalo de nuevo.", 503);
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    if (!isSameOriginMutation(request)) return fail("La solicitud no es válida.", 403);
+    const rawBody = await readBodyWithinLimit(request, 2_048);
+    if (rawBody === null) return fail("La solicitud no es válida.", 400);
+    let payload: { session_id?: unknown };
+    try { payload = JSON.parse(rawBody); }
+    catch { return fail("El formato de la solicitud no es válido.", 400); }
+    const sessionId = typeof payload.session_id === "string" ? payload.session_id : "";
+    if (!UUID_PATTERN.test(sessionId)) return fail("La sesión no es válida.", 400);
+
+    const authorized = await authorizeSession(sessionId);
+    if ("error" in authorized) return authorized.error;
+    const apiKey = process.env.LIVEKIT_API_KEY?.trim() ?? "";
+    const apiSecret = process.env.LIVEKIT_API_SECRET?.trim() ?? "";
+    const liveKitUrl = process.env.LIVEKIT_URL?.trim() ?? "";
+    if (!apiKey || !apiSecret || !liveKitUrl) return NextResponse.json({ closed: false });
+    const host = new URL(liveKitUrl.replace(/^wss:/, "https:").replace(/^ws:/, "http:")).toString().replace(/\/$/, "");
+    const liveKit = new LiveKitAPI({ host, apiKey, secret: apiSecret });
+    const participants = await liveKit.room.listParticipants(authorized.meeting.room_name);
+    if (participants.length === 0) {
+      await supabaseAdmin.from("community_meeting_sessions")
+        .update({ ended_at: new Date().toISOString() })
+        .eq("id", sessionId)
+        .is("ended_at", null);
+      return NextResponse.json({ closed: true });
+    }
+    return NextResponse.json({ closed: false });
+  } catch {
+    // A future token request also closes an old session after LiveKit reports zero participants.
+    return NextResponse.json({ closed: false });
+  }
+}

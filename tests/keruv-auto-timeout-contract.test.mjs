@@ -38,6 +38,9 @@ testCase("RAFAEL owns the automatic timeout notice and records the audited tempo
   assert.ok(rafaelTimeoutMigration.includes("    'rafael',\n    'automatic_timeout',"));
   assert.match(rafaelTimeoutMigration, /RAFAEL aplicó el silencio/);
   assert.match(rafaelTimeoutMigration, /founder_exempt/);
+  assert.match(escalationMigration, /when v_warning_count = 3 then 10/);
+  assert.match(escalationMigration, /when v_warning_count = 4 then 60/);
+  assert.match(escalationMigration, /else 1440/);
 });
 
 testCase("The member can continue reading but sees a timer and loses write actions during timeout", () => {

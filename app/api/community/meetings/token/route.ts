@@ -191,9 +191,11 @@ export async function POST(request: Request) {
       ttl: "15m",
       metadata: JSON.stringify({
         displayName,
+        // Match the member/profile API: new accounts without an uploaded avatar
+        // still receive PeakScore's configured default avatar instead of an initial.
         avatarUrl: typeof profile?.avatar_path === "string" && profile.avatar_path.length <= 1_024
           ? supabase.storage.from("community-profile-avatars").getPublicUrl(profile.avatar_path).data.publicUrl
-          : null,
+          : "/avatars/default-user.png",
       }),
     });
     accessToken.addGrant(grant);

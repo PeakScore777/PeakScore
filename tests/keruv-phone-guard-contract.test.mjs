@@ -80,6 +80,9 @@ test("KÉRUV uses the approved Gemini Free Tier as a pre-publication AI layer", 
   assert.match(keruvGemini, /AbortSignal\\.timeout/);
   assert.match(keruvGemini, /ADULT_DOMAIN_PATTERN/);
   assert.match(keruvGemini, /EXPLICIT_ADULT_REQUEST/);
+  assert.match(keruvGemini, /normalizeKeruvScanText/);
+  assert.match(keruvGemini, /NFKD/);
+  assert.match(keruvGemini, /dot\\\\s/);
   assert.match(keruvGemini, /envien/);
   assert.ok(keruvGemini.indexOf("deterministicBlock(body)") < keruvGemini.indexOf("if (!isEnabled())"));
   assert.doesNotMatch(keruvGemini, /PEAKSCORE_KERUV_GEMINI_ENABLED/);
@@ -87,11 +90,11 @@ test("KÉRUV uses the approved Gemini Free Tier as a pre-publication AI layer", 
 });
 
 test("text and image messages are checked by KÉRUV Gemini before database or storage publication", () => {
-  const textReview = messagesRoute.indexOf("moderateKeruvMessageWithGemini");
+  const textReview = messagesRoute.indexOf("const keruvReview = await moderateKeruvMessageWithGemini");
   const textInsert = messagesRoute.indexOf('.from("community_messages")\\n    .insert(insertPayload)');
   assert.ok(textReview >= 0 && textReview < textInsert, "text review must run before message insert");
 
-  const imageReview = attachmentsRoute.indexOf("moderateKeruvMessageWithGemini");
+  const imageReview = attachmentsRoute.indexOf("const keruvReview = await moderateKeruvMessageWithGemini");
   const imageUpload = attachmentsRoute.indexOf('.from("community-attachments")\\n    .upload(');
   const imageInsert = attachmentsRoute.indexOf('.from("community_messages")\\n    .insert(');
   assert.ok(imageReview >= 0 && imageReview < imageUpload, "image caption review must run before storage upload");

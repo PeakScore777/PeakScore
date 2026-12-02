@@ -144,6 +144,8 @@ test("Realtime typing broadcasts require channel membership and private-channel 
   assert.match(policy, /private\\.has_space_permission\\(channel\\.space_id, 'view_channels'\\)/);
   assert.match(policy, /not channel\\.is_private\\s+or private\\.can_view_private_community_channel\\(channel\\.space_id\\)/);
   assert.match(policy, /channel\\.is_archived/);
+  assert.doesNotMatch(policy, /event = 'typing'/,
+    "the SELECT authorization probe occurs on channel join, before a typing event exists");
 });
 
 test("Realtime typing events cannot impersonate another member or smuggle extra payload fields", () => {

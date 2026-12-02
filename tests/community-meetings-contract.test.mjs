@@ -554,7 +554,7 @@ testCase("meeting chat subscribes immediately but only downloads its history aft
 
 
 testCase("meeting soundboard uses curated Freesound effects with local fallbacks", () => {
-  for (const id of ["race-start", "sad-horn", "airhorn", "cricket", "applause", "game-over", "record-scratch", "ba-dum-tss"]) {
+  for (const id of ["race-start", "race-countdown", "sad-horn", "airhorn", "cricket", "applause", "game-over", "record-scratch", "ba-dum-tss"]) {
     assert.match(meetingRoom, new RegExp('id: "' + id + '"'));
   }
   assert.match(meetingRoom, /source: "\/meetings\/sounds\/applause\.mp3"/);
@@ -562,6 +562,7 @@ testCase("meeting soundboard uses curated Freesound effects with local fallbacks
   assert.match(meetingRoom, /source: "\/meetings\/sounds\/sad-horn-fanfare\.mp3"/);
   assert.match(meetingRoom, /fallbackSource: "\/meetings\/sounds\/sad-horn\.mp3"/);
   assert.match(meetingRoom, /source: "\/meetings\/sounds\/race-start\.mp3"/);
+  assert.match(meetingRoom, /source: "\/meetings\/sounds\/race-countdown\.mp3"/);
   assert.match(meetingRoom, /placeholder="Encuentra el sonido perfecto"/);
   assert.match(meetingRoom, /recentSoundIds/);
   assert.match(meetingRoom, /soundboardVolume/);
@@ -598,7 +599,7 @@ testCase("participant gallery gives each member a deterministic color and an ava
 
 
 testCase("Freesound library credits the crowd applause, trumpet fail and vinyl scratch creators", () => {
-  for (const creator of ["Sadiquecat", "vintprox", "Wagna", "f-r-a-g-i-l-e"]) {
+  for (const creator of ["Sadiquecat", "vintprox", "Wagna", "f-r-a-g-i-l-e", "steel2008"]) {
     assert.match(meetingRoom, new RegExp(creator));
   }
   assert.match(meetingRoom, /Ovación de público/);

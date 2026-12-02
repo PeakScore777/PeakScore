@@ -84,3 +84,11 @@ testCase("every community member handle is loaded before profile opening", async
   assert.match(handleMigration, /create unique index if not exists community_member_profiles_account_name_lower_uidx/);
   assert.match(backfillMigration, /insert into public\.community_member_profiles \(user_id, display_name, account_name\)/);
 });
+
+
+testCase("clicking a guardian mention opens the selected member's full profile", () => {
+  assert.match(page, /onMentionClick\?: \(userId: string\) => void/);
+  assert.match(page, /onClick=\{\(\) => onMentionClick\(mentionedUserId\)\}/);
+  assert.match(page, /void openCommunityProfile\(mentionedUserId\)/);
+  assert.match(page, /communityMessageMentionsUser\(message\.body, userId\)/);
+});

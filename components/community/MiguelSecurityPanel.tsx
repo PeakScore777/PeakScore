@@ -30,11 +30,20 @@ type MiguelUrgentAction = {
   is_active: boolean;
 };
 
+type MiguelAdminHold = {
+  user_id: string;
+  account_name: string;
+  event_count: number;
+  detected_at: string;
+  expires_at: string;
+};
+
 type MiguelSecurityStatus = {
   guardian: "miguel";
   raid_protection_active: boolean;
   active_incident: MiguelIncident | null;
   active_admin_change_incident?: MiguelIncident | null;
+  active_admin_holds?: MiguelAdminHold[];
   admin_change_alert_active?: boolean;
   admin_change_threshold?: number;
   admin_change_window_seconds?: number;
@@ -313,6 +322,24 @@ export default function MiguelSecurityPanel() {
                           ? "La medida limita temporalmente mensajes, comentarios y reacciones de cuentas recién creadas. Los miembros establecidos pueden seguir participando. No se ejecutan expulsiones ni baneos."
                           : "Miguel no bloquea cuentas, no revierte cambios y no sanciona administradores. Agrupa operaciones sensibles del mismo actor para que el Founder revise la auditoría privada. Las acciones automáticas de Rafael se excluyen del conteo."}
                       </div>
+                      {!isRaidIncident && (status?.active_admin_holds?.length ?? 0) > 0 && (
+                        <div className={styles.adminHolds}>
+                          <div className={styles.adminHoldsHeader}>
+                            <strong>Administradores en pausa</strong>
+                            <span>{status?.active_admin_holds?.length}</span>
+                          </div>
+                          {status?.active_admin_holds?.map((hold) => (
+                            <div key={hold.user_id} className={styles.adminHoldRow}>
+                              <div>
+                                <strong>{hold.account_name}</strong>
+                                <small>{hold.event_count} operaciones · Detectado {formatDate(hold.detected_at)}</small>
+                              </div>
+                              <span>Vence {formatDate(hold.expires_at)}</span>
+                            </div>
+                          ))}
+                          <p>Solo se bloquearon las operaciones administrativas sensibles de estas cuentas. El chat y las aulas siguen disponibles.</p>
+                        </div>
+                      )}
                       <div className={styles.resolve}>
                         <label htmlFor="miguel-resolution">Nota de resolución del Founder</label>
                         <textarea

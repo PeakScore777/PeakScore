@@ -118,7 +118,8 @@ test("Miguel's Founder panel can select and resolve either incident type", () =>
   assert.match(securityPanel, /activeIncidents/);
   assert.match(securityPanel, /selectedIncidentId/);
   assert.match(securityPanel, /entry\.incident_key === "join_raid"/);
-  assert.match(securityPanel, /entry\.incident_key === "admin_change_burst"/);
+  assert.match(securityPanel, /Cambios administrativos/);
+  assert.match(securityPanel, /incident_key: "join_raid" \| "admin_change_burst"/);
   assert.match(securityPanel, /action: "resolve"/);
   assert.match(panelStyles, /\.incidentChoices/);
   assert.match(panelStyles, /\.incidentChoiceActive/);

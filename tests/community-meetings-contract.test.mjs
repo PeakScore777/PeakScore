@@ -564,6 +564,7 @@ testCase("meeting soundboard uses curated Freesound effects with local fallbacks
   assert.match(meetingRoom, /fallbackSource: "\/meetings\/sounds\/sad-horn\.mp3"/);
   assert.match(meetingRoom, /source: "\/meetings\/sounds\/race-start\.mp3"/);
   assert.match(meetingRoom, /source: "\/meetings\/sounds\/race-countdown\.mp3"/);
+  assert.match(meetingRoom, /fallbackSource: "\/community\/ban\/audio\/apocalypse-trumpet\.mp3"/);
   assert.match(meetingRoom, /placeholder="Encuentra el sonido perfecto"/);
   assert.match(meetingRoom, /recentSoundIds/);
   assert.match(meetingRoom, /soundboardVolume/);
@@ -630,6 +631,7 @@ testCase("the meeting enters with the participant popover closed", () => {
 
 testCase("fullscreen shows red REC and EN VIVO, removes plain participant text and hides dock backplate", () => {
   assert.match(meetingRoom, /ps-meetings-fullscreen-rec-mark/);
+  assert.match(meetingRoom, /no hay grabación activa/);
   assert.match(meetingRoom, /<span className="ps-meetings-fullscreen-live-label">EN VIVO<\/span>/);
   assert.doesNotMatch(meetingRoom, /<small>\{participants\.length\} \{participants\.length === 1 \? "participante"/);
   assert.match(meetingsStyles, /\.ps-meetings-fullscreen-rec-mark[\s\S]*?border:1px solid #e14b55/);

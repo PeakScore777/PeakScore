@@ -596,3 +596,11 @@ testCase("Freesound playback no longer depends on WebAudio oscillator synthesis"
   assert.doesNotMatch(meetingRoom, /AudioContext|createOscillator/);
   assert.match(meetingRoom, /new Audio\(sound\.source\)/);
 });
+
+
+testCase("CC BY attribution includes links to the creator, source and exact licence", () => {
+  assert.match(meetingRoom, /xtrgamr/);
+  assert.match(meetingRoom, /https:\/\/freesound\.org\/people\/xtrgamr\/sounds\/257793\//);
+  assert.match(meetingRoom, /https:\/\/creativecommons\.org\/licenses\/by\/4\.0\//);
+  assert.match(meetingRoom, /CC BY 4\.0/);
+});

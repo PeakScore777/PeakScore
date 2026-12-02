@@ -793,6 +793,52 @@ execute function private.miguel_prevent_high_severity_threat();
 comment on function private.miguel_prevent_high_severity_threat() is
   'Uses Rafael deterministic classification to stop high-severity threats before message/comment persistence and records them through the standard Rafael/KÉRUV warning ledger so Miguel can respond in the same transaction.';
 
+-- Keep RAFAEL's public-facing warning accurate now that MIGUEL can act
+-- automatically. Rewrite only this legacy sentence; retain the rest of the
+-- warning and metadata unchanged.
+create or replace function private.miguel_align_rafael_urgent_notice()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_description text;
+begin
+  if new.bot_key <> 'rafael' or new.command_key <> 'warning_threat' then
+    return new;
+  end if;
+
+  v_description := coalesce(new.metadata ->> 'description', new.body, '');
+  if position('No se aplicó un silencio automático.' in v_description) > 0 then
+    v_description := replace(
+      v_description,
+      'No se aplicó un silencio automático.',
+      'MIGUEL puede activar una contención temporal y reversible cuando el caso afecta PeakScore Community. Las aulas PreICFES quedan fuera del bloqueo y no se aplican baneos automáticos.'
+    );
+    new.body := v_description;
+    new.metadata := jsonb_set(
+      case when jsonb_typeof(new.metadata) = 'object' then new.metadata else '{}'::jsonb end,
+      '{description}',
+      to_jsonb(v_description),
+      true
+    );
+  end if;
+
+  return new;
+end;
+$function$;
+
+revoke all on function private.miguel_align_rafael_urgent_notice()
+  from public, anon, authenticated, service_role;
+
+drop trigger if exists community_bot_messages_02_miguel_rafael_urgent_copy
+  on public.community_bot_messages;
+create trigger community_bot_messages_02_miguel_rafael_urgent_copy
+before insert on public.community_bot_messages
+for each row
+execute function private.miguel_align_rafael_urgent_notice();
+
 -- A severe Rafael-classified threat/doxxing signal can be handled without
 -- waiting for the Founder. The response is reversible and scoped to global chat.
 create table if not exists private.community_miguel_global_holds (

@@ -18,6 +18,18 @@ type MiguelIncident = {
   evidence?: Record<string, unknown>;
 };
 
+type MiguelUrgentAction = {
+  id: string;
+  target_user_id: string;
+  account_name: string;
+  category: string;
+  action_key: string;
+  duration_minutes: number | null;
+  expires_at: string | null;
+  created_at: string;
+  is_active: boolean;
+};
+
 type MiguelSecurityStatus = {
   guardian: "miguel";
   raid_protection_active: boolean;
@@ -28,6 +40,10 @@ type MiguelSecurityStatus = {
   admin_change_window_seconds?: number;
   admin_change_alert_minutes?: number;
   new_accounts_last_10_minutes: number;
+  urgent_actions_last_24_hours?: number;
+  recent_urgent_actions?: MiguelUrgentAction[];
+  urgent_timeout_first_minutes?: number;
+  urgent_timeout_repeat_minutes?: number;
   join_raid_threshold: number;
   join_raid_window_seconds: number;
   containment_minutes: number;
@@ -68,6 +84,8 @@ export default function MiguelSecurityPanel() {
   const [notice, setNotice] = useState("");
   const [clockNow, setClockNow] = useState(() => Date.now());
   const [selectedIncidentId, setSelectedIncidentId] = useState<string | null>(null);
+  const [urgentResolution, setUrgentResolution] = useState("");
+  const [resolvingUrgentUserId, setResolvingUrgentUserId] = useState<string | null>(null);
 
   const refresh = useCallback(async (quiet = false) => {
     if (quiet) setRefreshing(true);
@@ -158,6 +176,36 @@ export default function MiguelSecurityPanel() {
       setError(cause instanceof Error ? cause.message : "No se pudo resolver el incidente.");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function resolveUrgentHold(targetUserId: string) {
+    const reason = urgentResolution.trim();
+    if (!targetUserId || reason.length < 3 || resolvingUrgentUserId) return;
+
+    setResolvingUrgentUserId(targetUserId);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch("/api/community/miguel/security", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "resolve_urgent_hold",
+          target_user_id: targetUserId,
+          reason,
+        }),
+      });
+      const payload = await response.json().catch(() => null) as { error?: string } | null;
+      if (!response.ok) throw new Error(payload?.error ?? "No se pudo levantar la contención.");
+      setUrgentResolution("");
+      setNotice("Contención urgente levantada por el Founder y registrada en la auditoría.");
+      await refresh(true);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No se pudo levantar la contención.");
+    } finally {
+      setResolvingUrgentUserId(null);
     }
   }
 

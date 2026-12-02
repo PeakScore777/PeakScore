@@ -416,6 +416,8 @@ testCase("hybrid meeting keeps a compact Zoom participant panel and Discord voic
   assert.match(meetingRoom, /className=\"ps-meetings-participants\"/);
   assert.match(meetingsStyles, /grid-template-columns:minmax\(0,1fr\) minmax\(220px,258px\)/);
   assert.match(meetingsStyles, /\.ps-meetings-participants \{[\s\S]*?height:fit-content/);
+  assert.match(meetingsStyles, /\.ps-meetings-content:not\(\.has-hidden-participants\) \{\s*align-items:stretch/);
+  assert.match(meetingsStyles, /\.ps-meetings-stage \{\s*height:100%;\s*min-height:320px/);
   assert.match(meetingsStyles, /\.ps-meetings-participant-grid\.is-small-group/);
   assert.match(meetingsStyles, /\.ps-meetings-participant-grid\.is-gallery/);
   assert.match(meetingsStyles, /\.ps-meetings-participant-grid\.is-large-gallery/);

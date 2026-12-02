@@ -182,5 +182,6 @@ test("Miguel never reports normal surveillance when the security status cannot b
   assert.match(securityRoute, /No podemos confirmar que sus defensas automáticas estén activas/);
   assert.match(panel, /: !status \?/);
   assert.match(panel, /ESTADO NO VERIFICADO/);
+  assert.match(panel, /setStatus\(null\);[\\s\\S]*setError\(cause instanceof Error/);
   assert.match(panel, /error && status/);
 });

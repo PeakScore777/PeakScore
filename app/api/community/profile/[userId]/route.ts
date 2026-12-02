@@ -77,7 +77,7 @@ export async function GET(_request: Request, context: { params: Promise<{ userId
     const candidate = [metadata.full_name, metadata.name, metadata.user_name]
       .find((value) => typeof value === "string" && value.trim().length > 0);
     const candidateName = typeof candidate === "string" ? candidate.trim() : "Miembro";
-    const displayName = candidateName.split(/\\s+/u).filter(Boolean).slice(0, 11).join(" ").slice(0, 88) || "Miembro";
+    const displayName = candidateName.split(/\s+/u).filter(Boolean).slice(0, 11).join(" ").slice(0, 88) || "Miembro";
     const { error: seedError } = await supabaseAdmin.from("community_member_profiles").upsert({
       user_id: user.id,
       display_name: displayName.length >= 2 ? displayName : "Miembro",

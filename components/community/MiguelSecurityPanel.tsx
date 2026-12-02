@@ -150,6 +150,9 @@ export default function MiguelSecurityPanel() {
       .filter((entry): entry is MiguelIncident => entry !== null && entry !== undefined),
     [status?.active_incident, status?.active_admin_change_incident],
   );
+  const activeUrgentAction = status?.recent_urgent_actions?.some((action) => action.is_active) ?? false;
+  const activeAdminHoldCount = status?.active_admin_holds?.length ?? 0;
+  const hasActiveSecurityAction = activeIncidents.length > 0 || activeUrgentAction || activeAdminHoldCount > 0;
   const incident = activeIncidents.find((entry) => entry.id === selectedIncidentId)
     ?? activeIncidents[0]
     ?? null;
@@ -235,7 +238,7 @@ export default function MiguelSecurityPanel() {
         title="MIGUEL · Centro de seguridad"
       >
         <ShieldCheck size={18} strokeWidth={2}/>
-        {(status?.raid_protection_active || status?.admin_change_alert_active || status?.active_admin_change_incident) && (
+        {hasActiveSecurityAction && (
           <span className={styles.alertDot} aria-label="Incidente activo"/>
         )}
       </button>
@@ -273,13 +276,17 @@ export default function MiguelSecurityPanel() {
                 </div>
               ) : (
                 <>
-                  <div className={activeIncidents.length > 0 ? styles.activeStatus : styles.normalStatus}>
-                    <span className={styles.statusIcon}>{activeIncidents.length > 0 ? <Activity size={17}/> : <CheckCircle2 size={17}/>}</span>
+                  <div className={hasActiveSecurityAction ? styles.activeStatus : styles.normalStatus}>
+                    <span className={styles.statusIcon}>{hasActiveSecurityAction ? <Activity size={17}/> : <CheckCircle2 size={17}/>}</span>
                     <div>
-                      <strong>{activeIncidents.length > 0 ? "INCIDENTE ACTIVO" : "VIGILANCIA NORMAL"}</strong>
+                      <strong>{hasActiveSecurityAction ? "ACCIÓN DE SEGURIDAD ACTIVA" : "VIGILANCIA NORMAL"}</strong>
                       <p>{activeIncidents.length > 0
                         ? activeIncidents.length > 1 ? "Hay varios incidentes que requieren revisión" : "Miguel mantiene una alerta de seguridad activa"
-                        : "No hay incidentes de seguridad activos"}</p>
+                        : activeUrgentAction
+                          ? "Miguel mantiene una contención urgente y reversible en curso."
+                          : activeAdminHoldCount > 0
+                            ? "Miguel mantiene pausadas operaciones administrativas sensibles."
+                            : "No hay incidentes ni contenciones de seguridad activos."}</p>
                     </div>
                     <button type="button" className={styles.refreshButton} onClick={() => void refresh(true)} disabled={refreshing} aria-label="Actualizar estado">
                       <RefreshCw size={15} className={refreshing ? styles.spin : ""}/>

@@ -110,6 +110,9 @@ jobs:
       - name: Orby regression tests
         run: npm run test:orby
 
+      - name: PeakScore Meetings contract tests
+        run: npm run test:community-meetings
+
       - name: Rafael and KÉRUV moderation contract tests
         run: npm run test:rafael-guardian && npm run test:guardian-moderation-hardening && npm run test:rafael-gemini && npm run test:keruv-phone-guard && npm run test:keruv-auto-timeout
 
@@ -155,9 +158,6 @@ jobs:
 
       - name: Community live security contract tests
         run: npm run test:community-live-security
-
-      - name: PeakScore Meetings contract tests
-        run: npm run test:community-meetings
 
       - name: File upload security contract tests
         run: npm run test:upload-security

@@ -181,6 +181,15 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: build-check-service-placeholder
 
 
+      - name: Enforce production dependency audit gate
+        if: steps.dependency_audit.outcome == 'failure'
+        shell: bash
+        run: |
+          echo "Production dependency audit failed. Runtime dependency vulnerabilities must be fixed before merge."
+          exit 1
+
+
+
   sync-lockfile:
     name: Synchronize committed npm lockfile
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feat/founder-intro' }}
@@ -271,10 +280,3 @@ jobs:
             process.exitCode = 1;
           });
           NODE
-
-      - name: Enforce production dependency audit gate
-        if: steps.dependency_audit.outcome == 'failure'
-        shell: bash
-        run: |
-          echo "Production dependency audit failed. Runtime dependency vulnerabilities must be fixed before merge."
-          exit 1

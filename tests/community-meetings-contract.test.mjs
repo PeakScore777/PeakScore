@@ -657,10 +657,19 @@ testCase("Freesound library credits the crowd applause, trumpet fail and vinyl s
 testCase("Freesound playback no longer depends on WebAudio oscillator synthesis", () => {
   assert.doesNotMatch(meetingRoom, /AudioContext|createOscillator/);
   assert.match(meetingRoom, /new Audio\(sound\.source\)/);
-  assert.match(meetingRoom, /\/meetings\/illustrations\/ups-error\.svg/);
-  assert.match(meetingRoom, /Algo ha salido mal/);
-  assert.match(meetingRoom, /No pudimos conectar con la sala/);
-  assert.doesNotMatch(meetingRoom, /payload\?\.error/);
+});
+
+testCase("Meeting connection errors display safe, actionable server diagnostics", () => {
+  assert.match(meetingRoom, /connectionFailureMessage = payload\?\.error/);
+  assert.match(meetingRoom, /<p>\{error\}<\/p>/);
+  assert.match(tokenRoute, /LIVEKIT_ENV_MISSING/);
+  assert.match(tokenRoute, /MEETING_SESSION_ERROR/);
+  assert.match(tokenRoute, /LIVEKIT_PROVIDER_ERROR/);
+  assert.doesNotMatch(tokenRoute, /error\.message/);
+});
+
+testCase("Meeting POST restriction checks are scoped to the actual channel space", () => {
+  assert.match(meetingChatApi, /currentRestriction\(authorized\.supabase, authorized\.channel\.space_id\)/);
 });
 
 

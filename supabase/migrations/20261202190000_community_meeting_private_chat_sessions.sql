@@ -8,7 +8,8 @@ create table if not exists public.community_meeting_sessions (
   started_at timestamptz not null default clock_timestamp(),
   ended_at timestamptz,
   constraint community_meeting_sessions_room_name_nonempty check (char_length(btrim(room_name)) between 1 and 180),
-  constraint community_meeting_sessions_end_after_start check (ended_at is null or ended_at >= started_at)
+  constraint community_meeting_sessions_end_after_start check (ended_at is null or ended_at >= started_at),
+  constraint community_meeting_sessions_id_channel_unique unique (id, channel_id)
 );
 
 create unique index if not exists community_meeting_sessions_one_open_room_idx
@@ -32,9 +33,6 @@ create index if not exists community_meeting_messages_session_created_idx
   on public.community_meeting_messages(session_id, created_at asc, id asc);
 create index if not exists community_meeting_messages_author_created_idx
   on public.community_meeting_messages(author_id, created_at desc);
-
-alter table public.community_meeting_sessions
-  add constraint community_meeting_sessions_id_channel_unique unique (id, channel_id);
 
 alter table public.community_meeting_sessions enable row level security;
 alter table public.community_meeting_messages enable row level security;

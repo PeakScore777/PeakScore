@@ -76,7 +76,7 @@ testCase("Founder-only queue API requires same-origin mutation and validates cas
 testCase("Rafael writes into the normal chat stream with a member mention, not a moderation embed", () => {
   assert.match(page, /getCommunityGuardianByKey\(bot\.bot_key\)\.member/);
   assert.match(page, /communityBotMetadata\(bot\.bot_key, bot\.metadata/);
-  assert.match(page, /message\.isBotMessage && message\.botKey !== "rafael" && message\.botMetadata\?\.title/);
+  assert.match(page, /message\.isBotMessage && message\.botKey !== "rafael" && message\.botKey !== "keruv" && message\.botMetadata\?\.title/);
   assert.match(page, /message\.isBotMessage && message\.botKey === "rafael"/);
   assert.match(page, /community-chat-message-bot-normal/);
   assert.match(page, /message\.botMetadata\?\.description \?\? message\.body/);

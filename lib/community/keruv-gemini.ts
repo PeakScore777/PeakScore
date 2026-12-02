@@ -5,12 +5,13 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 const GEMINI_MODEL = "gemini-3.1-flash-lite";
 const REQUEST_TIMEOUT_MS = 2_200;
 const CONFIDENCE_THRESHOLD = 0.82;
-const MAX_CONTEXT_MESSAGES = 4;
+const MAX_CONTEXT_MESSAGES = 6;
 
 const RISK_TERMS = /(?:porn(?:hub)?|porno|pornografia|xnxx|xvideos|xhamster|redtube|youporn|nudes?|desnudos?|packs?|contenido\s+intimo|fotos?\s+intimas?|nepe|nopor|setzo|chochas?|companochas|vibradores?|vibra\s+dores|dores\b|gieron\b|vato\s+loco|pene|vagina|vulva|genitales|tetas|verga|pija|culo|ano|masturb|sexo\s+expl[ií]cito|chingo|ching[aeiou]|chingar|pinche|pelotud[oa]s?|bolud[oa]s?|put[oa]s?|mierda|gonorrea|hijueput[ao]|malparid[oa]s?|maric[oó]n|pendej[oa]s?|careverga|caremonda|carechimba|joder|coño|fuck(?:ing)?|shit|bitch|asshole|motherfucker|whore|cunt|twat|wanker|putain|merde|connard|salope|encul[eé]|schei(?:ss|ß)e|fick(?:en)?|arschloch|hurensohn|fotze|schwanz|cazzo|coglione|stronz[oa]|puttana|vaffanculo|porra|caralho|buceta|foda|arrombado|kurwa|pierdol|jebac|chuj|blyat|suka|cyka|siktir|orospu|chutiya|madarchod|bhenchod|gandu|randi|ssibal|threat|doxx?ear|filtrar\s+tus\s+datos|robar\s+cuentas?|phishing|malware|ransomware|estafar|vender\s+drogas|armas\s+ilegales)/i;
 const URL_PATTERN = /(?:https?:\/\/|ftp:\/\/|www\.|\b[a-z0-9-]+\.(?:com|co|net|org|edu|gov|io|ai|app|dev|gg|tv|me|xyz|online|site|shop|top|click)\b)/i;
+const DOUBLE_MEANING_CANDIDATE_PATTERN = /\b(?:vibra|vibras|dores|gieron|companochas|chochas?|doble\s+sentido|albur|chiste|broma)\b/i;
 
-const NON_LATIN_SCRIPT_PATTERN = /[\\u0370-\\u03FF\\u0400-\\u052F\\u0600-\\u06FF\\u0750-\\u077F\\u0900-\\u097F\\u3040-\\u30FF\\u3400-\\u4DBF\\u4E00-\\u9FFF\\uAC00-\\uD7AF]/u;
+const NON_LATIN_SCRIPT_PATTERN = /[\u0370-\u03FF\u0400-\u052F\u0600-\u06FF\u0750-\u077F\u0900-\u097F\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uAC00-\uD7AF]/u;
 const ADULT_DOMAIN_PATTERN = /\b(?:pornhub|xnxx|xvideos|xhamster|redtube|youporn|tube8|spankbang|eporner|thumbzilla|brazzers|bangbros|chaturbate|stripchat|cam4|livejasmin|onlyfans)\.(?:com|net|org|tv|xxx|adult)\b/i;
 const EXPLICIT_ADULT_REQUEST = /\b(?:envien|manden|pasen|compartan|suban|quiero|muestren|pongan|envia|mandame|pasa|pasame|comparte)\b(?:\s+[a-z0-9]+){0,3}\s+\b(?:porno|pornografia|nudes?|packs?|desnudos?|fotos?\s+intimas?)\b/i;
 
@@ -24,7 +25,8 @@ const SYSTEM_PROMPT = [
   "Aplica la política de lenguaje limpio en cualquier idioma que puedas identificar: español regional (México, Colombia, Caribe, Argentina, Chile y otros), inglés, portugués, francés, alemán, italiano, polaco, ruso transliterado, turco, hindi/urdu transliterado y otros idiomas reconocibles.",
   "Bloquea palabrotas, insultos, vulgaridades sexuales, apodos degradantes y chistes cuyo remate dependa de una grosería. No permitas evadir la norma separando sílabas entre mensajes, usando homófonos, números, símbolos, tildes omitidas, letras repetidas o palabras inventadas.",
   "Lee en conjunto los mensajes recientes del mismo autor. Une fragmentos separados si claramente forman una grosería, insinuación sexual o insulto (por ejemplo, vibra + dores, o una palabra partida entre dos publicaciones).",
-  "No confundas por sí solos coloquialismos neutrales como vato o loco con una grosería; evalúa la frase completa y el chiste/insinuación que formen en contexto.",
+  "No confundas por sí solos coloquialismos neutrales como vato, loco o vibra con una grosería. Evalúa el mensaje junto con los últimos mensajes del mismo autor; bloquea el doble sentido cuando el remate sea sexual, degradante, acosador u obsceno.",
+  "Detecta albures, chistes de doble sentido, insinuaciones sexuales, palabras partidas, homófonos y remates vulgares aunque no contengan una grosería literal. No bloquees juegos de palabras inocentes ni humor que no degrade ni sexualice a alguien.",
   "Evalúa enlaces por su destino aparente y contexto. Un dominio educativo, gubernamental, sanitario o de documentación no es peligroso solo por ser externo.",
   "No bloquees términos anatómicos neutrales dentro de una explicación académica de Biología, salud, anatomía o educación sexual.",
   "No bloquees noticias, denuncias, prevención, reportes, traducciones ni análisis educativos neutrales sobre contenido dañino.",
@@ -203,7 +205,7 @@ export async function moderateKeruvMessageWithGemini(input: KeruvInput): Promise
   if (!isEnabled()) return { status: "not_checked" };
 
   const hasUrl = URL_PATTERN.test(body);
-  const hasRiskTerms = RISK_TERMS.test(body) || NON_LATIN_SCRIPT_PATTERN.test(body);
+  const hasRiskTerms = RISK_TERMS.test(body) || NON_LATIN_SCRIPT_PATTERN.test(body) || DOUBLE_MEANING_CANDIDATE_PATTERN.test(body);
   let privilegedUrl = false;
 
   if (hasUrl && !hasRiskTerms) {

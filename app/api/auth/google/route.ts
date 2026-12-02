@@ -86,7 +86,9 @@ export async function POST(request: NextRequest) {
       verification.success !== true ||
       !("hostname" in verification) ||
       typeof verification.hostname !== "string" ||
-      verification.hostname.toLowerCase() !== request.nextUrl.hostname.toLowerCase()
+      verification.hostname.toLowerCase() !== request.nextUrl.hostname.toLowerCase() ||
+      !("action" in verification) ||
+      verification.action !== "peakscore-login"
     ) {
       return jsonError("La verificación expiró o no es válida. Complétala de nuevo.", 403);
     }

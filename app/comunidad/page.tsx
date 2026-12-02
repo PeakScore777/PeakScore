@@ -4875,7 +4875,18 @@ export default function CommunityPage() {
                   const active = channel.id === activeChannelId;
                   return (
                     <div className="community-channel-row" key={channel.id}>
-                      <button type="button" onClick={() => void selectChannel(channel)}
+                      <button type="button"
+                        onPointerEnter={() => {
+                          if (channel.channel_type === "voice" || channel.channel_type === "stage") {
+                            void loadCommunityMeetingRoom();
+                          }
+                        }}
+                        onFocus={() => {
+                          if (channel.channel_type === "voice" || channel.channel_type === "stage") {
+                            void loadCommunityMeetingRoom();
+                          }
+                        }}
+                        onClick={() => void selectChannel(channel)}
                         aria-current={active ? "page" : undefined}
                         className={"community-nav-item community-channel-link " + (active ? "community-nav-active" : "")}>
                         {channel.is_private ? (

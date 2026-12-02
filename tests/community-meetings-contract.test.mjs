@@ -193,3 +193,24 @@ testCase("meeting room reclaims the hidden member sidebar grid track and fills t
   assert.match(communityThemeStyles, /community-layout:has\(\.ps-meetings-room\) \.community-chat-column/);
   assert.match(communityThemeStyles, /width:\s*100%\s*!important/);
 });
+
+
+testCase("voice sidebar shows the signed-in profile dock and real participant avatars", () => {
+  assert.match(meetingRoom, /ownDisplayName/);
+  assert.match(meetingRoom, /ownAvatarUrl/);
+  assert.match(meetingRoom, /onOpenOwnProfile/);
+  assert.match(meetingRoom, /ps-meetings-account-dock/);
+  assert.match(meetingRoom, /ps-meetings-account-avatar/);
+  assert.match(meetingRoom, /participantAvatarUrl\(participant\)/);
+  assert.match(meetingRoom, /Image src=\{avatarUrl\}/);
+  assert.match(meetingRoom, /insertAdjacentElement\("afterend", mount\)/);
+  assert.match(meetingsStyles, /\.ps-meetings-account-mount/);
+  assert.match(meetingsStyles, /\.ps-meetings-account-dock/);
+  assert.match(meetingsStyles, /\.ps-meetings-sidebar-participant \.ps-meetings-avatar > img/);
+});
+testCase("LiveKit token metadata carries each member's community avatar URL without exposing credentials", () => {
+  assert.match(tokenRoute, /select\("display_name,avatar_url"\)/);
+  assert.match(tokenRoute, /avatarUrl: typeof profile\?\.avatar_url === "string" \? profile\.avatar_url : null/);
+  assert.match(tokenRoute, /metadata: JSON\.stringify\(/);
+  assert.doesNotMatch(tokenRoute, /NEXT_PUBLIC_LIVEKIT_API_SECRET/);
+});

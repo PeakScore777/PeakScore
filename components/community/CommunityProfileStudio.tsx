@@ -2239,7 +2239,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                     minLength={2}
                     autoComplete="off"
                     spellCheck={false}
-                    aria-description="Máximo 11 caracteres"
                     onChange={(event) => {
                       setDisplayName(event.target.value.slice(0, 11));
                     }}
@@ -2248,7 +2247,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                       if (event.key === "Escape") { setDisplayName(savedSnapshot.displayName ?? ""); event.currentTarget.blur(); }
                     }}
                     placeholder="Tu nombre"
-                    aria-label="Nombre en la comunidad"
+                    aria-label="Nombre en la comunidad. Máximo 11 caracteres."
                     style={{
                       "--name-gradient-start": displayNameGradientStart,
                       "--name-gradient-end": displayNameGradientEnd,

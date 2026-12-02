@@ -28,7 +28,6 @@ import {
   MoreHorizontal,
   MessageCircle,
   Search,
-  AlertCircle,
   ShieldAlert,
   ShieldCheck,
   Disc3,
@@ -1528,17 +1527,16 @@ export default function CommunityMeetingRoom({
 
               {chatFeedback && (
                 <div className={"ps-meetings-chat-feedback is-" + chatFeedback.tone} role="alert" aria-live="polite">
-                  <div className="ps-meetings-chat-feedback-icon" aria-hidden="true">
-                    {chatFeedback.tone === "success"
-                      ? <ShieldCheck size={16}/>
-                      : chatFeedback.tone === "error"
-                        ? <AlertCircle size={16}/>
+                  {chatFeedback.tone !== "error" && (
+                    <div className="ps-meetings-chat-feedback-icon" aria-hidden="true">
+                      {chatFeedback.tone === "success"
+                        ? <ShieldCheck size={16}/>
                         : <ShieldAlert size={16}/>}
-                  </div>
+                    </div>
+                  )}
                   <div className="ps-meetings-chat-feedback-content">
                     <div className="ps-meetings-chat-feedback-heading">
                       <strong>{chatFeedback.title}</strong>
-                      <span>SEGURIDAD</span>
                     </div>
                     <p>{chatFeedback.message}</p>
                     {typeof chatFeedback.warningCount === "number" && (

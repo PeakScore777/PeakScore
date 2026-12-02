@@ -54,7 +54,7 @@ testCase("the connection loader renders Saturn with separate back and front orbi
 
 testCase("messages form one chronological stream, not forum cards or nested comments", () => {
   assert.match(page, /rows\.slice\(\)\.reverse\(\)\.map/);
-  assert.match(page, /for \(let index = 0; index < visibleMessages\.length; index \+= 1\)/);
+  assert.match(page, /visibleMessages\.map\(\(message, index\) => \{/);
   assert.match(page, /community-chat-message group/);
   assert.match(page, /community-date-divider/);
   assert.match(page, /groupedWithPrevious/);

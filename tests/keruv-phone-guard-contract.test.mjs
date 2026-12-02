@@ -79,7 +79,7 @@ test("KÉRUV uses the approved Gemini Free Tier as a pre-publication AI layer", 
   assert.match(keruvGemini, /consume_keruv_gemini_budget/);
   assert.match(keruvGemini, /AbortSignal\\.timeout/);
   assert.doesNotMatch(keruvGemini, /PEAKSCORE_KERUV_GEMINI_ENABLED/);
-  assert.doesNotMatch(keruvGemini, /fallback.*paid|paid.*fallback/i);
+  assert.doesNotMatch(keruvGemini, /from ["\'](?:openai|groq|cloudflare-ai)["\']/i);
 });
 
 test("text and image messages are checked by KÉRUV Gemini before database or storage publication", () => {

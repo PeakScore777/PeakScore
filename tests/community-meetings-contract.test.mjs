@@ -113,7 +113,7 @@ testCase("voice channel migrations preserve founder-only administration and keep
 testCase("meeting layout has responsive desktop and mobile modes", () => {
   assert.match(meetingsStyles, /\.ps-meetings-content/);
   assert.match(meetingsStyles, /\.ps-meetings-screen-share/);
-  assert.match(meetingsStyles, /\.ps-meetings-participants/);
+  assert.match(meetingsStyles, /\.ps-meetings-sidebar-presence/);
   assert.match(meetingsStyles, /@media \(max-width:760px\)/);
   assert.match(meetingsStyles, /\.ps-meetings-hide-community-roster/);
 });
@@ -140,14 +140,16 @@ testCase("switching voice or stage channels leaves the previous LiveKit room", (
 testCase("meeting room combines Discord participant layout with a Zoom-style control dock", () => {
   assert.match(meetingRoom, /ps-meetings-participant-grid/);
   assert.match(meetingRoom, /ps-meetings-participant-placeholder/);
-  assert.match(meetingRoom, /aria-label=\{participantsOpen \? "Ocultar participantes" : "Mostrar participantes"\}/);
+  assert.match(meetingRoom, /createPortal\(/);
+  assert.match(meetingRoom, /community-channel-row > \.community-nav-active/);
   assert.match(meetingRoom, /aria-label="Más opciones de reunión"/);
   assert.match(meetingRoom, /aria-label="Salir de la reunión"/);
   assert.match(meetingRoom, /toggleFullscreen/);
   assert.match(meetingRoom, /Pantalla completa/);
   assert.match(meetingsStyles, /\.ps-meetings-control-group/);
   assert.match(meetingsStyles, /\.ps-meetings-more-menu/);
-  assert.match(meetingsStyles, /\.ps-meetings-content\.has-hidden-participants/);
+  assert.match(meetingsStyles, /grid-template-columns:minmax\(0,1fr\);/);
+  assert.match(meetingsStyles, /\.ps-meetings-sidebar-presence-heading/);
   assert.match(meetingsStyles, /\.ps-meetings-room:fullscreen/);
 });
 
@@ -165,4 +167,17 @@ testCase("LiveKit Cloud regional signalling and HTTPS region lookup are allowed 
   assert.match(nextConfig, /wss:\/\/\$\{url\.host\}/);
   assert.match(nextConfig, /https:\/\/\$\{url\.host\}/);
   assert.match(nextConfig, /"connect-src"/);
+});
+
+
+testCase("connected meeting status and roster render beneath the selected voice channel, without duplicate headers or right roster", () => {
+  assert.match(meetingRoom, /ps-meetings-sidebar-presence-heading/);
+  assert.match(meetingRoom, /Voz conectada/);
+  assert.match(meetingRoom, /Participantes conectados a este canal/);
+  assert.doesNotMatch(meetingRoom, /ps-meetings-topbar/);
+  assert.doesNotMatch(meetingRoom, /ps-meetings-participants/);
+  assert.doesNotMatch(meetingRoom, /participantsOpen/);
+  assert.doesNotMatch(meetingRoom, /"Participantes"<\/small>/);
+  assert.match(meetingsStyles, /\.ps-meetings-sidebar-presence-mount/);
+  assert.match(meetingsStyles, /\.ps-meetings-room \{/);
 });

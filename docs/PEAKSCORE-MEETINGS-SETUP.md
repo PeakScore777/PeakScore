@@ -29,11 +29,18 @@ Ejemplo de consumo: una sala con 25 participantes durante 60 minutos consume 1.5
 
 ## Desarrollo local en Windows
 
-En la raíz de PeakScore, en PowerShell:
+En la raíz de PeakScore, en PowerShell, copia la plantilla **solo si todavía no existe** `.env.local`:
 
 ```powershell
-Copy-Item .env.example .env.local
+if (-not (Test-Path .env.local)) {
+  Copy-Item .env.example .env.local
+  Write-Host "Plantilla local creada."
+} else {
+  Write-Host ".env.local ya existe; no se modificó ni se sobrescribió."
+}
 ```
+
+Si ya tienes `.env.local`, **no vuelvas a copiar la plantilla encima**. Abre el archivo existente, conserva todas las variables de Gemini, Cloudflare, Rafael y demás servicios, y agrega o actualiza únicamente las cinco variables de Meetings al final.
 
 Edita `.env.local` y rellena:
 

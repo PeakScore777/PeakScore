@@ -59,9 +59,10 @@ testCase("screen sharing and stage publishing are server-signed role permissions
 testCase("voice members can speak but only approved roles receive screen-share tracks", () => {
   assert.match(tokenRoute, /DEFAULT_SCREEN_SHARE_ROLES = \["fundador", "administrador", "moderador", "profesor"\]/);
   assert.match(tokenRoute, /DEFAULT_STAGE_SPEAKER_ROLES = \["fundador", "administrador", "moderador", "profesor", "docente"\]/);
-  assert.match(tokenRoute, /if \(canSpeak\) allowedSources\.push\("microphone"\)/);
-  assert.match(tokenRoute, /if \(canUseCamera\) allowedSources\.push\("camera"\)/);
-  assert.match(tokenRoute, /if \(canShareScreen\) allowedSources\.push\("screen_share", "screen_share_audio"\)/);
+  assert.match(tokenRoute, /import \{ AccessToken, LiveKitAPI, TrackSource, type VideoGrant \} from "livekit-server-sdk"/);
+  assert.match(tokenRoute, /if \(canSpeak\) allowedSources\.push\(TrackSource\.MICROPHONE\)/);
+  assert.match(tokenRoute, /if \(canUseCamera\) allowedSources\.push\(TrackSource\.CAMERA\)/);
+  assert.match(tokenRoute, /if \(canShareScreen\) allowedSources\.push\(TrackSource\.SCREEN_SHARE, TrackSource\.SCREEN_SHARE_AUDIO\)/);
 });
 
 testCase("client starts with camera and microphone disabled and checks grants before enabling them", () => {

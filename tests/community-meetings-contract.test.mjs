@@ -177,6 +177,7 @@ testCase("LiveKit Cloud regional signalling and HTTPS region lookup are allowed 
   assert.match(nextConfig, /"connect-src"/);
   assert.match(nextConfig, /https:\/\/cdn\.jsdelivr\.net/);
   assert.match(nextConfig, /https:\/\/storage\.googleapis\.com/);
+  assert.match(nextConfig, /"wasm-unsafe-eval"/);
 });
 
 
@@ -276,7 +277,7 @@ testCase("premium meeting effects are granted only to founder, admin, moderator 
 });
 
 testCase("staff-only virtual backgrounds load LiveKit's processor lazily and avoid the high-CPU canvas fallback", () => {
-  assert.match(packageJson.dependencies, /@livekit\/track-processors/);
+  assert.equal(packageJson.dependencies["@livekit/track-processors"], "0.8.3");
   assert.match(meetingRoom, /await import\("@livekit\/track-processors"\)/);
   assert.match(meetingRoom, /supportsBackgroundProcessors\(\)/);
   assert.match(meetingRoom, /supportsModernBackgroundProcessors\(\)/);
@@ -293,6 +294,7 @@ testCase("staff-only virtual backgrounds load LiveKit's processor lazily and avo
 
 testCase("meeting controls expose animated feedback and accessible hover descriptions", () => {
   assert.match(meetingRoom, /ps-meetings-mic-bars/);
+  assert.match(meetingRoom, /isLocalSpeaking \? " is-active" : ""/);
   assert.match(meetingRoom, /isLocalSpeaking/);
   assert.match(meetingRoom, /data-tooltip=\{screenShareEnabled \? "Dejar de compartir" : "Compartir pantalla"\}/);
   assert.match(meetingsStyles, /\.ps-meetings-control\[data-tooltip\]/);

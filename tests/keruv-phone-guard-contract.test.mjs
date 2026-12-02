@@ -263,7 +263,7 @@ test("KÉRUV blocks external URLs for every role and checks image alt text", () 
 
 test("KÉRUV blocks unprefixed global phone numbers but preserves years and short math answers", () => {
   assert.match(allRoleLinkPhoneMigration, /\{9,14\}/);
-  assert.match(allRoleLinkPhoneMigration, /WhatsApp\|wa\\\.me\|wsp\|telefono/);
+  assert.match(allRoleLinkPhoneMigration, /whatsapp\|wa\\\.me\|wsp\|telefono/i);
   assert.match(allRoleLinkPhoneMigration, /KERUV_PHONE_NUMBER/);
   assert.match(allRoleLinkPhoneMigration, /Years and short numeric answers/);
 });
@@ -278,14 +278,14 @@ test("KÉRUV sends ambiguous double-meaning candidates to Gemini and correctly d
 
 
 test("KÉRUV blocked attempts create a shared Rafael warning and count toward the existing escalation", () => {
-  assert.match(sharedBlockedAttemptsMigration, /create or replace function private\\.keruv_record_blocked_attempt/);
+  assert.ok(sharedBlockedAttemptsMigration.includes("create or replace function private.keruv_record_blocked_attempt("));
   assert.match(sharedBlockedAttemptsMigration, /register_keruv_blocked_attempt/);
   assert.match(sharedBlockedAttemptsMigration, /grant execute .*service_role/i);
   assert.match(sharedBlockedAttemptsMigration, /link_sharing/);
   assert.match(sharedBlockedAttemptsMigration, /private_information/);
   assert.match(sharedBlockedAttemptsMigration, /community_guardian_warning_events/);
   assert.match(sharedBlockedAttemptsMigration, /keruv_apply_rafael_escalation/);
-  assert.match(sharedBlockedAttemptsMigration, /insert into public\\.community_bot_messages/);
+  assert.ok(sharedBlockedAttemptsMigration.includes("insert into public.community_bot_messages"));
 });
 
 test("KÉRUV notices retain the exact blocked-attempt source id for the chat API", () => {
@@ -298,7 +298,7 @@ test("KÉRUV notices retain the exact blocked-attempt source id for the chat API
 test("Text API connects KÉRUV Gemini and database blocks to Rafael's shared warning ledger", () => {
   assert.match(messagesRoute, /randomUUID/);
   assert.match(messagesRoute, /register_keruv_blocked_attempt/);
-  assert.match(messagesRoute, /source_message_id: insertPayload\\.id/);
+  assert.ok(messagesRoute.includes("source_message_id: insertPayload.id"));
   assert.match(messagesRoute, /mapKeruvWarningCategory/);
 });
 
@@ -306,7 +306,7 @@ test("Image API connects KÉRUV blocks to the shared ledger and deletes rejected
   assert.match(attachmentsRoute, /randomUUID/);
   assert.match(attachmentsRoute, /register_keruv_blocked_attempt/);
   assert.match(attachmentsRoute, /source_message_id: attemptId/);
-  assert.match(attachmentsRoute, /remove\\(\\[storagePath\\]\\)/);
+  assert.ok(attachmentsRoute.includes(".remove([storagePath])"));
   assert.match(attachmentsRoute, /mapKeruvWarningCategory/);
 });
 

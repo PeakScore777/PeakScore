@@ -28,14 +28,18 @@ Important limitation: the signal is based on creation of a community profile, no
 
 ### 2. Verification levels and CAPTCHA
 Discord exposes configurable verification levels, from email verification through account age/member-duration and phone verification. Discord's Anti-Raid flow can add CAPTCHA for suspected joins.
-PeakScore does not yet have equivalent community-wide gatekeeping in this first layer. Follow-up design:
-1. Verify email using the Auth provider's confirmed-email state before allowing participation, after verifying the current signup configuration.
-2. Add a CAPTCHA/Turnstile challenge only for risky signup/join patterns, not every returning member.
-3. Use progressive gates: read-only first, then message permissions after challenge completion.
-4. Provide an accessible fallback and clear expiry/error handling.
-5. Keep phone verification optional and do not collect/store phone numbers for raid scoring.
 
-Do not ship this gate until the current Supabase email-confirmation and Turnstile configuration is confirmed in staging.
+PeakScore already renders Cloudflare Turnstile on password registration and password login. The forms pass the challenge token to Supabase Auth for `signUp`, `signInWithPassword` and signup-code resend. The public site key is `NEXT_PUBLIC_TURNSTILE_SITE_KEY`; the corresponding secret belongs in Supabase Auth CAPTCHA configuration and must never be exposed in the browser or committed to the repository.
+
+That baseline challenge is not yet a Miguel-controlled, incident-only step-up:
+1. Confirm the Turnstile site key in local development and Vercel, and confirm the matching secret/provider in Supabase Auth.
+2. The current Google OAuth signup/login handlers do not pass the same client CAPTCHA token. Include OAuth in a verified step-up design before claiming every registration path is protected during an incident.
+3. Add a risk-scoped challenge for new signup attempts when Miguel reports an active join incident, while keeping the existing password-flow CAPTCHA behavior unchanged until the replacement is verified.
+4. Use progressive gates: read-only first, then message permissions after challenge completion.
+5. Provide an accessible fallback and clear expiry/error handling.
+6. Keep phone verification optional and do not collect/store phone numbers for raid scoring.
+
+Do not mark adaptive CAPTCHA as active until the Auth provider configuration, site-key availability, OAuth path and incident-to-signup signal have been tested in staging.
 
 ### 3. Rules screening / first-time participation
 Discord Rules Screening asks a new member to accept server rules before they can talk, react or DM.

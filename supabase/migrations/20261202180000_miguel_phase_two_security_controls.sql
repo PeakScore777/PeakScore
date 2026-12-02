@@ -1518,6 +1518,7 @@ begin
     where action.created_at >= clock_timestamp() - interval '24 hours'
       and action.action_key = 'temporary_timeout_applied'
     order by action.target_user_id, action.created_at desc
+    limit 25
   ) recent
   left join public.community_member_profiles profile
     on profile.user_id = recent.target_user_id

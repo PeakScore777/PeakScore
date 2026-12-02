@@ -19,6 +19,7 @@ Discord describes an Anti-Raid feature that uses machine learning to identify su
 - Start a raid incident at 8 newly created accounts inside a rolling 120-second window.
 - Keep the incident active for 15 minutes.
 - While active, hold accounts created within the previous 20 minutes from writing in global community channels.
+- Global-channel scope accepts PeakScore Community's explicit space ID (`00000000-0000-4000-8000-000000000001`) and the legacy null-space representation; private PreICFES spaces are excluded.
 - Existing accounts and trusted staff roles are exempt.
 - The hold covers message inserts and edits, comments, reactions and poll votes at the PostgreSQL layer.
 - The affected account can read and sees its own expiry timer; only the Founder can inspect the incident details or resolve it.

@@ -413,3 +413,59 @@
   font-size:10px;
   line-height:1.5;
 }
+
+
+/* Miguel security center: use a viewport-sized overlay, independent of the chat header. */
+.backdrop {
+  z-index: 5000;
+  align-items: center;
+  justify-content: center;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+.panel {
+  width: min(760px, calc(100vw - 32px));
+  max-height: min(900px, calc(100dvh - 32px));
+  max-height: min(900px, calc(100svh - 32px));
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  contain: layout paint;
+}
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  flex: 0 0 auto;
+  background: #171819;
+}
+.body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  flex: 1 1 auto;
+  padding-bottom: 24px;
+}
+@media (max-width: 700px) {
+  .backdrop {
+    align-items: flex-end;
+    padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom));
+  }
+  .panel {
+    width: 100%;
+    max-height: calc(100dvh - 16px);
+    max-height: calc(100svh - 16px);
+    border-radius: 16px 16px 10px 10px;
+  }
+}
+@media (max-height: 700px) and (min-width: 701px) {
+  .panel {
+    max-height: calc(100dvh - 20px);
+    width: min(820px, calc(100vw - 32px));
+  }
+  .body { gap: 12px; padding: 14px 18px 18px; }
+  .header { padding: 12px 18px; }
+}

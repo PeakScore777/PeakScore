@@ -1088,3 +1088,191 @@
   background:transparent!important;
   box-shadow:none!important;
 }
+
+
+/* Role-gated virtual background picker */
+.ps-meetings-background-grid {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:7px;
+  padding:5px 3px 2px;
+}
+.ps-meetings-background-option {
+  display:flex;
+  min-width:0;
+  flex-direction:column;
+  gap:4px;
+  padding:5px;
+  border:1px solid #3c424c;
+  border-radius:8px;
+  background:#292d34;
+  color:#e5e9ee;
+  text-align:left;
+  transition:transform .16s ease,border-color .16s ease,background .16s ease,box-shadow .16s ease;
+}
+.ps-meetings-background-option:hover:not(:disabled) {
+  transform:translateY(-2px);
+  border-color:#80b86e;
+  background:#303a33;
+  box-shadow:0 7px 18px rgb(0 0 0 / 24%);
+}
+.ps-meetings-background-option.is-selected {
+  border-color:#8cdb70;
+  background:#26362b;
+  box-shadow:inset 0 0 0 1px rgb(140 219 112 / 24%);
+}
+.ps-meetings-background-option:disabled {cursor:wait;opacity:.55}
+.ps-meetings-background-preview {
+  position:relative;
+  display:grid;
+  width:100%;
+  height:55px;
+  place-items:center;
+  overflow:hidden;
+  border:1px solid rgb(255 255 255 / 8%);
+  border-radius:6px;
+  background:#171b20;
+  background-position:center;
+  background-size:cover;
+  color:#cfe7c7;
+}
+.ps-meetings-background-preview.is-blur {
+  background:radial-gradient(ellipse at 50% 50%,#869c89,#384a42 55%,#17211e);
+  filter:saturate(.75);
+}
+.ps-meetings-background-preview.is-blur-strong {
+  background:radial-gradient(ellipse at 50% 50%,#8e9e8d,#3e4e42 45%,#101a15);
+  filter:blur(.25px) saturate(.68);
+}
+.ps-meetings-background-preview.is-none {
+  background:linear-gradient(135deg,#303943,#101418);
+}
+.ps-meetings-background-option strong {
+  overflow:hidden;
+  font-size:9px;
+  font-weight:750;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.ps-meetings-background-option small {
+  color:#9aa4af;
+  font-size:8px;
+}
+
+/* Zoom-like hover behavior: lift, highlight and explain each control. */
+.ps-meetings-control {
+  position:relative;
+  overflow:visible;
+  will-change:transform;
+  transition:transform .16s cubic-bezier(.2,.8,.2,1),background .16s ease,border-color .16s ease,box-shadow .16s ease,color .16s ease;
+}
+.ps-meetings-control svg {
+  transition:transform .18s cubic-bezier(.2,.8,.2,1),filter .18s ease;
+}
+.ps-meetings-control:hover:not(:disabled) svg {
+  transform:translateY(-2px) scale(1.12);
+  filter:drop-shadow(0 2px 5px rgb(255 255 255 / 14%));
+}
+.ps-meetings-control[data-tooltip]::after {
+  position:absolute;
+  bottom:calc(100% + 12px);
+  left:50%;
+  z-index:90;
+  width:max-content;
+  max-width:210px;
+  padding:7px 9px;
+  border:1px solid #454b55;
+  border-radius:7px;
+  background:#111418;
+  color:#f3f5f7;
+  content:attr(data-tooltip);
+  font-size:9px;
+  font-weight:700;
+  line-height:1.2;
+  white-space:nowrap;
+  pointer-events:none;
+  opacity:0;
+  transform:translate(-50%,5px) scale(.96);
+  transition:opacity .14s ease,transform .14s ease;
+  box-shadow:0 8px 22px rgb(0 0 0 / 35%);
+}
+.ps-meetings-control[data-tooltip]:hover::after,
+.ps-meetings-control[data-tooltip]:focus-visible::after {
+  opacity:1;
+  transform:translate(-50%,0) scale(1);
+}
+.ps-meetings-control.is-active {
+  box-shadow:inset 0 0 0 1px rgb(143 221 118 / 12%),0 4px 12px rgb(63 142 74 / 12%);
+}
+.ps-meetings-control.is-speaking {
+  border-color:#55cc7a;
+  background:#1c3726;
+  box-shadow:0 0 0 3px rgb(66 193 103 / 13%),0 0 20px rgb(66 193 103 / 17%);
+}
+.ps-meetings-control.is-speaking svg {
+  animation:psMeetingsMicNod .72s ease-in-out infinite alternate;
+}
+.ps-meetings-mic-bars {
+  position:absolute;
+  right:2px;
+  top:-5px;
+  display:flex;
+  height:12px;
+  align-items:center;
+  gap:2px;
+  padding:1px 3px;
+  border:1px solid #1d3525;
+  border-radius:5px;
+  background:#1e3a28;
+}
+.ps-meetings-mic-bars i {
+  display:block;
+  width:2px;
+  height:4px;
+  border-radius:2px;
+  background:#94e57c;
+  transform-origin:center;
+  animation:psMeetingsMicBar .52s ease-in-out infinite alternate;
+}
+.ps-meetings-mic-bars i:nth-child(2) {animation-delay:.13s}
+.ps-meetings-mic-bars i:nth-child(3) {animation-delay:.25s}
+.ps-meetings-mic-bars i:nth-child(4) {animation-delay:.36s}
+.ps-meetings-control.is-sharing {
+  border-color:#83db70;
+  background:#1d3928;
+  box-shadow:0 0 0 3px rgb(115 207 99 / 12%);
+}
+.ps-meetings-control[aria-label*="Compartir"]:hover:not(:disabled),
+.ps-meetings-control[aria-label*="Dejar de compartir"]:hover:not(:disabled) {
+  border-color:#9ce487;
+  background:#25452e;
+  box-shadow:0 0 0 5px rgb(115 207 99 / 12%),0 0 20px rgb(115 207 99 / 16%);
+}
+.ps-meetings-device-chevron:hover svg {
+  transform:translateY(1px) rotate(180deg);
+}
+.ps-meetings-device-chevron svg {transition:transform .16s ease}
+.ps-meetings-sound-grid button,
+.ps-meetings-device-option {transition:background .14s ease,border-color .14s ease,transform .14s ease}
+.ps-meetings-sound-grid button:hover {transform:translateY(-1px)}
+@keyframes psMeetingsMicBar {
+  from {height:3px}
+  to {height:10px}
+}
+@keyframes psMeetingsMicNod {
+  from {transform:rotate(-5deg) scale(1)}
+  to {transform:rotate(5deg) scale(1.08)}
+}
+@media (max-width:760px) {
+  .ps-meetings-background-grid {gap:5px}
+  .ps-meetings-background-preview {height:44px}
+  .ps-meetings-control[data-tooltip]::after {display:none}
+}
+@media (prefers-reduced-motion:reduce) {
+  .ps-meetings-control svg,
+  .ps-meetings-control,
+  .ps-meetings-background-option,
+  .ps-meetings-mic-bars i,
+  .ps-meetings-control.is-speaking svg {animation:none;transition:none}
+  .ps-meetings-control[data-tooltip]::after {transform:translateX(-50%)}
+}

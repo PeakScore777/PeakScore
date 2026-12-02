@@ -1178,7 +1178,6 @@ export default function CommunityPage() {
   const keruvProfileAudioRef = useRef<HTMLAudioElement | null>(null);
   const [keruvProfileAudioBlocked, setKeruvProfileAudioBlocked] = useState(false);
   const profileFromUrlRef = useRef<string | null>(null);
-  const [communityProfileOpenRequest, setCommunityProfileOpenRequest] = useState<string | null>(null);
   const communityProfileRequestRef = useRef(0);
   const communityProfileCloseRef = useRef<HTMLButtonElement | null>(null);
   const [communityProfileLoading, setCommunityProfileLoading] = useState(false);
@@ -1753,18 +1752,22 @@ export default function CommunityPage() {
         setCommunityProfileError(cause instanceof Error ? cause.message : "No se pudo preparar el perfil.");
       }
     }
-  }, [userId]);
+  }, [userId, setCommunityMembers]);
 
   const requestOpenCommunityProfile = useCallback((memberId: string) => {
-    setCommunityProfileOpenRequest(memberId);
+    if (typeof window === "undefined" || !memberId) return;
+    window.dispatchEvent(new CustomEvent("peakscore:community-profile-open", { detail: memberId }));
   }, []);
 
   useEffect(() => {
-    if (!communityProfileOpenRequest) return;
-    const memberId = communityProfileOpenRequest;
-    setCommunityProfileOpenRequest(null);
-    void openCommunityProfile(memberId);
-  }, [communityProfileOpenRequest, openCommunityProfile]);
+    const handleProfileOpenRequest = (event: Event) => {
+      const memberId = (event as CustomEvent<unknown>).detail;
+      if (typeof memberId !== "string" || !memberId) return;
+      void openCommunityProfile(memberId);
+    };
+    window.addEventListener("peakscore:community-profile-open", handleProfileOpenRequest);
+    return () => window.removeEventListener("peakscore:community-profile-open", handleProfileOpenRequest);
+  }, [openCommunityProfile]);
 
   const clearCommunityMemberProfileUrl = useCallback(() => {
     const url = new URL(window.location.href);
@@ -1778,8 +1781,9 @@ export default function CommunityPage() {
     const memberId = new URLSearchParams(window.location.search).get("member");
     if (!memberId || profileFromUrlRef.current === memberId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(memberId)) return;
     profileFromUrlRef.current = memberId;
-    setCommunityProfileOpenRequest(memberId);
-  }, [userId, activeSpace?.id]);
+    const frame = window.requestAnimationFrame(() => requestOpenCommunityProfile(memberId));
+    return () => window.cancelAnimationFrame(frame);
+  }, [userId, activeSpace?.id, requestOpenCommunityProfile]);
 
   const canMentionEveryone = isFounder || Boolean(profile?.roles?.some((role) => role.role_key === "administrador"));
   const mentionPickerSuggestions: MentionMember[] = mentionSearchQuery === null

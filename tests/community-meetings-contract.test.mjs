@@ -449,3 +449,36 @@ testCase("participants panel is a single flat surface without borders, separator
   assert.match(meetingsStyles, /\.ps-meetings-participant:hover,[\s\S]*?background:transparent!important/);
   assert.match(meetingsStyles, /background:rgb\(37 40 46 \/ 96%\)!important/);
 });
+
+
+testCase("microphone and camera permission failures open a PeakScore browser-help dialog", () => {
+  assert.match(meetingRoom, /type MediaPermissionTarget = "microphone" \| "camera"/);
+  assert.match(meetingRoom, /function isBrowserMediaPermissionDenied/);
+  assert.match(meetingRoom, /NotAllowedError/);
+  assert.match(meetingRoom, /setMediaPermissionDialog\("microphone"\)/);
+  assert.match(meetingRoom, /setMediaPermissionDialog\("camera"\)/);
+  assert.match(meetingRoom, /role="dialog"/);
+  assert.match(meetingRoom, /aria-modal="true"/);
+  assert.match(meetingRoom, /Permisos del sitio/);
+  assert.match(meetingRoom, /Reintentar/);
+  assert.match(meetingRoom, /Elegir dispositivo/);
+  assert.match(meetingsStyles, /\.ps-meetings-permission-backdrop/);
+  assert.match(meetingsStyles, /\.ps-meetings-permission-dialog/);
+});
+
+testCase("media permission help uses PeakScore branding and never sends users to Discord support", () => {
+  const permissionDialog = meetingRoom.slice(
+    meetingRoom.indexOf("ps-meetings-permission-backdrop"),
+    meetingRoom.indexOf("ps-meetings-permission-backdrop") + 4200
+  );
+  assert.match(permissionDialog, /PeakScore no puede acceder/);
+  assert.match(permissionDialog, /Configuración → Privacidad y seguridad/);
+  assert.doesNotMatch(permissionDialog, /Centro de ayuda de Discord|Soporte técnico de Discord|Supabase/i);
+});
+
+testCase("missing or busy media devices show a device-specific message instead of a false permission denial", () => {
+  assert.match(meetingRoom, /name === "NotFoundError"/);
+  assert.match(meetingRoom, /name === "NotReadableError"/);
+  assert.match(meetingRoom, /mediaDeviceFailureMessage\("microphone", cause\)/);
+  assert.match(meetingRoom, /mediaDeviceFailureMessage\("camera", cause\)/);
+});

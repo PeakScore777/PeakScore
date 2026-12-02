@@ -1,7 +1,6 @@
 begin;
 
--- Count distinct sexual messages, not terms within a single post. When the
--- three-message threshold is reached, remove only sexual posts in that burst.
+-- Count distinct sexual messages and remove only sexual posts from the burst.
 CREATE OR REPLACE FUNCTION private.rafael_guard_community_message()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -24,7 +23,6 @@ declare
   v_recent_sexual_term_count integer := 0;
   v_current_sexual_term_count integer := 0;
   v_current_normalized_body text;
-  v_cleanup_sexual_burst boolean := false;
   v_keruv_result jsonb;
   v_keruv_applied boolean := false;
   v_keruv_duration integer;
@@ -45,19 +43,16 @@ begin
     from public.community_channels channel
     where channel.id = new.channel_id;
 
-    -- A previous sexual burst must never turn a neutral follow-up ("hola") into
-    -- a violation. The current message itself must contain a sexual term.
-    -- Educational context remains excluded from this deterministic fallback.
+    -- Only selected public social channels use the burst fallback.
     if v_channel_slug in ('general', 'memes', 'noticias', 'logros', 'eventos', 'anuncios-de-clases') then
       v_current_normalized_body := lower(regexp_replace(
         translate(coalesce(new.body, ''), 'áéíóúüñ', 'aeiouun'),
         '[^a-z0-9]+', ' ', 'g'
       ));
 
-      -- Educational vocabulary is not treated as sexual spam by this fallback.
+      -- Educational contexts are excluded.
       if v_current_normalized_body !~ '(^| )(clase|tarea|biologia|anatomia|salud|estudio|investigacion|examen|docente|profesor)( |$)' then
-        -- The current message counts once, regardless of how many sexual terms
-        -- it contains. The threshold is three distinct messages, not three words.
+        -- Count the current message once, regardless of how many terms it contains.
         if exists (
           select 1
           from regexp_split_to_table(v_current_normalized_body, '[[:space:]]+') as current_token(token)
@@ -70,7 +65,7 @@ begin
         ) then
           v_current_sexual_term_count := 1;
 
-          -- Count each earlier qualifying post once, even if it has several terms.
+          -- Count earlier qualifying messages, not the number of words.
           select count(*)::integer
             into v_recent_sexual_term_count
           from public.community_messages candidate
@@ -107,7 +102,6 @@ begin
             v_cleanup_sexual_burst := true;
           end if;
         end if;
-      end if;
       end if;
     end if;
   end if;
@@ -222,8 +216,8 @@ begin
   end if;
 
   if v_cleanup_sexual_burst then
-    -- Remove only sexual posts from this same author's current burst.
-    -- Neutral messages such as "hola" remain in the timeline.
+    -- Remove only sexual posts from this author's current burst; neutral
+    -- follow-ups such as "hola" are not deleted.
     delete from public.community_messages candidate
     where candidate.author_id = new.author_id
       and candidate.channel_id = new.channel_id
@@ -250,8 +244,6 @@ begin
         )
       );
   else
-    -- Deterministic and Gemini-classified individual violations remove only
-    -- the exact offending message.
     delete from public.community_messages where id = new.id;
   end if;
   return null;

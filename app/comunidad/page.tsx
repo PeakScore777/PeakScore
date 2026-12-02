@@ -3976,6 +3976,10 @@ export default function CommunityPage() {
 
   async function sendMessage(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
+    if (isCommunityRaidHeld) {
+      setError("MIGUEL mantiene activa una protección temporal para cuentas recién creadas. Podrás participar cuando termine la contención.");
+      return false;
+    }
     if (isCommunityTimedOut) {
       setError("RAFAEL mantiene activo tu silencio temporal. Espera a que termine la cuenta regresiva para volver a escribir.");
       return false;
@@ -4097,6 +4101,7 @@ export default function CommunityPage() {
     setError("");
 
     let timeoutActivatedDuringSend = false;
+    let raidHoldActivatedDuringSend = false;
     const activateTimeoutFromResponse = (timeout: { expires_at?: string | null; reason?: string } | undefined) => {
       if (!timeout?.expires_at || Date.parse(timeout.expires_at) <= Date.now()) return false;
       timeoutActivatedDuringSend = true;
@@ -4141,6 +4146,7 @@ export default function CommunityPage() {
           error?: string;
           code?: string;
           timeout?: { expires_at?: string | null; reason?: string };
+          raid_hold?: { expires_at?: string | null };
           message?: {
             id: string; channel_id: string; author_id: string; body: string;
             created_at: string; edited_at: string | null;
@@ -4150,6 +4156,9 @@ export default function CommunityPage() {
         } | null;
         if (payload?.code === "COMMUNITY_TIMEOUT_ACTIVE") {
           activateTimeoutFromResponse(payload.timeout);
+        }
+        if (payload?.code === "COMMUNITY_RAID_NEW_MEMBER_HOLD") {
+          raidHoldActivatedDuringSend = activateMiguelHoldFromResponse(payload.raid_hold);
         }
         if (!response.ok || !payload?.message) {
           throw new Error(payload?.error ?? "No se pudo enviar la imagen.");
@@ -4189,10 +4198,14 @@ export default function CommunityPage() {
           error?: string;
           code?: string;
           timeout?: { expires_at?: string | null; reason?: string };
+          raid_hold?: { expires_at?: string | null };
           message?: { id: string; channel_id: string; author_id: string; body: string; created_at: string; edited_at: string | null };
         } | null;
         if (payload?.code === "COMMUNITY_TIMEOUT_ACTIVE") {
           activateTimeoutFromResponse(payload.timeout);
+        }
+        if (payload?.code === "COMMUNITY_RAID_NEW_MEMBER_HOLD") {
+          raidHoldActivatedDuringSend = activateMiguelHoldFromResponse(payload.raid_hold);
         }
         if (!response.ok || !payload?.message) {
           throw new Error(payload?.error ?? "No se pudo enviar el mensaje. Inténtalo de nuevo.");
@@ -4228,7 +4241,7 @@ export default function CommunityPage() {
       setMessages((current) => current.filter((item) => item.id !== pendingId));
       if (activeChannelIdRef.current === channel.id) {
         if (!draftRef.current) setComposerDraftNow(body);
-        if (submittedFile && !timeoutActivatedDuringSend) setAttachmentFile((current) => current ?? submittedFile);
+        if (submittedFile && !timeoutActivatedDuringSend && !raidHoldActivatedDuringSend) setAttachmentFile((current) => current ?? submittedFile);
         if (submittedReply && !timeoutActivatedDuringSend) setReplyingTo((current) => current ?? submittedReply);
       }
       setError(sendError instanceof Error
@@ -4286,7 +4299,7 @@ export default function CommunityPage() {
   }
 
   async function toggleCommunityPollOption(poll: CommunityPoll, selectedIndex: number) {
-    if (pollVoteInFlightRef.current.has(poll.message_id)) return;
+    if (isCommunityInteractionBlocked || pollVoteInFlightRef.current.has(poll.message_id)) return;
 
     // A recorded single-choice vote is final. Multiple-choice polls may only add choices.
     if (!poll.allow_multiple && poll.viewer_option_indices.length > 0) return;
@@ -4303,7 +4316,7 @@ export default function CommunityPage() {
   }
 
   async function voteCommunityPoll(poll: CommunityPoll, optionIndices: number[]) {
-    if (pollVoteInFlightRef.current.has(poll.message_id)) return;
+    if (isCommunityInteractionBlocked || pollVoteInFlightRef.current.has(poll.message_id)) return;
     pollVoteInFlightRef.current.add(poll.message_id);
     setPollVotingByMessageId((current) => ({ ...current, [poll.message_id]: true }));
     setError("");
@@ -4369,7 +4382,7 @@ export default function CommunityPage() {
   }
 
   async function toggleReaction(message: Message, reaction: string) {
-    if (!userId || isCommunityTimedOut || !CHAT_REACTIONS.includes(reaction)) return;
+    if (!userId || isCommunityInteractionBlocked || !CHAT_REACTIONS.includes(reaction)) return;
     const lockKey = message.id + ":" + reaction;
     if (pendingReactionKeysRef.current.has(lockKey)) return;
 
@@ -5560,7 +5573,7 @@ export default function CommunityPage() {
                           <div className="community-chat-reactions">
                             {Object.entries(message.reaction_counts).map(([emoji, count]) => (
                               <button type="button" key={emoji}
-                                disabled={isCommunityTimedOut}
+                                disabled={isCommunityInteractionBlocked}
                                 onClick={() => void toggleReaction(message, emoji)}
                                 className={"community-chat-reaction-chip " + (message.viewer_reactions.includes(emoji) ? "community-chat-reaction-chip-active" : "")}
                                 aria-pressed={message.viewer_reactions.includes(emoji)}
@@ -5799,11 +5812,11 @@ export default function CommunityPage() {
             )}
             <form onSubmit={(event) => void sendMessage(event)} className="community-chat-composer"
               onDragOver={(event) => {
-                if (!isCommunityTimedOut) event.preventDefault();
+                if (!isCommunityInteractionBlocked) event.preventDefault();
               }}
               onDrop={(event) => {
                 event.preventDefault();
-                if (isCommunityTimedOut) return;
+                if (isCommunityInteractionBlocked) return;
                 const dropped = event.dataTransfer.files?.[0];
                 const imageTypes = ["image/png", "image/jpeg", "image/webp"];
                 if (dropped && !imageTypes.includes(dropped.type)) {
@@ -5845,7 +5858,7 @@ export default function CommunityPage() {
                     aria-haspopup="menu"
                     aria-expanded={composerActionsOpen}
                     title="Acciones del chat"
-                    disabled={activeChannel?.is_read_only || sending || isCommunityTimedOut}
+                    disabled={activeChannel?.is_read_only || sending || isCommunityInteractionBlocked}
                     onClick={() => setComposerActionsOpen((open) => !open)}
                   >
                     <span>+</span>
@@ -5973,7 +5986,9 @@ export default function CommunityPage() {
                 rows={1}
                 maxLength={2000}
                 disabled={activeChannel?.is_read_only || sending || isCommunityTimedOut}
-                placeholder={isCommunityTimedOut
+                placeholder={isCommunityRaidHeld
+                  ? "Protección temporal de MIGUEL · " + formatCommunityTimeoutCountdown(communityRaidHoldRemainingSeconds)
+                  : isCommunityTimedOut
                   ? "Participación pausada · " + formatCommunityTimeoutCountdown(communityTimeoutRemainingSeconds)
                   : activeChannel?.is_read_only
                   ? "Este canal es de solo lectura"
@@ -6025,7 +6040,7 @@ export default function CommunityPage() {
                 </button>
               </div>
               <button ref={composerSendButtonRef} type="submit" className="community-chat-send"
-                disabled={(!draftRef.current.trim() && !attachmentFile) || sending || uploadingAttachment || activeChannel?.is_read_only || isCommunityTimedOut}
+                disabled={(!draftRef.current.trim() && !attachmentFile) || sending || uploadingAttachment || activeChannel?.is_read_only || isCommunityInteractionBlocked}
                 aria-label="Enviar mensaje">{uploadingAttachment ? <span className="community-chat-spinner"/> : <Send size={17}/>}</button>
             </form>
           </div>

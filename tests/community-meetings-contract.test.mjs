@@ -340,3 +340,27 @@ testCase("meeting avatars always use the same PeakScore default avatar as the me
   assert.match(tokenRoute, /avatarUrl:[\s\S]*?"\/avatars\/default-user\.png"/);
   assert.match(tokenRoute, /select\("display_name,avatar_path"\)/);
 });
+
+
+testCase("meeting controls float without an outer grey dock and all active states stay neutral grey", () => {
+  assert.match(meetingsStyles, /\.ps-meetings-controlbar \{[\s\S]*?border:0!important/);
+  assert.match(meetingsStyles, /\.ps-meetings-controlbar \{[\s\S]*?background:transparent!important/);
+  assert.match(meetingsStyles, /\.ps-meetings-control\.is-active,[\s\S]*?background:#343840!important/);
+  assert.match(meetingsStyles, /\.ps-meetings-control\.is-sharing[\s\S]*?background:#343840!important/);
+  assert.match(meetingsStyles, /\.ps-meetings-control-count[\s\S]*?background:#777f8b!important/);
+  assert.match(meetingsStyles, /\.ps-meetings-control:hover:not\(:disabled\)[\s\S]*?background:#454b55!important/);
+});
+
+testCase("participant roster grows with rows and never stretches into unused vertical space", () => {
+  assert.match(meetingsStyles, /\.ps-meetings-content \{\s*align-items:start;/);
+  assert.match(meetingsStyles, /\.ps-meetings-participants \{\s*align-self:start;\s*height:fit-content;/);
+  assert.match(meetingsStyles, /\.ps-meetings-participant-list \{\s*flex:0 1 auto;/);
+  assert.match(meetingsStyles, /max-height:390px/);
+  assert.match(meetingsStyles, /\.ps-meetings-participant \{\s*min-height:48px/);
+});
+
+testCase("meeting controls use improved elastic hover and press animations while respecting reduced motion", () => {
+  assert.match(meetingsStyles, /@keyframes psMeetingsControlJelly/);
+  assert.match(meetingsStyles, /@keyframes psMeetingsControlPress/);
+  assert.match(meetingsStyles, /prefers-reduced-motion:reduce[\s\S]*?ps-meetings-control:active/);
+});

@@ -107,6 +107,22 @@ export async function POST(request: Request) {
     }
   }
 
+  const { data: raidHold, error: raidHoldError } = await supabase.rpc("get_my_miguel_raid_hold");
+  if (raidHoldError) {
+    console.error("[community-attachment] Miguel raid status unavailable.", { code: raidHoldError.code });
+    return fail("No se pudo verificar la protección de seguridad. Inténtalo de nuevo.", 503);
+  }
+  if (raidHold && typeof raidHold === "object"
+    && (raidHold as { active?: unknown }).active === true) {
+    const expiresAt = (raidHold as { expires_at?: unknown }).expires_at;
+    return fail(
+      "MIGUEL activó una protección temporal para cuentas recién creadas. Podrás adjuntar imágenes cuando termine la contención.",
+      423,
+      "COMMUNITY_RAID_NEW_MEMBER_HOLD",
+      { raid_hold: { expires_at: typeof expiresAt === "string" ? expiresAt : null } },
+    );
+  }
+
   const parsed = await readFormDataWithinLimit(request, MAX_REQUEST_BYTES);
   if (!parsed.ok) {
     return fail(

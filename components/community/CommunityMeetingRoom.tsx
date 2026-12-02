@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
 import { supabase } from "@/lib/supabase/browser";
@@ -14,16 +14,22 @@ import {
   type Participant,
 } from "livekit-client";
 import {
+  Bird,
+  Bug,
   Camera,
   CameraOff,
   Check,
+  Drum,
   ChevronDown,
   Headphones,
+  Hand,
   LoaderCircle,
   Maximize2,
+  Megaphone,
   Minimize2,
   MoreHorizontal,
   MessageCircle,
+  Music2,
   Send,
   X,
   Mic,
@@ -38,7 +44,7 @@ import {
 } from "lucide-react";
 
 type MeetingChannelType = "voice" | "stage";
-type SoundId = "bell" | "horn" | "pop" | "sparkle";
+type SoundId = "quack" | "sad-horn" | "airhorn" | "cricket" | "golf-clap" | "ba-dum-tss";
 type DeviceMenu = "microphone" | "camera" | null;
 type MediaPermissionTarget = "microphone" | "camera";
 type BackgroundMode = "none" | "blur" | "blur-strong" | "studio" | "learning-room";
@@ -59,44 +65,79 @@ const BACKGROUND_OPTIONS: Array<{ id: BackgroundMode; label: string; detail: str
 const DEFAULT_MEETING_AVATAR = "/avatars/default-user.png";
 const MEETING_CONTROLS_IDLE_MS = 2_600;
 const MEETING_SOUNDBOARD_TOPIC = "peakscore.meetings.soundboard";
-const MEETING_SOUNDS: Array<{ id: SoundId; label: string; description: string }> = [
-  { id: "bell", label: "Campana", description: "Aviso corto" },
-  { id: "horn", label: "Bocina", description: "Señal de atención" },
-  { id: "pop", label: "Pop", description: "Efecto rápido" },
-  { id: "sparkle", label: "Destello", description: "Tono brillante" },
+const MEETING_SOUNDS: Array<{
+  id: SoundId;
+  label: string;
+  description: string;
+  source: string;
+  license: "CC0" | "CC BY 4.0";
+}> = [
+  {
+    id: "quack",
+    label: "Quack",
+    description: "Remate absurdo",
+    source: "https://cdn.freesound.org/previews/445/445960_9159316-lq.mp3",
+    license: "CC0",
+  },
+  {
+    id: "sad-horn",
+    label: "Sad horn",
+    description: "Fail clásico",
+    source: "https://cdn.freesound.org/previews/362/362205_6629901-lq.mp3",
+    license: "CC0",
+  },
+  {
+    id: "airhorn",
+    label: "Airhorn",
+    description: "Entrada y celebración",
+    source: "https://cdn.freesound.org/previews/528/528807_3482490-lq.mp3",
+    license: "CC0",
+  },
+  {
+    id: "cricket",
+    label: "Cricket",
+    description: "Silencio incómodo",
+    source: "https://cdn.freesound.org/previews/400/400663_5477651-lq.mp3",
+    license: "CC0",
+  },
+  {
+    id: "golf-clap",
+    label: "Golf clap",
+    description: "Aplauso irónico",
+    source: "https://cdn.freesound.org/previews/257/257793_4157918-lq.mp3",
+    license: "CC BY 4.0",
+  },
+  {
+    id: "ba-dum-tss",
+    label: "Ba dum tss",
+    description: "Remate de broma",
+    source: "https://cdn.freesound.org/previews/431/431811_1975664-lq.mp3",
+    license: "CC0",
+  },
 ];
+
+const meetingSoundElements = new Map<SoundId, HTMLAudioElement>();
 
 function isSoundId(value: string): value is SoundId {
   return MEETING_SOUNDS.some((sound) => sound.id === value);
 }
 
-function playPeakScoreSound(context: AudioContext, soundId: SoundId) {
-  const now = context.currentTime;
-  const noteSets: Record<SoundId, number[]> = {
-    bell: [880, 1320],
-    horn: [220, 277],
-    pop: [170],
-    sparkle: [659, 988, 1318],
-  };
-  const duration = soundId === "horn" ? 0.46 : soundId === "pop" ? 0.16 : 0.34;
+function playPeakScoreSound(soundId: SoundId): Promise<void> {
+  if (typeof window === "undefined") return Promise.reject(new Error("Audio is only available in the browser."));
+  const sound = MEETING_SOUNDS.find((item) => item.id === soundId);
+  if (!sound) return Promise.reject(new Error("Unknown meeting sound."));
 
-  noteSets[soundId].forEach((frequency, index) => {
-    const oscillator = context.createOscillator();
-    const gain = context.createGain();
-    oscillator.type = soundId === "horn" ? "sawtooth" : soundId === "pop" ? "triangle" : "sine";
-    oscillator.frequency.setValueAtTime(frequency, now);
-    if (soundId === "pop") {
-      oscillator.frequency.exponentialRampToValueAtTime(62, now + duration);
-    }
-    oscillator.detune.setValueAtTime(index * 4, now);
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(soundId === "horn" ? 0.075 : 0.055, now + 0.018);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-    oscillator.connect(gain);
-    gain.connect(context.destination);
-    oscillator.start(now);
-    oscillator.stop(now + duration + 0.015);
-  });
+  let audio = meetingSoundElements.get(soundId);
+  if (!audio) {
+    audio = new Audio(sound.source);
+    audio.preload = "none";
+    audio.volume = 0.76;
+    meetingSoundElements.set(soundId, audio);
+  }
+
+  audio.pause();
+  audio.currentTime = 0;
+  return audio.play().then(() => undefined);
 }
 type JoinPayload = {
   success: boolean;
@@ -170,6 +211,29 @@ function mediaDeviceFailureMessage(target: MediaPermissionTarget, cause: unknown
     : "No se pudo iniciar la cámara. Comprueba el dispositivo seleccionado.";
 }
 
+const MEETING_PARTICIPANT_ACCENTS = [
+  "#7187b4",
+  "#9279ad",
+  "#b17f67",
+  "#628f86",
+  "#aa7182",
+  "#9a8a60",
+  "#648ba5",
+  "#8a7898",
+];
+
+function participantAccent(identity: string) {
+  let hash = 0;
+  for (let index = 0; index < identity.length; index += 1) {
+    hash = (Math.imul(hash, 31) + identity.charCodeAt(index)) | 0;
+  }
+  return MEETING_PARTICIPANT_ACCENTS[(hash >>> 0) % MEETING_PARTICIPANT_ACCENTS.length];
+}
+
+function participantAccentStyle(identity: string): CSSProperties {
+  return { "--meeting-participant-accent": participantAccent(identity) } as CSSProperties;
+}
+
 function initials(name: string) {
   return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0] ?? "").join("").toUpperCase() || "PS";
 }
@@ -222,11 +286,26 @@ function participantAvatarUrl(participant: Participant): string {
   }
 }
 
-function ParticipantAvatar({ name, speaking = false, avatarUrl }: { name: string; speaking?: boolean; avatarUrl?: string | null }) {
+function ParticipantAvatar({
+  name,
+  speaking = false,
+  avatarUrl,
+  identity,
+}: {
+  name: string;
+  speaking?: boolean;
+  avatarUrl?: string | null;
+  identity?: string;
+}) {
+  const stableIdentity = identity || name;
   return (
-    <div className={"ps-meetings-avatar" + (speaking ? " is-speaking" : "")} aria-label={name}>
+    <div
+      className={"ps-meetings-avatar" + (speaking ? " is-speaking" : "")}
+      style={participantAccentStyle(stableIdentity)}
+      aria-label={name}
+    >
       {avatarUrl
-        ? <Image src={avatarUrl} alt="" width={80} height={80} unoptimized/>
+        ? <Image src={avatarUrl} alt="" width={96} height={96} unoptimized className="ps-meetings-avatar-image"/>
         : <span>{initials(name)}</span>}
     </div>
   );
@@ -260,6 +339,7 @@ export default function CommunityMeetingRoom({
   const [chatSending, setChatSending] = useState(false);
   const [chatError, setChatError] = useState("");
   const [chatUnread, setChatUnread] = useState(0);
+  const [chatAudienceOpen, setChatAudienceOpen] = useState(false);
   const chatOpenRef = useRef(false);
   const chatHistoryLoadedRef = useRef(false);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
@@ -279,7 +359,6 @@ export default function CommunityMeetingRoom({
   const meetingShellRef = useRef<HTMLElement | null>(null);
   const controlsHideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const controlsHoveringRef = useRef(false);
-  const soundContextRef = useRef<AudioContext | null>(null);
   const backgroundProcessorRef = useRef<BackgroundProcessorController | null>(null);
   const processedCameraTrackRef = useRef<LocalVideoTrack | null>(null);
   const lastSoundSentAtRef = useRef(0);
@@ -368,9 +447,6 @@ export default function CommunityMeetingRoom({
       const currentRoom = roomRef.current;
       roomRef.current = null;
       if (currentRoom) void currentRoom.disconnect();
-      const soundContext = soundContextRef.current;
-      soundContextRef.current = null;
-      if (soundContext && soundContext.state !== "closed") void soundContext.close();
     };
   }, []);
 
@@ -440,15 +516,7 @@ export default function CommunityMeetingRoom({
           if (topic !== MEETING_SOUNDBOARD_TOPIC) return;
           const soundId = new TextDecoder().decode(payload);
           if (!isSoundId(soundId)) return;
-          try {
-            const AudioContextConstructor = window.AudioContext;
-            if (!AudioContextConstructor) return;
-            const context = soundContextRef.current ?? new AudioContextConstructor();
-            soundContextRef.current = context;
-            void context.resume().then(() => playPeakScoreSound(context, soundId)).catch(() => undefined);
-          } catch {
-            // Sound playback is optional and must never interrupt a meeting.
-          }
+          void playPeakScoreSound(soundId).catch(() => undefined);
         })
         .on(RoomEvent.ConnectionStateChanged, (connectionState) => {
           if (!isCurrentAttempt()) return;
@@ -795,6 +863,7 @@ export default function CommunityMeetingRoom({
       chatOpenRef.current = false;
       setChatOpen(false);
     }
+    setChatAudienceOpen(false);
     setDeviceMenu(null);
     setMoreMenuOpen(false);
     setSoundboardOpen(false);
@@ -1005,19 +1074,14 @@ export default function CommunityMeetingRoom({
     if (now - lastSoundSentAtRef.current < 850) return;
     lastSoundSentAtRef.current = now;
     try {
-      const AudioContextConstructor = window.AudioContext;
-      if (!AudioContextConstructor) throw new Error("AudioContext unavailable");
-      const context = soundContextRef.current ?? new AudioContextConstructor();
-      soundContextRef.current = context;
-      await context.resume();
-      playPeakScoreSound(context, soundId);
+      await playPeakScoreSound(soundId);
       await room.localParticipant.publishData(
         new TextEncoder().encode(soundId),
         { topic: MEETING_SOUNDBOARD_TOPIC, reliable: false },
       );
       setSoundboardOpen(false);
     } catch {
-      setError("No se pudo reproducir el sonido. Vuelve a intentarlo después de activar el audio.");
+      setError("No se pudo reproducir el sonido. Revisa el audio del navegador e inténtalo de nuevo.");
     }
   }, [room, status, permissions?.canUseSoundboard]);
 
@@ -1115,6 +1179,7 @@ export default function CommunityMeetingRoom({
                         className={"ps-meetings-camera-tile" + (cameraTrack ? " has-video" : " is-audio-only") + (participant.isSpeaking ? " is-speaking" : "")}
                         key={participant.identity}
                         data-participant-identity={participant.identity}
+                        style={participantAccentStyle(participant.identity)}
                         aria-label={(participant.isLocal ? ownDisplayName : (participant.name || participant.identity)) + (cameraTrack ? ", cámara activa" : ", cámara apagada")}
                       >
                         {cameraTrack ? (
@@ -1125,6 +1190,7 @@ export default function CommunityMeetingRoom({
                               name={participant.name || participant.identity}
                               speaking={participant.isSpeaking}
                               avatarUrl={participant.isLocal ? (ownAvatarUrl || participantAvatarUrl(participant)) : participantAvatarUrl(participant)}
+                              identity={participant.identity}
                             />
                           </div>
                         )}
@@ -1174,7 +1240,7 @@ export default function CommunityMeetingRoom({
                         onClick={() => onOpenMemberProfile(participant.identity)}
                         aria-label={"Abrir perfil de " + displayName}
                       >
-                        <ParticipantAvatar name={displayName} speaking={participant.isSpeaking} avatarUrl={avatarUrl}/>
+                        <ParticipantAvatar name={displayName} speaking={participant.isSpeaking} avatarUrl={avatarUrl} identity={participant.identity}/>
                         <span className="ps-meetings-participant-name">
                           <strong>{displayName}{participant.isLocal ? " · Tú" : ""}</strong>
                           <small>{participant.isSpeaking ? "Hablando" : participant.isLocal ? "Tu dispositivo" : "En la sala"}</small>
@@ -1196,27 +1262,29 @@ export default function CommunityMeetingRoom({
           {chatOpen && (
             <aside className="ps-meetings-chat-panel" aria-label="Chat de la reunión">
               <header className="ps-meetings-chat-header">
-                <div>
-                  <span className="ps-meetings-chat-title"><MessageCircle size={16}/> Chat de la reunión</span>
-                  <small>Mensajes de este canal · {participants.length} en sala</small>
-                </div>
-                <button type="button" onClick={toggleChatPanel} aria-label="Cerrar chat"><X size={17}/></button>
+                <span className="ps-meetings-chat-header-icon"><MessageCircle size={18}/></span>
+                <h3>Reunión de {ownDisplayName}</h3>
+                <button type="button" onClick={toggleChatPanel} aria-label="Cerrar chat"><X size={19}/></button>
               </header>
+
               <div className="ps-meetings-chat-history" role="log" aria-live="polite" aria-relevant="additions">
+                <p className="ps-meetings-chat-intro">
+                  Los mensajes enviados aquí se comparten con todos los participantes de la reunión.
+                </p>
                 {chatLoading ? (
                   <div className="ps-meetings-chat-empty"><LoaderCircle size={18} className="ps-meetings-spinner"/> Cargando mensajes…</div>
                 ) : chatMessages.length === 0 ? (
                   <div className="ps-meetings-chat-empty">
                     <MessageCircle size={25}/>
                     <strong>Empieza la conversación</strong>
-                    <span>Los mensajes aparecerán aquí para todos los participantes de la sala.</span>
+                    <span>Comparte un mensaje con las personas de esta sala.</span>
                   </div>
                 ) : chatMessages.map((message) => (
                   <article
                     key={message.id}
                     className={"ps-meetings-chat-message" + (message.author_id === room?.localParticipant.identity ? " is-own" : "")}
                   >
-                    <ParticipantAvatar name={message.author_name} avatarUrl={message.avatar_url}/>
+                    <ParticipantAvatar name={message.author_name} avatarUrl={message.avatar_url} identity={message.author_id}/>
                     <div className="ps-meetings-chat-message-content">
                       <div className="ps-meetings-chat-message-meta">
                         <strong>{message.author_name}</strong>
@@ -1230,27 +1298,54 @@ export default function CommunityMeetingRoom({
                 ))}
                 <div ref={chatEndRef}/>
               </div>
+
               {chatError && <p className="ps-meetings-chat-error" role="alert">{chatError}</p>}
-              <form className="ps-meetings-chat-composer" onSubmit={sendMeetingChat}>
-                <textarea
-                  value={chatDraft}
-                  onChange={(event) => setChatDraft(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" && !event.shiftKey) {
-                      event.preventDefault();
-                      event.currentTarget.form?.requestSubmit();
-                    }
-                  }}
-                  placeholder="Escribe un mensaje para todos…"
-                  aria-label="Escribir mensaje para la reunión"
-                  maxLength={2000}
-                  rows={2}
-                  disabled={chatSending}
-                />
-                <button type="submit" disabled={!chatDraft.trim() || chatSending} aria-label="Enviar mensaje" title="Enviar mensaje">
-                  {chatSending ? <LoaderCircle size={17} className="ps-meetings-spinner"/> : <Send size={17}/>}
+
+              <div className="ps-meetings-chat-audience-wrap">
+                <button
+                  type="button"
+                  className="ps-meetings-chat-audience"
+                  onClick={() => setChatAudienceOpen((open) => !open)}
+                  aria-expanded={chatAudienceOpen}
+                  aria-label="Consultar quién puede ver los mensajes"
+                >
+                  <Users size={14}/>
+                  <span>¿Quién puede ver sus mensajes?</span>
+                  <ChevronDown size={13}/>
                 </button>
-                <small>Enter para enviar · Shift + Enter para saltar línea</small>
+                {chatAudienceOpen && (
+                  <div className="ps-meetings-chat-audience-popover" role="status">
+                    Todos los participantes de esta reunión pueden leer los mensajes del chat grupal.
+                  </div>
+                )}
+              </div>
+
+              <div className="ps-meetings-chat-recipient">
+                <span>A:</span>
+                <span className="ps-meetings-chat-recipient-pill">Chat de grupo de la reunión</span>
+              </div>
+
+              <form className="ps-meetings-chat-composer" onSubmit={sendMeetingChat}>
+                <div className="ps-meetings-chat-editor">
+                  <textarea
+                    value={chatDraft}
+                    onChange={(event) => setChatDraft(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" && !event.shiftKey) {
+                        event.preventDefault();
+                        event.currentTarget.form?.requestSubmit();
+                      }
+                    }}
+                    placeholder="Escriba el mensaje aquí..."
+                    aria-label="Escribir mensaje para la reunión"
+                    maxLength={2000}
+                    rows={2}
+                    disabled={chatSending}
+                  />
+                  <button type="submit" disabled={!chatDraft.trim() || chatSending} aria-label="Enviar mensaje" title="Enviar mensaje">
+                    {chatSending ? <LoaderCircle size={17} className="ps-meetings-spinner"/> : <Send size={17}/>}
+                  </button>
+                </div>
               </form>
             </aside>
           )}
@@ -1406,12 +1501,19 @@ export default function CommunityMeetingRoom({
                 <small>Sonidos</small>
                 {soundboardOpen && (
                   <div className="ps-meetings-sound-menu" role="dialog" aria-label="Soundboard de PeakScore">
-                    <header><Waves size={15}/> Sonidos de PeakScore</header>
-                    <p>Efectos originales que escuchan los participantes de esta sala.</p>
+                    <header><Waves size={15}/> Sonidos de la sala</header>
+                    <p>Efectos cortos para acompañar la conversación.</p>
                     <div className="ps-meetings-sound-grid">
                       {MEETING_SOUNDS.map((sound) => (
                         <button type="button" key={sound.id} onClick={() => void playSoundboard(sound.id)}>
-                          <span>{sound.id === "bell" ? "♬" : sound.id === "horn" ? "◖" : sound.id === "pop" ? "●" : "✦"}</span>
+                          <span className="ps-meetings-sound-icon">
+                            {sound.id === "quack" ? <Bird size={17}/>
+                              : sound.id === "sad-horn" ? <Music2 size={17}/>
+                              : sound.id === "airhorn" ? <Megaphone size={17}/>
+                              : sound.id === "cricket" ? <Bug size={17}/>
+                              : sound.id === "golf-clap" ? <Hand size={17}/>
+                              : <Drum size={17}/>}
+                          </span>
                           <strong>{sound.label}</strong>
                           <small>{sound.description}</small>
                         </button>
@@ -1481,7 +1583,7 @@ export default function CommunityMeetingRoom({
               onClick={() => onOpenMemberProfile(participant.identity)}
               aria-label={"Abrir perfil de " + displayName}
             >
-              <span className="community-member-avatar ps-meetings-sidebar-avatar">
+              <span className="community-member-avatar ps-meetings-sidebar-avatar" style={participantAccentStyle(participant.identity)}>
                 {avatarUrl
                   ? <Image src={avatarUrl} alt="" width={34} height={34} unoptimized className="h-full w-full object-cover"/>
                   : <span>{initials(displayName)}</span>}

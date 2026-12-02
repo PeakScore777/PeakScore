@@ -641,3 +641,12 @@ testCase("meeting chat sends optimistically through the existing moderated API",
   assert.match(meetingRoom, /fetch\("\/api\/community\/messages"/);
   assert.match(messagesApi, /moderateKeruvMessageWithGemini/);
 });
+
+
+testCase("meeting chat keeps the composer responsive while moderation runs in the background", () => {
+  assert.doesNotMatch(meetingRoom, /chatSending/);
+  assert.match(meetingRoom, /setChatMessages\(\(current\) => mergeMeetingChatMessage\(current, optimisticMessage\)\)/);
+  assert.match(meetingRoom, /setChatDraft\("?"\)/);
+  assert.match(meetingRoom, /disabled=\{!chatDraft\.trim\(\)\}/);
+  assert.match(messagesApi, /moderateKeruvMessageWithGemini/);
+});

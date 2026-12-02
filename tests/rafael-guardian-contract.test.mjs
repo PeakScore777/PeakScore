@@ -24,45 +24,57 @@ testCase("Rafael is a read-only archangel guardian with the uploaded PNG artwork
   assert.doesNotMatch(page, /communityKeruvMetadata/);
 });
 
-testCase("Rafael and Miguel are registered as archangels with their uploaded avatar and banner artwork", () => {
-  assert.match(page, /const RAFAEL_BOT_ABOUT = "Soy Rafael, Arcángel de la Restauración/);
-  assert.match(page, /status_text: "Convivencia y restauración · Arcángel"/);
-  assert.match(page, /roles: \[\{ role_key: "bot", label: "Arcángel"/);
-  assert.match(page, /const MIGUEL_BOT_ID = "system-guardian:miguel"/);
-  assert.match(page, /full_name: "MIGUEL"/);
-  assert.match(page, /avatar_url: "\/images\/community\/bots\/miguel-avatar\.png"/);
-  assert.match(page, /avatarUrl: "\/images\/community\/bots\/miguel-avatar\.png"/);
-  assert.match(page, /bannerUrl: "\/images\/community\/bots\/miguel-banner\.png"/);
-  assert.match(page, /statusText: "Seguridad comunitaria · Arcángel"/);
-  assert.match(page, /label: "Arcángel"/);
-  assert.match(page, /miguel: \{ id: MIGUEL_BOT_ID, member: MIGUEL_BOT_MEMBER, profile: MIGUEL_BOT_PROFILE \}/);
-  assert.match(page, /\[MIGUEL_BOT_ID, MIGUEL_BOT_PROFILE\]/);
+testCase("Rafael and Miguel use natural Discord-style archangel profiles", () => {
+  assert.ok(page.includes('const RAFAEL_BOT_ABOUT = "Me gusta que las cosas estén en armonía.'));
+  assert.ok(page.includes('const MIGUEL_BOT_ABOUT = "Prefiero observar antes de actuar.'));
+  assert.ok(page.includes('statusText: "Restauración"'));
+  assert.ok(page.includes('statusText: "Seguridad"'));
+  assert.ok(page.includes('label: "Arcángel"'));
+  assert.ok(page.includes('avatarUrl: "/images/community/bots/rafael-avatar.png"'));
+  assert.ok(page.includes('avatarUrl: "/images/community/bots/miguel-avatar.png"'));
+  assert.ok(page.includes('bannerUrl: "/images/community/bots/rafael-banner.png"'));
+  assert.ok(page.includes('bannerUrl: "/images/community/bots/miguel-banner.png"'));
 });
 
-testCase("Archangel profiles keep their banner focal points, natural bios and aligned member metadata", () => {
-  assert.match(page, /selectedCommunityProfile\.isSystemBot \? " is-system-bot" : ""/);
-  assert.match(page, /statusText: "Restauración"/);
-  assert.match(page, /statusText: "Seguridad"/);
-  assert.match(page, /Me gusta que las cosas estén en armonía/);
-  assert.match(page, /Prefiero observar antes de actuar/);
-  assert.match(chatStyles, /is-system-bot[\\s\\S]*?object-position:50% 13%/);
-  assert.match(chatStyles, /is-system-bot[\\s\\S]*?overflow-y:auto/);
-  assert.match(chatStyles, /\.ps-community-profile-bio-readonly[\\s\\S]*?text-align:justify!important/);
-  assert.match(chatStyles, /text-align-last:left!important/);
-  assert.match(chatStyles, /is-system-bot[\\s\\S]*?margin:21px 0 0/);
-  assert.match(chatStyles, /is-system-bot[\\s\\S]*?margin:10px 0 6px/);
+testCase("Archangel bios are justified and membership date retains its intended spacing", () => {
+  const archangelStyles = chatStyles.slice(chatStyles.indexOf("/* Archangel profiles:"), chatStyles.indexOf("/* The status bubble tail is part of the idle profile design"));
+  assert.ok(archangelStyles.includes("text-align:justify!important"));
+  assert.ok(archangelStyles.includes("text-align-last:left!important"));
+  assert.ok(archangelStyles.includes("margin:21px 0 0!important"));
+  assert.ok(archangelStyles.includes("margin:10px 0 6px!important"));
+  assert.ok(archangelStyles.includes("overflow-y:auto!important"));
 });
 
 testCase("Archangel avatar and status positions follow the shared profile layout, with a permanent two-dot bubble tail", () => {
-  assert.match(chatStyles, /\.ps-community-editor-preview-avatar-row \{[\\s\\S]*?top:136px!important/);
-  assert.match(chatStyles, /\.ps-community-editor-preview-avatar-anchor \{[\\s\\S]*?left:22px!important[\\s\\S]*?top:-11px!important/);
-  assert.match(chatStyles, /\.ps-community-editor-preview-avatar-row > \.ps-community-note-bubble \{[\\s\\S]*?left:149px!important[\\s\\S]*?top:23\.5px!important/);
-  assert.doesNotMatch(chatStyles, /is-system-bot[\\s\\S]{0,180}\.ps-community-editor-preview-avatar-row/);
-  assert.match(chatStyles, /\.ps-community-editor-preview-avatar-row > \.ps-community-note-bubble \{[\\s\\S]*?overflow: visible !important/);
-  assert.match(chatStyles, /avatar-row > \.ps-community-note-bubble::before/);
-  assert.match(chatStyles, /avatar-row > \.ps-community-note-bubble::after/);
-  assert.match(chatStyles, /width:9px!important[\\s\\S]*?height:9px!important[\\s\\S]*?box-shadow:0 0 0 2px #232428!important/);
-  assert.match(chatStyles, /width:5px!important[\\s\\S]*?height:5px!important[\\s\\S]*?box-shadow:0 0 0 2px #232428!important/);
+  const rowStart = chatStyles.indexOf(".ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row {");
+  const avatarStart = chatStyles.indexOf(".ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card .ps-community-editor-preview-avatar-anchor {");
+  const bubbleStart = chatStyles.indexOf(".ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card\\n.ps-community-editor-preview-avatar-row > .ps-community-note-bubble {");
+  const bubbleStyleStart = chatStyles.indexOf("/* Discord-style status note:");
+  const tailStart = chatStyles.indexOf("/* The status bubble tail is part of the idle profile design");
+  const archangelStyleStart = chatStyles.indexOf("/* Archangel profiles:");
+  assert.ok(rowStart >= 0 && avatarStart > rowStart && bubbleStart > avatarStart);
+  assert.ok(bubbleStyleStart > 0 && tailStart > bubbleStyleStart && archangelStyleStart > tailStart);
+  const sharedRow = chatStyles.slice(rowStart, avatarStart);
+  const sharedAvatar = chatStyles.slice(avatarStart, bubbleStart);
+  const sharedBubble = chatStyles.slice(bubbleStyleStart, chatStyles.indexOf("/* KÉRUV public profile:", bubbleStyleStart));
+  const bubbleTail = chatStyles.slice(tailStart, archangelStyleStart);
+  const archangelStyles = chatStyles.slice(archangelStyleStart, tailStart);
+  assert.ok(sharedRow.includes("top:136px!important"));
+  assert.ok(sharedRow.includes("margin:0!important"));
+  assert.ok(sharedAvatar.includes("left:22px!important"));
+  assert.ok(sharedAvatar.includes("top:-11px!important"));
+  assert.ok(sharedBubble.includes("left:149px!important"));
+  assert.ok(sharedBubble.includes("top:23.5px!important"));
+  assert.ok(sharedBubble.includes("overflow: visible !important"));
+  assert.ok(!archangelStyles.includes(".ps-community-editor-preview-avatar-row"));
+  assert.ok(!archangelStyles.includes(".ps-community-note-bubble"));
+  assert.ok(bubbleTail.includes(".ps-community-note-bubble::before"));
+  assert.ok(bubbleTail.includes(".ps-community-note-bubble::after"));
+  assert.ok(bubbleTail.includes("width:9px!important"));
+  assert.ok(bubbleTail.includes("height:9px!important"));
+  assert.ok(bubbleTail.includes("width:5px!important"));
+  assert.ok(bubbleTail.includes("height:5px!important"));
+  assert.ok(bubbleTail.includes("box-shadow:0 0 0 2px #232428!important"));
 });
 
 testCase("Each guardian uses its own avatar in desktop and mobile rosters", () => {

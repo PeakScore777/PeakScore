@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [page, globalStyles, profileStyles, communityThemeStyles, launcher, stylePage] = await Promise.all([
+const [page, globalStyles, profileStyles, communityThemeStyles, launcher, stylePage, saturnLoader] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
   readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/peakscore-community-theme.module.css", import.meta.url), "utf8"),
   readFile(new URL("../components/layout/GlobalOrbyClassroomLauncher.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/perfil/estilo/page.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../components/community/CommunitySaturnLoader.tsx", import.meta.url), "utf8"),
 ]);
 const styles = globalStyles + "\n" + profileStyles + "\n" + communityThemeStyles;
 
@@ -29,6 +30,26 @@ testCase("community keeps the Discord server rail, channel list and shared chat 
   assert.match(styles, /--ps-gold:\s*#f6d64a/);
   assert.match(styles, /community-member-sidebar/);
   assert.match(styles, /community-chat-composer:focus-within/);
+});
+
+testCase("the live page remains reachable from the server rail but is removed from the channel list", () => {
+  const channelListStart = page.indexOf('<nav className="community-channel-list"');
+  const channelListEnd = page.indexOf("{groupedChannels.map", channelListStart);
+  assert.ok(channelListStart >= 0 && channelListEnd > channelListStart);
+  const communityNav = page.slice(channelListStart, channelListEnd);
+  assert.doesNotMatch(communityNav, /En vivo|community-live-nav-pill|href=.*comunidad\/en-vivo/);
+  assert.match(page, /className="community-server-icon" aria-label="Sesiones en vivo"/);
+  assert.match(page, /CommunitySaturnLoader/);
+});
+
+testCase("the connection loader renders Saturn with separate back and front orbital rings", () => {
+  assert.match(saturnLoader, /ps-community-saturn-ring-back/);
+  assert.match(saturnLoader, /ps-community-saturn-ring-front/);
+  assert.match(saturnLoader, /psCommunitySaturnPlanetClip/);
+  assert.match(saturnLoader, /psCommunitySaturnBackClip/);
+  assert.match(saturnLoader, /psCommunitySaturnFrontClip/);
+  assert.match(saturnLoader, /psCommunitySaturnSurface/);
+  assert.doesNotMatch(saturnLoader, /ps-community-planet-loader-spots|planet-loader-ring::after/);
 });
 
 testCase("messages form one chronological stream, not forum cards or nested comments", () => {

@@ -1,3 +1,5 @@
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
 $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $target = Join-Path $repoRoot "public/meetings/sounds"
@@ -15,7 +17,7 @@ foreach ($asset in $assets) {
   $destination = Join-Path $target $asset.File
   $temporary = "$destination.download"
   Write-Host "Descargando $($asset.File) de Freesound ($($asset.Creator))..."
-  Invoke-WebRequest -Uri $asset.Url -OutFile $temporary -MaximumRedirection 5
+  Invoke-WebRequest -Uri $asset.Url -OutFile $temporary -MaximumRedirection 5 -UseBasicParsing
   if (!(Test-Path $temporary) -or (Get-Item $temporary).Length -lt 1200) {
     Remove-Item $temporary -Force -ErrorAction SilentlyContinue
     throw "El archivo $($asset.File) no parece ser un MP3 válido."

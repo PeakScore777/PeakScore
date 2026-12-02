@@ -8023,3 +8023,24 @@
     touch-action: pan-y !important;
   }
 }
+
+
+/* Meeting rooms use the whole workspace. The standard member directory normally
+   reserves a fourth 256px grid track; hide that empty track while a call is open. */
+@media (min-width: 681px) {
+  .root :global(.community-layout:has(.ps-meetings-room)) {
+    grid-template-columns: 80px 320px minmax(0, 1fr) !important;
+    max-width: none !important;
+    width: 100% !important;
+  }
+
+  .root :global(.community-layout:has(.ps-meetings-room) .community-member-sidebar) {
+    display: none !important;
+  }
+
+  .root :global(.community-layout:has(.ps-meetings-room) .community-chat-column) {
+    grid-column: 3 !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+}

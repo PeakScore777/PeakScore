@@ -11,6 +11,7 @@ const [
   channelTypesMigration,
   settingsMigration,
   meetingsStyles,
+  nextConfig,
 ] = await Promise.all([
   readFile(new URL("../app/api/community/meetings/token/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../components/community/CommunityMeetingRoom.tsx", import.meta.url), "utf8"),
@@ -20,6 +21,7 @@ const [
   readFile(new URL("../supabase/migrations/20261202134507_community_meetings_channel_types.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202134513_community_meetings_channel_settings.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/community-meetings.css", import.meta.url), "utf8"),
+  readFile(new URL("../next.config.ts", import.meta.url), "utf8"),
 ]);
 
 testCase("meeting tokens require a real user and an RLS-visible active voice or stage channel", () => {
@@ -153,4 +155,14 @@ testCase("meeting participants remain visible as avatar tiles when cameras are o
   assert.match(meetingRoom, /participants\.map\(\(participant\) => \{/);
   assert.match(meetingRoom, /cameraTracks\.find\(\(item\) => item\.participant\.identity === participant\.identity\)/);
   assert.match(meetingRoom, /<ParticipantAvatar name=\{participant\.name \|\| participant\.identity\} speaking=\{participant\.isSpeaking\}\/\>/);
+});
+
+
+testCase("LiveKit Cloud regional signalling and HTTPS region lookup are allowed by CSP", () => {
+  assert.match(nextConfig, /wss:\/\/\*\.livekit\.cloud/);
+  assert.match(nextConfig, /https:\/\/\*\.livekit\.cloud/);
+  assert.match(nextConfig, /url\.hostname\.endsWith\("\.livekit\.cloud"\)/);
+  assert.match(nextConfig, /wss:\/\/\$\{url\.host\}/);
+  assert.match(nextConfig, /https:\/\/\$\{url\.host\}/);
+  assert.match(nextConfig, /"connect-src"/);
 });

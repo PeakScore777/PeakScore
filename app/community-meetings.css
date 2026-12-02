@@ -1327,7 +1327,7 @@
   visibility:hidden;
 }
 
-/* Neutral hover: green remains reserved for live states, never for cursor hover. */
+/* Hover elasticity belongs to the glyph, not the button surface. */
 .ps-meetings-control:hover:not(:disabled),
 .ps-meetings-control.is-active:hover:not(:disabled),
 .ps-meetings-control.is-speaking:hover:not(:disabled),
@@ -1337,13 +1337,24 @@
   background:#3a3f48!important;
   color:#f4f6f8!important;
   box-shadow:0 5px 14px rgb(0 0 0 / 22%)!important;
-  animation:psMeetingsControlJelly .58s cubic-bezier(.2,.75,.25,1) both;
+  transform:none!important;
+  animation:none!important;
 }
 .ps-meetings-control:hover:not(:disabled) svg,
-.ps-meetings-control.is-speaking:hover:not(:disabled) svg {
-  transform:none!important;
+.ps-meetings-control.is-active:hover:not(:disabled) svg,
+.ps-meetings-control.is-speaking:hover:not(:disabled) svg,
+.ps-meetings-control.is-camera-on:hover:not(:disabled) svg,
+.ps-meetings-control.is-sharing:hover:not(:disabled) svg {
+  transform-origin:center;
   filter:drop-shadow(0 1px 3px rgb(255 255 255 / 12%));
+  animation:psMeetingsControlJelly .58s cubic-bezier(.2,.75,.25,1) both!important;
+}
+.ps-meetings-control:active:not(:disabled) {
+  transform:none!important;
   animation:none!important;
+}
+.ps-meetings-control:active:not(:disabled) svg {
+  animation:psMeetingsControlPress .24s cubic-bezier(.2,.8,.2,1)!important;
 }
 .ps-meetings-control[aria-label*="Compartir"]:hover:not(:disabled),
 .ps-meetings-control[aria-label*="Dejar de compartir"]:hover:not(:disabled) {

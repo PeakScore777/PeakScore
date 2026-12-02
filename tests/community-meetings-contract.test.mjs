@@ -43,6 +43,9 @@ testCase("meeting access stays disabled until both free-tier and server credenti
 
 testCase("screen sharing and stage publishing are server-signed role permissions", () => {
   assert.match(tokenRoute, /supabaseAdmin\.from\("community_voice_channel_settings"\)/);
+  assert.match(tokenRoute, /from\("community_space_member_roles"\)/);
+  assert.match(tokenRoute, /\.eq\("space_id", channel\.space_id\)/);
+  assert.match(tokenRoute, /Space-specific staff assignments count only inside the channel's own space/);
   assert.match(tokenRoute, /screen_share_roles/);
   assert.match(tokenRoute, /stage_speaker_roles/);
   assert.match(tokenRoute, /const canShareScreen = settings\.screen_share_roles\.some/);

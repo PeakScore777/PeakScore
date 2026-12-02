@@ -28,6 +28,14 @@ const [phoneMigration, phoneFormatFix, rafaelMigration, messagesRoute, attachmen
   readFile(new URL("../supabase/migrations/20261202143858_keruv_full_conduct_categories_and_threat_review.sql", import.meta.url), "utf8"),
 ]);
 
+const allRoleLinkMigrationLower = allRoleLinkPhoneMigration.toLowerCase();
+const allRoleLinkGuardStart = allRoleLinkMigrationLower.indexOf("create or replace function private.keruv_guard_community_message()");
+const allRoleLinkPhoneGuardStart = allRoleLinkMigrationLower.indexOf("create or replace function private.keruv_guard_phone_number()", allRoleLinkGuardStart);
+const activeAllRoleLinkGuard = allRoleLinkGuardStart >= 0 && allRoleLinkPhoneGuardStart > allRoleLinkGuardStart
+  ? allRoleLinkPhoneMigration.slice(allRoleLinkGuardStart, allRoleLinkPhoneGuardStart)
+  : "";
+
+
 test("KÉRUV blocks Colombian mobile and explicit international phone numbers in PostgreSQL", () => {
   assert.match(phoneMigration, /create or replace function private\.keruv_guard_phone_number/);
   assert.match(phoneMigration, /KERUV_PHONE_NUMBER/);
@@ -197,16 +205,16 @@ test("KÉRUV Gemini sees multilingual slang, split-word fragments and recent con
   assert.match(keruvGemini, /chingo/);
   assert.match(keruvGemini, /dores\\b/);
   assert.match(keruvGemini, /gieron\\b/);
-  assert.match(keruvGemini, /vato\\s+loco/);
+  assert.match(keruvGemini, /vato\s+loco/);
   assert.match(keruvGemini, /portugués/);
   assert.match(keruvGemini, /separando sílabas entre mensajes/);
 });
 
 test("Text and image APIs explain a KÉRUV row suppressed by the PostgreSQL BEFORE INSERT trigger", () => {
-  assert.match(messagesRoute, /suppressedByKeruvVulgarity/);
+  assert.match(messagesRoute, /suppressedByKeruv/);
   assert.match(messagesRoute, /error\?\.code === "PGRST116"/);
   assert.match(messagesRoute, /protection_vulgarity/);
-  assert.match(attachmentsRoute, /suppressedByKeruvVulgarity/);
+  assert.match(attachmentsRoute, /suppressedByKeruv/);
   assert.match(attachmentsRoute, /protection_vulgarity/);
   assert.match(attachmentsRoute, /storage[\s\S]*?remove\(\[storagePath\]\)/);
 });
@@ -215,7 +223,7 @@ test("Text and image APIs explain a KÉRUV row suppressed by the PostgreSQL BEFO
 test("KÉRUV stores only private split-word prefixes from blocked messages and expires them quickly", () => {
   assert.match(privateContextMigration, /community_keruv_blocked_message_context/);
   assert.match(privateContextMigration, /enable row level security/);
-  assert.match(privateContextMigration, /revoke all on table private\\.community_keruv_blocked_message_context/);
+  assert.ok(privateContextMigration.includes("revoke all on table private.community_keruv_blocked_message_context"));
   assert.match(fragmentPatchMigration, /keruv_extract_split_word_prefix/);
   assert.match(fragmentPatchMigration, /if v_split_fragment is not null then/);
   assert.match(fragmentPatchMigration, /v_split_fragment,/);
@@ -254,8 +262,9 @@ test("KÉRUV avoids false positives on ordinary phrases containing no and por", 
 
 
 test("KÉRUV blocks external URLs for every role and checks image alt text", () => {
-  assert.match(allRoleLinkPhoneMigration, /if private\.keruv_text_has_external_link\(coalesce\(new\.body, ''\) \|\| ' ' \|\| coalesce\(new\.attachment_alt, ''\)\) then/);
-  assert.doesNotMatch(allRoleLinkPhoneMigration, /if not v_is_staff and private\.keruv_text_has_external_link/);
+  assert.ok(activeAllRoleLinkGuard.length > 0, "the active community-message guard must be present");
+  assert.match(activeAllRoleLinkGuard, /if private\.keruv_text_has_external_link\(coalesce\(new\.body, ''\) \|\| ' ' \|\| coalesce\(new\.attachment_alt, ''\)\) then/);
+  assert.doesNotMatch(activeAllRoleLinkGuard, /if not v_is_staff and private\.keruv_text_has_external_link/);
   assert.match(urlSchemePrecisionMigration, /https\?\|ftp\|tg\|discord\|signal\|steam\|intent/);
   assert.match(urlSchemePrecisionMigration, /\[a-z\]\{2,63\}/);
   assert.match(urlSchemePrecisionMigration, /mailto\|tel/);

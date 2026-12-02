@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const [phoneMigration, phoneFormatFix, rafaelMigration, messagesRoute, attachmentsRoute, keruvGemini, prepublicationMigration] = await Promise.all([
+const [phoneMigration, phoneFormatFix, rafaelMigration, messagesRoute, attachmentsRoute, keruvGemini, prepublicationMigration, explicitRequestMigration] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261202002033_keruv_phone_number_guard.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202003202_keruv_phone_regex_literal_plus.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202002731_rafael_short_sexual_spam_guard.sql", import.meta.url), "utf8"),
@@ -10,6 +10,7 @@ const [phoneMigration, phoneFormatFix, rafaelMigration, messagesRoute, attachmen
   readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../lib/community/keruv-gemini.ts", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202132512_keruv_gemini_prepublication_guard.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202133633_keruv_explicit_adult_request_guard.sql", import.meta.url), "utf8"),
 ]);
 
 test("KÉRUV blocks Colombian mobile and explicit international phone numbers in PostgreSQL", () => {
@@ -114,4 +115,21 @@ test("KÉRUV translates adult, suspicious-link and mass-mention SQL blocks into 
   assert.match(messagesRoute, /protection_mass_mention/);
   assert.match(attachmentsRoute, /KERUV_ADULT_CONTENT/);
   assert.match(attachmentsRoute, /KERUV_SUSPICIOUS_LINK/);
+});
+
+
+test("KÉRUV suppresses explicit porn requests in PostgreSQL and publishes a visible notice", () => {
+  assert.match(explicitRequestMigration, /keruv_text_has_explicit_adult_request/);
+  assert.match(explicitRequestMigration, /translate\(v_text, 'áéíóúüñ'/);
+  assert.match(explicitRequestMigration, /envien\|manden\|pasen/);
+  assert.match(explicitRequestMigration, /command_key, body/);
+  assert.match(explicitRequestMigration, /protection_adult_content/);
+  assert.match(explicitRequestMigration, /return null/);
+  assert.match(explicitRequestMigration, /before the staff link exception/);
+});
+
+test("KÉRUV keeps contextual and educational language available when it is not an explicit porn request", () => {
+  assert.match(explicitRequestMigration, /fotos\? intimas\?/);
+  assert.match(explicitRequestMigration, /Repasemos|education/i);
+  assert.match(prepublicationMigration, /academic|educational/i);
 });

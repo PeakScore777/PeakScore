@@ -115,3 +115,14 @@ testCase("meeting layout has responsive desktop and mobile modes", () => {
   assert.match(meetingsStyles, /@media \(max-width:760px\)/);
   assert.match(meetingsStyles, /\.ps-meetings-hide-community-roster/);
 });
+
+
+testCase("leaving the community during connection cancels the pending attempt and releases the LiveKit room", () => {
+  assert.match(meetingRoom, /const mountedRef = useRef\(true\)/);
+  assert.match(meetingRoom, /const connectAttemptRef = useRef\(0\)/);
+  assert.match(meetingRoom, /const connectionInFlightRef = useRef\(false\)/);
+  assert.match(meetingRoom, /connectAttemptRef\.current \+= 1/);
+  assert.match(meetingRoom, /if \(!isCurrentAttempt\(\) \|\| roomRef\.current !== activeRoom\) \{\s*await activeRoom\.disconnect\(\)\.catch/);
+  assert.match(meetingRoom, /if \(connectingRoom\) \{[\s\S]*?await connectingRoom\.disconnect\(\)\.catch/);
+  assert.match(meetingRoom, /if \(connectAttemptRef\.current === attemptId\) \{\s*connectionInFlightRef\.current = false/);
+});

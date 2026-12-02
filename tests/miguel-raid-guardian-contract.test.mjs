@@ -8,6 +8,7 @@ const [
   concurrencyMigration,
   holdStatusMigration,
   auditMigration,
+  pollHoldMigration,
   messageRoute,
   attachmentRoute,
   securityRoute,
@@ -20,6 +21,7 @@ const [
   readFile(new URL("../supabase/migrations/20261202170500_miguel_raid_concurrency_and_edit_guard.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202171000_miguel_new_account_hold_status.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202172000_miguel_resolution_audit.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202173000_miguel_poll_vote_hold.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/miguel/security/route.ts", import.meta.url), "utf8"),
@@ -130,5 +132,13 @@ test("Miguel's security alert uses the premium security embed style", () => {
   assert.match(page, /botKey !== "rafael" && message\.botKey !== "keruv"/);
   assert.match(chatStyles, /community-chat-bot-embed\.is-security/);
   assert.match(panel, /SIN BANEOS AUTOMÁTICOS/);
+});
+
+test("Miguel also protects poll votes through the SECURITY DEFINER RPC", () => {
+  assert.match(pollHoldMigration, /public\.vote_community_message_poll/);
+  assert.match(pollHoldMigration, /private\.community_miguel_incidents/);
+  assert.match(pollHoldMigration, /MIGUEL_RAID_NEW_MEMBER_HOLD/);
+  assert.match(page, /voteError\.message\.includes\("MIGUEL_RAID_NEW_MEMBER_HOLD"\)/);
+  assert.match(page, /await refreshMiguelRaidHold\(\)/);
 });
 

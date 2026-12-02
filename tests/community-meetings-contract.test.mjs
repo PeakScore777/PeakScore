@@ -545,3 +545,42 @@ testCase("meeting chat subscribes immediately but only downloads its history aft
   assert.match(meetingRoom, /if \(!chatOpen \|\| chatHistoryLoadedRef\.current\) return/);
   assert.match(meetingRoom, /chatHistoryLoadedRef\.current = true/);
 });
+
+
+testCase("the meeting soundboard plays six real Freesound meme-style effects instead of synthetic oscillator tones", () => {
+  for (const soundId of ["quack", "sad-horn", "airhorn", "cricket", "golf-clap", "ba-dum-tss"]) {
+    assert.match(meetingRoom, new RegExp('id: "' + soundId + '"'));
+  }
+  assert.match(meetingRoom, /cdn\.freesound\.org\/previews\/445\/445960_9159316-lq\.mp3/);
+  assert.match(meetingRoom, /cdn\.freesound\.org\/previews\/362\/362205_6629901-lq\.mp3/);
+  assert.match(meetingRoom, /cdn\.freesound\.org\/previews\/528\/528807_3482490-lq\.mp3/);
+  assert.match(meetingRoom, /cdn\.freesound\.org\/previews\/400\/400663_5477651-lq\.mp3/);
+  assert.match(meetingRoom, /cdn\.freesound\.org\/previews\/257\/257793_4157918-lq\.mp3/);
+  assert.match(meetingRoom, /cdn\.freesound\.org\/previews\/431\/431811_1975664-lq\.mp3/);
+  assert.match(meetingRoom, /license: "CC BY 4\.0"/);
+  assert.doesNotMatch(meetingRoom, /createOscillator\(\)|AudioContext/);
+  assert.match(meetingRoom, /meetingSoundElements/);
+});
+
+testCase("meeting soundboard keeps attribution for the one CC BY Freesound sample", () => {
+  assert.match(meetingRoom, /license: "CC BY 4\.0"/);
+  assert.match(meetingRoom, /xtrgamr/);
+});
+
+testCase("Zoom-style meeting chat removes channel count and keyboard helper copy", () => {
+  assert.match(meetingRoom, /¿Quién puede ver sus mensajes\?/);
+  assert.match(meetingRoom, /Chat de grupo de la reunión/);
+  assert.match(meetingRoom, /placeholder="Escriba el mensaje aquí\.\.\."/);
+  assert.doesNotMatch(meetingRoom, /Mensajes de este canal|Enter para enviar|Shift \+ Enter para saltar línea/);
+  assert.match(meetingsStyles, /\.ps-meetings-chat-header \{[\s\S]*?border:0!important/);
+  assert.match(meetingsStyles, /\.ps-meetings-chat-composer \{[\s\S]*?border:0!important/);
+  assert.match(meetingsStyles, /textarea:focus-visible[\s\S]*?box-shadow:none!important/);
+});
+
+testCase("participant gallery gives each member a deterministic color and an avatar-first visual treatment", () => {
+  assert.match(meetingRoom, /function participantAccent\(identity: string\)/);
+  assert.match(meetingRoom, /style=\{participantAccentStyle\(participant\.identity\)\}/);
+  assert.match(meetingRoom, /identity=\{participant\.identity\}/);
+  assert.match(meetingsStyles, /\.ps-meetings-camera-tile\.is-audio-only[\s\S]*?var\(--meeting-participant-accent\)/);
+  assert.match(meetingsStyles, /\.ps-meetings-avatar-image[\s\S]*?object-fit:cover/);
+});

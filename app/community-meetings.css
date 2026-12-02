@@ -2962,3 +2962,17 @@
   .ps-meetings-chat-audience svg:last-child,
   .ps-meetings-chat-editor > button {transition:none!important}
 }
+
+.ps-meetings-sound-credit {
+  margin:9px 2px 0;
+  color:#828c99;
+  font-size:9px;
+  line-height:1.45;
+}
+.ps-meetings-sound-credit a {
+  color:#c5ccd5;
+  text-decoration:underline;
+  text-decoration-color:#687382;
+  text-underline-offset:2px;
+}
+.ps-meetings-sound-credit a:hover {color:#fff}

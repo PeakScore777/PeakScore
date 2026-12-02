@@ -21,10 +21,20 @@ export async function GET() {
 
   const { data, error } = await supabase.rpc("get_miguel_security_status");
   if (error) {
+    if (error.code === "42883" || error.code === "PGRST202") {
+      return NextResponse.json({
+        error: "Miguel todavía no está desplegado en esta base de datos. No podemos confirmar que sus defensas automáticas estén activas.",
+        code: "MIGUEL_NOT_DEPLOYED",
+      }, {
+        status: 503,
+        headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
+      });
+    }
+
     return fail(
       error.code === "42501"
         ? "Solo el Founder puede consultar los incidentes de seguridad."
-        : "No se pudo consultar el estado de seguridad.",
+        : "No se pudo verificar el estado de seguridad. No asumas que Miguel está operativo.",
       error.code === "42501" ? 403 : 503,
     );
   }

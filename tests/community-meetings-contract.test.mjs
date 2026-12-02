@@ -459,7 +459,8 @@ testCase("microphone and camera permission failures open a PeakScore browser-hel
   assert.match(meetingRoom, /setMediaPermissionDialog\("camera"\)/);
   assert.match(meetingRoom, /role="dialog"/);
   assert.match(meetingRoom, /aria-modal="true"/);
-  assert.match(meetingRoom, /Permisos del sitio/);
+  assert.match(meetingRoom, /permisos del sitio/i);
+  assert.match(meetingRoom, /event.key === "Escape"/);
   assert.match(meetingRoom, /Reintentar/);
   assert.match(meetingRoom, /Elegir dispositivo/);
   assert.match(meetingsStyles, /\.ps-meetings-permission-backdrop/);

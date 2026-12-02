@@ -103,3 +103,13 @@ testCase("Every Gemini request consumes the server-side free-tier budget before 
   const modelCall = adapter.indexOf("const classification = await requestClassification");
   assert.ok(budgetCall >= 0 && modelCall > budgetCall);
 });
+  
+testCase("Every eligible message reaches Gemini without a closed-dictionary prefilter", () => {
+  const start = adapter.indexOf("export async function registerRafaelGeminiSignal");
+  const end = adapter.indexOf("\n}", start);
+  const pipeline = adapter.slice(start, end);
+  assert.match(pipeline, /consumeGeminiBudget\(\)/);
+  assert.match(pipeline, /requestClassification\(input, recentMessages, candidateHint\)/);
+  assert.doesNotMatch(pipeline, /if \(!hasModerationCandidate/);
+  assert.ok(pipeline.indexOf("consumeGeminiBudget") < pipeline.indexOf("requestClassification"));
+});

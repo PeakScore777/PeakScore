@@ -261,6 +261,7 @@ export default function CommunityMeetingRoom({
   const [chatError, setChatError] = useState("");
   const [chatUnread, setChatUnread] = useState(0);
   const chatOpenRef = useRef(false);
+  const chatHistoryLoadedRef = useRef(false);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const [deviceMenu, setDeviceMenu] = useState<DeviceMenu>(null);
   const [soundboardOpen, setSoundboardOpen] = useState(false);
@@ -575,11 +576,16 @@ export default function CommunityMeetingRoom({
   }, [chatOpen]);
 
   useEffect(() => {
-    let active = true;
-    setChatLoading(true);
-    setChatError("");
+    chatHistoryLoadedRef.current = false;
     setChatMessages([]);
+    setChatError("");
+    setChatLoading(false);
+  }, [channelId]);
 
+  // Subscribe immediately for unread counts, but do not download history until
+  // the member opens the chat panel. This keeps room connection startup lighter.
+  useEffect(() => {
+    let active = true;
     const addMessage = (message: MeetingChatMessage) => {
       if (!active) return;
       setChatMessages((current) => mergeMeetingChatMessage(current, message));
@@ -616,7 +622,7 @@ export default function CommunityMeetingRoom({
           ? ownDisplayName
           : liveParticipant?.name || "Miembro";
         let avatarUrl = liveParticipant?.isLocal
-          ? ownAvatarUrl
+          ? (ownAvatarUrl || DEFAULT_MEETING_AVATAR)
           : liveParticipant ? participantAvatarUrl(liveParticipant) : null;
 
         if (!liveParticipant && row.author_id !== localId) {
@@ -646,6 +652,18 @@ export default function CommunityMeetingRoom({
         }
       })
       .subscribe();
+
+    return () => {
+      active = false;
+      void supabase.removeChannel(historyChannel);
+    };
+  }, [channelId, ownDisplayName, ownAvatarUrl]);
+
+  useEffect(() => {
+    if (!chatOpen || chatHistoryLoadedRef.current) return;
+    let active = true;
+    setChatLoading(true);
+    setChatError("");
 
     const loadChatHistory = async () => {
       const { data, error: historyError } = await supabase
@@ -699,7 +717,7 @@ export default function CommunityMeetingRoom({
             ? (ownAvatarUrl || DEFAULT_MEETING_AVATAR)
             : liveParticipant
               ? participantAvatarUrl(liveParticipant)
-              : profileAvatar,
+              : profileAvatar || DEFAULT_MEETING_AVATAR,
         };
       });
       setChatMessages((current) => {
@@ -709,15 +727,13 @@ export default function CommunityMeetingRoom({
         });
         return merged.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)).slice(-60);
       });
+      chatHistoryLoadedRef.current = true;
       setChatLoading(false);
     };
 
     void loadChatHistory();
-    return () => {
-      active = false;
-      void supabase.removeChannel(historyChannel);
-    };
-  }, [channelId, ownDisplayName, ownAvatarUrl]);
+    return () => { active = false; };
+  }, [chatOpen, channelId, ownDisplayName, ownAvatarUrl]);
 
   useEffect(() => {
     if (!chatOpen) return;
@@ -759,33 +775,29 @@ export default function CommunityMeetingRoom({
   }, [channelId, chatDraft, chatSending, ownDisplayName, ownAvatarUrl]);
 
   const toggleChatPanel = useCallback(() => {
-    setChatOpen((current) => {
-      const next = !current;
-      chatOpenRef.current = next;
-      if (next) {
-        setParticipantsOpen(false);
-        setChatUnread(0);
-      }
-      return next;
-    });
+    const next = !chatOpenRef.current;
+    chatOpenRef.current = next;
+    setChatOpen(next);
+    if (next) {
+      setParticipantsOpen(false);
+      setChatUnread(0);
+    }
     setDeviceMenu(null);
     setMoreMenuOpen(false);
     setSoundboardOpen(false);
   }, []);
 
   const toggleParticipantsPanel = useCallback(() => {
-    setParticipantsOpen((current) => {
-      const next = !current;
-      if (next) {
-        setChatOpen(false);
-        chatOpenRef.current = false;
-      }
-      return next;
-    });
+    const next = !participantsOpen;
+    setParticipantsOpen(next);
+    if (next) {
+      chatOpenRef.current = false;
+      setChatOpen(false);
+    }
     setDeviceMenu(null);
     setMoreMenuOpen(false);
     setSoundboardOpen(false);
-  }, []);
+  }, [participantsOpen]);
 
   const toggleMicrophone = useCallback(async () => {
     if (!room || !permissions?.canSpeak || busyControl) return;

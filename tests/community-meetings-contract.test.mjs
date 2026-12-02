@@ -133,3 +133,24 @@ testCase("switching voice or stage channels leaves the previous LiveKit room", (
   assert.match(meetingRoom, /if \(previousChannelIdRef\.current === channelId\) return;\s*previousChannelIdRef\.current = channelId;\s*void disconnect\(\);/);
   assert.match(meetingRoom, /\}, \[channelId, disconnect\]\)/);
 });
+
+
+testCase("meeting room combines Discord participant layout with a Zoom-style control dock", () => {
+  assert.match(meetingRoom, /ps-meetings-participant-grid/);
+  assert.match(meetingRoom, /ps-meetings-participant-placeholder/);
+  assert.match(meetingRoom, /aria-label=\{participantsOpen \? "Ocultar participantes" : "Mostrar participantes"\}/);
+  assert.match(meetingRoom, /aria-label="Más opciones de reunión"/);
+  assert.match(meetingRoom, /aria-label="Salir de la reunión"/);
+  assert.match(meetingRoom, /toggleFullscreen/);
+  assert.match(meetingRoom, /Pantalla completa/);
+  assert.match(meetingsStyles, /\.ps-meetings-control-group/);
+  assert.match(meetingsStyles, /\.ps-meetings-more-menu/);
+  assert.match(meetingsStyles, /\.ps-meetings-content\.has-hidden-participants/);
+  assert.match(meetingsStyles, /\.ps-meetings-room:fullscreen/);
+});
+
+testCase("meeting participants remain visible as avatar tiles when cameras are off", () => {
+  assert.match(meetingRoom, /participants\.map\(\(participant\) => \{/);
+  assert.match(meetingRoom, /cameraTracks\.find\(\(item\) => item\.participant\.identity === participant\.identity\)/);
+  assert.match(meetingRoom, /<ParticipantAvatar name=\{participant\.name \|\| participant\.identity\} speaking=\{participant\.isSpeaking\}\/\>/);
+});

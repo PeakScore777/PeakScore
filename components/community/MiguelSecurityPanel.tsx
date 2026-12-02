@@ -596,9 +596,11 @@ export default function MiguelSecurityPanel() {
                     <strong>Autenticación en dos pasos</strong>
                     <p>Protege el acceso administrativo con una app autenticadora TOTP.</p>
                   </div>
-                  <span className={mfaEnabled
+                  <span className={mfaEnabled === true
                     ? styles.mfaBadgeActive
-                    : styles.mfaBadgePending}>
+                    : mfaEnabled === false
+                      ? styles.mfaBadgePending
+                      : styles.mfaBadgeUnknown}>
                     {mfaLoading ? "COMPROBANDO" : mfaEnabled === true ? "ACTIVADA" : mfaEnabled === false ? "PENDIENTE" : "SIN VERIFICAR"}
                   </span>
                 </div>

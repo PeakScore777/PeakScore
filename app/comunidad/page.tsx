@@ -1001,17 +1001,18 @@ export default function CommunityPage() {
   const [communityAccessRestriction, setCommunityAccessRestriction] = useState<CommunityAccessRestriction | null>(null);
   const [communityTimeoutRestriction, setCommunityTimeoutRestriction] = useState<CommunityTimeoutRestriction | null>(null);
   const [communityClockNow, setCommunityClockNow] = useState(() => Date.now());
-  const communityTimeoutRemainingSeconds = communityTimeoutRestriction
-    ? Math.max(0, Math.ceil((Date.parse(communityTimeoutRestriction.expires_at) - communityClockNow) / 1000))
+  const communityTimeoutExpiresAt = communityTimeoutRestriction?.expires_at ?? null;
+  const communityTimeoutRemainingSeconds = communityTimeoutExpiresAt
+    ? Math.max(0, Math.ceil((Date.parse(communityTimeoutExpiresAt) - communityClockNow) / 1000))
     : 0;
   const isCommunityTimedOut = communityTimeoutRemainingSeconds > 0;
 
   useEffect(() => {
-    if (!communityTimeoutRestriction) {
+    if (!communityTimeoutExpiresAt) {
       setCommunityClockNow(Date.now());
       return;
     }
-    const expiresAt = Date.parse(communityTimeoutRestriction.expires_at);
+    const expiresAt = Date.parse(communityTimeoutExpiresAt);
     const tick = () => {
       const now = Date.now();
       setCommunityClockNow(now);
@@ -1022,7 +1023,7 @@ export default function CommunityPage() {
     tick();
     const intervalId = window.setInterval(tick, 1000);
     return () => window.clearInterval(intervalId);
-  }, [communityTimeoutRestriction?.expires_at]);
+  }, [communityTimeoutExpiresAt]);
 
   useEffect(() => {
     if (!userId) return;
@@ -3171,6 +3172,8 @@ export default function CommunityPage() {
             setAttachmentFile(null);
             setComposerActionsOpen(false);
             setComposerEmojiOpen(false);
+            setReactionPickerFor(null);
+            setPollComposerOpen(false);
           }
         }
         if (realtimeRefreshTimeoutRef.current !== null) window.clearTimeout(realtimeRefreshTimeoutRef.current);

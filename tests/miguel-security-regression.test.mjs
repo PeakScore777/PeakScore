@@ -66,10 +66,10 @@ test("PreICFES remains outside global urgent-containment scope", () => {
 });
 
 test("New account raid controls remain race-safe and scoped", () => {
-  assert.match(main.result.content, /pg_advisory_xact_lock/);
-  assert.match(main.result.content, /v_join_count < 8/);
-  assert.match(concurrency.result.content, /before insert or update of body on public\.community_messages/i);
-  assert.match(main.result.content, /MIGUEL_RAID_NEW_MEMBER_HOLD/);
+  assert.match(phaseOne, /pg_advisory_xact_lock/);
+  assert.match(phaseOne, /v_join_count < 8/);
+  assert.match(concurrency, /before insert or update of body on public\.community_messages/i);
+  assert.match(phaseOne, /MIGUEL_RAID_NEW_MEMBER_HOLD/);
 });
 
 test("The Founder panel remains visible only to the Founder and surfaces active controls", () => {

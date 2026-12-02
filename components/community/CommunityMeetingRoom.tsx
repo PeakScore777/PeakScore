@@ -251,6 +251,15 @@ export default function CommunityMeetingRoom({
   const lastSoundSentAtRef = useRef(0);
   const [sidebarMount, setSidebarMount] = useState<HTMLElement | null>(null);
 
+  useEffect(() => {
+    if (!mediaPermissionDialog) return;
+    const handlePermissionDialogKeydown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMediaPermissionDialog(null);
+    };
+    window.addEventListener("keydown", handlePermissionDialogKeydown);
+    return () => window.removeEventListener("keydown", handlePermissionDialogKeydown);
+  }, [mediaPermissionDialog]);
+
   const clearControlsHideTimer = useCallback(() => {
     if (controlsHideTimerRef.current !== null) {
       window.clearTimeout(controlsHideTimerRef.current);
@@ -689,8 +698,13 @@ export default function CommunityMeetingRoom({
       setActiveAudioInput(room.getActiveDevice("audioinput") ?? "");
       setActiveAudioOutput(room.getActiveDevice("audiooutput") ?? "");
       setActiveVideoInput(room.getActiveDevice("videoinput") ?? "");
-    } catch {
-      setError("No se pudieron consultar los dispositivos. Revisa los permisos de micrófono y cámara del navegador.");
+    } catch (cause) {
+      if (isBrowserMediaPermissionDenied(cause)) {
+        setError("");
+        setMediaPermissionDialog(menu);
+      } else {
+        setError("No se pudieron consultar los dispositivos. Revisa que sigan conectados.");
+      }
     } finally {
       setDevicesLoading(false);
     }
@@ -711,8 +725,13 @@ export default function CommunityMeetingRoom({
       else if (kind === "videoinput") setActiveVideoInput(deviceId);
       setDeviceMenu(null);
       refreshRoom();
-    } catch {
-      setError("No se pudo cambiar el dispositivo. Comprueba que siga conectado al equipo.");
+    } catch (cause) {
+      if (isBrowserMediaPermissionDenied(cause) && kind !== "audiooutput") {
+        setError("");
+        setMediaPermissionDialog(kind === "audioinput" ? "microphone" : "camera");
+      } else {
+        setError("No se pudo cambiar el dispositivo. Comprueba que siga conectado al equipo.");
+      }
     }
   }, [room, refreshRoom]);
 
@@ -1146,7 +1165,7 @@ export default function CommunityMeetingRoom({
             </div>
             <p className="ps-meetings-permission-eyebrow">PERMISOS DEL DISPOSITIVO</p>
             <h2 id="ps-meetings-permission-title">
-              Acceso al {mediaPermissionDialog === "microphone" ? "micrófono" : "vídeo"} bloqueado
+              Acceso al {mediaPermissionDialog === "microphone" ? "micrófono" : "cámara"} bloqueado
             </h2>
             <p id="ps-meetings-permission-description">
               PeakScore no puede acceder a {mediaPermissionDialog === "microphone" ? "tu micrófono" : "tu cámara"}.

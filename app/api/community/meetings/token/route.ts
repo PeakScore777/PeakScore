@@ -138,6 +138,7 @@ async function createMeetingToken(request: Request) {
       { data: activeSession },
     ] = await Promise.all([
       supabase.from("community_member_roles").select("role_key").eq("user_id", user.id),
+      // Space-specific staff assignments count only inside the channel's own space.
       supabase.from("community_space_member_roles")
         .select("role_key")
         .eq("user_id", user.id)

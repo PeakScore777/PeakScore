@@ -116,8 +116,8 @@ test("catalogue MP4 posters persist by catalogue reference and update the live b
   // Selecting a poster stages a draft; persistence happens only from Save.
   assert.match(studio, /if \(pendingPosterId\) \{[\s\S]*?fetch\("\/api\/community\/poster-collection\/apply"/);
   assert.match(studio, /posterPayload\.persisted !== true/);
-  assert.match(studio, /setSavedSnapshot\(\(current\) => \(\{ \.\.\.current, bannerUrl: nextBannerUrl, bannerType: nextBannerType \}\)\)/);
-  assert.match(studio, /onSaved\(\{ bannerUrl: nextBannerUrl, bannerType: nextBannerType \}\)/);
+  assert.match(studio, /setSavedSnapshot\(\(current\) => \(\{ \.\.\.current, bannerUrl: nextBannerUrl, bannerType: nextBannerType, bannerPreviewUrl: nextBannerPreviewUrl, bannerPosterId: nextBannerPosterId \}\)\)/);
+  assert.match(studio, /onSaved\(\{ bannerUrl: nextBannerUrl, bannerType: nextBannerType, bannerPreviewUrl: nextBannerPreviewUrl, bannerPosterId: nextBannerPosterId \}\)/);
 
   assert.match(studio, /autoPlay[\s\S]{0,80}muted[\s\S]{0,80}loop[\s\S]{0,80}playsInline/);
   assert.match(studio, /profile\.bannerUrl && profile\.bannerType === "video" \? \([\s\S]*?<video[\s\S]*?preload="metadata"[\s\S]*?onLoadedData=\{\(event\) => event\.currentTarget\.pause\(\)\}[\s\S]*?\) : \([\s\S]*?src=\{profile\.bannerUrl \|\| DEFAULT_COMMUNITY_BANNER\}/);
@@ -140,4 +140,32 @@ test("poster catalogue endpoint runs independent catalogue, membership and role 
   assert.match(get, /from\("profiles"\)/);
   assert.match(get, /\.limit\(60\)/);
   assert.match(get, /canManage: !profileError && profile\?\.role === "admin"/);
+});
+
+
+test("poster catalogue uploads persist small sanitized JPG previews alongside MP4/WebM media", () => {
+  assert.match(studio, /async function createPosterThumbnail\(file: File\)/);
+  assert.match(studio, /canvas\.toBlob\(resolve, "image\/jpeg", 0\.78\)/);
+  assert.match(studio, /form\.set\("thumbnail", posterThumbnailFile\)/);
+  assert.match(route, /sanitizeRasterImage/);
+  assert.match(route, /MAX_THUMBNAIL_BYTES = 450 \* 1024/);
+  assert.match(route, /thumbnail_path: thumbnailPath/);
+  assert.match(route, /thumbnailUrl: data\.thumbnail_path \? publicUrl\(data\.thumbnail_path\) : null/);
+  assert.match(route, /thumbnailUrl: item\.thumbnail_path \? publicUrl\(item\.thumbnail_path\) : null/);
+  assert.match(route, /remove\(cleanupPaths\)/);
+});
+
+test("profile API returns static poster previews and resolves poster/nameplate metadata in parallel", () => {
+  assert.match(route, /select\("file_path,content_type,thumbnail_path"\)/);
+  assert.match(route, /bannerPreviewUrl = poster\.thumbnail_path/);
+  assert.match(route, /bannerPosterId,/);
+  assert.match(route, /const \[\s*nameplateAssetResult,\s*posterLookupResult,\s*\] = await Promise\.all/);
+});
+
+test("legacy equipped MP4 banners cache their first decoded frame as an immutable catalogue thumbnail", () => {
+  assert.match(page, /async function persistCommunityPosterThumbnail\(posterId: string, video: HTMLVideoElement\)/);
+  assert.match(page, /fetch\("\/api\/community\/poster-collection\/thumbnail"/);
+  assert.match(page, /communityPosterThumbnailRequestsRef\.current\.add\(posterId\)/);
+  assert.match(page, /selectedCommunityProfile\.bannerPreviewUrl === DEFAULT_COMMUNITY_BANNER/);
+  assert.match(page, /from\("community-poster-collection"\)/);
 });

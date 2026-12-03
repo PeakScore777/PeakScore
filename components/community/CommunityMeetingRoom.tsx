@@ -2448,7 +2448,7 @@ export default function CommunityMeetingRoom({
 
               <div className="ps-meetings-control-group ps-meetings-reaction-control">
                 <button type="button" className={"ps-meetings-control" + (reactionsOpen ? " is-active" : "")}
-                  data-tooltip={reactionsOpen ? "Cerrar pulso de sala" : "Abrir pulso de sala"}
+                  data-tooltip="Reacciones"
                   onClick={toggleReactionsPanel}
                   aria-label={reactionsOpen ? "Cerrar reacciones" : "Abrir reacciones"}
                   aria-expanded={reactionsOpen}>
@@ -2459,7 +2459,7 @@ export default function CommunityMeetingRoom({
 
               <div className="ps-meetings-control-group">
                 <button type="button" className={"ps-meetings-control" + (participantsOpen ? " is-active" : "")}
-                  data-tooltip={participantsOpen ? "Ocultar participantes" : "Ver participantes"}
+                  data-tooltip="Participantes"
                   onClick={toggleParticipantsPanel}
                   aria-label={participantsOpen ? "Ocultar participantes" : "Mostrar participantes"}
                   aria-expanded={participantsOpen}>

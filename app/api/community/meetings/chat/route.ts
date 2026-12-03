@@ -211,6 +211,24 @@ export async function POST(request: Request) {
       return fail(restriction.message, 423, restriction.code, { restriction: { expires_at: restriction.expires_at } });
     }
 
+    if (/(^|[^[:alnum:]_])@everyone([^[:alnum:]_]|$)/i.test(body)) {
+      const { data: canMentionEveryone, error: everyonePermissionError } = await supabaseAdmin.rpc(
+        "can_use_community_meeting_everyone",
+        { p_user_id: authorized.user.id },
+      );
+      if (everyonePermissionError) {
+        console.error("[meeting-chat] @everyone permission check failed.", { code: everyonePermissionError.code ?? "unknown" });
+        return fail("No se pudo comprobar el permiso para mencionar a toda la comunidad.", 503);
+      }
+      if (canMentionEveryone !== true) {
+        return fail(
+          "Solo el Founder o un administrador de la comunidad pueden utilizar @everyone.",
+          403,
+          "COMMUNITY_EVERYONE_MENTION_FORBIDDEN",
+        );
+      }
+    }
+
     const messageId = randomUUID();
     const deterministic = await supabaseAdmin.rpc("moderate_community_meeting_message", {
       p_session_id: sessionId,
@@ -286,6 +304,23 @@ export async function POST(request: Request) {
         422,
         "MEETING_MESSAGE_BLOCKED",
         { moderation },
+      );
+    }
+
+    const { data: rateLimitAllowed, error: rateLimitError } = await supabaseAdmin.rpc(
+      "consume_community_meeting_message_rate_limit",
+      { p_user_id: authorized.user.id },
+    );
+    if (rateLimitError) {
+      console.error("[meeting-chat] Message rate limit check failed.", { code: rateLimitError.code ?? "unknown" });
+      return fail("No se pudo comprobar el límite de mensajes. Inténtalo de nuevo.", 503);
+    }
+    if (rateLimitAllowed !== true) {
+      return fail(
+        "Has alcanzado el límite de 12 mensajes por minuto. Espera un momento antes de volver a escribir.",
+        429,
+        "COMMUNITY_RATE_LIMIT",
+        { retry_after_seconds: 60 },
       );
     }
 

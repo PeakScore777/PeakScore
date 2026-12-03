@@ -281,16 +281,16 @@ const MEETING_EVENT_SOUND_SOURCES: Record<MeetingEventSoundId, string> = {
   "member-leave": "/meetings/sounds/meeting-leave.mp3",
   "microphone-on": "/meetings/sounds/meeting-mic-on.mp3",
   "microphone-off": "/meetings/sounds/meeting-mic-off.mp3",
-  "camera-on": "/meetings/sounds/meeting-camera.mp3",
-  "camera-off": "/meetings/sounds/meeting-camera.mp3",
+  "camera-on": "/meetings/sounds/meeting-camera-on.mp3",
+  "camera-off": "/meetings/sounds/meeting-camera-off.mp3",
 };
 const MEETING_EVENT_SOUND_FALLBACKS: Record<MeetingEventSoundId, string> = {
   "member-join": "https://cdn.freesound.org/previews/878/878254_19512113-hq.mp3",
-  "member-leave": "https://cdn.freesound.org/previews/380/380482_6512973-hq.mp3",
-  "microphone-on": "https://cdn.freesound.org/previews/872/872341_19205925-hq.mp3",
-  "microphone-off": "https://cdn.freesound.org/previews/881/881019_19205925-hq.mp3",
-  "camera-on": "https://cdn.freesound.org/previews/271/271010_2276808-hq.mp3",
-  "camera-off": "https://cdn.freesound.org/previews/271/271010_2276808-hq.mp3",
+  "member-leave": "https://cdn.freesound.org/previews/878/878252_19512113-hq.mp3",
+  "microphone-on": "https://cdn.freesound.org/previews/878/878244_19512113-hq.mp3",
+  "microphone-off": "https://cdn.freesound.org/previews/878/878243_19512113-hq.mp3",
+  "camera-on": "https://cdn.freesound.org/previews/878/878250_19512113-hq.mp3",
+  "camera-off": "https://cdn.freesound.org/previews/878/878251_19512113-hq.mp3",
 };
 const meetingEventAudioElements = new Map<MeetingEventSoundId, HTMLAudioElement>();
 const meetingEventFallbackAudioElements = new Map<MeetingEventSoundId, HTMLAudioElement>();
@@ -304,12 +304,12 @@ function playMeetingEventSound(soundId: MeetingEventSoundId) {
     meetingEventAudioElements.set(soundId, audio);
   }
   const playback = {
-    "member-join": { volume: 0.24, rate: 1 },
-    "member-leave": { volume: 0.19, rate: 0.88 },
-    "microphone-on": { volume: 0.16, rate: 1.08 },
-    "microphone-off": { volume: 0.14, rate: 0.82 },
-    "camera-on": { volume: 0.15, rate: 0.94 },
-    "camera-off": { volume: 0.13, rate: 1.08 },
+    "member-join": { volume: 0.18, rate: 1 },
+    "member-leave": { volume: 0.15, rate: 1 },
+    "microphone-on": { volume: 0.11, rate: 1 },
+    "microphone-off": { volume: 0.10, rate: 1 },
+    "camera-on": { volume: 0.10, rate: 1 },
+    "camera-off": { volume: 0.10, rate: 1 },
   }[soundId];
   audio.volume = playback.volume;
   audio.playbackRate = playback.rate;

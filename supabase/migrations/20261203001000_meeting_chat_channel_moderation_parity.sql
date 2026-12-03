@@ -33,10 +33,6 @@ begin
     return;
   end if;
 
-  if not coalesce(p_is_social_channel, false) then
-    return;
-  end if;
-
   v_normalized := btrim(regexp_replace(
     lower(regexp_replace(
       translate(v_body, 'áéíóúüñ', 'aeiouun'),
@@ -47,7 +43,7 @@ begin
   v_is_educational := v_normalized ~
     '(^| )(clase|tarea|biologia|anatomia|salud|estudio|investigacion|examen|docente|profesor)( |$)';
 
-  if not v_is_educational then
+  if coalesce(p_is_social_channel, false) and not v_is_educational then
     if v_normalized in (
       'culo','culos','verga','vergas','pija','pijas','chimba','chimbas',
       'monda','mondas','panocha','panochas','mierda','carajo','puta',

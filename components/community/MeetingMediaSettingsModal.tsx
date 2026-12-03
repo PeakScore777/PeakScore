@@ -163,7 +163,7 @@ function DeviceSelect({
       <span>{label}</span>
       <span className="ps-media-select-wrap">
         <select value={value} onChange={(event) => onChange(event.target.value)} disabled={loading || devices.length === 0}>
-          {devices.length === 0 ? <option value="">{loading ? "Buscando dispositivos…" : fallback}</option> : null}
+          <option value="">{devices.length === 0 ? (loading ? "Buscando dispositivos…" : fallback) : "Predeterminado del sistema"}</option>
           {devices.map((device, index) => (
             <option key={device.deviceId || label + index} value={device.deviceId}>
               {device.label || label + " " + (index + 1)}
@@ -214,6 +214,7 @@ export default function MeetingMediaSettingsModal(props: Props) {
 
   const previewRef = useRef<HTMLVideoElement | null>(null);
   const [speakerTestState, setSpeakerTestState] = useState<"idle" | "playing" | "unavailable">("idle");
+  const [microphoneLevel, setMicrophoneLevel] = useState<number | null>(null);
   const [stats, setStats] = useState<StatsSnapshot>(EMPTY_STATS);
   const [statsLoading, setStatsLoading] = useState(false);
   const [statsError, setStatsError] = useState("");
@@ -229,6 +230,41 @@ export default function MeetingMediaSettingsModal(props: Props) {
       element.srcObject = null;
     };
   }, [open, cameraTrack, cameraEnabled, activeTab]);
+
+  useEffect(() => {
+    if (!open || activeTab !== "audio" || !microphoneEnabled || !microphoneTrack) {
+      setMicrophoneLevel(null);
+      return;
+    }
+    let cancelled = false;
+    let inFlight = false;
+    const sampleMicrophone = async () => {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const report = await microphoneTrack.getRTCStatsReport();
+        let level: number | null = null;
+        report?.forEach((entry) => {
+          const item = entry as unknown as Record<string, unknown>;
+          if (item.type === "media-source" && item.kind === "audio") {
+            const value = readNumber(item.audioLevel);
+            if (value !== null) level = Math.max(0, Math.min(1, value));
+          }
+        });
+        if (!cancelled) setMicrophoneLevel(level);
+      } catch {
+        if (!cancelled) setMicrophoneLevel(null);
+      } finally {
+        inFlight = false;
+      }
+    };
+    void sampleMicrophone();
+    const intervalId = window.setInterval(() => void sampleMicrophone(), 450);
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+    };
+  }, [open, activeTab, microphoneEnabled, microphoneTrack]);
 
   useEffect(() => {
     if (!open || activeTab !== "stats") return;
@@ -318,10 +354,20 @@ export default function MeetingMediaSettingsModal(props: Props) {
   useEffect(() => {
     if (!open) {
       setSpeakerTestState("idle");
+      setMicrophoneLevel(null);
       setStats(EMPTY_STATS);
       setStatsError("");
     }
   }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [open, onClose]);
 
   const runSpeakerTest = useCallback(async () => {
     if (speakerTestState === "playing") return;
@@ -335,7 +381,7 @@ export default function MeetingMediaSettingsModal(props: Props) {
       await context.resume();
       const destination = context.createMediaStreamDestination();
       const gain = context.createGain();
-      gain.gain.value = 0.045;
+      gain.gain.value = 0.045 * (speakerVolume / 100);
       oscillator = context.createOscillator();
       oscillator.type = "sine";
       oscillator.frequency.value = 660;
@@ -363,7 +409,7 @@ export default function MeetingMediaSettingsModal(props: Props) {
       if (context && context.state !== "closed") void context.close();
     }
     setSpeakerTestState("idle");
-  }, [activeAudioOutput, speakerTestState]);
+  }, [activeAudioOutput, speakerTestState, speakerVolume]);
 
   const applyAudioPreset = (preset: "voice" | "original") => {
     onAudioProcessingChange(preset === "voice"
@@ -431,6 +477,7 @@ export default function MeetingMediaSettingsModal(props: Props) {
                 </div>
 
                 <div className="ps-media-settings-card">
+                  <div className="ps-media-info-row"><ShieldCheck size={17}/><span><strong>Cámara apagada al entrar</strong><small>La cámara permanece apagada hasta que la enciendes desde los controles de la reunión.</small></span></div>
                   <DeviceSelect label="Cámara" value={activeVideoInput} devices={videoInputs} fallback="No se encontró cámara" loading={devicesLoading}
                     onChange={(deviceId) => onSelectDevice("videoinput", deviceId)}/>
                   <div className="ps-media-field-divider"/>
@@ -456,6 +503,7 @@ export default function MeetingMediaSettingsModal(props: Props) {
                   <PreferenceRow title="Resaltar al orador activo" description="Destaca el mosaico mientras LiveKit detecta que alguien habla." checked={displayPreferences.showActiveSpeaker}
                     onChange={(value) => onDisplayPreferenceChange("showActiveSpeaker", value)}/>
                 </div>
+                <p className="ps-media-settings-footnote">La aceleración de hardware la administra el navegador y Windows; PeakScore no presenta un interruptor por sala que no pueda controlar. La calidad adaptable se ajusta según los datos disponibles de la conexión y el uso de CPU.</p>
               </section>
             )}
 
@@ -473,10 +521,10 @@ export default function MeetingMediaSettingsModal(props: Props) {
                   <div className="ps-media-audio-device-heading"><span><Mic size={17}/><strong>Micrófono</strong></span><span className={"ps-media-mic-state" + (microphoneEnabled ? " is-on" : "")}><i/>{microphoneEnabled ? (isLocalSpeaking ? "Voz detectada" : "Escuchando") : "Apagado"}</span></div>
                   <DeviceSelect label="Dispositivo de entrada" value={activeAudioInput} devices={audioInputs} fallback="Micrófono predeterminado" loading={devicesLoading}
                     onChange={(deviceId) => onSelectDevice("audioinput", deviceId)}/>
-                  <div className="ps-media-mic-meter" aria-label={microphoneEnabled ? (isLocalSpeaking ? "Voz detectada" : "Micrófono activo, sin voz detectada") : "Micrófono apagado"}>
-                    <span className={microphoneEnabled && isLocalSpeaking ? "is-speaking" : ""}/>
+                  <div className="ps-media-mic-meter" aria-label={microphoneLevel === null ? "Nivel de entrada no disponible" : "Nivel de entrada del micrófono"}>
+                    <span style={{ width: microphoneLevel === null ? "0%" : Math.round(microphoneLevel * 100) + "%" }}/>
                   </div>
-                  <p className="ps-media-inline-note">{microphoneEnabled ? "Habla con normalidad para comprobar la detección de voz." : "Activa el micrófono desde los controles de la reunión para probarlo."}</p>
+                  <p className="ps-media-inline-note">{!microphoneEnabled ? "Activa el micrófono desde los controles de la reunión para probarlo." : isLocalSpeaking ? "Voz detectada en tiempo real." : microphoneLevel === null ? "El navegador no expone un nivel de entrada para este micrófono." : "Habla con normalidad para comprobar el nivel de entrada."}</p>
                 </div>
 
                 <div className="ps-media-settings-card">
@@ -512,7 +560,7 @@ export default function MeetingMediaSettingsModal(props: Props) {
                 {!canUseBackgroundEffects && <p className="ps-media-inline-note is-warning">Los fondos virtuales especiales están sujetos a los permisos de la sala. El fondo original y el desenfoque básico permanecen disponibles.</p>}
                 {backgroundBusy && <p className="ps-media-inline-note">Preparando el efecto de cámara…</p>}
                 <div className="ps-media-background-grid">
-                  {backgroundOptions.map((option) => (
+                  {backgroundOptions.filter((option) => !option.image || canUseBackgroundEffects).map((option) => (
                     <button type="button" key={option.id} className={backgroundMode === option.id ? "is-selected" : ""}
                       onClick={() => onBackgroundChange(option.id)} disabled={backgroundBusy || (!canUseCamera && option.id !== "none")}
                       aria-pressed={backgroundMode === option.id}>

@@ -3334,3 +3334,38 @@
 .ps-meetings-chat-feedback.is-error .ps-meetings-chat-feedback-heading > span {
   display:none;
 }
+
+
+/* Consistent monochrome moderation card, without decorative warning symbols. */
+.ps-meetings-chat-feedback {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:0;
+  padding:12px 14px;
+  border:1px solid rgb(255 255 255 / 9%);
+  border-radius:14px;
+  background:#191b1f;
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / 4%),0 8px 22px rgb(0 0 0 / 24%);
+  color:#e8e9ec;
+}
+.ps-meetings-chat-feedback.is-warning,
+.ps-meetings-chat-feedback.is-timeout,
+.ps-meetings-chat-feedback.is-error,
+.ps-meetings-chat-feedback.is-success {
+  border-color:rgb(255 255 255 / 9%);
+  background:#191b1f;
+}
+.ps-meetings-chat-feedback-content {grid-column:1 / -1;min-width:0}
+.ps-meetings-chat-feedback-heading strong {color:#f2f3f5;font-size:11px;font-weight:740}
+.ps-meetings-chat-feedback p {color:#b8bdc6;font-size:10px;line-height:1.55}
+.ps-meetings-chat-strikes-track {height:5px;background:rgb(255 255 255 / 10%)}
+.ps-meetings-chat-strikes-track > span {
+  background:linear-gradient(90deg,#777f89,#aeb5be);
+  box-shadow:none;
+}
+.ps-meetings-chat-strikes > strong {color:#e0e3e8}
+.ps-meetings-chat-feedback-timer {
+  border-top-color:rgb(255 255 255 / 8%);
+  color:#aeb4be;
+}
+.ps-meetings-chat-feedback-timer strong {color:#eef0f3}

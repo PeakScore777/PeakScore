@@ -418,16 +418,30 @@ function initials(name: string) {
   return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0] ?? "").join("").toUpperCase() || "PS";
 }
 
+function ScreenShareFrameLoader({ label }: { label: string }) {
+  return (
+    <div className="ps-meetings-screen-boot" role="status" aria-live="polite">
+      <span className="ps-meetings-screen-boot-mark" aria-hidden="true"><span/></span>
+      <strong>{label}</strong>
+      <small>Esperando el primer fotograma</small>
+      <span className="ps-meetings-screen-boot-progress" aria-hidden="true"><i/></span>
+    </div>
+  );
+}
+
 function VideoSurface({
   track,
   muted = false,
   onFirstFrame,
+  showFrameLoader = false,
 }: {
   track: Track;
   muted?: boolean;
   onFirstFrame?: () => void;
+  showFrameLoader?: boolean;
 }) {
   const elementRef = useRef<HTMLVideoElement>(null);
+  const [hasVideoFrame, setHasVideoFrame] = useState(false);
   const mediaStreamTrack = track.mediaStreamTrack;
   useEffect(() => {
     const element = elementRef.current;
@@ -437,6 +451,7 @@ function VideoSurface({
       if (firstFrameReported || element.readyState < HTMLMediaElement.HAVE_CURRENT_DATA
         || element.videoWidth <= 0 || element.videoHeight <= 0) return;
       firstFrameReported = true;
+      setHasVideoFrame(true);
       onFirstFrame?.();
     };
     element.addEventListener("loadeddata", reportFirstFrame);
@@ -452,7 +467,12 @@ function VideoSurface({
       element.srcObject = null;
     };
   }, [track, mediaStreamTrack, onFirstFrame]);
-  return <video ref={elementRef} autoPlay playsInline muted={muted} className="ps-meetings-video-surface"/>;
+  return (
+    <>
+      <video ref={elementRef} autoPlay playsInline muted={muted} className="ps-meetings-video-surface"/>
+      {showFrameLoader && !hasVideoFrame ? <ScreenShareFrameLoader label="Recibiendo imagen…"/> : null}
+    </>
+  );
 }
 
 function AudioSurface({ track, volume = 1 }: { track: Track; volume?: number }) {
@@ -1164,7 +1184,17 @@ export default function CommunityMeetingRoom({
         .on(RoomEvent.TrackPublished, refreshRoom)
         .on(RoomEvent.TrackUnpublished, refreshRoom)
         .on(RoomEvent.LocalTrackPublished, refreshRoom)
-        .on(RoomEvent.LocalTrackUnpublished, refreshRoom)
+        .on(RoomEvent.LocalTrackUnpublished, (publication) => {
+          if (publication.source === Track.Source.ScreenShare) {
+            setIsScreenShareStarting(false);
+            screenShareStartAtRef.current = null;
+            if (screenShareFirstFrameTimeoutRef.current !== null) {
+              window.clearTimeout(screenShareFirstFrameTimeoutRef.current);
+              screenShareFirstFrameTimeoutRef.current = null;
+            }
+          }
+          refreshRoom();
+        })
         .on(RoomEvent.ParticipantConnected, refreshRoom)
         .on(RoomEvent.ParticipantDisconnected, (participant) => {
           setMeetingPresence((current) => {
@@ -2394,24 +2424,18 @@ export default function CommunityMeetingRoom({
                 <div className="ps-meetings-screen-share" aria-busy={isScreenShareStarting}>
                   {screenShare ? (
                     <VideoSurface
+                      key={screenShare.id}
                       track={screenShare.track}
                       muted={screenShare.isLocal}
                       onFirstFrame={screenShare.isLocal ? handleScreenShareFirstFrame : undefined}
+                      showFrameLoader
                     />
-                  ) : null}
+                  ) : (
+                    <ScreenShareFrameLoader label="Preparando pantalla…"/>
+                  )}
                   {screenShare ? (
                     <span className="ps-meetings-stream-label"><MonitorUp size={13}/> Pantalla de {screenShare.participant.name || "Participante"}</span>
                   ) : null}
-                  {isScreenShareStarting && (
-                    <div className="ps-meetings-screen-boot" role="status" aria-live="polite">
-                      <span className="ps-meetings-screen-boot-mark" aria-hidden="true">
-                        <span/>
-                      </span>
-                      <strong>{screenShare ? "Recibiendo imagen…" : "Preparando pantalla…"}</strong>
-                      <small>Esperando el primer fotograma</small>
-                      <span className="ps-meetings-screen-boot-progress" aria-hidden="true"><i/></span>
-                    </div>
-                  )}
                 </div>
               ) : (
                 <div className={"ps-meetings-participant-grid " + galleryLayout} data-participant-count={participants.length} data-visible-participant-count={galleryParticipants.length}>

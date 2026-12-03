@@ -200,6 +200,27 @@ jobs:
           npx --yes supabase@latest db query --remote --read-only --output csv             --file artifacts/export_extensions.sql             > artifacts/remote_extensions.csv
           test -s artifacts/remote_extensions.csv || { echo "::error::Extension inventory is empty"; exit 1; }
 
+      # Supabase installs several platform-managed event triggers. Record
+      # their names and handlers for baseline review, but do not recreate them
+      # as application-owned DDL.
+      - name: Export platform event trigger inventory (read-only)
+        shell: bash
+        run: |
+          cat > artifacts/export_event_triggers.sql <<'SQL'
+          SELECT
+            evtname AS trigger_name,
+            evtevent AS event_name,
+            evtenabled AS enabled_mode,
+            evtfoid::regprocedure::text AS handler
+          FROM pg_catalog.pg_event_trigger
+          ORDER BY evtname;
+          SQL
+
+          npx --yes supabase@latest db query --remote --read-only --output csv \
+            --file artifacts/export_event_triggers.sql \
+            > artifacts/remote_event_triggers.csv
+          test -s artifacts/remote_event_triggers.csv || { echo "::error::Event trigger inventory is empty"; exit 1; }
+
       # Preserve database role settings separately for diagnosis. This does not
       # copy passwords or grant extra privileges to application users.
       - name: Export database role settings (read-only)
@@ -215,6 +236,7 @@ jobs:
           test -s artifacts/remote_app_schema.sql
           test -s artifacts/remote_triggers.sql
           test -s artifacts/remote_extensions.csv
+          test -s artifacts/remote_event_triggers.csv
           test -s artifacts/remote_roles.sql
           grep -q 'CREATE TRIGGER ' artifacts/remote_triggers.sql
           grep -q 'CREATE SCHEMA IF NOT EXISTS "private"' artifacts/remote_app_schema.sql

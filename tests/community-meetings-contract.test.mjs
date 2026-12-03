@@ -830,7 +830,7 @@ testCase("meeting chat retains @everyone permissions and the shared 12-per-minut
   assert.match(meetingPermissionAndRateMigration, /private\.community_founder_control/);
   assert.match(meetingPermissionAndRateMigration, /role_key = 'administrador'/);
   assert.match(meetingPermissionAndRateMigration, /private\.community_rate_limits/);
-  assert.match(meetingPermissionAndRateMigration, /action_key = 'message'/);
+  assert.match(meetingPermissionAndRateMigration, /values \(p_user_id, 'message', v_window_start, 1\)/);
   assert.match(meetingPermissionAndRateMigration, /return v_count <= 12/);
   assert.match(meetingPermissionAndRateMigration, /auth\.jwt\(\) ->> ''role''/);
 });

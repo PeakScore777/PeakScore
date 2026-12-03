@@ -1666,7 +1666,8 @@ export default function CommunityMeetingRoom({
 
   const applyBackgroundEffect = useCallback(async (mode: BackgroundMode) => {
     const isBasicBlur = mode === "blur" || mode === "blur-strong";
-    const canApplyEffect = permissions?.canUseBackgroundEffects || (isBasicBlur && permissions?.canUseCamera);
+    const canApplyEffect = permissions?.canUseBackgroundEffects
+      || (permissions?.canUseCamera && (mode === "none" || isBasicBlur));
     if (!room || !canApplyEffect || backgroundBusy) return;
     setBackgroundBusy(true);
     setError("");

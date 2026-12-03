@@ -2161,7 +2161,7 @@ export default function CommunityMeetingRoom({
             </div>
 
             {participantsOpen && (
-              <aside className={"ps-meetings-participants" + (mobileSheetExpanded ? " is-expanded" : "") + (mobileSheetDismissing === "participants" ? " is-dismissing" : "")} aria-label="Participantes de la reunión" onAnimationEnd={(event) => { if (event.target === event.currentTarget) event.currentTarget.classList.add("is-entered"); }} onTransitionEnd={(event) => { if (event.target === event.currentTarget && event.propertyName === "transform" && mobileSheetDismissing === "chat") { setChatOpen(false); chatOpenRef.current = false; setMobileSheetDismissing(null); resetMobileMeetingSheetDrag(); } }} onTransitionEnd={(event) => { if (event.target === event.currentTarget && event.propertyName === "transform" && mobileSheetDismissing === "participants") { setParticipantsOpen(false); setMobileSheetDismissing(null); resetMobileMeetingSheetDrag(); } }} onTransitionEnd={(event) => { if (event.target === event.currentTarget && event.propertyName === "transform" && event.currentTarget.classList.contains("is-dismissing")) closeMobileMeetingSheet("participants"); }}>
+              <aside className={"ps-meetings-participants" + (mobileSheetExpanded ? " is-expanded" : "") + (mobileSheetDismissing === "participants" ? " is-dismissing" : "")} aria-label="Participantes de la reunión" onAnimationEnd={(event) => { if (event.target === event.currentTarget) event.currentTarget.classList.add("is-entered"); }} onTransitionEnd={(event) => { if (event.target === event.currentTarget && event.propertyName === "transform" && mobileSheetDismissing === "participants") { setParticipantsOpen(false); setMobileSheetDismissing(null); resetMobileMeetingSheetDrag(); } }}>
                 <div
                   className="ps-meetings-sheet-grabber"
                   onPointerDown={handleMobileSheetPointerDown}
@@ -2264,7 +2264,7 @@ export default function CommunityMeetingRoom({
 
 
           {chatOpen && (
-            <aside className={"ps-meetings-chat-panel" + (mobileSheetExpanded ? " is-expanded" : "") + (mobileSheetDismissing === "chat" ? " is-dismissing" : "")} aria-label="Chat de la reunión" onAnimationEnd={(event) => { if (event.target === event.currentTarget) event.currentTarget.classList.add("is-entered"); }} onTransitionEnd={(event) => { if (event.target === event.currentTarget && event.propertyName === "transform" && event.currentTarget.classList.contains("is-dismissing")) closeMobileMeetingSheet("chat"); }}>
+            <aside className={"ps-meetings-chat-panel" + (mobileSheetExpanded ? " is-expanded" : "") + (mobileSheetDismissing === "chat" ? " is-dismissing" : "")} aria-label="Chat de la reunión" onAnimationEnd={(event) => { if (event.target === event.currentTarget) event.currentTarget.classList.add("is-entered"); }} onTransitionEnd={(event) => { if (event.target === event.currentTarget && event.propertyName === "transform" && mobileSheetDismissing === "chat") { setChatOpen(false); chatOpenRef.current = false; setMobileSheetDismissing(null); resetMobileMeetingSheetDrag(); } }}>
               <div
                 className="ps-meetings-sheet-grabber"
                 onPointerDown={handleMobileSheetPointerDown}

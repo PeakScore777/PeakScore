@@ -1297,3 +1297,24 @@ testCase("mobile sheet dismissal is state-driven and the drag originates only on
   assert.match(meetingsStyles, /position:fixed!important;[\s\S]*?z-index:220!important/);
   assert.match(meetingsStyles, /overscroll-behavior:contain!important/);
 });
+
+
+testCase("meeting mobile drawers have one state-driven transition handler each", () => {
+  const participants = meetingRoom.slice(meetingRoom.indexOf('className={"ps-meetings-participants"'), meetingRoom.indexOf('className={"ps-meetings-participants"') + 1100);
+  const chat = meetingRoom.slice(meetingRoom.indexOf('className={"ps-meetings-chat-panel"'), meetingRoom.indexOf('className={"ps-meetings-chat-panel"') + 900);
+  assert.equal((participants.match(/onTransitionEnd=/g) ?? []).length, 1);
+  assert.equal((chat.match(/onTransitionEnd=/g) ?? []).length, 1);
+  assert.match(participants, /mobileSheetDismissing === "participants"/);
+  assert.match(chat, /mobileSheetDismissing === "chat"/);
+});
+
+testCase("mobile member details sheet dismisses by swiping down from its dedicated handle", () => {
+  assert.match(communityPage, /handleMobileMembersPointerDown/);
+  assert.match(communityPage, /handleMobileMembersPointerMove/);
+  assert.match(communityPage, /setMobileMembersDismissing\(true\)/);
+  assert.match(communityPage, /onTransitionEnd=\{handleMobileMembersTransitionEnd\}/);
+  assert.match(communityPage, /community-member-sheet-grabber/);
+  assert.match(communityThemeStyles, /community-member-sidebar\.is-vertical-dismissing/);
+  assert.match(communityThemeStyles, /community-mobile-member-track-y/);
+  assert.match(communityThemeStyles, /touch-action:pan-y/);
+});

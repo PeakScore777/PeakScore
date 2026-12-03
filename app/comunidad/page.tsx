@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -1282,6 +1282,8 @@ export default function CommunityPage() {
   const [communityMembersLoading, setCommunityMembersLoading] = useState(true);
   const [communityMembersError, setCommunityMembersError] = useState(false);
   const [memberListOpen, setMemberListOpen] = useState(false);
+  const [mobileMembersDismissing, setMobileMembersDismissing] = useState(false);
+  const mobileMembersDragRef = useRef<{ pointerId: number; startY: number; lastY: number; lastAt: number; velocityY: number; panel: HTMLElement; dragging: boolean } | null>(null);
   const [mobileMembersMounted, setMobileMembersMounted] = useState(false);
 
   useEffect(() => {
@@ -4781,6 +4783,71 @@ export default function CommunityPage() {
     setDeletingMessage(false);
   }
 
+  function handleMobileMembersPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.pointerType === "mouse" || !memberListOpen || mobileMembersDismissing) return;
+    const panel = event.currentTarget.closest(".community-member-sidebar");
+    if (!(panel instanceof HTMLElement)) return;
+    mobileMembersDragRef.current = {
+      pointerId: event.pointerId, startY: event.clientY, lastY: event.clientY,
+      lastAt: performance.now(), velocityY: 0, panel, dragging: false,
+    };
+    try { event.currentTarget.setPointerCapture(event.pointerId); }
+    catch { mobileMembersDragRef.current = null; }
+  }
+
+  function handleMobileMembersPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+    const drag = mobileMembersDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const deltaY = event.clientY - drag.startY;
+    if (deltaY < 3) return;
+    drag.dragging = true;
+    drag.panel.classList.add("is-vertical-dragging");
+    const now = performance.now();
+    const elapsed = Math.max(1, now - drag.lastAt);
+    const sampledVelocity = (event.clientY - drag.lastY) / elapsed;
+    drag.velocityY = drag.velocityY * 0.65 + sampledVelocity * 0.35;
+    drag.lastY = event.clientY;
+    drag.lastAt = now;
+    drag.panel.style.setProperty("--community-mobile-member-track-y", Math.max(0, deltaY) + "px");
+    if (event.cancelable) event.preventDefault();
+  }
+
+  function handleMobileMembersPointerUp(event: ReactPointerEvent<HTMLDivElement>) {
+    const drag = mobileMembersDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const deltaY = event.clientY - drag.startY;
+    const elapsed = Math.max(1, performance.now() - drag.lastAt);
+    const velocityY = drag.velocityY * 0.7 + ((event.clientY - drag.lastY) / elapsed) * 0.3;
+    mobileMembersDragRef.current = null;
+    drag.panel.classList.remove("is-vertical-dragging");
+    if (!drag.dragging) {
+      drag.panel.style.removeProperty("--community-mobile-member-track-y");
+      return;
+    }
+    if (deltaY >= 84 || (deltaY > 24 && velocityY >= 0.62)) {
+      drag.panel.style.setProperty("--community-mobile-member-track-y", "105dvh");
+      setMobileMembersDismissing(true);
+    } else {
+      drag.panel.style.setProperty("--community-mobile-member-track-y", "0px");
+    }
+  }
+
+  function handleMobileMembersPointerCancel() {
+    const drag = mobileMembersDragRef.current;
+    mobileMembersDragRef.current = null;
+    if (!drag) return;
+    drag.panel.classList.remove("is-vertical-dragging");
+    drag.panel.style.setProperty("--community-mobile-member-track-y", "0px");
+  }
+
+  function handleMobileMembersTransitionEnd(event: React.TransitionEvent<HTMLElement>) {
+    if (event.target !== event.currentTarget || event.propertyName !== "transform" || !mobileMembersDismissing) return;
+    event.currentTarget.style.removeProperty("--community-mobile-member-track-y");
+    setMemberListOpen(false);
+    setMobileMembersDismissing(false);
+    mobileMembersDragRef.current = null;
+  }
+
   function handleCommunityTouchStart(event: React.TouchEvent<HTMLDivElement>) {
     const touch = event.touches[0];
     const target = event.target;
@@ -5010,6 +5077,7 @@ export default function CommunityPage() {
         setMobileChannelsOpen(shouldOpen);
       } else {
         setMobileChannelsOpen(false);
+        setMobileMembersDismissing(false);
         setMemberListOpen(shouldOpen);
       }
       memberSwipeStartRef.current = null;
@@ -6272,7 +6340,7 @@ export default function CommunityPage() {
             onClick={() => setMemberListOpen(false)}
           />
         )}
-        <aside className={"community-member-sidebar" + (memberListOpen ? " community-member-sidebar-open" : "") + (isMeetingChannel ? " ps-meetings-hide-community-roster" : "")} aria-label="Directorio de miembros de PeakScore">
+        <aside className={"community-member-sidebar" + (memberListOpen ? " community-member-sidebar-open" : "") + (mobileMembersDismissing ? " is-vertical-dismissing" : "") + (isMeetingChannel ? " ps-meetings-hide-community-roster" : "")} aria-label="Directorio de miembros de PeakScore" onTransitionEnd={handleMobileMembersTransitionEnd}>
             <div className="community-member-desktop-view">
               <header className="community-member-sidebar-header">
                 <span className="community-member-sidebar-heading">
@@ -6407,6 +6475,13 @@ export default function CommunityPage() {
               )}
             </div>
             <div className="community-member-mobile-view">
+            <div className="community-member-sheet-grabber"
+              onPointerDown={handleMobileMembersPointerDown}
+              onPointerMove={handleMobileMembersPointerMove}
+              onPointerUp={handleMobileMembersPointerUp}
+              onPointerCancel={handleMobileMembersPointerCancel}
+              aria-label="Desliza hacia abajo para ocultar miembros"
+              role="presentation"><span/></div>
             <header className="community-member-sidebar-header">
               <button
                 type="button"

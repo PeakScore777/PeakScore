@@ -502,18 +502,16 @@ testCase("participants panel is a single flat surface without borders, separator
 });
 
 
-testCase("microphone permission diagnosis probes actual capture when the browser reports granted and retries the working device", () => {
-  assert.match(meetingRoom, /function isBrowserMediaPermissionDenied/);
-  assert.match(meetingRoom, /async function getBrowserMediaPermissionState/);
-  assert.match(meetingRoom, /async function probeMicrophoneCapture/);
-  assert.match(meetingRoom, /navigator\.mediaDevices\.getUserMedia\(\{ audio, video: false \}\)/);
-  assert.match(meetingRoom, /permissionState === "granted"/);
-  assert.match(meetingRoom, /microphoneCaptureProbeMessage\(probe\.errorName\)/);
+testCase("microphone recovery uses LiveKit failure classification and tries alternate inputs before opening an error", () => {
+  assert.match(meetingRoom, /MediaDeviceFailure\.getFailure/);
+  assert.match(meetingRoom, /MediaDeviceFailure\.DeviceInUse/);
+  assert.match(meetingRoom, /Room\.getLocalDevices\("audioinput"\)/);
+  assert.match(meetingRoom, /tryAlternateMicrophone/);
+  assert.match(meetingRoom, /switchActiveDevice\("audioinput"/);
   assert.match(meetingRoom, /setMicrophoneEnabled\(true, \{/);
-  assert.match(meetingRoom, /deviceId: \{ exact: probe\.deviceId \}/);
-  assert.match(meetingRoom, /El navegador sí pudo abrir el micrófono/);
-  assert.match(meetingRoom, /Chrome reconoce el permiso, pero no consigue iniciar la captura de audio/);
-  assert.doesNotMatch(meetingRoom, /Cierra Discord, Zoom, OBS|ocupado por otra aplicación/);
+  assert.match(meetingRoom, /PeakScore activó otra entrada/);
+  assert.match(meetingRoom, /Windows indica que esta entrada está en uso por otra aplicación/);
+  assert.doesNotMatch(meetingRoom, /probeMicrophoneCapture|microphoneCaptureProbeMessage/);
   assert.match(meetingRoom, /No se pudo activar el micrófono/);
   assert.match(meetingRoom, /Cambiar dispositivo/);
   assert.match(meetingRoom, /ps-meetings-device-error-backdrop/);
@@ -542,7 +540,7 @@ testCase("media permission help uses PeakScore branding and never sends users to
 
 testCase("missing or busy media devices show a device-specific message instead of a false permission denial", () => {
   assert.match(meetingRoom, /name === "NotFoundError"/);
-  assert.match(meetingRoom, /name === "NotReadableError"/);
+  assert.match(meetingRoom, /name === "NotReadableError"/);\n  assert.match(meetingRoom, /MediaDeviceFailure\.DeviceInUse/);
   assert.match(meetingRoom, /mediaDeviceFailureMessage\("microphone", cause\)/);
   assert.match(meetingRoom, /mediaDeviceFailureMessage\("camera", cause\)/);
 });
@@ -1073,16 +1071,16 @@ testCase("the reactions panel is available on desktop and mobile and supports em
 });
 
 
-testCase("microphone capture probe distinguishes browser permission from the operating-system device failure", () => {
-  assert.match(meetingRoom, /enumerateDevices\(\)/);
-  assert.match(meetingRoom, /NotReadableError/);
-  assert.match(meetingRoom, /Puede ser una incidencia de Windows, del controlador o del propio dispositivo/);
+testCase("Windows microphone occupancy is distinguished from browser permission denial", () => {
+  assert.match(meetingRoom, /MediaDeviceFailure\.DeviceInUse/);
+  assert.match(meetingRoom, /Windows indica que esta entrada está en uso por otra aplicación/);
+  assert.match(meetingRoom, /isMicrophoneCaptureBusy/);
   assert.match(meetingRoom, /setDeviceNotice\(null\)/);
 });
 
 
 testCase("microphone failures are explained without blaming another app and use the premium device dialog", () => {
-  assert.doesNotMatch(meetingRoom, /El micrófono está ocupado por otra aplicación/);
+  assert.match(meetingRoom, /Windows indica que esta entrada está en uso por otra aplicación/);
   assert.doesNotMatch(meetingRoom, /La cámara está ocupada por otra aplicación/);
   assert.doesNotMatch(meetingRoom, /Cierra Discord, Zoom, OBS/);
   assert.match(meetingRoom, /No se pudo activar el micrófono/);
@@ -1157,4 +1155,36 @@ testCase("remote media moderation reflects LiveKit track muted and unmuted event
   assert.match(meetingRoom, /getTrackPublication\(Track\.Source\.Camera\)/);
   assert.match(meetingRoom, /disabled=\{microphoneBusy \|\| !microphoneTrackPublished\}/);
   assert.match(meetingRoom, /disabled=\{cameraBusy \|\| !cameraTrackPublished\}/);
+});
+
+
+testCase("meeting controls use branded hover hints instead of browser title tooltips", () => {
+  const controls = meetingRoom.slice(meetingRoom.indexOf('<div className="ps-meetings-controls">'), meetingRoom.indexOf('{reactionsOpen &&'));
+  assert.match(controls, /data-tooltip=/);
+  assert.match(controls, /Elegir entrada y salida de audio/);
+  assert.match(controls, /Elegir cámara y calidad/);
+  assert.doesNotMatch(controls, /title="(Micrófono|Cámara|Chat|React|Participantes|Más opciones|Compartir pantalla|Dispositivos de audio|Dispositivos de cámara)"/);
+  assert.match(meetingsStyles, /PeakScore control hints/);
+  assert.match(meetingsStyles, /\.ps-meetings-device-chevron\[data-tooltip\]::after/);
+  assert.match(meetingsStyles, /inset 0 2px 0 rgb\(174 218 116 \/ 65%\)/);
+});
+
+testCase("reaction choices have visible Spanish names and PeakScore-specific visual treatment", () => {
+  assert.match(meetingRoom, /Pulso de sala/);
+  assert.match(meetingRoom, /REACCIONES HABITUALES/);
+  assert.match(meetingRoom, /RESPUESTAS RÁPIDAS/);
+  assert.match(meetingRoom, /label: "Aplausos"/);
+  assert.match(meetingRoom, /label: "Celebrar"/);
+  assert.match(meetingRoom, /label: "Correcto"/);
+  assert.match(meetingRoom, /getMeetingReactionLabel/);
+  assert.match(meetingRoom, /data-reaction-label=\{getMeetingReactionLabel\(emoji\)\}/);
+  assert.match(meetingsStyles, /PeakScore's own reaction language/);
+  assert.match(meetingsStyles, /\.ps-meetings-reaction-option > small/);
+  assert.match(meetingsStyles, /#20251f/);
+});
+
+testCase("microphone error card is nudged right on desktop but remains centered on mobile", () => {
+  const finalStyles = meetingsStyles.slice(meetingsStyles.lastIndexOf("PeakScore device recovery dialog"));
+  assert.match(finalStyles, /\.ps-meetings-device-error-dialog \{\s*left:44px/);
+  assert.match(finalStyles, /@media \(max-width:760px\)[\s\S]*?\.ps-meetings-device-error-dialog \{left:0\}/);
 });

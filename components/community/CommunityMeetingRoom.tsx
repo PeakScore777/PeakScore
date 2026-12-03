@@ -8,6 +8,7 @@ import CommunityProfileLoader from "@/components/community/CommunityProfileLoade
 import { supabase } from "@/lib/supabase/browser";
 import {
   ConnectionState,
+  MediaDeviceFailure,
   Room,
   RoomEvent,
   Track,
@@ -90,8 +91,21 @@ const DEFAULT_MEETING_AVATAR = "/avatars/default-user.png";
 const MEETING_CONTROLS_IDLE_MS = 2_600;
 const MEETING_SOUNDBOARD_TOPIC = "peakscore.meetings.soundboard";
 const MEETING_INTERACTION_TOPIC = "peakscore.meetings.interactions";
-const QUICK_MEETING_REACTIONS = ["👏", "👍", "😂", "😮", "❤️", "🎉"] as const;
-const MEETING_REACTION_PRESETS = ["✅", "❌", "⏪", "⏩", "☕"] as const;
+const QUICK_MEETING_REACTIONS = [
+  { emoji: "👏", label: "Aplausos" },
+  { emoji: "👍", label: "Me gusta" },
+  { emoji: "😂", label: "Risa" },
+  { emoji: "😮", label: "Sorpresa" },
+  { emoji: "❤️", label: "Apoyo" },
+  { emoji: "🎉", label: "Celebrar" },
+] as const;
+const MEETING_REACTION_PRESETS = [
+  { emoji: "✅", label: "Correcto" },
+  { emoji: "❌", label: "No" },
+  { emoji: "⏪", label: "Volver" },
+  { emoji: "⏩", label: "Seguir" },
+  { emoji: "☕", label: "Pausa" },
+] as const;
 const MEETING_REACTION_GRID = [
   "😀","😃","😄","😁","😆","😅","😂","🤣","😊","😇","🙂","🙃","😉","😍","🥰","😘",
   "😗","😙","😚","😋","😛","😜","🤪","😝","🤗","🤭","🤫","🤔","🤐","🤨","😐","😑",
@@ -101,10 +115,40 @@ const MEETING_REACTION_GRID = [
   "👌","👍","👎","❤️","💔","🔥","🎉","✨","💯"
 ] as const;
 const MEETING_SKIN_TONES = ["", "🏻", "🏼", "🏽", "🏾", "🏿"] as const;
+const MEETING_REACTION_NAMES: Record<string, string> = {
+  "😀": "Sonrisa", "😃": "Sonrisa abierta", "😄": "Alegría", "😁": "Gran sonrisa",
+  "😆": "Risa", "😅": "Alivio", "😂": "Carcajada", "🤣": "Risa intensa",
+  "😊": "Amabilidad", "😇": "Inocencia", "🙂": "Sonrisa leve", "🙃": "Ironía",
+  "😉": "Guiño", "😍": "Me encanta", "🥰": "Cariño", "😘": "Beso",
+  "😗": "Beso", "😙": "Beso sonriente", "😚": "Beso cariñoso", "😋": "Delicia",
+  "😛": "Lengua", "😜": "Broma", "🤪": "Locura", "😝": "Mueca",
+  "🤗": "Abrazo", "🤭": "Risa tímida", "🤫": "Silencio", "🤔": "Pensando",
+  "🤐": "Sin palabras", "🤨": "Duda", "😐": "Neutral", "😑": "Serio",
+  "😶": "Silencio", "🙄": "Ojos en blanco", "😏": "Pícaro", "😣": "Frustración",
+  "😥": "Sudor frío", "😮": "Sorpresa", "😯": "Asombro", "😪": "Cansancio",
+  "😫": "Agotado", "🥱": "Bostezo", "😴": "Dormido", "😌": "Tranquilo",
+  "😓": "Estrés", "😔": "Triste", "😕": "Confundido", "🙁": "Preocupado",
+  "☹️": "Descontento", "😲": "Impactado", "😟": "Inquieto", "😦": "Preocupación",
+  "😧": "Angustia", "😨": "Miedo", "😰": "Pánico", "😢": "Lágrima",
+  "😭": "Llorando", "😱": "Grito", "😖": "Molesto", "😞": "Decepción",
+  "😩": "Agotamiento", "😤": "Enfado", "😡": "Enojado", "😠": "Molestia",
+  "🤬": "Muy enojado", "😈": "Travieso", "👿": "Diablillo", "💀": "Calavera",
+  "🤡": "Payaso", "👻": "Fantasma", "👽": "Extraterrestre", "🤖": "Robot",
+  "👏": "Aplausos", "🙌": "Manos arriba", "🙏": "Gracias", "💪": "Fuerza",
+  "👋": "Saludo", "🫶": "Apoyo", "✌️": "Paz", "🤞": "Buena suerte",
+  "👌": "Perfecto", "👍": "Me gusta", "👎": "No me gusta", "❤️": "Corazón",
+  "💔": "Corazón roto", "🔥": "Genial", "🎉": "Celebración", "✨": "Brillo",
+  "💯": "Perfecto",
+  "✅": "Correcto", "❌": "No", "⏪": "Volver", "⏩": "Seguir", "☕": "Pausa",
+};
+const getMeetingReactionLabel = (emoji: string) => {
+  const baseEmoji = emoji.replace(/[🏻🏼🏽🏾🏿]/g, "");
+  return MEETING_REACTION_NAMES[baseEmoji] ?? "Reacción";
+};
 const MEETING_TONE_EMOJIS = new Set(["👏","🙌","🙏","💪","👋","🫶","✌️","🤞","👌","👍","👎"]);
 const isAllowedMeetingReaction = (emoji: string) => {
   const normalized = emoji.replace(/[🏻🏼🏽🏾🏿]/g, "");
-  return [...QUICK_MEETING_REACTIONS, ...MEETING_REACTION_PRESETS, ...MEETING_REACTION_GRID].includes(normalized as never);
+  return [...QUICK_MEETING_REACTIONS.map((reaction) => reaction.emoji), ...MEETING_REACTION_PRESETS.map((reaction) => reaction.emoji), ...MEETING_REACTION_GRID].includes(normalized as never);
 };
 type MeetingInteractionPacket =
   | { type: "reaction"; emoji: string }
@@ -296,84 +340,6 @@ async function getBrowserMediaPermissionState(target: MediaPermissionTarget): Pr
   }
 }
 
-type MicrophoneCaptureProbe =
-  | { ok: true; deviceId?: string }
-  | { ok: false; errorName: string };
-
-async function probeMicrophoneCapture(preferredDeviceId?: string): Promise<MicrophoneCaptureProbe> {
-  if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
-    return { ok: false, errorName: "MediaDevicesUnavailable" };
-  }
-
-  try {
-    const devices = await navigator.mediaDevices.enumerateDevices();
-    const microphones = devices.filter((device) => device.kind === "audioinput");
-    if (microphones.length === 0) return { ok: false, errorName: "NotFoundError" };
-
-    const selectedDeviceId = preferredDeviceId && microphones.some((device) => device.deviceId === preferredDeviceId)
-      ? preferredDeviceId
-      : undefined;
-
-    const capture = async (deviceId?: string): Promise<string | undefined> => {
-      const audio: MediaTrackConstraints = {
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true,
-        ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
-      };
-      const stream = await navigator.mediaDevices.getUserMedia({ audio, video: false });
-      try {
-        return stream.getAudioTracks()[0]?.getSettings().deviceId || deviceId;
-      } finally {
-        stream.getTracks().forEach((track) => track.stop());
-      }
-    };
-
-    try {
-      return { ok: true, deviceId: await capture(selectedDeviceId) };
-    } catch (firstCause) {
-      const firstName = firstCause && typeof firstCause === "object" && "name" in firstCause
-        ? String((firstCause as { name?: unknown }).name ?? "")
-        : "";
-      if (selectedDeviceId && ["OverconstrainedError", "NotFoundError", "DevicesNotFoundError"].includes(firstName)) {
-        try {
-          return { ok: true, deviceId: await capture() };
-        } catch (fallbackCause) {
-          const fallbackName = fallbackCause && typeof fallbackCause === "object" && "name" in fallbackCause
-            ? String((fallbackCause as { name?: unknown }).name ?? "")
-            : "UnknownError";
-          return { ok: false, errorName: fallbackName };
-        }
-      }
-      return { ok: false, errorName: firstName || "UnknownError" };
-    }
-  } catch (cause) {
-    const errorName = cause && typeof cause === "object" && "name" in cause
-      ? String((cause as { name?: unknown }).name ?? "")
-      : "UnknownError";
-    return { ok: false, errorName };
-  }
-}
-
-function microphoneCaptureProbeMessage(errorName: string): string {
-  if (errorName === "NotFoundError" || errorName === "DevicesNotFoundError") {
-    return "Chrome no detecta una entrada de audio disponible. Conecta un micrófono o elige otro dispositivo.";
-  }
-  if (errorName === "NotReadableError" || errorName === "TrackStartError" || errorName === "AbortError") {
-    return "Chrome reconoce el permiso, pero no consigue iniciar la captura de audio. Puede ser una incidencia de Windows, del controlador o del propio dispositivo. Prueba otra entrada desde las opciones del micrófono.";
-  }
-  if (errorName === "NotAllowedError" || errorName === "PermissionDeniedError" || errorName === "SecurityError") {
-    return "El sitio tiene permiso en Chrome, pero Windows no está entregando acceso a la entrada. Revisa Configuración de Windows → Privacidad y seguridad → Micrófono → acceso para aplicaciones de escritorio.";
-  }
-  if (errorName === "OverconstrainedError") {
-    return "La entrada seleccionada dejó de estar disponible. Abre las opciones del micrófono y elige otra.";
-  }
-  if (errorName === "MediaDevicesUnavailable") {
-    return "Este navegador no puede iniciar la captura multimedia. Abre PeakScore mediante HTTPS y vuelve a intentarlo.";
-  }
-  return "No se pudo iniciar la captura de audio. Comprueba la entrada seleccionada o prueba otro micrófono.";
-}
-
 function isBrowserMediaDeviceMissing(cause: unknown): boolean {
   if (!cause || typeof cause !== "object") return false;
   const candidate = cause as { name?: unknown; cause?: unknown };
@@ -388,19 +354,38 @@ function mediaDeviceFailureMessage(target: MediaPermissionTarget, cause: unknown
   const name = cause && typeof cause === "object" && "name" in cause
     ? String((cause as { name?: unknown }).name ?? "")
     : "";
-  if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+  const failure = MediaDeviceFailure.getFailure(cause as Error);
+  if (failure === MediaDeviceFailure.DeviceInUse) {
     return target === "microphone"
-      ? "No encontramos un micrófono conectado. Comprueba el dispositivo y vuelve a intentarlo."
-      : "No encontramos una cámara conectada. Comprueba el dispositivo y vuelve a intentarlo.";
+      ? "Windows indica que esta entrada está en uso por otra aplicación. PeakScore intentó cambiar a otra entrada disponible, pero no pudo iniciar ninguna. Libera el dispositivo en Windows o selecciona otro micrófono."
+      : "Windows indica que esta cámara está en uso por otra aplicación. Libera el dispositivo o selecciona otra cámara.";
+  }
+  if (failure === MediaDeviceFailure.NotFound || name === "NotFoundError" || name === "DevicesNotFoundError") {
+    return target === "microphone"
+      ? "Chrome no encuentra un micrófono disponible. Conecta uno o selecciona otra entrada."
+      : "Chrome no encuentra una cámara disponible. Conecta una o selecciona otra cámara.";
   }
   if (name === "NotReadableError" || name === "TrackStartError" || name === "AbortError") {
     return target === "microphone"
-      ? "No se pudo iniciar la captura del micrófono. Puede ser un fallo de Windows, del controlador o del propio dispositivo. Prueba otra entrada o vuelve a intentarlo."
-      : "No se pudo iniciar la captura de la cámara. Puede ser un fallo de Windows, del controlador o del propio dispositivo. Prueba otra cámara o vuelve a intentarlo.";
+      ? "Windows no pudo iniciar la captura de audio. PeakScore probó las otras entradas disponibles, pero ninguna respondió. Revisa el acceso al micrófono en Windows o selecciona otra entrada."
+      : "Windows no pudo iniciar la captura de vídeo. Revisa el acceso a la cámara o selecciona otra entrada.";
+  }
+  if (failure === MediaDeviceFailure.PermissionDenied || name === "NotAllowedError" || name === "PermissionDeniedError" || name === "SecurityError") {
+    return target === "microphone"
+      ? "El acceso al micrófono está bloqueado por el navegador o Windows. Revisa los permisos de PeakScore y vuelve a intentarlo."
+      : "El acceso a la cámara está bloqueado por el navegador o Windows. Revisa los permisos de PeakScore y vuelve a intentarlo.";
   }
   return target === "microphone"
-    ? "No se pudo iniciar el micrófono. Comprueba el dispositivo seleccionado."
-    : "No se pudo iniciar la cámara. Comprueba el dispositivo seleccionado.";
+    ? "No se pudo iniciar el micrófono. Comprueba la entrada seleccionada o prueba otra."
+    : "No se pudo iniciar la cámara. Comprueba el dispositivo seleccionado o prueba otra cámara.";
+}
+
+function isMicrophoneCaptureBusy(cause: unknown): boolean {
+  const name = cause && typeof cause === "object" && "name" in cause
+    ? String((cause as { name?: unknown }).name ?? "")
+    : "";
+  return MediaDeviceFailure.getFailure(cause as Error) === MediaDeviceFailure.DeviceInUse
+    || ["NotReadableError", "TrackStartError", "AbortError"].includes(name);
 }
 
 const MEETING_PARTICIPANT_ACCENTS = [
@@ -1513,6 +1498,36 @@ export default function CommunityMeetingRoom({
     setSoundboardOpen(false);
   }, [participantsOpen]);
 
+  const tryAlternateMicrophone = useCallback(async (failedDeviceId: string) => {
+    if (!room) return false;
+    const devices = await Room.getLocalDevices("audioinput").catch(() => [] as MediaDeviceInfo[]);
+    const candidates = devices.filter((device) => device.deviceId && device.deviceId !== failedDeviceId);
+
+    for (const device of candidates) {
+      try {
+        const switched = await room.switchActiveDevice("audioinput", device.deviceId);
+        if (!switched) continue;
+        await room.localParticipant.setMicrophoneEnabled(true, {
+          ...audioProcessingRef.current,
+          deviceId: { exact: device.deviceId },
+        });
+        setActiveAudioInput(device.deviceId);
+        setError("");
+        setMediaPermissionDialog(null);
+        showDeviceNotice({
+          kind: "microphone",
+          title: "Entrada de audio cambiada",
+          message: "PeakScore activó otra entrada porque el micrófono anterior no estaba disponible.",
+        });
+        refreshRoom();
+        return true;
+      } catch {
+        // Keep trying the remaining inputs; one unavailable device must not stop recovery.
+      }
+    }
+    return false;
+  }, [room, refreshRoom, showDeviceNotice]);
+
   const toggleMicrophone = useCallback(async () => {
     if (!room || !permissions?.canSpeak || busyControl) return;
     setBusyControl("mic");
@@ -1529,6 +1544,10 @@ export default function CommunityMeetingRoom({
       setError("");
       refreshRoom();
     } catch (cause) {
+      const captureFailure = room.localParticipant.lastMicrophoneError ?? cause;
+      const failure = MediaDeviceFailure.getFailure(captureFailure as Error);
+      const selectedDeviceId = activeAudioInput || room.getActiveDevice("audioinput") || "";
+
       if (!room.localParticipant.isMicrophoneEnabled && isBrowserMediaPermissionDenied(cause)) {
         const permissionState = await getBrowserMediaPermissionState("microphone");
         if (permissionState === "denied" || permissionState === "prompt") {
@@ -1536,46 +1555,33 @@ export default function CommunityMeetingRoom({
           return;
         }
         if (permissionState === "granted") {
-          const probe = await probeMicrophoneCapture(activeAudioInput);
-          if (!probe.ok) {
-            setError(microphoneCaptureProbeMessage(probe.errorName));
-            return;
-          }
-          try {
-            await room.localParticipant.setMicrophoneEnabled(true, {
-              ...audioProcessingRef.current,
-              ...(probe.deviceId ? { deviceId: { exact: probe.deviceId } } : {}),
-            });
-            if (probe.deviceId) setActiveAudioInput(probe.deviceId);
-            setError("");
-            setMediaPermissionDialog(null);
-            setDeviceNotice(null);
-            refreshRoom();
-            return;
-          } catch (retryCause) {
-            setError(
-              "El navegador sí pudo abrir el micrófono, pero la conexión de audio no logró publicarlo. " +
-              mediaDeviceFailureMessage("microphone", retryCause)
-            );
-            return;
-          }
+          if (await tryAlternateMicrophone(selectedDeviceId)) return;
+          setError(mediaDeviceFailureMessage("microphone", captureFailure));
+          return;
         }
       }
 
+      if (!room.localParticipant.isMicrophoneEnabled
+        && (failure === MediaDeviceFailure.DeviceInUse || isMicrophoneCaptureBusy(captureFailure))) {
+        if (await tryAlternateMicrophone(selectedDeviceId)) return;
+        setError(mediaDeviceFailureMessage("microphone", captureFailure));
+        return;
+      }
+
       if (await handleMediaPermissionFailure("microphone", cause)) return;
-      if (isBrowserMediaDeviceMissing(cause)) {
+      if (isBrowserMediaDeviceMissing(captureFailure)) {
         showDeviceNotice({
           kind: "microphone",
           title: "Micrófono no disponible",
           message: "No encontramos un micrófono conectado. Revisa el dispositivo e inténtalo de nuevo.",
         });
       } else {
-        setError(mediaDeviceFailureMessage("microphone", cause));
+        setError(mediaDeviceFailureMessage("microphone", captureFailure));
       }
     } finally {
       setBusyControl(null);
     }
-  }, [room, permissions?.canSpeak, busyControl, activeAudioInput, refreshRoom, showDeviceNotice, handleMediaPermissionFailure, clearDeviceNoticeTimer]);
+  }, [room, permissions?.canSpeak, busyControl, activeAudioInput, refreshRoom, showDeviceNotice, handleMediaPermissionFailure, clearDeviceNoticeTimer, tryAlternateMicrophone]);
 
   const applyBackgroundEffect = useCallback(async (mode: BackgroundMode) => {
     if (!room || !permissions?.canUseBackgroundEffects || backgroundBusy) return;
@@ -1848,7 +1854,7 @@ export default function CommunityMeetingRoom({
             <strong>{channelName}</strong>
           </div>
           <div className="ps-meetings-fullscreen-actions">
-            <button type="button" onClick={toggleParticipantsPanel} aria-label={participantsOpen ? "Ocultar participantes" : "Mostrar participantes"} title="Participantes">
+            <button type="button" onClick={toggleParticipantsPanel} aria-label={participantsOpen ? "Ocultar participantes" : "Mostrar participantes"} >
               <Users size={17}/><span>{participants.length}</span>
             </button>
             <button type="button" className={chatOpen ? "is-selected" : ""} onClick={toggleChatPanel} aria-label="Abrir chat de la reunión" title="Chat de la reunión">
@@ -2273,13 +2279,13 @@ export default function CommunityMeetingRoom({
               <div className="ps-meetings-control-group ps-meetings-device-wrap">
                 <div className={"ps-meetings-split-control" + (microphoneEnabled ? " is-enabled" : " is-muted")}>
                   <button type="button" className={"ps-meetings-control" + (microphoneEnabled ? " is-active" : " is-muted") + (microphoneEnabled && isLocalSpeaking ? " is-speaking" : "")}
-                    data-tooltip={microphoneEnabled ? (isLocalSpeaking ? "Estás hablando" : "Silenciar micrófono") : "Activar micrófono"}
+                    data-tooltip={!canSpeak ? "Solo los ponentes pueden activar el micrófono" : microphoneEnabled ? (isLocalSpeaking ? "Estás hablando" : "Silenciar micrófono") : "Activar micrófono"}
                     onClick={() => void toggleMicrophone()} disabled={!canSpeak || busyControl !== null}
-                    aria-label={microphoneEnabled ? "Silenciar micrófono" : "Activar micrófono"} title={canSpeak ? "Micrófono" : "Necesitas permiso de ponente"}>
+                    aria-label={canSpeak ? (microphoneEnabled ? "Silenciar micrófono" : "Activar micrófono") : "Solo los ponentes pueden activar el micrófono"}>
                     {busyControl === "mic" ? <LoaderCircle size={19} className="ps-meetings-spinner"/> : microphoneEnabled ? <Mic size={19}/> : <MicOff size={19}/>}
                   </button>
                   <button type="button" className="ps-meetings-device-chevron" onClick={() => void openDeviceMenu("microphone")}
-                    aria-label="Opciones de micrófono y altavoces" aria-expanded={deviceMenu === "microphone"} title="Dispositivos de audio">
+                    aria-label="Opciones de micrófono y altavoces" data-tooltip="Elegir entrada y salida de audio" aria-expanded={deviceMenu === "microphone"}>
                     <ChevronDown size={14}/>
                   </button>
                 </div>
@@ -2345,13 +2351,13 @@ export default function CommunityMeetingRoom({
               <div className="ps-meetings-control-group ps-meetings-device-wrap">
                 <div className={"ps-meetings-split-control" + (cameraEnabled ? " is-enabled" : " is-camera-off")}>
                   <button type="button" className={"ps-meetings-control" + (cameraEnabled ? " is-active is-camera-on" : " is-camera-off")}
-                    data-tooltip={cameraEnabled ? "Apagar cámara" : "Iniciar vídeo"}
+                    data-tooltip={!permissions?.canUseCamera ? "La cámara no está habilitada en este canal" : cameraEnabled ? "Apagar cámara" : "Iniciar cámara"}
                     onClick={() => void toggleCamera()} disabled={!permissions?.canUseCamera || busyControl !== null}
-                    aria-label={cameraEnabled ? "Apagar cámara" : "Encender cámara"} title="Cámara">
+                    aria-label={permissions?.canUseCamera ? (cameraEnabled ? "Apagar cámara" : "Encender cámara") : "La cámara no está habilitada en este canal"}>
                     {busyControl === "camera" ? <LoaderCircle size={19} className="ps-meetings-spinner"/> : cameraEnabled ? <Camera size={19}/> : <CameraOff size={19}/>}
                   </button>
                   <button type="button" className="ps-meetings-device-chevron" onClick={() => void openDeviceMenu("camera")}
-                    aria-label="Opciones de cámara" aria-expanded={deviceMenu === "camera"} title="Dispositivos de cámara">
+                    aria-label="Opciones de cámara" data-tooltip="Elegir cámara y calidad" aria-expanded={deviceMenu === "camera"}>
                     <ChevronDown size={14}/>
                   </button>
                 </div>
@@ -2421,7 +2427,7 @@ export default function CommunityMeetingRoom({
                   <button type="button" className={"ps-meetings-control" + (screenShareEnabled ? " is-active is-sharing" : "")}
                     data-tooltip={screenShareEnabled ? "Dejar de compartir" : "Compartir pantalla"}
                     onClick={() => void toggleScreenShare()} disabled={busyControl !== null}
-                    aria-label={screenShareEnabled ? "Dejar de compartir pantalla" : "Compartir pantalla"} title="Compartir pantalla">
+                    aria-label={screenShareEnabled ? "Dejar de compartir pantalla" : "Compartir pantalla"}>
                     {busyControl === "screen" ? <LoaderCircle size={19} className="ps-meetings-spinner"/> : <MonitorUp size={19}/>}
                   </button>
                   <small>{screenShareEnabled ? "Dejar de compartir" : "Compartir"}</small>
@@ -2430,10 +2436,10 @@ export default function CommunityMeetingRoom({
 
               <div className="ps-meetings-control-group">
                 <button type="button" className={"ps-meetings-control" + (chatOpen ? " is-active" : "")}
-                  data-tooltip="Chat de la reunión"
+                  data-tooltip={chatOpen ? "Cerrar chat de la reunión" : "Abrir chat de la reunión"}
                   onClick={toggleChatPanel}
                   aria-label={chatOpen ? "Cerrar chat" : "Abrir chat"}
-                  aria-expanded={chatOpen} title="Chat">
+                  aria-expanded={chatOpen}>
                   <MessageCircle size={19}/>
                   {chatUnread > 0 && <span className="ps-meetings-control-count">{chatUnread}</span>}
                 </button>
@@ -2442,10 +2448,10 @@ export default function CommunityMeetingRoom({
 
               <div className="ps-meetings-control-group ps-meetings-reaction-control">
                 <button type="button" className={"ps-meetings-control" + (reactionsOpen ? " is-active" : "")}
-                  data-tooltip="Reacciones"
+                  data-tooltip={reactionsOpen ? "Cerrar pulso de sala" : "Abrir pulso de sala"}
                   onClick={toggleReactionsPanel}
                   aria-label={reactionsOpen ? "Cerrar reacciones" : "Abrir reacciones"}
-                  aria-expanded={reactionsOpen} title="React">
+                  aria-expanded={reactionsOpen}>
                   <Heart size={19}/>
                 </button>
                 <small>React</small>
@@ -2453,10 +2459,10 @@ export default function CommunityMeetingRoom({
 
               <div className="ps-meetings-control-group">
                 <button type="button" className={"ps-meetings-control" + (participantsOpen ? " is-active" : "")}
-                  data-tooltip="Participantes"
+                  data-tooltip={participantsOpen ? "Ocultar participantes" : "Ver participantes"}
                   onClick={toggleParticipantsPanel}
                   aria-label={participantsOpen ? "Ocultar participantes" : "Mostrar participantes"}
-                  aria-expanded={participantsOpen} title="Participantes">
+                  aria-expanded={participantsOpen}>
                   <Users size={19}/>
                   <span className="ps-meetings-control-count">{participants.length}</span>
                 </button>
@@ -2466,9 +2472,9 @@ export default function CommunityMeetingRoom({
               {permissions?.canUseSoundboard && (
               <div className="ps-meetings-control-group ps-meetings-more-wrap ps-meetings-sound-wrap">
                 <button type="button" className={"ps-meetings-control" + (soundboardOpen ? " is-active" : "")}
-                  data-tooltip="Soundboard del personal"
+                  data-tooltip={soundboardOpen ? "Cerrar biblioteca de sonidos" : "Abrir biblioteca de sonidos"}
                   onClick={() => { setSoundboardOpen((open) => !open); setDeviceMenu(null); setMoreMenuOpen(false); }}
-                  aria-label="Abrir soundboard" aria-expanded={soundboardOpen} title="Sonidos de PeakScore">
+                  aria-label="Abrir soundboard" aria-expanded={soundboardOpen}>
                   <Waves size={19}/>
                 </button>
                 <small>Sonidos</small>
@@ -2555,9 +2561,9 @@ export default function CommunityMeetingRoom({
 
               <div className="ps-meetings-control-group ps-meetings-more-wrap">
                 <button type="button" className={"ps-meetings-control" + (moreMenuOpen ? " is-active" : "")}
-                  data-tooltip="Más opciones"
+                  data-tooltip={moreMenuOpen ? "Cerrar opciones" : "Más opciones de la reunión"}
                   onClick={() => setMoreMenuOpen((open) => !open)}
-                  aria-label="Más opciones de reunión" aria-expanded={moreMenuOpen} title="Más opciones">
+                  aria-label="Más opciones de reunión" aria-expanded={moreMenuOpen}>
                   <MoreHorizontal size={20}/>
                 </button>
                 <small>Más</small>
@@ -2589,30 +2595,56 @@ export default function CommunityMeetingRoom({
 
           </div>
           {reactionsOpen && (
-            <aside className="ps-meetings-reaction-panel" aria-label="Reacciones de la reunión">
+            <aside className="ps-meetings-reaction-panel" aria-label="Reacciones de PeakScore">
               <header className="ps-meetings-reaction-heading">
-                <span><Heart size={16}/> Reacciones</span>
+                <div>
+                  <strong><Heart size={16}/> Pulso de sala</strong>
+                  <small>Tu señal se comparte con todos los participantes</small>
+                </div>
                 <button type="button" onClick={() => { setReactionsOpen(false); setAllReactionsOpen(false); }} aria-label="Cerrar reacciones"><X size={17}/></button>
               </header>
-              <div className="ps-meetings-reaction-quick" aria-label="Reacciones rápidas">
-                {QUICK_MEETING_REACTIONS.map((emoji) => (
-                  <button type="button" key={emoji} onClick={() => void sendMeetingReaction(formatMeetingReaction(emoji))} aria-label={"Reaccionar " + emoji} title={emoji}>
-                    {formatMeetingReaction(emoji)}
+              <section className="ps-meetings-reaction-section" aria-label="Reacciones habituales">
+                <span className="ps-meetings-reaction-section-label">REACCIONES HABITUALES</span>
+                <div className="ps-meetings-reaction-quick">
+                  {QUICK_MEETING_REACTIONS.map(({ emoji, label }) => (
+                    <button type="button" className="ps-meetings-reaction-option" key={emoji}
+                      onClick={() => void sendMeetingReaction(formatMeetingReaction(emoji))}
+                      aria-label={"Enviar " + label} data-reaction-label={label}>
+                      <span className="ps-meetings-reaction-option-emoji">{formatMeetingReaction(emoji)}</span>
+                      <small>{label}</small>
+                    </button>
+                  ))}
+                  <button type="button" className={"ps-meetings-reaction-option is-catalog" + (allReactionsOpen ? " is-selected" : "")}
+                    onClick={() => setAllReactionsOpen((open) => !open)}
+                    aria-label={allReactionsOpen ? "Cerrar catálogo de reacciones" : "Ver catálogo completo"}
+                    data-reaction-label={allReactionsOpen ? "Cerrar catálogo" : "Ver catálogo"}>
+                    <MoreHorizontal size={19}/>
+                    <small>{allReactionsOpen ? "Cerrar" : "Todas"}</small>
                   </button>
-                ))}
-                <button type="button" className={allReactionsOpen ? "is-selected" : ""} onClick={() => setAllReactionsOpen((open) => !open)} aria-label={allReactionsOpen ? "Ocultar todas las reacciones" : "Ver todas las reacciones"} title="Más reacciones">
-                  <MoreHorizontal size={19}/>
-                </button>
-              </div>
-              <div className="ps-meetings-reaction-presets" aria-label="Respuestas rápidas">
-                {MEETING_REACTION_PRESETS.map((emoji) => (
-                  <button type="button" key={emoji} onClick={() => void sendMeetingReaction(emoji)} aria-label={"Enviar " + emoji} title={emoji}>{emoji}</button>
-                ))}
-              </div>
+                </div>
+              </section>
+              <section className="ps-meetings-reaction-section" aria-label="Respuestas rápidas">
+                <span className="ps-meetings-reaction-section-label">RESPUESTAS RÁPIDAS</span>
+                <div className="ps-meetings-reaction-presets">
+                  {MEETING_REACTION_PRESETS.map(({ emoji, label }) => (
+                    <button type="button" className="ps-meetings-reaction-option" key={emoji}
+                      onClick={() => void sendMeetingReaction(emoji)}
+                      aria-label={"Enviar " + label} data-reaction-label={label}>
+                      <span className="ps-meetings-reaction-option-emoji">{emoji}</span>
+                      <small>{label}</small>
+                    </button>
+                  ))}
+                </div>
+              </section>
               {allReactionsOpen && (
-                <div className="ps-meetings-reaction-grid" aria-label="Todas las reacciones">
+                <div className="ps-meetings-reaction-grid" aria-label="Catálogo completo de reacciones">
                   {MEETING_REACTION_GRID.map((emoji, index) => (
-                    <button type="button" key={emoji + "-" + index} onClick={() => void sendMeetingReaction(formatMeetingReaction(emoji))} aria-label={"Reaccionar " + emoji}>{formatMeetingReaction(emoji)}</button>
+                    <button type="button" key={emoji + "-" + index}
+                      onClick={() => void sendMeetingReaction(formatMeetingReaction(emoji))}
+                      aria-label={"Enviar " + getMeetingReactionLabel(emoji)}
+                      data-reaction-label={getMeetingReactionLabel(emoji)}>
+                      {formatMeetingReaction(emoji)}
+                    </button>
                   ))}
                 </div>
               )}
@@ -2621,11 +2653,11 @@ export default function CommunityMeetingRoom({
                   <Hand size={17}/><span>{currentLocalPresence?.handRaised ? "Bajar la mano" : "Levantar la mano"}</span>
                 </button>
                 <button type="button" className={currentLocalPresence?.away ? "is-selected" : ""} onClick={() => void toggleMeetingAway()} aria-pressed={Boolean(currentLocalPresence?.away)}>
-                  <Coffee size={17}/><span>{currentLocalPresence?.away ? "Ya regresé" : "Be right back"}</span>
+                  <Coffee size={17}/><span>{currentLocalPresence?.away ? "Ya regresé" : "Vuelvo enseguida"}</span>
                 </button>
               </div>
               <button type="button" className="ps-meetings-reaction-tone" onClick={() => setReactionToneIndex((index) => (index + 1) % MEETING_SKIN_TONES.length)}>
-                <span>{formatMeetingReaction("👋")}</span> Cambiar tono de piel
+                <span>{formatMeetingReaction("👋")}</span> Tono de piel de reacciones
               </button>
             </aside>
           )}

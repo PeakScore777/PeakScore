@@ -5536,3 +5536,205 @@
   from {opacity:0;transform:translate3d(0,calc(100% + 20px),0)}
   to {opacity:1;transform:translate3d(0,0,0)}
 }
+
+
+/* PeakScore device recovery dialog: offset right on desktop, centered on compact screens. */
+.ps-meetings-device-error-dialog {
+  left:44px;
+}
+@media (max-width:760px) {
+  .ps-meetings-device-error-dialog {left:0}
+}
+
+/* PeakScore control hints: one consistent tooltip language, never browser title bubbles. */
+.ps-meetings-control[data-tooltip],
+.ps-meetings-device-chevron[data-tooltip] {
+  position:relative;
+  overflow:visible;
+}
+.ps-meetings-control[data-tooltip]::after,
+.ps-meetings-device-chevron[data-tooltip]::after {
+  position:absolute;
+  bottom:calc(100% + 13px);
+  left:50%;
+  z-index:180;
+  width:max-content;
+  max-width:245px;
+  padding:9px 12px;
+  border:1px solid #3d493d;
+  border-radius:9px;
+  background:linear-gradient(145deg,#252b27 0%,#151916 100%);
+  box-shadow:0 12px 30px rgb(0 0 0 / 48%),inset 0 1px 0 rgb(255 255 255 / 5%),inset 0 2px 0 rgb(174 218 116 / 65%);
+  color:#f0f3ed;
+  content:attr(data-tooltip);
+  font-family:var(--font-name-creator-sans),Inter,ui-sans-serif,sans-serif;
+  font-size:10px;
+  font-weight:720;
+  letter-spacing:.005em;
+  line-height:1.25;
+  text-align:center;
+  white-space:normal;
+  pointer-events:none;
+  opacity:0;
+  transform:translate(-50%,6px) scale(.97);
+  transform-origin:50% 100%;
+  transition:opacity .16s ease,transform .16s cubic-bezier(.2,.8,.2,1);
+}
+.ps-meetings-control[data-tooltip]:hover::after,
+.ps-meetings-control[data-tooltip]:focus-visible::after,
+.ps-meetings-device-chevron[data-tooltip]:hover::after,
+.ps-meetings-device-chevron[data-tooltip]:focus-visible::after {
+  opacity:1;
+  transform:translate(-50%,0) scale(1);
+  transition-delay:.22s;
+}
+.ps-meetings-control[data-tooltip]:disabled::after {display:none}
+.ps-meetings-device-chevron[data-tooltip]:hover,
+.ps-meetings-device-chevron[data-tooltip]:focus-visible {z-index:181}
+.ps-meetings-controlbar,
+.ps-meetings-controls,
+.ps-meetings-control-group,
+.ps-meetings-split-control {overflow:visible}
+@media (max-width:760px) {
+  .ps-meetings-control[data-tooltip]::after,
+  .ps-meetings-device-chevron[data-tooltip]::after {display:none}
+  .ps-meetings-control[data-tooltip]:focus-visible::after,
+  .ps-meetings-device-chevron[data-tooltip]:focus-visible::after {display:block}
+}
+@media (prefers-reduced-motion:reduce) {
+  .ps-meetings-control[data-tooltip]::after,
+  .ps-meetings-device-chevron[data-tooltip]::after {transition:none}
+}
+
+/* PeakScore's own reaction language: compact signal tiles with explicit names. */
+.ps-meetings-reaction-panel {
+  width:min(430px,calc(100% - 28px));
+  gap:11px;
+  padding:14px;
+  border:1px solid rgb(194 219 157 / 17%);
+  border-radius:17px 17px 12px 12px;
+  background:
+    radial-gradient(ellipse at 12% 0%,rgb(163 198 111 / 9%),transparent 36%),
+    linear-gradient(155deg,#20251f 0%,#141814 54%,#101310 100%);
+  box-shadow:0 24px 68px rgb(0 0 0 / 56%),inset 0 1px 0 rgb(255 255 255 / 5%);
+}
+.ps-meetings-reaction-heading {
+  padding:1px 1px 8px;
+  border-bottom:1px solid rgb(255 255 255 / 7%);
+}
+.ps-meetings-reaction-heading > div {
+  display:flex;
+  min-width:0;
+  flex-direction:column;
+  gap:4px;
+}
+.ps-meetings-reaction-heading > div > strong {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  color:#f1f4eb;
+  font-size:13px;
+  font-weight:800;
+  letter-spacing:-.02em;
+}
+.ps-meetings-reaction-heading > div > strong svg {color:#c4df8b}
+.ps-meetings-reaction-heading > div > small {
+  color:#9ba494;
+  font-size:9px;
+  line-height:1.35;
+}
+.ps-meetings-reaction-section {
+  display:flex;
+  flex-direction:column;
+  gap:7px;
+}
+.ps-meetings-reaction-section-label {
+  color:#9daa8e;
+  font-size:8px;
+  font-weight:800;
+  letter-spacing:.13em;
+}
+.ps-meetings-reaction-quick,
+.ps-meetings-reaction-presets {
+  display:grid;
+  grid-template-columns:repeat(7,minmax(0,1fr));
+  gap:6px;
+}
+.ps-meetings-reaction-presets {grid-template-columns:repeat(5,minmax(0,1fr))}
+.ps-meetings-reaction-option {
+  display:flex!important;
+  min-width:0;
+  min-height:53px;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:4px;
+  padding:5px 2px!important;
+  border:1px solid rgb(255 255 255 / 5%)!important;
+  border-radius:9px!important;
+  background:rgb(255 255 255 / 3%)!important;
+  color:#e8ede3;
+  transition:background .15s ease,border-color .15s ease,transform .15s ease;
+}
+.ps-meetings-reaction-option-emoji {font-size:21px;line-height:1}
+.ps-meetings-reaction-option > small {
+  max-width:100%;
+  overflow:hidden;
+  color:#aeb8a6;
+  font-size:7px;
+  font-weight:720;
+  line-height:1.05;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.ps-meetings-reaction-option:hover {
+  border-color:rgb(190 220 145 / 38%)!important;
+  background:rgb(163 198 111 / 11%)!important;
+  transform:translateY(-2px);
+}
+.ps-meetings-reaction-option:hover > small {color:#f0f4e8}
+.ps-meetings-reaction-option:active {transform:scale(.96)}
+.ps-meetings-reaction-option.is-selected {
+  border-color:#abc77f!important;
+  background:rgb(163 198 111 / 16%)!important;
+}
+.ps-meetings-reaction-option.is-catalog svg {color:#cfdfb3}
+.ps-meetings-reaction-grid {
+  grid-template-columns:repeat(8,minmax(0,1fr));
+  border-top:1px solid rgb(192 215 165 / 13%);
+  border-bottom:1px solid rgb(192 215 165 / 13%);
+  scrollbar-color:#616d54 transparent;
+}
+.ps-meetings-reaction-grid > button {
+  position:relative;
+  border-radius:7px;
+  color:#eff2e9;
+}
+.ps-meetings-reaction-grid > button:hover {
+  background:rgb(163 198 111 / 13%);
+  transform:scale(1.08);
+}
+.ps-meetings-reaction-grid > button:focus-visible {
+  outline:1px solid #b9d88a;
+  outline-offset:1px;
+}
+.ps-meetings-reaction-actions > button {
+  border-color:rgb(191 217 154 / 11%);
+  background:#252b24;
+}
+.ps-meetings-reaction-actions > button:hover {
+  border-color:rgb(191 217 154 / 35%);
+  background:#30392d;
+}
+.ps-meetings-reaction-actions > button.is-selected {
+  border-color:#9ab76b;
+  background:#34412e;
+  color:#f6f8f0;
+}
+.ps-meetings-reaction-tone {color:#aab59f}
+.ps-meetings-reaction-tone:hover {color:#f0f4e8}
+@media (max-width:760px) {
+  .ps-meetings-reaction-panel {border-color:rgb(194 219 157 / 18%)}
+  .ps-meetings-reaction-option {min-height:51px}
+  .ps-meetings-reaction-option > small {font-size:6.8px}
+}

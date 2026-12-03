@@ -677,6 +677,7 @@ testCase("slow meeting connections hold the astronaut at mid-route before its Ea
   assert.match(communitySpaceLoader, /animation:psCommunitySpaceAstronautLanded 18s/);
   assert.match(communitySpaceLoader, /font-family:var\(--font-name-discord-display\)/);
   assert.match(meetingRoom, /SUSPENSIÓN TEMPORAL/);
+  assert.match(meetingRoom, /disabled=\{!meetingSessionId \|\| chatMuted\}/);
   assert.match(meetingsStyles, /ps-meetings-chat-feedback-eyebrow/);
 });
 

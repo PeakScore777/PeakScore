@@ -2920,7 +2920,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                   <button type="button" className="ps-community-poster-file-button" onClick={() => posterCollectionFileInput.current?.click()} disabled={posterCollectionBusy}>
                     <Film size={16}/>{posterTitleDraft.trim() || posterFileName || "Elegir video"}
                   </button>
-                  <button type="button" className="ps-community-poster-publish-button" onClick={() => void publishPosterCollectionItem()} disabled={posterCollectionBusy || !posterFileName || posterTitleDraft.trim().length < 2}>
+                  <button type="button" className="ps-community-poster-publish-button" onClick={() => void publishPosterCollectionItem()} disabled={posterCollectionBusy || posterThumbnailLoading || !posterFileName || posterTitleDraft.trim().length < 2}>
                     {posterCollectionBusy ? <LoaderCircle size={15} className="animate-spin"/> : <Plus size={16}/>}
                     Publicar
                   </button>

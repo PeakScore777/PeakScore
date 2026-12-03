@@ -2230,7 +2230,7 @@ export default function CommunityMeetingRoom({
                   <span className="ps-meetings-stream-label"><MonitorUp size={13}/> Pantalla de {screenShare.participant.name || "Participante"}</span>
                 </div>
               ) : (
-                <div className={"ps-meetings-participant-grid " + galleryLayout} data-participant-count={galleryParticipants.length}>
+                <div className={"ps-meetings-participant-grid " + galleryLayout} data-participant-count={participants.length} data-visible-participant-count={galleryParticipants.length}>
                   {galleryParticipants.length === 0 ? (
                     <div className="ps-meetings-gallery-empty">No hay mosaicos visibles con los filtros actuales.</div>
                   ) : participants.map((participant) => {

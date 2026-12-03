@@ -93,7 +93,12 @@ testCase("meeting access stays disabled until both free-tier and server credenti
 
 testCase("meeting token preparation overlaps auth/body parsing and independent room/session reads", () => {
   assert.match(tokenRoute, /const \[authResult, body\] = await Promise\.all\(\[/);
-  assert.match(tokenRoute, /const \[\s*\{ data: roleRows \},[\s\S]*?liveKit\.room\.listRooms\(\),[\s\S]*?\.from\("community_meeting_sessions"\)[\s\S]*?\]\s*= await Promise\.all\(\[/);
+  const parallelReadStart = tokenRoute.indexOf("const [\\n      { data: roleRows }");
+  const parallelReadEnd = tokenRoute.indexOf("] = await Promise.all([", parallelReadStart);
+  assert.ok(parallelReadStart >= 0 && parallelReadEnd > parallelReadStart);
+  const parallelReadBlock = tokenRoute.slice(parallelReadStart, tokenRoute.indexOf("]);", parallelReadEnd));
+  assert.match(parallelReadBlock, /liveKit\\.room\\.listRooms\\(\\)/);
+  assert.match(parallelReadBlock, /from\\("community_meeting_sessions"\\)/);
   assert.match(meetingRoom, /clickToConnectedMs/);
   assert.match(meetingRoom, /void activeRoom\.prepareConnection\(payload\.url, payload\.token\)/);
   assert.doesNotMatch(meetingRoom, /await activeRoom\.prepareConnection/);
@@ -152,7 +157,8 @@ testCase("voice and stage channels mount inside the existing community channel v
   assert.match(communityPage, /\{isMeetingChannel \? \(/);
   assert.match(communityPage, /<CommunityMeetingRoom/);
   assert.match(communityPage, /channelType=\{activeChannel\?\.channel_type === "stage" \? "stage" : "voice"\}/);
-  assert.match(communityPage, /\{memberListOpen && !isMeetingChannel &&/);
+  assert.match(communityPage, /\{memberListOpen && !loading && !isMeetingChannel &&/);
+  assert.match(communityPage, /\{!loading && !isMeetingChannel && \(/);
 });
 
 testCase("founder studio and channel API can create voice and stage channels", () => {
@@ -205,20 +211,20 @@ testCase("switching voice or stage channels leaves the previous LiveKit room", (
 });
 
 
-testCase("meeting room combines Discord participant layout with a Zoom-style control dock", () => {
+testCase("meeting room uses an in-call participant panel and never injects participants into channel navigation", () => {
   assert.match(meetingRoom, /ps-meetings-participant-grid/);
   assert.match(meetingRoom, /ps-meetings-participant-placeholder/);
-  assert.match(meetingRoom, /createPortal\(/);
-  assert.match(meetingRoom, /community-channel-row > \.community-nav-active/);
+  assert.doesNotMatch(meetingRoom, /createPortal\\(|sidebarMount|community-channel-row > \\.community-nav-active/);
+  assert.match(meetingRoom, /className=\\{"ps-meetings-participants"/);
   assert.match(meetingRoom, /aria-label="Más opciones de reunión"/);
   assert.match(meetingRoom, /aria-label="Salir de la reunión"/);
   assert.match(meetingRoom, /toggleFullscreen/);
   assert.match(meetingRoom, /Pantalla completa/);
-  assert.match(meetingsStyles, /\.ps-meetings-control-group/);
-  assert.match(meetingsStyles, /\.ps-meetings-more-menu/);
-  assert.match(meetingsStyles, /grid-template-columns:minmax\(0,1fr\);/);
-  assert.match(meetingsStyles, /\.ps-meetings-sidebar-presence-heading/);
-  assert.match(meetingsStyles, /\.ps-meetings-room:fullscreen/);
+  assert.match(meetingsStyles, /\\.ps-meetings-control-group/);
+  assert.match(meetingsStyles, /\\.ps-meetings-more-menu/);
+  assert.match(meetingsStyles, /grid-template-columns:minmax\\(0,1fr\\);/);
+  assert.doesNotMatch(meetingsStyles, /ps-meetings-sidebar-presence|ps-meetings-sidebar-participant/);
+  assert.match(meetingsStyles, /\\.ps-meetings-room:fullscreen/);
 });
 
 testCase("meeting participants remain visible as avatar tiles when cameras are off", () => {
@@ -265,7 +271,7 @@ testCase("meeting room reclaims the hidden member sidebar grid track and fills t
 
 testCase("voice participants are visible from the in-call participant panel, not the channel list", () => {
   assert.doesNotMatch(meetingRoom, /ps-meetings-sidebar-participant|ps-meetings-sidebar-avatar|ps-meetings-sidebar-presence/);
-  assert.match(meetingRoom, /className=\"ps-meetings-participants\"/);
+  assert.match(meetingRoom, /className=\{\"ps-meetings-participants\"/);
   assert.match(meetingRoom, /participants\.map\(\(participant\) => \{/);
   assert.match(meetingRoom, /onClick=\{\(\) => onOpenMemberProfile\(participant\.identity\)\}/);
   assert.doesNotMatch(meetingRoom, /ps-meetings-account-dock/);
@@ -476,7 +482,7 @@ testCase("meeting gallery renders each LiveKit participant once and marks the lo
 
 testCase("hybrid meeting keeps a compact Zoom participant panel inside the VC without Discord sidebar presence", () => {
   assert.doesNotMatch(meetingRoom, /ps-meetings-sidebar-presence|ps-meetings-sidebar-participant/);
-  assert.match(meetingRoom, /className=\{"ps-meetings-participants" \+ \(mobileSheetExpanded \? " is-expanded" : ""\)\}/);
+  assert.match(meetingRoom, /className=\{"ps-meetings-participants" \+ \(mobileSheetExpanded \? " is-expanded" : ""\)/);
   assert.match(meetingsStyles, /\.ps-meetings-content,[\s\S]*?grid-template-columns:minmax\(0,1fr\)!important/);
   assert.match(meetingsStyles, /\.ps-meetings-content > \.ps-meetings-participants \{[\s\S]*?position:absolute!important/);
   assert.match(meetingsStyles, /\.ps-meetings-participants \{[\s\S]*?height:fit-content/);
@@ -666,7 +672,7 @@ testCase("Meeting chat returns warning details on blocked posts and the actual e
 });
 
 testCase("meeting chat is a floating Zoom-style panel and never resizes the call gallery", () => {
-  assert.match(meetingRoom, /className=\{"ps-meetings-chat-panel" \+ \(mobileSheetExpanded \? " is-expanded" : ""\)\}/);
+  assert.match(meetingRoom, /className=\{"ps-meetings-chat-panel" \+ \(mobileSheetExpanded \? " is-expanded" : ""\)/);
   assert.match(meetingRoom, /role="log"/);
   assert.match(meetingRoom, /onSubmit=\{sendMeetingChat\}/);
   assert.match(meetingsStyles, /\.ps-meetings-chat-panel \{[\s\S]*?position:absolute/);
@@ -1007,7 +1013,10 @@ testCase("premium space loader fills the canvas and animates the astronaut from 
   assert.match(communitySpaceLoader, /container-type:size/);
   assert.match(communitySpaceLoader, /104 \}/);
   assert.match(communitySpaceLoader, /prefers-reduced-motion:reduce/);
-  assert.doesNotMatch(communitySpaceLoader, /border-left-color:transparent|rotate\(360deg\)/);
+  assert.match(communitySpaceLoader, /ps-community-space-moon-surface/);
+  assert.match(communitySpaceLoader, /ps-community-space-earth-surface/);
+  assert.match(communitySpaceLoader, /psCommunitySpaceMoonRotate 74s linear infinite/);
+  assert.match(communitySpaceLoader, /psCommunitySpaceEarthRotate 96s linear infinite/);
   assert.match(communitySpaceLoader, /position:absolute;\s*inset:0/);
   assert.match(meetingsStyles, /PeakScore space journey loader: remove the gray frame/);
   assert.match(meetingsStyles, /ps-meetings-connecting:has\(> \.ps-community-space-journey\)[\s\S]*?height:100%!important/);
@@ -1071,8 +1080,10 @@ testCase("mobile participants and chat open as draggable bottom sheets", () => {
   assert.match(meetingRoom, /onPointerDown=\{handleMobileSheetPointerDown\}/);
   assert.match(meetingRoom, /handleMobileSheetPointerUp\(event, "participants"\)/);
   assert.match(meetingRoom, /handleMobileSheetPointerUp\(event, "chat"\)/);
-  assert.match(meetingRoom, /if \(deltaY > 155 \|\| velocityY > 0\.9\) closeMobileMeetingSheet\(panel\)/);
-  assert.match(meetingRoom, /else if \(deltaY < -55 \|\| velocityY < -0\.48\) \{/);
+  assert.match(meetingRoom, /const dismissDistance = Math\.max\(76, Math\.min\(132, drag\.panel\.clientHeight \* 0\.18\)\)/);
+  assert.match(meetingRoom, /const dismissByFlick = deltaY > 24 && velocityY >= 0\.65/);
+  assert.match(meetingRoom, /if \(dismissByDistance \|\| dismissByFlick\)/);
+  assert.match(meetingRoom, /if \(deltaY < -50 \|\| velocityY < -0\.45\) setMobileSheetExpanded\(true\)/);
   assert.match(meetingsStyles, /ps-meetings-mobile-sheet-backdrop \{[\s\S]*?position:fixed/);
   assert.match(meetingsStyles, /ps-meetings-participants,[\s\S]*?\.ps-meetings-chat-panel \{[\s\S]*?position:fixed!important/);
   assert.match(meetingsStyles, /touch-action:none/);
@@ -1193,7 +1204,7 @@ testCase("meeting controls use branded hover hints instead of browser title tool
 });
 
 testCase("reaction choices have visible Spanish names and PeakScore-specific visual treatment", () => {
-  assert.match(meetingRoom, /Señales de sala/);
+  assert.match(meetingRoom, /aria-label="Señales rápidas"/);
   assert.match(meetingRoom, /Reacciona sin interrumpir la conversación/);
   assert.match(meetingRoom, /aria-label="Señales rápidas"/);
   assert.match(meetingRoom, /label: "Aplausos"/);
@@ -1238,7 +1249,7 @@ testCase("mobile participants and chat are true bottom sheets with a live dragga
 });
 
 testCase("meeting reactions use a compact PeakScore action rail with distinct names", () => {
-  assert.match(meetingRoom, /Señales de sala/);
+  assert.match(meetingRoom, /aria-label="Señales rápidas"/);
   assert.match(meetingRoom, /Pedir turno/);
   assert.match(meetingRoom, /Tomar una pausa/);
   assert.match(meetingRoom, /data-reaction-label=\{label\}/);

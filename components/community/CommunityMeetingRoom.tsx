@@ -1665,7 +1665,9 @@ export default function CommunityMeetingRoom({
   }, [room, permissions?.canSpeak, busyControl, activeAudioInput, refreshRoom, showDeviceNotice, handleMediaPermissionFailure, clearDeviceNoticeTimer, tryAlternateMicrophone]);
 
   const applyBackgroundEffect = useCallback(async (mode: BackgroundMode) => {
-    if (!room || !permissions?.canUseBackgroundEffects || backgroundBusy) return;
+    const isBasicBlur = mode === "blur" || mode === "blur-strong";
+    const canApplyEffect = permissions?.canUseBackgroundEffects || (isBasicBlur && permissions?.canUseCamera);
+    if (!room || !canApplyEffect || backgroundBusy) return;
     setBackgroundBusy(true);
     setError("");
     try {
@@ -1753,7 +1755,8 @@ export default function CommunityMeetingRoom({
       if (!nextEnabled) {
         backgroundProcessorRef.current = null;
         processedCameraTrackRef.current = null;
-      } else if (backgroundMode !== "none" && permissions?.canUseBackgroundEffects) {
+      } else if (backgroundMode !== "none" && permissions?.canUseCamera
+        && (permissions?.canUseBackgroundEffects || backgroundMode === "blur" || backgroundMode === "blur-strong")) {
         await applyBackgroundEffect(backgroundMode);
       }
       refreshRoom();
@@ -2397,6 +2400,7 @@ export default function CommunityMeetingRoom({
                         onChange={(event) => setSpeakerVolume(Number(event.target.value))}/>
                     </label>
                     <header className="is-separated">Optimización de audio</header>
+                    <p className="ps-meetings-setting-note">Perfiles rápidos para adaptar el micrófono a reuniones o contenido multimedia.</p>
                     <div className="ps-meetings-audio-presets">
                       <button
                         type="button"
@@ -2411,19 +2415,27 @@ export default function CommunityMeetingRoom({
                         aria-pressed={Object.values(audioProcessing).every((enabled) => !enabled)}
                       >Streaming / música</button>
                     </div>
-                    <p className="ps-meetings-setting-note">Para streaming o música, usa auriculares y evita reproducir el audio por altavoces.</p>
+                    <p className="ps-meetings-setting-note">El audio original conserva música y sonidos ambientales. Usa auriculares para evitar el retorno.</p>
+                    <div className={"ps-meetings-audio-signal" + (microphoneEnabled && isLocalSpeaking ? " is-active" : "")}>
+                      <span className="ps-meetings-audio-signal-bars" aria-hidden="true"><i/><i/><i/><i/><i/></span>
+                      <span className="ps-meetings-audio-signal-copy">
+                        <strong>Actividad del micrófono</strong>
+                        <small>{!microphoneEnabled ? "Micrófono silenciado" : isLocalSpeaking ? "Voz detectada" : "Habla para comprobar la entrada"}</small>
+                      </span>
+                      <span className="ps-meetings-audio-signal-dot" aria-hidden="true"/>
+                    </div>
                     <label className="ps-meetings-setting-row">
-                      <span><strong>Cancelación de eco</strong><small>Reduce el retorno de los altavoces.</small></span>
+                      <span><strong>Cancelación de eco</strong><small>Evita que el sonido de los altavoces vuelva al micrófono.</small></span>
                       <input type="checkbox" checked={audioProcessing.echoCancellation}
                         onChange={(event) => void applyAudioProcessing({ ...audioProcessing, echoCancellation: event.target.checked })}/>
                     </label>
                     <label className="ps-meetings-setting-row">
-                      <span><strong>Supresión de ruido</strong><small>Reduce teclado, ventiladores y ruido ambiente.</small></span>
+                      <span><strong>Supresión de ruido</strong><small>Filtra teclado, ventiladores y ruido ambiente cuando el navegador lo admite.</small></span>
                       <input type="checkbox" checked={audioProcessing.noiseSuppression}
                         onChange={(event) => void applyAudioProcessing({ ...audioProcessing, noiseSuppression: event.target.checked })}/>
                     </label>
                     <label className="ps-meetings-setting-row">
-                      <span><strong>Ganancia automática</strong><small>Equilibra el nivel de entrada del micrófono.</small></span>
+                      <span><strong>Ganancia automática</strong><small>Compensa las variaciones del volumen de tu voz.</small></span>
                       <input type="checkbox" checked={audioProcessing.autoGainControl}
                         onChange={(event) => void applyAudioProcessing({ ...audioProcessing, autoGainControl: event.target.checked })}/>
                     </label>
@@ -2473,13 +2485,13 @@ export default function CommunityMeetingRoom({
                         );
                       })}
                     </div>
-                    {permissions?.canUseBackgroundEffects && (
+                    {permissions?.canUseCamera && (
                       <>
                         <header className="is-separated">Fondo y efectos</header>
-                        <p className="ps-meetings-setting-note">Desenfoque y fondos virtuales. Se procesan localmente y reducen la frecuencia a 15 fps para cuidar el rendimiento.</p>
+                        <p className="ps-meetings-setting-note">El desenfoque se procesa en este equipo. Los fondos especiales siguen sujetos a los permisos de la sala.</p>
                         {backgroundBusy && <p className="ps-meetings-menu-empty">Preparando efecto de fondo…</p>}
                         <div className="ps-meetings-background-grid">
-                          {BACKGROUND_OPTIONS.map((option) => (
+                          {BACKGROUND_OPTIONS.filter((option) => !option.image || permissions?.canUseBackgroundEffects).map((option) => (
                             <button
                               type="button"
                               key={option.id}

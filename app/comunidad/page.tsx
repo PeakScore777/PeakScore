@@ -6986,6 +6986,8 @@ export default function CommunityPage() {
                         alt=""
                         fill
                         unoptimized
+                        loading="eager"
+                        fetchPriority="high"
                         sizes="458px"
                         className="ps-community-profile-default-banner-art"
                       />
@@ -6996,6 +6998,8 @@ export default function CommunityPage() {
                       alt=""
                       fill
                       unoptimized
+                      loading="eager"
+                      fetchPriority="high"
                       sizes="458px"
                       className="ps-community-profile-default-banner-art"
                     />

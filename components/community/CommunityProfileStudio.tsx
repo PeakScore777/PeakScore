@@ -1,5 +1,6 @@
 "use client";
 
+import "@/app/community-profile-status-preview.css";
 import Image from "next/image";
 import CommunityNameplateCatalog from "@/components/community/CommunityNameplateCatalog";
 import CommunityNameplateMedia, { type CommunityNameplateAsset } from "@/components/community/CommunityNameplateMedia";

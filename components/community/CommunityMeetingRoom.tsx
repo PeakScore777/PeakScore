@@ -284,7 +284,16 @@ const MEETING_EVENT_SOUND_SOURCES: Record<MeetingEventSoundId, string> = {
   "camera-on": "/meetings/sounds/meeting-camera.mp3",
   "camera-off": "/meetings/sounds/meeting-camera.mp3",
 };
+const MEETING_EVENT_SOUND_FALLBACKS: Record<MeetingEventSoundId, string> = {
+  "member-join": "https://cdn.freesound.org/previews/878/878254_19512113-hq.mp3",
+  "member-leave": "https://cdn.freesound.org/previews/380/380482_6512973-hq.mp3",
+  "microphone-on": "https://cdn.freesound.org/previews/872/872341_19205925-hq.mp3",
+  "microphone-off": "https://cdn.freesound.org/previews/881/881019_19205925-hq.mp3",
+  "camera-on": "https://cdn.freesound.org/previews/271/271010_2276808-hq.mp3",
+  "camera-off": "https://cdn.freesound.org/previews/271/271010_2276808-hq.mp3",
+};
 const meetingEventAudioElements = new Map<MeetingEventSoundId, HTMLAudioElement>();
+const meetingEventFallbackAudioElements = new Map<MeetingEventSoundId, HTMLAudioElement>();
 
 function playMeetingEventSound(soundId: MeetingEventSoundId) {
   if (typeof window === "undefined") return;
@@ -307,7 +316,21 @@ function playMeetingEventSound(soundId: MeetingEventSoundId) {
   audio.preload = "auto";
   audio.pause();
   try { audio.currentTime = 0; } catch { /* Audio metadata may still be loading. */ }
-  void audio.play().catch(() => undefined);
+  void audio.play().catch(() => {
+    // Local files are preferred for speed. Use the same CC0 preview if the
+    // developer has not run the one-time asset download script yet.
+    let fallback = meetingEventFallbackAudioElements.get(soundId);
+    if (!fallback) {
+      fallback = new Audio(MEETING_EVENT_SOUND_FALLBACKS[soundId]);
+      fallback.preload = "auto";
+      meetingEventFallbackAudioElements.set(soundId, fallback);
+    }
+    fallback.volume = playback.volume;
+    fallback.playbackRate = playback.rate;
+    fallback.pause();
+    try { fallback.currentTime = 0; } catch { /* Preview metadata is loading. */ }
+    void fallback.play().catch(() => undefined);
+  });
 }
 type MeetingChatMessage = {
   id: string;
@@ -1949,6 +1972,8 @@ export default function CommunityMeetingRoom({
       }
 
       if (!room.localParticipant.isCameraEnabled) {
+        cameraStartAtRef.current = performance.now();
+        setIsCameraStarting(true);
         await room.localParticipant.setCameraEnabled(true, {
           resolution: CAMERA_CAPTURE_PRESETS[cameraQualityRef.current].resolution,
         });
@@ -2018,6 +2043,8 @@ export default function CommunityMeetingRoom({
       setDeviceMenu(null);
       refreshRoom();
     } catch (cause) {
+      setIsCameraStarting(false);
+      cameraStartAtRef.current = null;
       if (await handleMediaPermissionFailure("camera", cause)) return;
       const failedTrack = room.localParticipant.getTrackPublication(Track.Source.Camera)?.videoTrack as LocalVideoTrack | undefined;
       if (failedTrack && backgroundProcessorRef.current && processedCameraTrackRef.current === failedTrack) {

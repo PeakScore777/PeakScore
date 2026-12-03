@@ -400,7 +400,7 @@ testCase("swiping right from the mobile members page returns to the same chat", 
   assert.match(page, /origin: "members",[\s\S]*?nextX: width/);
   assert.match(page, /: Math\.max\(-gesture\.width, Math\.min\(0, -gesture\.width \+ deltaX\)\)/);
   assert.match(page, /!\(deltaX >= commitDistance \|\| velocityX >= 0\.52\)/);
-  assert.match(page, /setMobileChannelsOpen\(false\);\s*setMemberListOpen\(shouldOpen\)/);
+  assert.match(page, /setMobileChannelsOpen\(false\);\s*setMobileMembersDismissing\(false\);\s*setMemberListOpen\(shouldOpen\)/);
 });
 
 testCase("member transition reveals the member page from the right", () => {

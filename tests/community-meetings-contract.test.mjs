@@ -975,7 +975,8 @@ testCase("meeting exposes real audio processing, camera quality, background blur
 
 testCase("basic camera blur is available to every camera-enabled participant while studio backgrounds remain permission-gated", () => {
   assert.match(meetingRoom, /const isBasicBlur = mode === "blur" \|\| mode === "blur-strong"/);
-  assert.match(meetingRoom, /const canApplyEffect = permissions\?\.canUseBackgroundEffects \|\| \(isBasicBlur && permissions\?\.canUseCamera\)/);
+  assert.match(meetingRoom, /const canApplyEffect = permissions\?\.canUseBackgroundEffects[\s\S]*?mode === "none" \|\| isBasicBlur/);
+  assert.match(meetingRoom, /permissions\?\.canUseCamera && \(mode === "none" \|\| isBasicBlur\)/);
   assert.match(meetingRoom, /\{permissions\?\.canUseCamera && \([\s\S]*?Fondo y efectos/);
   assert.match(meetingRoom, /BACKGROUND_OPTIONS\.filter\(\(option\) => !option\.image \|\| permissions\?\.canUseBackgroundEffects\)\.map/);
   assert.match(meetingRoom, /backgroundMode === "blur"/);

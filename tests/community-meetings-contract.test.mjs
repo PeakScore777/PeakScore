@@ -170,6 +170,13 @@ testCase("client starts with camera and microphone disabled and checks grants be
   assert.doesNotMatch(meetingRoom, /ps-meetings-device-settings-link/);
   assert.doesNotMatch(meetingRoom, /import MeetingMediaSettingsModal/);
   assert.doesNotMatch(meetingRoom, /mediaSettingsOpen/);
+  assert.match(meetingRoom, /isScreenShareStarting/);
+  assert.match(meetingRoom, /onFirstFrame={screenShare\.isLocal \? handleScreenShareFirstFrame : undefined}/);
+  assert.match(meetingRoom, /clickToFirstFrameMs/);
+  assert.match(meetingRoom, /clickToStopMs/);
+  assert.match(meetingRoom, /screenShareFirstFrameTimeoutRef/);
+  assert.match(meetingRoom, /ps-meetings-screen-boot/);
+  assert.match(meetingsStyles, /ps-meetings-screen-boot-progress/);
 });
 
 testCase("voice and stage channels mount inside the existing community channel view", () => {

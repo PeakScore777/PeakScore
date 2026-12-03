@@ -659,6 +659,27 @@ testCase("Meeting feedback explains hidden moderation with strike progress and a
   assert.doesNotMatch(meetingsStyles, /\.ps-meetings-chat-error/);
 });
 
+testCase("meeting chat overlaps independent access checks while preserving pre-publication moderation", () => {
+  assert.match(meetingChatApi, /Promise\.all\(\[\s*authorized\.supabase\.rpc\([\s\S]*?can_send_community_meeting_message[\s\S]*?currentRestriction/);
+  assert.match(meetingChatApi, /Promise\.all\(\[\s*supabaseAdmin\.rpc\([\s\S]*?consume_community_meeting_message_rate_limit[\s\S]*?from\("community_member_profiles"\)/);
+  const deterministicIndex = meetingChatApi.indexOf('moderate_community_meeting_message');
+  const keruvIndex = meetingChatApi.indexOf('moderateKeruvMessageWithGemini');
+  const rateLimitIndex = meetingChatApi.indexOf('consume_community_meeting_message_rate_limit');
+  const insertIndex = meetingChatApi.indexOf('.from("community_meeting_messages")\n      .insert');
+  assert.ok(deterministicIndex >= 0 && deterministicIndex < keruvIndex);
+  assert.ok(keruvIndex < rateLimitIndex && rateLimitIndex < insertIndex);
+});
+
+testCase("slow meeting connections hold the astronaut at mid-route before its Earth approach", () => {
+  assert.match(communitySpaceLoader, /animation:psCommunitySpaceAstronautToEarth 18s/);
+  assert.match(communitySpaceLoader, /24% \{opacity:1;left:40cqw;top:34cqh/);
+  assert.match(communitySpaceLoader, /58% \{opacity:1;left:40cqw;top:34cqh/);
+  assert.match(communitySpaceLoader, /animation:psCommunitySpaceAstronautLanded 18s/);
+  assert.match(communitySpaceLoader, /font-family:var\(--font-name-discord-display\)/);
+  assert.match(meetingRoom, /SUSPENSIÓN TEMPORAL/);
+  assert.match(meetingsStyles, /ps-meetings-chat-feedback-eyebrow/);
+});
+
 testCase("Meeting chat returns warning details on blocked posts and the actual expiry on a Rafael timeout", () => {
   assert.match(meetingChatApi, /const moderation = safeModerationFeedback\(deterministic\.data\)/);
   assert.match(meetingChatApi, /const moderation = safeModerationFeedback\(recorded\.data\)/);

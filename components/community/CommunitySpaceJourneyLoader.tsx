@@ -301,6 +301,12 @@ const SPACE_LOADER_STYLES = `
   }
   .ps-community-space-traveler {opacity:.9!important;transform:translate3d(calc(87cqw - 156px),calc(74cqh - 159px),0) rotate(18deg) scale(.43)!important}
 }
+@media(max-width:760px) and (prefers-reduced-motion:reduce) {
+  .ps-community-space-traveler {
+    opacity:.9!important;
+    transform:translate3d(calc(75cqw - 20px),calc(69cqh - 88px),0) rotate(18deg) scale(.4)!important;
+  }
+}
 
 `;
 
@@ -506,11 +512,4 @@ export default function CommunitySpaceJourneyLoader({
       </div>
     </div>
   );
-}
-
-@media(max-width:760px) and (prefers-reduced-motion:reduce) {
-  .ps-community-space-traveler {
-    opacity:.9!important;
-    transform:translate3d(calc(75cqw - 20px),calc(69cqh - 88px),0) rotate(18deg) scale(.4)!important;
-  }
 }

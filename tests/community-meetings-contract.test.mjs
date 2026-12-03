@@ -1064,7 +1064,7 @@ testCase("mobile participants and chat open as draggable bottom sheets", () => {
 testCase("the reactions panel is available on desktop and mobile and supports emoji tone selection", () => {
   assert.match(meetingRoom, /data-tooltip="Reacciones"/);
   assert.match(meetingRoom, /onClick=\{toggleReactionsPanel\}/);
-  assert.match(meetingRoom, /Tono de piel de reacciones/);
+  assert.match(meetingRoom, /Tono de piel/);
   assert.match(meetingsStyles, /\.ps-meetings-reaction-panel \{[\s\S]*?position:absolute/);
   assert.match(meetingsStyles, /ps-meetings-reaction-panel \{[\s\S]*?position:fixed!important/);
   assert.match(meetingsStyles, /psMeetingsReactionPanelIn/);

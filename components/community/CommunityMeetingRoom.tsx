@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Form
 import { createPortal } from "react-dom";
 import Image from "next/image";
 import SpaceMoonErrorAnimation from "@/components/community/SpaceMoonErrorAnimation";
+import CommunityProfileLoader from "@/components/community/CommunityProfileLoader";
 import { supabase } from "@/lib/supabase/browser";
 import {
   ConnectionState,
@@ -1542,11 +1543,7 @@ export default function CommunityMeetingRoom({
               </div>
             </section>
           ) : (
-            <>
-              <LoaderCircle size={19} className="ps-meetings-spinner" aria-hidden="true"/>
-              <strong>{status === "connecting" ? "Entrando a la sala…" : "Preparando la sala…"}</strong>
-              <small>Audio y cámara permanecen apagados hasta que los actives.</small>
-            </>
+            <CommunityProfileLoader variant="meeting" label="Cargando"/>
           )}
         </div>
       ) : (
@@ -1818,7 +1815,7 @@ export default function CommunityMeetingRoom({
           >
             <div className="ps-meetings-controls">
               <div className="ps-meetings-control-group ps-meetings-device-wrap">
-                <div className="ps-meetings-split-control">
+                <div className={"ps-meetings-split-control" + (microphoneEnabled ? " is-enabled" : " is-muted")}>
                   <button type="button" className={"ps-meetings-control" + (microphoneEnabled ? " is-active" : " is-muted") + (microphoneEnabled && isLocalSpeaking ? " is-speaking" : "")}
                     data-tooltip={microphoneEnabled ? (isLocalSpeaking ? "Estás hablando" : "Silenciar micrófono") : "Activar micrófono"}
                     onClick={() => void toggleMicrophone()} disabled={!canSpeak || busyControl !== null}
@@ -1890,7 +1887,7 @@ export default function CommunityMeetingRoom({
               </div>
 
               <div className="ps-meetings-control-group ps-meetings-device-wrap">
-                <div className="ps-meetings-split-control">
+                <div className={"ps-meetings-split-control" + (cameraEnabled ? " is-enabled" : " is-camera-off")}>
                   <button type="button" className={"ps-meetings-control" + (cameraEnabled ? " is-active is-camera-on" : " is-camera-off")}
                     data-tooltip={cameraEnabled ? "Apagar cámara" : "Iniciar vídeo"}
                     onClick={() => void toggleCamera()} disabled={!permissions?.canUseCamera || busyControl !== null}

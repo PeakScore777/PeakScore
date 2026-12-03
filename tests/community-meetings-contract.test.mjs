@@ -1539,6 +1539,8 @@ testCase("microphone and camera dropdowns are joined as one black pill without i
   assert.match(joinedControls, /\.ps-meetings-split-control > \.ps-meetings-device-chevron[\s\S]*?border-radius:0 999px 999px 0!important/);
   assert.match(joinedControls, /\.ps-meetings-split-control > \.ps-meetings-control[\s\S]*?background:#050505!important/);
   assert.match(joinedControls, /\.ps-meetings-split-control > \.ps-meetings-device-chevron[\s\S]*?background:#050505!important/);
+  assert.match(joinedControls, /\.ps-meetings-room:has\(\.ps-meetings-mobile-topbar\) \.ps-meetings-device-wrap \.ps-meetings-split-control/);
+  assert.match(joinedControls, /\.ps-meetings-room:has\(\.ps-meetings-mobile-topbar\) \.ps-meetings-device-wrap \.ps-meetings-split-control > \.ps-meetings-device-chevron[\s\S]*?border-radius:0 999px 999px 0!important/);
 });
 
 testCase("community profile studios, pickers and name controls use black neutral surfaces", () => {

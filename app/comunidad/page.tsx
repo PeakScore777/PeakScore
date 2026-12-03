@@ -5424,6 +5424,7 @@ export default function CommunityPage() {
                     : "Este es el comienzo del canal. Comparte una pregunta, una idea o ayuda a otro estudiante."}</p>
                 </div>
               ) : (
+                // eslint-disable-next-line react-hooks/refs -- this render callback builds message JSX; ref reads remain inside event handlers/effects.
                 visibleMessages.map((message, index) => {
                     const repliedMessage = message.reply_to_message_id
                     ? messageById.get(message.reply_to_message_id) ?? null

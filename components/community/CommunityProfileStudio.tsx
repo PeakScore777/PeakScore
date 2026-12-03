@@ -7635,6 +7635,78 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
   margin-left: 0 !important;
   padding-left: 0 !important;
 }
+
+
+/* Banner collection: one vertical scroll track, no horizontal browser bar. */
+.ps-community-poster-collection-modal {
+  width:min(760px,calc(100vw - 32px))!important;
+  max-width:min(760px,calc(100vw - 32px))!important;
+  min-width:0!important;
+  overflow:hidden!important;
+}
+.ps-community-poster-collection-modal > .ps-community-poster-grid {
+  display:grid!important;
+  width:100%!important;
+  min-width:0!important;
+  max-width:100%!important;
+  box-sizing:border-box!important;
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+  overscroll-behavior:contain!important;
+  scrollbar-gutter:stable!important;
+  scrollbar-width:thin!important;
+  scrollbar-color:#707b89 transparent!important;
+  -webkit-overflow-scrolling:touch!important;
+}
+.ps-community-poster-collection-modal > .ps-community-poster-grid::-webkit-scrollbar {
+  width:8px!important;
+  height:0!important;
+}
+.ps-community-poster-collection-modal > .ps-community-poster-grid::-webkit-scrollbar:horizontal {
+  display:none!important;
+  height:0!important;
+}
+.ps-community-poster-collection-modal > .ps-community-poster-grid::-webkit-scrollbar-track {
+  margin-block:10px!important;
+  border:0!important;
+  border-radius:999px!important;
+  background:linear-gradient(90deg,transparent,#171b21 42%,#171b21 58%,transparent)!important;
+}
+.ps-community-poster-collection-modal > .ps-community-poster-grid::-webkit-scrollbar-thumb {
+  min-height:44px!important;
+  border:2px solid transparent!important;
+  border-radius:999px!important;
+  background:linear-gradient(180deg,#8b96a3 0%,#626d7a 48%,#424c59 100%) padding-box!important;
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / 20%),0 1px 3px rgb(0 0 0 / 45%)!important;
+}
+.ps-community-poster-collection-modal > .ps-community-poster-grid::-webkit-scrollbar-thumb:hover {
+  background:linear-gradient(180deg,#b0bac5 0%,#7b8794 48%,#56616e 100%) padding-box!important;
+}
+.ps-community-poster-collection-modal > .ps-community-poster-grid::-webkit-scrollbar-corner {
+  display:none!important;
+  background:transparent!important;
+}
+.ps-community-poster-collection-modal .ps-community-poster-card,
+.ps-community-poster-collection-modal .ps-community-poster-tile {
+  min-width:0!important;
+  max-width:100%!important;
+  box-sizing:border-box!important;
+}
+.ps-community-poster-collection-modal .ps-community-poster-tile {
+  width:100%!important;
+}
+@media(max-width:520px) {
+  .ps-community-poster-collection-modal {
+    width:calc(100vw - 24px)!important;
+    max-width:calc(100vw - 24px)!important;
+  }
+  .ps-community-poster-collection-modal > .ps-community-poster-grid {
+    overflow-x:hidden!important;
+    overflow-y:auto!important;
+    scrollbar-width:thin!important;
+  }
+}
 `}
 </style>
     </div>

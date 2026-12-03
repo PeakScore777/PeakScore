@@ -7637,53 +7637,83 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
 }
 
 
-/* Banner collection: one vertical scroll track, no horizontal browser bar. */
-.ps-community-poster-collection-modal {
-  width:min(600px,calc(100vw - 32px))!important;
-  max-width:min(600px,calc(100vw - 32px))!important;
-  min-width:0!important;
-  overflow:hidden!important;
+/* Banner gallery scrollbar: target the real nested grid, not a non-existent
+   direct child. Matte graphite rail with the compact arrow caps from the reference. */
+.ps-community-poster-collection-content {
+  min-height:0!important;
 }
-.ps-community-poster-collection-modal > .ps-community-poster-grid {
+.ps-community-poster-collection-modal > .ps-community-poster-collection-content > .ps-community-poster-collection-grid {
   display:grid!important;
+  flex:1 1 auto!important;
   width:100%!important;
+  height:100%!important;
   min-width:0!important;
+  min-height:0!important;
   max-width:100%!important;
+  max-height:none!important;
   box-sizing:border-box!important;
   grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  align-content:start!important;
   overflow-x:hidden!important;
   overflow-y:auto!important;
   overscroll-behavior:contain!important;
   scrollbar-gutter:stable!important;
   scrollbar-width:thin!important;
-  scrollbar-color:#707b89 transparent!important;
+  scrollbar-color:#414852 transparent!important;
   -webkit-overflow-scrolling:touch!important;
 }
-.ps-community-poster-collection-modal > .ps-community-poster-grid::-webkit-scrollbar {
+.ps-community-poster-collection-modal > .ps-community-poster-collection-content > .ps-community-poster-collection-grid::-webkit-scrollbar {
   width:8px!important;
   height:0!important;
+  background:transparent!important;
 }
-.ps-community-poster-collection-modal > .ps-community-poster-grid::-webkit-scrollbar:horizontal {
+.ps-community-poster-collection-modal > .ps-community-poster-collection-content > .ps-community-poster-collection-grid::-webkit-scrollbar:horizontal {
   display:none!important;
+  width:0!important;
   height:0!important;
 }
-.ps-community-poster-collection-modal > .ps-community-poster-grid::-webkit-scrollbar-track {
+.ps-community-poster-collection-modal > .ps-community-poster-collection-content > .ps-community-poster-collection-grid::-webkit-scrollbar-track {
   margin-block:10px!important;
   border:0!important;
   border-radius:999px!important;
-  background:linear-gradient(90deg,transparent,#171b21 42%,#171b21 58%,transparent)!important;
+  background:transparent!important;
 }
-.ps-community-poster-collection-modal > .ps-community-poster-grid::-webkit-scrollbar-thumb {
+.ps-community-poster-collection-modal > .ps-community-poster-collection-content > .ps-community-poster-collection-grid::-webkit-scrollbar-thumb {
   min-height:44px!important;
-  border:2px solid transparent!important;
+  border:1px solid #252b33!important;
   border-radius:999px!important;
-  background:linear-gradient(180deg,#8b96a3 0%,#626d7a 48%,#424c59 100%) padding-box!important;
-  box-shadow:inset 0 1px 0 rgb(255 255 255 / 20%),0 1px 3px rgb(0 0 0 / 45%)!important;
+  background:linear-gradient(180deg,#454c56 0%,#3b424b 52%,#30363f 100%)!important;
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / 13%),inset 0 -1px 0 rgb(0 0 0 / 36%),0 1px 2px rgb(0 0 0 / 28%)!important;
 }
-.ps-community-poster-collection-modal > .ps-community-poster-grid::-webkit-scrollbar-thumb:hover {
-  background:linear-gradient(180deg,#b0bac5 0%,#7b8794 48%,#56616e 100%) padding-box!important;
+.ps-community-poster-collection-modal > .ps-community-poster-collection-content > .ps-community-poster-collection-grid::-webkit-scrollbar-thumb:hover {
+  border-color:#303944!important;
+  background:linear-gradient(180deg,#59636f 0%,#454e59 52%,#39424c 100%)!important;
 }
-.ps-community-poster-collection-modal > .ps-community-poster-grid::-webkit-scrollbar-corner {
+.ps-community-poster-collection-modal > .ps-community-poster-collection-content > .ps-community-poster-collection-grid::-webkit-scrollbar-button:single-button {
+  display:block!important;
+  width:8px!important;
+  height:11px!important;
+  box-sizing:border-box!important;
+  border:0!important;
+  border-radius:0!important;
+  background-color:#0d1014!important;
+}
+.ps-community-poster-collection-modal > .ps-community-poster-collection-content > .ps-community-poster-collection-grid::-webkit-scrollbar-button:single-button:vertical:decrement {
+  border-right:3px solid transparent!important;
+  border-bottom:5px solid #737e8b!important;
+  border-left:3px solid transparent!important;
+}
+.ps-community-poster-collection-modal > .ps-community-poster-collection-content > .ps-community-poster-collection-grid::-webkit-scrollbar-button:single-button:vertical:increment {
+  border-top:5px solid #737e8b!important;
+  border-right:3px solid transparent!important;
+  border-left:3px solid transparent!important;
+}
+.ps-community-poster-collection-modal > .ps-community-poster-collection-content > .ps-community-poster-collection-grid::-webkit-scrollbar-button:single-button:hover {
+  border-bottom-color:#a0aab5!important;
+  border-top-color:#a0aab5!important;
+  background-color:#151a20!important;
+}
+.ps-community-poster-collection-modal > .ps-community-poster-collection-content > .ps-community-poster-collection-grid::-webkit-scrollbar-corner {
   display:none!important;
   background:transparent!important;
 }
@@ -7701,7 +7731,7 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
     width:calc(100vw - 24px)!important;
     max-width:calc(100vw - 24px)!important;
   }
-  .ps-community-poster-collection-modal > .ps-community-poster-grid {
+  .ps-community-poster-collection-modal > .ps-community-poster-collection-content > .ps-community-poster-collection-grid {
     overflow-x:hidden!important;
     overflow-y:auto!important;
     scrollbar-width:thin!important;

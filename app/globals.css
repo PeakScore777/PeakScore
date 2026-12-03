@@ -28702,3 +28702,349 @@ body:has(.community-page) {
     transition-duration:.01ms!important;
   }
 }
+
+
+/* PEAKSCORE COMMUNITY — FULL OBSIDIAN PASS: profile editor, pickers, dialogs and every floating option. */
+:root:has(.ps-community-editor-v2) {
+  color-scheme:dark;
+}
+.ps-community-editor-v2 {
+  background:#050607!important;
+  color:#f0f2f5!important;
+}
+.ps-community-editor-overlay {
+  background:rgb(0 0 0 / 88%)!important;
+}
+.ps-community-editor-sidebar,
+.ps-community-editor-settings-sidebar {
+  border-color:#191d23!important;
+  background:#07090c!important;
+  scrollbar-color:#252a31 #07090c!important;
+}
+.ps-community-editor-main,
+.ps-community-editor-header,
+.ps-community-editor-workspace,
+.ps-community-editor-preview-column {
+  border-color:#191d23!important;
+  background:#050607!important;
+}
+.ps-community-editor-header {
+  box-shadow:inset 0 -1px 0 #181c22!important;
+}
+.ps-community-editor-settings-section {
+  background:transparent!important;
+}
+.ps-community-editor-account,
+.ps-community-editor-avatar-tile,
+.ps-community-editor-nameplate-tile,
+.ps-community-editor-theme-stop,
+.ps-community-editor-choice-row,
+.ps-community-editor-choice-frame,
+.ps-community-editor-plate-current,
+.ps-community-editor-field input,
+.ps-community-editor-field textarea,
+.ps-community-editor-field select,
+.ps-community-editor-preview-mode,
+.ps-community-editor-savebar {
+  border-color:#22272e!important;
+  background:#0c0f13!important;
+  color:#eef0f3!important;
+}
+.ps-community-editor-account:hover,
+.ps-community-editor-avatar-tile:hover,
+.ps-community-editor-nameplate-tile:hover,
+.ps-community-editor-theme-stop:hover,
+.ps-community-editor-choice-row:hover,
+.ps-community-editor-choice-frame:hover,
+.ps-community-editor-plate-current:hover {
+  border-color:#343b44!important;
+  background:#12161b!important;
+}
+.ps-community-editor-avatar-tile-image,
+.ps-community-editor-nameplate-tile .ps-community-editor-nameplate-avatar {
+  border-color:#242a32!important;
+  background:#090b0e!important;
+}
+.ps-community-editor-nav-item {
+  border-color:transparent!important;
+  background:transparent!important;
+}
+.ps-community-editor-nav-item:hover {
+  border-color:#20252c!important;
+  background:#101318!important;
+}
+.ps-community-editor-nav-item.is-active,
+.ps-community-editor-nav-inline .ps-community-editor-nav-item.is-active {
+  border-color:#303741!important;
+  background:#15191f!important;
+  box-shadow:inset 2px 0 #8a949f!important;
+}
+.ps-community-editor-nav-icon,
+.ps-community-editor-nav-item.is-active .ps-community-editor-nav-icon {
+  border-color:#2a3038!important;
+  background:#0d1014!important;
+  color:#c5cbd3!important;
+}
+.ps-community-editor-choice-action,
+.ps-community-editor-button:not(.is-primary),
+.ps-community-editor-banner-actions button,
+.ps-community-editor-inline-actions button,
+.ps-community-editor-close,
+.ps-community-editor-header-actions button {
+  border-color:#2a3038!important;
+  background:#11151a!important;
+  color:#e5e8ed!important;
+}
+.ps-community-editor-choice-action:hover,
+.ps-community-editor-button:not(.is-primary):hover:not(:disabled),
+.ps-community-editor-banner-actions button:hover:not(:disabled),
+.ps-community-editor-inline-actions button:hover:not(:disabled),
+.ps-community-editor-close:hover,
+.ps-community-editor-header-actions button:hover {
+  border-color:#414a56!important;
+  background:#1a1f26!important;
+}
+.ps-community-editor-field input,
+.ps-community-editor-field textarea,
+.ps-community-editor-field select,
+.ps-community-editor-preview-name-input,
+.ps-community-editor-name-input {
+  border-color:#282e36!important;
+  background:#090c10!important;
+  color:#f0f2f5!important;
+}
+.ps-community-editor-field input:focus,
+.ps-community-editor-field textarea:focus,
+.ps-community-editor-field select:focus,
+.ps-community-editor-preview-name-input:focus,
+.ps-community-editor-name-input:focus {
+  border-color:#59636f!important;
+  box-shadow:0 0 0 1px rgb(150 160 173 / 14%)!important;
+}
+.ps-community-editor-settings-hint,
+.ps-community-editor-panel,
+.ps-community-editor-panel-heading,
+.ps-community-editor-feedback-stack {
+  border-color:#20252c!important;
+}
+.ps-community-editor-panel {
+  background:#090c10!important;
+  box-shadow:none!important;
+}
+.ps-community-editor-banner-stage,
+.ps-community-editor-banner-current,
+.ps-community-editor-banner-current-preview {
+  border-color:#242a32!important;
+  background:#080a0d!important;
+}
+.ps-community-editor-preview-mode {
+  background:#090c10!important;
+}
+.ps-community-editor-preview-mode button:not(.is-active) {
+  background:#0d1015!important;
+  color:#b9c0ca!important;
+}
+.ps-community-editor-preview-mode button.is-active {
+  background:#242a32!important;
+  color:#f3f5f7!important;
+  box-shadow:inset 0 0 0 1px #505a66!important;
+}
+.ps-community-editor-savebar {
+  border-top:1px solid #20252c!important;
+  background:#080a0d!important;
+  box-shadow:0 -12px 32px rgb(0 0 0 / 34%)!important;
+}
+.ps-community-editor-feedback {
+  border-color:#303741!important;
+  background:#11151b!important;
+  color:#e9edf2!important;
+}
+
+/* The profile preview keeps its own user-selected theme; only its surrounding studio stays black. */
+.ps-community-editor-preview-frame {
+  background:transparent!important;
+}
+.ps-community-editor-preview-card {
+  box-shadow:0 18px 45px rgb(0 0 0 / 48%)!important;
+}
+
+/* All profile/identity pickers and their floating option panels. */
+.ps-community-picker-overlay,
+.ps-community-avatar-picker-overlay,
+.ps-community-avatar-crop-overlay,
+.ps-community-banner-picker-overlay,
+.ps-community-delete-confirm-overlay,
+.ps-community-poster-collection-overlay,
+.ps-community-status-overlay {
+  background:rgb(0 0 0 / 88%)!important;
+}
+.ps-community-picker-modal,
+.ps-community-avatar-picker-modal,
+.ps-community-avatar-crop-modal,
+.ps-community-delete-confirm-modal,
+.ps-community-poster-collection-modal,
+.ps-community-status-modal {
+  border-color:#252b33!important;
+  background:#080a0d!important;
+  color:#edf0f4!important;
+  box-shadow:0 28px 90px rgb(0 0 0 / 72%),inset 0 1px 0 rgb(255 255 255 / 3%)!important;
+}
+.ps-community-picker-header,
+.ps-community-picker-footer,
+.ps-community-picker-preview,
+.ps-community-picker-collection,
+.ps-community-picker-collection-heading {
+  border-color:#1d2229!important;
+  background:#080a0d!important;
+}
+.ps-community-picker-items,
+.ps-community-picker-layout {
+  background:#050607!important;
+}
+.ps-community-picker-item,
+.ps-community-picker-member-option,
+.ps-community-picker-frame-stage,
+.ps-community-picker-selection,
+.ps-community-avatar-picker-options {
+  border-color:#222831!important;
+  background:#0d1015!important;
+  color:#e9edf2!important;
+}
+.ps-community-picker-item:hover,
+.ps-community-picker-member-option:hover,
+.ps-community-picker-frame-stage:hover {
+  border-color:#424c59!important;
+  background:#151a20!important;
+}
+.ps-community-picker-item.is-selected,
+.ps-community-picker-member-option.is-selected,
+.ps-community-picker-item[aria-pressed="true"] {
+  border-color:#7f8996!important;
+  background:#171c23!important;
+  box-shadow:inset 0 0 0 1px rgb(195 203 213 / 7%)!important;
+}
+.ps-community-picker-item *,
+.ps-community-picker-member-option * {
+  --picker-surface:#0d1015;
+}
+.ps-community-picker-footer button:not(.is-primary),
+.ps-community-picker-header button,
+.ps-community-avatar-picker-options button,
+.ps-community-delete-confirm-modal button:not(.is-danger) {
+  border-color:#2b323b!important;
+  background:#11151a!important;
+  color:#e5e9ee!important;
+}
+.ps-community-picker-footer button:not(.is-primary):hover,
+.ps-community-picker-header button:hover,
+.ps-community-avatar-picker-options button:hover,
+.ps-community-delete-confirm-modal button:not(.is-danger):hover {
+  background:#1b2027!important;
+  border-color:#46515f!important;
+}
+
+/* Color, name, avatar, banner, poster and status popovers share the same black shell. */
+.ps-community-color-picker,
+.ps-community-editor-sidebar-color-picker,
+.ps-community-editor-avatar-menu,
+.ps-community-name-prism-editor,
+.ps-community-status-emoji-picker,
+.ps-community-status-expiry-menu,
+.ps-community-poster-admin-panel {
+  border-color:#252b33!important;
+  background:#080a0d!important;
+  color:#edf0f4!important;
+  box-shadow:0 22px 60px rgb(0 0 0 / 68%)!important;
+}
+.ps-community-color-picker-hex,
+.ps-community-color-picker-actions,
+.ps-community-status-emoji-picker-heading,
+.ps-community-status-expiry-menu button,
+.ps-community-poster-admin-panel > header,
+.ps-community-poster-admin-panel > footer {
+  border-color:#20262e!important;
+  background:#0d1015!important;
+  color:#dce1e8!important;
+}
+.ps-community-color-picker-hex input {
+  background:transparent!important;
+  color:#f0f2f5!important;
+}
+.ps-community-color-picker-hex button:hover,
+.ps-community-color-picker-actions button:not(:last-child):hover,
+.ps-community-status-expiry-menu button:hover {
+  background:#1b2027!important;
+}
+.ps-community-status-expiry-menu button.is-selected {
+  border-color:#727d8a!important;
+  background:#252b33!important;
+  color:#fff!important;
+}
+.ps-community-status-emoji-picker button:hover {
+  background:#1c222a!important;
+}
+.ps-community-editor-avatar-menu-preview,
+.ps-community-editor-avatar-menu button,
+.ps-community-editor-theme-stop-list {
+  border-color:#222831!important;
+  background:#0d1015!important;
+}
+.ps-community-editor-theme-stop.is-active {
+  border-color:#929daa!important;
+  background:#171c23!important;
+}
+.ps-community-poster-collection-modal input,
+.ps-community-poster-collection-modal select,
+.ps-community-poster-collection-modal textarea,
+.ps-community-status-modal input,
+.ps-community-status-modal select,
+.ps-community-status-modal textarea,
+.ps-community-avatar-crop-modal input {
+  border-color:#282f38!important;
+  background:#0d1015!important;
+  color:#edf0f4!important;
+}
+.ps-community-editor-v2 :is(button,input,textarea,select):focus-visible,
+.ps-community-picker-modal :is(button,input,textarea,select):focus-visible,
+.ps-community-status-modal :is(button,input,textarea,select):focus-visible,
+.ps-community-avatar-crop-modal :is(button,input,textarea,select):focus-visible {
+  outline:1px solid #a0aab6!important;
+  outline-offset:2px!important;
+  box-shadow:0 0 0 3px rgb(170 181 194 / 10%)!important;
+}
+
+/* Community context menus and confirmation panels inside the live interface. */
+.community-page .community-message-context-menu,
+.community-page .community-message-delete-dialog,
+.community-page .community-server-menu,
+.community-page .community-channel-context-menu,
+.community-page .community-member-context-menu,
+.community-page .community-appearance-popover {
+  border-color:#252b33!important;
+  background:#080a0d!important;
+  color:#edf0f4!important;
+  box-shadow:0 22px 60px rgb(0 0 0 / 68%)!important;
+}
+.community-page .community-message-context-menu > button,
+.community-page .community-server-menu > button,
+.community-page .community-channel-context-menu > button,
+.community-page .community-member-context-menu > button {
+  color:#dce1e8!important;
+}
+.community-page .community-message-context-menu > button:hover,
+.community-page .community-server-menu > button:hover,
+.community-page .community-channel-context-menu > button:hover,
+.community-page .community-member-context-menu > button:hover {
+  background:#171c23!important;
+}
+@media(max-width:760px) {
+  .ps-community-editor-v2,
+  .ps-community-editor-main,
+  .ps-community-editor-workspace,
+  .ps-community-editor-settings-sidebar {
+    background:#050607!important;
+  }
+  .ps-community-editor-savebar {
+    background:#080a0d!important;
+  }
+}

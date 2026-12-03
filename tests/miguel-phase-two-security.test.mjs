@@ -136,7 +136,8 @@ test("The docs explicitly keep unsupported protections pending", () => {
   assert.match(architecture, /Invitation pause/);
   assert.match(architecture, /Conditional CAPTCHA/);
   assert.match(architecture, /Malware scanning/);
-  assert.match(architecture, /not active in\s+the connected production database/i);
+  assert.match(architecture, /applied to the connected Supabase production database/i);
+  assert.match(architecture, /matching application branch/i);
   assert.match(architecture, /PreICFES/);
 });
 
@@ -372,7 +373,8 @@ test("The docs explicitly keep unsupported protections pending", () => {
   assert.match(architecture, /Invitation pause/);
   assert.match(architecture, /Conditional CAPTCHA/);
   assert.match(architecture, /Malware scanning/);
-  assert.match(architecture, /not active in\s+the connected production database/i);
+  assert.match(architecture, /applied to the connected Supabase production database/i);
+  assert.match(architecture, /matching application branch/i);
   assert.match(architecture, /PreICFES/);
 });
 

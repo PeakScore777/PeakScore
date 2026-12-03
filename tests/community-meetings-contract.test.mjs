@@ -844,3 +844,20 @@ testCase("all meeting rooms block isolated sexual terms regardless of the voice 
   assert.doesNotMatch(meetingAllRoomsSocialMigration, /if coalesce\(p_is_social_channel, false\) and not v_is_educational/);
   assert.match(meetingAllRoomsSocialMigration, /'pene','penes','vagina','vaginas'/);
 });
+
+
+
+testCase("mobile meeting VC uses a portrait gallery, mobile call header and persistent touch controls", () => {
+  assert.match(meetingRoom, /ps-meetings-mobile-topbar/);
+  assert.match(meetingRoom, /onClick=\{\(\) => void toggleFullscreen\(\)\}/);
+  assert.match(meetingRoom, /onClick=\{toggleParticipantsPanel\}/);
+  assert.match(meetingRoom, /onClick=\{toggleChatPanel\}/);
+  assert.match(meetingRoom, /matchMedia\("\(hover: none\), \(pointer: coarse\)"\)/);
+  assert.match(meetingRoom, /onClick=\{\(\) => void toggleMicrophone\(\)\}/);
+  assert.match(meetingRoom, /onClick=\{\(\) => void toggleCamera\(\)\}/);
+  assert.match(meetingRoom, /onClick=\{leaveMeeting\}/);
+  assert.match(meetingsStyles, /grid-template-columns:repeat\(2,minmax\(0,1fr\)\)!important/);
+  assert.match(meetingsStyles, /aspect-ratio:\.68/);
+  assert.match(meetingsStyles, /background:#17191c/);
+  assert.match(meetingsStyles, /overflow-x:auto/);
+});

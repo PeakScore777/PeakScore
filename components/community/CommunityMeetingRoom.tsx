@@ -1080,8 +1080,12 @@ export default function CommunityMeetingRoom({
         .on(RoomEvent.Disconnected, handleDisconnected);
 
       const prepareStartedAt = Date.now();
-      await activeRoom.prepareConnection(payload.url, payload.token);
-      const prepareDurationMs = Date.now() - prepareStartedAt;
+      let prepareDurationMs: number | null = null;
+      void activeRoom.prepareConnection(payload.url, payload.token)
+        .catch(() => undefined)
+        .finally(() => {
+          prepareDurationMs = Date.now() - prepareStartedAt;
+        });
       if (!isCurrentAttempt() || roomRef.current !== activeRoom) {
         await activeRoom.disconnect().catch(() => undefined);
         return;

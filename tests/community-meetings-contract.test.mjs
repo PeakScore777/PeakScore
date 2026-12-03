@@ -27,7 +27,6 @@ const [
   meetingModerationParityMigration,
   meetingPermissionAndRateMigration,
   meetingAllRoomsSocialMigration,
-  communityProfileLoader,
   communitySpaceLoader,
   meetingJoinPrefetch,
 ] = await Promise.all([
@@ -55,7 +54,6 @@ const [
   readFile(new URL("../supabase/migrations/20261203000934_meeting_chat_channel_moderation_parity.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261203001308_meeting_chat_permission_and_rate_guards.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261203001452_meeting_chat_all_rooms_social_guard.sql", import.meta.url), "utf8"),
-  readFile(new URL("../components/community/CommunityProfileLoader.tsx", import.meta.url), "utf8"),
   readFile(new URL("../components/community/CommunitySpaceJourneyLoader.tsx", import.meta.url), "utf8"),
   readFile(new URL("../lib/community/meeting-join-prefetch.ts", import.meta.url), "utf8"),
 ]);
@@ -1018,7 +1016,7 @@ testCase("premium space loader fills the canvas and animates the astronaut from 
   assert.match(communitySpaceLoader, /psCommunitySpaceMoonRotate 74s linear infinite/);
   assert.match(communitySpaceLoader, /psCommunitySpaceEarthRotate 96s linear infinite/);
   assert.match(communitySpaceLoader, /position:absolute;\s*inset:0/);
-  assert.match(meetingsStyles, /PeakScore space journey loader: remove the gray frame/);
+  assert.match(meetingsStyles, /\.ps-meetings-room:has\(\.ps-community-space-journey\)/);
   assert.match(meetingsStyles, /ps-meetings-connecting:has\(> \.ps-community-space-journey\)[\s\S]*?height:100%!important/);
   assert.match(meetingsStyles, /ps-meetings-lobby-astronaut:has\(> \.ps-community-space-journey\)[\s\S]*?overflow:hidden!important/);
 });

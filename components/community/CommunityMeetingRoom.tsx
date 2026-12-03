@@ -271,6 +271,43 @@ function playPeakScoreSound(soundId: SoundId, volume = 1): Promise<void> {
     await fallback.play();
   });
 }
+
+type MeetingEventSoundId = "member-join" | "member-leave" | "microphone-on" | "microphone-off" | "camera-on" | "camera-off";
+
+// Freesound CC0 previews. Hosted on Freesound's CDN; attribution is included in
+// public/meetings/sounds/FREESOUND-ATTRIBUTION.md for transparent provenance.
+const MEETING_EVENT_SOUND_SOURCES: Record<MeetingEventSoundId, string> = {
+  "member-join": "https://cdn.freesound.org/previews/882/882974_19205925-hq.mp3",
+  "member-leave": "https://cdn.freesound.org/previews/882/882973_19205925-hq.mp3",
+  "microphone-on": "https://cdn.freesound.org/previews/876/876012_19205925-hq.mp3",
+  "microphone-off": "https://cdn.freesound.org/previews/876/876012_19205925-hq.mp3",
+  "camera-on": "https://cdn.freesound.org/previews/170/170229_3133582-hq.mp3",
+  "camera-off": "https://cdn.freesound.org/previews/170/170229_3133582-hq.mp3",
+};
+const meetingEventAudioElements = new Map<MeetingEventSoundId, HTMLAudioElement>();
+
+function playMeetingEventSound(soundId: MeetingEventSoundId) {
+  if (typeof window === "undefined") return;
+  let audio = meetingEventAudioElements.get(soundId);
+  if (!audio) {
+    audio = new Audio(MEETING_EVENT_SOUND_SOURCES[soundId]);
+    audio.preload = "auto";
+    meetingEventAudioElements.set(soundId, audio);
+  }
+  const playback = {
+    "member-join": { volume: 0.24, rate: 1 },
+    "member-leave": { volume: 0.19, rate: 0.88 },
+    "microphone-on": { volume: 0.16, rate: 1.08 },
+    "microphone-off": { volume: 0.14, rate: 0.82 },
+    "camera-on": { volume: 0.15, rate: 0.94 },
+    "camera-off": { volume: 0.13, rate: 1.08 },
+  }[soundId];
+  audio.volume = playback.volume;
+  audio.playbackRate = playback.rate;
+  audio.pause();
+  try { audio.currentTime = 0; } catch { /* Audio metadata may still be loading. */ }
+  void audio.play().catch(() => undefined);
+}
 type MeetingChatMessage = {
   id: string;
   author_id: string;
@@ -994,6 +1031,8 @@ export default function CommunityMeetingRoom({
   const mountedRef = useRef(true);
   const connectAttemptRef = useRef(0);
   const connectionInFlightRef = useRef(false);
+  const participantSoundsReadyRef = useRef(false);
+  const knownParticipantIdentitiesRef = useRef(new Set<string>());
   const previousChannelIdRef = useRef(channelId);
 
   useEffect(() => {
@@ -1158,6 +1197,8 @@ export default function CommunityMeetingRoom({
       setChatMuted(false);
       chatHistoryLoadedRef.current = false;
 
+      participantSoundsReadyRef.current = false;
+      knownParticipantIdentitiesRef.current = new Set<string>();
       connectingRoom = new Room({
         adaptiveStream: true,
         dynacast: true,
@@ -1167,6 +1208,8 @@ export default function CommunityMeetingRoom({
       roomRef.current = connectingRoom;
       const activeRoom = connectingRoom;
       const handleDisconnected = () => {
+        participantSoundsReadyRef.current = false;
+        knownParticipantIdentitiesRef.current.clear();
         if (roomRef.current !== activeRoom) return;
         roomRef.current = null;
         if (mountedRef.current) {
@@ -1196,8 +1239,19 @@ export default function CommunityMeetingRoom({
           }
           refreshRoom();
         })
-        .on(RoomEvent.ParticipantConnected, refreshRoom)
+        .on(RoomEvent.ParticipantConnected, (participant) => {
+          const isNewParticipant = !knownParticipantIdentitiesRef.current.has(participant.identity);
+          knownParticipantIdentitiesRef.current.add(participant.identity);
+          if (!participant.isLocal && isNewParticipant && participantSoundsReadyRef.current) {
+            playMeetingEventSound("member-join");
+          }
+          refreshRoom();
+        })
         .on(RoomEvent.ParticipantDisconnected, (participant) => {
+          const wasKnownParticipant = knownParticipantIdentitiesRef.current.delete(participant.identity);
+          if (!participant.isLocal && wasKnownParticipant && participantSoundsReadyRef.current) {
+            playMeetingEventSound("member-leave");
+          }
           setMeetingPresence((current) => {
             if (!current[participant.identity]) return current;
             const next = { ...current };
@@ -1222,8 +1276,17 @@ export default function CommunityMeetingRoom({
         })
         .on(RoomEvent.ConnectionStateChanged, (connectionState) => {
           if (!isCurrentAttempt()) return;
-          if (connectionState === ConnectionState.Reconnecting) setStatus("reconnecting");
-          else if (connectionState === ConnectionState.Connected) setStatus("connected");
+          if (connectionState === ConnectionState.Reconnecting) {
+            participantSoundsReadyRef.current = false;
+            setStatus("reconnecting");
+          } else if (connectionState === ConnectionState.Connected) {
+            // Snapshot existing members so initial room sync/reconnect never plays join sounds.
+            knownParticipantIdentitiesRef.current = new Set(
+              Array.from(activeRoom.remoteParticipants.values()).map((participant) => participant.identity),
+            );
+            participantSoundsReadyRef.current = true;
+            setStatus("connected");
+          }
           refreshRoom();
         })
         .on(RoomEvent.Disconnected, handleDisconnected);
@@ -1814,6 +1877,7 @@ export default function CommunityMeetingRoom({
         !currentlyEnabled,
         audioProcessingRef.current,
       );
+      playMeetingEventSound(currentlyEnabled ? "microphone-off" : "microphone-on");
       setError("");
       refreshRoom();
     } catch (cause) {
@@ -1883,6 +1947,7 @@ export default function CommunityMeetingRoom({
         await room.localParticipant.setCameraEnabled(true, {
           resolution: CAMERA_CAPTURE_PRESETS[cameraQualityRef.current].resolution,
         });
+        playMeetingEventSound("camera-on");
         refreshRoom();
       }
       let cameraTrack = room.localParticipant.getTrackPublication(Track.Source.Camera)?.videoTrack as LocalVideoTrack | undefined;
@@ -1994,6 +2059,7 @@ export default function CommunityMeetingRoom({
           await currentTrack.stopProcessor().catch(() => undefined);
         }
         await room.localParticipant.setCameraEnabled(false);
+        playMeetingEventSound("camera-off");
         if (process.env.NODE_ENV !== "production") {
           console.info("[PeakScore Meetings] Camera stopped", {
             clickToStopMs: Math.round(performance.now() - cameraStopStartedAt),

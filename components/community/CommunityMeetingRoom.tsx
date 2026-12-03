@@ -1770,7 +1770,6 @@ export default function CommunityMeetingRoom({
   }, [room, permissions?.canSpeak, busyControl, activeAudioInput, refreshRoom, showDeviceNotice, handleMediaPermissionFailure, clearDeviceNoticeTimer, tryAlternateMicrophone, retryMicrophoneAfterPermissionGrant]);
 
   const applyBackgroundEffect = useCallback(async (mode: BackgroundMode) => {
-    const isBasicBlur = mode === "blur" || mode === "blur-strong";
     if (!room || !permissions?.canUseCamera || backgroundBusy) return;
     setBackgroundBusy(true);
     setError("");

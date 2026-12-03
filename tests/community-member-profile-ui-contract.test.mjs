@@ -165,6 +165,6 @@ testCase("member roster paints before optional nameplate cosmetics finish", () =
   assert.doesNotMatch(roster.slice(0, paintIndex), /await nameplatePromise/);
   assert.match(roster, /nameplateReady: memberNameplatesReady/);
   assert.match(roster, /nameplateReady: true/);
-  assert.match(page, /\{communityMembersLoading && communityMembers\.length === 0 \? \(/g);
+  assert.equal((page.match(/\{communityMembersLoading && communityMembers\.length === 0 \? \(/g) ?? []).length, 2);
   assert.match(page, /Keep the last roster visible while the background refresh completes/);
 });

@@ -1135,27 +1135,6 @@ export default function CommunityPage() {
   // Initialize the selected space before effects and derived moderation values.
   const [activeSpace, setActiveSpace] = useState<CommunitySpace | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    const warmProfileStudios = () => {
-      if (cancelled) return;
-      void loadCommunityFounderStudio();
-      void loadCommunityProfileStudio();
-    };
-    if (typeof window.requestIdleCallback === "function") {
-      const idleId = window.requestIdleCallback(warmProfileStudios, { timeout: 1500 });
-      return () => {
-        cancelled = true;
-        window.cancelIdleCallback(idleId);
-      };
-    }
-    const timeoutId = window.setTimeout(warmProfileStudios, 900);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timeoutId);
-    };
-  }, []);
-
   const router = useRouter();
   const [userId, setUserId] = useState<string | null>(null);
   const [isFounder, setIsFounder] = useState(false);
@@ -2028,20 +2007,6 @@ export default function CommunityPage() {
         avatarUrl?: string | null; pronouns?: string; statusText?: string; statusExpiresAt?: string | null;
         about?: string; joinedAt?: string;
       } } | null;
-      // Start the signed-in profile lookup alongside the roster query instead of
-      // making the member list wait for this optional fallback request.
-      const ownProfilePayloadPromise: Promise<OwnProfilePayload> = activeSpace?.space_type === "preicfes"
-        ? Promise.resolve(null)
-        : (async () => {
-            try {
-              const response = await fetch("/api/community/profile/" + encodeURIComponent(userId ?? ""), {
-                method: "GET", credentials: "same-origin", cache: "no-store",
-              });
-              return response.ok ? await response.json().catch(() => null) as OwnProfilePayload : null;
-            } catch {
-              return null;
-            }
-          })();
       if (!active) return;
       let memberData: MemberRow[] = [];
       if (activeSpace?.space_type === "preicfes") {
@@ -2086,30 +2051,44 @@ export default function CommunityPage() {
         // Keep the signed-in Founder visible even when the alphabetical 100-member
         // window would otherwise omit their profile from the right-hand roster.
         if (!memberData.some((member) => member.user_id === userId)) {
-          const [ownProfileResult, ownProfilePayload] = await Promise.all([
-            supabase.from("community_member_profiles")
-              .select("user_id,member_number,account_name,display_name,avatar_path,pronouns,status_text,about,created_at,status_expires_at")
-              .eq("user_id", userId)
-              .maybeSingle(),
-            ownProfilePayloadPromise,
-          ]);
-          if (active && ownProfileResult.data) {
+          const ownProfileResult = await supabase.from("community_member_profiles")
+            .select("user_id,member_number,account_name,display_name,avatar_path,pronouns,status_text,about,created_at,status_expires_at")
+            .eq("user_id", userId)
+            .maybeSingle();
+          if (!active) return;
+          if (ownProfileResult.data) {
             memberData.push(ownProfileResult.data as MemberRow);
-          } else if (active && ownProfilePayload?.profile?.userId === userId) {
-            const own = ownProfilePayload.profile;
-            memberData.push({
-              user_id: userId,
-              member_number: own.memberNumber ?? null,
-              account_name: own.accountName ?? null,
-              display_name: own.displayName?.trim() || "Miembro",
-              avatar_path: null,
-              avatar_url: own.avatarUrl ?? null,
-              pronouns: own.pronouns ?? "",
-              status_text: own.statusText ?? "",
-              about: own.about ?? "",
-              created_at: own.joinedAt ?? new Date().toISOString(),
-              status_expires_at: own.statusExpiresAt ?? null,
-            });
+          } else {
+            // Only pay for the richer self-profile fallback when the account is
+            // genuinely absent from the first roster page and its row is missing.
+            let ownProfilePayload: OwnProfilePayload = null;
+            try {
+              const response = await fetch("/api/community/profile/" + encodeURIComponent(userId), {
+                method: "GET", credentials: "same-origin", cache: "no-store",
+              });
+              ownProfilePayload = response.ok
+                ? await response.json().catch(() => null) as OwnProfilePayload
+                : null;
+            } catch {
+              ownProfilePayload = null;
+            }
+            if (!active) return;
+            if (ownProfilePayload?.profile?.userId === userId) {
+              const own = ownProfilePayload.profile;
+              memberData.push({
+                user_id: userId,
+                member_number: own.memberNumber ?? null,
+                account_name: own.accountName ?? null,
+                display_name: own.displayName?.trim() || "Miembro",
+                avatar_path: null,
+                avatar_url: own.avatarUrl ?? null,
+                pronouns: own.pronouns ?? "",
+                status_text: own.statusText ?? "",
+                about: own.about ?? "",
+                created_at: own.joinedAt ?? new Date().toISOString(),
+                status_expires_at: own.statusExpiresAt ?? null,
+              });
+            }
           }
         }
       }
@@ -2296,7 +2275,7 @@ export default function CommunityPage() {
 
       // Prebuild complete profile cards while the member rail is loaded.
       // A click now opens from this cache instead of waiting for a profile API round-trip.
-      const registeredAccountName = userId ? memberAccountNames.get(userId) ?? profile?.account_name ?? "" : "";
+      const registeredAccountName = userId ? memberAccountNames.get(userId) ?? "" : "";
       for (const member of visibleMemberRows) {
         if (member.isSystemBot) {
           const guardian = getCommunityGuardianById(member.id);
@@ -2377,7 +2356,7 @@ export default function CommunityPage() {
       if (!active) return;
       setCommunityMembersLoading(true);
       setCommunityMembersError(false);
-      setCommunityMembers([]);
+      // Keep the last roster visible while the background refresh completes.
       void loadCommunityMembers();
     }, 0);
     return () => {
@@ -2386,7 +2365,7 @@ export default function CommunityPage() {
       if (rosterRefreshTimeout !== null) window.clearTimeout(rosterRefreshTimeout);
       void supabase.removeChannel(rosterEventChannel);
     };
-  }, [userId, activeSpace?.id, activeSpace?.space_type, isFounder, mobileMembersMounted, profile?.account_name]);
+  }, [userId, activeSpace?.id, activeSpace?.space_type, mobileMembersMounted]);
 
   const communityBotRoster = useMemo(
     () => communityMembers.filter((member) => member.isSystemBot),

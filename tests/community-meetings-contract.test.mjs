@@ -349,24 +349,28 @@ testCase("premium meeting effects are granted only to founder, admin, moderator 
 });
 
 testCase("camera effects remove only generic samples and keep the custom camera collection", () => {
-  assert.equal(packageJson.dependencies["@livekit/track-processors"], "0.8.3");
+  assert.equal(packageJson.dependencies["@livekit/track-processors"], "0.9.0");
   assert.match(meetingRoom, /await import\("@livekit\/track-processors"\)/);
   assert.match(meetingRoom, /supportsBackgroundProcessors\(\)/);
   assert.match(meetingRoom, /supportsModernBackgroundProcessors\(\)/);
-  assert.match(meetingRoom, /maxFps: 15/);
+  assert.match(meetingRoom, /maxFps: 20/);
+  assert.match(meetingRoom, /maskBlending: "alpha"/);
+  assert.match(meetingRoom, /alphaRange: \[0\.12, 0\.62\]/);
+  assert.match(meetingRoom, /temporalSmoothing: true/);
   assert.match(meetingRoom, /await cameraTrack\.setProcessor\(processor\)/);
-  assert.match(meetingRoom, /await currentTrack\.stopProcessor\(\)/);
+  assert.match(meetingRoom, /await currentTrack\.stopProcessor\(\)\.catch/);
   assert.match(meetingRoom, /backgroundMode/);
   assert.match(meetingRoom, /backgroundBusy/);
   assert.match(meetingRoom, /id: "none", label: "Original"/);
   assert.match(meetingRoom, /id: "blur", label: "Desenfoque"/);
   assert.match(meetingRoom, /id: "blur-strong", label: "Desenfoque intenso"/);
-  for (const scene of ["cabana-alpina", "catedral-gotica", "dark-academia", "rooftop-exclusivo", "galeria-de-arte", "jardin-zen", "jet-privado", "estudio-ejecutivo", "penthouse-nocturno", "villa-frente-al-mar"]) {
+  for (const scene of ["cabana-alpina", "catedral-gotica", "dark-academia", "galeria-de-arte", "jardin-zen", "jet-privado", "estudio-ejecutivo", "penthouse-nocturno", "villa-frente-al-mar"]) {
     assert.match(meetingRoom, new RegExp(scene));
   }
   assert.doesNotMatch(meetingRoom, /Estudio PeakScore|Aula PeakScore|peakscore-studio\.svg|learning-room\.svg/);
-  assert.match(meetingRoom, /BACKGROUND_OPTIONS\.filter\(\(option\) => !option\.image \|\| permissions\?\.canUseBackgroundEffects\)\.map/);
+  assert.match(meetingRoom, /BACKGROUND_OPTIONS\.filter\(\(option\) => option\.id === "blur"/);
   assert.match(meetingRoom, /mode: "virtual-background", imagePath/);
+  assert.doesNotMatch(meetingRoom, /rooftop-exclusivo|Rooftop exclusivo/);
   assert.match(meetingMediaSettingsModal, /ps-media-background-grid/);
   assert.match(meetingMediaSettingsModal, /canUseBackgroundEffects/);
   assert.match(meetingsStyles, /\.ps-meetings-background-library-preview/);
@@ -1531,6 +1535,31 @@ testCase("camera cutout replaces the entire room background and media controls s
   assert.match(obsidianAv, /\.ps-meetings-room \.ps-meetings-control:not\(\.ps-meetings-leave\)[\s\S]*?background:#050505!important/);
   assert.match(obsidianAv, /\.ps-meetings-device-menu[\s\S]*?background:#050505!important/);
   assert.match(obsidianAv, /\.ps-media-settings-modal[\s\S]*?background:#050505!important/);
+});
+
+testCase("camera cutout uses confidence masks and temporal smoothing without a stuck processor", () => {
+  assert.equal(packageJson.dependencies["@livekit/track-processors"], "0.9.0");
+  assert.match(meetingRoom, /maskBlending: "alpha"/);
+  assert.match(meetingRoom, /alphaRange: \[0\.12, 0\.62\]/);
+  assert.match(meetingRoom, /temporalSmoothing: true/);
+  assert.match(meetingRoom, /await processor\.switchTo\(\{ mode: "disabled" \}\)/);
+  assert.match(meetingRoom, /await currentTrack\.stopProcessor\(\)\.catch/);
+  assert.match(meetingRoom, /await room\.localParticipant\.setCameraEnabled\(false\)/);
+  assert.match(meetingRoom, /await room\.localParticipant\.setCameraEnabled\(true/);
+  assert.match(meetingRoom, /await applyBackgroundEffect\(backgroundMode\)/);
+  assert.match(meetingRoom, /void element\.play\(\)\.catch/);
+});
+
+testCase("camera background removal is a Zoom-style switch and Rooftop is removed", () => {
+  assert.match(meetingRoom, /role="switch"/);
+  assert.match(meetingRoom, /aria-checked=\{backgroundMode === "cutout"\}/);
+  assert.doesNotMatch(meetingRoom, /El desenfoque se procesa en tu equipo/);
+  assert.match(meetingMediaSettingsModal, /Eliminar mi fondo/);
+  assert.match(meetingMediaSettingsModal, /role="switch"/);
+  assert.match(meetingsStyles, /\.ps-meetings-effect-toggle-row/);
+  assert.match(meetingsStyles, /\.ps-media-settings-backdrop[\s\S]*?padding:16px 20px 16px clamp\(270px,26vw,430px\)!important/);
+  assert.match(meetingsStyles, /\.ps-media-settings-modal[\s\S]*?width:min\(820px,100%\)!important/);
+  assert.doesNotMatch(meetingRoom, /rooftop-exclusivo|Rooftop exclusivo/);
 });
 
 testCase("microphone and camera dropdowns are joined as one black pill without inner circles", () => {

@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [keruvHardening, keruvMentionGuard, keruvStatusMigration, queuePrivilegesMigration] = await Promise.all([
+const [keruvHardening, keruvMentionGuard, keruvStatusMigration, queuePrivilegesMigration, guardianServiceRoleMigration] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261201231000_guardian_moderation_hardening.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261201232000_keruv_mass_mention_and_status.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261201233000_keruv_security_status_accuracy.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261201234000_rafael_review_queue_least_privilege.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202235912_fix_guardian_service_role_claim_checks.sql", import.meta.url), "utf8"),
 ]);
 
 testCase("KÉRUV normalizes common disguised URLs and blocks known redirectors and IP literals", () => {
@@ -71,4 +72,23 @@ testCase("KÉRUV status flags inspect active guard implementation instead of hel
 testCase("Rafael warning and review tables have no direct grants to API roles", () => {
   assert.match(queuePrivilegesMigration, /revoke all on table private\.community_guardian_review_queue[\s\S]*?from public, anon, authenticated, service_role/);
   assert.match(queuePrivilegesMigration, /revoke all on table private\.community_guardian_warning_events[\s\S]*?from public, anon, authenticated, service_role/);
+});
+
+
+testCase("KÉRUV and RAFAEL server RPCs accept the signed service_role JWT claim", () => {
+  for (const signature of [
+    "public.consume_keruv_gemini_budget()",
+    "public.consume_rafael_gemini_budget()",
+    "public.moderate_community_meeting_message(uuid,uuid,uuid,text)",
+    "public.record_community_meeting_moderation_attempt(uuid,uuid,uuid,text,text)",
+    "public.register_keruv_blocked_attempt(uuid,uuid,uuid,text,text)",
+    "public.register_rafael_gemini_signal(uuid,uuid,uuid,text,text,numeric)",
+    "public.register_rafael_meeting_gemini_signal(uuid,uuid,uuid,uuid,text,text)",
+  ]) {
+    assert.ok(guardianServiceRoleMigration.includes(signature), "Missing service-role migration target: " + signature);
+  }
+  assert.match(guardianServiceRoleMigration, /auth\.jwt\(\) ->> ''role''/);
+  assert.match(guardianServiceRoleMigration, /current_setting\(''request\.jwt\.claim\.role''/);
+  assert.match(guardianServiceRoleMigration, /pg_get_functiondef\(v_function\)/);
+  assert.match(guardianServiceRoleMigration, /strpos\(v_definition, v_old_guard\)/);
 });

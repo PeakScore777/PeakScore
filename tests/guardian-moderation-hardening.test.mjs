@@ -7,7 +7,7 @@ const [keruvHardening, keruvMentionGuard, keruvStatusMigration, queuePrivilegesM
   readFile(new URL("../supabase/migrations/20261201232000_keruv_mass_mention_and_status.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261201233000_keruv_security_status_accuracy.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261201234000_rafael_review_queue_least_privilege.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261202235912_fix_guardian_service_role_claim_checks.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261203000107_fix_guardian_service_role_claim_checks.sql", import.meta.url), "utf8"),
 ]);
 
 testCase("KÉRUV normalizes common disguised URLs and blocks known redirectors and IP literals", () => {

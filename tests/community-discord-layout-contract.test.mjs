@@ -462,3 +462,14 @@ testCase("mobile member roster warms up during idle time before the first swipe"
   assert.match(communityThemeStyles, /transition-duration: 200ms !important/);
   assert.match(communityThemeStyles, /overscroll-behavior-y: contain !important/);
 });
+
+testCase("member roster rail, rows, footer and scrollbar use black surfaces instead of graphite gray", () => {
+  const rosterBlack = communityThemeStyles.slice(communityThemeStyles.lastIndexOf("Member roster: hard black surfaces"));
+  assert.notEqual(communityThemeStyles.lastIndexOf("Member roster: hard black surfaces"), -1);
+  assert.match(rosterBlack, /community-member-sidebar\)[\s\S]*?background:#050607!important/);
+  assert.match(rosterBlack, /community-member-sidebar-header[\s\S]*?background:#050607!important/);
+  assert.match(rosterBlack, /community-member-sidebar-scroll[\s\S]*?background:#050607!important/);
+  assert.match(rosterBlack, /community-member-row:hover[\s\S]*?background:#0d0f12!important/);
+  assert.match(rosterBlack, /community-member-sidebar-footer[\s\S]*?background:#050607!important/);
+  assert.match(rosterBlack, /scrollbar-color:#1b1e24 #050607!important/);
+});

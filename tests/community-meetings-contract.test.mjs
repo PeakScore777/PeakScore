@@ -165,10 +165,11 @@ testCase("voice channel migrations preserve founder-only administration and keep
   assert.match(settingsMigration, /stage_speaker_roles text\[\] not null default/);
 });
 
-testCase("meeting layout has responsive desktop and mobile modes", () => {
+testCase("meeting layout has responsive desktop/mobile modes without injecting a member roster into channel navigation", () => {
   assert.match(meetingsStyles, /\.ps-meetings-content/);
   assert.match(meetingsStyles, /\.ps-meetings-screen-share/);
-  assert.match(meetingsStyles, /\.ps-meetings-sidebar-presence/);
+  assert.doesNotMatch(meetingRoom, /sidebarMount|ps-meetings-sidebar-presence|ps-meetings-sidebar-participant/);
+  assert.match(meetingRoom, /ps-meetings-participants/);
   assert.match(meetingsStyles, /@media \(max-width:760px\)/);
   assert.match(meetingsStyles, /\.ps-meetings-hide-community-roster/);
 });
@@ -228,20 +229,14 @@ testCase("LiveKit Cloud regional signalling and HTTPS region lookup are allowed 
 });
 
 
-testCase("connected meeting members render beneath the selected voice channel using the Discord member-row treatment", () => {
-  assert.match(meetingRoom, /sidebarMount && status !== "idle" && createPortal\(/);
-  assert.match(meetingRoom, /className="ps-meetings-sidebar-presence"/);
-  assert.match(meetingRoom, /community-member-row ps-meetings-sidebar-participant/);
-  assert.match(meetingRoom, /ps-meetings-sidebar-avatar/);
-  assert.match(meetingRoom, /aria-label="Conectado"/);
-  assert.match(meetingRoom, /onOpenMemberProfile\(participant\.identity\)/);
-  assert.doesNotMatch(meetingRoom, /ps-meetings-topbar/);
+testCase("connected meeting participants stay inside the VC and never appear as rows beneath the channel", () => {
+  assert.doesNotMatch(meetingRoom, /sidebarMount|createPortal\(|ps-meetings-sidebar-presence|ps-meetings-sidebar-participant/);
+  assert.doesNotMatch(meetingsStyles, /ps-meetings-sidebar-presence|ps-meetings-sidebar-participant|ps-meetings-sidebar-avatar/);
   assert.match(meetingRoom, /ps-meetings-participants/);
   assert.match(meetingRoom, /participantsOpen/);
   assert.match(meetingRoom, /Ocultar participantes/);
   assert.match(meetingRoom, /participantMicrophoneEnabled/);
   assert.match(meetingRoom, /cameraIsEnabled \? <Camera size=\{15\}\/\> : <CameraOff size=\{15\}\/\>/);
-  assert.match(meetingsStyles, /\.ps-meetings-sidebar-presence-mount/);
   assert.match(meetingsStyles, /\.ps-meetings-room \{/);
 });
 
@@ -256,17 +251,14 @@ testCase("meeting room reclaims the hidden member sidebar grid track and fills t
 });
 
 
-testCase("voice participants use the same member-row treatment beneath the channel and no duplicate bottom profile", () => {
-  assert.match(meetingRoom, /className=\{\"community-member-row ps-meetings-sidebar-participant\"/);
-  assert.match(meetingRoom, /className=\"community-member-avatar ps-meetings-sidebar-avatar\"/);
-  assert.match(meetingRoom, /className=\"community-member-copy\"/);
-  assert.match(meetingRoom, /onOpenMemberProfile\(participant\.identity\)/);
+testCase("voice participants are visible from the in-call participant panel, not the channel list", () => {
+  assert.doesNotMatch(meetingRoom, /ps-meetings-sidebar-participant|ps-meetings-sidebar-avatar|ps-meetings-sidebar-presence/);
+  assert.match(meetingRoom, /className=\"ps-meetings-participants\"/);
+  assert.match(meetingRoom, /participants\.map\(\(participant\) => \{/);
+  assert.match(meetingRoom, /onClick=\{\(\) => onOpenMemberProfile\(participant\.identity\)\}/);
   assert.doesNotMatch(meetingRoom, /ps-meetings-account-dock/);
   assert.doesNotMatch(meetingRoom, /onOpenOwnProfile/);
   assert.doesNotMatch(meetingRoom, /Voz conectada/);
-  assert.doesNotMatch(meetingRoom, /ps-meetings-sidebar-presence-heading/);
-  assert.match(meetingsStyles, /\.ps-meetings-sidebar-participant/);
-  assert.match(meetingsStyles, /\.ps-meetings-sidebar-avatar/);
   assert.match(meetingsStyles, /\.ps-meetings-account-dock\s*\{\s*display:none!important/);
 });
 testCase("LiveKit token metadata uses the same community avatar storage path as the member roster", () => {
@@ -464,8 +456,8 @@ testCase("meeting gallery renders each LiveKit participant once and marks the lo
   assert.match(meetingRoom, /participant\.isLocal \? \" · Tú\"/);
 });
 
-testCase("hybrid meeting keeps a compact Zoom participant panel and Discord voice presence", () => {
-  assert.match(meetingRoom, /ps-meetings-sidebar-presence/);
+testCase("hybrid meeting keeps a compact Zoom participant panel inside the VC without Discord sidebar presence", () => {
+  assert.doesNotMatch(meetingRoom, /ps-meetings-sidebar-presence|ps-meetings-sidebar-participant/);
   assert.match(meetingRoom, /className=\{"ps-meetings-participants" \+ \(mobileSheetExpanded \? " is-expanded" : ""\)\}/);
   assert.match(meetingsStyles, /\.ps-meetings-content,[\s\S]*?grid-template-columns:minmax\(0,1fr\)!important/);
   assert.match(meetingsStyles, /\.ps-meetings-content > \.ps-meetings-participants \{[\s\S]*?position:absolute!important/);

@@ -177,6 +177,15 @@ testCase("client starts with camera and microphone disabled and checks grants be
   assert.match(meetingRoom, /Camera first frame/);
   assert.match(meetingRoom, /Camera stopped/);
   assert.match(meetingRoom, /handleCameraFirstFrame/);
+  assert.match(meetingRoom, /MEETING_EVENT_SOUND_SOURCES/);
+  assert.match(meetingRoom, /playMeetingEventSound\("member-join"\)/);
+  assert.match(meetingRoom, /playMeetingEventSound\("member-leave"\)/);
+  assert.match(meetingRoom, /"microphone-on"/);
+  assert.match(meetingRoom, /"microphone-off"/);
+  assert.match(meetingRoom, /"camera-on"/);
+  assert.match(meetingRoom, /"camera-off"/);
+  assert.match(meetingRoom, /participantSoundsReadyRef/);
+  assert.match(meetingRoom, /knownParticipantIdentitiesRef/);
   assert.match(meetingRoom, /screenShareFirstFrameTimeoutRef/);
   assert.match(meetingRoom, /ps-meetings-screen-boot/);
   assert.match(meetingRoom, /function ScreenShareFrameLoader/);

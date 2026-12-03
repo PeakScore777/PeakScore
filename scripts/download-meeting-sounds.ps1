@@ -12,10 +12,11 @@ $assets = @(
   @{ File = "applause.mp3"; Url = "https://cdn.freesound.org/previews/777/777709_5287430-hq.mp3"; Creator = "Sadiquecat" },
   @{ File = "record-scratch.mp3"; Url = "https://cdn.freesound.org/previews/483/483448_8466114-hq.mp3"; Creator = "f-r-a-g-i-l-e" },
   @{ File = "meeting-join.mp3"; Url = "https://cdn.freesound.org/previews/878/878254_19512113-hq.mp3"; Creator = "Qvantor" },
-  @{ File = "meeting-leave.mp3"; Url = "https://cdn.freesound.org/previews/380/380482_6512973-hq.mp3"; Creator = "Jofae" },
-  @{ File = "meeting-mic-on.mp3"; Url = "https://cdn.freesound.org/previews/872/872341_19205925-hq.mp3"; Creator = "SignatureSoundsOrg" },
-  @{ File = "meeting-mic-off.mp3"; Url = "https://cdn.freesound.org/previews/881/881019_19205925-hq.mp3"; Creator = "SignatureSoundsOrg" },
-  @{ File = "meeting-camera.mp3"; Url = "https://cdn.freesound.org/previews/271/271010_2276808-hq.mp3"; Creator = "Kodack" }
+  @{ File = "meeting-leave.mp3"; Url = "https://cdn.freesound.org/previews/878/878252_19512113-hq.mp3"; Creator = "Qvantor" },
+  @{ File = "meeting-mic-on.mp3"; Url = "https://cdn.freesound.org/previews/878/878244_19512113-hq.mp3"; Creator = "Qvantor" },
+  @{ File = "meeting-mic-off.mp3"; Url = "https://cdn.freesound.org/previews/878/878243_19512113-hq.mp3"; Creator = "Qvantor" },
+  @{ File = "meeting-camera-on.mp3"; Url = "https://cdn.freesound.org/previews/878/878250_19512113-hq.mp3"; Creator = "Qvantor" },
+  @{ File = "meeting-camera-off.mp3"; Url = "https://cdn.freesound.org/previews/878/878251_19512113-hq.mp3"; Creator = "Qvantor" },
 )
 
 $ffmpeg = Get-Command ffmpeg -ErrorAction SilentlyContinue

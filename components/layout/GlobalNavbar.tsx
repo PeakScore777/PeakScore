@@ -893,7 +893,7 @@ export default function GlobalNavbar({
                   </span>
                 )}
               </button>
-              ) : isAuthenticated && profileLoading ? (
+              ) : profileLoading ? (
                 <span
                   className={`flex h-10 w-10 items-center justify-center rounded-full border ${isDark ? "border-white/10 bg-white/[0.04]" : "border-slate-200 bg-slate-100"}`}
                   aria-label="Preparando perfil"

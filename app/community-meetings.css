@@ -5340,3 +5340,70 @@
 @media (prefers-reduced-motion:reduce) {
   .ps-meetings-error-card {animation:none}
 }
+
+
+/* Centered, text-only PeakScore device dialog. */
+.ps-meetings-device-error-backdrop {
+  position:fixed;z-index:1250;inset:0;display:grid;place-items:center;padding:22px;
+  background:rgb(5 6 8 / 76%);backdrop-filter:blur(9px) saturate(.78);-webkit-backdrop-filter:blur(9px) saturate(.78);
+  animation:psMeetingsDeviceErrorFade .18s ease both;
+}
+.ps-meetings-device-error-dialog {
+  position:relative;display:flex;width:min(100%,468px);max-height:min(86vh,580px);flex-direction:column;overflow:auto;
+  padding:34px 32px 28px;border:1px solid #373c45;border-radius:17px;
+  background:radial-gradient(ellipse at 50% -12%,rgb(255 255 255 / 5%),transparent 48%),linear-gradient(155deg,#202329 0%,#17191e 58%,#14161a 100%);
+  color:#edf0f4;box-shadow:0 34px 100px rgb(0 0 0 / 62%),inset 0 1px 0 rgb(255 255 255 / 5%);
+  animation:psMeetingsDeviceErrorEnter .24s cubic-bezier(.2,.8,.2,1) both;
+}
+.ps-meetings-device-error-dialog::before {
+  position:absolute;top:0;right:22px;left:22px;height:1px;
+  background:linear-gradient(90deg,transparent,rgb(235 239 244 / 22%),transparent);content:"";
+}
+.ps-meetings-device-error-close {
+  position:absolute;top:14px;right:15px;display:grid;width:32px;height:32px;place-items:center;
+  border:0;border-radius:8px;background:transparent;color:#969eaa;font-size:25px;font-weight:300;line-height:1;cursor:pointer;
+}
+.ps-meetings-device-error-close:hover {background:rgb(255 255 255 / 7%);color:#fff}
+.ps-meetings-device-error-eyebrow {
+  margin:1px 42px 11px 0;color:#a1a9b4;font-family:var(--font-name-stream-mono),ui-monospace,monospace;
+  font-size:9px;font-weight:700;letter-spacing:.18em;line-height:1.4;
+}
+.ps-meetings-device-error-dialog h2 {
+  max-width:370px;margin:0 32px 12px 0;color:#f4f5f7;
+  font-family:var(--font-name-discord-display),var(--font-name-creator-sans),Inter,ui-sans-serif,sans-serif;
+  font-size:clamp(21px,3vw,25px);font-weight:800;letter-spacing:-.045em;line-height:1.12;text-wrap:balance;
+}
+.ps-meetings-device-error-dialog > p:not(.ps-meetings-device-error-eyebrow) {
+  margin:0;color:#b2bac4;font-family:var(--font-name-creator-sans),Inter,ui-sans-serif,sans-serif;
+  font-size:13px;font-weight:450;letter-spacing:-.01em;line-height:1.75;text-wrap:pretty;
+}
+.ps-meetings-device-error-actions {
+  display:flex;align-items:center;justify-content:flex-end;gap:9px;margin-top:28px;padding-top:18px;
+  border-top:1px solid rgb(255 255 255 / 8%);
+}
+.ps-meetings-device-error-actions button {
+  min-height:42px;padding:0 16px;border:1px solid #414751;border-radius:9px;
+  font-family:var(--font-name-creator-sans),Inter,ui-sans-serif,sans-serif;font-size:11px;font-weight:750;letter-spacing:-.01em;
+  transition:background .16s ease,border-color .16s ease,transform .16s ease;
+}
+.ps-meetings-device-error-secondary {background:#252a31;color:#d5dbe3}
+.ps-meetings-device-error-secondary:hover {border-color:#656e7b;background:#303640}
+.ps-meetings-device-error-primary {
+  border-color:#e9ecef!important;background:linear-gradient(180deg,#f1f2f3,#dfe3e7);color:#171a1e;
+  box-shadow:0 7px 20px rgb(0 0 0 / 22%),inset 0 1px 0 rgb(255 255 255 / 86%);
+}
+.ps-meetings-device-error-primary:hover {transform:translateY(-1px);border-color:#fff!important;background:#fff}
+.ps-meetings-device-error-close:focus-visible,.ps-meetings-device-error-actions button:focus-visible {outline:2px solid #d5dce5;outline-offset:3px}
+@keyframes psMeetingsDeviceErrorFade {from{opacity:0}to{opacity:1}}
+@keyframes psMeetingsDeviceErrorEnter {from{opacity:0;transform:translateY(9px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media (max-width:540px) {
+  .ps-meetings-device-error-backdrop {padding:18px}
+  .ps-meetings-device-error-dialog {width:min(100%,430px);padding:29px 21px 21px;border-radius:15px}
+  .ps-meetings-device-error-dialog h2 {font-size:22px}
+  .ps-meetings-device-error-dialog > p:not(.ps-meetings-device-error-eyebrow) {font-size:12px}
+  .ps-meetings-device-error-actions {flex-direction:column-reverse;align-items:stretch;margin-top:23px}
+  .ps-meetings-device-error-actions button {width:100%;min-height:44px}
+}
+@media (prefers-reduced-motion:reduce) {
+  .ps-meetings-device-error-backdrop,.ps-meetings-device-error-dialog,.ps-meetings-device-error-actions button {animation:none!important;transition:none!important}
+}

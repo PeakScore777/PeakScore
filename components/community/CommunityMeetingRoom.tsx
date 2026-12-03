@@ -733,6 +733,15 @@ export default function CommunityMeetingRoom({
     return () => window.removeEventListener("keydown", handlePermissionDialogKeydown);
   }, [mediaPermissionDialog]);
 
+  useEffect(() => {
+    if (!error || !/micrófono|entrada de audio|captura de audio/i.test(error)) return;
+    const handleDeviceErrorKeydown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setError("");
+    };
+    window.addEventListener("keydown", handleDeviceErrorKeydown);
+    return () => window.removeEventListener("keydown", handleDeviceErrorKeydown);
+  }, [error]);
+
   const clearControlsHideTimer = useCallback(() => {
     if (controlsHideTimerRef.current !== null) {
       window.clearTimeout(controlsHideTimerRef.current);
@@ -1812,28 +1821,33 @@ export default function CommunityMeetingRoom({
         </header>
       )}
       {error && (status === "connected" || status === "reconnecting") && (
-        <aside className="ps-meetings-error ps-meetings-error-card" role="alert" aria-live="polite">
-          <span className="ps-meetings-error-icon" aria-hidden="true">
-            {/micrófono|entrada de audio|captura de audio/i.test(error) ? <MicOff size={17}/> : <Volume2 size={17}/>}
-          </span>
-          <span className="ps-meetings-error-copy">
-            <strong>{/micrófono|entrada de audio|captura de audio/i.test(error) ? "No pudimos activar el micrófono" : "No se pudo completar la acción"}</strong>
-            <small>{error}</small>
-          </span>
-          {/micrófono|entrada de audio|captura de audio/i.test(error) && (
-            <button
-              type="button"
-              className="ps-meetings-error-action"
-              onClick={() => { setError(""); void openDeviceMenu("microphone"); }}
-            >Cambiar entrada</button>
-          )}
-          <button
-            type="button"
-            className="ps-meetings-error-dismiss"
-            aria-label="Cerrar aviso"
-            onClick={() => setError("")}
-          ><X size={15}/></button>
-        </aside>
+        /micrófono|entrada de audio|captura de audio/i.test(error) ? (
+          <div className="ps-meetings-device-error-backdrop" role="presentation"
+            onMouseDown={(event) => { if (event.target === event.currentTarget) setError(""); }}>
+            <section className="ps-meetings-device-error-dialog" role="dialog" aria-modal="true"
+              aria-labelledby="ps-meetings-device-error-title" aria-describedby="ps-meetings-device-error-description">
+              <button type="button" className="ps-meetings-device-error-close" aria-label="Cerrar diálogo"
+                onClick={() => setError("")}>×</button>
+              <p className="ps-meetings-device-error-eyebrow">DISPOSITIVO DE AUDIO</p>
+              <h2 id="ps-meetings-device-error-title">No se pudo activar el micrófono</h2>
+              <p id="ps-meetings-device-error-description">{error}</p>
+              <div className="ps-meetings-device-error-actions">
+                <button type="button" className="ps-meetings-device-error-secondary" onClick={() => setError("")}>Cerrar</button>
+                <button type="button" className="ps-meetings-device-error-primary"
+                  onClick={() => { setError(""); void openDeviceMenu("microphone"); }}>Cambiar dispositivo</button>
+              </div>
+            </section>
+          </div>
+        ) : (
+          <aside className="ps-meetings-error ps-meetings-error-card" role="alert" aria-live="polite">
+            <span className="ps-meetings-error-copy">
+              <strong>No se pudo completar la acción</strong>
+              <small>{error}</small>
+            </span>
+            <button type="button" className="ps-meetings-error-dismiss" aria-label="Cerrar aviso"
+              onClick={() => setError("")}>×</button>
+          </aside>
+        )
       )}
 
       {status !== "connected" && status !== "reconnecting" ? (
@@ -2596,9 +2610,6 @@ export default function CommunityMeetingRoom({
             >
               ×
             </button>
-            <div className="ps-meetings-permission-icon" aria-hidden="true">
-              {mediaPermissionDialog === "microphone" ? <MicOff size={23}/> : <CameraOff size={23}/>}
-            </div>
             <p className="ps-meetings-permission-eyebrow">PERMISOS DEL DISPOSITIVO</p>
             <h2 id="ps-meetings-permission-title">
               Acceso al {mediaPermissionDialog === "microphone" ? "micrófono" : "cámara"} bloqueado

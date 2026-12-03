@@ -512,10 +512,12 @@ testCase("microphone permission diagnosis probes actual capture when the browser
   assert.match(meetingRoom, /El navegador sí pudo abrir el micrófono/);
   assert.match(meetingRoom, /Chrome reconoce el permiso, pero no consigue iniciar la captura de audio/);
   assert.doesNotMatch(meetingRoom, /Cierra Discord, Zoom, OBS|ocupado por otra aplicación/);
-  assert.match(meetingRoom, /No pudimos activar el micrófono/);
-  assert.match(meetingRoom, /Cambiar entrada/);
-  assert.match(meetingRoom, /ps-meetings-error-card/);
-  assert.match(meetingsStyles, /\.ps-meetings-error-card/);
+  assert.match(meetingRoom, /No se pudo activar el micrófono/);
+  assert.match(meetingRoom, /Cambiar dispositivo/);
+  assert.match(meetingRoom, /ps-meetings-device-error-backdrop/);
+  assert.match(meetingRoom, /ps-meetings-device-error-dialog/);
+  assert.match(meetingsStyles, /\.ps-meetings-device-error-backdrop/);
+  assert.match(meetingsStyles, /\.ps-meetings-device-error-dialog/);
   assert.match(meetingRoom, /role="dialog"/);
   assert.match(meetingRoom, /aria-modal="true"/);
   assert.match(meetingRoom, /permisos del sitio/i);
@@ -1085,4 +1087,15 @@ testCase("microphone failures are explained without asserting another app is usi
   assert.match(meetingRoom, /aria-label="Cerrar aviso"/);
   assert.match(meetingsStyles, /background:linear-gradient\(145deg,rgb\(36 40 47 \/ 97%\)/);
   assert.match(meetingsStyles, /backdrop-filter:blur\(18px\)/);
+});
+
+
+testCase("microphone capture error uses a centered text-only dialog and no microphone pictogram", () => {
+  const dialog = meetingRoom.slice(meetingRoom.indexOf("className=\"ps-meetings-device-error-dialog\""), meetingRoom.indexOf("className=\"ps-meetings-device-error-dialog\"") + 1800);
+  assert.match(dialog, /role="dialog"/);
+  assert.match(dialog, /aria-modal="true"/);
+  assert.match(dialog, /Cambiar dispositivo/);
+  assert.doesNotMatch(dialog, /MicOff|CameraOff|Volume2|<Mic|<Camera/);
+  assert.match(meetingsStyles, /\.ps-meetings-device-error-backdrop[\s\S]*?place-items:center/);
+  assert.match(meetingsStyles, /backdrop-filter:blur\(9px\)/);
 });

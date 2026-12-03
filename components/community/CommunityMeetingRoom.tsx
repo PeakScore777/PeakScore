@@ -1899,9 +1899,12 @@ export default function CommunityMeetingRoom({
     return false;
   }, [room, refreshRoom, showDeviceNotice]);
 
-  const toggleMicrophone = useCallback(async (preferredDeviceId?: string) => {
+  const toggleMicrophone = useCallback(async (
+    preferredDeviceId?: string,
+    audioUnlockFromGesture?: Promise<boolean>,
+  ) => {
     if (!room || !permissions?.canSpeak || busyControl) return;
-    const audioUnlockPromise = room.startAudio()
+    const audioUnlockPromise = audioUnlockFromGesture ?? room.startAudio()
       .then(() => { setAudioUnlocked(true); return true; })
       .catch(() => { setAudioUnlocked(false); return false; });
     setBusyControl("mic");
@@ -1975,6 +1978,9 @@ export default function CommunityMeetingRoom({
     const canApplyEffect = permissions?.canUseCamera
       && (!isVirtualBackground || permissions.canUseBackgroundEffects);
     if (!room || !canApplyEffect || backgroundBusy) return;
+    const audioUnlockPromise = room.startAudio()
+      .then(() => { setAudioUnlocked(true); return true; })
+      .catch(() => { setAudioUnlocked(false); return false; });
     setBackgroundBusy(true);
     setError("");
     try {
@@ -1998,6 +2004,11 @@ export default function CommunityMeetingRoom({
           resolution: CAMERA_CAPTURE_PRESETS[cameraQualityRef.current].resolution,
         });
         playMeetingEventSound("camera-on");
+        void audioUnlockPromise.then(async (unlocked) => {
+          if (!unlocked) return;
+          const played = await playMeetingEventSound("camera-on");
+          if (!played && mountedRef.current) setAudioUnlocked(false);
+        });
         refreshRoom();
       }
       let cameraTrack = room.localParticipant.getTrackPublication(Track.Source.Camera)?.videoTrack as LocalVideoTrack | undefined;
@@ -2093,9 +2104,9 @@ export default function CommunityMeetingRoom({
     }
   }, []);
 
-  const toggleCamera = useCallback(async () => {
+  const toggleCamera = useCallback(async (audioUnlockFromGesture?: Promise<boolean>) => {
     if (!room || !permissions?.canUseCamera || busyControl || backgroundBusy) return;
-    const audioUnlockPromise = room.startAudio()
+    const audioUnlockPromise = audioUnlockFromGesture ?? room.startAudio()
       .then(() => { setAudioUnlocked(true); return true; })
       .catch(() => { setAudioUnlocked(false); return false; });
     setBusyControl("camera");
@@ -2210,9 +2221,9 @@ export default function CommunityMeetingRoom({
       setMediaPermissionDialog(null);
       setMediaPermissionHint("");
       if (target === "microphone") {
-        if (!room.localParticipant.isMicrophoneEnabled) await toggleMicrophone(grantedDeviceId || undefined);
+        if (!room.localParticipant.isMicrophoneEnabled) await toggleMicrophone(grantedDeviceId || undefined, audioUnlockPromise);
       } else if (!room.localParticipant.isCameraEnabled) {
-        await toggleCamera();
+        await toggleCamera(audioUnlockPromise);
       }
       void audioUnlockPromise.then((unlocked) => {
         if (!unlocked && mountedRef.current) setAudioUnlocked(false);

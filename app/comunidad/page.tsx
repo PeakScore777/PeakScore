@@ -6616,7 +6616,7 @@ export default function CommunityPage() {
                 </strong>
               </header>
               <div className="community-member-sidebar-scroll community-member-desktop-scroll">
-                {communityMembersLoading ? (
+                {communityMembersLoading && communityMembers.length === 0 ? (
                   <div className="community-member-roster-skeleton" role="status" aria-label="Cargando miembros">
                     {Array.from({ length: 5 }, (_, index) => (
                       <div className="community-member-skeleton-row" key={"desktop-member-skeleton-" + index} aria-hidden="true">
@@ -6831,7 +6831,7 @@ export default function CommunityPage() {
                 <span>Otros miembros</span>
                 <strong>{communityRoster.length}</strong>
               </div>
-              {communityMembersLoading ? (
+              {communityMembersLoading && communityMembers.length === 0 ? (
                 <div className="community-member-roster-skeleton" role="status" aria-label="Cargando miembros">
                   {Array.from({ length: 6 }, (_, index) => (
                     <div className="community-member-skeleton-row" key={"member-skeleton-" + index} aria-hidden="true">

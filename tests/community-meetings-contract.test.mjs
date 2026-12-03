@@ -6,6 +6,7 @@ const [
   tokenRoute,
   meetingRoom,
   communityPage,
+  rootLayout,
   channelApi,
   founderStudio,
   channelTypesMigration,
@@ -33,6 +34,7 @@ const [
   readFile(new URL("../app/api/community/meetings/token/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../components/community/CommunityMeetingRoom.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../app/layout.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/channels/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../components/community/CommunityFounderStudio.tsx", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202134507_community_meetings_channel_types.sql", import.meta.url), "utf8"),
@@ -1457,4 +1459,13 @@ testCase("Earth, Moon and astronaut use distinct detailed vector artwork with no
   assert.match(communitySpaceLoader, /psSpaceMoonSurface/);
   assert.match(communitySpaceLoader, /psSpaceVisor/);
   assert.doesNotMatch(communitySpaceLoader, /psSpaceMoonOrbit|moon-orbit/);
+});
+
+
+testCase("LiveKit styles load with the dynamically imported room, not in the global first-paint CSS", () => {
+  assert.doesNotMatch(rootLayout, /community-meetings\.css/);
+  assert.match(meetingRoom, /import ["']@\/app\/community-meetings\.css["']/);
+  assert.match(communityPage, /const CommunityMeetingRoom = dynamic\(loadCommunityMeetingRoom, \{[\s\S]*?ssr: false[\s\S]*?loading:/);
+  assert.match(communityPage, /style=\{\{[\s\S]*?background: "#1e1f22"/);
+  assert.match(communityPage, /style=\{isMeetingChannel \? \{ display: "none" \} : undefined\}/);
 });

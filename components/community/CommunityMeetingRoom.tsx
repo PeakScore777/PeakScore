@@ -309,6 +309,7 @@ type Props = {
   channelType: MeetingChannelType;
   ownDisplayName: string;
   ownAvatarUrl: string | null;
+  onOpenMemberProfile: (memberId: string) => void;
 };
 type PublishedTrack = {
   id: string;
@@ -494,6 +495,7 @@ export default function CommunityMeetingRoom({
   channelType,
   ownDisplayName,
   ownAvatarUrl,
+  onOpenMemberProfile,
 }: Props) {
   const [room, setRoom] = useState<Room | null>(null);
   const roomRef = useRef<Room | null>(null);

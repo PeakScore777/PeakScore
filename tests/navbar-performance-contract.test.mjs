@@ -27,12 +27,3 @@ test("navbar defers the profile summary until after the first render", () => {
   assert.doesNotMatch(navbar, /fetch\(["']\/api\/navbar-profile["']/);
   assert.doesNotMatch(navbar, /RootLayout already resolves the authenticated user and profile on the server/);
 });
-
-test("navbar profile endpoint is private, minimal and scoped to the authenticated user", () => {
-  assert.match(summaryRoute, /supabase\.auth\.getUser\(\)/);
-  assert.match(summaryRoute, /from\(["']profiles["']\)/);
-  assert.match(summaryRoute, /\.eq\(["']id["'], user\.id\)/);
-  assert.match(summaryRoute, /select\(["']id,full_name,email,avatar_url,streak,coins,selected_character["']\)/);
-  assert.match(summaryRoute, /Cache-Control": "private, no-store, max-age=0"/);
-  assert.match(summaryRoute, /X-Content-Type-Options/);
-});

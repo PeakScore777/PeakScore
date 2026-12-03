@@ -6272,3 +6272,66 @@
   .ps-meetings-device-menu::-webkit-scrollbar-thumb,
   .ps-meetings-volume-control input[type="range"] {scroll-behavior:auto}
 }
+
+
+/* Moderation notice integrated into the chat surface — no nested card or severity rail. */
+.ps-meetings-chat-feedback {
+  position:relative;
+  display:block;
+  margin:0;
+  padding:12px 14px 13px;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  -webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important;
+  color:inherit;
+}
+.ps-meetings-chat-feedback::before,
+.ps-meetings-chat-feedback::after {
+  display:none!important;
+  content:none!important;
+}
+.ps-meetings-chat-feedback-content {
+  grid-column:auto;
+  min-width:0;
+}
+.ps-meetings-chat-feedback-eyebrow {
+  margin:0 0 5px;
+  color:#a0a8b3;
+}
+.ps-meetings-chat-feedback.is-timeout .ps-meetings-chat-feedback-eyebrow {
+  color:#b9a2a3;
+}
+.ps-meetings-chat-feedback.is-warning .ps-meetings-chat-feedback-eyebrow {
+  color:#b9ae98;
+}
+.ps-meetings-chat-feedback.is-success .ps-meetings-chat-feedback-eyebrow {
+  color:#a9b8ad;
+}
+.ps-meetings-chat-feedback-heading strong {
+  color:#f0f2f5;
+}
+.ps-meetings-chat-feedback p {
+  margin-top:5px;
+  color:#c0c5cd;
+}
+.ps-meetings-chat-strikes {
+  margin-top:11px;
+}
+.ps-meetings-chat-feedback-timer {
+  margin-top:10px;
+  padding-top:9px;
+  border-top:1px solid rgb(255 255 255 / 7%);
+}
+@media(max-width:520px) {
+  .ps-meetings-chat-feedback {
+    margin:0;
+    padding:10px 12px 12px;
+    border:0!important;
+    border-radius:0!important;
+    background:transparent!important;
+    box-shadow:none!important;
+  }
+}

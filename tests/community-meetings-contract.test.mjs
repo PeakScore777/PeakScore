@@ -1473,16 +1473,14 @@ testCase("LiveKit styles load with the dynamically imported room, not in the glo
 });
 
 
-testCase("navbar profile lookup happens after first paint instead of blocking the root layout", () => {
-  assert.match(rootLayout, /supabase\.auth\.getUser\(\)/);
-  assert.doesNotMatch(rootLayout, /\.from\(["']profiles["']\)/);
-  assert.match(rootLayout, /<GlobalNavbar initialProfile=\{null\} initiallyAuthenticated=\{Boolean\(user\)\} \/>/);
+testCase("navbar and OmegaX no longer block the root layout on authentication", () => {
+  assert.doesNotMatch(rootLayout, /createClient|auth\.getUser|auth\.getSession|from\(["']profiles["']\)/);
+  assert.match(rootLayout, /<GlobalNavbar\s*\/>/);
+  assert.match(rootLayout, /<GlobalOrbyClassroomLauncher\s*\/>/);
   assert.match(globalNavbar, /aria-label="Preparando perfil"/);
-  assert.match(globalNavbar, /isAuthenticated=\{isAuthenticated\}/);
-  assert.match(globalNavbar, /event === "SIGNED_OUT"/);
   assert.match(globalNavbar, /supabase\.auth\.getSession\(\)/);
   assert.match(globalNavbar, /\.from\(["']profiles["']\)/);
   assert.match(globalNavbar, /\.select\(["']id,full_name,email,avatar_url,streak,coins,selected_character["']\)/);
   assert.match(globalNavbar, /await Promise\.all\(\[/);
-  assert.doesNotMatch(globalNavbar, /fetch\(["']\/api\/navbar-profile["']/);
+  assert.match(meetingRoom, /import [\"']@\/app\/community-meetings\.css[\"']/);
 });

@@ -647,7 +647,10 @@ testCase("media permission help uses PeakScore branding and never sends users to
     meetingRoom.indexOf("ps-meetings-permission-backdrop"),
     meetingRoom.indexOf("ps-meetings-permission-backdrop") + 4200
   );
-  assert.match(permissionDialog, /PeakScore no puede acceder/);
+  assert.match(permissionDialog, /PeakScore solicitará acceso/);
+  assert.match(permissionDialog, /Preguntar/);
+  assert.match(permissionDialog, /Permitir esta vez/);
+  assert.doesNotMatch(permissionDialog, /cambia .* a <b>Permitir<\/b>/);
   assert.match(permissionDialog, /Configuración → Privacidad y seguridad/);
   assert.doesNotMatch(permissionDialog, /Centro de ayuda de Discord|Soporte técnico de Discord|Supabase/i);
 });
@@ -1725,6 +1728,11 @@ testCase("meeting notification sounds preload Freesound previews and unlock thro
   assert.match(meetingRoom, /room\.startAudio\(\)/);
   assert.match(meetingRoom, /\.catch\(\(\) => \{ setAudioUnlocked\(false\); return true; \}\)/);
   assert.match(meetingRoom, /playMeetingEventSound\(soundId\): Promise<boolean>/);
+  assert.match(meetingRoom, /function primeMeetingEventSoundsForUserGesture\(\)/);
+  assert.match(meetingRoom, /void playMeetingEventSound\("member-join"\)/);
+  assert.match(meetingRoom, /void playMeetingEventSound\("member-leave"\)/);
+  assert.match(meetingRoom, /primeMeetingEventSoundsForUserGesture\(\)/);
+  assert.match(meetingRoom, /const leaveMeeting = useCallback\(\(\) => \{[\s\S]*?playMeetingEventSound\("member-leave"\)/);
   assert.match(meetingRoom, /Activar audio de la reunión[\s\S]*?playMeetingEventSound\("microphone-on"\)/);
   assert.ok(nextConfig.includes("media-src 'self' blob:"));
   assert.doesNotMatch(nextConfig, /cdn\\.freesound\\.org/);
@@ -1735,8 +1743,10 @@ testCase("media permission retry requests getUserMedia directly from the retry c
   assert.match(meetingRoom, /navigator\.mediaDevices\.getUserMedia\(requestedConstraints\)/);
   assert.match(meetingRoom, /setPermissionRetryBusy\(true\)/);
   assert.match(meetingRoom, /permissionRetryBusy \? "Comprobando…"/);
-  assert.match(meetingRoom, /Chrome sigue bloqueando el /);
-  assert.match(meetingRoom, /selecciona «Permitir»/);
+  assert.match(meetingRoom, /Chrome recuerda un bloqueo anterior/);
+  assert.match(meetingRoom, /cambia Micrófono a «Preguntar»/);
+  assert.match(meetingRoom, /Solicitar una vez/);
+  assert.match(meetingRoom, /Permitir esta vez/);
   assert.match(meetingRoom, /toggleMicrophone\(grantedDeviceId \|\| undefined, audioUnlockPromise\)/);
   assert.match(meetingRoom, /device-error-primary[\s\S]*?retryMediaPermission\("microphone"\)/);
 });

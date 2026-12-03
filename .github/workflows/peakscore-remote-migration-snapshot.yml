@@ -200,9 +200,9 @@ jobs:
           npx --yes supabase@latest db query --remote --read-only --output csv             --file artifacts/export_extensions.sql             > artifacts/remote_extensions.csv
           test -s artifacts/remote_extensions.csv || { echo "::error::Extension inventory is empty"; exit 1; }
 
-      # Keep role configuration separate. This is diagnostic; it does not
+      # Preserve database role settings separately for diagnosis. This does not
       # copy passwords or grant extra privileges to application users.
-      - name: Dump custom role definitions (read-only)
+      - name: Export database role settings (read-only)
         shell: bash
         run: |
           npx --yes supabase@latest db dump --remote --role-only --file artifacts/remote_roles.sql

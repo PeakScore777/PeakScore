@@ -4076,7 +4076,7 @@ export default function CommunityPage() {
     if (!isCurrentChannel && isVoiceChannel) {
       // The channel click is the trusted user gesture that unlocks Web Audio.
       // Play the local join cue here, not later from an async LiveKit connect callback.
-      primeMeetingEventSoundsForUserGesture("member-join");
+      primeMeetingEventSoundsForUserGesture();
       void playMeetingEventSound("member-join");
       void loadCommunityMeetingRoom();
       prefetchMeetingJoinToken(channel.id);
@@ -5616,7 +5616,7 @@ export default function CommunityPage() {
                         }}
                         onPointerDown={() => {
                           if (!active && (channel.channel_type === "voice" || channel.channel_type === "stage")) {
-                            primeMeetingEventSoundsForUserGesture("member-join");
+                            primeMeetingEventSoundsForUserGesture();
                             void loadCommunityMeetingRoom();
                             prefetchMeetingJoinToken(channel.id);
                           }

@@ -5,6 +5,7 @@ import testCase from "node:test";
 const [
   tokenRoute,
   meetingRoom,
+  meetingMediaSettingsModal,
   communityPage,
   rootLayout,
   globalNavbar,
@@ -35,6 +36,7 @@ const [
 ] = await Promise.all([
   readFile(new URL("../app/api/community/meetings/token/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../components/community/CommunityMeetingRoom.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../components/community/MeetingMediaSettingsModal.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/layout.tsx", import.meta.url), "utf8"),
   readFile(new URL("../components/layout/GlobalNavbar.tsx", import.meta.url), "utf8"),
@@ -339,10 +341,10 @@ testCase("premium meeting effects are granted only to founder, admin, moderator 
   assert.match(tokenRoute, /canUseSoundboard,/);
   assert.match(tokenRoute, /canUseBackgroundEffects,/);
   assert.match(meetingRoom, /permissions\?\.canUseSoundboard/);
-  assert.doesNotMatch(meetingRoom, /canUseBackgroundEffects/);
+  assert.match(meetingRoom, /permissions\?\.canUseBackgroundEffects/);
 });
 
-testCase("camera effects keep only real local blur options and remove generic virtual backgrounds", () => {
+testCase("camera effects remove only generic samples and keep the custom camera collection", () => {
   assert.equal(packageJson.dependencies["@livekit/track-processors"], "0.8.3");
   assert.match(meetingRoom, /await import\("@livekit\/track-processors"\)/);
   assert.match(meetingRoom, /supportsBackgroundProcessors\(\)/);
@@ -355,10 +357,16 @@ testCase("camera effects keep only real local blur options and remove generic vi
   assert.match(meetingRoom, /id: "none", label: "Original"/);
   assert.match(meetingRoom, /id: "blur", label: "Desenfoque"/);
   assert.match(meetingRoom, /id: "blur-strong", label: "Desenfoque intenso"/);
-  assert.doesNotMatch(meetingRoom, /Estudio PeakScore|Aula PeakScore|cabana-alpina|virtual-background|option\.image/);
-  assert.match(meetingRoom, /BACKGROUND_OPTIONS\.map\(\(option\) => \(/);
-  assert.match(meetingsStyles, /\.ps-meetings-effect-option/);
-  assert.doesNotMatch(meetingsStyles, /\.ps-meetings-background-preview/);
+  for (const scene of ["cabana-alpina", "catedral-gotica", "dark-academia", "rooftop-exclusivo", "galeria-de-arte", "jardin-zen", "jet-privado", "estudio-ejecutivo", "penthouse-nocturno", "villa-frente-al-mar"]) {
+    assert.match(meetingRoom, new RegExp(scene));
+  }
+  assert.doesNotMatch(meetingRoom, /Estudio PeakScore|Aula PeakScore|peakscore-studio\.svg|learning-room\.svg/);
+  assert.match(meetingRoom, /BACKGROUND_OPTIONS\.filter\(\(option\) => !option\.image \|\| permissions\?\.canUseBackgroundEffects\)\.map/);
+  assert.match(meetingRoom, /mode: "virtual-background", imagePath/);
+  assert.match(meetingMediaSettingsModal, /ps-media-background-grid/);
+  assert.match(meetingMediaSettingsModal, /canUseBackgroundEffects/);
+  assert.match(meetingsStyles, /\.ps-meetings-background-library-preview/);
+  assert.match(meetingsStyles, /\.ps-media-background-image/);
 });
 
 testCase("meeting controls no longer draw the decorative microphone level bar and retain accessible feedback", () => {
@@ -1042,15 +1050,13 @@ testCase("meeting exposes real audio processing, camera quality, background blur
 });
 
 
-testCase("camera blur is available to camera-authorized members without a virtual background catalog", () => {
-  assert.match(meetingRoom, /if \(!room \|\| !permissions\?\.canUseCamera \|\| backgroundBusy\) return/);
-  assert.match(meetingRoom, /mode === "none"/);
+testCase("basic blur remains available to camera-enabled members and custom scenes respect room permissions", () => {
+  assert.match(meetingRoom, /const isVirtualBackground = mode !== "none" && mode !== "blur" && mode !== "blur-strong"/);
+  assert.match(meetingRoom, /const canApplyEffect = permissions\?\.canUseCamera[\s\S]*?permissions\.canUseBackgroundEffects/);
   assert.match(meetingRoom, /mode === "blur" \? 8 : 16/);
-  assert.match(meetingRoom, /\{permissions\?\.canUseCamera && \([\s\S]*?Fondo y efectos/);
-  assert.match(meetingRoom, /BACKGROUND_OPTIONS\.map\(\(option\) => \(/);
   assert.match(meetingRoom, /backgroundMode === "blur"/);
   assert.match(meetingRoom, /backgroundMode === "blur-strong"/);
-  assert.doesNotMatch(meetingRoom, /permissions\?\.canUseBackgroundEffects|virtual-background/);
+  assert.match(meetingMediaSettingsModal, /Los fondos de la colección dependen de los permisos de la sala/);
 });
 
 testCase("audio and camera menus use premium graphite controls without a microphone activity tile", () => {

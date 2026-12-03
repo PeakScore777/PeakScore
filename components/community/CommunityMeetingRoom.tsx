@@ -7,10 +7,7 @@ import Image from "next/image";
 import SpaceMoonErrorAnimation from "@/components/community/SpaceMoonErrorAnimation";
 import CommunitySpaceJourneyLoader from "@/components/community/CommunitySpaceJourneyLoader";
 import { supabase } from "@/lib/supabase/browser";
-import MeetingMediaSettingsModal, {
-  type MeetingDisplayPreferences,
-  type MeetingMediaTab,
-} from "@/components/community/MeetingMediaSettingsModal";
+import type { MeetingDisplayPreferences } from "@/components/community/MeetingMediaSettingsModal";
 import { consumeMeetingJoinToken, type MeetingJoinPayload } from "@/lib/community/meeting-join-prefetch";
 import {
   ConnectionState,
@@ -590,8 +587,6 @@ export default function CommunityMeetingRoom({
   const audioProcessingRef = useRef<AudioProcessingSettings>(DEFAULT_AUDIO_PROCESSING);
   const [cameraQuality, setCameraQuality] = useState<CameraQualityPreset>("balanced");
   const cameraQualityRef = useRef<CameraQualityPreset>("balanced");
-  const [mediaSettingsOpen, setMediaSettingsOpen] = useState(false);
-  const [mediaSettingsTab, setMediaSettingsTab] = useState<MeetingMediaTab>("video");
   const [displayPreferences, setDisplayPreferences] = useState<MeetingDisplayPreferences>(DEFAULT_MEETING_DISPLAY_PREFERENCES);
   const [displayPreferencesLoaded, setDisplayPreferencesLoaded] = useState(false);
   const [audioInputs, setAudioInputs] = useState<MediaDeviceInfo[]>([]);
@@ -2021,7 +2016,7 @@ export default function CommunityMeetingRoom({
   }, [room]);
 
   useEffect(() => {
-    if (!mediaSettingsOpen) return;
+    if (!deviceMenu) return;
     const frame = window.requestAnimationFrame(() => void refreshMeetingDevices());
     const mediaDevices = navigator.mediaDevices;
     if (!mediaDevices?.addEventListener) return () => window.cancelAnimationFrame(frame);
@@ -2031,7 +2026,7 @@ export default function CommunityMeetingRoom({
       window.cancelAnimationFrame(frame);
       mediaDevices.removeEventListener("devicechange", handleDeviceChange);
     };
-  }, [mediaSettingsOpen, refreshMeetingDevices]);
+  }, [deviceMenu, refreshMeetingDevices]);
 
   const openDeviceMenu = useCallback(async (menu: Exclude<DeviceMenu, null>) => {
     if (deviceMenu === menu) {
@@ -3031,40 +3026,7 @@ export default function CommunityMeetingRoom({
         </>
       )}
     </section>
-      {mediaSettingsOpen && <MeetingMediaSettingsModal
-        open={true}
-        activeTab={mediaSettingsTab}
-        onTabChange={setMediaSettingsTab}
-        onClose={() => setMediaSettingsOpen(false)}
-        cameraEnabled={cameraEnabled}
-        microphoneEnabled={microphoneEnabled}
-        isLocalSpeaking={isLocalSpeaking}
-        devicesLoading={devicesLoading}
-        videoInputs={videoInputs}
-        audioInputs={audioInputs}
-        audioOutputs={audioOutputs}
-        activeVideoInput={activeVideoInput}
-        activeAudioInput={activeAudioInput}
-        activeAudioOutput={activeAudioOutput}
-        cameraQuality={cameraQuality}
-        audioProcessing={audioProcessing}
-        backgroundMode={backgroundMode}
-        backgroundBusy={backgroundBusy}
-        backgroundOptions={BACKGROUND_OPTIONS}
-        canUseCamera={permissions?.canUseCamera === true}
-        canUseBackgroundEffects={permissions?.canUseBackgroundEffects === true}
-        speakerVolume={speakerVolume}
-        displayPreferences={displayPreferences}
-        cameraTrack={room?.localParticipant.getTrackPublication(Track.Source.Camera)?.videoTrack}
-        microphoneTrack={room?.localParticipant.getTrackPublication(Track.Source.Microphone)?.audioTrack}
-        onRefreshDevices={refreshMeetingDevices}
-        onSelectDevice={(kind, deviceId) => { void selectMeetingDevice(kind, deviceId); }}
-        onCameraQualityChange={(preset) => { void applyCameraQuality(preset); }}
-        onAudioProcessingChange={(settings) => { void applyAudioProcessing(settings); }}
-        onBackgroundChange={(mode) => { void applyBackgroundEffect(mode as BackgroundMode); }}
-        onSpeakerVolumeChange={setSpeakerVolume}
-        onDisplayPreferenceChange={(key, value) => setDisplayPreferences((current) => ({ ...current, [key]: value }))}
-      />}
+
       {mediaPermissionDialog && (
         <div
           className="ps-meetings-permission-backdrop"

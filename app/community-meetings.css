@@ -5553,7 +5553,8 @@
   overflow:visible;
 }
 .ps-meetings-control[data-tooltip]::after,
-.ps-meetings-device-chevron[data-tooltip]::after {
+.ps-meetings-device-chevron[data-tooltip]::after ,
+.ps-meetings-fullscreen-actions button[data-tooltip]::after {
   position:absolute;
   bottom:calc(100% + 13px);
   left:50%;
@@ -5583,12 +5584,14 @@
 .ps-meetings-control[data-tooltip]:hover::after,
 .ps-meetings-control[data-tooltip]:focus-visible::after,
 .ps-meetings-device-chevron[data-tooltip]:hover::after,
-.ps-meetings-device-chevron[data-tooltip]:focus-visible::after {
+.ps-meetings-device-chevron[data-tooltip]:focus-visible::after,
+.ps-meetings-fullscreen-actions button[data-tooltip]:hover::after,
+.ps-meetings-fullscreen-actions button[data-tooltip]:focus-visible::after {
   opacity:1;
   transform:translate(-50%,0) scale(1);
   transition-delay:.22s;
 }
-.ps-meetings-control[data-tooltip]:disabled::after {display:none}
+.ps-meetings-control[data-tooltip]:disabled::after {opacity:.94}
 .ps-meetings-device-chevron[data-tooltip]:hover,
 .ps-meetings-device-chevron[data-tooltip]:focus-visible {z-index:181}
 .ps-meetings-controlbar,
@@ -5597,9 +5600,11 @@
 .ps-meetings-split-control {overflow:visible}
 @media (max-width:760px) {
   .ps-meetings-control[data-tooltip]::after,
-  .ps-meetings-device-chevron[data-tooltip]::after {display:none}
+  .ps-meetings-device-chevron[data-tooltip]::after,
+  .ps-meetings-fullscreen-actions button[data-tooltip]::after {display:none}
   .ps-meetings-control[data-tooltip]:focus-visible::after,
-  .ps-meetings-device-chevron[data-tooltip]:focus-visible::after {display:block}
+  .ps-meetings-device-chevron[data-tooltip]:focus-visible::after,
+  .ps-meetings-fullscreen-actions button[data-tooltip]:focus-visible::after {display:block}
 }
 @media (prefers-reduced-motion:reduce) {
   .ps-meetings-control[data-tooltip]::after,
@@ -5737,4 +5742,8 @@
   .ps-meetings-reaction-panel {border-color:rgb(194 219 157 / 18%)}
   .ps-meetings-reaction-option {min-height:51px}
   .ps-meetings-reaction-option > small {font-size:6.8px}
+}
+
+@media (max-width:760px) {
+  .ps-meetings-fullscreen-actions button[data-tooltip]::after {bottom:auto;top:calc(100% + 9px)}
 }

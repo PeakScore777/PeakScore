@@ -1188,3 +1188,14 @@ testCase("microphone error card is nudged right on desktop but remains centered 
   assert.match(finalStyles, /\.ps-meetings-device-error-dialog \{\s*left:44px/);
   assert.match(finalStyles, /@media \(max-width:760px\)[\s\S]*?\.ps-meetings-device-error-dialog \{left:0\}/);
 });
+
+
+testCase("exit and fullscreen header buttons also use PeakScore hover tooltips, including disabled controls", () => {
+  const fullscreenActions = meetingRoom.slice(meetingRoom.indexOf('className="ps-meetings-fullscreen-actions"'), meetingRoom.indexOf("</header>", meetingRoom.indexOf('className="ps-meetings-fullscreen-actions"')));
+  assert.match(fullscreenActions, /data-tooltip=/);
+  assert.doesNotMatch(fullscreenActions, /title="Chat de la reunión"|title="Salir de pantalla completa"/);
+  const controlMarkup = meetingRoom.slice(meetingRoom.indexOf('<div className="ps-meetings-controls">'), meetingRoom.indexOf('{reactionsOpen &&'));
+  assert.doesNotMatch(controlMarkup, /title="Salir de la reunión"/);
+  assert.match(meetingsStyles, /\.ps-meetings-fullscreen-actions button\[data-tooltip\]::after/);
+  assert.match(meetingsStyles, /\.ps-meetings-control\[data-tooltip\]:disabled::after \{opacity:\.94\}/);
+});

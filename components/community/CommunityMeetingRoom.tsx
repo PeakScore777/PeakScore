@@ -1854,13 +1854,13 @@ export default function CommunityMeetingRoom({
             <strong>{channelName}</strong>
           </div>
           <div className="ps-meetings-fullscreen-actions">
-            <button type="button" onClick={toggleParticipantsPanel} aria-label={participantsOpen ? "Ocultar participantes" : "Mostrar participantes"} >
+            <button type="button" data-tooltip={participantsOpen ? "Ocultar participantes" : "Ver participantes"} onClick={toggleParticipantsPanel} aria-label={participantsOpen ? "Ocultar participantes" : "Mostrar participantes"}>
               <Users size={17}/><span>{participants.length}</span>
             </button>
-            <button type="button" className={chatOpen ? "is-selected" : ""} onClick={toggleChatPanel} aria-label="Abrir chat de la reunión" title="Chat de la reunión">
+            <button type="button" className={chatOpen ? "is-selected" : ""} onClick={toggleChatPanel} aria-label="Abrir chat de la reunión" data-tooltip="Abrir chat de la reunión">
               <MessageCircle size={17}/><span>Chat</span>{chatUnread > 0 && <i>{chatUnread}</i>}
             </button>
-            <button type="button" onClick={() => void toggleFullscreen()} aria-label="Salir de pantalla completa" title="Salir de pantalla completa">
+            <button type="button" onClick={() => void toggleFullscreen()} aria-label="Salir de pantalla completa" data-tooltip="Salir de pantalla completa">
               <Minimize2 size={17}/>
             </button>
           </div>
@@ -2586,7 +2586,7 @@ export default function CommunityMeetingRoom({
               </div>
 
               <div className="ps-meetings-control-group">
-                <button type="button" className="ps-meetings-control ps-meetings-leave" data-tooltip="Salir de la reunión" onClick={leaveMeeting} aria-label="Salir de la reunión" title="Salir de la reunión">
+                <button type="button" className="ps-meetings-control ps-meetings-leave" data-tooltip="Salir de la reunión" onClick={leaveMeeting} aria-label="Salir de la reunión">
                   <PhoneOff size={19}/>
                 </button>
                 <small>Salir</small>

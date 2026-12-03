@@ -1515,6 +1515,19 @@ testCase("meeting microphone and camera controls use round black capsules and ci
 });
 
 
+testCase("camera cutout replaces the entire room background and media controls stay black", () => {
+  assert.match(meetingRoom, /type BackgroundMode = "none" \| "cutout"/);
+  assert.match(meetingRoom, /id: "cutout", label: "Eliminar fondo"/);
+  assert.match(meetingRoom, /mode === "cutout"\s*\? CUTOUT_BACKGROUND_IMAGE/);
+  assert.match(meetingRoom, /CUTOUT_BACKGROUND_IMAGE = "\/images\/camera-backgrounds\/black-cutout\.svg"/);
+  assert.match(meetingRoom, /option\.id === "cutout" && !permissions\?\.canUseBackgroundEffects/);
+  assert.match(meetingMediaSettingsModal, /option\.id === "cutout" && !canUseBackgroundEffects/);
+  const obsidianAv = meetingsStyles.slice(meetingsStyles.lastIndexOf("Final PeakScore AV palette"));
+  assert.match(obsidianAv, /\.ps-meetings-room \.ps-meetings-control:not\(\.ps-meetings-leave\)[\s\S]*?background:#050505!important/);
+  assert.match(obsidianAv, /\.ps-meetings-device-menu[\s\S]*?background:#050505!important/);
+  assert.match(obsidianAv, /\.ps-media-settings-modal[\s\S]*?background:#050505!important/);
+});
+
 testCase("community profile studios, pickers and name controls use black neutral surfaces", () => {
   assert.match(profileStudio, /Obsidian community surfaces/);
   assert.match(profileStudio, /\.ps-community-avatar-picker-modal[\s\S]*?background:#050505!important/);

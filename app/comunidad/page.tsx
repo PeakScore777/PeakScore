@@ -20,6 +20,7 @@ import "../community-name-effects.css";
 import CommunityProfileLoader from "@/components/community/CommunityProfileLoader";
 import CommunitySaturnLoader from "@/components/community/CommunitySaturnLoader";
 import CommunitySpaceJourneyLoader from "@/components/community/CommunitySpaceJourneyLoader";
+import { prefetchMeetingJoinToken } from "@/lib/community/meeting-join-prefetch";
 import CommunityCelestialBan from "@/components/community/CommunityCelestialBan";
 import CommunityNameplateMedia, { type CommunityNameplateAsset } from "@/components/community/CommunityNameplateMedia";
 
@@ -3206,6 +3207,7 @@ export default function CommunityPage() {
         ?? list.find((item) => item.slug === "general") ?? list[0];
       if (selected?.channel_type === "voice" || selected?.channel_type === "stage") {
         void loadCommunityMeetingRoom();
+        prefetchMeetingJoinToken(selected.id);
       }
       if (selected) {
         shouldStickToBottomRef.current = true;
@@ -3781,6 +3783,7 @@ export default function CommunityPage() {
   async function selectChannel(channel: Channel) {
     if (channel.channel_type === "voice" || channel.channel_type === "stage") {
       void loadCommunityMeetingRoom();
+      prefetchMeetingJoinToken(channel.id);
     }
     setComposerEmojiOpen(false);
     const isCurrentChannel = channel.id === activeChannelIdRef.current || channel.id === activeChannelId;
@@ -5310,6 +5313,12 @@ export default function CommunityPage() {
                         onPointerEnter={() => {
                           if (channel.channel_type === "voice" || channel.channel_type === "stage") {
                             void loadCommunityMeetingRoom();
+                          }
+                        }}
+                        onPointerDown={() => {
+                          if (channel.channel_type === "voice" || channel.channel_type === "stage") {
+                            void loadCommunityMeetingRoom();
+                            prefetchMeetingJoinToken(channel.id);
                           }
                         }}
                         onFocus={() => {

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
+import SpaceAstronautAnimation from "@/components/community/SpaceAstronautAnimation";
 import { supabase } from "@/lib/supabase/browser";
 import {
   ConnectionState,
@@ -1369,12 +1370,16 @@ export default function CommunityMeetingRoom({
             </>
           ) : error ? (
             <section className="ps-meetings-connection-error" aria-labelledby="ps-meetings-connection-error-title">
-              <Image src="/meetings/illustrations/ups-error.svg" alt="" width={300} height={170} priority unoptimized/>
-              <span className="ps-meetings-connection-error-code">UPS</span>
-              <h2 id="ps-meetings-connection-error-title">Algo ha salido mal</h2>
+              <SpaceAstronautAnimation
+                variant="404"
+                className="ps-meetings-connection-astronaut"
+                label="Astronauta sentado en la luna con su portátil, ilustración animada de error de conexión"
+              />
+              <span className="ps-meetings-connection-error-code">ERROR DE CONEXIÓN</span>
+              <h2 id="ps-meetings-connection-error-title">No pudimos conectar</h2>
               <p>{error}</p>
               <div className="ps-meetings-connection-error-actions">
-                <button type="button" className="ps-meetings-retry" onClick={() => void connect()}>Reintentar</button>
+                <button type="button" className="ps-meetings-retry" onClick={() => void connect()}>Volver a conectar</button>
                 <button type="button" className="ps-meetings-connection-exit" onClick={leaveMeeting}>Salir de la sala</button>
               </div>
             </section>

@@ -20,6 +20,10 @@ import CommunityProfileLoader from "@/components/community/CommunityProfileLoade
 import CommunitySaturnLoader from "@/components/community/CommunitySaturnLoader";
 import CommunitySpaceJourneyLoader from "@/components/community/CommunitySpaceJourneyLoader";
 import { prefetchMeetingJoinToken } from "@/lib/community/meeting-join-prefetch";
+import {
+  playMeetingEventSound,
+  primeMeetingEventSoundsForUserGesture,
+} from "@/lib/community/meeting-sounds";
 import CommunityCelestialBan from "@/components/community/CommunityCelestialBan";
 import CommunityNameplateMedia, { type CommunityNameplateAsset } from "@/components/community/CommunityNameplateMedia";
 
@@ -4068,7 +4072,12 @@ export default function CommunityPage() {
   async function selectChannel(channel: Channel) {
     setComposerEmojiOpen(false);
     const isCurrentChannel = channel.id === activeChannelIdRef.current || channel.id === activeChannelId;
-    if (!isCurrentChannel && (channel.channel_type === "voice" || channel.channel_type === "stage")) {
+    const isVoiceChannel = channel.channel_type === "voice" || channel.channel_type === "stage";
+    if (!isCurrentChannel && isVoiceChannel) {
+      // The channel click is the trusted user gesture that unlocks Web Audio.
+      // Play the local join cue here, not later from an async LiveKit connect callback.
+      primeMeetingEventSoundsForUserGesture("member-join");
+      void playMeetingEventSound("member-join");
       void loadCommunityMeetingRoom();
       prefetchMeetingJoinToken(channel.id);
     }
@@ -5607,6 +5616,7 @@ export default function CommunityPage() {
                         }}
                         onPointerDown={() => {
                           if (!active && (channel.channel_type === "voice" || channel.channel_type === "stage")) {
+                            primeMeetingEventSoundsForUserGesture("member-join");
                             void loadCommunityMeetingRoom();
                             prefetchMeetingJoinToken(channel.id);
                           }

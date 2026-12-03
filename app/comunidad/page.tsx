@@ -32,7 +32,11 @@ const CommunityFounderStudio = dynamic(loadCommunityFounderStudio, { ssr: false 
 const CommunityProfileStudio = dynamic(loadCommunityProfileStudio, { ssr: false });
 const CommunityMeetingRoom = dynamic(loadCommunityMeetingRoom, {
   ssr: false,
-  loading: () => <div className="ps-meetings-lobby"><span className="ps-meetings-primary">Preparando PeakScore Meetings…</span></div>,
+  loading: () => (
+    <div className="ps-meetings-lobby ps-meetings-lobby-astronaut">
+      <CommunityProfileLoader variant="meeting" label="Cargando"/>
+    </div>
+  ),
 });
 
 type CommunitySpace = {

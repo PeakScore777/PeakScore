@@ -669,7 +669,7 @@ export default function CommunityMeetingRoom({
       setControlsVisible(true);
       return;
     }
-    if (controlsHoveringRef.current || deviceMenu || soundboardOpen || moreMenuOpen) {
+    if (controlsHoveringRef.current || deviceMenu || soundboardOpen || moreMenuOpen || reactionsOpen) {
       setControlsVisible(true);
       return;
     }
@@ -677,7 +677,7 @@ export default function CommunityMeetingRoom({
       if (!controlsHoveringRef.current) setControlsVisible(false);
       controlsHideTimerRef.current = null;
     }, MEETING_CONTROLS_IDLE_MS);
-  }, [clearControlsHideTimer, status, deviceMenu, soundboardOpen, moreMenuOpen]);
+  }, [clearControlsHideTimer, status, deviceMenu, soundboardOpen, moreMenuOpen, reactionsOpen]);
 
   const revealMeetingControls = useCallback(() => {
     setControlsVisible(true);
@@ -966,6 +966,14 @@ export default function CommunityMeetingRoom({
     setChatUnread(0);
     setChatOpen(false);
     chatOpenRef.current = false;
+    setReactionsOpen(false);
+    setAllReactionsOpen(false);
+    setParticipantsOpen(false);
+    setMobileSheetExpanded(false);
+    setMeetingPresence({});
+    setMeetingReactionBursts([]);
+    meetingReactionTimersRef.current.forEach((timer) => window.clearTimeout(timer));
+    meetingReactionTimersRef.current.clear();
     setChatMuted(false);
     roomRef.current = null;
     setRoom(null);

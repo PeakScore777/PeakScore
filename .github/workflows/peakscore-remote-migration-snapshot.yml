@@ -35,7 +35,6 @@ jobs:
         run: docker info
 
       - name: Install Supabase CLI
-        shell: bash
         run: npx --yes supabase@latest --version
 
       - name: Prepare temporary Supabase config and link production
@@ -67,10 +66,23 @@ jobs:
         run: |
           npx --yes supabase@latest migration list --remote 2>&1 | tee artifacts/remote_migrations.txt
 
-      - name: Dump production public schema (read-only)
+      # Supabase CLI excludes managed schemas (such as auth and storage).
+      # Include both app-owned schemas: public and private. This remains a
+      # schema-only dump; it does not copy production table data.
+      - name: Dump production application schemas (read-only)
         shell: bash
         run: |
-          npx --yes supabase@latest db dump --remote --schema public --file artifacts/remote_public_schema.sql
+          npx --yes supabase@latest db dump --remote --schema public,private --file artifacts/remote_app_schema.sql
+          test -s artifacts/remote_app_schema.sql || { echo "::error::The application schema dump is empty"; exit 1; }
+
+      # The regular schema dump does not include custom role definitions.
+      # Keep a separate diagnostic export so a future baseline can restore
+      # the permissions model without touching the live project.
+      - name: Dump custom role definitions (read-only)
+        shell: bash
+        run: |
+          npx --yes supabase@latest db dump --remote --role-only --file artifacts/remote_roles.sql
+          test -s artifacts/remote_roles.sql || { echo "::error::The role dump is empty"; exit 1; }
 
       - name: Upload diagnostic snapshot
         if: always()

@@ -143,3 +143,21 @@ testCase("legacy own-profile MP4 banners generate a one-time immutable static th
   assert.match(page, /selectedCommunityProfile\.bannerPreviewUrl === DEFAULT_COMMUNITY_BANNER/);
   assert.match(page, /selectedCommunityProfile\.bannerPosterId/);
 });
+
+
+testCase("member roster paints before optional nameplate cosmetics finish", () => {
+  const rosterStart = page.indexOf("async function loadCommunityMembers()");
+  const rosterEnd = page.indexOf("const communityBotRoster", rosterStart);
+  const roster = page.slice(rosterStart, rosterEnd);
+  const cosmeticsStart = roster.indexOf("const nameplatePromise:");
+  const accountStart = roster.indexOf("const [accountNameResult, roleRowsResult, appearanceResult]");
+  const paintIndex = roster.indexOf("setCommunityMembers(visibleMemberRows)");
+  const cosmeticsHydrationIndex = roster.indexOf("void nameplatePromise.then");
+  assert.ok(cosmeticsStart >= 0 && accountStart > cosmeticsStart);
+  assert.ok(paintIndex > accountStart, "core roster is painted after required member data");
+  assert.ok(cosmeticsHydrationIndex > paintIndex, "optional nameplates hydrate after roster paint");
+  assert.doesNotMatch(roster.slice(0, paintIndex), /await nameplatePromise/);
+  assert.match(roster, /nameplateReady: memberNameplatesReady/);
+  assert.match(roster, /nameplateReady: true/);
+  assert.match(page, /Keep the last roster visible while the background refresh completes/);
+});

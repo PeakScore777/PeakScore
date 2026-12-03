@@ -435,7 +435,7 @@ testCase("voice channel chunks are prefetched on pointer hover and keyboard focu
 });
 
 testCase("participants header is text-only without the people icon or dividing border", () => {
-  assert.match(meetingRoom, /<header><span>Participantes<\/span><strong>\{participants\.length\}<\/strong><\/header>/);
+  assert.match(meetingRoom, /<header>[\s\S]*?<span>Participantes<\/span><strong>\{participants\.length\}<\/strong>[\s\S]*?closeMobileMeetingSheet\("participants"\)/);
   assert.doesNotMatch(meetingRoom, /<header><Users size=\{15\}\/> Participantes/);
   assert.match(meetingsStyles, /\.ps-meetings-participants > header \{[\s\S]*?border-bottom:0!important/);
 });
@@ -462,7 +462,7 @@ testCase("meeting gallery renders each LiveKit participant once and marks the lo
 
 testCase("hybrid meeting keeps a compact Zoom participant panel and Discord voice presence", () => {
   assert.match(meetingRoom, /ps-meetings-sidebar-presence/);
-  assert.match(meetingRoom, /className=\"ps-meetings-participants\"/);
+  assert.match(meetingRoom, /className=\{"ps-meetings-participants" \+ \(mobileSheetExpanded \? " is-expanded" : ""\)\}/);
   assert.match(meetingsStyles, /\.ps-meetings-content,[\s\S]*?grid-template-columns:minmax\(0,1fr\)!important/);
   assert.match(meetingsStyles, /\.ps-meetings-content > \.ps-meetings-participants \{[\s\S]*?position:absolute!important/);
   assert.match(meetingsStyles, /\.ps-meetings-participants \{[\s\S]*?height:fit-content/);
@@ -653,7 +653,7 @@ testCase("Meeting chat returns warning details on blocked posts and the actual e
 });
 
 testCase("meeting chat is a floating Zoom-style panel and never resizes the call gallery", () => {
-  assert.match(meetingRoom, /className="ps-meetings-chat-panel"/);
+  assert.match(meetingRoom, /className=\{"ps-meetings-chat-panel" \+ \(mobileSheetExpanded \? " is-expanded" : ""\)\}/);
   assert.match(meetingRoom, /role="log"/);
   assert.match(meetingRoom, /onSubmit=\{sendMeetingChat\}/);
   assert.match(meetingsStyles, /\.ps-meetings-chat-panel \{[\s\S]*?position:absolute/);
@@ -964,20 +964,21 @@ testCase("the dynamic Meetings fallback and LiveKit connection reuse the profile
   assert.doesNotMatch(meetingRoom, /Preparando la sala/);
   assert.match(communityProfileLoader, /variant\?: "profile" \| "meeting"/);
   assert.match(communityProfileLoader, /ps-community-profile-loader-meeting/);
-  assert.match(communityProfileLoader, /psCommunityMeetingAstronautFloat/);
+  assert.match(communityProfileLoader, /psCommunityMeetingAstronautDeparture/);
   assert.match(communityProfileLoader, /loaderLabel/);
 });
 
-testCase("mobile mic and camera split controls stay black when switched off while preserving the muted icon color", () => {
+testCase("mobile mic and camera split controls stay pure black and monochrome when switched off", () => {
   assert.match(meetingRoom, /ps-meetings-split-control" \+ \(microphoneEnabled \? " is-enabled" : " is-muted"\)/);
   assert.match(meetingRoom, /ps-meetings-split-control" \+ \(cameraEnabled \? " is-enabled" : " is-camera-off"\)/);
-  assert.match(meetingsStyles, /Muted mic\/camera keep the red state icon, but their segmented button surfaces stay black/);
-  assert.match(meetingsStyles, /ps-meetings-split-control\.is-muted,[\s\S]*?background:linear-gradient\(180deg,#101216 0%,#050608 100%\)!important/);
-  assert.match(meetingsStyles, /ps-meetings-split-control\.is-camera-off[\s\S]*?background:linear-gradient\(180deg,#101216 0%,#050608 100%\)!important/);
-  assert.match(meetingsStyles, /ps-meetings-split-control\.is-muted > \.ps-meetings-control,[\s\S]*?color:#ff6682!important/);
-  assert.match(meetingsStyles, /ps-meetings-split-control\.is-camera-off > \.ps-meetings-control,[\s\S]*?color:#ff6682!important/);
-  assert.match(meetingsStyles, /ps-meetings-device-wrap \.ps-meetings-split-control > \.ps-meetings-device-chevron[\s\S]*?border-left:1px solid/);
-  assert.match(meetingsStyles, /ps-meetings-split-control\.is-muted > \.ps-meetings-device-chevron/);
+  const blackFinish = meetingsStyles.lastIndexOf("Final mobile AV finish");
+  const monochromeFinish = meetingsStyles.lastIndexOf("Mobile AV: remove browser/focus speaking rings");
+  assert.ok(blackFinish >= 0 && monochromeFinish > blackFinish);
+  const finalMobileStyles = meetingsStyles.slice(monochromeFinish);
+  assert.match(finalMobileStyles, /\.ps-meetings-split-control > \.ps-meetings-control\.is-muted,[\s\S]*?background:#000!important/);
+  assert.match(finalMobileStyles, /\.ps-meetings-split-control > \.ps-meetings-control\.is-camera-off[\s\S]*?background:#000!important/);
+  assert.match(finalMobileStyles, /color:#e8ebef!important/);
+  assert.doesNotMatch(finalMobileStyles, /color:#ff6682!important/);
 });
 
 
@@ -1073,7 +1074,7 @@ testCase("the reactions panel is available on desktop and mobile and supports em
 testCase("microphone capture probe distinguishes browser permission from the operating-system device failure", () => {
   assert.match(meetingRoom, /enumerateDevices\(\)/);
   assert.match(meetingRoom, /NotReadableError/);
-  assert.match(meetingRoom, /Windows o el dispositivo está bloqueando la captura/);
+  assert.match(meetingRoom, /Puede ser una incidencia de Windows, del controlador o del propio dispositivo/);
   assert.match(meetingRoom, /setDeviceNotice\(null\)/);
 });
 

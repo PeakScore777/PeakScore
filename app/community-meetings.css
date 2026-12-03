@@ -8349,37 +8349,48 @@
   }
 }
 
-/* First-frame feedback for screen sharing: keep the stage present and avoid a blank tile. */
+/* Screen-share loader matched to the supplied reference: pure black, a morphing white mark and a slim progress line. */
 .ps-meetings-screen-boot {
   position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;
-  gap:9px;padding:24px;background:radial-gradient(ellipse at 50% 44%,rgb(30 35 31 / 96%),rgb(7 8 9 / 98%) 72%);
-  text-align:center;backdrop-filter:blur(8px);animation:psMeetingsScreenBootIn .16s ease-out both;
+  gap:34px;padding:24px;background:#000;text-align:center;animation:psMeetingsScreenBootIn .14s ease-out both;
 }
 .ps-meetings-screen-boot-mark {
-  position:relative;display:grid;place-items:center;width:54px;height:54px;margin-bottom:3px;
-  border:1px solid rgb(255 255 255 / 12%);border-radius:17px;background:linear-gradient(145deg,#202620,#111411);
-  box-shadow:0 10px 34px rgb(0 0 0 / 32%),inset 0 1px rgb(255 255 255 / 5%);
+  display:block;flex:0 0 68px;width:68px;height:68px;background:#f3f3f3;
+  clip-path:polygon(50% 0%,59% 26%,78% 7%,74% 34%,100% 40%,78% 50%,100% 60%,74% 66%,78% 93%,59% 74%,50% 100%,41% 74%,22% 93%,26% 66%,0% 60%,22% 50%,0% 40%,26% 34%,22% 7%,41% 26%);
+  animation:psMeetingsScreenBootMorph 1.55s ease-in-out infinite;
+  transform-origin:50% 50%;
+  will-change:clip-path,transform;
 }
-.ps-meetings-screen-boot-mark::before {
-  content:"";width:25px;height:25px;border:2px solid #465047;border-top-color:#b1e895;border-right-color:#8acb70;
-  border-radius:50%;animation:psMeetingsScreenBootSpin .72s linear infinite;
-}
-.ps-meetings-screen-boot-mark > span {
-  position:absolute;width:5px;height:5px;border-radius:50%;background:#c8f3ae;box-shadow:0 0 12px rgb(177 232 149 / 78%);
-}
-.ps-meetings-screen-boot strong {color:#f4f6f2;font-size:13px;font-weight:780;letter-spacing:.01em}
-.ps-meetings-screen-boot small {color:#9aa49a;font-size:10px;line-height:1.5}
 .ps-meetings-screen-boot-progress {
-  position:relative;display:block;width:min(190px,48%);height:2px;margin-top:8px;overflow:hidden;border-radius:99px;background:#343a35;
+  position:relative;display:block;flex:0 0 3px;width:min(184px,60%);height:3px;overflow:hidden;
+  border-radius:1px;background:#292929;
 }
 .ps-meetings-screen-boot-progress i {
-  position:absolute;inset:0 auto 0 0;width:38%;border-radius:99px;background:linear-gradient(90deg,#79bd61,#d0f0b9);
-  box-shadow:0 0 9px rgb(156 221 128 / 35%);animation:psMeetingsScreenBootProgress 1.05s ease-in-out infinite;
+  position:absolute;inset:0 auto 0 0;width:48%;height:3px;border-radius:1px;background:#f3f3f3;
+  animation:psMeetingsScreenBootProgress 2.05s cubic-bezier(.28,.72,.42,1) infinite;
 }
-@keyframes psMeetingsScreenBootSpin {to{transform:rotate(360deg)}}
-@keyframes psMeetingsScreenBootProgress {0%{transform:translateX(-110%)}100%{transform:translateX(290%)}}
+@keyframes psMeetingsScreenBootMorph {
+  0%,100% {
+    clip-path:polygon(50% 0%,59% 26%,78% 7%,74% 34%,100% 40%,78% 50%,100% 60%,74% 66%,78% 93%,59% 74%,50% 100%,41% 74%,22% 93%,26% 66%,0% 60%,22% 50%,0% 40%,26% 34%,22% 7%,41% 26%);
+    transform:rotate(0deg) scale(1);
+  }
+  35% {
+    clip-path:polygon(50% 7%,59% 13%,70% 6%,78% 17%,84% 27%,94% 34%,90% 44%,97% 54%,89% 64%,84% 76%,73% 82%,64% 94%,53% 89%,43% 97%,33% 88%,21% 90%,15% 79%,8% 68%,13% 56%,4% 46%);
+    transform:rotate(18deg) scale(.96);
+  }
+  68% {
+    clip-path:polygon(50% 2%,60% 17%,73% 8%,70% 29%,94% 25%,80% 43%,99% 52%,77% 59%,88% 82%,64% 72%,54% 100%,43% 75%,22% 90%,29% 65%,2% 66%,22% 50%,5% 29%,32% 35%,30% 10%,43% 24%);
+    transform:rotate(-13deg) scale(1.02);
+  }
+}
+@keyframes psMeetingsScreenBootProgress {
+  0% {width:47%}
+  45% {width:66%}
+  82%,100% {width:78%}
+}
 @keyframes psMeetingsScreenBootIn {from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion:reduce) {
-  .ps-meetings-screen-boot,.ps-meetings-screen-boot-mark::before,.ps-meetings-screen-boot-progress i {animation:none}
-  .ps-meetings-screen-boot-progress i {left:0;width:100%;opacity:.7}
+  .ps-meetings-screen-boot,.ps-meetings-screen-boot-mark,.ps-meetings-screen-boot-progress i {animation:none}
+  .ps-meetings-screen-boot-mark {clip-path:polygon(50% 0%,59% 26%,78% 7%,74% 34%,100% 40%,78% 50%,100% 60%,74% 66%,78% 93%,59% 74%,50% 100%,41% 74%,22% 93%,26% 66%,0% 60%,22% 50%,0% 40%,26% 34%,22% 7%,41% 26%)}
+  .ps-meetings-screen-boot-progress i {width:72%}
 }

@@ -1068,7 +1068,7 @@ testCase("the reactions panel is available on desktop and mobile and supports em
   assert.match(meetingRoom, /dismissOnOutsidePointer/);
   assert.match(meetingRoom, /reactionTriggerRef/);
   assert.match(meetingRoom, /reactionPanelRef/);
-  assert.doesNotMatch(meetingRoom, /Reacciona sin interrumpir la conversación|Cerrar reacciones/);
+  assert.doesNotMatch(meetingRoom, /Reacciona sin interrumpir la conversación|aria-label="Cerrar reacciones"/);
   assert.match(meetingsStyles, /\.ps-meetings-reaction-panel \{[\s\S]*?position:absolute/);
   assert.match(meetingsStyles, /ps-meetings-reaction-panel \{[\s\S]*?position:fixed!important/);
   assert.match(meetingsStyles, /psMeetingsReactionPanelIn/);

@@ -874,7 +874,7 @@ testCase("meeting soundboard uses curated Freesound effects with local fallbacks
   assert.match(meetingRoom, /soundboardVolume/);
   assert.match(meetingRoom, /audio\.volume = 1/);
   assert.match(meetingRoom, /await fallback\.play\(\)/);
-  assert.doesNotMatch(meetingRoom, /cdn\.freesound\.org\/previews/);
+  assert.doesNotMatch(meetingRoom, /MEETING_EVENT_SOUND_FALLBACKS/);
 });
 
 testCase("meeting soundboard fallback keeps creator, source and exact CC BY licence links", () => {
@@ -1713,4 +1713,26 @@ testCase("community profile studios, pickers and name controls use black neutral
   assert.match(communityChatLiveStyles, /\.community-chat-role-more > summary[\s\S]*?background:#050505!important/);
   assert.match(nameStyleEditorStyles, /Obsidian controls for the Community name editor/);
   assert.match(nameStyleEditorStyles, /\.ps-community-name-effect-option[\s\S]*?background:#050505!important/);
+});
+
+
+testCase("meeting notification sounds preload Freesound previews and unlock through a user gesture", () => {
+  for (const id of ["member-join", "member-leave", "microphone-on", "microphone-off", "camera-on", "camera-off"]) {
+    assert.match(meetingRoom, new RegExp('"' + id + '": "https://cdn\\.freesound\\.org/previews/'));
+  }
+  assert.match(meetingRoom, /preloadMeetingEventSounds\(\);/);
+  assert.match(meetingRoom, /RoomEvent\.AudioPlaybackStatusChanged/);
+  assert.match(meetingRoom, /room\.startAudio\(\)/);
+  assert.match(meetingRoom, /playMeetingEventSound\(soundId\): Promise<boolean>/);
+  assert.match(nextConfig, /media-src[^\\n]*https:\/\/cdn\.freesound\.org/);
+});
+
+testCase("media permission retry requests getUserMedia directly from the retry click", () => {
+  assert.match(meetingRoom, /const retryMediaPermission = useCallback/);
+  assert.match(meetingRoom, /navigator\.mediaDevices\.getUserMedia\(requestedConstraints\)/);
+  assert.match(meetingRoom, /setPermissionRetryBusy\(true\)/);
+  assert.match(meetingRoom, /permissionRetryBusy \? "Comprobando…"/);
+  assert.match(meetingRoom, /Chrome sigue bloqueando el /);
+  assert.match(meetingRoom, /Cambie el permiso a «Permitir»/);
+  assert.match(meetingRoom, /toggleMicrophone\(grantedDeviceId \|\| undefined\)/);
 });

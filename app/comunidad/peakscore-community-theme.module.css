@@ -8469,3 +8469,64 @@
   background:#8bea45!important;
   color:#09130a!important;
 }
+
+
+/* Final community chrome pass — black across rails, rosters, menus, dock and hover states. */
+.root :global(.community-server-icon),
+.root :global(.community-server-icon-active),
+.root :global(.community-server-chevron-button:hover),
+.root :global(.community-server-chevron-button[aria-expanded="true"]),
+.root :global(.community-chat-welcome-icon),
+.root :global(.community-member-self-row),
+.root :global(.community-member-own-dock),
+.root :global(.community-member-channel-info),
+.root :global(.community-member-channel-icon),
+.root :global(.community-chat-add-menu),
+.root :global(.community-chat-add-menu > button:hover),
+.root :global(.community-user-panel-dock .community-user-control-group:hover),
+.root :global(.community-user-panel-dock .community-user-control-group:has(button.is-active)),
+.root :global(.community-message-delete-close:hover:not(:disabled)),
+.root :global(.community-message-delete-cancel),
+.root :global(.community-message-delete-cancel:hover:not(:disabled)),
+.root :global(.community-member-close:hover) {
+  border-color:#191919!important;
+  background:#050505!important;
+}
+.root :global(.community-member-sidebar) {
+  border-left-color:#151515!important;
+  background:#000!important;
+}
+.root :global(.community-member-sidebar-header > strong) {
+  border-color:#1a1a1a!important;
+  background:#070707!important;
+  color:#d8d8d8!important;
+}
+.root :global(.community-chat-add-menu > button:hover),
+.root :global(.community-message-delete-cancel:hover:not(:disabled)),
+.root :global(.community-member-close:hover) {
+  background:#111!important;
+}
+.root :global(.community-channel-link.community-nav-active),
+.root :global(.community-member-row:hover),
+.root :global(.community-member-row:focus-visible),
+.root :global(.community-member-group-toggle:hover),
+.root :global(.community-member-group-toggle:focus-visible) {
+  background:#090909!important;
+}
+.root :global(.community-message-poll-ballot-option:hover:not(:disabled)),
+.root :global(.community-message-poll-option:hover:not(:disabled)) {
+  border-color:#292929!important;
+  background:#080808!important;
+}
+.root :global(*::-webkit-scrollbar-thumb:hover),
+.root :global(.community-channel-list:hover::-webkit-scrollbar-thumb),
+.root :global(.community-chat-scroll:hover::-webkit-scrollbar-thumb),
+.root :global(.community-layout .community-member-sidebar-scroll:hover::-webkit-scrollbar-thumb),
+.root :global(.community-layout .community-member-roster-list:hover::-webkit-scrollbar-thumb) {
+  background:linear-gradient(180deg,#373737 0%,#252525 55%,#151515 100%)!important;
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / 4%),0 2px 10px rgb(0 0 0 / 38%)!important;
+}
+.root :global(.community-member-sheet-grabber > span),
+.root :global(.community-member-sheet-grabber:active > span) {
+  background:#292929!important;
+}

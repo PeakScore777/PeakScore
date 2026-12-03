@@ -48,10 +48,12 @@ async function createMeetingToken(request: Request) {
   if (!isSameOriginMutation(request)) return fail("La solicitud no es válida.", 403);
 
   const supabase = await createClient();
-  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  const [authResult, body] = await Promise.all([
+    supabase.auth.getUser(),
+    readBodyWithinLimit(request, 2_048),
+  ]);
+  const { data: { user }, error: authError } = authResult;
   if (authError || !user) return fail("Debes iniciar sesión para entrar a la reunión.", 401);
-
-  const body = await readBodyWithinLimit(request, 2_048);
   if (body === null) return fail("La solicitud supera el tamaño permitido o no es válida.", 413);
 
   let payload: { channel_id?: unknown };
@@ -116,55 +118,8 @@ async function createMeetingToken(request: Request) {
     return fail("LIVEKIT_URL no es válida. Usa la URL ws:// o wss:// entregada por tu proyecto LiveKit.", 503, "LIVEKIT_URL_INVALID");
   }
 
-  const [{ data: roleRows }, { data: spaceRoleRows }, { data: profile }, { data: isPlatformAdmin }, { data: settingsRow }] = await Promise.all([
-    supabase.from("community_member_roles").select("role_key").eq("user_id", user.id),
-    supabase.from("community_space_member_roles")
-      .select("role_key")
-      .eq("user_id", user.id)
-      .eq("space_id", channel.space_id),
-    supabase.from("community_member_profiles").select("display_name,avatar_path").eq("user_id", user.id).maybeSingle(),
-    supabase.rpc("is_current_platform_admin"),
-    supabaseAdmin.from("community_voice_channel_settings")
-      .select("max_participants,screen_share_roles,stage_speaker_roles")
-      .eq("channel_id", channel.id)
-      .maybeSingle(),
-  ]);
-
-  // Space-specific staff assignments count only inside the channel's own space.
-  const roleKeys = new Set(
-    [...(roleRows ?? []), ...(spaceRoleRows ?? [])]
-      .map((row) => row.role_key)
-      .filter((role): role is string => typeof role === "string"),
-  );
-  if (isPlatformAdmin === true) roleKeys.add("fundador");
-
-  const configuredMaxParticipants = settingsRow?.max_participants;
-  const settings: VoiceSettings = {
-    max_participants: typeof configuredMaxParticipants === "number" && Number.isInteger(configuredMaxParticipants)
-      ? Math.max(2, Math.min(25, configuredMaxParticipants))
-      : 25,
-    screen_share_roles: parseRoleList(settingsRow?.screen_share_roles, DEFAULT_SCREEN_SHARE_ROLES),
-    stage_speaker_roles: parseRoleList(settingsRow?.stage_speaker_roles, DEFAULT_STAGE_SPEAKER_ROLES),
-  };
-
-  const isStage = channel.channel_type === "stage";
-  const canSpeak = !isStage || settings.stage_speaker_roles.some((role) => roleKeys.has(role));
-  const canShareScreen = settings.screen_share_roles.some((role) => roleKeys.has(role));
-  const canUseCamera = canSpeak;
-  // Background replacement and the room soundboard are elevated community tools.
-  // These flags are server-derived from global/space-scoped role assignments, never client claims.
-  const canUsePremiumMeetingEffects = PREMIUM_MEETING_EFFECT_ROLES.some((role) => roleKeys.has(role));
-  const canUseSoundboard = canUsePremiumMeetingEffects;
-  const canUseBackgroundEffects = canUsePremiumMeetingEffects;
-  const canModerateParticipants = ["fundador", "administrador", "moderador", "profesor"].some((role) => roleKeys.has(role));
-
-  const allowedSources: NonNullable<VideoGrant["canPublishSources"]> = [];
-  if (canSpeak) allowedSources.push(TrackSource.MICROPHONE);
-  if (canUseCamera) allowedSources.push(TrackSource.CAMERA);
-  if (canShareScreen) allowedSources.push(TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO);
-
   const roomName = "peakscore-" + channel.space_id + "-" + channel.id;
-  const displayName = (profile?.display_name || user.user_metadata?.full_name || "Miembro")
+  let displayName = (user.user_metadata?.full_name || "Miembro")
     .toString()
     .trim()
     .slice(0, 48) || "Miembro";
@@ -172,53 +127,102 @@ async function createMeetingToken(request: Request) {
   let failureStage: "livekit" | "session" | "token" = "livekit";
   try {
     const liveKit = new LiveKitAPI({ host, apiKey, secret: apiSecret });
-    let rooms = await liveKit.room.listRooms();
-    let room = rooms.find((candidate) => candidate.name === roomName) ?? null;
-    const activeParticipants = rooms.reduce((total, candidate) => total + Number(candidate.numParticipants ?? 0), 0);
 
-    // Stay below the LiveKit Build plan's 100 concurrent connection cap.
-    // The provider's hard quota remains the final enforcement layer.
+    const [
+      { data: roleRows },
+      { data: spaceRoleRows },
+      { data: profile },
+      { data: isPlatformAdmin },
+      { data: settingsRow },
+      rooms,
+      { data: activeSession },
+    ] = await Promise.all([
+      supabase.from("community_member_roles").select("role_key").eq("user_id", user.id),
+      supabase.from("community_space_member_roles")
+        .select("role_key")
+        .eq("user_id", user.id)
+        .eq("space_id", channel.space_id),
+      supabase.from("community_member_profiles").select("display_name,avatar_path").eq("user_id", user.id).maybeSingle(),
+      supabase.rpc("is_current_platform_admin"),
+      supabaseAdmin.from("community_voice_channel_settings")
+        .select("max_participants,screen_share_roles,stage_speaker_roles")
+        .eq("channel_id", channel.id)
+        .maybeSingle(),
+      liveKit.room.listRooms(),
+      supabaseAdmin.from("community_meeting_sessions")
+        .select("id,started_at")
+        .eq("room_name", roomName)
+        .is("ended_at", null)
+        .maybeSingle(),
+    ]);
+
+    displayName = (profile?.display_name || user.user_metadata?.full_name || "Miembro")
+      .toString()
+      .trim()
+      .slice(0, 48) || "Miembro";
+
+    const roleKeys = new Set(
+      [...(roleRows ?? []), ...(spaceRoleRows ?? [])]
+        .map((row) => row.role_key)
+        .filter((role): role is string => typeof role === "string"),
+    );
+    if (isPlatformAdmin === true) roleKeys.add("fundador");
+
+    const configuredMaxParticipants = settingsRow?.max_participants;
+    const settings: VoiceSettings = {
+      max_participants: typeof configuredMaxParticipants === "number" && Number.isInteger(configuredMaxParticipants)
+        ? Math.max(2, Math.min(25, configuredMaxParticipants))
+        : 25,
+      screen_share_roles: parseRoleList(settingsRow?.screen_share_roles, DEFAULT_SCREEN_SHARE_ROLES),
+      stage_speaker_roles: parseRoleList(settingsRow?.stage_speaker_roles, DEFAULT_STAGE_SPEAKER_ROLES),
+    };
+
+    const isStage = channel.channel_type === "stage";
+    const canSpeak = !isStage || settings.stage_speaker_roles.some((role) => roleKeys.has(role));
+    const canShareScreen = settings.screen_share_roles.some((role) => roleKeys.has(role));
+    const canUseCamera = canSpeak;
+    const canUsePremiumMeetingEffects = PREMIUM_MEETING_EFFECT_ROLES.some((role) => roleKeys.has(role));
+    const canUseSoundboard = canUsePremiumMeetingEffects;
+    const canUseBackgroundEffects = canUsePremiumMeetingEffects;
+    const canModerateParticipants = ["fundador", "administrador", "moderador", "profesor"].some((role) => roleKeys.has(role));
+
+    const allowedSources: NonNullable<VideoGrant["canPublishSources"]> = [];
+    if (canSpeak) allowedSources.push(TrackSource.MICROPHONE);
+    if (canUseCamera) allowedSources.push(TrackSource.CAMERA);
+    if (canShareScreen) allowedSources.push(TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO);
+
+    const currentRoom = rooms.find((candidate) => candidate.name === roomName) ?? null;
+    const activeParticipants = rooms.reduce((total, candidate) => total + Number(candidate.numParticipants ?? 0), 0);
     if (activeParticipants >= GLOBAL_SOFT_PARTICIPANT_CAP) {
       return fail("Las reuniones alcanzaron el límite de conexiones disponibles. Inténtalo más tarde.", 429);
     }
 
-    if (!room) {
+    let activeRoom = currentRoom;
+    if (!activeRoom) {
       try {
-        room = await liveKit.room.createRoom({
+        activeRoom = await liveKit.room.createRoom({
           name: roomName,
           emptyTimeout: 5 * 60,
           maxParticipants: settings.max_participants,
         });
       } catch {
-        // A second member may have created the room at the same moment.
-        rooms = await liveKit.room.listRooms();
-        room = rooms.find((candidate) => candidate.name === roomName) ?? null;
-        if (!room) throw new Error("LiveKit room provisioning failed");
+        const refreshedRooms = await liveKit.room.listRooms();
+        activeRoom = refreshedRooms.find((candidate) => candidate.name === roomName) ?? null;
+        if (!activeRoom) throw new Error("LiveKit room provisioning failed");
       }
     }
 
-    if (Number(room.numParticipants ?? 0) >= settings.max_participants) {
+    if (Number(activeRoom.numParticipants ?? 0) >= settings.max_participants) {
       return fail("Esta sala alcanzó su capacidad máxima de " + settings.max_participants + " participantes.", 409);
     }
 
-    // A meeting chat belongs to one actual call, not to the voice channel or
-    // its unrelated text-channel history. Reuse only while LiveKit has members.
     failureStage = "session";
-    const roomHasParticipants = Number(room.numParticipants ?? 0) > 0;
-    let meetingSession: { id: string } | null = null;
-    const { data: activeSession } = await supabaseAdmin
-      .from("community_meeting_sessions")
-      .select("id,started_at")
-      .eq("room_name", roomName)
-      .is("ended_at", null)
-      .maybeSingle();
+    const roomHasParticipants = Number(activeRoom.numParticipants ?? 0) > 0;
     const sessionStartedAt = activeSession?.started_at ? Date.parse(activeSession.started_at) : 0;
     const sessionIsBeingCreatedByAnotherJoin = sessionStartedAt > 0
       && Date.now() - sessionStartedAt < 20_000;
+    let meetingSession: { id: string } | null = null;
 
-    // Two users can request a token before either LiveKit connection is counted.
-    // Reuse a just-created session for that short join race; otherwise an empty
-    // room means the previous call has ended and gets a fresh chat session.
     if (activeSession?.id && (roomHasParticipants || sessionIsBeingCreatedByAnotherJoin)) {
       meetingSession = { id: activeSession.id };
     } else if (activeSession?.id) {
@@ -241,7 +245,6 @@ async function createMeetingToken(request: Request) {
       if (createdSession?.id) {
         meetingSession = { id: createdSession.id };
       } else {
-        // A simultaneous first join may have won the unique active-room index.
         const { data: concurrentSession } = await supabaseAdmin
           .from("community_meeting_sessions")
           .select("id")

@@ -7639,8 +7639,8 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
 
 /* Banner collection: one vertical scroll track, no horizontal browser bar. */
 .ps-community-poster-collection-modal {
-  width:min(760px,calc(100vw - 32px))!important;
-  max-width:min(760px,calc(100vw - 32px))!important;
+  width:min(600px,calc(100vw - 32px))!important;
+  max-width:min(600px,calc(100vw - 32px))!important;
   min-width:0!important;
   overflow:hidden!important;
 }

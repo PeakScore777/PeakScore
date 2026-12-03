@@ -423,7 +423,7 @@ testCase("selecting a voice channel automatically joins without the old connect 
   assert.match(meetingRoom, /useEffect\(\(\) => \{\s*if \(!channelId\) return;\s*const frame = window\.requestAnimationFrame\(\(\) => void connect\(\)\);\s*return \(\) => window\.cancelAnimationFrame\(frame\);\s*\}, \[channelId, connect\]\)/);
   assert.doesNotMatch(meetingRoom, /Conectarte a la sala/);
   assert.doesNotMatch(meetingRoom, /Entrar a la reunión/);
-  assert.match(meetingRoom, /<CommunityProfileLoader variant="meeting" label="Cargando"\/>/);
+  assert.match(meetingRoom, /<CommunitySpaceJourneyLoader fullCanvas label="Conectando con la sala"/);
   assert.match(meetingRoom, /Volver a entrar/);
   assert.match(meetingRoom, /onClick=\{leaveMeeting\}/);
   const connectStart = meetingRoom.indexOf("const connect = useCallback");

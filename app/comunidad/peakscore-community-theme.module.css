@@ -8091,3 +8091,55 @@
     touch-action:pan-y;
   }
 }
+
+
+/* Member roster: hard black surfaces, including the scroll viewport and mobile drawer. */
+.root :global(.community-layout .community-member-sidebar) {
+  border-left:1px solid #171a1f!important;
+  background:#050607!important;
+  color:#eef0f3!important;
+}
+.root :global(.community-layout .community-member-sidebar-header),
+.root :global(.community-layout .community-member-sidebar-footer) {
+  border-color:#171a1f!important;
+  background:#050607!important;
+}
+.root :global(.community-layout .community-member-sidebar-header > strong) {
+  border-color:transparent!important;
+  background:transparent!important;
+  color:#d9dde3!important;
+}
+.root :global(.community-layout .community-member-sidebar-scroll),
+.root :global(.community-layout .community-member-roster-list) {
+  background:#050607!important;
+  scrollbar-color:#1b1e24 #050607!important;
+}
+.root :global(.community-layout .community-member-group) {
+  background:transparent!important;
+}
+.root :global(.community-layout .community-member-row) {
+  border-color:transparent!important;
+  background:transparent!important;
+}
+.root :global(.community-layout .community-member-row:hover),
+.root :global(.community-layout .community-member-row:focus-visible) {
+  border-color:#171a1f!important;
+  background:#0d0f12!important;
+}
+.root :global(.community-layout .community-member-avatar) {
+  background:#090b0e!important;
+}
+.root :global(.community-layout .community-member-sidebar-footer) {
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / 2%)!important;
+}
+.root :global(.community-layout .community-member-sidebar-scroll::-webkit-scrollbar) {
+  width:6px;
+}
+.root :global(.community-layout .community-member-sidebar-scroll::-webkit-scrollbar-track) {
+  background:#050607;
+}
+.root :global(.community-layout .community-member-sidebar-scroll::-webkit-scrollbar-thumb) {
+  border:1px solid #050607;
+  border-radius:999px;
+  background:#1b1e24;
+}

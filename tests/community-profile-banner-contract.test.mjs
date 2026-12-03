@@ -125,3 +125,18 @@ test("catalogue MP4 posters persist by catalogue reference and update the live b
   assert.match(page, /selectedCommunityProfile\.bannerType === "video"/);
   assert.match(page, /setSelectedCommunityProfile\(\(current\) => current\?\.userId === memberId/);
 });
+
+
+test("poster catalogue endpoint runs independent catalogue, membership and role reads concurrently", () => {
+  const getStart = route.indexOf("export async function GET()");
+  const getEnd = route.indexOf("export async function POST", getStart);
+  assert.ok(getStart >= 0 && getEnd > getStart, "poster catalogue GET exists");
+  const get = route.slice(getStart, getEnd);
+  assert.match(get, /await supabase\.auth\.getUser\(\)/);
+  assert.match(get, /await Promise\.all\(\[/);
+  assert.match(get, /from\("community_poster_collection"\)/);
+  assert.match(get, /from\("community_member_profiles"\)/);
+  assert.match(get, /from\("profiles"\)/);
+  assert.match(get, /\.limit\(60\)/);
+  assert.match(get, /canManage: !profileError && profile\?\.role === "admin"/);
+});

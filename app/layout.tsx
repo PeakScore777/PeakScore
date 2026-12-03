@@ -87,42 +87,14 @@ export default async function RootLayout({
     data: { user },
   } = await supabase.auth.getUser();
 
-  let initialProfile = null;
-
-  if (user) {
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select(
-        "id, full_name, email, avatar_url, streak, coins, selected_character",
-      )
-      .eq("id", user.id)
-      .maybeSingle();
-
-    if (profile) {
-      initialProfile = {
-        id: profile.id,
-        fullName: profile.full_name ?? null,
-        email: profile.email ?? user.email ?? null,
-        avatarUrl: profile.avatar_url ?? null,
-        streak: Number(profile.streak ?? 0),
-        coins: Number(profile.coins ?? 0),
-        selectedCharacter:
-          profile.selected_character ?? null,
-        isAdmin:
-          (user.email ?? "").trim().toLowerCase() ===
-          "aragonyostynsena07@gmail.com",
-      };
-    }
-  }
-
   return (
     <html lang="es">
       <body className={`${pixelFont.variable} ${silkscreenFont.variable} ${handwritingFont.variable} ${nameFont_classic.variable} ${nameFont_tempo.variable} ${nameFont_sakura.variable} ${nameFont_jellybean.variable} ${nameFont_modern.variable} ${nameFont_medieval.variable} ${nameFont_pixel.variable} ${nameFont_vampyre.variable} ${nameFont_monkey.variable} ${nameFont_mainframe.variable} ${nameFont_headbang.variable} ${nameFont_display.variable} ${nameFont_editorial.variable} ${nameFont_elegant.variable} ${nameFont_geometric.variable} ${nameFont_retro.variable} ${nameFont_handwritten.variable} ${nameFont_signature.variable} ${nameFont_techno.variable} ${nameFont_rounded.variable} ${nameFont_stencil.variable} ${nameFont_discordDisplay.variable} ${nameFont_creatorSans.variable} ${nameFont_streamMono.variable} ${nameFont_streetBlock.variable} ${nameFont_actionCondensed.variable} ${nameFont_cyberRacer.variable} ${nameFont_epicRpg.variable}`}>
-        <GlobalNavbar initialProfile={initialProfile} />
+        <GlobalNavbar initialProfile={null} initiallyAuthenticated={Boolean(user)} />
         {children}
         <GlobalOrbyClassroomLauncher
           isAuthenticated={Boolean(user)}
-          studentName={initialProfile?.fullName ?? null}
+          studentName={typeof user?.user_metadata?.full_name === "string" ? user.user_metadata.full_name : null}
         />
       </body>
     </html>

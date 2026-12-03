@@ -7845,3 +7845,315 @@
   .ps-meetings-effect-switch,
   .ps-meetings-effect-switch > span {transition:none!important}
 }
+
+
+/* iPhone-style mobile AV dock: one compact floating capsule, safe-area aware, no horizontal rail. */
+@media (max-width:760px) {
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controlbar {
+    position:fixed!important;
+    z-index:125!important;
+    inset:auto auto calc(env(safe-area-inset-bottom,0px) + 10px) 50%!important;
+    display:flex!important;
+    width:max-content!important;
+    max-width:calc(100vw - 12px)!important;
+    min-width:0!important;
+    min-height:0!important;
+    flex:0 1 auto!important;
+    align-items:center!important;
+    justify-content:center!important;
+    align-self:auto!important;
+    margin:0!important;
+    padding:0!important;
+    overflow:visible!important;
+    border:0!important;
+    border-radius:0!important;
+    background:transparent!important;
+    box-shadow:none!important;
+    opacity:1;
+    transform:translate3d(-50%,0,0)!important;
+    transition:opacity .2s ease,transform .22s cubic-bezier(.2,.8,.2,1)!important;
+    isolation:isolate;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controlbar.is-hidden {
+    opacity:0!important;
+    transform:translate3d(-50%,14px,0)!important;
+    pointer-events:none!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls {
+    display:flex!important;
+    width:max-content!important;
+    max-width:100%!important;
+    min-width:0!important;
+    flex:0 1 auto!important;
+    align-items:center!important;
+    justify-content:center!important;
+    flex-wrap:nowrap!important;
+    gap:clamp(3px,1.1vw,5px)!important;
+    margin:0!important;
+    padding:6px 7px!important;
+    overflow:visible!important;
+    overflow-x:visible!important;
+    overflow-y:visible!important;
+    border:1px solid rgb(255 255 255 / 11%)!important;
+    border-radius:999px!important;
+    background:rgb(8 9 11 / 91%)!important;
+    box-shadow:0 12px 34px rgb(0 0 0 / 48%),0 2px 8px rgb(0 0 0 / 28%),inset 0 1px 0 rgb(255 255 255 / 6%)!important;
+    backdrop-filter:blur(22px) saturate(135%)!important;
+    -webkit-backdrop-filter:blur(22px) saturate(135%)!important;
+    scrollbar-width:none!important;
+    -ms-overflow-style:none!important;
+    overscroll-behavior-x:none!important;
+    -webkit-overflow-scrolling:touch;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls::-webkit-scrollbar {
+    display:none!important;
+    width:0!important;
+    height:0!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-control-group {
+    display:flex!important;
+    width:auto!important;
+    min-width:0!important;
+    flex:0 0 auto!important;
+    align-items:center!important;
+    justify-content:center!important;
+    gap:0!important;
+    margin:0!important;
+    padding:0!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-control-group > small {
+    display:none!important;
+  }
+
+  /* Keep one Participants entry point: the compact mobile header owns the roster shortcut. */
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group:has(> .ps-meetings-control[data-tooltip="Participantes"]) {
+    display:none!important;
+  }
+
+  /* Joined microphone and camera cells: icon + narrow chevron, one shared pill. */
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap {
+    width:clamp(50px,14vw,58px)!important;
+    min-width:0!important;
+    flex:0 0 clamp(50px,14vw,58px)!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control.is-muted,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control.is-camera-off,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control.is-enabled {
+    display:flex!important;
+    width:100%!important;
+    min-width:0!important;
+    height:38px!important;
+    min-height:38px!important;
+    flex:1 1 auto!important;
+    align-items:stretch!important;
+    justify-content:stretch!important;
+    gap:0!important;
+    overflow:hidden!important;
+    margin:0!important;
+    padding:0!important;
+    border:1px solid #26282d!important;
+    border-radius:999px!important;
+    background:#050506!important;
+    box-shadow:inset 0 1px 0 rgb(255 255 255 / 5%),0 3px 10px rgb(0 0 0 / 25%)!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control.is-active,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control.is-muted,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control.is-speaking,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control.is-camera-on,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control.is-camera-off {
+    display:grid!important;
+    width:calc(100% - 21px)!important;
+    min-width:0!important;
+    height:36px!important;
+    min-height:36px!important;
+    flex:1 1 auto!important;
+    place-items:center!important;
+    margin:0!important;
+    padding:0!important;
+    border:0!important;
+    border-radius:999px 0 0 999px!important;
+    outline:0!important;
+    background:#050506!important;
+    color:#edf0f4!important;
+    box-shadow:none!important;
+    transform:none!important;
+    -webkit-tap-highlight-color:transparent!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control.is-muted svg,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control.is-camera-off svg {
+    color:#dfe3e9!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-device-chevron {
+    display:grid!important;
+    width:21px!important;
+    min-width:21px!important;
+    height:36px!important;
+    min-height:36px!important;
+    flex:0 0 21px!important;
+    place-items:center!important;
+    margin:0!important;
+    padding:0!important;
+    border:0!important;
+    border-left:1px solid #22252a!important;
+    border-radius:0 999px 999px 0!important;
+    outline:0!important;
+    background:#050506!important;
+    color:#c8cdd5!important;
+    box-shadow:none!important;
+    transform:none!important;
+    -webkit-tap-highlight-color:transparent!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-device-chevron svg {
+    width:12px!important;
+    height:12px!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-device-chevron[aria-expanded="true"] svg {
+    transform:rotate(180deg);
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > button:active:not(:disabled),
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-device-chevron:active {
+    background:#15171b!important;
+    transform:none!important;
+  }
+
+  /* Native-sized round action buttons with small glyphs and tactile feedback. */
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group:not(.ps-meetings-device-wrap) .ps-meetings-control {
+    display:grid!important;
+    width:clamp(32px,8.5vw,36px)!important;
+    min-width:clamp(32px,8.5vw,36px)!important;
+    height:clamp(32px,8.5vw,36px)!important;
+    min-height:clamp(32px,8.5vw,36px)!important;
+    flex:0 0 clamp(32px,8.5vw,36px)!important;
+    place-items:center!important;
+    margin:0!important;
+    padding:0!important;
+    border:1px solid #24262b!important;
+    border-radius:50%!important;
+    outline:0!important;
+    background:#050506!important;
+    color:#f1f3f5!important;
+    box-shadow:inset 0 1px 0 rgb(255 255 255 / 5%),0 2px 7px rgb(0 0 0 / 24%)!important;
+    transition:transform .16s cubic-bezier(.2,.8,.2,1),background .16s ease,border-color .16s ease!important;
+    -webkit-tap-highlight-color:transparent!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group:not(.ps-meetings-device-wrap) .ps-meetings-control svg {
+    width:17px!important;
+    height:17px!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group:not(.ps-meetings-device-wrap) .ps-meetings-control.is-active,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group:not(.ps-meetings-device-wrap) .ps-meetings-control.is-sharing {
+    border-color:#555b64!important;
+    background:#171a1f!important;
+    color:#fff!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group .ps-meetings-control.ps-meetings-leave {
+    width:clamp(34px,9vw,38px)!important;
+    min-width:clamp(34px,9vw,38px)!important;
+    height:clamp(34px,9vw,38px)!important;
+    min-height:clamp(34px,9vw,38px)!important;
+    flex:0 0 clamp(34px,9vw,38px)!important;
+    border:1px solid #b42b48!important;
+    border-radius:50%!important;
+    background:#c32348!important;
+    color:#fff!important;
+    box-shadow:0 3px 10px rgb(160 24 56 / 22%)!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-control-count {
+    top:-3px!important;
+    right:-3px!important;
+    min-width:14px!important;
+    height:14px!important;
+    padding:0 3px!important;
+    border:1px solid #050506!important;
+    border-radius:999px!important;
+    background:#8f98a5!important;
+    color:#fff!important;
+    font-size:7px!important;
+    line-height:1!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-control:not(:disabled):active {
+    transform:scale(.91)!important;
+    background:#17191e!important;
+  }
+
+  /* Menus stay attached to their controls but never exceed the safe viewport width. */
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-menu,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-sound-menu,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-more-menu {
+    max-width:calc(100vw - 20px)!important;
+    max-height:min(62dvh,520px)!important;
+  }
+}
+
+@media (max-width:380px) {
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controlbar {
+    max-width:calc(100vw - 10px)!important;
+    bottom:calc(env(safe-area-inset-bottom,0px) + 8px)!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls {
+    gap:2px!important;
+    padding:5px 5px!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap {
+    width:48px!important;
+    flex-basis:48px!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control {
+    height:34px!important;
+    min-height:34px!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-device-chevron {
+    height:32px!important;
+    min-height:32px!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-device-chevron {
+    width:18px!important;
+    min-width:18px!important;
+    flex-basis:18px!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group:not(.ps-meetings-device-wrap) .ps-meetings-control {
+    width:29px!important;
+    min-width:29px!important;
+    height:29px!important;
+    min-height:29px!important;
+    flex-basis:29px!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group .ps-meetings-control.ps-meetings-leave {
+    width:32px!important;
+    min-width:32px!important;
+    height:32px!important;
+    min-height:32px!important;
+    flex-basis:32px!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group .ps-meetings-control svg {
+    width:15px!important;
+    height:15px!important;
+  }
+}
+
+@media (max-width:340px) {
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap {
+    width:46px!important;
+    flex-basis:46px!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control {
+    width:calc(100% - 17px)!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-device-chevron {
+    width:17px!important;
+    min-width:17px!important;
+    flex-basis:17px!important;
+  }
+}
+
+@media (prefers-reduced-motion:reduce) {
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controlbar,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls *,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap * {
+    transition:none!important;
+    animation:none!important;
+  }
+}

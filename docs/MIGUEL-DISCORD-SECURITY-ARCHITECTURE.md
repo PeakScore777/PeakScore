@@ -79,8 +79,11 @@ Use least privilege:
 ## Phase 2 — channel slowmode and administrative anomaly alerts
 
 The following code is committed to `feat/founder-intro` in migration
-`20261202180000_miguel_phase_two_security_controls.sql`. It is not active in
-the connected production database until the ordered migrations are applied.
+`20261203004111_miguel_phase_two_security_controls.sql`. The ordered MIGUEL
+migrations are applied to the connected Supabase production database. The
+slowmode, admin-anomaly, urgent-hold tables and triggers, plus authenticated
+hold/status RPCs, have been verified in PostgreSQL. The client-side countdown
+and Founder interface still depend on deploying the matching application branch.
 
 ### 6. Channel slowmode
 - The Founder can set channel slowmode from the channel editor: disabled, 5–60
@@ -117,9 +120,12 @@ the connected production database until the ordered migrations are applied.
 
 ## Phase 3 — autonomous urgent response and administrative containment
 
-This response is committed in the pending phase-2 migration
-`20261202180000_miguel_phase_two_security_controls.sql`. It is not active in
-production until the migration is applied and the deployment is validated.
+This response is active in the connected Supabase database through migration
+`20261203004111_miguel_phase_two_security_controls.sql`. PostgreSQL creates
+and enforces reversible global holds, and `get_my_miguel_global_hold()` exposes
+only the authenticated member's own active hold. The RPC and its grants have
+been verified; the client-side notice/countdown still requires the matching
+`feat/founder-intro` application deployment.
 
 ### 8. Emergency response when the Founder is unavailable
 - Rafael remains the classifier and removes the offending content. Miguel

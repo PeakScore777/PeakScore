@@ -1561,6 +1561,21 @@ testCase("Community Profile Studio imports its restored responsive base styleshe
   assert.match(communityEditorStyles, /\.ps-community-status-modal/);
 });
 
+testCase("mobile meeting controls use a compact iPhone-style dock without a visible horizontal scrollbar", () => {
+  const iphoneDock = meetingsStyles.slice(meetingsStyles.lastIndexOf("iPhone-style mobile AV dock"));
+  assert.match(iphoneDock, /\.ps-meetings-controlbar[\s\S]*?position:fixed!important/);
+  assert.match(iphoneDock, /inset:auto auto calc\(env\(safe-area-inset-bottom,0px\) \+ 10px\) 50%/);
+  assert.match(iphoneDock, /\.ps-meetings-controls[\s\S]*?border-radius:999px!important/);
+  assert.match(iphoneDock, /backdrop-filter:blur\(22px\)/);
+  assert.match(iphoneDock, /overflow-x:visible!important/);
+  assert.match(iphoneDock, /scrollbar-width:none!important/);
+  assert.match(iphoneDock, /\.ps-meetings-control-group > small[\s\S]*?display:none!important/);
+  assert.match(iphoneDock, /\.ps-meetings-device-wrap[\s\S]*?width:clamp\(50px,14vw,58px\)!important/);
+  assert.match(iphoneDock, /\.ps-meetings-device-chevron[\s\S]*?width:21px!important/);
+  assert.match(iphoneDock, /@media \(max-width:380px\)/);
+  assert.match(iphoneDock, /env\(safe-area-inset-bottom,0px\)/);
+});
+
 testCase("camera background removal is a Zoom-style switch and Rooftop is removed", () => {
   assert.match(meetingRoom, /role="switch"/);
   assert.match(meetingRoom, /aria-checked=\{backgroundMode === "cutout"\}/);

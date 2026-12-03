@@ -28,8 +28,6 @@ import {
   MoreHorizontal,
   MessageCircle,
   Search,
-  ShieldAlert,
-  ShieldCheck,
   Disc3,
   Music2,
   Send,
@@ -1527,13 +1525,6 @@ export default function CommunityMeetingRoom({
 
               {chatFeedback && (
                 <div className={"ps-meetings-chat-feedback is-" + chatFeedback.tone} role="alert" aria-live="polite">
-                  {chatFeedback.tone !== "error" && (
-                    <div className="ps-meetings-chat-feedback-icon" aria-hidden="true">
-                      {chatFeedback.tone === "success"
-                        ? <ShieldCheck size={16}/>
-                        : <ShieldAlert size={16}/>}
-                    </div>
-                  )}
                   <div className="ps-meetings-chat-feedback-content">
                     <div className="ps-meetings-chat-feedback-heading">
                       <strong>{chatFeedback.title}</strong>
@@ -1557,7 +1548,6 @@ export default function CommunityMeetingRoom({
                     )}
                     {chatFeedback.tone === "timeout" && chatRemainingSeconds > 0 && (
                       <div className="ps-meetings-chat-feedback-timer">
-                        <Clock3 size={13}/>
                         <span>Tiempo restante</span>
                         <strong>{formatMeetingCountdown(chatRemainingSeconds)}</strong>
                       </div>

@@ -3199,12 +3199,11 @@ export default function CommunityMeetingRoom({
                     </button>
                     {!audioUnlocked && (
                       <button type="button" role="menuitem" onClick={() => {
-                        // This click unlocks LiveKit playback and tests a real UI sound
-                        // in the same user gesture instead of trusting startAudio alone.
-                        void room?.startAudio().catch(() => undefined);
-                        void playMeetingEventSound("microphone-on").then((played) => {
-                          if (mountedRef.current) setAudioUnlocked(played);
-                        });
+                        // This click unlocks remote meeting playback; it must not
+                        // impersonate a microphone-on event cue.
+                        void room?.startAudio()
+                          .then(() => setAudioUnlocked(true))
+                          .catch(() => setAudioUnlocked(false));
                         setMoreMenuOpen(false);
                       }}>
                         <Volume2 size={15}/>Activar audio de la reunión

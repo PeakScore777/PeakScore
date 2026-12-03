@@ -8348,3 +8348,38 @@
     box-sizing:border-box!important;
   }
 }
+
+/* First-frame feedback for screen sharing: keep the stage present and avoid a blank tile. */
+.ps-meetings-screen-boot {
+  position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:9px;padding:24px;background:radial-gradient(ellipse at 50% 44%,rgb(30 35 31 / 96%),rgb(7 8 9 / 98%) 72%);
+  text-align:center;backdrop-filter:blur(8px);animation:psMeetingsScreenBootIn .16s ease-out both;
+}
+.ps-meetings-screen-boot-mark {
+  position:relative;display:grid;place-items:center;width:54px;height:54px;margin-bottom:3px;
+  border:1px solid rgb(255 255 255 / 12%);border-radius:17px;background:linear-gradient(145deg,#202620,#111411);
+  box-shadow:0 10px 34px rgb(0 0 0 / 32%),inset 0 1px rgb(255 255 255 / 5%);
+}
+.ps-meetings-screen-boot-mark::before {
+  content:"";width:25px;height:25px;border:2px solid #465047;border-top-color:#b1e895;border-right-color:#8acb70;
+  border-radius:50%;animation:psMeetingsScreenBootSpin .72s linear infinite;
+}
+.ps-meetings-screen-boot-mark > span {
+  position:absolute;width:5px;height:5px;border-radius:50%;background:#c8f3ae;box-shadow:0 0 12px rgb(177 232 149 / 78%);
+}
+.ps-meetings-screen-boot strong {color:#f4f6f2;font-size:13px;font-weight:780;letter-spacing:.01em}
+.ps-meetings-screen-boot small {color:#9aa49a;font-size:10px;line-height:1.5}
+.ps-meetings-screen-boot-progress {
+  position:relative;display:block;width:min(190px,48%);height:2px;margin-top:8px;overflow:hidden;border-radius:99px;background:#343a35;
+}
+.ps-meetings-screen-boot-progress i {
+  position:absolute;inset:0 auto 0 0;width:38%;border-radius:99px;background:linear-gradient(90deg,#79bd61,#d0f0b9);
+  box-shadow:0 0 9px rgb(156 221 128 / 35%);animation:psMeetingsScreenBootProgress 1.05s ease-in-out infinite;
+}
+@keyframes psMeetingsScreenBootSpin {to{transform:rotate(360deg)}}
+@keyframes psMeetingsScreenBootProgress {0%{transform:translateX(-110%)}100%{transform:translateX(290%)}}
+@keyframes psMeetingsScreenBootIn {from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce) {
+  .ps-meetings-screen-boot,.ps-meetings-screen-boot-mark::before,.ps-meetings-screen-boot-progress i {animation:none}
+  .ps-meetings-screen-boot-progress i {left:0;width:100%;opacity:.7}
+}

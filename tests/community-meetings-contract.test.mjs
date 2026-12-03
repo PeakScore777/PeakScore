@@ -1259,19 +1259,27 @@ testCase("meeting control hover labels use neutral black styling instead of gree
 });
 
 
-testCase("swiping a mobile meeting sheet down parks it visibly instead of immediately closing it", () => {
-  assert.match(meetingRoom, /mobileSheetMinimized/);
-  assert.match(meetingRoom, /setMobileSheetMinimized\(true\)/);
-  assert.match(meetingRoom, /wasMinimized/);
-  assert.match(meetingRoom, /deltaY > 125 \|\| velocityY > 0\.78/);
-  assert.match(meetingRoom, /className=\{[^\n]*is-minimized/);
-  assert.match(meetingsStyles, /Swipe-down parking state/);
-  assert.match(meetingsStyles, /\.ps-meetings-chat-panel\.is-minimized/);
-  assert.match(meetingsStyles, /translate3d\(0,calc\(100% - 42dvh\),0\)!important/);
+testCase("one downward swipe hides the whole mobile meeting sheet off-screen", () => {
+  assert.doesNotMatch(meetingRoom, /mobileSheetMinimized|is-minimized|wasMinimized|setMobileSheetMinimized/);
+  assert.match(meetingRoom, /deltaY > 68 \|\| velocityY > 0\.42/);
+  assert.match(meetingRoom, /classList\.add\("is-dismissing"\)/);
+  assert.match(meetingRoom, /classList\.contains\("is-dismissing"\)/);
+  assert.match(meetingsStyles, /One downward swipe hides the complete mobile sheet off-screen/);
+  assert.match(meetingsStyles, /\.ps-meetings-chat-panel\.is-dismissing/);
+  assert.match(meetingsStyles, /transform:translate3d\(0,105%,0\)!important/);
 });
 
 
 testCase("opening either mobile meeting sheet clears the parked state from the previous sheet", () => {
   assert.match(meetingRoom, /const toggleChatPanel = useCallback[\s\S]*?setMobileSheetMinimized\(false\)/);
   assert.match(meetingRoom, /const toggleParticipantsPanel = useCallback[\s\S]*?setMobileSheetMinimized\(false\)/);
+});
+
+
+testCase("chat body remains scrollable and only its grabber controls sheet dismissal", () => {
+  const chatHistoryStart = meetingRoom.indexOf('className="ps-meetings-chat-history"');
+  const chatHistory = meetingRoom.slice(chatHistoryStart, chatHistoryStart + 450);
+  assert.doesNotMatch(chatHistory, /onPointerDown|onPointerMove|handleMobileSheetPointer/);
+  assert.match(meetingRoom, /className="ps-meetings-sheet-grabber"[\s\S]{0,260}onPointerDown=\{handleMobileSheetPointerDown\}/);
+  assert.match(meetingsStyles, /\.ps-meetings-room:has\(\.ps-meetings-mobile-topbar\) \.ps-meetings-chat-history[\s\S]*?overflow-y:auto!important/);
 });

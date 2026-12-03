@@ -2060,7 +2060,7 @@ export default function CommunityPage() {
         if (memberIds.length) {
           const { data: spaceProfiles, error: spaceProfilesError } = await supabase
             .from("community_member_profiles")
-            .select("user_id,member_number,display_name,avatar_path,pronouns,status_text,about,created_at,status_expires_at")
+            .select("user_id,member_number,account_name,display_name,avatar_path,pronouns,status_text,about,created_at,status_expires_at")
             .in("user_id", memberIds)
             .order("display_name", { ascending: true });
           if (!active) return;
@@ -2168,10 +2168,7 @@ export default function CommunityPage() {
           return { ready: false, nameplates: [] };
         }
       })();
-      const [accountNameResult, roleRowsResult, appearanceResult] = await Promise.all([
-        ids.length
-          ? supabase.from("community_member_profiles").select("user_id,account_name").in("user_id", ids)
-          : Promise.resolve({ data: [], error: null }),
+      const [roleRowsResult, appearanceResult] = await Promise.all([
         (async (): Promise<MemberRoleRow[]> => {
           if (!ids.length) return [];
           if (activeSpace?.space_type === "preicfes") {
@@ -2220,16 +2217,14 @@ export default function CommunityPage() {
       // A successful background response upgrades this cache without gating the roster.
       const memberNameplatesReady = false;
 
+      // The roster row already contains each member's public handle. Reuse
+      // that projection instead of issuing a second query for the same IDs.
       const memberAccountNames = new Map<string, string>();
-      if (!accountNameResult.error) {
-        (accountNameResult.data ?? []).forEach((row) => {
-          if (typeof row.account_name === "string" && row.account_name.trim()) {
-            memberAccountNames.set(row.user_id, row.account_name.trim());
-          }
-        });
-      } else {
-        console.warn("[Community] Public member handles are not available yet.", { code: accountNameResult.error.code });
-      }
+      memberData.forEach((member) => {
+        if (typeof member.account_name === "string" && member.account_name.trim()) {
+          memberAccountNames.set(member.user_id, member.account_name.trim());
+        }
+      });
 
       const roleRows = roleRowsResult;
       let appearanceRows: MemberAppearanceRow[] = [];

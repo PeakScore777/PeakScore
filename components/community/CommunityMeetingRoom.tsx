@@ -2030,7 +2030,7 @@ export default function CommunityMeetingRoom({
               </div>
             </section>
           ) : (
-            <CommunitySpaceJourneyLoader fullCanvas label="Conectando con la sala" detail="Sincronizando audio y vídeo"/>
+            <CommunitySpaceJourneyLoader label="Conectando con la sala" detail="Preparando audio y vídeo"/>
           )}
         </div>
       ) : (

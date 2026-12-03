@@ -7600,13 +7600,17 @@ test("Orby no monta un aula paralela de Cloudflare para la clase Live", async ()
   assert.doesNotMatch(workspace, /StuddyClassroom|studdy-class/);
 });
 
-test("Orby vuelve a estar disponible globalmente en páginas autenticadas y respeta exclusiones", async () => {
+test("Orby resuelve su sesión en cliente, carga el tutor al abrir y respeta exclusiones", async () => {
   const layout = await readFile(new URL("../app/layout.tsx", import.meta.url), "utf8");
   const launcher = await readFile(new URL("../components/layout/GlobalOrbyClassroomLauncher.tsx", import.meta.url), "utf8");
 
   assert.match(layout, /import GlobalOrbyClassroomLauncher from/);
-  assert.match(layout, /<GlobalOrbyClassroomLauncher/);
-  assert.match(layout, /isAuthenticated=\{Boolean\(user\)\}/);
+  assert.match(layout, /<GlobalOrbyClassroomLauncher\s*\/>/);
+  assert.doesNotMatch(layout, /createClient|auth\.getUser|auth\.getSession|isAuthenticated=\{Boolean\(user\)\}/);
+  assert.match(launcher, /supabase\.auth\.getSession\(\)/);
+  assert.match(launcher, /supabase\.auth\.onAuthStateChange/);
+  assert.match(launcher, /dynamic\(\(\) => import\(["']@\/components\/aprender\/LessonAITutor["']\)/);
+  assert.match(launcher, /ssr: false/);
   assert.match(launcher, /if \(!isAuthenticated \|\| isExcludedPath\(pathname\)\) return null/);
   assert.match(launcher, /pathname\.startsWith\("\/aprender\/santuario-de-la-materia"\) \? "Orby" : "OmegaX"/);
   assert.match(launcher, /classLauncher/);

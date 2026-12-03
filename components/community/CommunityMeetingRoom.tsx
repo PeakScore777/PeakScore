@@ -1584,7 +1584,7 @@ export default function CommunityMeetingRoom({
 
   const tryAlternateMicrophone = useCallback(async (failedDeviceId: string) => {
     if (!room) return false;
-    const devices = await Room.getLocalDevices("audioinput").catch(() => [] as MediaDeviceInfo[]);
+    const devices = await Room.getLocalDevices("audioinput", false).catch(() => [] as MediaDeviceInfo[]);
     const candidates = devices.filter((device) => device.deviceId && device.deviceId !== failedDeviceId);
 
     for (const device of candidates) {
@@ -2444,6 +2444,7 @@ export default function CommunityMeetingRoom({
                     <label className="ps-meetings-volume-control">
                       <span>Volumen de salida <strong>{speakerVolume}%</strong></span>
                       <input type="range" min="0" max="100" step="1" value={speakerVolume}
+                        style={{ "--ps-volume-progress": speakerVolume + "%" } as CSSProperties}
                         onChange={(event) => setSpeakerVolume(Number(event.target.value))}/>
                     </label>
                     <header className="is-separated">Optimización de audio</header>

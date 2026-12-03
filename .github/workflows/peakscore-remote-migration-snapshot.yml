@@ -182,6 +182,142 @@ jobs:
 
           test -s artifacts/remote_triggers.sql || { echo "::error::Trigger SQL export is empty"; exit 1; }
 
+      # Auth is a Supabase-managed schema and is excluded from the app-schema dump.
+      # PeakScore has custom auth.users triggers for account/profile creation, so
+      # preserve those separately without dumping or recreating the managed schema.
+      - name: Export PeakScore auth user triggers (read-only)
+        shell: bash
+        run: |
+          cat > artifacts/export_auth_triggers.sql <<'SQL'
+          SELECT
+            count(*) OVER () AS result_count,
+            n.nspname AS schema_name,
+            c.relname AS table_name,
+            t.tgname AS trigger_name,
+            pg_get_triggerdef(t.oid, false) AS definition,
+            t.tgenabled AS enabled_mode,
+            pn.nspname AS handler_schema,
+            p.proname AS handler_name
+          FROM pg_catalog.pg_trigger AS t
+          JOIN pg_catalog.pg_class AS c ON c.oid = t.tgrelid
+          JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
+          JOIN pg_catalog.pg_proc AS p ON p.oid = t.tgfoid
+          JOIN pg_catalog.pg_namespace AS pn ON pn.oid = p.pronamespace
+          WHERE NOT t.tgisinternal
+            AND n.nspname = 'auth'
+            AND c.relname = 'users'
+          ORDER BY t.tgname;
+          SQL
+
+          npx --yes supabase@latest db query --remote --read-only --output csv \
+            --file artifacts/export_auth_triggers.sql \
+            > artifacts/remote_auth_triggers.csv
+
+          python - <<'PY'
+          import csv
+          import re
+          from pathlib import Path
+
+          source = Path("artifacts/remote_auth_triggers.csv")
+          with source.open(newline="", encoding="utf-8") as handle:
+              rows = list(csv.reader(handle))
+
+          expected_header = [
+              "result_count", "schema_name", "table_name", "trigger_name",
+              "definition", "enabled_mode", "handler_schema", "handler_name"
+          ]
+          if not rows or rows[0] != expected_header:
+              raise SystemExit("Unexpected auth-trigger CSV header.")
+
+          data = rows[1:]
+          if not data:
+              raise SystemExit("No custom auth.users triggers were exported.")
+
+          try:
+              expected_count = int(data[0][0])
+          except (IndexError, ValueError):
+              raise SystemExit("Could not read the auth trigger count.")
+
+          if expected_count != len(data):
+              raise SystemExit(
+                  f"Incomplete auth trigger export: PostgreSQL reports {expected_count}, "
+                  f"but CSV contains {len(data)} rows."
+              )
+
+          schema_sql = Path("artifacts/remote_app_schema.sql").read_text(encoding="utf-8")
+          statements = [
+              "-- PeakScore custom auth.users triggers exported from production in read-only mode.",
+              f"-- Trigger count: {len(data)}",
+              "-- Auth tables themselves are supplied by the local Supabase Auth service.",
+              "",
+          ]
+
+          def quote_ident(value):
+              return '"' + value.replace('"', '""') + '"'
+
+          for row in data:
+              if len(row) != 8:
+                  raise SystemExit("Malformed auth trigger row.")
+
+              _, schema_name, table_name, trigger_name, definition, enabled_mode, handler_schema, handler_name = row
+              if schema_name != "auth" or table_name != "users":
+                  raise SystemExit(f"Unexpected auth trigger target: {schema_name}.{table_name}.")
+              if not definition.lstrip().upper().startswith("CREATE TRIGGER "):
+                  raise SystemExit(f"Unexpected trigger DDL for auth.{trigger_name}.")
+
+              handler_pattern = re.compile(
+                  r"(EXECUTE\\s+FUNCTION\\s+)([^()]+)(\\()",
+                  re.IGNORECASE,
+              )
+              handler_match = handler_pattern.search(definition)
+              if not handler_match:
+                  raise SystemExit(f"Could not identify handler for auth.{trigger_name}.")
+
+              # Qualify public handlers explicitly: an auth.users trigger must not
+              # depend on a caller's search_path when the baseline is replayed.
+              qualified_handler = quote_ident(handler_schema) + "." + quote_ident(handler_name)
+              definition = (
+                  definition[:handler_match.start(2)]
+                  + qualified_handler
+                  + definition[handler_match.end(2):]
+              )
+
+              function_pattern = re.compile(
+                  r"CREATE(?:\\s+OR\\s+REPLACE)?\\s+FUNCTION\\s+"
+                  + re.escape(quote_ident(handler_schema))
+                  + r"\\."
+                  + re.escape(quote_ident(handler_name))
+                  + r"\\s*\\(",
+                  re.IGNORECASE,
+              )
+              if not function_pattern.search(schema_sql):
+                  raise SystemExit(
+                      f"Handler {handler_schema}.{handler_name} is missing from the app schema dump."
+                  )
+
+              statements.append(definition.rstrip().rstrip(";") + ";")
+              qualified_table = quote_ident(schema_name) + "." + quote_ident(table_name)
+              quoted_trigger = quote_ident(trigger_name)
+              if enabled_mode == "D":
+                  statements.append(f"ALTER TABLE {qualified_table} DISABLE TRIGGER {quoted_trigger};")
+              elif enabled_mode == "R":
+                  statements.append(f"ALTER TABLE {qualified_table} ENABLE REPLICA TRIGGER {quoted_trigger};")
+              elif enabled_mode == "A":
+                  statements.append(f"ALTER TABLE {qualified_table} ENABLE ALWAYS TRIGGER {quoted_trigger};")
+              elif enabled_mode != "O":
+                  raise SystemExit(f"Unknown trigger enabled mode {enabled_mode!r} for {trigger_name}.")
+              statements.append("")
+
+          target = Path("artifacts/remote_auth_triggers.sql")
+          target.write_text("\\n".join(statements).rstrip() + "\\n", encoding="utf-8")
+          if target.read_text(encoding="utf-8").count("CREATE TRIGGER ") != len(data):
+              raise SystemExit("Generated auth trigger SQL does not match the exported trigger count.")
+
+          print(f"Exported and validated {len(data)} custom auth.users triggers.")
+          PY
+
+          test -s artifacts/remote_auth_triggers.sql || { echo "::error::Auth trigger SQL export is empty"; exit 1; }
+
       # Record extension versions separately. Platform-managed extensions
       # need review before they are translated into a clean local baseline.
       - name: Export extension inventory (read-only)
@@ -235,13 +371,15 @@ jobs:
           test -s artifacts/remote_migrations.txt
           test -s artifacts/remote_app_schema.sql
           test -s artifacts/remote_triggers.sql
+          test -s artifacts/remote_auth_triggers.sql
           test -s artifacts/remote_extensions.csv
           test -s artifacts/remote_event_triggers.csv
           test -s artifacts/remote_roles.sql
           grep -q 'CREATE TRIGGER ' artifacts/remote_triggers.sql
+          grep -q 'CREATE TRIGGER ' artifacts/remote_auth_triggers.sql
           grep -q 'CREATE SCHEMA IF NOT EXISTS "private"' artifacts/remote_app_schema.sql
           grep -q 'CREATE SCHEMA IF NOT EXISTS "public"' artifacts/remote_app_schema.sql
-          echo "Application schema, trigger DDL, extension inventory, and role diagnostics are present."
+          echo "Application schema, public/private/auth trigger DDL, extension inventory, and role settings are present."
 
       - name: Upload diagnostic snapshot
         if: always()

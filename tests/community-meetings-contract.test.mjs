@@ -965,3 +965,17 @@ testCase("mobile mic and camera split controls are joined red/black segmented bu
   assert.match(meetingsStyles, /ps-meetings-device-wrap \.ps-meetings-split-control > \.ps-meetings-device-chevron[\s\S]*?border-left:1px solid/);
   assert.match(meetingsStyles, /ps-meetings-split-control\.is-muted > \.ps-meetings-device-chevron/);
 });
+
+
+testCase("meeting astronaut loader fills the entire dark room canvas and travels away from a small upper-left moon", () => {
+  assert.match(communityProfileLoader, /ps-community-astro-meeting-moon/);
+  assert.match(communityProfileLoader, /ps-moon-crater-one/);
+  assert.match(communityProfileLoader, /psCommunityMeetingAstronautDeparture/);
+  assert.match(communityProfileLoader, /translate3d\(-35vw,-30vh,0\)/);
+  assert.match(communityProfileLoader, /rotate\(360deg\) scale\(\.22\)/);
+  assert.match(communityProfileLoader, /position:absolute!important;\s*inset:0!important/);
+  assert.match(communityProfileLoader, /width:100%!important;\s*height:100%!important/);
+  assert.match(meetingsStyles, /\.ps-meetings-lobby-astronaut \{[\s\S]*?width:100%!important[\s\S]*?height:100%!important[\s\S]*?overflow:hidden!important/);
+  assert.match(meetingsStyles, /ps-meetings-connecting:has\(\.ps-community-profile-loader-meeting\)[\s\S]*?height:100%!important/);
+  assert.match(meetingsStyles, /radial-gradient\(ellipse at 50% 48%,#151c28 0%,#0e1420 48%,#080d16 100%\)/);
+});

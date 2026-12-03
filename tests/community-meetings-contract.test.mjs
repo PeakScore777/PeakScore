@@ -178,6 +178,11 @@ testCase("client starts with camera and microphone disabled and checks grants be
   assert.match(meetingRoom, /Camera stopped/);
   assert.match(meetingRoom, /handleCameraFirstFrame/);
   assert.match(meetingRoom, /MEETING_EVENT_SOUND_SOURCES/);
+  assert.match(meetingRoom, /meeting-join\.mp3/);
+  assert.match(meetingRoom, /meeting-leave\.mp3/);
+  assert.match(meetingRoom, /meeting-mic-on\.mp3/);
+  assert.match(meetingRoom, /meeting-mic-off\.mp3/);
+  assert.match(meetingRoom, /meeting-camera\.mp3/);
   assert.match(meetingRoom, /playMeetingEventSound\("member-join"\)/);
   assert.match(meetingRoom, /playMeetingEventSound\("member-leave"\)/);
   assert.match(meetingRoom, /"microphone-on"/);

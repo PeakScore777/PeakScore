@@ -2428,7 +2428,7 @@ export default function CommunityMeetingRoom({
                       track={screenShare.track}
                       muted={screenShare.isLocal}
                       onFirstFrame={screenShare.isLocal ? handleScreenShareFirstFrame : undefined}
-                      showFrameLoader
+                      showFrameLoader={!screenShare.isLocal || isScreenShareStarting}
                     />
                   ) : (
                     <ScreenShareFrameLoader label="Preparando pantalla…"/>

@@ -83,7 +83,19 @@ function safeModerationFeedback(value: unknown): MeetingModerationFeedback | nul
 }
 
 async function currentRestriction(supabase: Awaited<ReturnType<typeof createClient>>, spaceId: string | null) {
-  const { data: access } = await supabase.rpc("get_my_community_access_status");
+  const isGlobalCommunity = spaceId === "00000000-0000-4000-8000-000000000001" || spaceId === null;
+  // These access guards are independent. Run them together, then preserve the
+  // original precedence so parallel checks never weaken an active restriction.
+  const [accessResult, urgentResult, raidResult] = await Promise.all([
+    supabase.rpc("get_my_community_access_status"),
+    isGlobalCommunity
+      ? supabase.rpc("get_my_miguel_global_hold")
+      : Promise.resolve({ data: null, error: null }),
+    isGlobalCommunity
+      ? supabase.rpc("get_my_miguel_raid_hold")
+      : Promise.resolve({ data: null, error: null }),
+  ]);
+  const access = accessResult.data;
   if (access && typeof access === "object") {
     const state = access as { restriction_type?: unknown; expires_at?: unknown; reason?: unknown };
     if (state.restriction_type === "timeout" && typeof state.expires_at === "string"
@@ -99,30 +111,27 @@ async function currentRestriction(supabase: Awaited<ReturnType<typeof createClie
     }
   }
 
-  const isGlobalCommunity = spaceId === "00000000-0000-4000-8000-000000000001" || spaceId === null;
-  if (isGlobalCommunity) {
-    const { data: urgent } = await supabase.rpc("get_my_miguel_global_hold");
-    if (urgent && typeof urgent === "object") {
-      const state = urgent as { active?: unknown; expires_at?: unknown };
-      if (state.active === true) {
-        return {
-          code: "MIGUEL_URGENT_GLOBAL_HOLD",
-          expires_at: typeof state.expires_at === "string" ? state.expires_at : null,
-          message: "Tu participación está pausada temporalmente por seguridad.",
-        };
-      }
+  const urgent = urgentResult.data;
+  if (urgent && typeof urgent === "object") {
+    const state = urgent as { active?: unknown; expires_at?: unknown };
+    if (state.active === true) {
+      return {
+        code: "MIGUEL_URGENT_GLOBAL_HOLD",
+        expires_at: typeof state.expires_at === "string" ? state.expires_at : null,
+        message: "Tu participación está pausada temporalmente por seguridad.",
+      };
     }
+  }
 
-    const { data: raid } = await supabase.rpc("get_my_miguel_raid_hold");
-    if (raid && typeof raid === "object") {
-      const state = raid as { active?: unknown; expires_at?: unknown };
-      if (state.active === true) {
-        return {
-          code: "COMMUNITY_RAID_NEW_MEMBER_HOLD",
-          expires_at: typeof state.expires_at === "string" ? state.expires_at : null,
-          message: "Tu participación está pausada temporalmente mientras se contiene una actividad de incorporación sospechosa.",
-        };
-      }
+  const raid = raidResult.data;
+  if (raid && typeof raid === "object") {
+    const state = raid as { active?: unknown; expires_at?: unknown };
+    if (state.active === true) {
+      return {
+        code: "COMMUNITY_RAID_NEW_MEMBER_HOLD",
+        expires_at: typeof state.expires_at === "string" ? state.expires_at : null,
+        message: "Tu participación está pausada temporalmente mientras se contiene una actividad de incorporación sospechosa.",
+      };
     }
   }
   return null;
@@ -199,14 +208,17 @@ export async function POST(request: Request) {
 
     const authorized = await authorizeSession(sessionId);
     if ("error" in authorized) return authorized.error;
-    const { data: canSend, error: sendPermissionError } = await authorized.supabase.rpc(
-      "can_send_community_meeting_message",
-      { p_channel_id: authorized.meeting.channel_id },
-    );
+    const [sendPermissionResult, restriction] = await Promise.all([
+      authorized.supabase.rpc(
+        "can_send_community_meeting_message",
+        { p_channel_id: authorized.meeting.channel_id },
+      ),
+      currentRestriction(authorized.supabase, authorized.channel.space_id),
+    ]);
+    const { data: canSend, error: sendPermissionError } = sendPermissionResult;
     if (sendPermissionError || canSend !== true) {
       return fail("No tienes permiso para escribir en el chat de esta reunión.", 403, "MEETING_CHAT_SEND_FORBIDDEN");
     }
-    const restriction = await currentRestriction(authorized.supabase, authorized.channel.space_id);
     if (restriction) {
       return fail(restriction.message, 423, restriction.code, { restriction: { expires_at: restriction.expires_at } });
     }
@@ -307,10 +319,20 @@ export async function POST(request: Request) {
       );
     }
 
-    const { data: rateLimitAllowed, error: rateLimitError } = await supabaseAdmin.rpc(
-      "consume_community_meeting_message_rate_limit",
-      { p_user_id: authorized.user.id },
-    );
+    // Profile metadata does not affect whether a message may be sent. Resolve it
+    // alongside the rate-limit RPC instead of adding another serial round trip
+    // after the database insert.
+    const [rateLimitResult, profile] = await Promise.all([
+      supabaseAdmin.rpc(
+        "consume_community_meeting_message_rate_limit",
+        { p_user_id: authorized.user.id },
+      ),
+      supabaseAdmin.from("community_member_profiles")
+        .select("display_name,avatar_path")
+        .eq("user_id", authorized.user.id)
+        .maybeSingle(),
+    ]);
+    const { data: rateLimitAllowed, error: rateLimitError } = rateLimitResult;
     if (rateLimitError) {
       console.error("[meeting-chat] Message rate limit check failed.", { code: rateLimitError.code ?? "unknown" });
       return fail("No se pudo comprobar el límite de mensajes. Inténtalo de nuevo.", 503);
@@ -345,10 +367,6 @@ export async function POST(request: Request) {
       return fail("No se pudo enviar el mensaje. Inténtalo de nuevo.", 503);
     }
 
-    const profile = await supabaseAdmin.from("community_member_profiles")
-      .select("display_name,avatar_path")
-      .eq("user_id", authorized.user.id)
-      .maybeSingle();
     const avatarUrl = profile.data?.avatar_path
       ? supabaseAdmin.storage.from("community-profile-avatars").getPublicUrl(profile.data.avatar_path).data.publicUrl
       : "/avatars/default-user.png";

@@ -809,7 +809,7 @@ testCase("meeting chat blocks isolated sexual terms in social channels and remov
   assert.match(meetingModerationParityMigration, /v_recent_sexual_term_count \+ 1 >= 3/);
   assert.match(meetingModerationParityMigration, /cleanup_sexual_burst/);
   assert.match(meetingModerationParityMigration, /delete from public\.community_meeting_messages candidate/);
-  assert.match(meetingModerationParityMigration, /'biologia','anatomia','salud'/);
+  assert.match(meetingModerationParityMigration, /biologia\\|anatomia\\|salud/);
 });
 
 testCase("meeting moderation feedback uses a plain black card without warning emoji or shield icons", () => {

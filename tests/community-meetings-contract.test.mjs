@@ -296,9 +296,9 @@ testCase("meeting removes adaptive quality copy and renders an audio-only tile w
 });
 
 testCase("microphone and camera split controls enumerate and switch real LiveKit devices", () => {
-  assert.match(meetingRoom, /Room\.getLocalDevices\("audioinput"\)/);
+  assert.match(meetingRoom, /Room\.getLocalDevices\("audioinput", false\)/);
   assert.match(meetingRoom, /Room\.getLocalDevices\("audiooutput", false\)/);
-  assert.match(meetingRoom, /Room\.getLocalDevices\("videoinput"\)/);
+  assert.match(meetingRoom, /Room\.getLocalDevices\("videoinput", false\)/);
   assert.match(meetingRoom, /room\.switchActiveDevice\(kind, deviceId\)/);
   assert.match(meetingRoom, /Opciones de micrófono y altavoces/);
   assert.match(meetingRoom, /Opciones de cámara/);

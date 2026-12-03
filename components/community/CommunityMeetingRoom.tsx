@@ -2548,7 +2548,10 @@ export default function CommunityMeetingRoom({
                 <button type="button" className="ps-meetings-device-error-secondary"
                   onClick={() => { setError(""); void openDeviceMenu("microphone"); }}>Cambiar dispositivo</button>
                 <button type="button" className="ps-meetings-device-error-primary"
-                  onClick={() => { setError(""); void toggleMicrophone(); }}>Reintentar</button>
+                  onClick={() => { setError(""); void retryMediaPermission("microphone"); }}
+                  disabled={permissionRetryBusy}>
+                  {permissionRetryBusy ? "Comprobando…" : "Reintentar"}
+                </button>
               </div>
             </section>
           </div>

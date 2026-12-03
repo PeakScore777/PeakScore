@@ -2006,7 +2006,7 @@ export default function CommunityPage() {
       // Ensure the signed-in account has a community identity before the roster query.
       // The endpoint seeds only the authenticated user's own row if it is missing.
       type OwnProfilePayload = { profile?: {
-        authenticatedUserId?: string; memberNumber?: number | null; accountName?: string; displayName?: string;
+        userId?: string; memberNumber?: number | null; accountName?: string; displayName?: string;
         avatarUrl?: string | null; pronouns?: string; statusText?: string; statusExpiresAt?: string | null;
         about?: string; joinedAt?: string;
       } } | null;
@@ -2076,7 +2076,7 @@ export default function CommunityPage() {
               ownProfilePayload = null;
             }
             if (!active) return;
-            if (ownProfilePayload?.profile?.authenticatedUserId === authenticatedUserId) {
+            if (ownProfilePayload?.profile?.userId === authenticatedUserId) {
               const own = ownProfilePayload.profile;
               memberData.push({
                 user_id: authenticatedUserId,
@@ -2112,7 +2112,7 @@ export default function CommunityPage() {
       };
       type NameplatePayload = {
         nameplates?: Array<{
-          authenticatedUserId: string; cosmeticId: string; name: string;
+          userId: string; cosmeticId: string; name: string;
           assetUrl: string; imageUrl: string | null; metadata?: Record<string, unknown>;
         }>;
       };
@@ -2280,7 +2280,7 @@ export default function CommunityPage() {
         }
         const memberId = member.id;
         communityProfileCacheRef.current.set(member.id, {
-          authenticatedUserId: member.id,
+          userId: member.id,
           memberNumber: member.member_number ?? null,
           accountName: member?.account_name?.trim() || (memberId === authenticatedUserId ? registeredAccountName.trim() : ""),
           accountNameReady: Boolean(member?.account_name?.trim() || (memberId === authenticatedUserId && registeredAccountName.trim())),
@@ -2326,8 +2326,8 @@ export default function CommunityPage() {
         const nameplateByUser = new Map<string, CommunityNameplateAsset>();
         const memberIds = new Set(ids);
         for (const plate of nameplateResult.nameplates) {
-          if (!memberIds.has(plate.authenticatedUserId) || !isSafeAsset(plate.assetUrl)) continue;
-          nameplateByUser.set(plate.authenticatedUserId, {
+          if (!memberIds.has(plate.userId) || !isSafeAsset(plate.assetUrl)) continue;
+          nameplateByUser.set(plate.userId, {
             id: plate.cosmeticId,
             name: plate.name,
             assetUrl: plate.assetUrl,

@@ -510,7 +510,12 @@ testCase("microphone permission diagnosis probes actual capture when the browser
   assert.match(meetingRoom, /setMicrophoneEnabled\(true, \{/);
   assert.match(meetingRoom, /deviceId: \{ exact: probe\.deviceId \}/);
   assert.match(meetingRoom, /El navegador sí pudo abrir el micrófono/);
-  assert.match(meetingRoom, /Windows detecta el permiso, pero no puede abrir el micrófono/);
+  assert.match(meetingRoom, /Chrome reconoce el permiso, pero no consigue iniciar la captura de audio/);
+  assert.doesNotMatch(meetingRoom, /Cierra Discord, Zoom, OBS|ocupado por otra aplicación/);
+  assert.match(meetingRoom, /No pudimos activar el micrófono/);
+  assert.match(meetingRoom, /Cambiar entrada/);
+  assert.match(meetingRoom, /ps-meetings-error-card/);
+  assert.match(meetingsStyles, /\.ps-meetings-error-card/);
   assert.match(meetingRoom, /role="dialog"/);
   assert.match(meetingRoom, /aria-modal="true"/);
   assert.match(meetingRoom, /permisos del sitio/i);
@@ -1068,4 +1073,16 @@ testCase("microphone capture probe distinguishes browser permission from the ope
   assert.match(meetingRoom, /NotReadableError/);
   assert.match(meetingRoom, /Windows o el dispositivo está bloqueando la captura/);
   assert.match(meetingRoom, /setDeviceNotice\(null\)/);
+});
+
+
+testCase("microphone failures are explained without asserting another app is using the device and use a premium in-call card", () => {
+  assert.doesNotMatch(meetingRoom, /El micrófono está ocupado por otra aplicación/);
+  assert.doesNotMatch(meetingRoom, /La cámara está ocupada por otra aplicación/);
+  assert.doesNotMatch(meetingRoom, /Cierra Discord, Zoom, OBS/);
+  assert.match(meetingRoom, /No pudimos activar el micrófono/);
+  assert.match(meetingRoom, /Cambiar entrada/);
+  assert.match(meetingRoom, /aria-label="Cerrar aviso"/);
+  assert.match(meetingsStyles, /background:linear-gradient\(145deg,rgb\(36 40 47 \/ 97%\)/);
+  assert.match(meetingsStyles, /backdrop-filter:blur\(18px\)/);
 });

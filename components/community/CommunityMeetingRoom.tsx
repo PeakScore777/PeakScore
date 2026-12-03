@@ -357,21 +357,21 @@ async function probeMicrophoneCapture(preferredDeviceId?: string): Promise<Micro
 
 function microphoneCaptureProbeMessage(errorName: string): string {
   if (errorName === "NotFoundError" || errorName === "DevicesNotFoundError") {
-    return "Chrome no detecta ningún micrófono. Conecta uno o selecciona otro dispositivo.";
+    return "Chrome no detecta una entrada de audio disponible. Conecta un micrófono o elige otro dispositivo.";
   }
   if (errorName === "NotReadableError" || errorName === "TrackStartError" || errorName === "AbortError") {
-    return "Windows detecta el permiso, pero no puede abrir el micrófono. Cierra Discord, Zoom, OBS u otras apps que lo estén usando y revisa el acceso al micrófono de las aplicaciones de escritorio en Windows.";
+    return "Chrome reconoce el permiso, pero no consigue iniciar la captura de audio. Puede ser una incidencia de Windows, del controlador o del propio dispositivo. Prueba otra entrada desde las opciones del micrófono.";
   }
   if (errorName === "NotAllowedError" || errorName === "PermissionDeniedError" || errorName === "SecurityError") {
-    return "Chrome permite el sitio, pero Windows o el dispositivo está bloqueando la captura. Activa el acceso al micrófono para aplicaciones de escritorio en Configuración de Windows → Privacidad y seguridad → Micrófono.";
+    return "El sitio tiene permiso en Chrome, pero Windows no está entregando acceso a la entrada. Revisa Configuración de Windows → Privacidad y seguridad → Micrófono → acceso para aplicaciones de escritorio.";
   }
   if (errorName === "OverconstrainedError") {
-    return "El micrófono seleccionado ya no está disponible. Abre la flecha del control y elige otro dispositivo.";
+    return "La entrada seleccionada dejó de estar disponible. Abre las opciones del micrófono y elige otra.";
   }
   if (errorName === "MediaDevicesUnavailable") {
-    return "El navegador no puede iniciar la captura multimedia. Abre PeakScore mediante HTTPS y vuelve a intentarlo.";
+    return "Este navegador no puede iniciar la captura multimedia. Abre PeakScore mediante HTTPS y vuelve a intentarlo.";
   }
-  return "No se pudo abrir el micrófono desde el navegador. Revisa que esté conectado, que no esté ocupado y vuelve a seleccionar el dispositivo.";
+  return "No se pudo iniciar la captura de audio. Comprueba la entrada seleccionada o prueba otro micrófono.";
 }
 
 function isBrowserMediaDeviceMissing(cause: unknown): boolean {
@@ -395,8 +395,8 @@ function mediaDeviceFailureMessage(target: MediaPermissionTarget, cause: unknown
   }
   if (name === "NotReadableError" || name === "TrackStartError" || name === "AbortError") {
     return target === "microphone"
-      ? "El micrófono está ocupado por otra aplicación. Ciérrala y vuelve a intentarlo."
-      : "La cámara está ocupada por otra aplicación. Ciérrala y vuelve a intentarlo.";
+      ? "No se pudo iniciar la captura del micrófono. Puede ser un fallo de Windows, del controlador o del propio dispositivo. Prueba otra entrada o vuelve a intentarlo."
+      : "No se pudo iniciar la captura de la cámara. Puede ser un fallo de Windows, del controlador o del propio dispositivo. Prueba otra cámara o vuelve a intentarlo.";
   }
   return target === "microphone"
     ? "No se pudo iniciar el micrófono. Comprueba el dispositivo seleccionado."
@@ -840,12 +840,11 @@ export default function CommunityMeetingRoom({
       setMediaPermissionDialog(null);
       const deviceName = target === "microphone" ? "micrófono" : "cámara";
       const diagnosis = permissionState === "granted"
-        ? "El navegador ya muestra el permiso como concedido, pero el sistema no pudo entregar el dispositivo."
-        : "No pudimos confirmar un bloqueo del permiso en el navegador.";
+        ? "Chrome ya tiene permiso para usar el " + deviceName + ", pero Windows no consiguió iniciar la captura."
+        : "No pudimos confirmar el estado del permiso del dispositivo.";
       setError(
-        diagnosis + " Cierra otras aplicaciones que puedan estar usando la " + deviceName +
-        " (por ejemplo, Discord, Zoom u OBS) y revisa Configuración de Windows → Privacidad y seguridad → " +
-        (target === "microphone" ? "Micrófono" : "Cámara") + ". Después selecciona el dispositivo correcto desde la flecha del control."
+        diagnosis + " Puede tratarse de una incidencia del sistema, del controlador o del propio dispositivo. " +
+        "Abre las opciones del " + deviceName + " y prueba otra entrada."
       );
     }
     return true;
@@ -1812,7 +1811,30 @@ export default function CommunityMeetingRoom({
           </div>
         </header>
       )}
-      {error && (status === "connected" || status === "reconnecting") && <p className="ps-meetings-error" role="alert">{error}</p>}
+      {error && (status === "connected" || status === "reconnecting") && (
+        <aside className="ps-meetings-error ps-meetings-error-card" role="alert" aria-live="polite">
+          <span className="ps-meetings-error-icon" aria-hidden="true">
+            {/micrófono|entrada de audio|captura de audio/i.test(error) ? <MicOff size={17}/> : <Volume2 size={17}/>}
+          </span>
+          <span className="ps-meetings-error-copy">
+            <strong>{/micrófono|entrada de audio|captura de audio/i.test(error) ? "No pudimos activar el micrófono" : "No se pudo completar la acción"}</strong>
+            <small>{error}</small>
+          </span>
+          {/micrófono|entrada de audio|captura de audio/i.test(error) && (
+            <button
+              type="button"
+              className="ps-meetings-error-action"
+              onClick={() => { setError(""); void openDeviceMenu("microphone"); }}
+            >Cambiar entrada</button>
+          )}
+          <button
+            type="button"
+            className="ps-meetings-error-dismiss"
+            aria-label="Cerrar aviso"
+            onClick={() => setError("")}
+          ><X size={15}/></button>
+        </aside>
+      )}
 
       {status !== "connected" && status !== "reconnecting" ? (
         <div className={"ps-meetings-connecting" + (error && !hasLeftMeeting ? " is-error-state" : "")} role="status" aria-live="polite">

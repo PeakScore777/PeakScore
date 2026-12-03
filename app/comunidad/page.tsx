@@ -129,6 +129,7 @@ type CommunityMemberProfile = {
   bannerUrl?: string | null;
   bannerType?: "image" | "video";
   bannerPreviewUrl?: string | null;
+  bannerPosterId?: string | null;
   cardColor?: string;
   themeColorSecondary?: string;
   plateStyle?: "classic" | "grid" | "arcade" | "signal";

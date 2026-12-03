@@ -557,7 +557,7 @@ export default function CommunityMeetingRoom({
   const [chatUnread, setChatUnread] = useState(0);
   const chatOpenRef = useRef(false);
   const chatHistoryLoadedRef = useRef(false);
-  const chatEndRef = useRef<HTMLDivElement | null>(null);
+  const chatHistoryRef = useRef<HTMLDivElement | null>(null);
   const chatFeedbackExpiresAt = chatFeedback?.expiresAt ?? null;
   const chatFeedbackExpiresAtMs = chatFeedbackExpiresAt ? Date.parse(chatFeedbackExpiresAt) : Number.NaN;
   const chatRemainingSeconds = Number.isFinite(chatFeedbackExpiresAtMs)
@@ -1515,10 +1515,17 @@ export default function CommunityMeetingRoom({
     return () => { active = false; };
   }, [chatOpen, meetingSessionId]);
 
+  // Keep the conversation pinned to the latest message, like a live-stream chat.
+  // Scroll the history container itself (not scrollIntoView, which can move the whole page).
   useEffect(() => {
     if (!chatOpen) return;
-    chatEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [chatOpen, chatMessages.length]);
+    const frame = window.requestAnimationFrame(() => {
+      const history = chatHistoryRef.current;
+      if (!history) return;
+      history.scrollTop = history.scrollHeight;
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [chatOpen, chatMessages]);
 
   const sendMeetingChat = useCallback(async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -2474,7 +2481,7 @@ export default function CommunityMeetingRoom({
                 <button type="button" onClick={() => closeMobileMeetingSheet("chat")} aria-label="Cerrar chat"><X size={19}/></button>
               </header>
 
-              <div className="ps-meetings-chat-history" role="log" aria-live="polite" aria-relevant="additions">
+              <div ref={chatHistoryRef} className="ps-meetings-chat-history" role="log" aria-live="polite" aria-relevant="additions">
                 <p className="ps-meetings-chat-intro">
                   Los mensajes enviados aquí se comparten con todos los participantes de la reunión.
                 </p>
@@ -2493,7 +2500,6 @@ export default function CommunityMeetingRoom({
                     </div>
                   </article>
                 ))}
-                <div ref={chatEndRef}/>
               </div>
 
               {chatFeedback && (

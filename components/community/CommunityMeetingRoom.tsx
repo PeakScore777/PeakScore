@@ -5,6 +5,7 @@ import Image from "next/image";
 import SpaceMoonErrorAnimation from "@/components/community/SpaceMoonErrorAnimation";
 import CommunitySpaceJourneyLoader from "@/components/community/CommunitySpaceJourneyLoader";
 import { supabase } from "@/lib/supabase/browser";
+import { consumeMeetingJoinToken } from "@/lib/community/meeting-join-prefetch";
 import {
   ConnectionState,
   MediaDeviceFailure,
@@ -251,26 +252,6 @@ function playPeakScoreSound(soundId: SoundId, volume = 1): Promise<void> {
     await fallback.play();
   });
 }
-type JoinPayload = {
-  success: boolean;
-  error?: string;
-  code?: string;
-  url?: string;
-  token?: string;
-  roomName?: string;
-  channel?: { id: string; name: string; type: MeetingChannelType };
-  permissions?: {
-    canSpeak: boolean;
-    canUseCamera: boolean;
-    canShareScreen: boolean;
-    canUseSoundboard: boolean;
-    canUseBackgroundEffects: boolean;
-    canModerateParticipants: boolean;
-    isStageSpeaker: boolean;
-  };
-  capacity?: { maxParticipants: number };
-  sessionId?: string;
-};
 type MeetingChatMessage = {
   id: string;
   author_id: string;
@@ -1020,14 +1001,9 @@ export default function CommunityMeetingRoom({
 
     let connectionFailureMessage = "No pudimos conectar con la sala. Comprueba tu conexión e inténtalo de nuevo.";
     try {
-      const response = await fetch("/api/community/meetings/token", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ channel_id: channelId }),
-      });
-      const payload = await response.json().catch(() => null) as JoinPayload | null;
-      if (!response.ok || !payload?.success || !payload.url || !payload.token || !payload.permissions || !payload.sessionId) {
+      const joinResult = await consumeMeetingJoinToken(channelId);
+      const payload = joinResult.payload;
+      if (!joinResult.ok || !payload?.success || !payload.url || !payload.token || !payload.permissions || !payload.sessionId) {
         connectionFailureMessage = payload?.error || (
           payload?.code === "LIVEKIT_ENV_MISSING"
             ? "Faltan las credenciales de LiveKit en .env.local. Reinicia Next.js después de guardarlas."
@@ -1103,13 +1079,17 @@ export default function CommunityMeetingRoom({
         })
         .on(RoomEvent.Disconnected, handleDisconnected);
 
+      const prepareStartedAt = Date.now();
       await activeRoom.prepareConnection(payload.url, payload.token);
+      const prepareDurationMs = Date.now() - prepareStartedAt;
       if (!isCurrentAttempt() || roomRef.current !== activeRoom) {
         await activeRoom.disconnect().catch(() => undefined);
         return;
       }
 
+      const liveKitConnectStartedAt = Date.now();
       await activeRoom.connect(payload.url, payload.token, { autoSubscribe: true });
+      const liveKitConnectDurationMs = Date.now() - liveKitConnectStartedAt;
       if (!isCurrentAttempt() || roomRef.current !== activeRoom) {
         await activeRoom.disconnect().catch(() => undefined);
         return;
@@ -1119,6 +1099,14 @@ export default function CommunityMeetingRoom({
       setPermissions(payload.permissions);
       setStatus("connected");
       setAudioUnlocked(false);
+      if (process.env.NODE_ENV !== "production") {
+        console.info("[PeakScore Meetings] Join timing", {
+          clickToConnectedMs: Date.now() - joinResult.startedAt,
+          tokenRequestMs: joinResult.durationMs,
+          prepareConnectionMs: prepareDurationMs,
+          liveKitConnectMs: liveKitConnectDurationMs,
+        });
+      }
       refreshRoom();
     } catch {
       if (connectingRoom) {

@@ -26,6 +26,7 @@ const [
   meetingModerationParityMigration,
   meetingPermissionAndRateMigration,
   meetingAllRoomsSocialMigration,
+  communityProfileLoader,
 ] = await Promise.all([
   readFile(new URL("../app/api/community/meetings/token/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../components/community/CommunityMeetingRoom.tsx", import.meta.url), "utf8"),
@@ -50,6 +51,7 @@ const [
   readFile(new URL("../supabase/migrations/20261203000934_meeting_chat_channel_moderation_parity.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261203001308_meeting_chat_permission_and_rate_guards.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261203001452_meeting_chat_all_rooms_social_guard.sql", import.meta.url), "utf8"),
+  readFile(new URL("../components/community/CommunityProfileLoader.tsx", import.meta.url), "utf8"),
 ]);
 
 testCase("meeting tokens require a real user and an RLS-visible active voice or stage channel", () => {
@@ -940,4 +942,26 @@ testCase("meeting exposes real audio processing, camera quality, background blur
   assert.match(meetingsStyles, /\.ps-meetings-audio-presets/);
   assert.match(meetingsStyles, /\.ps-meetings-setting-row/);
   assert.match(meetingsStyles, /\.ps-meetings-camera-quality-grid/);
+});
+
+
+testCase("the dynamic Meetings fallback and LiveKit connection reuse the profile astronaut loader", () => {
+  assert.match(communityPage, /loading: \(\) => \([\s\S]*?ps-meetings-lobby-astronaut[\s\S]*?CommunityProfileLoader variant="meeting" label="Cargando"/);
+  assert.doesNotMatch(communityPage, /Preparando PeakScore Meetings/);
+  assert.match(meetingRoom, /<CommunityProfileLoader variant="meeting" label="Cargando"\/>/);
+  assert.doesNotMatch(meetingRoom, /Entrando a la sala/);
+  assert.doesNotMatch(meetingRoom, /Preparando la sala/);
+  assert.match(communityProfileLoader, /variant\?: "profile" \| "meeting"/);
+  assert.match(communityProfileLoader, /ps-community-profile-loader-meeting/);
+  assert.match(communityProfileLoader, /psCommunityMeetingAstronautFloat/);
+  assert.match(communityProfileLoader, /loaderLabel/);
+});
+
+testCase("mobile mic and camera split controls are joined red/black segmented buttons when switched off", () => {
+  assert.match(meetingRoom, /ps-meetings-split-control" \+ \(microphoneEnabled \? " is-enabled" : " is-muted"\)/);
+  assert.match(meetingRoom, /ps-meetings-split-control" \+ \(cameraEnabled \? " is-enabled" : " is-camera-off"\)/);
+  assert.match(meetingsStyles, /ps-meetings-split-control\.is-muted,[\s\S]*?background:linear-gradient\(145deg,#3a1320/);
+  assert.match(meetingsStyles, /ps-meetings-split-control\.is-camera-off[\s\S]*?background:linear-gradient\(145deg,#3a1320/);
+  assert.match(meetingsStyles, /ps-meetings-device-wrap \.ps-meetings-split-control > \.ps-meetings-device-chevron[\s\S]*?border-left:1px solid/);
+  assert.match(meetingsStyles, /ps-meetings-split-control\.is-muted > \.ps-meetings-device-chevron/);
 });

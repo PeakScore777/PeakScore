@@ -1257,3 +1257,15 @@ testCase("meeting control hover labels use neutral black styling instead of gree
   assert.match(meetingsStyles, /\.ps-meetings-control\[data-tooltip\]:hover::after[\s\S]*?background:#090909!important/);
   assert.match(meetingsStyles, /color:#f2f2f2!important/);
 });
+
+
+testCase("swiping a mobile meeting sheet down parks it visibly instead of immediately closing it", () => {
+  assert.match(meetingRoom, /mobileSheetMinimized/);
+  assert.match(meetingRoom, /setMobileSheetMinimized\(true\)/);
+  assert.match(meetingRoom, /wasMinimized/);
+  assert.match(meetingRoom, /deltaY > 125 \|\| velocityY > 0\.78/);
+  assert.match(meetingRoom, /className=\{[^\n]*is-minimized/);
+  assert.match(meetingsStyles, /Swipe-down parking state/);
+  assert.match(meetingsStyles, /\.ps-meetings-chat-panel\.is-minimized/);
+  assert.match(meetingsStyles, /translate3d\(0,calc\(100% - 42dvh\),0\)!important/);
+});

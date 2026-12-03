@@ -6032,3 +6032,19 @@
 }
 .ps-meetings-reaction-tone {color:#929292!important}
 .ps-meetings-reaction-tone:hover {color:#eeeeee!important}
+
+
+/* Swipe-down parking state: lower the open meeting sheet without dismissing it. */
+@media (max-width:760px) {
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-content > .ps-meetings-participants.is-minimized,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-panel.is-minimized {
+    animation:none!important;
+    transform:translate3d(0,calc(100% - 42dvh),0)!important;
+    transition:transform .28s cubic-bezier(.2,.8,.2,1)!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-content > .ps-meetings-participants.is-minimized.is-dragging,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-panel.is-minimized.is-dragging {
+    transform:translate3d(0,calc(var(--ps-meetings-sheet-base-y,0px) + var(--ps-meetings-sheet-drag-y,0px)),0)!important;
+    transition:none!important;
+  }
+}

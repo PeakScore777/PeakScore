@@ -518,6 +518,7 @@ export default function CommunityMeetingRoom({
   const [allReactionsOpen, setAllReactionsOpen] = useState(false);
   const [reactionToneIndex, setReactionToneIndex] = useState(0);
   const [mobileSheetExpanded, setMobileSheetExpanded] = useState(false);
+  const [mobileSheetMinimized, setMobileSheetMinimized] = useState(false);
   const mobileSheetDragRef = useRef<{
     pointerId: number;
     startY: number;
@@ -526,6 +527,7 @@ export default function CommunityMeetingRoom({
     velocityY: number;
     panel: HTMLElement;
     expanded: boolean;
+    minimized: boolean;
     dragging: boolean;
   } | null>(null);
   const [meetingPresence, setMeetingPresence] = useState<Record<string, MeetingPresenceState>>({});
@@ -695,6 +697,7 @@ export default function CommunityMeetingRoom({
     setChatOpen(false);
     chatOpenRef.current = false;
     setMobileSheetExpanded(false);
+    setMobileSheetMinimized(false);
     setDeviceMenu(null);
     setMoreMenuOpen(false);
     setSoundboardOpen(false);
@@ -716,6 +719,7 @@ export default function CommunityMeetingRoom({
       chatOpenRef.current = false;
     }
     setMobileSheetExpanded(false);
+    setMobileSheetMinimized(false);
     resetMobileMeetingSheetDrag();
   }, [resetMobileMeetingSheetDrag]);
 
@@ -732,6 +736,7 @@ export default function CommunityMeetingRoom({
       velocityY: 0,
       panel,
       expanded: mobileSheetExpanded,
+      minimized: mobileSheetMinimized,
       dragging: false,
     };
     panel.classList.add("is-entered");
@@ -740,7 +745,7 @@ export default function CommunityMeetingRoom({
     } catch {
       mobileSheetDragRef.current = null;
     }
-  }, [mobileSheetExpanded, resetMobileMeetingSheetDrag]);
+  }, [mobileSheetExpanded, mobileSheetMinimized, resetMobileMeetingSheetDrag]);
 
   const handleMobileSheetPointerMove = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
     const drag = mobileSheetDragRef.current;
@@ -757,8 +762,12 @@ export default function CommunityMeetingRoom({
     drag.velocityY = drag.velocityY * 0.64 + sampleVelocity * 0.36;
     drag.lastY = event.clientY;
     drag.lastAt = now;
-    const lowerBound = drag.expanded ? 0 : -Math.min(520, Math.max(220, drag.panel.clientHeight * 0.72));
-    const upperBound = drag.expanded ? 150 : 110;
+    const minimizedOffset = drag.minimized
+      ? Math.max(0, drag.panel.clientHeight - Math.min(window.innerHeight * 0.42, drag.panel.clientHeight))
+      : 0;
+    drag.panel.style.setProperty("--ps-meetings-sheet-base-y", minimizedOffset + "px");
+    const lowerBound = drag.minimized ? -minimizedOffset : -Math.min(520, Math.max(220, drag.panel.clientHeight * 0.72));
+    const upperBound = drag.minimized ? 150 : Math.max(110, minimizedOffset);
     const visualDelta = Math.max(lowerBound, Math.min(upperBound, deltaY));
     drag.panel.style.setProperty("--ps-meetings-sheet-drag-y", visualDelta + "px");
     if (event.cancelable) event.preventDefault();
@@ -772,19 +781,35 @@ export default function CommunityMeetingRoom({
     const finalVelocity = (event.clientY - drag.lastY) / elapsed;
     const velocityY = drag.velocityY * 0.7 + finalVelocity * 0.3;
     const wasExpanded = drag.expanded;
+    const wasMinimized = drag.minimized;
     const didDrag = drag.dragging;
     drag.panel.classList.remove("is-dragging");
     drag.panel.classList.add("is-entered");
     drag.panel.style.setProperty("--ps-meetings-sheet-drag-y", "0px");
+    drag.panel.style.setProperty("--ps-meetings-sheet-base-y", "0px");
     mobileSheetDragRef.current = null;
     if (!didDrag) return;
-    if (wasExpanded) {
-      if (deltaY > 155 || velocityY > 0.9) closeMobileMeetingSheet(panel);
-      else if (deltaY > 58 || velocityY > 0.38) setMobileSheetExpanded(false);
-    } else if (deltaY < -55 || velocityY < -0.48) {
+
+    // Match the reference: the first downward swipe parks the sheet lower
+    // instead of dismissing it. A second downward swipe can close it.
+    if (wasMinimized) {
+      if (deltaY > 125 || velocityY > 0.78) {
+        closeMobileMeetingSheet(panel);
+      } else if (deltaY < -55 || velocityY < -0.4) {
+        setMobileSheetMinimized(false);
+        setMobileSheetExpanded(false);
+      }
+      return;
+    }
+
+    if (deltaY > 62 || velocityY > 0.34) {
+      setMobileSheetMinimized(true);
+      setMobileSheetExpanded(false);
+    } else if (deltaY < -55 || velocityY < -0.42) {
+      setMobileSheetMinimized(false);
       setMobileSheetExpanded(true);
-    } else if (deltaY > 86 || velocityY > 0.68) {
-      closeMobileMeetingSheet(panel);
+    } else if (wasExpanded) {
+      setMobileSheetExpanded(true);
     }
   }, [closeMobileMeetingSheet]);
 
@@ -2146,9 +2171,10 @@ export default function CommunityMeetingRoom({
             </div>
 
             {participantsOpen && (
-              <aside className={"ps-meetings-participants" + (mobileSheetExpanded ? " is-expanded" : "")} aria-label="Participantes de la reunión" onAnimationEnd={(event) => { if (event.target === event.currentTarget) event.currentTarget.classList.add("is-entered"); }}>
+              <aside className={"ps-meetings-participants" + (mobileSheetExpanded ? " is-expanded" : "") + (mobileSheetMinimized ? " is-minimized" : "")} aria-label="Participantes de la reunión" onAnimationEnd={(event) => { if (event.target === event.currentTarget) event.currentTarget.classList.add("is-entered"); }}>
                 <div
                   className="ps-meetings-sheet-grabber"
+                  onClick={() => { if (mobileSheetMinimized) { setMobileSheetMinimized(false); setMobileSheetExpanded(false); } }}
                   onPointerDown={handleMobileSheetPointerDown}
                   onPointerMove={handleMobileSheetPointerMove}
                   onPointerUp={(event) => handleMobileSheetPointerUp(event, "participants")}
@@ -2249,9 +2275,10 @@ export default function CommunityMeetingRoom({
 
 
           {chatOpen && (
-            <aside className={"ps-meetings-chat-panel" + (mobileSheetExpanded ? " is-expanded" : "")} aria-label="Chat de la reunión" onAnimationEnd={(event) => { if (event.target === event.currentTarget) event.currentTarget.classList.add("is-entered"); }}>
+            <aside className={"ps-meetings-chat-panel" + (mobileSheetExpanded ? " is-expanded" : "") + (mobileSheetMinimized ? " is-minimized" : "")} aria-label="Chat de la reunión" onAnimationEnd={(event) => { if (event.target === event.currentTarget) event.currentTarget.classList.add("is-entered"); }}>
               <div
                 className="ps-meetings-sheet-grabber"
+                onClick={() => { if (mobileSheetMinimized) { setMobileSheetMinimized(false); setMobileSheetExpanded(false); } }}
                 onPointerDown={handleMobileSheetPointerDown}
                 onPointerMove={handleMobileSheetPointerMove}
                 onPointerUp={(event) => handleMobileSheetPointerUp(event, "chat")}

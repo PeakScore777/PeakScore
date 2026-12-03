@@ -45,7 +45,7 @@ const [
   readFile(new URL("../supabase/migrations/20261202222723_rafael_meeting_automatic_timeout_owner.sql", import.meta.url), "utf8"),
   readFile(new URL("../lib/community/keruv-gemini.ts", import.meta.url), "utf8"),
   readFile(new URL("../lib/community/rafael-gemini.ts", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261203001000_meeting_chat_channel_moderation_parity.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261203000934_meeting_chat_channel_moderation_parity.sql", import.meta.url), "utf8"),
 ]);
 
 testCase("meeting tokens require a real user and an RLS-visible active voice or stage channel", () => {

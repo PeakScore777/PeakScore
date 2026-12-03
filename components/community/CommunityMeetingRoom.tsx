@@ -1389,6 +1389,46 @@ export default function CommunityMeetingRoom({
         </div>
       ) : (
         <>
+          <header className="ps-meetings-mobile-topbar" aria-label="Controles de la reunión">
+            <button
+              type="button"
+              className="ps-meetings-mobile-expand"
+              onClick={() => void toggleFullscreen()}
+              aria-label={isFullscreen ? "Salir de pantalla completa" : "Ampliar reunión"}
+              aria-pressed={isFullscreen}
+              title={isFullscreen ? "Salir de pantalla completa" : "Ampliar reunión"}
+            >
+              {isFullscreen ? <Minimize2 size={19}/> : <Maximize2 size={19}/>}
+            </button>
+            <div className="ps-meetings-mobile-heading">
+              <strong>{channelName || "Reunión de PeakScore"}</strong>
+              <span><i aria-hidden="true"/> EN VIVO <b>·</b> {participants.length} {participants.length === 1 ? "participante" : "participantes"}</span>
+            </div>
+            <div className="ps-meetings-mobile-actions">
+              <button
+                type="button"
+                className={participantsOpen ? "is-active" : ""}
+                onClick={toggleParticipantsPanel}
+                aria-label={participantsOpen ? "Ocultar participantes" : "Mostrar participantes"}
+                aria-expanded={participantsOpen}
+                title="Participantes"
+              >
+                <Users size={19}/>
+                <span>{participants.length}</span>
+              </button>
+              <button
+                type="button"
+                className={chatOpen ? "is-active" : ""}
+                onClick={toggleChatPanel}
+                aria-label={chatOpen ? "Cerrar chat" : "Abrir chat"}
+                aria-expanded={chatOpen}
+                title="Chat de la reunión"
+              >
+                <MessageCircle size={19}/>
+                {chatUnread > 0 && <i>{chatUnread > 99 ? "99+" : chatUnread}</i>}
+              </button>
+            </div>
+          </header>
           <div className={"ps-meetings-content" + (participantsOpen ? "" : " has-hidden-participants")}>
             <div className="ps-meetings-stage">
               {screenShare ? (

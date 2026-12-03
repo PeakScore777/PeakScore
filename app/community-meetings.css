@@ -7602,6 +7602,38 @@
 
 
 /* Joined microphone/camera split controls: one capsule, two connected hit areas. */
+
+
+/* Keep the same connected shape on the compact/mobile toolbar, whose legacy rules are more specific. */
+.ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control {
+  gap:0!important;
+  padding:0!important;
+  border:1px solid #292929!important;
+  border-radius:999px!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  overflow:hidden!important;
+}
+.ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control {
+  width:48px!important;
+  min-width:48px!important;
+  height:46px!important;
+  flex:0 0 48px!important;
+  border:0!important;
+  border-right:1px solid #202020!important;
+  border-radius:999px 0 0 999px!important;
+  background:#050505!important;
+}
+.ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-device-chevron {
+  width:34px!important;
+  min-width:34px!important;
+  height:46px!important;
+  flex:0 0 34px!important;
+  border:0!important;
+  border-radius:0 999px 999px 0!important;
+  background:#050505!important;
+  color:#dedede!important;
+}
 .ps-meetings-room .ps-meetings-device-wrap .ps-meetings-split-control {
   display:flex!important;
   width:auto!important;

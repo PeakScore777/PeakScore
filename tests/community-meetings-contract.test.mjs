@@ -171,6 +171,11 @@ testCase("client starts with camera and microphone disabled and checks grants be
   assert.doesNotMatch(meetingRoom, /import MeetingMediaSettingsModal/);
   assert.doesNotMatch(meetingRoom, /mediaSettingsOpen/);
   assert.match(meetingRoom, /isScreenShareStarting/);
+  assert.match(meetingRoom, /isCameraStarting/);
+  assert.match(meetingRoom, /setIsCameraStarting\(true\)/);
+  assert.match(meetingRoom, /setIsCameraStarting\(false\)/);
+  assert.match(meetingRoom, /showFrameLoader={cameraTrack\.isLocal && isCameraStarting}/);
+  assert.match(meetingRoom, /isCameraStarting \? <ScreenShareFrameLoader label="Iniciando cámara…"/);
   assert.match(meetingRoom, /onFirstFrame={screenShare\.isLocal \? handleScreenShareFirstFrame : undefined}/);
   assert.match(meetingRoom, /clickToFirstFrameMs/);
   assert.match(meetingRoom, /clickToStopMs/);

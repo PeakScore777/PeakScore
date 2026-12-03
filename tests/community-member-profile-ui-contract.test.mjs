@@ -173,6 +173,7 @@ testCase("profile UI styles load on profile intent while chat-only styles stay i
   assert.doesNotMatch(page, /import ["'][^"']*community-profile-global\.css["']/);
   assert.match(communityGlobalStyles, /\.community-page \.community-layout/);
   assert.doesNotMatch(communityGlobalStyles, /\.ps-community-editor-v2/);
+  assert.doesNotMatch(communityGlobalStyles, /ps-community-studio-/);
 });
 
 testCase("member roster paints before optional nameplate cosmetics finish", () => {

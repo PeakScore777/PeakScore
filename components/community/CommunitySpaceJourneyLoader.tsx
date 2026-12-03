@@ -8,20 +8,29 @@ type CommunitySpaceJourneyLoaderProps = {
   fullCanvas?: boolean;
 };
 
+const seededRandom = (seed: number) => {
+  // Integer-only hashing is bit-for-bit stable in Node and the browser.
+  let value = (seed | 0) + 0x6d2b79f5;
+  value = Math.imul(value ^ (value >>> 15), value | 1);
+  value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+  return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+};
+
+const roundTo = (value: number, decimals = 4) => {
+  const factor = 10 ** decimals;
+  return Math.round(value * factor) / factor;
+};
+
 const SPACE_STARS = Array.from({ length: 104 }, (_, index) => {
-  const random = (seed: number) => {
-    const value = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
-    return value - Math.floor(value);
-  };
-  const size = index % 19 === 0 ? 2.3 : index % 7 === 0 ? 1.65 : 0.85 + random(index + 4) * 0.55;
+  const size = index % 19 === 0 ? 2.3 : index % 7 === 0 ? 1.65 : roundTo(0.85 + seededRandom(index + 4) * 0.55, 3);
   return {
     id: index,
-    x: random(index + 17) * 100,
-    y: random(index + 113) * 100,
+    x: roundTo(seededRandom(index + 17) * 100),
+    y: roundTo(seededRandom(index + 113) * 100),
     size,
-    opacity: 0.22 + random(index + 251) * (index % 19 === 0 ? 0.68 : 0.48),
-    delay: -random(index + 503) * 6,
-    duration: 2.8 + random(index + 601) * 4.4,
+    opacity: roundTo(0.22 + seededRandom(index + 251) * (index % 19 === 0 ? 0.68 : 0.48)),
+    delay: roundTo(-seededRandom(index + 503) * 6),
+    duration: roundTo(2.8 + seededRandom(index + 601) * 4.4),
     warm: index % 13 === 0,
   };
 });

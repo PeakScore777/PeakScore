@@ -6156,3 +6156,119 @@
   .ps-meetings-chat-feedback p {font-size:9.5px}
   .ps-meetings-chat-strikes {gap:7px}
 }
+
+
+/* PeakScore titanium AV surface — no lime accents or native-looking scrollbars. */
+.ps-meetings-device-menu {
+  color-scheme:dark;
+  scrollbar-width:thin;
+  scrollbar-color:#858b94 rgb(255 255 255 / 3%);
+  scrollbar-gutter:stable;
+  border-color:#4c525c;
+  background:
+    linear-gradient(145deg,rgb(34 37 43 / 98%),rgb(25 27 32 / 99%));
+  box-shadow:
+    0 24px 64px rgb(0 0 0 / 58%),
+    0 2px 8px rgb(0 0 0 / 24%),
+    inset 0 1px 0 rgb(255 255 255 / 4%);
+}
+.ps-meetings-device-menu::-webkit-scrollbar {
+  width:7px;
+  height:7px;
+}
+.ps-meetings-device-menu::-webkit-scrollbar-track {
+  margin:8px 2px;
+  border-radius:999px;
+  background:rgb(255 255 255 / 3%);
+}
+.ps-meetings-device-menu::-webkit-scrollbar-thumb {
+  min-height:34px;
+  border:2px solid transparent;
+  border-radius:999px;
+  background:linear-gradient(180deg,#abb1ba 0%,#69717c 100%);
+  background-clip:padding-box;
+}
+.ps-meetings-device-menu::-webkit-scrollbar-thumb:hover {
+  background:linear-gradient(180deg,#e1e4e9 0%,#929aa5 100%);
+  background-clip:padding-box;
+}
+.ps-meetings-device-menu::-webkit-scrollbar-corner {background:transparent}
+.ps-meetings-device-chevron[aria-expanded="true"] {
+  background:#393e47!important;
+  color:#e2e5e9!important;
+}
+.ps-meetings-device-chevron[aria-expanded="true"] svg {color:#e2e5e9!important}
+.ps-meetings-device-option svg {color:#d1d6dd!important}
+.ps-meetings-volume-control strong {
+  color:#e0e3e8!important;
+  font-weight:750;
+}
+.ps-meetings-volume-control input[type="range"] {
+  width:100%;
+  height:16px;
+  margin:0;
+  padding:0;
+  appearance:none;
+  -webkit-appearance:none;
+  border:0;
+  outline:0;
+  background:transparent;
+  accent-color:#d2d6dd;
+  cursor:pointer;
+}
+.ps-meetings-volume-control input[type="range"]::-webkit-slider-runnable-track {
+  height:4px;
+  border:0;
+  border-radius:999px;
+  background:linear-gradient(
+    90deg,
+    #c9cdd3 0 var(--ps-volume-progress,100%),
+    #454b55 var(--ps-volume-progress,100%) 100%
+  );
+  box-shadow:inset 0 1px 1px rgb(0 0 0 / 35%);
+}
+.ps-meetings-volume-control input[type="range"]::-webkit-slider-thumb {
+  width:14px;
+  height:14px;
+  margin-top:-5px;
+  appearance:none;
+  -webkit-appearance:none;
+  border:1px solid #f5f6f8;
+  border-radius:50%;
+  background:linear-gradient(145deg,#f0f1f3,#aeb4bd);
+  box-shadow:0 1px 7px rgb(0 0 0 / 42%),0 0 0 3px rgb(222 226 232 / 8%);
+}
+.ps-meetings-volume-control input[type="range"]::-moz-range-track {
+  height:4px;
+  border:0;
+  border-radius:999px;
+  background:#454b55;
+  box-shadow:inset 0 1px 1px rgb(0 0 0 / 35%);
+}
+.ps-meetings-volume-control input[type="range"]::-moz-range-progress {
+  height:4px;
+  border-radius:999px;
+  background:linear-gradient(90deg,#aeb5bf,#e0e3e8);
+}
+.ps-meetings-volume-control input[type="range"]::-moz-range-thumb {
+  width:12px;
+  height:12px;
+  border:1px solid #f5f6f8;
+  border-radius:50%;
+  background:linear-gradient(145deg,#f0f1f3,#aeb4bd);
+  box-shadow:0 1px 7px rgb(0 0 0 / 42%);
+}
+.ps-meetings-volume-control input[type="range"]:focus-visible::-webkit-slider-thumb {
+  box-shadow:0 0 0 3px rgb(221 225 231 / 20%),0 1px 7px rgb(0 0 0 / 42%);
+}
+.ps-meetings-audio-signal.is-active .ps-meetings-audio-signal-bars i {
+  background:linear-gradient(180deg,#eef0f3,#aab1bb)!important;
+}
+.ps-meetings-audio-signal.is-active .ps-meetings-audio-signal-dot {
+  background:#d8dce2!important;
+  box-shadow:0 0 0 4px rgb(216 220 226 / 9%),0 0 12px rgb(216 220 226 / 24%)!important;
+}
+@media (prefers-reduced-motion:reduce) {
+  .ps-meetings-device-menu::-webkit-scrollbar-thumb,
+  .ps-meetings-volume-control input[type="range"] {scroll-behavior:auto}
+}

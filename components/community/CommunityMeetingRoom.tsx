@@ -1783,7 +1783,7 @@ export default function CommunityMeetingRoom({
   }, [room, permissions?.canSpeak, busyControl, activeAudioInput, refreshRoom, showDeviceNotice, handleMediaPermissionFailure, clearDeviceNoticeTimer, tryAlternateMicrophone, retryMicrophoneAfterPermissionGrant]);
 
   const applyBackgroundEffect = useCallback(async (mode: BackgroundMode) => {
-    const isVirtualBackground = mode !== "none" && mode !== "blur" && mode !== "blur-strong";
+    const isVirtualBackground = mode !== "none" && mode !== "cutout" && mode !== "blur" && mode !== "blur-strong";
     const canApplyEffect = permissions?.canUseCamera
       && (!isVirtualBackground || permissions.canUseBackgroundEffects);
     if (!room || !canApplyEffect || backgroundBusy) return;
@@ -2676,7 +2676,7 @@ export default function CommunityMeetingRoom({
                               key={option.id}
                               className={"ps-meetings-background-option" + (backgroundMode === option.id ? " is-selected" : "")}
                               onClick={() => void applyBackgroundEffect(option.id)}
-                              disabled={backgroundBusy || (option.id === "cutout" && !permissions?.canUseBackgroundEffects)}
+                              disabled={backgroundBusy}
                               aria-pressed={backgroundMode === option.id}
                             >
                               {option.image && <span className="ps-meetings-background-library-preview" style={{ backgroundImage: "url(" + option.image + ")" }} />}

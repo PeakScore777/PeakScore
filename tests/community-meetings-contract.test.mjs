@@ -1028,8 +1028,7 @@ testCase("meeting exposes real audio processing, camera quality, background blur
   assert.match(meetingRoom, /Equilibrada/);
   assert.match(meetingRoom, /Alta/);
   assert.match(meetingRoom, /background-blur/);
-  assert.match(meetingRoom, /blurRadius: 8/);
-  assert.match(meetingRoom, /blurRadius: 16/);
+  assert.match(meetingRoom, /blurRadius: mode === "blur" \? 8 : 16/);
   assert.match(meetingRoom, /ScreenSharePresets\.h720fps15/);
   assert.match(meetingsStyles, /\.ps-meetings-audio-presets/);
   assert.match(meetingsStyles, /\.ps-meetings-setting-row/);

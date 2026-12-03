@@ -42,6 +42,17 @@ testCase("the live page remains reachable from the server rail but is removed fr
   assert.match(page, /CommunitySaturnLoader/);
 });
 
+testCase("community hydration uses full-page Saturn while voice meetings keep the Moon-Earth loader", () => {
+  const loadingStart = page.indexOf("if (loading) {");
+  const restrictionStart = page.indexOf("if (communityAccessRestriction)", loadingStart);
+  assert.ok(loadingStart >= 0 && restrictionStart > loadingStart);
+  const communityLoadingBranch = page.slice(loadingStart, restrictionStart);
+  assert.match(communityLoadingBranch, /CommunitySaturnLoader/);
+  assert.doesNotMatch(communityLoadingBranch, /CommunitySpaceJourneyLoader/);
+  assert.match(page, /loading:\s*\(\)\s*=>\s*\([\s\S]{0,500}CommunitySpaceJourneyLoader/);
+  assert.match(page, /import CommunitySaturnLoader from "@\/components\/community\/CommunitySaturnLoader"/);
+});
+
 testCase("the connection loader renders Saturn with separate back and front orbital rings", () => {
   assert.match(saturnLoader, /ps-community-saturn-ring-back/);
   assert.match(saturnLoader, /ps-community-saturn-ring-front/);

@@ -1723,7 +1723,9 @@ testCase("meeting notification sounds preload Freesound previews and unlock thro
   assert.match(meetingRoom, /preloadMeetingEventSounds\(\);/);
   assert.match(meetingRoom, /RoomEvent\.AudioPlaybackStatusChanged/);
   assert.match(meetingRoom, /room\.startAudio\(\)/);
+  assert.match(meetingRoom, /\.catch\(\(\) => \{ setAudioUnlocked\(false\); return true; \}\)/);
   assert.match(meetingRoom, /playMeetingEventSound\(soundId\): Promise<boolean>/);
+  assert.match(meetingRoom, /Activar audio de la reunión[\s\S]*?playMeetingEventSound\("microphone-on"\)/);
   assert.ok(nextConfig.includes("media-src 'self' blob: https://cdn.freesound.org"));
 });
 

@@ -18,7 +18,7 @@ import "../community-member-profile-ui.css";
 import "../community-name-style.css";
 import "../community-name-effects.css";
 import CommunityProfileLoader from "@/components/community/CommunityProfileLoader";
-import CommunitySaturnLoader from "@/components/community/CommunitySaturnLoader";
+import CommunitySpaceJourneyLoader from "@/components/community/CommunitySpaceJourneyLoader";
 import CommunityCelestialBan from "@/components/community/CommunityCelestialBan";
 import CommunityNameplateMedia, { type CommunityNameplateAsset } from "@/components/community/CommunityNameplateMedia";
 
@@ -34,7 +34,7 @@ const CommunityMeetingRoom = dynamic(loadCommunityMeetingRoom, {
   ssr: false,
   loading: () => (
     <div className="ps-meetings-lobby ps-meetings-lobby-astronaut">
-      <CommunityProfileLoader variant="meeting" label="Cargando"/>
+      <CommunitySpaceJourneyLoader fullCanvas label="Preparando la sala" detail="Sincronizando la conexión"/>
     </div>
   ),
 });
@@ -5106,8 +5106,8 @@ export default function CommunityPage() {
 
   if (loading) {
     return (
-      <main className="flex min-h-[calc(100vh-72px)] items-center justify-center overflow-hidden bg-[#0B1020] px-6 py-10 text-white">
-        <CommunitySaturnLoader />
+      <main className="relative flex h-[calc(100dvh-72px)] min-h-[calc(100dvh-72px)] w-full items-stretch justify-stretch overflow-hidden bg-[#070b13] p-0 text-white">
+        <CommunitySpaceJourneyLoader label="Preparando PeakScore Community" detail="Cargando tu comunidad"/> 
       </main>
     );
   }

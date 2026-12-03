@@ -28,6 +28,7 @@ const [
   meetingPermissionAndRateMigration,
   meetingAllRoomsSocialMigration,
   communityProfileLoader,
+  communitySpaceLoader,
 ] = await Promise.all([
   readFile(new URL("../app/api/community/meetings/token/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../components/community/CommunityMeetingRoom.tsx", import.meta.url), "utf8"),
@@ -54,6 +55,7 @@ const [
   readFile(new URL("../supabase/migrations/20261203001308_meeting_chat_permission_and_rate_guards.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261203001452_meeting_chat_all_rooms_social_guard.sql", import.meta.url), "utf8"),
   readFile(new URL("../components/community/CommunityProfileLoader.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../components/community/CommunitySpaceJourneyLoader.tsx", import.meta.url), "utf8"),
 ]);
 
 testCase("meeting tokens require a real user and an RLS-visible active voice or stage channel", () => {
@@ -957,16 +959,13 @@ testCase("meeting exposes real audio processing, camera quality, background blur
 });
 
 
-testCase("the dynamic Meetings fallback and LiveKit connection reuse the profile astronaut loader", () => {
-  assert.match(communityPage, /loading: \(\) => \([\s\S]*?ps-meetings-lobby-astronaut[\s\S]*?CommunityProfileLoader variant="meeting" label="Cargando"/);
-  assert.doesNotMatch(communityPage, /Preparando PeakScore Meetings/);
-  assert.match(meetingRoom, /<CommunityProfileLoader variant="meeting" label="Cargando"\/>/);
-  assert.doesNotMatch(meetingRoom, /Entrando a la sala/);
-  assert.doesNotMatch(meetingRoom, /Preparando la sala/);
-  assert.match(communityProfileLoader, /variant\?: "profile" \| "meeting"/);
-  assert.match(communityProfileLoader, /ps-community-profile-loader-meeting/);
-  assert.match(communityProfileLoader, /psCommunityMeetingAstronautDeparture/);
-  assert.match(communityProfileLoader, /loaderLabel/);
+testCase("the dynamic Meetings fallback and LiveKit connection use the shared premium space journey loader", () => {
+  assert.match(communityPage, /loading: \(\) => \([\s\S]*?ps-meetings-lobby-astronaut[\s\S]*?CommunitySpaceJourneyLoader fullCanvas label="Preparando la sala"/);
+  assert.match(communityPage, /CommunitySpaceJourneyLoader label="Preparando PeakScore Community"/);
+  assert.match(meetingRoom, /<CommunitySpaceJourneyLoader fullCanvas label="Conectando con la sala"/);
+  assert.doesNotMatch(meetingRoom, /CommunityProfileLoader variant="meeting"/);
+  assert.match(communitySpaceLoader, /ps-community-space-journey/);
+  assert.match(communitySpaceLoader, /PEAKSCORE · CONEXIÓN EN CURSO/);
 });
 
 testCase("mobile mic and camera split controls stay pure black and monochrome when switched off", () => {
@@ -983,17 +982,20 @@ testCase("mobile mic and camera split controls stay pure black and monochrome wh
 });
 
 
-testCase("meeting astronaut loader fills the entire dark room canvas and travels away from a small upper-left moon", () => {
-  assert.match(communityProfileLoader, /ps-community-astro-meeting-moon/);
-  assert.match(communityProfileLoader, /ps-moon-crater-one/);
-  assert.match(communityProfileLoader, /psCommunityMeetingAstronautDeparture/);
-  assert.match(communityProfileLoader, /translate3d\(-35vw,-30vh,0\)/);
-  assert.match(communityProfileLoader, /rotate\(360deg\) scale\(\.22\)/);
-  assert.match(communityProfileLoader, /position:absolute!important;\s*inset:0!important/);
-  assert.match(communityProfileLoader, /width:100%!important;\s*height:100%!important/);
-  assert.match(meetingsStyles, /\.ps-meetings-lobby-astronaut \{[\s\S]*?width:100%!important[\s\S]*?height:100%!important[\s\S]*?overflow:hidden!important/);
-  assert.match(meetingsStyles, /ps-meetings-connecting:has\(\.ps-community-profile-loader-meeting\)[\s\S]*?height:100%!important/);
-  assert.match(meetingsStyles, /radial-gradient\(ellipse at 50% 48%,#151c28 0%,#0e1420 48%,#080d16 100%\)/);
+testCase("premium space loader fills the canvas and animates the astronaut from the moon toward a detailed Earth", () => {
+  assert.match(communitySpaceLoader, /function EarthArtwork/);
+  assert.match(communitySpaceLoader, /function MoonArtwork/);
+  assert.match(communitySpaceLoader, /function AstronautArtwork/);
+  assert.match(communitySpaceLoader, /psCommunitySpaceAstronautToEarth/);
+  assert.match(communitySpaceLoader, /translate3d\(64vw,17vh,0\)/);
+  assert.match(communitySpaceLoader, /psCommunitySpaceAstronautToEarthMobile/);
+  assert.match(communitySpaceLoader, /104 \}/);
+  assert.match(communitySpaceLoader, /prefers-reduced-motion:reduce/);
+  assert.doesNotMatch(communitySpaceLoader, /border-left-color:transparent|rotate\(360deg\)/);
+  assert.match(communitySpaceLoader, /position:absolute;\s*inset:0/);
+  assert.match(meetingsStyles, /PeakScore space journey loader: remove the gray frame/);
+  assert.match(meetingsStyles, /ps-meetings-connecting:has\(> \.ps-community-space-journey\)[\s\S]*?height:100%!important/);
+  assert.match(meetingsStyles, /ps-meetings-lobby-astronaut:has\(> \.ps-community-space-journey\)[\s\S]*?overflow:hidden!important/);
 });
 
 
@@ -1317,4 +1319,23 @@ testCase("mobile member details sheet dismisses by swiping down from its dedicat
   assert.match(communityThemeStyles, /community-member-sidebar\.is-vertical-dismissing/);
   assert.match(communityThemeStyles, /community-mobile-member-track-y/);
   assert.match(communityThemeStyles, /touch-action:pan-y/);
+});
+
+
+testCase("community initial loading also uses the full-bleed space journey scene instead of the old Saturn spinner", () => {
+  assert.match(communityPage, /CommunitySpaceJourneyLoader label="Preparando PeakScore Community"/);
+  assert.doesNotMatch(communityPage, /CommunitySaturnLoader/);
+  assert.match(communitySpaceLoader, /Preparando la sala/);
+  assert.match(communitySpaceLoader, /Sincronizando la conexión/);
+  assert.match(communitySpaceLoader, /PEAKSCORE · CONEXIÓN EN CURSO/);
+  assert.match(communitySpaceLoader, /ps-community-space-progress/);
+});
+
+testCase("Earth, Moon and astronaut use distinct detailed vector artwork with no orbital line around the Moon", () => {
+  assert.match(communitySpaceLoader, /psSpaceEarthOcean/);
+  assert.match(communitySpaceLoader, /psSpaceEarthClip/);
+  assert.match(communitySpaceLoader, /psSpaceLand/);
+  assert.match(communitySpaceLoader, /psSpaceMoonSurface/);
+  assert.match(communitySpaceLoader, /psSpaceVisor/);
+  assert.doesNotMatch(communitySpaceLoader, /psSpaceMoonOrbit|moon-orbit/);
 });

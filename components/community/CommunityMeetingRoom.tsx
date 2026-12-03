@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Form
 import { createPortal } from "react-dom";
 import Image from "next/image";
 import SpaceMoonErrorAnimation from "@/components/community/SpaceMoonErrorAnimation";
-import CommunityProfileLoader from "@/components/community/CommunityProfileLoader";
+import CommunitySpaceJourneyLoader from "@/components/community/CommunitySpaceJourneyLoader";
 import { supabase } from "@/lib/supabase/browser";
 import {
   ConnectionState,
@@ -2030,7 +2030,7 @@ export default function CommunityMeetingRoom({
               </div>
             </section>
           ) : (
-            <CommunityProfileLoader variant="meeting" label="Cargando"/>
+            <CommunitySpaceJourneyLoader fullCanvas label="Conectando con la sala" detail="Sincronizando audio y vídeo"/>
           )}
         </div>
       ) : (

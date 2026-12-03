@@ -1478,16 +1478,6 @@ export default function CommunityMeetingRoom({
       ) : (
         <>
           <header className="ps-meetings-mobile-topbar" aria-label="Controles de la reunión">
-            <button
-              type="button"
-              className="ps-meetings-mobile-expand"
-              onClick={() => void toggleFullscreen()}
-              aria-label={isFullscreen ? "Salir de pantalla completa" : "Ampliar reunión"}
-              aria-pressed={isFullscreen}
-              title={isFullscreen ? "Salir de pantalla completa" : "Ampliar reunión"}
-            >
-              {isFullscreen ? <Minimize2 size={19}/> : <Maximize2 size={19}/>}
-            </button>
             <div className="ps-meetings-mobile-heading">
               <strong>{channelName || "Reunión de PeakScore"}</strong>
               <span className="ps-meetings-mobile-state">
@@ -1755,7 +1745,7 @@ export default function CommunityMeetingRoom({
             <div className="ps-meetings-controls">
               <div className="ps-meetings-control-group ps-meetings-device-wrap">
                 <div className="ps-meetings-split-control">
-                  <button type="button" className={"ps-meetings-control" + (microphoneEnabled ? " is-active" : "") + (microphoneEnabled && isLocalSpeaking ? " is-speaking" : "")}
+                  <button type="button" className={"ps-meetings-control" + (microphoneEnabled ? " is-active" : " is-muted") + (microphoneEnabled && isLocalSpeaking ? " is-speaking" : "")}
                     data-tooltip={microphoneEnabled ? (isLocalSpeaking ? "Estás hablando" : "Silenciar micrófono") : "Activar micrófono"}
                     onClick={() => void toggleMicrophone()} disabled={!canSpeak || busyControl !== null}
                     aria-label={microphoneEnabled ? "Silenciar micrófono" : "Activar micrófono"} title={canSpeak ? "Micrófono" : "Necesitas permiso de ponente"}>
@@ -1797,7 +1787,7 @@ export default function CommunityMeetingRoom({
 
               <div className="ps-meetings-control-group ps-meetings-device-wrap">
                 <div className="ps-meetings-split-control">
-                  <button type="button" className={"ps-meetings-control" + (cameraEnabled ? " is-active is-camera-on" : "")}
+                  <button type="button" className={"ps-meetings-control" + (cameraEnabled ? " is-active is-camera-on" : " is-camera-off")}
                     data-tooltip={cameraEnabled ? "Apagar cámara" : "Iniciar vídeo"}
                     onClick={() => void toggleCamera()} disabled={!permissions?.canUseCamera || busyControl !== null}
                     aria-label={cameraEnabled ? "Apagar cámara" : "Encender cámara"} title="Cámara">
@@ -1986,7 +1976,7 @@ export default function CommunityMeetingRoom({
                 <small>Más</small>
                 {moreMenuOpen && (
                   <div className="ps-meetings-more-menu" role="menu">
-                    <button type="button" role="menuitem" onClick={() => { void toggleFullscreen(); setMoreMenuOpen(false); }}>
+                    <button type="button" className="ps-meetings-mobile-hide-fullscreen" role="menuitem" onClick={() => { void toggleFullscreen(); setMoreMenuOpen(false); }}>
                       {isFullscreen ? <Minimize2 size={15}/> : <Maximize2 size={15}/>}
                       {isFullscreen ? "Salir de pantalla completa" : "Pantalla completa"}
                     </button>

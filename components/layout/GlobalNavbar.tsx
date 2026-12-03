@@ -46,10 +46,6 @@ type ProfileData = {
   isAdmin?: boolean;
 };
 
-type GlobalNavbarProps = {
-  initialProfile?: ProfileData | null;
-};
-
 type DropdownName = "learn" | "community" | null;
 
 type NavigationItem = {
@@ -226,9 +222,7 @@ function isActivePath(pathname: string, href: string) {
   );
 }
 
-export default function GlobalNavbar({
-  initialProfile = null,
-}: GlobalNavbarProps) {
+export default function GlobalNavbar() {
   const router = useRouter();
   const pathname = usePathname() ?? "/";
   const rootRef = useRef<HTMLElement | null>(null);
@@ -245,9 +239,9 @@ export default function GlobalNavbar({
     getServerCharacterSnapshot,
   );
 
-  const [profile, setProfile] = useState<ProfileData | null>(initialProfile);
-  const [isAuthenticated, setIsAuthenticated] = useState(Boolean(initialProfile));
-  const [profileLoading, setProfileLoading] = useState(!initialProfile);
+  const [profile, setProfile] = useState<ProfileData | null>(null);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [profileLoading, setProfileLoading] = useState(true);
 
   const [openDropdown, setOpenDropdown] =
     useState<DropdownName>(null);
@@ -288,37 +282,34 @@ export default function GlobalNavbar({
   }, [theme]);
 
   /* ============================================================
-     PERFIL DEL NAVBAR: NO BLOQUEAR EL PRIMER RENDER DEL LAYOUT
+     PERFIL DEL NAVBAR: RESOLUCIÓN LOCAL + UNA CONSULTA RLS
      ============================================================ */
 
   useEffect(() => {
-    if (initialProfile) return;
     let active = true;
-    const controller = new AbortController();
 
     const loadNavbarProfile = async () => {
       try {
-        // Both reads are independent and client-side RLS limits the profile
-        // query to the signed-in user. This avoids a second server auth round-trip.
-        const [
-          { data: { session }, error: sessionError },
-          { data: profileRow, error: profileError },
-        ] = await Promise.all([
-          supabase.auth.getSession(),
-          supabase
-            .from("profiles")
-            .select("id,full_name,email,avatar_url,streak,coins,selected_character")
-            .maybeSingle(),
-        ]);
+        // getSession reads the persisted browser session locally. Only the
+        // profile summary makes a network request, scoped to the user by id.
+        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
         if (!active) return;
         if (sessionError || !session?.user) {
           setIsAuthenticated(false);
           setProfile(null);
           return;
         }
-        if (profileError) throw profileError;
+
         const user = session.user;
-        const email = (user.email ?? "").trim().toLowerCase();
+        const { data: profileRow, error: profileError } = await supabase
+          .from("profiles")
+          .select("id,full_name,email,avatar_url,streak,coins,selected_character")
+          .eq("id", user.id)
+          .maybeSingle();
+        if (!active) return;
+        if (profileError) throw profileError;
+
+        const normalizedEmail = (user.email ?? "").trim().toLowerCase();
         setProfile({
           id: profileRow?.id ?? user.id,
           fullName: profileRow?.full_name ?? (typeof user.user_metadata?.full_name === "string" ? user.user_metadata.full_name : null),
@@ -327,22 +318,14 @@ export default function GlobalNavbar({
           streak: Number(profileRow?.streak ?? 0),
           coins: Number(profileRow?.coins ?? 0),
           selectedCharacter: profileRow?.selected_character ?? null,
-          isAdmin: email === "aragonyostynsena07@gmail.com",
+          isAdmin: normalizedEmail === "aragonyostynsena07@gmail.com",
         });
         setIsAuthenticated(true);
       } catch (error) {
-        if (!active || controller.signal.aborted) return;
+        if (!active) return;
         console.warn("[Navbar] Could not load the lightweight profile summary.", error);
-        setProfile({
-          id: "authenticated",
-          fullName: "Estudiante",
-          email: null,
-          avatarUrl: null,
-          streak: 0,
-          coins: 0,
-          selectedCharacter: null,
-        });
-        setIsAuthenticated(true);
+        setProfile(null);
+        setIsAuthenticated(false);
       } finally {
         if (active) setProfileLoading(false);
       }
@@ -351,9 +334,8 @@ export default function GlobalNavbar({
     void loadNavbarProfile();
     return () => {
       active = false;
-      controller.abort();
     };
-  }, [initialProfile]);
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -362,37 +344,35 @@ export default function GlobalNavbar({
     const refreshNavbarProfile = async () => {
       setProfileLoading(true);
       try {
-        const [
-          { data: { session }, error: sessionError },
-          { data: profileRow, error: profileError },
-        ] = await Promise.all([
-          supabase.auth.getSession(),
-          supabase
-            .from("profiles")
-            .select("id,full_name,email,avatar_url,streak,coins,selected_character")
-            .maybeSingle(),
-        ]);
+        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
         if (!mounted) return;
         if (sessionError || !session?.user) {
           setProfile(null);
           setIsAuthenticated(false);
-        } else if (profileError) {
-          throw profileError;
-        } else {
-          const user = session.user;
-          const email = (user.email ?? "").trim().toLowerCase();
-          setProfile({
-            id: profileRow?.id ?? user.id,
-            fullName: profileRow?.full_name ?? (typeof user.user_metadata?.full_name === "string" ? user.user_metadata.full_name : null),
-            email: profileRow?.email ?? user.email ?? null,
-            avatarUrl: profileRow?.avatar_url ?? (typeof user.user_metadata?.avatar_url === "string" ? user.user_metadata.avatar_url : null),
-            streak: Number(profileRow?.streak ?? 0),
-            coins: Number(profileRow?.coins ?? 0),
-            selectedCharacter: profileRow?.selected_character ?? null,
-            isAdmin: email === "aragonyostynsena07@gmail.com",
-          });
-          setIsAuthenticated(true);
+          return;
         }
+
+        const user = session.user;
+        const { data: profileRow, error: profileError } = await supabase
+          .from("profiles")
+          .select("id,full_name,email,avatar_url,streak,coins,selected_character")
+          .eq("id", user.id)
+          .maybeSingle();
+        if (!mounted) return;
+        if (profileError) throw profileError;
+
+        const normalizedEmail = (user.email ?? "").trim().toLowerCase();
+        setProfile({
+          id: profileRow?.id ?? user.id,
+          fullName: profileRow?.full_name ?? (typeof user.user_metadata?.full_name === "string" ? user.user_metadata.full_name : null),
+          email: profileRow?.email ?? user.email ?? null,
+          avatarUrl: profileRow?.avatar_url ?? (typeof user.user_metadata?.avatar_url === "string" ? user.user_metadata.avatar_url : null),
+          streak: Number(profileRow?.streak ?? 0),
+          coins: Number(profileRow?.coins ?? 0),
+          selectedCharacter: profileRow?.selected_character ?? null,
+          isAdmin: normalizedEmail === "aragonyostynsena07@gmail.com",
+        });
+        setIsAuthenticated(true);
       } catch (error) {
         if (mounted) {
           console.warn("[Navbar] Could not refresh the lightweight profile summary.", error);
@@ -427,7 +407,6 @@ export default function GlobalNavbar({
         event === "TOKEN_REFRESHED" ||
         event === "USER_UPDATED"
       ) {
-        // Coalesce bursts of Supabase auth events into one server refresh.
         if (refreshQueued) return;
         refreshQueued = true;
         queueMicrotask(() => {

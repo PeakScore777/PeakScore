@@ -957,11 +957,14 @@ testCase("the dynamic Meetings fallback and LiveKit connection reuse the profile
   assert.match(communityProfileLoader, /loaderLabel/);
 });
 
-testCase("mobile mic and camera split controls are joined red/black segmented buttons when switched off", () => {
+testCase("mobile mic and camera split controls stay black when switched off while preserving the muted icon color", () => {
   assert.match(meetingRoom, /ps-meetings-split-control" \+ \(microphoneEnabled \? " is-enabled" : " is-muted"\)/);
   assert.match(meetingRoom, /ps-meetings-split-control" \+ \(cameraEnabled \? " is-enabled" : " is-camera-off"\)/);
-  assert.match(meetingsStyles, /ps-meetings-split-control\.is-muted,[\s\S]*?background:linear-gradient\(145deg,#3a1320/);
-  assert.match(meetingsStyles, /ps-meetings-split-control\.is-camera-off[\s\S]*?background:linear-gradient\(145deg,#3a1320/);
+  assert.match(meetingsStyles, /Muted mic\/camera keep the red state icon, but their segmented button surfaces stay black/);
+  assert.match(meetingsStyles, /ps-meetings-split-control\.is-muted,[\s\S]*?background:linear-gradient\(180deg,#101216 0%,#050608 100%\)!important/);
+  assert.match(meetingsStyles, /ps-meetings-split-control\.is-camera-off[\s\S]*?background:linear-gradient\(180deg,#101216 0%,#050608 100%\)!important/);
+  assert.match(meetingsStyles, /ps-meetings-split-control\.is-muted > \.ps-meetings-control,[\s\S]*?color:#ff6682!important/);
+  assert.match(meetingsStyles, /ps-meetings-split-control\.is-camera-off > \.ps-meetings-control,[\s\S]*?color:#ff6682!important/);
   assert.match(meetingsStyles, /ps-meetings-device-wrap \.ps-meetings-split-control > \.ps-meetings-device-chevron[\s\S]*?border-left:1px solid/);
   assert.match(meetingsStyles, /ps-meetings-split-control\.is-muted > \.ps-meetings-device-chevron/);
 });

@@ -10,7 +10,12 @@ $assets = @(
   @{ File = "race-countdown.mp3"; Url = "https://cdn.freesound.org/previews/231/231277_696454-hq.mp3"; Creator = "steel2008" },
   @{ File = "sad-horn-fanfare.mp3"; Url = "https://cdn.freesound.org/previews/242/242208_3271346-hq.mp3"; Creator = "Wagna" },
   @{ File = "applause.mp3"; Url = "https://cdn.freesound.org/previews/777/777709_5287430-hq.mp3"; Creator = "Sadiquecat" },
-  @{ File = "record-scratch.mp3"; Url = "https://cdn.freesound.org/previews/483/483448_8466114-hq.mp3"; Creator = "f-r-a-g-i-l-e" }
+  @{ File = "record-scratch.mp3"; Url = "https://cdn.freesound.org/previews/483/483448_8466114-hq.mp3"; Creator = "f-r-a-g-i-l-e" },
+  @{ File = "meeting-join.mp3"; Url = "https://cdn.freesound.org/previews/878/878254_19512113-hq.mp3"; Creator = "Qvantor" },
+  @{ File = "meeting-leave.mp3"; Url = "https://cdn.freesound.org/previews/380/380482_6512973-hq.mp3"; Creator = "Jofae" },
+  @{ File = "meeting-mic-on.mp3"; Url = "https://cdn.freesound.org/previews/872/872341_19205925-hq.mp3"; Creator = "SignatureSoundsOrg" },
+  @{ File = "meeting-mic-off.mp3"; Url = "https://cdn.freesound.org/previews/881/881019_19205925-hq.mp3"; Creator = "SignatureSoundsOrg" },
+  @{ File = "meeting-camera.mp3"; Url = "https://cdn.freesound.org/previews/271/271010_2276808-hq.mp3"; Creator = "Kodack" }
 )
 
 $ffmpeg = Get-Command ffmpeg -ErrorAction SilentlyContinue

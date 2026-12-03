@@ -1640,6 +1640,7 @@ export default function CommunityPage() {
   const hydratedMessageChannelRef = useRef<string | null>(null);
   const activeChannelIdRef = useRef<string | null>(null);
   const realtimeRefreshTimeoutRef = useRef<number | null>(null);
+  const pendingRealtimeMessageIdsRef = useRef<Set<string>>(new Set());
   const pendingReactionKeysRef = useRef<Set<string>>(new Set());
   const communityPresenceChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const communityTypingChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
@@ -2587,7 +2588,7 @@ export default function CommunityPage() {
     setVerificationRequestBusy(false);
   }
 
-  const loadMessages = useCallback(async (channelId: string) => {
+  const loadMessages = useCallback(async (channelId: string, onlyMessageIds?: string[]) => {
     const requestId = ++messageLoadRequestRef.current;
     if (activeChannelIdRef.current !== channelId) return;
     const extendedColumns = "id,channel_id,author_id,body,created_at,edited_at,reply_to_message_id,attachment_path,attachment_alt,attachment_mime_type";
@@ -2595,20 +2596,25 @@ export default function CommunityPage() {
     const legacyColumns = "id,channel_id,author_id,body,created_at,edited_at";
 
     const [extendedResult, botMessagesResult] = await Promise.all([
-      supabase
-        .from("community_messages")
-        .select(extendedColumns)
-        .eq("channel_id", channelId)
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: false })
-        .limit(60),
-      supabase
-        .from("community_bot_messages")
-        .select("id,channel_id,bot_key,command_key,body,created_at,metadata")
-        .eq("channel_id", channelId)
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: false })
-        .limit(60),
+      onlyMessageIds?.length
+        ? supabase.from("community_messages")
+            .select(extendedColumns)
+            .eq("channel_id", channelId)
+            .in("id", onlyMessageIds)
+        : supabase.from("community_messages")
+            .select(extendedColumns)
+            .eq("channel_id", channelId)
+            .order("created_at", { ascending: false })
+            .order("id", { ascending: false })
+            .limit(60),
+      onlyMessageIds?.length
+        ? Promise.resolve({ data: [], error: null })
+        : supabase.from("community_bot_messages")
+            .select("id,channel_id,bot_key,command_key,body,created_at,metadata")
+            .eq("channel_id", channelId)
+            .order("created_at", { ascending: false })
+            .order("id", { ascending: false })
+            .limit(60),
     ]);
     const botRows = botMessagesResult.error ? [] : (botMessagesResult.data ?? []) as Array<{
       id: string; channel_id: string; bot_key: string; command_key: string | null;
@@ -2636,13 +2642,17 @@ export default function CommunityPage() {
     let queryError = extendedResult.error;
     let hasExtendedSchema = !queryError;
     if (queryError && ["42703", "PGRST204", "PGRST200"].includes(queryError.code ?? "")) {
-      const compatibleResult = await supabase
-        .from("community_messages")
-        .select(compatibleColumns)
-        .eq("channel_id", channelId)
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: false })
-        .limit(60);
+      const compatibleResult = onlyMessageIds?.length
+        ? await supabase.from("community_messages")
+            .select(compatibleColumns)
+            .eq("channel_id", channelId)
+            .in("id", onlyMessageIds)
+        : await supabase.from("community_messages")
+            .select(compatibleColumns)
+            .eq("channel_id", channelId)
+            .order("created_at", { ascending: false })
+            .order("id", { ascending: false })
+            .limit(60);
       if (!compatibleResult.error) {
         rowsData = compatibleResult.data as Array<{
           id: string; channel_id: string; author_id: string; body: string;
@@ -2652,13 +2662,17 @@ export default function CommunityPage() {
         queryError = null;
         hasExtendedSchema = true;
       } else {
-        const legacyResult = await supabase
-          .from("community_messages")
-          .select(legacyColumns)
-          .eq("channel_id", channelId)
-          .order("created_at", { ascending: false })
-          .order("id", { ascending: false })
-          .limit(60);
+        const legacyResult = onlyMessageIds?.length
+          ? await supabase.from("community_messages")
+              .select(legacyColumns)
+              .eq("channel_id", channelId)
+              .in("id", onlyMessageIds)
+          : await supabase.from("community_messages")
+              .select(legacyColumns)
+              .eq("channel_id", channelId)
+              .order("created_at", { ascending: false })
+              .order("id", { ascending: false })
+              .limit(60);
         rowsData = legacyResult.data as Array<{
           id: string; channel_id: string; author_id: string; body: string;
           created_at: string; edited_at: string | null;
@@ -2675,6 +2689,9 @@ export default function CommunityPage() {
     }
 
     const rows = rowsData ?? [];
+    // A targeted Realtime event can race with row visibility or a subsequent
+    // deletion. Never let an empty targeted read clear the current timeline.
+    if (onlyMessageIds?.length && !rows.length) return;
     if (!rows.length && !botRows.length) {
       hydratedMessageChannelRef.current = channelId;
       setMessages([]);
@@ -3026,19 +3043,38 @@ export default function CommunityPage() {
     // A remote INSERT can refresh the canonical history while this user is
     // uploading or sending. Keep pending local rows until their own request
     // resolves, instead of making them disappear during hydration.
-    const hydratedMessageIds = new Set(hydratedMessages.map((item) => item.id));
-    const newestHydratedTimestamp = Math.max(
-      ...rows.map((row) => Date.parse(row.created_at)),
-      ...botRows.map((row) => Date.parse(row.created_at)),
-      0,
-    );
-    setMessages((current) => [
-      ...hydratedMessages,
-      ...current.filter((item) => item.channel_id === channelId && (
-        item.pending
-        || (!hydratedMessageIds.has(item.id) && Date.parse(item.created_at) >= newestHydratedTimestamp)
-      )),
-    ]);
+    if (onlyMessageIds?.length) {
+      // Merge targeted Realtime rows into the visible 60-message window rather
+      // than replacing it with a one-row response.
+      setMessages((current) => {
+        const otherChannels = current.filter((item) => item.channel_id !== channelId);
+        const currentChannel = current.filter((item) => item.channel_id === channelId);
+        const pending = currentChannel.filter((item) => item.pending);
+        const persistedById = new Map(
+          currentChannel.filter((item) => !item.pending).map((item) => [item.id, item]),
+        );
+        hydratedMessages.forEach((item) => persistedById.set(item.id, item));
+        const persisted = [...persistedById.values()]
+          .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))
+          .slice(-60);
+        return [...otherChannels, ...persisted, ...pending]
+          .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+      });
+    } else {
+      const hydratedMessageIds = new Set(hydratedMessages.map((item) => item.id));
+      const newestHydratedTimestamp = Math.max(
+        ...rows.map((row) => Date.parse(row.created_at)),
+        ...botRows.map((row) => Date.parse(row.created_at)),
+        0,
+      );
+      setMessages((current) => [
+        ...hydratedMessages,
+        ...current.filter((item) => item.channel_id === channelId && (
+          item.pending
+          || (!hydratedMessageIds.has(item.id) && Date.parse(item.created_at) >= newestHydratedTimestamp)
+        )),
+      ]);
+    }
     setError("");
   }, [channels, activeSpaceId, activeSpaceType]);
 
@@ -3490,12 +3526,18 @@ export default function CommunityPage() {
         // The current tab already reconciles its own optimistic send from the
         // INSERT response. Avoid re-downloading the whole timeline for it.
         if (payload.new && "author_id" in payload.new && payload.new.author_id === userId) return;
+        const incomingId = payload.new && "id" in payload.new && typeof payload.new.id === "string"
+          ? payload.new.id
+          : null;
+        pendingRealtimeMessageIdsRef.current.add(incomingId ?? "*");
         if (realtimeRefreshTimeoutRef.current !== null) {
           window.clearTimeout(realtimeRefreshTimeoutRef.current);
         }
         realtimeRefreshTimeoutRef.current = window.setTimeout(() => {
           realtimeRefreshTimeoutRef.current = null;
-          void loadMessages(channelId);
+          const requestedIds = [...pendingRealtimeMessageIdsRef.current];
+          pendingRealtimeMessageIdsRef.current.clear();
+          void loadMessages(channelId, requestedIds.length && !requestedIds.includes("*") ? requestedIds : undefined);
         }, 120);
       })
       .on("postgres_changes", {
@@ -3530,24 +3572,95 @@ export default function CommunityPage() {
             setPollComposerOpen(false);
           }
         }
-        if (realtimeRefreshTimeoutRef.current !== null) window.clearTimeout(realtimeRefreshTimeoutRef.current);
-        realtimeRefreshTimeoutRef.current = window.setTimeout(() => {
-          realtimeRefreshTimeoutRef.current = null;
+        const botId = row.id;
+        const botChannelId = row.channel_id;
+        const botKey = row.bot_key;
+        const botBody = row.body;
+        const botCreatedAt = row.created_at;
+        if (
+          typeof botId === "string"
+          && typeof botChannelId === "string"
+          && typeof botKey === "string"
+          && typeof botBody === "string"
+          && typeof botCreatedAt === "string"
+        ) {
+          const guardian = getCommunityGuardianByKey(botKey);
+          const commandKey = typeof row.command_key === "string" ? row.command_key : null;
+          const metadata = row.metadata && typeof row.metadata === "object"
+            ? row.metadata as CommunityBotMetadata
+            : null;
+          const botMessage: Message = {
+            id: botId,
+            channel_id: botChannelId,
+            author_id: guardian.id,
+            body: botBody,
+            created_at: botCreatedAt,
+            edited_at: null,
+            author: guardian.member,
+            channel: channels.find((channel) => channel.id === botChannelId) ?? null,
+            reply_to_message_id: null,
+            attachment_path: null,
+            attachment_alt: null,
+            attachment_mime_type: null,
+            attachment_url: null,
+            reaction_count: 0,
+            reaction_counts: {},
+            viewer_reactions: [],
+            reply_count: 0,
+            isBotMessage: true,
+            botKey,
+            commandKey,
+            botMetadata: communityBotMetadata(botKey, metadata, commandKey, botBody),
+          };
+          setMessages((current) => {
+            const otherChannels = current.filter((item) => item.channel_id !== channelId);
+            const channelMessages = current.filter((item) => item.channel_id === channelId && item.id !== botId);
+            const nextChannel = [...channelMessages, botMessage].sort(
+              (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at),
+            );
+            const pending = nextChannel.filter((item) => item.pending);
+            const persisted = nextChannel.filter((item) => !item.pending).slice(-60);
+            return [...otherChannels, ...persisted, ...pending]
+              .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+          });
+          const botMentionIds = extractCommunityMentionIds([botBody]);
+          if (botMentionIds.length) {
+            void (async () => {
+              const { data: mentionProfiles, error: mentionError } = await supabase.rpc(
+                "resolve_community_mention_members",
+                { p_channel_id: channelId, p_user_ids: botMentionIds },
+              );
+              if (mentionError || activeChannelIdRef.current !== channelId) return;
+              const resolvedNames = Object.fromEntries(
+                ((mentionProfiles ?? []) as Array<{ user_id: string; full_name: string }>)
+                  .map((mention) => [mention.user_id, mention.full_name]),
+              ) as Record<string, string>;
+              setMentionDisplayNames((current) => ({ ...current, ...resolvedNames }));
+            })();
+          }
+        } else {
           void loadMessages(channelId);
-        }, 120);
+        }
       })
       .on("postgres_changes", {
         event: "DELETE",
         schema: "public",
         table: "community_messages",
-      }, () => {
-        if (realtimeRefreshTimeoutRef.current !== null) {
-          window.clearTimeout(realtimeRefreshTimeoutRef.current);
-        }
-        realtimeRefreshTimeoutRef.current = window.setTimeout(() => {
-          realtimeRefreshTimeoutRef.current = null;
+      }, (payload) => {
+        const deletedId = payload.old && "id" in payload.old && typeof payload.old.id === "string"
+          ? payload.old.id
+          : null;
+        if (!deletedId) {
           void loadMessages(channelId);
-        }, 120);
+          return;
+        }
+        setMessages((current) => current.filter((item) => item.id !== deletedId));
+        setCommunityPollsByMessageId((current) => {
+          if (!(deletedId in current)) return current;
+          const next = { ...current };
+          delete next[deletedId];
+          return next;
+        });
       })
       .on("postgres_changes", {
         event: "UPDATE",
@@ -3616,6 +3729,7 @@ export default function CommunityPage() {
         window.clearTimeout(realtimeRefreshTimeoutRef.current);
         realtimeRefreshTimeoutRef.current = null;
       }
+      pendingRealtimeMessageIdsRef.current.clear();
       if (currentTypingChannelRef.current === channelId) {
         void messageSubscription.send({
           type: "broadcast",

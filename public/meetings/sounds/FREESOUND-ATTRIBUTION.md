@@ -14,3 +14,17 @@ The legacy golf-clap audio is only a temporary fallback while the real applause 
 https://freesound.org/people/xtrgamr/sounds/257793/
 
 Other retained CC0 samples: Airhorn by pfranzen, Cricket by Sojan and Ba-dum-tss by DJczyszy.
+
+
+## Live room notification cues (Freesound CDN previews)
+
+These short CC0 Freesound previews are used for call presence and local device-toggle feedback. They are loaded from the Freesound CDN at runtime; they are not part of the soundboard and do not add large audio files to the application bundle.
+
+| Event | Sound | Creator | Duration | License | Source |
+|---|---|---|---:|---|---|
+| Participant joins | UI_Childrens_Game_Warm_09 | SignatureSoundsOrg | 0.90 s | CC0 | https://freesound.org/people/SignatureSoundsOrg/sounds/882974/ |
+| Participant leaves | UI_Childrens_Game_Warm_08 | SignatureSoundsOrg | 0.68 s | CC0 | https://freesound.org/people/SignatureSoundsOrg/sounds/882973/ |
+| Microphone on/off | Starry_UI_Click_65 | SignatureSoundsOrg | 1.00 s | CC0 | https://freesound.org/people/SignatureSoundsOrg/sounds/876012/ |
+| Camera on/off | Camera Shutter | roachpowder | 0.295 s | CC0 | https://freesound.org/people/roachpowder/sounds/170229/ |
+
+Soundboard playback remains locally hosted. These presence/device cues use low playback volumes and distinct playback rates to keep the two states in each pair recognizable without adding separate audio assets.

@@ -13,6 +13,7 @@ const [
   founderStudio,
   profileStudio,
   memberProfileStyles,
+  communityEditorStyles,
   nameStyleEditorStyles,
   channelTypesMigration,
   settingsMigration,
@@ -45,6 +46,7 @@ const [
   readFile(new URL("../components/community/CommunityFounderStudio.tsx", import.meta.url), "utf8"),
   readFile(new URL("../components/community/CommunityProfileStudio.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8"),
+  readFile(new URL("../app/community-editor-global.css", import.meta.url), "utf8"),
   readFile(new URL("../app/community-name-editor.css", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202134507_community_meetings_channel_types.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202134513_community_meetings_channel_settings.sql", import.meta.url), "utf8"),
@@ -1546,6 +1548,17 @@ testCase("camera cutout uses confidence masks and temporal smoothing without a s
   assert.match(meetingRoom, /await room\.localParticipant\.setCameraEnabled\(true/);
   assert.match(meetingRoom, /await applyBackgroundEffect\(backgroundMode\)/);
   assert.match(meetingRoom, /void element\.play\(\)\.catch/);
+});
+
+testCase("Community Profile Studio imports its restored responsive base stylesheet", () => {
+  assert.match(profileStudio, /@\/app\/community-editor-global\.css/);
+  assert.match(communityEditorStyles, /\.ps-community-editor-overlay/);
+  assert.match(communityEditorStyles, /\.ps-community-editor-v2/);
+  assert.match(communityEditorStyles, /\.ps-community-editor-workspace/);
+  assert.match(communityEditorStyles, /\.ps-community-editor-settings-sidebar/);
+  assert.match(communityEditorStyles, /\.ps-community-editor-preview-column/);
+  assert.match(communityEditorStyles, /@media \(max-width: 700px\)/);
+  assert.match(communityEditorStyles, /\.ps-community-status-modal/);
 });
 
 testCase("camera background removal is a Zoom-style switch and Rooftop is removed", () => {

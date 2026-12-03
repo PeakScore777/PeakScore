@@ -672,6 +672,7 @@ export default function CommunityMeetingRoom({
   const [activeVideoInput, setActiveVideoInput] = useState("");
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isScreenShareStarting, setIsScreenShareStarting] = useState(false);
+  const [isCameraStarting, setIsCameraStarting] = useState(false);
   const cameraStartAtRef = useRef<number | null>(null);
   const screenShareStartAtRef = useRef<number | null>(null);
   const screenShareFirstFrameTimeoutRef = useRef<number | null>(null);
@@ -2034,6 +2035,7 @@ export default function CommunityMeetingRoom({
 
   const handleCameraFirstFrame = useCallback(() => {
     const startedAt = cameraStartAtRef.current;
+    setIsCameraStarting(false);
     if (startedAt === null) return;
     cameraStartAtRef.current = null;
     if (process.env.NODE_ENV !== "production") {
@@ -2053,6 +2055,7 @@ export default function CommunityMeetingRoom({
       if (!nextEnabled) {
         const cameraStopStartedAt = performance.now();
         cameraStartAtRef.current = null;
+        setIsCameraStarting(false);
         // Shut down the GPU pipeline before LiveKit unpublishes/stops the camera.
         // Dropping only the refs left the old processor attached to a dead track.
         const currentTrack = room.localParticipant.getTrackPublication(Track.Source.Camera)?.videoTrack as LocalVideoTrack | undefined;
@@ -2072,6 +2075,7 @@ export default function CommunityMeetingRoom({
         processedCameraTrackRef.current = null;
       } else {
         cameraStartAtRef.current = performance.now();
+        setIsCameraStarting(true);
         await room.localParticipant.setCameraEnabled(true, {
           resolution: CAMERA_CAPTURE_PRESETS[cameraQualityRef.current].resolution,
         });
@@ -2085,6 +2089,7 @@ export default function CommunityMeetingRoom({
       refreshRoom();
     } catch (cause) {
       cameraStartAtRef.current = null;
+      setIsCameraStarting(false);
       if (await handleMediaPermissionFailure("camera", cause)) return;
       if (isBrowserMediaDeviceMissing(cause)) {
         showDeviceNotice({
@@ -2550,6 +2555,7 @@ export default function CommunityMeetingRoom({
                             track={cameraTrack.track}
                             muted={cameraTrack.isLocal}
                             onFirstFrame={cameraTrack.isLocal ? handleCameraFirstFrame : undefined}
+                            showFrameLoader={cameraTrack.isLocal && isCameraStarting}
                           />
                         ) : (
                           <div className="ps-meetings-participant-placeholder">
@@ -2560,6 +2566,7 @@ export default function CommunityMeetingRoom({
                               identity={participant.identity}
                               isLocal={participant.isLocal}
                             />
+                            {participant.isLocal && isCameraStarting ? <ScreenShareFrameLoader label="Iniciando cámara…"/> : null}
                           </div>
                         )}
                         <span>{participant.isLocal ? ownDisplayName : (participant.name || participant.identity)}{participant.isLocal ? " · Tú" : displayPreferences.showActiveSpeaker && participant.isSpeaking ? " · Hablando" : ""}</span>

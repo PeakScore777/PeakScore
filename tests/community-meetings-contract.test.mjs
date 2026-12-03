@@ -29,6 +29,7 @@ const [
   meetingAllRoomsSocialMigration,
   communityProfileLoader,
   communitySpaceLoader,
+  meetingJoinPrefetch,
 ] = await Promise.all([
   readFile(new URL("../app/api/community/meetings/token/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../components/community/CommunityMeetingRoom.tsx", import.meta.url), "utf8"),
@@ -56,6 +57,7 @@ const [
   readFile(new URL("../supabase/migrations/20261203001452_meeting_chat_all_rooms_social_guard.sql", import.meta.url), "utf8"),
   readFile(new URL("../components/community/CommunityProfileLoader.tsx", import.meta.url), "utf8"),
   readFile(new URL("../components/community/CommunitySpaceJourneyLoader.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../lib/community/meeting-join-prefetch.ts", import.meta.url), "utf8"),
 ]);
 
 testCase("meeting tokens require a real user and an RLS-visible active voice or stage channel", () => {
@@ -88,6 +90,14 @@ testCase("meeting access stays disabled until both free-tier and server credenti
   assert.match(meetingRoom, /<p>\{error\}<\/p>/);
 });
 
+
+testCase("meeting token preparation overlaps auth/body parsing and independent room/session reads", () => {
+  assert.match(tokenRoute, /const \[authResult, body\] = await Promise\.all\(\[/);
+  assert.match(tokenRoute, /const \[\s*\{ data: roleRows \},[\s\S]*?liveKit\.room\.listRooms\(\),[\s\S]*?\.from\("community_meeting_sessions"\)[\s\S]*?\]\s*= await Promise\.all\(\[/);
+  assert.match(meetingRoom, /clickToConnectedMs/);
+  assert.match(meetingRoom, /prepareConnectionMs/);
+  assert.match(meetingRoom, /liveKitConnectMs/);
+});
 
 testCase("MIGUEL missing status RPCs are reported only once per client session", () => {
   assert.match(communityPage, /const miguelMissingStatusRpcWarnings = new Set<string>\(\)/);
@@ -415,7 +425,7 @@ testCase("selecting a voice channel automatically joins without the old connect 
   assert.match(meetingRoom, /useEffect\(\(\) => \{\s*if \(!channelId\) return;\s*const frame = window\.requestAnimationFrame\(\(\) => void connect\(\)\);\s*return \(\) => window\.cancelAnimationFrame\(frame\);\s*\}, \[channelId, connect\]\)/);
   assert.doesNotMatch(meetingRoom, /Conectarte a la sala/);
   assert.doesNotMatch(meetingRoom, /Entrar a la reunión/);
-  assert.match(meetingRoom, /<CommunitySpaceJourneyLoader fullCanvas label="Conectando con la sala"/);
+  assert.match(meetingRoom, /<CommunitySpaceJourneyLoader label="Conectando con la sala"/);
   assert.match(meetingRoom, /Volver a entrar/);
   assert.match(meetingRoom, /onClick=\{leaveMeeting\}/);
   const connectStart = meetingRoom.indexOf("const connect = useCallback");
@@ -424,10 +434,16 @@ testCase("selecting a voice channel automatically joins without the old connect 
   assert.doesNotMatch(joinFlow, /setMicrophoneEnabled\(true\)|setCameraEnabled\(true\)/);
 });
 
-testCase("voice channel chunks are prefetched on pointer hover and keyboard focus", () => {
+testCase("voice room code and join token are prefetched in parallel with explicit room selection", () => {
   assert.match(communityPage, /onPointerEnter=\{\(\) => \{[\s\S]*?loadCommunityMeetingRoom\(\)/);
   assert.match(communityPage, /onFocus=\{\(\) => \{[\s\S]*?loadCommunityMeetingRoom\(\)/);
+  assert.match(communityPage, /onPointerDown=\{\(\) => \{[\s\S]*?prefetchMeetingJoinToken\(channel\.id\)/);
+  assert.match(communityPage, /prefetchMeetingJoinToken\(selected\.id\)/);
   assert.match(communityPage, /onClick=\{\(\) => void selectChannel\(channel\)\}/);
+  assert.match(meetingRoom, /consumeMeetingJoinToken\(channelId\)/);
+  assert.match(meetingJoinPrefetch, /pendingJoinTokens/);
+  assert.match(meetingJoinPrefetch, /MAX_PREFETCH_AGE_MS/);
+  assert.match(meetingRoom, /clickToConnectedMs/);
 });
 
 testCase("participants header is text-only without the people icon or dividing border", () => {
@@ -951,13 +967,15 @@ testCase("meeting exposes real audio processing, camera quality, background blur
 });
 
 
-testCase("the dynamic Meetings fallback and LiveKit connection use the shared premium space journey loader", () => {
-  assert.match(communityPage, /loading: \(\) => \([\s\S]*?ps-meetings-lobby-astronaut[\s\S]*?CommunitySpaceJourneyLoader fullCanvas label="Preparando la sala"/);
-  assert.match(communityPage, /CommunitySpaceJourneyLoader label="Preparando PeakScore Community"/);
-  assert.match(meetingRoom, /<CommunitySpaceJourneyLoader fullCanvas label="Conectando con la sala"/);
+testCase("the VC fallback and LiveKit connection use the Moon-Earth loader only inside the meeting panel", () => {
+  assert.match(communityPage, /loading: \(\) => \([\s\S]*?ps-meetings-lobby-astronaut[\s\S]*?CommunitySpaceJourneyLoader label="Conectando con la sala"/);
+  assert.doesNotMatch(communityPage, /CommunitySpaceJourneyLoader label="Preparando PeakScore Community"/);
+  assert.match(meetingRoom, /<CommunitySpaceJourneyLoader label="Conectando con la sala"/);
+  assert.doesNotMatch(meetingRoom, /fullCanvas/);
   assert.doesNotMatch(meetingRoom, /CommunityProfileLoader variant="meeting"/);
   assert.match(communitySpaceLoader, /ps-community-space-journey/);
-  assert.match(communitySpaceLoader, /PEAKSCORE · CONEXIÓN EN CURSO/);
+  assert.match(communitySpaceLoader, /function EarthArtwork/);
+  assert.match(communitySpaceLoader, /function MoonArtwork/);
 });
 
 testCase("mobile mic and camera split controls stay pure black and monochrome when switched off", () => {
@@ -978,9 +996,13 @@ testCase("premium space loader fills the canvas and animates the astronaut from 
   assert.match(communitySpaceLoader, /function EarthArtwork/);
   assert.match(communitySpaceLoader, /function MoonArtwork/);
   assert.match(communitySpaceLoader, /function AstronautArtwork/);
-  assert.match(communitySpaceLoader, /psCommunitySpaceAstronautToEarth/);
-  assert.match(communitySpaceLoader, /translate3d\(64vw,17vh,0\)/);
+  assert.match(communitySpaceLoader, /psCommunitySpaceAstronautToEarth 2\.2s/);
   assert.match(communitySpaceLoader, /psCommunitySpaceAstronautToEarthMobile/);
+  assert.match(communitySpaceLoader, /calc\(87cqw - 156px\)/);
+  assert.match(communitySpaceLoader, /100% \{opacity:\.92/);
+  assert.match(communitySpaceLoader, /bottom:clamp\(34px,9%,82px\)/);
+  assert.match(communitySpaceLoader, /left:clamp\(18px,4%,48px\)/);
+  assert.match(communitySpaceLoader, /container-type:size/);
   assert.match(communitySpaceLoader, /104 \}/);
   assert.match(communitySpaceLoader, /prefers-reduced-motion:reduce/);
   assert.doesNotMatch(communitySpaceLoader, /border-left-color:transparent|rotate\(360deg\)/);
@@ -1314,13 +1336,16 @@ testCase("mobile member details sheet dismisses by swiping down from its dedicat
 });
 
 
-testCase("community initial loading also uses the full-bleed space journey scene instead of the old Saturn spinner", () => {
-  assert.match(communityPage, /CommunitySpaceJourneyLoader label="Preparando PeakScore Community"/);
-  assert.doesNotMatch(communityPage, /CommunitySaturnLoader/);
-  assert.match(communitySpaceLoader, /Preparando la sala/);
-  assert.match(communitySpaceLoader, /Estableciendo una conexión segura/);
-  assert.match(communitySpaceLoader, /PEAKSCORE · CONEXIÓN EN CURSO/);
-  assert.match(communitySpaceLoader, /ps-community-space-progress/);
+testCase("community initial loading keeps the full-page Saturn loader separate from the VC journey loader", () => {
+  const initialLoaderStart = communityPage.indexOf("if (loading) {");
+  const accessGateStart = communityPage.indexOf("if (communityAccessRestriction)", initialLoaderStart);
+  assert.ok(initialLoaderStart >= 0 && accessGateStart > initialLoaderStart);
+  const initialLoader = communityPage.slice(initialLoaderStart, accessGateStart);
+  assert.match(initialLoader, /CommunitySaturnLoader/);
+  assert.doesNotMatch(initialLoader, /CommunitySpaceJourneyLoader/);
+  assert.match(communityPage, /CommunitySpaceJourneyLoader label="Conectando con la sala"/);
+  assert.match(communitySpaceLoader, /function EarthArtwork/);
+  assert.match(communitySpaceLoader, /function MoonArtwork/);
 });
 
 testCase("Earth, Moon and astronaut use distinct detailed vector artwork with no orbital line around the Moon", () => {

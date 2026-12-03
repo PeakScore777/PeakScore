@@ -7,6 +7,8 @@ const [
   meetingRoom,
   communityPage,
   rootLayout,
+  globalNavbar,
+  navbarProfileRoute,
   channelApi,
   founderStudio,
   channelTypesMigration,
@@ -35,6 +37,8 @@ const [
   readFile(new URL("../components/community/CommunityMeetingRoom.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/layout.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../components/layout/GlobalNavbar.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/navbar-profile/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/channels/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../components/community/CommunityFounderStudio.tsx", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202134507_community_meetings_channel_types.sql", import.meta.url), "utf8"),
@@ -1468,4 +1472,18 @@ testCase("LiveKit styles load with the dynamically imported room, not in the glo
   assert.match(communityPage, /const CommunityMeetingRoom = dynamic\(loadCommunityMeetingRoom, \{[\s\S]*?ssr: false[\s\S]*?loading:/);
   assert.match(communityPage, /style=\{\{[\s\S]*?background: "#1e1f22"/);
   assert.match(communityPage, /style=\{isMeetingChannel \? \{ display: "none" \} : undefined\}/);
+});
+
+
+testCase("navbar profile lookup happens after first paint instead of blocking the root layout", () => {
+  assert.match(rootLayout, /supabase\.auth\.getUser\(\)/);
+  assert.doesNotMatch(rootLayout, /\.from\(["']profiles["']\)/);
+  assert.match(rootLayout, /<GlobalNavbar initialProfile=\{null\} initiallyAuthenticated=\{Boolean\(user\)\} \/>/);
+  assert.match(globalNavbar, /fetch\(["']\/api\/navbar-profile["']/);
+  assert.match(globalNavbar, /aria-label="Preparando perfil"/);
+  assert.match(globalNavbar, /isAuthenticated=\{isAuthenticated\}/);
+  assert.match(globalNavbar, /event === "SIGNED_OUT"/);
+  assert.match(navbarProfileRoute, /supabase\.auth\.getUser\(\)/);
+  assert.match(navbarProfileRoute, /\.eq\(["']id["'], user\.id\)/);
+  assert.match(navbarProfileRoute, /Cache-Control": "private, no-store, max-age=0"/);
 });

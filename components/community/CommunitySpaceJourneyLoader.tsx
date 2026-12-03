@@ -71,6 +71,11 @@ const SPACE_LOADER_STYLES = `
   overflow:hidden;
   contain:layout paint;
   container-type:size;
+  --earth-size:clamp(142px,18vw,248px);
+  --earth-right:clamp(22px,4.5%,58px);
+  --earth-bottom:clamp(34px,9%,82px);
+  --earth-land-x:clamp(118px,15vw,206px);
+  --earth-land-y:clamp(118px,15vw,206px);
 }
 .ps-community-space-nebula {
   position:absolute;
@@ -140,13 +145,27 @@ const SPACE_LOADER_STYLES = `
   position:absolute;
   z-index:2;
   top:auto;
-  right:clamp(22px,4.5%,58px);
-  bottom:clamp(34px,9%,82px);
-  width:clamp(142px,18vw,248px);
+  right:var(--earth-right);
+  bottom:var(--earth-bottom);
+  width:var(--earth-size);
   aspect-ratio:1;
   filter:drop-shadow(0 13px 20px rgb(0 0 0 / 36%));
   animation:psCommunitySpaceEarthFloat 8.4s ease-in-out infinite;
 }
+.ps-community-space-earth-astronaut {
+  position:absolute;
+  z-index:3;
+  top:15%;
+  left:15%;
+  width:19%;
+  opacity:0;
+  filter:drop-shadow(0 3px 5px rgb(0 0 0 / 42%));
+  transform:rotate(20deg) scale(.62);
+  transform-origin:50% 50%;
+  pointer-events:none;
+  animation:psCommunitySpaceAstronautLanded 6.8s ease 1 both;
+}
+.ps-community-space-earth-astronaut svg {display:block;width:100%;height:auto}
 .ps-community-space-traveler {
   position:absolute;
   z-index:4;
@@ -157,24 +176,24 @@ const SPACE_LOADER_STYLES = `
   overflow:visible;
   filter:drop-shadow(0 9px 14px rgb(0 0 0 / 42%));
   transform-origin:50% 50%;
-  animation:psCommunitySpaceAstronautToEarth 2.2s cubic-bezier(.42,0,.26,1) 1 both;
+  animation:psCommunitySpaceAstronautToEarth 6.8s cubic-bezier(.48,.04,.22,1) 1 both;
   pointer-events:none;
-  will-change:transform,opacity;
+  will-change:left,top,transform,opacity;
 }
 .ps-community-space-traveler svg {display:block;width:100%;height:auto;overflow:visible}
 .ps-community-space-flight-glow {
   position:absolute;
   z-index:3;
-  top:25%;
-  left:11%;
-  width:clamp(90px,14vw,210px);
-  height:clamp(20px,3vw,42px);
+  top:15%;
+  left:10%;
+  width:clamp(60px,8vw,112px);
+  height:clamp(14px,2vw,28px);
   border-radius:50%;
-  background:linear-gradient(90deg,transparent,rgb(119 181 228 / 17%),transparent);
-  filter:blur(15px);
+  background:linear-gradient(90deg,transparent,rgb(119 181 228 / 22%),transparent);
+  filter:blur(13px);
   opacity:0;
-  transform:rotate(-10deg);
-  animation:psCommunitySpaceFlightGlow 2.2s ease-in-out 1 both;
+  transform:rotate(34deg);
+  animation:psCommunitySpaceFlightGlow 6.8s ease-in-out 1 both;
   pointer-events:none;
 }
 .ps-community-space-status {
@@ -233,79 +252,60 @@ const SPACE_LOADER_STYLES = `
   animation:psCommunitySpaceEarthRotate 96s linear infinite;
 }
 @keyframes psCommunitySpaceAstronautToEarth {
-  0% {opacity:0;transform:translate3d(0,0,0) rotate(-14deg) scale(.64)}
-  8% {opacity:1;transform:translate3d(0,0,0) rotate(-8deg) scale(.72)}
-  38% {opacity:1;transform:translate3d(calc(34cqw - 45px),calc(5cqh - 55px),0) rotate(6deg) scale(.68)}
-  72% {opacity:1;transform:translate3d(calc(87cqw - 156px),calc(74cqh - 159px),0) rotate(14deg) scale(.58)}
-  100% {opacity:.92;transform:translate3d(calc(87cqw - 156px),calc(74cqh - 159px),0) rotate(18deg) scale(.43)}
+  0% {opacity:0;left:10%;top:15%;transform:rotate(-14deg) scale(.62)}
+  8% {opacity:1;left:10%;top:15%;transform:rotate(-8deg) scale(.72)}
+  34% {opacity:1;left:30cqw;top:23cqh;transform:rotate(2deg) scale(.7)}
+  60% {opacity:1;left:56cqw;top:44cqh;transform:rotate(12deg) scale(.66)}
+  82% {opacity:1;left:calc(100cqw - var(--earth-right) - var(--earth-land-x) - 38px);top:calc(100cqh - var(--earth-bottom) - var(--earth-land-y) - 30px);transform:rotate(17deg) scale(.64)}
+  92% {opacity:.96;left:calc(100cqw - var(--earth-right) - var(--earth-land-x));top:calc(100cqh - var(--earth-bottom) - var(--earth-land-y));transform:rotate(20deg) scale(.62)}
+  100% {opacity:0;left:calc(100cqw - var(--earth-right) - var(--earth-land-x));top:calc(100cqh - var(--earth-bottom) - var(--earth-land-y));transform:rotate(20deg) scale(.62)}
+}
+@keyframes psCommunitySpaceAstronautLanded {
+  0%,88% {opacity:0}
+  96%,100% {opacity:1}
 }
 @keyframes psCommunitySpaceFlightGlow {
-  0%,8% {opacity:0;transform:translate3d(0,0,0) rotate(-10deg)}
-  38% {opacity:.38;transform:translate3d(33cqw,24cqh,0) rotate(-10deg)}
-  78%,100% {opacity:0;transform:translate3d(calc(78cqw - 150px),calc(68cqh - 150px),0) rotate(-10deg)}
+  0%,8% {opacity:0;left:10%;top:15%;transform:rotate(34deg) scaleX(.5)}
+  34% {opacity:.3;left:30cqw;top:23cqh;transform:rotate(34deg) scaleX(.85)}
+  60% {opacity:.2;left:56cqw;top:44cqh;transform:rotate(34deg) scaleX(.8)}
+  82% {opacity:.12;left:calc(100cqw - var(--earth-right) - var(--earth-land-x) - 38px);top:calc(100cqh - var(--earth-bottom) - var(--earth-land-y) - 30px);transform:rotate(34deg) scaleX(.7)}
+  92%,100% {opacity:0;left:calc(100cqw - var(--earth-right) - var(--earth-land-x));top:calc(100cqh - var(--earth-bottom) - var(--earth-land-y))}
 }
 @media(max-width:760px) {
-  .ps-community-space-moon {
-    top:clamp(14px,4%,24px);
-    left:4%;
-    width:clamp(58px,17vw,88px);
+  .ps-community-space-scene {
+    --earth-size:clamp(110px,34vw,160px);
+    --earth-right:4%;
+    --earth-bottom:clamp(30px,15%,76px);
+    --earth-land-x:clamp(92px,28.22vw,133px);
+    --earth-land-y:clamp(92px,28.22vw,133px);
   }
-  .ps-community-space-earth {
-    top:auto;
-    right:4%;
-    bottom:clamp(30px,15%,76px);
-    width:clamp(110px,34vw,160px);
-  }
-  .ps-community-space-traveler {
-    top:15%;
-    left:8%;
-    width:clamp(42px,11.5vw,56px);
-    animation-name:psCommunitySpaceAstronautToEarthMobile;
-  }
-  .ps-community-space-flight-glow {
-    top:25%;
-    left:10%;
-    width:clamp(76px,20vw,112px);
-    animation-name:psCommunitySpaceFlightGlowMobile;
-  }
-  .ps-community-space-status {
-    bottom:clamp(18px,5vh,34px);
-    gap:7px;
-  }
+  .ps-community-space-moon {top:clamp(14px,4%,24px);left:4%;width:clamp(58px,17vw,88px)}
+  .ps-community-space-traveler {top:15%;left:8%;width:clamp(42px,11.5vw,56px)}
+  .ps-community-space-flight-glow {top:15%;left:8%;width:clamp(52px,18vw,92px)}
+  .ps-community-space-earth-astronaut {width:22%}
+  .ps-community-space-status {bottom:clamp(18px,5vh,34px);gap:7px}
   .ps-community-space-status-title {font-size:13px}
   .ps-community-space-status-detail {font-size:10px}
-  @keyframes psCommunitySpaceAstronautToEarthMobile {
-    0% {opacity:0;transform:translate3d(0,0,0) rotate(-14deg) scale(.68)}
-    8% {opacity:1;transform:translate3d(0,0,0) rotate(-8deg) scale(.76)}
-    38% {opacity:1;transform:translate3d(calc(28cqw - 30px),calc(-7cqh - 8px),0) rotate(6deg) scale(.66)}
-    72% {opacity:1;transform:translate3d(calc(75cqw - 20px),calc(69cqh - 88px),0) rotate(14deg) scale(.54)}
-    100% {opacity:.92;transform:translate3d(calc(75cqw - 20px),calc(69cqh - 88px),0) rotate(18deg) scale(.4)}
-  }
-  @keyframes psCommunitySpaceFlightGlowMobile {
-    0%,8% {opacity:0;transform:translate3d(0,0,0) rotate(-10deg)}
-    38% {opacity:.34;transform:translate3d(28cqw,22cqh,0) rotate(-10deg)}
-    78%,100% {opacity:0;transform:translate3d(calc(70cqw - 34px),calc(62cqh - 90px),0) rotate(-10deg)}
-  }
 }
 @media(max-height:560px) {
+  .ps-community-space-scene {
+    --earth-size:clamp(105px,15vw,150px);
+    --earth-bottom:clamp(18px,7%,34px);
+    --earth-land-x:clamp(87px,12.45vw,125px);
+    --earth-land-y:clamp(87px,12.45vw,125px);
+  }
   .ps-community-space-moon {top:clamp(12px,3%,20px);width:clamp(56px,8vw,92px)}
-  .ps-community-space-earth {top:auto;bottom:clamp(18px,7%,34px);width:clamp(105px,15vw,150px)}
   .ps-community-space-traveler {top:14%}
   .ps-community-space-status {bottom:14px;gap:5px}
 }
 @media(prefers-reduced-motion:reduce) {
   .ps-community-space-star,.ps-community-space-moon,.ps-community-space-earth,
   .ps-community-space-moon-surface,.ps-community-space-earth-surface,
-  .ps-community-space-traveler,.ps-community-space-flight-glow {
+  .ps-community-space-traveler,.ps-community-space-flight-glow,.ps-community-space-earth-astronaut {
     animation:none!important;
   }
-  .ps-community-space-traveler {opacity:.9!important;transform:translate3d(calc(87cqw - 156px),calc(74cqh - 159px),0) rotate(18deg) scale(.43)!important}
-}
-@media(max-width:760px) and (prefers-reduced-motion:reduce) {
-  .ps-community-space-traveler {
-    opacity:.9!important;
-    transform:translate3d(calc(75cqw - 20px),calc(69cqh - 88px),0) rotate(18deg) scale(.4)!important;
-  }
+  .ps-community-space-traveler,.ps-community-space-flight-glow {opacity:0!important}
+  .ps-community-space-earth-astronaut {opacity:1!important}
 }
 
 `;
@@ -501,6 +501,7 @@ export default function CommunitySpaceJourneyLoader({
         <div className="ps-community-space-moon"><MoonArtwork/></div>
         <div className="ps-community-space-earth">
           <EarthArtwork/>
+          <div className="ps-community-space-earth-astronaut"><AstronautArtwork/></div>
         </div>
         <div className="ps-community-space-flight-glow"/>
         <div className="ps-community-space-traveler"><AstronautArtwork/></div>

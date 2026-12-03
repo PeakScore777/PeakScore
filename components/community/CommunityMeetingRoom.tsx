@@ -5,6 +5,10 @@ import Image from "next/image";
 import SpaceMoonErrorAnimation from "@/components/community/SpaceMoonErrorAnimation";
 import CommunitySpaceJourneyLoader from "@/components/community/CommunitySpaceJourneyLoader";
 import { supabase } from "@/lib/supabase/browser";
+import MeetingMediaSettingsModal, {
+  type MeetingDisplayPreferences,
+  type MeetingMediaTab,
+} from "@/components/community/MeetingMediaSettingsModal";
 import { consumeMeetingJoinToken, type MeetingJoinPayload } from "@/lib/community/meeting-join-prefetch";
 import {
   ConnectionState,
@@ -52,7 +56,7 @@ type MeetingChannelType = "voice" | "stage";
 type SoundId = "race-start" | "race-countdown" | "sad-horn" | "airhorn" | "cricket" | "applause" | "game-over" | "record-scratch" | "ba-dum-tss";
 type DeviceMenu = "microphone" | "camera" | null;
 type MediaPermissionTarget = "microphone" | "camera";
-type BackgroundMode = "none" | "blur" | "blur-strong" | "studio" | "learning-room";
+type BackgroundMode = "none" | "blur" | "blur-strong" | "studio" | "learning-room" | "cabana-alpina" | "catedral-gotica" | "dark-academia" | "rooftop-exclusivo" | "galeria-de-arte" | "jardin-zen" | "jet-privado" | "estudio-ejecutivo" | "penthouse-nocturno" | "villa-frente-al-mar";
 type CameraQualityPreset = "economy" | "balanced" | "high";
 type AudioProcessingSettings = {
   echoCancellation: boolean;
@@ -86,7 +90,24 @@ const BACKGROUND_OPTIONS: Array<{ id: BackgroundMode; label: string; detail: str
   { id: "blur-strong", label: "Desenfoque intenso", detail: "Más privacidad" },
   { id: "studio", label: "Estudio PeakScore", detail: "Fondo virtual", image: "/meetings/backgrounds/peakscore-studio.svg" },
   { id: "learning-room", label: "Aula PeakScore", detail: "Fondo virtual", image: "/meetings/backgrounds/learning-room.svg" },
+  { id: "cabana-alpina", label: "Cabaña alpina", detail: "Montañas nevadas", image: "/images/camera-backgrounds/cabana-alpina.webp" },
+  { id: "catedral-gotica", label: "Catedral gótica", detail: "Vitrales y piedra", image: "/images/camera-backgrounds/catedral-gotica.webp" },
+  { id: "dark-academia", label: "Dark academia", detail: "Biblioteca clásica", image: "/images/camera-backgrounds/dark-academia.webp" },
+  { id: "rooftop-exclusivo", label: "Rooftop exclusivo", detail: "Skyline al atardecer", image: "/images/camera-backgrounds/rooftop-exclusivo.webp" },
+  { id: "galeria-de-arte", label: "Galería de arte", detail: "Museo privado", image: "/images/camera-backgrounds/galeria-de-arte.webp" },
+  { id: "jardin-zen", label: "Jardín zen", detail: "Jardín japonés", image: "/images/camera-backgrounds/jardin-zen.webp" },
+  { id: "jet-privado", label: "Jet privado", detail: "Cabina ejecutiva", image: "/images/camera-backgrounds/jet-privado.webp" },
+  { id: "estudio-ejecutivo", label: "Estudio ejecutivo", detail: "Oficina cálida", image: "/images/camera-backgrounds/estudio-ejecutivo.webp" },
+  { id: "penthouse-nocturno", label: "Penthouse nocturno", detail: "Ciudad de noche", image: "/images/camera-backgrounds/penthouse-nocturno.webp" },
+  { id: "villa-frente-al-mar", label: "Villa frente al mar", detail: "Océano al atardecer", image: "/images/camera-backgrounds/villa-frente-al-mar.webp" },
 ];
+const MEETING_DISPLAY_PREFERENCES_KEY = "peakscore.meetings.display-preferences.v1";
+const DEFAULT_MEETING_DISPLAY_PREFERENCES: MeetingDisplayPreferences = {
+  mirrorLocalVideo: true,
+  hideOwnView: false,
+  hideParticipantsWithoutVideo: false,
+  showActiveSpeaker: false,
+};
 const DEFAULT_MEETING_AVATAR = "/avatars/default-user.png";
 const MEETING_CONTROLS_IDLE_MS = 2_600;
 const MEETING_SOUNDBOARD_TOPIC = "peakscore.meetings.soundboard";
@@ -551,6 +572,10 @@ export default function CommunityMeetingRoom({
   const audioProcessingRef = useRef<AudioProcessingSettings>(DEFAULT_AUDIO_PROCESSING);
   const [cameraQuality, setCameraQuality] = useState<CameraQualityPreset>("balanced");
   const cameraQualityRef = useRef<CameraQualityPreset>("balanced");
+  const [mediaSettingsOpen, setMediaSettingsOpen] = useState(false);
+  const [mediaSettingsTab, setMediaSettingsTab] = useState<MeetingMediaTab>("video");
+  const [displayPreferences, setDisplayPreferences] = useState<MeetingDisplayPreferences>(DEFAULT_MEETING_DISPLAY_PREFERENCES);
+  const [displayPreferencesLoaded, setDisplayPreferencesLoaded] = useState(false);
   const [audioInputs, setAudioInputs] = useState<MediaDeviceInfo[]>([]);
   const [audioOutputs, setAudioOutputs] = useState<MediaDeviceInfo[]>([]);
   const [videoInputs, setVideoInputs] = useState<MediaDeviceInfo[]>([]);
@@ -564,6 +589,33 @@ export default function CommunityMeetingRoom({
   const backgroundProcessorRef = useRef<BackgroundProcessorController | null>(null);
   const processedCameraTrackRef = useRef<LocalVideoTrack | null>(null);
   const lastSoundSentAtRef = useRef(0);
+
+  useEffect(() => {
+    try {
+      const stored = window.localStorage.getItem(MEETING_DISPLAY_PREFERENCES_KEY);
+      if (stored) {
+        const parsed = JSON.parse(stored) as Partial<MeetingDisplayPreferences>;
+        setDisplayPreferences({
+          mirrorLocalVideo: typeof parsed.mirrorLocalVideo === "boolean" ? parsed.mirrorLocalVideo : DEFAULT_MEETING_DISPLAY_PREFERENCES.mirrorLocalVideo,
+          hideOwnView: typeof parsed.hideOwnView === "boolean" ? parsed.hideOwnView : DEFAULT_MEETING_DISPLAY_PREFERENCES.hideOwnView,
+          hideParticipantsWithoutVideo: typeof parsed.hideParticipantsWithoutVideo === "boolean" ? parsed.hideParticipantsWithoutVideo : DEFAULT_MEETING_DISPLAY_PREFERENCES.hideParticipantsWithoutVideo,
+          showActiveSpeaker: typeof parsed.showActiveSpeaker === "boolean" ? parsed.showActiveSpeaker : DEFAULT_MEETING_DISPLAY_PREFERENCES.showActiveSpeaker,
+        });
+      }
+    } catch {
+      // Invalid or unavailable browser storage must not block a meeting.
+    }
+    setDisplayPreferencesLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    if (!displayPreferencesLoaded) return;
+    try {
+      window.localStorage.setItem(MEETING_DISPLAY_PREFERENCES_KEY, JSON.stringify(displayPreferences));
+    } catch {
+      // Preferences remain usable for the current meeting if storage is blocked.
+    }
+  }, [displayPreferences, displayPreferencesLoaded]);
 
   const showMeetingReaction = useCallback((identity: string, name: string, emoji: string) => {
     const id = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
@@ -961,17 +1013,33 @@ export default function CommunityMeetingRoom({
 
   const applyAudioProcessing = useCallback(async (nextSettings: AudioProcessingSettings) => {
     const previousSettings = audioProcessingRef.current;
-    audioProcessingRef.current = nextSettings;
-    setAudioProcessing(nextSettings);
+    const supported = typeof navigator !== "undefined" && navigator.mediaDevices?.getSupportedConstraints
+      ? navigator.mediaDevices.getSupportedConstraints()
+      : null;
+    const nextApplied = { ...nextSettings };
+    const constraints: Partial<AudioProcessingSettings> = {};
+    let unsupportedSetting = false;
+    (Object.keys(nextSettings) as Array<keyof AudioProcessingSettings>).forEach((key) => {
+      if (supported && supported[key] !== true) {
+        nextApplied[key] = previousSettings[key];
+        unsupportedSetting = true;
+      } else {
+        constraints[key] = nextSettings[key];
+      }
+    });
     const audioTrack = room?.localParticipant.getTrackPublication(Track.Source.Microphone)?.audioTrack;
-    if (!room || !audioTrack || !room.localParticipant.isMicrophoneEnabled) return;
     try {
-      await audioTrack.applyConstraints(nextSettings);
+      if (room && audioTrack && room.localParticipant.isMicrophoneEnabled && Object.keys(constraints).length > 0) {
+        await audioTrack.applyConstraints(constraints);
+      }
+      audioProcessingRef.current = nextApplied;
+      setAudioProcessing(nextApplied);
+      if (unsupportedSetting) setError("Este navegador o dispositivo no admite uno de los filtros seleccionados. Los demás ajustes compatibles sí se aplicaron.");
       refreshRoom();
     } catch {
       audioProcessingRef.current = previousSettings;
       setAudioProcessing(previousSettings);
-      setError("Este micrófono o navegador no admite ese ajuste de procesamiento de audio.");
+      setError("No se pudo aplicar el procesamiento solicitado. Se conservaron los ajustes anteriores del micrófono.");
     }
   }, [room, refreshRoom]);
 
@@ -1236,14 +1304,18 @@ export default function CommunityMeetingRoom({
   const screenShare = publishedTracks.find((item) => item.source === Track.Source.ScreenShare && item.track.kind === Track.Kind.Video);
   const cameraTracks = publishedTracks.filter((item) => item.source === Track.Source.Camera && item.track.kind === Track.Kind.Video);
   const remoteAudioTracks = publishedTracks.filter((item) => !item.isLocal && item.track.kind === Track.Kind.Audio);
+  const galleryParticipants = participants.filter((participant) => {
+    if (displayPreferences.hideOwnView && participant.isLocal) return false;
+    if (displayPreferences.hideParticipantsWithoutVideo && !cameraTracks.some((item) => item.participant.identity === participant.identity)) return false;
+    return true;
+  });
 
-  // Zoom-style gallery breakpoints: one focus tile, 2x2 small group,
-  // 3-column gallery, and 4-column large gallery.
-  const galleryLayout = participants.length <= 1
+  // Zoom-style gallery breakpoints use only the tiles that the user chose to display.
+  const galleryLayout = galleryParticipants.length <= 1
     ? "is-single"
-    : participants.length <= 4
+    : galleryParticipants.length <= 4
       ? "is-small-group"
-      : participants.length <= 9
+      : galleryParticipants.length <= 9
         ? "is-gallery"
         : "is-large-gallery";
 
@@ -1829,6 +1901,46 @@ export default function CommunityMeetingRoom({
     }
   }, [room, permissions?.canShareScreen, busyControl, refreshRoom]);
 
+  const refreshMeetingDevices = useCallback(async () => {
+    if (!room) return;
+    setDevicesLoading(true);
+    try {
+      const [inputs, outputs, cameras] = await Promise.all([
+        Room.getLocalDevices("audioinput", false),
+        Room.getLocalDevices("audiooutput", false),
+        Room.getLocalDevices("videoinput", false),
+      ]);
+      setAudioInputs(inputs);
+      setAudioOutputs(outputs);
+      setVideoInputs(cameras);
+      setActiveAudioInput(room.getActiveDevice("audioinput") ?? "");
+      setActiveAudioOutput(room.getActiveDevice("audiooutput") ?? "");
+      setActiveVideoInput(room.getActiveDevice("videoinput") ?? "");
+    } catch {
+      // Device enumeration can be unavailable until the browser grants access.
+    } finally {
+      setDevicesLoading(false);
+    }
+  }, [room]);
+
+  const openMediaSettings = useCallback((tab: MeetingMediaTab) => {
+    setMediaSettingsTab(tab);
+    setMediaSettingsOpen(true);
+    setDeviceMenu(null);
+    setSoundboardOpen(false);
+    setMoreMenuOpen(false);
+  }, []);
+
+  useEffect(() => {
+    if (!mediaSettingsOpen) return;
+    void refreshMeetingDevices();
+    const mediaDevices = navigator.mediaDevices;
+    if (!mediaDevices?.addEventListener) return;
+    const handleDeviceChange = () => void refreshMeetingDevices();
+    mediaDevices.addEventListener("devicechange", handleDeviceChange);
+    return () => mediaDevices.removeEventListener("devicechange", handleDeviceChange);
+  }, [mediaSettingsOpen, refreshMeetingDevices]);
+
   const openDeviceMenu = useCallback(async (menu: Exclude<DeviceMenu, null>) => {
     if (deviceMenu === menu) {
       setDeviceMenu(null);
@@ -2105,14 +2217,16 @@ export default function CommunityMeetingRoom({
                   <span className="ps-meetings-stream-label"><MonitorUp size={13}/> Pantalla de {screenShare.participant.name || "Participante"}</span>
                 </div>
               ) : (
-                <div className={"ps-meetings-participant-grid " + galleryLayout} data-participant-count={participants.length}>
-                  {participants.map((participant) => {
+                <div className={"ps-meetings-participant-grid " + galleryLayout} data-participant-count={galleryParticipants.length}>
+                  {galleryParticipants.length === 0 ? (
+                    <div className="ps-meetings-gallery-empty">No hay mosaicos visibles con los filtros actuales.</div>
+                  ) : galleryParticipants.map((participant) => {
                     const cameraTrack = cameraTracks.find((item) => item.participant.identity === participant.identity);
                     const presence = meetingPresence[participant.identity];
                     const participantReactions = meetingReactionBursts.filter((reaction) => reaction.identity === participant.identity);
                     return (
                       <article
-                        className={"ps-meetings-camera-tile" + (cameraTrack ? " has-video" : " is-audio-only") + (participant.isSpeaking ? " is-speaking" : "") + (participant.isLocal ? " is-local" : "")}
+                        className={"ps-meetings-camera-tile" + (cameraTrack ? " has-video" : " is-audio-only") + (displayPreferences.showActiveSpeaker && participant.isSpeaking ? " is-speaking" : "") + (participant.isLocal ? " is-local" : "") + (participant.isLocal && displayPreferences.mirrorLocalVideo ? " is-mirrored" : "")}
                         key={participant.identity}
                         data-participant-identity={participant.identity}
                         style={participantAccentStyle(participant.identity, participant.isLocal)}
@@ -2131,7 +2245,7 @@ export default function CommunityMeetingRoom({
                             />
                           </div>
                         )}
-                        <span>{participant.isLocal ? ownDisplayName : (participant.name || participant.identity)}{participant.isLocal ? " · Tú" : participant.isSpeaking ? " · Hablando" : ""}</span>
+                        <span>{participant.isLocal ? ownDisplayName : (participant.name || participant.identity)}{participant.isLocal ? " · Tú" : displayPreferences.showActiveSpeaker && participant.isSpeaking ? " · Hablando" : ""}</span>
                         {(presence?.handRaised || presence?.away) && (
                           <div className="ps-meetings-participant-presence" aria-label={presence.away ? "Volverá enseguida" : "Mano levantada"}>
                             {presence.handRaised && <span><Hand size={13}/></span>}
@@ -2483,6 +2597,9 @@ export default function CommunityMeetingRoom({
                       <input type="checkbox" checked={audioProcessing.autoGainControl}
                         onChange={(event) => void applyAudioProcessing({ ...audioProcessing, autoGainControl: event.target.checked })}/>
                     </label>
+                    <button type="button" className="ps-meetings-device-settings-link" onClick={() => openMediaSettings("audio")}>
+                      <Settings size={14}/> Configuración de audio…
+                    </button>
                   </div>
                 )}
               </div>
@@ -2559,6 +2676,9 @@ export default function CommunityMeetingRoom({
                         </div>
                       </>
                     )}
+                    <button type="button" className="ps-meetings-device-settings-link" onClick={() => openMediaSettings("video")}>
+                      <Settings size={14}/> Configuración de vídeo…
+                    </button>
                   </div>
                 )}
               </div>
@@ -2795,6 +2915,40 @@ export default function CommunityMeetingRoom({
         </>
       )}
     </section>
+      <MeetingMediaSettingsModal
+        open={mediaSettingsOpen}
+        activeTab={mediaSettingsTab}
+        onTabChange={setMediaSettingsTab}
+        onClose={() => setMediaSettingsOpen(false)}
+        cameraEnabled={cameraEnabled}
+        microphoneEnabled={microphoneEnabled}
+        isLocalSpeaking={isLocalSpeaking}
+        devicesLoading={devicesLoading}
+        videoInputs={videoInputs}
+        audioInputs={audioInputs}
+        audioOutputs={audioOutputs}
+        activeVideoInput={activeVideoInput}
+        activeAudioInput={activeAudioInput}
+        activeAudioOutput={activeAudioOutput}
+        cameraQuality={cameraQuality}
+        audioProcessing={audioProcessing}
+        backgroundMode={backgroundMode}
+        backgroundBusy={backgroundBusy}
+        backgroundOptions={BACKGROUND_OPTIONS}
+        canUseCamera={permissions?.canUseCamera === true}
+        canUseBackgroundEffects={permissions?.canUseBackgroundEffects === true}
+        speakerVolume={speakerVolume}
+        displayPreferences={displayPreferences}
+        cameraTrack={room?.localParticipant.getTrackPublication(Track.Source.Camera)?.videoTrack}
+        microphoneTrack={room?.localParticipant.getTrackPublication(Track.Source.Microphone)?.audioTrack}
+        onRefreshDevices={refreshMeetingDevices}
+        onSelectDevice={(kind, deviceId) => { void selectMeetingDevice(kind, deviceId); }}
+        onCameraQualityChange={(preset) => { void applyCameraQuality(preset); }}
+        onAudioProcessingChange={(settings) => { void applyAudioProcessing(settings); }}
+        onBackgroundChange={(mode) => { void applyBackgroundEffect(mode as BackgroundMode); }}
+        onSpeakerVolumeChange={setSpeakerVolume}
+        onDisplayPreferenceChange={(key, value) => setDisplayPreferences((current) => ({ ...current, [key]: value }))}
+      />
       {mediaPermissionDialog && (
         <div
           className="ps-meetings-permission-backdrop"

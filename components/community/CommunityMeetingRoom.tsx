@@ -594,21 +594,26 @@ export default function CommunityMeetingRoom({
   const lastSoundSentAtRef = useRef(0);
 
   useEffect(() => {
+    let storedPreferences: MeetingDisplayPreferences | null = null;
     try {
       const stored = window.localStorage.getItem(MEETING_DISPLAY_PREFERENCES_KEY);
       if (stored) {
         const parsed = JSON.parse(stored) as Partial<MeetingDisplayPreferences>;
-        setDisplayPreferences({
+        storedPreferences = {
           mirrorLocalVideo: typeof parsed.mirrorLocalVideo === "boolean" ? parsed.mirrorLocalVideo : DEFAULT_MEETING_DISPLAY_PREFERENCES.mirrorLocalVideo,
           hideOwnView: typeof parsed.hideOwnView === "boolean" ? parsed.hideOwnView : DEFAULT_MEETING_DISPLAY_PREFERENCES.hideOwnView,
           hideParticipantsWithoutVideo: typeof parsed.hideParticipantsWithoutVideo === "boolean" ? parsed.hideParticipantsWithoutVideo : DEFAULT_MEETING_DISPLAY_PREFERENCES.hideParticipantsWithoutVideo,
           showActiveSpeaker: typeof parsed.showActiveSpeaker === "boolean" ? parsed.showActiveSpeaker : DEFAULT_MEETING_DISPLAY_PREFERENCES.showActiveSpeaker,
-        });
+        };
       }
     } catch {
       // Invalid or unavailable browser storage must not block a meeting.
     }
-    setDisplayPreferencesLoaded(true);
+    const frame = window.requestAnimationFrame(() => {
+      if (storedPreferences) setDisplayPreferences(storedPreferences);
+      setDisplayPreferencesLoaded(true);
+    });
+    return () => window.cancelAnimationFrame(frame);
   }, []);
 
   useEffect(() => {
@@ -1314,14 +1319,15 @@ export default function CommunityMeetingRoom({
     return true;
   });
 
-  // Zoom-style gallery breakpoints use only the tiles that the user chose to display.
-  const galleryLayout = galleryParticipants.length <= 1
-    ? "is-single"
-    : galleryParticipants.length <= 4
-      ? "is-small-group"
-      : galleryParticipants.length <= 9
-        ? "is-gallery"
-        : "is-large-gallery";
+  // Preserve the gallery breakpoints while accounting for the number of tiles
+  // that remain after the user applies local visibility preferences.
+  const galleryLayout = participants.length <= 1
+    ? (galleryParticipants.length <= 1 ? "is-single" : "is-small-group")
+    : participants.length <= 4
+      ? (galleryParticipants.length <= 1 ? "is-single" : "is-small-group")
+      : participants.length <= 9
+        ? (galleryParticipants.length <= 4 ? "is-small-group" : "is-gallery")
+        : (galleryParticipants.length <= 4 ? "is-small-group" : galleryParticipants.length <= 9 ? "is-gallery" : "is-large-gallery");
 
   useEffect(() => {
     chatOpenRef.current = chatOpen;
@@ -1937,12 +1943,15 @@ export default function CommunityMeetingRoom({
 
   useEffect(() => {
     if (!mediaSettingsOpen) return;
-    void refreshMeetingDevices();
+    const frame = window.requestAnimationFrame(() => void refreshMeetingDevices());
     const mediaDevices = navigator.mediaDevices;
-    if (!mediaDevices?.addEventListener) return;
+    if (!mediaDevices?.addEventListener) return () => window.cancelAnimationFrame(frame);
     const handleDeviceChange = () => void refreshMeetingDevices();
     mediaDevices.addEventListener("devicechange", handleDeviceChange);
-    return () => mediaDevices.removeEventListener("devicechange", handleDeviceChange);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      mediaDevices.removeEventListener("devicechange", handleDeviceChange);
+    };
   }, [mediaSettingsOpen, refreshMeetingDevices]);
 
   const openDeviceMenu = useCallback(async (menu: Exclude<DeviceMenu, null>) => {
@@ -2921,8 +2930,8 @@ export default function CommunityMeetingRoom({
         </>
       )}
     </section>
-      <MeetingMediaSettingsModal
-        open={mediaSettingsOpen}
+      {mediaSettingsOpen && <MeetingMediaSettingsModal
+        open={true}
         activeTab={mediaSettingsTab}
         onTabChange={setMediaSettingsTab}
         onClose={() => setMediaSettingsOpen(false)}
@@ -2954,7 +2963,7 @@ export default function CommunityMeetingRoom({
         onBackgroundChange={(mode) => { void applyBackgroundEffect(mode as BackgroundMode); }}
         onSpeakerVolumeChange={setSpeakerVolume}
         onDisplayPreferenceChange={(key, value) => setDisplayPreferences((current) => ({ ...current, [key]: value }))}
-      />
+      />}
       {mediaPermissionDialog && (
         <div
           className="ps-meetings-permission-backdrop"

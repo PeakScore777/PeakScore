@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const [page, route, migration, cosmeticsMigration, bannerGifMigration, sanitizer, studio, globalCss, profileCss, posterApplyRoute, posterCollectionMigration, posterCollectionRoute] = await Promise.all([
+const [page, route, migration, cosmeticsMigration, bannerGifMigration, sanitizer, studio, globalCss, profileCss, posterApplyRoute, posterCollectionMigration, posterCollectionRoute, thumbnailRoute] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/profile/[userId]/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261121223000_community_profile_studio_appearance.sql", import.meta.url), "utf8"),
@@ -15,6 +15,7 @@ const [page, route, migration, cosmeticsMigration, bannerGifMigration, sanitizer
   readFile(new URL("../app/api/community/poster-collection/apply/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261128215132_community_poster_collection.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/poster-collection/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/poster-collection/thumbnail/route.ts", import.meta.url), "utf8"),
 ]);
 const css = globalCss + "\n" + profileCss;
 
@@ -169,4 +170,16 @@ test("legacy equipped MP4 banners cache their first decoded frame as an immutabl
   assert.match(page, /communityPosterThumbnailRequestsRef\.current\.add\(posterId\)/);
   assert.match(page, /selectedCommunityProfile\.bannerPreviewUrl === DEFAULT_COMMUNITY_BANNER/);
   assert.match(page, /communityPosterThumbnailRequestsRef\.current\.add\(posterId\)/);
+});
+
+
+test("on-demand poster thumbnail caching is restricted to the member who equips that video", () => {
+  assert.match(thumbnailRoute, /isSameOriginMutation\(request\)/);
+  assert.match(thumbnailRoute, /await supabase\.auth\.getUser\(\)/);
+  assert.match(thumbnailRoute, /banner_poster_id !== rawId/);
+  assert.match(thumbnailRoute, /sanitizeRasterImage/);
+  assert.match(thumbnailRoute, /MAX_THUMBNAIL_BYTES = 450 \* 1024/);
+  assert.match(thumbnailRoute, /\.is\("thumbnail_path", null\)/);
+  assert.match(thumbnailRoute, /cacheControl: "31536000"/);
+  assert.match(thumbnailRoute, /\.remove\(\[path\]\)/);
 });

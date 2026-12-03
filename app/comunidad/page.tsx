@@ -2892,10 +2892,12 @@ export default function CommunityPage() {
       supabase.from("community_member_profiles")
         .select("user_id,display_name,account_name,member_number,avatar_path,status_text,card_color,theme_color_secondary,display_name_style,display_name_effect,display_name_animation,display_name_fuzzy_settings,display_name_color,display_name_gradient_start,display_name_gradient_end,display_name_prism_colors")
         .in("user_id", authorIds),
-      supabase.from("community_public_role_badges")
-        .select("user_id,role_key,label,badge_color,position,mentionable,hoist")
-        .in("user_id", authorIds)
-        .order("position", { ascending: true }),
+      activeSpaceType === "preicfes"
+        ? Promise.resolve({ data: [], error: null })
+        : supabase.from("community_public_role_badges")
+            .select("user_id,role_key,label,badge_color,position,mentionable,hoist")
+            .in("user_id", authorIds)
+            .order("position", { ascending: true }),
       supabase.rpc("get_community_message_metrics", { p_message_ids: messageIds }),
       attachmentPaths.length
         ? supabase.storage.from("community-attachments").createSignedUrls(attachmentPaths, 3600)

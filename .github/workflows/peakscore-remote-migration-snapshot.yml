@@ -67,10 +67,15 @@ jobs:
         run: |
           npx --yes supabase@latest migration list --remote 2>&1 | tee artifacts/remote_migrations.txt
 
-      - name: Dump production public schema (read-only)
+      - name: Dump all production custom schemas (read-only)
         shell: bash
         run: |
-          npx --yes supabase@latest db dump --remote --schema public --file artifacts/remote_public_schema.sql
+          npx --yes supabase@latest db dump --remote --file artifacts/remote_schema.sql
+
+      - name: Dump custom database roles (read-only)
+        shell: bash
+        run: |
+          npx --yes supabase@latest db dump --remote --role-only --file artifacts/remote_roles.sql
 
       - name: Upload diagnostic snapshot
         if: always()

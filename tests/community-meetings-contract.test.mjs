@@ -595,7 +595,7 @@ testCase("microphone recovery uses LiveKit failure classification and tries alte
   assert.match(meetingRoom, /tryAlternateMicrophone/);
   assert.match(meetingRoom, /retryMicrophoneAfterPermissionGrant/);
   assert.match(meetingRoom, /permissionState === "granted"[\s\S]*?retryMicrophoneAfterPermissionGrant/);
-  assert.match(meetingRoom, /device-error-primary[\s\S]*?toggleMicrophone/);
+  assert.match(meetingRoom, /device-error-primary[\s\S]*?retryMediaPermission\("microphone"\)/);
   assert.match(meetingRoom, /Chrome recibió el permiso, pero no pudo abrir esta entrada de audio/);
   assert.doesNotMatch(meetingRoom, /Chrome ya tiene permiso[^"]*Windows no consiguió iniciar la captura/);
   assert.match(meetingRoom, /switchActiveDevice\("audioinput"/);
@@ -1735,4 +1735,5 @@ testCase("media permission retry requests getUserMedia directly from the retry c
   assert.match(meetingRoom, /Chrome sigue bloqueando el /);
   assert.match(meetingRoom, /selecciona «Permitir»/);
   assert.match(meetingRoom, /toggleMicrophone\(grantedDeviceId \|\| undefined, audioUnlockPromise\)/);
+  assert.match(meetingRoom, /device-error-primary[\s\S]*?retryMediaPermission\("microphone"\)/);
 });

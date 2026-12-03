@@ -5953,69 +5953,6 @@
   padding-right:10px;
   padding-left:10px;
 }
-.ps-meetings-audio-signal {
-  display:flex;
-  min-height:52px;
-  align-items:center;
-  gap:11px;
-  margin:5px 7px 9px;
-  padding:8px 10px;
-  border:1px solid #3b424c;
-  border-radius:10px;
-  background:linear-gradient(105deg,rgb(54 62 73 / 58%),rgb(37 42 50 / 62%));
-}
-.ps-meetings-audio-signal-bars {
-  display:flex;
-  width:38px;
-  height:25px;
-  flex:0 0 38px;
-  align-items:center;
-  justify-content:center;
-  gap:3px;
-}
-.ps-meetings-audio-signal-bars i {
-  display:block;
-  width:4px;
-  height:7px;
-  border-radius:99px;
-  background:#68727f;
-  transform-origin:center;
-  transition:height .16s ease,background .16s ease;
-}
-.ps-meetings-audio-signal-bars i:nth-child(2),
-.ps-meetings-audio-signal-bars i:nth-child(4) {height:12px}
-.ps-meetings-audio-signal-bars i:nth-child(3) {height:18px}
-.ps-meetings-audio-signal.is-active .ps-meetings-audio-signal-bars i {
-  background:#9be37d;
-  animation:psMeetingsMicSignal .72s ease-in-out infinite alternate;
-}
-.ps-meetings-audio-signal.is-active .ps-meetings-audio-signal-bars i:nth-child(2) {animation-delay:-.24s}
-.ps-meetings-audio-signal.is-active .ps-meetings-audio-signal-bars i:nth-child(3) {animation-delay:-.48s}
-.ps-meetings-audio-signal.is-active .ps-meetings-audio-signal-bars i:nth-child(4) {animation-delay:-.12s}
-.ps-meetings-audio-signal-copy {
-  display:flex;
-  min-width:0;
-  flex:1;
-  flex-direction:column;
-  gap:3px;
-}
-.ps-meetings-audio-signal-copy strong {color:#e7ebf0;font-size:10px;font-weight:750}
-.ps-meetings-audio-signal-copy small {color:#9ca6b2;font-size:9px;line-height:1.35}
-.ps-meetings-audio-signal-dot {
-  width:7px;
-  height:7px;
-  flex:0 0 7px;
-  border-radius:50%;
-  background:#65707d;
-}
-.ps-meetings-audio-signal.is-active .ps-meetings-audio-signal-dot {
-  background:#9be37d;
-  box-shadow:0 0 0 4px rgb(155 227 125 / 11%),0 0 12px rgb(155 227 125 / 40%);
-}
-@keyframes psMeetingsMicSignal {
-  from {transform:scaleY(.48);opacity:.68}
-  to {transform:scaleY(1);opacity:1}
-}
 @media (max-width:760px) {
   .ps-meetings-device-menu {
     width:min(365px,calc(100vw - 20px));
@@ -6023,10 +5960,6 @@
     padding:9px;
   }
   .ps-meetings-audio-presets button {min-height:42px}
-}
-@media (prefers-reduced-motion:reduce) {
-  .ps-meetings-audio-signal-bars i {transition:none}
-  .ps-meetings-audio-signal.is-active .ps-meetings-audio-signal-bars i {animation:none;transform:scaleY(1)}
 }
 
 
@@ -6260,13 +6193,6 @@
 }
 .ps-meetings-volume-control input[type="range"]:focus-visible::-webkit-slider-thumb {
   box-shadow:0 0 0 3px rgb(221 225 231 / 20%),0 1px 7px rgb(0 0 0 / 42%);
-}
-.ps-meetings-audio-signal.is-active .ps-meetings-audio-signal-bars i {
-  background:linear-gradient(180deg,#eef0f3,#aab1bb)!important;
-}
-.ps-meetings-audio-signal.is-active .ps-meetings-audio-signal-dot {
-  background:#d8dce2!important;
-  box-shadow:0 0 0 4px rgb(216 220 226 / 9%),0 0 12px rgb(216 220 226 / 24%)!important;
 }
 @media (prefers-reduced-motion:reduce) {
   .ps-meetings-device-menu::-webkit-scrollbar-thumb,

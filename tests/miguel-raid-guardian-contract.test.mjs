@@ -14,6 +14,7 @@ const [
   securityRoute,
   miguelCommandsRoute,
   chatStyles,
+  chatCoreStyles,
 ] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261203004058_miguel_raid_guardian.sql", import.meta.url), "utf8"),
@@ -26,6 +27,7 @@ const [
   readFile(new URL("../app/api/community/miguel/security/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/miguel/commands/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8"),
+  readFile(new URL("../app/comunidad/community-chat-live.css", import.meta.url), "utf8"),
 ]);
 
 test("Miguel remains a system guardian with the uploaded archangel artwork", () => {
@@ -134,7 +136,7 @@ test("Miguel hold state reaches the chat, attachments, reactions and message edi
 test("Miguel's security alerts use the premium security embed style and command-only dashboard reports no automatic bans", () => {
   assert.match(page, /tone\?: "success" \| "info" \| "warning" \| "security"/);
   assert.match(page, /botKey !== "rafael" && message\.botKey !== "keruv"/);
-  assert.match(chatStyles, /community-chat-bot-embed\.is-security/);
+  assert.match(chatCoreStyles, /community-chat-bot-embed\.is-security/);
   assert.match(miguelCommandsRoute, /No realiza baneos ni expulsiones automáticas/);
 });
 

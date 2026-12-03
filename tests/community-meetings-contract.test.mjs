@@ -25,6 +25,7 @@ const [
   rafaelGemini,
   meetingModerationParityMigration,
   meetingPermissionAndRateMigration,
+  meetingAllRoomsSocialMigration,
 ] = await Promise.all([
   readFile(new URL("../app/api/community/meetings/token/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../components/community/CommunityMeetingRoom.tsx", import.meta.url), "utf8"),
@@ -48,6 +49,7 @@ const [
   readFile(new URL("../lib/community/rafael-gemini.ts", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261203000934_meeting_chat_channel_moderation_parity.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261203001308_meeting_chat_permission_and_rate_guards.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261203001452_meeting_chat_all_rooms_social_guard.sql", import.meta.url), "utf8"),
 ]);
 
 testCase("meeting tokens require a real user and an RLS-visible active voice or stage channel", () => {
@@ -833,4 +835,12 @@ testCase("meeting chat retains @everyone permissions and the shared 12-per-minut
   assert.match(meetingPermissionAndRateMigration, /values \(p_user_id, 'message', v_window_start, 1\)/);
   assert.match(meetingPermissionAndRateMigration, /return v_count <= 12/);
   assert.match(meetingPermissionAndRateMigration, /auth\.jwt\(\) ->> ''role''/);
+});
+
+
+testCase("all meeting rooms block isolated sexual terms regardless of the voice channel slug", () => {
+  assert.match(meetingAllRoomsSocialMigration, /Every meeting composer is a group-chat surface/);
+  assert.match(meetingAllRoomsSocialMigration, /if not v_is_educational then/);
+  assert.doesNotMatch(meetingAllRoomsSocialMigration, /if coalesce\(p_is_social_channel, false\) and not v_is_educational/);
+  assert.match(meetingAllRoomsSocialMigration, /'pene','penes','vagina','vaginas'/);
 });

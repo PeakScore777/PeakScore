@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss, massMentionMigration, imageOnlyMigration, pollMigration, pollRealtimeMigration, api, pollFounderHelperFix, pollIrreversibleMigration, pollNoChangeMigration, pollExpirationMigration, typingRealtimeMigration, keruvPublicChatPolicy] = await Promise.all([
+const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss, massMentionMigration, imageOnlyMigration, pollMigration, pollRealtimeMigration, api, pollFounderHelperFix, pollIrreversibleMigration, pollNoChangeMigration, pollExpirationMigration, typingRealtimeMigration, keruvPublicChatPolicy, chatCoreStyles] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
@@ -20,6 +20,7 @@ const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, so
   readFile(new URL("../app/comunidad/en-vivo/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/community-global.css", import.meta.url), "utf8"),
   readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8"),
+  readFile(new URL("../app/comunidad/community-chat-live.css", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261121027000_retire_legacy_game_profile_community_projection.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/peakscore-community-theme.module.css", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261130110000_community_everyone_mentions.sql", import.meta.url), "utf8"),
@@ -33,6 +34,7 @@ const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, so
   readFile(new URL("../supabase/migrations/20261130200201_community_poll_expiration_cleanup.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261201040654_community_typing_broadcast_private_channels.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202145624_rafael_timeout_notice_visibility.sql", import.meta.url), "utf8"),
+  readFile(new URL("../app/comunidad/community-chat-live.css", import.meta.url), "utf8"),
 ]);
 
 testCase("channel replies are first-class messages and target checks preserve channel isolation", () => {
@@ -425,8 +427,8 @@ testCase("Rafael warnings have a visible alert marker and KÉRUV timeouts keep r
   assert.match(page, /const disabled = \(\s*!rawValue\.trim\(\) && !attachmentFile\s*\) \|\| sending \|\| uploadingAttachment \|\| Boolean\(activeChannel\?\.is_read_only\) \|\| isCommunityInteractionBlocked/);
   assert.match(page, /composerSendButtonRef\.current\.disabled !== disabled/);
   assert.match(page, /setCommunityTimeoutRestriction\(\{[\s\S]*expires_at: metadata\.expires_at/);
-  assert.match(profileUiStyles, /\.community-chat-rafael-warning-pill/);
-  assert.match(profileUiStyles, /\.community-chat-timeout-note/);
+  assert.match(chatCoreStyles, /\.community-chat-rafael-warning-pill/);
+  assert.match(chatCoreStyles, /\.community-chat-timeout-note/);
 });
 
 testCase("Rafael and Keruv bot messages resolve persisted member mentions to social display names", () => {
@@ -470,8 +472,8 @@ testCase("KÉRUV public protection notices are readable in authorized channels b
 
 testCase("KÉRUV protection messages render their body as normal chat text instead of inheriting the hidden bot-card body style", () => {
   assert.ok(page.includes('(message.isBotMessage && (message.botKey === "rafael" || message.botKey === "keruv") ? " community-chat-message-bot-normal" : "")'));
-  assert.ok(profileUiStyles.includes(".community-chat-message-bot-normal .community-chat-message-body"));
-  assert.ok(profileUiStyles.includes("display: block !important;"));
+  assert.ok(chatCoreStyles.includes(".community-chat-message-bot-normal .community-chat-message-body"));
+  assert.ok(chatCoreStyles.includes("display: block !important;"));
   assert.ok(page.includes('message.isBotMessage && message.botKey !== "rafael" && message.botKey !== "keruv"'));
   assert.ok(page.includes("message.body && !communityPollsByMessageId[message.id]"));
 });

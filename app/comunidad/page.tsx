@@ -16,7 +16,6 @@ import "./community-global.css";
 import "./community-chat-live.css";
 import communityTheme from "./peakscore-community-theme.module.css";
 import "../community-name-style.css";
-import "../community-name-effects.css";
 import CommunityProfileLoader from "@/components/community/CommunityProfileLoader";
 import CommunitySaturnLoader from "@/components/community/CommunitySaturnLoader";
 import CommunitySpaceJourneyLoader from "@/components/community/CommunitySpaceJourneyLoader";
@@ -30,6 +29,7 @@ import { displayNameColorForEffect, displayNameSolidColor, readableProfileTextCo
 const loadCommunityFounderStudio = () => import("@/components/community/CommunityFounderStudio");
 const loadCommunityProfileStudio = () => import("@/components/community/CommunityProfileStudio");
 const loadCommunityProfileUiStyles = () => import("@/components/community/CommunityProfileUiStyles");
+const loadCommunityNameEffectsStyles = () => import("@/components/community/CommunityNameEffectsStyles");
 const loadCommunityMeetingRoom = () => import("@/components/community/CommunityMeetingRoom");
 const CommunityFounderStudio = dynamic(loadCommunityFounderStudio, { ssr: false });
 const CommunityProfileStudio = dynamic(loadCommunityProfileStudio, { ssr: false });
@@ -1134,6 +1134,32 @@ type CommunityReadClient = {
 export default function CommunityPage() {
   // Initialize the selected space before effects and derived moderation values.
   const [activeSpace, setActiveSpace] = useState<CommunitySpace | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    let idleToken: number | null = null;
+    let fallbackTimer: number | null = null;
+    const idleWindow = window as typeof window & {
+      requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
+      cancelIdleCallback?: (handle: number) => void;
+    };
+    const loadNameEffects = () => {
+      if (!active) return;
+      void loadCommunityNameEffectsStyles().catch((styleError: unknown) => {
+        console.debug("[PeakScore Community] Name effect styles are not available yet.", styleError);
+      });
+    };
+    if (idleWindow.requestIdleCallback) {
+      idleToken = idleWindow.requestIdleCallback(loadNameEffects, { timeout: 1200 });
+    } else {
+      fallbackTimer = window.setTimeout(loadNameEffects, 900);
+    }
+    return () => {
+      active = false;
+      if (idleToken !== null) idleWindow.cancelIdleCallback?.(idleToken);
+      if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
+    };
+  }, []);
 
   const router = useRouter();
   const [userId, setUserId] = useState<string | null>(null);

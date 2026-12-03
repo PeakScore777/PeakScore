@@ -1724,7 +1724,7 @@ testCase("meeting notification sounds preload Freesound previews and unlock thro
   assert.match(meetingRoom, /RoomEvent\.AudioPlaybackStatusChanged/);
   assert.match(meetingRoom, /room\.startAudio\(\)/);
   assert.match(meetingRoom, /playMeetingEventSound\(soundId\): Promise<boolean>/);
-  assert.match(nextConfig, /media-src[^\\n]*https:\/\/cdn\.freesound\.org/);
+  assert.ok(nextConfig.includes("media-src 'self' blob: https://cdn.freesound.org"));
 });
 
 testCase("media permission retry requests getUserMedia directly from the retry click", () => {
@@ -1734,5 +1734,5 @@ testCase("media permission retry requests getUserMedia directly from the retry c
   assert.match(meetingRoom, /permissionRetryBusy \? "Comprobando…"/);
   assert.match(meetingRoom, /Chrome sigue bloqueando el /);
   assert.match(meetingRoom, /selecciona «Permitir»/);
-  assert.match(meetingRoom, /toggleMicrophone\(grantedDeviceId \|\| undefined\)/);
+  assert.match(meetingRoom, /toggleMicrophone\(grantedDeviceId \|\| undefined, audioUnlockPromise\)/);
 });

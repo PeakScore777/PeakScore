@@ -35,7 +35,7 @@ export async function POST(request: Request) {
 
   const { data: poster, error: posterError } = await supabase
     .from("community_poster_collection")
-    .select("id,title,file_path,content_type,file_size_bytes")
+    .select("id,title,file_path,content_type,file_size_bytes,thumbnail_path")
     .eq("id", payload.id)
     .eq("is_active", true)
     .maybeSingle();
@@ -71,6 +71,9 @@ export async function POST(request: Request) {
       success: true,
       bannerUrl: currentUrl,
       bannerType: "video",
+      bannerPreviewUrl: poster.thumbnail_path
+        ? supabaseAdmin.storage.from(CATALOGUE_BUCKET).getPublicUrl(poster.thumbnail_path).data.publicUrl
+        : null,
       contentType: poster.content_type,
       title: poster.title,
       persisted: true,
@@ -121,6 +124,9 @@ export async function POST(request: Request) {
     success: true,
     bannerUrl,
     bannerType: "video",
+    bannerPreviewUrl: poster.thumbnail_path
+      ? supabaseAdmin.storage.from(CATALOGUE_BUCKET).getPublicUrl(poster.thumbnail_path).data.publicUrl
+      : null,
     contentType: poster.content_type,
     title: poster.title,
     persisted: confirmed.banner_path === null && confirmed.banner_poster_id === poster.id,

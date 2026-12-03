@@ -157,12 +157,16 @@ testCase("client starts with camera and microphone disabled and checks grants be
   assert.match(meetingRoom, /if \(!room \|\| !permissions\?\.canSpeak/);
   assert.match(meetingRoom, /if \(!room \|\| !permissions\?\.canUseCamera/);
   assert.match(meetingRoom, /if \(!room \|\| !permissions\?\.canShareScreen/);
-  assert.match(meetingRoom, /setScreenShareEnabled\(!room\.localParticipant\.isScreenShareEnabled, \{/);
+  assert.match(meetingRoom, /participant\.setScreenShareEnabled\(true, \{/);
+  assert.match(meetingRoom, /audio: false/);
+  assert.match(meetingRoom, /systemAudio: "exclude"/);
+  assert.match(meetingRoom, /participant\.setScreenShareEnabled\(false\)/);
   assert.match(meetingRoom, /ScreenSharePresets\.h720fps15\.resolution/);
   assert.match(meetingRoom, /async function disconnect|const disconnect = useCallback/);
   assert.match(meetingRoom, /disconnectRoomSafely/);
   assert.match(meetingRoom, /disconnectingRoomsRef\.current\.has\(targetRoom\)/);
   assert.doesNotMatch(meetingRoom, /Configuración de audio…/);
+  assert.doesNotMatch(meetingRoom, /Configuración de vídeo…/);
   assert.doesNotMatch(meetingRoom, /ps-meetings-device-settings-link/);
 });
 

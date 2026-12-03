@@ -1501,7 +1501,7 @@ testCase("navbar and OmegaX no longer block the root layout on authentication", 
 testCase("community neutral surfaces use black and the grey appearance swatch is removed", () => {
   assert.doesNotMatch(communityPage, /\{ id: "gray", label: "Gris"/);
   assert.doesNotMatch(communityPage, /appearanceMode === "gray"/);
-  assert.match(communityThemeStyles, /\.community-member-sidebar\s*\{\s*background:#000!important/);
+  assert.match(communityThemeStyles, /\.community-member-sidebar\)\s*\{\s*background:#000!important/);
   assert.match(communityThemeStyles, /\.community-channel-link\.community-nav-active\)\s*\{\s*background:#0b0b0b!important/);
   assert.match(communityThemeStyles, /\.community-chat-add-menu\)\s*\{[\s\S]*?background:#050505!important/);
 });

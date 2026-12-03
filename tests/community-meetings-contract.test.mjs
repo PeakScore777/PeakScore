@@ -24,6 +24,7 @@ const [
   keruvGemini,
   rafaelGemini,
   meetingModerationParityMigration,
+  meetingPermissionAndRateMigration,
 ] = await Promise.all([
   readFile(new URL("../app/api/community/meetings/token/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../components/community/CommunityMeetingRoom.tsx", import.meta.url), "utf8"),
@@ -46,6 +47,7 @@ const [
   readFile(new URL("../lib/community/keruv-gemini.ts", import.meta.url), "utf8"),
   readFile(new URL("../lib/community/rafael-gemini.ts", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261203000934_meeting_chat_channel_moderation_parity.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261203001308_meeting_chat_permission_and_rate_guards.sql", import.meta.url), "utf8"),
 ]);
 
 testCase("meeting tokens require a real user and an RLS-visible active voice or stage channel", () => {
@@ -817,4 +819,18 @@ testCase("meeting moderation feedback uses a plain black card without warning em
   assert.doesNotMatch(meetingRoom, /ps-meetings-chat-feedback-icon/);
   assert.match(meetingsStyles, /ps-meetings-chat-feedback\.is-warning,[\s\S]*?background:#191b1f/);
   assert.match(meetingsStyles, /ps-meetings-chat-strikes-track > span[\s\S]*?background:linear-gradient\(90deg,#777f89,#aeb5be\)/);
+});
+
+
+testCase("meeting chat retains @everyone permissions and the shared 12-per-minute rate limit", () => {
+  assert.match(meetingChatApi, /can_use_community_meeting_everyone/);
+  assert.match(meetingChatApi, /COMMUNITY_EVERYONE_MENTION_FORBIDDEN/);
+  assert.match(meetingChatApi, /consume_community_meeting_message_rate_limit/);
+  assert.match(meetingChatApi, /COMMUNITY_RATE_LIMIT/);
+  assert.match(meetingPermissionAndRateMigration, /private\.community_founder_control/);
+  assert.match(meetingPermissionAndRateMigration, /role_key = 'administrador'/);
+  assert.match(meetingPermissionAndRateMigration, /private\.community_rate_limits/);
+  assert.match(meetingPermissionAndRateMigration, /action_key = 'message'/);
+  assert.match(meetingPermissionAndRateMigration, /return v_count <= 12/);
+  assert.match(meetingPermissionAndRateMigration, /auth\.jwt\(\) ->> ''role''/);
 });

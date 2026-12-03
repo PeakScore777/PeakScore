@@ -3781,12 +3781,12 @@ export default function CommunityPage() {
   }, [messages, activeChannel?.slug]);
 
   async function selectChannel(channel: Channel) {
-    if (channel.channel_type === "voice" || channel.channel_type === "stage") {
+    setComposerEmojiOpen(false);
+    const isCurrentChannel = channel.id === activeChannelIdRef.current || channel.id === activeChannelId;
+    if (!isCurrentChannel && (channel.channel_type === "voice" || channel.channel_type === "stage")) {
       void loadCommunityMeetingRoom();
       prefetchMeetingJoinToken(channel.id);
     }
-    setComposerEmojiOpen(false);
-    const isCurrentChannel = channel.id === activeChannelIdRef.current || channel.id === activeChannelId;
     markChannelRead(channel.id, userId, activeSpaceId);
     shouldStickToBottomRef.current = true;
 
@@ -5316,7 +5316,7 @@ export default function CommunityPage() {
                           }
                         }}
                         onPointerDown={() => {
-                          if (channel.channel_type === "voice" || channel.channel_type === "stage") {
+                          if (!active && (channel.channel_type === "voice" || channel.channel_type === "stage")) {
                             void loadCommunityMeetingRoom();
                             prefetchMeetingJoinToken(channel.id);
                           }

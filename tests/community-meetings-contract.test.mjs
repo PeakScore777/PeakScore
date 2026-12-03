@@ -160,7 +160,10 @@ testCase("client starts with camera and microphone disabled and checks grants be
   assert.match(meetingRoom, /setScreenShareEnabled\(!room\.localParticipant\.isScreenShareEnabled, \{/);
   assert.match(meetingRoom, /ScreenSharePresets\.h720fps15\.resolution/);
   assert.match(meetingRoom, /async function disconnect|const disconnect = useCallback/);
-  assert.match(meetingRoom, /currentRoom\.disconnect\(\)/);
+  assert.match(meetingRoom, /disconnectRoomSafely/);
+  assert.match(meetingRoom, /disconnectingRoomsRef\.current\.has\(targetRoom\)/);
+  assert.doesNotMatch(meetingRoom, /Configuración de audio…/);
+  assert.doesNotMatch(meetingRoom, /ps-meetings-device-settings-link/);
 });
 
 testCase("voice and stage channels mount inside the existing community channel view", () => {

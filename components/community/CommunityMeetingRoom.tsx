@@ -222,6 +222,7 @@ type JoinPayload = {
     canShareScreen: boolean;
     canUseSoundboard: boolean;
     canUseBackgroundEffects: boolean;
+    canModerateParticipants: boolean;
     isStageSpeaker: boolean;
   };
   capacity?: { maxParticipants: number };
@@ -562,6 +563,8 @@ export default function CommunityMeetingRoom({
   const [backgroundBusy, setBackgroundBusy] = useState(false);
   const [devicesLoading, setDevicesLoading] = useState(false);
   const [deviceNotice, setDeviceNotice] = useState<MeetingDeviceNotice | null>(null);
+  const [participantMediaBusy, setParticipantMediaBusy] = useState<Record<string, boolean>>({});
+  const [participantMediaError, setParticipantMediaError] = useState("");
   const deviceNoticeTimerRef = useRef<number | null>(null);
   const [speakerVolume, setSpeakerVolume] = useState(100);
   const [audioProcessing, setAudioProcessing] = useState<AudioProcessingSettings>(DEFAULT_AUDIO_PROCESSING);
@@ -837,6 +840,48 @@ export default function CommunityMeetingRoom({
   const refreshRoom = useCallback(() => {
     if (mountedRef.current) setRoomRevision((value) => value + 1);
   }, []);
+
+  const setParticipantMedia = useCallback(async (
+    targetUserId: string,
+    media: "microphone" | "camera",
+    enabled: boolean,
+  ) => {
+    const sessionId = meetingSessionIdRef.current;
+    if (!room || !sessionId || permissions?.canModerateParticipants !== true
+      || targetUserId === room.localParticipant.identity) return;
+
+    const actionKey = targetUserId + ":" + media;
+    setParticipantMediaBusy((current) => ({ ...current, [actionKey]: true }));
+    setParticipantMediaError("");
+    try {
+      const response = await fetch("/api/community/meetings/participant-media", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          session_id: sessionId,
+          target_user_id: targetUserId,
+          media,
+          enabled,
+        }),
+      });
+      const payload = await response.json().catch(() => null) as { error?: string } | null;
+      if (!response.ok) {
+        throw new Error(payload?.error || "No se pudo cambiar el dispositivo del participante.");
+      }
+      refreshRoom();
+    } catch (cause) {
+      setParticipantMediaError(cause instanceof Error
+        ? cause.message
+        : "No se pudo cambiar el dispositivo del participante.");
+    } finally {
+      setParticipantMediaBusy((current) => {
+        const next = { ...current };
+        delete next[actionKey];
+        return next;
+      });
+    }
+  }, [room, permissions?.canModerateParticipants, refreshRoom]);
 
   const handleMediaPermissionFailure = useCallback(async (target: MediaPermissionTarget, cause: unknown) => {
     if (!isBrowserMediaPermissionDenied(cause)) return false;
@@ -1827,7 +1872,6 @@ export default function CommunityMeetingRoom({
               aria-labelledby="ps-meetings-device-error-title" aria-describedby="ps-meetings-device-error-description">
               <button type="button" className="ps-meetings-device-error-close" aria-label="Cerrar diálogo"
                 onClick={() => setError("")}>×</button>
-              <p className="ps-meetings-device-error-eyebrow">DISPOSITIVO DE AUDIO</p>
               <h2 id="ps-meetings-device-error-title">No se pudo activar el micrófono</h2>
               <p id="ps-meetings-device-error-description">{error}</p>
               <div className="ps-meetings-device-error-actions">
@@ -2016,6 +2060,9 @@ export default function CommunityMeetingRoom({
                   <span>Participantes</span><strong>{participants.length}</strong>
                   <button type="button" onClick={() => closeMobileMeetingSheet("participants")} aria-label="Cerrar participantes"><X size={17}/></button>
                 </header>
+                {participantMediaError && (
+                  <p className="ps-meetings-participant-control-error" role="alert">{participantMediaError}</p>
+                )}
                 <div className="ps-meetings-participant-list">
                   {participants.map((participant) => {
                     const displayName = participant.isLocal
@@ -2026,26 +2073,67 @@ export default function CommunityMeetingRoom({
                       : participantAvatarUrl(participant);
                     const cameraIsEnabled = participant.isCameraEnabled;
                     const participantMicrophoneEnabled = participant.isMicrophoneEnabled;
+                    const canManageParticipant = permissions?.canModerateParticipants === true && !participant.isLocal;
+                    const microphoneActionKey = participant.identity + ":microphone";
+                    const cameraActionKey = participant.identity + ":camera";
+                    const microphoneBusy = participantMediaBusy[microphoneActionKey] === true;
+                    const cameraBusy = participantMediaBusy[cameraActionKey] === true;
                     return (
-                      <button
-                        type="button"
-                        className="ps-meetings-participant"
-                        key={participant.identity}
-                        onClick={() => onOpenMemberProfile(participant.identity)}
-                        aria-label={"Abrir perfil de " + displayName}
-                      >
-                        <ParticipantAvatar name={displayName} speaking={participant.isSpeaking} avatarUrl={avatarUrl} identity={participant.identity}/>
-                        <span className="ps-meetings-participant-name">
-                          <strong>{displayName}{participant.isLocal ? " · Tú" : ""}</strong>
-                          <small>{participant.isSpeaking ? "Hablando" : participant.isLocal ? "Tu dispositivo" : "En la sala"}</small>
-                        </span>
-                        {participantMicrophoneEnabled
-                          ? <Mic size={14} className="is-active"/>
-                          : <MicOff size={14}/>}
-                        {cameraIsEnabled && <Camera size={13} className="is-active"/>}
-                        {meetingPresence[participant.identity]?.handRaised && <span className="ps-meetings-roster-status" title="Mano levantada"><Hand size={13}/></span>}
-                        {meetingPresence[participant.identity]?.away && <span className="ps-meetings-roster-status is-away" title="Vuelvo enseguida"><Coffee size={13}/></span>}
-                      </button>
+                      <div className="ps-meetings-participant" key={participant.identity}>
+                        <button
+                          type="button"
+                          className="ps-meetings-participant-profile"
+                          onClick={() => onOpenMemberProfile(participant.identity)}
+                          aria-label={"Abrir perfil de " + displayName}
+                        >
+                          <ParticipantAvatar name={displayName} speaking={participant.isSpeaking} avatarUrl={avatarUrl} identity={participant.identity}/>
+                          <span className="ps-meetings-participant-name">
+                            <strong>{displayName}{participant.isLocal ? " · Tú" : ""}</strong>
+                            <small>{participant.isSpeaking ? "Hablando" : participant.isLocal ? "Tu dispositivo" : "En la sala"}</small>
+                          </span>
+                        </button>
+                        <div className="ps-meetings-participant-media-controls">
+                          {canManageParticipant ? (
+                            <>
+                              <button
+                                type="button"
+                                className={"ps-meetings-participant-media-control" + (participantMicrophoneEnabled ? "" : " is-muted")}
+                                onClick={() => void setParticipantMedia(participant.identity, "microphone", !participantMicrophoneEnabled)}
+                                disabled={microphoneBusy}
+                                aria-label={(participantMicrophoneEnabled ? "Silenciar" : "Activar") + " micrófono de " + displayName}
+                                title={(participantMicrophoneEnabled ? "Silenciar" : "Activar") + " micrófono"}
+                              >
+                                {microphoneBusy
+                                  ? <LoaderCircle size={15} className="ps-meetings-spinner"/>
+                                  : participantMicrophoneEnabled ? <Mic size={15}/> : <MicOff size={15}/>}
+                              </button>
+                              <button
+                                type="button"
+                                className={"ps-meetings-participant-media-control" + (cameraIsEnabled ? "" : " is-muted")}
+                                onClick={() => void setParticipantMedia(participant.identity, "camera", !cameraIsEnabled)}
+                                disabled={cameraBusy}
+                                aria-label={(cameraIsEnabled ? "Desactivar" : "Activar") + " cámara de " + displayName}
+                                title={(cameraIsEnabled ? "Desactivar" : "Activar") + " cámara"}
+                              >
+                                {cameraBusy
+                                  ? <LoaderCircle size={15} className="ps-meetings-spinner"/>
+                                  : cameraIsEnabled ? <Camera size={15}/> : <CameraOff size={15}/>}
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <span className={"ps-meetings-participant-media-state" + (participantMicrophoneEnabled ? "" : " is-muted")} title={participantMicrophoneEnabled ? "Micrófono activo" : "Micrófono silenciado"}>
+                                {participantMicrophoneEnabled ? <Mic size={14}/> : <MicOff size={14}/>}
+                              </span>
+                              <span className={"ps-meetings-participant-media-state" + (cameraIsEnabled ? "" : " is-muted")} title={cameraIsEnabled ? "Cámara activa" : "Cámara apagada"}>
+                                {cameraIsEnabled ? <Camera size={14}/> : <CameraOff size={14}/>}
+                              </span>
+                            </>
+                          )}
+                          {meetingPresence[participant.identity]?.handRaised && <span className="ps-meetings-roster-status" title="Mano levantada"><Hand size={13}/></span>}
+                          {meetingPresence[participant.identity]?.away && <span className="ps-meetings-roster-status is-away" title="Vuelvo enseguida"><Coffee size={13}/></span>}
+                        </div>
+                      </div>
                     );
                   })}
                 </div>
@@ -2074,15 +2162,7 @@ export default function CommunityMeetingRoom({
                 <p className="ps-meetings-chat-intro">
                   Los mensajes enviados aquí se comparten con todos los participantes de la reunión.
                 </p>
-                {chatLoading ? (
-                  <div className="ps-meetings-chat-empty"><LoaderCircle size={18} className="ps-meetings-spinner"/> Cargando mensajes…</div>
-                ) : chatMessages.length === 0 ? (
-                  <div className="ps-meetings-chat-empty">
-                    <MessageCircle size={25}/>
-                    <strong>Empieza la conversación</strong>
-                    <span>Comparte un mensaje con las personas de esta sala.</span>
-                  </div>
-                ) : chatMessages.map((message) => (
+                {chatMessages.map((message) => (
                   <article
                     key={message.id}
                     className={"ps-meetings-chat-message" + (message.author_id === room?.localParticipant.identity ? " is-own" : "")}

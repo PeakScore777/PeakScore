@@ -17,6 +17,7 @@ const [
   peakScoreBackground,
   learningRoomBackground,
   meetingChatApi,
+  participantMediaApi,
   meetingSessionsMigration,
   meetingSendPermissionMigration,
   meetingModerationMigration,
@@ -42,6 +43,7 @@ const [
   readFile(new URL("../public/meetings/backgrounds/peakscore-studio.svg", import.meta.url), "utf8"),
   readFile(new URL("../public/meetings/backgrounds/learning-room.svg", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/meetings/chat/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/meetings/participant-media/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202221607_community_meeting_private_chat_sessions.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202223605_community_meeting_chat_send_permission.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202222718_meeting_chat_rafael_strike_feedback.sql", import.meta.url), "utf8"),
@@ -1100,4 +1102,49 @@ testCase("microphone capture error uses a centered text-only dialog and no micro
   assert.doesNotMatch(dialog, /MicOff|CameraOff|Volume2|<Mic|<Camera/);
   assert.match(meetingsStyles, /\.ps-meetings-device-error-backdrop[\s\S]*?place-items:center/);
   assert.match(meetingsStyles, /backdrop-filter:blur\(9px\)/);
+});
+
+
+testCase("meeting device error dialog is centered, text-only and has no internal divider", () => {
+  const dialogStart = meetingRoom.indexOf('className="ps-meetings-device-error-dialog"');
+  const dialog = meetingRoom.slice(dialogStart, dialogStart + 1500);
+  assert.ok(dialogStart >= 0);
+  assert.doesNotMatch(dialog, /DISPOSITIVO DE AUDIO|device-error-eyebrow/);
+  assert.match(meetingsStyles, /\.ps-meetings-device-error-backdrop \{[\s\S]*?place-items:center/);
+  assert.match(meetingsStyles, /\.ps-meetings-device-error-dialog::before \{[\s\S]*?display:none!important/);
+  assert.match(meetingsStyles, /\.ps-meetings-device-error-actions \{[\s\S]*?border-top:0!important/);
+});
+
+testCase("meeting participants and chat use real bottom-sheet entrance animation on mobile", () => {
+  const finalSheetStyles = meetingsStyles.slice(meetingsStyles.lastIndexOf("PeakScore meeting refinement"));
+  assert.match(finalSheetStyles, /\.ps-meetings-participants,[\s\S]*?\.ps-meetings-chat-panel/);
+  assert.match(finalSheetStyles, /animation:psMeetingsMobileSheetIn \.28s/);
+  assert.match(finalSheetStyles, /from \{opacity:0;transform:translate3d\(0,calc\(100% \+ 20px\),0\)\}/);
+  assert.match(meetingRoom, /ps-meetings-sheet-grabber/);
+  assert.match(meetingRoom, /handleMobileSheetPointerUp\(event, "participants"\)/);
+  assert.match(meetingRoom, /handleMobileSheetPointerUp\(event, "chat"\)/);
+});
+
+testCase("meeting chat stays visually quiet while history loads or has no messages", () => {
+  assert.doesNotMatch(meetingRoom, /Cargando mensajes…/);
+  assert.doesNotMatch(meetingRoom, /Empieza la conversación/);
+  assert.doesNotMatch(meetingRoom, /Comparte un mensaje con las personas de esta sala/);
+  assert.match(meetingRoom, /\{chatMessages\.map\(\(message\) => \(/);
+});
+
+testCase("founder, admins, moderators and professors can moderate remote meeting tracks through a server-validated route", () => {
+  assert.match(tokenRoute, /canModerateParticipants = \["fundador", "administrador", "moderador", "profesor"\]/);
+  assert.match(tokenRoute, /canModerateParticipants,/);
+  assert.match(meetingRoom, /permissions\?\.canModerateParticipants === true/);
+  assert.match(meetingRoom, /participant-media-control/);
+  assert.match(meetingRoom, /setParticipantMedia\(participant\.identity, "microphone"/);
+  assert.match(meetingRoom, /setParticipantMedia\(participant\.identity, "camera"/);
+  assert.match(participantMediaApi, /isSameOriginMutation/);
+  assert.match(participantMediaApi, /supabase\.auth\.getUser\(\)/);
+  assert.match(participantMediaApi, /community_member_roles/);
+  assert.match(participantMediaApi, /community_space_member_roles/);
+  assert.match(participantMediaApi, /is_current_platform_admin/);
+  assert.match(participantMediaApi, /TrackSource\.MICROPHONE/);
+  assert.match(participantMediaApi, /TrackSource\.CAMERA/);
+  assert.match(participantMediaApi, /mutePublishedTrack/);
 });

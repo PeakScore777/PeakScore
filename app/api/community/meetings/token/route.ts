@@ -156,6 +156,7 @@ async function createMeetingToken(request: Request) {
   const canUsePremiumMeetingEffects = PREMIUM_MEETING_EFFECT_ROLES.some((role) => roleKeys.has(role));
   const canUseSoundboard = canUsePremiumMeetingEffects;
   const canUseBackgroundEffects = canUsePremiumMeetingEffects;
+  const canModerateParticipants = ["fundador", "administrador", "moderador", "profesor"].some((role) => roleKeys.has(role));
 
   const allowedSources: NonNullable<VideoGrant["canPublishSources"]> = [];
   if (canSpeak) allowedSources.push(TrackSource.MICROPHONE);
@@ -291,6 +292,7 @@ async function createMeetingToken(request: Request) {
         canShareScreen,
         canUseSoundboard,
         canUseBackgroundEffects,
+        canModerateParticipants,
         isStageSpeaker: !isStage || canSpeak,
       },
       capacity: { maxParticipants: settings.max_participants },

@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { createPortal } from "react-dom";
 import Image from "next/image";
 import SpaceMoonErrorAnimation from "@/components/community/SpaceMoonErrorAnimation";
 import CommunitySpaceJourneyLoader from "@/components/community/CommunitySpaceJourneyLoader";
@@ -310,7 +309,6 @@ type Props = {
   channelType: MeetingChannelType;
   ownDisplayName: string;
   ownAvatarUrl: string | null;
-  onOpenMemberProfile: (memberId: string) => void;
 };
 type PublishedTrack = {
   id: string;
@@ -496,7 +494,6 @@ export default function CommunityMeetingRoom({
   channelType,
   ownDisplayName,
   ownAvatarUrl,
-  onOpenMemberProfile,
 }: Props) {
   const [room, setRoom] = useState<Room | null>(null);
   const roomRef = useRef<Room | null>(null);
@@ -580,7 +577,6 @@ export default function CommunityMeetingRoom({
   const backgroundProcessorRef = useRef<BackgroundProcessorController | null>(null);
   const processedCameraTrackRef = useRef<LocalVideoTrack | null>(null);
   const lastSoundSentAtRef = useRef(0);
-  const [sidebarMount, setSidebarMount] = useState<HTMLElement | null>(null);
 
   const showMeetingReaction = useCallback((identity: string, name: string, emoji: string) => {
     const id = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
@@ -898,26 +894,6 @@ export default function CommunityMeetingRoom({
   const connectAttemptRef = useRef(0);
   const connectionInFlightRef = useRef(false);
   const previousChannelIdRef = useRef(channelId);
-
-  useEffect(() => {
-    const activeChannelButton = document.querySelector<HTMLButtonElement>(
-      ".community-channel-row > .community-nav-active[aria-current='page']",
-    );
-    const channelRow = activeChannelButton?.closest(".community-channel-row");
-    if (!channelRow) return;
-    const mount = document.createElement("div");
-    mount.className = "ps-meetings-sidebar-presence-mount";
-    channelRow.insertAdjacentElement("afterend", mount);
-    let active = true;
-    const frame = window.requestAnimationFrame(() => {
-      if (active) setSidebarMount(mount);
-    });
-    return () => {
-      active = false;
-      window.cancelAnimationFrame(frame);
-      mount.remove();
-    };
-  }, [channelId]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -2767,39 +2743,6 @@ export default function CommunityMeetingRoom({
         </>
       )}
     </section>
-    {sidebarMount && status !== "idle" && createPortal(
-      <div className="ps-meetings-sidebar-presence" aria-label="Miembros conectados al canal de voz">
-        {participants.map((participant) => {
-          const displayName = participant.isLocal
-            ? ownDisplayName
-            : (participant.name || participant.identity);
-          const avatarUrl = participant.isLocal
-            ? (ownAvatarUrl || participantAvatarUrl(participant))
-            : participantAvatarUrl(participant);
-          return (
-            <button
-              type="button"
-              key={participant.identity}
-              className={"community-member-row ps-meetings-sidebar-participant" + (participant.isSpeaking ? " is-speaking" : "")}
-              onClick={() => onOpenMemberProfile(participant.identity)}
-              aria-label={"Abrir perfil de " + displayName}
-            >
-              <span className="community-member-avatar ps-meetings-sidebar-avatar" style={participantAccentStyle(participant.identity)}>
-                {avatarUrl
-                  ? <Image src={avatarUrl} alt="" width={34} height={34} unoptimized className="h-full w-full object-cover"/>
-                  : <span>{initials(displayName)}</span>}
-                <i role="img" aria-label="Conectado"/>
-              </span>
-              <span className="community-member-copy">
-                <strong>{displayName}</strong>
-              </span>
-            </button>
-          );
-        })}
-      </div>,
-      sidebarMount,
-    )}
-
       {mediaPermissionDialog && (
         <div
           className="ps-meetings-permission-backdrop"

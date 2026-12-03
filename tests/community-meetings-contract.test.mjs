@@ -1576,6 +1576,18 @@ testCase("mobile meeting controls use a compact iPhone-style dock without a visi
   assert.match(iphoneDock, /env\(safe-area-inset-bottom,0px\)/);
 });
 
+testCase("mobile participants and chat sheets use true black surfaces throughout", () => {
+  const blackMobileSheets = meetingsStyles.slice(meetingsStyles.lastIndexOf("Mobile participant and chat sheets: true black surfaces"));
+  assert.match(blackMobileSheets, /\.ps-meetings-content > \.ps-meetings-participants[\s\S]*?background:#000!important/);
+  assert.match(blackMobileSheets, /\.ps-meetings-chat-panel[\s\S]*?background:#000!important/);
+  assert.match(blackMobileSheets, /\.ps-meetings-participant-list[\s\S]*?background:#000!important/);
+  assert.match(blackMobileSheets, /\.ps-meetings-participant-profile[\s\S]*?background:#000!important/);
+  assert.match(blackMobileSheets, /\.ps-meetings-chat-history[\s\S]*?background:#000!important/);
+  assert.match(blackMobileSheets, /\.ps-meetings-chat-composer[\s\S]*?background:#000!important/);
+  assert.match(blackMobileSheets, /\.ps-meetings-chat-composer textarea[\s\S]*?background:#050505!important/);
+  assert.match(blackMobileSheets, /\.ps-meetings-chat-recipient-pill[\s\S]*?background:#050505!important/);
+});
+
 testCase("camera background removal is a Zoom-style switch and Rooftop is removed", () => {
   assert.match(meetingRoom, /role="switch"/);
   assert.match(meetingRoom, /aria-checked=\{backgroundMode === "cutout"\}/);

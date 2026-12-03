@@ -364,25 +364,40 @@ export default function GlobalNavbar({
     const refreshNavbarProfile = async () => {
       setProfileLoading(true);
       try {
-        const response = await fetch("/api/navbar-profile", {
-          method: "GET",
-          credentials: "same-origin",
-          cache: "no-store",
-        });
-        const payload = await response.json().catch(() => null) as {
-          authenticated?: boolean;
-          profile?: ProfileData | null;
-        } | null;
+        const [
+          { data: { session }, error: sessionError },
+          { data: profileRow, error: profileError },
+        ] = await Promise.all([
+          supabase.auth.getSession(),
+          supabase
+            .from("profiles")
+            .select("id,full_name,email,avatar_url,streak,coins,selected_character")
+            .maybeSingle(),
+        ]);
         if (!mounted) return;
-        if (!response.ok || payload?.authenticated === false || !payload?.profile) {
+        if (sessionError || !session?.user) {
           setProfile(null);
           setIsAuthenticated(false);
+        } else if (profileError) {
+          throw profileError;
         } else {
-          setProfile(payload.profile);
+          const user = session.user;
+          const email = (user.email ?? "").trim().toLowerCase();
+          setProfile({
+            id: profileRow?.id ?? user.id,
+            fullName: profileRow?.full_name ?? (typeof user.user_metadata?.full_name === "string" ? user.user_metadata.full_name : null),
+            email: profileRow?.email ?? user.email ?? null,
+            avatarUrl: profileRow?.avatar_url ?? (typeof user.user_metadata?.avatar_url === "string" ? user.user_metadata.avatar_url : null),
+            streak: Number(profileRow?.streak ?? 0),
+            coins: Number(profileRow?.coins ?? 0),
+            selectedCharacter: profileRow?.selected_character ?? null,
+            isAdmin: email === "aragonyostynsena07@gmail.com",
+          });
           setIsAuthenticated(true);
         }
-      } catch {
+      } catch (error) {
         if (mounted) {
+          console.warn("[Navbar] Could not refresh the lightweight profile summary.", error);
           setProfile(null);
           setIsAuthenticated(false);
         }

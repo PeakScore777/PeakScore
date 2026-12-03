@@ -5,7 +5,6 @@ import type { CSSProperties } from "react";
 type CommunitySpaceJourneyLoaderProps = {
   label?: string;
   detail?: string;
-  fullCanvas?: boolean;
 };
 
 const seededRandom = (seed: number) => {
@@ -41,23 +40,20 @@ const SPACE_LOADER_STYLES = `
   display:block;
   width:100%;
   height:100%;
-  min-height:100%;
+  min-height:320px;
+  max-height:min(680px,100%);
   flex:1 1 auto;
   overflow:hidden;
   isolation:isolate;
+  border:1px solid rgb(151 169 194 / 13%);
+  border-radius:18px;
   color:#f4f7fc;
   background:
     radial-gradient(ellipse at 20% 22%,rgb(42 62 91 / 24%),transparent 32%),
     radial-gradient(ellipse at 82% 66%,rgb(22 62 91 / 20%),transparent 35%),
     linear-gradient(145deg,#070b13 0%,#0a111d 48%,#080d16 100%);
 }
-.ps-community-space-journey.is-full-canvas {
-  position:absolute;
-  inset:0;
-  width:100%;
-  height:100%;
-  min-height:0;
-}
+
 .ps-community-space-journey::before {
   position:absolute;
   inset:0;
@@ -146,15 +142,8 @@ const SPACE_LOADER_STYLES = `
   right:clamp(18px,6.5%,104px);
   width:clamp(190px,27vw,390px);
   aspect-ratio:1;
-  filter:drop-shadow(0 0 26px rgb(73 148 205 / 22%));
+  filter:drop-shadow(0 13px 20px rgb(0 0 0 / 36%));
   animation:psCommunitySpaceEarthFloat 8.4s ease-in-out infinite;
-}
-.ps-community-space-earth-halo {
-  position:absolute;
-  inset:-11%;
-  border-radius:50%;
-  background:radial-gradient(circle,transparent 55%,rgb(87 172 226 / 12%) 63%,transparent 73%);
-  filter:blur(3px);
 }
 .ps-community-space-traveler {
   position:absolute;
@@ -190,69 +179,28 @@ const SPACE_LOADER_STYLES = `
   position:absolute;
   z-index:6;
   right:18px;
-  bottom:clamp(25px,6.2vh,62px);
+  bottom:clamp(24px,5.5vh,54px);
   left:18px;
   display:flex;
   flex-direction:column;
   align-items:center;
-  gap:7px;
+  gap:8px;
   pointer-events:none;
   text-align:center;
 }
-.ps-community-space-status-kicker {
-  display:flex;
-  align-items:center;
-  gap:8px;
-  color:#9dafc7;
-  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
-  font-size:9px;
-  font-weight:700;
-  letter-spacing:.22em;
-  line-height:1;
-}
-.ps-community-space-status-light {
-  display:inline-block;
-  width:6px;
-  height:6px;
-  border-radius:50%;
-  background:#9dc8e7;
-  box-shadow:0 0 10px rgb(114 184 229 / 60%);
-  animation:psCommunitySpaceSignal 1.5s ease-in-out infinite;
-}
 .ps-community-space-status-title {
-  color:#f3f6fb;
-  font-size:clamp(13px,1.1vw,16px);
-  font-weight:720;
-  letter-spacing:.015em;
-  line-height:1.25;
-  text-shadow:0 2px 18px rgb(0 0 0 / 35%);
+  color:#f5f7fb;
+  font-size:clamp(14px,1.15vw,17px);
+  font-weight:650;
+  letter-spacing:.005em;
+  line-height:1.3;
+  text-shadow:0 2px 16px rgb(0 0 0 / 32%);
 }
 .ps-community-space-status-detail {
-  color:#7f91aa;
-  font-size:10px;
-  font-weight:520;
-  letter-spacing:.035em;
-}
-.ps-community-space-progress {
-  position:relative;
-  width:min(164px,42vw);
-  height:2px;
-  margin-top:5px;
-  overflow:hidden;
-  border-radius:99px;
-  background:rgb(157 180 209 / 13%);
-}
-.ps-community-space-progress::after {
-  position:absolute;
-  top:0;
-  bottom:0;
-  left:-38%;
-  width:38%;
-  content:"";
-  border-radius:inherit;
-  background:linear-gradient(90deg,transparent,#9cc9ec 48%,#e3f4ff 64%,transparent);
-  box-shadow:0 0 9px rgb(148 201 241 / 50%);
-  animation:psCommunitySpaceProgress 1.65s cubic-bezier(.4,0,.2,1) infinite;
+  color:#8998aa;
+  font-size:11px;
+  font-weight:450;
+  letter-spacing:.015em;
 }
 @keyframes psCommunitySpaceTwinkle {
   0% {opacity:.2;transform:scale(.78)}
@@ -263,8 +211,24 @@ const SPACE_LOADER_STYLES = `
   50% {transform:translate3d(0,-6px,0)}
 }
 @keyframes psCommunitySpaceEarthFloat {
-  0%,100% {transform:translate3d(0,0,0) rotate(-.4deg)}
-  50% {transform:translate3d(0,-7px,0) rotate(.4deg)}
+  0%,100% {transform:translate3d(0,0,0)}
+  50% {transform:translate3d(0,-7px,0)}
+}
+@keyframes psCommunitySpaceMoonRotate {
+  to {transform:rotate(360deg)}
+}
+@keyframes psCommunitySpaceEarthRotate {
+  to {transform:rotate(360deg)}
+}
+.ps-community-space-moon-surface {
+  transform-box:view-box;
+  transform-origin:110px 110px;
+  animation:psCommunitySpaceMoonRotate 74s linear infinite;
+}
+.ps-community-space-earth-surface {
+  transform-box:view-box;
+  transform-origin:180px 180px;
+  animation:psCommunitySpaceEarthRotate 96s linear infinite;
 }
 @keyframes psCommunitySpaceAstronautToEarth {
   0% {opacity:0;transform:translate3d(0,0,0) rotate(-14deg) scale(.64)}
@@ -279,14 +243,6 @@ const SPACE_LOADER_STYLES = `
   30% {opacity:.8;transform:translateX(20vw) rotate(-10deg)}
   65% {opacity:.58;transform:translateX(47vw) rotate(-10deg)}
   92%,100% {opacity:0;transform:translateX(64vw) rotate(-10deg)}
-}
-@keyframes psCommunitySpaceSignal {
-  0%,100% {opacity:.52;transform:scale(.84)}
-  50% {opacity:1;transform:scale(1.14)}
-}
-@keyframes psCommunitySpaceProgress {
-  0% {transform:translateX(0)}
-  100% {transform:translateX(370%)}
 }
 @media(max-width:760px) {
   .ps-community-space-moon {
@@ -312,12 +268,11 @@ const SPACE_LOADER_STYLES = `
     animation-name:psCommunitySpaceFlightGlowMobile;
   }
   .ps-community-space-status {
-    bottom:clamp(26px,6vh,48px);
+    bottom:clamp(22px,5vh,42px);
     gap:7px;
   }
-  .ps-community-space-status-kicker {font-size:8px}
   .ps-community-space-status-title {font-size:13px}
-  .ps-community-space-status-detail {font-size:9px}
+  .ps-community-space-status-detail {font-size:10px}
   @keyframes psCommunitySpaceAstronautToEarthMobile {
     0% {opacity:0;transform:translate3d(0,0,0) rotate(-14deg) scale(.68)}
     7% {opacity:1}
@@ -333,10 +288,6 @@ const SPACE_LOADER_STYLES = `
     92%,100% {opacity:0;transform:translateX(57vw) rotate(-10deg)}
   }
 }
-@media(max-width:390px) {
-  .ps-community-space-journey.is-full-canvas .ps-community-space-moon {top:16%;width:74px}
-  .ps-community-space-journey.is-full-canvas .ps-community-space-earth {top:23%;width:150px}
-}
 @media(max-height:560px) {
   .ps-community-space-moon {top:12%;width:clamp(70px,10vw,134px)}
   .ps-community-space-earth {top:17%;width:clamp(145px,20vw,260px)}
@@ -345,134 +296,128 @@ const SPACE_LOADER_STYLES = `
 }
 @media(prefers-reduced-motion:reduce) {
   .ps-community-space-star,.ps-community-space-moon,.ps-community-space-earth,
-  .ps-community-space-traveler,.ps-community-space-flight-glow,
-  .ps-community-space-status-light,.ps-community-space-progress::after {
+  .ps-community-space-moon-surface,.ps-community-space-earth-surface,
+  .ps-community-space-traveler,.ps-community-space-flight-glow {
     animation:none!important;
   }
   .ps-community-space-traveler {opacity:1!important;transform:translate3d(26vw,5vh,0) rotate(0) scale(.75)!important}
-  .ps-community-space-progress::after {left:0;width:100%;opacity:.5}
 }
-/* The connection screen and its split-chunk fallback must paint edge-to-edge. */
-.ps-meetings-room:has(.ps-community-space-journey) {
-  padding:0!important;
-  gap:0!important;
-  overflow:hidden!important;
-  background:#070b13!important;
-}
-.ps-meetings-connecting:has(> .ps-community-space-journey) {
-  position:absolute!important;
-  inset:0!important;
-  display:block!important;
-  width:100%!important;
-  height:100%!important;
-  min-height:0!important;
-  flex:1 1 auto!important;
-  padding:0!important;
-  overflow:hidden!important;
-  background:#070b13!important;
-}
-.ps-meetings-lobby-astronaut:has(> .ps-community-space-journey) {
-  position:relative!important;
-  display:block!important;
-  width:100%!important;
-  height:100%!important;
-  min-height:0!important;
-  flex:1 1 auto!important;
-  overflow:hidden!important;
-  padding:0!important;
-  border:0!important;
-  border-radius:0!important;
-  background:#070b13!important;
-}
+
 `;
 
 function EarthArtwork() {
   return (
     <svg viewBox="0 0 360 360" role="img" aria-label="Planeta Tierra visto desde el espacio" xmlns="http://www.w3.org/2000/svg">
       <defs>
-        <radialGradient id="psSpaceEarthOcean" cx="31%" cy="23%" r="82%">
-          <stop offset="0%" stopColor="#64c7e8"/>
-          <stop offset="32%" stopColor="#237aa9"/>
-          <stop offset="70%" stopColor="#125079"/>
-          <stop offset="100%" stopColor="#061b35"/>
+        <radialGradient id="psSpaceEarthOcean" cx="29%" cy="24%" r="78%">
+          <stop offset="0%" stopColor="#62b9d7"/>
+          <stop offset="30%" stopColor="#287fa8"/>
+          <stop offset="68%" stopColor="#124c70"/>
+          <stop offset="100%" stopColor="#071a30"/>
         </radialGradient>
-        <linearGradient id="psSpaceEarthNight" x1="8%" y1="12%" x2="88%" y2="90%">
-          <stop offset="0%" stopColor="#061c37" stopOpacity="0"/>
-          <stop offset="56%" stopColor="#031225" stopOpacity=".13"/>
-          <stop offset="100%" stopColor="#010713" stopOpacity=".78"/>
-        </linearGradient>
-        <radialGradient id="psSpaceEarthAtmosphere" cx="32%" cy="25%" r="82%">
-          <stop offset="65%" stopColor="#b5e9ff" stopOpacity="0"/>
-          <stop offset="88%" stopColor="#7ed2ff" stopOpacity=".05"/>
-          <stop offset="100%" stopColor="#8bd9ff" stopOpacity=".76"/>
+        <radialGradient id="psSpaceEarthShade" cx="32%" cy="26%" r="76%">
+          <stop offset="52%" stopColor="#031426" stopOpacity="0"/>
+          <stop offset="78%" stopColor="#031426" stopOpacity=".16"/>
+          <stop offset="100%" stopColor="#010812" stopOpacity=".83"/>
         </radialGradient>
-        <linearGradient id="psSpaceLand" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#a0c78a"/>
-          <stop offset="52%" stopColor="#5f9b79"/>
-          <stop offset="100%" stopColor="#326b61"/>
+        <linearGradient id="psSpaceLand" x1="12%" y1="8%" x2="88%" y2="92%">
+          <stop offset="0%" stopColor="#b5c99a"/>
+          <stop offset="36%" stopColor="#83aa7c"/>
+          <stop offset="72%" stopColor="#4f836a"/>
+          <stop offset="100%" stopColor="#315d55"/>
         </linearGradient>
+        <linearGradient id="psSpaceDesert" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#d0c39a"/>
+          <stop offset="100%" stopColor="#8e9874"/>
+        </linearGradient>
+        <radialGradient id="psSpaceMoonlight" cx="28%" cy="21%" r="68%">
+          <stop offset="0%" stopColor="#fff" stopOpacity=".24"/>
+          <stop offset="62%" stopColor="#d5f1ff" stopOpacity=".06"/>
+          <stop offset="100%" stopColor="#b8e7ff" stopOpacity="0"/>
+        </radialGradient>
         <clipPath id="psSpaceEarthClip"><circle cx="180" cy="180" r="145"/></clipPath>
-        <filter id="psSpaceEarthGlow"><feGaussianBlur stdDeviation="9"/></filter>
+        <filter id="psSpaceEarthTexture" x="0" y="0" width="360" height="360" filterUnits="userSpaceOnUse">
+          <feTurbulence type="fractalNoise" baseFrequency=".72" numOctaves="3" seed="18" stitchTiles="stitch"/>
+          <feColorMatrix type="saturate" values="0"/>
+          <feComponentTransfer><feFuncA type="table" tableValues="0 .13"/></feComponentTransfer>
+        </filter>
       </defs>
-      <circle cx="180" cy="180" r="158" fill="#60b8e9" opacity=".12" filter="url(#psSpaceEarthGlow)"/>
-      <circle cx="180" cy="180" r="151" fill="none" stroke="#8bdcff" strokeOpacity=".44" strokeWidth="3"/>
       <circle cx="180" cy="180" r="145" fill="url(#psSpaceEarthOcean)"/>
-      <g clipPath="url(#psSpaceEarthClip)">
-        <path d="M58 87 72 68 96 58 111 65 124 83 116 98 132 112 126 127 107 132 96 150 81 145 74 126 58 118 46 101Z" fill="url(#psSpaceLand)"/>
-        <path d="m119 150 15 8 8 21-7 19 9 20-7 28-13 28-16-7-8-27-7-17 3-25-8-17 8-21Z" fill="#679b78"/>
-        <path d="m146 78 20-18 34 3 20 15-4 19-18 11-12 20-22-2-17-18-9-13Z" fill="#81ac82"/>
-        <path d="m174 133 24-12 20 7 19-3 25 17 12 26-17 14-23-7-17 13-18-7-11-22-19-4Z" fill="url(#psSpaceLand)"/>
-        <path d="m207 194 22-11 21 11 16 27-9 28-20 11-18-18-20-10-6-21Z" fill="#5d9676"/>
-        <path d="m270 75 28-10 21 16-3 24-21 8-22-15Z" fill="#6e9d78"/>
-        <path d="m40 181 22-8 14 11-8 22-19 5-15-13Z" fill="#7eaa83" opacity=".65"/>
-        <path d="M18 108c28-18 43-13 65-21s34-3 49 7M125 54c23 7 33 17 43 35M164 142c25-14 49-11 72-2s41 26 55 23M92 211c17 9 27 24 33 42s5 40 15 54" fill="none" stroke="#c3e2c5" strokeOpacity=".17" strokeWidth="4" strokeLinecap="round"/>
-        <path d="M38 100c22-16 36-10 54-20 15-8 31-3 45 7M151 118c22-8 41-5 59 2 19 7 33 21 50 18M206 221c17-7 31 1 44 13" fill="none" stroke="#f2f8ff" strokeOpacity=".52" strokeWidth="5" strokeLinecap="round"/>
-        <path d="M37 150c30-18 58-17 80-2 8 6 16 15 22 25M147 81c32-13 56-9 79 3 15 8 25 21 37 24M206 181c19-9 39-7 58 4" fill="none" stroke="#f6fbff" strokeOpacity=".28" strokeWidth="7" strokeLinecap="round"/>
-        <circle cx="95" cy="174" r="4" fill="#d5ead5" opacity=".3"/>
-        <circle cx="245" cy="133" r="3" fill="#e3efe8" opacity=".38"/>
-        <rect x="25" y="25" width="310" height="310" fill="url(#psSpaceEarthNight)"/>
-        <circle cx="180" cy="180" r="145" fill="url(#psSpaceEarthAtmosphere)"/>
+      <g className="ps-community-space-earth-surface" clipPath="url(#psSpaceEarthClip)">
+        <path d="M48 91 61 75 77 69 87 58 104 62 111 72 127 74 136 90 129 101 143 111 137 126 120 130 113 143 98 145 89 159 74 152 67 137 54 129 45 112Z" fill="url(#psSpaceLand)"/>
+        <path d="m108 151 13 4 10 13 4 15 13 11 3 19-8 18-4 25-13 25-12-12-7-22-8-15 2-20-10-20 5-18Z" fill="#5e9273"/>
+        <path d="m143 72 13-13 19 3 12-7 20 7 13 14-5 16-16 8-10 15-17-2-14-13-12-4-9-12Z" fill="url(#psSpaceDesert)"/>
+        <path d="m175 126 12-9 17 1 13-7 16 6 14-3 19 12 15 17-4 16-15 9-18-3-12 12-18-3-11-13-17-2-10-15-17-3Z" fill="url(#psSpaceLand)"/>
+        <path d="m205 193 14-11 17 4 11 12 15 6 8 18-7 21-13 4-12 16-15-8-5-18-17-12-5-17Z" fill="#648e70"/>
+        <path d="m274 77 17-11 15 7 9 15-4 15-17 7-16-10-8-12Z" fill="#789d7c"/>
+        <path d="m32 184 18-12 16 5 8 13-7 17-18 8-16-11Z" fill="#8fa77b" opacity=".78"/>
+        <path d="M58 91c12-9 20-9 32-7 11 2 20-1 29-7M75 139c12-13 25-13 39-10M109 160c10 7 15 17 17 31M147 76c13 3 25 10 34 22M172 135c20-8 34-7 49 2 15 8 27 9 42 7M211 203c12-7 25-4 36 5" fill="none" stroke="#dce9c9" strokeOpacity=".2" strokeWidth="3" strokeLinecap="round"/>
+        <path d="M35 108c21-18 38-18 57-12 11 4 21 3 33-4M84 177c13-10 28-9 39 1M147 91c18-10 34-8 49 0 13 7 20 15 33 16M204 167c20-8 39-6 57 5M226 237c11-9 24-7 35 1" fill="none" stroke="#edf5f3" strokeOpacity=".38" strokeWidth="5" strokeLinecap="round"/>
+        <path d="M48 71c28-22 54-24 77-10M122 52c15-4 31-1 43 6M181 112c22-8 44-3 62 8 13 8 20 18 34 20M92 217c17 14 24 33 26 52M243 189c17 2 29 12 38 25" fill="none" stroke="#f7fbff" strokeOpacity=".18" strokeWidth="8" strokeLinecap="round"/>
+        <rect width="360" height="360" fill="#d9e8ef" filter="url(#psSpaceEarthTexture)" opacity=".42"/>
       </g>
-      <path d="M76 72c27-28 63-42 104-42" fill="none" stroke="#e5f7ff" strokeOpacity=".34" strokeWidth="2" strokeLinecap="round"/>
+      <circle cx="180" cy="180" r="145" fill="url(#psSpaceEarthShade)"/>
+      <circle cx="180" cy="180" r="145" fill="url(#psSpaceMoonlight)"/>
+      <circle cx="180" cy="180" r="144" fill="none" stroke="#a9d0df" strokeOpacity=".2" strokeWidth="1.2"/>
     </svg>
   );
 }
 
 function MoonArtwork() {
   return (
-    <svg viewBox="0 0 220 220" role="img" aria-label="Luna con cráteres iluminados" xmlns="http://www.w3.org/2000/svg">
+    <svg viewBox="0 0 220 220" role="img" aria-label="Luna con superficie craterizada" xmlns="http://www.w3.org/2000/svg">
       <defs>
-        <radialGradient id="psSpaceMoonSurface" cx="30%" cy="22%" r="82%">
-          <stop offset="0%" stopColor="#f7f5ee"/>
-          <stop offset="36%" stopColor="#d9dce0"/>
-          <stop offset="76%" stopColor="#a4adb9"/>
-          <stop offset="100%" stopColor="#647182"/>
+        <radialGradient id="psSpaceMoonSurface" cx="29%" cy="22%" r="82%">
+          <stop offset="0%" stopColor="#f5f3ec"/>
+          <stop offset="36%" stopColor="#d5d7d8"/>
+          <stop offset="72%" stopColor="#a1aab5"/>
+          <stop offset="100%" stopColor="#596879"/>
         </radialGradient>
-        <linearGradient id="psSpaceMoonShadow" x1="0%" y1="15%" x2="100%" y2="90%">
-          <stop offset="0%" stopColor="#ffffff" stopOpacity="0"/>
-          <stop offset="58%" stopColor="#6a7788" stopOpacity=".08"/>
-          <stop offset="100%" stopColor="#273447" stopOpacity=".64"/>
-        </linearGradient>
+        <radialGradient id="psSpaceMoonShadow" cx="31%" cy="24%" r="78%">
+          <stop offset="52%" stopColor="#fff" stopOpacity="0"/>
+          <stop offset="82%" stopColor="#263241" stopOpacity=".2"/>
+          <stop offset="100%" stopColor="#111c2b" stopOpacity=".78"/>
+        </radialGradient>
+        <radialGradient id="psSpaceCrater" cx="32%" cy="28%" r="78%">
+          <stop offset="0%" stopColor="#f5f5f0" stopOpacity=".48"/>
+          <stop offset="58%" stopColor="#8e98a4" stopOpacity=".2"/>
+          <stop offset="100%" stopColor="#5d6877" stopOpacity=".44"/>
+        </radialGradient>
         <clipPath id="psSpaceMoonClip"><circle cx="110" cy="110" r="92"/></clipPath>
+        <filter id="psSpaceMoonTexture" x="0" y="0" width="220" height="220" filterUnits="userSpaceOnUse">
+          <feTurbulence type="fractalNoise" baseFrequency=".065" numOctaves="4" seed="9" stitchTiles="stitch"/>
+          <feColorMatrix type="saturate" values="0"/>
+          <feComponentTransfer><feFuncA type="table" tableValues="0 .22"/></feComponentTransfer>
+        </filter>
       </defs>
-      <circle cx="110" cy="110" r="101" fill="#dbe6f6" opacity=".08"/>
       <circle cx="110" cy="110" r="92" fill="url(#psSpaceMoonSurface)"/>
-      <g clipPath="url(#psSpaceMoonClip)">
-        <circle cx="70" cy="70" r="22" fill="#a5adb9" opacity=".28"/>
-        <circle cx="70" cy="70" r="15" fill="#f3f4f2" opacity=".35"/>
-        <circle cx="145" cy="49" r="12" fill="#7d8997" opacity=".21"/>
-        <circle cx="145" cy="49" r="7" fill="#eef0ef" opacity=".42"/>
-        <circle cx="151" cy="128" r="25" fill="#7c8795" opacity=".18"/>
-        <circle cx="151" cy="128" r="18" fill="#eceded" opacity=".22"/>
-        <circle cx="82" cy="151" r="10" fill="#738090" opacity=".24"/>
-        <circle cx="82" cy="151" r="6" fill="#f1f1ef" opacity=".3"/>
-        <circle cx="109" cy="105" r="5" fill="#6d7a8b" opacity=".18"/>
-        <circle cx="48" cy="119" r="4" fill="#778292" opacity=".24"/>
-        <circle cx="177" cy="89" r="8" fill="#687686" opacity=".19"/>
-        <path d="M16 104c26-24 50-28 73-19M101 188c34-8 56-29 77-54" fill="none" stroke="#f5f6f5" strokeOpacity=".13" strokeWidth="6" strokeLinecap="round"/>
-        <circle cx="110" cy="110" r="92" fill="url(#psSpaceMoonShadow)"/>
+      <g className="ps-community-space-moon-surface" clipPath="url(#psSpaceMoonClip)">
+        <g fill="url(#psSpaceCrater)" stroke="#f5f6f4" strokeOpacity=".16" strokeWidth="1.4">
+          <ellipse cx="69" cy="67" rx="19" ry="16"/>
+          <ellipse cx="145" cy="48" rx="11" ry="9"/>
+          <ellipse cx="151" cy="127" rx="22" ry="19"/>
+          <ellipse cx="82" cy="151" rx="10" ry="8"/>
+          <ellipse cx="111" cy="105" rx="6" ry="5"/>
+          <ellipse cx="47" cy="119" rx="5" ry="4"/>
+          <ellipse cx="177" cy="88" rx="8" ry="7"/>
+          <ellipse cx="119" cy="179" rx="9" ry="7"/>
+          <ellipse cx="184" cy="158" rx="6" ry="5"/>
+          <ellipse cx="42" cy="174" rx="7" ry="6"/>
+        </g>
+        <g fill="none" stroke="#758291" strokeOpacity=".32" strokeWidth="2">
+          <path d="M52 65c8-11 23-13 33-2M136 46c5-7 14-8 20-2M135 126c8-13 25-16 34-4M73 150c4-8 12-10 18-4M105 103c3-4 9-5 12-1"/>
+        </g>
+        <g fill="#fff" opacity=".26">
+          <circle cx="62" cy="60" r="2.2"/><circle cx="141" cy="43" r="1.4"/>
+          <circle cx="142" cy="119" r="2.4"/><circle cx="76" cy="145" r="1.2"/>
+          <circle cx="114" cy="99" r="1.1"/><circle cx="173" cy="83" r="1.4"/>
+          <circle cx="113" cy="174" r="1.3"/>
+        </g>
+        <path d="M30 92c20-25 41-34 67-30M89 188c24-8 45-26 57-48M145 67c15 1 28 10 39 20" fill="none" stroke="#f7f7f2" strokeOpacity=".13" strokeWidth="7" strokeLinecap="round"/>
+        <rect width="220" height="220" fill="#d9dfe5" filter="url(#psSpaceMoonTexture)" opacity=".34"/>
       </g>
-      <circle cx="110" cy="110" r="91" fill="none" stroke="#fff" strokeOpacity=".33" strokeWidth="1.5"/>
+      <circle cx="110" cy="110" r="92" fill="url(#psSpaceMoonShadow)"/>
+      <circle cx="110" cy="110" r="91" fill="none" stroke="#f8fafc" strokeOpacity=".25" strokeWidth="1.1"/>
     </svg>
   );
 }
@@ -516,12 +461,11 @@ function AstronautArtwork() {
 
 export default function CommunitySpaceJourneyLoader({
   label = "Preparando la sala",
-  detail = "Estableciendo una conexión segura",
-  fullCanvas = false,
+  detail = "Preparando audio y vídeo",
 }: CommunitySpaceJourneyLoaderProps) {
   return (
     <div
-      className={"ps-community-space-journey" + (fullCanvas ? " is-full-canvas" : "")}
+      className="ps-community-space-journey"
       role="status"
       aria-live="polite"
       aria-label={label}
@@ -551,7 +495,6 @@ export default function CommunitySpaceJourneyLoader({
 
         <div className="ps-community-space-moon"><MoonArtwork/></div>
         <div className="ps-community-space-earth">
-          <div className="ps-community-space-earth-halo"/>
           <EarthArtwork/>
         </div>
         <div className="ps-community-space-flight-glow"/>
@@ -559,13 +502,8 @@ export default function CommunitySpaceJourneyLoader({
       </div>
 
       <div className="ps-community-space-status">
-        <span className="ps-community-space-status-kicker">
-          <i className="ps-community-space-status-light"/>
-          PEAKSCORE · CONEXIÓN EN CURSO
-        </span>
         <strong className="ps-community-space-status-title">{label}</strong>
         <span className="ps-community-space-status-detail">{detail}</span>
-        <div className="ps-community-space-progress" aria-hidden="true"/>
       </div>
     </div>
   );

@@ -7403,3 +7403,199 @@
 @media (max-width:760px) {
   .ps-media-background-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 }
+
+
+/* Final PeakScore AV palette: black controls and camera/audio popovers. */
+/* Every call action is black; the leave button keeps its dedicated red treatment. */
+.ps-meetings-room .ps-meetings-control:not(.ps-meetings-leave) {
+  border:1px solid #1d1d1d!important;
+  background:#050505!important;
+  box-shadow:0 7px 18px rgb(0 0 0 / 35%),inset 0 1px 0 rgb(255 255 255 / 3%)!important;
+}
+.ps-meetings-room .ps-meetings-control:not(.ps-meetings-leave):hover:not(:disabled),
+.ps-meetings-room .ps-meetings-control:not(.ps-meetings-leave).is-active {
+  border-color:#303030!important;
+  background:#111!important;
+}
+.ps-meetings-room .ps-meetings-control:not(.ps-meetings-leave):disabled {
+  background:#050505!important;
+  opacity:.48;
+}
+.ps-meetings-room .ps-meetings-split-control {
+  border:1px solid #1a1a1a!important;
+  background:#000!important;
+  box-shadow:0 8px 22px rgb(0 0 0 / 42%),inset 0 1px 0 rgb(255 255 255 / 3%)!important;
+}
+.ps-meetings-room .ps-meetings-device-chevron,
+.ps-meetings-room .ps-meetings-device-chevron[aria-expanded="true"] {
+  border:1px solid #1d1d1d!important;
+  background:#050505!important;
+  color:#ededed!important;
+  box-shadow:none!important;
+}
+.ps-meetings-room .ps-meetings-device-chevron:hover:not(:disabled) {
+  border-color:#383838!important;
+  background:#121212!important;
+}
+.ps-meetings-room .ps-meetings-device-chevron[aria-expanded="true"] svg {
+  color:#f5f5f5!important;
+}
+
+/* Microphone/camera popovers share one compact obsidian surface. */
+.ps-meetings-device-menu,
+.ps-meetings-sound-menu,
+.ps-meetings-more-menu {
+  border:1px solid #242424!important;
+  border-radius:16px!important;
+  background:#050505!important;
+  box-shadow:0 28px 78px rgb(0 0 0 / 72%),inset 0 1px 0 rgb(255 255 255 / 3%)!important;
+  backdrop-filter:blur(18px) saturate(105%)!important;
+  -webkit-backdrop-filter:blur(18px) saturate(105%)!important;
+  scrollbar-color:#303030 #050505!important;
+}
+.ps-meetings-device-menu > header {
+  color:#f2f2f2!important;
+  background:transparent!important;
+  letter-spacing:.01em;
+}
+.ps-meetings-device-menu > header.is-separated {
+  border-top-color:#1c1c1c!important;
+}
+.ps-meetings-device-option,
+.ps-meetings-audio-presets button,
+.ps-meetings-camera-quality-option,
+.ps-meetings-background-option,
+.ps-meetings-device-settings-link,
+.ps-meetings-more-menu > button {
+  border:1px solid #1f1f1f!important;
+  border-radius:10px!important;
+  background:#080808!important;
+  color:#ededed!important;
+  box-shadow:none!important;
+}
+.ps-meetings-device-option:hover,
+.ps-meetings-audio-presets button:hover,
+.ps-meetings-camera-quality-option:hover,
+.ps-meetings-background-option:hover:not(:disabled),
+.ps-meetings-device-settings-link:hover,
+.ps-meetings-more-menu > button:hover {
+  border-color:#363636!important;
+  background:#111!important;
+  color:#fff!important;
+  transform:none!important;
+}
+.ps-meetings-device-option.is-selected,
+.ps-meetings-audio-presets button.is-selected,
+.ps-meetings-camera-quality-option.is-selected,
+.ps-meetings-background-option.is-selected {
+  border-color:#414141!important;
+  background:#151515!important;
+  color:#fff!important;
+  box-shadow:inset 0 0 0 1px rgb(255 255 255 / 3%)!important;
+}
+.ps-meetings-device-option svg,
+.ps-meetings-device-settings-link svg {
+  color:#e5e5e5!important;
+}
+.ps-meetings-device-settings-link {
+  justify-content:center;
+  margin-top:10px;
+}
+.ps-meetings-device-settings-link:hover {
+  border-color:#414141!important;
+}
+.ps-meetings-volume-control {
+  border-bottom-color:#1c1c1c!important;
+}
+.ps-meetings-setting-row {
+  border-radius:9px;
+}
+.ps-meetings-setting-row:hover {
+  background:#101010!important;
+}
+.ps-meetings-setting-row input[type="checkbox"] {
+  accent-color:#f1f1f1!important;
+}
+.ps-meetings-audio-presets button:focus-visible,
+.ps-meetings-camera-quality-option:focus-visible,
+.ps-meetings-background-option:focus-visible,
+.ps-meetings-device-option:focus-visible,
+.ps-meetings-device-settings-link:focus-visible,
+.ps-meetings-device-chevron:focus-visible {
+  outline:2px solid #4b4b4b!important;
+  outline-offset:2px!important;
+  box-shadow:0 0 0 3px rgb(255 255 255 / 4%)!important;
+}
+
+/* The full settings window follows the same black palette, not silver graphite cards. */
+.ps-media-settings-modal {
+  border-color:#202020!important;
+  background:#050505!important;
+  color:#eeeeee!important;
+}
+.ps-media-settings-header,
+.ps-media-settings-body,
+.ps-media-settings-sidebar,
+.ps-media-settings-content {
+  border-color:#1d1d1d!important;
+  background:#050505!important;
+}
+.ps-media-settings-header {
+  border-bottom:1px solid #1d1d1d!important;
+}
+.ps-media-settings-close,
+.ps-media-settings-sidebar button,
+.ps-media-select-wrap select,
+.ps-media-quality-grid button,
+.ps-media-audio-profiles button,
+.ps-media-effect-option,
+.ps-media-secondary-action {
+  border-color:#202020!important;
+  background:#070707!important;
+  color:#ededed!important;
+  box-shadow:none!important;
+}
+.ps-media-settings-close:hover,
+.ps-media-settings-sidebar button:hover,
+.ps-media-select-wrap select:hover,
+.ps-media-quality-grid button:hover,
+.ps-media-audio-profiles button:hover,
+.ps-media-effect-option:hover:not(:disabled),
+.ps-media-secondary-action:hover {
+  border-color:#373737!important;
+  background:#111!important;
+  color:#fff!important;
+}
+.ps-media-settings-sidebar button.is-active,
+.ps-media-quality-grid button.is-selected,
+.ps-media-audio-profiles button.is-selected,
+.ps-media-effect-option.is-selected,
+.ps-media-background-grid > button.is-selected {
+  border-color:#414141!important;
+  background:#151515!important;
+  color:#fff!important;
+  box-shadow:inset 0 0 0 1px rgb(255 255 255 / 3%)!important;
+}
+.ps-media-settings-card {
+  border-color:#202020!important;
+  background:#090909!important;
+  box-shadow:0 12px 28px rgb(0 0 0 / 20%)!important;
+}
+.ps-media-video-preview,
+.ps-media-video-preview video {
+  border-color:#202020!important;
+  background:#000!important;
+}
+.ps-media-field-divider,
+.ps-media-setting-row {
+  border-color:#1c1c1c!important;
+}
+.ps-media-settings-content {
+  scrollbar-color:#303030 #050505!important;
+}
+.ps-media-settings-modal button:focus-visible,
+.ps-media-settings-modal select:focus-visible,
+.ps-media-settings-modal input:focus-visible {
+  outline:2px solid #484848!important;
+  outline-offset:2px!important;
+}

@@ -899,7 +899,7 @@ testCase("missing mobile camera and microphone devices use a five-second premium
 });
 
 testCase("mobile microphone and camera options use separate premium dropdown controls", () => {
-  assert.match(meetingsStyles, /ps-meetings-device-chevron \{[\s\S]*?width:26px[\s\S]*?border-radius:50%/);
+  assert.match(meetingsStyles, /ps-meetings-device-chevron \{[\s\S]*?width:28px[\s\S]*?height:36px[\s\S]*?border-radius:10px/);
   assert.match(meetingsStyles, /ps-meetings-split-control \{\s*gap:5px/);
   assert.match(meetingsStyles, /ps-meetings-control\.ps-meetings-leave/);
 });

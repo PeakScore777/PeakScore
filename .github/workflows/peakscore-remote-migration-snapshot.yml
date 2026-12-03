@@ -75,14 +75,151 @@ jobs:
           npx --yes supabase@latest db dump --remote --schema public,private --file artifacts/remote_app_schema.sql
           test -s artifacts/remote_app_schema.sql || { echo "::error::The application schema dump is empty"; exit 1; }
 
-      # The regular schema dump does not include custom role definitions.
-      # Keep a separate diagnostic export so a future baseline can restore
-      # the permissions model without touching the live project.
+      # The schema dump produced by db dump can omit application triggers.
+      # Query the PostgreSQL catalog separately, explicitly in read-only mode,
+      # and preserve the exact trigger definition and enabled state.
+      - name: Export application triggers (read-only)
+        shell: bash
+        run: |
+          cat > artifacts/export_application_triggers.sql <<'SQL'
+          SELECT
+            count(*) OVER () AS result_count,
+            n.nspname AS schema_name,
+            c.relname AS table_name,
+            t.tgname AS trigger_name,
+            pg_get_triggerdef(t.oid, false) AS definition,
+            t.tgenabled AS enabled_mode
+          FROM pg_catalog.pg_trigger AS t
+          JOIN pg_catalog.pg_class AS c ON c.oid = t.tgrelid
+          JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
+          WHERE NOT t.tgisinternal
+            AND n.nspname IN ('public', 'private')
+          ORDER BY n.nspname, c.relname, t.tgname;
+          SQL
+
+          npx --yes supabase@latest db query --remote --read-only --output csv             --file artifacts/export_application_triggers.sql             > artifacts/remote_triggers.csv
+
+          python - <<'PY'
+          import csv
+          from pathlib import Path
+
+          source = Path("artifacts/remote_triggers.csv")
+          with source.open(newline="", encoding="utf-8") as handle:
+              rows = list(csv.reader(handle))
+
+          expected_header = [
+              "result_count", "schema_name", "table_name",
+              "trigger_name", "definition", "enabled_mode"
+          ]
+          if not rows or rows[0] != expected_header:
+              raise SystemExit(
+                  "Unexpected trigger CSV header; refusing to create an incomplete trigger export."
+              )
+
+          data = rows[1:]
+          if not data:
+              raise SystemExit("No application triggers were exported.")
+
+          try:
+              expected_count = int(data[0][0])
+          except (IndexError, ValueError):
+              raise SystemExit("Could not read the catalog trigger count.")
+
+          if expected_count != len(data):
+              raise SystemExit(
+                  f"Incomplete trigger export: PostgreSQL reports {expected_count}, "
+                  f"but CSV contains {len(data)} rows."
+              )
+
+          statements = [
+              "-- Application trigger definitions exported from production in read-only mode.",
+              f"-- Trigger count: {len(data)}",
+              "",
+          ]
+
+          for row in data:
+              if len(row) != 6:
+                  raise SystemExit("Malformed trigger row; refusing to create a partial export.")
+
+              _, schema_name, table_name, trigger_name, definition, enabled_mode = row
+              if not definition.lstrip().upper().startswith("CREATE TRIGGER "):
+                  raise SystemExit(f"Unexpected trigger DDL for {schema_name}.{trigger_name}.")
+
+              statements.append(definition.rstrip().rstrip(";") + ";")
+
+              # CREATE TRIGGER defaults to ENABLED. Reapply non-default states
+              # explicitly if future production triggers use them.
+              qualified_table = (
+                  '"' + schema_name.replace('"', '""') + '"."'
+                  + table_name.replace('"', '""') + '"'
+              )
+              quoted_trigger = '"' + trigger_name.replace('"', '""') + '"'
+              if enabled_mode == "D":
+                  statements.append(
+                      f"ALTER TABLE {qualified_table} DISABLE TRIGGER {quoted_trigger};"
+                  )
+              elif enabled_mode == "R":
+                  statements.append(
+                      f"ALTER TABLE {qualified_table} ENABLE REPLICA TRIGGER {quoted_trigger};"
+                  )
+              elif enabled_mode == "A":
+                  statements.append(
+                      f"ALTER TABLE {qualified_table} ENABLE ALWAYS TRIGGER {quoted_trigger};"
+                  )
+              elif enabled_mode != "O":
+                  raise SystemExit(
+                      f"Unknown trigger enabled mode {enabled_mode!r} for {trigger_name}."
+                  )
+              statements.append("")
+
+          target = Path("artifacts/remote_triggers.sql")
+          target.write_text("\n".join(statements).rstrip() + "\n", encoding="utf-8")
+          if "CREATE TRIGGER " not in target.read_text(encoding="utf-8"):
+              raise SystemExit("Generated trigger SQL contains no CREATE TRIGGER statements.")
+
+          print(f"Exported and validated {len(data)} application triggers.")
+          PY
+
+          test -s artifacts/remote_triggers.sql || { echo "::error::Trigger SQL export is empty"; exit 1; }
+
+      # Record extension versions separately. Platform-managed extensions
+      # need review before they are translated into a clean local baseline.
+      - name: Export extension inventory (read-only)
+        shell: bash
+        run: |
+          cat > artifacts/export_extensions.sql <<'SQL'
+          SELECT
+            e.extname AS extension_name,
+            e.extversion AS version,
+            n.nspname AS schema_name
+          FROM pg_catalog.pg_extension AS e
+          JOIN pg_catalog.pg_namespace AS n ON n.oid = e.extnamespace
+          ORDER BY e.extname;
+          SQL
+
+          npx --yes supabase@latest db query --remote --read-only --output csv             --file artifacts/export_extensions.sql             > artifacts/remote_extensions.csv
+          test -s artifacts/remote_extensions.csv || { echo "::error::Extension inventory is empty"; exit 1; }
+
+      # Keep role configuration separate. This is diagnostic; it does not
+      # copy passwords or grant extra privileges to application users.
       - name: Dump custom role definitions (read-only)
         shell: bash
         run: |
           npx --yes supabase@latest db dump --remote --role-only --file artifacts/remote_roles.sql
           test -s artifacts/remote_roles.sql || { echo "::error::The role dump is empty"; exit 1; }
+
+      - name: Verify snapshot contents
+        shell: bash
+        run: |
+          test -s artifacts/remote_migrations.txt
+          test -s artifacts/remote_app_schema.sql
+          test -s artifacts/remote_triggers.sql
+          test -s artifacts/remote_extensions.csv
+          test -s artifacts/remote_roles.sql
+          grep -q 'CREATE TRIGGER ' artifacts/remote_triggers.sql
+          grep -q 'CREATE SCHEMA IF NOT EXISTS "private"' artifacts/remote_app_schema.sql
+          grep -q 'CREATE SCHEMA IF NOT EXISTS "public"' artifacts/remote_app_schema.sql
+          echo "Application schema, trigger DDL, extension inventory, and role diagnostics are present."
 
       - name: Upload diagnostic snapshot
         if: always()

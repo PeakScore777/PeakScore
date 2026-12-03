@@ -147,18 +147,19 @@ test("poster catalogue uploads persist small sanitized JPG previews alongside MP
   assert.match(studio, /async function createPosterThumbnail\(file: File\)/);
   assert.match(studio, /canvas\.toBlob\(resolve, "image\/jpeg", 0\.78\)/);
   assert.match(studio, /form\.set\("thumbnail", posterThumbnailFile\)/);
-  assert.match(route, /sanitizeRasterImage/);
-  assert.match(route, /MAX_THUMBNAIL_BYTES = 450 \* 1024/);
-  assert.match(route, /thumbnail_path: thumbnailPath/);
-  assert.match(route, /thumbnailUrl: data\.thumbnail_path \? publicUrl\(data\.thumbnail_path\) : null/);
-  assert.match(route, /thumbnailUrl: item\.thumbnail_path \? publicUrl\(item\.thumbnail_path\) : null/);
-  assert.match(route, /remove\(cleanupPaths\)/);
+  assert.match(posterCollectionRoute, /sanitizeRasterImage/);
+  assert.match(posterCollectionRoute, /MAX_THUMBNAIL_BYTES = 450 \* 1024/);
+  assert.match(posterCollectionRoute, /thumbnail_path: thumbnailPath/);
+  assert.match(posterCollectionRoute, /thumbnailUrl: data\.thumbnail_path \? publicUrl\(data\.thumbnail_path\) : null/);
+  assert.match(posterCollectionRoute, /thumbnailUrl: item\.thumbnail_path \? publicUrl\(item\.thumbnail_path\) : null/);
+  assert.match(posterCollectionRoute, /remove\(cleanupPaths\)/);
 });
 
 test("profile API returns static poster previews and resolves poster/nameplate metadata in parallel", () => {
   assert.match(route, /select\("file_path,content_type,thumbnail_path"\)/);
   assert.match(route, /bannerPreviewUrl = poster\.thumbnail_path/);
   assert.match(route, /bannerPosterId,/);
+  assert.match(route, /from\("community-poster-collection"\)/);
   assert.match(route, /const \[\s*nameplateAssetResult,\s*posterLookupResult,\s*\] = await Promise\.all/);
 });
 
@@ -167,5 +168,5 @@ test("legacy equipped MP4 banners cache their first decoded frame as an immutabl
   assert.match(page, /fetch\("\/api\/community\/poster-collection\/thumbnail"/);
   assert.match(page, /communityPosterThumbnailRequestsRef\.current\.add\(posterId\)/);
   assert.match(page, /selectedCommunityProfile\.bannerPreviewUrl === DEFAULT_COMMUNITY_BANNER/);
-  assert.match(page, /from\("community-poster-collection"\)/);
+  assert.match(page, /communityPosterThumbnailRequestsRef\.current\.add\(posterId\)/);
 });

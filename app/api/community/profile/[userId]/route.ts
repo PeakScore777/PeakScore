@@ -247,6 +247,7 @@ export async function GET(_request: Request, context: { params: Promise<{ userId
       bannerUrl,
       bannerType,
       bannerPreviewUrl,
+      bannerPosterId,
       cardColor: appearanceReady ? (appearance?.card_color?.toUpperCase() === "#20242D" && appearance?.theme_color_secondary?.toUpperCase() === "#174D35" ? DEFAULT_CARD_COLOR : appearance?.card_color?.toUpperCase() === "#B8BCC4" ? DEFAULT_CARD_COLOR : appearance?.card_color ?? DEFAULT_CARD_COLOR) : DEFAULT_CARD_COLOR,
       themeColorSecondary: appearanceReady ? (appearance?.card_color?.toUpperCase() === "#20242D" && appearance?.theme_color_secondary?.toUpperCase() === "#174D35" ? DEFAULT_THEME_SECONDARY : appearance?.theme_color_secondary?.toUpperCase() === "#9298A3" ? DEFAULT_THEME_SECONDARY : appearance?.theme_color_secondary ?? DEFAULT_THEME_SECONDARY) : DEFAULT_THEME_SECONDARY,
       plateStyle: appearanceReady && PLATE_STYLES.has(appearance?.plate_style ?? "")

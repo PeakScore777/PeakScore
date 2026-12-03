@@ -528,3 +528,8 @@ testCase("publishing a poll hydrates only its new message instead of the full ch
   const createFlow = page.slice(createStart, createEnd);
   assert.match(createFlow, /if \(payload\.message_id\)\s*\{\s*await loadMessages\(channel\.id, \[payload\.message_id\]\);\s*\} else \{\s*await loadMessages\(channel\.id\);\s*\}/);
 });
+
+
+testCase("poll hydration queries only the signed-in member's recorded votes", () => {
+  assert.match(page, /const viewerVotesResult = pollIds\.length && userId\s*\? await supabase\.from\("community_message_poll_votes"\)[\s\S]*?\.in\("poll_id", pollIds\)[\s\S]*?\.eq\("user_id", userId\)/);
+});

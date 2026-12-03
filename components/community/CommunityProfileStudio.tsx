@@ -90,6 +90,8 @@ type CommunityIdentity = {
   avatarUrl: string | null;
   bannerUrl?: string | null;
   bannerType?: "image" | "video";
+  bannerPreviewUrl?: string | null;
+  bannerPosterId?: string | null;
   cardColor?: string;
   themeColorSecondary?: string;
   plateStyle?: PlateStyle;
@@ -1591,6 +1593,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
         const posterPayload = await posterResponse.json().catch(() => null) as {
           bannerUrl?: string;
           bannerType?: "video";
+          bannerPreviewUrl?: string | null;
           persisted?: boolean;
           posterId?: string;
           error?: string;
@@ -1600,12 +1603,14 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
         }
         nextBannerUrl = posterPayload.bannerUrl;
         nextBannerType = posterPayload.bannerType === "video" ? "video" : "image";
-        setProfile((current) => ({ ...current, bannerUrl: nextBannerUrl, bannerType: nextBannerType }));
-        setSavedSnapshot((current) => ({ ...current, bannerUrl: nextBannerUrl, bannerType: nextBannerType }));
+        const nextBannerPreviewUrl = posterPayload.bannerPreviewUrl ?? null;
+        const nextBannerPosterId = posterPayload.posterId ?? pendingPosterId;
+        setProfile((current) => ({ ...current, bannerUrl: nextBannerUrl, bannerType: nextBannerType, bannerPreviewUrl: nextBannerPreviewUrl, bannerPosterId: nextBannerPosterId }));
+        setSavedSnapshot((current) => ({ ...current, bannerUrl: nextBannerUrl, bannerType: nextBannerType, bannerPreviewUrl: nextBannerPreviewUrl, bannerPosterId: nextBannerPosterId }));
         setPendingPosterId(null);
         setPendingBannerPreviewUrl(null);
         setActivePosterId(posterPayload.posterId ?? pendingPosterId);
-        onSaved({ bannerUrl: nextBannerUrl, bannerType: nextBannerType });
+        onSaved({ bannerUrl: nextBannerUrl, bannerType: nextBannerType, bannerPreviewUrl: nextBannerPreviewUrl, bannerPosterId: nextBannerPosterId });
       } else if (pendingBannerFile) {
         const uploadedBannerUrl = await uploadAsset("banner", pendingBannerFile, true);
         if (!uploadedBannerUrl) throw new Error("No se pudo guardar el nuevo banner.");

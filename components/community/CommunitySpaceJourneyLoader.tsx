@@ -163,7 +163,7 @@ const SPACE_LOADER_STYLES = `
   transform:rotate(20deg) scale(.62);
   transform-origin:50% 50%;
   pointer-events:none;
-  animation:psCommunitySpaceAstronautLanded 6.8s ease 1 both;
+  animation:psCommunitySpaceAstronautLanded 18s ease 1 both;
 }
 .ps-community-space-earth-astronaut svg {display:block;width:100%;height:auto}
 .ps-community-space-traveler {
@@ -176,7 +176,7 @@ const SPACE_LOADER_STYLES = `
   overflow:visible;
   filter:drop-shadow(0 9px 14px rgb(0 0 0 / 42%));
   transform-origin:50% 50%;
-  animation:psCommunitySpaceAstronautToEarth 6.8s cubic-bezier(.48,.04,.22,1) 1 both;
+  animation:psCommunitySpaceAstronautToEarth 18s cubic-bezier(.48,.04,.22,1) 1 both;
   pointer-events:none;
   will-change:left,top,transform,opacity;
 }
@@ -193,7 +193,7 @@ const SPACE_LOADER_STYLES = `
   filter:blur(13px);
   opacity:0;
   transform:rotate(34deg);
-  animation:psCommunitySpaceFlightGlow 6.8s ease-in-out 1 both;
+  animation:psCommunitySpaceFlightGlow 18s ease-in-out 1 both;
   pointer-events:none;
 }
 .ps-community-space-status {
@@ -211,17 +211,20 @@ const SPACE_LOADER_STYLES = `
 }
 .ps-community-space-status-title {
   color:#f5f7fb;
-  font-size:clamp(14px,1.15vw,17px);
-  font-weight:650;
-  letter-spacing:.005em;
-  line-height:1.3;
-  text-shadow:0 2px 16px rgb(0 0 0 / 32%);
+  font-family:var(--font-name-discord-display),var(--font-name-creator-sans),Inter,ui-sans-serif,sans-serif;
+  font-size:clamp(16px,1.32vw,19px);
+  font-weight:760;
+  letter-spacing:-.035em;
+  line-height:1.18;
+  text-shadow:0 3px 22px rgb(0 0 0 / 42%);
+  text-wrap:balance;
 }
 .ps-community-space-status-detail {
-  color:#8998aa;
+  color:#98a5b6;
+  font-family:var(--font-name-creator-sans),Inter,ui-sans-serif,sans-serif;
   font-size:11px;
-  font-weight:450;
-  letter-spacing:.015em;
+  font-weight:500;
+  letter-spacing:.018em;
 }
 @keyframes psCommunitySpaceTwinkle {
   0% {opacity:.2;transform:scale(.78)}
@@ -253,23 +256,23 @@ const SPACE_LOADER_STYLES = `
 }
 @keyframes psCommunitySpaceAstronautToEarth {
   0% {opacity:0;left:10%;top:15%;transform:rotate(-14deg) scale(.62)}
-  8% {opacity:1;left:10%;top:15%;transform:rotate(-8deg) scale(.72)}
-  34% {opacity:1;left:30cqw;top:23cqh;transform:rotate(2deg) scale(.7)}
-  60% {opacity:1;left:56cqw;top:44cqh;transform:rotate(12deg) scale(.66)}
+  7% {opacity:1;left:10%;top:15%;transform:rotate(-8deg) scale(.72)}
+  24% {opacity:1;left:40cqw;top:34cqh;transform:rotate(3deg) scale(.7)}
+  58% {opacity:1;left:40cqw;top:34cqh;transform:rotate(3deg) scale(.7)}
   82% {opacity:1;left:calc(100cqw - var(--earth-right) - var(--earth-land-x) - 38px);top:calc(100cqh - var(--earth-bottom) - var(--earth-land-y) - 30px);transform:rotate(17deg) scale(.64)}
-  92% {opacity:.96;left:calc(100cqw - var(--earth-right) - var(--earth-land-x));top:calc(100cqh - var(--earth-bottom) - var(--earth-land-y));transform:rotate(20deg) scale(.62)}
+  94% {opacity:.96;left:calc(100cqw - var(--earth-right) - var(--earth-land-x));top:calc(100cqh - var(--earth-bottom) - var(--earth-land-y));transform:rotate(20deg) scale(.62)}
   100% {opacity:0;left:calc(100cqw - var(--earth-right) - var(--earth-land-x));top:calc(100cqh - var(--earth-bottom) - var(--earth-land-y));transform:rotate(20deg) scale(.62)}
 }
 @keyframes psCommunitySpaceAstronautLanded {
-  0%,88% {opacity:0}
-  96%,100% {opacity:1}
+  0%,92% {opacity:0}
+  98%,100% {opacity:1}
 }
 @keyframes psCommunitySpaceFlightGlow {
-  0%,8% {opacity:0;left:10%;top:15%;transform:rotate(34deg) scaleX(.5)}
-  34% {opacity:.3;left:30cqw;top:23cqh;transform:rotate(34deg) scaleX(.85)}
-  60% {opacity:.2;left:56cqw;top:44cqh;transform:rotate(34deg) scaleX(.8)}
+  0%,7% {opacity:0;left:10%;top:15%;transform:rotate(34deg) scaleX(.5)}
+  24% {opacity:.28;left:40cqw;top:34cqh;transform:rotate(34deg) scaleX(.85)}
+  58% {opacity:.22;left:40cqw;top:34cqh;transform:rotate(34deg) scaleX(.82)}
   82% {opacity:.12;left:calc(100cqw - var(--earth-right) - var(--earth-land-x) - 38px);top:calc(100cqh - var(--earth-bottom) - var(--earth-land-y) - 30px);transform:rotate(34deg) scaleX(.7)}
-  92%,100% {opacity:0;left:calc(100cqw - var(--earth-right) - var(--earth-land-x));top:calc(100cqh - var(--earth-bottom) - var(--earth-land-y))}
+  94%,100% {opacity:0;left:calc(100cqw - var(--earth-right) - var(--earth-land-x));top:calc(100cqh - var(--earth-bottom) - var(--earth-land-y))}
 }
 @media(max-width:760px) {
   .ps-community-space-scene {

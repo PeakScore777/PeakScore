@@ -904,6 +904,16 @@ testCase("meeting moderation feedback uses a plain black card without warning em
 });
 
 
+testCase("meeting moderation feedback is visually integrated into the chat panel with no red side rail", () => {
+  const integratedNotice = meetingsStyles.slice(meetingsStyles.lastIndexOf("Moderation notice integrated into the chat surface"));
+  assert.match(integratedNotice, /\.ps-meetings-chat-feedback::before,[\s\S]*?display:none!important/);
+  assert.match(integratedNotice, /border:0!important/);
+  assert.match(integratedNotice, /border-radius:0!important/);
+  assert.match(integratedNotice, /background:transparent!important/);
+  assert.match(integratedNotice, /box-shadow:none!important/);
+  assert.match(integratedNotice, /\.ps-meetings-chat-feedback-timer/);
+});
+
 testCase("meeting chat retains @everyone permissions and the shared 12-per-minute rate limit", () => {
   assert.match(meetingChatApi, /can_use_community_meeting_everyone/);
   assert.match(meetingChatApi, /COMMUNITY_EVERYONE_MENTION_FORBIDDEN/);

@@ -232,10 +232,7 @@ export default function MeetingMediaSettingsModal(props: Props) {
   }, [open, cameraTrack, cameraEnabled, activeTab]);
 
   useEffect(() => {
-    if (!open || activeTab !== "audio" || !microphoneEnabled || !microphoneTrack) {
-      setMicrophoneLevel(null);
-      return;
-    }
+    if (!open || activeTab !== "audio" || !microphoneEnabled || !microphoneTrack) return;
     let cancelled = false;
     let inFlight = false;
     const sampleMicrophone = async () => {
@@ -342,7 +339,6 @@ export default function MeetingMediaSettingsModal(props: Props) {
       }
     };
 
-    setStats(EMPTY_STATS);
     void collectStats();
     const intervalId = window.setInterval(() => void collectStats(), 3_000);
     return () => {
@@ -350,15 +346,6 @@ export default function MeetingMediaSettingsModal(props: Props) {
       window.clearInterval(intervalId);
     };
   }, [open, activeTab, cameraTrack, microphoneTrack]);
-
-  useEffect(() => {
-    if (!open) {
-      setSpeakerTestState("idle");
-      setMicrophoneLevel(null);
-      setStats(EMPTY_STATS);
-      setStatsError("");
-    }
-  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -416,6 +403,8 @@ export default function MeetingMediaSettingsModal(props: Props) {
       ? { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
       : { echoCancellation: false, noiseSuppression: false, autoGainControl: false });
   };
+
+  const currentMicrophoneLevel = open && activeTab === "audio" && microphoneEnabled ? microphoneLevel : null;
 
   const cameraPreviewLabel = useMemo(() => {
     if (!cameraEnabled) return "Activa la cámara para ver la previsualización";
@@ -521,10 +510,10 @@ export default function MeetingMediaSettingsModal(props: Props) {
                   <div className="ps-media-audio-device-heading"><span><Mic size={17}/><strong>Micrófono</strong></span><span className={"ps-media-mic-state" + (microphoneEnabled ? " is-on" : "")}><i/>{microphoneEnabled ? (isLocalSpeaking ? "Voz detectada" : "Escuchando") : "Apagado"}</span></div>
                   <DeviceSelect label="Dispositivo de entrada" value={activeAudioInput} devices={audioInputs} fallback="Micrófono predeterminado" loading={devicesLoading}
                     onChange={(deviceId) => onSelectDevice("audioinput", deviceId)}/>
-                  <div className="ps-media-mic-meter" aria-label={microphoneLevel === null ? "Nivel de entrada no disponible" : "Nivel de entrada del micrófono"}>
-                    <span style={{ width: microphoneLevel === null ? "0%" : Math.round(microphoneLevel * 100) + "%" }}/>
+                  <div className="ps-media-mic-meter" aria-label={currentMicrophoneLevel === null ? "Nivel de entrada no disponible" : "Nivel de entrada del micrófono"}>
+                    <span style={{ width: currentMicrophoneLevel === null ? "0%" : Math.round(currentMicrophoneLevel * 100) + "%" }}/>
                   </div>
-                  <p className="ps-media-inline-note">{!microphoneEnabled ? "Activa el micrófono desde los controles de la reunión para probarlo." : isLocalSpeaking ? "Voz detectada en tiempo real." : microphoneLevel === null ? "El navegador no expone un nivel de entrada para este micrófono." : "Habla con normalidad para comprobar el nivel de entrada."}</p>
+                  <p className="ps-media-inline-note">{!microphoneEnabled ? "Activa el micrófono desde los controles de la reunión para probarlo." : isLocalSpeaking ? "Voz detectada en tiempo real." : currentMicrophoneLevel === null ? "El navegador no expone un nivel de entrada para este micrófono." : "Habla con normalidad para comprobar el nivel de entrada."}</p>
                 </div>
 
                 <div className="ps-media-settings-card">

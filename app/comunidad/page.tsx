@@ -4776,7 +4776,11 @@ export default function CommunityPage() {
       setPollOptions(["", ""]);
       setPollDurationHours(24);
       setPollAllowMultiple(false);
-      await loadMessages(channel.id);
+      if (payload.message_id) {
+        await loadMessages(channel.id, [payload.message_id]);
+      } else {
+        await loadMessages(channel.id);
+      }
       shouldStickToBottomRef.current = true;
     } catch (publishError) {
       setPollError(publishError instanceof Error ? publishError.message : "No se pudo publicar la encuesta.");

@@ -156,6 +156,7 @@ export async function GET(_request: Request, context: { params: Promise<{ userId
   // Nameplate metadata and catalogue banner metadata are independent once the
   // profile's appearance row has arrived. Resolve both in parallel so neither
   // adds another sequential network round-trip to opening the profile.
+  const { data: equippedNameplate, error: nameplateEquipmentError } = nameplateEquipmentResult;
   const [
     nameplateAssetResult,
     posterLookupResult,
@@ -180,7 +181,6 @@ export async function GET(_request: Request, context: { params: Promise<{ userId
 
   // The nameplate is optional; the public profile must remain available if its
   // cosmetic asset is missing or its equipment row is temporarily unavailable.
-  const { data: equippedNameplate, error: nameplateEquipmentError } = nameplateEquipmentResult;
   let nameplate: { id: string; name: string; assetUrl: string; previewUrl: string; metadata: Record<string, unknown> } | null = null;
   let nameplateReady = !nameplateEquipmentError;
   if (nameplateEquipmentError) {

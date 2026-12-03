@@ -1531,6 +1531,16 @@ testCase("camera cutout replaces the entire room background and media controls s
   assert.match(obsidianAv, /\.ps-media-settings-modal[\s\S]*?background:#050505!important/);
 });
 
+testCase("microphone and camera dropdowns are joined as one black pill without inner circles", () => {
+  const joinedControls = meetingsStyles.slice(meetingsStyles.lastIndexOf("Joined microphone/camera split controls"));
+  assert.match(joinedControls, /\.ps-meetings-split-control[\s\S]*?gap:0!important/);
+  assert.match(joinedControls, /\.ps-meetings-split-control[\s\S]*?background:transparent!important/);
+  assert.match(joinedControls, /\.ps-meetings-split-control > \.ps-meetings-control[\s\S]*?border-radius:999px 0 0 999px!important/);
+  assert.match(joinedControls, /\.ps-meetings-split-control > \.ps-meetings-device-chevron[\s\S]*?border-radius:0 999px 999px 0!important/);
+  assert.match(joinedControls, /\.ps-meetings-split-control > \.ps-meetings-control[\s\S]*?background:#050505!important/);
+  assert.match(joinedControls, /\.ps-meetings-split-control > \.ps-meetings-device-chevron[\s\S]*?background:#050505!important/);
+});
+
 testCase("community profile studios, pickers and name controls use black neutral surfaces", () => {
   assert.match(profileStudio, /Obsidian community surfaces/);
   assert.match(profileStudio, /\.ps-community-avatar-picker-modal[\s\S]*?background:#050505!important/);

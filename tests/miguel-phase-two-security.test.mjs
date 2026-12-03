@@ -194,11 +194,11 @@ test("High-severity RAFAEL threat events trigger an immediate reversible MIGUEL 
 });
 
 test("The authenticated member can read only their own Miguel global hold", () => {
-  assert.match(phaseTwoMigration, /create or replace function public\\.get_my_miguel_global_hold\\(\\)/);
+  assert.match(phaseTwoMigration, /create or replace function public\.get_my_miguel_global_hold\(\)/);
   assert.match(phaseTwoMigration, /if auth\\.uid\\(\\) is null then/);
   assert.match(phaseTwoMigration, /where hold\\.user_id = auth\\.uid\\(\\)/);
-  assert.match(phaseTwoMigration, /grant execute on function public\\.get_my_miguel_global_hold\\(\\) to authenticated/i);
-  assert.match(communityPage, /supabase\\.rpc\\("get_my_miguel_global_hold"\\)/);
+  assert.match(phaseTwoMigration, /grant execute on function public\.get_my_miguel_global_hold\(\) to authenticated/i);
+  assert.match(communityPage, /supabase\.rpc\("get_my_miguel_global_hold"\)/);
 });
 test("Miguel's urgent hold is enforced for global messages, edits, comments, reactions and polls only", () => {
   const globalSpaceId = "00000000-0000-4000-8000-000000000001";

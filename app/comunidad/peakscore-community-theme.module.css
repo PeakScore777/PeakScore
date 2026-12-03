@@ -8438,3 +8438,34 @@
   border-color:#202020!important;
   background:#090909!important;
 }
+
+
+/* Final neutral-surface pass: darken silver UI chrome while preserving role and status colours. */
+.root :global(.community-member-avatar),
+.root :global(.community-chat-welcome-icon),
+.root :global(.community-member-channel-icon) {
+  border-color:#171717!important;
+  background:#050505!important;
+}
+.root :global(.community-appearance-swatch.is-selected) {
+  border-color:#303030!important;
+  box-shadow:0 0 0 1px #080808!important;
+}
+.root :global(.community-message-poll-option:hover:not(:disabled)),
+.root :global(.community-message-poll-ballot-option:hover:not(:disabled)) {
+  border-color:#292929!important;
+  background:#080808!important;
+}
+.root :global(.community-layout .community-member-roster-list:hover::-webkit-scrollbar-thumb) {
+  background:#202020!important;
+}
+.root :global(.community-unread-count) {
+  border-color:#171717!important;
+  background:#090909!important;
+  color:#e8eaee!important;
+}
+.root :global(.community-nav-active .community-unread-count) {
+  border-color:#1b1b1b!important;
+  background:#8bea45!important;
+  color:#09130a!important;
+}

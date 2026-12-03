@@ -3441,3 +3441,59 @@
   height:5px!important;
   box-shadow:0 0 0 2px #232428!important;
 }
+
+
+/* Obsidian community finish: member cards and profile popouts share the black system. */
+.ps-community-member-popout__card {
+  border-color:#20252c!important;
+  background:#07090c!important;
+  box-shadow:0 24px 72px rgb(0 0 0 / 76%),inset 0 1px 0 rgb(255 255 255 / 3%)!important;
+}
+.ps-community-member-popout__body {
+  background:#07090c!important;
+  scrollbar-color:#252b33 #07090c!important;
+}
+.ps-community-member-popout__menu,
+.ps-community-member-popout__status-bubble {
+  border-color:#252b33!important;
+  background:#0b0e12!important;
+  color:#edf0f4!important;
+}
+.ps-community-member-popout__actions > button,
+.ps-community-member-popout__menu-anchor > button {
+  border-color:#252b33!important;
+  background:#0e1116!important;
+  color:#e4e8ed!important;
+}
+.ps-community-member-popout__actions > button:hover,
+.ps-community-member-popout__menu-anchor > button:hover,
+.ps-community-member-popout__menu-anchor > button[aria-expanded="true"] {
+  border-color:#46505d!important;
+  background:#191e25!important;
+}
+.ps-community-member-popout__menu > button:hover {
+  background:#191e25!important;
+}
+.ps-community-profile-overlay {
+  background:rgb(0 0 0 / 88%)!important;
+}
+.ps-community-profile-dialog {
+  border-color:#242a32!important;
+  background:#07090c!important;
+}
+.ps-community-profile-body {
+  scrollbar-color:#252b33 #07090c!important;
+}
+.ps-community-profile-about,
+.ps-community-profile-facts {
+  border-color:#222831!important;
+}
+.ps-community-profile-retry {
+  border-color:#35302a!important;
+  background:#11100e!important;
+}
+@media(prefers-reduced-motion:reduce) {
+  .ps-community-member-popout__card,
+  .ps-community-member-popout__menu,
+  .ps-community-profile-dialog {transition:none!important}
+}

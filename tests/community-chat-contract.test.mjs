@@ -498,7 +498,8 @@ testCase("remote chat events hydrate only changed rows and reconcile bot/deletio
   assert.match(page, /const loadMessages = useCallback\(async \(channelId: string, onlyMessageIds\?: string\[\]\)/);
   assert.match(page, /\.in\("id", onlyMessageIds\)/);
   assert.match(page, /messageHydrationReadyChannelRef\.current === channelId \? targetedIds : undefined/);
-  assert.match(page, /pendingRealtimeMessageIdsRef\.current\.add\(incomingId \?\? "\*"\)/);
+  assert.match(page, /const pendingRealtimeMessageIds = pendingRealtimeMessageIdsRef\.current/);
+  assert.match(page, /pendingRealtimeMessageIds\.add\(incomingId \?\? "\*"\)/);
   assert.match(page, /persistedById\.set\(item\.id, item\)/);
   assert.match(page, /setCommunityPollsByMessageId\(\(current\) => \(\{ \.\.\.current, \.\.\.pollsByMessageId \}\)\)/);
   assert.match(page, /setMentionDisplayNames\(\(current\) => \(\{ \.\.\.current, \.\.\.canonicalMentionNames \}\)\)/);

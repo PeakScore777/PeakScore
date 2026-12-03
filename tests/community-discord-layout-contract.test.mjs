@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [page, globalStyles, profileStyles, communityThemeStyles, launcher, stylePage, saturnLoader] = await Promise.all([
+const [page, globalStyles, profileStyles, communityThemeStyles, launcher, stylePage, saturnLoader, profileStudio] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
   readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8"),
@@ -10,6 +10,7 @@ const [page, globalStyles, profileStyles, communityThemeStyles, launcher, styleP
   readFile(new URL("../components/layout/GlobalOrbyClassroomLauncher.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/perfil/estilo/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../components/community/CommunitySaturnLoader.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../components/community/CommunityProfileStudio.tsx", import.meta.url), "utf8"),
 ]);
 const styles = globalStyles + "\n" + profileStyles + "\n" + communityThemeStyles;
 
@@ -497,6 +498,21 @@ testCase("profile editor and every community identity picker use obsidian black 
   assert.match(obsidianStudio, /\.ps-community-editor-preview-card \{[\s\S]*?box-shadow:/);
   // The live preview retains the user's own theme color rather than forcing every profile card black.
   assert.doesNotMatch(obsidianStudio, /\.ps-community-editor-preview-body\s*\{[^}]*background:#050607!important/);
+});
+
+testCase("banner collection grid has no horizontal scrollbar and a premium vertical scrollbar", () => {
+  const bannerScroll = profileStudio.slice(profileStudio.lastIndexOf("Banner collection: one vertical scroll track"));
+  assert.notEqual(profileStudio.lastIndexOf("Banner collection: one vertical scroll track"), -1);
+  assert.match(bannerScroll, /\.ps-community-poster-collection-modal > \.ps-community-poster-grid \{[\s\S]*?overflow-x:hidden!important/);
+  assert.match(bannerScroll, /overflow-y:auto!important/);
+  assert.match(bannerScroll, /grid-template-columns:repeat\(2,minmax\(0,1fr\)\)!important/);
+  assert.match(bannerScroll, /scrollbar-width:thin!important/);
+  assert.match(bannerScroll, /scrollbar-color:#707b89 transparent!important/);
+  assert.match(bannerScroll, /::-webkit-scrollbar \{[\s\S]*?width:8px!important;[\s\S]*?height:0!important/);
+  assert.match(bannerScroll, /::-webkit-scrollbar:horizontal \{[\s\S]*?display:none!important/);
+  assert.match(bannerScroll, /::-webkit-scrollbar-thumb \{[\s\S]*?linear-gradient\(180deg,#8b96a3 0%,#626d7a 48%,#424c59 100%\)/);
+  assert.match(bannerScroll, /::-webkit-scrollbar-thumb:hover/);
+  assert.match(bannerScroll, /width:min\(600px,calc\(100vw - 32px\)\)!important/);
 });
 
 testCase("community popouts, member profile cards and inline menus share the black theme", () => {

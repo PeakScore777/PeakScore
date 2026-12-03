@@ -739,6 +739,16 @@ testCase("mobile camera and audio menus anchor above the transformed dock and re
   assert.doesNotMatch(mobileMenus, /position:fixed!important/);
 });
 
+testCase("mobile device menus center against the full dock instead of the camera control", () => {
+  const centeredDock = meetingsStyles.slice(meetingsStyles.lastIndexOf("Center mobile device menus against the whole dock"));
+  assert.match(centeredDock, /\.ps-meetings-controls \{[\s\S]*?position:relative!important/);
+  assert.match(centeredDock, /\.ps-meetings-controls > \.ps-meetings-device-wrap \{[\s\S]*?position:static!important/);
+  assert.match(centeredDock, /\.ps-meetings-device-menu,[\s\S]*?left:50%!important/);
+  assert.match(centeredDock, /width:min\(360px,calc\(100vw - 24px\)\)!important/);
+  assert.match(centeredDock, /max-width:calc\(100vw - 24px\)!important/);
+  assert.match(centeredDock, /transform:translateX\(-50%\)!important/);
+});
+
 testCase("meeting chat overlaps independent checks and atomically rate-limits plus inserts after moderation", () => {
   assert.match(meetingChatApi, /Promise\.all\(\[\s*supabase\.auth\.getUser\(\)[\s\S]*?from\("community_meeting_sessions"\)/);
   assert.match(meetingChatApi, /Promise\.all\(\[\s*authorized\.supabase\.rpc\([\s\S]*?can_send_community_meeting_message[\s\S]*?currentRestriction[\s\S]*?from\("community_member_profiles"\)/);

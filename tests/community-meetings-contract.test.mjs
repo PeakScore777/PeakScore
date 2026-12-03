@@ -1733,6 +1733,6 @@ testCase("media permission retry requests getUserMedia directly from the retry c
   assert.match(meetingRoom, /setPermissionRetryBusy\(true\)/);
   assert.match(meetingRoom, /permissionRetryBusy \? "Comprobando…"/);
   assert.match(meetingRoom, /Chrome sigue bloqueando el /);
-  assert.match(meetingRoom, /Cambie el permiso a «Permitir»/);
+  assert.match(meetingRoom, /selecciona «Permitir»/);
   assert.match(meetingRoom, /toggleMicrophone\(grantedDeviceId \|\| undefined\)/);
 });

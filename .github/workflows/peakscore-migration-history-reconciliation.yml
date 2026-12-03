@@ -1,33 +1,31 @@
-name: PeakScore migration history reconciliation
+name: PeakScore migration history verification
 
 on:
   workflow_dispatch:
-    inputs:
-      confirm_history_repair:
-        description: "Confirm updating production migration history (no schema SQL is pushed)"
-        required: true
-        type: boolean
-        default: false
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/peakscore-migration-history-reconciliation.yml"
 
 permissions:
   contents: read
 
 concurrency:
-  group: peakscore-production-migration-reconciliation
+  group: peakscore-production-migration-verification
   cancel-in-progress: false
 
 jobs:
-  reconcile:
-    if: inputs.confirm_history_repair == true
-    name: Reconcile history and generate remote schema diff
+  verify:
+    name: Verify local and production migration history
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 20
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
       SUPABASE_PROJECT_REF: avmywztnsrnyjhvbaiio
     steps:
-      - name: Checkout corrected migrations
+      - name: Checkout corrected migration files
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: feat/founder-intro
@@ -39,22 +37,13 @@ jobs:
           test -n "$SUPABASE_ACCESS_TOKEN" || { echo "::error::Missing SUPABASE_ACCESS_TOKEN"; exit 1; }
           test -n "$SUPABASE_DB_PASSWORD" || { echo "::error::Missing SUPABASE_DB_PASSWORD"; exit 1; }
 
-      - name: Verify corrected local migration directory
-        shell: bash
-        run: |
-          mkdir -p artifacts supabase
-          count=$(find supabase/migrations -maxdepth 1 -type f -name '*.sql' | wc -l | tr -d ' ')
-          unique=$(find supabase/migrations -maxdepth 1 -type f -name '*.sql' -printf '%f\n' | sed 's/_.*//' | sort -u | wc -l | tr -d ' ')
-          echo "Local migration files: $count; unique versions: $unique"
-          test "$count" = "309" || { echo "::error::Expected 309 corrected migration files"; exit 1; }
-          test "$unique" = "$count" || { echo "::error::Duplicate local migration versions remain"; exit 1; }
-
       - name: Install Supabase CLI
         run: npx --yes supabase@latest --version
 
       - name: Prepare temporary Supabase config and link production
         shell: bash
         run: |
+          mkdir -p supabase artifacts
           cat > supabase/config.toml <<'TOML'
           project_id = "avmywztnsrnyjhvbaiio"
 
@@ -71,75 +60,25 @@ jobs:
           TOML
           npx --yes supabase@latest link --project-ref "$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
 
-      - name: Capture pre-reconciliation migration status
+      - name: Compare local and remote migration versions
         shell: bash
         run: |
-          npx --yes supabase@latest migration list --remote 2>&1 | tee artifacts/migrations_before.txt
+          npx --yes supabase@latest migration list --remote 2>&1 | tee artifacts/migration_list.txt
+          local_count=$(find supabase/migrations -maxdepth 1 -type f -name '*.sql' | wc -l | tr -d ' ')
+          local_unique=$(find supabase/migrations -maxdepth 1 -type f -name '*.sql' -printf '%f\n' | sed 's/_.*//' | sort -u | wc -l | tr -d ' ')
+          echo "Local files: $local_count; unique versions: $local_unique"
+          test "$local_count" = "$local_unique" || { echo "::error::Duplicate local migration versions"; exit 1; }
 
-      - name: Reconcile missing remote records and local files
+      - name: Dry-run pending migrations (no SQL applied)
         shell: bash
         run: |
-          remote_only=(
-            20260926195211 20260926195434 20260926195559 20260926195606
-            20260926200741 20260926200908 20260926201400 20260926201413
-            20260926202326 20260926202344 20260926202654 20260926221933
-            20260929000046 20260929001419 20260929001926 20260929001937
-            20260929002809 20260929004500 20260929005505 20260929005524
-            20260929012023 20261002004732 20261002224927 20261002235548
-            20261003001620 20261003013207 20261003014006 20261003202133
-            20261003203015 20261003213519 20261003215056 20261003221930
-            20261003222412 20261007005231 20261007005359 20261007164208
-            20261010022726 20261015233937 20261015234440 20261016145244
-            20261016161703 20261016161731 20261016165048 20261016170331
-            20261016192958 20261016193016 20261016195029 20261016224713
-            20261017014411 20261019231121 20261022173814 20261022181619
-            20261024021330 20261026194246 20261101162204 20261101162236
-            20261101174925 20261106190812 20261106191405 20261106192312
-            20261125212605 20261129201016 20261201231208 20261202011159
-          )
-          local_only=(
-            20261018130000 20261020160000 20261022200000 20261023120000
-            20261024140000 20261031130000 20261101130000 20261101182000
-            20261107050000 20261107060000 20261107070000 20261108160000
-            20261109030000 20261109040000 20261110010000 20261111020000
-            20261113180000 20261116023000 20261117120000 20261117143000
-            20261121013500 20261121014000 20261121015000 20261121017000
-            20261121018000 20261121019000 20261121020000 20261121028000
-            20261121180000 20261121210000 20261121220000 20261122140000
-            20261122150000 20261122153000 20261127100000 20261127120000
-            20261127133000 20261127134000 20261129090000 20261129091500
-          )
+          npx --yes supabase@latest db push --remote --password "$SUPABASE_DB_PASSWORD" --dry-run 2>&1 | tee artifacts/db_push_dry_run.txt
 
-          echo "Marking ${#remote_only[@]} remote-only history entries reverted (history only)."
-          npx --yes supabase@latest migration repair --status reverted --remote --password "$SUPABASE_DB_PASSWORD" --yes "${remote_only[@]}"
-
-          echo "Marking ${#local_only[@]} local-only history entries applied (history only)."
-          npx --yes supabase@latest migration repair --status applied --remote --password "$SUPABASE_DB_PASSWORD" --yes "${local_only[@]}"
-
-      - name: Verify reconciled history
-        shell: bash
-        run: |
-          npx --yes supabase@latest migration list --remote 2>&1 | tee artifacts/migrations_after_repair.txt
-
-      - name: Generate schema reconciliation migration
-        shell: bash
-        run: |
-          find supabase/migrations -maxdepth 1 -type f -name '*.sql' -printf '%f\n' | sort > artifacts/migrations_before_pull.txt
-          npx --yes supabase@latest db pull --remote --password "$SUPABASE_DB_PASSWORD" --diff-engine pg-delta --yes peakscore_remote_schema_reconciliation
-          find supabase/migrations -maxdepth 1 -type f -name '*.sql' -printf '%f\n' | sort > artifacts/migrations_after_pull.txt
-          comm -13 artifacts/migrations_before_pull.txt artifacts/migrations_after_pull.txt > artifacts/generated_migrations.txt
-          while IFS= read -r name; do
-            test -n "$name" && cp "supabase/migrations/$name" artifacts/
-          done < artifacts/generated_migrations.txt
-          npx --yes supabase@latest migration list --remote 2>&1 | tee artifacts/migrations_final.txt
-          echo "Generated migration files:"
-          cat artifacts/generated_migrations.txt
-
-      - name: Upload reconciliation SQL and logs
+      - name: Upload verification logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: peakscore-migration-reconciliation
+          name: peakscore-migration-history-verification
           path: artifacts/
           if-no-files-found: warn
           retention-days: 7

@@ -2187,7 +2187,7 @@ export default function CommunityMeetingRoom({
   }, [room, permissions, busyControl, backgroundBusy, backgroundMode, applyBackgroundEffect, refreshRoom, showDeviceNotice, handleMediaPermissionFailure]);
 
   const retryMediaPermission = useCallback(async (target: MediaPermissionTarget) => {
-    if (!room || permissionRetryBusy || typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) return;
+    if (!room || permissionRetryBusy || busyControl !== null || typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) return;
     setPermissionRetryBusy(true);
     setMediaPermissionHint("");
     setError("");
@@ -2244,7 +2244,7 @@ export default function CommunityMeetingRoom({
     } finally {
       setPermissionRetryBusy(false);
     }
-  }, [room, permissionRetryBusy, activeAudioInput, activeVideoInput, toggleMicrophone, toggleCamera]);
+  }, [room, permissionRetryBusy, busyControl, activeAudioInput, activeVideoInput, toggleMicrophone, toggleCamera]);
 
   const handleScreenShareFirstFrame = useCallback(() => {
     const startedAt = screenShareStartAtRef.current;
@@ -2549,7 +2549,7 @@ export default function CommunityMeetingRoom({
                   onClick={() => { setError(""); void openDeviceMenu("microphone"); }}>Cambiar dispositivo</button>
                 <button type="button" className="ps-meetings-device-error-primary"
                   onClick={() => { setError(""); void retryMediaPermission("microphone"); }}
-                  disabled={permissionRetryBusy}>
+                  disabled={permissionRetryBusy || busyControl !== null}>
                   {permissionRetryBusy ? "Comprobando…" : "Reintentar"}
                 </button>
               </div>

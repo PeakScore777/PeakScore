@@ -1718,7 +1718,7 @@ testCase("community profile studios, pickers and name controls use black neutral
 
 testCase("meeting notification sounds preload Freesound previews and unlock through a user gesture", () => {
   for (const id of ["member-join", "member-leave", "microphone-on", "microphone-off", "camera-on", "camera-off"]) {
-    assert.match(meetingRoom, new RegExp('"' + id + '": "https://cdn\\.freesound\\.org/previews/'));
+    assert.match(meetingRoom, new RegExp('"' + id + '": "/meetings/sounds/'));
   }
   assert.match(meetingRoom, /preloadMeetingEventSounds\(\);/);
   assert.match(meetingRoom, /RoomEvent\.AudioPlaybackStatusChanged/);
@@ -1726,7 +1726,8 @@ testCase("meeting notification sounds preload Freesound previews and unlock thro
   assert.match(meetingRoom, /\.catch\(\(\) => \{ setAudioUnlocked\(false\); return true; \}\)/);
   assert.match(meetingRoom, /playMeetingEventSound\(soundId\): Promise<boolean>/);
   assert.match(meetingRoom, /Activar audio de la reunión[\s\S]*?playMeetingEventSound\("microphone-on"\)/);
-  assert.ok(nextConfig.includes("media-src 'self' blob: https://cdn.freesound.org"));
+  assert.ok(nextConfig.includes("media-src 'self' blob:"));
+  assert.doesNotMatch(nextConfig, /cdn\\.freesound\\.org/);
 });
 
 testCase("media permission retry requests getUserMedia directly from the retry click", () => {

@@ -13,9 +13,8 @@ import {
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 import "./community-global.css";
+import "./community-chat-live.css";
 import communityTheme from "./peakscore-community-theme.module.css";
-import "../community-profile-status-preview.css";
-import "../community-member-profile-ui.css";
 import "../community-name-style.css";
 import "../community-name-effects.css";
 import CommunityProfileLoader from "@/components/community/CommunityProfileLoader";
@@ -30,6 +29,7 @@ import { displayNameColorForEffect, displayNameSolidColor, readableProfileTextCo
 
 const loadCommunityFounderStudio = () => import("@/components/community/CommunityFounderStudio");
 const loadCommunityProfileStudio = () => import("@/components/community/CommunityProfileStudio");
+const loadCommunityProfileUiStyles = () => import("@/components/community/CommunityProfileUiStyles");
 const loadCommunityMeetingRoom = () => import("@/components/community/CommunityMeetingRoom");
 const CommunityFounderStudio = dynamic(loadCommunityFounderStudio, { ssr: false });
 const CommunityProfileStudio = dynamic(loadCommunityProfileStudio, { ssr: false });
@@ -1715,6 +1715,11 @@ export default function CommunityPage() {
     const requestId = ++communityProfileRequestRef.current;
     communityProfileBannerRevealRef.current = null;
     const cached = communityProfileCacheRef.current.get(memberId);
+    // Profile modal/editor styles are downloaded only after a profile is opened,
+    // in parallel with the profile and banner requests.
+    const profileUiStylesPromise = loadCommunityProfileUiStyles().catch((styleError: unknown) => {
+      console.error("[PeakScore Community] Profile UI stylesheet could not be loaded.", styleError);
+    });
 
     setCommunityProfilePendingId(memberId);
     setCommunityProfileTransitioning(false);
@@ -1775,6 +1780,8 @@ export default function CommunityPage() {
       const preparedBanner = await preloadCommunityProfileBanner(resolvedProfile);
       if (requestId !== communityProfileRequestRef.current) return;
       resolvedProfile = { ...resolvedProfile, ...preparedBanner };
+      await profileUiStylesPromise;
+      if (requestId !== communityProfileRequestRef.current) return;
 
       // Warm the avatar, role art and nameplate in parallel too, without making
       // any of those secondary assets delay the banner-first reveal.

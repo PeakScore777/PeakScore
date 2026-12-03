@@ -36,7 +36,6 @@ export type MeetingBackgroundOption = {
   id: string;
   label: string;
   detail: string;
-  image?: string;
 };
 
 type Props = {
@@ -60,7 +59,6 @@ type Props = {
   backgroundBusy: boolean;
   backgroundOptions: MeetingBackgroundOption[];
   canUseCamera: boolean;
-  canUseBackgroundEffects: boolean;
   speakerVolume: number;
   displayPreferences: MeetingDisplayPreferences;
   cameraTrack?: Track;
@@ -202,7 +200,6 @@ export default function MeetingMediaSettingsModal(props: Props) {
     backgroundBusy,
     backgroundOptions,
     canUseCamera,
-    canUseBackgroundEffects,
     speakerVolume,
     displayPreferences,
     cameraTrack,
@@ -548,21 +545,16 @@ export default function MeetingMediaSettingsModal(props: Props) {
 
             {activeTab === "background" && (
               <section className="ps-media-settings-section">
-                <div className="ps-media-section-heading"><h3>Fondo y efectos</h3><p>El desenfoque y los fondos virtuales se procesan en tu equipo.</p></div>
-                {!canUseCamera && <p className="ps-media-inline-note is-warning">Activa la cámara para aplicar un fondo.</p>}
-                {!canUseBackgroundEffects && <p className="ps-media-inline-note is-warning">Los fondos virtuales especiales están sujetos a los permisos de la sala. El fondo original y el desenfoque básico permanecen disponibles.</p>}
+                <div className="ps-media-section-heading"><h3>Fondo y efectos</h3><p>Conservamos únicamente los efectos reales de cámara, sin miniaturas ni fondos virtuales genéricos.</p></div>
+                {!canUseCamera && <p className="ps-media-inline-note is-warning">Activa la cámara para aplicar un efecto.</p>}
                 {backgroundBusy && <p className="ps-media-inline-note">Preparando el efecto de cámara…</p>}
-                <div className="ps-media-background-grid">
-                  {backgroundOptions.filter((option) => !option.image || canUseBackgroundEffects).map((option) => (
-                    <button type="button" key={option.id} className={backgroundMode === option.id ? "is-selected" : ""}
+                <div className="ps-media-effect-options" role="group" aria-label="Efectos de cámara">
+                  {backgroundOptions.map((option) => (
+                    <button type="button" key={option.id} className={"ps-media-effect-option" + (backgroundMode === option.id ? " is-selected" : "")}
                       onClick={() => onBackgroundChange(option.id)} disabled={backgroundBusy || (!canUseCamera && option.id !== "none")}
                       aria-pressed={backgroundMode === option.id}>
-                      <span className={"ps-media-background-image is-" + option.id}
-                        style={option.image ? { backgroundImage: "url(" + option.image + ")" } : undefined}>
-                        {backgroundMode === option.id && <i><Check size={14}/></i>}
-                      </span>
-                      <strong>{option.label}</strong>
-                      <small>{option.detail}</small>
+                      <span><strong>{option.label}</strong><small>{option.detail}</small></span>
+                      {backgroundMode === option.id && <i><Check size={14}/></i>}
                     </button>
                   ))}
                 </div>

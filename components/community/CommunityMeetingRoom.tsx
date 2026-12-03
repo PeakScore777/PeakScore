@@ -424,6 +424,7 @@ function initials(name: string) {
 
 function VideoSurface({ track, muted = false }: { track: Track; muted?: boolean }) {
   const elementRef = useRef<HTMLVideoElement>(null);
+  const mediaStreamTrack = track.mediaStreamTrack;
   useEffect(() => {
     const element = elementRef.current;
     if (!element) return;
@@ -434,7 +435,7 @@ function VideoSurface({ track, muted = false }: { track: Track; muted?: boolean 
       element.pause();
       element.srcObject = null;
     };
-  }, [track]);
+  }, [track, mediaStreamTrack]);
   return <video ref={elementRef} autoPlay playsInline muted={muted} className="ps-meetings-video-surface"/>;
 }
 
@@ -1877,7 +1878,16 @@ export default function CommunityMeetingRoom({
       refreshRoom();
     } catch (cause) {
       if (await handleMediaPermissionFailure("camera", cause)) return;
-      setError("No se pudo aplicar el fondo. Comprueba la cámara y vuelve a intentarlo.");
+      const failedTrack = room.localParticipant.getTrackPublication(Track.Source.Camera)?.videoTrack as LocalVideoTrack | undefined;
+      if (failedTrack && backgroundProcessorRef.current && processedCameraTrackRef.current === failedTrack) {
+        // Never leave a failed compositor attached to the published camera.
+        await failedTrack.stopProcessor().catch(() => undefined);
+      }
+      backgroundProcessorRef.current = null;
+      processedCameraTrackRef.current = null;
+      setBackgroundMode("none");
+      refreshRoom();
+      setError("No se pudo completar el recorte. La cámara sigue disponible con vídeo normal.");
     } finally {
       setBackgroundBusy(false);
     }

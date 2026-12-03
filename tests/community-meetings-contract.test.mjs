@@ -31,6 +31,7 @@ const [
   rafaelGemini,
   meetingModerationParityMigration,
   meetingPermissionAndRateMigration,
+  meetingChatAtomicMigration,
   meetingAllRoomsSocialMigration,
   communitySpaceLoader,
   meetingJoinPrefetch,
@@ -64,6 +65,7 @@ const [
   readFile(new URL("../lib/community/rafael-gemini.ts", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261203000934_meeting_chat_channel_moderation_parity.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261203001308_meeting_chat_permission_and_rate_guards.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261203112000_meeting_chat_atomic_insert.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261203001452_meeting_chat_all_rooms_social_guard.sql", import.meta.url), "utf8"),
   readFile(new URL("../components/community/CommunitySpaceJourneyLoader.tsx", import.meta.url), "utf8"),
   readFile(new URL("../lib/community/meeting-join-prefetch.ts", import.meta.url), "utf8"),
@@ -713,15 +715,18 @@ testCase("Meeting feedback explains hidden moderation with strike progress and a
   assert.doesNotMatch(meetingsStyles, /\.ps-meetings-chat-error/);
 });
 
-testCase("meeting chat overlaps independent access checks while preserving pre-publication moderation", () => {
-  assert.match(meetingChatApi, /Promise\.all\(\[\s*authorized\.supabase\.rpc\([\s\S]*?can_send_community_meeting_message[\s\S]*?currentRestriction/);
-  assert.match(meetingChatApi, /Promise\.all\(\[\s*supabaseAdmin\.rpc\([\s\S]*?consume_community_meeting_message_rate_limit[\s\S]*?from\("community_member_profiles"\)/);
+testCase("meeting chat overlaps independent checks and atomically rate-limits plus inserts after moderation", () => {
+  assert.match(meetingChatApi, /Promise\.all\(\[\s*supabase\.auth\.getUser\(\)[\s\S]*?from\("community_meeting_sessions"\)/);
+  assert.match(meetingChatApi, /Promise\.all\(\[\s*authorized\.supabase\.rpc\([\s\S]*?can_send_community_meeting_message[\s\S]*?currentRestriction[\s\S]*?from\("community_member_profiles"\)/);
   const deterministicIndex = meetingChatApi.indexOf('moderate_community_meeting_message');
   const keruvIndex = meetingChatApi.indexOf('const keruvReview = await moderateKeruvMessageWithGemini');
-  const rateLimitIndex = meetingChatApi.indexOf('consume_community_meeting_message_rate_limit');
-  const insertIndex = meetingChatApi.indexOf('.from("community_meeting_messages")\n      .insert');
+  const atomicInsertIndex = meetingChatApi.indexOf('create_community_meeting_message');
   assert.ok(deterministicIndex >= 0 && deterministicIndex < keruvIndex);
-  assert.ok(keruvIndex < rateLimitIndex && rateLimitIndex < insertIndex);
+  assert.ok(keruvIndex < atomicInsertIndex);
+  assert.match(meetingChatAtomicMigration, /create or replace function public\.create_community_meeting_message/);
+  assert.match(meetingChatAtomicMigration, /public\.consume_community_meeting_message_rate_limit\(p_user_id\)/);
+  assert.match(meetingChatAtomicMigration, /insert into public\.community_meeting_messages/);
+  assert.match(meetingChatAtomicMigration, /grant execute on function public\.create_community_meeting_message[\s\S]*?to service_role/);
 });
 
 testCase("slow meeting connections hold the astronaut at mid-route before its Earth approach", () => {
@@ -942,7 +947,8 @@ testCase("meeting moderation feedback is visually integrated into the chat panel
 testCase("meeting chat retains @everyone permissions and the shared 12-per-minute rate limit", () => {
   assert.match(meetingChatApi, /can_use_community_meeting_everyone/);
   assert.match(meetingChatApi, /COMMUNITY_EVERYONE_MENTION_FORBIDDEN/);
-  assert.match(meetingChatApi, /consume_community_meeting_message_rate_limit/);
+  assert.match(meetingChatApi, /create_community_meeting_message/);
+  assert.match(meetingChatAtomicMigration, /consume_community_meeting_message_rate_limit\(p_user_id\)/);
   assert.match(meetingChatApi, /COMMUNITY_RATE_LIMIT/);
   assert.match(meetingPermissionAndRateMigration, /private\.community_founder_control/);
   assert.match(meetingPermissionAndRateMigration, /role_key = 'administrador'/);

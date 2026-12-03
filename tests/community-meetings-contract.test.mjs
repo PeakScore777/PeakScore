@@ -1738,6 +1738,7 @@ testCase("meeting notification sounds use a local gesture-unlocked Web Audio pla
   assert.match(meetingSounds, /createGain\(\)/);
   assert.doesNotMatch(meetingSounds, /new Audio\(/);
   assert.match(meetingRoom, /preloadMeetingEventSounds\(\);/);
+  assert.match(meetingRoom, /playMeetingEventSound\(currentlyEnabled \? "microphone-off" : "microphone-on"\)/);
   assert.match(meetingRoom, /playMeetingEventSound\("microphone-on"\)/);
   assert.match(meetingRoom, /playMeetingEventSound\("microphone-off"\)/);
   assert.match(meetingRoom, /playMeetingEventSound\("camera-on"\)/);

@@ -300,14 +300,17 @@ type PublishedTrack = {
   isLocal: boolean;
 };
 
-function isBrowserMediaPermissionDenied(cause: unknown): boolean {
-  if (!cause || typeof cause !== "object") return false;
+function getMediaErrorName(cause: unknown, depth = 0): string {
+  if (!cause || typeof cause !== "object" || depth > 4) return "";
   const candidate = cause as { name?: unknown; cause?: unknown };
   const name = typeof candidate.name === "string" ? candidate.name : "";
-  if (["NotAllowedError", "PermissionDeniedError", "SecurityError"].includes(name)) return true;
-  return candidate.cause !== undefined && candidate.cause !== cause
-    ? isBrowserMediaPermissionDenied(candidate.cause)
-    : false;
+  return name || (candidate.cause !== undefined && candidate.cause !== cause
+    ? getMediaErrorName(candidate.cause, depth + 1)
+    : "");
+}
+
+function isBrowserMediaPermissionDenied(cause: unknown): boolean {
+  return ["NotAllowedError", "PermissionDeniedError"].includes(getMediaErrorName(cause));
 }
 
 async function getBrowserMediaPermissionState(target: MediaPermissionTarget): Promise<PermissionState | null> {
@@ -331,9 +334,7 @@ function isBrowserMediaDeviceMissing(cause: unknown): boolean {
 }
 
 function mediaDeviceFailureMessage(target: MediaPermissionTarget, cause: unknown): string {
-  const name = cause && typeof cause === "object" && "name" in cause
-    ? String((cause as { name?: unknown }).name ?? "")
-    : "";
+  const name = getMediaErrorName(cause);
   const failure = MediaDeviceFailure.getFailure(cause as Error);
   if (failure === MediaDeviceFailure.DeviceInUse) {
     return target === "microphone"
@@ -347,13 +348,18 @@ function mediaDeviceFailureMessage(target: MediaPermissionTarget, cause: unknown
   }
   if (name === "NotReadableError" || name === "TrackStartError" || name === "AbortError") {
     return target === "microphone"
-      ? "Windows no pudo iniciar la captura de audio. PeakScore probó las otras entradas disponibles, pero ninguna respondió. Revisa el acceso al micrófono en Windows o selecciona otra entrada."
-      : "Windows no pudo iniciar la captura de vídeo. Revisa el acceso a la cámara o selecciona otra entrada.";
+      ? "Chrome recibió el permiso, pero no pudo abrir esta entrada de audio. Puede estar ocupada, deshabilitada o presentar un fallo temporal. Comprueba el dispositivo en Windows o prueba otra entrada."
+      : "El navegador recibió el permiso, pero no pudo abrir esta cámara. Comprueba que esté conectada y que ninguna otra aplicación la esté utilizando.";
   }
-  if (failure === MediaDeviceFailure.PermissionDenied || name === "NotAllowedError" || name === "PermissionDeniedError" || name === "SecurityError") {
+  if (failure === MediaDeviceFailure.PermissionDenied || name === "NotAllowedError" || name === "PermissionDeniedError") {
     return target === "microphone"
-      ? "El acceso al micrófono está bloqueado por el navegador o Windows. Revisa los permisos de PeakScore y vuelve a intentarlo."
-      : "El acceso a la cámara está bloqueado por el navegador o Windows. Revisa los permisos de PeakScore y vuelve a intentarlo.";
+      ? "El navegador no completó el acceso al micrófono. Pulsa «Reintentar» y confirma el permiso cuando Chrome lo solicite."
+      : "El navegador no completó el acceso a la cámara. Pulsa «Reintentar» y confirma el permiso cuando Chrome lo solicite.";
+  }
+  if (name === "SecurityError") {
+    return target === "microphone"
+      ? "El navegador tiene bloqueada la captura de audio para esta página. Comprueba que PeakScore esté abierto en una conexión segura y que el micrófono esté habilitado en los permisos del sitio."
+      : "El navegador tiene bloqueada la captura de vídeo para esta página. Comprueba que PeakScore esté abierto en una conexión segura y que la cámara esté habilitada en los permisos del sitio.";
   }
   return target === "microphone"
     ? "No se pudo iniciar el micrófono. Comprueba la entrada seleccionada o prueba otra."
@@ -361,9 +367,7 @@ function mediaDeviceFailureMessage(target: MediaPermissionTarget, cause: unknown
 }
 
 function isMicrophoneCaptureBusy(cause: unknown): boolean {
-  const name = cause && typeof cause === "object" && "name" in cause
-    ? String((cause as { name?: unknown }).name ?? "")
-    : "";
+  const name = getMediaErrorName(cause);
   return MediaDeviceFailure.getFailure(cause as Error) === MediaDeviceFailure.DeviceInUse
     || ["NotReadableError", "TrackStartError", "AbortError"].includes(name);
 }
@@ -946,11 +950,10 @@ export default function CommunityMeetingRoom({
       setMediaPermissionDialog(null);
       const deviceName = target === "microphone" ? "micrófono" : "cámara";
       const diagnosis = permissionState === "granted"
-        ? "Chrome ya tiene permiso para usar el " + deviceName + ", pero Windows no consiguió iniciar la captura."
+        ? "Chrome muestra el permiso del " + deviceName + " como concedido, pero el navegador no completó la captura."
         : "No pudimos confirmar el estado del permiso del dispositivo.";
       setError(
-        diagnosis + " Puede tratarse de una incidencia del sistema, del controlador o del propio dispositivo. " +
-        "Abre las opciones del " + deviceName + " y prueba otra entrada."
+        diagnosis + " Pulsa «Reintentar»; si vuelve a fallar, elige otra entrada y comprueba que el dispositivo esté disponible."
       );
     }
     return true;
@@ -1609,6 +1612,37 @@ export default function CommunityMeetingRoom({
     return false;
   }, [room, refreshRoom, showDeviceNotice]);
 
+  const retryMicrophoneAfterPermissionGrant = useCallback(async (preferredDeviceId: string) => {
+    if (!room || room.localParticipant.isMicrophoneEnabled) return Boolean(room?.localParticipant.isMicrophoneEnabled);
+    const devices = await Room.getLocalDevices("audioinput", false).catch(() => [] as MediaDeviceInfo[]);
+    const candidates = [...new Set([
+      preferredDeviceId,
+      ...devices.map((device) => device.deviceId),
+    ].filter(Boolean))];
+    const attempts = candidates.length ? [...candidates, ""] : [""];
+    for (const deviceId of attempts) {
+      try {
+        await room.localParticipant.setMicrophoneEnabled(true, {
+          ...audioProcessingRef.current,
+          ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
+        });
+        setActiveAudioInput(deviceId || room.getActiveDevice("audioinput") || "");
+        setError("");
+        setMediaPermissionDialog(null);
+        refreshRoom();
+        showDeviceNotice({
+          kind: "microphone",
+          title: "Micrófono conectado",
+          message: "El permiso se confirmó y la entrada de audio ya está activa.",
+        });
+        return true;
+      } catch {
+        // A one-time browser grant can settle after the first capture promise. Retry once per input.
+      }
+    }
+    return false;
+  }, [room, refreshRoom, showDeviceNotice]);
+
   const toggleMicrophone = useCallback(async () => {
     if (!room || !permissions?.canSpeak || busyControl) return;
     setBusyControl("mic");
@@ -1636,8 +1670,10 @@ export default function CommunityMeetingRoom({
           return;
         }
         if (permissionState === "granted") {
-          if (await tryAlternateMicrophone(selectedDeviceId)) return;
-          setError(mediaDeviceFailureMessage("microphone", captureFailure));
+          if (await retryMicrophoneAfterPermissionGrant(selectedDeviceId)) return;
+          const latestCaptureFailure = room.localParticipant.lastMicrophoneError ?? captureFailure;
+          if (isMicrophoneCaptureBusy(latestCaptureFailure) && await tryAlternateMicrophone(selectedDeviceId)) return;
+          setError(mediaDeviceFailureMessage("microphone", latestCaptureFailure));
           return;
         }
       }
@@ -1662,7 +1698,7 @@ export default function CommunityMeetingRoom({
     } finally {
       setBusyControl(null);
     }
-  }, [room, permissions?.canSpeak, busyControl, activeAudioInput, refreshRoom, showDeviceNotice, handleMediaPermissionFailure, clearDeviceNoticeTimer, tryAlternateMicrophone]);
+  }, [room, permissions?.canSpeak, busyControl, activeAudioInput, refreshRoom, showDeviceNotice, handleMediaPermissionFailure, clearDeviceNoticeTimer, tryAlternateMicrophone, retryMicrophoneAfterPermissionGrant]);
 
   const applyBackgroundEffect = useCallback(async (mode: BackgroundMode) => {
     const isBasicBlur = mode === "blur" || mode === "blur-strong";
@@ -1807,9 +1843,9 @@ export default function CommunityMeetingRoom({
     setDevicesLoading(true);
     try {
       const [inputs, outputs, cameras] = await Promise.all([
-        Room.getLocalDevices("audioinput"),
+        Room.getLocalDevices("audioinput", false),
         Room.getLocalDevices("audiooutput", false),
-        Room.getLocalDevices("videoinput"),
+        Room.getLocalDevices("videoinput", false),
       ]);
       setAudioInputs(inputs);
       setAudioOutputs(outputs);
@@ -1962,9 +1998,10 @@ export default function CommunityMeetingRoom({
               <h2 id="ps-meetings-device-error-title">No se pudo activar el micrófono</h2>
               <p id="ps-meetings-device-error-description">{error}</p>
               <div className="ps-meetings-device-error-actions">
-                <button type="button" className="ps-meetings-device-error-secondary" onClick={() => setError("")}>Cerrar</button>
-                <button type="button" className="ps-meetings-device-error-primary"
+                <button type="button" className="ps-meetings-device-error-secondary"
                   onClick={() => { setError(""); void openDeviceMenu("microphone"); }}>Cambiar dispositivo</button>
+                <button type="button" className="ps-meetings-device-error-primary"
+                  onClick={() => { setError(""); void toggleMicrophone(); }}>Reintentar</button>
               </div>
             </section>
           </div>

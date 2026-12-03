@@ -52,26 +52,39 @@ async function getAuthenticatedUser() {
 }
 
 export async function GET() {
-  const { supabase, user, isAdmin } = await getAuthenticatedUser();
-  if (!user) return fail("Debes iniciar sesión.", 401);
+  // Authenticate once, then fetch the independent catalogue, role and active
+  // banner rows concurrently. This avoids serial Supabase round-trips on open.
+  const supabase = await createClient();
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError || !user) return fail("Debes iniciar sesión.", 401);
 
-  const { data, error } = await supabase
-    .from("community_poster_collection")
-    .select("id,title,file_path,content_type,file_size_bytes,is_active,created_at")
-    .eq("is_active", true)
-    .order("created_at", { ascending: false })
-    .limit(60);
+  const [
+    { data, error },
+    { data: memberProfile, error: memberProfileError },
+    { data: profile, error: profileError },
+  ] = await Promise.all([
+    supabase
+      .from("community_poster_collection")
+      .select("id,title,file_path,content_type,file_size_bytes,created_at")
+      .eq("is_active", true)
+      .order("created_at", { ascending: false })
+      .limit(60),
+    supabaseAdmin
+      .from("community_member_profiles")
+      .select("banner_poster_id")
+      .eq("user_id", user.id)
+      .maybeSingle(),
+    supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .maybeSingle(),
+  ]);
 
   if (error) {
     console.error("[Community posters] Collection read failed.", { code: error.code });
     return fail("No se pudo cargar la colección de carteles.", 503);
   }
-
-  const { data: memberProfile, error: memberProfileError } = await supabaseAdmin
-    .from("community_member_profiles")
-    .select("banner_poster_id")
-    .eq("user_id", user.id)
-    .maybeSingle();
   if (memberProfileError) return fail("No se pudo comprobar el banner actual.", 503);
 
   const posters = ((data ?? []) as PosterRow[])
@@ -85,7 +98,7 @@ export async function GET() {
       createdAt: item.created_at,
     }));
 
-  return NextResponse.json({ posters, canManage: isAdmin, activePosterId: memberProfile?.banner_poster_id ?? null }, {
+  return NextResponse.json({ posters, canManage: !profileError && profile?.role === "admin", activePosterId: memberProfile?.banner_poster_id ?? null }, {
     headers: { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" },
   });
 }

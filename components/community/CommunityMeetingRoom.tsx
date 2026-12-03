@@ -1814,6 +1814,7 @@ export default function CommunityMeetingRoom({
           title: "Entrada de audio cambiada",
           message: "PeakScore activó otra entrada porque el micrófono anterior no estaba disponible.",
         });
+        void playMeetingEventSound("microphone-on");
         refreshRoom();
         return true;
       } catch {
@@ -1846,6 +1847,7 @@ export default function CommunityMeetingRoom({
           title: "Micrófono conectado",
           message: "El permiso se confirmó y la entrada de audio ya está activa.",
         });
+        void playMeetingEventSound("microphone-on");
         return true;
       } catch {
         // A one-time browser grant can settle after the first capture promise. Retry once per input.
@@ -1885,6 +1887,15 @@ export default function CommunityMeetingRoom({
       const failure = MediaDeviceFailure.getFailure(captureFailure as Error);
       const selectedDeviceId = activeAudioInput || room.getActiveDevice("audioinput") || "";
 
+      if (process.env.NODE_ENV !== "production") {
+        console.warn("[PeakScore Meetings] Microphone capture failed", {
+          currentErrorName: getMediaErrorName(cause),
+          previousLiveKitErrorName: getMediaErrorName(previousLiveKitError),
+          failure,
+          selectedDeviceConfigured: Boolean(selectedDeviceId),
+        });
+      }
+
       if (!room.localParticipant.isMicrophoneEnabled && isBrowserMediaPermissionDenied(captureFailure)) {
         const permissionState = await getBrowserMediaPermissionState("microphone");
         if (permissionState === "denied" || permissionState === "prompt") {
@@ -1900,10 +1911,7 @@ export default function CommunityMeetingRoom({
           const latestCaptureFailure = retryLiveKitError && retryLiveKitError !== previousLiveKitError
             ? retryLiveKitError
             : captureFailure;
-          if (isMicrophoneCaptureBusy(latestCaptureFailure) && await tryAlternateMicrophone(selectedDeviceId)) {
-            void playMeetingEventSound("microphone-on");
-            return;
-          }
+          if (isMicrophoneCaptureBusy(latestCaptureFailure) && await tryAlternateMicrophone(selectedDeviceId)) return;
           setError(mediaDeviceFailureMessage("microphone", latestCaptureFailure, permissionState));
           return;
         }

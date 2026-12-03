@@ -968,7 +968,7 @@ export default function CommunityMeetingRoom({
       roomRef.current = null;
       if (currentRoom) void disconnectRoomSafely(currentRoom);
     };
-  }, []);
+  }, [disconnectRoomSafely]);
 
   const refreshRoom = useCallback(() => {
     if (mountedRef.current) setRoomRevision((value) => value + 1);

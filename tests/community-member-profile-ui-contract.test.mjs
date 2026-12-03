@@ -111,3 +111,24 @@ testCase("the profile loader stays visible until the selected banner is decoded"
   assert.match(page, /await preloadCommunityProfileImage\(DEFAULT_COMMUNITY_BANNER\)/);
   assert.match(page, /return \{ bannerUrl: null, bannerType: "image" \}/);
 });
+
+
+testCase("catalogue MP4 profile banners keep the loader until the visible card video has decoded its first frame", () => {
+  const openStart = page.indexOf("const openCommunityProfile = useCallback");
+  const openEnd = page.indexOf("const requestOpenCommunityProfile", openStart);
+  const openFlow = page.slice(openStart, openEnd);
+  const selectedCardStart = page.indexOf('<div className="ps-community-editor-preview-banner has-user-banner"');
+  const selectedCardEnd = page.indexOf('<div className="ps-community-editor-preview-avatar-row"', selectedCardStart);
+  const selectedBanner = page.slice(selectedCardStart, selectedCardEnd);
+
+  assert.match(page, /profile\.bannerType === "video" \? "video" : "image"/);
+  assert.match(page, /bannerType = poster\.content_type === "video\/mp4" \|\| poster\.content_type === "video\/webm" \? "video" : "image"/);
+  assert.match(openFlow, /await preloadCommunityProfileBanner\(resolvedProfile\)/);
+  assert.match(selectedBanner, /<video[\s\S]*?onLoadedData=\{\(\) => finishCommunityProfileBannerReveal\(selectedCommunityProfile\.userId\)\}/);
+  assert.match(selectedBanner, /onError=\{\(\) => handleCommunityProfileBannerError\(selectedCommunityProfile\.userId\)\}/);
+  assert.match(selectedBanner, /onLoad=\{\(\) => finishCommunityProfileBannerReveal\(selectedCommunityProfile\.userId\)\}/);
+  assert.match(page, /communityProfileBannerRevealRef\.current === memberId/);
+  assert.match(page, /setCommunityProfileLoading\(false\)/);
+  assert.doesNotMatch(openFlow, /window\.setTimeout\(\(\) => \{[\s\S]*?setCommunityProfileLoading\(false\)/);
+  assert.match(page, /communityProfileCacheRef\.current\.set\(memberId, fallbackProfile\)/);
+});

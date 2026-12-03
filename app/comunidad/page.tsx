@@ -1632,7 +1632,7 @@ export default function CommunityPage() {
 
     const [unreadCounts, setUnreadCounts] = useState<Record<string, number>>({});
   const [appearanceOpen, setAppearanceOpen] = useState(false);
-  const [appearanceMode, setAppearanceMode] = useState<"server" | "black" | "gray" | "white" | "custom">("black");
+  const [appearanceMode, setAppearanceMode] = useState<"server" | "black" | "white" | "custom">("black");
   const [appearanceCustomColor, setAppearanceCustomColor] = useState("#090a0c");
   const [chromaEnabled, setChromaEnabled] = useState(true);
   const [appearanceLoadedKey, setAppearanceLoadedKey] = useState<string | null>(null);
@@ -2533,9 +2533,7 @@ export default function CommunityPage() {
     ? (activeSpace?.background_color ?? "#08090b")
     : appearanceMode === "white"
       ? "#f1f3f5"
-      : appearanceMode === "gray"
-        ? "#24282e"
-        : appearanceMode === "custom"
+      : appearanceMode === "custom"
           ? appearanceCustomColor
           : "#0b0d11";
   const canvasLuminance = (() => {
@@ -5563,7 +5561,6 @@ export default function CommunityPage() {
                 {([
                   { id: "server", label: "Servidor", color: activeSpace?.background_color ?? "#08090b" },
                   { id: "black", label: "Negro", color: "#08090b" },
-                  { id: "gray", label: "Gris", color: "#24282e" },
                   { id: "white", label: "Blanco", color: "#f1f3f5" },
                 ] as const).map((option) => (
                   <button key={option.id} type="button"

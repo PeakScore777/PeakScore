@@ -1191,7 +1191,7 @@ export default function CommunityMeetingRoom({
       await activeRoom.connect(payload.url, payload.token, { autoSubscribe: true });
       const liveKitConnectDurationMs = Date.now() - liveKitConnectStartedAt;
       if (!isCurrentAttempt() || roomRef.current !== activeRoom) {
-        await activeRoom.disconnect().catch(() => undefined);
+        await disconnectRoomSafely(activeRoom);
         return;
       }
 

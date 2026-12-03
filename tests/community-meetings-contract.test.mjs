@@ -1018,7 +1018,7 @@ testCase("premium space loader fills the canvas and animates the astronaut from 
   assert.match(communitySpaceLoader, /position:absolute;\s*inset:0/);
   assert.match(meetingsStyles, /\.ps-meetings-room:has\(\.ps-community-space-journey\)/);
   assert.match(meetingsStyles, /ps-meetings-connecting:has\(> \.ps-community-space-journey\)[\s\S]*?height:100%!important/);
-  assert.match(meetingsStyles, /ps-meetings-lobby-astronaut:has\(> \.ps-community-space-journey\)[\s\S]*?overflow:hidden!important/);
+  assert.match(meetingsStyles, /\.ps-meetings-lobby-astronaut \{[\s\S]*?overflow:hidden!important/);
 });
 
 

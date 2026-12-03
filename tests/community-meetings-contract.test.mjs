@@ -998,18 +998,20 @@ testCase("mobile mic and camera split controls stay pure black and monochrome wh
 });
 
 
-testCase("premium space loader fills the canvas and animates the astronaut from the moon toward a detailed Earth", () => {
+testCase("premium space loader moves slowly from the Moon and lands the astronaut on Earth's surface", () => {
   assert.match(communitySpaceLoader, /function EarthArtwork/);
   assert.match(communitySpaceLoader, /function MoonArtwork/);
   assert.match(communitySpaceLoader, /function AstronautArtwork/);
-  assert.match(communitySpaceLoader, /psCommunitySpaceAstronautToEarth 2\.2s/);
-  assert.match(communitySpaceLoader, /psCommunitySpaceAstronautToEarthMobile/);
-  assert.match(communitySpaceLoader, /calc\(87cqw - 156px\)/);
-  assert.match(communitySpaceLoader, /100% \{opacity:\.92/);
-  assert.match(communitySpaceLoader, /bottom:clamp\(34px,9%,82px\)/);
-  assert.match(communitySpaceLoader, /left:clamp\(18px,4%,48px\)/);
-  assert.match(communitySpaceLoader, /container-type:size/);
-  assert.match(communitySpaceLoader, /104 \}/);
+  assert.match(communitySpaceLoader, /psCommunitySpaceAstronautToEarth 6\.8s/);
+  assert.match(communitySpaceLoader, /left:calc\(100cqw - var\(--earth-right\) - var\(--earth-land-x\)\)/);
+  assert.match(communitySpaceLoader, /top:calc\(100cqh - var\(--earth-bottom\) - var\(--earth-land-y\)\)/);
+  assert.match(communitySpaceLoader, /34% \{opacity:1;left:30cqw;top:23cqh/);
+  assert.match(communitySpaceLoader, /60% \{opacity:1;left:56cqw;top:44cqh/);
+  assert.match(communitySpaceLoader, /psCommunitySpaceAstronautLanded 6\.8s/);
+  assert.match(communitySpaceLoader, /className="ps-community-space-earth-astronaut"/);
+  assert.match(communitySpaceLoader, /--earth-size:clamp\(142px,18vw,248px\)/);
+  assert.match(communitySpaceLoader, /--earth-size:clamp\(110px,34vw,160px\)/);
+  assert.match(communitySpaceLoader, /--earth-land-x:clamp\(92px,28\.22vw,133px\)/);
   assert.match(communitySpaceLoader, /prefers-reduced-motion:reduce/);
   assert.match(communitySpaceLoader, /ps-community-space-moon-surface/);
   assert.match(communitySpaceLoader, /ps-community-space-earth-surface/);

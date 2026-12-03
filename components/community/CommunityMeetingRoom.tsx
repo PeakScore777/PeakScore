@@ -198,6 +198,11 @@ type MeetingChatFeedback = {
   warningLimit?: number;
   expiresAt?: string | null;
 };
+type MeetingDeviceNotice = {
+  kind: "camera" | "microphone" | "devices";
+  title: string;
+  message: string;
+};
 
 function formatMeetingCountdown(totalSeconds: number) {
   const seconds = Math.max(0, Math.floor(totalSeconds));
@@ -233,6 +238,16 @@ function isBrowserMediaPermissionDenied(cause: unknown): boolean {
   if (/permission denied|notallowederror|permission dismissed|access denied/i.test(message)) return true;
   return candidate.cause !== undefined && candidate.cause !== cause
     ? isBrowserMediaPermissionDenied(candidate.cause)
+    : false;
+}
+
+function isBrowserMediaDeviceMissing(cause: unknown): boolean {
+  if (!cause || typeof cause !== "object") return false;
+  const candidate = cause as { name?: unknown; cause?: unknown };
+  const name = typeof candidate.name === "string" ? candidate.name : "";
+  if (name === "NotFoundError" || name === "DevicesNotFoundError") return true;
+  return candidate.cause !== undefined && candidate.cause !== cause
+    ? isBrowserMediaDeviceMissing(candidate.cause)
     : false;
 }
 
@@ -406,6 +421,8 @@ export default function CommunityMeetingRoom({
   const [backgroundMode, setBackgroundMode] = useState<BackgroundMode>("none");
   const [backgroundBusy, setBackgroundBusy] = useState(false);
   const [devicesLoading, setDevicesLoading] = useState(false);
+  const [deviceNotice, setDeviceNotice] = useState<MeetingDeviceNotice | null>(null);
+  const deviceNoticeTimerRef = useRef<number | null>(null);
   const [speakerVolume, setSpeakerVolume] = useState(100);
   const [audioInputs, setAudioInputs] = useState<MediaDeviceInfo[]>([]);
   const [audioOutputs, setAudioOutputs] = useState<MediaDeviceInfo[]>([]);
@@ -421,6 +438,24 @@ export default function CommunityMeetingRoom({
   const processedCameraTrackRef = useRef<LocalVideoTrack | null>(null);
   const lastSoundSentAtRef = useRef(0);
   const [sidebarMount, setSidebarMount] = useState<HTMLElement | null>(null);
+
+  const clearDeviceNoticeTimer = useCallback(() => {
+    if (deviceNoticeTimerRef.current !== null) {
+      window.clearTimeout(deviceNoticeTimerRef.current);
+      deviceNoticeTimerRef.current = null;
+    }
+  }, []);
+
+  const showDeviceNotice = useCallback((notice: MeetingDeviceNotice) => {
+    clearDeviceNoticeTimer();
+    setDeviceNotice(notice);
+    deviceNoticeTimerRef.current = window.setTimeout(() => {
+      setDeviceNotice(null);
+      deviceNoticeTimerRef.current = null;
+    }, 5_000);
+  }, [clearDeviceNoticeTimer]);
+
+  useEffect(() => () => clearDeviceNoticeTimer(), [clearDeviceNoticeTimer]);
 
   useEffect(() => {
     if (!mediaPermissionDialog) return;
@@ -1106,13 +1141,19 @@ export default function CommunityMeetingRoom({
       if (isBrowserMediaPermissionDenied(cause)) {
         setError("");
         setMediaPermissionDialog("microphone");
+      } else if (isBrowserMediaDeviceMissing(cause)) {
+        showDeviceNotice({
+          kind: "microphone",
+          title: "Micrófono no disponible",
+          message: "No encontramos un micrófono conectado. Revisa el dispositivo e inténtalo de nuevo.",
+        });
       } else {
         setError(mediaDeviceFailureMessage("microphone", cause));
       }
     } finally {
       setBusyControl(null);
     }
-  }, [room, permissions?.canSpeak, busyControl, refreshRoom]);
+  }, [room, permissions?.canSpeak, busyControl, refreshRoom, showDeviceNotice]);
 
   const applyBackgroundEffect = useCallback(async (mode: BackgroundMode) => {
     if (!room || !permissions?.canUseBackgroundEffects || backgroundBusy) return;
@@ -1210,13 +1251,19 @@ export default function CommunityMeetingRoom({
       if (isBrowserMediaPermissionDenied(cause)) {
         setError("");
         setMediaPermissionDialog("camera");
+      } else if (isBrowserMediaDeviceMissing(cause)) {
+        showDeviceNotice({
+          kind: "camera",
+          title: "Cámara no disponible",
+          message: "No encontramos una cámara conectada. Conecta una o revisa los permisos del navegador.",
+        });
       } else {
         setError(mediaDeviceFailureMessage("camera", cause));
       }
     } finally {
       setBusyControl(null);
     }
-  }, [room, permissions, busyControl, backgroundMode, applyBackgroundEffect, refreshRoom]);
+  }, [room, permissions, busyControl, backgroundMode, applyBackgroundEffect, refreshRoom, showDeviceNotice]);
 
   const toggleScreenShare = useCallback(async () => {
     if (!room || !permissions?.canShareScreen || busyControl) return;
@@ -1232,7 +1279,13 @@ export default function CommunityMeetingRoom({
   }, [room, permissions?.canShareScreen, busyControl, refreshRoom]);
 
   const openDeviceMenu = useCallback(async (menu: Exclude<DeviceMenu, null>) => {
-    setDeviceMenu((current) => current === menu ? null : menu);
+    if (deviceMenu === menu) {
+      setDeviceMenu(null);
+      return;
+    }
+    clearDeviceNoticeTimer();
+    setDeviceNotice(null);
+    setDeviceMenu(menu);
     setSoundboardOpen(false);
     setMoreMenuOpen(false);
     if (!room) return;
@@ -1249,17 +1302,45 @@ export default function CommunityMeetingRoom({
       setActiveAudioInput(room.getActiveDevice("audioinput") ?? "");
       setActiveAudioOutput(room.getActiveDevice("audiooutput") ?? "");
       setActiveVideoInput(room.getActiveDevice("videoinput") ?? "");
+
+      if (menu === "camera" && cameras.length === 0) {
+        setDeviceMenu(null);
+        showDeviceNotice({
+          kind: "camera",
+          title: "Cámara no disponible",
+          message: "No encontramos una cámara conectada. Conecta una o revisa los permisos del navegador.",
+        });
+      } else if (menu === "microphone" && inputs.length === 0) {
+        showDeviceNotice({
+          kind: "microphone",
+          title: "Micrófono no disponible",
+          message: "No encontramos un micrófono conectado. Revisa el dispositivo y sus permisos.",
+        });
+      }
     } catch (cause) {
+      setDeviceMenu(null);
       if (isBrowserMediaPermissionDenied(cause)) {
         setError("");
         setMediaPermissionDialog(menu);
+      } else if (isBrowserMediaDeviceMissing(cause)) {
+        showDeviceNotice({
+          kind: menu === "camera" ? "camera" : "microphone",
+          title: menu === "camera" ? "Cámara no disponible" : "Micrófono no disponible",
+          message: menu === "camera"
+            ? "No encontramos una cámara conectada. Conecta una o revisa los permisos del navegador."
+            : "No encontramos un micrófono conectado. Revisa el dispositivo y sus permisos.",
+        });
       } else {
-        setError("No se pudieron consultar los dispositivos. Revisa que sigan conectados.");
+        showDeviceNotice({
+          kind: "devices",
+          title: "No se pudieron consultar los dispositivos",
+          message: "Comprueba que sigan conectados y vuelve a intentarlo.",
+        });
       }
     } finally {
       setDevicesLoading(false);
     }
-  }, [room]);
+  }, [room, deviceMenu, clearDeviceNoticeTimer, showDeviceNotice]);
 
   const selectMeetingDevice = useCallback(async (kind: MediaDeviceKind, deviceId: string) => {
     if (!room || !deviceId) return;
@@ -1422,7 +1503,20 @@ export default function CommunityMeetingRoom({
             </button>
             <div className="ps-meetings-mobile-heading">
               <strong>{channelName || "Reunión de PeakScore"}</strong>
-              <span><i aria-hidden="true"/> EN VIVO <b>·</b> {participants.length} {participants.length === 1 ? "participante" : "participantes"}</span>
+              <span className="ps-meetings-mobile-state">
+                <span
+                  className="ps-meetings-fullscreen-rec-mark ps-meetings-mobile-rec-mark"
+                  role="img"
+                  aria-label="Indicador visual REC de la sala; no hay grabación activa"
+                  title="Indicador visual de sesión: esta sala no está grabando"
+                >
+                  <span className="ps-meetings-fullscreen-rec-bracket" aria-hidden="true">[</span>
+                  <span className="ps-meetings-fullscreen-rec-dot" aria-hidden="true"/>
+                  <span>REC</span>
+                  <span className="ps-meetings-fullscreen-rec-bracket" aria-hidden="true">]</span>
+                </span>
+                <b>·</b> {participants.length} {participants.length === 1 ? "participante" : "participantes"}
+              </span>
             </div>
             <div className="ps-meetings-mobile-actions">
               <button
@@ -1649,6 +1743,21 @@ export default function CommunityMeetingRoom({
               </form>
             </aside>
           )}
+          {deviceNotice && (
+            <div className={"ps-meetings-device-notice is-" + deviceNotice.kind} role="status" aria-live="polite">
+              <span className="ps-meetings-device-notice-icon" aria-hidden="true">
+                {deviceNotice.kind === "camera"
+                  ? <CameraOff size={17}/>
+                  : deviceNotice.kind === "microphone"
+                    ? <MicOff size={17}/>
+                    : <Volume2 size={17}/>}
+              </span>
+              <span className="ps-meetings-device-notice-copy">
+                <strong>{deviceNotice.title}</strong>
+                <small>{deviceNotice.message}</small>
+              </span>
+            </div>
+          )}
           <div
             className={"ps-meetings-controlbar" + (!controlsVisible ? " is-hidden" : "")}
             onPointerEnter={handleControlbarPointerEnter}
@@ -1681,7 +1790,7 @@ export default function CommunityMeetingRoom({
                         <span>{device.label || "Micrófono " + (index+1)}</span>
                         {activeAudioInput === device.deviceId && <Check size={14}/>}
                       </button>
-                    )) : <p className="ps-meetings-menu-empty">No se encontraron micrófonos.</p>}
+                    )) : null}
                     <header className="is-separated">Dispositivo de salida</header>
                     {audioOutputs.length ? audioOutputs.map((device,index) => (
                       <button type="button" key={device.deviceId || "audio-out-"+index} className="ps-meetings-device-option"
@@ -1722,7 +1831,7 @@ export default function CommunityMeetingRoom({
                         <span>{device.label || "Cámara " + (index+1)}</span>
                         {activeVideoInput === device.deviceId && <Check size={14}/>}
                       </button>
-                    )) : <p className="ps-meetings-menu-empty">No se encontraron cámaras.</p>}
+                    )) : null}
                     {permissions?.canUseBackgroundEffects && (
                       <>
                         <header className="is-separated">Fondo y efectos</header>

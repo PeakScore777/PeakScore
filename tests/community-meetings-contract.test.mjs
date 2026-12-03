@@ -715,16 +715,18 @@ testCase("Meeting feedback explains hidden moderation with strike progress and a
   assert.doesNotMatch(meetingsStyles, /\.ps-meetings-chat-error/);
 });
 
-testCase("mobile meeting camera options stay layered above chat without dismissing it", () => {
-  const cameraMenuHandler = meetingRoom.slice(
-    meetingRoom.indexOf('const openDeviceMenu = useCallback'),
-    meetingRoom.indexOf('const ', meetingRoom.indexOf('const openDeviceMenu = useCallback') + 10),
-  );
+testCase("mobile camera options replace the open chat sheet when the camera chevron is tapped", () => {
+  const cameraMenuStart = meetingRoom.indexOf('const openDeviceMenu = useCallback');
+  const cameraMenuEnd = meetingRoom.indexOf('const ', cameraMenuStart + 12);
+  const cameraMenuHandler = meetingRoom.slice(cameraMenuStart, cameraMenuEnd);
+  assert.match(cameraMenuHandler, /window\.matchMedia\("\(max-width: 760px\)"\)/);
+  assert.match(cameraMenuHandler, /chatOpenRef\.current = false/);
+  assert.match(cameraMenuHandler, /setChatOpen\(false\)/);
+  assert.match(cameraMenuHandler, /setParticipantsOpen\(false\)/);
   assert.match(cameraMenuHandler, /setDeviceMenu\(menu\)/);
-  assert.doesNotMatch(cameraMenuHandler, /setChatOpen\(false\)|chatOpenRef\.current = false/);
+  assert.ok(cameraMenuHandler.indexOf('setChatOpen(false)') < cameraMenuHandler.indexOf('setDeviceMenu(menu)'));
   assert.match(meetingRoom, /\{chatOpen && \(/);
   assert.match(meetingRoom, /\{deviceMenu === "camera" && \(/);
-  assert.match(meetingsStyles, /\.ps-meetings-room:has\(\.ps-meetings-mobile-topbar\) \.ps-meetings-device-menu,[\s\S]*?z-index:150!important/);
 });
 
 testCase("meeting chat overlaps independent checks and atomically rate-limits plus inserts after moderation", () => {

@@ -277,12 +277,12 @@ type MeetingEventSoundId = "member-join" | "member-leave" | "microphone-on" | "m
 // Freesound CC0 previews. Hosted on Freesound's CDN; attribution is included in
 // public/meetings/sounds/FREESOUND-ATTRIBUTION.md for transparent provenance.
 const MEETING_EVENT_SOUND_SOURCES: Record<MeetingEventSoundId, string> = {
-  "member-join": "https://cdn.freesound.org/previews/882/882974_19205925-hq.mp3",
-  "member-leave": "https://cdn.freesound.org/previews/882/882973_19205925-hq.mp3",
-  "microphone-on": "https://cdn.freesound.org/previews/876/876012_19205925-hq.mp3",
-  "microphone-off": "https://cdn.freesound.org/previews/876/876012_19205925-hq.mp3",
-  "camera-on": "https://cdn.freesound.org/previews/170/170229_3133582-hq.mp3",
-  "camera-off": "https://cdn.freesound.org/previews/170/170229_3133582-hq.mp3",
+  "member-join": "/meetings/sounds/meeting-join.mp3",
+  "member-leave": "/meetings/sounds/meeting-leave.mp3",
+  "microphone-on": "/meetings/sounds/meeting-mic-on.mp3",
+  "microphone-off": "/meetings/sounds/meeting-mic-off.mp3",
+  "camera-on": "/meetings/sounds/meeting-camera.mp3",
+  "camera-off": "/meetings/sounds/meeting-camera.mp3",
 };
 const meetingEventAudioElements = new Map<MeetingEventSoundId, HTMLAudioElement>();
 
@@ -304,6 +304,7 @@ function playMeetingEventSound(soundId: MeetingEventSoundId) {
   }[soundId];
   audio.volume = playback.volume;
   audio.playbackRate = playback.rate;
+  audio.preload = "auto";
   audio.pause();
   try { audio.currentTime = 0; } catch { /* Audio metadata may still be loading. */ }
   void audio.play().catch(() => undefined);

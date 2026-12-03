@@ -1236,7 +1236,6 @@ export default function CommunityPage() {
   const [messageMenuFor, setMessageMenuFor] = useState<string | null>(null);
   const [copyFeedbackFor, setCopyFeedbackFor] = useState<{ messageId: string; status: "copied" | "failed" } | null>(null);
   const copyFeedbackTimeoutRef = useRef<number | null>(null);
-  const [hoveredMessageActionsFor, setHoveredMessageActionsFor] = useState<string | null>(null);
   const [messageMenuPlacement, setMessageMenuPlacement] = useState<{
     messageId: string;
     side: "right" | "left";
@@ -5529,11 +5528,7 @@ export default function CommunityPage() {
                         <div className="community-date-divider"><span>{dayLabel(message.created_at)}</span></div>
                       )}
                       <article id={"post-" + message.id}
-                        onMouseEnter={() => {
-                          setHoveredMessageActionsFor(message.id);
-                          setMessageMenuFor((current) => current && current !== message.id ? null : current);
-                        }}
-                        onMouseLeave={() => setHoveredMessageActionsFor((current) => current === message.id ? null : current)}
+                        onMouseEnter={() => setMessageMenuFor((current) => current && current !== message.id ? null : current)}
                         className={"community-chat-message group " + (message.isBotMessage ? "community-chat-message-bot" : "") + (message.isBotMessage && (message.botKey === "rafael" || message.botKey === "keruv") ? " community-chat-message-bot-normal" : "") + (message.isBotMessage && message.botKey === "rafael" && message.commandKey?.startsWith("warning_") ? " community-chat-message-rafael-warning" : "") + (groupedWithPrevious ? " community-chat-message-grouped" : "") + (message.pending ? " community-chat-message-pending" : "") + ((userId && communityMessageMentionsUser(message.body, userId)) || /@everyone\b/i.test(message.body) ? " community-chat-message-mentioned" : "") + (editingMessageId === message.id ? " is-message-editing" : "")}>
                         <div className="community-chat-avatar-column">
                           {groupedWithPrevious ? null : (
@@ -5876,7 +5871,7 @@ export default function CommunityPage() {
 
                           <div className={
                             "community-chat-message-actions"
-                            + (hoveredMessageActionsFor === message.id || messageMenuFor === message.id ? " is-actions-visible" : "")
+                            + (messageMenuFor === message.id ? " is-actions-visible" : "")
                             + (messageMenuFor === message.id ? " is-menu-open" : "")
                           }>
                             <div className="community-chat-reaction-picker-anchor community-chat-reaction-action-anchor">

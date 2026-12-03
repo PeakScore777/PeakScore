@@ -5961,6 +5961,27 @@
 }
 
 
+
+/* Neutral black tooltips: keep green reserved for live state, not button labels. */
+.ps-meetings-control[data-tooltip]::after,
+.ps-meetings-device-chevron[data-tooltip]::after,
+.ps-meetings-fullscreen-actions button[data-tooltip]::after {
+  border:1px solid #353535!important;
+  background:#090909!important;
+  color:#f2f2f2!important;
+  box-shadow:0 8px 22px rgb(0 0 0 / 55%)!important;
+}
+.ps-meetings-control[data-tooltip]:hover::after,
+.ps-meetings-control[data-tooltip]:focus-visible::after,
+.ps-meetings-device-chevron[data-tooltip]:hover::after,
+.ps-meetings-device-chevron[data-tooltip]:focus-visible::after,
+.ps-meetings-fullscreen-actions button[data-tooltip]:hover::after,
+.ps-meetings-fullscreen-actions button[data-tooltip]:focus-visible::after {
+  border-color:#4a4a4a!important;
+  background:#090909!important;
+  color:#ffffff!important;
+}
+
 /* Pure-black reaction surface: remove the olive glass tint and keep the palette itself. */
 .ps-meetings-reaction-panel {
   background:#070707!important;

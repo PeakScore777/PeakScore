@@ -1249,3 +1249,11 @@ testCase("reaction panel has a black surface, no visible heading or close icon, 
   assert.match(meetingsStyles, /background:#070707!important/);
   assert.match(meetingsStyles, /backdrop-filter:none!important/);
 });
+
+
+testCase("meeting control hover labels use neutral black styling instead of green", () => {
+  assert.match(meetingsStyles, /Neutral black tooltips/);
+  assert.match(meetingsStyles, /\.ps-meetings-control\[data-tooltip\]::after[\s\S]*?background:#090909!important/);
+  assert.match(meetingsStyles, /\.ps-meetings-control\[data-tooltip\]:hover::after[\s\S]*?background:#090909!important/);
+  assert.match(meetingsStyles, /color:#f2f2f2!important/);
+});

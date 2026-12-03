@@ -8272,3 +8272,29 @@
     box-shadow:none!important;
   }
 }
+
+
+/* Live chat follows the newest message inside its own scroll viewport. */
+.ps-meetings-chat-history {
+  overflow-y:auto!important;
+  overflow-x:hidden!important;
+  overscroll-behavior:contain!important;
+  overflow-anchor:none!important;
+  scroll-behavior:auto!important;
+  scrollbar-width:thin;
+  scrollbar-color:#343434 #000;
+}
+.ps-meetings-chat-history::-webkit-scrollbar {
+  width:5px;
+}
+.ps-meetings-chat-history::-webkit-scrollbar-track {
+  background:#000;
+}
+.ps-meetings-chat-history::-webkit-scrollbar-thumb {
+  border:1px solid #000;
+  border-radius:99px;
+  background:#343434;
+}
+.ps-meetings-chat-history::-webkit-scrollbar-thumb:hover {
+  background:#555;
+}

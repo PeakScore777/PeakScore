@@ -5747,3 +5747,216 @@
 @media (max-width:760px) {
   .ps-meetings-fullscreen-actions button[data-tooltip]::after {bottom:auto;top:calc(100% + 9px)}
 }
+
+
+/* PeakScore mobile meeting sheets: anchored to the bottom, including the high-specificity stage child. */
+@media (max-width:760px) {
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-content > .ps-meetings-participants,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-panel {
+    position:fixed!important;
+    z-index:130!important;
+    top:auto!important;
+    right:8px!important;
+    bottom:calc(78px + env(safe-area-inset-bottom,0px))!important;
+    left:8px!important;
+    width:auto!important;
+    height:min(70dvh,660px)!important;
+    min-height:240px!important;
+    max-height:calc(100dvh - 108px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))!important;
+    transform:translate3d(0,var(--ps-meetings-sheet-drag-y,0px),0)!important;
+    transition:height .28s cubic-bezier(.2,.8,.2,1),transform .24s cubic-bezier(.2,.8,.2,1)!important;
+    animation:psMeetingsMobileSheetIn .28s cubic-bezier(.22,.8,.2,1) both!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-content > .ps-meetings-participants.is-expanded,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-panel.is-expanded {
+    height:min(86dvh,790px)!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-content > .ps-meetings-participants.is-entered,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-panel.is-entered {
+    animation:none!important;
+    transform:translate3d(0,var(--ps-meetings-sheet-drag-y,0px),0)!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-content > .ps-meetings-participants.is-dragging,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-panel.is-dragging {
+    animation:none!important;
+    transition:none!important;
+    transform:translate3d(0,var(--ps-meetings-sheet-drag-y,0px),0)!important;
+    will-change:transform;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-sheet-grabber {
+    flex:0 0 31px;
+    height:31px;
+    padding:0;
+    cursor:grab;
+    touch-action:none;
+    user-select:none;
+    -webkit-user-select:none;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-sheet-grabber:active {cursor:grabbing}
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-sheet-grabber > span {
+    width:42px;
+    height:4px;
+    border-radius:99px;
+    background:#858d98;
+    opacity:.9;
+    box-shadow:0 1px 5px rgb(0 0 0 / 28%);
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-sheet-grabber:active > span {
+    width:52px;
+    background:#c1c8d1;
+  }
+}
+
+/* Reactions: a compact quick-reaction rail with independent PeakScore room actions. */
+.ps-meetings-reaction-panel {
+  width:min(374px,calc(100% - 28px));
+  gap:8px;
+  padding:12px;
+  border:1px solid rgb(255 255 255 / 9%);
+  border-radius:15px;
+  background:
+    radial-gradient(ellipse at 15% 0%,rgb(163 198 111 / 7%),transparent 37%),
+    linear-gradient(155deg,#20251f 0%,#151914 58%,#101310 100%);
+  box-shadow:0 22px 58px rgb(0 0 0 / 58%),inset 0 1px 0 rgb(255 255 255 / 5%);
+}
+.ps-meetings-reaction-heading {
+  align-items:center;
+  padding:0 1px 8px;
+  border-bottom:1px solid rgb(255 255 255 / 7%);
+}
+.ps-meetings-reaction-heading > div > strong {
+  gap:7px;
+  font-size:12px;
+}
+.ps-meetings-reaction-heading > div > strong svg {color:#b9d18f}
+.ps-meetings-reaction-heading > div > small {font-size:8px;color:#9ba494}
+.ps-meetings-reaction-quick {
+  display:grid;
+  grid-template-columns:repeat(7,minmax(0,1fr));
+  gap:3px;
+  padding:1px 0 3px;
+}
+.ps-meetings-reaction-option {
+  display:flex!important;
+  min-width:0;
+  min-height:49px;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:3px;
+  padding:4px 1px!important;
+  border:1px solid transparent!important;
+  border-radius:8px!important;
+  background:transparent!important;
+  color:#edf0e8;
+  transition:background .14s ease,border-color .14s ease,transform .14s ease;
+}
+.ps-meetings-reaction-option-emoji {
+  display:grid;
+  min-height:23px;
+  place-items:center;
+  font-size:21px;
+  line-height:1;
+}
+.ps-meetings-reaction-option > small {
+  max-width:100%;
+  overflow:hidden;
+  color:#aeb7a4;
+  font-size:6.5px;
+  font-weight:740;
+  line-height:1.05;
+  text-align:center;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.ps-meetings-reaction-option:hover {
+  border-color:rgb(183 209 145 / 24%)!important;
+  background:rgb(163 198 111 / 9%)!important;
+  transform:translateY(-1px);
+}
+.ps-meetings-reaction-option:hover > small {color:#f0f3e9}
+.ps-meetings-reaction-option:active {transform:scale(.96)}
+.ps-meetings-reaction-option.is-selected {
+  border-color:rgb(183 209 145 / 38%)!important;
+  background:rgb(163 198 111 / 13%)!important;
+}
+.ps-meetings-reaction-presets {
+  display:grid;
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  gap:5px;
+  padding-top:5px;
+  border-top:1px solid rgb(255 255 255 / 7%);
+}
+.ps-meetings-reaction-presets > .ps-meetings-reaction-option {
+  min-height:42px;
+  border:1px solid rgb(255 255 255 / 5%)!important;
+  border-radius:8px!important;
+  background:rgb(255 255 255 / 3%)!important;
+}
+.ps-meetings-reaction-presets .ps-meetings-reaction-option-emoji {min-height:18px;font-size:17px}
+.ps-meetings-reaction-presets .ps-meetings-reaction-option > small {color:#b9c0b1;font-size:6.2px}
+.ps-meetings-reaction-presets > .ps-meetings-reaction-option:hover {
+  border-color:rgb(183 209 145 / 25%)!important;
+  background:rgb(163 198 111 / 8%)!important;
+}
+.ps-meetings-reaction-grid {
+  max-height:210px;
+  grid-template-columns:repeat(8,minmax(0,1fr));
+  border-top:1px solid rgb(255 255 255 / 8%);
+  border-bottom:1px solid rgb(255 255 255 / 8%);
+}
+.ps-meetings-reaction-grid > button {position:relative;font-size:19px}
+.ps-meetings-reaction-grid > button:hover {background:rgb(163 198 111 / 12%);transform:scale(1.07)}
+.ps-meetings-reaction-grid > button::after {
+  position:absolute;
+  bottom:calc(100% + 5px);
+  left:50%;
+  z-index:6;
+  width:max-content;
+  max-width:100px;
+  padding:4px 6px;
+  border:1px solid #3c4438;
+  border-radius:5px;
+  background:#161a15;
+  color:#eef1e9;
+  content:attr(data-reaction-label);
+  font-size:7px;
+  line-height:1.1;
+  white-space:nowrap;
+  opacity:0;
+  pointer-events:none;
+  transform:translate(-50%,3px);
+}
+.ps-meetings-reaction-grid > button:hover::after,
+.ps-meetings-reaction-grid > button:focus-visible::after {opacity:1;transform:translate(-50%,0)}
+.ps-meetings-reaction-actions {grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding-top:1px}
+.ps-meetings-reaction-actions > button {
+  min-height:39px;
+  gap:7px;
+  border:1px solid rgb(183 209 145 / 16%);
+  border-radius:9px;
+  background:#242a22;
+  color:#e8eee0;
+  font-size:9px;
+  font-weight:760;
+}
+.ps-meetings-reaction-actions > button:hover {
+  border-color:rgb(183 209 145 / 38%);
+  background:#30392c;
+}
+.ps-meetings-reaction-actions > button.is-selected {
+  border-color:#9eb77b;
+  background:#35422e;
+  color:#f7f9f1;
+}
+.ps-meetings-reaction-tone {min-height:23px;padding:2px 0 0;font-size:8px;color:#9fa996}
+.ps-meetings-reaction-tone > span {font-size:12px}
+.ps-meetings-reaction-tone:hover {color:#edf2e4}
+@media (max-width:390px) {
+  .ps-meetings-reaction-panel {padding:10px;gap:6px}
+  .ps-meetings-reaction-option {min-height:45px}
+  .ps-meetings-reaction-option-emoji {font-size:19px}
+  .ps-meetings-reaction-option > small {font-size:6px}
+  .ps-meetings-reaction-presets > .ps-meetings-reaction-option {min-height:39px}
+  .ps-meetings-reaction-actions > button {min-height:37px;font-size:8px}
+}

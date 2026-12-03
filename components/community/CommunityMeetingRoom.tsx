@@ -516,7 +516,16 @@ export default function CommunityMeetingRoom({
   const [allReactionsOpen, setAllReactionsOpen] = useState(false);
   const [reactionToneIndex, setReactionToneIndex] = useState(0);
   const [mobileSheetExpanded, setMobileSheetExpanded] = useState(false);
-  const mobileSheetDragStartRef = useRef<number | null>(null);
+  const mobileSheetDragRef = useRef<{
+    pointerId: number;
+    startY: number;
+    lastY: number;
+    lastAt: number;
+    velocityY: number;
+    panel: HTMLElement;
+    expanded: boolean;
+    dragging: boolean;
+  } | null>(null);
   const [meetingPresence, setMeetingPresence] = useState<Record<string, MeetingPresenceState>>({});
   const [meetingReactionBursts, setMeetingReactionBursts] = useState<MeetingReactionBurst[]>([]);
   const meetingReactionTimersRef = useRef<Map<string, number>>(new Map());
@@ -667,6 +676,15 @@ export default function CommunityMeetingRoom({
     setSoundboardOpen(false);
   }, []);
 
+  const resetMobileMeetingSheetDrag = useCallback(() => {
+    const drag = mobileSheetDragRef.current;
+    if (drag) {
+      drag.panel.classList.remove("is-dragging");
+      drag.panel.style.setProperty("--ps-meetings-sheet-drag-y", "0px");
+    }
+    mobileSheetDragRef.current = null;
+  }, []);
+
   const closeMobileMeetingSheet = useCallback((panel: "participants" | "chat") => {
     if (panel === "participants") setParticipantsOpen(false);
     else {
@@ -674,22 +692,76 @@ export default function CommunityMeetingRoom({
       chatOpenRef.current = false;
     }
     setMobileSheetExpanded(false);
-    mobileSheetDragStartRef.current = null;
-  }, []);
+    resetMobileMeetingSheetDrag();
+  }, [resetMobileMeetingSheetDrag]);
 
   const handleMobileSheetPointerDown = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.pointerType === "mouse") return;
-    mobileSheetDragStartRef.current = event.clientY;
-    event.currentTarget.setPointerCapture(event.pointerId);
+    const panel = event.currentTarget.parentElement;
+    if (!panel) return;
+    resetMobileMeetingSheetDrag();
+    mobileSheetDragRef.current = {
+      pointerId: event.pointerId,
+      startY: event.clientY,
+      lastY: event.clientY,
+      lastAt: performance.now(),
+      velocityY: 0,
+      panel,
+      expanded: mobileSheetExpanded,
+      dragging: false,
+    };
+    panel.classList.add("is-entered");
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      mobileSheetDragRef.current = null;
+    }
+  }, [mobileSheetExpanded, resetMobileMeetingSheetDrag]);
+
+  const handleMobileSheetPointerMove = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = mobileSheetDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const deltaY = event.clientY - drag.startY;
+    if (!drag.dragging) {
+      if (Math.abs(deltaY) < 3) return;
+      drag.dragging = true;
+      drag.panel.classList.add("is-entered", "is-dragging");
+    }
+    const now = performance.now();
+    const elapsed = Math.max(1, now - drag.lastAt);
+    const sampleVelocity = (event.clientY - drag.lastY) / elapsed;
+    drag.velocityY = drag.velocityY * 0.64 + sampleVelocity * 0.36;
+    drag.lastY = event.clientY;
+    drag.lastAt = now;
+    const lowerBound = drag.expanded ? 0 : -Math.min(520, Math.max(220, drag.panel.clientHeight * 0.72));
+    const upperBound = drag.expanded ? 150 : 110;
+    const visualDelta = Math.max(lowerBound, Math.min(upperBound, deltaY));
+    drag.panel.style.setProperty("--ps-meetings-sheet-drag-y", visualDelta + "px");
+    if (event.cancelable) event.preventDefault();
   }, []);
 
   const handleMobileSheetPointerUp = useCallback((event: ReactPointerEvent<HTMLDivElement>, panel: "participants" | "chat") => {
-    const startY = mobileSheetDragStartRef.current;
-    mobileSheetDragStartRef.current = null;
-    if (startY === null) return;
-    const delta = event.clientY - startY;
-    if (delta > 70) closeMobileMeetingSheet(panel);
-    else if (delta < -55) setMobileSheetExpanded(true);
+    const drag = mobileSheetDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const deltaY = event.clientY - drag.startY;
+    const elapsed = Math.max(1, performance.now() - drag.lastAt);
+    const finalVelocity = (event.clientY - drag.lastY) / elapsed;
+    const velocityY = drag.velocityY * 0.7 + finalVelocity * 0.3;
+    const wasExpanded = drag.expanded;
+    const didDrag = drag.dragging;
+    drag.panel.classList.remove("is-dragging");
+    drag.panel.classList.add("is-entered");
+    drag.panel.style.setProperty("--ps-meetings-sheet-drag-y", "0px");
+    mobileSheetDragRef.current = null;
+    if (!didDrag) return;
+    if (wasExpanded) {
+      if (deltaY > 155 || velocityY > 0.9) closeMobileMeetingSheet(panel);
+      else if (deltaY > 58 || velocityY > 0.38) setMobileSheetExpanded(false);
+    } else if (deltaY < -55 || velocityY < -0.48) {
+      setMobileSheetExpanded(true);
+    } else if (deltaY > 86 || velocityY > 0.68) {
+      closeMobileMeetingSheet(panel);
+    }
   }, [closeMobileMeetingSheet]);
 
   const clearDeviceNoticeTimer = useCallback(() => {
@@ -2050,12 +2122,13 @@ export default function CommunityMeetingRoom({
             </div>
 
             {participantsOpen && (
-              <aside className={"ps-meetings-participants" + (mobileSheetExpanded ? " is-expanded" : "")} aria-label="Participantes de la reunión">
+              <aside className={"ps-meetings-participants" + (mobileSheetExpanded ? " is-expanded" : "")} aria-label="Participantes de la reunión" onAnimationEnd={(event) => { if (event.target === event.currentTarget) event.currentTarget.classList.add("is-entered"); }}>
                 <div
                   className="ps-meetings-sheet-grabber"
                   onPointerDown={handleMobileSheetPointerDown}
+                  onPointerMove={handleMobileSheetPointerMove}
                   onPointerUp={(event) => handleMobileSheetPointerUp(event, "participants")}
-                  onPointerCancel={() => { mobileSheetDragStartRef.current = null; }}
+                  onPointerCancel={resetMobileMeetingSheetDrag}
                   aria-hidden="true"
                 ><span/></div>
                 <header>
@@ -2152,12 +2225,13 @@ export default function CommunityMeetingRoom({
 
 
           {chatOpen && (
-            <aside className={"ps-meetings-chat-panel" + (mobileSheetExpanded ? " is-expanded" : "")} aria-label="Chat de la reunión">
+            <aside className={"ps-meetings-chat-panel" + (mobileSheetExpanded ? " is-expanded" : "")} aria-label="Chat de la reunión" onAnimationEnd={(event) => { if (event.target === event.currentTarget) event.currentTarget.classList.add("is-entered"); }}>
               <div
                 className="ps-meetings-sheet-grabber"
                 onPointerDown={handleMobileSheetPointerDown}
+                onPointerMove={handleMobileSheetPointerMove}
                 onPointerUp={(event) => handleMobileSheetPointerUp(event, "chat")}
-                onPointerCancel={() => { mobileSheetDragStartRef.current = null; }}
+                onPointerCancel={resetMobileMeetingSheetDrag}
                 aria-hidden="true"
               ><span/></div>
               <header className="ps-meetings-chat-header">
@@ -2595,49 +2669,43 @@ export default function CommunityMeetingRoom({
 
           </div>
           {reactionsOpen && (
-            <aside className="ps-meetings-reaction-panel" aria-label="Reacciones de PeakScore">
+            <aside className="ps-meetings-reaction-panel" aria-label="Señales de sala de PeakScore">
               <header className="ps-meetings-reaction-heading">
                 <div>
-                  <strong><Heart size={16}/> Pulso de sala</strong>
-                  <small>Tu señal se comparte con todos los participantes</small>
+                  <strong><Heart size={15}/> Señales de sala</strong>
+                  <small>Reacciona sin interrumpir la conversación</small>
                 </div>
                 <button type="button" onClick={() => { setReactionsOpen(false); setAllReactionsOpen(false); }} aria-label="Cerrar reacciones"><X size={17}/></button>
               </header>
-              <section className="ps-meetings-reaction-section" aria-label="Reacciones habituales">
-                <span className="ps-meetings-reaction-section-label">REACCIONES HABITUALES</span>
-                <div className="ps-meetings-reaction-quick">
-                  {QUICK_MEETING_REACTIONS.map(({ emoji, label }) => (
-                    <button type="button" className="ps-meetings-reaction-option" key={emoji}
-                      onClick={() => void sendMeetingReaction(formatMeetingReaction(emoji))}
-                      aria-label={"Enviar " + label} data-reaction-label={label}>
-                      <span className="ps-meetings-reaction-option-emoji">{formatMeetingReaction(emoji)}</span>
-                      <small>{label}</small>
-                    </button>
-                  ))}
-                  <button type="button" className={"ps-meetings-reaction-option is-catalog" + (allReactionsOpen ? " is-selected" : "")}
-                    onClick={() => setAllReactionsOpen((open) => !open)}
-                    aria-label={allReactionsOpen ? "Cerrar catálogo de reacciones" : "Ver catálogo completo"}
-                    data-reaction-label={allReactionsOpen ? "Cerrar catálogo" : "Ver catálogo"}>
-                    <MoreHorizontal size={19}/>
-                    <small>{allReactionsOpen ? "Cerrar" : "Todas"}</small>
+              <div className="ps-meetings-reaction-quick" aria-label="Reacciones rápidas">
+                {QUICK_MEETING_REACTIONS.map(({ emoji, label }) => (
+                  <button type="button" className="ps-meetings-reaction-option" key={emoji}
+                    onClick={() => void sendMeetingReaction(formatMeetingReaction(emoji))}
+                    aria-label={"Enviar " + label} data-reaction-label={label}>
+                    <span className="ps-meetings-reaction-option-emoji">{formatMeetingReaction(emoji)}</span>
+                    <small>{label}</small>
                   </button>
-                </div>
-              </section>
-              <section className="ps-meetings-reaction-section" aria-label="Respuestas rápidas">
-                <span className="ps-meetings-reaction-section-label">RESPUESTAS RÁPIDAS</span>
-                <div className="ps-meetings-reaction-presets">
-                  {MEETING_REACTION_PRESETS.map(({ emoji, label }) => (
-                    <button type="button" className="ps-meetings-reaction-option" key={emoji}
-                      onClick={() => void sendMeetingReaction(emoji)}
-                      aria-label={"Enviar " + label} data-reaction-label={label}>
-                      <span className="ps-meetings-reaction-option-emoji">{emoji}</span>
-                      <small>{label}</small>
-                    </button>
-                  ))}
-                </div>
-              </section>
+                ))}
+                <button type="button" className={"ps-meetings-reaction-option is-catalog" + (allReactionsOpen ? " is-selected" : "")}
+                  onClick={() => setAllReactionsOpen((open) => !open)}
+                  aria-label={allReactionsOpen ? "Cerrar catálogo de gestos" : "Ver todos los gestos"}
+                  data-reaction-label={allReactionsOpen ? "Cerrar catálogo" : "Todos"}>
+                  <MoreHorizontal size={19}/>
+                  <small>{allReactionsOpen ? "Cerrar" : "Todos"}</small>
+                </button>
+              </div>
+              <div className="ps-meetings-reaction-presets" aria-label="Señales rápidas">
+                {MEETING_REACTION_PRESETS.map(({ emoji, label }) => (
+                  <button type="button" className="ps-meetings-reaction-option" key={emoji}
+                    onClick={() => void sendMeetingReaction(emoji)}
+                    aria-label={"Enviar señal: " + label} data-reaction-label={label}>
+                    <span className="ps-meetings-reaction-option-emoji">{emoji}</span>
+                    <small>{label === "Correcto" ? "De acuerdo" : label === "Volver" ? "Repetir" : label === "Seguir" ? "Continuar" : label}</small>
+                  </button>
+                ))}
+              </div>
               {allReactionsOpen && (
-                <div className="ps-meetings-reaction-grid" aria-label="Catálogo completo de reacciones">
+                <div className="ps-meetings-reaction-grid" aria-label="Catálogo completo de gestos">
                   {MEETING_REACTION_GRID.map((emoji, index) => (
                     <button type="button" key={emoji + "-" + index}
                       onClick={() => void sendMeetingReaction(formatMeetingReaction(emoji))}
@@ -2650,14 +2718,14 @@ export default function CommunityMeetingRoom({
               )}
               <div className="ps-meetings-reaction-actions">
                 <button type="button" className={currentLocalPresence?.handRaised ? "is-selected" : ""} onClick={() => void toggleMeetingHand()} aria-pressed={Boolean(currentLocalPresence?.handRaised)}>
-                  <Hand size={17}/><span>{currentLocalPresence?.handRaised ? "Bajar la mano" : "Levantar la mano"}</span>
+                  <Hand size={17}/><span>{currentLocalPresence?.handRaised ? "Retirar la mano" : "Pedir turno"}</span>
                 </button>
                 <button type="button" className={currentLocalPresence?.away ? "is-selected" : ""} onClick={() => void toggleMeetingAway()} aria-pressed={Boolean(currentLocalPresence?.away)}>
-                  <Coffee size={17}/><span>{currentLocalPresence?.away ? "Ya regresé" : "Vuelvo enseguida"}</span>
+                  <Coffee size={17}/><span>{currentLocalPresence?.away ? "Ya estoy aquí" : "Tomar una pausa"}</span>
                 </button>
               </div>
               <button type="button" className="ps-meetings-reaction-tone" onClick={() => setReactionToneIndex((index) => (index + 1) % MEETING_SKIN_TONES.length)}>
-                <span>{formatMeetingReaction("👋")}</span> Tono de piel de reacciones
+                <span>{formatMeetingReaction("👋")}</span> Tono de piel
               </button>
             </aside>
           )}

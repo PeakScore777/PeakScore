@@ -1200,3 +1200,27 @@ testCase("exit and fullscreen header buttons also use PeakScore hover tooltips, 
   assert.match(meetingsStyles, /\.ps-meetings-fullscreen-actions button\[data-tooltip\]::after/);
   assert.match(meetingsStyles, /\.ps-meetings-control\[data-tooltip\]:disabled::after \{opacity:\.94\}/);
 });
+
+
+testCase("mobile participants and chat are true bottom sheets with a live draggable grabber", () => {
+  assert.match(meetingRoom, /handleMobileSheetPointerMove/);
+  assert.match(meetingRoom, /onPointerMove=\{handleMobileSheetPointerMove\}/);
+  assert.match(meetingRoom, /setPointerCapture\(event\.pointerId\)/);
+  assert.match(meetingRoom, /setProperty\("--ps-meetings-sheet-drag-y"/);
+  assert.match(meetingRoom, /\.is-dragging/);
+  const finalSheetCss = meetingsStyles.slice(meetingsStyles.lastIndexOf("PeakScore mobile meeting sheets"));
+  assert.match(finalSheetCss, /\.ps-meetings-content > \.ps-meetings-participants/);
+  assert.match(finalSheetCss, /top:auto!important/);
+  assert.match(finalSheetCss, /bottom:calc\(78px \+ env\(safe-area-inset-bottom,0px\)\)!important/);
+  assert.match(finalSheetCss, /\.ps-meetings-sheet-grabber \{[\s\S]*?touch-action:none/);
+});
+
+testCase("meeting reactions use a compact PeakScore action rail with distinct names", () => {
+  assert.match(meetingRoom, /Señales de sala/);
+  assert.match(meetingRoom, /Pedir turno/);
+  assert.match(meetingRoom, /Tomar una pausa/);
+  assert.match(meetingRoom, /data-reaction-label=\{label\}/);
+  assert.match(meetingsStyles, /PeakScore mobile meeting sheets/);
+  assert.match(meetingsStyles, /\.ps-meetings-reaction-presets > \.ps-meetings-reaction-option/);
+  assert.match(meetingsStyles, /grid-template-columns:repeat\(7,minmax\(0,1fr\)\)/);
+});

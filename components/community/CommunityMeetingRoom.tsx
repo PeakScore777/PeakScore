@@ -2946,6 +2946,7 @@ export default function CommunityMeetingRoom({
         backgroundBusy={backgroundBusy}
         backgroundOptions={BACKGROUND_OPTIONS}
         canUseCamera={permissions?.canUseCamera === true}
+        canUseBackgroundEffects={permissions?.canUseBackgroundEffects === true}
         speakerVolume={speakerVolume}
         displayPreferences={displayPreferences}
         cameraTrack={room?.localParticipant.getTrackPublication(Track.Source.Camera)?.videoTrack}

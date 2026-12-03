@@ -8,10 +8,14 @@ const [page, styles] = await Promise.all([
 ]);
 
 testCase("clicking a member or chat author opens the read-only profile dialog without a hover popout", () => {
-  assert.match(page, /async function openCommunityProfile\(memberId: string\)/);
-  assert.match(page, /void openCommunityProfile\(member\.id\)/);
-  assert.match(page, /onClick=\{\(\) => message\.author && void openCommunityProfile\(message\.author\.id\)\}/);
-  assert.match(page, /onClick=\{\(\) => void openCommunityProfile\(message\.author!\.id\)\}/);
+  assert.match(page, /const openCommunityProfile = useCallback\(async \(memberId: string\) =>/);
+  assert.match(page, /const requestOpenCommunityProfile = useCallback\(\(memberId: string\) =>/);
+  assert.match(page, /function dispatchCommunityProfileOpenEvent\(memberId: string\)/);
+  assert.match(page, /window\.dispatchEvent\(new CustomEvent<string>\(COMMUNITY_PROFILE_OPEN_EVENT/);
+  assert.match(page, /void openCommunityProfile\(memberId\)/);
+  assert.match(page, /onClick=\{\(\) => message\.author && requestOpenCommunityProfile\(message\.author\.id\)\}/);
+  assert.match(page, /onClick=\{\(\) => requestOpenCommunityProfile\(message\.author!\.id\)\}/);
+  assert.match(page, /requestOpenCommunityProfile\(member\.id\)/);
   assert.match(page, /ps-community-profile-overlay/);
   assert.match(page, /ps-community-profile-dialog/);
   assert.doesNotMatch(page, /openMemberHoverPreview|hoverCommunityProfile|ps-community-member-popout/);
@@ -66,8 +70,9 @@ testCase("every community member handle is loaded before profile opening", async
 
   assert.match(communityPage, /\.select\("user_id,account_name"\)/);
   assert.match(communityPage, /memberAccountNames\.set\(row\.user_id, row\.account_name\.trim\(\)\)/);
-  assert.match(communityPage, /accountName: member\?\.account_name\?\.trim\(\) \|\| \(memberId === userId \? registeredAccountName\.trim\(\) : ""\)/);
-  assert.match(communityPage, /accountNameReady: Boolean\(member\?\.account_name\?\.trim\(\) \|\| \(memberId === userId && registeredAccountName\.trim\(\)\)\)/);
+  assert.match(communityPage, /const authenticatedUserId = userId/);
+  assert.match(communityPage, /accountName: member\?\.account_name\?\.trim\(\) \|\| \(memberId === authenticatedUserId \? registeredAccountName\.trim\(\) : ""\)/);
+  assert.match(communityPage, /accountNameReady: Boolean\(member\?\.account_name\?\.trim\(\) \|\| \(memberId === authenticatedUserId && registeredAccountName\.trim\(\)\)\)/);
   assert.match(communityPage, /account_name: memberAccountNames\.get\(member\.user_id\) \?\? null/);
   assert.match(communityPage, /selectedCommunityProfile\.accountName/);
   assert.match(communityPage, /"@" \+ selectedCommunityProfile\.accountName\.trim\(\)/);
@@ -87,9 +92,10 @@ testCase("every community member handle is loaded before profile opening", async
 
 
 testCase("clicking a guardian mention opens the selected member's full profile", () => {
-  assert.match(page, /onMentionClick\?: \(userId: string\) => void/);
-  assert.match(page, /onClick=\{\(\) => onMentionClick\(mentionedUserId\)\}/);
-  assert.match(page, /void openCommunityProfile\(mentionedUserId\)/);
+  assert.match(page, /function renderMessageBody\(/);
+  assert.match(page, /onClick=\{\(\) => dispatchCommunityProfileOpenEvent\(mentionedUserId\)\}/);
+  assert.match(page, /void openCommunityProfile\(memberId\)/);
+  assert.match(page, /window\.addEventListener\(COMMUNITY_PROFILE_OPEN_EVENT, handleProfileOpenRequest\)/);
   assert.match(page, /communityMessageMentionsUser\(message\.body, userId\)/);
 });
 

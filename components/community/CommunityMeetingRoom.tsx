@@ -2021,6 +2021,23 @@ export default function CommunityMeetingRoom({
       setDeviceMenu(null);
       return;
     }
+
+    // On mobile the chat/participants views are full-height sheets and cover the
+    // control dock. When the member asks for device options, close the active
+    // sheet first so the camera/microphone menu is actually visible.
+    if (typeof window !== "undefined" && window.matchMedia("(max-width: 760px)").matches) {
+      if (chatOpenRef.current) {
+        chatOpenRef.current = false;
+        setChatOpen(false);
+      }
+      if (participantsOpen) setParticipantsOpen(false);
+      setMobileSheetExpanded(false);
+      setMobileSheetDismissing(null);
+      resetMobileMeetingSheetDrag();
+      setReactionsOpen(false);
+      setAllReactionsOpen(false);
+    }
+
     clearDeviceNoticeTimer();
     setDeviceNotice(null);
     setDeviceMenu(menu);
@@ -2076,7 +2093,7 @@ export default function CommunityMeetingRoom({
     } finally {
       setDevicesLoading(false);
     }
-  }, [room, deviceMenu, clearDeviceNoticeTimer, showDeviceNotice, handleMediaPermissionFailure]);
+  }, [room, deviceMenu, participantsOpen, clearDeviceNoticeTimer, showDeviceNotice, handleMediaPermissionFailure, resetMobileMeetingSheetDrag]);
 
   const selectMeetingDevice = useCallback(async (kind: MediaDeviceKind, deviceId: string) => {
     if (!room || !deviceId) return;

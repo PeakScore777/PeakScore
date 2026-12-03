@@ -2967,10 +2967,11 @@ export default function CommunityPage() {
 
     const pollRows = pollsResult.error ? [] : pollsResult.data ?? [];
     const pollIds = pollRows.map((poll) => poll.id);
-    const viewerVotesResult = pollIds.length
+    const viewerVotesResult = pollIds.length && userId
       ? await supabase.from("community_message_poll_votes")
           .select("poll_id,option_index")
           .in("poll_id", pollIds)
+          .eq("user_id", userId)
       : { data: [], error: null };
     const viewerVotesByPoll = new Map<string, number[]>();
     (viewerVotesResult.data ?? []).forEach((vote) => {

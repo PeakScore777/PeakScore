@@ -513,6 +513,8 @@ export default function CommunityMeetingRoom({
   const [participantsOpen, setParticipantsOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [reactionsOpen, setReactionsOpen] = useState(false);
+  const reactionPanelRef = useRef<HTMLElement | null>(null);
+  const reactionTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [allReactionsOpen, setAllReactionsOpen] = useState(false);
   const [reactionToneIndex, setReactionToneIndex] = useState(0);
   const [mobileSheetExpanded, setMobileSheetExpanded] = useState(false);
@@ -663,6 +665,28 @@ export default function CommunityMeetingRoom({
       ? emoji + MEETING_SKIN_TONES[reactionToneIndex]
       : emoji
   ), [reactionToneIndex]);
+
+  useEffect(() => {
+    if (!reactionsOpen) return;
+    const dismissOnOutsidePointer = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (reactionPanelRef.current?.contains(target) || reactionTriggerRef.current?.contains(target)) return;
+      setReactionsOpen(false);
+      setAllReactionsOpen(false);
+    };
+    const dismissOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setReactionsOpen(false);
+      setAllReactionsOpen(false);
+    };
+    document.addEventListener("pointerdown", dismissOnOutsidePointer, true);
+    document.addEventListener("keydown", dismissOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", dismissOnOutsidePointer, true);
+      document.removeEventListener("keydown", dismissOnEscape);
+    };
+  }, [reactionsOpen]);
 
   const toggleReactionsPanel = useCallback(() => {
     setReactionsOpen((open) => !open);
@@ -2521,7 +2545,7 @@ export default function CommunityMeetingRoom({
               </div>
 
               <div className="ps-meetings-control-group ps-meetings-reaction-control">
-                <button type="button" className={"ps-meetings-control" + (reactionsOpen ? " is-active" : "")}
+                <button ref={reactionTriggerRef} type="button" className={"ps-meetings-control" + (reactionsOpen ? " is-active" : "")}
                   data-tooltip="Reacciones"
                   onClick={toggleReactionsPanel}
                   aria-label={reactionsOpen ? "Cerrar reacciones" : "Abrir reacciones"}
@@ -2669,14 +2693,7 @@ export default function CommunityMeetingRoom({
 
           </div>
           {reactionsOpen && (
-            <aside className="ps-meetings-reaction-panel" aria-label="Señales de sala de PeakScore">
-              <header className="ps-meetings-reaction-heading">
-                <div>
-                  <strong><Heart size={15}/> Señales de sala</strong>
-                  <small>Reacciona sin interrumpir la conversación</small>
-                </div>
-                <button type="button" onClick={() => { setReactionsOpen(false); setAllReactionsOpen(false); }} aria-label="Cerrar reacciones"><X size={17}/></button>
-              </header>
+            <aside ref={reactionPanelRef} className="ps-meetings-reaction-panel" aria-label="Reacciones de la reunión">
               <div className="ps-meetings-reaction-quick" aria-label="Reacciones rápidas">
                 {QUICK_MEETING_REACTIONS.map(({ emoji, label }) => (
                   <button type="button" className="ps-meetings-reaction-option" key={emoji}

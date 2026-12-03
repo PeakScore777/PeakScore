@@ -1065,6 +1065,10 @@ testCase("the reactions panel is available on desktop and mobile and supports em
   assert.match(meetingRoom, /data-tooltip="Reacciones"/);
   assert.match(meetingRoom, /onClick=\{toggleReactionsPanel\}/);
   assert.match(meetingRoom, /Tono de piel/);
+  assert.match(meetingRoom, /dismissOnOutsidePointer/);
+  assert.match(meetingRoom, /reactionTriggerRef/);
+  assert.match(meetingRoom, /reactionPanelRef/);
+  assert.doesNotMatch(meetingRoom, /Reacciona sin interrumpir la conversación|Cerrar reacciones/);
   assert.match(meetingsStyles, /\.ps-meetings-reaction-panel \{[\s\S]*?position:absolute/);
   assert.match(meetingsStyles, /ps-meetings-reaction-panel \{[\s\S]*?position:fixed!important/);
   assert.match(meetingsStyles, /psMeetingsReactionPanelIn/);
@@ -1181,7 +1185,7 @@ testCase("reaction choices have visible Spanish names and PeakScore-specific vis
   assert.match(meetingRoom, /data-reaction-label=\{getMeetingReactionLabel\(emoji\)\}/);
   assert.match(meetingsStyles, /PeakScore's own reaction language/);
   assert.match(meetingsStyles, /\.ps-meetings-reaction-option > small/);
-  assert.match(meetingsStyles, /#20251f/);
+  assert.match(meetingsStyles, /background:#070707!important/);
 });
 
 testCase("microphone error card is nudged right on desktop but remains centered on mobile", () => {
@@ -1231,4 +1235,17 @@ testCase("mobile sheet entrance uses transform animation and releases it for dir
   assert.match(finalSheetStyles, /animation:psMeetingsMobileSheetIn \.28s/);
   assert.match(finalSheetStyles, /\.is-entered[\s\S]*?transform:translate3d\(0,var\(--ps-meetings-sheet-drag-y,0px\),0\)!important/);
   assert.match(finalSheetStyles, /\.is-dragging[\s\S]*?transition:none!important/);
+});
+
+
+testCase("reaction panel has a black surface, no visible heading or close icon, and dismisses from outside or the heart control", () => {
+  assert.match(meetingRoom, /reactionPanelRef/);
+  assert.match(meetingRoom, /reactionTriggerRef/);
+  assert.match(meetingRoom, /dismissOnOutsidePointer/);
+  assert.match(meetingRoom, /document\.addEventListener\("pointerdown", dismissOnOutsidePointer, true\)/);
+  assert.match(meetingRoom, /event\.key !== "Escape"/);
+  assert.doesNotMatch(meetingRoom, /Señales de sala|Reacciona sin interrumpir la conversación/);
+  assert.doesNotMatch(meetingRoom, /aria-label="Cerrar reacciones"/);
+  assert.match(meetingsStyles, /background:#070707!important/);
+  assert.match(meetingsStyles, /backdrop-filter:none!important/);
 });

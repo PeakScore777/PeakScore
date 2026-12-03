@@ -5959,3 +5959,55 @@
   .ps-meetings-reaction-presets > .ps-meetings-reaction-option {min-height:39px}
   .ps-meetings-reaction-actions > button {min-height:37px;font-size:8px}
 }
+
+
+/* Pure-black reaction surface: remove the olive glass tint and keep the palette itself. */
+.ps-meetings-reaction-panel {
+  background:#070707!important;
+  border:1px solid #292929!important;
+  box-shadow:0 20px 58px rgb(0 0 0 / 72%),inset 0 1px 0 rgb(255 255 255 / 3%)!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+.ps-meetings-reaction-quick {
+  border-bottom:1px solid #242424;
+}
+.ps-meetings-reaction-option {
+  border-color:transparent!important;
+  background:transparent!important;
+}
+.ps-meetings-reaction-option:hover {
+  border-color:#343434!important;
+  background:#171717!important;
+}
+.ps-meetings-reaction-option.is-selected {
+  border-color:#454545!important;
+  background:#1b1b1b!important;
+}
+.ps-meetings-reaction-presets {
+  border-top-color:#242424!important;
+}
+.ps-meetings-reaction-presets > .ps-meetings-reaction-option {
+  border-color:#2b2b2b!important;
+  background:#111111!important;
+}
+.ps-meetings-reaction-presets > .ps-meetings-reaction-option:hover {
+  border-color:#454545!important;
+  background:#1d1d1d!important;
+}
+.ps-meetings-reaction-actions > button {
+  border-color:#303030!important;
+  background:#151515!important;
+  color:#ededed!important;
+}
+.ps-meetings-reaction-actions > button:hover {
+  border-color:#525252!important;
+  background:#222222!important;
+}
+.ps-meetings-reaction-actions > button.is-selected {
+  border-color:#777777!important;
+  background:#2b2b2b!important;
+  color:#ffffff!important;
+}
+.ps-meetings-reaction-tone {color:#929292!important}
+.ps-meetings-reaction-tone:hover {color:#eeeeee!important}

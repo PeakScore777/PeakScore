@@ -139,21 +139,54 @@ export async function GET(_request: Request, context: { params: Promise<{ userId
     console.warn("[Community] Public account handle unavailable.", { code: accountNameResult.error.code });
   }
 
-  // The nameplate is a separate equipped cosmetic; keep it optional so the
-  // core identity card still renders while the cosmetics migration rolls out.
+  const appearance = appearanceResult.data;
+  const bannerPath = appearanceReady ? appearance?.banner_path ?? null : null;
+  const bannerPosterId = appearanceReady ? appearance?.banner_poster_id ?? null : null;
+  const bannerIsLegacyOwnedCopy = Boolean(
+    bannerPosterId
+    && bannerPath
+    && OWNED_OBJECT_PATH.test(bannerPath)
+    && bannerPath.startsWith(userId + "/"),
+  );
+  const isLegacyDirectCataloguePath = Boolean(
+    bannerPosterId && !bannerIsLegacyOwnedCopy && bannerPath
+    && /^[0-9a-f-]{36}\.(mp4|webm)$/i.test(bannerPath),
+  );
+
+  // Nameplate metadata and catalogue banner metadata are independent once the
+  // profile's appearance row has arrived. Resolve both in parallel so neither
+  // adds another sequential network round-trip to opening the profile.
+  const [
+    nameplateAssetResult,
+    posterLookupResult,
+  ] = await Promise.all([
+    equippedNameplate?.cosmetic_id
+      ? supabaseAdmin
+          .from("community_profile_cosmetics")
+          .select("id,name,asset_path,preview_path,metadata")
+          .eq("id", equippedNameplate.cosmetic_id)
+          .eq("category", "nameplate")
+          .eq("is_active", true)
+          .maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+    bannerPosterId && !bannerIsLegacyOwnedCopy && !isLegacyDirectCataloguePath
+      ? supabaseAdmin
+          .from("community_poster_collection")
+          .select("file_path,content_type,thumbnail_path")
+          .eq("id", bannerPosterId)
+          .maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+  ]);
+
+  // The nameplate is optional; the public profile must remain available if its
+  // cosmetic asset is missing or its equipment row is temporarily unavailable.
   const { data: equippedNameplate, error: nameplateEquipmentError } = nameplateEquipmentResult;
   let nameplate: { id: string; name: string; assetUrl: string; previewUrl: string; metadata: Record<string, unknown> } | null = null;
   let nameplateReady = !nameplateEquipmentError;
   if (nameplateEquipmentError) {
     console.warn("[Community] Optional equipped nameplate unavailable.", { code: nameplateEquipmentError.code });
   } else if (equippedNameplate?.cosmetic_id) {
-    const { data: plate, error: plateError } = await supabaseAdmin
-      .from("community_profile_cosmetics")
-      .select("id,name,asset_path,preview_path,metadata")
-      .eq("id", equippedNameplate.cosmetic_id)
-      .eq("category", "nameplate")
-      .eq("is_active", true)
-      .maybeSingle();
+    const { data: plate, error: plateError } = nameplateAssetResult;
     if (plateError) {
       nameplateReady = false;
       console.warn("[Community] Equipped nameplate asset unavailable.", { code: plateError.code });
@@ -168,43 +201,29 @@ export async function GET(_request: Request, context: { params: Promise<{ userId
     }
   }
 
-  const appearance = appearanceResult.data;
-  const bannerPath = appearanceReady ? appearance?.banner_path ?? null : null;
-  const bannerPosterId = appearanceReady ? appearance?.banner_poster_id ?? null : null;
-  const bannerIsLegacyOwnedCopy = Boolean(
-    bannerPosterId
-    && bannerPath
-    && OWNED_OBJECT_PATH.test(bannerPath)
-    && bannerPath.startsWith(userId + "/"),
-  );
   let bannerUrl = publicAssetUrl(
     "community-profile-banners",
     bannerIsLegacyOwnedCopy ? bannerPath : bannerPosterId ? null : bannerPath,
   ) ?? "/images/profile/default-new-member-banner.png";
   let bannerType: "image" | "video" = /\.(mp4|webm)$/i.test(bannerPath ?? "") ? "video" : "image";
+  let bannerPreviewUrl: string | null = null;
 
-  // New catalogue banners store only their source ID; legacy rows may still
-  // point at a per-user copy or at the older direct catalogue path.
   if (bannerPosterId && !bannerIsLegacyOwnedCopy) {
-    const isLegacyDirectCataloguePath = Boolean(
-      bannerPath && /^[0-9a-f-]{36}\.(mp4|webm)$/i.test(bannerPath),
-    );
     if (isLegacyDirectCataloguePath && bannerPath) {
       bannerUrl = publicAssetUrl("community-poster-collection", bannerPath)
         ?? "/images/profile/default-new-member-banner.png";
       bannerType = "video";
     } else {
-      const { data: poster, error: posterError } = await supabaseAdmin
-        .from("community_poster_collection")
-        .select("file_path,content_type")
-        .eq("id", bannerPosterId)
-        .maybeSingle();
+      const { data: poster, error: posterError } = posterLookupResult;
       if (posterError) {
         console.warn("[Community] Equipped catalogue banner unavailable.", { code: posterError.code });
       } else if (poster && /^[0-9a-f-]{36}\.(mp4|webm)$/i.test(poster.file_path)) {
         bannerUrl = publicAssetUrl("community-poster-collection", poster.file_path)
           ?? "/images/profile/default-new-member-banner.png";
         bannerType = poster.content_type === "video/mp4" || poster.content_type === "video/webm" ? "video" : "image";
+        bannerPreviewUrl = poster.thumbnail_path
+          ? publicAssetUrl("community-poster-collection", poster.thumbnail_path)
+          : null;
       }
     }
   }
@@ -227,6 +246,7 @@ export async function GET(_request: Request, context: { params: Promise<{ userId
       avatarUrl: publicAssetUrl("community-profile-avatars", profileResult.data.avatar_path) ?? "/avatars/default-user.png",
       bannerUrl,
       bannerType,
+      bannerPreviewUrl,
       cardColor: appearanceReady ? (appearance?.card_color?.toUpperCase() === "#20242D" && appearance?.theme_color_secondary?.toUpperCase() === "#174D35" ? DEFAULT_CARD_COLOR : appearance?.card_color?.toUpperCase() === "#B8BCC4" ? DEFAULT_CARD_COLOR : appearance?.card_color ?? DEFAULT_CARD_COLOR) : DEFAULT_CARD_COLOR,
       themeColorSecondary: appearanceReady ? (appearance?.card_color?.toUpperCase() === "#20242D" && appearance?.theme_color_secondary?.toUpperCase() === "#174D35" ? DEFAULT_THEME_SECONDARY : appearance?.theme_color_secondary?.toUpperCase() === "#9298A3" ? DEFAULT_THEME_SECONDARY : appearance?.theme_color_secondary ?? DEFAULT_THEME_SECONDARY) : DEFAULT_THEME_SECONDARY,
       plateStyle: appearanceReady && PLATE_STYLES.has(appearance?.plate_style ?? "")

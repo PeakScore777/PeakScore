@@ -2339,7 +2339,7 @@ export default function CommunityMeetingRoom({
                     aria-label="Escribir mensaje para la reunión"
                     maxLength={2000}
                     rows={2}
-                    disabled={!meetingSessionId || chatMuted || chatSending}
+                    disabled={!meetingSessionId || chatMuted}
                     aria-busy={chatSending}
                   />
                   <button type="submit" disabled={!chatDraft.trim() || !meetingSessionId || chatMuted || chatSending} aria-label={chatSending ? "Enviando mensaje" : "Enviar mensaje"} title={chatSending ? "Enviando…" : "Enviar mensaje"}>

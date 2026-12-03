@@ -1037,6 +1037,29 @@ async function preloadCommunityProfileMedia(profile: CommunityMemberProfile) {
   await Promise.all(tasks);
 }
 
+async function preloadCommunityProfileBanner(profile: CommunityMemberProfile): Promise<Pick<CommunityMemberProfile, "bannerUrl" | "bannerType">> {
+  const bannerUrl = profile.bannerUrl || DEFAULT_COMMUNITY_BANNER;
+  const bannerType = profile.bannerUrl && profile.bannerType === "video" ? "video" : "image";
+
+  try {
+    if (bannerType === "video") await preloadCommunityProfileVideo(bannerUrl);
+    else await preloadCommunityProfileImage(bannerUrl);
+    return { bannerUrl: profile.bannerUrl ?? null, bannerType };
+  } catch (error) {
+    // Never reveal the card with an empty grey banner. Warm the local/default
+    // fallback while the profile loader is still covering the transition.
+    console.warn("[PeakScore Community] Profile banner failed to preload; using the default banner.", error);
+    if (bannerUrl !== DEFAULT_COMMUNITY_BANNER) {
+      try {
+        await preloadCommunityProfileImage(DEFAULT_COMMUNITY_BANNER);
+      } catch (fallbackError) {
+        console.warn("[PeakScore Community] Default profile banner preload failed.", fallbackError);
+      }
+    }
+    return { bannerUrl: null, bannerType: "image" };
+  }
+}
+
 type CommunityReadMarker = { channel_id: string; last_read_at: string };
 type CommunityReadClient = {
   from(table: string): {
@@ -1709,12 +1732,18 @@ export default function CommunityPage() {
         throw new Error("Estamos teniendo problemas para preparar la apariencia o la placa de este perfil. Inténtalo de nuevo.");
       }
 
-      // Prepare media without holding the profile dialog open. The card can
-      // render immediately while cached assets decode in the background.
-      void preloadCommunityProfileMedia(resolvedProfile).catch((preloadError: unknown) => {
-        console.debug("[PeakScore Community] Profile media preloading skipped.", preloadError);
-      });
+      // Keep the astronaut loader visible until the banner has actually
+      // downloaded and decoded. That way the profile is revealed with its
+      // header artwork already painted instead of flashing the grey fallback.
+      const preparedBanner = await preloadCommunityProfileBanner(resolvedProfile);
       if (requestId !== communityProfileRequestRef.current) return;
+      resolvedProfile = { ...resolvedProfile, ...preparedBanner };
+
+      // Warm the avatar, role art and nameplate in parallel too, without making
+      // any of those secondary assets delay the banner-first reveal.
+      void preloadCommunityProfileMedia(resolvedProfile).catch((preloadError: unknown) => {
+        console.debug("[PeakScore Community] Secondary profile media preloading skipped.", preloadError);
+      });
 
       if (memberId === userId && resolvedProfile.accountName) {
       }

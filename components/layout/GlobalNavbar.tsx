@@ -48,6 +48,7 @@ type ProfileData = {
 
 type GlobalNavbarProps = {
   initialProfile?: ProfileData | null;
+  initiallyAuthenticated?: boolean;
 };
 
 type DropdownName = "learn" | "community" | null;
@@ -228,6 +229,7 @@ function isActivePath(pathname: string, href: string) {
 
 export default function GlobalNavbar({
   initialProfile = null,
+  initiallyAuthenticated = Boolean(initialProfile),
 }: GlobalNavbarProps) {
   const router = useRouter();
   const pathname = usePathname() ?? "/";
@@ -245,9 +247,9 @@ export default function GlobalNavbar({
     getServerCharacterSnapshot,
   );
 
-  const [profile, setProfile] = useState<ProfileData | null>(
-    initialProfile,
-  );
+  const [profile, setProfile] = useState<ProfileData | null>(initialProfile);
+  const [isAuthenticated, setIsAuthenticated] = useState(initiallyAuthenticated || Boolean(initialProfile));
+  const [profileLoading, setProfileLoading] = useState(initiallyAuthenticated && !initialProfile);
 
   const [openDropdown, setOpenDropdown] =
     useState<DropdownName>(null);
@@ -288,35 +290,122 @@ export default function GlobalNavbar({
   }, [theme]);
 
   /* ============================================================
-     SINCRONIZAR PERFIL DESDE EL LAYOUT DEL SERVIDOR
+     PERFIL DEL NAVBAR: NO BLOQUEAR EL PRIMER RENDER DEL LAYOUT
      ============================================================ */
 
-  // RootLayout already resolves the authenticated user and profile on the
-  // server. Do not issue a second browser fetch to /api/profile on mount/focus:
-  // it duplicates work and can fail independently while the server render is
-  // healthy. Auth transitions refresh the server component instead.
   useEffect(() => {
-    // Intentional prop-to-state sync: router.refresh() can deliver a new
-    // server-resolved profile after auth changes. Initial render is already
-    // seeded from this prop; this effect only handles subsequent prop updates.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setProfile(initialProfile);
-  }, [initialProfile]);
+    if (!initiallyAuthenticated || initialProfile) return;
+    let active = true;
+    const controller = new AbortController();
 
+    const loadNavbarProfile = async () => {
+      try {
+        const response = await fetch("/api/navbar-profile", {
+          method: "GET",
+          credentials: "same-origin",
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        const payload = await response.json().catch(() => null) as {
+          authenticated?: boolean;
+          profile?: ProfileData | null;
+        } | null;
+        if (!active) return;
+        if (response.status === 401 || payload?.authenticated === false) {
+          setIsAuthenticated(false);
+          setProfile(null);
+          return;
+        }
+        if (response.ok && payload?.profile) {
+          setProfile(payload.profile);
+          setIsAuthenticated(true);
+          return;
+        }
+        // Preserve the authenticated shell if the small summary query fails.
+        setProfile({
+          id: "authenticated",
+          fullName: "Estudiante",
+          email: null,
+          avatarUrl: null,
+          streak: 0,
+          coins: 0,
+          selectedCharacter: null,
+        });
+        setIsAuthenticated(true);
+      } catch (error) {
+        if (controller.signal.aborted || !active) return;
+        setProfile({
+          id: "authenticated",
+          fullName: "Estudiante",
+          email: null,
+          avatarUrl: null,
+          streak: 0,
+          coins: 0,
+          selectedCharacter: null,
+        });
+        setIsAuthenticated(true);
+      } finally {
+        if (active) setProfileLoading(false);
+      }
+    };
+
+    void loadNavbarProfile();
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [initiallyAuthenticated, initialProfile]);
 
   useEffect(() => {
     let mounted = true;
     let refreshQueued = false;
+
+    const refreshNavbarProfile = async () => {
+      setProfileLoading(true);
+      try {
+        const response = await fetch("/api/navbar-profile", {
+          method: "GET",
+          credentials: "same-origin",
+          cache: "no-store",
+        });
+        const payload = await response.json().catch(() => null) as {
+          authenticated?: boolean;
+          profile?: ProfileData | null;
+        } | null;
+        if (!mounted) return;
+        if (!response.ok || payload?.authenticated === false || !payload?.profile) {
+          setProfile(null);
+          setIsAuthenticated(false);
+        } else {
+          setProfile(payload.profile);
+          setIsAuthenticated(true);
+        }
+      } catch {
+        if (mounted) {
+          setProfile(null);
+          setIsAuthenticated(false);
+        }
+      } finally {
+        if (mounted) setProfileLoading(false);
+      }
+    };
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
       if (!mounted) return;
 
       if (event === "SIGNED_OUT") {
         setProfile(null);
+        setIsAuthenticated(false);
+        setProfileLoading(false);
         setProfileOpen(false);
         setOpenDropdown(null);
         setMobileOpen(false);
         return;
+      }
+
+      if (event === "SIGNED_IN" || event === "USER_UPDATED") {
+        setIsAuthenticated(true);
+        void refreshNavbarProfile();
       }
 
       if (
@@ -737,7 +826,7 @@ export default function GlobalNavbar({
             {/* REPRODUCTOR GLOBAL */}
             <PeakScoreMusicPlayer
               theme={theme}
-              isAuthenticated={Boolean(profile)}
+              isAuthenticated={isAuthenticated}
             />
 
             {/* PERFIL */}
@@ -790,6 +879,23 @@ export default function GlobalNavbar({
                   </span>
                 )}
               </button>
+              ) : isAuthenticated && profileLoading ? (
+                <span
+                  className={`flex h-10 w-10 items-center justify-center rounded-full border ${isDark ? "border-white/10 bg-white/[0.04]" : "border-slate-200 bg-slate-100"}`}
+                  aria-label="Preparando perfil"
+                  role="status"
+                >
+                  <span className={`h-4 w-4 rounded-full ${isDark ? "bg-white/15" : "bg-slate-300"} animate-pulse`}/>
+                </span>
+              ) : isAuthenticated ? (
+                <button
+                  type="button"
+                  aria-label="Menú de usuario"
+                  className={`flex h-10 w-10 items-center justify-center rounded-full border ${isDark ? "border-white/15 bg-white/[0.05] text-white/80" : "border-slate-200 bg-slate-100 text-slate-600"}`}
+                  onClick={() => setProfileOpen((current) => !current)}
+                >
+                  <UserRound className="h-4 w-4"/>
+                </button>
               ) : (
                 <Link
                   href="/login"

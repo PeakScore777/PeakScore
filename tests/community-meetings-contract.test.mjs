@@ -95,6 +95,8 @@ testCase("meeting token preparation overlaps auth/body parsing and independent r
   assert.match(tokenRoute, /const \[authResult, body\] = await Promise\.all\(\[/);
   assert.match(tokenRoute, /const \[\s*\{ data: roleRows \},[\s\S]*?liveKit\.room\.listRooms\(\),[\s\S]*?\.from\("community_meeting_sessions"\)[\s\S]*?\]\s*= await Promise\.all\(\[/);
   assert.match(meetingRoom, /clickToConnectedMs/);
+  assert.match(meetingRoom, /void activeRoom\.prepareConnection\(payload\.url, payload\.token\)/);
+  assert.doesNotMatch(meetingRoom, /await activeRoom\.prepareConnection/);
   assert.match(meetingRoom, /prepareConnectionMs/);
   assert.match(meetingRoom, /liveKitConnectMs/);
 });

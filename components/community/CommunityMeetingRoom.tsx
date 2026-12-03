@@ -5,7 +5,7 @@ import Image from "next/image";
 import SpaceMoonErrorAnimation from "@/components/community/SpaceMoonErrorAnimation";
 import CommunitySpaceJourneyLoader from "@/components/community/CommunitySpaceJourneyLoader";
 import { supabase } from "@/lib/supabase/browser";
-import { consumeMeetingJoinToken } from "@/lib/community/meeting-join-prefetch";
+import { consumeMeetingJoinToken, type MeetingJoinPayload } from "@/lib/community/meeting-join-prefetch";
 import {
   ConnectionState,
   MediaDeviceFailure,
@@ -480,7 +480,7 @@ export default function CommunityMeetingRoom({
 }: Props) {
   const [room, setRoom] = useState<Room | null>(null);
   const roomRef = useRef<Room | null>(null);
-  const [permissions, setPermissions] = useState<JoinPayload["permissions"]>(undefined);
+  const [permissions, setPermissions] = useState<MeetingJoinPayload["permissions"]>(undefined);
   const [status, setStatus] = useState<"idle" | "connecting" | "connected" | "reconnecting">("idle");
   const [error, setError] = useState("");
   const [mediaPermissionDialog, setMediaPermissionDialog] = useState<MediaPermissionTarget | null>(null);

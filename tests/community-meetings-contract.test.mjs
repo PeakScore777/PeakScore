@@ -1481,6 +1481,7 @@ testCase("navbar and OmegaX no longer block the root layout on authentication", 
   assert.match(globalNavbar, /supabase\.auth\.getSession\(\)/);
   assert.match(globalNavbar, /\.from\(["']profiles["']\)/);
   assert.match(globalNavbar, /\.select\(["']id,full_name,email,avatar_url,streak,coins,selected_character["']\)/);
-  assert.match(globalNavbar, /await Promise\.all\(\[/);
+  assert.match(globalNavbar, /\.eq\(["']id["'], user\.id\)/);
+  assert.doesNotMatch(globalNavbar, /Promise\.all\(\[/);
   assert.match(meetingRoom, /import [\"']@\/app\/community-meetings\.css[\"']/);
 });

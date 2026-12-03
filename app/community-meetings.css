@@ -4671,3 +4671,25 @@
   height:100%!important;
   min-height:100%!important;
 }
+
+
+/* Muted mic/camera keep the red state icon, but their segmented button surfaces stay black. */
+@media (max-width:760px) {
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control.is-muted,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control.is-camera-off {
+    border-color:#30343c!important;
+    background:linear-gradient(180deg,#101216 0%,#050608 100%)!important;
+    box-shadow:0 4px 13px rgb(0 0 0 / 28%),inset 0 1px 0 rgb(255 255 255 / 4%)!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control.is-muted > .ps-meetings-device-chevron,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control.is-camera-off > .ps-meetings-device-chevron {
+    border-left-color:#30343c!important;
+    background:#050608!important;
+    color:#dce1e8!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control.is-muted > .ps-meetings-device-chevron[aria-expanded="true"],
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control.is-camera-off > .ps-meetings-device-chevron[aria-expanded="true"] {
+    background:#171a20!important;
+    color:#fff!important;
+  }
+}

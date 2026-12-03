@@ -1994,8 +1994,8 @@ export default function CommunityPage() {
     // On mobile, do not fetch the full member directory until the user opens
     // the member panel or commits to the horizontal chat-to-members gesture.
     // Mentions use their own narrow search RPC and remain available meanwhile.
-    if (!authenticatedUserId || !activeSpace?.id || !mobileMembersMounted) return;
-    const authenticatedUserId = authenticatedUserId;
+    if (!userId || !activeSpace?.id || !mobileMembersMounted) return;
+    const authenticatedUserId = userId;
     let active = true;
     async function loadCommunityMembers() {
       try {
@@ -3510,7 +3510,7 @@ export default function CommunityPage() {
     if (!activeChannelId || !userId) return;
     const channelId = activeChannelId;
     const channelTypingExpiryTimers = typingExpiryTimersRef.current;
-    const pendingRealtimeMessageIds = pendingRealtimeMessageIds;
+    const pendingRealtimeMessageIds = pendingRealtimeMessageIdsRef.current;
     // Coalesce bursts of incoming messages: one history hydration per short
     // burst instead of a full profile/metrics/media refetch for every INSERT.
     void Promise.resolve().then(() => loadMessages(channelId));

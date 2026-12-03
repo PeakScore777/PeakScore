@@ -15,11 +15,11 @@ test("root layout has no remote auth or profile lookup in the first-render path"
 
 test("navbar defers the profile summary until after the first render", () => {
   assert.match(navbar, /supabase\.auth\.getSession\(\)/);
-  assert.match(navbar, /supabase\.auth\.getSession\(\)/);
   assert.match(navbar, /\.from\(["']profiles["']\)/);
   assert.match(navbar, /\.select\(["']id,full_name,email,avatar_url,streak,coins,selected_character["']\)/);
+  assert.match(navbar, /\.eq\(["']id["'], user\.id\)/);
   assert.match(navbar, /\.maybeSingle\(\)/);
-  assert.match(navbar, /await Promise\.all\(\[/);
+  assert.doesNotMatch(navbar, /Promise\.all\(\[/);
   assert.match(navbar, /aria-label="Preparando perfil"/);
   assert.match(navbar, /isAuthenticated=\{isAuthenticated\}/);
   assert.match(navbar, /event === "SIGNED_OUT"/);

@@ -40,7 +40,6 @@ import {
   MoreHorizontal,
   MessageCircle,
   Search,
-  Settings,
   Disc3,
   Music2,
   Send,
@@ -1969,16 +1968,31 @@ export default function CommunityMeetingRoom({
   }, [room, permissions, busyControl, backgroundBusy, backgroundMode, applyBackgroundEffect, refreshRoom, showDeviceNotice, handleMediaPermissionFailure]);
 
   const toggleScreenShare = useCallback(async () => {
-    if (!room || !permissions?.canShareScreen || busyControl) return;
+    const participant = room?.localParticipant;
+    if (!room || !participant || !permissions?.canShareScreen || busyControl) return;
+    const shouldStartSharing = !participant.isScreenShareEnabled;
     setBusyControl("screen");
+    setError("");
     try {
-      await room.localParticipant.setScreenShareEnabled(!room.localParticipant.isScreenShareEnabled, {
-        audio: true,
-        resolution: ScreenSharePresets.h720fps15.resolution,
-      });
+      if (shouldStartSharing) {
+        // Start capture directly from the click gesture. System-audio capture is
+        // intentionally disabled: it adds a second capture path and can delay or
+        // block the first video frame on browsers with limited display-audio support.
+        await participant.setScreenShareEnabled(true, {
+          audio: false,
+          systemAudio: "exclude",
+          resolution: ScreenSharePresets.h720fps15.resolution,
+        });
+      } else {
+        await participant.setScreenShareEnabled(false);
+      }
       refreshRoom();
-    } catch {
-      setError("No se pudo compartir la pantalla. Comprueba los permisos del navegador y vuelve a intentarlo.");
+    } catch (cause) {
+      const errorName = cause instanceof Error ? cause.name : "";
+      // Closing the browser's native source picker is an expected cancellation.
+      if (errorName !== "NotAllowedError" && errorName !== "AbortError") {
+        setError("No se pudo compartir la pantalla. Comprueba los permisos del navegador y vuelve a intentarlo.");
+      }
     } finally {
       setBusyControl(null);
     }
@@ -2005,14 +2019,6 @@ export default function CommunityMeetingRoom({
       setDevicesLoading(false);
     }
   }, [room]);
-
-  const openMediaSettings = useCallback((tab: MeetingMediaTab) => {
-    setMediaSettingsTab(tab);
-    setMediaSettingsOpen(true);
-    setDeviceMenu(null);
-    setSoundboardOpen(false);
-    setMoreMenuOpen(false);
-  }, []);
 
   useEffect(() => {
     if (!mediaSettingsOpen) return;
@@ -2789,9 +2795,6 @@ export default function CommunityMeetingRoom({
                         </div>
                       </>
                     )}
-                    <button type="button" className="ps-meetings-device-settings-link" onClick={() => openMediaSettings("video")}>
-                      <Settings size={14}/> Configuración de vídeo…
-                    </button>
                   </div>
                 )}
               </div>

@@ -1555,8 +1555,8 @@ export default function CommunityPage() {
 
     const [unreadCounts, setUnreadCounts] = useState<Record<string, number>>({});
   const [appearanceOpen, setAppearanceOpen] = useState(false);
-  const [appearanceMode, setAppearanceMode] = useState<"server" | "black" | "gray" | "white" | "custom">("server");
-  const [appearanceCustomColor, setAppearanceCustomColor] = useState("#252a32");
+  const [appearanceMode, setAppearanceMode] = useState<"server" | "black" | "gray" | "white" | "custom">("black");
+  const [appearanceCustomColor, setAppearanceCustomColor] = useState("#090a0c");
   const [chromaEnabled, setChromaEnabled] = useState(true);
   const [appearanceLoadedKey, setAppearanceLoadedKey] = useState<string | null>(null);
   const [verificationFeedback, setVerificationFeedback] = useState("");
@@ -2420,11 +2420,11 @@ export default function CommunityPage() {
   }, []);
 
   const canvasBackground = appearanceMode === "server"
-    ? (activeSpace?.background_color ?? "#171c24")
+    ? (activeSpace?.background_color ?? "#08090b")
     : appearanceMode === "white"
       ? "#f1f3f5"
       : appearanceMode === "gray"
-        ? "#353a43"
+        ? "#24282e"
         : appearanceMode === "custom"
           ? appearanceCustomColor
           : "#0b0d11";
@@ -2453,9 +2453,7 @@ export default function CommunityPage() {
         saved = {};
       }
       setAppearanceMode(
-        saved.mode === "server" || saved.mode === "black" || saved.mode === "gray" || saved.mode === "white" || saved.mode === "custom"
-          ? saved.mode
-          : "server",
+        saved.mode === "white" || saved.mode === "custom" ? saved.mode : "black",
       );
       if (typeof saved.customColor === "string" && /^#[0-9a-f]{6}$/i.test(saved.customColor)) {
         setAppearanceCustomColor(saved.customColor);
@@ -5453,9 +5451,9 @@ export default function CommunityPage() {
               </div>
               <div className="community-appearance-presets" role="group" aria-label="Colores predeterminados">
                 {([
-                  { id: "server", label: "Servidor", color: activeSpace?.background_color ?? "#171c24" },
-                  { id: "black", label: "Negro", color: "#0b0d11" },
-                  { id: "gray", label: "Gris", color: "#353a43" },
+                  { id: "server", label: "Servidor", color: activeSpace?.background_color ?? "#08090b" },
+                  { id: "black", label: "Negro", color: "#08090b" },
+                  { id: "gray", label: "Gris", color: "#24282e" },
                   { id: "white", label: "Blanco", color: "#f1f3f5" },
                 ] as const).map((option) => (
                   <button key={option.id} type="button"

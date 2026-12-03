@@ -93,12 +93,12 @@ testCase("meeting access stays disabled until both free-tier and server credenti
 
 testCase("meeting token preparation overlaps auth/body parsing and independent room/session reads", () => {
   assert.match(tokenRoute, /const \[authResult, body\] = await Promise\.all\(\[/);
-  const parallelReadStart = tokenRoute.indexOf("const [\\n      { data: roleRows }");
+  const parallelReadStart = tokenRoute.indexOf("const [\n      { data: roleRows }");
   const parallelReadEnd = tokenRoute.indexOf("] = await Promise.all([", parallelReadStart);
   assert.ok(parallelReadStart >= 0 && parallelReadEnd > parallelReadStart);
   const parallelReadBlock = tokenRoute.slice(parallelReadStart, tokenRoute.indexOf("]);", parallelReadEnd));
-  assert.match(parallelReadBlock, /liveKit\\.room\\.listRooms\\(\\)/);
-  assert.match(parallelReadBlock, /from\\("community_meeting_sessions"\\)/);
+  assert.match(parallelReadBlock, /liveKit\.room\.listRooms\(\)/);
+  assert.match(parallelReadBlock, /from\("community_meeting_sessions"\)/);
   assert.match(meetingRoom, /clickToConnectedMs/);
   assert.match(meetingRoom, /void activeRoom\.prepareConnection\(payload\.url, payload\.token\)/);
   assert.doesNotMatch(meetingRoom, /await activeRoom\.prepareConnection/);
@@ -214,17 +214,17 @@ testCase("switching voice or stage channels leaves the previous LiveKit room", (
 testCase("meeting room uses an in-call participant panel and never injects participants into channel navigation", () => {
   assert.match(meetingRoom, /ps-meetings-participant-grid/);
   assert.match(meetingRoom, /ps-meetings-participant-placeholder/);
-  assert.doesNotMatch(meetingRoom, /createPortal\\(|sidebarMount|community-channel-row > \\.community-nav-active/);
-  assert.match(meetingRoom, /className=\\{"ps-meetings-participants"/);
+  assert.doesNotMatch(meetingRoom, /createPortal\(|sidebarMount|community-channel-row > \.community-nav-active/);
+  assert.match(meetingRoom, /className=\{"ps-meetings-participants"/);
   assert.match(meetingRoom, /aria-label="Más opciones de reunión"/);
   assert.match(meetingRoom, /aria-label="Salir de la reunión"/);
   assert.match(meetingRoom, /toggleFullscreen/);
   assert.match(meetingRoom, /Pantalla completa/);
-  assert.match(meetingsStyles, /\\.ps-meetings-control-group/);
-  assert.match(meetingsStyles, /\\.ps-meetings-more-menu/);
-  assert.match(meetingsStyles, /grid-template-columns:minmax\\(0,1fr\\);/);
+  assert.match(meetingsStyles, /\.ps-meetings-control-group/);
+  assert.match(meetingsStyles, /\.ps-meetings-more-menu/);
+  assert.match(meetingsStyles, /grid-template-columns:minmax\(0,1fr\);/);
   assert.doesNotMatch(meetingsStyles, /ps-meetings-sidebar-presence|ps-meetings-sidebar-participant/);
-  assert.match(meetingsStyles, /\\.ps-meetings-room:fullscreen/);
+  assert.match(meetingsStyles, /\.ps-meetings-room:fullscreen/);
 });
 
 testCase("meeting participants remain visible as avatar tiles when cameras are off", () => {
@@ -1205,7 +1205,7 @@ testCase("meeting controls use branded hover hints instead of browser title tool
 
 testCase("reaction choices have visible Spanish names and PeakScore-specific visual treatment", () => {
   assert.match(meetingRoom, /aria-label="Señales rápidas"/);
-  assert.match(meetingRoom, /Reacciona sin interrumpir la conversación/);
+  assert.match(meetingRoom, /aria-label="Reacciones de la reunión"/);
   assert.match(meetingRoom, /aria-label="Señales rápidas"/);
   assert.match(meetingRoom, /label: "Aplausos"/);
   assert.match(meetingRoom, /label: "Celebrar"/);

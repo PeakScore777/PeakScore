@@ -16,17 +16,17 @@ https://freesound.org/people/xtrgamr/sounds/257793/
 Other retained CC0 samples: Airhorn by pfranzen, Cricket by Sojan and Ba-dum-tss by DJczyszy.
 
 
-## Live room notification cues — Qvantor (CC0)
+## Live room notification cues — Qvantor (CC0), stored locally
 
-PeakScore plays these six short CC0 UI sounds directly from Freesound's CDN. The application's Content Security Policy explicitly allows the Freesound media host. The client preloads the six clips, then unlocks playback after a user gesture through LiveKit's `Room.startAudio()`. They are intentionally not duplicated into the soundboard download script.
+The six short CC0 preview MP3s were downloaded from Freesound and committed into the PeakScore repository under `public/meetings/sounds/`. The call UI now loads these same-origin files; it does not request Freesound's CDN at runtime.
 
-| Event | Sound | Duration | Freesound source | License |
-|---|---|---:|---|---|
-| Participant joins | UI Toast Notification | 0.632 s | https://freesound.org/people/Qvantor/sounds/878254/ | CC0 |
-| Participant leaves | UI Pop-up Close | 0.497 s | https://freesound.org/people/Qvantor/sounds/878252/ | CC0 |
-| Microphone on | UI Toggle Switch On | 0.212 s | https://freesound.org/people/Qvantor/sounds/878244/ | CC0 |
-| Microphone off | UI Toggle Switch Off | 0.205 s | https://freesound.org/people/Qvantor/sounds/878243/ | CC0 |
-| Camera on | UI Panel Slide In | 0.331 s | https://freesound.org/people/Qvantor/sounds/878250/ | CC0 |
-| Camera off | UI Panel Slide Out | 0.262 s | https://freesound.org/people/Qvantor/sounds/878251/ | CC0 |
+| Event | Sound | Duration | Local file | Freesound source | License |
+|---|---|---:|---|---|---|
+| Participant joins | UI Toast Notification | 0.632 s | `meeting-join.mp3` | https://freesound.org/people/Qvantor/sounds/878254/ | CC0 |
+| Participant leaves | UI Pop-up Close | 0.497 s | `meeting-leave.mp3` | https://freesound.org/people/Qvantor/sounds/878252/ | CC0 |
+| Microphone on | UI Toggle Switch On | 0.212 s | `meeting-mic-on.mp3` | https://freesound.org/people/Qvantor/sounds/878244/ | CC0 |
+| Microphone off | UI Toggle Switch Off | 0.205 s | `meeting-mic-off.mp3` | https://freesound.org/people/Qvantor/sounds/878243/ | CC0 |
+| Camera on | UI Panel Slide In | 0.331 s | `meeting-camera-on.mp3` | https://freesound.org/people/Qvantor/sounds/878250/ | CC0 |
+| Camera off | UI Panel Slide Out | 0.262 s | `meeting-camera-off.mp3` | https://freesound.org/people/Qvantor/sounds/878251/ | CC0 |
 
-All six effects come from the same creator and sound-design pack. Their separate clips and matching design keep the call notifications distinct without using a physical camera shutter.
+All six effects come from the same creator and sound-design pack. Playback is handled by the local Web Audio player in `lib/community/meeting-sounds.ts`; the decoded buffers are cached for the active browser session.

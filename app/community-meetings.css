@@ -7283,3 +7283,123 @@
 }
 .ps-meetings-background-option strong {color:#f2f2f2!important;font-size:10px!important}
 .ps-meetings-background-option small {color:#929292!important;font-size:9px!important}
+
+
+/* The custom camera collection uses only the user's real images; basic effects stay image-free. */
+.ps-meetings-background-grid {
+  display:grid!important;
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  align-items:stretch!important;
+  gap:8px!important;
+}
+.ps-meetings-background-option {
+  min-width:0!important;
+  min-height:50px!important;
+  align-items:flex-start!important;
+  justify-content:center!important;
+  border-color:#202020!important;
+  border-radius:11px!important;
+  background:#050505!important;
+  box-shadow:none!important;
+}
+.ps-meetings-background-option:hover:not(:disabled) {
+  border-color:#393939!important;
+  background:#101010!important;
+}
+.ps-meetings-background-option.is-selected {
+  border-color:#555!important;
+  background:#111!important;
+}
+.ps-meetings-background-option:has(.ps-meetings-background-library-preview) {
+  min-height:0!important;
+  gap:6px!important;
+  padding:6px!important;
+}
+.ps-meetings-background-library-preview {
+  display:block;
+  width:100%;
+  aspect-ratio:16/9;
+  min-height:62px;
+  overflow:hidden;
+  border:1px solid #171717;
+  border-radius:7px;
+  background-color:#050505;
+  background-position:center;
+  background-repeat:no-repeat;
+  background-size:cover;
+}
+.ps-meetings-background-option .ps-meetings-effect-option-copy {
+  display:flex;
+  min-width:0;
+  flex-direction:column;
+  gap:3px;
+}
+.ps-meetings-background-option strong {color:#f2f2f2!important;font-size:10px!important}
+.ps-meetings-background-option small {color:#929292!important;font-size:9px!important}
+.ps-media-background-grid {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:9px;
+}
+.ps-media-background-grid button {
+  display:flex;
+  min-width:0;
+  flex-direction:column;
+  gap:6px;
+  padding:6px;
+  border:1px solid #202020;
+  border-radius:10px;
+  background:#050505;
+  color:#eeeeee;
+  text-align:left;
+  cursor:pointer;
+  transition:border-color .16s ease,background .16s ease,transform .16s ease;
+}
+.ps-media-background-grid button:hover:not(:disabled) {
+  border-color:#3a3a3a;
+  background:#111;
+  transform:translateY(-1px);
+}
+.ps-media-background-grid button.is-selected {
+  border-color:#555;
+  background:#111;
+  box-shadow:inset 0 0 0 1px rgb(255 255 255 / 3%);
+}
+.ps-media-background-grid button:disabled {opacity:.5;cursor:not-allowed}
+.ps-media-background-image {
+  position:relative;
+  display:block;
+  width:100%;
+  aspect-ratio:16/9;
+  overflow:hidden;
+  border:1px solid #171717;
+  border-radius:7px;
+  background-color:#050505;
+  background-position:center;
+  background-repeat:no-repeat;
+  background-size:cover;
+}
+.ps-media-background-image i {
+  position:absolute;
+  right:6px;
+  bottom:6px;
+  display:grid;
+  width:22px;
+  height:22px;
+  place-items:center;
+  border:1px solid rgb(255 255 255 / 16%);
+  border-radius:50%;
+  background:#050505;
+  color:#fff;
+}
+.ps-media-background-grid button strong {
+  overflow:hidden;
+  color:#f0f0f0;
+  font-size:10px;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.ps-media-background-grid button small {color:#929292;font-size:9px}
+@media (max-width:760px) {
+  .ps-media-background-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+}

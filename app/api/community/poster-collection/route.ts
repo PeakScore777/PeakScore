@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { sanitizeRasterImage } from "@/lib/security/sanitize-raster-image";
 import {
   getContentLengthError,
   isSameOriginMutation,
@@ -14,7 +15,8 @@ export const dynamic = "force-dynamic";
 
 const BUCKET = "community-poster-collection";
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
-const MAX_REQUEST_BYTES = MAX_FILE_BYTES + 128 * 1024;
+const MAX_THUMBNAIL_BYTES = 450 * 1024;
+const MAX_REQUEST_BYTES = MAX_FILE_BYTES + 640 * 1024;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SAFE_POSTER_PATH = /^[0-9a-f-]{36}\.(mp4|webm)$/i;
 
@@ -24,6 +26,7 @@ type PosterRow = {
   file_path: string;
   content_type: "video/mp4" | "video/webm";
   file_size_bytes: number;
+  thumbnail_path?: string | null;
   is_active: boolean;
   created_at: string;
 };
@@ -65,7 +68,7 @@ export async function GET() {
   ] = await Promise.all([
     supabase
       .from("community_poster_collection")
-      .select("id,title,file_path,content_type,file_size_bytes,created_at")
+      .select("id,title,file_path,content_type,file_size_bytes,thumbnail_path,created_at")
       .eq("is_active", true)
       .order("created_at", { ascending: false })
       .limit(60),
@@ -95,6 +98,7 @@ export async function GET() {
       contentType: item.content_type,
       fileSizeBytes: item.file_size_bytes,
       url: publicUrl(item.file_path),
+      thumbnailUrl: item.thumbnail_path ? publicUrl(item.thumbnail_path) : null,
       createdAt: item.created_at,
     }));
 
@@ -121,6 +125,7 @@ export async function POST(request: Request) {
   const titleValue = parsed.formData.get("title");
   const title = typeof titleValue === "string" ? titleValue.trim() : "";
   const file = parsed.formData.get("file");
+  const thumbnail = parsed.formData.get("thumbnail");
   if (title.length < 2 || title.length > 36) return fail("El nombre debe tener entre 2 y 36 caracteres.", 400);
   if (!(file instanceof File) || file.size <= 0 || file.size > MAX_FILE_BYTES) {
     return fail("Selecciona un video de máximo 20 MB.", 413);
@@ -140,6 +145,31 @@ export async function POST(request: Request) {
     && bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3;
   if (!isMp4 && !isWebm) return fail("El contenido del archivo no coincide con un video MP4 o WebM válido.", 415);
 
+  let thumbnailPath: string | null = null;
+  if (thumbnail !== null) {
+    if (!(thumbnail instanceof File) || thumbnail.type !== "image/jpeg" || thumbnail.size <= 0 || thumbnail.size > MAX_THUMBNAIL_BYTES) {
+      return fail("La miniatura del banner no es válida.", 400);
+    }
+    try {
+      const sanitized = await sanitizeRasterImage(new Uint8Array(await thumbnail.arrayBuffer()), "image/jpeg", MAX_THUMBNAIL_BYTES);
+      if (sanitized.width > 640 || sanitized.height > 360 || sanitized.width * sanitized.height > 230_400) {
+        return fail("La miniatura supera las dimensiones permitidas.", 400);
+      }
+      thumbnailPath = randomUUID() + ".jpg";
+      const { error: thumbnailUploadError } = await supabaseAdmin.storage.from(BUCKET).upload(thumbnailPath, sanitized.buffer, {
+        contentType: "image/jpeg",
+        cacheControl: "31536000",
+        upsert: false,
+      });
+      if (thumbnailUploadError) {
+        console.warn("[Community posters] Thumbnail upload skipped.", { code: thumbnailUploadError.name });
+        thumbnailPath = null;
+      }
+    } catch {
+      return fail("No se pudo validar la miniatura del banner.", 415);
+    }
+  }
+
   const extension = contentType === "video/mp4" ? "mp4" : "webm";
   const filePath = randomUUID() + "." + extension;
   const { error: uploadError } = await supabaseAdmin.storage.from(BUCKET).upload(filePath, bytes, {
@@ -148,6 +178,7 @@ export async function POST(request: Request) {
     upsert: false,
   });
   if (uploadError) {
+    if (thumbnailPath) await supabaseAdmin.storage.from(BUCKET).remove([thumbnailPath]);
     console.error("[Community posters] Storage upload failed.", { code: uploadError.name });
     return fail("No se pudo guardar el cartel. Inténtalo de nuevo.", 503);
   }
@@ -157,16 +188,17 @@ export async function POST(request: Request) {
     .insert({
       title,
       file_path: filePath,
+      thumbnail_path: thumbnailPath,
       content_type: contentType,
       file_size_bytes: file.size,
       created_by: user.id,
       is_active: true,
     })
-    .select("id,title,file_path,content_type,file_size_bytes,created_at")
+    .select("id,title,file_path,content_type,file_size_bytes,thumbnail_path,created_at")
     .single();
 
   if (error || !data) {
-    await supabaseAdmin.storage.from(BUCKET).remove([filePath]);
+    await supabaseAdmin.storage.from(BUCKET).remove([filePath, ...(thumbnailPath ? [thumbnailPath] : [])]);
     console.error("[Community posters] Catalogue insert failed.", {
       code: error?.code,
       message: error?.message,
@@ -183,6 +215,7 @@ export async function POST(request: Request) {
       contentType: data.content_type,
       fileSizeBytes: data.file_size_bytes,
       url: publicUrl(data.file_path),
+      thumbnailUrl: data.thumbnail_path ? publicUrl(data.thumbnail_path) : null,
       createdAt: data.created_at,
     },
   }, { status: 201, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
@@ -206,7 +239,7 @@ export async function DELETE(request: Request) {
 
   const { data: poster, error: readError } = await supabaseAdmin
     .from("community_poster_collection")
-    .select("id,file_path")
+    .select("id,file_path,thumbnail_path")
     .eq("id", id)
     .maybeSingle();
   if (readError) return fail("No se pudo consultar el cartel.", 503);
@@ -231,7 +264,8 @@ export async function DELETE(request: Request) {
 
   let cleanupPending = false;
   if (!reference) {
-    const { error: storageError } = await supabaseAdmin.storage.from(BUCKET).remove([poster.file_path]);
+    const cleanupPaths = [poster.file_path, ...(poster.thumbnail_path ? [poster.thumbnail_path] : [])];
+    const { error: storageError } = await supabaseAdmin.storage.from(BUCKET).remove(cleanupPaths);
     cleanupPending = Boolean(storageError);
     if (storageError) console.warn("[Community posters] Unreferenced poster cleanup pending.", { code: storageError.name });
   }

@@ -973,6 +973,27 @@ testCase("meeting exposes real audio processing, camera quality, background blur
 });
 
 
+testCase("basic camera blur is available to every camera-enabled participant while studio backgrounds remain permission-gated", () => {
+  assert.match(meetingRoom, /const isBasicBlur = mode === "blur" \|\| mode === "blur-strong"/);
+  assert.match(meetingRoom, /const canApplyEffect = permissions\?\.canUseBackgroundEffects \|\| \(isBasicBlur && permissions\?\.canUseCamera\)/);
+  assert.match(meetingRoom, /\{permissions\?\.canUseCamera && \([\s\S]*?Fondo y efectos/);
+  assert.match(meetingRoom, /BACKGROUND_OPTIONS\.filter\(\(option\) => !option\.image \|\| permissions\?\.canUseBackgroundEffects\)\.map/);
+  assert.match(meetingRoom, /backgroundMode === "blur"/);
+  assert.match(meetingRoom, /backgroundMode === "blur-strong"/);
+});
+
+testCase("audio settings show real voice activity and polished AV menu layout", () => {
+  assert.match(meetingRoom, /ps-meetings-audio-signal/);
+  assert.match(meetingRoom, /microphoneEnabled && isLocalSpeaking/);
+  assert.match(meetingRoom, /Voz detectada/);
+  assert.match(meetingRoom, /Habla para comprobar la entrada/);
+  assert.match(meetingRoom, /cuando el navegador lo admite/);
+  assert.match(meetingsStyles, /\.ps-meetings-audio-signal-bars/);
+  assert.match(meetingsStyles, /\.ps-meetings-device-menu \{[\s\S]*?width:min\(365px/);
+  assert.match(meetingsStyles, /max-height:min\(570px,72dvh\)/);
+  assert.match(meetingsStyles, /psMeetingsMicSignal/);
+});
+
 testCase("the VC fallback and LiveKit connection use the Moon-Earth loader only inside the meeting panel", () => {
   assert.match(communityPage, /loading: \(\) => \([\s\S]*?ps-meetings-lobby-astronaut[\s\S]*?CommunitySpaceJourneyLoader label="Conectando con la sala"/);
   assert.doesNotMatch(communityPage, /CommunitySpaceJourneyLoader label="Preparando PeakScore Community"/);

@@ -176,6 +176,10 @@ testCase("client starts with camera and microphone disabled and checks grants be
   assert.match(meetingRoom, /clickToStopMs/);
   assert.match(meetingRoom, /screenShareFirstFrameTimeoutRef/);
   assert.match(meetingRoom, /ps-meetings-screen-boot/);
+  assert.match(meetingRoom, /function ScreenShareFrameLoader/);
+  assert.match(meetingRoom, /showFrameLoader/);
+  assert.match(meetingRoom, /setHasVideoFrame\(true\)/);
+  assert.match(meetingRoom, /publication\.source === Track\.Source\.ScreenShare/);
   assert.match(meetingsStyles, /ps-meetings-screen-boot-progress/);
 });
 

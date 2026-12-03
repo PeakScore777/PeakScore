@@ -982,3 +982,17 @@ testCase("meeting astronaut loader fills the entire dark room canvas and travels
   assert.match(meetingsStyles, /ps-meetings-connecting:has\(\.ps-community-profile-loader-meeting\)[\s\S]*?height:100%!important/);
   assert.match(meetingsStyles, /radial-gradient\(ellipse at 50% 48%,#151c28 0%,#0e1420 48%,#080d16 100%\)/);
 });
+
+
+testCase("mobile microphone and camera capsule, icon disc and chevron surfaces are all pure black", () => {
+  const blackFinish = meetingsStyles.lastIndexOf("Final mobile AV finish");
+  assert.notEqual(blackFinish, -1);
+  const finish = meetingsStyles.slice(blackFinish);
+  assert.match(finish, /\.ps-meetings-split-control,[\s\S]*?background:#000!important/);
+  assert.match(finish, /\.ps-meetings-split-control > \.ps-meetings-control,[\s\S]*?background:#000!important/);
+  assert.match(finish, /\.ps-meetings-split-control > \.ps-meetings-device-chevron,[\s\S]*?background:#000!important/);
+  assert.match(finish, /border:1px solid #191919!important/);
+  assert.match(finish, /border-left:1px solid #202020!important/);
+  assert.match(finish, /color:#ff6682!important/);
+  assert.match(finish, /box-shadow:none!important/);
+});

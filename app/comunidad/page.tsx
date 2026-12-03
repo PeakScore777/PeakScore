@@ -3176,21 +3176,25 @@ export default function CommunityPage() {
   useEffect(() => {
     let alive = true;
     async function initialize() {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!alive) return;
-      if (!user) {
-        router.replace("/login?next=/comunidad");
-        return;
-      }
-      setUserId(user.id);
-
-      const [spaceResult, accessStatusResult] = await Promise.all([
+      // Auth validation, accessible spaces and the access gate are independent
+      // reads. Start them together so session validation is not a waterfall.
+      const [
+        { data: { user } },
+        spaceResult,
+        accessStatusResult,
+      ] = await Promise.all([
+        supabase.auth.getUser(),
         supabase.from("community_spaces")
           .select("id,slug,name,space_type,visibility,verification_status,icon_key,accent_color,background_color,icon_path,banner_path")
           .eq("is_enabled", true)
           .order("created_at", { ascending: false }),
         supabase.rpc("get_my_community_access_status"),
       ]);
+      if (!alive) return;
+      if (!user) {
+        router.replace("/login?next=/comunidad");
+        return;
+      }
       const accessStatus = !accessStatusResult.error && accessStatusResult.data
         && typeof accessStatusResult.data === "object"
         ? accessStatusResult.data as {
@@ -3287,6 +3291,10 @@ export default function CommunityPage() {
           console.warn("[PeakScore Community] Could not register public PreICFES membership.", { code: joinError.code });
         }
       }
+
+      // Start presence/roster effects only after the correct space is known and
+      // any public PreICFES membership has been registered.
+      setUserId(user.id);
 
       const [
         { data: currentProfile },

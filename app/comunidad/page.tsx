@@ -5486,7 +5486,6 @@ export default function CommunityPage() {
               channelType={activeChannel?.channel_type === "stage" ? "stage" : "voice"}
               ownDisplayName={ownCommunityDisplayName}
               ownAvatarUrl={ownCommunityAvatarUrl}
-              onOpenMemberProfile={(memberId) => { requestOpenCommunityProfile(memberId); }}
             />
           ) : (
             <>
@@ -6344,7 +6343,7 @@ export default function CommunityPage() {
           )}
         </section>
 
-        {memberListOpen && !isMeetingChannel && (
+        {memberListOpen && !loading && !isMeetingChannel && (
           <button
             type="button"
             className="community-member-scrim"
@@ -6352,6 +6351,7 @@ export default function CommunityPage() {
             onClick={() => setMemberListOpen(false)}
           />
         )}
+        {!loading && !isMeetingChannel && (
         <aside className={"community-member-sidebar" + (memberListOpen ? " community-member-sidebar-open" : "") + (mobileMembersDismissing ? " is-vertical-dismissing" : "") + (isMeetingChannel ? " ps-meetings-hide-community-roster" : "")} aria-label="Directorio de miembros de PeakScore" onTransitionEnd={handleMobileMembersTransitionEnd}>
             <div className="community-member-desktop-view">
               <header className="community-member-sidebar-header">
@@ -6651,6 +6651,7 @@ export default function CommunityPage() {
           
             </div>
         </aside>
+        )}
 
         {pollComposerOpen && isFounder && (
           <div

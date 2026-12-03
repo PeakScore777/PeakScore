@@ -128,6 +128,7 @@ type CommunityMemberProfile = {
   avatarUrl: string | null;
   bannerUrl?: string | null;
   bannerType?: "image" | "video";
+  bannerPreviewUrl?: string | null;
   cardColor?: string;
   themeColorSecondary?: string;
   plateStyle?: "classic" | "grid" | "arcade" | "signal";
@@ -1022,14 +1023,8 @@ async function preloadCommunityProfileMedia(profile: CommunityMemberProfile) {
     if (roleIcon) tasks.push(preloadCommunityProfileImage(roleIcon));
   }
 
-  if (profile.bannerUrl) {
-    tasks.push(profile.bannerType === "video"
-      ? preloadCommunityProfileVideo(profile.bannerUrl)
-      : preloadCommunityProfileImage(profile.bannerUrl));
-  } else {
-    tasks.push(preloadCommunityProfileImage(DEFAULT_COMMUNITY_BANNER));
-  }
-
+  // Banner media is handled by preloadCommunityProfileBanner. Repeating its
+  // MP4 download here created a second decoder and wasted bandwidth on open.
   if (profile.nameplate?.assetUrl) {
     tasks.push(preloadCommunityProfileVideo(profile.nameplate.assetUrl));
   }
@@ -1037,26 +1032,32 @@ async function preloadCommunityProfileMedia(profile: CommunityMemberProfile) {
   await Promise.all(tasks);
 }
 
-async function preloadCommunityProfileBanner(profile: CommunityMemberProfile): Promise<Pick<CommunityMemberProfile, "bannerUrl" | "bannerType">> {
+async function preloadCommunityProfileBanner(profile: CommunityMemberProfile): Promise<Pick<CommunityMemberProfile, "bannerUrl" | "bannerType" | "bannerPreviewUrl">> {
   const bannerUrl = profile.bannerUrl || DEFAULT_COMMUNITY_BANNER;
   const bannerType = profile.bannerUrl && profile.bannerType === "video" ? "video" : "image";
 
-  try {
-    if (bannerType === "video") await preloadCommunityProfileVideo(bannerUrl);
-    else await preloadCommunityProfileImage(bannerUrl);
-    return { bannerUrl: profile.bannerUrl ?? null, bannerType };
-  } catch (error) {
-    // Never reveal the card with an empty grey banner. Warm the local/default
-    // fallback while the profile loader is still covering the transition.
-    console.warn("[PeakScore Community] Profile banner failed to preload; using the default banner.", error);
-    if (bannerUrl !== DEFAULT_COMMUNITY_BANNER) {
-      try {
-        await preloadCommunityProfileImage(DEFAULT_COMMUNITY_BANNER);
-      } catch (fallbackError) {
-        console.warn("[PeakScore Community] Default profile banner preload failed.", fallbackError);
-      }
+  if (bannerType === "video") {
+    // Use the small static catalogue thumbnail (or a local fallback for legacy
+    // MP4s) as the visible first paint. Never hold the profile loader hostage
+    // while a large video downloads or initializes its decoder.
+    const previewUrl = profile.bannerPreviewUrl || DEFAULT_COMMUNITY_BANNER;
+    try {
+      await preloadCommunityProfileImage(previewUrl);
+      return { bannerUrl: profile.bannerUrl ?? null, bannerType: "video", bannerPreviewUrl: previewUrl };
+    } catch (error) {
+      console.warn("[PeakScore Community] Banner preview failed; using the local fallback.", error);
+      try { await preloadCommunityProfileImage(DEFAULT_COMMUNITY_BANNER); } catch { /* Local fallback may already be cached. */ }
+      return { bannerUrl: profile.bannerUrl ?? null, bannerType: "video", bannerPreviewUrl: DEFAULT_COMMUNITY_BANNER };
     }
-    return { bannerUrl: null, bannerType: "image" };
+  }
+
+  try {
+    await preloadCommunityProfileImage(bannerUrl);
+    return { bannerUrl: profile.bannerUrl ?? null, bannerType: "image", bannerPreviewUrl: null };
+  } catch (error) {
+    console.warn("[PeakScore Community] Profile banner failed to preload; using the default banner.", error);
+    try { await preloadCommunityProfileImage(DEFAULT_COMMUNITY_BANNER); } catch { /* Keep the local fallback as best effort. */ }
+    return { bannerUrl: null, bannerType: "image", bannerPreviewUrl: null };
   }
 }
 
@@ -1820,7 +1821,7 @@ export default function CommunityPage() {
     }
     // A catalogue MP4 can pass detached preloading but fail in the actual
     // card element (decode/codec/network race). Switch to the image fallback.
-    const fallbackProfile = { ...selectedCommunityProfile, bannerUrl: null, bannerType: "image" as const };
+    const fallbackProfile = { ...selectedCommunityProfile, bannerUrl: null, bannerType: "image" as const, bannerPreviewUrl: null };
     setSelectedCommunityProfile((current) => current?.userId === memberId ? fallbackProfile : current);
     communityProfileCacheRef.current.set(memberId, fallbackProfile);
     setCommunityMembers((current) => current.map((member) => member.id === memberId
@@ -6974,43 +6975,64 @@ export default function CommunityPage() {
                 <div className="ps-community-editor-preview-banner has-user-banner" style={{ backgroundColor: "#20242D" }}>
                   {selectedCommunityProfile.bannerUrl ? (
                     selectedCommunityProfile.bannerType === "video" ? (
-                      <video
-                        key={selectedCommunityProfile.bannerUrl || "community-profile-banner-video"}
-                        src={selectedCommunityProfile.bannerUrl}
-                        autoPlay
-                        muted
-                        loop
-                        playsInline
-                        preload="auto"
-                        disablePictureInPicture
-                        aria-hidden="true"
-                        className="ps-community-profile-default-banner-art"
-                        style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}
-                        onLoadedMetadata={(event) => {
-                          const video = event.currentTarget;
-                          video.muted = true;
-                          video.defaultMuted = true;
-                          video.volume = 0;
-                          void video.play().catch(() => undefined);
-                        }}
-                        onCanPlay={(event) => {
-                          const video = event.currentTarget;
-                          video.muted = true;
-                          video.defaultMuted = true;
-                          video.volume = 0;
-                          if (video.paused) void video.play().catch(() => undefined);
-                          finishCommunityProfileBannerReveal(selectedCommunityProfile.userId);
-                        }}
-                        onLoadedData={() => finishCommunityProfileBannerReveal(selectedCommunityProfile.userId)}
-                        onError={() => handleCommunityProfileBannerError(selectedCommunityProfile.userId)}
-                        onVolumeChange={(event) => {
-                          const video = event.currentTarget;
-                          if (!video.muted || video.volume !== 0) {
+                      <>
+                        <Image
+                          src={selectedCommunityProfile.bannerPreviewUrl || DEFAULT_COMMUNITY_BANNER}
+                          alt=""
+                          fill
+                          unoptimized
+                          loading="eager"
+                          fetchPriority="high"
+                          sizes="458px"
+                          className="ps-community-profile-default-banner-art ps-community-profile-banner-static-preview"
+                          style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", opacity: 1, transition: "opacity .18s ease" }}
+                          onLoad={() => finishCommunityProfileBannerReveal(selectedCommunityProfile.userId)}
+                          onError={() => finishCommunityProfileBannerReveal(selectedCommunityProfile.userId)}
+                        />
+                        <video
+                          key={selectedCommunityProfile.bannerUrl || "community-profile-banner-video"}
+                          src={selectedCommunityProfile.bannerUrl}
+                          poster={selectedCommunityProfile.bannerPreviewUrl || DEFAULT_COMMUNITY_BANNER}
+                          autoPlay
+                          muted
+                          loop
+                          playsInline
+                          preload="metadata"
+                          disablePictureInPicture
+                          aria-hidden="true"
+                          className="ps-community-profile-default-banner-art"
+                          style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", opacity: 0, transition: "opacity .18s ease" }}
+                          onLoadedMetadata={(event) => {
+                            const video = event.currentTarget;
                             video.muted = true;
+                            video.defaultMuted = true;
                             video.volume = 0;
-                          }
-                        }}
-                      />
+                            void video.play().catch(() => undefined);
+                          }}
+                          onCanPlay={(event) => {
+                            const video = event.currentTarget;
+                            video.muted = true;
+                            video.defaultMuted = true;
+                            video.volume = 0;
+                            if (video.paused) void video.play().catch(() => undefined);
+                          }}
+                          onLoadedData={(event) => {
+                            const video = event.currentTarget;
+                            video.style.opacity = "1";
+                            const preview = video.parentElement?.querySelector(".ps-community-profile-banner-static-preview") as HTMLElement | null;
+                            if (preview) preview.style.opacity = "0";
+                            finishCommunityProfileBannerReveal(selectedCommunityProfile.userId);
+                          }}
+                          onError={() => handleCommunityProfileBannerError(selectedCommunityProfile.userId)}
+                          onVolumeChange={(event) => {
+                            const video = event.currentTarget;
+                            if (!video.muted || video.volume !== 0) {
+                              video.muted = true;
+                              video.volume = 0;
+                            }
+                          }}
+                        />
+                      </>
                     ) : (
                       <Image
                         src={selectedCommunityProfile.bannerUrl}

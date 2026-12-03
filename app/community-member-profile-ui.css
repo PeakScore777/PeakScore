@@ -18,9 +18,9 @@
   flex-direction: column;
   max-height: inherit;
   overflow: hidden;
-  border: 1px solid #3c414b;
+  border: 1px solid #171717;
   border-radius: 14px;
-  background: linear-gradient(160deg, #1c2028 0%, #12151b 76%);
+  background: #050505;
   box-shadow: 0 18px 48px rgb(0 0 0 / 48%), inset 0 1px 0 rgb(255 255 255 / 5%);
   isolation: isolate;
 }
@@ -1843,8 +1843,8 @@
   overflow:visible!important;
   padding:0 17px 16px!important;
   border-radius:0 0 11px 11px!important;
-  background:var(--community-theme-gradient,linear-gradient(180deg,#e7e8ea,#d8dade))!important;
-  color:var(--community-theme-text,#202126)!important;
+  background:var(--community-theme-gradient,linear-gradient(180deg,#101010,#050505))!important;
+  color:var(--community-theme-text,#f2f3f5)!important;
 }
 .ps-community-member-popout__top {
   position:relative!important;

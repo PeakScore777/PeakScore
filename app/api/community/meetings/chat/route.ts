@@ -21,14 +21,20 @@ function fail(message: string, status: number, code?: string, details?: Record<s
 
 async function authorizeSession(sessionId: string) {
   const supabase = await createClient();
-  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  // Auth verification and the opaque session lookup are independent. Start both
+  // together; do not reveal session state unless the caller is authenticated.
+  const [authResult, meetingResult] = await Promise.all([
+    supabase.auth.getUser(),
+    supabaseAdmin
+      .from("community_meeting_sessions")
+      .select("id,channel_id,room_name,ended_at")
+      .eq("id", sessionId)
+      .maybeSingle(),
+  ]);
+  const { data: { user }, error: authError } = authResult;
   if (authError || !user) return { error: fail("Debes iniciar sesión.", 401) } as const;
 
-  const { data: meeting, error: meetingError } = await supabaseAdmin
-    .from("community_meeting_sessions")
-    .select("id,channel_id,room_name,ended_at")
-    .eq("id", sessionId)
-    .maybeSingle();
+  const { data: meeting, error: meetingError } = meetingResult;
   if (meetingError || !meeting || meeting.ended_at) {
     return { error: fail("Esta conversación de reunión ya terminó.", 404) } as const;
   }
@@ -208,12 +214,19 @@ export async function POST(request: Request) {
 
     const authorized = await authorizeSession(sessionId);
     if ("error" in authorized) return authorized.error;
-    const [sendPermissionResult, restriction] = await Promise.all([
+    // The caller's display metadata is not part of authorization. Resolve it
+    // alongside the independent permission and restriction checks, not after
+    // moderation, so it never extends the send critical path.
+    const [sendPermissionResult, restriction, profileResult] = await Promise.all([
       authorized.supabase.rpc(
         "can_send_community_meeting_message",
         { p_channel_id: authorized.meeting.channel_id },
       ),
       currentRestriction(authorized.supabase, authorized.channel.space_id),
+      supabaseAdmin.from("community_member_profiles")
+        .select("display_name,avatar_path")
+        .eq("user_id", authorized.user.id)
+        .maybeSingle(),
     ]);
     const { data: canSend, error: sendPermissionError } = sendPermissionResult;
     if (sendPermissionError || canSend !== true) {
@@ -319,45 +332,20 @@ export async function POST(request: Request) {
       );
     }
 
-    // Profile metadata does not affect whether a message may be sent. Resolve it
-    // alongside the rate-limit RPC instead of adding another serial round trip
-    // after the database insert.
-    const [rateLimitResult, profile] = await Promise.all([
-      supabaseAdmin.rpc(
-        "consume_community_meeting_message_rate_limit",
-        { p_user_id: authorized.user.id },
-      ),
-      supabaseAdmin.from("community_member_profiles")
-        .select("display_name,avatar_path")
-        .eq("user_id", authorized.user.id)
-        .maybeSingle(),
-    ]);
-    const { data: rateLimitAllowed, error: rateLimitError } = rateLimitResult;
-    if (rateLimitError) {
-      console.error("[meeting-chat] Message rate limit check failed.", { code: rateLimitError.code ?? "unknown" });
-      return fail("No se pudo comprobar el límite de mensajes. Inténtalo de nuevo.", 503);
-    }
-    if (rateLimitAllowed !== true) {
-      return fail(
-        "Has alcanzado el límite de 12 mensajes por minuto. Espera un momento antes de volver a escribir.",
-        429,
-        "COMMUNITY_RATE_LIMIT",
-        { retry_after_seconds: 60 },
-      );
-    }
-
-    const { data: row, error: insertError } = await supabaseAdmin
-      .from("community_meeting_messages")
-      .insert({
-        id: messageId,
-        session_id: sessionId,
-        channel_id: authorized.meeting.channel_id,
-        author_id: authorized.user.id,
-        body,
-      })
-      .select("id,session_id,channel_id,author_id,body,created_at")
-      .single();
-    if (insertError || !row) {
+    // Rate-limit consumption and INSERT run in one atomic database function,
+    // cutting one network round-trip while keeping the shared 12/minute guard.
+    const { data: createdRows, error: createError } = await supabaseAdmin.rpc(
+      "create_community_meeting_message",
+      {
+        p_session_id: sessionId,
+        p_channel_id: authorized.meeting.channel_id,
+        p_message_id: messageId,
+        p_user_id: authorized.user.id,
+        p_body: body,
+      },
+    );
+    if (createError) {
+      console.error("[meeting-chat] Atomic message insert failed.", { code: createError.code ?? "unknown" });
       const updatedRestriction = await currentRestriction(authorized.supabase, authorized.channel.space_id);
       if (updatedRestriction) {
         return fail(updatedRestriction.message, 423, updatedRestriction.code, {
@@ -366,7 +354,28 @@ export async function POST(request: Request) {
       }
       return fail("No se pudo enviar el mensaje. Inténtalo de nuevo.", 503);
     }
+    const created = Array.isArray(createdRows) ? createdRows[0] : null;
+    if (created?.rate_limit_allowed !== true) {
+      return fail(
+        "Has alcanzado el límite de 12 mensajes por minuto. Espera un momento antes de volver a escribir.",
+        429,
+        "COMMUNITY_RATE_LIMIT",
+        { retry_after_seconds: 60 },
+      );
+    }
+    if (!created?.message_id || !created.message_created_at) {
+      return fail("No se pudo enviar el mensaje. Inténtalo de nuevo.", 503);
+    }
 
+    const row = {
+      id: created.message_id,
+      session_id: created.message_session_id,
+      channel_id: created.message_channel_id,
+      author_id: created.message_author_id,
+      body: created.message_body,
+      created_at: created.message_created_at,
+    };
+    const profile = profileResult;
     const avatarUrl = profile.data?.avatar_path
       ? supabaseAdmin.storage.from("community-profile-avatars").getPublicUrl(profile.data.avatar_path).data.publicUrl
       : "/avatars/default-user.png";

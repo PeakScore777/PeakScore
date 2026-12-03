@@ -1054,8 +1054,9 @@ testCase("basic blur remains available to camera-enabled members and custom scen
   assert.match(meetingRoom, /const isVirtualBackground = mode !== "none" && mode !== "blur" && mode !== "blur-strong"/);
   assert.match(meetingRoom, /const canApplyEffect = permissions\?\.canUseCamera[\s\S]*?permissions\.canUseBackgroundEffects/);
   assert.match(meetingRoom, /mode === "blur" \? 8 : 16/);
-  assert.match(meetingRoom, /backgroundMode === "blur"/);
-  assert.match(meetingRoom, /backgroundMode === "blur-strong"/);
+  assert.match(meetingRoom, /id: "blur", label: "Desenfoque"/);
+  assert.match(meetingRoom, /id: "blur-strong", label: "Desenfoque intenso"/);
+  assert.match(meetingRoom, /backgroundMode === option\.id/);
   assert.match(meetingMediaSettingsModal, /Los fondos de la colección dependen de los permisos de la sala/);
 });
 

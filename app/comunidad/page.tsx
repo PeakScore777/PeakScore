@@ -6999,6 +6999,7 @@ export default function CommunityPage() {
                           video.defaultMuted = true;
                           video.volume = 0;
                           if (video.paused) void video.play().catch(() => undefined);
+                          finishCommunityProfileBannerReveal(selectedCommunityProfile.userId);
                         }}
                         onLoadedData={() => finishCommunityProfileBannerReveal(selectedCommunityProfile.userId)}
                         onError={() => handleCommunityProfileBannerError(selectedCommunityProfile.userId)}

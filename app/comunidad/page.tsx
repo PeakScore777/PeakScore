@@ -1219,6 +1219,7 @@ export default function CommunityPage() {
   const [keruvProfileAudioBlocked, setKeruvProfileAudioBlocked] = useState(false);
   const profileFromUrlRef = useRef<string | null>(null);
   const communityProfileRequestRef = useRef(0);
+  const communityProfileBannerRevealRef = useRef<string | null>(null);
   const communityProfileCloseRef = useRef<HTMLButtonElement | null>(null);
   const [communityProfileLoading, setCommunityProfileLoading] = useState(false);
   const [communityProfileTransitioning, setCommunityProfileTransitioning] = useState(false);
@@ -1677,6 +1678,7 @@ export default function CommunityPage() {
     // Only the own-profile editor needs this heavier studio bundle.
     if (memberId === userId) void loadCommunityProfileStudio();
     const requestId = ++communityProfileRequestRef.current;
+    communityProfileBannerRevealRef.current = null;
     const cached = communityProfileCacheRef.current.get(memberId);
 
     setCommunityProfilePendingId(memberId);
@@ -1782,14 +1784,8 @@ export default function CommunityPage() {
       // Reveal the already-prepared card with a short, low-motion handoff.
       // Avoid a long crossfade that can feel like the interface has stalled.
       setSelectedCommunityProfile(resolvedProfile);
-      setCommunityProfileTransitioning(true);
-      setCommunityProfileError("");
-      window.setTimeout(() => {
-        if (requestId !== communityProfileRequestRef.current) return;
-        setCommunityProfileLoading(false);
-        setCommunityProfileTransitioning(false);
-        setCommunityProfilePendingId(null);
-      }, 150);
+      // Do not start the loader exit timer here. The visible <video>/<Image>
+      // below must signal that its own first frame or decoded image is ready.
     } catch (cause) {
       if (requestId === communityProfileRequestRef.current) {
         setSelectedCommunityProfile(null);
@@ -1799,6 +1795,34 @@ export default function CommunityPage() {
       }
     }
   }, [userId, setCommunityMembers]);
+
+  const finishCommunityProfileBannerReveal = useCallback((memberId: string) => {
+    if (communityProfilePendingId !== memberId) return;
+    if (communityProfileBannerRevealRef.current === memberId) return;
+    communityProfileBannerRevealRef.current = memberId;
+    const requestId = communityProfileRequestRef.current;
+    setCommunityProfileTransitioning(true);
+    window.setTimeout(() => {
+      if (requestId !== communityProfileRequestRef.current) return;
+      setCommunityProfileLoading(false);
+      setCommunityProfileTransitioning(false);
+      setCommunityProfilePendingId(null);
+    }, 150);
+  }, [communityProfilePendingId]);
+
+  const handleCommunityProfileBannerError = useCallback((memberId: string) => {
+    if (communityProfilePendingId !== memberId) return;
+    if (selectedCommunityProfile?.userId !== memberId || !selectedCommunityProfile.bannerUrl) {
+      // If even the local fallback cannot load, never leave the loader spinning forever.
+      finishCommunityProfileBannerReveal(memberId);
+      return;
+    }
+    // A catalogue MP4 can pass detached preloading but fail in the actual
+    // card element (decode/codec/network race). Switch to the image fallback.
+    setSelectedCommunityProfile((current) => current?.userId === memberId
+      ? { ...current, bannerUrl: null, bannerType: "image" }
+      : current);
+  }, [communityProfilePendingId, selectedCommunityProfile, finishCommunityProfileBannerReveal]);
 
   const requestOpenCommunityProfile = useCallback((memberId: string) => {
     dispatchCommunityProfileOpenEvent(memberId);
@@ -6972,6 +6996,8 @@ export default function CommunityPage() {
                           video.volume = 0;
                           if (video.paused) void video.play().catch(() => undefined);
                         }}
+                        onLoadedData={() => finishCommunityProfileBannerReveal(selectedCommunityProfile.userId)}
+                        onError={() => handleCommunityProfileBannerError(selectedCommunityProfile.userId)}
                         onVolumeChange={(event) => {
                           const video = event.currentTarget;
                           if (!video.muted || video.volume !== 0) {
@@ -6990,6 +7016,8 @@ export default function CommunityPage() {
                         fetchPriority="high"
                         sizes="458px"
                         className="ps-community-profile-default-banner-art"
+                        onLoad={() => finishCommunityProfileBannerReveal(selectedCommunityProfile.userId)}
+                        onError={() => handleCommunityProfileBannerError(selectedCommunityProfile.userId)}
                       />
                     )
                   ) : (
@@ -7002,6 +7030,8 @@ export default function CommunityPage() {
                       fetchPriority="high"
                       sizes="458px"
                       className="ps-community-profile-default-banner-art"
+                      onLoad={() => finishCommunityProfileBannerReveal(selectedCommunityProfile.userId)}
+                      onError={() => handleCommunityProfileBannerError(selectedCommunityProfile.userId)}
                     />
                   )}
                 </div>
@@ -7044,6 +7074,7 @@ export default function CommunityPage() {
               <button type="button" className="ps-community-profile-close" ref={communityProfileCloseRef}
                 onClick={() => {
                   communityProfileRequestRef.current += 1;
+                  communityProfileBannerRevealRef.current = null;
                   setSelectedCommunityProfile(null);
                   setCommunityProfileLoading(false);
                   setCommunityProfileTransitioning(false);

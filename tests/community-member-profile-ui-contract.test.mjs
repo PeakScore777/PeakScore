@@ -92,3 +92,22 @@ testCase("clicking a guardian mention opens the selected member's full profile",
   assert.match(page, /void openCommunityProfile\(mentionedUserId\)/);
   assert.match(page, /communityMessageMentionsUser\(message\.body, userId\)/);
 });
+
+
+testCase("the profile loader stays visible until the selected banner is decoded", () => {
+  const openStart = page.indexOf("const openCommunityProfile = useCallback");
+  const openEnd = page.indexOf("const requestOpenCommunityProfile", openStart);
+  assert.ok(openStart >= 0 && openEnd > openStart, "profile open flow exists");
+  const openFlow = page.slice(openStart, openEnd);
+  const bannerAwait = openFlow.indexOf("await preloadCommunityProfileBanner(resolvedProfile)");
+  const reveal = openFlow.indexOf("setSelectedCommunityProfile(resolvedProfile)");
+  const hideLoader = openFlow.indexOf("setCommunityProfileLoading(false)");
+  assert.ok(bannerAwait >= 0, "banner readiness is awaited");
+  assert.ok(reveal > bannerAwait, "profile reveal happens only after banner readiness");
+  assert.ok(hideLoader > reveal, "loader closes only after the prepared profile is staged");
+  assert.match(page, /async function preloadCommunityProfileBanner\(profile: CommunityMemberProfile\)/);
+  assert.match(page, /await preloadCommunityProfileVideo\(bannerUrl\)/);
+  assert.match(page, /await preloadCommunityProfileImage\(bannerUrl\)/);
+  assert.match(page, /await preloadCommunityProfileImage\(DEFAULT_COMMUNITY_BANNER\)/);
+  assert.match(page, /return \{ bannerUrl: null, bannerType: "image" \}/);
+});

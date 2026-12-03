@@ -35,7 +35,25 @@ const CommunityProfileStudio = dynamic(loadCommunityProfileStudio, { ssr: false 
 const CommunityMeetingRoom = dynamic(loadCommunityMeetingRoom, {
   ssr: false,
   loading: () => (
-    <div className="ps-meetings-lobby ps-meetings-lobby-astronaut ps-meetings-lobby-lazy">
+    <div
+      className="ps-meetings-lobby ps-meetings-lobby-astronaut ps-meetings-lobby-lazy"
+      style={{
+        display: "flex",
+        width: "100%",
+        height: "100%",
+        minWidth: 0,
+        minHeight: 0,
+        flex: "1 1 auto",
+        alignItems: "stretch",
+        justifyContent: "stretch",
+        alignSelf: "stretch",
+        padding: 0,
+        overflow: "hidden",
+        border: 0,
+        borderRadius: 0,
+        background: "#1e1f22",
+      }}
+    >
       <CommunitySpaceJourneyLoader label="Conectando con la sala" detail="Preparando audio y vídeo"/>
     </div>
   ),
@@ -6442,7 +6460,7 @@ export default function CommunityPage() {
           />
         )}
         {!loading && !isMeetingChannel && (
-        <aside className={"community-member-sidebar" + (memberListOpen ? " community-member-sidebar-open" : "") + (mobileMembersDismissing ? " is-vertical-dismissing" : "") + (isMeetingChannel ? " ps-meetings-hide-community-roster" : "")} aria-label="Directorio de miembros de PeakScore" onTransitionEnd={handleMobileMembersTransitionEnd}>
+        <aside className={"community-member-sidebar" + (memberListOpen ? " community-member-sidebar-open" : "") + (mobileMembersDismissing ? " is-vertical-dismissing" : "") + (isMeetingChannel ? " ps-meetings-hide-community-roster" : "")} style={isMeetingChannel ? { display: "none" } : undefined} aria-label="Directorio de miembros de PeakScore" onTransitionEnd={handleMobileMembersTransitionEnd}>
             <div className="community-member-desktop-view">
               <header className="community-member-sidebar-header">
                 <span className="community-member-sidebar-heading">

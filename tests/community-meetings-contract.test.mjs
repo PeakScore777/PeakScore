@@ -8,7 +8,6 @@ const [
   communityPage,
   rootLayout,
   globalNavbar,
-  navbarProfileRoute,
   channelApi,
   founderStudio,
   channelTypesMigration,
@@ -38,7 +37,6 @@ const [
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/layout.tsx", import.meta.url), "utf8"),
   readFile(new URL("../components/layout/GlobalNavbar.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../app/api/navbar-profile/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/channels/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../components/community/CommunityFounderStudio.tsx", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202134507_community_meetings_channel_types.sql", import.meta.url), "utf8"),
@@ -1483,7 +1481,8 @@ testCase("navbar profile lookup happens after first paint instead of blocking th
   assert.match(globalNavbar, /aria-label="Preparando perfil"/);
   assert.match(globalNavbar, /isAuthenticated=\{isAuthenticated\}/);
   assert.match(globalNavbar, /event === "SIGNED_OUT"/);
-  assert.match(navbarProfileRoute, /supabase\.auth\.getUser\(\)/);
-  assert.match(navbarProfileRoute, /\.eq\(["']id["'], user\.id\)/);
-  assert.match(navbarProfileRoute, /Cache-Control": "private, no-store, max-age=0"/);
+  assert.match(globalNavbar, /supabase\.auth\.getSession\(\)/);
+  assert.match(globalNavbar, /\.from\(["']profiles["']\)/);
+  assert.match(globalNavbar, /\.eq\(["']id["'], user\.id\)/);
+  assert.match(globalNavbar, /await Promise\.all\(\[/);
 });

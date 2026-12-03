@@ -542,7 +542,7 @@ testCase("missing or busy media devices show a device-specific message instead o
   assert.match(meetingRoom, /name === "NotFoundError"/);
   assert.match(meetingRoom, /name === "NotReadableError"/);
   assert.match(meetingRoom, /MediaDeviceFailure\.DeviceInUse/);
-  assert.match(meetingRoom, /mediaDeviceFailureMessage\("microphone", cause\)/);
+  assert.match(meetingRoom, /mediaDeviceFailureMessage\("microphone", captureFailure\)/);
   assert.match(meetingRoom, /mediaDeviceFailureMessage\("camera", cause\)/);
 });
 

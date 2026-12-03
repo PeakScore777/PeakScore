@@ -1062,6 +1062,38 @@ async function preloadCommunityProfileBanner(profile: CommunityMemberProfile): P
   }
 }
 
+async function persistCommunityPosterThumbnail(posterId: string, video: HTMLVideoElement): Promise<string | null> {
+  try {
+    if (!video.videoWidth || !video.videoHeight) return null;
+    const scale = Math.min(1, 640 / video.videoWidth, 360 / video.videoHeight);
+    const width = Math.max(1, Math.round(video.videoWidth * scale));
+    const height = Math.max(1, Math.round(video.videoHeight * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d", { alpha: false });
+    if (!context) return null;
+    context.drawImage(video, 0, 0, width, height);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.76));
+    if (!blob || blob.size <= 0 || blob.size > 450 * 1024) return null;
+
+    const form = new FormData();
+    form.set("id", posterId);
+    form.set("thumbnail", new File([blob], "banner-preview.jpg", { type: "image/jpeg" }));
+    const response = await fetch("/api/community/poster-collection/thumbnail", {
+      method: "POST",
+      credentials: "same-origin",
+      body: form,
+    });
+    const payload = await response.json().catch(() => null) as { thumbnailUrl?: string; error?: string } | null;
+    return response.ok && typeof payload?.thumbnailUrl === "string" ? payload.thumbnailUrl : null;
+  } catch {
+    // The video itself remains usable; preview persistence is a best-effort cache fill.
+    return null;
+  }
+}
+
+
 type CommunityReadMarker = { channel_id: string; last_read_at: string };
 type CommunityReadClient = {
   from(table: string): {
@@ -1222,6 +1254,7 @@ export default function CommunityPage() {
   const profileFromUrlRef = useRef<string | null>(null);
   const communityProfileRequestRef = useRef(0);
   const communityProfileBannerRevealRef = useRef<string | null>(null);
+  const communityPosterThumbnailRequestsRef = useRef<Set<string>>(new Set());
   const communityProfileCloseRef = useRef<HTMLButtonElement | null>(null);
   const [communityProfileLoading, setCommunityProfileLoading] = useState(false);
   const [communityProfileTransitioning, setCommunityProfileTransitioning] = useState(false);
@@ -1822,7 +1855,7 @@ export default function CommunityPage() {
     }
     // A catalogue MP4 can pass detached preloading but fail in the actual
     // card element (decode/codec/network race). Switch to the image fallback.
-    const fallbackProfile = { ...selectedCommunityProfile, bannerUrl: null, bannerType: "image" as const, bannerPreviewUrl: null };
+    const fallbackProfile = { ...selectedCommunityProfile, bannerUrl: null, bannerType: "image" as const, bannerPreviewUrl: null, bannerPosterId: null };
     setSelectedCommunityProfile((current) => current?.userId === memberId ? fallbackProfile : current);
     communityProfileCacheRef.current.set(memberId, fallbackProfile);
     setCommunityMembers((current) => current.map((member) => member.id === memberId
@@ -6993,6 +7026,7 @@ export default function CommunityPage() {
                         <video
                           key={selectedCommunityProfile.bannerUrl || "community-profile-banner-video"}
                           src={selectedCommunityProfile.bannerUrl}
+                          crossOrigin="anonymous"
                           poster={selectedCommunityProfile.bannerPreviewUrl || DEFAULT_COMMUNITY_BANNER}
                           autoPlay
                           muted
@@ -7022,7 +7056,25 @@ export default function CommunityPage() {
                             video.style.opacity = "1";
                             const preview = video.parentElement?.querySelector(".ps-community-profile-banner-static-preview") as HTMLElement | null;
                             if (preview) preview.style.opacity = "0";
-                            finishCommunityProfileBannerReveal(selectedCommunityProfile.userId);
+                            const memberId = selectedCommunityProfile.userId;
+                            const posterId = selectedCommunityProfile.bannerPosterId;
+                            if (
+                              selectedCommunityProfile.isOwnProfile
+                              && posterId
+                              && selectedCommunityProfile.bannerPreviewUrl === DEFAULT_COMMUNITY_BANNER
+                              && !communityPosterThumbnailRequestsRef.current.has(posterId)
+                            ) {
+                              communityPosterThumbnailRequestsRef.current.add(posterId);
+                              void persistCommunityPosterThumbnail(posterId, video).then((thumbnailUrl) => {
+                                if (!thumbnailUrl) return;
+                                setSelectedCommunityProfile((current) => current?.userId === memberId
+                                  ? { ...current, bannerPreviewUrl: thumbnailUrl }
+                                  : current);
+                                const cached = communityProfileCacheRef.current.get(memberId);
+                                if (cached) communityProfileCacheRef.current.set(memberId, { ...cached, bannerPreviewUrl: thumbnailUrl });
+                              });
+                            }
+                            finishCommunityProfileBannerReveal(memberId);
                           }}
                           onError={() => handleCommunityProfileBannerError(selectedCommunityProfile.userId)}
                           onVolumeChange={(event) => {

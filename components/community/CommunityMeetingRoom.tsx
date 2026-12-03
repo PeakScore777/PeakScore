@@ -38,6 +38,7 @@ import {
   MoreHorizontal,
   MessageCircle,
   Search,
+  Settings,
   Disc3,
   Music2,
   Send,

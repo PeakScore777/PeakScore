@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [page, styles, studio] = await Promise.all([
+const [page, styles, studio, profileStylesLoader, communityGlobalStyles] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8"),
   readFile(new URL("../components/community/CommunityProfileStudio.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../components/community/CommunityProfileUiStyles.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../app/comunidad/community-global.css", import.meta.url), "utf8"),
 ]);
 
 testCase("clicking a member or chat author opens the read-only profile dialog without a hover popout", () => {
@@ -167,6 +169,10 @@ testCase("profile UI styles load on profile intent while chat-only styles stay i
   assert.match(openFlow, /const profileUiStylesPromise = loadCommunityProfileUiStyles\(\)/);
   assert.ok(openFlow.indexOf("await profileUiStylesPromise") > openFlow.indexOf("await preloadCommunityProfileBanner"));
   assert.match(studio, /import ["']@\/app\/community-profile-status-preview\.css["']/);
+  assert.match(profileStylesLoader, /import ["']@\/app\/comunidad\/community-profile-global\.css["']/);
+  assert.doesNotMatch(page, /import ["'][^"']*community-profile-global\.css["']/);
+  assert.match(communityGlobalStyles, /\.community-page \.community-layout/);
+  assert.doesNotMatch(communityGlobalStyles, /\.ps-community-editor-v2/);
 });
 
 testCase("member roster paints before optional nameplate cosmetics finish", () => {

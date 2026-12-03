@@ -33,8 +33,8 @@ const CommunityProfileStudio = dynamic(loadCommunityProfileStudio, { ssr: false 
 const CommunityMeetingRoom = dynamic(loadCommunityMeetingRoom, {
   ssr: false,
   loading: () => (
-    <div className="ps-meetings-lobby ps-meetings-lobby-astronaut">
-      <CommunitySpaceJourneyLoader fullCanvas label="Preparando la sala" detail="Sincronizando la conexión"/>
+    <div className="ps-meetings-lobby ps-meetings-lobby-astronaut ps-meetings-lobby-lazy">
+      <CommunitySpaceJourneyLoader label="Conectando con la sala" detail="Preparando audio y vídeo"/>
     </div>
   ),
 });
@@ -3203,6 +3203,9 @@ export default function CommunityPage() {
       const requested = new URLSearchParams(window.location.search).get("channel");
       const selected = list.find((item) => item.slug === requested)
         ?? list.find((item) => item.slug === "general") ?? list[0];
+      if (selected?.channel_type === "voice" || selected?.channel_type === "stage") {
+        void loadCommunityMeetingRoom();
+      }
       if (selected) {
         shouldStickToBottomRef.current = true;
         markChannelRead(selected.id, user.id, resolvedSpace.id);
@@ -3775,6 +3778,9 @@ export default function CommunityPage() {
   }, [messages, activeChannel?.slug]);
 
   async function selectChannel(channel: Channel) {
+    if (channel.channel_type === "voice" || channel.channel_type === "stage") {
+      void loadCommunityMeetingRoom();
+    }
     setComposerEmojiOpen(false);
     const isCurrentChannel = channel.id === activeChannelIdRef.current || channel.id === activeChannelId;
     markChannelRead(channel.id, userId, activeSpaceId);
@@ -5104,14 +5110,6 @@ export default function CommunityPage() {
   }
 
 
-  if (loading) {
-    return (
-      <main className="relative flex h-[calc(100dvh-72px)] min-h-[calc(100dvh-72px)] w-full items-stretch justify-start overflow-hidden bg-[#070b13] p-0 text-white">
-        <CommunitySpaceJourneyLoader label="Preparando PeakScore Community" detail="Cargando tu comunidad"/> 
-      </main>
-    );
-  }
-
   if (communityAccessRestriction) {
     return (
       <CommunityCelestialBan restriction={communityAccessRestriction} />
@@ -5284,7 +5282,17 @@ export default function CommunityPage() {
               </Link>
             </div>
 
-            {groupedChannels.map((group) => (
+            {loading ? (
+              <div className="community-nav-loading-skeleton" aria-hidden="true">
+                <span className="community-nav-loading-heading"/>
+                <span className="community-nav-loading-row"/>
+                <span className="community-nav-loading-row"/>
+                <span className="community-nav-loading-heading is-short"/>
+                <span className="community-nav-loading-row"/>
+                <span className="community-nav-loading-row"/>
+                <span className="community-nav-loading-row"/>
+              </div>
+            ) : groupedChannels.map((group) => (
               <section key={group.category} className="community-nav-section">
                 <div className="community-nav-heading-row">
                   <h2 className="community-nav-heading">{CATEGORY_LABELS[group.category] ?? group.category}</h2>
@@ -5466,7 +5474,11 @@ export default function CommunityPage() {
             </div>
           )}
 
-          {isMeetingChannel ? (
+          {loading ? (
+            <div className="community-chat-loading-stage" role="status" aria-live="polite" aria-busy="true">
+              <CommunitySpaceJourneyLoader label="Preparando PeakScore Community" detail="Cargando canales y sincronizando la sala"/>
+            </div>
+          ) : isMeetingChannel ? (
             <CommunityMeetingRoom
               key={activeChannel?.id ?? "meeting"}
               channelId={activeChannel?.id ?? ""}

@@ -1761,6 +1761,14 @@ export default function CommunityMeetingRoom({
               </button>
             </div>
           </header>
+          {(participantsOpen || chatOpen) && (
+            <button
+              type="button"
+              className="ps-meetings-mobile-sheet-backdrop"
+              aria-label="Cerrar panel"
+              onClick={() => closeMobileMeetingSheet(participantsOpen ? "participants" : "chat")}
+            />
+          )}
           <div className={"ps-meetings-content" + (participantsOpen ? "" : " has-hidden-participants")}>
             <div className="ps-meetings-stage">
               {screenShare ? (
@@ -1772,6 +1780,8 @@ export default function CommunityMeetingRoom({
                 <div className={"ps-meetings-participant-grid " + galleryLayout} data-participant-count={participants.length}>
                   {participants.map((participant) => {
                     const cameraTrack = cameraTracks.find((item) => item.participant.identity === participant.identity);
+                    const presence = meetingPresence[participant.identity];
+                    const participantReactions = meetingReactionBursts.filter((reaction) => reaction.identity === participant.identity);
                     return (
                       <article
                         className={"ps-meetings-camera-tile" + (cameraTrack ? " has-video" : " is-audio-only") + (participant.isSpeaking ? " is-speaking" : "") + (participant.isLocal ? " is-local" : "")}
@@ -1794,6 +1804,17 @@ export default function CommunityMeetingRoom({
                           </div>
                         )}
                         <span>{participant.isLocal ? ownDisplayName : (participant.name || participant.identity)}{participant.isLocal ? " · Tú" : participant.isSpeaking ? " · Hablando" : ""}</span>
+                        {(presence?.handRaised || presence?.away) && (
+                          <div className="ps-meetings-participant-presence" aria-label={presence.away ? "Volverá enseguida" : "Mano levantada"}>
+                            {presence.handRaised && <span><Hand size={13}/></span>}
+                            {presence.away && <span className="is-away"><Coffee size={13}/> BRB</span>}
+                          </div>
+                        )}
+                        {participantReactions.map((reaction) => (
+                          <span className="ps-meetings-reaction-burst" key={reaction.id} aria-label={reaction.name + " reaccionó " + reaction.emoji}>
+                            {reaction.emoji}
+                          </span>
+                        ))}
                       </article>
                     );
                   })}
@@ -1819,8 +1840,18 @@ export default function CommunityMeetingRoom({
             </div>
 
             {participantsOpen && (
-              <aside className="ps-meetings-participants" aria-label="Participantes de la reunión">
-                <header><span>Participantes</span><strong>{participants.length}</strong></header>
+              <aside className={"ps-meetings-participants" + (mobileSheetExpanded ? " is-expanded" : "")} aria-label="Participantes de la reunión">
+                <div
+                  className="ps-meetings-sheet-grabber"
+                  onPointerDown={handleMobileSheetPointerDown}
+                  onPointerUp={(event) => handleMobileSheetPointerUp(event, "participants")}
+                  onPointerCancel={() => { mobileSheetDragStartRef.current = null; }}
+                  aria-hidden="true"
+                ><span/></div>
+                <header>
+                  <span>Participantes</span><strong>{participants.length}</strong>
+                  <button type="button" onClick={() => closeMobileMeetingSheet("participants")} aria-label="Cerrar participantes"><X size={17}/></button>
+                </header>
                 <div className="ps-meetings-participant-list">
                   {participants.map((participant) => {
                     const displayName = participant.isLocal
@@ -1848,6 +1879,8 @@ export default function CommunityMeetingRoom({
                           ? <Mic size={14} className="is-active"/>
                           : <MicOff size={14}/>}
                         {cameraIsEnabled && <Camera size={13} className="is-active"/>}
+                        {meetingPresence[participant.identity]?.handRaised && <span className="ps-meetings-roster-status" title="Mano levantada"><Hand size={13}/></span>}
+                        {meetingPresence[participant.identity]?.away && <span className="ps-meetings-roster-status is-away" title="Vuelvo enseguida"><Coffee size={13}/></span>}
                       </button>
                     );
                   })}
@@ -1859,11 +1892,18 @@ export default function CommunityMeetingRoom({
 
 
           {chatOpen && (
-            <aside className="ps-meetings-chat-panel" aria-label="Chat de la reunión">
+            <aside className={"ps-meetings-chat-panel" + (mobileSheetExpanded ? " is-expanded" : "")} aria-label="Chat de la reunión">
+              <div
+                className="ps-meetings-sheet-grabber"
+                onPointerDown={handleMobileSheetPointerDown}
+                onPointerUp={(event) => handleMobileSheetPointerUp(event, "chat")}
+                onPointerCancel={() => { mobileSheetDragStartRef.current = null; }}
+                aria-hidden="true"
+              ><span/></div>
               <header className="ps-meetings-chat-header">
                 <span className="ps-meetings-chat-header-icon"><MessageCircle size={18}/></span>
                 <h3>Reunión de {ownDisplayName}</h3>
-                <button type="button" onClick={toggleChatPanel} aria-label="Cerrar chat"><X size={19}/></button>
+                <button type="button" onClick={() => closeMobileMeetingSheet("chat")} aria-label="Cerrar chat"><X size={19}/></button>
               </header>
 
               <div className="ps-meetings-chat-history" role="log" aria-live="polite" aria-relevant="additions">
@@ -2154,6 +2194,17 @@ export default function CommunityMeetingRoom({
                 <small>Chat</small>
               </div>
 
+              <div className="ps-meetings-control-group ps-meetings-reaction-control">
+                <button type="button" className={"ps-meetings-control" + (reactionsOpen ? " is-active" : "")}
+                  data-tooltip="Reacciones"
+                  onClick={toggleReactionsPanel}
+                  aria-label={reactionsOpen ? "Cerrar reacciones" : "Abrir reacciones"}
+                  aria-expanded={reactionsOpen} title="React">
+                  <Heart size={19}/>
+                </button>
+                <small>React</small>
+              </div>
+
               <div className="ps-meetings-control-group">
                 <button type="button" className={"ps-meetings-control" + (participantsOpen ? " is-active" : "")}
                   data-tooltip="Participantes"
@@ -2291,6 +2342,47 @@ export default function CommunityMeetingRoom({
             </div>
 
           </div>
+          {reactionsOpen && (
+            <aside className="ps-meetings-reaction-panel" aria-label="Reacciones de la reunión">
+              <header className="ps-meetings-reaction-heading">
+                <span><Heart size={16}/> Reacciones</span>
+                <button type="button" onClick={() => { setReactionsOpen(false); setAllReactionsOpen(false); }} aria-label="Cerrar reacciones"><X size={17}/></button>
+              </header>
+              <div className="ps-meetings-reaction-quick" aria-label="Reacciones rápidas">
+                {QUICK_MEETING_REACTIONS.map((emoji) => (
+                  <button type="button" key={emoji} onClick={() => void sendMeetingReaction(formatMeetingReaction(emoji))} aria-label={"Reaccionar " + emoji} title={emoji}>
+                    {formatMeetingReaction(emoji)}
+                  </button>
+                ))}
+                <button type="button" className={allReactionsOpen ? "is-selected" : ""} onClick={() => setAllReactionsOpen((open) => !open)} aria-label={allReactionsOpen ? "Ocultar todas las reacciones" : "Ver todas las reacciones"} title="Más reacciones">
+                  <MoreHorizontal size={19}/>
+                </button>
+              </div>
+              <div className="ps-meetings-reaction-presets" aria-label="Respuestas rápidas">
+                {MEETING_REACTION_PRESETS.map((emoji) => (
+                  <button type="button" key={emoji} onClick={() => void sendMeetingReaction(emoji)} aria-label={"Enviar " + emoji} title={emoji}>{emoji}</button>
+                ))}
+              </div>
+              {allReactionsOpen && (
+                <div className="ps-meetings-reaction-grid" aria-label="Todas las reacciones">
+                  {MEETING_REACTION_GRID.map((emoji, index) => (
+                    <button type="button" key={emoji + "-" + index} onClick={() => void sendMeetingReaction(formatMeetingReaction(emoji))} aria-label={"Reaccionar " + emoji}>{formatMeetingReaction(emoji)}</button>
+                  ))}
+                </div>
+              )}
+              <div className="ps-meetings-reaction-actions">
+                <button type="button" className={currentLocalPresence?.handRaised ? "is-selected" : ""} onClick={() => void toggleMeetingHand()} aria-pressed={Boolean(currentLocalPresence?.handRaised)}>
+                  <Hand size={17}/><span>{currentLocalPresence?.handRaised ? "Bajar la mano" : "Levantar la mano"}</span>
+                </button>
+                <button type="button" className={currentLocalPresence?.away ? "is-selected" : ""} onClick={() => void toggleMeetingAway()} aria-pressed={Boolean(currentLocalPresence?.away)}>
+                  <Coffee size={17}/><span>{currentLocalPresence?.away ? "Ya regresé" : "Be right back"}</span>
+                </button>
+              </div>
+              <button type="button" className="ps-meetings-reaction-tone" onClick={() => setReactionToneIndex((index) => (index + 1) % MEETING_SKIN_TONES.length)}>
+                <span>{formatMeetingReaction("👋")}</span> Cambiar tono de piel
+              </button>
+            </aside>
+          )}
           <div className="ps-meetings-audio-renderers" aria-hidden="true">
             {remoteAudioTracks.map((item) => <AudioSurface key={item.id} track={item.track} volume={speakerVolume / 100}/>)}
           </div>

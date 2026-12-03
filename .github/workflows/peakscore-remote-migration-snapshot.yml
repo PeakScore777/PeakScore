@@ -266,7 +266,7 @@ jobs:
                   raise SystemExit(f"Unexpected trigger DDL for auth.{trigger_name}.")
 
               handler_pattern = re.compile(
-                  r"(EXECUTE\\s+FUNCTION\\s+)([^()]+)(\\()",
+                  r"(EXECUTE\s+FUNCTION\s+)([^()]+)(\()",
                   re.IGNORECASE,
               )
               handler_match = handler_pattern.search(definition)
@@ -283,11 +283,11 @@ jobs:
               )
 
               function_pattern = re.compile(
-                  r"CREATE(?:\\s+OR\\s+REPLACE)?\\s+FUNCTION\\s+"
+                  r"CREATE(?:\s+OR\s+REPLACE)?\s+FUNCTION\s+"
                   + re.escape(quote_ident(handler_schema))
                   + r"\\."
                   + re.escape(quote_ident(handler_name))
-                  + r"\\s*\\(",
+                  + r"\s*\(",
                   re.IGNORECASE,
               )
               if not function_pattern.search(schema_sql):
@@ -309,7 +309,7 @@ jobs:
               statements.append("")
 
           target = Path("artifacts/remote_auth_triggers.sql")
-          target.write_text("\\n".join(statements).rstrip() + "\\n", encoding="utf-8")
+          target.write_text("\n".join(statements).rstrip() + "\n", encoding="utf-8")
           if target.read_text(encoding="utf-8").count("CREATE TRIGGER ") != len(data):
               raise SystemExit("Generated auth trigger SQL does not match the exported trigger count.")
 

@@ -2949,8 +2949,8 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                       >
                         <PosterCollectionVideoPreview
                           src={poster.url}
-                          poster={poster.thumbnailUrl ?? (poster.id === "340749ce-e456-4919-8cbb-c03aaf69e7c5" ? "/images/community-posters/silver-moon-preview.jpg" : undefined)}
-                          eager={index < 2}
+                          poster={poster.thumbnailUrl ?? (poster.id === "340749ce-e456-4919-8cbb-c03aaf69e7c5" ? "/images/community-posters/silver-moon-preview.jpg" : "/images/profile/default-new-member-banner.png")}
+                          eager={false}
                         />
                         {applyingPosterId === poster.id
                           ? <span className="ps-community-poster-applying"><LoaderCircle size={17} className="animate-spin"/> Aplicando…</span>

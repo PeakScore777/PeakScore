@@ -3632,3 +3632,44 @@
 .ps-community-editor-settings-sidebar::-webkit-scrollbar-thumb:hover {
   background:#303030!important;
 }
+
+
+/* Final community profile chrome: remove neutral slate plates, retain member themes and role colours. */
+.ps-community-profile-live-status,
+.ps-community-profile-live-status-wrap > .ps-community-note-bubble,
+.ps-community-profile-live-status-wrap > .ps-community-note-bubble::before,
+.ps-community-profile-live-status-wrap > .ps-community-note-bubble::after,
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble:hover,
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble:focus,
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble::before,
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble::after {
+  border-color:#1d1d1d!important;
+  background:#050505!important;
+  box-shadow:none!important;
+}
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card {
+  border-color:#171717!important;
+  background:#050505!important;
+}
+.ps-community-member-popout__avatar {
+  background:#050505!important;
+}
+.community-chat-role-more > summary {
+  border-color:#1d1d1d!important;
+  background:#050505!important;
+  color:#e9e9e9!important;
+}
+.community-access-restricted-card {
+  border-color:#181818!important;
+  background:linear-gradient(155deg,#090909,#030303)!important;
+}
+.community-access-restricted-details > div {
+  border-color:#1c1c1c!important;
+  background:#050505!important;
+}
+.community-access-restricted-logout,
+.community-access-restricted-logout:hover {
+  border-color:#202020!important;
+  background:#080808!important;
+  color:#eeeeee!important;
+}

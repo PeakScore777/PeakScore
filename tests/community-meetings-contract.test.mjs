@@ -591,6 +591,11 @@ testCase("participants panel is a single flat surface without borders, separator
 
 testCase("microphone recovery uses LiveKit failure classification and tries alternate inputs before opening an error", () => {
   assert.match(meetingRoom, /MediaDeviceFailure\.getFailure/);
+  assert.match(meetingRoom, /const captureFailure = cause \?\? previousLiveKitError/);
+  assert.match(meetingRoom, /currentErrorName: getMediaErrorName\(cause\)/);
+  assert.match(meetingRoom, /Chrome ya concede el permiso del micrófono/);
+  assert.match(meetingRoom, /Reintentar micrófono/);
+  assert.match(meetingRoom, /mediaDeviceFailureMessage\(target, cause, permissionState\)/);
   assert.match(meetingRoom, /MediaDeviceFailure\.DeviceInUse/);
   assert.match(meetingRoom, /Room\.getLocalDevices\("audioinput", false\)/);
   assert.match(meetingRoom, /Room\.getLocalDevices\("videoinput", false\)/);
@@ -599,6 +604,7 @@ testCase("microphone recovery uses LiveKit failure classification and tries alte
   assert.match(meetingRoom, /permissionState === "granted"[\s\S]*?retryMicrophoneAfterPermissionGrant/);
   assert.match(meetingRoom, /device-error-primary[\s\S]*?retryMediaPermission\("microphone"\)/);
   assert.match(meetingRoom, /Chrome recibió el permiso, pero no pudo abrir esta entrada de audio/);
+  assert.match(meetingRoom, /Permitir que las aplicaciones de escritorio accedan al micrófono/);
   assert.doesNotMatch(meetingRoom, /Chrome ya tiene permiso[^"]*Windows no consiguió iniciar la captura/);
   assert.match(meetingRoom, /switchActiveDevice\("audioinput"/);
   assert.match(meetingRoom, /setMicrophoneEnabled\(true, \{/);

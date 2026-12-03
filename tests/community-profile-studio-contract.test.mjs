@@ -1511,12 +1511,22 @@ test("mobile editor hides empty pronouns without an add-pronouns prompt and keep
 });
 
 
-test("banner gallery scrollbar styles the real nested grid with the graphite reference rail", () => {
+test("banner gallery exposes a thin black scrollbar on the real nested grid", () => {
   assert.match(studio, /className="ps-community-poster-collection-content"[\s\S]*?ps-community-poster-collection-grid/);
   assert.ok(studio.includes(".ps-community-poster-collection-modal > .ps-community-poster-collection-content > .ps-community-poster-collection-grid"));
-  assert.ok(studio.includes("scrollbar-color:#414852 transparent!important"));
-  assert.ok(studio.includes("::-webkit-scrollbar-button:single-button:vertical:decrement"));
-  assert.ok(studio.includes("::-webkit-scrollbar-button:single-button:vertical:increment"));
-  assert.ok(studio.includes("linear-gradient(180deg,#454c56 0%,#3b424b 52%,#30363f 100%)"));
+  assert.ok(studio.includes("scrollbar-width:thin!important"));
+  assert.ok(studio.includes("scrollbar-color:#292e35 #080a0d!important"));
+  assert.ok(studio.includes("::-webkit-scrollbar {\n  width:6px!important;\n  height:0!important;\n  background:#080a0d!important;"));
+  assert.ok(studio.includes("background:#080a0d!important"));
+  assert.ok(studio.includes("linear-gradient(180deg,#303741 0%,#252b33 50%,#1b2027 100%)"));
   assert.ok(studio.includes("overflow-y:auto!important"));
+});
+
+test("banner collection renders as soon as catalogue data arrives instead of waiting for video decoding", () => {
+  assert.match(studio, /setPosterCollectionItems\(posters\)[\s\S]*?setPosterCollectionLoaded\(true\)/);
+  assert.match(studio, /finally \{[\s\S]*?setPosterCollectionLoading\(false\)/);
+  assert.doesNotMatch(studio, /posterPreviewPendingIdsRef|posterPreviewResolveRef|posterPreviewTimeoutRef|previewsReady|12000\)/);
+  assert.match(studio, /setPosterCollectionLoading\(!posterCollectionLoaded\)/);
+  assert.match(studio, /eager=\{index < 2\}/);
+  assert.match(studio, /root: scrollRoot, rootMargin: "180px 0px"/);
 });

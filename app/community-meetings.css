@@ -4037,3 +4037,23 @@
     transition:none!important;
   }
 }
+
+
+@media (max-width:760px) {
+  /* Keep device/sound menus above the horizontally scrollable mobile dock. */
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-menu,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-sound-menu,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-more-menu {
+    position:fixed!important;
+    top:auto!important;
+    right:auto!important;
+    bottom:calc(env(safe-area-inset-bottom, 0px) + 82px)!important;
+    left:50%!important;
+    transform:translateX(-50%)!important;
+    width:min(390px,calc(100vw - 20px))!important;
+    max-width:calc(100vw - 20px)!important;
+    max-height:min(58dvh,520px)!important;
+    overflow-x:hidden!important;
+    overflow-y:auto!important;
+  }
+}

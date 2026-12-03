@@ -94,22 +94,22 @@ testCase("clicking a guardian mention opens the selected member's full profile",
 });
 
 
-testCase("the profile loader stays visible until the selected banner is decoded", () => {
+testCase("the profile loader waits for a small decoded banner preview, not the full MP4 download", () => {
   const openStart = page.indexOf("const openCommunityProfile = useCallback");
   const openEnd = page.indexOf("const requestOpenCommunityProfile", openStart);
-  assert.ok(openStart >= 0 && openEnd > openStart, "profile open flow exists");
   const openFlow = page.slice(openStart, openEnd);
   const bannerAwait = openFlow.indexOf("await preloadCommunityProfileBanner(resolvedProfile)");
   const reveal = openFlow.indexOf("setSelectedCommunityProfile(resolvedProfile)");
   const hideLoader = openFlow.indexOf("setCommunityProfileLoading(false)");
-  assert.ok(bannerAwait >= 0, "banner readiness is awaited");
-  assert.ok(reveal > bannerAwait, "profile reveal happens only after banner readiness");
+  assert.ok(bannerAwait >= 0, "banner preview readiness is awaited");
+  assert.ok(reveal > bannerAwait, "profile reveal happens only after preview readiness");
   assert.ok(hideLoader > reveal, "loader closes only after the prepared profile is staged");
   assert.match(page, /async function preloadCommunityProfileBanner\(profile: CommunityMemberProfile\)/);
-  assert.match(page, /await preloadCommunityProfileVideo\(bannerUrl\)/);
+  assert.match(page, /const previewUrl = profile\.bannerPreviewUrl \|\| DEFAULT_COMMUNITY_BANNER/);
+  assert.match(page, /await preloadCommunityProfileImage\(previewUrl\)/);
   assert.match(page, /await preloadCommunityProfileImage\(bannerUrl\)/);
-  assert.match(page, /await preloadCommunityProfileImage\(DEFAULT_COMMUNITY_BANNER\)/);
-  assert.match(page, /return \{ bannerUrl: null, bannerType: "image" \}/);
+  assert.doesNotMatch(page, /tasks\.push\(profile\.bannerType === "video"[\s\S]*?preloadCommunityProfileVideo\(profile\.bannerUrl\)/);
+  assert.match(page, /return \{ bannerUrl: null, bannerType: "image", bannerPreviewUrl: null \}/);
 });
 
 
@@ -124,11 +124,22 @@ testCase("catalogue MP4 profile banners keep the loader until the visible card v
 
   assert.match(profileRoute, /bannerType = poster\.content_type === "video\/mp4" \|\| poster\.content_type === "video\/webm" \? "video" : "image"/);
   assert.match(openFlow, /await preloadCommunityProfileBanner\(resolvedProfile\)/);
-  assert.match(selectedBanner, /<video[\s\S]*?onLoadedData=\{\(\) => finishCommunityProfileBannerReveal\(selectedCommunityProfile\.userId\)\}/);
+  assert.match(selectedBanner, /<video[\s\S]*?onLoadedData=\{\(event\) => \{[\s\S]*?finishCommunityProfileBannerReveal\(memberId\)/);
+  assert.match(selectedBanner, /poster=\{selectedCommunityProfile\.bannerPreviewUrl \|\| DEFAULT_COMMUNITY_BANNER\}/);
+  assert.match(selectedBanner, /ps-community-profile-banner-static-preview/);
   assert.match(selectedBanner, /onError=\{\(\) => handleCommunityProfileBannerError\(selectedCommunityProfile\.userId\)\}/);
   assert.match(selectedBanner, /onLoad=\{\(\) => finishCommunityProfileBannerReveal\(selectedCommunityProfile\.userId\)\}/);
   assert.match(page, /communityProfileBannerRevealRef\.current === memberId/);
   assert.match(page, /setCommunityProfileLoading\(false\)/);
   assert.doesNotMatch(openFlow, /window\.setTimeout\(\(\) => \{[\s\S]*?setCommunityProfileLoading\(false\)/);
   assert.match(page, /communityProfileCacheRef\.current\.set\(memberId, fallbackProfile\)/);
+});
+
+
+testCase("legacy own-profile MP4 banners generate a one-time immutable static thumbnail after first frame", () => {
+  assert.match(page, /async function persistCommunityPosterThumbnail\(posterId: string, video: HTMLVideoElement\)/);
+  assert.match(page, /fetch\("\/api\/community\/poster-collection\/thumbnail"/);
+  assert.match(page, /communityPosterThumbnailRequestsRef\.current\.add\(posterId\)/);
+  assert.match(page, /selectedCommunityProfile\.bannerPreviewUrl === DEFAULT_COMMUNITY_BANNER/);
+  assert.match(page, /selectedCommunityProfile\.bannerPosterId/);
 });

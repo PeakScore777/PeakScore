@@ -103,6 +103,10 @@ const MEETING_REACTION_GRID = [
 ] as const;
 const MEETING_SKIN_TONES = ["", "🏻", "🏼", "🏽", "🏾", "🏿"] as const;
 const MEETING_TONE_EMOJIS = new Set(["👏","🙌","🙏","💪","👋","🫶","✌️","🤞","👌","👍","👎"]);
+const isAllowedMeetingReaction = (emoji: string) => {
+  const normalized = emoji.replace(/[🏻🏼🏽🏾🏿]/g, "");
+  return [...QUICK_MEETING_REACTIONS, ...MEETING_REACTION_PRESETS, ...MEETING_REACTION_GRID].includes(normalized as never);
+};
 type MeetingInteractionPacket =
   | { type: "reaction"; emoji: string }
   | { type: "presence"; handRaised: boolean; away: boolean };
@@ -527,8 +531,7 @@ export default function CommunityMeetingRoom({
     }
     if (!packet || typeof packet !== "object") return;
     if (packet.type === "reaction") {
-      const allowed = [...QUICK_MEETING_REACTIONS, ...MEETING_REACTION_PRESETS, ...MEETING_REACTION_GRID];
-      if (typeof packet.emoji !== "string" || !allowed.includes(packet.emoji as never)) return;
+      if (typeof packet.emoji !== "string" || !isAllowedMeetingReaction(packet.emoji)) return;
       showMeetingReaction(participant.identity, participant.name || participant.identity, packet.emoji);
       return;
     }
@@ -559,8 +562,7 @@ export default function CommunityMeetingRoom({
   const currentLocalPresence = room ? meetingPresence[room.localParticipant.identity] : undefined;
 
   const sendMeetingReaction = useCallback(async (emoji: string) => {
-    const allowed = [...QUICK_MEETING_REACTIONS, ...MEETING_REACTION_PRESETS, ...MEETING_REACTION_GRID];
-    if (!room || !allowed.includes(emoji as never)) return;
+    if (!room || !isAllowedMeetingReaction(emoji)) return;
     showMeetingReaction(room.localParticipant.identity, ownDisplayName, emoji);
     await publishMeetingInteraction({ type: "reaction", emoji });
   }, [room, ownDisplayName, publishMeetingInteraction, showMeetingReaction]);
@@ -1810,11 +1812,15 @@ export default function CommunityMeetingRoom({
                             {presence.away && <span className="is-away"><Coffee size={13}/> BRB</span>}
                           </div>
                         )}
-                        {participantReactions.map((reaction) => (
-                          <span className="ps-meetings-reaction-burst" key={reaction.id} aria-label={reaction.name + " reaccionó " + reaction.emoji}>
-                            {reaction.emoji}
-                          </span>
-                        ))}
+                        {participantReactions.length > 0 && (
+                          <div className="ps-meetings-reaction-bursts" aria-live="polite">
+                            {participantReactions.map((reaction) => (
+                              <span className="ps-meetings-reaction-burst" key={reaction.id} aria-label={reaction.name + " reaccionó " + reaction.emoji}>
+                                {reaction.emoji}
+                              </span>
+                            ))}
+                          </div>
+                        )}
                       </article>
                     );
                   })}

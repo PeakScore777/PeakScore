@@ -16,7 +16,7 @@ const [migration, nameplateDeleteMigration, bannerSourceMigration, route, namepl
   readFile(new URL("../app/perfil/estilo/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/perfil/ver/[userId]/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/perfil/personajes/page.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
+  readFile(new URL("../app/comunidad/community-global.css", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../components/community/CommunityProfileStudio.tsx", import.meta.url), "utf8"),
   readFile(new URL("../components/community/CommunityNameplateMedia.tsx", import.meta.url), "utf8"),

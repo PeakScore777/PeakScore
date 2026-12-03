@@ -4628,3 +4628,46 @@
     background:rgb(255 255 255 / 9%)!important;
   }
 }
+
+
+/* Full-canvas parent sizing for the shared astronaut loader in both VC boot phases. */
+.ps-meetings-lobby-astronaut {
+  position:relative!important;
+  display:flex!important;
+  width:100%!important;
+  height:100%!important;
+  min-width:0!important;
+  min-height:100%!important;
+  flex:1 1 auto!important;
+  align-items:stretch!important;
+  justify-content:stretch!important;
+  overflow:hidden!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:radial-gradient(ellipse at 50% 48%,#151c28 0%,#0e1420 48%,#080d16 100%)!important;
+}
+.ps-meetings-room .ps-meetings-connecting:has(.ps-community-profile-loader-meeting) {
+  position:relative!important;
+  display:flex!important;
+  width:100%!important;
+  height:100%!important;
+  min-width:0!important;
+  min-height:100%!important;
+  flex:1 1 auto!important;
+  align-self:stretch!important;
+  align-items:stretch!important;
+  justify-content:stretch!important;
+  gap:0!important;
+  overflow:hidden!important;
+  padding:0!important;
+  background:radial-gradient(ellipse at 50% 48%,#151c28 0%,#0e1420 48%,#080d16 100%)!important;
+}
+.ps-meetings-room .ps-meetings-connecting:has(.ps-community-profile-loader-meeting) > .ps-community-profile-loader-meeting,
+.ps-meetings-lobby-astronaut > .ps-community-profile-loader-meeting {
+  position:absolute!important;
+  inset:0!important;
+  width:100%!important;
+  height:100%!important;
+  min-height:100%!important;
+}

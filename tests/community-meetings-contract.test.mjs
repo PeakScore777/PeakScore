@@ -1065,7 +1065,7 @@ testCase("basic blur and cutout remain available to camera-enabled members while
   assert.match(meetingRoom, /id: "blur", label: "Desenfoque"/);
   assert.match(meetingRoom, /id: "blur-strong", label: "Desenfoque intenso"/);
   assert.match(meetingRoom, /backgroundMode === option\.id/);
-  assert.match(meetingMediaSettingsModal, /Los fondos de la colección dependen de los permisos de la sala/);
+  assert.match(meetingMediaSettingsModal, /Los escenarios de la colección requieren permiso de sala/);
 });
 
 testCase("audio and camera menus use premium graphite controls without a microphone activity tile", () => {

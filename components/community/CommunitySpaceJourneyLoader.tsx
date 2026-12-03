@@ -246,7 +246,7 @@ const SPACE_LOADER_STYLES = `
   animation:psCommunitySpaceProgress 1.65s cubic-bezier(.4,0,.2,1) infinite;
 }
 @keyframes psCommunitySpaceTwinkle {
-  0% {opacity:calc(var(--star-opacity,.5) * .46);transform:scale(.78)}
+  0% {opacity:.2;transform:scale(.78)}
   100% {opacity:var(--star-opacity,.6);transform:scale(1.18)}
 }
 @keyframes psCommunitySpaceMoonFloat {

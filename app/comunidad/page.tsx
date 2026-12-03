@@ -5106,7 +5106,7 @@ export default function CommunityPage() {
 
   if (loading) {
     return (
-      <main className="relative flex h-[calc(100dvh-72px)] min-h-[calc(100dvh-72px)] w-full items-stretch justify-stretch overflow-hidden bg-[#070b13] p-0 text-white">
+      <main className="relative flex h-[calc(100dvh-72px)] min-h-[calc(100dvh-72px)] w-full items-stretch justify-start overflow-hidden bg-[#070b13] p-0 text-white">
         <CommunitySpaceJourneyLoader label="Preparando PeakScore Community" detail="Cargando tu comunidad"/> 
       </main>
     );

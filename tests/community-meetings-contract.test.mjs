@@ -1009,3 +1009,51 @@ testCase("mobile microphone and camera have no cyan focus ring or red muted stat
   assert.match(finish, /\.ps-meetings-split-control > \.ps-meetings-control\.is-speaking[\s\S]*?animation:none!important/);
   assert.match(finish, /box-shadow:none!important/);
 });
+
+
+testCase("meeting reactions are broadcast over LiveKit and displayed on each participant tile", () => {
+  assert.match(meetingRoom, /MEETING_INTERACTION_TOPIC = "peakscore\.meetings\.interactions"/);
+  assert.match(meetingRoom, /publishData\([\s\S]*?MEETING_INTERACTION_TOPIC[\s\S]*?reliable: true/);
+  assert.match(meetingRoom, /topic === MEETING_INTERACTION_TOPIC\) handleMeetingInteraction/);
+  assert.match(meetingRoom, /QUICK_MEETING_REACTIONS/);
+  assert.match(meetingRoom, /MEETING_REACTION_PRESETS/);
+  assert.match(meetingRoom, /MEETING_REACTION_GRID/);
+  assert.match(meetingRoom, /ps-meetings-reaction-panel/);
+  assert.match(meetingRoom, /ps-meetings-reaction-bursts/);
+  assert.match(meetingRoom, /ps-meetings-reaction-burst/);
+});
+
+testCase("hand raise and Be right back state is shared with room participants and visible in the roster", () => {
+  assert.match(meetingRoom, /type MeetingPresenceState = \{ handRaised: boolean; away: boolean \}/);
+  assert.match(meetingRoom, /toggleMeetingHand/);
+  assert.match(meetingRoom, /toggleMeetingAway/);
+  assert.match(meetingRoom, /MEETING_INTERACTION_TOPIC\) handleMeetingInteraction/);
+  assert.match(meetingRoom, /ps-meetings-participant-presence/);
+  assert.match(meetingRoom, /ps-meetings-roster-status/);
+  assert.match(meetingRoom, /Levantar la mano/);
+  assert.match(meetingRoom, /Be right back/);
+});
+
+testCase("mobile participants and chat open as draggable bottom sheets", () => {
+  assert.match(meetingRoom, /ps-meetings-mobile-sheet-backdrop/);
+  assert.match(meetingRoom, /ps-meetings-sheet-grabber/);
+  assert.match(meetingRoom, /onPointerDown=\{handleMobileSheetPointerDown\}/);
+  assert.match(meetingRoom, /handleMobileSheetPointerUp\(event, "participants"\)/);
+  assert.match(meetingRoom, /handleMobileSheetPointerUp\(event, "chat"\)/);
+  assert.match(meetingRoom, /if \(delta > 70\) closeMobileMeetingSheet\(panel\)/);
+  assert.match(meetingRoom, /else if \(delta < -55\) setMobileSheetExpanded\(true\)/);
+  assert.match(meetingsStyles, /ps-meetings-mobile-sheet-backdrop \{[\s\S]*?position:fixed/);
+  assert.match(meetingsStyles, /ps-meetings-participants,[\s\S]*?\.ps-meetings-chat-panel \{[\s\S]*?position:fixed!important/);
+  assert.match(meetingsStyles, /touch-action:none/);
+  assert.match(meetingsStyles, /-webkit-overflow-scrolling:touch/);
+});
+
+testCase("the reactions panel is available on desktop and mobile and supports emoji tone selection", () => {
+  assert.match(meetingRoom, /data-tooltip="Reacciones"/);
+  assert.match(meetingRoom, /onClick=\{toggleReactionsPanel\}/);
+  assert.match(meetingRoom, /Cambiar tono de piel/);
+  assert.match(meetingsStyles, /\.ps-meetings-reaction-panel \{[\s\S]*?position:absolute/);
+  assert.match(meetingsStyles, /ps-meetings-reaction-panel \{[\s\S]*?position:fixed!important/);
+  assert.match(meetingsStyles, /psMeetingsReactionPanelIn/);
+  assert.match(meetingsStyles, /psMeetingsMobileSheetIn/);
+});

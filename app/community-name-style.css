@@ -9534,3 +9534,77 @@ body:has(.ps-community-picker-modal.is-name-style-modal) .ps-community-editor-ov
     display:none !important;
   }
 }
+
+
+/* Obsidian controls for the Community name editor; user-selected name colours stay untouched. */
+.ps-community-name-chat-message,
+.ps-community-name-effect-option,
+.ps-community-name-effect-option:hover,
+.ps-community-name-effect-option.is-selected,
+.ps-community-name-style-group > .ps-community-name-animation-grid > .ps-community-name-animation-option,
+.ps-community-name-style-group > .ps-community-name-animation-grid > .ps-community-name-animation-option:hover,
+.ps-community-name-style-group > .ps-community-name-animation-grid > .ps-community-name-animation-option.is-selected,
+.ps-community-name-animation-stage,
+.ps-community-name-custom-color,
+.ps-community-name-prism-editor label,
+.ps-community-name-preview-toolbar > div,
+.ps-community-name-preview-toolbar button.is-active,
+.ps-fuzzy-select > summary,
+.ps-fuzzy-select > summary:hover,
+.ps-fuzzy-select[open] > summary,
+.ps-fuzzy-select-menu {
+  border-color:#202020!important;
+  background:#050505!important;
+  box-shadow:none!important;
+}
+.ps-community-name-effect-option:hover,
+.ps-community-name-style-group > .ps-community-name-animation-grid > .ps-community-name-animation-option:hover,
+.ps-fuzzy-select-menu > button:hover,
+.ps-community-name-preview-toolbar button.is-active {
+  border-color:#363636!important;
+  background:#111!important;
+}
+.ps-community-name-effect-option.is-selected,
+.ps-community-name-style-group > .ps-community-name-animation-grid > .ps-community-name-animation-option.is-selected,
+.ps-fuzzy-select-menu > button[aria-selected="true"] {
+  border-color:#4a4a4a!important;
+  background:#151515!important;
+  box-shadow:inset 0 0 0 1px rgb(255 255 255 / 3%)!important;
+}
+.ps-community-name-effect-option > strong,
+.ps-community-name-preview-toolbar > span,
+.ps-fuzzy-select > summary,
+.ps-fuzzy-select-menu > button {
+  color:#e8e8e8!important;
+}
+.ps-community-name-animation-stage {
+  border-color:#171717!important;
+  background:#020202!important;
+}
+.ps-community-name-preview-stage:not(.is-light):not(.is-theme-light) {
+  border-color:#171717!important;
+  background:#050505!important;
+  color:#ededed!important;
+}
+.ps-community-name-preview-stage:not(.is-light):not(.is-theme-light) .ps-community-name-preview-toolbar {
+  border-color:#1b1b1b!important;
+}
+.ps-community-name-preview-stage:not(.is-light):not(.is-theme-light) .ps-community-name-community-shell,
+.ps-community-name-preview-stage:not(.is-light):not(.is-theme-light) .ps-community-name-chat-message {
+  border-color:#1b1b1b!important;
+  background:#050505!important;
+  color:#ededed!important;
+}
+.ps-community-name-preview-stage:not(.is-light):not(.is-theme-light) .ps-community-name-member-row {
+  border-color:#181818!important;
+  background:#090909!important;
+}
+.ps-community-name-custom-color {
+  color:#ededed!important;
+}
+.ps-fuzzy-select-menu {
+  border-radius:10px!important;
+}
+.ps-fuzzy-select-menu > button[aria-selected="true"] {
+  color:#f3f3f3!important;
+}

@@ -4,7 +4,17 @@
  */
 "use client";
 
-export default function CommunityProfileLoader() {
+type CommunityProfileLoaderProps = {
+  variant?: "profile" | "meeting";
+  label?: string;
+};
+
+export default function CommunityProfileLoader({
+  variant = "profile",
+  label,
+}: CommunityProfileLoaderProps = {}) {
+  const isMeetingLoader = variant === "meeting";
+  const loaderLabel = label ?? (isMeetingLoader ? "Cargando" : "Preparando perfil");
   const starLayer = (layer: number) => (
     <div className={`ps-community-astro-stars ps-community-astro-stars-${layer}`} aria-hidden="true">
       {Array.from({ length: 7 }, (_, index) => (
@@ -14,7 +24,13 @@ export default function CommunityProfileLoader() {
   );
 
   return (
-    <div className="ps-community-profile-dialog ps-community-profile-loader-card ps-community-astro-loader" role="status" aria-live="polite" aria-label="Cargando perfil">
+    <div
+      className={"ps-community-profile-dialog ps-community-profile-loader-card ps-community-astro-loader" + (isMeetingLoader ? " ps-community-profile-loader-meeting" : "")}
+      role="status"
+      aria-live="polite"
+      aria-label={loaderLabel}
+      aria-busy="true"
+    >
       {starLayer(1)}
       {starLayer(2)}
       {starLayer(3)}
@@ -32,7 +48,7 @@ export default function CommunityProfileLoader() {
         <div className="ps-community-astro-leg ps-community-astro-leg-right"/>
       </div>
 
-      <span className="ps-community-astro-loader-label">Preparando perfil</span>
+      <span className="ps-community-astro-loader-label">{loaderLabel}</span>
 
       <style>{`
         /* The astronaut lives INSIDE the profile card, not over the whole page. */
@@ -188,6 +204,64 @@ export default function CommunityProfileLoader() {
         }
         @media(prefers-reduced-motion:reduce){
           .ps-community-astro-stars,.ps-community-astro-astronaut{animation:none!important}
+        }
+
+        /* Reuse the profile astronaut as a compact, self-contained VC loading state. */
+        .ps-community-profile-loader-card.ps-community-profile-loader-meeting{
+          width:min(340px,calc(100vw - 36px))!important;
+          height:430px!important;
+          min-height:430px!important;
+          max-height:430px!important;
+          border:1px solid rgb(255 255 255 / 9%)!important;
+          border-radius:20px!important;
+          background:radial-gradient(ellipse at 50% 42%,#1a2029 0%,#10141b 54%,#090c12 100%)!important;
+          box-shadow:0 24px 80px rgb(0 0 0 / 44%),inset 0 1px 0 rgb(255 255 255 / 5%)!important;
+        }
+        .ps-community-profile-loader-meeting .ps-community-astro-stars{
+          opacity:.62!important;
+          animation:psCommunityAstroSnow 8s linear infinite!important;
+        }
+        .ps-community-profile-loader-meeting .ps-community-astro-astronaut{
+          top:calc(50% - 150px)!important;
+          left:calc(50% - 125px)!important;
+          animation:psCommunityMeetingAstronautFloat 3.8s ease-in-out infinite!important;
+        }
+        .ps-community-profile-loader-meeting .ps-community-astro-loader-label{
+          top:calc(50% + 174px)!important;
+          color:#f0f3f7!important;
+          font-size:13px!important;
+          font-weight:750!important;
+          letter-spacing:.16em!important;
+          text-transform:uppercase!important;
+          text-shadow:0 2px 18px rgb(210 225 241 / 18%);
+        }
+        @keyframes psCommunityMeetingAstronautFloat{
+          0%,100%{transform:translate3d(0,0,0) rotate(-2deg)}
+          50%{transform:translate3d(0,-9px,0) rotate(2deg)}
+        }
+        @media(max-width:540px){
+          .ps-community-profile-loader-card.ps-community-profile-loader-meeting{
+            width:min(320px,calc(100vw - 28px))!important;
+            height:400px!important;
+            min-height:400px!important;
+            max-height:400px!important;
+            border-radius:17px!important;
+          }
+          .ps-community-profile-loader-meeting .ps-community-astro-astronaut{
+            top:calc(50% - 150px)!important;
+            left:calc(50% - 125px)!important;
+            animation:psCommunityMeetingAstronautFloat 3.8s ease-in-out infinite!important;
+          }
+          .ps-community-profile-loader-meeting .ps-community-astro-loader-label{
+            top:calc(50% + 158px)!important;
+          }
+        }
+        @media(prefers-reduced-motion:reduce){
+          .ps-community-profile-loader-meeting .ps-community-astro-stars,
+          .ps-community-profile-loader-meeting .ps-community-astro-astronaut,
+          .ps-community-profile-loader-meeting .ps-community-astro-loader-label{
+            animation:none!important;
+          }
         }
       `}</style>
     </div>

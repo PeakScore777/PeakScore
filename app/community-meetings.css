@@ -6044,3 +6044,46 @@
     pointer-events:none!important;
   }
 }
+
+
+/* Stable mobile sheet layer: viewport-fixed like a native bottom drawer. */
+@media (max-width:760px) {
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-content > .ps-meetings-participants,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-panel {
+    position:fixed!important;
+    inset:auto 8px calc(78px + env(safe-area-inset-bottom,0px)) 8px!important;
+    z-index:220!important;
+    width:auto!important;
+    height:min(70dvh,660px)!important;
+    max-height:calc(100dvh - 110px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))!important;
+    transform:translate3d(0,var(--ps-meetings-sheet-drag-y,0px),0)!important;
+    transition:transform .24s cubic-bezier(.32,.72,0,1)!important;
+    will-change:transform;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-content > .ps-meetings-participants.is-dragging,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-panel.is-dragging {
+    transition:none!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-content > .ps-meetings-participants.is-dismissing,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-panel.is-dismissing {
+    transform:translate3d(0,calc(100% + 24px),0)!important;
+    opacity:0!important;
+    pointer-events:none!important;
+    transition:transform .34s cubic-bezier(.32,.72,0,1),opacity .22s ease!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-history {
+    min-height:0!important;
+    overflow-x:hidden!important;
+    overflow-y:auto!important;
+    overscroll-behavior:contain!important;
+    -webkit-overflow-scrolling:touch;
+    touch-action:pan-y!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-sheet-grabber {
+    touch-action:none!important;
+    -webkit-user-select:none!important;
+    user-select:none!important;
+    -webkit-touch-callout:none!important;
+    cursor:grab;
+  }
+}

@@ -1039,6 +1039,8 @@ export default function CommunityMeetingRoom({
       mountedRef.current = false;
       connectAttemptRef.current += 1;
       connectionInFlightRef.current = false;
+      participantSoundsReadyRef.current = false;
+      knownParticipantIdentitiesRef.current.clear();
       if (screenShareFirstFrameTimeoutRef.current !== null) {
         window.clearTimeout(screenShareFirstFrameTimeoutRef.current);
         screenShareFirstFrameTimeoutRef.current = null;
@@ -1362,6 +1364,9 @@ export default function CommunityMeetingRoom({
   const disconnect = useCallback(async () => {
     connectAttemptRef.current += 1;
     connectionInFlightRef.current = false;
+    // Prevent room teardown from sounding like every remote participant left.
+    participantSoundsReadyRef.current = false;
+    knownParticipantIdentitiesRef.current.clear();
     const currentRoom = roomRef.current;
     const closingSessionId = meetingSessionIdRef.current;
     meetingSessionIdRef.current = null;

@@ -1326,7 +1326,7 @@ testCase("community initial loading also uses the full-bleed space journey scene
   assert.match(communityPage, /CommunitySpaceJourneyLoader label="Preparando PeakScore Community"/);
   assert.doesNotMatch(communityPage, /CommunitySaturnLoader/);
   assert.match(communitySpaceLoader, /Preparando la sala/);
-  assert.match(communitySpaceLoader, /Sincronizando la conexión/);
+  assert.match(communitySpaceLoader, /Estableciendo una conexión segura/);
   assert.match(communitySpaceLoader, /PEAKSCORE · CONEXIÓN EN CURSO/);
   assert.match(communitySpaceLoader, /ps-community-space-progress/);
 });

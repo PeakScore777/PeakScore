@@ -65,7 +65,7 @@ const [
   readFile(new URL("../lib/community/rafael-gemini.ts", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261203000934_meeting_chat_channel_moderation_parity.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261203001308_meeting_chat_permission_and_rate_guards.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261203112000_meeting_chat_atomic_insert.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261203202512_meeting_chat_atomic_insert.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261203001452_meeting_chat_all_rooms_social_guard.sql", import.meta.url), "utf8"),
   readFile(new URL("../components/community/CommunitySpaceJourneyLoader.tsx", import.meta.url), "utf8"),
   readFile(new URL("../lib/community/meeting-join-prefetch.ts", import.meta.url), "utf8"),

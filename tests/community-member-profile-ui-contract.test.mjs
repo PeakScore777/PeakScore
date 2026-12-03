@@ -197,3 +197,13 @@ testCase("member roster paints before optional nameplate cosmetics finish", () =
   assert.equal((page.match(/\{communityMembersLoading && communityMembers\.length === 0 \? \(/g) ?? []).length, 2);
   assert.match(page, /Keep the last roster visible while the background refresh completes/);
 });
+
+
+testCase("community bootstrap validates auth alongside space and access reads", () => {
+  const initializeStart = page.indexOf("async function initialize()");
+  const initializeEnd = page.indexOf("void initialize();", initializeStart);
+  const initializeFlow = page.slice(initializeStart, initializeEnd);
+  assert.match(initializeFlow, /const \[\s*\{ data: \{ user \} \},\s*spaceResult,\s*accessStatusResult,\s*\] = await Promise\.all\(\[\s*supabase\.auth\.getUser\(\),\s*supabase\.from\("community_spaces"\)[\s\S]*?supabase\.rpc\("get_my_community_access_status"\)/);
+  assert.ok(initializeFlow.indexOf("setActiveSpace(resolvedSpace)") < initializeFlow.indexOf("setUserId(user.id)"));
+  assert.ok(initializeFlow.indexOf("join_community_space") < initializeFlow.indexOf("setUserId(user.id)"));
+});

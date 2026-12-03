@@ -772,10 +772,12 @@ testCase("meeting chat sends optimistically through the existing moderated API",
 });
 
 
-testCase("meeting chat keeps the composer responsive while moderation runs in the background", () => {
-  assert.doesNotMatch(meetingRoom, /chatSending/);
-  assert.match(meetingRoom, /setChatMessages\(\(current\) => mergeMeetingChatMessage\(current, optimisticMessage\)\)/);
-  assert.match(meetingRoom, /setChatDraft\("?"\)/);
-  assert.match(meetingRoom, /disabled=\{!chatDraft\.trim\(\) \|\| !meetingSessionId \|\| chatMuted\}/);
+testCase("meeting chat prevents duplicate sends and restores the draft after a rejected post", () => {
+  assert.match(meetingRoom, /const \[chatSending, setChatSending\] = useState\(false\)/);
+  assert.match(meetingRoom, /chatSendingRef\.current/);
+  assert.match(meetingRoom, /if \(!body \|\| !meetingSessionId \|\| chatMuted \|\| chatSendingRef\.current\) return/);
+  assert.match(meetingRoom, /finally \{\s*chatSendingRef\.current = false;\s*setChatSending\(false\);\s*\}/);
+  assert.match(meetingRoom, /setChatDraft\(body\)/);
+  assert.match(meetingRoom, /disabled=\{!chatDraft\.trim\(\) \|\| !meetingSessionId \|\| chatMuted \|\| chatSending\}/);
   assert.match(meetingChatApi, /moderateKeruvMessageWithGemini/);
 });

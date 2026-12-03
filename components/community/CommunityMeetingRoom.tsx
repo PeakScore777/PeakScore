@@ -1853,8 +1853,9 @@ export default function CommunityMeetingRoom({
       if (!nextEnabled) {
         backgroundProcessorRef.current = null;
         processedCameraTrackRef.current = null;
-      } else if (backgroundMode !== "none" && permissions?.canUseCamera
-        && (permissions?.canUseBackgroundEffects || backgroundMode === "blur" || backgroundMode === "blur-strong")) {
+      } else if (backgroundMode !== "none" && permissions?.canUseCamera) {
+        // Basic blur is available to every camera-authorized participant.
+        // Reapply the locally selected blur when the camera track is recreated.
         await applyBackgroundEffect(backgroundMode);
       }
       refreshRoom();

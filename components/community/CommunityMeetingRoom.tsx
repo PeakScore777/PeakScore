@@ -277,14 +277,6 @@ type MeetingEventSoundId = "member-join" | "member-leave" | "microphone-on" | "m
 // Freesound CC0 previews. Hosted on Freesound's CDN; attribution is included in
 // public/meetings/sounds/FREESOUND-ATTRIBUTION.md for transparent provenance.
 const MEETING_EVENT_SOUND_SOURCES: Record<MeetingEventSoundId, string> = {
-  "member-join": "/meetings/sounds/meeting-join.mp3",
-  "member-leave": "/meetings/sounds/meeting-leave.mp3",
-  "microphone-on": "/meetings/sounds/meeting-mic-on.mp3",
-  "microphone-off": "/meetings/sounds/meeting-mic-off.mp3",
-  "camera-on": "/meetings/sounds/meeting-camera-on.mp3",
-  "camera-off": "/meetings/sounds/meeting-camera-off.mp3",
-};
-const MEETING_EVENT_SOUND_FALLBACKS: Record<MeetingEventSoundId, string> = {
   "member-join": "https://cdn.freesound.org/previews/878/878254_19512113-hq.mp3",
   "member-leave": "https://cdn.freesound.org/previews/878/878252_19512113-hq.mp3",
   "microphone-on": "https://cdn.freesound.org/previews/878/878244_19512113-hq.mp3",
@@ -293,16 +285,28 @@ const MEETING_EVENT_SOUND_FALLBACKS: Record<MeetingEventSoundId, string> = {
   "camera-off": "https://cdn.freesound.org/previews/878/878251_19512113-hq.mp3",
 };
 const meetingEventAudioElements = new Map<MeetingEventSoundId, HTMLAudioElement>();
-const meetingEventFallbackAudioElements = new Map<MeetingEventSoundId, HTMLAudioElement>();
 
-function playMeetingEventSound(soundId: MeetingEventSoundId) {
-  if (typeof window === "undefined") return;
+function getMeetingEventAudio(soundId: MeetingEventSoundId) {
   let audio = meetingEventAudioElements.get(soundId);
   if (!audio) {
     audio = new Audio(MEETING_EVENT_SOUND_SOURCES[soundId]);
     audio.preload = "auto";
+    audio.volume = 0;
     meetingEventAudioElements.set(soundId, audio);
+    audio.load();
   }
+  return audio;
+}
+
+function preloadMeetingEventSounds() {
+  (Object.keys(MEETING_EVENT_SOUND_SOURCES) as MeetingEventSoundId[]).forEach((soundId) => {
+    getMeetingEventAudio(soundId);
+  });
+}
+
+function playMeetingEventSound(soundId: MeetingEventSoundId): Promise<boolean> {
+  if (typeof window === "undefined") return Promise.resolve(false);
+  const audio = getMeetingEventAudio(soundId);
   const playback = {
     "member-join": { volume: 0.18, rate: 1 },
     "member-leave": { volume: 0.15, rate: 1 },
@@ -313,24 +317,9 @@ function playMeetingEventSound(soundId: MeetingEventSoundId) {
   }[soundId];
   audio.volume = playback.volume;
   audio.playbackRate = playback.rate;
-  audio.preload = "auto";
   audio.pause();
   try { audio.currentTime = 0; } catch { /* Audio metadata may still be loading. */ }
-  void audio.play().catch(() => {
-    // Local files are preferred for speed. Use the same CC0 preview if the
-    // developer has not run the one-time asset download script yet.
-    let fallback = meetingEventFallbackAudioElements.get(soundId);
-    if (!fallback) {
-      fallback = new Audio(MEETING_EVENT_SOUND_FALLBACKS[soundId]);
-      fallback.preload = "auto";
-      meetingEventFallbackAudioElements.set(soundId, fallback);
-    }
-    fallback.volume = playback.volume;
-    fallback.playbackRate = playback.rate;
-    fallback.pause();
-    try { fallback.currentTime = 0; } catch { /* Preview metadata is loading. */ }
-    void fallback.play().catch(() => undefined);
-  });
+  return audio.play().then(() => true).catch(() => false);
 }
 type MeetingChatMessage = {
   id: string;
@@ -623,6 +612,8 @@ export default function CommunityMeetingRoom({
   const [status, setStatus] = useState<"idle" | "connecting" | "connected" | "reconnecting">("idle");
   const [error, setError] = useState("");
   const [mediaPermissionDialog, setMediaPermissionDialog] = useState<MediaPermissionTarget | null>(null);
+  const [mediaPermissionHint, setMediaPermissionHint] = useState("");
+  const [permissionRetryBusy, setPermissionRetryBusy] = useState(false);
   const [hasLeftMeeting, setHasLeftMeeting] = useState(false);
   const [, setRoomRevision] = useState(0);
   const [audioUnlocked, setAudioUnlocked] = useState(true);
@@ -706,6 +697,10 @@ export default function CommunityMeetingRoom({
   const backgroundProcessorRef = useRef<BackgroundProcessorController | null>(null);
   const processedCameraTrackRef = useRef<LocalVideoTrack | null>(null);
   const lastSoundSentAtRef = useRef(0);
+
+  useEffect(() => {
+    preloadMeetingEventSounds();
+  }, []);
 
   useEffect(() => {
     let storedPreferences: MeetingDisplayPreferences | null = null;
@@ -1128,15 +1123,19 @@ export default function CommunityMeetingRoom({
     const permissionState = await getBrowserMediaPermissionState(target);
     if (permissionState === "denied" || permissionState === "prompt") {
       setError("");
+      setMediaPermissionHint(permissionState === "denied"
+        ? "Chrome tiene bloqueado el acceso al " + (target === "microphone" ? "micrófono" : "cámara") + " para este sitio. Cambia el permiso a «Permitir» desde el icono de controles situado junto a la dirección de la página y después pulsa «Reintentar»."
+        : "Pulsa «Reintentar». PeakScore solicitará el acceso directamente a Chrome y podrás aceptar el permiso desde el aviso del navegador.");
       setMediaPermissionDialog(target);
     } else {
       setMediaPermissionDialog(null);
+      setMediaPermissionHint("");
       const deviceName = target === "microphone" ? "micrófono" : "cámara";
       const diagnosis = permissionState === "granted"
         ? "Chrome muestra el permiso del " + deviceName + " como concedido, pero el navegador no completó la captura."
         : "No pudimos confirmar el estado del permiso del dispositivo.";
       setError(
-        diagnosis + " Pulsa «Reintentar»; si vuelve a fallar, elige otra entrada y comprueba que el dispositivo esté disponible."
+        diagnosis + " Comprueba que el dispositivo siga conectado y prueba otra entrada si hace falta."
       );
     }
     return true;
@@ -1268,14 +1267,18 @@ export default function CommunityMeetingRoom({
           const isNewParticipant = !knownParticipantIdentitiesRef.current.has(participant.identity);
           knownParticipantIdentitiesRef.current.add(participant.identity);
           if (!participant.isLocal && isNewParticipant && participantSoundsReadyRef.current) {
-            playMeetingEventSound("member-join");
+            void playMeetingEventSound("member-join").then((played) => {
+              if (!played && mountedRef.current) setAudioUnlocked(false);
+            });
           }
           refreshRoom();
         })
         .on(RoomEvent.ParticipantDisconnected, (participant) => {
           const wasKnownParticipant = knownParticipantIdentitiesRef.current.delete(participant.identity);
           if (!participant.isLocal && wasKnownParticipant && participantSoundsReadyRef.current) {
-            playMeetingEventSound("member-leave");
+            void playMeetingEventSound("member-leave").then((played) => {
+              if (!played && mountedRef.current) setAudioUnlocked(false);
+            });
           }
           setMeetingPresence((current) => {
             if (!current[participant.identity]) return current;
@@ -1298,6 +1301,10 @@ export default function CommunityMeetingRoom({
             return;
           }
           if (topic === MEETING_INTERACTION_TOPIC) handleMeetingInteraction(payload, participant);
+        })
+        .on(RoomEvent.AudioPlaybackStatusChanged, () => {
+          if (!isCurrentAttempt()) return;
+          setAudioUnlocked(activeRoom.canPlaybackAudio);
         })
         .on(RoomEvent.ConnectionStateChanged, (connectionState) => {
           if (!isCurrentAttempt()) return;
@@ -1892,8 +1899,11 @@ export default function CommunityMeetingRoom({
     return false;
   }, [room, refreshRoom, showDeviceNotice]);
 
-  const toggleMicrophone = useCallback(async () => {
+  const toggleMicrophone = useCallback(async (preferredDeviceId?: string) => {
     if (!room || !permissions?.canSpeak || busyControl) return;
+    const audioUnlockPromise = room.startAudio()
+      .then(() => { setAudioUnlocked(true); return true; })
+      .catch(() => { setAudioUnlocked(false); return false; });
     setBusyControl("mic");
     setError("");
     setMediaPermissionDialog(null);
@@ -1903,9 +1913,16 @@ export default function CommunityMeetingRoom({
       const currentlyEnabled = room.localParticipant.isMicrophoneEnabled;
       await room.localParticipant.setMicrophoneEnabled(
         !currentlyEnabled,
-        audioProcessingRef.current,
+        {
+          ...audioProcessingRef.current,
+          ...(preferredDeviceId ? { deviceId: { exact: preferredDeviceId } } : {}),
+        },
       );
-      playMeetingEventSound(currentlyEnabled ? "microphone-off" : "microphone-on");
+      void audioUnlockPromise.then(async (unlocked) => {
+        if (!unlocked) return;
+        const played = await playMeetingEventSound(currentlyEnabled ? "microphone-off" : "microphone-on");
+        if (!played && mountedRef.current) setAudioUnlocked(false);
+      });
       setError("");
       refreshRoom();
     } catch (cause) {
@@ -1916,6 +1933,9 @@ export default function CommunityMeetingRoom({
       if (!room.localParticipant.isMicrophoneEnabled && isBrowserMediaPermissionDenied(cause)) {
         const permissionState = await getBrowserMediaPermissionState("microphone");
         if (permissionState === "denied" || permissionState === "prompt") {
+          setMediaPermissionHint(permissionState === "denied"
+            ? "Chrome tiene bloqueado el micrófono para este sitio. Cambia el permiso a «Permitir» junto a la dirección de la página y vuelve a pulsar «Reintentar»."
+            : "Pulsa «Reintentar» para volver a solicitar el permiso directamente al navegador.");
           setMediaPermissionDialog("microphone");
           return;
         }
@@ -2075,6 +2095,9 @@ export default function CommunityMeetingRoom({
 
   const toggleCamera = useCallback(async () => {
     if (!room || !permissions?.canUseCamera || busyControl || backgroundBusy) return;
+    const audioUnlockPromise = room.startAudio()
+      .then(() => { setAudioUnlocked(true); return true; })
+      .catch(() => { setAudioUnlocked(false); return false; });
     setBusyControl("camera");
     setError("");
     setMediaPermissionDialog(null);
@@ -2093,7 +2116,11 @@ export default function CommunityMeetingRoom({
           await currentTrack.stopProcessor().catch(() => undefined);
         }
         await room.localParticipant.setCameraEnabled(false);
-        playMeetingEventSound("camera-off");
+        void audioUnlockPromise.then(async (unlocked) => {
+          if (!unlocked) return;
+          const played = await playMeetingEventSound("camera-off");
+          if (!played && mountedRef.current) setAudioUnlocked(false);
+        });
         if (process.env.NODE_ENV !== "production") {
           console.info("[PeakScore Meetings] Camera stopped", {
             clickToStopMs: Math.round(performance.now() - cameraStopStartedAt),
@@ -2106,6 +2133,11 @@ export default function CommunityMeetingRoom({
         setIsCameraStarting(true);
         await room.localParticipant.setCameraEnabled(true, {
           resolution: CAMERA_CAPTURE_PRESETS[cameraQualityRef.current].resolution,
+        });
+        void audioUnlockPromise.then(async (unlocked) => {
+          if (!unlocked) return;
+          const played = await playMeetingEventSound("camera-on");
+          if (!played && mountedRef.current) setAudioUnlocked(false);
         });
         refreshRoom();
         // Let LocalTrackPublished reach the room before attaching a fresh processor.
@@ -2142,6 +2174,66 @@ export default function CommunityMeetingRoom({
       setBusyControl(null);
     }
   }, [room, permissions, busyControl, backgroundBusy, backgroundMode, applyBackgroundEffect, refreshRoom, showDeviceNotice, handleMediaPermissionFailure]);
+
+  const retryMediaPermission = useCallback(async (target: MediaPermissionTarget) => {
+    if (!room || permissionRetryBusy || typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) return;
+    setPermissionRetryBusy(true);
+    setMediaPermissionHint("");
+    setError("");
+    // The user clicked this button: invoke both browser permission flows before
+    // any await so Chrome receives a real, gesture-bound request.
+    const audioUnlockPromise = room.startAudio()
+      .then(() => { setAudioUnlocked(true); return true; })
+      .catch(() => false);
+    const preferredDeviceId = target === "microphone" ? activeAudioInput : activeVideoInput;
+    let probeStream: MediaStream | null = null;
+    let grantedDeviceId = preferredDeviceId;
+    try {
+      const requestedConstraints: MediaStreamConstraints = target === "microphone"
+        ? { audio: preferredDeviceId ? { deviceId: { exact: preferredDeviceId } } : true, video: false }
+        : { audio: false, video: preferredDeviceId ? { deviceId: { exact: preferredDeviceId } } : true };
+      try {
+        probeStream = await navigator.mediaDevices.getUserMedia(requestedConstraints);
+      } catch (firstCause) {
+        // A stale selected device should not prevent the browser from trying its default input.
+        if (!preferredDeviceId || !isBrowserMediaDeviceMissing(firstCause)) throw firstCause;
+        probeStream = await navigator.mediaDevices.getUserMedia(
+          target === "microphone" ? { audio: true, video: false } : { audio: false, video: true },
+        );
+      }
+      const grantedTrack = target === "microphone"
+        ? probeStream.getAudioTracks()[0]
+        : probeStream.getVideoTracks()[0];
+      grantedDeviceId = grantedTrack?.getSettings().deviceId || preferredDeviceId;
+      probeStream.getTracks().forEach((track) => track.stop());
+      probeStream = null;
+      setMediaPermissionDialog(null);
+      setMediaPermissionHint("");
+      if (target === "microphone") {
+        if (!room.localParticipant.isMicrophoneEnabled) await toggleMicrophone(grantedDeviceId || undefined);
+      } else if (!room.localParticipant.isCameraEnabled) {
+        await toggleCamera();
+      }
+      void audioUnlockPromise.then((unlocked) => {
+        if (!unlocked && mountedRef.current) setAudioUnlocked(false);
+      });
+    } catch (cause) {
+      probeStream?.getTracks().forEach((track) => track.stop());
+      const permissionState = await getBrowserMediaPermissionState(target);
+      setMediaPermissionDialog(target);
+      if (permissionState === "denied" || getMediaErrorName(cause) === "NotAllowedError") {
+        setMediaPermissionHint(
+          "Chrome sigue bloqueando el " + (target === "microphone" ? "micrófono" : "cámara") + " para este sitio. El botón no puede saltarse un bloqueo del navegador: abre los permisos del sitio junto a la dirección, selecciona «Permitir» y vuelve a intentarlo."
+        );
+      } else if (isBrowserMediaDeviceMissing(cause)) {
+        setMediaPermissionHint("Chrome ya permitió el acceso, pero no encontró ese dispositivo. Conecta el " + (target === "microphone" ? "micrófono" : "cámara") + " o selecciona otra entrada.");
+      } else {
+        setMediaPermissionHint("Chrome permitió intentar la captura, pero el dispositivo no respondió. Comprueba que esté conectado y vuelve a intentarlo.");
+      }
+    } finally {
+      setPermissionRetryBusy(false);
+    }
+  }, [room, permissionRetryBusy, activeAudioInput, activeVideoInput, toggleMicrophone, toggleCamera]);
 
   const handleScreenShareFirstFrame = useCallback(() => {
     const startedAt = screenShareStartAtRef.current;
@@ -3197,7 +3289,9 @@ export default function CommunityMeetingRoom({
                     </button>
                     {!audioUnlocked && (
                       <button type="button" role="menuitem" onClick={() => {
-                        void room?.startAudio().then(() => setAudioUnlocked(true)).catch(() => undefined);
+                        void room?.startAudio()
+                          .then(() => setAudioUnlocked(true))
+                          .catch(() => setAudioUnlocked(false));
                         setMoreMenuOpen(false);
                       }}>
                         <Volume2 size={15}/>Activar audio de la reunión
@@ -3282,7 +3376,7 @@ export default function CommunityMeetingRoom({
           className="ps-meetings-permission-backdrop"
           role="presentation"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setMediaPermissionDialog(null);
+            if (event.target === event.currentTarget) { setMediaPermissionDialog(null); setMediaPermissionHint(""); }
           }}
         >
           <section
@@ -3295,7 +3389,7 @@ export default function CommunityMeetingRoom({
             <button
               type="button"
               className="ps-meetings-permission-close"
-              onClick={() => setMediaPermissionDialog(null)}
+              onClick={() => { setMediaPermissionDialog(null); setMediaPermissionHint(""); }}
               aria-label="Cerrar aviso"
             >
               ×
@@ -3304,9 +3398,8 @@ export default function CommunityMeetingRoom({
             <h2 id="ps-meetings-permission-title">
               Acceso al {mediaPermissionDialog === "microphone" ? "micrófono" : "cámara"} bloqueado
             </h2>
-            <p id="ps-meetings-permission-description">
-              PeakScore no puede acceder a {mediaPermissionDialog === "microphone" ? "tu micrófono" : "tu cámara"}.
-              El permiso se administra desde el navegador y la configuración de tu dispositivo.
+            <p id="ps-meetings-permission-description" aria-live="polite">
+              {mediaPermissionHint || ("PeakScore no puede acceder a " + (mediaPermissionDialog === "microphone" ? "tu micrófono" : "tu cámara") + ". Pulsa «Reintentar» para solicitar acceso directamente a Chrome.")}
             </p>
             <div className="ps-meetings-permission-steps">
               <strong>Cómo habilitarlo</strong>
@@ -3327,6 +3420,7 @@ export default function CommunityMeetingRoom({
                 onClick={() => {
                   const target = mediaPermissionDialog;
                   setMediaPermissionDialog(null);
+                  setMediaPermissionHint("");
                   void openDeviceMenu(target);
                 }}
               >
@@ -3337,13 +3431,11 @@ export default function CommunityMeetingRoom({
                 className="ps-meetings-permission-primary"
                 onClick={() => {
                   const target = mediaPermissionDialog;
-                  setMediaPermissionDialog(null);
-                  if (target === "microphone") void toggleMicrophone();
-                  else void toggleCamera();
+                  if (target) void retryMediaPermission(target);
                 }}
-                disabled={busyControl !== null}
+                disabled={permissionRetryBusy || busyControl !== null}
               >
-                Reintentar
+                {permissionRetryBusy ? "Comprobando…" : "Reintentar"}
               </button>
             </div>
             <p className="ps-meetings-permission-footnote">

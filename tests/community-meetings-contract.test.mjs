@@ -880,7 +880,9 @@ testCase("mobile VC shows REC, keeps participant access in the header and remove
   assert.match(meetingRoom, /ps-meetings-mobile-state/);
   assert.match(meetingRoom, /ps-meetings-mobile-rec-mark/);
   assert.match(meetingRoom, /Indicador visual REC de la sala; no hay grabación activa/);
-  assert.doesNotMatch(meetingRoom, /EN VIVO <b>·<\\/b>/);
+  const mobileHeader = meetingRoom.match(/<header className="ps-meetings-mobile-topbar"[\\s\\S]*?<\\/header>/)?.[0] ?? "";
+  assert.match(mobileHeader, /REC/);
+  assert.doesNotMatch(mobileHeader, /EN VIVO/);
   assert.match(meetingsStyles, /ps-meetings-controls > \.ps-meetings-control-group:has\(> button\[data-tooltip="Participantes"\]\)[\s\S]*?display:none!important/);
 });
 

@@ -555,7 +555,7 @@ export default function MeetingMediaSettingsModal(props: Props) {
                 <div className="ps-media-effect-options" role="group" aria-label="Efectos de cámara">
                   {backgroundOptions.filter((option) => !option.image).map((option) => (
                     <button type="button" key={option.id} className={"ps-media-effect-option" + (backgroundMode === option.id ? " is-selected" : "")}
-                      onClick={() => onBackgroundChange(option.id)} disabled={backgroundBusy || (!canUseCamera && option.id !== "none")}
+                      onClick={() => onBackgroundChange(option.id)} disabled={backgroundBusy || (!canUseCamera && option.id !== "none") || (option.id === "cutout" && !canUseBackgroundEffects)}
                       aria-pressed={backgroundMode === option.id}>
                       <span><strong>{option.label}</strong><small>{option.detail}</small></span>
                       {backgroundMode === option.id && <i><Check size={14}/></i>}

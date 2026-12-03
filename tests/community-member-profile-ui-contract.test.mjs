@@ -170,6 +170,8 @@ testCase("profile UI styles load on profile intent while chat-only styles stay i
   assert.ok(openFlow.indexOf("await profileUiStylesPromise") > openFlow.indexOf("await preloadCommunityProfileBanner"));
   assert.match(studio, /import ["']@\/app\/community-profile-status-preview\.css["']/);
   assert.match(profileStylesLoader, /import ["']@\/app\/comunidad\/community-profile-global\.css["']/);
+  assert.doesNotMatch(profileStylesLoader, /community-editor-global\.css/);
+  assert.match(studio, /import ["']@\/app\/comunidad\/community-editor-global\.css["']/);
   assert.doesNotMatch(page, /import ["'][^"']*community-profile-global\.css["']/);
   assert.match(communityGlobalStyles, /\.community-page \.community-layout/);
   assert.doesNotMatch(communityGlobalStyles, /\.ps-community-editor-v2/);

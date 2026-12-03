@@ -6559,7 +6559,10 @@
   border-radius:8px;
   background:#282d36;
   color:#cbd4e1;
-  font:600 11px/1.2 inherit;
+  font-family:inherit;
+  font-size:11px;
+  font-weight:600;
+  line-height:1.2;
   cursor:pointer;
   transition:background .16s ease,border-color .16s ease,color .16s ease;
 }
@@ -6793,7 +6796,10 @@
   outline:none;
   background:#1b1f26;
   color:#e5e9ef;
-  font:500 11px/1.2 inherit;
+  font-family:inherit;
+  font-size:11px;
+  font-weight:500;
+  line-height:1.2;
   cursor:pointer;
 }
 .ps-media-select-wrap select:disabled {opacity:.55;cursor:not-allowed}
@@ -6956,6 +6962,7 @@
 .ps-media-mic-meter span {
   display:block;
   width:0;
+  height:100%;
   border-radius:inherit;
   background:linear-gradient(90deg,#6578ef,#6acb9b);
   transition:width .18s ease;
@@ -7156,6 +7163,8 @@
   .ps-media-stats-grid > div {min-height:92px;padding:10px}
   .ps-media-stats-grid strong {font-size:19px}
 }
+.ps-meetings-camera-tile.is-mirrored .ps-meetings-video-surface {transform:scaleX(-1)}
+
 @media (prefers-reduced-motion:reduce) {
   .ps-media-settings-backdrop,
   .ps-media-settings-modal,

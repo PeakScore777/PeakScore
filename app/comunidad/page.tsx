@@ -18,6 +18,7 @@ import "../community-member-profile-ui.css";
 import "../community-name-style.css";
 import "../community-name-effects.css";
 import CommunityProfileLoader from "@/components/community/CommunityProfileLoader";
+import CommunitySaturnLoader from "@/components/community/CommunitySaturnLoader";
 import CommunitySpaceJourneyLoader from "@/components/community/CommunitySpaceJourneyLoader";
 import CommunityCelestialBan from "@/components/community/CommunityCelestialBan";
 import CommunityNameplateMedia, { type CommunityNameplateAsset } from "@/components/community/CommunityNameplateMedia";
@@ -5110,6 +5111,14 @@ export default function CommunityPage() {
   }
 
 
+  if (loading) {
+    return (
+      <main className="relative flex h-[calc(100dvh-72px)] min-h-[calc(100dvh-72px)] w-full items-center justify-center overflow-hidden bg-[#070b13] p-0 text-white">
+        <CommunitySaturnLoader/>
+      </main>
+    );
+  }
+
   if (communityAccessRestriction) {
     return (
       <CommunityCelestialBan restriction={communityAccessRestriction} />
@@ -5282,17 +5291,7 @@ export default function CommunityPage() {
               </Link>
             </div>
 
-            {loading ? (
-              <div className="community-nav-loading-skeleton" aria-hidden="true">
-                <span className="community-nav-loading-heading"/>
-                <span className="community-nav-loading-row"/>
-                <span className="community-nav-loading-row"/>
-                <span className="community-nav-loading-heading is-short"/>
-                <span className="community-nav-loading-row"/>
-                <span className="community-nav-loading-row"/>
-                <span className="community-nav-loading-row"/>
-              </div>
-            ) : groupedChannels.map((group) => (
+            {groupedChannels.map((group) => (
               <section key={group.category} className="community-nav-section">
                 <div className="community-nav-heading-row">
                   <h2 className="community-nav-heading">{CATEGORY_LABELS[group.category] ?? group.category}</h2>
@@ -5474,11 +5473,7 @@ export default function CommunityPage() {
             </div>
           )}
 
-          {loading ? (
-            <div className="community-chat-loading-stage" role="status" aria-live="polite" aria-busy="true">
-              <CommunitySpaceJourneyLoader label="Preparando PeakScore Community" detail="Cargando canales y sincronizando la sala"/>
-            </div>
-          ) : isMeetingChannel ? (
+          {isMeetingChannel ? (
             <CommunityMeetingRoom
               key={activeChannel?.id ?? "meeting"}
               channelId={activeChannel?.id ?? ""}

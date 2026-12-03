@@ -521,8 +521,14 @@ testCase("participants panel is a single flat surface without borders, separator
 testCase("microphone recovery uses LiveKit failure classification and tries alternate inputs before opening an error", () => {
   assert.match(meetingRoom, /MediaDeviceFailure\.getFailure/);
   assert.match(meetingRoom, /MediaDeviceFailure\.DeviceInUse/);
-  assert.match(meetingRoom, /Room\.getLocalDevices\("audioinput"\)/);
+  assert.match(meetingRoom, /Room\.getLocalDevices\("audioinput", false\)/);
+  assert.match(meetingRoom, /Room\.getLocalDevices\("videoinput", false\)/);
   assert.match(meetingRoom, /tryAlternateMicrophone/);
+  assert.match(meetingRoom, /retryMicrophoneAfterPermissionGrant/);
+  assert.match(meetingRoom, /permissionState === "granted"[\s\S]*?retryMicrophoneAfterPermissionGrant/);
+  assert.match(meetingRoom, /device-error-primary[\s\S]*?toggleMicrophone/);
+  assert.match(meetingRoom, /Chrome recibió el permiso, pero no pudo abrir esta entrada de audio/);
+  assert.doesNotMatch(meetingRoom, /Chrome ya tiene permiso[^"]*Windows no consiguió iniciar la captura/);
   assert.match(meetingRoom, /switchActiveDevice\("audioinput"/);
   assert.match(meetingRoom, /setMicrophoneEnabled\(true, \{/);
   assert.match(meetingRoom, /PeakScore activó otra entrada/);
@@ -542,6 +548,29 @@ testCase("microphone recovery uses LiveKit failure classification and tries alte
   assert.match(meetingRoom, /Elegir dispositivo/);
   assert.match(meetingsStyles, /\.ps-meetings-permission-backdrop/);
   assert.match(meetingsStyles, /\.ps-meetings-permission-dialog/);
+});
+
+testCase("opening AV menus enumerates devices without triggering microphone or camera permission prompts", () => {
+  const menuStart = meetingRoom.indexOf("const openDeviceMenu");
+  const menuEnd = meetingRoom.indexOf("const selectMeetingDevice", menuStart);
+  const menu = meetingRoom.slice(menuStart, menuEnd);
+  assert.ok(menuStart >= 0 && menuEnd > menuStart);
+  assert.match(menu, /Room\.getLocalDevices\("audioinput", false\)/);
+  assert.match(menu, /Room\.getLocalDevices\("audiooutput", false\)/);
+  assert.match(menu, /Room\.getLocalDevices\("videoinput", false\)/);
+  assert.doesNotMatch(menu, /Room\.getLocalDevices\("(?:audioinput|videoinput)"\)/);
+});
+
+testCase("AV dropdown uses titanium accents and a custom scrollbar instead of lime or native styling", () => {
+  const titanium = meetingsStyles.slice(meetingsStyles.lastIndexOf("PeakScore titanium AV surface"));
+  assert.match(titanium, /scrollbar-width:thin/);
+  assert.match(titanium, /scrollbar-color:#858b94/);
+  assert.match(titanium, /::-webkit-scrollbar-thumb/);
+  assert.match(titanium, /background:linear-gradient\(180deg,#abb1ba 0%,#69717c 100%\)/);
+  assert.match(titanium, /#c9cdd3 0 var\(--ps-volume-progress,100%\)/);
+  assert.match(titanium, /color:#e2e5e9!important/);
+  assert.doesNotMatch(titanium, /#9be37d|#8be66b|#7fe05c|#a6e28d/);
+  assert.match(meetingRoom, /--ps-volume-progress/);
 });
 
 testCase("media permission help uses PeakScore branding and never sends users to Discord support", () => {

@@ -2085,10 +2085,7 @@ export default function CommunityMeetingRoom({
         await room.localParticipant.setCameraEnabled(true, {
           resolution: CAMERA_CAPTURE_PRESETS[cameraQualityRef.current].resolution,
         });
-        void audioUnlockPromise.then(async (unlocked) => {
-            const played = await playMeetingEventSound("camera-on");
-          if (mountedRef.current) setAudioUnlocked(played);
-        });
+        void playMeetingEventSound("camera-on");
         refreshRoom();
         // Let LocalTrackPublished reach the room before attaching a fresh processor.
         await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));

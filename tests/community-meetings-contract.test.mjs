@@ -1044,16 +1044,22 @@ testCase("basic camera blur is available to every camera-enabled participant whi
   assert.match(meetingRoom, /backgroundMode === "blur-strong"/);
 });
 
-testCase("audio settings show real voice activity and polished AV menu layout", () => {
-  assert.match(meetingRoom, /ps-meetings-audio-signal/);
-  assert.match(meetingRoom, /microphoneEnabled && isLocalSpeaking/);
-  assert.match(meetingRoom, /Voz detectada/);
-  assert.match(meetingRoom, /Habla para comprobar la entrada/);
+testCase("audio and camera menus use premium graphite controls without a microphone activity tile", () => {
+  assert.doesNotMatch(meetingRoom, /ps-meetings-audio-signal|Actividad del micrófono|Voz detectada|Habla para comprobar la entrada/);
+  assert.match(meetingRoom, /activeAudioInput === device\.deviceId \? " is-selected" : ""/);
+  assert.match(meetingRoom, /activeAudioOutput === device\.deviceId \? " is-selected" : ""/);
+  assert.match(meetingRoom, /activeVideoInput === device\.deviceId \? " is-selected" : ""/);
+  assert.match(meetingRoom, /backgroundMode === option\.id \? " is-selected" : ""/);
   assert.match(meetingRoom, /cuando el navegador lo admite/);
-  assert.match(meetingsStyles, /\.ps-meetings-audio-signal-bars/);
-  assert.match(meetingsStyles, /\.ps-meetings-device-menu \{[\s\S]*?width:min\(365px/);
-  assert.match(meetingsStyles, /max-height:min\(570px,72dvh\)/);
-  assert.match(meetingsStyles, /psMeetingsMicSignal/);
+  const premiumAvStyles = meetingsStyles.slice(meetingsStyles.lastIndexOf("PeakScore AV finish"));
+  assert.notEqual(meetingsStyles.lastIndexOf("PeakScore AV finish"), -1);
+  assert.match(premiumAvStyles, /width:min\(405px,calc\(100vw - 28px\)\)/);
+  assert.match(premiumAvStyles, /\.ps-meetings-audio-presets button\.is-selected[\s\S]*?background:linear-gradient\(145deg,#3b424c,#30363f\)/);
+  assert.match(premiumAvStyles, /\.ps-meetings-camera-quality-option\.is-selected[\s\S]*?border-color:#8d97a4/);
+  assert.match(premiumAvStyles, /\.ps-meetings-background-option\.is-selected[\s\S]*?border-color:#939daa/);
+  assert.match(premiumAvStyles, /outline:1px solid #b4bdc8!important/);
+  assert.doesNotMatch(premiumAvStyles, /#8cdb70|#26362b|#80b86e|#9be37d|#00d4ff|#22d3ee/);
+  assert.doesNotMatch(meetingsStyles, /ps-meetings-audio-signal|psMeetingsMicSignal/);
 });
 
 testCase("the VC fallback and LiveKit connection use the Moon-Earth loader only inside the meeting panel", () => {

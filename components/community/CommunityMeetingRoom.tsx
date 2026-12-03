@@ -418,20 +418,40 @@ function initials(name: string) {
   return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0] ?? "").join("").toUpperCase() || "PS";
 }
 
-function VideoSurface({ track, muted = false }: { track: Track; muted?: boolean }) {
+function VideoSurface({
+  track,
+  muted = false,
+  onFirstFrame,
+}: {
+  track: Track;
+  muted?: boolean;
+  onFirstFrame?: () => void;
+}) {
   const elementRef = useRef<HTMLVideoElement>(null);
   const mediaStreamTrack = track.mediaStreamTrack;
   useEffect(() => {
     const element = elementRef.current;
     if (!element) return;
+    let firstFrameReported = false;
+    const reportFirstFrame = () => {
+      if (firstFrameReported || element.readyState < HTMLMediaElement.HAVE_CURRENT_DATA
+        || element.videoWidth <= 0 || element.videoHeight <= 0) return;
+      firstFrameReported = true;
+      onFirstFrame?.();
+    };
+    element.addEventListener("loadeddata", reportFirstFrame);
+    element.addEventListener("playing", reportFirstFrame);
     track.attach(element);
-    void element.play().catch(() => undefined);
+    void element.play().then(reportFirstFrame).catch(() => undefined);
+    reportFirstFrame();
     return () => {
+      element.removeEventListener("loadeddata", reportFirstFrame);
+      element.removeEventListener("playing", reportFirstFrame);
       track.detach(element);
       element.pause();
       element.srcObject = null;
     };
-  }, [track, mediaStreamTrack]);
+  }, [track, mediaStreamTrack, onFirstFrame]);
   return <video ref={elementRef} autoPlay playsInline muted={muted} className="ps-meetings-video-surface"/>;
 }
 
@@ -596,6 +616,9 @@ export default function CommunityMeetingRoom({
   const [activeAudioOutput, setActiveAudioOutput] = useState("");
   const [activeVideoInput, setActiveVideoInput] = useState("");
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isScreenShareStarting, setIsScreenShareStarting] = useState(false);
+  const screenShareStartAtRef = useRef<number | null>(null);
+  const screenShareFirstFrameTimeoutRef = useRef<number | null>(null);
   const meetingShellRef = useRef<HTMLElement | null>(null);
   const controlsHideTimerRef = useRef<number | null>(null);
   const controlsHoveringRef = useRef(false);
@@ -958,6 +981,11 @@ export default function CommunityMeetingRoom({
       mountedRef.current = false;
       connectAttemptRef.current += 1;
       connectionInFlightRef.current = false;
+      if (screenShareFirstFrameTimeoutRef.current !== null) {
+        window.clearTimeout(screenShareFirstFrameTimeoutRef.current);
+        screenShareFirstFrameTimeoutRef.current = null;
+      }
+      screenShareStartAtRef.current = null;
       const currentRoom = roomRef.current;
       roomRef.current = null;
       if (currentRoom) void disconnectRoomSafely(currentRoom);
@@ -1962,17 +1990,53 @@ export default function CommunityMeetingRoom({
     }
   }, [room, permissions, busyControl, backgroundBusy, backgroundMode, applyBackgroundEffect, refreshRoom, showDeviceNotice, handleMediaPermissionFailure]);
 
+  const handleScreenShareFirstFrame = useCallback(() => {
+    const startedAt = screenShareStartAtRef.current;
+    if (startedAt === null) return;
+    const clickToFirstFrameMs = Math.round(performance.now() - startedAt);
+    screenShareStartAtRef.current = null;
+    if (screenShareFirstFrameTimeoutRef.current !== null) {
+      window.clearTimeout(screenShareFirstFrameTimeoutRef.current);
+      screenShareFirstFrameTimeoutRef.current = null;
+    }
+    setIsScreenShareStarting(false);
+    if (process.env.NODE_ENV !== "production") {
+      console.info("[PeakScore Meetings] Screen share first frame", { clickToFirstFrameMs });
+    }
+  }, []);
+
   const toggleScreenShare = useCallback(async () => {
     const participant = room?.localParticipant;
     if (!room || !participant || !permissions?.canShareScreen || busyControl) return;
     const shouldStartSharing = !participant.isScreenShareEnabled;
     setBusyControl("screen");
     setError("");
+    if (shouldStartSharing) {
+      // Set the visual state before invoking capture, without awaiting any work
+      // before getDisplayMedia is reached inside LiveKit's click-initiated flow.
+      screenShareStartAtRef.current = performance.now();
+      setIsScreenShareStarting(true);
+      if (screenShareFirstFrameTimeoutRef.current !== null) {
+        window.clearTimeout(screenShareFirstFrameTimeoutRef.current);
+      }
+      screenShareFirstFrameTimeoutRef.current = window.setTimeout(() => {
+        screenShareFirstFrameTimeoutRef.current = null;
+        screenShareStartAtRef.current = null;
+        setIsScreenShareStarting(false);
+        setError("La pantalla se publicó, pero no llegó el primer fotograma. Comprueba el navegador e inténtalo de nuevo.");
+      }, 10000);
+    } else {
+      setIsScreenShareStarting(false);
+      screenShareStartAtRef.current = null;
+      if (screenShareFirstFrameTimeoutRef.current !== null) {
+        window.clearTimeout(screenShareFirstFrameTimeoutRef.current);
+        screenShareFirstFrameTimeoutRef.current = null;
+      }
+    }
+    const operationStartedAt = performance.now();
     try {
       if (shouldStartSharing) {
-        // Start capture directly from the click gesture. System-audio capture is
-        // intentionally disabled: it adds a second capture path and can delay or
-        // block the first video frame on browsers with limited display-audio support.
+        // No system-audio capture: avoid a second capture path on screen startup.
         await participant.setScreenShareEnabled(true, {
           audio: false,
           systemAudio: "exclude",
@@ -1980,10 +2044,21 @@ export default function CommunityMeetingRoom({
         });
       } else {
         await participant.setScreenShareEnabled(false);
+        if (process.env.NODE_ENV !== "production") {
+          console.info("[PeakScore Meetings] Screen share stopped", {
+            clickToStopMs: Math.round(performance.now() - operationStartedAt),
+          });
+        }
       }
       refreshRoom();
     } catch (cause) {
-      const errorName = cause instanceof Error ? cause.name : "";
+      const errorName = getMediaErrorName(cause);
+      setIsScreenShareStarting(false);
+      screenShareStartAtRef.current = null;
+      if (screenShareFirstFrameTimeoutRef.current !== null) {
+        window.clearTimeout(screenShareFirstFrameTimeoutRef.current);
+        screenShareFirstFrameTimeoutRef.current = null;
+      }
       // Closing the browser's native source picker is an expected cancellation.
       if (errorName !== "NotAllowedError" && errorName !== "AbortError") {
         setError("No se pudo compartir la pantalla. Comprueba los permisos del navegador y vuelve a intentarlo.");
@@ -2315,10 +2390,28 @@ export default function CommunityMeetingRoom({
           )}
           <div className={"ps-meetings-content" + (participantsOpen ? "" : " has-hidden-participants")}>
             <div className="ps-meetings-stage">
-              {screenShare ? (
-                <div className="ps-meetings-screen-share">
-                  <VideoSurface track={screenShare.track} muted={screenShare.isLocal}/>
-                  <span className="ps-meetings-stream-label"><MonitorUp size={13}/> Pantalla de {screenShare.participant.name || "Participante"}</span>
+              {screenShare || isScreenShareStarting ? (
+                <div className="ps-meetings-screen-share" aria-busy={isScreenShareStarting}>
+                  {screenShare ? (
+                    <VideoSurface
+                      track={screenShare.track}
+                      muted={screenShare.isLocal}
+                      onFirstFrame={screenShare.isLocal ? handleScreenShareFirstFrame : undefined}
+                    />
+                  ) : null}
+                  {screenShare ? (
+                    <span className="ps-meetings-stream-label"><MonitorUp size={13}/> Pantalla de {screenShare.participant.name || "Participante"}</span>
+                  ) : null}
+                  {isScreenShareStarting && (
+                    <div className="ps-meetings-screen-boot" role="status" aria-live="polite">
+                      <span className="ps-meetings-screen-boot-mark" aria-hidden="true">
+                        <span/>
+                      </span>
+                      <strong>{screenShare ? "Recibiendo imagen…" : "Preparando pantalla…"}</strong>
+                      <small>Esperando el primer fotograma</small>
+                      <span className="ps-meetings-screen-boot-progress" aria-hidden="true"><i/></span>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className={"ps-meetings-participant-grid " + galleryLayout} data-participant-count={participants.length} data-visible-participant-count={galleryParticipants.length}>
@@ -2800,7 +2893,7 @@ export default function CommunityMeetingRoom({
                     data-tooltip={screenShareEnabled ? "Dejar de compartir" : "Compartir pantalla"}
                     onClick={() => void toggleScreenShare()} disabled={busyControl !== null}
                     aria-label={screenShareEnabled ? "Dejar de compartir pantalla" : "Compartir pantalla"}>
-                    {busyControl === "screen" ? <LoaderCircle size={19} className="ps-meetings-spinner"/> : <MonitorUp size={19}/>}
+                    {busyControl === "screen" || isScreenShareStarting ? <LoaderCircle size={19} className="ps-meetings-spinner"/> : <MonitorUp size={19}/>}
                   </button>
                   <small>{screenShareEnabled ? "Dejar de compartir" : "Compartir"}</small>
                 </div>

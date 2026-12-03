@@ -160,7 +160,7 @@ test("profile API returns static poster previews and resolves poster/nameplate m
   assert.match(route, /select\("file_path,content_type,thumbnail_path"\)/);
   assert.match(route, /bannerPreviewUrl = poster\.thumbnail_path/);
   assert.match(route, /bannerPosterId,/);
-  assert.match(route, /from\("community-poster-collection"\)/);
+  assert.match(route, /publicAssetUrl\("community-poster-collection"/);
   assert.match(route, /const \[\s*nameplateAssetResult,\s*posterLookupResult,\s*\] = await Promise\.all/);
 });
 

@@ -296,6 +296,84 @@ async function getBrowserMediaPermissionState(target: MediaPermissionTarget): Pr
   }
 }
 
+type MicrophoneCaptureProbe =
+  | { ok: true; deviceId?: string }
+  | { ok: false; errorName: string };
+
+async function probeMicrophoneCapture(preferredDeviceId?: string): Promise<MicrophoneCaptureProbe> {
+  if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+    return { ok: false, errorName: "MediaDevicesUnavailable" };
+  }
+
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const microphones = devices.filter((device) => device.kind === "audioinput");
+    if (microphones.length === 0) return { ok: false, errorName: "NotFoundError" };
+
+    const selectedDeviceId = preferredDeviceId && microphones.some((device) => device.deviceId === preferredDeviceId)
+      ? preferredDeviceId
+      : undefined;
+
+    const capture = async (deviceId?: string): Promise<string | undefined> => {
+      const audio: MediaTrackConstraints = {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+        ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
+      };
+      const stream = await navigator.mediaDevices.getUserMedia({ audio, video: false });
+      try {
+        return stream.getAudioTracks()[0]?.getSettings().deviceId || deviceId;
+      } finally {
+        stream.getTracks().forEach((track) => track.stop());
+      }
+    };
+
+    try {
+      return { ok: true, deviceId: await capture(selectedDeviceId) };
+    } catch (firstCause) {
+      const firstName = firstCause && typeof firstCause === "object" && "name" in firstCause
+        ? String((firstCause as { name?: unknown }).name ?? "")
+        : "";
+      if (selectedDeviceId && ["OverconstrainedError", "NotFoundError", "DevicesNotFoundError"].includes(firstName)) {
+        try {
+          return { ok: true, deviceId: await capture() };
+        } catch (fallbackCause) {
+          const fallbackName = fallbackCause && typeof fallbackCause === "object" && "name" in fallbackCause
+            ? String((fallbackCause as { name?: unknown }).name ?? "")
+            : "UnknownError";
+          return { ok: false, errorName: fallbackName };
+        }
+      }
+      return { ok: false, errorName: firstName || "UnknownError" };
+    }
+  } catch (cause) {
+    const errorName = cause && typeof cause === "object" && "name" in cause
+      ? String((cause as { name?: unknown }).name ?? "")
+      : "UnknownError";
+    return { ok: false, errorName };
+  }
+}
+
+function microphoneCaptureProbeMessage(errorName: string): string {
+  if (errorName === "NotFoundError" || errorName === "DevicesNotFoundError") {
+    return "Chrome no detecta ningún micrófono. Conecta uno o selecciona otro dispositivo.";
+  }
+  if (errorName === "NotReadableError" || errorName === "TrackStartError" || errorName === "AbortError") {
+    return "Windows detecta el permiso, pero no puede abrir el micrófono. Cierra Discord, Zoom, OBS u otras apps que lo estén usando y revisa el acceso al micrófono de las aplicaciones de escritorio en Windows.";
+  }
+  if (errorName === "NotAllowedError" || errorName === "PermissionDeniedError" || errorName === "SecurityError") {
+    return "Chrome permite el sitio, pero Windows o el dispositivo está bloqueando la captura. Activa el acceso al micrófono para aplicaciones de escritorio en Configuración de Windows → Privacidad y seguridad → Micrófono.";
+  }
+  if (errorName === "OverconstrainedError") {
+    return "El micrófono seleccionado ya no está disponible. Abre la flecha del control y elige otro dispositivo.";
+  }
+  if (errorName === "MediaDevicesUnavailable") {
+    return "El navegador no puede iniciar la captura multimedia. Abre PeakScore mediante HTTPS y vuelve a intentarlo.";
+  }
+  return "No se pudo abrir el micrófono desde el navegador. Revisa que esté conectado, que no esté ocupado y vuelve a seleccionar el dispositivo.";
+}
+
 function isBrowserMediaDeviceMissing(cause: unknown): boolean {
   if (!cause || typeof cause !== "object") return false;
   const candidate = cause as { name?: unknown; cause?: unknown };
@@ -1392,13 +1470,50 @@ export default function CommunityMeetingRoom({
     setBusyControl("mic");
     setError("");
     setMediaPermissionDialog(null);
+    clearDeviceNoticeTimer();
+    setDeviceNotice(null);
     try {
+      const currentlyEnabled = room.localParticipant.isMicrophoneEnabled;
       await room.localParticipant.setMicrophoneEnabled(
-        !room.localParticipant.isMicrophoneEnabled,
+        !currentlyEnabled,
         audioProcessingRef.current,
       );
+      setError("");
       refreshRoom();
     } catch (cause) {
+      if (!room.localParticipant.isMicrophoneEnabled && isBrowserMediaPermissionDenied(cause)) {
+        const permissionState = await getBrowserMediaPermissionState("microphone");
+        if (permissionState === "denied" || permissionState === "prompt") {
+          setMediaPermissionDialog("microphone");
+          return;
+        }
+        if (permissionState === "granted") {
+          const probe = await probeMicrophoneCapture(activeAudioInput);
+          if (!probe.ok) {
+            setError(microphoneCaptureProbeMessage(probe.errorName));
+            return;
+          }
+          try {
+            await room.localParticipant.setMicrophoneEnabled(true, {
+              ...audioProcessingRef.current,
+              ...(probe.deviceId ? { deviceId: { exact: probe.deviceId } } : {}),
+            });
+            if (probe.deviceId) setActiveAudioInput(probe.deviceId);
+            setError("");
+            setMediaPermissionDialog(null);
+            setDeviceNotice(null);
+            refreshRoom();
+            return;
+          } catch (retryCause) {
+            setError(
+              "El navegador sí pudo abrir el micrófono, pero la conexión de audio no logró publicarlo. " +
+              mediaDeviceFailureMessage("microphone", retryCause)
+            );
+            return;
+          }
+        }
+      }
+
       if (await handleMediaPermissionFailure("microphone", cause)) return;
       if (isBrowserMediaDeviceMissing(cause)) {
         showDeviceNotice({
@@ -1412,7 +1527,7 @@ export default function CommunityMeetingRoom({
     } finally {
       setBusyControl(null);
     }
-  }, [room, permissions?.canSpeak, busyControl, refreshRoom, showDeviceNotice, handleMediaPermissionFailure]);
+  }, [room, permissions?.canSpeak, busyControl, activeAudioInput, refreshRoom, showDeviceNotice, handleMediaPermissionFailure, clearDeviceNoticeTimer]);
 
   const applyBackgroundEffect = useCallback(async (mode: BackgroundMode) => {
     if (!room || !permissions?.canUseBackgroundEffects || backgroundBusy) return;

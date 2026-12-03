@@ -500,13 +500,17 @@ testCase("participants panel is a single flat surface without borders, separator
 });
 
 
-testCase("microphone permission diagnosis respects an already granted browser permission", () => {
+testCase("microphone permission diagnosis probes actual capture when the browser reports granted and retries the working device", () => {
   assert.match(meetingRoom, /function isBrowserMediaPermissionDenied/);
   assert.match(meetingRoom, /async function getBrowserMediaPermissionState/);
+  assert.match(meetingRoom, /async function probeMicrophoneCapture/);
+  assert.match(meetingRoom, /navigator\.mediaDevices\.getUserMedia\(\{ audio, video: false \}\)/);
   assert.match(meetingRoom, /permissionState === "granted"/);
-  assert.match(meetingRoom, /Cierra otras aplicaciones/);
-  assert.match(meetingRoom, /Configuración de Windows/);
-  assert.match(meetingRoom, /setMediaPermissionDialog\(target\)/);
+  assert.match(meetingRoom, /microphoneCaptureProbeMessage\(probe\.errorName\)/);
+  assert.match(meetingRoom, /setMicrophoneEnabled\(true, \{/);
+  assert.match(meetingRoom, /deviceId: \{ exact: probe\.deviceId \}/);
+  assert.match(meetingRoom, /El navegador sí pudo abrir el micrófono/);
+  assert.match(meetingRoom, /Windows detecta el permiso, pero no puede abrir el micrófono/);
   assert.match(meetingRoom, /role="dialog"/);
   assert.match(meetingRoom, /aria-modal="true"/);
   assert.match(meetingRoom, /permisos del sitio/i);
@@ -1056,4 +1060,12 @@ testCase("the reactions panel is available on desktop and mobile and supports em
   assert.match(meetingsStyles, /ps-meetings-reaction-panel \{[\s\S]*?position:fixed!important/);
   assert.match(meetingsStyles, /psMeetingsReactionPanelIn/);
   assert.match(meetingsStyles, /psMeetingsMobileSheetIn/);
+});
+
+
+testCase("microphone capture probe distinguishes browser permission from the operating-system device failure", () => {
+  assert.match(meetingRoom, /enumerateDevices\(\)/);
+  assert.match(meetingRoom, /NotReadableError/);
+  assert.match(meetingRoom, /Windows o el dispositivo está bloqueando la captura/);
+  assert.match(meetingRoom, /setDeviceNotice\(null\)/);
 });

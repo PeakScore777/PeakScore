@@ -16,16 +16,17 @@ https://freesound.org/people/xtrgamr/sounds/257793/
 Other retained CC0 samples: Airhorn by pfranzen, Cricket by Sojan and Ba-dum-tss by DJczyszy.
 
 
-## Live room notification cues (Freesound CC0)
+## Live room notification cues — Qvantor (CC0)
 
-The six meeting-event actions use locally hosted, short Freesound CC0 previews. Run `scripts/download-meeting-sounds.ps1` to fetch the MP3 assets into `public/meetings/sounds`.
+The call notification sounds use a single coherent set of synthesized interface sounds by Qvantor, from the Freesound pack "Synthesized UI Sounds: Clicks, Hovers and Pop-ups". They are short, loudness-matched stereo WAV originals (48 kHz / 24-bit); the app downloads and hosts the HQ MP3 previews locally to avoid external playback latency.
 
-| Event | Sound | Creator | Duration | License | Source |
-|---|---|---|---:|---|---|
-| Participant joins | UI Toast Notification | Qvantor | 0.632 s | CC0 | https://freesound.org/people/Qvantor/sounds/878254/ |
-| Participant leaves | Chime Notification | Jofae | 0.323 s | CC0 | https://freesound.org/people/Jofae/sounds/380482/ |
-| Microphone on | Click_9 | SignatureSoundsOrg | 0.473 s | CC0 | https://freesound.org/people/SignatureSoundsOrg/sounds/872341/ |
-| Microphone off | Low_Hum_UI_Click_38 | SignatureSoundsOrg | 0.513 s | CC0 | https://freesound.org/people/SignatureSoundsOrg/sounds/881019/ |
-| Camera on/off | Camera Shutter Click | Kodack | 1.562 s | CC0 | https://freesound.org/people/Kodack/sounds/271010/ |
+| Event | Sound | Duration | Freesound source | License |
+|---|---|---:|---|---|
+| Participant joins | UI Toast Notification | 0.632 s | https://freesound.org/people/Qvantor/sounds/878254/ | CC0 |
+| Participant leaves | UI Pop-up Close | 0.497 s | https://freesound.org/people/Qvantor/sounds/878252/ | CC0 |
+| Microphone on | UI Toggle Switch On | 0.212 s | https://freesound.org/people/Qvantor/sounds/878244/ | CC0 |
+| Microphone off | UI Toggle Switch Off | 0.205 s | https://freesound.org/people/Qvantor/sounds/878243/ | CC0 |
+| Camera on | UI Panel Slide In | 0.331 s | https://freesound.org/people/Qvantor/sounds/878250/ | CC0 |
+| Camera off | UI Panel Slide Out | 0.262 s | https://freesound.org/people/Qvantor/sounds/878251/ | CC0 |
 
-The microphone on/off effects are separate, rather than a pitch-shifted copy of one clip. Camera on/off share one restrained shutter cue, with distinct playback levels and rates. All files are hosted locally after the download script runs, avoiding runtime dependency on the Freesound CDN.
+All six effects come from the same creator and sound-design pack, with CC0 licensing. The set uses separate, purpose-matched clips rather than re-pitching one generic sound or using a physical camera shutter.

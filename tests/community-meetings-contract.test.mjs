@@ -1238,7 +1238,8 @@ testCase("mobile microphone and camera capsule, icon disc and chevron surfaces a
   assert.match(finish, /\.ps-meetings-split-control > \.ps-meetings-control,[\s\S]*?background:#000!important/);
   assert.match(finish, /\.ps-meetings-split-control > \.ps-meetings-device-chevron,[\s\S]*?background:#000!important/);
   assert.match(finish, /border:1px solid #191919!important/);
-  assert.match(finish, /border-left:1px solid #202020!important/);
+  assert.doesNotMatch(finish, /border-left:1px solid #202020!important/);
+  assert.doesNotMatch(finish, /border-right:1px solid #202020!important/);
   assert.match(finish, /color:#ff6682!important/);
   assert.match(finish, /box-shadow:none!important/);
 });
@@ -1710,6 +1711,7 @@ testCase("microphone and camera dropdowns are joined as one black pill without i
   assert.match(joinedControls, /\.ps-meetings-split-control[\s\S]*?background:transparent!important/);
   assert.match(joinedControls, /\.ps-meetings-split-control > \.ps-meetings-control[\s\S]*?border-radius:999px 0 0 999px!important/);
   assert.match(joinedControls, /\.ps-meetings-split-control > \.ps-meetings-device-chevron[\s\S]*?border-radius:0 999px 999px 0!important/);
+  assert.doesNotMatch(joinedControls, /border-right:1px solid #202020!important|border-left:1px solid #202020!important/);
   assert.match(joinedControls, /\.ps-meetings-split-control > \.ps-meetings-control[\s\S]*?background:#050505!important/);
   assert.match(joinedControls, /\.ps-meetings-split-control > \.ps-meetings-device-chevron[\s\S]*?background:#050505!important/);
   assert.match(joinedControls, /\.ps-meetings-room:has\(\.ps-meetings-mobile-topbar\) \.ps-meetings-device-wrap \.ps-meetings-split-control/);

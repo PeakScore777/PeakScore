@@ -1,0 +1,691 @@
+/* Critical community chat and loading states. Profile-card/editor styles are loaded on profile intent. */
+
+.ps-community-profile-overlay {
+  position: fixed;
+  z-index: 1300;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  overflow: auto;
+  background: rgb(4 6 9 / 76%);
+  -webkit-backdrop-filter: blur(9px);
+  backdrop-filter: blur(9px);
+  animation: ps-profile-overlay-in 160ms ease-out both;
+}
+
+@media (max-width: 560px) {
+  .ps-community-member-popout {
+    width: min(340px, calc(100vw - 20px));
+    max-height: 72vh;
+  }
+  .ps-community-profile-overlay { padding: 10px; }
+  .ps-community-profile-dialog {
+    width: min(100%, 520px);
+    max-height: 92vh;
+    border-radius: 13px;
+  }
+  .ps-community-profile-banner { flex-basis: 118px; height: 118px; min-height: 118px; }
+  .ps-community-profile-body { padding: 0 15px 17px; }
+  .ps-community-profile-head { min-height: 70px; margin-top: -34px; }
+  .ps-community-profile-avatar { width: 98px; height: 98px; flex-basis: 98px; border-width: 5px; }
+  .ps-community-profile-actions { gap: 5px; }
+  .ps-community-profile-actions > button { min-height: 32px; padding: 0 8px; font-size: 9px; }
+  .ps-community-profile-name-row > h2 { font-size: 19px; }
+  .ps-community-profile-details { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ps-community-member-popout,
+  .ps-community-member-popout__menu,
+  .ps-community-profile-overlay,
+  .ps-community-profile-dialog { animation: none !important; }
+}
+
+/* Additional 6px drop for the public profile role row; heading stays fixed. */
+.ps-community-profile-overlay .ps-community-profile-role-list {
+  margin-top:6px!important;
+}
+
+@media(max-width:560px) {
+  .ps-community-profile-role-section {gap:3px!important;margin:10px 0 22px!important}
+  .ps-community-profile-role-list {column-gap:13px!important;row-gap:7px!important;margin-top:-7px!important}
+  .ps-community-profile-role-item {min-height:24px!important;font-size:11.5px!important}
+  .ps-community-profile-role-icon {width:20px!important;height:20px!important;flex-basis:20px!important}
+  .ps-community-profile-overlay .ps-community-profile-role-list {margin-top:7px!important}
+}
+
+
+/* The member rail has the full card preloaded; keep only a brief entrance transition. */
+.ps-community-profile-overlay {
+  animation:ps-profile-overlay-in 120ms ease-out both!important;
+}
+
+@media(prefers-reduced-motion:reduce) {
+  .ps-community-profile-overlay,
+  .ps-community-profile-dialog {
+    animation:none!important;
+  }
+}
+
+
+
+/* Discord-style role badges: hover tooltip + click popout card. */
+.community-chat-role-popout {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  flex: 0 0 auto;
+  z-index: 1;
+}
+
+.community-chat-role-popout[open] {
+  z-index: 80;
+}
+
+.community-chat-role-popout > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.community-chat-role-popout > summary::-webkit-details-marker { display: none; }
+
+.community-chat-role-popout > summary::marker { content: ""; }
+
+.community-chat-role-popout .community-chat-role-tooltip {
+  position: absolute;
+  z-index: 80;
+  left: 50%;
+  bottom: calc(100% + 9px);
+  transform: translate(-50%, 4px);
+  padding: 7px 11px;
+  border: 1px solid #343741;
+  border-radius: 8px;
+  background: #17191f;
+  color: #f2f3f5;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
+  font: 600 14px/1.2 Inter, "DM Sans", sans-serif;
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 120ms ease, transform 120ms ease, visibility 120ms ease;
+}
+
+.community-chat-role-popout > summary:hover .community-chat-role-tooltip,
+.community-chat-role-popout > summary:focus-visible .community-chat-role-tooltip {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}
+
+.community-chat-role-popout[open] > summary .community-chat-role-tooltip { display: none; }
+
+.community-chat-role-card {
+  position: absolute;
+  z-index: 120;
+  top: -9px;
+  left: calc(100% + 12px);
+  width: 360px;
+  max-width: min(360px, calc(100vw - 28px));
+  box-sizing: border-box;
+  padding: 18px 19px 16px;
+  border: 1px solid #343741;
+  border-radius: 12px;
+  background: #1b1d23;
+  color: #f2f3f5;
+  box-shadow: 0 16px 42px rgb(0 0 0 / 55%);
+  isolation: isolate;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.community-chat-role-card-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+}
+
+.community-chat-role-card-heading > img {
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+}
+
+.community-chat-role-card-heading > div { min-width: 0; }
+
+.community-chat-role-card-heading strong {
+  display: block;
+  margin: 0 0 5px;
+  color: #f5f5f6;
+  font-size: 17px;
+  font-weight: 750;
+  line-height: 1.25;
+}
+
+.community-chat-role-card-heading p {
+  margin: 0;
+  color: #c7c9d0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.community-chat-role-more { margin-top: 17px; }
+
+.community-chat-role-more > summary {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid #41444d;
+  border-radius: 9px;
+  background: #303238;
+  color: #e5e6e9;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 650;
+  list-style: none;
+}
+
+.community-chat-role-more > summary::-webkit-details-marker { display: none; }
+
+.community-chat-role-more > p {
+  margin: 12px 2px 0;
+  color: #c7c9d0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* On narrow screens, flip the popout to the left when the right side has no room. */
+@media (max-width: 640px) {
+  .community-chat-role-card {
+    left: auto;
+    right: calc(100% + 12px);
+    top: -9px;
+    width: min(340px, calc(100vw - 36px));
+    max-width: calc(100vw - 36px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .community-chat-role-popout .community-chat-role-tooltip { transition: none; }
+}
+
+
+
+
+/* Quick, restrained handoff: the ready card is already underneath the loader. */
+.ps-community-profile-loading-overlay{
+  z-index:1320!important;
+}
+
+.ps-community-profile-loading-overlay.is-exiting{
+  pointer-events:auto!important;
+  background:transparent!important;
+  -webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important;
+  animation:ps-community-profile-loader-exit 150ms ease-out both!important;
+}
+
+.ps-community-profile-overlay:not(.ps-community-profile-loading-overlay)
+.ps-community-profile-dialog.ps-community-profile-live-card{
+  animation:ps-community-profile-card-enter 150ms cubic-bezier(.2,.8,.2,1) both!important;
+  transform-origin:50% 48%!important;
+}
+
+@media(prefers-reduced-motion:reduce){
+  .ps-community-profile-loading-overlay.is-exiting,
+  .ps-community-profile-overlay:not(.ps-community-profile-loading-overlay)
+  .ps-community-profile-dialog.ps-community-profile-live-card{
+    animation:none!important;
+    opacity:1!important;
+    transform:none!important;
+  }
+}
+
+
+/* Mobile profile overlays use a dim scrim instead of a full-screen GPU blur. */
+@media (max-width:680px) {
+  .ps-community-profile-overlay {
+    -webkit-backdrop-filter:none!important;
+    backdrop-filter:none!important;
+    background:rgb(4 6 9 / 86%)!important;
+  }
+}
+
+
+
+/* Discord-inspired verified application identity for first-party community bots. */
+.community-chat-bot-app-badge {
+  display:inline-flex!important;
+  flex:0 0 auto!important;
+  align-items:center!important;
+  gap:3px!important;
+  min-height:17px!important;
+  margin:0 3px!important;
+  padding:2px 5px!important;
+  border:0!important;
+  border-radius:4px!important;
+  background:#5865f2!important;
+  color:#fff!important;
+  font:800 9px/1 Inter,"DM Sans",sans-serif!important;
+  letter-spacing:.035em!important;
+  vertical-align:middle!important;
+  white-space:nowrap!important;
+}
+
+.community-chat-bot-app-badge svg {
+  width:10px!important;
+  height:10px!important;
+  stroke-width:3!important;
+}
+
+.community-chat-message-bot .community-chat-avatar {
+  outline:1px solid rgb(214 181 108 / 42%);
+  outline-offset:2px;
+}
+
+
+
+/* KÉRUV private Founder console: Discord-like application response cards. */
+.community-chat-message-bot .community-chat-message-content {
+  min-width:0;
+}
+
+.community-chat-message-bot .community-chat-message-body {
+  display:none!important;
+}
+
+.community-chat-bot-embed {
+  --keruv-accent:#d6b56c;
+  position:relative;
+  width:min(100%,680px);
+  margin:7px 0 12px;
+  padding:13px 15px 11px;
+  overflow:hidden;
+  border:1px solid rgb(214 181 108 / 20%);
+  border-left:3px solid var(--keruv-accent);
+  border-radius:8px;
+  background:linear-gradient(145deg,rgba(33,32,29,.98),rgba(25,26,28,.98));
+  box-shadow:0 5px 18px rgb(0 0 0 / 16%);
+  color:#f0eee8;
+}
+
+.community-chat-bot-embed.is-success { --keruv-accent:#78c99a; }
+
+.community-chat-bot-embed.is-security { --keruv-accent:#d6b56c; }
+
+.community-chat-bot-embed.is-warning { --keruv-accent:#e1a36e; }
+
+.community-chat-bot-embed.is-info { --keruv-accent:#d6b56c; }
+
+.community-chat-bot-embed-topline {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  margin-bottom:8px;
+}
+
+.community-chat-bot-embed-kicker,
+.community-chat-bot-embed-status {
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  color:#bcb7aa;
+  font-size:9px;
+  font-weight:800;
+  letter-spacing:.09em;
+  line-height:1.3;
+}
+
+.community-chat-bot-embed-kicker svg { color:var(--keruv-accent); }
+
+.community-chat-bot-embed-status {
+  padding:3px 6px;
+  border:1px solid rgb(120 201 154 / 24%);
+  border-radius:4px;
+  background:rgb(120 201 154 / 9%);
+  color:#a8dfbb;
+  letter-spacing:.055em;
+}
+
+.community-chat-bot-embed-title {
+  margin:0;
+  color:#f5f1e8;
+  font-size:16px;
+  font-weight:750;
+  line-height:1.35;
+}
+
+.community-chat-bot-embed-description {
+  margin:5px 0 0;
+  color:#c4c2bd;
+  font-size:13px;
+  line-height:1.55;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+}
+
+.community-chat-bot-embed-fields {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:9px 12px;
+  margin:13px 0 2px;
+}
+
+.community-chat-bot-embed-field {
+  min-width:0;
+  padding:8px 9px;
+  border:1px solid rgb(255 255 255 / 6%);
+  border-radius:6px;
+  background:rgb(255 255 255 / 3%);
+}
+
+.community-chat-bot-embed-field dt {
+  margin:0 0 4px;
+  color:#96948d;
+  font-size:10px;
+  font-weight:750;
+  letter-spacing:.035em;
+  text-transform:uppercase;
+}
+
+.community-chat-bot-embed-field dd {
+  margin:0;
+  color:#eeeae0;
+  font-size:12px;
+  font-weight:550;
+  line-height:1.45;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+}
+
+.community-chat-bot-embed-footer {
+  display:flex;
+  align-items:center;
+  gap:6px;
+  margin-top:11px;
+  padding-top:9px;
+  border-top:1px solid rgb(255 255 255 / 7%);
+  color:#8f8d86;
+  font-size:10px;
+  line-height:1.35;
+}
+
+.community-chat-bot-embed-footer svg { flex:0 0 auto; color:var(--keruv-accent); }
+
+@media (max-width:640px) {
+  .community-chat-bot-embed {
+    width:100%;
+    padding:11px 12px 10px;
+  }
+  .community-chat-bot-embed-fields {
+    grid-template-columns:minmax(0,1fr);
+    gap:7px;
+  }
+}
+
+
+
+.ps-community-keruv-audio-replay{position:absolute;z-index:8;top:54px;right:12px;max-width:190px;padding:8px 11px;border:1px solid rgba(225,205,162,.42);border-radius:8px;background:rgba(18,23,33,.94);color:#ead8b1;font-size:10px;font-weight:750;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+
+.ps-community-keruv-audio-replay:hover{background:rgba(48,43,34,.96);border-color:rgba(225,205,162,.72)}
+
+
+
+/* RAFAEL speaks as a normal chat author, like a Discord application account. */
+.community-chat-message-bot-normal .community-chat-message-body {
+  display: block !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  max-width: min(100%, 760px);
+  color: inherit;
+  font-size: inherit;
+  font-weight: 400;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+
+
+/* Rafael warnings use a clear red status without decorative shield artwork. */
+.community-chat-rafael-warning-pill {
+  display:inline-flex;
+  align-items:center;
+  margin-left:3px;
+  padding:2px 6px;
+  border:1px solid rgb(239 68 68 / 42%);
+  border-radius:5px;
+  background:rgb(239 68 68 / 12%);
+  color:#ff7777;
+  font-size:9px;
+  font-weight:850;
+  letter-spacing:.045em;
+  line-height:1.2;
+  white-space:nowrap;
+}
+
+.community-chat-message-rafael-warning .community-chat-message-body {
+  border-left:2px solid rgb(239 68 68 / 72%);
+  padding-left:8px !important;
+}
+
+/* Premium monochrome timeout panel: deep black graphite, fine silver borders,
+   no alert stripe, status dot or saturated accent color. */
+.community-chat-timeout-note {
+  position:relative;
+  display:grid;
+  gap:9px;
+  margin:0 0 9px;
+  padding:12px 14px 10px;
+  overflow:hidden;
+  border:1px solid #303236;
+  border-radius:10px;
+  background:
+    linear-gradient(145deg, #1b1c1f 0%, #151619 54%, #111214 100%);
+  color:#f0f1f2;
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / 4%), 0 7px 20px rgb(0 0 0 / 22%);
+}
+
+.community-chat-timeout-main {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  gap:16px;
+  min-width:0;
+}
+
+.community-chat-timeout-copy {
+  display:grid;
+  min-width:0;
+  gap:4px;
+}
+
+.community-chat-timeout-copy strong {
+  color:#f1f2f3;
+  font-size:13px;
+  font-weight:760;
+  letter-spacing:-.015em;
+  line-height:1.25;
+}
+
+.community-chat-timeout-copy p {
+  max-width:680px;
+  margin:0;
+  color:#a7a9ad;
+  font-size:11px;
+  line-height:1.5;
+}
+
+.community-chat-timeout-clock {
+  display:grid;
+  min-width:132px;
+  gap:4px;
+  justify-items:end;
+  padding:8px 11px;
+  border:1px solid #303237;
+  border-radius:7px;
+  background:linear-gradient(155deg, #111214, #090a0b);
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / 3%);
+}
+
+.community-chat-timeout-clock small,
+.community-chat-timeout-expiry small {
+  color:#85888d;
+  font-size:8px;
+  font-weight:800;
+  letter-spacing:.12em;
+  line-height:1.2;
+}
+
+.community-chat-timeout-countdown {
+  display:block;
+  width:fit-content;
+  margin:0;
+  color:#f0f1f2;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  font-size:21px;
+  font-variant-numeric:tabular-nums;
+  font-weight:760;
+  letter-spacing:-.045em;
+  line-height:1.05;
+}
+
+.community-chat-timeout-footer {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  min-width:0;
+  padding-top:8px;
+  border-top:1px solid #2b2d31;
+}
+
+.community-chat-timeout-expiry {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:7px;
+  min-width:0;
+}
+
+.community-chat-timeout-expiry time {
+  color:#c0c2c6;
+  font-size:10px;
+  font-weight:600;
+  line-height:1.3;
+}
+
+.community-chat-timeout-readonly {
+  flex:0 0 auto;
+  color:#a4a6aa;
+  font-size:9px;
+  font-weight:650;
+  letter-spacing:.035em;
+}
+
+.community-chat-timeout-note ~ .community-chat-composer {
+  opacity:1;
+  filter:none;
+}
+
+.community-chat-timeout-note ~ .community-chat-composer .community-chat-input:disabled {
+  color:#85888d;
+  cursor:not-allowed;
+}
+
+.community-chat-timeout-note ~ .community-chat-composer .community-chat-input:disabled::placeholder {
+  color:#85888d;
+  opacity:.9;
+}
+
+@media (max-width:620px) {
+  .community-chat-timeout-note {
+    gap:9px;
+    padding:10px 11px 9px;
+  }
+  .community-chat-timeout-main {
+    grid-template-columns:minmax(0,1fr);
+    gap:8px;
+  }
+  .community-chat-timeout-clock {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    width:100%;
+    min-width:0;
+    padding:7px 9px;
+  }
+  .community-chat-timeout-countdown {
+    font-size:18px;
+  }
+  .community-chat-timeout-footer {
+    align-items:flex-start;
+  }
+}
+
+@media (max-width:380px) {
+  .community-chat-timeout-source {
+    max-width:112px;
+    font-size:8px;
+  }
+  .community-chat-timeout-footer {
+    flex-direction:column;
+    gap:5px;
+  }
+}
+
+
+
+/* A timed-out member sees a floating moderation notice, not a second footer card.
+   The composer stays in the layout; only the notice is lifted into the chat surface. */
+.community-chat-composer-wrap-muted {
+  position:relative!important;
+  z-index:12!important;
+  border-top-color:transparent!important;
+  background:transparent!important;
+  -webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important;
+}
+
+.community-chat-composer-wrap-muted .community-chat-timeout-note {
+  position:absolute!important;
+  z-index:20!important;
+  right:20px!important;
+  bottom:calc(100% + 10px)!important;
+  left:20px!important;
+  width:auto!important;
+  margin:0!important;
+  pointer-events:auto;
+  box-shadow:
+    0 16px 38px rgb(0 0 0 / 34%),
+    0 3px 12px rgb(0 0 0 / 22%),
+    inset 0 1px 0 rgb(255 255 255 / 4%)!important;
+}
+
+@media (max-width:680px) {
+  .community-chat-composer-wrap-muted .community-chat-timeout-note {
+    right:10px!important;
+    bottom:calc(100% + 9px)!important;
+    left:10px!important;
+  }
+}
+
+.ps-community-profile-overlay {
+  background:rgb(0 0 0 / 88%)!important;
+}
+
+.community-chat-role-more > summary {
+  border-color:#1d1d1d!important;
+  background:#050505!important;
+  color:#e9e9e9!important;
+}

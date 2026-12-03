@@ -1994,7 +1994,8 @@ export default function CommunityPage() {
     // On mobile, do not fetch the full member directory until the user opens
     // the member panel or commits to the horizontal chat-to-members gesture.
     // Mentions use their own narrow search RPC and remain available meanwhile.
-    if (!userId || !activeSpace?.id || !mobileMembersMounted) return;
+    if (!authenticatedUserId || !activeSpace?.id || !mobileMembersMounted) return;
+    const authenticatedUserId = authenticatedUserId;
     let active = true;
     async function loadCommunityMembers() {
       try {
@@ -2005,7 +2006,7 @@ export default function CommunityPage() {
       // Ensure the signed-in account has a community identity before the roster query.
       // The endpoint seeds only the authenticated user's own row if it is missing.
       type OwnProfilePayload = { profile?: {
-        userId?: string; memberNumber?: number | null; accountName?: string; displayName?: string;
+        authenticatedUserId?: string; memberNumber?: number | null; accountName?: string; displayName?: string;
         avatarUrl?: string | null; pronouns?: string; statusText?: string; statusExpiresAt?: string | null;
         about?: string; joinedAt?: string;
       } } | null;
@@ -2052,10 +2053,10 @@ export default function CommunityPage() {
         memberData = (globalProfiles ?? []) as MemberRow[];
         // Keep the signed-in Founder visible even when the alphabetical 100-member
         // window would otherwise omit their profile from the right-hand roster.
-        if (!memberData.some((member) => member.user_id === userId)) {
+        if (!memberData.some((member) => member.user_id === authenticatedUserId)) {
           const ownProfileResult = await supabase.from("community_member_profiles")
             .select("user_id,member_number,account_name,display_name,avatar_path,pronouns,status_text,about,created_at,status_expires_at")
-            .eq("user_id", userId)
+            .eq("user_id", authenticatedUserId)
             .maybeSingle();
           if (!active) return;
           if (ownProfileResult.data) {
@@ -2065,7 +2066,7 @@ export default function CommunityPage() {
             // genuinely absent from the first roster page and its row is missing.
             let ownProfilePayload: OwnProfilePayload = null;
             try {
-              const response = await fetch("/api/community/profile/" + encodeURIComponent(userId), {
+              const response = await fetch("/api/community/profile/" + encodeURIComponent(authenticatedUserId), {
                 method: "GET", credentials: "same-origin", cache: "no-store",
               });
               ownProfilePayload = response.ok
@@ -2075,10 +2076,10 @@ export default function CommunityPage() {
               ownProfilePayload = null;
             }
             if (!active) return;
-            if (ownProfilePayload?.profile?.userId === userId) {
+            if (ownProfilePayload?.profile?.authenticatedUserId === authenticatedUserId) {
               const own = ownProfilePayload.profile;
               memberData.push({
-                user_id: userId,
+                user_id: authenticatedUserId,
                 member_number: own.memberNumber ?? null,
                 account_name: own.accountName ?? null,
                 display_name: own.displayName?.trim() || "Miembro",
@@ -2111,7 +2112,7 @@ export default function CommunityPage() {
       };
       type NameplatePayload = {
         nameplates?: Array<{
-          userId: string; cosmeticId: string; name: string;
+          authenticatedUserId: string; cosmeticId: string; name: string;
           assetUrl: string; imageUrl: string | null; metadata?: Record<string, unknown>;
         }>;
       };
@@ -2270,7 +2271,7 @@ export default function CommunityPage() {
 
       // Prebuild complete profile cards while the member rail is loaded.
       // A click now opens from this cache instead of waiting for a profile API round-trip.
-      const registeredAccountName = userId ? memberAccountNames.get(userId) ?? "" : "";
+      const registeredAccountName = authenticatedUserId ? memberAccountNames.get(authenticatedUserId) ?? "" : "";
       for (const member of visibleMemberRows) {
         if (member.isSystemBot) {
           const guardian = getCommunityGuardianById(member.id);
@@ -2279,10 +2280,10 @@ export default function CommunityPage() {
         }
         const memberId = member.id;
         communityProfileCacheRef.current.set(member.id, {
-          userId: member.id,
+          authenticatedUserId: member.id,
           memberNumber: member.member_number ?? null,
-          accountName: member?.account_name?.trim() || (memberId === userId ? registeredAccountName.trim() : ""),
-          accountNameReady: Boolean(member?.account_name?.trim() || (memberId === userId && registeredAccountName.trim())),
+          accountName: member?.account_name?.trim() || (memberId === authenticatedUserId ? registeredAccountName.trim() : ""),
+          accountNameReady: Boolean(member?.account_name?.trim() || (memberId === authenticatedUserId && registeredAccountName.trim())),
           displayName: member.full_name,
           avatarUrl: member.avatar_url,
           bannerUrl: member.banner_url ?? null,
@@ -2316,7 +2317,7 @@ export default function CommunityPage() {
           roles: (member.roles ?? []).map((role) => ({
             roleKey: role.role_key, label: role.label, badgeColor: role.badge_color,
           })),
-          isOwnProfile: member.id === userId,
+          isOwnProfile: member.id === authenticatedUserId,
         });
       }
 
@@ -2325,8 +2326,8 @@ export default function CommunityPage() {
         const nameplateByUser = new Map<string, CommunityNameplateAsset>();
         const memberIds = new Set(ids);
         for (const plate of nameplateResult.nameplates) {
-          if (!memberIds.has(plate.userId) || !isSafeAsset(plate.assetUrl)) continue;
-          nameplateByUser.set(plate.userId, {
+          if (!memberIds.has(plate.authenticatedUserId) || !isSafeAsset(plate.assetUrl)) continue;
+          nameplateByUser.set(plate.authenticatedUserId, {
             id: plate.cosmeticId,
             name: plate.name,
             assetUrl: plate.assetUrl,
@@ -3509,6 +3510,7 @@ export default function CommunityPage() {
     if (!activeChannelId || !userId) return;
     const channelId = activeChannelId;
     const channelTypingExpiryTimers = typingExpiryTimersRef.current;
+    const pendingRealtimeMessageIds = pendingRealtimeMessageIds;
     // Coalesce bursts of incoming messages: one history hydration per short
     // burst instead of a full profile/metrics/media refetch for every INSERT.
     void Promise.resolve().then(() => loadMessages(channelId));
@@ -3567,14 +3569,14 @@ export default function CommunityPage() {
         const incomingId = payload.new && "id" in payload.new && typeof payload.new.id === "string"
           ? payload.new.id
           : null;
-        pendingRealtimeMessageIdsRef.current.add(incomingId ?? "*");
+        pendingRealtimeMessageIds.add(incomingId ?? "*");
         if (realtimeRefreshTimeoutRef.current !== null) {
           window.clearTimeout(realtimeRefreshTimeoutRef.current);
         }
         realtimeRefreshTimeoutRef.current = window.setTimeout(() => {
           realtimeRefreshTimeoutRef.current = null;
-          const requestedIds = [...pendingRealtimeMessageIdsRef.current];
-          pendingRealtimeMessageIdsRef.current.clear();
+          const requestedIds = [...pendingRealtimeMessageIds];
+          pendingRealtimeMessageIds.clear();
           const targetedIds = requestedIds.length && !requestedIds.includes("*") ? requestedIds : undefined;
           void loadMessages(
             channelId,
@@ -3588,7 +3590,7 @@ export default function CommunityPage() {
         table: "community_bot_messages",
         filter: "channel_id=eq." + channelId,
       }, (payload) => {
-        const row = payload.new as {
+        const row = payload.new as unknown as {
           id?: string;
           channel_id?: string;
           bot_key?: string;
@@ -3774,7 +3776,7 @@ export default function CommunityPage() {
         window.clearTimeout(realtimeRefreshTimeoutRef.current);
         realtimeRefreshTimeoutRef.current = null;
       }
-      pendingRealtimeMessageIdsRef.current.clear();
+      pendingRealtimeMessageIds.clear();
       if (currentTypingChannelRef.current === channelId) {
         void messageSubscription.send({
           type: "broadcast",

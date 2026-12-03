@@ -996,3 +996,16 @@ testCase("mobile microphone and camera capsule, icon disc and chevron surfaces a
   assert.match(finish, /color:#ff6682!important/);
   assert.match(finish, /box-shadow:none!important/);
 });
+
+
+testCase("mobile microphone and camera have no cyan focus ring or red muted state", () => {
+  const monochrome = meetingsStyles.lastIndexOf("Mobile AV: remove browser/focus speaking rings");
+  assert.notEqual(monochrome, -1);
+  const finish = meetingsStyles.slice(monochrome);
+  assert.match(finish, /\.ps-meetings-split-control > \.ps-meetings-control\.is-muted[\s\S]*?background:#000!important/);
+  assert.match(finish, /\.ps-meetings-split-control > \.ps-meetings-control\.is-camera-off[\s\S]*?color:#e8ebef!important/);
+  assert.match(finish, /\.ps-meetings-split-control > \.ps-meetings-control:focus-visible[\s\S]*?outline:0!important/);
+  assert.match(finish, /\.ps-meetings-split-control > \.ps-meetings-control::before[\s\S]*?display:none!important/);
+  assert.match(finish, /\.ps-meetings-split-control > \.ps-meetings-control\.is-speaking[\s\S]*?animation:none!important/);
+  assert.match(finish, /box-shadow:none!important/);
+});

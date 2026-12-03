@@ -2,9 +2,12 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const [layout, navbar] = await Promise.all([
+const [layout, navbar, globalStyles, communityPage, communityStyles] = await Promise.all([
   readFile(new URL("../app/layout.tsx", import.meta.url), "utf8"),
   readFile(new URL("../components/layout/GlobalNavbar.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
+  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../app/comunidad/community-global.css", import.meta.url), "utf8"),
 ]);
 
 test("root layout has no remote auth or profile lookup in the first-render path", () => {
@@ -37,4 +40,14 @@ test("OmegaX auth visibility is client-side and the heavy tutor loads only after
   assert.match(launcher, /supabase\.auth\.onAuthStateChange/);
   assert.match(launcher, /if \(!isAuthenticated \|\| isExcludedPath\(pathname\)\) return null/);
   assert.doesNotMatch(layout, /GlobalOrbyClassroomLauncher[\s\S]*?isAuthenticated=/);
+});
+
+
+test("community-only styles are loaded by /comunidad instead of the global first-paint stylesheet", () => {
+  assert.doesNotMatch(layout, /community-global\.css/);
+  assert.doesNotMatch(globalStyles, /Community: Discord-style full-screen shell and independent social member profiles/);
+  assert.match(communityPage, /import ["']\.\/community-global\.css["']/);
+  assert.match(communityStyles, /body:has\(\.community-page\)/);
+  assert.match(communityStyles, /\.ps-community-editor-v2/);
+  assert.ok(communityStyles.length > 500_000, "the extracted community style bundle should retain the full visual system");
 });

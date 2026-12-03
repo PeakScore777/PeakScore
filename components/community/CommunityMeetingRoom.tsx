@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
-import SpaceAstronautAnimation from "@/components/community/SpaceAstronautAnimation";
+import SpaceMoonErrorAnimation from "@/components/community/SpaceMoonErrorAnimation";
 import { supabase } from "@/lib/supabase/browser";
 import {
   ConnectionState,
@@ -1360,7 +1360,7 @@ export default function CommunityMeetingRoom({
       {error && (status === "connected" || status === "reconnecting") && <p className="ps-meetings-error" role="alert">{error}</p>}
 
       {status !== "connected" && status !== "reconnecting" ? (
-        <div className="ps-meetings-connecting" role="status" aria-live="polite">
+        <div className={"ps-meetings-connecting" + (error && !hasLeftMeeting ? " is-error-state" : "")} role="status" aria-live="polite">
           {hasLeftMeeting ? (
             <>
               <p>Has salido de la sala.</p>
@@ -1370,12 +1370,8 @@ export default function CommunityMeetingRoom({
             </>
           ) : error ? (
             <section className="ps-meetings-connection-error" aria-labelledby="ps-meetings-connection-error-title">
-              <SpaceAstronautAnimation
-                variant="404"
-                className="ps-meetings-connection-astronaut"
-                label="Astronauta sentado en la luna con su portátil, ilustración animada de error de conexión"
-              />
-              <span className="ps-meetings-connection-error-code">ERROR DE CONEXIÓN</span>
+              <SpaceMoonErrorAnimation className="ps-meetings-connection-moon-art"/>
+              <span className="ps-meetings-connection-error-code">CONEXIÓN INTERRUMPIDA</span>
               <h2 id="ps-meetings-connection-error-title">No pudimos conectar</h2>
               <p>{error}</p>
               <div className="ps-meetings-connection-error-actions">

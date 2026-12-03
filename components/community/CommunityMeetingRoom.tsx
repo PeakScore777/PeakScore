@@ -59,7 +59,7 @@ type MeetingChannelType = "voice" | "stage";
 type SoundId = "race-start" | "race-countdown" | "sad-horn" | "airhorn" | "cricket" | "applause" | "game-over" | "record-scratch" | "ba-dum-tss";
 type DeviceMenu = "microphone" | "camera" | null;
 type MediaPermissionTarget = "microphone" | "camera";
-type BackgroundMode = "none" | "blur" | "blur-strong";
+type BackgroundMode = "none" | "blur" | "blur-strong" | "cabana-alpina" | "catedral-gotica" | "dark-academia" | "rooftop-exclusivo" | "galeria-de-arte" | "jardin-zen" | "jet-privado" | "estudio-ejecutivo" | "penthouse-nocturno" | "villa-frente-al-mar";
 type CameraQualityPreset = "economy" | "balanced" | "high";
 type AudioProcessingSettings = {
   echoCancellation: boolean;
@@ -84,12 +84,23 @@ type BackgroundProcessorController = {
   switchTo(options:
     | { mode: "disabled" }
     | { mode: "background-blur"; blurRadius: number }
+    | { mode: "virtual-background"; imagePath: string }
   ): Promise<void>;
 };
-const BACKGROUND_OPTIONS: Array<{ id: BackgroundMode; label: string; detail: string }> = [
+const BACKGROUND_OPTIONS: Array<{ id: BackgroundMode; label: string; detail: string; image?: string }> = [
   { id: "none", label: "Original", detail: "Sin efecto" },
   { id: "blur", label: "Desenfoque", detail: "Suave" },
   { id: "blur-strong", label: "Desenfoque intenso", detail: "Más privacidad" },
+  { id: "cabana-alpina", label: "Cabaña alpina", detail: "Montañas nevadas", image: "/images/camera-backgrounds/cabana-alpina.webp" },
+  { id: "catedral-gotica", label: "Catedral gótica", detail: "Vitrales y piedra", image: "/images/camera-backgrounds/catedral-gotica.webp" },
+  { id: "dark-academia", label: "Dark academia", detail: "Biblioteca clásica", image: "/images/camera-backgrounds/dark-academia.webp" },
+  { id: "rooftop-exclusivo", label: "Rooftop exclusivo", detail: "Skyline al atardecer", image: "/images/camera-backgrounds/rooftop-exclusivo.webp" },
+  { id: "galeria-de-arte", label: "Galería de arte", detail: "Museo privado", image: "/images/camera-backgrounds/galeria-de-arte.webp" },
+  { id: "jardin-zen", label: "Jardín zen", detail: "Jardín japonés", image: "/images/camera-backgrounds/jardin-zen.webp" },
+  { id: "jet-privado", label: "Jet privado", detail: "Cabina ejecutiva", image: "/images/camera-backgrounds/jet-privado.webp" },
+  { id: "estudio-ejecutivo", label: "Estudio ejecutivo", detail: "Oficina cálida", image: "/images/camera-backgrounds/estudio-ejecutivo.webp" },
+  { id: "penthouse-nocturno", label: "Penthouse nocturno", detail: "Ciudad de noche", image: "/images/camera-backgrounds/penthouse-nocturno.webp" },
+  { id: "villa-frente-al-mar", label: "Villa frente al mar", detail: "Océano al atardecer", image: "/images/camera-backgrounds/villa-frente-al-mar.webp" },
 ];
 const MEETING_DISPLAY_PREFERENCES_KEY = "peakscore.meetings.display-preferences.v1";
 const DEFAULT_MEETING_DISPLAY_PREFERENCES: MeetingDisplayPreferences = {
@@ -1770,7 +1781,10 @@ export default function CommunityMeetingRoom({
   }, [room, permissions?.canSpeak, busyControl, activeAudioInput, refreshRoom, showDeviceNotice, handleMediaPermissionFailure, clearDeviceNoticeTimer, tryAlternateMicrophone, retryMicrophoneAfterPermissionGrant]);
 
   const applyBackgroundEffect = useCallback(async (mode: BackgroundMode) => {
-    if (!room || !permissions?.canUseCamera || backgroundBusy) return;
+    const isVirtualBackground = mode !== "none" && mode !== "blur" && mode !== "blur-strong";
+    const canApplyEffect = permissions?.canUseCamera
+      && (!isVirtualBackground || permissions.canUseBackgroundEffects);
+    if (!room || !canApplyEffect || backgroundBusy) return;
     setBackgroundBusy(true);
     setError("");
     try {
@@ -1823,10 +1837,13 @@ export default function CommunityMeetingRoom({
       const processor = backgroundProcessorRef.current;
       if (!processor) throw new Error("No se pudo iniciar el procesador de vídeo.");
 
-      await processor.switchTo({
-        mode: "background-blur",
-        blurRadius: mode === "blur" ? 8 : 16,
-      });
+      if (mode === "blur" || mode === "blur-strong") {
+        await processor.switchTo({ mode: "background-blur", blurRadius: mode === "blur" ? 8 : 16 });
+      } else {
+        const imagePath = BACKGROUND_OPTIONS.find((option) => option.id === mode)?.image;
+        if (!imagePath) throw new Error("El fondo seleccionado no está disponible.");
+        await processor.switchTo({ mode: "virtual-background", imagePath });
+      }
 
       setBackgroundMode(mode);
       setDeviceMenu(null);
@@ -2646,10 +2663,10 @@ export default function CommunityMeetingRoom({
                     {permissions?.canUseCamera && (
                       <>
                         <header className="is-separated">Fondo y efectos</header>
-                        <p className="ps-meetings-setting-note">Solo efectos de cámara reales. El desenfoque se procesa en tu equipo y no usa imágenes de fondo de muestra.</p>
+                        <p className="ps-meetings-setting-note">El desenfoque se procesa en tu equipo. Los escenarios de tu colección se cargan como fondos virtuales cuando la sala lo permite.</p>
                         {backgroundBusy && <p className="ps-meetings-menu-empty">Preparando efecto de fondo…</p>}
                         <div className="ps-meetings-background-grid">
-                          {BACKGROUND_OPTIONS.map((option) => (
+                          {BACKGROUND_OPTIONS.filter((option) => !option.image || permissions?.canUseBackgroundEffects).map((option) => (
                             <button
                               type="button"
                               key={option.id}
@@ -2658,6 +2675,7 @@ export default function CommunityMeetingRoom({
                               disabled={backgroundBusy}
                               aria-pressed={backgroundMode === option.id}
                             >
+                              {option.image && <span className="ps-meetings-background-library-preview" style={{ backgroundImage: "url(" + option.image + ")" }} />}
                               <span className="ps-meetings-effect-option-copy">
                                 <strong>{option.label}</strong>
                                 <small>{option.detail}</small>

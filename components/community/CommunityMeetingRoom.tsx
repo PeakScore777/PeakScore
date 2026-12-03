@@ -304,6 +304,22 @@ function preloadMeetingEventSounds() {
   });
 }
 
+function primeMeetingEventSoundsForUserGesture() {
+  if (typeof window === "undefined") return;
+  (Object.keys(MEETING_EVENT_SOUND_SOURCES) as MeetingEventSoundId[]).forEach((soundId) => {
+    const audio = getMeetingEventAudio(soundId);
+    const wasMuted = audio.muted;
+    audio.muted = true;
+    void audio.play().then(() => {
+      audio.pause();
+      try { audio.currentTime = 0; } catch { /* Metadata may still be loading. */ }
+      audio.muted = wasMuted;
+    }).catch(() => {
+      audio.muted = wasMuted;
+    });
+  });
+}
+
 function playMeetingEventSound(soundId: MeetingEventSoundId): Promise<boolean> {
   if (typeof window === "undefined") return Promise.resolve(false);
   const audio = getMeetingEventAudio(soundId);
@@ -1192,6 +1208,8 @@ export default function CommunityMeetingRoom({
 
   const connect = useCallback(async () => {
     if (roomRef.current || connectionInFlightRef.current) return;
+    primeMeetingEventSoundsForUserGesture();
+    void playMeetingEventSound("member-join");
     connectionInFlightRef.current = true;
     const attemptId = ++connectAttemptRef.current;
     const isCurrentAttempt = () =>
@@ -1440,6 +1458,8 @@ export default function CommunityMeetingRoom({
   }, [disconnectRoomSafely]);
 
   const leaveMeeting = useCallback(() => {
+    primeMeetingEventSoundsForUserGesture();
+    void playMeetingEventSound("member-leave");
     setHasLeftMeeting(true);
     void disconnect();
   }, [disconnect]);
@@ -1904,6 +1924,7 @@ export default function CommunityMeetingRoom({
     audioUnlockFromGesture?: Promise<boolean>,
   ) => {
     if (!room || !permissions?.canSpeak || busyControl) return;
+    primeMeetingEventSoundsForUserGesture();
     const audioUnlockPromise = audioUnlockFromGesture ?? room.startAudio()
       .then(() => { setAudioUnlocked(true); return true; })
       .catch(() => { setAudioUnlocked(false); return true; });
@@ -1936,8 +1957,8 @@ export default function CommunityMeetingRoom({
         const permissionState = await getBrowserMediaPermissionState("microphone");
         if (permissionState === "denied" || permissionState === "prompt") {
           setMediaPermissionHint(permissionState === "denied"
-            ? "Chrome tiene bloqueado el micrófono para este sitio. Cambia el permiso a «Permitir» junto a la dirección de la página y vuelve a pulsar «Reintentar»."
-            : "Pulsa «Reintentar» para volver a solicitar el permiso directamente al navegador.");
+            ? "Chrome recuerda un bloqueo anterior. No necesitas dejar el micrófono permitido permanentemente: abre los controles del sitio junto a la dirección, cambia Micrófono a «Preguntar» (no «Bloquear») y vuelve a pulsar «Solicitar una vez». Cuando Chrome pregunte, elige «Permitir esta vez» si aparece esa opción."
+            : "Pulsa «Solicitar una vez». Chrome te mostrará su propio aviso y podrás permitir el micrófono solo esta vez.");
           setMediaPermissionDialog("microphone");
           return;
         }
@@ -2103,6 +2124,7 @@ export default function CommunityMeetingRoom({
 
   const toggleCamera = useCallback(async (audioUnlockFromGesture?: Promise<boolean>) => {
     if (!room || !permissions?.canUseCamera || busyControl || backgroundBusy) return;
+    primeMeetingEventSoundsForUserGesture();
     const audioUnlockPromise = audioUnlockFromGesture ?? room.startAudio()
       .then(() => { setAudioUnlocked(true); return true; })
       .catch(() => { setAudioUnlocked(false); return true; });
@@ -2183,6 +2205,7 @@ export default function CommunityMeetingRoom({
 
   const retryMediaPermission = useCallback(async (target: MediaPermissionTarget) => {
     if (!room || permissionRetryBusy || busyControl !== null || typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) return;
+    primeMeetingEventSoundsForUserGesture();
     setPermissionRetryBusy(true);
     setMediaPermissionHint("");
     setError("");
@@ -2229,7 +2252,7 @@ export default function CommunityMeetingRoom({
       setMediaPermissionDialog(target);
       if (permissionState === "denied" || getMediaErrorName(cause) === "NotAllowedError") {
         setMediaPermissionHint(
-          "Chrome sigue bloqueando el " + (target === "microphone" ? "micrófono" : "cámara") + " para este sitio. El botón no puede saltarse un bloqueo del navegador: abre los permisos del sitio junto a la dirección, selecciona «Permitir» y vuelve a intentarlo."
+          "Chrome recuerda un bloqueo anterior para este sitio. No necesitas dejar el permiso permanente: abre los controles del sitio junto a la dirección, cambia " + (target === "microphone" ? "Micrófono" : "Cámara") + " a «Preguntar» (no «Bloquear») y vuelve a pulsar «Solicitar una vez». Cuando Chrome pregunte, elige «Permitir esta vez» si aparece esa opción."
         );
       } else if (isBrowserMediaDeviceMissing(cause)) {
         setMediaPermissionHint("Chrome ya permitió el acceso, pero no encontró ese dispositivo. Conecta el " + (target === "microphone" ? "micrófono" : "cámara") + " o selecciona otra entrada.");
@@ -2545,7 +2568,7 @@ export default function CommunityMeetingRoom({
                 <button type="button" className="ps-meetings-device-error-primary"
                   onClick={() => { setError(""); void retryMediaPermission("microphone"); }}
                   disabled={permissionRetryBusy || busyControl !== null}>
-                  {permissionRetryBusy ? "Comprobando…" : "Reintentar"}
+                  {permissionRetryBusy ? "Solicitando…" : "Solicitar una vez"}
                 </button>
               </div>
             </section>
@@ -3411,14 +3434,14 @@ export default function CommunityMeetingRoom({
               Acceso al {mediaPermissionDialog === "microphone" ? "micrófono" : "cámara"} bloqueado
             </h2>
             <p id="ps-meetings-permission-description" aria-live="polite">
-              {mediaPermissionHint || ("PeakScore no puede acceder a " + (mediaPermissionDialog === "microphone" ? "tu micrófono" : "tu cámara") + ". Pulsa «Reintentar» para solicitar acceso directamente a Chrome.")}
+              {mediaPermissionHint || ("PeakScore solicitará acceso a " + (mediaPermissionDialog === "microphone" ? "tu micrófono" : "tu cámara") + " solo cuando pulses «Solicitar una vez».")}
             </p>
             <div className="ps-meetings-permission-steps">
               <strong>Cómo habilitarlo</strong>
               <ol>
-                <li>En la barra de direcciones, selecciona el icono de controles o permisos del sitio, a la izquierda de la dirección.</li>
-                <li>Abre los permisos del sitio y cambia {mediaPermissionDialog === "microphone" ? "Micrófono" : "Cámara"} a <b>Permitir</b>.</li>
-                <li>Vuelve a PeakScore y pulsa «Reintentar». Si el navegador lo solicita, confirma el dispositivo correcto.</li>
+                <li>En la barra de direcciones, abre el icono de controles o permisos del sitio.</li>
+                <li>Si Chrome recuerda un bloqueo, cambia {mediaPermissionDialog === "microphone" ? "Micrófono" : "Cámara"} a <b>Preguntar</b>, no a «Bloquear» ni a un permiso permanente.</li>
+                <li>Vuelve a PeakScore y pulsa «Solicitar una vez». Cuando Chrome pregunte, elige «Permitir esta vez» si aparece esa opción.</li>
               </ol>
               <p>
                 ¿Sigue bloqueado? Revisa también los permisos de {mediaPermissionDialog === "microphone" ? "micrófono" : "cámara"} de Windows

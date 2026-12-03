@@ -1036,15 +1036,15 @@ testCase("meeting reactions are broadcast over LiveKit and displayed on each par
   assert.match(meetingRoom, /ps-meetings-reaction-burst/);
 });
 
-testCase("hand raise and Be right back state is shared with room participants and visible in the roster", () => {
+testCase("room turn request and short pause state is shared with room participants and visible in the roster", () => {
   assert.match(meetingRoom, /type MeetingPresenceState = \{ handRaised: boolean; away: boolean \}/);
   assert.match(meetingRoom, /toggleMeetingHand/);
   assert.match(meetingRoom, /toggleMeetingAway/);
   assert.match(meetingRoom, /MEETING_INTERACTION_TOPIC\) handleMeetingInteraction/);
   assert.match(meetingRoom, /ps-meetings-participant-presence/);
   assert.match(meetingRoom, /ps-meetings-roster-status/);
-  assert.match(meetingRoom, /Levantar la mano/);
-  assert.match(meetingRoom, /Be right back/);
+  assert.match(meetingRoom, /Pedir turno/);
+  assert.match(meetingRoom, /Tomar una pausa/);
 });
 
 testCase("mobile participants and chat open as draggable bottom sheets", () => {
@@ -1053,8 +1053,8 @@ testCase("mobile participants and chat open as draggable bottom sheets", () => {
   assert.match(meetingRoom, /onPointerDown=\{handleMobileSheetPointerDown\}/);
   assert.match(meetingRoom, /handleMobileSheetPointerUp\(event, "participants"\)/);
   assert.match(meetingRoom, /handleMobileSheetPointerUp\(event, "chat"\)/);
-  assert.match(meetingRoom, /if \(delta > 70\) closeMobileMeetingSheet\(panel\)/);
-  assert.match(meetingRoom, /else if \(delta < -55\) setMobileSheetExpanded\(true\)/);
+  assert.match(meetingRoom, /if \(deltaY > 155 \|\| velocityY > 0\.9\) closeMobileMeetingSheet\(panel\)/);
+  assert.match(meetingRoom, /else if \(deltaY < -55 \|\| velocityY < -0\.48\) \{/);
   assert.match(meetingsStyles, /ps-meetings-mobile-sheet-backdrop \{[\s\S]*?position:fixed/);
   assert.match(meetingsStyles, /ps-meetings-participants,[\s\S]*?\.ps-meetings-chat-panel \{[\s\S]*?position:fixed!important/);
   assert.match(meetingsStyles, /touch-action:none/);
@@ -1207,7 +1207,7 @@ testCase("mobile participants and chat are true bottom sheets with a live dragga
   assert.match(meetingRoom, /onPointerMove=\{handleMobileSheetPointerMove\}/);
   assert.match(meetingRoom, /setPointerCapture\(event\.pointerId\)/);
   assert.match(meetingRoom, /setProperty\("--ps-meetings-sheet-drag-y"/);
-  assert.match(meetingRoom, /\.is-dragging/);
+  assert.match(meetingRoom, /"is-dragging"/);
   const finalSheetCss = meetingsStyles.slice(meetingsStyles.lastIndexOf("PeakScore mobile meeting sheets"));
   assert.match(finalSheetCss, /\.ps-meetings-content > \.ps-meetings-participants/);
   assert.match(finalSheetCss, /top:auto!important/);

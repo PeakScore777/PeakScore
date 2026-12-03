@@ -59,7 +59,7 @@ type MeetingChannelType = "voice" | "stage";
 type SoundId = "race-start" | "race-countdown" | "sad-horn" | "airhorn" | "cricket" | "applause" | "game-over" | "record-scratch" | "ba-dum-tss";
 type DeviceMenu = "microphone" | "camera" | null;
 type MediaPermissionTarget = "microphone" | "camera";
-type BackgroundMode = "none" | "blur" | "blur-strong" | "cabana-alpina" | "catedral-gotica" | "dark-academia" | "rooftop-exclusivo" | "galeria-de-arte" | "jardin-zen" | "jet-privado" | "estudio-ejecutivo" | "penthouse-nocturno" | "villa-frente-al-mar";
+type BackgroundMode = "none" | "cutout" | "blur" | "blur-strong" | "cabana-alpina" | "catedral-gotica" | "dark-academia" | "rooftop-exclusivo" | "galeria-de-arte" | "jardin-zen" | "jet-privado" | "estudio-ejecutivo" | "penthouse-nocturno" | "villa-frente-al-mar";
 type CameraQualityPreset = "economy" | "balanced" | "high";
 type AudioProcessingSettings = {
   echoCancellation: boolean;
@@ -87,8 +87,10 @@ type BackgroundProcessorController = {
     | { mode: "virtual-background"; imagePath: string }
   ): Promise<void>;
 };
+const CUTOUT_BACKGROUND_IMAGE = "/images/camera-backgrounds/black-cutout.svg";
 const BACKGROUND_OPTIONS: Array<{ id: BackgroundMode; label: string; detail: string; image?: string }> = [
   { id: "none", label: "Original", detail: "Sin efecto" },
+  { id: "cutout", label: "Eliminar fondo", detail: "Solo la persona · fondo negro" },
   { id: "blur", label: "Desenfoque", detail: "Suave" },
   { id: "blur-strong", label: "Desenfoque intenso", detail: "Más privacidad" },
   { id: "cabana-alpina", label: "Cabaña alpina", detail: "Montañas nevadas", image: "/images/camera-backgrounds/cabana-alpina.webp" },
@@ -1840,7 +1842,9 @@ export default function CommunityMeetingRoom({
       if (mode === "blur" || mode === "blur-strong") {
         await processor.switchTo({ mode: "background-blur", blurRadius: mode === "blur" ? 8 : 16 });
       } else {
-        const imagePath = BACKGROUND_OPTIONS.find((option) => option.id === mode)?.image;
+        const imagePath = mode === "cutout"
+          ? CUTOUT_BACKGROUND_IMAGE
+          : BACKGROUND_OPTIONS.find((option) => option.id === mode)?.image;
         if (!imagePath) throw new Error("El fondo seleccionado no está disponible.");
         await processor.switchTo({ mode: "virtual-background", imagePath });
       }
@@ -2672,7 +2676,7 @@ export default function CommunityMeetingRoom({
                               key={option.id}
                               className={"ps-meetings-background-option" + (backgroundMode === option.id ? " is-selected" : "")}
                               onClick={() => void applyBackgroundEffect(option.id)}
-                              disabled={backgroundBusy}
+                              disabled={backgroundBusy || (option.id === "cutout" && !permissions?.canUseBackgroundEffects)}
                               aria-pressed={backgroundMode === option.id}
                             >
                               {option.image && <span className="ps-meetings-background-library-preview" style={{ backgroundImage: "url(" + option.image + ")" }} />}

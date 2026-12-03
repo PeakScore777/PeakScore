@@ -71,8 +71,10 @@ testCase("every community member handle is loaded before profile opening", async
     readFile(new URL("../components/community/CommunityProfileStudio.tsx", import.meta.url), "utf8"),
   ]);
 
-  assert.match(communityPage, /\.select\("user_id,account_name"\)/);
-  assert.match(communityPage, /memberAccountNames\.set\(row\.user_id, row\.account_name\.trim\(\)\)/);
+  assert.doesNotMatch(communityPage, /\.select\("user_id,account_name"\)/);
+  assert.match(communityPage, /\.select\("user_id,member_number,account_name,display_name,avatar_path/);
+  assert.match(communityPage, /memberData\.forEach\(\(member\) => \{/);
+  assert.match(communityPage, /memberAccountNames\.set\(member\.user_id, member\.account_name\.trim\(\)\)/);
   assert.match(communityPage, /const authenticatedUserId = userId/);
   assert.match(communityPage, /accountName: member\?\.account_name\?\.trim\(\) \|\| \(memberId === authenticatedUserId \? registeredAccountName\.trim\(\) : ""\)/);
   assert.match(communityPage, /accountNameReady: Boolean\(member\?\.account_name\?\.trim\(\) \|\| \(memberId === authenticatedUserId && registeredAccountName\.trim\(\)\)\)/);
@@ -183,7 +185,7 @@ testCase("member roster paints before optional nameplate cosmetics finish", () =
   const rosterEnd = page.indexOf("const communityBotRoster", rosterStart);
   const roster = page.slice(rosterStart, rosterEnd);
   const cosmeticsStart = roster.indexOf("const nameplatePromise:");
-  const accountStart = roster.indexOf("const [accountNameResult, roleRowsResult, appearanceResult]");
+  const accountStart = roster.indexOf("const [roleRowsResult, appearanceResult]");
   const paintIndex = roster.indexOf("setCommunityMembers(visibleMemberRows)");
   const cosmeticsHydrationIndex = roster.indexOf("void nameplatePromise.then");
   assert.ok(cosmeticsStart >= 0 && accountStart > cosmeticsStart);

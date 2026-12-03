@@ -4057,3 +4057,86 @@
     overflow-y:auto!important;
   }
 }
+
+/* Premium split composition for the VC connection-loss state. */
+.ps-meetings-room:has(.ps-meetings-connection-error) {
+  position:relative!important;min-height:0!important;padding:0!important;gap:0!important;overflow:hidden!important;background:#181b20!important;
+}
+.ps-meetings-room:has(.ps-meetings-connection-error) > .ps-meetings-connecting,
+.ps-meetings-room:has(.ps-meetings-connection-error) .ps-meetings-connecting.is-error-state {
+  position:relative;display:flex;width:100%;min-width:0;min-height:0;flex:1 1 auto;align-self:stretch;align-items:stretch;justify-content:stretch;gap:0;padding:0;overflow:hidden;isolation:isolate;
+  background:radial-gradient(ellipse at 23% 48%,rgb(177 187 198 / 9%) 0%,rgb(91 103 117 / 5%) 27%,transparent 58%),radial-gradient(ellipse at 82% 52%,rgb(83 91 103 / 9%) 0%,transparent 43%),linear-gradient(116deg,#1b1e23 0%,#1b1e23 44%,#17191e 100%);
+}
+.ps-meetings-room:has(.ps-meetings-connection-error) .ps-meetings-connecting.is-error-state::before {
+  position:absolute;z-index:-1;inset:0;content:"";pointer-events:none;opacity:.42;
+  background-image:radial-gradient(circle at 13% 20%,rgb(255 255 255 / 15%) 0 1px,transparent 1.4px),radial-gradient(circle at 73% 24%,rgb(255 255 255 / 10%) 0 1px,transparent 1.5px),radial-gradient(circle at 84% 78%,rgb(255 255 255 / 11%) 0 1px,transparent 1.5px),linear-gradient(90deg,transparent 49.95%,rgb(255 255 255 / 2.5%) 50%,transparent 50.05%);
+  background-size:173px 173px,229px 229px,191px 191px,100% 100%;mask-image:linear-gradient(90deg,#000 0%,rgb(0 0 0 / 45%) 70%,transparent 100%);
+}
+.ps-meetings-connection-error {
+  position:relative;display:grid;width:min(1440px,100%);max-width:1440px;min-width:0;min-height:0;flex:1 1 auto;
+  grid-template-columns:minmax(0,1.12fr) minmax(340px,.88fr);align-items:center;gap:clamp(28px,5.2vw,86px);
+  margin:auto;padding:clamp(30px,5.2vh,66px) clamp(28px,6.2vw,104px);border:0;border-radius:0;background:transparent;box-shadow:none;box-sizing:border-box;text-align:left;
+}
+.ps-meetings-connection-visual {position:relative;display:flex;min-width:0;min-height:0;flex-direction:column;align-items:center;justify-content:center;padding:0}
+.ps-meetings-connection-visual::before {
+  position:absolute;z-index:0;width:82%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,rgb(215 222 229 / 10%) 0%,rgb(166 178 192 / 4%) 43%,transparent 70%);filter:blur(18px);content:"";pointer-events:none;
+}
+.ps-meetings-connection-visual::after {position:absolute;right:9%;bottom:10%;left:9%;height:1px;background:linear-gradient(90deg,transparent,rgb(255 255 255 / 10%),transparent);content:"";pointer-events:none}
+.ps-meetings-connection-error > .ps-meetings-connection-visual .ps-meetings-connection-moon-art {position:relative;z-index:1;display:block;width:min(820px,100%);max-width:100%;margin:0 auto}
+.ps-meetings-connection-visual-meta {
+  position:relative;z-index:1;display:flex;width:min(650px,90%);align-items:center;justify-content:space-between;gap:14px;margin-top:clamp(8px,1.8vh,20px);padding:0 3px;
+  color:#78818c;font-family:var(--font-name-stream-mono),ui-monospace,monospace;font-size:9px;font-weight:600;letter-spacing:.14em;
+}
+.ps-meetings-connection-visual-meta span:first-child {display:inline-flex;align-items:center;gap:8px}
+.ps-meetings-connection-visual-meta i {display:inline-block;width:4px;height:4px;border-radius:50%;background:#aeb5bd;box-shadow:0 0 8px rgb(228 233 238 / 35%)}
+.ps-space-moon-error {width:100%;line-height:0;overflow:visible}
+.ps-space-moon-error__art {display:block;width:100%;height:auto;overflow:visible}
+.ps-space-moon-error__digits {transform-origin:50% 70%;animation:ps-moon-digits-breathe 6s ease-in-out infinite}
+.ps-space-moon-error__digit {fill:#F3F4F4;font-family:var(--font-name-discord-display),var(--font-name-creator-sans),Inter,ui-sans-serif,sans-serif;font-size:218px;font-weight:900;letter-spacing:-12px}
+.ps-space-moon-error__moon-group {transform-origin:420px 226px;animation:ps-moon-orbit-float 6.4s ease-in-out infinite}
+.ps-space-moon-error__shadow {transform-origin:420px 346px;animation:ps-moon-shadow-pulse 6.4s ease-in-out infinite}
+.ps-meetings-connection-copy {display:flex;width:100%;min-width:0;flex-direction:column;align-items:flex-start;justify-content:center;padding:clamp(10px,2vh,24px) 0}
+.ps-meetings-connection-kicker {display:flex;align-items:center;gap:10px;color:#aab1ba;font-family:var(--font-name-stream-mono),ui-monospace,monospace;font-size:10px;font-weight:650;letter-spacing:.17em;line-height:1.5}
+.ps-meetings-connection-indicator {position:relative;display:inline-block;width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:#b4bbc4;box-shadow:0 0 0 4px rgb(180 187 196 / 9%),0 0 13px rgb(210 216 224 / 24%)}
+.ps-meetings-connection-code {margin-left:4px;color:#707984;font-size:9px;letter-spacing:.1em}
+.ps-meetings-connection-error h2 {max-width:610px;margin:25px 0 0;color:#f3f4f5;font-family:var(--font-name-discord-display),var(--font-name-creator-sans),Inter,ui-sans-serif,sans-serif;font-size:clamp(36px,4.15vw,58px);font-weight:800;letter-spacing:-.065em;line-height:1.01;text-wrap:balance}
+.ps-meetings-connection-copy > p {max-width:440px;margin:22px 0 0;color:#a8afb8;font-family:var(--font-name-creator-sans),Inter,ui-sans-serif,sans-serif;font-size:clamp(13px,1.1vw,15px);font-weight:450;letter-spacing:-.012em;line-height:1.8;text-wrap:pretty}
+.ps-meetings-connection-error-actions {display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:10px;margin-top:31px}
+.ps-meetings-connection-error-actions .ps-meetings-retry {
+  min-width:174px;min-height:46px;margin:0;padding:0 22px;border:1px solid #f2f3f4;border-radius:9px;background:linear-gradient(180deg,#f3f4f5 0%,#dfe2e5 100%);color:#17191c;
+  box-shadow:0 10px 26px rgb(0 0 0 / 20%),inset 0 1px 0 rgb(255 255 255 / 80%);font-family:var(--font-name-creator-sans),Inter,ui-sans-serif,sans-serif;font-size:12px;font-weight:800;letter-spacing:-.015em;
+  transition:background .18s ease,transform .18s ease,box-shadow .18s ease;
+}
+.ps-meetings-connection-error-actions .ps-meetings-retry:hover {transform:translateY(-2px);background:#fff;border-color:#fff;box-shadow:0 14px 32px rgb(0 0 0 / 28%),inset 0 1px 0 #fff}
+.ps-meetings-connection-exit {min-width:132px;min-height:46px;padding:0 19px;border:1px solid rgb(209 215 222 / 20%);border-radius:9px;background:rgb(255 255 255 / 2%);color:#d4d9df;font-family:var(--font-name-creator-sans),Inter,ui-sans-serif,sans-serif;font-size:12px;font-weight:700;transition:background .18s ease,border-color .18s ease}
+.ps-meetings-connection-exit:hover {border-color:rgb(225 230 236 / 35%);background:rgb(255 255 255 / 6%)}
+.ps-meetings-connection-footer {display:flex;width:100%;max-width:440px;align-items:center;justify-content:space-between;gap:16px;margin-top:clamp(35px,6vh,72px);padding-top:14px;border-top:1px solid rgb(255 255 255 / 8%);color:#737d88;font-family:var(--font-name-stream-mono),ui-monospace,monospace;font-size:8px;font-weight:600;letter-spacing:.13em}
+.ps-meetings-connection-error-actions button:focus-visible {outline:2px solid #e2e5e9;outline-offset:4px}
+@keyframes ps-moon-orbit-float {0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@keyframes ps-moon-shadow-pulse {0%,100%{transform:scaleX(1);opacity:.19}50%{transform:scaleX(.88);opacity:.12}}
+@media (max-width:1050px) {
+  .ps-meetings-connection-error {grid-template-columns:minmax(0,1fr) minmax(310px,.92fr);gap:28px;padding-right:36px;padding-left:36px}
+  .ps-meetings-connection-error h2 {font-size:clamp(34px,4.6vw,48px)}
+}
+@media (max-width:760px) {
+  .ps-meetings-room:has(.ps-meetings-connection-error) {min-height:100%;height:auto;overflow:visible!important}
+  .ps-meetings-connection-error {min-height:calc(100vh - 110px);grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr;align-content:center;gap:clamp(10px,2vh,20px);padding:27px 22px 42px}
+  .ps-meetings-connection-visual {width:min(620px,100%);margin-inline:auto}
+  .ps-meetings-connection-error > .ps-meetings-connection-visual .ps-meetings-connection-moon-art {width:min(620px,100%)}
+  .ps-meetings-connection-visual-meta {width:91%;margin-top:5px;font-size:8px}
+  .ps-meetings-connection-copy {width:min(560px,100%);margin:0 auto;padding:0}
+  .ps-meetings-connection-kicker {font-size:9px}
+  .ps-meetings-connection-error h2 {max-width:520px;margin-top:14px;font-size:clamp(34px,8vw,44px)}
+  .ps-meetings-connection-copy > p {margin-top:13px;font-size:13px}
+  .ps-meetings-connection-error-actions {width:100%;flex-direction:column;align-items:stretch;margin-top:22px}
+  .ps-meetings-connection-error-actions button {width:100%}
+  .ps-meetings-connection-footer {max-width:none;margin-top:28px}
+}
+@media (max-width:390px) {
+  .ps-meetings-connection-error {padding-right:17px;padding-left:17px}
+  .ps-meetings-connection-error h2 {font-size:32px}
+  .ps-meetings-connection-footer {gap:10px;font-size:7px}
+}
+@media (prefers-reduced-motion:reduce) {
+  .ps-space-moon-error *, .ps-space-moon-error *::before, .ps-space-moon-error *::after {animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}
+}

@@ -861,3 +861,16 @@ testCase("mobile meeting VC uses a portrait gallery, mobile call header and pers
   assert.match(meetingsStyles, /background:#17191c/);
   assert.match(meetingsStyles, /overflow-x:auto/);
 });
+
+
+testCase("meeting connection recovery uses a premium full-canvas editorial composition and the original moon 404 artwork", () => {
+  assert.match(meetingRoom, /ps-meetings-connection-visual/);
+  assert.match(meetingRoom, /ps-meetings-connection-copy/);
+  assert.match(meetingRoom, /SpaceMoonErrorAnimation/);
+  assert.match(meetingRoom, /No logramos conectar con la sala/);
+  assert.match(meetingRoom, /onClick=\{\(\) => void connect\(\)\}>Volver a conectar/);
+  assert.match(meetingRoom, /onClick=\{leaveMeeting\}>Salir de la sala/);
+  assert.match(meetingsStyles, /\.ps-meetings-room:has\(\.ps-meetings-connection-error\)/);
+  assert.match(meetingsStyles, /grid-template-columns:minmax\(0,1\.12fr\) minmax\(340px,\.88fr\)/);
+  assert.match(meetingsStyles, /ps-meetings-connection-footer/);
+});

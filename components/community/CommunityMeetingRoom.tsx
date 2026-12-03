@@ -1942,7 +1942,7 @@ export default function CommunityMeetingRoom({
         backgroundProcessorRef.current = null;
         processedCameraTrackRef.current = null;
         setBackgroundMode("none");
-        setError("La cámara se activó sin el efecto de fondo. Puedes seguir en vídeo normal y volver a aplicar el efecto.");
+        setError(mediaDeviceFailureMessage("camera", cause));
       }
       refreshRoom();
     } finally {

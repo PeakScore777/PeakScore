@@ -8157,3 +8157,118 @@
     animation:none!important;
   }
 }
+
+
+/* Mobile participant and chat sheets: true black surfaces, not charcoal. */
+@media (max-width:760px) {
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-content > .ps-meetings-participants,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) > .ps-meetings-chat-panel,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-panel {
+    border:1px solid #202020!important;
+    background:#000!important;
+    background-image:none!important;
+    box-shadow:0 18px 54px rgb(0 0 0 / 64%),inset 0 1px 0 rgb(255 255 255 / 3%)!important;
+    color:#f0f0f0!important;
+  }
+
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-content > .ps-meetings-participants > header,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-panel > header,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-header {
+    border-color:#1c1c1c!important;
+    background:#000!important;
+    background-image:none!important;
+    color:#f2f2f2!important;
+  }
+
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-sheet-grabber {
+    background:#000!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-sheet-grabber > span {
+    background:#555!important;
+  }
+
+  /* Participants: the list and each profile row stay black through active/hover states. */
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-participant-list,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-participant,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-participant-profile {
+    border-color:#1b1b1b!important;
+    background:#000!important;
+    background-image:none!important;
+    color:#ededed!important;
+    box-shadow:none!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-participant:active,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-participant-profile:hover,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-participant-profile:focus-visible {
+    background:#090909!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-participant-name strong {
+    color:#f2f2f2!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-participant-name small {
+    color:#858585!important;
+  }
+
+  /* Chat canvas, history, message text and recipient strip. */
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-history,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-intro,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-message,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-message-content,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-recipient {
+    background:#000!important;
+    background-image:none!important;
+    color:#ededed!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-message-content > p {
+    color:#dedede!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-message-meta strong {
+    color:#f1f1f1!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-recipient-pill {
+    border:1px solid #222!important;
+    background:#050505!important;
+    color:#dedede!important;
+  }
+
+  /* Composer and send button match the same black finish. */
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-composer,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-editor {
+    border-color:#202020!important;
+    background:#000!important;
+    background-image:none!important;
+    box-shadow:none!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-composer textarea,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-composer textarea:hover,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-composer textarea:focus,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-composer textarea:focus-visible {
+    border:1px solid #242424!important;
+    border-radius:10px!important;
+    background:#050505!important;
+    color:#f2f2f2!important;
+    box-shadow:none!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-composer textarea::placeholder {
+    color:#777!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-editor > button {
+    border:1px solid #292929!important;
+    border-radius:10px!important;
+    background:#111!important;
+    color:#f2f2f2!important;
+    box-shadow:none!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-editor > button:disabled {
+    background:#050505!important;
+    color:#686868!important;
+  }
+
+  /* Moderation feedback inside the chat must not reintroduce a slate card. */
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-feedback {
+    border-color:#202020!important;
+    background:#050505!important;
+    color:#e8e8e8!important;
+    box-shadow:none!important;
+  }
+}

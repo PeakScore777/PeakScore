@@ -849,7 +849,9 @@ testCase("all meeting rooms block isolated sexual terms regardless of the voice 
 
 testCase("mobile meeting VC uses a portrait gallery, mobile call header and persistent touch controls", () => {
   assert.match(meetingRoom, /ps-meetings-mobile-topbar/);
-  assert.match(meetingRoom, /onClick=\{\(\) => void toggleFullscreen\(\)\}/);
+  const mobileHeader = meetingRoom.match(/<header className="ps-meetings-mobile-topbar"[\s\S]*?<\/header>/)?.[0] ?? "";
+  assert.doesNotMatch(mobileHeader, /toggleFullscreen|ps-meetings-mobile-expand/);
+  assert.match(meetingRoom, /className="ps-meetings-mobile-hide-fullscreen"/);
   assert.match(meetingRoom, /onClick=\{toggleParticipantsPanel\}/);
   assert.match(meetingRoom, /onClick=\{toggleChatPanel\}/);
   assert.match(meetingRoom, /matchMedia\("\(hover: none\), \(pointer: coarse\)"\)/);
@@ -899,7 +901,23 @@ testCase("missing mobile camera and microphone devices use a five-second premium
 });
 
 testCase("mobile microphone and camera options use separate premium dropdown controls", () => {
-  assert.match(meetingsStyles, /ps-meetings-device-chevron \{[\s\S]*?width:28px[\s\S]*?height:36px[\s\S]*?border-radius:10px/);
+  assert.match(meetingsStyles, /ps-meetings-device-chevron \{[\s\S]*?width:29px[\s\S]*?height:36px[\s\S]*?border-radius:11px/);
   assert.match(meetingsStyles, /ps-meetings-split-control \{\s*gap:5px/);
   assert.match(meetingsStyles, /ps-meetings-control\.ps-meetings-leave/);
+});
+
+
+
+testCase("mobile call controls have independent black microphone and camera buttons without the grey split plate", () => {
+  assert.match(meetingRoom, /" is-muted"/);
+  assert.match(meetingRoom, /" is-camera-off"/);
+  assert.match(meetingsStyles, /ps-meetings-split-control \{[\s\S]*?background:transparent!important/);
+  assert.match(meetingsStyles, /ps-meetings-split-control \.ps-meetings-control,[\s\S]*?background:#050607!important/);
+  assert.match(meetingsStyles, /\.ps-meetings-control\.is-muted[\s\S]*?color:#ec607c/);
+});
+
+testCase("mobile participants popover is positioned near the room header with subtle motion", () => {
+  assert.match(meetingsStyles, /ps-meetings-content > \.ps-meetings-participants \{[\s\S]*?top:8px!important/);
+  assert.match(meetingsStyles, /@keyframes psMeetingsMobileMenuIn/);
+  assert.match(meetingsStyles, /ps-meetings-device-chevron\[aria-expanded="true"\] svg[\s\S]*?rotate\(180deg\)/);
 });

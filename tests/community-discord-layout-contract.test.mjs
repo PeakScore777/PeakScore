@@ -473,3 +473,43 @@ testCase("member roster rail, rows, footer and scrollbar use black surfaces inst
   assert.match(rosterBlack, /community-member-sidebar-footer[\s\S]*?background:#050607!important/);
   assert.match(rosterBlack, /scrollbar-color:#1b1e24 #050607!important/);
 });
+
+testCase("profile editor and every community identity picker use obsidian black surfaces", () => {
+  const obsidianStudio = globalStyles.slice(globalStyles.lastIndexOf("PEAKSCORE COMMUNITY — FULL OBSIDIAN PASS"));
+  assert.notEqual(globalStyles.lastIndexOf("PEAKSCORE COMMUNITY — FULL OBSIDIAN PASS"), -1);
+  for (const selector of [
+    ".ps-community-editor-v2",
+    ".ps-community-editor-sidebar",
+    ".ps-community-editor-main",
+    ".ps-community-editor-settings-sidebar",
+    ".ps-community-editor-workspace",
+    ".ps-community-picker-modal",
+    ".ps-community-color-picker",
+    ".ps-community-status-modal",
+    ".ps-community-avatar-crop-modal",
+    ".ps-community-delete-confirm-modal",
+  ]) assert.ok(obsidianStudio.includes(selector), "Missing black community surface: " + selector);
+  assert.match(obsidianStudio, /\.ps-community-editor-v2 \{[\s\S]*?background:#050607!important/);
+  assert.match(obsidianStudio, /\.ps-community-editor-settings-sidebar \{[\s\S]*?background:#07090c!important/);
+  assert.match(obsidianStudio, /\.ps-community-editor-main,[\s\S]*?background:#050607!important/);
+  assert.match(obsidianStudio, /\.ps-community-picker-modal,[\s\S]*?background:#080a0d!important/);
+  assert.match(obsidianStudio, /\.ps-community-status-modal :is\(button,input,textarea,select\):focus-visible/);
+  assert.match(obsidianStudio, /\.ps-community-editor-preview-card \{[\s\S]*?box-shadow:/);
+  // The live preview retains the user's own theme color rather than forcing every profile card black.
+  assert.doesNotMatch(obsidianStudio, /\.ps-community-editor-preview-body\s*\{[^}]*background:#050607!important/);
+});
+
+testCase("community popouts, member profile cards and inline menus share the black theme", () => {
+  const profileObsidian = profileStyles.slice(profileStyles.lastIndexOf("Obsidian community finish"));
+  const menuObsidian = communityThemeStyles.slice(communityThemeStyles.lastIndexOf("Black chrome for the community"));
+  assert.notEqual(profileStyles.lastIndexOf("Obsidian community finish"), -1);
+  assert.notEqual(communityThemeStyles.lastIndexOf("Black chrome for the community"), -1);
+  assert.match(profileObsidian, /\.ps-community-member-popout__card \{[\s\S]*?background:#07090c!important/);
+  assert.match(profileObsidian, /\.ps-community-member-popout__menu,[\s\S]*?background:#0b0e12!important/);
+  assert.match(profileObsidian, /\.ps-community-profile-dialog \{[\s\S]*?background:#07090c!important/);
+  assert.match(menuObsidian, /\.community-appearance-popover/);
+  assert.match(menuObsidian, /\.community-server-menu/);
+  assert.match(menuObsidian, /\.community-message-context-menu/);
+  assert.match(menuObsidian, /\.community-message-delete-dialog/);
+  assert.match(menuObsidian, /background:#080a0d!important/);
+});

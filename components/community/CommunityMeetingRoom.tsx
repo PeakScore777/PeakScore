@@ -2278,6 +2278,15 @@ export default function CommunityMeetingRoom({
               {chatFeedback && (
                 <div className={"ps-meetings-chat-feedback is-" + chatFeedback.tone} role="alert" aria-live="polite">
                   <div className="ps-meetings-chat-feedback-content">
+                    <span className="ps-meetings-chat-feedback-eyebrow">
+                      {chatFeedback.tone === "timeout"
+                        ? "SUSPENSIÓN TEMPORAL"
+                        : chatFeedback.tone === "warning"
+                          ? "AVISO DE MODERACIÓN"
+                          : chatFeedback.tone === "success"
+                            ? "ACCESO RESTABLECIDO"
+                            : "AVISO DE LA SALA"}
+                    </span>
                     <div className="ps-meetings-chat-feedback-heading">
                       <strong>{chatFeedback.title}</strong>
                     </div>

@@ -540,7 +540,6 @@ export default function CommunityMeetingRoom({
   const meetingSessionIdRef = useRef<string | null>(null);
   const [chatMuted, setChatMuted] = useState(false);
   const [chatDraft, setChatDraft] = useState("");
-  const [chatLoading, setChatLoading] = useState(false);
   const [chatSending, setChatSending] = useState(false);
   const chatSendingRef = useRef(false);
   const [chatFeedback, setChatFeedback] = useState<MeetingChatFeedback | null>(null);
@@ -1192,7 +1191,6 @@ export default function CommunityMeetingRoom({
     const frame = window.requestAnimationFrame(() => {
       setChatMessages([]);
       setChatFeedback(null);
-      setChatLoading(false);
     });
     return () => window.cancelAnimationFrame(frame);
   }, [channelId]);
@@ -1309,7 +1307,6 @@ export default function CommunityMeetingRoom({
   useEffect(() => {
     if (!chatOpen || !meetingSessionId || chatHistoryLoadedRef.current) return;
     let active = true;
-    setChatLoading(true);
     setChatFeedback(null);
 
     const loadChatHistory = async () => {
@@ -1328,7 +1325,6 @@ export default function CommunityMeetingRoom({
           title: "No se pudo cargar la conversación",
           message: "El historial no está disponible ahora. Cierra y vuelve a abrir el chat para intentarlo de nuevo.",
         });
-        setChatLoading(false);
         return;
       }
       setChatMessages((current) => {
@@ -1351,7 +1347,6 @@ export default function CommunityMeetingRoom({
         });
       }
       chatHistoryLoadedRef.current = true;
-      setChatLoading(false);
     };
 
     void loadChatHistory().catch(() => {
@@ -1361,7 +1356,6 @@ export default function CommunityMeetingRoom({
         title: "No se pudo cargar la conversación",
         message: "Comprueba tu conexión e inténtalo de nuevo.",
       });
-      setChatLoading(false);
     });
     return () => { active = false; };
   }, [chatOpen, meetingSessionId]);

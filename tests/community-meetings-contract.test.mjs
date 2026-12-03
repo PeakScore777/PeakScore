@@ -238,7 +238,7 @@ testCase("connected meeting members render beneath the selected voice channel us
   assert.match(meetingRoom, /participantsOpen/);
   assert.match(meetingRoom, /Ocultar participantes/);
   assert.match(meetingRoom, /participantMicrophoneEnabled/);
-  assert.match(meetingRoom, /cameraIsEnabled && <Camera/);
+  assert.match(meetingRoom, /cameraIsEnabled \? <Camera size=\{15\}\/\> : <CameraOff size=\{15\}\/\>/);
   assert.match(meetingsStyles, /\.ps-meetings-sidebar-presence-mount/);
   assert.match(meetingsStyles, /\.ps-meetings-room \{/);
 });

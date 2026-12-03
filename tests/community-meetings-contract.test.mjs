@@ -174,6 +174,9 @@ testCase("client starts with camera and microphone disabled and checks grants be
   assert.match(meetingRoom, /onFirstFrame={screenShare\.isLocal \? handleScreenShareFirstFrame : undefined}/);
   assert.match(meetingRoom, /clickToFirstFrameMs/);
   assert.match(meetingRoom, /clickToStopMs/);
+  assert.match(meetingRoom, /Camera first frame/);
+  assert.match(meetingRoom, /Camera stopped/);
+  assert.match(meetingRoom, /handleCameraFirstFrame/);
   assert.match(meetingRoom, /screenShareFirstFrameTimeoutRef/);
   assert.match(meetingRoom, /ps-meetings-screen-boot/);
   assert.match(meetingRoom, /function ScreenShareFrameLoader/);

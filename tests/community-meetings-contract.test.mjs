@@ -168,6 +168,8 @@ testCase("client starts with camera and microphone disabled and checks grants be
   assert.doesNotMatch(meetingRoom, /Configuración de audio…/);
   assert.doesNotMatch(meetingRoom, /Configuración de vídeo…/);
   assert.doesNotMatch(meetingRoom, /ps-meetings-device-settings-link/);
+  assert.doesNotMatch(meetingRoom, /import MeetingMediaSettingsModal/);
+  assert.doesNotMatch(meetingRoom, /mediaSettingsOpen/);
 });
 
 testCase("voice and stage channels mount inside the existing community channel view", () => {

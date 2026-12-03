@@ -529,3 +529,20 @@ testCase("community popouts, member profile cards and inline menus share the bla
   assert.match(menuObsidian, /\.community-message-delete-dialog/);
   assert.match(menuObsidian, /background:#080a0d!important/);
 });
+
+
+testCase("community scrollbars use one premium obsidian treatment and hide horizontal chrome", () => {
+  const scrollbarSkin = communityThemeStyles.slice(communityThemeStyles.lastIndexOf("Premium community scrollbar system"));
+  assert.notEqual(communityThemeStyles.lastIndexOf("Premium community scrollbar system"), -1);
+  assert.match(scrollbarSkin, /scrollbar-width: thin !important/);
+  assert.match(scrollbarSkin, /scrollbar-color: rgba\(119, 132, 150, \.58\) transparent !important/);
+  assert.match(scrollbarSkin, /linear-gradient\(180deg, #4b5665 0%, #303946 100%\)/);
+  assert.match(scrollbarSkin, /::-webkit-scrollbar:horizontal[\s\S]*?display: none !important/);
+  assert.match(scrollbarSkin, /scrollbar-gutter: stable/);
+});
+
+testCase("chat hover controls do not trigger full-page React renders", () => {
+  assert.doesNotMatch(page, /hoveredMessageActionsFor|setHoveredMessageActionsFor/);
+  assert.match(communityThemeStyles, /community-chat-message:hover \.community-chat-message-actions/);
+  assert.match(communityThemeStyles, /community-chat-composer-wrap[\s\S]*?backdrop-filter: none !important/);
+});

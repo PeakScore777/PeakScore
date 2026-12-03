@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
 import SpaceMoonErrorAnimation from "@/components/community/SpaceMoonErrorAnimation";
@@ -18,10 +18,14 @@ import {
 import {
   Bug,
   Camera,
+  Coffee,
   CameraOff,
   Check,
   Clock3,
   Drum,
+  Hand,
+  Heart,
+  SmilePlus,
   ChevronDown,
   LoaderCircle,
   Maximize2,
@@ -86,6 +90,24 @@ const BACKGROUND_OPTIONS: Array<{ id: BackgroundMode; label: string; detail: str
 const DEFAULT_MEETING_AVATAR = "/avatars/default-user.png";
 const MEETING_CONTROLS_IDLE_MS = 2_600;
 const MEETING_SOUNDBOARD_TOPIC = "peakscore.meetings.soundboard";
+const MEETING_INTERACTION_TOPIC = "peakscore.meetings.interactions";
+const QUICK_MEETING_REACTIONS = ["👏", "👍", "😂", "😮", "❤️", "🎉"] as const;
+const MEETING_REACTION_PRESETS = ["✅", "❌", "⏪", "⏩", "☕"] as const;
+const MEETING_REACTION_GRID = [
+  "😀","😃","😄","😁","😆","😅","😂","🤣","😊","😇","🙂","🙃","😉","😍","🥰","😘",
+  "😗","😙","😚","😋","😛","😜","🤪","😝","🤗","🤭","🤫","🤔","🤐","🤨","😐","😑",
+  "😶","🙄","😏","😣","😥","😮","😯","😪","😫","🥱","😴","😌","😓","😔","😕","🙁",
+  "☹️","😲","😟","😦","😧","😨","😰","😢","😭","😱","😖","😞","😩","😤","😡","😠",
+  "🤬","😈","👿","💀","🤡","👻","👽","🤖","👏","🙌","🙏","💪","👋","🫶","✌️","🤞",
+  "👌","👍","👎","❤️","💔","🔥","🎉","✨","💯"
+] as const;
+const MEETING_SKIN_TONES = ["", "🏻", "🏼", "🏽", "🏾", "🏿"] as const;
+const MEETING_TONE_EMOJIS = new Set(["👏","🙌","🙏","💪","👋","🫶","✌️","🤞","👌","👍","👎"]);
+type MeetingInteractionPacket =
+  | { type: "reaction"; emoji: string }
+  | { type: "presence"; handRaised: boolean; away: boolean };
+type MeetingPresenceState = { handRaised: boolean; away: boolean };
+type MeetingReactionBurst = { id: string; identity: string; name: string; emoji: string };
 type MeetingSound = {
   id: SoundId;
   label: string;
@@ -423,6 +445,14 @@ export default function CommunityMeetingRoom({
   const [controlsVisible, setControlsVisible] = useState(true);
   const [participantsOpen, setParticipantsOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
+  const [reactionsOpen, setReactionsOpen] = useState(false);
+  const [allReactionsOpen, setAllReactionsOpen] = useState(false);
+  const [reactionToneIndex, setReactionToneIndex] = useState(0);
+  const [mobileSheetExpanded, setMobileSheetExpanded] = useState(false);
+  const mobileSheetDragStartRef = useRef<number | null>(null);
+  const [meetingPresence, setMeetingPresence] = useState<Record<string, MeetingPresenceState>>({});
+  const [meetingReactionBursts, setMeetingReactionBursts] = useState<MeetingReactionBurst[]>([]);
+  const meetingReactionTimersRef = useRef<Map<string, number>>(new Map());
   const [chatMessages, setChatMessages] = useState<MeetingChatMessage[]>([]);
   const [meetingSessionId, setMeetingSessionId] = useState<string | null>(null);
   const meetingSessionIdRef = useRef<string | null>(null);
@@ -471,6 +501,130 @@ export default function CommunityMeetingRoom({
   const processedCameraTrackRef = useRef<LocalVideoTrack | null>(null);
   const lastSoundSentAtRef = useRef(0);
   const [sidebarMount, setSidebarMount] = useState<HTMLElement | null>(null);
+
+  const showMeetingReaction = useCallback((identity: string, name: string, emoji: string) => {
+    const id = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+    setMeetingReactionBursts((current) => [...current.slice(-7), { id, identity, name, emoji }]);
+    const timer = window.setTimeout(() => {
+      setMeetingReactionBursts((current) => current.filter((reaction) => reaction.id !== id));
+      meetingReactionTimersRef.current.delete(id);
+    }, 3_200);
+    meetingReactionTimersRef.current.set(id, timer);
+  }, []);
+
+  useEffect(() => () => {
+    meetingReactionTimersRef.current.forEach((timer) => window.clearTimeout(timer));
+    meetingReactionTimersRef.current.clear();
+  }, []);
+
+  const handleMeetingInteraction = useCallback((payload: Uint8Array, participant: Participant | undefined) => {
+    if (!participant) return;
+    let packet: MeetingInteractionPacket | null = null;
+    try {
+      packet = JSON.parse(new TextDecoder().decode(payload)) as MeetingInteractionPacket;
+    } catch {
+      return;
+    }
+    if (!packet || typeof packet !== "object") return;
+    if (packet.type === "reaction") {
+      const allowed = [...QUICK_MEETING_REACTIONS, ...MEETING_REACTION_PRESETS, ...MEETING_REACTION_GRID];
+      if (typeof packet.emoji !== "string" || !allowed.includes(packet.emoji as never)) return;
+      showMeetingReaction(participant.identity, participant.name || participant.identity, packet.emoji);
+      return;
+    }
+    if (packet.type === "presence"
+      && typeof packet.handRaised === "boolean"
+      && typeof packet.away === "boolean") {
+      setMeetingPresence((current) => ({
+        ...current,
+        [participant.identity]: { handRaised: packet.handRaised, away: packet.away },
+      }));
+    }
+  }, [showMeetingReaction]);
+
+  const publishMeetingInteraction = useCallback(async (packet: MeetingInteractionPacket) => {
+    if (!room || status !== "connected") return false;
+    try {
+      await room.localParticipant.publishData(
+        new TextEncoder().encode(JSON.stringify(packet)),
+        { topic: MEETING_INTERACTION_TOPIC, reliable: true },
+      );
+      return true;
+    } catch {
+      setError("No se pudo compartir la interacción con la sala. Comprueba tu conexión.");
+      return false;
+    }
+  }, [room, status]);
+
+  const currentLocalPresence = room ? meetingPresence[room.localParticipant.identity] : undefined;
+
+  const sendMeetingReaction = useCallback(async (emoji: string) => {
+    const allowed = [...QUICK_MEETING_REACTIONS, ...MEETING_REACTION_PRESETS, ...MEETING_REACTION_GRID];
+    if (!room || !allowed.includes(emoji as never)) return;
+    showMeetingReaction(room.localParticipant.identity, ownDisplayName, emoji);
+    await publishMeetingInteraction({ type: "reaction", emoji });
+  }, [room, ownDisplayName, publishMeetingInteraction, showMeetingReaction]);
+
+  const toggleMeetingHand = useCallback(async () => {
+    if (!room) return;
+    const identity = room.localParticipant.identity;
+    const previous = meetingPresence[identity] ?? { handRaised: false, away: false };
+    const next = { ...previous, handRaised: !previous.handRaised };
+    setMeetingPresence((current) => ({ ...current, [identity]: next }));
+    await publishMeetingInteraction({ type: "presence", ...next });
+  }, [room, meetingPresence, publishMeetingInteraction]);
+
+  const toggleMeetingAway = useCallback(async () => {
+    if (!room) return;
+    const identity = room.localParticipant.identity;
+    const previous = meetingPresence[identity] ?? { handRaised: false, away: false };
+    const next = { ...previous, away: !previous.away };
+    setMeetingPresence((current) => ({ ...current, [identity]: next }));
+    await publishMeetingInteraction({ type: "presence", ...next });
+  }, [room, meetingPresence, publishMeetingInteraction]);
+
+  const formatMeetingReaction = useCallback((emoji: string) => (
+    MEETING_TONE_EMOJIS.has(emoji)
+      ? emoji + MEETING_SKIN_TONES[reactionToneIndex]
+      : emoji
+  ), [reactionToneIndex]);
+
+  const toggleReactionsPanel = useCallback(() => {
+    setReactionsOpen((open) => !open);
+    setAllReactionsOpen(false);
+    setParticipantsOpen(false);
+    setChatOpen(false);
+    chatOpenRef.current = false;
+    setMobileSheetExpanded(false);
+    setDeviceMenu(null);
+    setMoreMenuOpen(false);
+    setSoundboardOpen(false);
+  }, []);
+
+  const closeMobileMeetingSheet = useCallback((panel: "participants" | "chat") => {
+    if (panel === "participants") setParticipantsOpen(false);
+    else {
+      setChatOpen(false);
+      chatOpenRef.current = false;
+    }
+    setMobileSheetExpanded(false);
+    mobileSheetDragStartRef.current = null;
+  }, []);
+
+  const handleMobileSheetPointerDown = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === "mouse") return;
+    mobileSheetDragStartRef.current = event.clientY;
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }, []);
+
+  const handleMobileSheetPointerUp = useCallback((event: ReactPointerEvent<HTMLDivElement>, panel: "participants" | "chat") => {
+    const startY = mobileSheetDragStartRef.current;
+    mobileSheetDragStartRef.current = null;
+    if (startY === null) return;
+    const delta = event.clientY - startY;
+    if (delta > 70) closeMobileMeetingSheet(panel);
+    else if (delta < -55) setMobileSheetExpanded(true);
+  }, [closeMobileMeetingSheet]);
 
   const clearDeviceNoticeTimer = useCallback(() => {
     if (deviceNoticeTimerRef.current !== null) {
@@ -712,16 +866,28 @@ export default function CommunityMeetingRoom({
         .on(RoomEvent.LocalTrackPublished, refreshRoom)
         .on(RoomEvent.LocalTrackUnpublished, refreshRoom)
         .on(RoomEvent.ParticipantConnected, refreshRoom)
-        .on(RoomEvent.ParticipantDisconnected, refreshRoom)
+        .on(RoomEvent.ParticipantDisconnected, (participant) => {
+          setMeetingPresence((current) => {
+            if (!current[participant.identity]) return current;
+            const next = { ...current };
+            delete next[participant.identity];
+            return next;
+          });
+          setMeetingReactionBursts((current) => current.filter((reaction) => reaction.identity !== participant.identity));
+          refreshRoom();
+        })
         .on(RoomEvent.ActiveSpeakersChanged, refreshRoom)
         .on(RoomEvent.ConnectionQualityChanged, refreshRoom)
-        .on(RoomEvent.DataReceived, (payload, _participant, _kind, topic) => {
-          if (topic !== MEETING_SOUNDBOARD_TOPIC) return;
-          const soundId = new TextDecoder().decode(payload);
-          if (!isSoundId(soundId)) return;
-          void playPeakScoreSound(soundId, 1).catch(() => {
-            if (mountedRef.current) setAudioUnlocked(false);
-          });
+        .on(RoomEvent.DataReceived, (payload, participant, _kind, topic) => {
+          if (topic === MEETING_SOUNDBOARD_TOPIC) {
+            const soundId = new TextDecoder().decode(payload);
+            if (!isSoundId(soundId)) return;
+            void playPeakScoreSound(soundId, 1).catch(() => {
+              if (mountedRef.current) setAudioUnlocked(false);
+            });
+            return;
+          }
+          if (topic === MEETING_INTERACTION_TOPIC) handleMeetingInteraction(payload, participant);
         })
         .on(RoomEvent.ConnectionStateChanged, (connectionState) => {
           if (!isCurrentAttempt()) return;
@@ -775,7 +941,7 @@ export default function CommunityMeetingRoom({
         connectionInFlightRef.current = false;
       }
     }
-  }, [channelId, refreshRoom]);
+  }, [channelId, refreshRoom, handleMeetingInteraction]);
 
   // Enter the selected voice/stage channel as soon as its room component mounts.
   // Microphone and camera remain disabled until the user explicitly enables them.
@@ -1186,8 +1352,10 @@ export default function CommunityMeetingRoom({
     const next = !chatOpenRef.current;
     chatOpenRef.current = next;
     setChatOpen(next);
+    setMobileSheetExpanded(false);
     if (next) {
       setParticipantsOpen(false);
+      setReactionsOpen(false);
       setChatUnread(0);
     }
     setDeviceMenu(null);
@@ -1198,9 +1366,11 @@ export default function CommunityMeetingRoom({
   const toggleParticipantsPanel = useCallback(() => {
     const next = !participantsOpen;
     setParticipantsOpen(next);
+    setMobileSheetExpanded(false);
     if (next) {
       chatOpenRef.current = false;
       setChatOpen(false);
+      setReactionsOpen(false);
     }
     setDeviceMenu(null);
     setMoreMenuOpen(false);

@@ -4272,3 +4272,22 @@
 @media (prefers-reduced-motion:reduce) {
   .ps-meetings-device-notice {animation:none;opacity:1}
 }
+
+
+@media (max-width:760px) {
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls {
+    justify-content:center;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-chevron {
+    width:28px;
+    min-width:28px;
+    height:36px;
+    flex-basis:28px;
+    border-radius:10px!important;
+  }
+}
+@media (max-width:400px) {
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls {
+    justify-content:flex-start;
+  }
+}

@@ -6449,7 +6449,6 @@
     border-radius:16px!important;
   }
   .ps-meetings-camera-quality-option {min-height:58px;padding:8px 7px}
-  .ps-meetings-background-preview {height:62px}
 }
 @media(prefers-reduced-motion:reduce) {
   .ps-meetings-device-option,

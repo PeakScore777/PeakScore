@@ -59,7 +59,7 @@ type MeetingChannelType = "voice" | "stage";
 type SoundId = "race-start" | "race-countdown" | "sad-horn" | "airhorn" | "cricket" | "applause" | "game-over" | "record-scratch" | "ba-dum-tss";
 type DeviceMenu = "microphone" | "camera" | null;
 type MediaPermissionTarget = "microphone" | "camera";
-type BackgroundMode = "none" | "cutout" | "blur" | "blur-strong" | "cabana-alpina" | "catedral-gotica" | "dark-academia" | "rooftop-exclusivo" | "galeria-de-arte" | "jardin-zen" | "jet-privado" | "estudio-ejecutivo" | "penthouse-nocturno" | "villa-frente-al-mar";
+type BackgroundMode = "none" | "cutout" | "blur" | "blur-strong" | "cabana-alpina" | "catedral-gotica" | "dark-academia" | "galeria-de-arte" | "jardin-zen" | "jet-privado" | "estudio-ejecutivo" | "penthouse-nocturno" | "villa-frente-al-mar";
 type CameraQualityPreset = "economy" | "balanced" | "high";
 type AudioProcessingSettings = {
   echoCancellation: boolean;
@@ -96,7 +96,6 @@ const BACKGROUND_OPTIONS: Array<{ id: BackgroundMode; label: string; detail: str
   { id: "cabana-alpina", label: "Cabaña alpina", detail: "Montañas nevadas", image: "/images/camera-backgrounds/cabana-alpina.webp" },
   { id: "catedral-gotica", label: "Catedral gótica", detail: "Vitrales y piedra", image: "/images/camera-backgrounds/catedral-gotica.webp" },
   { id: "dark-academia", label: "Dark academia", detail: "Biblioteca clásica", image: "/images/camera-backgrounds/dark-academia.webp" },
-  { id: "rooftop-exclusivo", label: "Rooftop exclusivo", detail: "Skyline al atardecer", image: "/images/camera-backgrounds/rooftop-exclusivo.webp" },
   { id: "galeria-de-arte", label: "Galería de arte", detail: "Museo privado", image: "/images/camera-backgrounds/galeria-de-arte.webp" },
   { id: "jardin-zen", label: "Jardín zen", detail: "Jardín japonés", image: "/images/camera-backgrounds/jardin-zen.webp" },
   { id: "jet-privado", label: "Jet privado", detail: "Cabina ejecutiva", image: "/images/camera-backgrounds/jet-privado.webp" },
@@ -429,7 +428,12 @@ function VideoSurface({ track, muted = false }: { track: Track; muted?: boolean 
     const element = elementRef.current;
     if (!element) return;
     track.attach(element);
-    return () => { track.detach(element); };
+    void element.play().catch(() => undefined);
+    return () => {
+      track.detach(element);
+      element.pause();
+      element.srcObject = null;
+    };
   }, [track]);
   return <video ref={elementRef} autoPlay playsInline muted={muted} className="ps-meetings-video-surface"/>;
 }
@@ -1791,14 +1795,15 @@ export default function CommunityMeetingRoom({
     setError("");
     try {
       if (mode === "none") {
-        const currentTrack = room.localParticipant.getTrackPublication(Track.Source.Camera)?.track as LocalVideoTrack | undefined;
+        const currentTrack = room.localParticipant.getTrackPublication(Track.Source.Camera)?.videoTrack as LocalVideoTrack | undefined;
         if (currentTrack && backgroundProcessorRef.current && processedCameraTrackRef.current === currentTrack) {
-          await currentTrack.stopProcessor();
+          // Keep the processor attached and switch it to passthrough. Disabled mode
+          // skips segmentation entirely and avoids destroying/rebuilding the GPU pipeline.
+          await backgroundProcessorRef.current.switchTo({ mode: "disabled" });
         }
-        backgroundProcessorRef.current = null;
-        processedCameraTrackRef.current = null;
         setBackgroundMode("none");
         setDeviceMenu(null);
+        refreshRoom();
         return;
       }
 
@@ -1808,8 +1813,14 @@ export default function CommunityMeetingRoom({
         });
         refreshRoom();
       }
-      const cameraTrack = room.localParticipant.getTrackPublication(Track.Source.Camera)?.track as LocalVideoTrack | undefined;
-      if (!cameraTrack) throw new Error("No se encontró una pista de cámara activa.");
+      let cameraTrack = room.localParticipant.getTrackPublication(Track.Source.Camera)?.videoTrack as LocalVideoTrack | undefined;
+      // LiveKit publishes the newly enabled camera asynchronously on some browsers.
+      // Wait briefly for its publication instead of leaving the tile on a black frame.
+      for (let attempt = 0; !cameraTrack && attempt < 8; attempt += 1) {
+        await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+        cameraTrack = room.localParticipant.getTrackPublication(Track.Source.Camera)?.videoTrack as LocalVideoTrack | undefined;
+      }
+      if (!cameraTrack) throw new Error("La cámara se encendió, pero su pista de vídeo todavía no está disponible.");
 
       // Load MediaPipe only after an authorized member explicitly selects a background effect.
       const {
@@ -1827,9 +1838,21 @@ export default function CommunityMeetingRoom({
       }
 
       if (processedCameraTrackRef.current !== cameraTrack || !backgroundProcessorRef.current) {
+        const previousTrack = processedCameraTrackRef.current;
+        if (previousTrack && previousTrack !== cameraTrack) {
+          await previousTrack.stopProcessor().catch(() => undefined);
+        }
         const processor = BackgroundProcessor({
           mode: "disabled",
-          maxFps: 15,
+          // 20 fps reduces the visible delay on quick hand movement without
+          // forcing the 30 fps segmentation load onto modest CPUs.
+          maxFps: 20,
+          // Confidence blending keeps hair/fingers softer than a binary cutoff.
+          maskBlending: "alpha",
+          alphaRange: [0.12, 0.62],
+          // Stabilize the matte between frames without holding the mask behind motion.
+          temporalSmoothing: true,
+          segmenterOptions: { delegate: "GPU" },
         });
         await cameraTrack.setProcessor(processor);
         backgroundProcessorRef.current = processor as BackgroundProcessorController;
@@ -1861,23 +1884,34 @@ export default function CommunityMeetingRoom({
   }, [room, permissions, backgroundBusy, refreshRoom, handleMediaPermissionFailure]);
 
   const toggleCamera = useCallback(async () => {
-    if (!room || !permissions?.canUseCamera || busyControl) return;
+    if (!room || !permissions?.canUseCamera || busyControl || backgroundBusy) return;
     setBusyControl("camera");
     setError("");
     setMediaPermissionDialog(null);
     try {
       const nextEnabled = !room.localParticipant.isCameraEnabled;
-      await room.localParticipant.setCameraEnabled(
-        nextEnabled,
-        nextEnabled ? { resolution: CAMERA_CAPTURE_PRESETS[cameraQualityRef.current].resolution } : undefined,
-      );
       if (!nextEnabled) {
+        // Shut down the GPU pipeline before LiveKit unpublishes/stops the camera.
+        // Dropping only the refs left the old processor attached to a dead track.
+        const currentTrack = room.localParticipant.getTrackPublication(Track.Source.Camera)?.videoTrack as LocalVideoTrack | undefined;
+        const processor = backgroundProcessorRef.current;
+        if (currentTrack && processor && processedCameraTrackRef.current === currentTrack) {
+          await processor.switchTo({ mode: "disabled" }).catch(() => undefined);
+          await currentTrack.stopProcessor().catch(() => undefined);
+        }
+        await room.localParticipant.setCameraEnabled(false);
         backgroundProcessorRef.current = null;
         processedCameraTrackRef.current = null;
-      } else if (backgroundMode !== "none" && permissions?.canUseCamera) {
-        // Basic blur is available to every camera-authorized participant.
-        // Reapply the locally selected blur when the camera track is recreated.
-        await applyBackgroundEffect(backgroundMode);
+      } else {
+        await room.localParticipant.setCameraEnabled(true, {
+          resolution: CAMERA_CAPTURE_PRESETS[cameraQualityRef.current].resolution,
+        });
+        refreshRoom();
+        // Let LocalTrackPublished reach the room before attaching a fresh processor.
+        await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+        if (backgroundMode !== "none") {
+          await applyBackgroundEffect(backgroundMode);
+        }
       }
       refreshRoom();
     } catch (cause) {
@@ -1889,12 +1923,22 @@ export default function CommunityMeetingRoom({
           message: "No encontramos una cámara conectada. Conecta una o revisa los permisos del navegador.",
         });
       } else {
-        setError(mediaDeviceFailureMessage("camera", cause));
+        // If a processor failed during re-enable, leave a usable raw camera rather
+        // than keeping the participant tile black.
+        const failedTrack = room.localParticipant.getTrackPublication(Track.Source.Camera)?.videoTrack as LocalVideoTrack | undefined;
+        if (failedTrack && backgroundProcessorRef.current && processedCameraTrackRef.current === failedTrack) {
+          await failedTrack.stopProcessor().catch(() => undefined);
+        }
+        backgroundProcessorRef.current = null;
+        processedCameraTrackRef.current = null;
+        setBackgroundMode("none");
+        setError("La cámara se activó sin el efecto de fondo. Puedes seguir en vídeo normal y volver a aplicar el efecto.");
       }
+      refreshRoom();
     } finally {
       setBusyControl(null);
     }
-  }, [room, permissions, busyControl, backgroundMode, applyBackgroundEffect, refreshRoom, showDeviceNotice, handleMediaPermissionFailure]);
+  }, [room, permissions, busyControl, backgroundBusy, backgroundMode, applyBackgroundEffect, refreshRoom, showDeviceNotice, handleMediaPermissionFailure]);
 
   const toggleScreenShare = useCallback(async () => {
     if (!room || !permissions?.canShareScreen || busyControl) return;
@@ -2667,10 +2711,24 @@ export default function CommunityMeetingRoom({
                     {permissions?.canUseCamera && (
                       <>
                         <header className="is-separated">Fondo y efectos</header>
-                        <p className="ps-meetings-setting-note">El desenfoque se procesa en tu equipo. Los escenarios de tu colección se cargan como fondos virtuales cuando la sala lo permite.</p>
-                        {backgroundBusy && <p className="ps-meetings-menu-empty">Preparando efecto de fondo…</p>}
+                        <div className="ps-meetings-effect-toggle-row">
+                          <span className="ps-meetings-effect-toggle-copy">
+                            <strong>Eliminar mi fondo</strong>
+                            <small>Recorte de persona · fondo negro</small>
+                          </span>
+                          <button
+                            type="button"
+                            role="switch"
+                            className={"ps-meetings-effect-switch" + (backgroundMode === "cutout" ? " is-on" : "")}
+                            aria-checked={backgroundMode === "cutout"}
+                            aria-label="Eliminar mi fondo"
+                            disabled={backgroundBusy}
+                            onClick={() => void applyBackgroundEffect(backgroundMode === "cutout" ? "none" : "cutout")}
+                          ><span/></button>
+                        </div>
+                        {backgroundBusy && <p className="ps-meetings-menu-empty">Preparando efecto de cámara…</p>}
                         <div className="ps-meetings-background-grid">
-                          {BACKGROUND_OPTIONS.filter((option) => !option.image || permissions?.canUseBackgroundEffects).map((option) => (
+                          {BACKGROUND_OPTIONS.filter((option) => option.id === "blur" || option.id === "blur-strong" || (option.image && permissions?.canUseBackgroundEffects)).map((option) => (
                             <button
                               type="button"
                               key={option.id}

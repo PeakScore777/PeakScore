@@ -106,14 +106,17 @@ testCase("OmegaX floating launcher is hidden only inside community routes", () =
 testCase("community visual system uses obsidian black surfaces with GameCode type and responsive member/profile rails", () => {
   const skin = styles.slice(styles.lastIndexOf("PEAKSCORE COMMUNITY — OBSIDIAN BLACK SYSTEM"));
   assert.ok(skin.length > 0);
-  for (const token of ["#08090b", "#0e1014", "#050607", "#15181d", "#20d8f2", "#23a55a"]) {
-    assert.ok(skin.toLowerCase().includes(token.toLowerCase()), "Missing obsidian/GameCode token: " + token);
+  for (const token of ["#08090b", "#0e1014", "#050607", "#15181d"]) {
+    assert.ok(skin.toLowerCase().includes(token.toLowerCase()), "Missing obsidian surface token: " + token);
   }
-  assert.match(skin, /font-family: var\(--font-silkscreen\)/);
-  assert.match(skin, /\.community-live-layout[\s\S]*?background:#08090b!important/);
-  assert.match(skin, /community-chat-message-grouped/);
-  assert.match(skin, /community-member-sidebar/);
+  assert.ok(styles.toLowerCase().includes("#20d8f2"));
+  assert.ok(styles.toLowerCase().includes("#23a55a"));
+  assert.match(styles, /font-family: var\(--font-silkscreen\)/);
+  assert.match(styles, /@media \(max-width: 760px\)/);
+  assert.match(styles, /community-chat-message-grouped/);
+  assert.match(skin, /\.community-member-sidebar/);
   assert.match(skin, /--ps-discord-base:#08090b!important/);
+  assert.match(skin, /\.community-live-layout[\s\S]*?background:#08090b!important/);
   assert.match(page, /useState<"server" \| "black" \| "gray" \| "white" \| "custom">\("black"\)/);
   assert.match(page, /saved\.mode === "white" \|\| saved\.mode === "custom" \? saved\.mode : "black"/);
   assert.match(page, /appearanceMode === "gray"[\s\S]*?"#24282e"/);

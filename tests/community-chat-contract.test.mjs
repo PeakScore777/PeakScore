@@ -492,3 +492,17 @@ testCase("community composer and send button honor all active write restrictions
   assert.ok(page.includes("Boolean(activeChannel?.is_read_only) || isCommunityInteractionBlocked;"));
   assert.ok(page.includes("composerSendButtonRef.current.disabled = disabled;"));
 });
+
+
+testCase("remote chat events hydrate only changed rows and reconcile bot/deletion state locally", () => {
+  assert.match(page, /const loadMessages = useCallback\(async \(channelId: string, onlyMessageIds\?: string\[\]\)/);
+  assert.match(page, /\.in\("id", onlyMessageIds\)/);
+  assert.match(page, /messageHydrationReadyChannelRef\.current === channelId \? targetedIds : undefined/);
+  assert.match(page, /pendingRealtimeMessageIdsRef\.current\.add\(incomingId \?\? "\*"\)/);
+  assert.match(page, /persistedById\.set\(item\.id, item\)/);
+  assert.match(page, /setCommunityPollsByMessageId\(\(current\) => \(\{ \.\.\.current, \.\.\.pollsByMessageId \}\)\)/);
+  assert.match(page, /setMentionDisplayNames\(\(current\) => \(\{ \.\.\.current, \.\.\.canonicalMentionNames \}\)\)/);
+  assert.match(page, /const botMessage: Message =/);
+  assert.match(page, /setMessages\(\(current\) => current\.filter\(\(item\) => item\.id !== deletedId\)\)/);
+  assert.match(page, /delete next\[deletedId\]/);
+});

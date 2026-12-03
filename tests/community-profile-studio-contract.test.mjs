@@ -1533,3 +1533,11 @@ test("banner collection renders as soon as catalogue data arrives instead of wai
   assert.match(studio, /eager=\{index < 2\}/);
   assert.match(studio, /root: scrollRoot, rootMargin: "180px 0px"/);
 });
+
+testCase("live display names stay in the entry CSS while picker previews load with the editor", () => {
+  assert.match(nameStyleBaseCss, /\.ps-community-name-render/);
+  assert.match(nameStyleEditorCss, /\.ps-community-picker-modal/);
+  assert.match(nameStyleEditorCss, /\.ps-community-name-font-option/);
+  assert.match(studio, /import ["']@\/app\/community-name-editor\.css["']/);
+});
+

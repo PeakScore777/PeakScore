@@ -585,7 +585,7 @@ testCase("meeting chat applies Rafael, KÉRUV and Miguel safeguards without expo
   assert.match(keruvGemini, /meetingSessionId/);
   assert.match(rafaelGemini, /register_rafael_meeting_gemini_signal/);
   assert.doesNotMatch(meetingRoom, /KÉRUV · Protección activa|ps-meetings-chat-guardian|RAFAEL registró una falta|Silencio aplicado por RAFAEL/);
-  assert.match(meetingRoom, /disabled=\{!chatDraft\.trim\(\) \|\| !meetingSessionId \|\| chatMuted\}/);
+  assert.match(meetingRoom, /disabled=\{!chatDraft\.trim\(\) \|\| !meetingSessionId \|\| chatMuted \|\| chatSending\}/);
   assert.match(meetingRoom, /placeholder="Escriba el mensaje aquí\.\.\."/);
 });
 

@@ -874,3 +874,30 @@ testCase("meeting connection recovery uses a premium full-canvas editorial compo
   assert.match(meetingsStyles, /grid-template-columns:minmax\(0,1\.12fr\) minmax\(340px,\.88fr\)/);
   assert.match(meetingsStyles, /ps-meetings-connection-footer/);
 });
+
+
+testCase("mobile VC shows REC, keeps participant access in the header and removes its duplicate dock button", () => {
+  assert.match(meetingRoom, /ps-meetings-mobile-state/);
+  assert.match(meetingRoom, /ps-meetings-mobile-rec-mark/);
+  assert.match(meetingRoom, /Indicador visual REC de la sala; no hay grabación activa/);
+  assert.doesNotMatch(meetingRoom, /EN VIVO <b>·<\\/b>/);
+  assert.match(meetingsStyles, /ps-meetings-controls > \.ps-meetings-control-group:has\(> button\[data-tooltip="Participantes"\]\)[\s\S]*?display:none!important/);
+});
+
+testCase("missing mobile camera and microphone devices use a five-second premium notice, not a persistent menu row", () => {
+  assert.match(meetingRoom, /const showDeviceNotice = useCallback/);
+  assert.match(meetingRoom, /}, 5_000\);/);
+  assert.match(meetingRoom, /No encontramos una cámara conectada/);
+  assert.match(meetingRoom, /No encontramos un micrófono conectado/);
+  assert.doesNotMatch(meetingRoom, /No se encontraron cámaras\./);
+  assert.doesNotMatch(meetingRoom, /No se encontraron micrófonos\./);
+  assert.match(meetingRoom, /ps-meetings-device-notice/);
+  assert.match(meetingsStyles, /@keyframes psMeetingDeviceNoticeLife/);
+  assert.match(meetingsStyles, /ps-meetings-device-notice-copy/);
+});
+
+testCase("mobile microphone and camera options use separate premium dropdown controls", () => {
+  assert.match(meetingsStyles, /ps-meetings-device-chevron \{[\s\S]*?width:26px[\s\S]*?border-radius:50%/);
+  assert.match(meetingsStyles, /ps-meetings-split-control \{\s*gap:5px/);
+  assert.match(meetingsStyles, /ps-meetings-control\.ps-meetings-leave/);
+});

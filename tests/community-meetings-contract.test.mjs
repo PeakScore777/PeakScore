@@ -5,6 +5,7 @@ import testCase from "node:test";
 const [
   tokenRoute,
   meetingRoom,
+  meetingSounds,
   meetingMediaSettingsModal,
   communityPage,
   rootLayout,
@@ -39,6 +40,7 @@ const [
 ] = await Promise.all([
   readFile(new URL("../app/api/community/meetings/token/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../components/community/CommunityMeetingRoom.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../lib/community/meeting-sounds.ts", import.meta.url), "utf8"),
   readFile(new URL("../components/community/MeetingMediaSettingsModal.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/layout.tsx", import.meta.url), "utf8"),
@@ -1719,34 +1721,56 @@ testCase("community profile studios, pickers and name controls use black neutral
 });
 
 
-testCase("meeting notification sounds preload Freesound previews and unlock through a user gesture", () => {
-  for (const id of ["member-join", "member-leave", "microphone-on", "microphone-off", "camera-on", "camera-off"]) {
-    assert.match(meetingRoom, new RegExp('"' + id + '": "/meetings/sounds/'));
+testCase("meeting notification sounds use a local gesture-unlocked Web Audio player", () => {
+  for (const [id, file] of [
+    ["member-join", "meeting-join.mp3"],
+    ["member-leave", "meeting-leave.mp3"],
+    ["microphone-on", "meeting-mic-on.mp3"],
+    ["microphone-off", "meeting-mic-off.mp3"],
+    ["camera-on", "meeting-camera-on.mp3"],
+    ["camera-off", "meeting-camera-off.mp3"],
+  ]) {
+    assert.ok(meetingSounds.includes('"' + id + '": "/meetings/sounds/' + file + '"'));
   }
+  assert.match(meetingSounds, /new window\.AudioContext\(\{ latencyHint: "interactive" \}\)/);
+  assert.match(meetingSounds, /context\.resume\(\)/);
+  assert.match(meetingSounds, /createBufferSource\(\)/);
+  assert.match(meetingSounds, /createGain\(\)/);
+  assert.doesNotMatch(meetingSounds, /new Audio\(/);
   assert.match(meetingRoom, /preloadMeetingEventSounds\(\);/);
-  assert.match(meetingRoom, /RoomEvent\.AudioPlaybackStatusChanged/);
-  assert.match(meetingRoom, /room\.startAudio\(\)/);
-  assert.match(meetingRoom, /\.catch\(\(\) => \{ setAudioUnlocked\(false\); return true; \}\)/);
-  assert.match(meetingRoom, /playMeetingEventSound\(soundId\): Promise<boolean>/);
-  assert.match(meetingRoom, /function primeMeetingEventSoundsForUserGesture\(\)/);
-  assert.match(meetingRoom, /void playMeetingEventSound\("member-join"\)/);
-  assert.match(meetingRoom, /void playMeetingEventSound\("member-leave"\)/);
-  assert.match(meetingRoom, /primeMeetingEventSoundsForUserGesture\(\)/);
+  assert.match(meetingRoom, /playMeetingEventSound\("microphone-on"\)/);
+  assert.match(meetingRoom, /playMeetingEventSound\("microphone-off"\)/);
+  assert.match(meetingRoom, /playMeetingEventSound\("camera-on"\)/);
+  assert.match(meetingRoom, /playMeetingEventSound\("camera-off"\)/);
+  assert.match(meetingRoom, /playMeetingEventSound\("member-join"\)/);
+  assert.match(meetingRoom, /playMeetingEventSound\("member-leave"\)/);
+  assert.match(communityPage, /primeMeetingEventSoundsForUserGesture\("member-join"\)/);
+  assert.match(communityPage, /playMeetingEventSound\("member-join"\)/);
   assert.match(meetingRoom, /const leaveMeeting = useCallback\(\(\) => \{[\s\S]*?playMeetingEventSound\("member-leave"\)/);
-  assert.match(meetingRoom, /Activar audio de la reunión[\s\S]*?playMeetingEventSound\("microphone-on"\)/);
   assert.ok(nextConfig.includes("media-src 'self' blob:"));
-  assert.doesNotMatch(nextConfig, /cdn\\.freesound\\.org/);
+  assert.doesNotMatch(nextConfig, /cdn\.freesound\.org/);
 });
 
-testCase("media permission retry requests getUserMedia directly from the retry click", () => {
-  assert.match(meetingRoom, /const retryMediaPermission = useCallback/);
-  assert.match(meetingRoom, /navigator\.mediaDevices\.getUserMedia\(requestedConstraints\)/);
-  assert.match(meetingRoom, /setPermissionRetryBusy\(true\)/);
-  assert.match(meetingRoom, /permissionRetryBusy \? "Comprobando…"/);
-  assert.match(meetingRoom, /Chrome recuerda un bloqueo anterior/);
-  assert.match(meetingRoom, /cambia Micrófono a «Preguntar»/);
+testCase("media permission retry delegates to LiveKit without opening and closing a probe track", () => {
+  const retryStart = meetingRoom.indexOf("const retryMediaPermission");
+  const retryEnd = meetingRoom.indexOf("const handleScreenShareFirstFrame", retryStart);
+  const retryHandler = meetingRoom.slice(retryStart, retryEnd);
+  assert.match(retryHandler, /await toggleMicrophone\(activeAudioInput \|\| undefined\)/);
+  assert.match(retryHandler, /await toggleCamera\(\)/);
+  assert.doesNotMatch(retryHandler, /getUserMedia|probeStream|\.stop\(\)/);
+  assert.match(retryHandler, /setPermissionRetryBusy\(true\)/);
+  assert.match(meetingRoom, /device-error-primary[\s\S]*?retryMediaPermission\("microphone"\)/);
+  assert.match(meetingRoom, /Chrome o Windows rechazó la apertura del micrófono/);
+  assert.match(meetingRoom, /Se permite /);
   assert.match(meetingRoom, /Solicitar una vez/);
   assert.match(meetingRoom, /Permitir esta vez/);
-  assert.match(meetingRoom, /toggleMicrophone\(grantedDeviceId \|\| undefined, audioUnlockPromise\)/);
-  assert.match(meetingRoom, /device-error-primary[\s\S]*?retryMediaPermission\("microphone"\)/);
+});
+
+testCase("joining a voice channel plays its cue from the actual click gesture", () => {
+  const selectStart = communityPage.indexOf("async function selectChannel");
+  const selectEnd = communityPage.indexOf("function updateCommunityTyping", selectStart);
+  const selectHandler = communityPage.slice(selectStart, selectEnd);
+  assert.match(selectHandler, /primeMeetingEventSoundsForUserGesture\("member-join"\)/);
+  assert.match(selectHandler, /playMeetingEventSound\("member-join"\)/);
+  assert.match(selectHandler, /channel\.channel_type === "voice" \|\| channel\.channel_type === "stage"/);
 });

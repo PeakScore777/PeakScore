@@ -30,9 +30,59 @@ type PosterCollectionItem = {
   id: string;
   title: string;
   url: string;
+  thumbnailUrl?: string | null;
   contentType: "video/mp4" | "video/webm";
   fileSizeBytes: number;
 };
+
+async function createPosterThumbnail(file: File): Promise<File | null> {
+  if (typeof document === "undefined" || typeof URL.createObjectURL !== "function") return null;
+  const objectUrl = URL.createObjectURL(file);
+  const video = document.createElement("video");
+  video.muted = true;
+  video.defaultMuted = true;
+  video.playsInline = true;
+  video.preload = "auto";
+  video.src = objectUrl;
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const timeout = window.setTimeout(() => reject(new Error("thumbnail-timeout")), 1900);
+      const cleanup = () => {
+        window.clearTimeout(timeout);
+        video.removeEventListener("loadeddata", onReady);
+        video.removeEventListener("error", onError);
+      };
+      const onReady = () => { cleanup(); resolve(); };
+      const onError = () => { cleanup(); reject(new Error("thumbnail-decode")); };
+      video.addEventListener("loadeddata", onReady, { once: true });
+      video.addEventListener("error", onError, { once: true });
+      video.load();
+      if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) onReady();
+    });
+    const sourceWidth = video.videoWidth || 640;
+    const sourceHeight = video.videoHeight || 360;
+    const scale = Math.min(1, 640 / sourceWidth, 360 / sourceHeight);
+    const width = Math.max(1, Math.round(sourceWidth * scale));
+    const height = Math.max(1, Math.round(sourceHeight * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d", { alpha: false });
+    if (!context) return null;
+    context.drawImage(video, 0, 0, width, height);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.78));
+    if (!blob || blob.size <= 0 || blob.size > 450 * 1024) return null;
+    return new File([blob], "banner-preview.jpg", { type: "image/jpeg", lastModified: Date.now() });
+  } catch {
+    // Thumbnail generation is an enhancement only. Never block a valid MP4 upload.
+    return null;
+  } finally {
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+    URL.revokeObjectURL(objectUrl);
+  }
+}
 
 type CommunityIdentity = {
   userId: string;
@@ -582,6 +632,9 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   const [posterCollectionError, setPosterCollectionError] = useState("");
   const [posterTitleDraft, setPosterTitleDraft] = useState("");
   const [posterFileName, setPosterFileName] = useState("");
+  const [posterThumbnailFile, setPosterThumbnailFile] = useState<File | null>(null);
+  const [posterThumbnailLoading, setPosterThumbnailLoading] = useState(false);
+  const posterThumbnailRequestRef = useRef(0);
   const [posterUploadOpen, setPosterUploadOpen] = useState(false);
   const [applyingPosterId, setApplyingPosterId] = useState<string | null>(null);
   const [avatarCropFile, setAvatarCropFile] = useState<File | null>(null);
@@ -1195,6 +1248,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       const form = new FormData();
       form.set("title", title);
       form.set("file", file);
+      if (posterThumbnailFile) form.set("thumbnail", posterThumbnailFile);
       const response = await fetch("/api/community/poster-collection", {
         method: "POST",
         credentials: "same-origin",
@@ -1204,6 +1258,8 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       if (!response.ok) throw new Error(payload?.error ?? "No se pudo publicar el banner.");
       setPosterTitleDraft("");
       setPosterFileName("");
+      setPosterThumbnailFile(null);
+      setPosterThumbnailLoading(false);
       if (posterCollectionFileInput.current) posterCollectionFileInput.current.value = "";
       await refreshPosterCollection();
     } catch (cause) {
@@ -2838,7 +2894,23 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                     type="file"
                     accept="video/mp4,video/webm,.mp4,.webm"
                     hidden
-                    onChange={(event) => setPosterFileName(event.target.files?.[0]?.name ?? "")}
+                    onChange={(event) => {
+                      const selectedFile = event.target.files?.[0] ?? null;
+                      setPosterFileName(selectedFile?.name ?? "");
+                      setPosterThumbnailFile(null);
+                      const requestId = ++posterThumbnailRequestRef.current;
+                      if (!selectedFile) {
+                        setPosterThumbnailLoading(false);
+                        return;
+                      }
+                      setPosterThumbnailLoading(true);
+                      void createPosterThumbnail(selectedFile).then((thumbnail) => {
+                        if (requestId !== posterThumbnailRequestRef.current) return;
+                        setPosterThumbnailFile(thumbnail);
+                      }).finally(() => {
+                        if (requestId === posterThumbnailRequestRef.current) setPosterThumbnailLoading(false);
+                      });
+                    }}
                   />
                   <button type="button" className="ps-community-poster-file-button" onClick={() => posterCollectionFileInput.current?.click()} disabled={posterCollectionBusy}>
                     <Film size={16}/>{posterTitleDraft.trim() || posterFileName || "Elegir video"}
@@ -2848,7 +2920,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                     Publicar
                   </button>
                 </div>
-                <small className="ps-community-poster-admin-hint">MP4 o WebM · máximo 20 MB</small>
+                <small className="ps-community-poster-admin-hint">{posterThumbnailLoading ? "Preparando miniatura ligera…" : posterThumbnailFile ? "Miniatura optimizada · carga rápida" : "MP4 o WebM · máximo 20 MB"}</small>
               </div>
             )}
             {posterCollectionError && <p className="ps-community-poster-error" role="alert">{posterCollectionError}</p>}
@@ -2872,7 +2944,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                       >
                         <PosterCollectionVideoPreview
                           src={poster.url}
-                          poster={poster.id === "340749ce-e456-4919-8cbb-c03aaf69e7c5" ? "/images/community-posters/silver-moon-preview.jpg" : undefined}
+                          poster={poster.thumbnailUrl ?? (poster.id === "340749ce-e456-4919-8cbb-c03aaf69e7c5" ? "/images/community-posters/silver-moon-preview.jpg" : undefined)}
                           eager={index < 2}
                         />
                         {applyingPosterId === poster.id

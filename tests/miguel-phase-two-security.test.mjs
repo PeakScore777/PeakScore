@@ -30,11 +30,11 @@ const [
   spacesModerationRoute,
   spacesAssetsRoute,
 ] = await Promise.all([
-  readFile(new URL("../supabase/migrations/20261202180000_miguel_phase_two_security_controls.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261202170000_miguel_raid_guardian.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261202170500_miguel_raid_concurrency_and_edit_guard.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261202172000_miguel_resolution_audit.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261202173500_miguel_incident_detection_audit.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261203004111_miguel_phase_two_security_controls.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261203004058_miguel_raid_guardian.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261203004104_miguel_raid_concurrency_and_edit_guard.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261203004108_miguel_resolution_audit.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261203004110_miguel_incident_detection_audit.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/channels/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
@@ -193,6 +193,13 @@ test("High-severity RAFAEL threat events trigger an immediate reversible MIGUEL 
   assert.doesNotMatch(phaseTwoMigration, /moderate_community_member\s*\(/i);
 });
 
+test("The authenticated member can read only their own Miguel global hold", () => {
+  assert.match(phaseTwoMigration, /create or replace function public\\.get_my_miguel_global_hold\\(\\)/);
+  assert.match(phaseTwoMigration, /if auth\\.uid\\(\\) is null then/);
+  assert.match(phaseTwoMigration, /where hold\\.user_id = auth\\.uid\\(\\)/);
+  assert.match(phaseTwoMigration, /grant execute on function public\\.get_my_miguel_global_hold\\(\\) to authenticated/i);
+  assert.match(communityPage, /supabase\\.rpc\\("get_my_miguel_global_hold"\\)/);
+});
 test("Miguel's urgent hold is enforced for global messages, edits, comments, reactions and polls only", () => {
   const globalSpaceId = "00000000-0000-4000-8000-000000000001";
   assert.match(phaseTwoMigration, /private\.enforce_miguel_global_hold\(\)/);

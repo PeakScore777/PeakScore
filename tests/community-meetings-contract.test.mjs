@@ -1477,12 +1477,12 @@ testCase("navbar profile lookup happens after first paint instead of blocking th
   assert.match(rootLayout, /supabase\.auth\.getUser\(\)/);
   assert.doesNotMatch(rootLayout, /\.from\(["']profiles["']\)/);
   assert.match(rootLayout, /<GlobalNavbar initialProfile=\{null\} initiallyAuthenticated=\{Boolean\(user\)\} \/>/);
-  assert.match(globalNavbar, /fetch\(["']\/api\/navbar-profile["']/);
   assert.match(globalNavbar, /aria-label="Preparando perfil"/);
   assert.match(globalNavbar, /isAuthenticated=\{isAuthenticated\}/);
   assert.match(globalNavbar, /event === "SIGNED_OUT"/);
   assert.match(globalNavbar, /supabase\.auth\.getSession\(\)/);
   assert.match(globalNavbar, /\.from\(["']profiles["']\)/);
-  assert.match(globalNavbar, /\.eq\(["']id["'], user\.id\)/);
+  assert.match(globalNavbar, /\.select\(["']id,full_name,email,avatar_url,streak,coins,selected_character["']\)/);
   assert.match(globalNavbar, /await Promise\.all\(\[/);
+  assert.doesNotMatch(globalNavbar, /fetch\(["']\/api\/navbar-profile["']/);
 });

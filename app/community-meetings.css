@@ -1036,7 +1036,6 @@
 }
 @media (max-width:760px) {
   .ps-meetings-background-grid {gap:5px}
-  .ps-meetings-background-preview {height:44px}
   .ps-meetings-control[data-tooltip]::after {display:none}
 }
 @media (prefers-reduced-motion:reduce) {
@@ -6999,58 +6998,6 @@
 .ps-media-info-row > span {display:flex;flex-direction:column;gap:4px}
 .ps-media-info-row strong {color:#e3e8ef;font-size:11px}
 .ps-media-info-row small {color:#929cab;font-size:10px;line-height:1.55}
-.ps-media-background-grid {
-  display:grid;
-  grid-template-columns:repeat(3,minmax(0,1fr));
-  gap:10px;
-}
-.ps-media-background-grid button {
-  display:flex;
-  min-width:0;
-  flex-direction:column;
-  gap:5px;
-  padding:6px;
-  border:1px solid #3b4350;
-  border-radius:10px;
-  background:#272c34;
-  color:#dfe4eb;
-  text-align:left;
-  cursor:pointer;
-  transition:border-color .16s ease,background .16s ease,transform .16s ease;
-}
-.ps-media-background-grid button:hover:not(:disabled) {border-color:#6a78e9;background:#303747;transform:translateY(-1px)}
-.ps-media-background-grid button.is-selected {border-color:#7887fb;background:#303c66;box-shadow:inset 0 0 0 1px rgb(120 135 251 / 17%)}
-.ps-media-background-grid button:disabled {opacity:.55;cursor:not-allowed}
-.ps-media-background-image {
-  position:relative;
-  display:block;
-  width:100%;
-  aspect-ratio:16/9;
-  overflow:hidden;
-  border:1px solid rgb(255 255 255 / 8%);
-  border-radius:7px;
-  background:#171b21;
-  background-position:center;
-  background-size:cover;
-}
-.ps-media-background-image.is-none {background:linear-gradient(145deg,#20252d,#111419)}
-.ps-media-background-image.is-blur {background:radial-gradient(ellipse at 55% 35%,#63776e,#26342e 45%,#11171a)}
-.ps-media-background-image.is-blur-strong {background:radial-gradient(ellipse at 50% 45%,#45584e,#111b18 60%)}
-.ps-media-background-image i {
-  position:absolute;
-  right:6px;
-  bottom:6px;
-  display:grid;
-  width:23px;
-  height:23px;
-  place-items:center;
-  border:1px solid rgb(255 255 255 / 18%);
-  border-radius:50%;
-  background:#5865f2;
-  color:white;
-}
-.ps-media-background-grid button strong {overflow:hidden;font-size:10px;text-overflow:ellipsis;white-space:nowrap}
-.ps-media-background-grid button small {color:#919cab;font-size:9px}
 .ps-media-stats-grid {
   display:grid;
   grid-template-columns:repeat(2,minmax(0,1fr));
@@ -7111,7 +7058,6 @@
   .ps-media-settings-sidebar button svg {width:14px;height:14px}
   .ps-media-settings-content {padding:17px 13px 25px}
   .ps-media-settings-section {gap:12px}
-  .ps-media-background-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .ps-media-quality-grid {gap:6px}
   .ps-media-quality-grid button {min-height:62px;padding:8px}
   .ps-media-settings-card {padding:13px}
@@ -7132,7 +7078,6 @@
   .ps-media-settings-sidebar button,
   .ps-media-settings-close,
   .ps-media-quality-grid button,
-  .ps-media-background-grid button,
   .ps-media-mic-meter span {
     animation:none!important;
     transition:none!important;
@@ -7299,3 +7244,43 @@
   .ps-media-effect-options {grid-template-columns:minmax(0,1fr);gap:6px}
   .ps-media-effect-option {min-height:48px;padding:9px 11px}
 }
+
+
+/* Final black effect rows override older AV styles; no sample-image thumbnails. */
+.ps-meetings-background-grid {
+  display:flex!important;
+  flex-direction:column!important;
+  gap:6px!important;
+}
+.ps-meetings-background-option,
+.ps-meetings-background-option.is-selected {
+  display:flex!important;
+  width:100%!important;
+  min-height:48px!important;
+  align-items:center!important;
+  justify-content:space-between!important;
+  gap:12px!important;
+  padding:9px 11px!important;
+  border:1px solid #222!important;
+  border-radius:12px!important;
+  background:#050505!important;
+  color:#ededed!important;
+  box-shadow:none!important;
+  transform:none;
+}
+.ps-meetings-background-option:hover:not(:disabled) {
+  border-color:#3a3a3a!important;
+  background:#101010!important;
+}
+.ps-meetings-background-option.is-selected {
+  border-color:#555!important;
+  background:#111!important;
+}
+.ps-meetings-background-option .ps-meetings-effect-option-copy {
+  display:flex;
+  min-width:0;
+  flex-direction:column;
+  gap:3px;
+}
+.ps-meetings-background-option strong {color:#f2f2f2!important;font-size:10px!important}
+.ps-meetings-background-option small {color:#929292!important;font-size:9px!important}

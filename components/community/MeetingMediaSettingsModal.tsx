@@ -550,10 +550,25 @@ export default function MeetingMediaSettingsModal(props: Props) {
               <section className="ps-media-settings-section">
                 <div className="ps-media-section-heading"><h3>Fondo y efectos</h3><p>Elige un efecto de cámara o uno de tus escenarios personalizados.</p></div>
                 {!canUseCamera && <p className="ps-media-inline-note is-warning">Activa la cámara para aplicar un efecto.</p>}
-                {!canUseBackgroundEffects && <p className="ps-media-inline-note">Los fondos de la colección dependen de los permisos de la sala.</p>}
+                {!canUseBackgroundEffects && <p className="ps-media-inline-note">Los escenarios de la colección requieren permiso de sala.</p>}
+                <div className="ps-media-effect-toggle-row">
+                  <span className="ps-media-effect-toggle-copy">
+                    <strong>Eliminar mi fondo</strong>
+                    <small>Recorte de persona · fondo negro</small>
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    className={"ps-media-effect-switch" + (backgroundMode === "cutout" ? " is-on" : "")}
+                    aria-checked={backgroundMode === "cutout"}
+                    aria-label="Eliminar mi fondo"
+                    disabled={backgroundBusy || !canUseCamera}
+                    onClick={() => onBackgroundChange(backgroundMode === "cutout" ? "none" : "cutout")}
+                  ><span/></button>
+                </div>
                 {backgroundBusy && <p className="ps-media-inline-note">Preparando el efecto de cámara…</p>}
-                <div className="ps-media-effect-options" role="group" aria-label="Efectos de cámara">
-                  {backgroundOptions.filter((option) => !option.image).map((option) => (
+                <div className="ps-media-effect-options" role="group" aria-label="Otros efectos de cámara">
+                  {backgroundOptions.filter((option) => option.id === "none" || option.id === "blur" || option.id === "blur-strong").map((option) => (
                     <button type="button" key={option.id} className={"ps-media-effect-option" + (backgroundMode === option.id ? " is-selected" : "")}
                       onClick={() => onBackgroundChange(option.id)} disabled={backgroundBusy || (!canUseCamera && option.id !== "none")}
                       aria-pressed={backgroundMode === option.id}>

@@ -18,7 +18,7 @@ Other retained CC0 samples: Airhorn by pfranzen, Cricket by Sojan and Ba-dum-tss
 
 ## Live room notification cues — Qvantor (CC0)
 
-The call notification sounds use a single coherent set of synthesized interface sounds by Qvantor, from the Freesound pack "Synthesized UI Sounds: Clicks, Hovers and Pop-ups". They are short, loudness-matched stereo WAV originals (48 kHz / 24-bit); the app downloads and hosts the HQ MP3 previews locally to avoid external playback latency.
+PeakScore plays these six short CC0 UI sounds directly from Freesound's CDN. The application's Content Security Policy explicitly allows the Freesound media host. The client preloads the six clips, then unlocks playback after a user gesture through LiveKit's `Room.startAudio()`. They are intentionally not duplicated into the soundboard download script.
 
 | Event | Sound | Duration | Freesound source | License |
 |---|---|---:|---|---|
@@ -29,4 +29,4 @@ The call notification sounds use a single coherent set of synthesized interface 
 | Camera on | UI Panel Slide In | 0.331 s | https://freesound.org/people/Qvantor/sounds/878250/ | CC0 |
 | Camera off | UI Panel Slide Out | 0.262 s | https://freesound.org/people/Qvantor/sounds/878251/ | CC0 |
 
-All six effects come from the same creator and sound-design pack, with CC0 licensing. The set uses separate, purpose-matched clips rather than re-pitching one generic sound or using a physical camera shutter.
+All six effects come from the same creator and sound-design pack. Their separate clips and matching design keep the call notifications distinct without using a physical camera shutter.

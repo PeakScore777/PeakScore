@@ -304,9 +304,10 @@ function preloadMeetingEventSounds() {
   });
 }
 
-function primeMeetingEventSoundsForUserGesture() {
+function primeMeetingEventSoundsForUserGesture(exceptSoundId?: MeetingEventSoundId) {
   if (typeof window === "undefined") return;
   (Object.keys(MEETING_EVENT_SOUND_SOURCES) as MeetingEventSoundId[]).forEach((soundId) => {
+    if (soundId === exceptSoundId) return;
     const audio = getMeetingEventAudio(soundId);
     const wasMuted = audio.muted;
     audio.muted = true;
@@ -1208,7 +1209,7 @@ export default function CommunityMeetingRoom({
 
   const connect = useCallback(async () => {
     if (roomRef.current || connectionInFlightRef.current) return;
-    primeMeetingEventSoundsForUserGesture();
+    primeMeetingEventSoundsForUserGesture("member-join");
     void playMeetingEventSound("member-join");
     connectionInFlightRef.current = true;
     const attemptId = ++connectAttemptRef.current;
@@ -1458,7 +1459,7 @@ export default function CommunityMeetingRoom({
   }, [disconnectRoomSafely]);
 
   const leaveMeeting = useCallback(() => {
-    primeMeetingEventSoundsForUserGesture();
+    primeMeetingEventSoundsForUserGesture("member-leave");
     void playMeetingEventSound("member-leave");
     setHasLeftMeeting(true);
     void disconnect();

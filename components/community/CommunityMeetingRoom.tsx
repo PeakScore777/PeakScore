@@ -513,6 +513,17 @@ export default function CommunityMeetingRoom({
 }: Props) {
   const [room, setRoom] = useState<Room | null>(null);
   const roomRef = useRef<Room | null>(null);
+  const disconnectingRoomsRef = useRef(new WeakSet<Room>());
+  const disconnectRoomSafely = useCallback(async (targetRoom: Room | null) => {
+    if (!targetRoom || disconnectingRoomsRef.current.has(targetRoom)) return;
+    disconnectingRoomsRef.current.add(targetRoom);
+    try {
+      await targetRoom.disconnect();
+    } catch {
+      // A room can already be leaving when LiveKit finishes a reconnect attempt.
+      // Treat that teardown as idempotent instead of issuing another leave request.
+    }
+  }, []);
   const [permissions, setPermissions] = useState<MeetingJoinPayload["permissions"]>(undefined);
   const [status, setStatus] = useState<"idle" | "connecting" | "connected" | "reconnecting">("idle");
   const [error, setError] = useState("");
@@ -955,7 +966,7 @@ export default function CommunityMeetingRoom({
       connectionInFlightRef.current = false;
       const currentRoom = roomRef.current;
       roomRef.current = null;
-      if (currentRoom) void currentRoom.disconnect();
+      if (currentRoom) void disconnectRoomSafely(currentRoom);
     };
   }, []);
 
@@ -1172,7 +1183,7 @@ export default function CommunityMeetingRoom({
           prepareDurationMs = Date.now() - prepareStartedAt;
         });
       if (!isCurrentAttempt() || roomRef.current !== activeRoom) {
-        await activeRoom.disconnect().catch(() => undefined);
+        await disconnectRoomSafely(activeRoom);
         return;
       }
 
@@ -1200,7 +1211,7 @@ export default function CommunityMeetingRoom({
     } catch {
       if (connectingRoom) {
         if (roomRef.current === connectingRoom) roomRef.current = null;
-        await connectingRoom.disconnect().catch(() => undefined);
+        await disconnectRoomSafely(connectingRoom);
       }
       if (isCurrentAttempt()) {
         const failedSessionId = meetingSessionIdRef.current;
@@ -1224,7 +1235,7 @@ export default function CommunityMeetingRoom({
         connectionInFlightRef.current = false;
       }
     }
-  }, [channelId, refreshRoom, handleMeetingInteraction]);
+  }, [channelId, refreshRoom, handleMeetingInteraction, disconnectRoomSafely]);
 
   // Enter the selected voice/stage channel as soon as its room component mounts.
   // Microphone and camera remain disabled until the user explicitly enables them.
@@ -1266,7 +1277,7 @@ export default function CommunityMeetingRoom({
     setMoreMenuOpen(false);
     backgroundProcessorRef.current = null;
     processedCameraTrackRef.current = null;
-    if (currentRoom) await currentRoom.disconnect();
+    if (currentRoom) await disconnectRoomSafely(currentRoom);
     if (closingSessionId) {
       void fetch("/api/community/meetings/chat", {
         method: "DELETE",
@@ -1275,7 +1286,7 @@ export default function CommunityMeetingRoom({
         body: JSON.stringify({ session_id: closingSessionId }),
       }).catch(() => undefined);
     }
-  }, []);
+  }, [disconnectRoomSafely]);
 
   const leaveMeeting = useCallback(() => {
     setHasLeftMeeting(true);
@@ -2690,9 +2701,6 @@ export default function CommunityMeetingRoom({
                       <input type="checkbox" checked={audioProcessing.autoGainControl}
                         onChange={(event) => void applyAudioProcessing({ ...audioProcessing, autoGainControl: event.target.checked })}/>
                     </label>
-                    <button type="button" className="ps-meetings-device-settings-link" onClick={() => openMediaSettings("audio")}>
-                      <Settings size={14}/> Configuración de audio…
-                    </button>
                   </div>
                 )}
               </div>

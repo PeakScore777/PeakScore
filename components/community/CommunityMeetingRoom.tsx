@@ -25,7 +25,6 @@ import {
   Drum,
   Hand,
   Heart,
-  SmilePlus,
   ChevronDown,
   LoaderCircle,
   Maximize2,

@@ -5486,6 +5486,7 @@ export default function CommunityPage() {
               channelType={activeChannel?.channel_type === "stage" ? "stage" : "voice"}
               ownDisplayName={ownCommunityDisplayName}
               ownAvatarUrl={ownCommunityAvatarUrl}
+              onOpenMemberProfile={(memberId) => { requestOpenCommunityProfile(memberId); }}
             />
           ) : (
             <>

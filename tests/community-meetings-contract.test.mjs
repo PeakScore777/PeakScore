@@ -1079,15 +1079,16 @@ testCase("microphone capture probe distinguishes browser permission from the ope
 });
 
 
-testCase("microphone failures are explained without asserting another app is using the device and use a premium in-call card", () => {
+testCase("microphone failures are explained without blaming another app and use the premium device dialog", () => {
   assert.doesNotMatch(meetingRoom, /El micrófono está ocupado por otra aplicación/);
   assert.doesNotMatch(meetingRoom, /La cámara está ocupada por otra aplicación/);
   assert.doesNotMatch(meetingRoom, /Cierra Discord, Zoom, OBS/);
-  assert.match(meetingRoom, /No pudimos activar el micrófono/);
-  assert.match(meetingRoom, /Cambiar entrada/);
-  assert.match(meetingRoom, /aria-label="Cerrar aviso"/);
-  assert.match(meetingsStyles, /background:linear-gradient\(145deg,rgb\(36 40 47 \/ 97%\)/);
-  assert.match(meetingsStyles, /backdrop-filter:blur\(18px\)/);
+  assert.match(meetingRoom, /No se pudo activar el micrófono/);
+  assert.match(meetingRoom, /Cambiar dispositivo/);
+  assert.match(meetingRoom, /aria-label="Cerrar diálogo"/);
+  assert.match(meetingsStyles, /\.ps-meetings-device-error-backdrop \{[\s\S]*?position:fixed/);
+  assert.match(meetingsStyles, /\.ps-meetings-device-error-dialog \{[\s\S]*?background:radial-gradient/);
+  assert.match(meetingsStyles, /backdrop-filter:blur\(9px\) saturate/);
 });
 
 

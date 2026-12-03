@@ -1788,6 +1788,7 @@ export default function CommunityPage() {
       // below must signal that its own first frame or decoded image is ready.
     } catch (cause) {
       if (requestId === communityProfileRequestRef.current) {
+        communityProfileBannerRevealRef.current = null;
         setSelectedCommunityProfile(null);
         setCommunityProfileLoading(false);
         setCommunityProfileTransitioning(false);
@@ -1819,10 +1820,13 @@ export default function CommunityPage() {
     }
     // A catalogue MP4 can pass detached preloading but fail in the actual
     // card element (decode/codec/network race). Switch to the image fallback.
-    setSelectedCommunityProfile((current) => current?.userId === memberId
-      ? { ...current, bannerUrl: null, bannerType: "image" }
-      : current);
-  }, [communityProfilePendingId, selectedCommunityProfile, finishCommunityProfileBannerReveal]);
+    const fallbackProfile = { ...selectedCommunityProfile, bannerUrl: null, bannerType: "image" as const };
+    setSelectedCommunityProfile((current) => current?.userId === memberId ? fallbackProfile : current);
+    communityProfileCacheRef.current.set(memberId, fallbackProfile);
+    setCommunityMembers((current) => current.map((member) => member.id === memberId
+      ? { ...member, banner_url: null, banner_type: "image" }
+      : member));
+  }, [communityProfilePendingId, selectedCommunityProfile, finishCommunityProfileBannerReveal, setCommunityMembers]);
 
   const requestOpenCommunityProfile = useCallback((memberId: string) => {
     dispatchCommunityProfileOpenEvent(memberId);

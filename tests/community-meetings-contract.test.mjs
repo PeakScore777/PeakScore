@@ -122,7 +122,8 @@ testCase("client starts with camera and microphone disabled and checks grants be
   assert.match(meetingRoom, /if \(!room \|\| !permissions\?\.canSpeak/);
   assert.match(meetingRoom, /if \(!room \|\| !permissions\?\.canUseCamera/);
   assert.match(meetingRoom, /if \(!room \|\| !permissions\?\.canShareScreen/);
-  assert.match(meetingRoom, /setScreenShareEnabled\(!room\.localParticipant\.isScreenShareEnabled, \{ audio: true \}\)/);
+  assert.match(meetingRoom, /setScreenShareEnabled\(!room\.localParticipant\.isScreenShareEnabled, \{/);
+  assert.match(meetingRoom, /ScreenSharePresets\.h720fps15\.resolution/);
   assert.match(meetingRoom, /async function disconnect|const disconnect = useCallback/);
   assert.match(meetingRoom, /currentRoom\.disconnect\(\)/);
 });
@@ -337,20 +338,17 @@ testCase("staff-only virtual backgrounds load LiveKit's processor lazily and avo
   assert.match(learningRoomBackground, /LEARNING SPACE/);
 });
 
-testCase("meeting controls expose animated feedback and accessible hover descriptions", () => {
-  assert.match(meetingRoom, /ps-meetings-mic-bars/);
-  assert.match(meetingRoom, /isLocalSpeaking \? " is-active" : ""/);
+testCase("meeting controls no longer draw the decorative microphone level bar and retain accessible feedback", () => {
+  assert.doesNotMatch(meetingRoom, /ps-meetings-mic-bars/);
+  assert.doesNotMatch(meetingsStyles, /ps-meetings-mic-bars|psMeetingsMicBar/);
   assert.match(meetingRoom, /isLocalSpeaking/);
   assert.match(meetingRoom, /data-tooltip=\{screenShareEnabled \? "Dejar de compartir" : "Compartir pantalla"\}/);
   assert.match(meetingsStyles, /\.ps-meetings-control\[data-tooltip\]/);
-  assert.match(meetingsStyles, /\.ps-meetings-mic-bars\.is-active i/);
-  assert.match(meetingsStyles, /@keyframes psMeetingsMicBar/);
   assert.match(meetingsStyles, /@keyframes psMeetingsMicNod/);
   assert.match(meetingsStyles, /\.ps-meetings-control\.is-camera-on/);
   assert.match(meetingsStyles, /@keyframes psMeetingsCameraPulse/);
   assert.match(meetingsStyles, /\.ps-meetings-control\.is-camera-on::before/);
   assert.match(meetingsStyles, /\.ps-meetings-control\.is-sharing/);
-  assert.match(meetingsStyles, /prefers-reduced-motion:reduce[\s\S]*?\.ps-meetings-mic-bars\.is-active i/);
 });
 
 
@@ -500,12 +498,13 @@ testCase("participants panel is a single flat surface without borders, separator
 });
 
 
-testCase("microphone and camera permission failures open a PeakScore browser-help dialog", () => {
-  assert.match(meetingRoom, /type MediaPermissionTarget = "microphone" \| "camera"/);
+testCase("microphone permission diagnosis respects an already granted browser permission", () => {
   assert.match(meetingRoom, /function isBrowserMediaPermissionDenied/);
-  assert.match(meetingRoom, /NotAllowedError/);
-  assert.match(meetingRoom, /setMediaPermissionDialog\("microphone"\)/);
-  assert.match(meetingRoom, /setMediaPermissionDialog\("camera"\)/);
+  assert.match(meetingRoom, /async function getBrowserMediaPermissionState/);
+  assert.match(meetingRoom, /permissionState === "granted"/);
+  assert.match(meetingRoom, /Cierra otras aplicaciones/);
+  assert.match(meetingRoom, /Configuración de Windows/);
+  assert.match(meetingRoom, /setMediaPermissionDialog\(target\)/);
   assert.match(meetingRoom, /role="dialog"/);
   assert.match(meetingRoom, /aria-modal="true"/);
   assert.match(meetingRoom, /permisos del sitio/i);
@@ -920,4 +919,25 @@ testCase("mobile participants popover is positioned near the room header with su
   assert.match(meetingsStyles, /ps-meetings-content > \.ps-meetings-participants \{[\s\S]*?top:8px!important/);
   assert.match(meetingsStyles, /@keyframes psMeetingsMobileMenuIn/);
   assert.match(meetingsStyles, /ps-meetings-device-chevron\[aria-expanded="true"\] svg[\s\S]*?rotate\(180deg\)/);
+});
+
+
+testCase("meeting exposes real audio processing, camera quality, background blur and 720p screen-share controls", () => {
+  assert.match(meetingRoom, /audioTrack\.applyConstraints\(nextSettings\)/);
+  assert.match(meetingRoom, /echoCancellation: true/);
+  assert.match(meetingRoom, /noiseSuppression: true/);
+  assert.match(meetingRoom, /autoGainControl: true/);
+  assert.match(meetingRoom, /Streaming \/ música/);
+  assert.match(meetingRoom, /applyCameraQuality/);
+  assert.match(meetingRoom, /restartTrack\(\{ resolution: CAMERA_CAPTURE_PRESETS\[preset\]\.resolution \}\)/);
+  assert.match(meetingRoom, /Ahorro/);
+  assert.match(meetingRoom, /Equilibrada/);
+  assert.match(meetingRoom, /Alta/);
+  assert.match(meetingRoom, /background-blur/);
+  assert.match(meetingRoom, /blurRadius: 8/);
+  assert.match(meetingRoom, /blurRadius: 16/);
+  assert.match(meetingRoom, /ScreenSharePresets\.h720fps15/);
+  assert.match(meetingsStyles, /\.ps-meetings-audio-presets/);
+  assert.match(meetingsStyles, /\.ps-meetings-setting-row/);
+  assert.match(meetingsStyles, /\.ps-meetings-camera-quality-grid/);
 });

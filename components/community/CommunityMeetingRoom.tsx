@@ -10,7 +10,7 @@ import {
   Room,
   RoomEvent,
   Track,
-  VideoPresets,
+  ScreenSharePresets,
   type LocalVideoTrack,
   type Participant,
 } from "livekit-client";
@@ -48,6 +48,26 @@ type SoundId = "race-start" | "race-countdown" | "sad-horn" | "airhorn" | "crick
 type DeviceMenu = "microphone" | "camera" | null;
 type MediaPermissionTarget = "microphone" | "camera";
 type BackgroundMode = "none" | "blur" | "blur-strong" | "studio" | "learning-room";
+type CameraQualityPreset = "economy" | "balanced" | "high";
+type AudioProcessingSettings = {
+  echoCancellation: boolean;
+  noiseSuppression: boolean;
+  autoGainControl: boolean;
+};
+const DEFAULT_AUDIO_PROCESSING: AudioProcessingSettings = {
+  echoCancellation: true,
+  noiseSuppression: true,
+  autoGainControl: true,
+};
+const CAMERA_CAPTURE_PRESETS: Record<CameraQualityPreset, {
+  label: string;
+  detail: string;
+  resolution: { width: number; height: number; frameRate: number };
+}> = {
+  economy: { label: "Ahorro", detail: "360p · 15 fps", resolution: { width: 640, height: 360, frameRate: 15 } },
+  balanced: { label: "Equilibrada", detail: "540p · 24 fps", resolution: { width: 960, height: 540, frameRate: 24 } },
+  high: { label: "Alta", detail: "720p · 30 fps", resolution: { width: 1280, height: 720, frameRate: 30 } },
+};
 type BackgroundProcessorController = {
   switchTo(options:
     | { mode: "disabled" }
@@ -231,14 +251,22 @@ type PublishedTrack = {
 
 function isBrowserMediaPermissionDenied(cause: unknown): boolean {
   if (!cause || typeof cause !== "object") return false;
-  const candidate = cause as { name?: unknown; message?: unknown; cause?: unknown };
+  const candidate = cause as { name?: unknown; cause?: unknown };
   const name = typeof candidate.name === "string" ? candidate.name : "";
-  const message = typeof candidate.message === "string" ? candidate.message : "";
   if (["NotAllowedError", "PermissionDeniedError", "SecurityError"].includes(name)) return true;
-  if (/permission denied|notallowederror|permission dismissed|access denied/i.test(message)) return true;
   return candidate.cause !== undefined && candidate.cause !== cause
     ? isBrowserMediaPermissionDenied(candidate.cause)
     : false;
+}
+
+async function getBrowserMediaPermissionState(target: MediaPermissionTarget): Promise<PermissionState | null> {
+  if (typeof navigator === "undefined" || !navigator.permissions?.query) return null;
+  try {
+    const descriptor = { name: target } as unknown as PermissionDescriptor;
+    return (await navigator.permissions.query(descriptor)).state;
+  } catch {
+    return null;
+  }
 }
 
 function isBrowserMediaDeviceMissing(cause: unknown): boolean {
@@ -424,6 +452,10 @@ export default function CommunityMeetingRoom({
   const [deviceNotice, setDeviceNotice] = useState<MeetingDeviceNotice | null>(null);
   const deviceNoticeTimerRef = useRef<number | null>(null);
   const [speakerVolume, setSpeakerVolume] = useState(100);
+  const [audioProcessing, setAudioProcessing] = useState<AudioProcessingSettings>(DEFAULT_AUDIO_PROCESSING);
+  const audioProcessingRef = useRef<AudioProcessingSettings>(DEFAULT_AUDIO_PROCESSING);
+  const [cameraQuality, setCameraQuality] = useState<CameraQualityPreset>("balanced");
+  const cameraQualityRef = useRef<CameraQualityPreset>("balanced");
   const [audioInputs, setAudioInputs] = useState<MediaDeviceInfo[]>([]);
   const [audioOutputs, setAudioOutputs] = useState<MediaDeviceInfo[]>([]);
   const [videoInputs, setVideoInputs] = useState<MediaDeviceInfo[]>([]);
@@ -563,6 +595,59 @@ export default function CommunityMeetingRoom({
     if (mountedRef.current) setRoomRevision((value) => value + 1);
   }, []);
 
+  const handleMediaPermissionFailure = useCallback(async (target: MediaPermissionTarget, cause: unknown) => {
+    if (!isBrowserMediaPermissionDenied(cause)) return false;
+    const permissionState = await getBrowserMediaPermissionState(target);
+    if (permissionState === "denied" || permissionState === "prompt") {
+      setError("");
+      setMediaPermissionDialog(target);
+    } else {
+      setMediaPermissionDialog(null);
+      const deviceName = target === "microphone" ? "micrófono" : "cámara";
+      const diagnosis = permissionState === "granted"
+        ? "El navegador ya muestra el permiso como concedido, pero el sistema no pudo entregar el dispositivo."
+        : "No pudimos confirmar un bloqueo del permiso en el navegador.";
+      setError(
+        diagnosis + " Cierra otras aplicaciones que puedan estar usando la " + deviceName +
+        " (por ejemplo, Discord, Zoom u OBS) y revisa Configuración de Windows → Privacidad y seguridad → " +
+        (target === "microphone" ? "Micrófono" : "Cámara") + ". Después selecciona el dispositivo correcto desde la flecha del control."
+      );
+    }
+    return true;
+  }, []);
+
+  const applyAudioProcessing = useCallback(async (nextSettings: AudioProcessingSettings) => {
+    const previousSettings = audioProcessingRef.current;
+    audioProcessingRef.current = nextSettings;
+    setAudioProcessing(nextSettings);
+    const audioTrack = room?.localParticipant.getTrackPublication(Track.Source.Microphone)?.audioTrack;
+    if (!room || !audioTrack || !room.localParticipant.isMicrophoneEnabled) return;
+    try {
+      await audioTrack.applyConstraints(nextSettings);
+      refreshRoom();
+    } catch {
+      audioProcessingRef.current = previousSettings;
+      setAudioProcessing(previousSettings);
+      setError("Este micrófono o navegador no admite ese ajuste de procesamiento de audio.");
+    }
+  }, [room, refreshRoom]);
+
+  const applyCameraQuality = useCallback(async (preset: CameraQualityPreset) => {
+    const previousPreset = cameraQualityRef.current;
+    cameraQualityRef.current = preset;
+    setCameraQuality(preset);
+    const cameraTrack = room?.localParticipant.getTrackPublication(Track.Source.Camera)?.videoTrack;
+    if (!cameraTrack || !room?.localParticipant.isCameraEnabled) return;
+    try {
+      await cameraTrack.restartTrack({ resolution: CAMERA_CAPTURE_PRESETS[preset].resolution });
+      refreshRoom();
+    } catch {
+      cameraQualityRef.current = previousPreset;
+      setCameraQuality(previousPreset);
+      setError("No se pudo cambiar la calidad de la cámara. Vuelve a intentarlo con otra resolución.");
+    }
+  }, [room, refreshRoom]);
+
   const connect = useCallback(async () => {
     if (roomRef.current || connectionInFlightRef.current) return;
     connectionInFlightRef.current = true;
@@ -602,12 +687,8 @@ export default function CommunityMeetingRoom({
       connectingRoom = new Room({
         adaptiveStream: true,
         dynacast: true,
-        videoCaptureDefaults: { resolution: VideoPresets.h720.resolution },
-        audioCaptureDefaults: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-        },
+        videoCaptureDefaults: { resolution: CAMERA_CAPTURE_PRESETS[cameraQualityRef.current].resolution },
+        audioCaptureDefaults: audioProcessingRef.current,
       });
       roomRef.current = connectingRoom;
       const activeRoom = connectingRoom;
@@ -1131,17 +1212,14 @@ export default function CommunityMeetingRoom({
     setError("");
     setMediaPermissionDialog(null);
     try {
-      await room.localParticipant.setMicrophoneEnabled(!room.localParticipant.isMicrophoneEnabled, {
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true,
-      });
+      await room.localParticipant.setMicrophoneEnabled(
+        !room.localParticipant.isMicrophoneEnabled,
+        audioProcessingRef.current,
+      );
       refreshRoom();
     } catch (cause) {
-      if (isBrowserMediaPermissionDenied(cause)) {
-        setError("");
-        setMediaPermissionDialog("microphone");
-      } else if (isBrowserMediaDeviceMissing(cause)) {
+      if (await handleMediaPermissionFailure("microphone", cause)) return;
+      if (isBrowserMediaDeviceMissing(cause)) {
         showDeviceNotice({
           kind: "microphone",
           title: "Micrófono no disponible",
@@ -1153,7 +1231,7 @@ export default function CommunityMeetingRoom({
     } finally {
       setBusyControl(null);
     }
-  }, [room, permissions?.canSpeak, busyControl, refreshRoom, showDeviceNotice]);
+  }, [room, permissions?.canSpeak, busyControl, refreshRoom, showDeviceNotice, handleMediaPermissionFailure]);
 
   const applyBackgroundEffect = useCallback(async (mode: BackgroundMode) => {
     if (!room || !permissions?.canUseBackgroundEffects || backgroundBusy) return;
@@ -1173,7 +1251,9 @@ export default function CommunityMeetingRoom({
       }
 
       if (!room.localParticipant.isCameraEnabled) {
-        await room.localParticipant.setCameraEnabled(true);
+        await room.localParticipant.setCameraEnabled(true, {
+          resolution: CAMERA_CAPTURE_PRESETS[cameraQualityRef.current].resolution,
+        });
         refreshRoom();
       }
       const cameraTrack = room.localParticipant.getTrackPublication(Track.Source.Camera)?.track as LocalVideoTrack | undefined;
@@ -1221,16 +1301,12 @@ export default function CommunityMeetingRoom({
       setDeviceMenu(null);
       refreshRoom();
     } catch (cause) {
-      if (isBrowserMediaPermissionDenied(cause)) {
-        setError("");
-        setMediaPermissionDialog("camera");
-      } else {
-        setError("No se pudo aplicar el fondo. Comprueba la cámara y vuelve a intentarlo.");
-      }
+      if (await handleMediaPermissionFailure("camera", cause)) return;
+      setError("No se pudo aplicar el fondo. Comprueba la cámara y vuelve a intentarlo.");
     } finally {
       setBackgroundBusy(false);
     }
-  }, [room, permissions, backgroundBusy, refreshRoom]);
+  }, [room, permissions, backgroundBusy, refreshRoom, handleMediaPermissionFailure]);
 
   const toggleCamera = useCallback(async () => {
     if (!room || !permissions?.canUseCamera || busyControl) return;
@@ -1239,7 +1315,10 @@ export default function CommunityMeetingRoom({
     setMediaPermissionDialog(null);
     try {
       const nextEnabled = !room.localParticipant.isCameraEnabled;
-      await room.localParticipant.setCameraEnabled(nextEnabled);
+      await room.localParticipant.setCameraEnabled(
+        nextEnabled,
+        nextEnabled ? { resolution: CAMERA_CAPTURE_PRESETS[cameraQualityRef.current].resolution } : undefined,
+      );
       if (!nextEnabled) {
         backgroundProcessorRef.current = null;
         processedCameraTrackRef.current = null;
@@ -1248,10 +1327,8 @@ export default function CommunityMeetingRoom({
       }
       refreshRoom();
     } catch (cause) {
-      if (isBrowserMediaPermissionDenied(cause)) {
-        setError("");
-        setMediaPermissionDialog("camera");
-      } else if (isBrowserMediaDeviceMissing(cause)) {
+      if (await handleMediaPermissionFailure("camera", cause)) return;
+      if (isBrowserMediaDeviceMissing(cause)) {
         showDeviceNotice({
           kind: "camera",
           title: "Cámara no disponible",
@@ -1263,13 +1340,16 @@ export default function CommunityMeetingRoom({
     } finally {
       setBusyControl(null);
     }
-  }, [room, permissions, busyControl, backgroundMode, applyBackgroundEffect, refreshRoom, showDeviceNotice]);
+  }, [room, permissions, busyControl, backgroundMode, applyBackgroundEffect, refreshRoom, showDeviceNotice, handleMediaPermissionFailure]);
 
   const toggleScreenShare = useCallback(async () => {
     if (!room || !permissions?.canShareScreen || busyControl) return;
     setBusyControl("screen");
     try {
-      await room.localParticipant.setScreenShareEnabled(!room.localParticipant.isScreenShareEnabled, { audio: true });
+      await room.localParticipant.setScreenShareEnabled(!room.localParticipant.isScreenShareEnabled, {
+        audio: true,
+        resolution: ScreenSharePresets.h720fps15.resolution,
+      });
       refreshRoom();
     } catch {
       setError("No se pudo compartir la pantalla. Comprueba los permisos del navegador y vuelve a intentarlo.");
@@ -1319,10 +1399,8 @@ export default function CommunityMeetingRoom({
       }
     } catch (cause) {
       setDeviceMenu(null);
-      if (isBrowserMediaPermissionDenied(cause)) {
-        setError("");
-        setMediaPermissionDialog(menu);
-      } else if (isBrowserMediaDeviceMissing(cause)) {
+      if (await handleMediaPermissionFailure(menu, cause)) return;
+      if (isBrowserMediaDeviceMissing(cause)) {
         showDeviceNotice({
           kind: menu === "camera" ? "camera" : "microphone",
           title: menu === "camera" ? "Cámara no disponible" : "Micrófono no disponible",
@@ -1340,7 +1418,7 @@ export default function CommunityMeetingRoom({
     } finally {
       setDevicesLoading(false);
     }
-  }, [room, deviceMenu, clearDeviceNoticeTimer, showDeviceNotice]);
+  }, [room, deviceMenu, clearDeviceNoticeTimer, showDeviceNotice, handleMediaPermissionFailure]);
 
   const selectMeetingDevice = useCallback(async (kind: MediaDeviceKind, deviceId: string) => {
     if (!room || !deviceId) return;
@@ -1358,14 +1436,10 @@ export default function CommunityMeetingRoom({
       setDeviceMenu(null);
       refreshRoom();
     } catch (cause) {
-      if (isBrowserMediaPermissionDenied(cause) && kind !== "audiooutput") {
-        setError("");
-        setMediaPermissionDialog(kind === "audioinput" ? "microphone" : "camera");
-      } else {
-        setError("No se pudo cambiar el dispositivo. Comprueba que siga conectado al equipo.");
-      }
+      if (kind !== "audiooutput" && await handleMediaPermissionFailure(kind === "audioinput" ? "microphone" : "camera", cause)) return;
+      setError("No se pudo cambiar el dispositivo. Comprueba que siga conectado al equipo.");
     }
-  }, [room, refreshRoom]);
+  }, [room, refreshRoom, handleMediaPermissionFailure]);
 
   const playSoundboard = useCallback(async (soundId: SoundId) => {
     if (!room || status !== "connected" || !permissions?.canUseSoundboard) return;
@@ -1750,7 +1824,6 @@ export default function CommunityMeetingRoom({
                     onClick={() => void toggleMicrophone()} disabled={!canSpeak || busyControl !== null}
                     aria-label={microphoneEnabled ? "Silenciar micrófono" : "Activar micrófono"} title={canSpeak ? "Micrófono" : "Necesitas permiso de ponente"}>
                     {busyControl === "mic" ? <LoaderCircle size={19} className="ps-meetings-spinner"/> : microphoneEnabled ? <Mic size={19}/> : <MicOff size={19}/>}
-                    {microphoneEnabled && <span className={"ps-meetings-mic-bars" + (isLocalSpeaking ? " is-active" : "")} aria-hidden="true"><i/><i/><i/><i/></span>}
                   </button>
                   <button type="button" className="ps-meetings-device-chevron" onClick={() => void openDeviceMenu("microphone")}
                     aria-label="Opciones de micrófono y altavoces" aria-expanded={deviceMenu === "microphone"} title="Dispositivos de audio">
@@ -1781,6 +1854,37 @@ export default function CommunityMeetingRoom({
                       <input type="range" min="0" max="100" step="1" value={speakerVolume}
                         onChange={(event) => setSpeakerVolume(Number(event.target.value))}/>
                     </label>
+                    <header className="is-separated">Optimización de audio</header>
+                    <div className="ps-meetings-audio-presets">
+                      <button
+                        type="button"
+                        className={Object.values(audioProcessing).every(Boolean) ? "is-selected" : ""}
+                        onClick={() => void applyAudioProcessing(DEFAULT_AUDIO_PROCESSING)}
+                        aria-pressed={Object.values(audioProcessing).every(Boolean)}
+                      >Voz clara</button>
+                      <button
+                        type="button"
+                        className={Object.values(audioProcessing).every((enabled) => !enabled) ? "is-selected" : ""}
+                        onClick={() => void applyAudioProcessing({ echoCancellation: false, noiseSuppression: false, autoGainControl: false })}
+                        aria-pressed={Object.values(audioProcessing).every((enabled) => !enabled)}
+                      >Streaming / música</button>
+                    </div>
+                    <p className="ps-meetings-setting-note">Para streaming o música, usa auriculares y evita reproducir el audio por altavoces.</p>
+                    <label className="ps-meetings-setting-row">
+                      <span><strong>Cancelación de eco</strong><small>Reduce el retorno de los altavoces.</small></span>
+                      <input type="checkbox" checked={audioProcessing.echoCancellation}
+                        onChange={(event) => void applyAudioProcessing({ ...audioProcessing, echoCancellation: event.target.checked })}/>
+                    </label>
+                    <label className="ps-meetings-setting-row">
+                      <span><strong>Supresión de ruido</strong><small>Reduce teclado, ventiladores y ruido ambiente.</small></span>
+                      <input type="checkbox" checked={audioProcessing.noiseSuppression}
+                        onChange={(event) => void applyAudioProcessing({ ...audioProcessing, noiseSuppression: event.target.checked })}/>
+                    </label>
+                    <label className="ps-meetings-setting-row">
+                      <span><strong>Ganancia automática</strong><small>Equilibra el nivel de entrada del micrófono.</small></span>
+                      <input type="checkbox" checked={audioProcessing.autoGainControl}
+                        onChange={(event) => void applyAudioProcessing({ ...audioProcessing, autoGainControl: event.target.checked })}/>
+                    </label>
                   </div>
                 )}
               </div>
@@ -1809,9 +1913,28 @@ export default function CommunityMeetingRoom({
                         {activeVideoInput === device.deviceId && <Check size={14}/>}
                       </button>
                     )) : null}
+                    <header className="is-separated">Calidad de cámara</header>
+                    <div className="ps-meetings-camera-quality-grid">
+                      {(["economy", "balanced", "high"] as CameraQualityPreset[]).map((preset) => {
+                        const option = CAMERA_CAPTURE_PRESETS[preset];
+                        return (
+                          <button
+                            type="button"
+                            key={preset}
+                            className={"ps-meetings-camera-quality-option" + (cameraQuality === preset ? " is-selected" : "")}
+                            onClick={() => void applyCameraQuality(preset)}
+                            aria-pressed={cameraQuality === preset}
+                          >
+                            <strong>{option.label}</strong>
+                            <small>{option.detail}</small>
+                          </button>
+                        );
+                      })}
+                    </div>
                     {permissions?.canUseBackgroundEffects && (
                       <>
                         <header className="is-separated">Fondo y efectos</header>
+                        <p className="ps-meetings-setting-note">Desenfoque y fondos virtuales. Se procesan localmente y reducen la frecuencia a 15 fps para cuidar el rendimiento.</p>
                         {backgroundBusy && <p className="ps-meetings-menu-empty">Preparando efecto de fondo…</p>}
                         <div className="ps-meetings-background-grid">
                           {BACKGROUND_OPTIONS.map((option) => (

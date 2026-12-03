@@ -1212,33 +1212,6 @@
 .ps-meetings-control.is-speaking svg {
   animation:psMeetingsMicNod .72s ease-in-out infinite alternate;
 }
-.ps-meetings-mic-bars {
-  position:absolute;
-  right:2px;
-  top:-5px;
-  display:flex;
-  height:12px;
-  align-items:center;
-  gap:2px;
-  padding:1px 3px;
-  border:1px solid #1d3525;
-  border-radius:5px;
-  background:#1e3a28;
-}
-.ps-meetings-mic-bars i {
-  display:block;
-  width:2px;
-  height:3px;
-  border-radius:2px;
-  background:#94e57c;
-  transform-origin:center;
-}
-.ps-meetings-mic-bars.is-active i {
-  animation:psMeetingsMicBar .52s ease-in-out infinite alternate;
-}
-.ps-meetings-mic-bars.is-active i:nth-child(2) {animation-delay:.13s}
-.ps-meetings-mic-bars.is-active i:nth-child(3) {animation-delay:.25s}
-.ps-meetings-mic-bars.is-active i:nth-child(4) {animation-delay:.36s}
 .ps-meetings-control.is-camera-on {
   border-color:#6f9b60;
   background:#27382b;
@@ -1262,9 +1235,6 @@
 .ps-meetings-sound-grid button,
 .ps-meetings-device-option {transition:background .14s ease,border-color .14s ease,transform .14s ease}
 .ps-meetings-sound-grid button:hover {transform:translateY(-1px)}
-@keyframes psMeetingsMicBar {
-  from {height:3px}
-  to {height:10px}
 }
 @keyframes psMeetingsMicNod {
   from {transform:rotate(-5deg) scale(1)}
@@ -1279,7 +1249,6 @@
   .ps-meetings-control svg,
   .ps-meetings-control,
   .ps-meetings-background-option,
-  .ps-meetings-mic-bars.is-active i,
   .ps-meetings-control.is-speaking svg {animation:none;transition:none}
   .ps-meetings-control[data-tooltip]::after {transform:translateX(-50%)}
 }
@@ -1519,14 +1488,6 @@
   outline-offset:3px;
 }
 .ps-meetings-control.is-speaking svg {animation:none!important}
-.ps-meetings-mic-bars {
-  border-color:#454b55;
-  background:#292e35;
-}
-.ps-meetings-mic-bars i {background:#9da6b2}
-.ps-meetings-mic-bars.is-active i {
-  animation:psMeetingsMicBar .52s ease-in-out infinite alternate;
-}
 .ps-meetings-control.is-camera-on::before {
   border-color:#343840;
   background:#9da6b2;
@@ -4458,4 +4419,101 @@
     animation:none!important;
     transition:none!important;
   }
+}
+
+
+/* PeakScore AV tuning: real device controls, compact enough for the VC dropdowns. */
+.ps-meetings-audio-presets {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:6px;
+  padding:3px 3px 6px;
+}
+.ps-meetings-audio-presets button {
+  min-height:34px;
+  padding:0 8px;
+  border:1px solid #3b414b;
+  border-radius:7px;
+  background:#292e36;
+  color:#cbd1d9;
+  font-size:9px;
+  font-weight:750;
+  transition:background .14s ease,border-color .14s ease,color .14s ease;
+}
+.ps-meetings-audio-presets button:hover {background:#343a44;border-color:#646e7d;color:#fff}
+.ps-meetings-audio-presets button.is-selected {
+  border-color:#aeb7c2;
+  background:#3a414b;
+  color:#f4f6f8;
+}
+.ps-meetings-setting-note {
+  margin:2px 8px 8px;
+  color:#8f99a6;
+  font-size:9px;
+  line-height:1.5;
+}
+.ps-meetings-setting-row {
+  display:flex;
+  min-height:43px;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding:7px 9px;
+  border-radius:7px;
+  cursor:pointer;
+}
+.ps-meetings-setting-row:hover {background:#2a3038}
+.ps-meetings-setting-row > span {
+  display:flex;
+  min-width:0;
+  flex:1 1 auto;
+  flex-direction:column;
+  gap:3px;
+}
+.ps-meetings-setting-row strong {color:#e1e5ea;font-size:10px;font-weight:700}
+.ps-meetings-setting-row small {color:#8d97a4;font-size:8px;line-height:1.4}
+.ps-meetings-setting-row input[type="checkbox"] {
+  width:15px;
+  height:15px;
+  flex:0 0 15px;
+  accent-color:#d7dce2;
+  cursor:pointer;
+}
+.ps-meetings-camera-quality-grid {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:6px;
+  padding:4px 3px 8px;
+}
+.ps-meetings-camera-quality-option {
+  display:flex;
+  min-width:0;
+  min-height:48px;
+  flex-direction:column;
+  align-items:flex-start;
+  justify-content:center;
+  gap:4px;
+  padding:7px 8px;
+  border:1px solid #3b414b;
+  border-radius:7px;
+  background:#292e36;
+  color:#cbd1d9;
+  text-align:left;
+  transition:background .14s ease,border-color .14s ease,color .14s ease;
+}
+.ps-meetings-camera-quality-option:hover {background:#343a44;border-color:#646e7d;color:#fff}
+.ps-meetings-camera-quality-option.is-selected {
+  border-color:#aeb7c2;
+  background:#3a414b;
+  color:#fff;
+}
+.ps-meetings-camera-quality-option strong {font-size:10px;font-weight:800}
+.ps-meetings-camera-quality-option small {color:#99a2ae;font-size:8px}
+@media (max-width:760px) {
+  .ps-meetings-audio-presets button {min-height:38px}
+  .ps-meetings-camera-quality-option {min-height:52px;padding:7px 6px}
+}
+@media (prefers-reduced-motion:reduce) {
+  .ps-meetings-audio-presets button,
+  .ps-meetings-camera-quality-option {transition:none}
 }

@@ -235,6 +235,7 @@ const SPACE_LOADER_STYLES = `
 @keyframes psCommunitySpaceAstronautToEarth {
   0% {opacity:0;transform:translate3d(0,0,0) rotate(-14deg) scale(.64)}
   8% {opacity:1;transform:translate3d(0,0,0) rotate(-8deg) scale(.72)}
+  38% {opacity:1;transform:translate3d(calc(34cqw - 45px),calc(5cqh - 55px),0) rotate(6deg) scale(.68)}
   72% {opacity:1;transform:translate3d(calc(87cqw - 156px),calc(74cqh - 159px),0) rotate(14deg) scale(.58)}
   100% {opacity:.92;transform:translate3d(calc(87cqw - 156px),calc(74cqh - 159px),0) rotate(18deg) scale(.43)}
 }
@@ -276,6 +277,7 @@ const SPACE_LOADER_STYLES = `
   @keyframes psCommunitySpaceAstronautToEarthMobile {
     0% {opacity:0;transform:translate3d(0,0,0) rotate(-14deg) scale(.68)}
     8% {opacity:1;transform:translate3d(0,0,0) rotate(-8deg) scale(.76)}
+    38% {opacity:1;transform:translate3d(calc(28cqw - 30px),calc(-7cqh - 8px),0) rotate(6deg) scale(.66)}
     72% {opacity:1;transform:translate3d(calc(75cqw - 20px),calc(69cqh - 88px),0) rotate(14deg) scale(.54)}
     100% {opacity:.92;transform:translate3d(calc(75cqw - 20px),calc(69cqh - 88px),0) rotate(18deg) scale(.4)}
   }
@@ -504,4 +506,11 @@ export default function CommunitySpaceJourneyLoader({
       </div>
     </div>
   );
+}
+
+@media(max-width:760px) and (prefers-reduced-motion:reduce) {
+  .ps-community-space-traveler {
+    opacity:.9!important;
+    transform:translate3d(calc(75cqw - 20px),calc(69cqh - 88px),0) rotate(18deg) scale(.4)!important;
+  }
 }

@@ -509,3 +509,14 @@ testCase("remote chat events hydrate only changed rows and reconcile bot/deletio
   assert.match(page, /setMessages\(\(current\) => current\.filter\(\(item\) => item\.id !== deletedId\)\)/);
   assert.match(page, /delete next\[deletedId\]/);
 });
+
+
+testCase("PreICFES message hydration skips the global role badge query and uses space-scoped assignments", () => {
+  const loadStart = page.indexOf("const loadMessages = useCallback");
+  const loadEnd = page.indexOf("\n  }, [channels, activeSpaceId, activeSpaceType]);", loadStart);
+  const loadFlow = page.slice(loadStart, loadEnd);
+  assert.match(loadFlow, /activeSpaceType === "preicfes"\s*\?\s*Promise\.resolve\(\{ data: \[\], error: null \}\)\s*:\s*supabase\.from\("community_public_role_badges"\)/);
+  assert.match(loadFlow, /activeSpaceType === "preicfes" && activeSpaceId && authorIds\.length\s*\?\s*supabase\.from\("community_space_member_roles"\)/);
+  assert.match(loadFlow, /if \(activeSpaceType === "preicfes" && activeSpaceId && authorIds\.length\)/);
+  assert.match(loadFlow, /supabase\.from\("community_role_catalog"\)/);
+});

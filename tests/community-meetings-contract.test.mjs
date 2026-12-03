@@ -23,6 +23,7 @@ const [
   rafaelTimeoutOwnerMigration,
   keruvGemini,
   rafaelGemini,
+  meetingModerationParityMigration,
 ] = await Promise.all([
   readFile(new URL("../app/api/community/meetings/token/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../components/community/CommunityMeetingRoom.tsx", import.meta.url), "utf8"),
@@ -44,6 +45,7 @@ const [
   readFile(new URL("../supabase/migrations/20261202222723_rafael_meeting_automatic_timeout_owner.sql", import.meta.url), "utf8"),
   readFile(new URL("../lib/community/keruv-gemini.ts", import.meta.url), "utf8"),
   readFile(new URL("../lib/community/rafael-gemini.ts", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261203001000_meeting_chat_channel_moderation_parity.sql", import.meta.url), "utf8"),
 ]);
 
 testCase("meeting tokens require a real user and an RLS-visible active voice or stage channel", () => {
@@ -780,4 +782,39 @@ testCase("meeting chat prevents duplicate sends and restores the draft after a r
   assert.match(meetingRoom, /setChatDraft\(body\)/);
   assert.match(meetingRoom, /disabled=\{!chatDraft\.trim\(\) \|\| !meetingSessionId \|\| chatMuted \|\| chatSending\}/);
   assert.match(meetingChatApi, /moderateKeruvMessageWithGemini/);
+});
+
+
+testCase("meeting chat mirrors deterministic KÉRUV protections and the shared RAFAEL strike ledger", () => {
+  for (const guard of [
+    "keruv_text_has_adult_link",
+    "keruv_text_has_explicit_adult_request",
+    "keruv_text_has_multilingual_vulgarity",
+    "keruv_text_has_suspicious_link",
+    "keruv_text_has_external_link",
+    "community_keruv_blocked_message_context",
+    "keruv_normalize_chat_content",
+    "private_information",
+    "keruv_record_blocked_attempt",
+  ]) {
+    assert.ok(meetingModerationParityMigration.includes(guard), "Missing meeting moderation rule: " + guard);
+  }
+  assert.match(meetingModerationParityMigration, /rafael_classify_community_message\(v_body\)/);
+  assert.match(meetingModerationParityMigration, /warning_limit', 3/);
+  assert.match(meetingModerationParityMigration, /v_warning_count|warning_count/);
+});
+
+testCase("meeting chat blocks isolated sexual terms in social channels and removes repeated sexual bursts", () => {
+  assert.match(meetingModerationParityMigration, /'pene','penes','vagina','vaginas'/);
+  assert.match(meetingModerationParityMigration, /v_recent_sexual_term_count \+ 1 >= 3/);
+  assert.match(meetingModerationParityMigration, /cleanup_sexual_burst/);
+  assert.match(meetingModerationParityMigration, /delete from public\.community_meeting_messages candidate/);
+  assert.match(meetingModerationParityMigration, /'biologia','anatomia','salud'/);
+});
+
+testCase("meeting moderation feedback uses a plain black card without warning emoji or shield icons", () => {
+  assert.doesNotMatch(meetingRoom, /<Shield(?:Alert|Check)/);
+  assert.doesNotMatch(meetingRoom, /ps-meetings-chat-feedback-icon/);
+  assert.match(meetingsStyles, /ps-meetings-chat-feedback\.is-warning,[\s\S]*?background:#191b1f/);
+  assert.match(meetingsStyles, /ps-meetings-chat-strikes-track > span[\s\S]*?background:linear-gradient\(90deg,#777f89,#aeb5be\)/);
 });

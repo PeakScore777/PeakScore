@@ -663,7 +663,7 @@ testCase("meeting chat overlaps independent access checks while preserving pre-p
   assert.match(meetingChatApi, /Promise\.all\(\[\s*authorized\.supabase\.rpc\([\s\S]*?can_send_community_meeting_message[\s\S]*?currentRestriction/);
   assert.match(meetingChatApi, /Promise\.all\(\[\s*supabaseAdmin\.rpc\([\s\S]*?consume_community_meeting_message_rate_limit[\s\S]*?from\("community_member_profiles"\)/);
   const deterministicIndex = meetingChatApi.indexOf('moderate_community_meeting_message');
-  const keruvIndex = meetingChatApi.indexOf('moderateKeruvMessageWithGemini');
+  const keruvIndex = meetingChatApi.indexOf('const keruvReview = await moderateKeruvMessageWithGemini');
   const rateLimitIndex = meetingChatApi.indexOf('consume_community_meeting_message_rate_limit');
   const insertIndex = meetingChatApi.indexOf('.from("community_meeting_messages")\n      .insert');
   assert.ok(deterministicIndex >= 0 && deterministicIndex < keruvIndex);

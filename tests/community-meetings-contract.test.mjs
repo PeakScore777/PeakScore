@@ -33,6 +33,7 @@ const [
   meetingAllRoomsSocialMigration,
   communitySpaceLoader,
   meetingJoinPrefetch,
+  communityChatLiveStyles,
 ] = await Promise.all([
   readFile(new URL("../app/api/community/meetings/token/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../components/community/CommunityMeetingRoom.tsx", import.meta.url), "utf8"),
@@ -64,6 +65,7 @@ const [
   readFile(new URL("../supabase/migrations/20261203001452_meeting_chat_all_rooms_social_guard.sql", import.meta.url), "utf8"),
   readFile(new URL("../components/community/CommunitySpaceJourneyLoader.tsx", import.meta.url), "utf8"),
   readFile(new URL("../lib/community/meeting-join-prefetch.ts", import.meta.url), "utf8"),
+  readFile(new URL("../app/comunidad/community-chat-live.css", import.meta.url), "utf8"),
 ]);
 
 testCase("meeting tokens require a real user and an RLS-visible active voice or stage channel", () => {
@@ -1534,7 +1536,7 @@ testCase("community profile studios, pickers and name controls use black neutral
   assert.match(profileStudio, /\.ps-community-avatar-picker-modal[\s\S]*?background:#050505!important/);
   assert.match(profileStudio, /\.ps-community-editor-savebar \.is-secondary[\s\S]*?background:#0a0a0a!important/);
   assert.match(memberProfileStyles, /Final community profile chrome/);
-  assert.match(memberProfileStyles, /\.community-chat-role-more > summary[\s\S]*?background:#050505!important/);
+  assert.match(communityChatLiveStyles, /\.community-chat-role-more > summary[\s\S]*?background:#050505!important/);
   assert.match(nameStyleStyles, /Obsidian controls for the Community name editor/);
   assert.match(nameStyleStyles, /\.ps-community-name-effect-option[\s\S]*?background:#050505!important/);
 });

@@ -1943,9 +1943,9 @@ export default function CommunityMeetingRoom({
       }
 
       if (!room.localParticipant.isCameraEnabled) {
-        const audioUnlockPromise = room.startAudio()
-          .then(() => { setAudioUnlocked(true); return true; })
-          .catch(() => { setAudioUnlocked(false); return true; });
+        void room.startAudio()
+          .then(() => setAudioUnlocked(true))
+          .catch(() => setAudioUnlocked(false));
         cameraStartAtRef.current = performance.now();
         setIsCameraStarting(true);
         await room.localParticipant.setCameraEnabled(true, {

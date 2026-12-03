@@ -6497,3 +6497,48 @@
   .ps-meetings-camera-quality-option,
   .ps-meetings-background-option {transition:none!important}
 }
+
+
+/* PeakScore Community — obsidian meeting surfaces. */
+.ps-meetings-room {
+  background:#08090b!important;
+}
+.ps-meetings-lobby {
+  border-color:#20242a!important;
+  background:radial-gradient(ellipse at 50% 28%,#15181d 0%,#0b0d10 54%,#08090b 100%)!important;
+}
+.ps-meetings-stage {
+  border-color:#20242a!important;
+  background:#0a0b0e!important;
+}
+.ps-meetings-participants,
+.ps-meetings-chat-panel {
+  border-color:#22262d!important;
+  background:#0e1014!important;
+}
+.ps-meetings-chat-header,
+.ps-meetings-participants > header {
+  border-color:#20242a!important;
+  background:#0e1014!important;
+}
+.ps-meetings-chat-composer,
+.ps-meetings-chat-composer textarea {
+  border-color:#252a31!important;
+  background:#15181d!important;
+}
+.ps-meetings-camera-tile,
+.ps-meetings-screen-share {
+  border-color:#20242a!important;
+  background:#050607!important;
+}
+.ps-meetings-lobby-rules span,
+.ps-meetings-participant-profile,
+.ps-meetings-reaction-panel {
+  border-color:#242930!important;
+  background:#111419!important;
+}
+.ps-meetings-device-menu,
+.ps-meetings-sound-menu {
+  border-color:#252a31!important;
+  background:#0c0e12!important;
+}

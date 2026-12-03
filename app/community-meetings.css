@@ -5763,7 +5763,6 @@
     height:min(70dvh,660px)!important;
     min-height:240px!important;
     max-height:calc(100dvh - 108px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))!important;
-    transform:translate3d(0,var(--ps-meetings-sheet-drag-y,0px),0)!important;
     transition:height .28s cubic-bezier(.2,.8,.2,1),transform .24s cubic-bezier(.2,.8,.2,1)!important;
     animation:psMeetingsMobileSheetIn .28s cubic-bezier(.22,.8,.2,1) both!important;
   }

@@ -1171,9 +1171,9 @@ testCase("meeting controls use branded hover hints instead of browser title tool
 });
 
 testCase("reaction choices have visible Spanish names and PeakScore-specific visual treatment", () => {
-  assert.match(meetingRoom, /Pulso de sala/);
-  assert.match(meetingRoom, /REACCIONES HABITUALES/);
-  assert.match(meetingRoom, /RESPUESTAS RÁPIDAS/);
+  assert.match(meetingRoom, /Señales de sala/);
+  assert.match(meetingRoom, /Reacciona sin interrumpir la conversación/);
+  assert.match(meetingRoom, /aria-label="Señales rápidas"/);
   assert.match(meetingRoom, /label: "Aplausos"/);
   assert.match(meetingRoom, /label: "Celebrar"/);
   assert.match(meetingRoom, /label: "Correcto"/);
@@ -1223,4 +1223,12 @@ testCase("meeting reactions use a compact PeakScore action rail with distinct na
   assert.match(meetingsStyles, /PeakScore mobile meeting sheets/);
   assert.match(meetingsStyles, /\.ps-meetings-reaction-presets > \.ps-meetings-reaction-option/);
   assert.match(meetingsStyles, /grid-template-columns:repeat\(7,minmax\(0,1fr\)\)/);
+});
+
+
+testCase("mobile sheet entrance uses transform animation and releases it for direct finger tracking", () => {
+  const finalSheetStyles = meetingsStyles.slice(meetingsStyles.lastIndexOf("PeakScore mobile meeting sheets"));
+  assert.match(finalSheetStyles, /animation:psMeetingsMobileSheetIn \.28s/);
+  assert.match(finalSheetStyles, /\.is-entered[\s\S]*?transform:translate3d\(0,var\(--ps-meetings-sheet-drag-y,0px\),0\)!important/);
+  assert.match(finalSheetStyles, /\.is-dragging[\s\S]*?transition:none!important/);
 });

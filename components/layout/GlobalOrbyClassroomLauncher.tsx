@@ -1,15 +1,20 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { BrainCircuit } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
-import LessonAITutor from "@/components/aprender/LessonAITutor";
+import { supabase } from "@/lib/supabase/browser";
 
-type Props = {
-  isAuthenticated: boolean;
-  studentName?: string | null;
-};
+const LessonAITutor = dynamic(() => import("@/components/aprender/LessonAITutor"), {
+  ssr: false,
+  loading: () => (
+    <div className="flex min-h-0 flex-1 items-center justify-center bg-white text-sm font-semibold text-slate-600">
+      Preparando OmegaX…
+    </div>
+  ),
+});
 
 type PageContext = {
   subject: string;
@@ -98,10 +103,35 @@ function getPageContext(pathname: string): PageContext {
   };
 }
 
-export default function GlobalOrbyClassroomLauncher({ isAuthenticated, studentName }: Props) {
+export default function GlobalOrbyClassroomLauncher() {
   const pathname = usePathname() ?? "/";
   const [open, setOpen] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [studentName, setStudentName] = useState<string | null>(null);
   const page = useMemo(() => getPageContext(pathname), [pathname]);
+
+  useEffect(() => {
+    let active = true;
+    const applySession = (session: { user?: { user_metadata?: Record<string, unknown> } } | null) => {
+      setIsAuthenticated(Boolean(session?.user));
+      const name = session?.user?.user_metadata?.full_name;
+      setStudentName(typeof name === "string" ? name : null);
+    };
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (active) applySession(session);
+    });
+    void supabase.auth.getSession().then(({ data: { session } }) => {
+      if (active) applySession(session);
+    }).catch(() => {
+      if (active) applySession(null);
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, []);
 
   if (!isAuthenticated || isExcludedPath(pathname)) return null;
 

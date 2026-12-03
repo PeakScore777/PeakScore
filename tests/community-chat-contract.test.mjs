@@ -520,3 +520,11 @@ testCase("PreICFES message hydration skips the global role badge query and uses 
   assert.match(loadFlow, /if \(activeSpaceType === "preicfes" && activeSpaceId && authorIds\.length\)/);
   assert.match(loadFlow, /supabase\.from\("community_role_catalog"\)/);
 });
+
+
+testCase("publishing a poll hydrates only its new message instead of the full channel history", () => {
+  const createStart = page.indexOf("async function createCommunityPoll()");
+  const createEnd = page.indexOf("async function toggleCommunityPollOption", createStart);
+  const createFlow = page.slice(createStart, createEnd);
+  assert.match(createFlow, /if \(payload\.message_id\)\s*\{\s*await loadMessages\(channel\.id, \[payload\.message_id\]\);\s*\} else \{\s*await loadMessages\(channel\.id\);\s*\}/);
+});

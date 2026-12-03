@@ -5192,3 +5192,14 @@
     transition:none!important;
   }
 }
+
+
+/* The participants close affordance belongs to the mobile sheet only. */
+.ps-meetings-participants > header > button {display:none}
+@media (max-width:760px) {
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-participants > header > button {display:grid}
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-participants > header > button:active {
+    background:#313843;
+    color:#fff;
+  }
+}

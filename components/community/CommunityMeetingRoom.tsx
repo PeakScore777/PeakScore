@@ -1978,9 +1978,6 @@ export default function CommunityMeetingRoom({
     const canApplyEffect = permissions?.canUseCamera
       && (!isVirtualBackground || permissions.canUseBackgroundEffects);
     if (!room || !canApplyEffect || backgroundBusy) return;
-    const audioUnlockPromise = room.startAudio()
-      .then(() => { setAudioUnlocked(true); return true; })
-      .catch(() => { setAudioUnlocked(false); return false; });
     setBackgroundBusy(true);
     setError("");
     try {
@@ -1998,12 +1995,14 @@ export default function CommunityMeetingRoom({
       }
 
       if (!room.localParticipant.isCameraEnabled) {
+        const audioUnlockPromise = room.startAudio()
+          .then(() => { setAudioUnlocked(true); return true; })
+          .catch(() => { setAudioUnlocked(false); return true; });
         cameraStartAtRef.current = performance.now();
         setIsCameraStarting(true);
         await room.localParticipant.setCameraEnabled(true, {
           resolution: CAMERA_CAPTURE_PRESETS[cameraQualityRef.current].resolution,
         });
-        playMeetingEventSound("camera-on");
         void audioUnlockPromise.then(async (unlocked) => {
           if (!unlocked) return;
           const played = await playMeetingEventSound("camera-on");

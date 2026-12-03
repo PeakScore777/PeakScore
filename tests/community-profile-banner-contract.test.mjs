@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const [page, route, migration, cosmeticsMigration, bannerGifMigration, sanitizer, studio, globalCss, profileCss, posterApplyRoute, posterCollectionMigration] = await Promise.all([
+const [page, route, migration, cosmeticsMigration, bannerGifMigration, sanitizer, studio, globalCss, profileCss, posterApplyRoute, posterCollectionMigration, posterCollectionRoute] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/profile/[userId]/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261121223000_community_profile_studio_appearance.sql", import.meta.url), "utf8"),
@@ -14,6 +14,7 @@ const [page, route, migration, cosmeticsMigration, bannerGifMigration, sanitizer
   readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/poster-collection/apply/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261128215132_community_poster_collection.sql", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/poster-collection/route.ts", import.meta.url), "utf8"),
 ]);
 const css = globalCss + "\n" + profileCss;
 
@@ -128,10 +129,10 @@ test("catalogue MP4 posters persist by catalogue reference and update the live b
 
 
 test("poster catalogue endpoint runs independent catalogue, membership and role reads concurrently", () => {
-  const getStart = route.indexOf("export async function GET()");
-  const getEnd = route.indexOf("export async function POST", getStart);
+  const getStart = posterCollectionRoute.indexOf("export async function GET()");
+  const getEnd = posterCollectionRoute.indexOf("export async function POST", getStart);
   assert.ok(getStart >= 0 && getEnd > getStart, "poster catalogue GET exists");
-  const get = route.slice(getStart, getEnd);
+  const get = posterCollectionRoute.slice(getStart, getEnd);
   assert.match(get, /await supabase\.auth\.getUser\(\)/);
   assert.match(get, /await Promise\.all\(\[/);
   assert.match(get, /from\("community_poster_collection"\)/);

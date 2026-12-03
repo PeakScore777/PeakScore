@@ -1457,26 +1457,13 @@ export default function CommunityMeetingRoom({
             <section className="ps-meetings-connection-error" aria-labelledby="ps-meetings-connection-error-title">
               <div className="ps-meetings-connection-visual">
                 <SpaceMoonErrorAnimation className="ps-meetings-connection-moon-art"/>
-                <div className="ps-meetings-connection-visual-meta" aria-hidden="true">
-                  <span>PEAKSCORE <i/> VOICE</span>
-                  <span>04 — SIGNAL LOST</span>
-                </div>
               </div>
               <div className="ps-meetings-connection-copy">
-                <div className="ps-meetings-connection-kicker">
-                  <span className="ps-meetings-connection-indicator" aria-hidden="true"/>
-                  <span>CONEXIÓN INTERRUMPIDA</span>
-                  <span className="ps-meetings-connection-code">VC / 04</span>
-                </div>
                 <h2 id="ps-meetings-connection-error-title">No logramos conectar con la sala.</h2>
                 <p>{error}</p>
                 <div className="ps-meetings-connection-error-actions">
                   <button type="button" className="ps-meetings-retry" onClick={() => void connect()}>Volver a conectar</button>
                   <button type="button" className="ps-meetings-connection-exit" onClick={leaveMeeting}>Salir de la sala</button>
-                </div>
-                <div className="ps-meetings-connection-footer" aria-hidden="true">
-                  <span>PEAKSCORE / MEETINGS</span>
-                  <span>REINTENTO DISPONIBLE</span>
                 </div>
               </div>
             </section>

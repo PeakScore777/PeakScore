@@ -158,15 +158,19 @@ function DeviceSelect({
   loading: boolean;
   onChange: (deviceId: string) => void;
 }) {
+  const selectedDeviceId = devices.some((device) => device.deviceId === value)
+    ? value
+    : devices.find((device) => device.deviceId === "default")?.deviceId ?? devices[0]?.deviceId ?? "";
+
   return (
     <label className="ps-media-device-field">
       <span>{label}</span>
       <span className="ps-media-select-wrap">
-        <select value={value} onChange={(event) => onChange(event.target.value)} disabled={loading || devices.length === 0}>
-          <option value="">{devices.length === 0 ? (loading ? "Buscando dispositivos…" : fallback) : "Predeterminado del sistema"}</option>
+        <select value={selectedDeviceId} onChange={(event) => onChange(event.target.value)} disabled={loading || devices.length === 0}>
+          {devices.length === 0 ? <option value="">{loading ? "Buscando dispositivos…" : fallback}</option> : null}
           {devices.map((device, index) => (
             <option key={device.deviceId || label + index} value={device.deviceId}>
-              {device.label || label + " " + (index + 1)}
+              {device.deviceId === "default" ? "Predeterminado del sistema" : device.label || label + " " + (index + 1)}
             </option>
           ))}
         </select>

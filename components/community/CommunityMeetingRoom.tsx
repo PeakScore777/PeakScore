@@ -993,6 +993,8 @@ export default function CommunityMeetingRoom({
       activeRoom
         .on(RoomEvent.TrackSubscribed, refreshRoom)
         .on(RoomEvent.TrackUnsubscribed, refreshRoom)
+        .on(RoomEvent.TrackMuted, refreshRoom)
+        .on(RoomEvent.TrackUnmuted, refreshRoom)
         .on(RoomEvent.TrackPublished, refreshRoom)
         .on(RoomEvent.TrackUnpublished, refreshRoom)
         .on(RoomEvent.LocalTrackPublished, refreshRoom)
@@ -2073,6 +2075,8 @@ export default function CommunityMeetingRoom({
                       : participantAvatarUrl(participant);
                     const cameraIsEnabled = participant.isCameraEnabled;
                     const participantMicrophoneEnabled = participant.isMicrophoneEnabled;
+                    const microphoneTrackPublished = Boolean(participant.getTrackPublication(Track.Source.Microphone));
+                    const cameraTrackPublished = Boolean(participant.getTrackPublication(Track.Source.Camera));
                     const canManageParticipant = permissions?.canModerateParticipants === true && !participant.isLocal;
                     const microphoneActionKey = participant.identity + ":microphone";
                     const cameraActionKey = participant.identity + ":camera";
@@ -2097,11 +2101,13 @@ export default function CommunityMeetingRoom({
                             <>
                               <button
                                 type="button"
-                                className={"ps-meetings-participant-media-control" + (participantMicrophoneEnabled ? "" : " is-muted")}
+                                className={"ps-meetings-participant-media-control" + (participantMicrophoneEnabled ? "" : " is-muted") + (!microphoneTrackPublished ? " is-unavailable" : "")}
                                 onClick={() => void setParticipantMedia(participant.identity, "microphone", !participantMicrophoneEnabled)}
-                                disabled={microphoneBusy}
+                                disabled={microphoneBusy || !microphoneTrackPublished}
                                 aria-label={(participantMicrophoneEnabled ? "Silenciar" : "Activar") + " micrófono de " + displayName}
-                                title={(participantMicrophoneEnabled ? "Silenciar" : "Activar") + " micrófono"}
+                                title={microphoneTrackPublished
+                                  ? (participantMicrophoneEnabled ? "Silenciar" : "Activar") + " micrófono"
+                                  : "El miembro debe iniciar su micrófono primero"}
                               >
                                 {microphoneBusy
                                   ? <LoaderCircle size={15} className="ps-meetings-spinner"/>
@@ -2109,11 +2115,13 @@ export default function CommunityMeetingRoom({
                               </button>
                               <button
                                 type="button"
-                                className={"ps-meetings-participant-media-control" + (cameraIsEnabled ? "" : " is-muted")}
+                                className={"ps-meetings-participant-media-control" + (cameraIsEnabled ? "" : " is-muted") + (!cameraTrackPublished ? " is-unavailable" : "")}
                                 onClick={() => void setParticipantMedia(participant.identity, "camera", !cameraIsEnabled)}
-                                disabled={cameraBusy}
+                                disabled={cameraBusy || !cameraTrackPublished}
                                 aria-label={(cameraIsEnabled ? "Desactivar" : "Activar") + " cámara de " + displayName}
-                                title={(cameraIsEnabled ? "Desactivar" : "Activar") + " cámara"}
+                                title={cameraTrackPublished
+                                  ? (cameraIsEnabled ? "Desactivar" : "Activar") + " cámara"
+                                  : "El miembro debe iniciar su cámara primero"}
                               >
                                 {cameraBusy
                                   ? <LoaderCircle size={15} className="ps-meetings-spinner"/>

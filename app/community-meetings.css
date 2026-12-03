@@ -5498,6 +5498,10 @@
   cursor:wait;
   opacity:.55;
 }
+.ps-meetings-participant-media-control.is-unavailable:disabled {
+  cursor:not-allowed;
+  opacity:.38;
+}
 .ps-meetings-participant-control-error {
   flex:0 0 auto;
   margin:6px 12px 2px;

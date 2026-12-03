@@ -1148,3 +1148,13 @@ testCase("founder, admins, moderators and professors can moderate remote meeting
   assert.match(participantMediaApi, /TrackSource\.CAMERA/);
   assert.match(participantMediaApi, /mutePublishedTrack/);
 });
+
+
+testCase("remote media moderation reflects LiveKit track muted and unmuted events and disables unpublished tracks", () => {
+  assert.match(meetingRoom, /RoomEvent\.TrackMuted, refreshRoom/);
+  assert.match(meetingRoom, /RoomEvent\.TrackUnmuted, refreshRoom/);
+  assert.match(meetingRoom, /getTrackPublication\(Track\.Source\.Microphone\)/);
+  assert.match(meetingRoom, /getTrackPublication\(Track\.Source\.Camera\)/);
+  assert.match(meetingRoom, /disabled=\{microphoneBusy \|\| !microphoneTrackPublished\}/);
+  assert.match(meetingRoom, /disabled=\{cameraBusy \|\| !cameraTrackPublished\}/);
+});

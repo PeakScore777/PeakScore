@@ -1,3 +1,4 @@
+/* Deferred community member profile/editor styling. Loaded only when a profile is opened. */
 /* PeakScore Community member quick card and full profile surfaces.
    Scoped class names are shared by the member list, profile overlays and popout. */
 
@@ -12,6 +13,7 @@
   filter: drop-shadow(0 18px 38px rgb(0 0 0 / 34%));
   animation: ps-member-card-in 150ms cubic-bezier(.2,.8,.2,1) both;
 }
+
 .ps-community-member-popout__card {
   position: relative;
   display: flex;
@@ -24,6 +26,7 @@
   box-shadow: 0 18px 48px rgb(0 0 0 / 48%), inset 0 1px 0 rgb(255 255 255 / 5%);
   isolation: isolate;
 }
+
 .ps-community-member-popout__banner {
   position: relative;
   flex: 0 0 108px;
@@ -35,6 +38,7 @@
     radial-gradient(ellipse at 88% 16%, rgb(139 234 69 / 20%), transparent 44%),
     linear-gradient(115deg, #071419, #172630 58%, #11151b);
 }
+
 .ps-community-member-popout__banner::after,
 .ps-community-profile-banner::after {
   position: absolute;
@@ -44,6 +48,7 @@
   pointer-events: none;
   background: linear-gradient(90deg, rgb(0 0 0 / 18%), transparent 52%, rgb(0 0 0 / 12%));
 }
+
 .ps-community-member-popout__banner-image,
 .ps-community-profile-banner-image {
   position: absolute;
@@ -52,6 +57,7 @@
   height: 100%;
   object-fit: cover;
 }
+
 .ps-community-member-popout__banner-fallback,
 .ps-community-profile-banner__fallback {
   position: absolute;
@@ -64,6 +70,7 @@
     radial-gradient(ellipse at 83% 8%, rgb(139 234 69 / 20%), transparent 42%),
     linear-gradient(120deg, #081116, #18252b 55%, #0b1218);
 }
+
 .ps-community-member-popout__banner-fallback::before,
 .ps-community-profile-banner__fallback::before {
   position: absolute;
@@ -75,6 +82,7 @@
   border-radius: 50%;
   box-shadow: 0 0 0 18px rgb(1 200 239 / 3%), 0 0 0 38px rgb(139 234 69 / 3%);
 }
+
 .ps-community-member-popout__banner-fallback > span {
   position: relative;
   z-index: 1;
@@ -84,7 +92,9 @@
   letter-spacing: .15em;
   text-shadow: 0 2px 18px #000;
 }
+
 .ps-community-member-popout__banner-fallback > span > span { color: #8bea45; }
+
 .ps-community-member-popout__body {
   position: relative;
   min-height: 0;
@@ -93,6 +103,7 @@
   scrollbar-width: thin;
   scrollbar-color: #414955 transparent;
 }
+
 .ps-community-member-popout__top {
   position: relative;
   display: flex;
@@ -100,6 +111,7 @@
   justify-content: space-between;
   min-height: 64px;
 }
+
 .ps-community-member-popout__avatar {
   position: relative;
   z-index: 2;
@@ -118,12 +130,14 @@
   font-weight: 800;
   box-shadow: 0 3px 12px rgb(0 0 0 / 34%);
 }
+
 .ps-community-member-popout__avatar > img {
   width: 100%;
   height: 100%;
   border-radius: 50%;
   object-fit: cover;
 }
+
 .ps-community-member-popout__avatar > i,
 .ps-community-profile-avatar > i {
   position: absolute;
@@ -135,8 +149,10 @@
   border-radius: 50%;
   background: #737b86;
 }
+
 .ps-community-member-popout__avatar > i.is-online,
 .ps-community-profile-avatar > i.is-online { background: #23a55a; }
+
 .ps-community-member-popout__status-bubble {
   position: absolute;
   z-index: 3;
@@ -156,6 +172,7 @@
   white-space: nowrap;
   box-shadow: 0 5px 16px rgb(0 0 0 / 30%);
 }
+
 .ps-community-member-popout__actions {
   position: relative;
   display: flex;
@@ -163,6 +180,7 @@
   gap: 6px;
   margin-top: 9px;
 }
+
 .ps-community-member-popout__actions > button,
 .ps-community-member-popout__menu-anchor > button {
   display: grid;
@@ -176,6 +194,7 @@
   cursor: pointer;
   transition: background .14s ease, border-color .14s ease, color .14s ease;
 }
+
 .ps-community-member-popout__actions > button:hover,
 .ps-community-member-popout__menu-anchor > button:hover,
 .ps-community-member-popout__menu-anchor > button[aria-expanded="true"] {
@@ -183,7 +202,9 @@
   background: #2b323d;
   color: #fff;
 }
+
 .ps-community-member-popout__menu-anchor { position: relative; }
+
 .ps-community-member-popout__menu {
   position: absolute;
   z-index: 20;
@@ -199,6 +220,7 @@
   box-shadow: 0 16px 38px rgb(0 0 0 / 46%);
   animation: ps-member-card-in 110ms ease-out both;
 }
+
 .ps-community-member-popout__menu > button {
   display: flex;
   align-items: center;
@@ -214,11 +236,14 @@
   text-align: left;
   cursor: pointer;
 }
+
 .ps-community-member-popout__menu > button:hover {
   background: #2a3039;
   color: #fff;
 }
+
 .ps-community-member-popout__menu > button svg { color: #aeb8c5; }
+
 .ps-community-member-popout__identity {
   display: flex;
   flex-wrap: wrap;
@@ -227,6 +252,7 @@
   min-width: 0;
   margin: 0 0 9px;
 }
+
 .ps-community-member-popout__identity h3 {
   min-width: 0;
   max-width: 100%;
@@ -235,17 +261,20 @@
   font: 780 17px/1.25 Inter, "DM Sans", sans-serif;
   overflow-wrap: anywhere;
 }
+
 .ps-community-member-popout__identity > span {
   color: #8793a2;
   font: 550 10px/1.3 Inter, "DM Sans", sans-serif;
   letter-spacing: .025em;
 }
+
 .ps-community-member-popout__roles {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   margin: 4px 0 10px;
 }
+
 .ps-community-member-popout__roles > span {
   display: inline-flex;
   align-items: center;
@@ -258,6 +287,7 @@
   color: color-mix(in srgb, var(--role-color, #929aa6) 82%, white);
   font: 650 10px/1.2 Inter, "DM Sans", sans-serif;
 }
+
 .ps-community-member-popout__about {
   margin: 7px 0 12px;
   padding: 10px 11px;
@@ -269,6 +299,7 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
 .ps-community-member-popout__footer {
   display: flex;
   flex-direction: column;
@@ -276,15 +307,18 @@
   padding-top: 10px;
   border-top: 1px solid #303741;
 }
+
 .ps-community-member-popout__footer > span {
   color: #858e9b;
   font: 750 9px/1.2 Inter, "DM Sans", sans-serif;
   letter-spacing: .1em;
 }
+
 .ps-community-member-popout__footer > strong {
   color: #e8ebef;
   font: 600 11px/1.3 Inter, "DM Sans", sans-serif;
 }
+
 
 .ps-community-profile-load-error{
   display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;
@@ -292,28 +326,21 @@
   border:1px solid #343b46!important;border-radius:15px!important;background:#151922!important;
   color:#edf1f6!important;box-shadow:0 24px 70px rgb(0 0 0 / 48%)!important;text-align:center!important;
 }
+
 .ps-community-profile-load-error>strong{font-size:15px!important;font-weight:750!important}
+
 .ps-community-profile-load-error>span{max-width:320px!important;color:#aeb7c8!important;font-size:12px!important;line-height:1.55!important}
+
 .ps-community-profile-load-error>div{display:flex!important;gap:8px!important;margin-top:4px!important}
+
 .ps-community-profile-load-error button{
   min-height:34px!important;padding:0 13px!important;border:1px solid #454d5b!important;
   border-radius:8px!important;background:#252b35!important;color:#f0f3f8!important;
   font-size:11px!important;font-weight:700!important;cursor:pointer!important;
 }
+
 .ps-community-profile-load-error button:first-child{border-color:#137f8a!important;background:#0ea5b5!important;color:#041417!important}
-.ps-community-profile-overlay {
-  position: fixed;
-  z-index: 1300;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 20px;
-  overflow: auto;
-  background: rgb(4 6 9 / 76%);
-  -webkit-backdrop-filter: blur(9px);
-  backdrop-filter: blur(9px);
-  animation: ps-profile-overlay-in 160ms ease-out both;
-}
+
 .ps-community-profile-dialog {
   position: relative;
   display: flex;
@@ -330,6 +357,7 @@
   isolation: isolate;
   animation: ps-profile-dialog-in 190ms cubic-bezier(.2,.8,.2,1) both;
 }
+
 .ps-community-profile-banner {
   position: relative;
   flex: 0 0 146px;
@@ -341,6 +369,7 @@
     radial-gradient(ellipse at 85% 8%, rgb(139 234 69 / 20%), transparent 45%),
     linear-gradient(115deg, #071419, #172630 58%, #11151b);
 }
+
 .ps-community-profile-banner__fallback > .ps-community-brand-wordmark {
   position: relative;
   z-index: 2;
@@ -349,6 +378,7 @@
   letter-spacing: -.06em;
   text-shadow: 0 3px 20px rgb(0 0 0 / 55%);
 }
+
 .ps-community-profile-banner-meta {
   position: absolute;
   z-index: 2;
@@ -363,6 +393,7 @@
   letter-spacing: .15em;
   text-shadow: 0 1px 6px rgb(0 0 0 / 75%);
 }
+
 .ps-community-profile-banner-meta i {
   display: inline-block;
   width: 5px;
@@ -372,6 +403,7 @@
   background: #8bea45;
   box-shadow: 0 0 9px #8bea45;
 }
+
 .ps-community-profile-close {
   position: absolute;
   z-index: 10;
@@ -390,10 +422,12 @@
   backdrop-filter: blur(8px);
   transition: background .14s ease, transform .14s ease;
 }
+
 .ps-community-profile-close:hover {
   background: rgb(35 42 52 / 92%);
   transform: rotate(4deg);
 }
+
 .ps-community-profile-body {
   flex: 1 1 auto;
   min-height: 0;
@@ -405,6 +439,7 @@
   scrollbar-width: thin;
   scrollbar-color: #414955 transparent;
 }
+
 .ps-community-profile-head {
   position: relative;
   display: flex;
@@ -413,6 +448,7 @@
   min-height: 79px;
   margin: -39px 0 8px;
 }
+
 .ps-community-profile-avatar {
   position: relative;
   z-index: 3;
@@ -430,12 +466,14 @@
   font-weight: 850;
   box-shadow: 0 8px 22px rgb(0 0 0 / 44%);
 }
+
 .ps-community-profile-avatar > img {
   width: 100%;
   height: 100%;
   border-radius: 50%;
   object-fit: cover;
 }
+
 .ps-community-profile-avatar > i {
   right: 1px;
   bottom: 3px;
@@ -443,6 +481,7 @@
   height: 17px;
   border: 3px solid #171b23;
 }
+
 .ps-community-profile-status-bubble {
   position: absolute;
   top: 45px;
@@ -459,12 +498,14 @@
   white-space: nowrap;
   box-shadow: 0 5px 16px rgb(0 0 0 / 30%);
 }
+
 .ps-community-profile-actions {
   display: flex;
   align-items: center;
   gap: 7px;
   padding-bottom: 4px;
 }
+
 .ps-community-profile-actions > button {
   display: inline-flex;
   align-items: center;
@@ -480,29 +521,36 @@
   cursor: pointer;
   transition: background .14s ease, border-color .14s ease, transform .14s ease;
 }
+
 .ps-community-profile-actions > button:hover {
   border-color: #68798d;
   background: #2d3744;
   transform: translateY(-1px);
 }
+
 .ps-community-profile-actions > button.is-primary {
   border-color: #5b9e4b;
   background: #8bea45;
   color: #10170c;
 }
+
 .ps-community-profile-actions > button.is-primary:hover {
   border-color: #b2f88b;
   background: #a4f56b;
 }
+
 .ps-community-profile-actions > button.ps-community-profile-copy {
   width: 35px;
   padding: 0;
 }
+
 .ps-community-profile-actions > button:disabled { opacity: .45; cursor: not-allowed; }
+
 .ps-community-profile-identity {
   min-width: 0;
   margin: 2px 0 15px;
 }
+
 .ps-community-profile-name-row {
   display: flex;
   flex-wrap: wrap;
@@ -510,6 +558,7 @@
   gap: 5px 10px;
   min-width: 0;
 }
+
 .ps-community-profile-name-row > h2 {
   min-width: 0;
   max-width: 100%;
@@ -518,10 +567,12 @@
   font: 850 22px/1.2 Inter, "DM Sans", sans-serif;
   letter-spacing: -.045em;
 }
+
 .ps-community-profile-tag {
   color: #929dab;
   font: 600 10px/1.2 Inter, "DM Sans", sans-serif;
 }
+
 .ps-community-profile-presence {
   display: inline-flex;
   align-items: center;
@@ -530,13 +581,16 @@
   color: #a2acb9;
   font: 550 10px/1.2 Inter, "DM Sans", sans-serif;
 }
+
 .ps-community-profile-presence > i {
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: #747b86;
 }
+
 .ps-community-profile-presence > i.is-online { background: #23a55a; box-shadow: 0 0 8px rgb(35 165 90 / 42%); }
+
 .ps-community-profile-status {
   display: inline-flex;
   align-items: center;
@@ -550,9 +604,11 @@
   font: 550 10px/1.35 Inter, "DM Sans", sans-serif;
   overflow-wrap: anywhere;
 }
+
 .ps-community-profile-roles-section {
   margin: 13px 0 14px;
 }
+
 .ps-community-profile-roles-section > span,
 .ps-community-profile-about > span,
 .ps-community-profile-facts > div > span {
@@ -562,11 +618,13 @@
   font: 750 9px/1.2 Inter, "DM Sans", sans-serif;
   letter-spacing: .1em;
 }
+
 .ps-community-profile-roles {
   display: flex;
   flex-wrap: wrap;
   gap: 7px;
 }
+
 .ps-community-profile-roles > span {
   display: inline-flex;
   align-items: center;
@@ -579,17 +637,20 @@
   color: color-mix(in srgb, var(--role-color, #aeb5c0) 85%, white);
   font: 650 10px/1.2 Inter, "DM Sans", sans-serif;
 }
+
 .ps-community-profile-divider {
   height: 1px;
   margin: 13px 0;
   background: linear-gradient(90deg, transparent, #3a424e 9%, #3a424e 91%, transparent);
 }
+
 .ps-community-profile-details {
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(145px, .8fr);
   gap: 13px;
   align-items: start;
 }
+
 .ps-community-profile-about {
   min-width: 0;
   padding: 13px;
@@ -597,7 +658,9 @@
   border-radius: 9px;
   background: rgb(255 255 255 / 2.3%);
 }
+
 .ps-community-profile-about > span { margin-bottom: 7px; }
+
 .ps-community-profile-about > p {
   margin: 0;
   color: #d7dde6;
@@ -605,6 +668,7 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
 .ps-community-profile-facts {
   display: grid;
   gap: 9px;
@@ -614,22 +678,27 @@
   border-radius: 9px;
   background: rgb(255 255 255 / 2.3%);
 }
+
 .ps-community-profile-facts > div + div {
   padding-top: 8px;
   border-top: 1px solid #303741;
 }
+
 .ps-community-profile-facts > div > span { margin-bottom: 4px; font-size: 8px; }
+
 .ps-community-profile-facts > div > strong {
   color: #eef1f5;
   font: 600 10px/1.35 Inter, "DM Sans", sans-serif;
   overflow-wrap: anywhere;
 }
+
 .ps-community-profile-sync,
 .ps-community-profile-retry {
   margin: 12px 0 0;
   color: #a1afbe;
   font: 500 10px/1.4 Inter, "DM Sans", sans-serif;
 }
+
 .ps-community-profile-retry {
   display: flex;
   align-items: center;
@@ -641,6 +710,7 @@
   background: #2a2419;
   color: #e8d6b4;
 }
+
 .ps-community-profile-retry > button {
   flex: 0 0 auto;
   border: 0;
@@ -649,41 +719,19 @@
   font: 700 10px/1 Inter, "DM Sans", sans-serif;
   cursor: pointer;
 }
+
 @keyframes ps-member-card-in {
   from { opacity: 0; transform: translateY(5px) scale(.985); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
+
 @keyframes ps-profile-overlay-in { from { opacity: 0; } to { opacity: 1; } }
+
 @keyframes ps-profile-dialog-in {
   from { opacity: 0; transform: translateY(12px) scale(.985); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
-@media (max-width: 560px) {
-  .ps-community-member-popout {
-    width: min(340px, calc(100vw - 20px));
-    max-height: 72vh;
-  }
-  .ps-community-profile-overlay { padding: 10px; }
-  .ps-community-profile-dialog {
-    width: min(100%, 520px);
-    max-height: 92vh;
-    border-radius: 13px;
-  }
-  .ps-community-profile-banner { flex-basis: 118px; height: 118px; min-height: 118px; }
-  .ps-community-profile-body { padding: 0 15px 17px; }
-  .ps-community-profile-head { min-height: 70px; margin-top: -34px; }
-  .ps-community-profile-avatar { width: 98px; height: 98px; flex-basis: 98px; border-width: 5px; }
-  .ps-community-profile-actions { gap: 5px; }
-  .ps-community-profile-actions > button { min-height: 32px; padding: 0 8px; font-size: 9px; }
-  .ps-community-profile-name-row > h2 { font-size: 19px; }
-  .ps-community-profile-details { grid-template-columns: 1fr; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ps-community-member-popout,
-  .ps-community-member-popout__menu,
-  .ps-community-profile-overlay,
-  .ps-community-profile-dialog { animation: none !important; }
-}
+
 
 
 /* PeakScore social profile — GameSeek-inspired dark member card. */
@@ -695,6 +743,7 @@
   color: #edf1f6;
   box-shadow: 0 28px 90px rgb(0 0 0 / 62%), 0 0 0 1px rgb(255 255 255 / 2%);
 }
+
 .ps-community-profile-banner {
   flex-basis: 142px;
   height: 142px;
@@ -704,25 +753,30 @@
     radial-gradient(ellipse at 85% 8%, rgb(114 92 255 / 18%), transparent 45%),
     linear-gradient(115deg, #090d13, #18212b 58%, #10151c);
 }
+
 .ps-community-profile-banner-meta {
   top: 13px;
   bottom: auto;
   color: rgb(240 245 250 / 82%);
 }
+
 .ps-community-profile-banner-meta i {
   background: #8c70ff;
   box-shadow: 0 0 9px rgb(140 112 255 / 75%);
 }
+
 .ps-community-profile-body {
   background: #171a20 !important;
   color: #e9edf3;
   padding: 0 20px 20px;
 }
+
 .ps-community-profile-head {
   min-height: 65px;
   margin: -35px 0 11px;
   align-items: flex-end;
 }
+
 .ps-community-profile-avatar {
   width: 82px;
   height: 82px;
@@ -731,14 +785,17 @@
   background: #242a34;
   box-shadow: 0 5px 18px rgb(0 0 0 / 42%);
 }
+
 .ps-community-profile-avatar > i {
   width: 15px;
   height: 15px;
   border-color: #171a20;
 }
+
 .ps-community-profile-actions {
   padding-bottom: 1px;
 }
+
 .ps-community-profile-actions > button {
   min-height: 36px;
   border-color: #35404d;
@@ -747,27 +804,33 @@
   color: #e5ebf2;
   font-size: 10px;
 }
+
 .ps-community-profile-actions > button.is-primary {
   border-color: #168f9d;
   background: linear-gradient(135deg, #19c4cf, #0da9b9);
   color: #071619;
   box-shadow: 0 3px 12px rgb(0 191 205 / 15%);
 }
+
 .ps-community-profile-actions > button.is-primary:hover {
   border-color: #48dbe2;
   background: linear-gradient(135deg, #43d7dc, #19bdc9);
 }
+
 .ps-community-profile-actions > button.ps-community-profile-copy {
   background: #242a33;
   color: #dce4ed;
 }
+
 .ps-community-profile-name-row > h2 {
   color: #f4f6fa;
   font-size: 21px;
 }
+
 .ps-community-profile-tag {
   color: #8d98a7;
 }
+
 .ps-community-profile-presence {
   min-height: 26px;
   margin-top: 8px;
@@ -778,42 +841,52 @@
   color: #c4ccd6;
   font-size: 10px;
 }
+
 .ps-community-profile-presence > i.is-online {
   box-shadow: 0 0 8px rgb(35 165 90 / 35%);
 }
+
 .ps-community-profile-status {
   border-color: #343d48;
   background: #20262f;
 }
+
 .ps-community-profile-roles-section {
   margin: 14px 0 13px;
 }
+
 .ps-community-profile-divider {
   margin: 12px 0;
   background: #303741;
 }
+
 .ps-community-profile-about,
 .ps-community-profile-facts {
   border-color: #343b46;
   border-radius: 9px;
   background: #1d222a;
 }
+
 .ps-community-profile-about > span,
 .ps-community-profile-facts > div > span,
 .ps-community-profile-roles-section > span {
   color: #8d98a7;
 }
+
 .ps-community-profile-about > p,
 .ps-community-profile-facts > div > strong {
   color: #e2e7ee;
 }
+
 .ps-community-profile-facts > div + div {
   border-color: #343b46;
 }
+
 .ps-community-profile-close {
   border-color: rgb(255 255 255 / 18%);
   background: rgb(10 13 18 / 76%);
 }
+
 @media (max-width: 560px) {
   .ps-community-profile-dialog { width: min(100%, 438px); }
   .ps-community-profile-body { padding: 0 15px 17px; }
@@ -821,13 +894,16 @@
 }
 
 
+
 /* Own-profile editor action belongs directly beneath the member-since date. */
 .ps-community-profile-facts > .ps-community-profile-joined {
   align-items: flex-start;
 }
+
 .ps-community-profile-joined > strong {
   display: block;
 }
+
 .ps-community-profile-editor-button {
   display: inline-flex;
   align-items: center;
@@ -844,21 +920,25 @@
   cursor: pointer;
   transition: background .14s ease, border-color .14s ease, transform .14s ease;
 }
+
 .ps-community-profile-editor-button:hover {
   border-color: #48dbe2;
   background: linear-gradient(135deg, #43d7dc, #19bdc9);
   transform: translateY(-1px);
 }
+
 .ps-community-profile-editor-button:focus-visible {
   outline: 2px solid #7ce8ee;
   outline-offset: 2px;
 }
+
 @media (max-width: 560px) {
   .ps-community-profile-editor-button {
     min-height: 33px;
     font-size: 10px;
   }
 }
+
 
 
 /* Live social profile uses the same full-size card composition as the editor preview. */
@@ -874,6 +954,7 @@
   background: #20242d;
   color: #f4f6fa;
 }
+
 .ps-community-profile-live-banner {
   position: relative;
   flex: 0 0 200px;
@@ -884,10 +965,12 @@
     radial-gradient(ellipse at 20% 100%, rgb(0 195 220 / 18%), transparent 50%),
     linear-gradient(130deg, #101821, #20242d 60%, #11171e);
 }
+
 .ps-community-profile-live-banner-image {
   object-fit: cover;
   object-position: center;
 }
+
 .ps-community-profile-live-banner-fallback {
   position: absolute;
   inset: 0;
@@ -898,17 +981,20 @@
     radial-gradient(ellipse at 83% 8%, rgb(139 234 69 / 16%), transparent 42%),
     linear-gradient(120deg, #081116, #18252b 55%, #0b1218);
 }
+
 .ps-community-profile-live-banner-fallback span {
   color: #eef4f7;
   font-size: 21px;
   font-weight: 850;
   letter-spacing: .08em;
 }
+
 .ps-community-profile-live-card > .ps-community-profile-close {
   z-index: 10;
   top: 12px;
   right: 12px;
 }
+
 .ps-community-profile-live-body {
   --profile-live-text: var(--editor-theme-text, #202126);
   --profile-live-muted: color-mix(in srgb, var(--profile-live-text) 70%, transparent);
@@ -924,6 +1010,7 @@
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--profile-live-text) 28%, transparent) transparent;
 }
+
 .ps-community-profile-live-avatar-row {
   position: relative;
   display: flex;
@@ -932,6 +1019,7 @@
   min-height: 116px;
   margin: -56px 0 12px;
 }
+
 .ps-community-profile-live-avatar {
   position: relative;
   z-index: 3;
@@ -949,12 +1037,14 @@
   font-weight: 850;
   box-shadow: 0 8px 24px rgb(0 0 0 / 30%);
 }
+
 .ps-community-profile-live-avatar > img {
   width: 100%;
   height: 100%;
   border-radius: 50%;
   object-fit: cover;
 }
+
 .ps-community-profile-live-avatar > i {
   position: absolute;
   right: -2px;
@@ -965,7 +1055,9 @@
   border-radius: 50%;
   background: #737b86;
 }
+
 .ps-community-profile-live-avatar > i.is-online { background: #23c77a; }
+
 .ps-community-profile-live-status {
   position: absolute;
   z-index: 4;
@@ -983,12 +1075,14 @@
   white-space: nowrap;
   box-shadow: 0 7px 18px rgb(0 0 0 / 30%);
 }
+
 .ps-community-profile-live-actions {
   display: flex;
   align-items: center;
   gap: 7px;
   padding-bottom: 4px;
 }
+
 .ps-community-profile-live-actions button {
   display: inline-flex;
   align-items: center;
@@ -1003,16 +1097,20 @@
   font: 650 11px/1 Inter, "DM Sans", sans-serif;
   cursor: pointer;
 }
+
 .ps-community-profile-live-actions button:hover {
   background: color-mix(in srgb, var(--profile-live-text) 15%, transparent);
 }
+
 .ps-community-profile-live-actions button:disabled { opacity: .45; cursor: not-allowed; }
+
 .ps-community-profile-live-identity {
   display: grid;
   justify-items: start;
   gap: 7px;
   margin: 0 0 20px;
 }
+
 .ps-community-profile-live-name {
   display: block;
   max-width: 100%;
@@ -1022,12 +1120,14 @@
   letter-spacing: -.045em;
   overflow-wrap: anywhere;
 }
+
 .ps-community-profile-live-identity-line {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
+
 .ps-community-profile-live-identity-line > span {
   display: inline-flex;
   align-items: center;
@@ -1039,16 +1139,19 @@
   color: #f4f6f8;
   font: 700 11px/1 Inter, "DM Sans", sans-serif;
 }
+
 .ps-community-profile-live-identity-line > small {
   color: var(--profile-live-muted);
   font: italic 500 12px/1.3 Inter, "DM Sans", sans-serif;
 }
+
 .ps-community-profile-live-roles {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   margin: 0 0 26px;
 }
+
 .ps-community-profile-live-roles > span {
   display: inline-flex;
   align-items: center;
@@ -1060,9 +1163,11 @@
   color: color-mix(in srgb, var(--role-color, #3987ff) 88%, white);
   font: 750 10px/1 Inter, "DM Sans", sans-serif;
 }
+
 .ps-community-profile-live-about {
   margin: 0 0 48px;
 }
+
 .ps-community-profile-live-about > div {
   display: flex;
   align-items: center;
@@ -1070,14 +1175,17 @@
   gap: 10px;
   margin-bottom: 12px;
 }
+
 .ps-community-profile-live-about > div > span {
   color: var(--profile-live-text);
   font: 750 13px/1.3 Inter, "DM Sans", sans-serif;
 }
+
 .ps-community-profile-live-about > div > small {
   color: var(--profile-live-muted);
   font: 500 10px/1 Inter, "DM Sans", sans-serif;
 }
+
 .ps-community-profile-live-about > p {
   margin: 0;
   color: var(--profile-live-text);
@@ -1085,6 +1193,7 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
 .ps-community-profile-live-member-since {
   display: grid;
   justify-items: start;
@@ -1092,15 +1201,18 @@
   margin-top: auto;
   padding-top: 14px;
 }
+
 .ps-community-profile-live-member-since > span {
   color: var(--profile-live-muted);
   font: 800 9px/1.2 Inter, "DM Sans", sans-serif;
   letter-spacing: .16em;
 }
+
 .ps-community-profile-live-member-since > strong {
   color: var(--profile-live-text);
   font: 650 12px/1.35 Inter, "DM Sans", sans-serif;
 }
+
 .ps-community-profile-live-member-since > button {
   display: inline-flex;
   align-items: center;
@@ -1119,15 +1231,18 @@
   box-shadow: 0 5px 15px rgb(0 165 180 / 18%);
   transition: filter .14s ease, transform .14s ease;
 }
+
 .ps-community-profile-live-member-since > button:hover {
   filter: brightness(1.1);
   transform: translateY(-1px);
 }
+
 .ps-community-profile-live-member-since > button:focus-visible,
 .ps-community-profile-live-actions button:focus-visible {
   outline: 2px solid #fff;
   outline-offset: 3px;
 }
+
 @media (max-width: 560px) {
   .ps-community-profile-dialog.ps-community-profile-live-card {
     width: min(456px, calc(100vw - 20px));
@@ -1144,6 +1259,7 @@
 }
 
 
+
 /* Match the social profile to the actual live editor preview, not a second design. */
 .ps-community-profile-dialog.ps-community-profile-live-card {
   width: min(456px, calc(100vw - 28px));
@@ -1152,6 +1268,7 @@
   overflow: hidden;
   background: #20242d;
 }
+
 .ps-community-profile-live-banner {
   position: relative;
   flex: 0 0 215px;
@@ -1160,11 +1277,13 @@
   overflow: visible;
   background: #20242d;
 }
+
 .ps-community-profile-live-banner-image {
   z-index: 0;
   border-radius: 15px 15px 0 0;
   object-fit: cover;
 }
+
 .ps-community-profile-live-avatar-anchor {
   position: absolute;
   z-index: 5;
@@ -1173,6 +1292,7 @@
   width: 124px;
   height: 124px;
 }
+
 .ps-community-profile-live-avatar-anchor > .ps-community-editor-preview-avatar {
   position: relative;
   display: grid;
@@ -1189,6 +1309,7 @@
   font-weight: 850;
   box-shadow: 0 8px 24px rgb(0 0 0 / 38%);
 }
+
 .ps-community-profile-live-avatar-anchor > .ps-community-editor-preview-avatar > img {
   position: absolute !important;
   inset: 0;
@@ -1197,6 +1318,7 @@
   border-radius: 50%;
   object-fit: cover;
 }
+
 .ps-community-profile-live-avatar-anchor .ps-community-editor-presence-dot {
   position: absolute;
   z-index: 8;
@@ -1209,9 +1331,11 @@
   background: #737b86;
   box-shadow: 0 1px 4px rgb(0 0 0 / 30%);
 }
+
 .ps-community-profile-live-avatar-anchor .ps-community-editor-presence-dot.is-online {
   background: #23c77a;
 }
+
 .ps-community-profile-live-status-wrap {
   position: absolute;
   z-index: 7;
@@ -1220,6 +1344,7 @@
   width: max-content;
   max-width: calc(100% - 190px);
 }
+
 .ps-community-profile-live-status-wrap > .ps-community-note-bubble {
   position: relative;
   display: block;
@@ -1236,6 +1361,7 @@
   font: 600 12px/1.35 var(--font-geist-sans), sans-serif;
   box-shadow: 0 7px 18px rgb(0 0 0 / 38%), inset 0 1px 0 rgb(255 255 255 / 5%);
 }
+
 .ps-community-profile-live-status-wrap > .ps-community-note-bubble::before,
 .ps-community-profile-live-status-wrap > .ps-community-note-bubble::after {
   content: "";
@@ -1244,6 +1370,7 @@
   border-radius: 50%;
   background: #2b2d31;
 }
+
 .ps-community-profile-live-status-wrap > .ps-community-note-bubble::before {
   left: -9px;
   bottom: 1px;
@@ -1251,6 +1378,7 @@
   height: 9px;
   box-shadow: 0 0 0 2px #232428;
 }
+
 .ps-community-profile-live-status-wrap > .ps-community-note-bubble::after {
   left: -15px;
   bottom: -5px;
@@ -1258,12 +1386,14 @@
   height: 5px;
   box-shadow: 0 0 0 2px #232428;
 }
+
 .ps-community-profile-live-status-wrap .ps-community-note-bubble-text {
   position: relative;
   z-index: 1;
   display: block;
   overflow-wrap: anywhere;
 }
+
 .ps-community-profile-live-body {
   display: flex;
   flex-direction: column;
@@ -1274,6 +1404,7 @@
   background: var(--editor-theme-gradient, linear-gradient(180deg, #b7d7c3, #8fb9a6));
   color: var(--editor-theme-text, #202126);
 }
+
 .ps-community-profile-live-actions {
   display: flex;
   justify-content: flex-end;
@@ -1281,6 +1412,7 @@
   min-height: 34px;
   margin: -2px 0 10px;
 }
+
 .ps-community-profile-live-actions button {
   display: inline-flex;
   align-items: center;
@@ -1294,6 +1426,7 @@
   color: var(--editor-theme-text, #202126);
   cursor: pointer;
 }
+
 .ps-community-profile-live-body > .ps-community-editor-preview-name-static {
   display: block;
   width: fit-content;
@@ -1302,35 +1435,44 @@
   color: var(--editor-theme-text, #202126);
   overflow-wrap: anywhere;
 }
+
 .ps-community-profile-live-body > .ps-community-editor-preview-name-static h2 {
   margin: 0;
   color: inherit;
 }
+
 .ps-community-profile-live-body .ps-community-editor-preview-identity-line {
   margin: 0 0 22px;
 }
+
 .ps-community-profile-live-body .ps-community-editor-preview-pronouns {
   color: var(--editor-theme-text, #202126);
 }
+
 .ps-community-profile-live-body .ps-community-editor-preview-role-row {
   margin: 0 0 26px;
 }
+
 .ps-community-profile-live-body .ps-community-editor-preview-about {
   margin: 0 0 48px;
 }
+
 .ps-community-profile-live-body .ps-community-editor-preview-about > p,
 .ps-community-profile-live-body .ps-community-editor-bio-display {
   color: var(--editor-theme-text, #202126);
   text-align: left;
 }
+
 .ps-community-profile-live-body .ps-community-editor-preview-meta {
   margin-top: auto;
   padding-top: 14px;
 }
+
 .ps-community-profile-live-body .ps-community-profile-sync,
 .ps-community-profile-live-body .ps-community-profile-retry {
   color: var(--editor-theme-text, #202126);
 }
+
 @media (max-width: 560px) {
   .ps-community-profile-dialog.ps-community-profile-live-card {
     width: min(456px, calc(100vw - 20px));
@@ -1344,6 +1486,7 @@
 }
 
 
+
 /* Social profile: match the editor's reference card proportions and spacing. */
 .ps-community-profile-dialog.ps-community-profile-live-card {
   width: min(530px, calc(100vw - 12px));
@@ -1353,6 +1496,7 @@
   border: 1px solid #3c424d;
   background: #20242d;
 }
+
 .ps-community-profile-live-banner {
   flex: 0 0 231px;
   height: 231px;
@@ -1360,17 +1504,20 @@
   overflow: visible;
   background: #20242d;
 }
+
 .ps-community-profile-live-banner-image {
   border-radius: 13px 13px 0 0;
   object-fit: cover;
   object-position: center;
 }
+
 .ps-community-profile-live-avatar-anchor {
   left: 29px;
   bottom: -77px;
   width: 142px;
   height: 142px;
 }
+
 .ps-community-profile-live-avatar-anchor > .ps-community-editor-preview-avatar {
   width: 142px;
   height: 142px;
@@ -1378,9 +1525,11 @@
   font-size: 25px;
   box-shadow: 0 0 0 2px #232428, 0 9px 22px rgb(0 0 0 / 36%);
 }
+
 .ps-community-profile-live-avatar-anchor > .ps-community-editor-preview-avatar > img {
   border-radius: 50%;
 }
+
 .ps-community-profile-live-avatar-anchor .ps-community-editor-presence-dot {
   right: -3px;
   bottom: 1px;
@@ -1390,14 +1539,17 @@
   border-color: #232428;
   background: #737b86;
 }
+
 .ps-community-profile-live-avatar-anchor .ps-community-editor-presence-dot.is-online {
   background: #23c77a;
 }
+
 .ps-community-profile-live-status-wrap {
   left: 190px;
   bottom: 19px;
   max-width: calc(100% - 210px);
 }
+
 .ps-community-profile-live-status-wrap > .ps-community-note-bubble {
   min-height: 44px;
   max-width: 210px;
@@ -1406,84 +1558,103 @@
   font-size: 14px;
   line-height: 1.35;
 }
+
 .ps-community-profile-live-status-wrap > .ps-community-note-bubble::before {
   left: -10px;
   bottom: 1px;
   width: 10px;
   height: 10px;
 }
+
 .ps-community-profile-live-status-wrap > .ps-community-note-bubble::after {
   left: -17px;
   bottom: -5px;
   width: 6px;
   height: 6px;
 }
+
 .ps-community-profile-live-body {
   padding: 82px 32px 24px;
   overflow-y: auto;
   scrollbar-width: none;
 }
+
 .ps-community-profile-live-body::-webkit-scrollbar {
   display: none;
 }
+
 .ps-community-profile-live-body > .ps-community-editor-preview-name-static {
   margin: 0 0 10px;
   font-size: 32px;
   line-height: 1.15;
   letter-spacing: -.035em;
 }
+
 .ps-community-profile-live-body > .ps-community-editor-preview-name-static h2 {
   font-size: inherit;
   line-height: inherit;
 }
+
 .ps-community-profile-live-body .ps-community-editor-preview-identity-line {
   gap: 10px;
   margin: 0 0 32px;
 }
+
 .ps-community-profile-live-body .ps-community-editor-preview-tag {
   min-height: 30px;
   padding: 0 11px;
   font-size: 14px;
 }
+
 .ps-community-profile-live-body .ps-community-editor-preview-pronouns {
   font-size: 14px;
   font-style: italic;
 }
+
 .ps-community-profile-live-body .ps-community-editor-preview-role-row {
   min-height: 27px;
   margin: 0 0 43px;
 }
+
 .ps-community-profile-live-body .ps-community-editor-preview-about {
   margin: 0 0 68px;
 }
+
 .ps-community-profile-live-body .ps-community-editor-preview-about-heading {
   margin-bottom: 20px;
 }
+
 .ps-community-profile-live-body .ps-community-editor-preview-about-heading > span {
   font-size: 15px;
   font-weight: 750;
 }
+
 .ps-community-profile-live-body .ps-community-editor-preview-about-heading > small {
   font-size: 12px;
 }
+
 .ps-community-profile-live-body .ps-community-editor-bio-display {
   margin: 0;
   padding: 0;
   font-size: 19px;
   line-height: 1.5;
 }
+
 .ps-community-profile-live-body .ps-community-profile-live-member-since {
   gap: 9px;
   margin-top: auto;
   padding-top: 0;
 }
+
 .ps-community-profile-live-body .ps-community-profile-live-member-since > span {
   font-size: 10px;
   letter-spacing: .19em;
 }
+
 .ps-community-profile-live-body .ps-community-profile-live-member-since > strong {
   font-size: 14px;
 }
+
 @media (max-width: 560px) {
   .ps-community-profile-dialog.ps-community-profile-live-card {
     width: calc(100vw - 12px);
@@ -1518,6 +1689,7 @@
 
 
 
+
 /* Social profile uses the editor preview's exact card and child components. */
 .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card {
   display: flex !important;
@@ -1534,6 +1706,7 @@
   background: #202126 !important;
   box-shadow: 0 24px 65px rgb(0 0 0 / 48%) !important;
 }
+
 .ps-community-profile-dialog.ps-community-profile-live-card > .ps-community-editor-banner-anchor {
   position: relative !important;
   z-index: 2 !important;
@@ -1545,6 +1718,7 @@
   overflow: visible !important;
   border-radius: 9px 9px 0 0 !important;
 }
+
 .ps-community-profile-dialog.ps-community-profile-live-card > .ps-community-editor-banner-anchor > .ps-community-editor-preview-banner {
   position: relative !important;
   display: block !important;
@@ -1560,39 +1734,48 @@
   background-size: cover !important;
 }
 
+
 /* Read-only semantics only: visual styling is inherited from the editor classes. */
 .ps-community-profile-live-readonly-body .ps-community-editor-preview-avatar-trigger {
   cursor: default !important;
   pointer-events: none !important;
 }
+
 .ps-community-profile-live-readonly-body .ps-community-editor-preview-pronouns {
   cursor: default !important;
   pointer-events: none !important;
 }
+
 .ps-community-profile-live-readonly-body .ps-community-editor-bio-display {
   cursor: default !important;
   pointer-events: none !important;
 }
+
 .ps-community-profile-live-readonly-body .ps-community-editor-bio-display:hover {
   border-color: transparent !important;
   background: transparent !important;
 }
+
 .ps-community-profile-live-readonly-body .ps-community-note-bubble {
   cursor: default !important;
   pointer-events: none !important;
 }
+
 .ps-community-profile-live-readonly-body .ps-community-note-bubble-edit {
   pointer-events: none !important;
 }
+
 .ps-community-profile-live-readonly-body .ps-community-editor-preview-meta {
   display: grid !important;
   gap: 5px !important;
 }
+
 .ps-community-profile-live-readonly-body .ps-community-profile-editor-button {
   width: 100% !important;
   min-height: 43px !important;
   margin-top: 12px !important;
 }
+
 @media (max-height: 760px) {
   .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card {
     height: calc(100dvh - 24px) !important;
@@ -1602,6 +1785,7 @@
     overflow-y: auto !important;
   }
 }
+
 @media (max-width: 560px) {
   .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card {
     width: min(458px, calc(100vw - 18px)) !important;
@@ -1623,10 +1807,12 @@
 }
 
 
+
 /* One remaining Avatar control: use the freed second tile for a balanced full-width row. */
 .ps-community-editor-avatar-tiles.is-avatar-only {
   grid-template-columns: minmax(0, 1fr) !important;
 }
+
 .ps-community-editor-avatar-tiles.is-avatar-only .ps-community-editor-avatar-tile {
   display: flex !important;
   min-height: 76px !important;
@@ -1635,16 +1821,19 @@
   gap: 12px !important;
   padding: 9px 12px !important;
 }
+
 .ps-community-editor-avatar-tiles.is-avatar-only .ps-community-editor-avatar-tile-image {
   flex: 0 0 54px !important;
   width: 54px !important;
   height: 54px !important;
 }
+
 .ps-community-editor-avatar-tiles.is-avatar-only .ps-community-editor-avatar-tile small {
   color: #e4e6eb !important;
   font-size: 11px !important;
   font-weight: 650 !important;
 }
+
 
 /* The read-only social profile biography follows the same readable theme token as the editor. */
 .ps-community-profile-live-readonly-body .ps-community-profile-bio-readonly {
@@ -1660,6 +1849,7 @@
 }
 
 
+
 /* Original PeakScore banner artwork, composed entirely with first-party CSS. */
 .ps-community-editor-preview-banner.is-peakscore-banner {
   position:relative!important;
@@ -1670,6 +1860,7 @@
     radial-gradient(ellipse at 22% 82%,rgb(0 197 225 / 14%),transparent 43%),
     linear-gradient(125deg,#0a1119 0%,#10262a 52%,#101b20 100%)!important;
 }
+
 .ps-community-editor-preview-banner.is-peakscore-banner::before {
   content:""!important;
   position:absolute!important;
@@ -1680,6 +1871,7 @@
   transform:rotate(-7deg)!important;
   pointer-events:none!important;
 }
+
 .ps-community-editor-preview-banner.is-peakscore-banner::after {
   content:""!important;
   position:absolute!important;
@@ -1692,6 +1884,7 @@
   animation:ps-community-banner-sweep 11s ease-in-out infinite alternate!important;
   pointer-events:none!important;
 }
+
 .ps-community-editor-banner-current-preview.is-peakscore-banner {
   position:relative!important;
   overflow:hidden!important;
@@ -1700,11 +1893,14 @@
     radial-gradient(ellipse at 22% 82%,rgb(0 197 225 / 14%),transparent 43%),
     linear-gradient(125deg,#0a1119 0%,#10262a 52%,#101b20 100%)!important;
 }
+
 @keyframes ps-community-banner-sweep {
   from{transform:translateX(-10%) rotate(23deg);opacity:.45}
   to{transform:translateX(150%) rotate(23deg);opacity:.9}
 }
+
 @media(prefers-reduced-motion:reduce){.ps-community-editor-preview-banner.is-peakscore-banner::after{animation:none!important}}
+
 
 /* Public member/profile cards use the same slightly larger Discord-like marker. */
 .ps-community-member-popout__avatar > i,
@@ -1719,10 +1915,12 @@
   background:#737b86!important;
   box-shadow:none!important;
 }
+
 .ps-community-member-popout__avatar > i.is-online,
 .ps-community-profile-avatar > i.is-online {
   background:#23a55a!important;
 }
+
 
 /* Keep the same theme-selected ink from the handle through the biography and role rows. */
 .ps-community-profile-live-card .ps-community-editor-preview-tag,
@@ -1738,6 +1936,7 @@
   text-shadow:none!important;
 }
 
+
 /* Discord-inspired profile roles: icon + label, without generic badge boxes. */
 .ps-community-profile-role-section {
   display:flex!important;
@@ -1747,6 +1946,7 @@
   width:100%!important;
   margin:12px 0 26px!important;
 }
+
 .ps-community-profile-role-section > .ps-community-editor-preview-about-heading {
   display:flex!important;
   align-items:center!important;
@@ -1756,11 +1956,13 @@
   margin:0!important;
   color:inherit!important;
 }
+
 .ps-community-profile-role-section > .ps-community-editor-preview-about-heading > span {
   color:inherit!important;
   font:750 15px/1.3 Inter,"DM Sans",sans-serif!important;
   letter-spacing:0!important;
 }
+
 .ps-community-profile-role-list {
   display:flex!important;
   flex-wrap:wrap!important;
@@ -1770,6 +1972,7 @@
   width:100%!important;
   margin-top:-8px!important;
 }
+
 .ps-community-profile-role-item {
   display:inline-flex!important;
   align-items:center!important;
@@ -1786,6 +1989,7 @@
   font:700 12px/1.25 Inter,"DM Sans",sans-serif!important;
   white-space:nowrap!important;
 }
+
 .ps-community-profile-role-icon {
   display:block!important;
   flex:0 0 22px!important;
@@ -1794,21 +1998,12 @@
   object-fit:contain!important;
   image-rendering:auto!important;
 }
+
 .ps-community-profile-live-card .ps-community-profile-role-section,
 .ps-community-member-popout .ps-community-profile-role-section {
   color:var(--editor-theme-text,var(--profile-live-text,#202126))!important;
 }
-/* Additional 6px drop for the public profile role row; heading stays fixed. */
-.ps-community-profile-overlay .ps-community-profile-role-list {
-  margin-top:6px!important;
-}
-@media(max-width:560px) {
-  .ps-community-profile-role-section {gap:3px!important;margin:10px 0 22px!important}
-  .ps-community-profile-role-list {column-gap:13px!important;row-gap:7px!important;margin-top:-7px!important}
-  .ps-community-profile-role-item {min-height:24px!important;font-size:11.5px!important}
-  .ps-community-profile-role-icon {width:20px!important;height:20px!important;flex-basis:20px!important}
-  .ps-community-profile-overlay .ps-community-profile-role-list {margin-top:7px!important}
-}
+
 
 /* Discord-inspired member popout: dark cover, overlapping avatar and themed lower panel. */
 .ps-community-member-popout {
@@ -1816,6 +2011,7 @@
   max-height:min(82vh,700px)!important;
   filter:drop-shadow(0 18px 42px rgb(0 0 0 / 38%))!important;
 }
+
 .ps-community-member-popout__card {
   /* Let the avatar overlap the cover like Discord; the cover clips its own image. */
   overflow:visible!important;
@@ -1824,20 +2020,24 @@
   background:#202127!important;
   box-shadow:0 14px 40px rgb(0 0 0 / 34%)!important;
 }
+
 .ps-community-member-popout__banner {
   flex-basis:116px!important;
   height:116px!important;
   border-radius:11px 11px 0 0!important;
 }
+
 .ps-community-member-popout__banner::after {
   background:linear-gradient(180deg,transparent 55%,rgb(0 0 0 / 12%))!important;
 }
+
 .ps-community-member-popout__banner-fallback {
   background:
     radial-gradient(ellipse at 18% 88%,rgb(0 202 221 / 18%),transparent 46%),
     radial-gradient(ellipse at 86% 12%,rgb(114 214 87 / 16%),transparent 44%),
     linear-gradient(120deg,#10141a,#1d2830 56%,#11171e)!important;
 }
+
 .ps-community-member-popout__body {
   /* overflow:auto clipped the overlapping avatar and buttons at the cover edge. */
   overflow:visible!important;
@@ -1846,6 +2046,7 @@
   background:var(--community-theme-gradient,linear-gradient(180deg,#101010,#050505))!important;
   color:var(--community-theme-text,#f2f3f5)!important;
 }
+
 .ps-community-member-popout__top {
   position:relative!important;
   z-index:4!important;
@@ -1853,6 +2054,7 @@
   align-items:flex-start!important;
   overflow:visible!important;
 }
+
 .ps-community-member-popout__avatar {
   position:relative!important;
   z-index:5!important;
@@ -1864,18 +2066,22 @@
   background:#35383f!important;
   box-shadow:0 4px 16px rgb(0 0 0 / 22%)!important;
 }
+
 .ps-community-member-popout__avatar > img {
   border-radius:50%!important;
 }
+
 .ps-community-member-popout__avatar > i {
   border-color:var(--community-card-color,#e5e7eb)!important;
 }
+
 .ps-community-member-popout__actions {
   position:relative!important;
   z-index:6!important;
   gap:8px!important;
   margin-top:9px!important;
 }
+
 .ps-community-member-popout__actions > button,
 .ps-community-member-popout__menu-anchor > button {
   width:36px!important;
@@ -1886,12 +2092,14 @@
   color:#f2f3f5!important;
   box-shadow:0 2px 7px rgb(0 0 0 / 14%)!important;
 }
+
 .ps-community-member-popout__actions > button:hover,
 .ps-community-member-popout__menu-anchor > button:hover,
 .ps-community-member-popout__menu-anchor > button[aria-expanded="true"] {
   background:#111318!important;
   color:#fff!important;
 }
+
 .ps-community-member-popout__identity {
   display:flex!important;
   flex-direction:column!important;
@@ -1899,15 +2107,18 @@
   gap:2px!important;
   margin:0 0 10px!important;
 }
+
 .ps-community-member-popout__identity h3 {
   color:var(--community-theme-text,#202126)!important;
   font-size:20px!important;
   line-height:1.22!important;
 }
+
 .ps-community-member-popout__identity > span {
   color:color-mix(in srgb,var(--community-theme-text,#202126) 68%,transparent)!important;
   font-size:12px!important;
 }
+
 .ps-community-member-popout__about {
   margin:8px 0 13px!important;
   padding:0!important;
@@ -1918,40 +2129,49 @@
   font-size:13px!important;
   line-height:1.45!important;
 }
+
 .ps-community-member-popout .ps-community-profile-role-section {
   margin:12px 0 16px!important;
   color:var(--community-theme-body-text,var(--community-theme-text,#202126))!important;
 }
+
 .ps-community-member-popout .ps-community-profile-role-section > .ps-community-editor-preview-about-heading > span {
   color:inherit!important;
   font-size:13px!important;
 }
+
 .ps-community-member-popout .ps-community-profile-role-list {
   margin-top:0!important;
   gap:7px 12px!important;
 }
+
 .ps-community-member-popout .ps-community-profile-role-item {
   gap:6px!important;
   color:var(--community-theme-body-text,var(--community-theme-text,#202126))!important;
   font-size:11px!important;
 }
+
 .ps-community-member-popout .ps-community-profile-role-icon {
   width:19px!important;
   height:19px!important;
   flex-basis:19px!important;
 }
+
 .ps-community-member-popout__footer {
   margin-top:5px!important;
   padding-top:11px!important;
   border-top:1px solid color-mix(in srgb,var(--community-theme-text,#202126) 16%,transparent)!important;
 }
+
 .ps-community-member-popout__footer > span {
   color:color-mix(in srgb,var(--community-theme-text,#202126) 60%,transparent)!important;
 }
+
 .ps-community-member-popout__footer > strong {
   color:var(--community-theme-text,#202126)!important;
   font-size:12px!important;
 }
+
 .ps-community-member-popout__menu {
   top:42px!important;
   right:0!important;
@@ -1961,13 +2181,16 @@
   background:#17191f!important;
   box-shadow:0 14px 34px rgb(0 0 0 / 42%)!important;
 }
+
 .ps-community-member-popout__menu > button {
   min-height:39px!important;
   font-size:13px!important;
 }
+
 .ps-community-member-popout__menu > button:first-child {
   font-weight:700!important;
 }
+
 @media(max-width:560px) {
   .ps-community-member-popout {
     width:min(360px,calc(100vw - 20px))!important;
@@ -1983,19 +2206,10 @@
   }
 }
 
-/* The member rail has the full card preloaded; keep only a brief entrance transition. */
-.ps-community-profile-overlay {
-  animation:ps-profile-overlay-in 120ms ease-out both!important;
-}
 .ps-community-profile-dialog {
   animation:ps-profile-dialog-in 140ms cubic-bezier(.2,.8,.2,1) both!important;
 }
-@media(prefers-reduced-motion:reduce) {
-  .ps-community-profile-overlay,
-  .ps-community-profile-dialog {
-    animation:none!important;
-  }
-}
+
 
 
 /* Discord profile identity order: @username first, then dot, then pronouns.
@@ -2012,6 +2226,7 @@
   margin: 0 0 22px !important;
   line-height: 1.35 !important;
 }
+
 .ps-community-profile-live-readonly-body .ps-community-profile-account-handle {
   display: inline !important;
   flex: 0 0 auto !important;
@@ -2029,6 +2244,7 @@
   white-space: nowrap !important;
   opacity: .9 !important;
 }
+
 .ps-community-profile-live-readonly-body .ps-community-editor-preview-identity-separator {
   display: inline !important;
   flex: 0 0 auto !important;
@@ -2039,6 +2255,7 @@
   line-height: 1 !important;
   opacity: .62 !important;
 }
+
 .ps-community-profile-live-readonly-body .ps-community-editor-preview-pronouns {
   display: inline !important;
   flex: 0 1 auto !important;
@@ -2053,6 +2270,7 @@
 }
 
 
+
 /* Editor identity line: render the @handle before pronouns, Discord-style. */
 .ps-community-editor-preview-card .ps-community-editor-preview-identity-line {
   display: flex !important;
@@ -2064,6 +2282,7 @@
   width: 100% !important;
   min-width: 0 !important;
 }
+
 .ps-community-editor-preview-card .ps-community-profile-account-handle {
   display: inline !important;
   flex: 0 0 auto !important;
@@ -2078,11 +2297,13 @@
   white-space: nowrap !important;
   opacity: .9 !important;
 }
+
 .ps-community-editor-preview-card .ps-community-editor-preview-identity-separator {
   display: inline !important;
   flex: 0 0 auto !important;
   margin: 0 !important;
 }
+
 .ps-community-editor-preview-card .ps-community-editor-preview-identity-line .ps-community-editor-preview-pronouns {
   display: inline !important;
   flex: 0 1 auto !important;
@@ -2094,16 +2315,20 @@
 }
 
 
+
 /* The save control keeps its original size and colors; only its loading glyph spins. */
 .ps-community-editor-save-spinner {
   animation: ps-community-editor-save-rotate .82s linear infinite;
 }
+
 @keyframes ps-community-editor-save-rotate {
   to { transform: rotate(360deg); }
 }
+
 @media (prefers-reduced-motion: reduce) {
   .ps-community-editor-save-spinner { animation: none !important; }
 }
+
 
 
 /* Public read-only profile: content sections use the same left guide as the owner preview. */
@@ -2116,134 +2341,6 @@
   box-sizing:border-box!important;
 }
 
-
-/* Discord-style role badges: hover tooltip + click popout card. */
-.community-chat-role-popout {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  vertical-align: middle;
-  flex: 0 0 auto;
-  z-index: 1;
-}
-.community-chat-role-popout[open] {
-  z-index: 80;
-}
-.community-chat-role-popout > summary {
-  list-style: none;
-  cursor: pointer;
-}
-.community-chat-role-popout > summary::-webkit-details-marker { display: none; }
-.community-chat-role-popout > summary::marker { content: ""; }
-.community-chat-role-popout .community-chat-role-tooltip {
-  position: absolute;
-  z-index: 80;
-  left: 50%;
-  bottom: calc(100% + 9px);
-  transform: translate(-50%, 4px);
-  padding: 7px 11px;
-  border: 1px solid #343741;
-  border-radius: 8px;
-  background: #17191f;
-  color: #f2f3f5;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
-  font: 600 14px/1.2 Inter, "DM Sans", sans-serif;
-  white-space: nowrap;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition: opacity 120ms ease, transform 120ms ease, visibility 120ms ease;
-}
-.community-chat-role-popout > summary:hover .community-chat-role-tooltip,
-.community-chat-role-popout > summary:focus-visible .community-chat-role-tooltip {
-  opacity: 1;
-  visibility: visible;
-  transform: translate(-50%, 0);
-}
-.community-chat-role-popout[open] > summary .community-chat-role-tooltip { display: none; }
-.community-chat-role-card {
-  position: absolute;
-  z-index: 120;
-  top: -9px;
-  left: calc(100% + 12px);
-  width: 360px;
-  max-width: min(360px, calc(100vw - 28px));
-  box-sizing: border-box;
-  padding: 18px 19px 16px;
-  border: 1px solid #343741;
-  border-radius: 12px;
-  background: #1b1d23;
-  color: #f2f3f5;
-  box-shadow: 0 16px 42px rgb(0 0 0 / 55%);
-  isolation: isolate;
-  white-space: normal;
-  text-align: left;
-  overflow-wrap: anywhere;
-}
-.community-chat-role-card-heading {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-  min-width: 0;
-}
-.community-chat-role-card-heading > img {
-  flex: 0 0 48px;
-  width: 48px;
-  height: 48px;
-  object-fit: contain;
-}
-.community-chat-role-card-heading > div { min-width: 0; }
-.community-chat-role-card-heading strong {
-  display: block;
-  margin: 0 0 5px;
-  color: #f5f5f6;
-  font-size: 17px;
-  font-weight: 750;
-  line-height: 1.25;
-}
-.community-chat-role-card-heading p {
-  margin: 0;
-  color: #c7c9d0;
-  font-size: 14px;
-  line-height: 1.45;
-}
-.community-chat-role-more { margin-top: 17px; }
-.community-chat-role-more > summary {
-  display: flex;
-  min-height: 40px;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 0 12px;
-  border: 1px solid #41444d;
-  border-radius: 9px;
-  background: #303238;
-  color: #e5e6e9;
-  cursor: pointer;
-  font-size: 14px;
-  font-weight: 650;
-  list-style: none;
-}
-.community-chat-role-more > summary::-webkit-details-marker { display: none; }
-.community-chat-role-more > p {
-  margin: 12px 2px 0;
-  color: #c7c9d0;
-  font-size: 13px;
-  line-height: 1.5;
-}
-/* On narrow screens, flip the popout to the left when the right side has no room. */
-@media (max-width: 640px) {
-  .community-chat-role-card {
-    left: auto;
-    right: calc(100% + 12px);
-    top: -9px;
-    width: min(340px, calc(100vw - 36px));
-    max-width: calc(100vw - 36px);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .community-chat-role-popout .community-chat-role-tooltip { transition: none; }
-}
 
 /* One shared public-profile layout for the owner and every other community member.
    DOM order mirrors the profile editor: banner/avatar, name, @handle/pronouns,
@@ -2260,6 +2357,7 @@
   overflow:hidden!important;
   box-sizing:border-box!important;
 }
+
 .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card > .ps-community-editor-banner-anchor {
   position:relative!important;
   z-index:2!important;
@@ -2270,6 +2368,7 @@
   max-height:184px!important;
   overflow:visible!important;
 }
+
 .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card > .ps-community-editor-banner-anchor > .ps-community-editor-preview-banner {
   position:relative!important;
   display:block!important;
@@ -2284,6 +2383,7 @@
   background-position:center!important;
   background-size:cover!important;
 }
+
 .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row {
   position:absolute!important;
   z-index:8!important;
@@ -2298,6 +2398,7 @@
   overflow:visible!important;
   pointer-events:none!important;
 }
+
 .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card .ps-community-editor-preview-avatar-anchor {
   position:absolute!important;
   z-index:5!important;
@@ -2310,6 +2411,7 @@
   margin:0!important;
   pointer-events:auto!important;
 }
+
 .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card .ps-community-editor-preview-avatar-trigger,
 .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card .ps-community-editor-preview-avatar {
   display:block!important;
@@ -2318,18 +2420,21 @@
   height:110px!important;
   min-height:110px!important;
 }
+
 .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card .ps-community-editor-preview-avatar {
   box-sizing:border-box!important;
   border:6px solid var(--editor-card,#B7D7C3)!important;
   border-color:var(--editor-card,#B7D7C3)!important;
   box-shadow:0 0 0 2px var(--editor-card,#B7D7C3),0 7px 18px #0006!important;
 }
+
 .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card .ps-community-editor-preview-avatar > img {
   width:100%!important;
   height:100%!important;
   border-radius:50%!important;
   object-fit:cover!important;
 }
+
 .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card .ps-community-editor-preview-avatar > .ps-community-editor-presence-dot {
   position:absolute!important;
   right:2px!important;
@@ -2343,15 +2448,18 @@
   outline:0!important;
   box-shadow:none!important;
 }
+
 .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card .ps-community-editor-preview-avatar > .ps-community-editor-presence-dot.is-offline {
   background:#747b86!important;
 }
+
 .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card .ps-community-editor-preview-avatar > .ps-community-editor-presence-dot::before,
 .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card .ps-community-editor-preview-avatar > .ps-community-editor-presence-dot::after {
   display:none!important;
   content:none!important;
   box-shadow:none!important;
 }
+
 .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble {
   position:absolute!important;
   left:149px!important;
@@ -2362,6 +2470,7 @@
   max-width:calc(100% - 154px)!important;
   box-sizing:border-box!important;
 }
+
 .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card > .ps-community-editor-preview-body.ps-community-profile-live-readonly-body {
   position:relative!important;
   z-index:1!important;
@@ -2379,12 +2488,14 @@
   scrollbar-color:transparent transparent!important;
   -ms-overflow-style:none!important;
 }
+
 .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card > .ps-community-editor-preview-body.ps-community-profile-live-readonly-body::-webkit-scrollbar {
   display:none!important;
   width:0!important;
   height:0!important;
   background:transparent!important;
 }
+
 /* Name and identity line deliberately sit directly in the scroll body, like the editor. */
 .ps-community-profile-live-readonly-body > .ps-community-editor-preview-name-static {
   display:block!important;
@@ -2401,11 +2512,13 @@
   line-height:1.15!important;
   text-align:left!important;
 }
+
 .ps-community-profile-live-readonly-body > .ps-community-editor-preview-name-static.is-name-style-8bit {
   font-size:34px!important;
   line-height:1.3!important;
   letter-spacing:0!important;
 }
+
 .ps-community-profile-live-readonly-body > .ps-community-editor-preview-identity-line {
   display:flex!important;
   align-items:center!important;
@@ -2418,6 +2531,7 @@
   padding:0!important;
   line-height:1.35!important;
 }
+
 .ps-community-profile-live-readonly-body > .ps-community-editor-preview-identity-line .ps-community-profile-account-handle {
   display:inline!important;
   flex:0 0 auto!important;
@@ -2434,6 +2548,7 @@
   white-space:nowrap!important;
   opacity:.9!important;
 }
+
 .ps-community-profile-live-readonly-body > .ps-community-editor-preview-identity-line .ps-community-editor-preview-identity-separator {
   display:inline!important;
   flex:0 0 auto!important;
@@ -2443,6 +2558,7 @@
   line-height:1!important;
   opacity:.62!important;
 }
+
 .ps-community-profile-live-readonly-body > .ps-community-editor-preview-identity-line .ps-community-editor-preview-pronouns {
   display:inline!important;
   flex:0 1 auto!important;
@@ -2459,16 +2575,19 @@
   font:italic 500 14px/1.35 Inter,"DM Sans",sans-serif!important;
   white-space:nowrap!important;
 }
+
 .ps-community-profile-live-readonly-body > .ps-community-editor-preview-about {
   width:100%!important;
   margin:0!important;
   box-sizing:border-box!important;
 }
+
 .ps-community-profile-live-readonly-body > .ps-community-profile-role-section {
   width:100%!important;
   margin:12px 0 26px!important;
   box-sizing:border-box!important;
 }
+
 .ps-community-profile-live-readonly-body > .ps-community-editor-preview-meta {
   display:flex!important;
   flex-direction:column!important;
@@ -2481,6 +2600,7 @@
   padding:0!important;
   box-sizing:border-box!important;
 }
+
 .ps-community-profile-live-readonly-body .ps-community-profile-bio-readonly {
   color:var(--editor-theme-body-text,var(--editor-theme-text,#202126))!important;
   -webkit-text-fill-color:var(--editor-theme-body-text,var(--editor-theme-text,#202126))!important;
@@ -2490,6 +2610,7 @@
   white-space:pre-wrap!important;
   overflow-wrap:anywhere!important;
 }
+
 @media(max-width:760px) {
   .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card {
     width:min(458px,calc(100vw - 18px))!important;
@@ -2540,6 +2661,7 @@
     font-size:30px!important;
   }
 }
+
 /* The editor action belongs only to the owner, but occupies the same footer column. */
 .ps-community-profile-live-readonly-body .ps-community-profile-editor-button {
   width:100%!important;
@@ -2548,21 +2670,25 @@
 }
 
 
+
 /* Final per-owner alignment requested for the shared public profile.
    Align @handle/pronouns with the biography and other body sections for every member. */
 .ps-community-profile-live-readonly-body > .ps-community-editor-preview-identity-line {
   margin-left:0!important;
 }
+
 /* Keep the owner's display name slightly closer to the avatar, as in the approved BOBO preview. */
 .ps-community-profile-dialog.ps-community-profile-live-card.is-own-profile .ps-community-profile-live-readonly-body > .ps-community-editor-preview-name-static {
   position:relative!important;
   top:-8px!important;
 }
+
 /* On other members' cards, lower only the "Roles" heading by 2px; the role badges stay put. */
 .ps-community-profile-dialog.ps-community-profile-live-card.is-other-profile .ps-community-profile-role-section > .ps-community-editor-preview-about-heading {
   position:relative!important;
   top:2px!important;
 }
+
 
 
 /* Owner profile: align the display name to the same content column as
@@ -2575,6 +2701,7 @@
 }
 
 
+
 /* Owner profile: bring @handle/pronouns closer to the display name,
    matching the editor preview without shifting biography or the sections below. */
 .ps-community-profile-dialog.ps-community-profile-live-card.is-own-profile .ps-community-profile-live-readonly-body > .ps-community-editor-preview-identity-line {
@@ -2583,17 +2710,20 @@
 }
 
 
+
 /* Other members: align the role icons/labels to the same left content guide
    as the name, handle and biography; lower the Roles heading 2px further. */
 .ps-community-profile-dialog.ps-community-profile-live-card.is-other-profile .ps-community-profile-role-section > .ps-community-editor-preview-about-heading {
   top:4px!important;
 }
+
 .ps-community-profile-dialog.ps-community-profile-live-card.is-other-profile .ps-community-profile-role-list {
   margin-left:0!important;
   width:100%!important;
   padding-left:0!important;
   box-sizing:border-box!important;
 }
+
 
 
 /* Other members: nudge only the Member role badge 1px right and 3px down. */
@@ -2604,6 +2734,7 @@
 }
 
 
+
 /* Render the Nova + Nox cover as an actual image in both public and editor profile banners. */
 .ps-community-editor-preview-banner.has-user-banner {
   position:relative!important;
@@ -2612,6 +2743,7 @@
   background-color:#20242D!important;
   background-image:none!important;
 }
+
 .ps-community-editor-preview-banner.has-user-banner > .ps-community-profile-default-banner-art {
   position:absolute!important;
   z-index:0!important;
@@ -2626,6 +2758,7 @@
   filter:none!important;
   image-rendering:auto!important;
 }
+
 
 
 /* The profile name now lives inside a stage wrapper so the equipped nameplate
@@ -2645,6 +2778,7 @@
   box-sizing:border-box!important;
   text-align:left!important;
 }
+
 .ps-community-profile-dialog.ps-community-profile-live-card
 .ps-community-editor-preview-body.ps-community-profile-live-readonly-body > .ps-community-profile-nameplate-stage > .ps-community-editor-preview-name-static {
   display:block!important;
@@ -2657,50 +2791,16 @@
   transform:none!important;
 }
 
-
-
-/* Quick, restrained handoff: the ready card is already underneath the loader. */
-.ps-community-profile-loading-overlay{
-  z-index:1320!important;
-}
-.ps-community-profile-loading-overlay.is-exiting{
-  pointer-events:auto!important;
-  background:transparent!important;
-  -webkit-backdrop-filter:none!important;
-  backdrop-filter:none!important;
-  animation:ps-community-profile-loader-exit 150ms ease-out both!important;
-}
-.ps-community-profile-overlay:not(.ps-community-profile-loading-overlay)
-.ps-community-profile-dialog.ps-community-profile-live-card{
-  animation:ps-community-profile-card-enter 150ms cubic-bezier(.2,.8,.2,1) both!important;
-  transform-origin:50% 48%!important;
-}
 @keyframes ps-community-profile-loader-exit{
   from{opacity:1}
   to{opacity:0}
 }
+
 @keyframes ps-community-profile-card-enter{
   from{opacity:.88;transform:translate3d(0,4px,0) scale(.996)}
   to{opacity:1;transform:translate3d(0,0,0) scale(1)}
 }
-@media(prefers-reduced-motion:reduce){
-  .ps-community-profile-loading-overlay.is-exiting,
-  .ps-community-profile-overlay:not(.ps-community-profile-loading-overlay)
-  .ps-community-profile-dialog.ps-community-profile-live-card{
-    animation:none!important;
-    opacity:1!important;
-    transform:none!important;
-  }
-}
 
-/* Mobile profile overlays use a dim scrim instead of a full-screen GPU blur. */
-@media (max-width:680px) {
-  .ps-community-profile-overlay {
-    -webkit-backdrop-filter:none!important;
-    backdrop-filter:none!important;
-    background:rgb(4 6 9 / 86%)!important;
-  }
-}
 
 
 /* Final shared profile alignment: every member's @handle/pronouns begin on
@@ -2718,11 +2818,13 @@
   transform: none !important;
   box-sizing: border-box !important;
 }
+
 .ps-community-profile-dialog.ps-community-profile-live-card
 .ps-community-profile-live-readonly-body > .ps-community-editor-preview-identity-line > .ps-community-profile-account-handle {
   margin-left: 0 !important;
   padding-left: 0 !important;
 }
+
 
 
 /* Public @handle: keep it visually light and aligned with the profile identity. */
@@ -2741,6 +2843,7 @@
   padding:0!important;
   text-align:left!important;
 }
+
 .ps-community-profile-public-identity > .ps-community-profile-public-handle {
   display:inline-flex!important;
   background:transparent!important;
@@ -2753,16 +2856,19 @@
   line-height:1.35!important;
   font-weight:550!important;
 }
+
 .ps-community-profile-public-identity > .ps-community-editor-preview-identity-separator {
   color:#7e8792!important;
   margin:0 1px!important;
 }
+
 .ps-community-profile-public-identity > .ps-community-editor-preview-pronouns {
   margin:0!important;
   color:#aeb5bf!important;
   font-size:12px!important;
   line-height:1.35!important;
 }
+
 @media(max-width:560px) {
   .ps-community-profile-dialog.ps-community-profile-live-card
   .ps-community-profile-public-identity {
@@ -2770,6 +2876,7 @@
     align-items:flex-start!important;
   }
 }
+
 
 
 /* Keep biography, roles and membership metadata on one shared content guide. */
@@ -2780,156 +2887,6 @@
   margin-right:0!important;
 }
 
-
-/* Discord-inspired verified application identity for first-party community bots. */
-.community-chat-bot-app-badge {
-  display:inline-flex!important;
-  flex:0 0 auto!important;
-  align-items:center!important;
-  gap:3px!important;
-  min-height:17px!important;
-  margin:0 3px!important;
-  padding:2px 5px!important;
-  border:0!important;
-  border-radius:4px!important;
-  background:#5865f2!important;
-  color:#fff!important;
-  font:800 9px/1 Inter,"DM Sans",sans-serif!important;
-  letter-spacing:.035em!important;
-  vertical-align:middle!important;
-  white-space:nowrap!important;
-}
-.community-chat-bot-app-badge svg {
-  width:10px!important;
-  height:10px!important;
-  stroke-width:3!important;
-}
-.community-chat-message-bot .community-chat-avatar {
-  outline:1px solid rgb(214 181 108 / 42%);
-  outline-offset:2px;
-}
-
-
-/* KÉRUV private Founder console: Discord-like application response cards. */
-.community-chat-message-bot .community-chat-message-content {
-  min-width:0;
-}
-.community-chat-message-bot .community-chat-message-body {
-  display:none!important;
-}
-.community-chat-bot-embed {
-  --keruv-accent:#d6b56c;
-  position:relative;
-  width:min(100%,680px);
-  margin:7px 0 12px;
-  padding:13px 15px 11px;
-  overflow:hidden;
-  border:1px solid rgb(214 181 108 / 20%);
-  border-left:3px solid var(--keruv-accent);
-  border-radius:8px;
-  background:linear-gradient(145deg,rgba(33,32,29,.98),rgba(25,26,28,.98));
-  box-shadow:0 5px 18px rgb(0 0 0 / 16%);
-  color:#f0eee8;
-}
-.community-chat-bot-embed.is-success { --keruv-accent:#78c99a; }
-.community-chat-bot-embed.is-security { --keruv-accent:#d6b56c; }
-.community-chat-bot-embed.is-warning { --keruv-accent:#e1a36e; }
-.community-chat-bot-embed.is-info { --keruv-accent:#d6b56c; }
-.community-chat-bot-embed-topline {
-  display:flex;
-  flex-wrap:wrap;
-  align-items:center;
-  justify-content:space-between;
-  gap:8px;
-  margin-bottom:8px;
-}
-.community-chat-bot-embed-kicker,
-.community-chat-bot-embed-status {
-  display:inline-flex;
-  align-items:center;
-  gap:5px;
-  color:#bcb7aa;
-  font-size:9px;
-  font-weight:800;
-  letter-spacing:.09em;
-  line-height:1.3;
-}
-.community-chat-bot-embed-kicker svg { color:var(--keruv-accent); }
-.community-chat-bot-embed-status {
-  padding:3px 6px;
-  border:1px solid rgb(120 201 154 / 24%);
-  border-radius:4px;
-  background:rgb(120 201 154 / 9%);
-  color:#a8dfbb;
-  letter-spacing:.055em;
-}
-.community-chat-bot-embed-title {
-  margin:0;
-  color:#f5f1e8;
-  font-size:16px;
-  font-weight:750;
-  line-height:1.35;
-}
-.community-chat-bot-embed-description {
-  margin:5px 0 0;
-  color:#c4c2bd;
-  font-size:13px;
-  line-height:1.55;
-  white-space:pre-wrap;
-  overflow-wrap:anywhere;
-}
-.community-chat-bot-embed-fields {
-  display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:9px 12px;
-  margin:13px 0 2px;
-}
-.community-chat-bot-embed-field {
-  min-width:0;
-  padding:8px 9px;
-  border:1px solid rgb(255 255 255 / 6%);
-  border-radius:6px;
-  background:rgb(255 255 255 / 3%);
-}
-.community-chat-bot-embed-field dt {
-  margin:0 0 4px;
-  color:#96948d;
-  font-size:10px;
-  font-weight:750;
-  letter-spacing:.035em;
-  text-transform:uppercase;
-}
-.community-chat-bot-embed-field dd {
-  margin:0;
-  color:#eeeae0;
-  font-size:12px;
-  font-weight:550;
-  line-height:1.45;
-  white-space:pre-wrap;
-  overflow-wrap:anywhere;
-}
-.community-chat-bot-embed-footer {
-  display:flex;
-  align-items:center;
-  gap:6px;
-  margin-top:11px;
-  padding-top:9px;
-  border-top:1px solid rgb(255 255 255 / 7%);
-  color:#8f8d86;
-  font-size:10px;
-  line-height:1.35;
-}
-.community-chat-bot-embed-footer svg { flex:0 0 auto; color:var(--keruv-accent); }
-@media (max-width:640px) {
-  .community-chat-bot-embed {
-    width:100%;
-    padding:11px 12px 10px;
-  }
-  .community-chat-bot-embed-fields {
-    grid-template-columns:minmax(0,1fr);
-    gap:7px;
-  }
-}
 
 
 /* Dedicated access-denied screen for permanent PeakScore Community bans. */
@@ -2944,6 +2901,7 @@
     #111315;
   color:#f1f0ed;
 }
+
 .community-access-restricted-card {
   width:min(100%,560px);
   padding:clamp(22px,4vw,38px);
@@ -2952,6 +2910,7 @@
   background:linear-gradient(155deg,#242526,#191a1b);
   box-shadow:0 22px 70px rgb(0 0 0 / 42%);
 }
+
 .community-access-restricted-icon {
   display:grid;
   width:58px;
@@ -2963,12 +2922,14 @@
   background:rgb(225 126 104 / 10%);
   color:#e58c79;
 }
+
 .community-access-restricted-eyebrow {
   color:#a8a39b;
   font-size:10px;
   font-weight:800;
   letter-spacing:.13em;
 }
+
 .community-access-restricted-card h1 {
   margin:10px 0 8px;
   color:#f6f3ee;
@@ -2976,18 +2937,21 @@
   font-weight:780;
   line-height:1.2;
 }
+
 .community-access-restricted-description {
   margin:0;
   color:#c3c0ba;
   font-size:14px;
   line-height:1.65;
 }
+
 .community-access-restricted-details {
   display:grid;
   grid-template-columns:repeat(2,minmax(0,1fr));
   gap:10px;
   margin-top:24px;
 }
+
 .community-access-restricted-details > div {
   display:flex;
   min-width:0;
@@ -2998,12 +2962,14 @@
   border-radius:9px;
   background:rgb(255 255 255 / 3%);
 }
+
 .community-access-restricted-details > div > span {
   color:#8e8b85;
   font-size:10px;
   font-weight:800;
   letter-spacing:.08em;
 }
+
 .community-access-restricted-details > div > strong {
   color:#eeece7;
   font-size:13px;
@@ -3011,15 +2977,18 @@
   line-height:1.5;
   overflow-wrap:anywhere;
 }
+
 .community-access-restricted-details .community-access-restricted-reason {
   grid-column:1/-1;
 }
+
 .community-access-restricted-note {
   margin:17px 0 0;
   color:#96938d;
   font-size:12px;
   line-height:1.65;
 }
+
 .community-access-restricted-logout {
   display:flex;
   width:100%;
@@ -3035,18 +3004,17 @@
   font-weight:700;
   transition:background .16s ease,border-color .16s ease;
 }
+
 .community-access-restricted-logout:hover {
   border-color:rgb(255 255 255 / 22%);
   background:#3a3c3e;
 }
+
 @media (max-width:520px) {
   .community-access-restricted-details { grid-template-columns:minmax(0,1fr); }
   .community-access-restricted-details .community-access-restricted-reason { grid-column:auto; }
 }
 
-
-.ps-community-keruv-audio-replay{position:absolute;z-index:8;top:54px;right:12px;max-width:190px;padding:8px 11px;border:1px solid rgba(225,205,162,.42);border-radius:8px;background:rgba(18,23,33,.94);color:#ead8b1;font-size:10px;font-weight:750;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.3)}
-.ps-community-keruv-audio-replay:hover{background:rgba(48,43,34,.96);border-color:rgba(225,205,162,.72)}
 
 
 /* Discord-style status note: collapse to one line by default, expand on hover/focus. */
@@ -3060,6 +3028,7 @@
   cursor: default !important;
   transition: max-width 150ms ease, background-color 150ms ease, box-shadow 150ms ease !important;
 }
+
 .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
 .ps-community-editor-preview-avatar-row .ps-community-note-bubble-text {
   display: -webkit-box !important;
@@ -3070,6 +3039,7 @@
   -webkit-line-clamp: 1 !important;
   line-height: 1.35 !important;
 }
+
 .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
 .ps-community-editor-preview-avatar-row > .ps-community-note-bubble:hover,
 .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
@@ -3080,6 +3050,7 @@
   box-shadow: 0 12px 30px rgb(0 0 0 / 48%), inset 0 1px 0 rgb(255 255 255 / 7%) !important;
   outline: none !important;
 }
+
 .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
 .ps-community-editor-preview-avatar-row > .ps-community-note-bubble:hover .ps-community-note-bubble-text,
 .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
@@ -3089,6 +3060,7 @@
   overflow: visible !important;
   -webkit-line-clamp: unset !important;
 }
+
 @media (max-width: 560px) {
   .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
   .ps-community-editor-preview-avatar-row > .ps-community-note-bubble:hover,
@@ -3099,11 +3071,13 @@
 }
 
 
+
 /* KÉRUV public profile: deliberately empty banner, no decorative CSS artwork. */
 .ps-community-editor-preview-banner.is-empty-banner {
   background: #20242D !important;
   background-image: none !important;
 }
+
 .ps-community-editor-preview-banner.is-empty-banner::before,
 .ps-community-editor-preview-banner.is-empty-banner::after {
   display: none !important;
@@ -3111,227 +3085,11 @@
   background: none !important;
   animation: none !important;
 }
+
 .ps-community-editor-preview-banner.is-empty-banner > * {
   display: none !important;
 }
 
-
-/* RAFAEL speaks as a normal chat author, like a Discord application account. */
-.community-chat-message-bot-normal .community-chat-message-body {
-  display: block !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  max-width: min(100%, 760px);
-  color: inherit;
-  font-size: inherit;
-  font-weight: 400;
-  line-height: 1.45;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-
-/* Rafael warnings use a clear red status without decorative shield artwork. */
-.community-chat-rafael-warning-pill {
-  display:inline-flex;
-  align-items:center;
-  margin-left:3px;
-  padding:2px 6px;
-  border:1px solid rgb(239 68 68 / 42%);
-  border-radius:5px;
-  background:rgb(239 68 68 / 12%);
-  color:#ff7777;
-  font-size:9px;
-  font-weight:850;
-  letter-spacing:.045em;
-  line-height:1.2;
-  white-space:nowrap;
-}
-.community-chat-message-rafael-warning .community-chat-message-body {
-  border-left:2px solid rgb(239 68 68 / 72%);
-  padding-left:8px !important;
-}
-/* Premium monochrome timeout panel: deep black graphite, fine silver borders,
-   no alert stripe, status dot or saturated accent color. */
-.community-chat-timeout-note {
-  position:relative;
-  display:grid;
-  gap:9px;
-  margin:0 0 9px;
-  padding:12px 14px 10px;
-  overflow:hidden;
-  border:1px solid #303236;
-  border-radius:10px;
-  background:
-    linear-gradient(145deg, #1b1c1f 0%, #151619 54%, #111214 100%);
-  color:#f0f1f2;
-  box-shadow:inset 0 1px 0 rgb(255 255 255 / 4%), 0 7px 20px rgb(0 0 0 / 22%);
-}
-.community-chat-timeout-main {
-  display:grid;
-  grid-template-columns:minmax(0,1fr) auto;
-  align-items:center;
-  gap:16px;
-  min-width:0;
-}
-.community-chat-timeout-copy {
-  display:grid;
-  min-width:0;
-  gap:4px;
-}
-.community-chat-timeout-copy strong {
-  color:#f1f2f3;
-  font-size:13px;
-  font-weight:760;
-  letter-spacing:-.015em;
-  line-height:1.25;
-}
-.community-chat-timeout-copy p {
-  max-width:680px;
-  margin:0;
-  color:#a7a9ad;
-  font-size:11px;
-  line-height:1.5;
-}
-.community-chat-timeout-clock {
-  display:grid;
-  min-width:132px;
-  gap:4px;
-  justify-items:end;
-  padding:8px 11px;
-  border:1px solid #303237;
-  border-radius:7px;
-  background:linear-gradient(155deg, #111214, #090a0b);
-  box-shadow:inset 0 1px 0 rgb(255 255 255 / 3%);
-}
-.community-chat-timeout-clock small,
-.community-chat-timeout-expiry small {
-  color:#85888d;
-  font-size:8px;
-  font-weight:800;
-  letter-spacing:.12em;
-  line-height:1.2;
-}
-.community-chat-timeout-countdown {
-  display:block;
-  width:fit-content;
-  margin:0;
-  color:#f0f1f2;
-  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-  font-size:21px;
-  font-variant-numeric:tabular-nums;
-  font-weight:760;
-  letter-spacing:-.045em;
-  line-height:1.05;
-}
-.community-chat-timeout-footer {
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:12px;
-  min-width:0;
-  padding-top:8px;
-  border-top:1px solid #2b2d31;
-}
-.community-chat-timeout-expiry {
-  display:flex;
-  align-items:center;
-  flex-wrap:wrap;
-  gap:7px;
-  min-width:0;
-}
-.community-chat-timeout-expiry time {
-  color:#c0c2c6;
-  font-size:10px;
-  font-weight:600;
-  line-height:1.3;
-}
-.community-chat-timeout-readonly {
-  flex:0 0 auto;
-  color:#a4a6aa;
-  font-size:9px;
-  font-weight:650;
-  letter-spacing:.035em;
-}
-.community-chat-timeout-note ~ .community-chat-composer {
-  opacity:1;
-  filter:none;
-}
-.community-chat-timeout-note ~ .community-chat-composer .community-chat-input:disabled {
-  color:#85888d;
-  cursor:not-allowed;
-}
-.community-chat-timeout-note ~ .community-chat-composer .community-chat-input:disabled::placeholder {
-  color:#85888d;
-  opacity:.9;
-}
-@media (max-width:620px) {
-  .community-chat-timeout-note {
-    gap:9px;
-    padding:10px 11px 9px;
-  }
-  .community-chat-timeout-main {
-    grid-template-columns:minmax(0,1fr);
-    gap:8px;
-  }
-  .community-chat-timeout-clock {
-    display:flex;
-    align-items:center;
-    justify-content:space-between;
-    width:100%;
-    min-width:0;
-    padding:7px 9px;
-  }
-  .community-chat-timeout-countdown {
-    font-size:18px;
-  }
-  .community-chat-timeout-footer {
-    align-items:flex-start;
-  }
-}
-@media (max-width:380px) {
-  .community-chat-timeout-source {
-    max-width:112px;
-    font-size:8px;
-  }
-  .community-chat-timeout-footer {
-    flex-direction:column;
-    gap:5px;
-  }
-}
-
-
-/* A timed-out member sees a floating moderation notice, not a second footer card.
-   The composer stays in the layout; only the notice is lifted into the chat surface. */
-.community-chat-composer-wrap-muted {
-  position:relative!important;
-  z-index:12!important;
-  border-top-color:transparent!important;
-  background:transparent!important;
-  -webkit-backdrop-filter:none!important;
-  backdrop-filter:none!important;
-}
-.community-chat-composer-wrap-muted .community-chat-timeout-note {
-  position:absolute!important;
-  z-index:20!important;
-  right:20px!important;
-  bottom:calc(100% + 10px)!important;
-  left:20px!important;
-  width:auto!important;
-  margin:0!important;
-  pointer-events:auto;
-  box-shadow:
-    0 16px 38px rgb(0 0 0 / 34%),
-    0 3px 12px rgb(0 0 0 / 22%),
-    inset 0 1px 0 rgb(255 255 255 / 4%)!important;
-}
-@media (max-width:680px) {
-  .community-chat-composer-wrap-muted .community-chat-timeout-note {
-    right:10px!important;
-    bottom:calc(100% + 9px)!important;
-    left:10px!important;
-  }
-}
 
 
 /* Archangel profiles: keep the portrait readable and the complete identity
@@ -3341,11 +3099,13 @@
   max-height:calc(100dvh - 24px)!important;
   min-height:0!important;
 }
+
 .ps-community-profile-dialog.ps-community-profile-live-card.is-system-bot
 .ps-community-editor-preview-banner.has-user-banner > .ps-community-profile-default-banner-art {
   object-fit:cover!important;
   object-position:50% 13%!important;
 }
+
 .ps-community-profile-dialog.ps-community-profile-live-card.is-system-bot
 > .ps-community-editor-preview-body.ps-community-profile-live-readonly-body {
   display:flex!important;
@@ -3360,30 +3120,36 @@
   scrollbar-color:#55585f transparent;
   padding-bottom:16px!important;
 }
+
 .ps-community-profile-dialog.ps-community-profile-live-card.is-system-bot
 .ps-community-profile-nameplate-stage {
   margin-bottom:4px!important;
 }
+
 .ps-community-profile-dialog.ps-community-profile-live-card.is-system-bot
 .ps-community-editor-preview-identity-line {
   margin-bottom:12px!important;
 }
+
 .ps-community-profile-dialog.ps-community-profile-live-card.is-system-bot
 > .ps-community-editor-preview-body.ps-community-profile-live-readonly-body
 > .ps-community-editor-preview-about {
   flex:0 0 auto!important;
   margin:0!important;
 }
+
 .ps-community-profile-dialog.ps-community-profile-live-card.is-system-bot
 > .ps-community-editor-preview-body.ps-community-profile-live-readonly-body
 > .ps-community-profile-role-section {
   flex:0 0 auto!important;
   margin:10px 0 6px!important;
 }
+
 .ps-community-profile-dialog.ps-community-profile-live-card.is-system-bot
 .ps-community-profile-role-list {
   margin-top:3px!important;
 }
+
 .ps-community-profile-dialog.ps-community-profile-live-card.is-system-bot
 .ps-community-profile-bio-readonly {
   text-align:justify!important;
@@ -3392,6 +3158,7 @@
   hyphens:auto;
   overflow-wrap:break-word!important;
 }
+
 .ps-community-profile-dialog.ps-community-profile-live-card.is-system-bot
 > .ps-community-editor-preview-body.ps-community-profile-live-readonly-body
 > .ps-community-editor-preview-meta {
@@ -3401,12 +3168,14 @@
   padding:0!important;
   gap:3px!important;
 }
+
 @media (max-height:760px) {
   .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card.is-system-bot {
     height:calc(100dvh - 24px)!important;
     max-height:calc(100dvh - 24px)!important;
   }
 }
+
 
 
 /* The status bubble tail is part of the idle profile design, not a hover effect.
@@ -3425,6 +3194,7 @@
   content:""!important;
   pointer-events:none!important;
 }
+
 .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
 .ps-community-editor-preview-avatar-row > .ps-community-note-bubble::before {
   left:-9px!important;
@@ -3433,6 +3203,7 @@
   height:9px!important;
   box-shadow:0 0 0 2px #232428!important;
 }
+
 .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
 .ps-community-editor-preview-avatar-row > .ps-community-note-bubble::after {
   left:-15px!important;
@@ -3443,60 +3214,69 @@
 }
 
 
+
 /* Obsidian community finish: member cards and profile popouts share the black system. */
 .ps-community-member-popout__card {
   border-color:#20252c!important;
   background:#07090c!important;
   box-shadow:0 24px 72px rgb(0 0 0 / 76%),inset 0 1px 0 rgb(255 255 255 / 3%)!important;
 }
+
 .ps-community-member-popout__body {
   background:#07090c!important;
   scrollbar-color:#252b33 #07090c!important;
 }
+
 .ps-community-member-popout__menu,
 .ps-community-member-popout__status-bubble {
   border-color:#252b33!important;
   background:#0b0e12!important;
   color:#edf0f4!important;
 }
+
 .ps-community-member-popout__actions > button,
 .ps-community-member-popout__menu-anchor > button {
   border-color:#252b33!important;
   background:#0e1116!important;
   color:#e4e8ed!important;
 }
+
 .ps-community-member-popout__actions > button:hover,
 .ps-community-member-popout__menu-anchor > button:hover,
 .ps-community-member-popout__menu-anchor > button[aria-expanded="true"] {
   border-color:#46505d!important;
   background:#191e25!important;
 }
+
 .ps-community-member-popout__menu > button:hover {
   background:#191e25!important;
 }
-.ps-community-profile-overlay {
-  background:rgb(0 0 0 / 88%)!important;
-}
+
 .ps-community-profile-dialog {
   border-color:#242a32!important;
   background:#07090c!important;
 }
+
 .ps-community-profile-body {
   scrollbar-color:#252b33 #07090c!important;
 }
+
 .ps-community-profile-about,
 .ps-community-profile-facts {
   border-color:#222831!important;
 }
+
 .ps-community-profile-retry {
   border-color:#35302a!important;
   background:#11100e!important;
 }
+
 @media(prefers-reduced-motion:reduce) {
   .ps-community-member-popout__card,
   .ps-community-member-popout__menu,
   .ps-community-profile-dialog {transition:none!important}
 }
+
 
 
 /* Profile editor and picker chrome: replace silver/graphite plates with true black. */
@@ -3508,6 +3288,7 @@
   background:#030303!important;
   color:#ededed!important;
 }
+
 .ps-community-avatar-picker-modal > header,
 .ps-community-avatar-picker-modal > footer,
 .ps-community-avatar-crop-modal > header,
@@ -3515,6 +3296,7 @@
   border-color:#171717!important;
   background:#030303!important;
 }
+
 .ps-community-avatar-picker-modal > header > button,
 .ps-community-avatar-picker-modal > footer button:not(.is-primary),
 .ps-community-avatar-crop-modal > footer button:not(.is-primary) {
@@ -3522,6 +3304,7 @@
   background:#080808!important;
   color:#e6e6e6!important;
 }
+
 .ps-community-avatar-picker-options > button,
 .ps-community-avatar-picker-options > button:hover,
 .ps-community-avatar-picker-options > button:focus-visible {
@@ -3530,9 +3313,11 @@
   color:#ededed!important;
   box-shadow:none!important;
 }
+
 .ps-community-avatar-picker-options > button:hover {
   border-color:#3a3a3a!important;
 }
+
 .ps-community-avatar-picker-options > button > span,
 .ps-community-avatar-choice-art,
 .ps-community-avatar-choice-art.is-collection-art,
@@ -3542,21 +3327,26 @@
   background:#050505!important;
   color:#e4e4e4!important;
 }
+
 .ps-community-avatar-picker-options > button > span {
   background:#080808!important;
 }
+
 .ps-community-avatar-crop-stage {
   border-color:#1d1d1d!important;
   background:#020202!important;
   box-shadow:inset 0 0 0 1px rgb(255 255 255 / 2%)!important;
 }
+
 .ps-community-avatar-crop-modal > footer {
   background:#030303!important;
 }
+
 .ps-community-avatar-crop-modal > footer button:not(.is-primary) {
   border-color:#202020!important;
   background:#070707!important;
 }
+
 .ps-community-editor-banner-current,
 .ps-community-editor-banner-current.is-action,
 .ps-community-editor-banner-remove,
@@ -3564,24 +3354,29 @@
   border-color:#202020!important;
   background:#050505!important;
 }
+
 .ps-community-editor-banner-current-preview {
   background-color:#030303!important;
 }
+
 .ps-community-editor-banner-current.is-action:hover {
   border-color:#383838!important;
   background:#0d0d0d!important;
 }
+
 .ps-community-editor-banner-upload-button,
 .ps-community-editor-banner-upload-button:hover {
   border-color:#222!important;
   background:#050505!important;
   color:#ededed!important;
 }
+
 .ps-community-editor-banner-upload-button > svg {
   border-color:#202020!important;
   background:#090909!important;
   color:#d4d4d4!important;
 }
+
 .ps-community-poster-admin-panel,
 .ps-community-poster-card,
 .ps-community-poster-preview,
@@ -3591,47 +3386,57 @@
   background:#040404!important;
   color:#ededed!important;
 }
+
 .ps-community-poster-card-actions button:hover:not(:disabled),
 .ps-community-poster-file-button:hover:not(:disabled) {
   border-color:#383838!important;
   background:#101010!important;
 }
+
 .ps-community-poster-card-actions button.is-remove {
   border-color:#4b292d!important;
   background:#16090b!important;
   color:#ffb5b8!important;
 }
+
 .ps-community-poster-publish-button,
 .ps-community-poster-card-actions button.is-primary {
   background:#173323!important;
   border-color:#285d3d!important;
   color:#eafff0!important;
 }
+
 .ps-community-poster-card-copy,
 .ps-community-poster-admin-heading,
 .ps-community-poster-admin-fields {
   background:transparent!important;
 }
+
 .ps-community-editor-savebar {
   border-color:#191919!important;
   background:#030303!important;
   box-shadow:0 12px 32px rgb(0 0 0 / 38%)!important;
 }
+
 .ps-community-editor-savebar .is-secondary,
 .ps-community-editor-savebar .is-secondary:hover:not(:disabled) {
   border-color:#222!important;
   background:#080808!important;
   color:#e8e8e8!important;
 }
+
 .ps-community-name-color-style-group {
   border-color:#1a1a1a!important;
 }
+
 .ps-community-editor-settings-sidebar:hover {
   scrollbar-color:#252525 transparent!important;
 }
+
 .ps-community-editor-settings-sidebar::-webkit-scrollbar-thumb:hover {
   background:#303030!important;
 }
+
 
 
 /* Final community profile chrome: remove neutral slate plates, retain member themes and role colours. */
@@ -3647,29 +3452,31 @@
   background:#050505!important;
   box-shadow:none!important;
 }
+
 .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card {
   border-color:#171717!important;
   background:#050505!important;
 }
+
 .ps-community-member-popout__avatar {
   background:#050505!important;
 }
-.community-chat-role-more > summary {
-  border-color:#1d1d1d!important;
-  background:#050505!important;
-  color:#e9e9e9!important;
-}
+
 .community-access-restricted-card {
   border-color:#181818!important;
   background:linear-gradient(155deg,#090909,#030303)!important;
 }
+
 .community-access-restricted-details > div {
   border-color:#1c1c1c!important;
   background:#050505!important;
 }
+
 .community-access-restricted-logout,
 .community-access-restricted-logout:hover {
   border-color:#202020!important;
   background:#080808!important;
   color:#eeeeee!important;
 }
+
+

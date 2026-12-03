@@ -441,6 +441,10 @@ export default function CommunityMeetingRoom({
   const scheduleControlsHide = useCallback(() => {
     clearControlsHideTimer();
     if (status !== "connected" && status !== "reconnecting") return;
+    if (typeof window !== "undefined" && window.matchMedia("(hover: none), (pointer: coarse)").matches) {
+      setControlsVisible(true);
+      return;
+    }
     if (controlsHoveringRef.current || deviceMenu || soundboardOpen || moreMenuOpen) {
       setControlsVisible(true);
       return;

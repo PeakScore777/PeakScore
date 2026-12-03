@@ -1853,15 +1853,12 @@ export default function CommunityMeetingRoom({
     return false;
   }, [room, refreshRoom, showDeviceNotice]);
 
-  const toggleMicrophone = useCallback(async (
-    preferredDeviceId?: string,
-    audioUnlockFromGesture?: Promise<boolean>,
-  ) => {
+  const toggleMicrophone = useCallback(async (preferredDeviceId?: string) => {
     if (!room || !permissions?.canSpeak || busyControl) return;
     primeMeetingEventSoundsForUserGesture();
-    const audioUnlockPromise = audioUnlockFromGesture ?? room.startAudio()
-      .then(() => { setAudioUnlocked(true); return true; })
-      .catch(() => { setAudioUnlocked(false); return true; });
+    void room.startAudio()
+      .then(() => setAudioUnlocked(true))
+      .catch(() => setAudioUnlocked(false));
     setBusyControl("mic");
     setError("");
     setMediaPermissionDialog(null);
@@ -2050,12 +2047,12 @@ export default function CommunityMeetingRoom({
     }
   }, []);
 
-  const toggleCamera = useCallback(async (audioUnlockFromGesture?: Promise<boolean>) => {
+  const toggleCamera = useCallback(async () => {
     if (!room || !permissions?.canUseCamera || busyControl || backgroundBusy) return;
     primeMeetingEventSoundsForUserGesture();
-    const audioUnlockPromise = audioUnlockFromGesture ?? room.startAudio()
-      .then(() => { setAudioUnlocked(true); return true; })
-      .catch(() => { setAudioUnlocked(false); return true; });
+    void room.startAudio()
+      .then(() => setAudioUnlocked(true))
+      .catch(() => setAudioUnlocked(false));
     setBusyControl("camera");
     setError("");
     setMediaPermissionDialog(null);
@@ -2134,18 +2131,14 @@ export default function CommunityMeetingRoom({
     setPermissionRetryBusy(true);
     setMediaPermissionHint("");
     setError("");
-    const audioUnlockPromise = room.startAudio()
-      .then(() => { setAudioUnlocked(true); return true; })
-      .catch(() => { setAudioUnlocked(false); return true; });
-
     try {
       setMediaPermissionDialog(null);
       if (target === "microphone") {
         if (room.localParticipant.isMicrophoneEnabled) return;
-        await toggleMicrophone(activeAudioInput || undefined, audioUnlockPromise);
+        await toggleMicrophone(activeAudioInput || undefined);
       } else {
         if (room.localParticipant.isCameraEnabled) return;
-        await toggleCamera(audioUnlockPromise);
+        await toggleCamera();
       }
     } finally {
       setPermissionRetryBusy(false);

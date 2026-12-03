@@ -16,8 +16,6 @@ const [
   nextConfig,
   communityThemeStyles,
   packageJson,
-  peakScoreBackground,
-  learningRoomBackground,
   meetingChatApi,
   participantMediaApi,
   meetingSessionsMigration,
@@ -45,8 +43,6 @@ const [
   readFile(new URL("../next.config.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/peakscore-community-theme.module.css", import.meta.url), "utf8"),
   readFile(new URL("../package.json", import.meta.url), "utf8").then((value) => JSON.parse(value)),
-  readFile(new URL("../public/meetings/backgrounds/peakscore-studio.svg", import.meta.url), "utf8"),
-  readFile(new URL("../public/meetings/backgrounds/learning-room.svg", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/meetings/chat/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/meetings/participant-media/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202221607_community_meeting_private_chat_sessions.sql", import.meta.url), "utf8"),
@@ -337,10 +333,10 @@ testCase("premium meeting effects are granted only to founder, admin, moderator 
   assert.match(tokenRoute, /canUseSoundboard,/);
   assert.match(tokenRoute, /canUseBackgroundEffects,/);
   assert.match(meetingRoom, /permissions\?\.canUseSoundboard/);
-  assert.match(meetingRoom, /permissions\?\.canUseBackgroundEffects/);
+  assert.doesNotMatch(meetingRoom, /canUseBackgroundEffects/);
 });
 
-testCase("staff-only virtual backgrounds load LiveKit's processor lazily and avoid the high-CPU canvas fallback", () => {
+testCase("camera effects keep only real local blur options and remove generic virtual backgrounds", () => {
   assert.equal(packageJson.dependencies["@livekit/track-processors"], "0.8.3");
   assert.match(meetingRoom, /await import\("@livekit\/track-processors"\)/);
   assert.match(meetingRoom, /supportsBackgroundProcessors\(\)/);
@@ -350,10 +346,13 @@ testCase("staff-only virtual backgrounds load LiveKit's processor lazily and avo
   assert.match(meetingRoom, /await currentTrack\.stopProcessor\(\)/);
   assert.match(meetingRoom, /backgroundMode/);
   assert.match(meetingRoom, /backgroundBusy/);
-  assert.match(meetingRoom, /Estudio PeakScore/);
-  assert.match(meetingRoom, /Aula PeakScore/);
-  assert.match(peakScoreBackground, /PEAKSCORE/);
-  assert.match(learningRoomBackground, /LEARNING SPACE/);
+  assert.match(meetingRoom, /id: "none", label: "Original"/);
+  assert.match(meetingRoom, /id: "blur", label: "Desenfoque"/);
+  assert.match(meetingRoom, /id: "blur-strong", label: "Desenfoque intenso"/);
+  assert.doesNotMatch(meetingRoom, /Estudio PeakScore|Aula PeakScore|cabana-alpina|virtual-background|option\.image/);
+  assert.match(meetingRoom, /BACKGROUND_OPTIONS\.map\(\(option\) => \(/);
+  assert.match(meetingsStyles, /\.ps-meetings-effect-option/);
+  assert.doesNotMatch(meetingsStyles, /\.ps-meetings-background-preview/);
 });
 
 testCase("meeting controls no longer draw the decorative microphone level bar and retain accessible feedback", () => {
@@ -1038,14 +1037,15 @@ testCase("meeting exposes real audio processing, camera quality, background blur
 });
 
 
-testCase("basic camera blur is available to every camera-enabled participant while studio backgrounds remain permission-gated", () => {
+testCase("camera blur is available to camera-authorized members without a virtual background catalog", () => {
   assert.match(meetingRoom, /const isBasicBlur = mode === "blur" \|\| mode === "blur-strong"/);
-  assert.match(meetingRoom, /const canApplyEffect = permissions\?\.canUseBackgroundEffects[\s\S]*?mode === "none" \|\| isBasicBlur/);
+  assert.match(meetingRoom, /if \(!room \|\| !permissions\?\.canUseCamera \|\| backgroundBusy\) return/);
   assert.match(meetingRoom, /permissions\?\.canUseCamera && \(mode === "none" \|\| isBasicBlur\)/);
   assert.match(meetingRoom, /\{permissions\?\.canUseCamera && \([\s\S]*?Fondo y efectos/);
-  assert.match(meetingRoom, /BACKGROUND_OPTIONS\.filter\(\(option\) => !option\.image \|\| permissions\?\.canUseBackgroundEffects\)\.map/);
+  assert.match(meetingRoom, /BACKGROUND_OPTIONS\.map\(\(option\) => \(/);
   assert.match(meetingRoom, /backgroundMode === "blur"/);
   assert.match(meetingRoom, /backgroundMode === "blur-strong"/);
+  assert.doesNotMatch(meetingRoom, /permissions\?\.canUseBackgroundEffects|virtual-background/);
 });
 
 testCase("audio and camera menus use premium graphite controls without a microphone activity tile", () => {
@@ -1484,4 +1484,20 @@ testCase("navbar and OmegaX no longer block the root layout on authentication", 
   assert.match(globalNavbar, /\.eq\(["']id["'], user\.id\)/);
   assert.doesNotMatch(globalNavbar, /Promise\.all\(\[/);
   assert.match(meetingRoom, /import [\"']@\/app\/community-meetings\.css[\"']/);
+});
+
+
+testCase("community neutral surfaces use black and the grey appearance swatch is removed", () => {
+  assert.doesNotMatch(communityPage, /\{ id: "gray", label: "Gris"/);
+  assert.doesNotMatch(communityPage, /appearanceMode === "gray"/);
+  assert.match(communityThemeStyles, /\.community-member-sidebar\s*\{\s*background:#000!important/);
+  assert.match(communityThemeStyles, /\.community-channel-link\.community-nav-active\)\s*\{\s*background:#0b0b0b!important/);
+  assert.match(communityThemeStyles, /\.community-chat-add-menu\)\s*\{[\s\S]*?background:#050505!important/);
+});
+
+testCase("meeting microphone and camera controls use round black capsules and circular icon buttons", () => {
+  const roundControls = meetingsStyles.slice(meetingsStyles.lastIndexOf("Rounded PeakScore media controls"));
+  assert.match(roundControls, /border-radius:999px!important/);
+  assert.match(roundControls, /\.ps-meetings-split-control > \.ps-meetings-control[\s\S]*?border-radius:50%!important/);
+  assert.match(roundControls, /\.ps-meetings-split-control > \.ps-meetings-device-chevron[\s\S]*?border-radius:50%!important/);
 });

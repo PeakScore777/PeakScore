@@ -1595,6 +1595,7 @@ export default function CommunityMeetingRoom({
     chatOpenRef.current = next;
     setChatOpen(next);
     setMobileSheetExpanded(false);
+    setMobileSheetMinimized(false);
     if (next) {
       setParticipantsOpen(false);
       setReactionsOpen(false);
@@ -1609,6 +1610,7 @@ export default function CommunityMeetingRoom({
     const next = !participantsOpen;
     setParticipantsOpen(next);
     setMobileSheetExpanded(false);
+    setMobileSheetMinimized(false);
     if (next) {
       chatOpenRef.current = false;
       setChatOpen(false);

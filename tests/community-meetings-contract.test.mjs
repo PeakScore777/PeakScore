@@ -1269,3 +1269,9 @@ testCase("swiping a mobile meeting sheet down parks it visibly instead of immedi
   assert.match(meetingsStyles, /\.ps-meetings-chat-panel\.is-minimized/);
   assert.match(meetingsStyles, /translate3d\(0,calc\(100% - 42dvh\),0\)!important/);
 });
+
+
+testCase("opening either mobile meeting sheet clears the parked state from the previous sheet", () => {
+  assert.match(meetingRoom, /const toggleChatPanel = useCallback[\s\S]*?setMobileSheetMinimized\(false\)/);
+  assert.match(meetingRoom, /const toggleParticipantsPanel = useCallback[\s\S]*?setMobileSheetMinimized\(false\)/);
+});

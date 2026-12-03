@@ -715,6 +715,18 @@ testCase("Meeting feedback explains hidden moderation with strike progress and a
   assert.doesNotMatch(meetingsStyles, /\.ps-meetings-chat-error/);
 });
 
+testCase("mobile meeting camera options stay layered above chat without dismissing it", () => {
+  const cameraMenuHandler = meetingRoom.slice(
+    meetingRoom.indexOf('const openDeviceMenu = useCallback'),
+    meetingRoom.indexOf('const ', meetingRoom.indexOf('const openDeviceMenu = useCallback') + 10),
+  );
+  assert.match(cameraMenuHandler, /setDeviceMenu\(menu\)/);
+  assert.doesNotMatch(cameraMenuHandler, /setChatOpen\(false\)|chatOpenRef\.current = false/);
+  assert.match(meetingRoom, /\{chatOpen && \(/);
+  assert.match(meetingRoom, /\{deviceMenu === "camera" && \(/);
+  assert.match(meetingsStyles, /\.ps-meetings-room:has\(\.ps-meetings-mobile-topbar\) \.ps-meetings-device-menu,[\s\S]*?z-index:150!important/);
+});
+
 testCase("meeting chat overlaps independent checks and atomically rate-limits plus inserts after moderation", () => {
   assert.match(meetingChatApi, /Promise\.all\(\[\s*supabase\.auth\.getUser\(\)[\s\S]*?from\("community_meeting_sessions"\)/);
   assert.match(meetingChatApi, /Promise\.all\(\[\s*authorized\.supabase\.rpc\([\s\S]*?can_send_community_meeting_message[\s\S]*?currentRestriction[\s\S]*?from\("community_member_profiles"\)/);

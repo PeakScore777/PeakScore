@@ -457,10 +457,8 @@ function initials(name: string) {
 
 function ScreenShareFrameLoader({ label }: { label: string }) {
   return (
-    <div className="ps-meetings-screen-boot" role="status" aria-live="polite">
-      <span className="ps-meetings-screen-boot-mark" aria-hidden="true"><span/></span>
-      <strong>{label}</strong>
-      <small>Esperando el primer fotograma</small>
+    <div className="ps-meetings-screen-boot" role="status" aria-live="polite" aria-label={label}>
+      <span className="ps-meetings-screen-boot-mark" aria-hidden="true"/>
       <span className="ps-meetings-screen-boot-progress" aria-hidden="true"><i/></span>
     </div>
   );

@@ -10,6 +10,9 @@ const [
   globalNavbar,
   channelApi,
   founderStudio,
+  profileStudio,
+  memberProfileStyles,
+  nameStyleStyles,
   channelTypesMigration,
   settingsMigration,
   meetingsStyles,
@@ -37,6 +40,9 @@ const [
   readFile(new URL("../components/layout/GlobalNavbar.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/channels/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../components/community/CommunityFounderStudio.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../components/community/CommunityProfileStudio.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8"),
+  readFile(new URL("../app/community-name-style.css", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202134507_community_meetings_channel_types.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202134513_community_meetings_channel_settings.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/community-meetings.css", import.meta.url), "utf8"),
@@ -1499,4 +1505,15 @@ testCase("meeting microphone and camera controls use round black capsules and ci
   assert.match(roundControls, /border-radius:999px!important/);
   assert.match(roundControls, /\.ps-meetings-split-control > \.ps-meetings-control[\s\S]*?border-radius:50%!important/);
   assert.match(roundControls, /\.ps-meetings-split-control > \.ps-meetings-device-chevron[\s\S]*?border-radius:50%!important/);
+});
+
+
+testCase("community profile studios, pickers and name controls use black neutral surfaces", () => {
+  assert.match(profileStudio, /Obsidian community surfaces/);
+  assert.match(profileStudio, /\.ps-community-avatar-picker-modal[\s\S]*?background:#050505!important/);
+  assert.match(profileStudio, /\.ps-community-editor-savebar \.is-secondary[\s\S]*?background:#0a0a0a!important/);
+  assert.match(memberProfileStyles, /Final community profile chrome/);
+  assert.match(memberProfileStyles, /\.community-chat-role-more > summary[\s\S]*?background:#050505!important/);
+  assert.match(nameStyleStyles, /Obsidian controls for the Community name editor/);
+  assert.match(nameStyleStyles, /\.ps-community-name-effect-option[\s\S]*?background:#050505!important/);
 });

@@ -1392,7 +1392,7 @@ export default function CommunityMeetingRoom({
   }, [disconnectRoomSafely]);
 
   const leaveMeeting = useCallback(() => {
-    primeMeetingEventSoundsForUserGesture("member-leave");
+    primeMeetingEventSoundsForUserGesture();
     void playMeetingEventSound("member-leave");
     setHasLeftMeeting(true);
     void disconnect();

@@ -2427,17 +2427,21 @@ export default function CommunityMeetingRoom({
                   <div className="ps-meetings-device-menu" role="dialog" aria-label="Dispositivos de audio">
                     <header>Dispositivo de entrada</header>
                     {devicesLoading ? <p className="ps-meetings-menu-empty">Buscando dispositivos…</p> : audioInputs.length ? audioInputs.map((device,index) => (
-                      <button type="button" key={device.deviceId || "audio-in-"+index} className="ps-meetings-device-option"
-                        onClick={() => void selectMeetingDevice("audioinput",device.deviceId)}>
-                        <span>{device.label || "Micrófono " + (index+1)}</span>
+                      <button type="button" key={device.deviceId || "audio-in-"+index}
+                        className={"ps-meetings-device-option" + (activeAudioInput === device.deviceId ? " is-selected" : "")}
+                        onClick={() => void selectMeetingDevice("audioinput",device.deviceId)}
+                        aria-pressed={activeAudioInput === device.deviceId}>
+                        <span>{device.label || "Micrófono " +(index+1)}</span>
                         {activeAudioInput === device.deviceId && <Check size={14}/>}
                       </button>
                     )) : null}
                     <header className="is-separated">Dispositivo de salida</header>
                     {audioOutputs.length ? audioOutputs.map((device,index) => (
-                      <button type="button" key={device.deviceId || "audio-out-"+index} className="ps-meetings-device-option"
-                        onClick={() => void selectMeetingDevice("audiooutput",device.deviceId)}>
-                        <span>{device.label || "Salida de audio " + (index+1)}</span>
+                      <button type="button" key={device.deviceId || "audio-out-"+index}
+                        className={"ps-meetings-device-option" + (activeAudioOutput === device.deviceId ? " is-selected" : "")}
+                        onClick={() => void selectMeetingDevice("audiooutput",device.deviceId)}
+                        aria-pressed={activeAudioOutput === device.deviceId}>
+                        <span>{device.label || "Salida de audio " +(index+1)}</span>
                         {activeAudioOutput === device.deviceId && <Check size={14}/>}
                       </button>
                     )) : <p className="ps-meetings-menu-empty">La salida se controla desde el navegador o el sistema.</p>}
@@ -2464,14 +2468,6 @@ export default function CommunityMeetingRoom({
                       >Streaming / música</button>
                     </div>
                     <p className="ps-meetings-setting-note">El audio original conserva música y sonidos ambientales. Usa auriculares para evitar el retorno.</p>
-                    <div className={"ps-meetings-audio-signal" + (microphoneEnabled && isLocalSpeaking ? " is-active" : "")}>
-                      <span className="ps-meetings-audio-signal-bars" aria-hidden="true"><i/><i/><i/><i/><i/></span>
-                      <span className="ps-meetings-audio-signal-copy">
-                        <strong>Actividad del micrófono</strong>
-                        <small>{!microphoneEnabled ? "Micrófono silenciado" : isLocalSpeaking ? "Voz detectada" : "Habla para comprobar la entrada"}</small>
-                      </span>
-                      <span className="ps-meetings-audio-signal-dot" aria-hidden="true"/>
-                    </div>
                     <label className="ps-meetings-setting-row">
                       <span><strong>Cancelación de eco</strong><small>Evita que el sonido de los altavoces vuelva al micrófono.</small></span>
                       <input type="checkbox" checked={audioProcessing.echoCancellation}
@@ -2509,9 +2505,11 @@ export default function CommunityMeetingRoom({
                   <div className="ps-meetings-device-menu" role="dialog" aria-label="Dispositivos de cámara">
                     <header>Cámara</header>
                     {devicesLoading ? <p className="ps-meetings-menu-empty">Buscando cámaras…</p> : videoInputs.length ? videoInputs.map((device,index) => (
-                      <button type="button" key={device.deviceId || "video-"+index} className="ps-meetings-device-option"
-                        onClick={() => void selectMeetingDevice("videoinput",device.deviceId)}>
-                        <span>{device.label || "Cámara " + (index+1)}</span>
+                      <button type="button" key={device.deviceId || "video-"+index}
+                        className={"ps-meetings-device-option" + (activeVideoInput === device.deviceId ? " is-selected" : "")}
+                        onClick={() => void selectMeetingDevice("videoinput",device.deviceId)}
+                        aria-pressed={activeVideoInput === device.deviceId}>
+                        <span>{device.label || "Cámara " +(index+1)}</span>
                         {activeVideoInput === device.deviceId && <Check size={14}/>}
                       </button>
                     )) : null}

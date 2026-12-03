@@ -48,7 +48,6 @@ type ProfileData = {
 
 type GlobalNavbarProps = {
   initialProfile?: ProfileData | null;
-  initiallyAuthenticated?: boolean;
 };
 
 type DropdownName = "learn" | "community" | null;
@@ -229,7 +228,6 @@ function isActivePath(pathname: string, href: string) {
 
 export default function GlobalNavbar({
   initialProfile = null,
-  initiallyAuthenticated = Boolean(initialProfile),
 }: GlobalNavbarProps) {
   const router = useRouter();
   const pathname = usePathname() ?? "/";
@@ -248,8 +246,8 @@ export default function GlobalNavbar({
   );
 
   const [profile, setProfile] = useState<ProfileData | null>(initialProfile);
-  const [isAuthenticated, setIsAuthenticated] = useState(initiallyAuthenticated || Boolean(initialProfile));
-  const [profileLoading, setProfileLoading] = useState(initiallyAuthenticated && !initialProfile);
+  const [isAuthenticated, setIsAuthenticated] = useState(Boolean(initialProfile));
+  const [profileLoading, setProfileLoading] = useState(!initialProfile);
 
   const [openDropdown, setOpenDropdown] =
     useState<DropdownName>(null);
@@ -294,7 +292,7 @@ export default function GlobalNavbar({
      ============================================================ */
 
   useEffect(() => {
-    if (!initiallyAuthenticated || initialProfile) return;
+    if (initialProfile) return;
     let active = true;
     const controller = new AbortController();
 
@@ -355,7 +353,7 @@ export default function GlobalNavbar({
       active = false;
       controller.abort();
     };
-  }, [initiallyAuthenticated, initialProfile]);
+  }, [initialProfile]);
 
   useEffect(() => {
     let mounted = true;

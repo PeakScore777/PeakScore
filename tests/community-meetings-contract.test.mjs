@@ -1038,9 +1038,9 @@ testCase("meeting exposes real audio processing, camera quality, background blur
 
 
 testCase("camera blur is available to camera-authorized members without a virtual background catalog", () => {
-  assert.match(meetingRoom, /const isBasicBlur = mode === "blur" \|\| mode === "blur-strong"/);
   assert.match(meetingRoom, /if \(!room \|\| !permissions\?\.canUseCamera \|\| backgroundBusy\) return/);
-  assert.match(meetingRoom, /permissions\?\.canUseCamera && \(mode === "none" \|\| isBasicBlur\)/);
+  assert.match(meetingRoom, /mode === "none"/);
+  assert.match(meetingRoom, /mode === "blur" \? 8 : 16/);
   assert.match(meetingRoom, /\{permissions\?\.canUseCamera && \([\s\S]*?Fondo y efectos/);
   assert.match(meetingRoom, /BACKGROUND_OPTIONS\.map\(\(option\) => \(/);
   assert.match(meetingRoom, /backgroundMode === "blur"/);

@@ -124,7 +124,7 @@ const SPACE_LOADER_STYLES = `
   position:absolute;
   z-index:2;
   top:clamp(46px,17%,150px);
-  left:clamp(20px,5.5%,94px);
+  left:clamp(16px,3.2%,52px);
   width:clamp(96px,14vw,204px);
   aspect-ratio:1;
   filter:drop-shadow(0 12px 32px rgb(191 207 227 / 17%));
@@ -139,7 +139,7 @@ const SPACE_LOADER_STYLES = `
   position:absolute;
   z-index:2;
   top:clamp(105px,25%,260px);
-  right:clamp(18px,6.5%,104px);
+  right:clamp(16px,3.2%,52px);
   width:clamp(190px,27vw,390px);
   aspect-ratio:1;
   filter:drop-shadow(0 13px 20px rgb(0 0 0 / 36%));
@@ -247,12 +247,12 @@ const SPACE_LOADER_STYLES = `
 @media(max-width:760px) {
   .ps-community-space-moon {
     top:17%;
-    left:4%;
+    left:2%;
     width:clamp(78px,24vw,112px);
   }
   .ps-community-space-earth {
     top:24%;
-    right:1.5%;
+    right:.5%;
     width:clamp(158px,42vw,190px);
   }
   .ps-community-space-traveler {

@@ -8320,3 +8320,31 @@
 .ps-meetings-chat-history::-webkit-scrollbar-thumb:hover {
   background:#555;
 }
+
+
+/* Center mobile device menus against the whole dock, never the tiny camera button. */
+@media (max-width:760px) {
+  /* The controls row is the positioning anchor shared by both device groups. */
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls {
+    position:relative!important;
+  }
+  /* Remove the camera/microphone group as the containing block. */
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-device-wrap {
+    position:static!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-menu,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-sound-menu {
+    position:absolute!important;
+    z-index:150!important;
+    top:auto!important;
+    right:auto!important;
+    bottom:calc(100% + 12px)!important;
+    left:50%!important;
+    width:min(360px,calc(100vw - 24px))!important;
+    max-width:calc(100vw - 24px)!important;
+    max-height:min(62dvh,520px)!important;
+    margin:0!important;
+    transform:translateX(-50%)!important;
+    box-sizing:border-box!important;
+  }
+}

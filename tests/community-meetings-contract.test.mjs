@@ -1576,6 +1576,17 @@ testCase("mobile meeting controls use a compact iPhone-style dock without a visi
   assert.match(iphoneDock, /env\(safe-area-inset-bottom,0px\)/);
 });
 
+testCase("meeting chat automatically follows every new message like a live stream", () => {
+  assert.match(meetingRoom, /const chatHistoryRef = useRef<HTMLDivElement \| null>\(null\)/);
+  assert.match(meetingRoom, /<div ref=\{chatHistoryRef\} className="ps-meetings-chat-history"/);
+  assert.match(meetingRoom, /history\.scrollTop = history\.scrollHeight/);
+  assert.match(meetingRoom, /window\.requestAnimationFrame\(\(\) => \{/);
+  assert.match(meetingRoom, /\}, \[chatOpen, chatMessages\]\)/);
+  assert.doesNotMatch(meetingRoom, /chatEndRef|scrollIntoView\(/);
+  assert.match(meetingsStyles, /\.ps-meetings-chat-history[\s\S]*?overflow-anchor:none!important/);
+  assert.match(meetingsStyles, /\.ps-meetings-chat-history::-webkit-scrollbar-thumb/);
+});
+
 testCase("mobile participants and chat sheets use true black surfaces throughout", () => {
   const blackMobileSheets = meetingsStyles.slice(meetingsStyles.lastIndexOf("Mobile participant and chat sheets: true black surfaces"));
   assert.match(blackMobileSheets, /\.ps-meetings-content > \.ps-meetings-participants[\s\S]*?background:#000!important/);

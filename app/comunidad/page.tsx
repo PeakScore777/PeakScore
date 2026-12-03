@@ -3061,8 +3061,8 @@ export default function CommunityPage() {
         const otherChannels = current.filter((item) => item.channel_id !== channelId);
         const currentChannel = current.filter((item) => item.channel_id === channelId);
         const pending = currentChannel.filter((item) => item.pending);
-        const persistedById = new Map(
-          currentChannel.filter((item) => !item.pending).map((item) => [item.id, item]),
+        const persistedById = new Map<string, Message>(
+          currentChannel.filter((item) => !item.pending).map((item) => [item.id, item] as const),
         );
         hydratedMessages.forEach((item) => persistedById.set(item.id, item));
         const persisted = [...persistedById.values()]

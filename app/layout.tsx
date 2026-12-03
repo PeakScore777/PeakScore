@@ -10,7 +10,6 @@ import {
 
 import GlobalNavbar from "@/components/layout/GlobalNavbar";
 import GlobalOrbyClassroomLauncher from "@/components/layout/GlobalOrbyClassroomLauncher";
-import { createClient } from "@/lib/supabase/server";
 
 import "./globals.css";
 import "react-inner-image-zoom/lib/styles.min.css";
@@ -76,26 +75,17 @@ export const metadata: Metadata = {
   description: "Preparación ICFES",
 };
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: {
   children: ReactNode;
 }) {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
   return (
     <html lang="es">
       <body className={`${pixelFont.variable} ${silkscreenFont.variable} ${handwritingFont.variable} ${nameFont_classic.variable} ${nameFont_tempo.variable} ${nameFont_sakura.variable} ${nameFont_jellybean.variable} ${nameFont_modern.variable} ${nameFont_medieval.variable} ${nameFont_pixel.variable} ${nameFont_vampyre.variable} ${nameFont_monkey.variable} ${nameFont_mainframe.variable} ${nameFont_headbang.variable} ${nameFont_display.variable} ${nameFont_editorial.variable} ${nameFont_elegant.variable} ${nameFont_geometric.variable} ${nameFont_retro.variable} ${nameFont_handwritten.variable} ${nameFont_signature.variable} ${nameFont_techno.variable} ${nameFont_rounded.variable} ${nameFont_stencil.variable} ${nameFont_discordDisplay.variable} ${nameFont_creatorSans.variable} ${nameFont_streamMono.variable} ${nameFont_streetBlock.variable} ${nameFont_actionCondensed.variable} ${nameFont_cyberRacer.variable} ${nameFont_epicRpg.variable}`}>
-        <GlobalNavbar initialProfile={null} initiallyAuthenticated={Boolean(user)} />
+        <GlobalNavbar />
         {children}
-        <GlobalOrbyClassroomLauncher
-          isAuthenticated={Boolean(user)}
-          studentName={typeof user?.user_metadata?.full_name === "string" ? user.user_metadata.full_name : null}
-        />
+        <GlobalOrbyClassroomLauncher />
       </body>
     </html>
   );

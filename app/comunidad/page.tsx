@@ -2115,21 +2115,26 @@ export default function CommunityPage() {
           assetUrl: string; imageUrl: string | null; metadata?: Record<string, unknown>;
         }>;
       };
-      const [nameplateResult, accountNameResult, roleRowsResult, appearanceResult] = await Promise.all([
-        (async () => {
-          if (!ids.length) return { ready: true, nameplates: [] as NonNullable<NameplatePayload["nameplates"]> };
-          try {
-            const response = await fetch(
-              "/api/community/member-cosmetics?slot=nameplate&userIds=" + encodeURIComponent(ids.join(",")),
-              { credentials: "same-origin" },
-            );
-            if (!response.ok) return { ready: false, nameplates: [] as NonNullable<NameplatePayload["nameplates"]> };
-            const payload = await response.json().catch(() => null) as NameplatePayload | null;
-            return { ready: true, nameplates: payload?.nameplates ?? [] };
-          } catch {
-            return { ready: false, nameplates: [] as NonNullable<NameplatePayload["nameplates"]> };
-          }
-        })(),
+      const isSafeAsset = (value: unknown): value is string =>
+        typeof value === "string"
+        && (/^https:\/\//i.test(value) || (value.startsWith("/") && !value.startsWith("//") && !value.includes("..")));
+      // Nameplates decorate the roster but are not required to show members.
+      // Fetch them in parallel, then hydrate the decoration after the roster paints.
+      const nameplatePromise: Promise<{ ready: boolean; nameplates: NonNullable<NameplatePayload["nameplates"]> }> = (async () => {
+        if (!ids.length) return { ready: true, nameplates: [] };
+        try {
+          const response = await fetch(
+            "/api/community/member-cosmetics?slot=nameplate&userIds=" + encodeURIComponent(ids.join(",")),
+            { credentials: "same-origin" },
+          );
+          if (!response.ok) return { ready: false, nameplates: [] };
+          const payload = await response.json().catch(() => null) as NameplatePayload | null;
+          return { ready: true, nameplates: payload?.nameplates ?? [] };
+        } catch {
+          return { ready: false, nameplates: [] };
+        }
+      })();
+      const [accountNameResult, roleRowsResult, appearanceResult] = await Promise.all([
         ids.length
           ? supabase.from("community_member_profiles").select("user_id,account_name").in("user_id", ids)
           : Promise.resolve({ data: [], error: null }),
@@ -2177,21 +2182,9 @@ export default function CommunityPage() {
           : Promise.resolve({ data: [], error: null }),
       ]);
 
-      const nameplateByUser = new Map<string, CommunityNameplateAsset>();
-      const memberNameplatesReady = nameplateResult.ready;
-      const isSafeAsset = (value: unknown): value is string =>
-        typeof value === "string"
-        && (/^https:\/\//i.test(value) || (value.startsWith("/") && !value.startsWith("//") && !value.includes("..")));
-      for (const plate of nameplateResult.nameplates) {
-        if (!ids.includes(plate.userId) || !isSafeAsset(plate.assetUrl)) continue;
-        nameplateByUser.set(plate.userId, {
-          id: plate.cosmeticId,
-          name: plate.name,
-          assetUrl: plate.assetUrl,
-          previewUrl: isSafeAsset(plate.imageUrl) ? plate.imageUrl : plate.assetUrl,
-          metadata: plate.metadata ?? {},
-        });
-      }
+      // Profile cards can still fetch the complete appearance on first open.
+      // A successful background response upgrades this cache without gating the roster.
+      const memberNameplatesReady = false;
 
       const memberAccountNames = new Map<string, string>();
       if (!accountNameResult.error) {
@@ -2265,7 +2258,7 @@ export default function CommunityPage() {
         avatar_decoration_id: appearanceByMember.get(member.user_id)?.avatar_decoration_id ?? "none",
         profile_frame_id: appearanceByMember.get(member.user_id)?.profile_frame_id ?? "none",
         profile_effect_id: appearanceByMember.get(member.user_id)?.profile_effect_id ?? "none",
-        nameplate: nameplateByUser.get(member.user_id) ?? null,
+        nameplate: null,
         status_expires_at: member.status_expires_at ?? null,
         roles: withInheritedCommunityMemberRoles(rolesByMember.get(member.user_id) ?? []),
         };
@@ -2326,6 +2319,39 @@ export default function CommunityPage() {
           isOwnProfile: member.id === userId,
         });
       }
+
+      void nameplatePromise.then((nameplateResult) => {
+        if (!active || !nameplateResult.ready) return;
+        const nameplateByUser = new Map<string, CommunityNameplateAsset>();
+        const memberIds = new Set(ids);
+        for (const plate of nameplateResult.nameplates) {
+          if (!memberIds.has(plate.userId) || !isSafeAsset(plate.assetUrl)) continue;
+          nameplateByUser.set(plate.userId, {
+            id: plate.cosmeticId,
+            name: plate.name,
+            assetUrl: plate.assetUrl,
+            previewUrl: isSafeAsset(plate.imageUrl) ? plate.imageUrl : plate.assetUrl,
+            metadata: plate.metadata ?? {},
+          });
+        }
+        setCommunityMembers((current) => current.map((member) =>
+          memberIds.has(member.id)
+            ? { ...member, nameplate: nameplateByUser.get(member.id) ?? null }
+            : member,
+        ));
+        for (const member of visibleMemberRows) {
+          if (member.isSystemBot) continue;
+          const cached = communityProfileCacheRef.current.get(member.id);
+          if (!cached) continue;
+          communityProfileCacheRef.current.set(member.id, {
+            ...cached,
+            nameplate: nameplateByUser.get(member.id) ?? null,
+            nameplateReady: true,
+          });
+        }
+      }).catch((nameplateError: unknown) => {
+        console.warn("[Community] Optional member nameplates could not be hydrated.", nameplateError);
+      });
       } catch (memberLoadError) {
         if (active) {
           setCommunityMembersError(true);

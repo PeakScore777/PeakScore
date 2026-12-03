@@ -3431,7 +3431,7 @@ export default function CommunityMeetingRoom({
             </button>
             <p className="ps-meetings-permission-eyebrow">PERMISOS DEL DISPOSITIVO</p>
             <h2 id="ps-meetings-permission-title">
-              Acceso al {mediaPermissionDialog === "microphone" ? "micrófono" : "cámara"} bloqueado
+              Solicitar acceso al {mediaPermissionDialog === "microphone" ? "micrófono" : "cámara"}
             </h2>
             <p id="ps-meetings-permission-description" aria-live="polite">
               {mediaPermissionHint || ("PeakScore solicitará acceso a " + (mediaPermissionDialog === "microphone" ? "tu micrófono" : "tu cámara") + " solo cuando pulses «Solicitar una vez».")}

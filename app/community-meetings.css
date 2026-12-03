@@ -468,7 +468,6 @@
   .ps-meetings-room:fullscreen .ps-meetings-topbar {margin:-9px -9px 0;padding:0 10px}
 }
 
-
 /* The room uses the community channel header; do not render a second meeting
    header or a second participant column. The selected voice channel owns roster. */
 .ps-meetings-room {
@@ -507,101 +506,6 @@
   transform:translateY(-50%);
 }
 .ps-meetings-more-menu {z-index:30}
-
-/* Discord-style voice status and participants directly beneath the selected
-   channel in the left community channel list. */
-.ps-meetings-sidebar-presence-mount {
-  display:block;
-  padding:1px 0 7px;
-}
-.ps-meetings-sidebar-presence {
-  display:flex;
-  flex-direction:column;
-  gap:2px;
-  margin:0 5px 0 29px;
-  padding:5px 6px 5px 8px;
-  border-left:2px solid #3b8050;
-  border-radius:0 6px 6px 0;
-  background:rgb(20 28 23 / 55%);
-}
-.ps-meetings-sidebar-presence-heading {
-  display:flex;
-  min-width:0;
-  align-items:center;
-  gap:6px;
-  min-height:20px;
-  color:#76d68a;
-  font-size:9px;
-  font-weight:750;
-  letter-spacing:.01em;
-}
-.ps-meetings-sidebar-presence-heading small {
-  margin-left:auto;
-  color:#899b8d;
-  font-size:9px;
-  font-variant-numeric:tabular-nums;
-}
-.ps-meetings-sidebar-presence-dot {
-  width:7px;
-  height:7px;
-  flex:0 0 7px;
-  border-radius:50%;
-  background:#c99a43;
-}
-.ps-meetings-sidebar-presence-dot.is-connected {
-  background:#38bf66;
-  box-shadow:0 0 0 3px rgb(56 191 102 / 12%);
-}
-.ps-meetings-sidebar-participant {
-  display:flex;
-  min-width:0;
-  align-items:center;
-  gap:7px;
-  min-height:27px;
-  padding:3px 4px;
-  border-radius:5px;
-  color:#c7cdd5;
-}
-.ps-meetings-sidebar-participant:hover {background:#343840}
-.ps-meetings-sidebar-participant .ps-meetings-avatar {
-  width:21px;
-  height:21px;
-  flex-basis:21px;
-  border:1px solid #535b66;
-  background:#343a44;
-  font-size:8px;
-}
-.ps-meetings-sidebar-participant .ps-meetings-avatar.is-speaking {
-  border-color:#48c875;
-  box-shadow:0 0 0 2px rgb(56 191 102 / 12%);
-}
-.ps-meetings-sidebar-participant-name {
-  display:flex;
-  min-width:0;
-  flex:1 1 auto;
-  flex-direction:column;
-  gap:1px;
-}
-.ps-meetings-sidebar-participant-name strong {
-  overflow:hidden;
-  color:#d7dce3;
-  font-size:9px;
-  font-weight:650;
-  text-overflow:ellipsis;
-  white-space:nowrap;
-}
-.ps-meetings-sidebar-participant-name small {
-  color:#89939f;
-  font-size:8px;
-}
-.ps-meetings-sidebar-speaking {
-  width:6px;
-  height:6px;
-  flex:0 0 6px;
-  border-radius:50%;
-  background:#48c875;
-  box-shadow:0 0 7px rgb(72 200 117 / 55%);
-}
 @media (max-width:760px) {
   .ps-meetings-room {height:auto;min-height:0;padding:8px;gap:8px}
   .ps-meetings-content {display:flex;flex:1 1 auto}
@@ -615,17 +519,6 @@
   }
   .ps-meetings-controls {width:auto;justify-content:center;gap:6px}
   .ps-meetings-control-extra {display:none}
-  .ps-meetings-sidebar-presence {margin-left:25px}
-}
-
-
-/* Discord voice roster sits as a full-width item directly below the selected
-   channel row, not as an inline flex child of the clickable channel button. */
-.ps-meetings-sidebar-presence-mount {
-  width:100%;
-  flex:0 0 100%;
-  margin:0 0 5px;
-  padding:0;
 }
 .ps-meetings-account-mount {
   display:block;
@@ -711,97 +604,18 @@
 .ps-meetings-account-copy small {
   color:#8d98a5;
   font-size:9px;
-}
-.ps-meetings-sidebar-participant .ps-meetings-avatar > img,
-.ps-meetings-participant-placeholder .ps-meetings-avatar > img {
+}.ps-meetings-participant-placeholder .ps-meetings-avatar > img {
+
   width:100%;
   height:100%;
   border-radius:inherit;
   object-fit:cover;
-}
 
-
-/* Voice participants mirror the community member roster: one clickable
-   avatar/name row per connected account, directly under its voice channel. */
-.ps-meetings-sidebar-presence-mount {
-  display:block;
-  width:100%;
-  flex:0 0 100%;
-  margin:0 0 7px;
-  padding:0;
-}
-.ps-meetings-sidebar-presence {
-  display:flex;
-  width:100%;
-  flex-direction:column;
-  gap:1px;
-  margin:0;
-  padding:0 6px 0 17px;
-  border:0;
-  border-radius:0;
-  background:transparent;
-}
-.ps-meetings-sidebar-participant {
-  min-height:38px;
-  margin:1px 0;
-  padding:4px 8px;
-  gap:9px;
-  color:#dbdee1;
-  cursor:pointer;
-}
-.ps-meetings-sidebar-participant:hover {
-  border-color:transparent;
-  background:#35373c;
-}
-.ps-meetings-sidebar-participant .ps-meetings-sidebar-avatar {
-  position:relative;
-  flex:0 0 29px;
-  width:29px;
-  height:29px;
-  overflow:visible;
-  border:0;
-  border-radius:50%;
-  background:#262d37;
-  box-shadow:0 0 0 1px rgb(255 255 255 / 8%);
-}
-.ps-meetings-sidebar-participant .ps-meetings-sidebar-avatar > img {
-  width:100%;
-  height:100%;
-  overflow:hidden;
-  border-radius:50%;
-  object-fit:cover;
-}
-.ps-meetings-sidebar-participant .ps-meetings-sidebar-avatar > i {
-  position:absolute;
-  right:-1px;
-  bottom:-1px;
-  width:9px;
-  height:9px;
-  border:2px solid #2b2d31;
-  border-radius:50%;
-  background:#23a55a;
-}
-.ps-meetings-sidebar-participant.is-speaking .ps-meetings-sidebar-avatar {
-  box-shadow:0 0 0 2px rgb(35 165 90 / 58%);
-}
-.ps-meetings-sidebar-participant .community-member-copy {
-  display:flex;
-  min-width:0;
-  flex:1 1 auto;
-  align-items:center;
-}
-.ps-meetings-sidebar-participant .community-member-copy strong {
-  overflow:hidden;
-  color:#dbdee1;
-  font:600 12px/1.35 Inter,"Segoe UI",system-ui,sans-serif;
-  text-overflow:ellipsis;
-  white-space:nowrap;
 }
 .ps-meetings-account-mount,
 .ps-meetings-account-dock {
   display:none!important;
 }
-
 
 /* PeakScore Meetings: cleaner speaker tiles, Zoom participant drawer and
    working device/sound menus. */
@@ -1046,7 +860,6 @@
   .ps-meetings-sound-menu {left:auto;right:-55px;width:min(302px,calc(100vw - 24px))}
 }
 
-
 .ps-meetings-volume-control {
   display:flex;
   flex-direction:column;
@@ -1074,7 +887,6 @@
   cursor:pointer;
 }
 
-
 /* Do not draw a second dark card behind an audio-only participant.
    Video tiles and screen-share surfaces retain their own framing. */
 .ps-meetings-stage {
@@ -1088,7 +900,6 @@
   background:transparent!important;
   box-shadow:none!important;
 }
-
 
 /* Role-gated virtual background picker */
 .ps-meetings-background-grid {
@@ -1252,7 +1063,6 @@
   .ps-meetings-control[data-tooltip]::after {transform:translateX(-50%)}
 }
 
-
 .ps-meetings-control.is-camera-on::before {
   position:absolute;
   top:3px;
@@ -1275,7 +1085,6 @@
 @media (prefers-reduced-motion:reduce) {
   .ps-meetings-control.is-camera-on::before {animation:none}
 }
-
 
 /* Discord-like idle controls: visible while moving/hovering, hidden while idle. */
 .ps-meetings-controlbar {
@@ -1363,7 +1172,6 @@
     transform:none;
   }
 }
-
 
 /* Discord-like compact participant roster: height follows the number of rows.
    It grows as members join, then scrolls instead of filling the entire stage. */
@@ -1532,7 +1340,6 @@
   }
 }
 
-
 /* Compact participants header: text and count only, no icon or separator rule. */
 .ps-meetings-participants > header {
   display:flex;
@@ -1594,7 +1401,6 @@
   transform:translateY(-1px);
 }
 
-
 /* One participant gets a centered stage rather than a stretched, invisible grid tile. */
 .ps-meetings-participant-grid:has(.ps-meetings-camera-tile:only-child) {
   display:flex;
@@ -1626,7 +1432,6 @@
     flex-basis:76px;
   }
 }
-
 
 /* Hybrid Discord + Zoom gallery.
    The left community rail keeps Discord voice presence; this main stage becomes
@@ -1904,7 +1709,6 @@
   }
 }
 
-
 /* Let the gallery use the full remaining call viewport while the roster
    keeps its content-based height on the right, like Zoom's side panel. */
 .ps-meetings-content:not(.has-hidden-participants) {
@@ -1923,7 +1727,6 @@
   }
   .ps-meetings-stage {height:auto;min-height:0}
 }
-
 
 /* Floating participant overlay: toggling the roster must never resize the
    stage or move the local user's video/avatar. */
@@ -2057,7 +1860,6 @@
 @media (prefers-reduced-motion:reduce) {
   .ps-meetings-participants {animation:none!important}
 }
-
 
 /* PeakScore-owned browser permission dialog. */
 .ps-meetings-permission-backdrop {
@@ -2211,7 +2013,6 @@
   .ps-meetings-permission-dialog,
   .ps-meetings-permission-actions button {animation:none!important;transition:none!important}
 }
-
 
 /* Premium meeting shell and Discord-style full-screen canvas. */
 .ps-meetings-room {
@@ -2657,7 +2458,6 @@
   }
 }
 
-
 /* PeakScore's Zoom-inspired meeting chat: no divider rails or focus-blue glow. */
 .ps-meetings-chat-panel {
   border:0!important;
@@ -3065,7 +2865,6 @@
 }
 .ps-meetings-sound-credit a:hover {color:#fff}
 
-
 /* PeakScore recovery: generic infrastructure failure, with no provider diagnostics. */
 .ps-meetings-connection-error {
   display:flex;width:min(560px,100%);flex:1 1 auto;min-height:320px;margin:auto;padding:30px 24px;
@@ -3100,7 +2899,6 @@
   box-shadow:0 0 0 6px color-mix(in srgb,var(--meeting-participant-accent) 15%,transparent),0 12px 32px rgb(0 0 0 / 28%)!important;
 }
 .ps-meetings-camera-tile.is-audio-only.is-local {box-shadow:inset 0 0 0 1px rgb(190 155 255 / 30%),0 0 34px rgb(153 107 235 / 11%)!important}
-
 
 /* Discord-inspired PeakScore soundboard. */
 .ps-meetings-sound-menu {right:-72px!important;width:min(432px,calc(100vw - 28px))!important;max-height:min(610px,76vh)!important;padding:13px!important;border:1px solid #343944!important;border-radius:15px!important;background:linear-gradient(155deg,#181b21 0%,#11141a 100%)!important;box-shadow:0 24px 70px rgb(0 0 0 / 62%),inset 0 1px 0 rgb(255 255 255 / 4%)!important;scrollbar-width:thin}
@@ -3143,7 +2941,6 @@
 .ps-meetings-chat-pending {color:#9c8bc6;font-size:9px;font-style:italic}
 @media (prefers-reduced-motion:reduce) {.ps-meetings-fullscreen-rec-mark::before{animation:none}}
 
-
 /* Keyboard navigation for the soundboard controls. */
 .ps-meetings-sound-grid button:focus-visible,
 .ps-meetings-sound-heading > button:focus-visible {
@@ -3153,7 +2950,6 @@
 .ps-meetings-sound-search input:focus-visible {
   outline:none;
 }
-
 
 /* Fullscreen REC matches the supplied reference: [ red dot REC ]. */
 .ps-meetings-fullscreen-rec-mark {
@@ -3174,7 +2970,6 @@
   50% {opacity:.78;box-shadow:0 0 0 4px rgb(240 24 56 / 8%),0 0 14px rgb(240 24 56 / 60%)}
 }
 @media (prefers-reduced-motion:reduce) {.ps-meetings-fullscreen-rec-dot {animation:none}}
-
 
 /* Final icon-only meeting control override. Keep the button shell completely still. */
 .ps-meetings-control:hover:not(:disabled),
@@ -3208,7 +3003,6 @@
     transform:none!important;
   }
 }
-
 
 /* Premium Discord-inspired moderation feedback for the in-call chat. */
 .ps-meetings-chat-feedback {
@@ -3280,7 +3074,6 @@
   .ps-meetings-chat-send-spinner {animation:none}
 }
 
-
 /* Neutral black treatment for technical chat errors; no red warning styling. */
 .ps-meetings-chat-feedback.is-error {
   grid-template-columns:minmax(0,1fr);
@@ -3294,7 +3087,6 @@
 .ps-meetings-chat-feedback.is-error .ps-meetings-chat-feedback-heading > span {
   display:none;
 }
-
 
 /* Consistent monochrome moderation card, without decorative warning symbols. */
 .ps-meetings-chat-feedback {
@@ -3329,9 +3121,6 @@
   color:#aeb4be;
 }
 .ps-meetings-chat-feedback-timer strong {color:#eef0f3}
-
-
-
 
 /* Full-canvas VC connection recovery: moon + 404, no card, badge or astronaut. */
 .ps-meetings-room:has(.ps-meetings-connection-error) {
@@ -3567,7 +3356,6 @@
     scroll-behavior:auto!important;
   }
 }
-
 
 /* Mobile call canvas: portrait participant cards, clean call header and floating controls. */
 .ps-meetings-mobile-topbar {display:none}
@@ -3998,7 +3786,6 @@
   }
 }
 
-
 @media (max-width:760px) {
   /* Keep device/sound menus above the horizontally scrollable mobile dock. */
   .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-menu,
@@ -4100,7 +3887,6 @@
 @media (prefers-reduced-motion:reduce) {
   .ps-space-moon-error *, .ps-space-moon-error *::before, .ps-space-moon-error *::after {animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}
 }
-
 
 /* Mobile call polish: single participant shortcut, compact device split buttons and timed device notices. */
 .ps-meetings-device-notice {
@@ -4233,7 +4019,6 @@
   .ps-meetings-device-notice {animation:none;opacity:1}
 }
 
-
 @media (max-width:760px) {
   .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls {
     justify-content:center;
@@ -4251,7 +4036,6 @@
     justify-content:flex-start;
   }
 }
-
 
 /* Mobile call dock: isolated black controls, subtle touch feedback and higher roster. */
 @media (max-width:760px) {
@@ -4420,7 +4204,6 @@
   }
 }
 
-
 /* PeakScore AV tuning: real device controls, compact enough for the VC dropdowns. */
 .ps-meetings-audio-presets {
   display:grid;
@@ -4516,7 +4299,6 @@
   .ps-meetings-audio-presets button,
   .ps-meetings-camera-quality-option {transition:none}
 }
-
 
 /* VC mobile: joined microphone/camera segmented buttons, matching the muted red state. */
 .ps-meetings-lobby-astronaut {
@@ -4647,7 +4429,6 @@
   }
 }
 
-
 /* Full-canvas parent sizing for the shared astronaut loader in both VC boot phases. */
 .ps-meetings-lobby-astronaut {
   position:relative!important;
@@ -4690,7 +4471,6 @@
   min-height:100%!important;
 }
 
-
 /* Muted mic/camera keep the red state icon, but their segmented button surfaces stay black. */
 @media (max-width:760px) {
   .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control.is-muted,
@@ -4711,7 +4491,6 @@
     color:#fff!important;
   }
 }
-
 
 /* Final mobile AV finish: every surface (outer capsule, icon disc and arrow segment) is true black. */
 @media (max-width:760px) {
@@ -4745,7 +4524,6 @@
     color:#fff!important;
   }
 }
-
 
 /* Mobile AV: remove browser/focus speaking rings and red muted styling; keep every device state monochrome. */
 @media (max-width:760px) {
@@ -4793,7 +4571,6 @@
     box-shadow:none!important;
   }
 }
-
 
 /* Meeting reactions: shared floating quick-actions panel for desktop and mobile. */
 .ps-meetings-reaction-panel {
@@ -5211,7 +4988,6 @@
   }
 }
 
-
 /* The participants close affordance belongs to the mobile sheet only. */
 .ps-meetings-participants > header > button {display:none}
 @media (max-width:760px) {
@@ -5221,7 +4997,6 @@
     color:#fff;
   }
 }
-
 
 /* PeakScore premium in-call diagnostics: compact graphite panel, never a generic red alert bar. */
 .ps-meetings-error-card {
@@ -5359,7 +5134,6 @@
   .ps-meetings-error-card {animation:none}
 }
 
-
 /* Centered, text-only PeakScore device dialog. */
 .ps-meetings-device-error-backdrop {
   position:fixed;z-index:1250;inset:0;display:grid;place-items:center;padding:22px;
@@ -5425,7 +5199,6 @@
 @media (prefers-reduced-motion:reduce) {
   .ps-meetings-device-error-backdrop,.ps-meetings-device-error-dialog,.ps-meetings-device-error-actions button {animation:none!important;transition:none!important}
 }
-
 
 /* PeakScore meeting refinement: true mobile bottom sheets and clean media controls. */
 .ps-meetings-device-error-backdrop {
@@ -5554,7 +5327,6 @@
   from {opacity:0;transform:translate3d(0,calc(100% + 20px),0)}
   to {opacity:1;transform:translate3d(0,0,0)}
 }
-
 
 /* PeakScore device recovery dialog: offset right on desktop, centered on compact screens. */
 .ps-meetings-device-error-dialog {
@@ -5765,7 +5537,6 @@
 @media (max-width:760px) {
   .ps-meetings-fullscreen-actions button[data-tooltip]::after {bottom:auto;top:calc(100% + 9px)}
 }
-
 
 /* PeakScore mobile meeting sheets: anchored to the bottom, including the high-specificity stage child. */
 @media (max-width:760px) {
@@ -5978,8 +5749,6 @@
   .ps-meetings-reaction-actions > button {min-height:37px;font-size:8px}
 }
 
-
-
 /* Neutral black tooltips: keep green reserved for live state, not button labels. */
 .ps-meetings-control[data-tooltip]::after,
 .ps-meetings-device-chevron[data-tooltip]::after,
@@ -6063,7 +5832,6 @@
   }
 }
 
-
 /* Stable mobile sheet layer: viewport-fixed like a native bottom drawer. */
 @media (max-width:760px) {
   .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-content > .ps-meetings-participants,
@@ -6105,7 +5873,6 @@
     cursor:grab;
   }
 }
-
 
 /* The voice/stage loader fills only the chat canvas, never the browser viewport. */
 .ps-meetings-room:has(.ps-community-space-journey) {

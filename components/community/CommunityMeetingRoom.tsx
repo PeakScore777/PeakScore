@@ -1012,26 +1012,27 @@ export default function CommunityMeetingRoom({
     return true;
   }, []);
 
-  const applyAudioProcessing = useCallback(async (nextSettings: AudioProcessingSettings) => {
+  const applyAudioProcessing = useCallback(async (requestedSettings: AudioProcessingSettings) => {
     const previousSettings = audioProcessingRef.current;
     const supported = typeof navigator !== "undefined" && navigator.mediaDevices?.getSupportedConstraints
       ? navigator.mediaDevices.getSupportedConstraints()
       : null;
-    const nextApplied = { ...nextSettings };
+    const nextApplied = { ...requestedSettings };
     const constraints: Partial<AudioProcessingSettings> = {};
     let unsupportedSetting = false;
-    (Object.keys(nextSettings) as Array<keyof AudioProcessingSettings>).forEach((key) => {
+    (Object.keys(requestedSettings) as Array<keyof AudioProcessingSettings>).forEach((key) => {
       if (supported && supported[key] !== true) {
         nextApplied[key] = previousSettings[key];
         unsupportedSetting = true;
       } else {
-        constraints[key] = nextSettings[key];
+        constraints[key] = requestedSettings[key];
       }
     });
     const audioTrack = room?.localParticipant.getTrackPublication(Track.Source.Microphone)?.audioTrack;
     try {
-      if (room && audioTrack && room.localParticipant.isMicrophoneEnabled && Object.keys(constraints).length > 0) {
-        await audioTrack.applyConstraints(constraints);
+      const nextSettings: Partial<AudioProcessingSettings> = constraints;
+      if (room && audioTrack && room.localParticipant.isMicrophoneEnabled && Object.keys(nextSettings).length > 0) {
+        await audioTrack.applyConstraints(nextSettings);
       }
       audioProcessingRef.current = nextApplied;
       setAudioProcessing(nextApplied);
@@ -2221,7 +2222,9 @@ export default function CommunityMeetingRoom({
                 <div className={"ps-meetings-participant-grid " + galleryLayout} data-participant-count={galleryParticipants.length}>
                   {galleryParticipants.length === 0 ? (
                     <div className="ps-meetings-gallery-empty">No hay mosaicos visibles con los filtros actuales.</div>
-                  ) : galleryParticipants.map((participant) => {
+                  ) : participants.map((participant) => {
+                    if (displayPreferences.hideOwnView && participant.isLocal) return null;
+                    if (displayPreferences.hideParticipantsWithoutVideo && !cameraTracks.some((item) => item.participant.identity === participant.identity)) return null;
                     const cameraTrack = cameraTracks.find((item) => item.participant.identity === participant.identity);
                     const presence = meetingPresence[participant.identity];
                     const participantReactions = meetingReactionBursts.filter((reaction) => reaction.identity === participant.identity);

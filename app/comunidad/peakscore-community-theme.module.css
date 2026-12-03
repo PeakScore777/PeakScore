@@ -8362,3 +8362,79 @@
   width: 0 !important;
   height: 0 !important;
 }
+
+
+/* PeakScore Community: neutral silver surfaces are graphite-black across the shell and menus. */
+.root :global(.community-member-sidebar) {
+  background:#000!important;
+  border-color:#161616!important;
+}
+.root :global(.community-server-icon),
+.root :global(.community-server-icon-active),
+.root :global(.community-server-chevron-button[aria-expanded="true"]) {
+  border-color:#171717!important;
+  background:#080808!important;
+  color:#d5d5d5!important;
+}
+.root :global(.community-member-row:hover),
+.root :global(.community-member-row:focus-visible),
+.root :global(.community-member-group-toggle:hover),
+.root :global(.community-member-group-toggle:focus-visible) {
+  background:#101010!important;
+}
+.root :global(.community-channel-link.community-nav-active) {
+  background:#0b0b0b!important;
+}
+.root :global(.community-user-panel-dock .community-user-panel-button:focus-visible),
+.root :global(.community-user-panel-dock .community-user-control-group:has(button.is-active)),
+.root :global(.community-user-panel-shell.community-user-panel-dock > button.community-user-panel-button:focus-visible) {
+  background:#050505!important;
+  border-color:#1b1b1b!important;
+}
+.root :global(.community-message-delete-close:hover:not(:disabled)),
+.root :global(.community-chat-add-menu > button:hover),
+.root :global(.community-member-close:hover) {
+  background:#101010!important;
+}
+.root :global(.community-chat-add-menu) {
+  border-color:#181818!important;
+  background:#050505!important;
+}
+.root :global(.community-member-channel-icon),
+.root :global(.community-chat-welcome-icon) {
+  border-color:#161616!important;
+  background:#050505!important;
+}
+.root :global(.community-channel-list::-webkit-scrollbar-thumb),
+.root :global(.community-chat-scroll::-webkit-scrollbar-thumb),
+.root :global(.community-chat-composer-emoji-picker::-webkit-scrollbar-thumb) {
+  background:#202020!important;
+}
+.root :global(.community-channel-list::-webkit-scrollbar-thumb:hover),
+.root :global(.community-chat-scroll::-webkit-scrollbar-thumb:hover),
+.root :global(.community-chat-composer-emoji-picker::-webkit-scrollbar-thumb:hover) {
+  background:#353535!important;
+}
+.root :global(.community-member-sheet-grabber > span) {
+  background:#292929!important;
+}
+.root :global(.community-member-sheet-grabber:active > span) {
+  background:#3a3a3a!important;
+}
+.root :global(.community-appearance-chroma i) {
+  background:#090909!important;
+  border:1px solid #303030!important;
+}
+.root :global(.community-appearance-chroma.is-enabled i) {
+  background:#080808!important;
+  border-color:#555!important;
+}
+.root :global(.community-access-restricted-card) {
+  border-color:#1a1a1a!important;
+  background:linear-gradient(155deg,#090909,#030303)!important;
+}
+.root :global(.community-access-restricted-logout),
+.root :global(.community-access-restricted-logout:hover) {
+  border-color:#202020!important;
+  background:#090909!important;
+}

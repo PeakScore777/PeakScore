@@ -12,6 +12,7 @@ import {
   Palette, Settings2, ChevronDown, Settings, Plus, FolderPlus, Trash2, Star, Bot,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
+import "./community-global.css";
 import communityTheme from "./peakscore-community-theme.module.css";
 import "../community-profile-status-preview.css";
 import "../community-member-profile-ui.css";

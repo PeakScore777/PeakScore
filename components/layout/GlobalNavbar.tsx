@@ -300,40 +300,41 @@ export default function GlobalNavbar({
 
     const loadNavbarProfile = async () => {
       try {
-        const response = await fetch("/api/navbar-profile", {
-          method: "GET",
-          credentials: "same-origin",
-          cache: "no-store",
-          signal: controller.signal,
-        });
-        const payload = await response.json().catch(() => null) as {
-          authenticated?: boolean;
-          profile?: ProfileData | null;
-        } | null;
+        // Both reads are independent and client-side RLS limits the profile
+        // query to the signed-in user. This avoids a second server auth round-trip.
+        const [
+          { data: { session }, error: sessionError },
+          { data: profileRow, error: profileError },
+        ] = await Promise.all([
+          supabase.auth.getSession(),
+          supabase
+            .from("profiles")
+            .select("id,full_name,email,avatar_url,streak,coins,selected_character")
+            .maybeSingle(),
+        ]);
         if (!active) return;
-        if (response.status === 401 || payload?.authenticated === false) {
+        if (sessionError || !session?.user) {
           setIsAuthenticated(false);
           setProfile(null);
           return;
         }
-        if (response.ok && payload?.profile) {
-          setProfile(payload.profile);
-          setIsAuthenticated(true);
-          return;
-        }
-        // Preserve the authenticated shell if the small summary query fails.
+        if (profileError) throw profileError;
+        const user = session.user;
+        const email = (user.email ?? "").trim().toLowerCase();
         setProfile({
-          id: "authenticated",
-          fullName: "Estudiante",
-          email: null,
-          avatarUrl: null,
-          streak: 0,
-          coins: 0,
-          selectedCharacter: null,
+          id: profileRow?.id ?? user.id,
+          fullName: profileRow?.full_name ?? (typeof user.user_metadata?.full_name === "string" ? user.user_metadata.full_name : null),
+          email: profileRow?.email ?? user.email ?? null,
+          avatarUrl: profileRow?.avatar_url ?? (typeof user.user_metadata?.avatar_url === "string" ? user.user_metadata.avatar_url : null),
+          streak: Number(profileRow?.streak ?? 0),
+          coins: Number(profileRow?.coins ?? 0),
+          selectedCharacter: profileRow?.selected_character ?? null,
+          isAdmin: email === "aragonyostynsena07@gmail.com",
         });
         setIsAuthenticated(true);
       } catch (error) {
-        if (controller.signal.aborted || !active) return;
+        if (!active || controller.signal.aborted) return;
+        console.warn("[Navbar] Could not load the lightweight profile summary.", error);
         setProfile({
           id: "authenticated",
           fullName: "Estudiante",

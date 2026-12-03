@@ -13,7 +13,6 @@ const [
   attachmentRoute,
   securityRoute,
   miguelCommandsRoute,
-  chatStyles,
   chatCoreStyles,
 ] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
@@ -26,7 +25,6 @@ const [
   readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/miguel/security/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/miguel/commands/route.ts", import.meta.url), "utf8"),
-  readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/community-chat-live.css", import.meta.url), "utf8"),
 ]);
 

@@ -1509,3 +1509,14 @@ test("mobile editor hides empty pronouns without an add-pronouns prompt and keep
   assert.match(studio, /Boolean\(pronouns\.trim\(\)\) && \([\s\S]*?ps-community-editor-preview-pronouns/);
   assert.match(studio, /\.ps-community-editor-avatar-tile \{[\s\S]*?border: 1px solid #393c45 !important;[\s\S]*?border-radius: 10px !important;[\s\S]*?background: #111216 !important/);
 });
+
+
+test("banner gallery scrollbar styles the real nested grid with the graphite reference rail", () => {
+  assert.match(studio, /className="ps-community-poster-collection-content"[\s\S]*?ps-community-poster-collection-grid/);
+  assert.ok(studio.includes(".ps-community-poster-collection-modal > .ps-community-poster-collection-content > .ps-community-poster-collection-grid"));
+  assert.ok(studio.includes("scrollbar-color:#414852 transparent!important"));
+  assert.ok(studio.includes("::-webkit-scrollbar-button:single-button:vertical:decrement"));
+  assert.ok(studio.includes("::-webkit-scrollbar-button:single-button:vertical:increment"));
+  assert.ok(studio.includes("linear-gradient(180deg,#454c56 0%,#3b424b 52%,#30363f 100%)"));
+  assert.ok(studio.includes("overflow-y:auto!important"));
+});

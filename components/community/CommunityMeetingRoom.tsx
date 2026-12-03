@@ -1268,7 +1268,7 @@ export default function CommunityMeetingRoom({
           knownParticipantIdentitiesRef.current.add(participant.identity);
           if (!participant.isLocal && isNewParticipant && participantSoundsReadyRef.current) {
             void playMeetingEventSound("member-join").then((played) => {
-              if (!played && mountedRef.current) setAudioUnlocked(false);
+              if (mountedRef.current) setAudioUnlocked(played);
             });
           }
           refreshRoom();
@@ -1277,7 +1277,7 @@ export default function CommunityMeetingRoom({
           const wasKnownParticipant = knownParticipantIdentitiesRef.current.delete(participant.identity);
           if (!participant.isLocal && wasKnownParticipant && participantSoundsReadyRef.current) {
             void playMeetingEventSound("member-leave").then((played) => {
-              if (!played && mountedRef.current) setAudioUnlocked(false);
+              if (mountedRef.current) setAudioUnlocked(played);
             });
           }
           setMeetingPresence((current) => {
@@ -1906,7 +1906,7 @@ export default function CommunityMeetingRoom({
     if (!room || !permissions?.canSpeak || busyControl) return;
     const audioUnlockPromise = audioUnlockFromGesture ?? room.startAudio()
       .then(() => { setAudioUnlocked(true); return true; })
-      .catch(() => { setAudioUnlocked(false); return false; });
+      .catch(() => { setAudioUnlocked(false); return true; });
     setBusyControl("mic");
     setError("");
     setMediaPermissionDialog(null);
@@ -1922,9 +1922,8 @@ export default function CommunityMeetingRoom({
         },
       );
       void audioUnlockPromise.then(async (unlocked) => {
-        if (!unlocked) return;
         const played = await playMeetingEventSound(currentlyEnabled ? "microphone-off" : "microphone-on");
-        if (!played && mountedRef.current) setAudioUnlocked(false);
+        if (mountedRef.current) setAudioUnlocked(played);
       });
       setError("");
       refreshRoom();
@@ -2004,9 +2003,8 @@ export default function CommunityMeetingRoom({
           resolution: CAMERA_CAPTURE_PRESETS[cameraQualityRef.current].resolution,
         });
         void audioUnlockPromise.then(async (unlocked) => {
-          if (!unlocked) return;
-          const played = await playMeetingEventSound("camera-on");
-          if (!played && mountedRef.current) setAudioUnlocked(false);
+            const played = await playMeetingEventSound("camera-on");
+          if (mountedRef.current) setAudioUnlocked(played);
         });
         refreshRoom();
       }
@@ -2107,7 +2105,7 @@ export default function CommunityMeetingRoom({
     if (!room || !permissions?.canUseCamera || busyControl || backgroundBusy) return;
     const audioUnlockPromise = audioUnlockFromGesture ?? room.startAudio()
       .then(() => { setAudioUnlocked(true); return true; })
-      .catch(() => { setAudioUnlocked(false); return false; });
+      .catch(() => { setAudioUnlocked(false); return true; });
     setBusyControl("camera");
     setError("");
     setMediaPermissionDialog(null);
@@ -2127,9 +2125,8 @@ export default function CommunityMeetingRoom({
         }
         await room.localParticipant.setCameraEnabled(false);
         void audioUnlockPromise.then(async (unlocked) => {
-          if (!unlocked) return;
-          const played = await playMeetingEventSound("camera-off");
-          if (!played && mountedRef.current) setAudioUnlocked(false);
+            const played = await playMeetingEventSound("camera-off");
+          if (mountedRef.current) setAudioUnlocked(played);
         });
         if (process.env.NODE_ENV !== "production") {
           console.info("[PeakScore Meetings] Camera stopped", {
@@ -2145,9 +2142,8 @@ export default function CommunityMeetingRoom({
           resolution: CAMERA_CAPTURE_PRESETS[cameraQualityRef.current].resolution,
         });
         void audioUnlockPromise.then(async (unlocked) => {
-          if (!unlocked) return;
-          const played = await playMeetingEventSound("camera-on");
-          if (!played && mountedRef.current) setAudioUnlocked(false);
+            const played = await playMeetingEventSound("camera-on");
+          if (mountedRef.current) setAudioUnlocked(played);
         });
         refreshRoom();
         // Let LocalTrackPublished reach the room before attaching a fresh processor.
@@ -2194,7 +2190,7 @@ export default function CommunityMeetingRoom({
     // any await so Chrome receives a real, gesture-bound request.
     const audioUnlockPromise = room.startAudio()
       .then(() => { setAudioUnlocked(true); return true; })
-      .catch(() => false);
+      .catch(() => { setAudioUnlocked(false); return true; });
     const preferredDeviceId = target === "microphone" ? activeAudioInput : activeVideoInput;
     let probeStream: MediaStream | null = null;
     let grantedDeviceId = preferredDeviceId;
@@ -3302,9 +3298,12 @@ export default function CommunityMeetingRoom({
                     </button>
                     {!audioUnlocked && (
                       <button type="button" role="menuitem" onClick={() => {
-                        void room?.startAudio()
-                          .then(() => setAudioUnlocked(true))
-                          .catch(() => setAudioUnlocked(false));
+                        // This click unlocks LiveKit playback and tests a real UI sound
+                        // in the same user gesture instead of trusting startAudio alone.
+                        void room?.startAudio().catch(() => undefined);
+                        void playMeetingEventSound("microphone-on").then((played) => {
+                          if (mountedRef.current) setAudioUnlocked(played);
+                        });
                         setMoreMenuOpen(false);
                       }}>
                         <Volume2 size={15}/>Activar audio de la reunión

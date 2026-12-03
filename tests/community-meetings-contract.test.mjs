@@ -729,6 +729,16 @@ testCase("mobile camera options replace the open chat sheet when the camera chev
   assert.match(meetingRoom, /\{deviceMenu === "camera" && \(/);
 });
 
+testCase("mobile camera and audio menus anchor above the transformed dock and remain visible", () => {
+  const mobileMenus = meetingsStyles.slice(meetingsStyles.lastIndexOf("Device options are a secondary floating surface"));
+  assert.match(mobileMenus, /\.ps-meetings-device-menu,[\s\S]*?position:absolute!important/);
+  assert.match(mobileMenus, /bottom:calc\(100% \+ 12px\)!important/);
+  assert.match(mobileMenus, /left:50%!important/);
+  assert.match(mobileMenus, /transform:translateX\(-50%\)!important/);
+  assert.match(mobileMenus, /z-index:150!important/);
+  assert.doesNotMatch(mobileMenus, /position:fixed!important/);
+});
+
 testCase("meeting chat overlaps independent checks and atomically rate-limits plus inserts after moderation", () => {
   assert.match(meetingChatApi, /Promise\.all\(\[\s*supabase\.auth\.getUser\(\)[\s\S]*?from\("community_meeting_sessions"\)/);
   assert.match(meetingChatApi, /Promise\.all\(\[\s*authorized\.supabase\.rpc\([\s\S]*?can_send_community_meeting_message[\s\S]*?currentRestriction[\s\S]*?from\("community_member_profiles"\)/);

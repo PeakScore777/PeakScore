@@ -15686,12 +15686,12 @@ body:has(.community-page) {
 
 /* PEAKSCORE COMMUNITY — GAMECODE x DISCORD VISUAL SYSTEM v2 */
 :root {
-  --ps-discord-base: #313338;
-  --ps-discord-raised: #2b2d31;
-  --ps-discord-rail: #1e1f22;
-  --ps-discord-input: #383a40;
-  --ps-discord-hover: #35373c;
-  --ps-discord-line: #3f4147;
+  --ps-discord-base: #08090b;
+  --ps-discord-raised: #0e1014;
+  --ps-discord-rail: #050607;
+  --ps-discord-input: #15181d;
+  --ps-discord-hover: #191c21;
+  --ps-discord-line: #22262d;
   --ps-discord-muted: #949ba4;
   --ps-gamecode-cyan: #20d8f2;
   --ps-gamecode-green: #75df54;
@@ -15998,13 +15998,13 @@ body:has(.community-page) {
    Keep the message timeline compact and preserve mobile rails.
    ========================================================== */
 .community-page {
-  --ps-discord-base: #313338;
-  --ps-discord-raised: #2b2d31;
-  --ps-discord-rail: #1e1f22;
-  --ps-discord-input: #383a40;
-  --ps-discord-line: #232428;
-  --ps-discord-hover: #35373c;
-  --ps-discord-active: #404249;
+  --ps-discord-base: #08090b;
+  --ps-discord-raised: #0e1014;
+  --ps-discord-rail: #050607;
+  --ps-discord-input: #15181d;
+  --ps-discord-line: #20242a;
+  --ps-discord-hover: #191c21;
+  --ps-discord-active: #24282e;
   --ps-discord-text: #f2f3f5;
   --ps-discord-muted: #b5bac1;
   --ps-discord-dim: #949ba4;

@@ -1638,6 +1638,7 @@ export default function CommunityPage() {
   const shouldStickToBottomRef = useRef(true);
   const messageLoadRequestRef = useRef(0);
   const hydratedMessageChannelRef = useRef<string | null>(null);
+  const messageHydrationReadyChannelRef = useRef<string | null>(null);
   const activeChannelIdRef = useRef<string | null>(null);
   const realtimeRefreshTimeoutRef = useRef<number | null>(null);
   const pendingRealtimeMessageIdsRef = useRef<Set<string>>(new Set());
@@ -2694,6 +2695,7 @@ export default function CommunityPage() {
     if (onlyMessageIds?.length && !rows.length) return;
     if (!rows.length && !botRows.length) {
       hydratedMessageChannelRef.current = channelId;
+      messageHydrationReadyChannelRef.current = channelId;
       setMessages([]);
       setMentionDisplayNames({});
       setCommunityPollsByMessageId({});
@@ -2730,6 +2732,7 @@ export default function CommunityPage() {
         ...current.filter((item) => item.channel_id === channelId && item.pending),
       ]);
       hydratedMessageChannelRef.current = channelId;
+      messageHydrationReadyChannelRef.current = channelId;
       setError("");
 
       // Bot warnings can contain persisted member mentions too. Resolve them
@@ -2929,13 +2932,21 @@ export default function CommunityPage() {
         viewer_option_indices: viewerVotesByPoll.get(poll.id) ?? [],
       };
     }
-    setCommunityPollsByMessageId(pollsByMessageId);
+    if (onlyMessageIds?.length) {
+      setCommunityPollsByMessageId((current) => ({ ...current, ...pollsByMessageId }));
+    } else {
+      setCommunityPollsByMessageId(pollsByMessageId);
+    }
 
-        const canonicalMentionNames = Object.fromEntries(
+    const canonicalMentionNames = Object.fromEntries(
       ((mentionProfilesResult.error ? [] : mentionProfilesResult.data ?? []) as Array<{ user_id: string; full_name: string }>)
         .map((mention) => [mention.user_id, mention.full_name]),
     ) as Record<string, string>;
-    setMentionDisplayNames(canonicalMentionNames);
+    if (onlyMessageIds?.length) {
+      setMentionDisplayNames((current) => ({ ...current, ...canonicalMentionNames }));
+    } else {
+      setMentionDisplayNames(canonicalMentionNames);
+    }
 
     const authorRows = (authors ?? []) as Array<{
       user_id: string; display_name: string; account_name?: string | null; member_number?: number | null;
@@ -3075,6 +3086,7 @@ export default function CommunityPage() {
         )),
       ]);
     }
+    if (!onlyMessageIds?.length) messageHydrationReadyChannelRef.current = channelId;
     setError("");
   }, [channels, activeSpaceId, activeSpaceType]);
 
@@ -3537,7 +3549,11 @@ export default function CommunityPage() {
           realtimeRefreshTimeoutRef.current = null;
           const requestedIds = [...pendingRealtimeMessageIdsRef.current];
           pendingRealtimeMessageIdsRef.current.clear();
-          void loadMessages(channelId, requestedIds.length && !requestedIds.includes("*") ? requestedIds : undefined);
+          const targetedIds = requestedIds.length && !requestedIds.includes("*") ? requestedIds : undefined;
+          void loadMessages(
+            channelId,
+            messageHydrationReadyChannelRef.current === channelId ? targetedIds : undefined,
+          );
         }, 120);
       })
       .on("postgres_changes", {
@@ -3547,9 +3563,12 @@ export default function CommunityPage() {
         filter: "channel_id=eq." + channelId,
       }, (payload) => {
         const row = payload.new as {
+          id?: string;
           channel_id?: string;
           bot_key?: string;
           command_key?: string | null;
+          body?: string;
+          created_at?: string;
           metadata?: unknown;
         };
         if (row.bot_key === "rafael" && row.command_key === "automatic_timeout"
@@ -3753,7 +3772,7 @@ export default function CommunityPage() {
       setCommunityTypingUsers((current) => current.filter((item) => item.channelId !== channelId));
       void supabase.removeChannel(messageSubscription);
     };
-  }, [activeChannelId, userId, loadMessages]);
+  }, [activeChannelId, userId, loadMessages, channels]);
 
   // Listen for inserts across the channels the member can currently see.
   // The local last-read timestamp is only advanced when a channel is opened.
@@ -3996,6 +4015,7 @@ export default function CommunityPage() {
       activeChannelIdRef.current = channel.id;
       messageLoadRequestRef.current += 1;
       hydratedMessageChannelRef.current = null;
+      messageHydrationReadyChannelRef.current = null;
       setMessages([]);
       setActiveChannelId(channel.id);
     }

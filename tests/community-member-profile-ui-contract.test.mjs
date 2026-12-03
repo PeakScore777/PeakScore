@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [page, styles] = await Promise.all([
+const [page, styles, studio] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8"),
+  readFile(new URL("../components/community/CommunityProfileStudio.tsx", import.meta.url), "utf8"),
 ]);
 
 testCase("clicking a member or chat author opens the read-only profile dialog without a hover popout", () => {
@@ -150,6 +151,19 @@ testCase("legacy own-profile MP4 banners generate a one-time immutable static th
   assert.match(page, /selectedCommunityProfile\.bannerPosterId/);
 });
 
+
+testCase("profile UI styles load on profile intent while chat-only styles stay in the entry chunk", () => {
+  assert.doesNotMatch(page, /import ["'][^"']*community-member-profile-ui\.css["']/);
+  assert.doesNotMatch(page, /import ["'][^"']*community-profile-status-preview\.css["']/);
+  assert.match(page, /import ["']\.\/community-chat-live\.css["']/);
+  assert.match(page, /const loadCommunityProfileUiStyles = \(\) => import\("@\/components\/community\/CommunityProfileUiStyles"\)/);
+  const openStart = page.indexOf("const openCommunityProfile = useCallback");
+  const openEnd = page.indexOf("const requestOpenCommunityProfile", openStart);
+  const openFlow = page.slice(openStart, openEnd);
+  assert.match(openFlow, /const profileUiStylesPromise = loadCommunityProfileUiStyles\(\)/);
+  assert.ok(openFlow.indexOf("await profileUiStylesPromise") > openFlow.indexOf("await preloadCommunityProfileBanner"));
+  assert.match(studio, /import ["']@\/app\/community-profile-status-preview\.css["']/);
+});
 
 testCase("member roster paints before optional nameplate cosmetics finish", () => {
   const rosterStart = page.indexOf("async function loadCommunityMembers()");

@@ -637,6 +637,7 @@ export default function CommunityMeetingRoom({
   const [activeVideoInput, setActiveVideoInput] = useState("");
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isScreenShareStarting, setIsScreenShareStarting] = useState(false);
+  const cameraStartAtRef = useRef<number | null>(null);
   const screenShareStartAtRef = useRef<number | null>(null);
   const screenShareFirstFrameTimeoutRef = useRef<number | null>(null);
   const meetingShellRef = useRef<HTMLElement | null>(null);
@@ -1963,6 +1964,17 @@ export default function CommunityMeetingRoom({
     }
   }, [room, permissions, backgroundBusy, refreshRoom, handleMediaPermissionFailure]);
 
+  const handleCameraFirstFrame = useCallback(() => {
+    const startedAt = cameraStartAtRef.current;
+    if (startedAt === null) return;
+    cameraStartAtRef.current = null;
+    if (process.env.NODE_ENV !== "production") {
+      console.info("[PeakScore Meetings] Camera first frame", {
+        clickToFirstFrameMs: Math.round(performance.now() - startedAt),
+      });
+    }
+  }, []);
+
   const toggleCamera = useCallback(async () => {
     if (!room || !permissions?.canUseCamera || busyControl || backgroundBusy) return;
     setBusyControl("camera");
@@ -1971,6 +1983,8 @@ export default function CommunityMeetingRoom({
     try {
       const nextEnabled = !room.localParticipant.isCameraEnabled;
       if (!nextEnabled) {
+        const cameraStopStartedAt = performance.now();
+        cameraStartAtRef.current = null;
         // Shut down the GPU pipeline before LiveKit unpublishes/stops the camera.
         // Dropping only the refs left the old processor attached to a dead track.
         const currentTrack = room.localParticipant.getTrackPublication(Track.Source.Camera)?.videoTrack as LocalVideoTrack | undefined;
@@ -1980,9 +1994,15 @@ export default function CommunityMeetingRoom({
           await currentTrack.stopProcessor().catch(() => undefined);
         }
         await room.localParticipant.setCameraEnabled(false);
+        if (process.env.NODE_ENV !== "production") {
+          console.info("[PeakScore Meetings] Camera stopped", {
+            clickToStopMs: Math.round(performance.now() - cameraStopStartedAt),
+          });
+        }
         backgroundProcessorRef.current = null;
         processedCameraTrackRef.current = null;
       } else {
+        cameraStartAtRef.current = performance.now();
         await room.localParticipant.setCameraEnabled(true, {
           resolution: CAMERA_CAPTURE_PRESETS[cameraQualityRef.current].resolution,
         });
@@ -1995,6 +2015,7 @@ export default function CommunityMeetingRoom({
       }
       refreshRoom();
     } catch (cause) {
+      cameraStartAtRef.current = null;
       if (await handleMediaPermissionFailure("camera", cause)) return;
       if (isBrowserMediaDeviceMissing(cause)) {
         showDeviceNotice({
@@ -2456,7 +2477,11 @@ export default function CommunityMeetingRoom({
                         aria-label={(participant.isLocal ? ownDisplayName : (participant.name || participant.identity)) + (cameraTrack ? ", cámara activa" : ", cámara apagada")}
                       >
                         {cameraTrack ? (
-                          <VideoSurface track={cameraTrack.track} muted={cameraTrack.isLocal}/>
+                          <VideoSurface
+                            track={cameraTrack.track}
+                            muted={cameraTrack.isLocal}
+                            onFirstFrame={cameraTrack.isLocal ? handleCameraFirstFrame : undefined}
+                          />
                         ) : (
                           <div className="ps-meetings-participant-placeholder">
                             <ParticipantAvatar
@@ -2493,7 +2518,11 @@ export default function CommunityMeetingRoom({
                 <div className="ps-meetings-mini-grid">
                   {cameraTracks.map((item) => (
                     <article className="ps-meetings-mini-tile" key={item.id}>
-                      <VideoSurface track={item.track} muted={item.isLocal}/>
+                      <VideoSurface
+                        track={item.track}
+                        muted={item.isLocal}
+                        onFirstFrame={item.isLocal ? handleCameraFirstFrame : undefined}
+                      />
                       <span>{item.participant.name || item.participant.identity}</span>
                     </article>
                   ))}

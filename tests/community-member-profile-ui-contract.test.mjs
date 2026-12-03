@@ -156,7 +156,11 @@ testCase("profile UI styles load on profile intent while chat-only styles stay i
   assert.doesNotMatch(page, /import ["'][^"']*community-member-profile-ui\.css["']/);
   assert.doesNotMatch(page, /import ["'][^"']*community-profile-status-preview\.css["']/);
   assert.match(page, /import ["']\.\/community-chat-live\.css["']/);
+  assert.match(page, /import ["']\.\.\/community-name-style\.css["']/);
+  assert.doesNotMatch(page, /import ["'][^"']*community-name-effects\.css["']/);
   assert.match(page, /const loadCommunityProfileUiStyles = \(\) => import\("@\/components\/community\/CommunityProfileUiStyles"\)/);
+  assert.match(page, /const loadCommunityNameEffectsStyles = \(\) => import\("@\/components\/community\/CommunityNameEffectsStyles"\)/);
+  assert.match(page, /requestIdleCallback\(loadNameEffects, \{ timeout: 1200 \}\)/);
   const openStart = page.indexOf("const openCommunityProfile = useCallback");
   const openEnd = page.indexOf("const requestOpenCommunityProfile", openStart);
   const openFlow = page.slice(openStart, openEnd);

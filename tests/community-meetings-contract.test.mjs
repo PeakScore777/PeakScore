@@ -1739,13 +1739,12 @@ testCase("meeting notification sounds use a local gesture-unlocked Web Audio pla
   assert.doesNotMatch(meetingSounds, /new Audio\(/);
   assert.match(meetingRoom, /preloadMeetingEventSounds\(\);/);
   assert.match(meetingRoom, /playMeetingEventSound\(currentlyEnabled \? "microphone-off" : "microphone-on"\)/);
-  assert.match(meetingRoom, /playMeetingEventSound\("microphone-on"\)/);
-  assert.match(meetingRoom, /playMeetingEventSound\("microphone-off"\)/);
+  assert.doesNotMatch(meetingRoom.slice(meetingRoom.indexOf("Activar audio de la reunión") - 900, meetingRoom.indexOf("Activar audio de la reunión")), /playMeetingEventSound/);
   assert.match(meetingRoom, /playMeetingEventSound\("camera-on"\)/);
   assert.match(meetingRoom, /playMeetingEventSound\("camera-off"\)/);
   assert.match(meetingRoom, /playMeetingEventSound\("member-join"\)/);
   assert.match(meetingRoom, /playMeetingEventSound\("member-leave"\)/);
-  assert.match(communityPage, /primeMeetingEventSoundsForUserGesture\("member-join"\)/);
+  assert.match(communityPage, /primeMeetingEventSoundsForUserGesture\(\)/);
   assert.match(communityPage, /playMeetingEventSound\("member-join"\)/);
   assert.match(meetingRoom, /const leaveMeeting = useCallback\(\(\) => \{[\s\S]*?playMeetingEventSound\("member-leave"\)/);
   assert.ok(nextConfig.includes("media-src 'self' blob:"));

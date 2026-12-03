@@ -14,6 +14,7 @@ const [
   profileStudio,
   memberProfileStyles,
   nameStyleStyles,
+  nameStyleEditorStyles,
   channelTypesMigration,
   settingsMigration,
   meetingsStyles,
@@ -46,6 +47,7 @@ const [
   readFile(new URL("../components/community/CommunityProfileStudio.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8"),
   readFile(new URL("../app/community-name-style.css", import.meta.url), "utf8"),
+  readFile(new URL("../app/community-name-editor.css", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202134507_community_meetings_channel_types.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202134513_community_meetings_channel_settings.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/community-meetings.css", import.meta.url), "utf8"),
@@ -1549,6 +1551,6 @@ testCase("community profile studios, pickers and name controls use black neutral
   assert.match(profileStudio, /\.ps-community-editor-savebar \.is-secondary[\s\S]*?background:#0a0a0a!important/);
   assert.match(memberProfileStyles, /Final community profile chrome/);
   assert.match(communityChatLiveStyles, /\.community-chat-role-more > summary[\s\S]*?background:#050505!important/);
-  assert.match(nameStyleStyles, /Obsidian controls for the Community name editor/);
-  assert.match(nameStyleStyles, /\.ps-community-name-effect-option[\s\S]*?background:#050505!important/);
+  assert.match(nameStyleEditorStyles, /Obsidian controls for the Community name editor/);
+  assert.match(nameStyleEditorStyles, /\.ps-community-name-effect-option[\s\S]*?background:#050505!important/);
 });

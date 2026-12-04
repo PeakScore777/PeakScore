@@ -1,0 +1,60 @@
+# PeakScore Sentinel — Auditoría y hardening de Community
+
+Fecha: 4 de diciembre de 2026  
+Base revisada: `feat/founder-intro`  
+Rama de trabajo: `feat/community-sentinel-hardening-2026-12-04`
+
+## Alcance y límites
+
+Se revisaron las rutas de comunidad, roles, moderación, reuniones, utilidades de seguridad, migraciones y pruebas contractuales disponibles en el repositorio.
+
+Esta revisión fue estática sobre el código del repositorio. No se conectó a producción ni a Vercel, Supabase o LiveKit; tampoco se ejecutó un pentest externo. Por tanto, no afirma que el entorno desplegado esté libre de vulnerabilidades.
+
+## Controles existentes que se confirmaron en el código
+
+- Identidad Founder basada en un singleton privado separado de los roles delegados de Community.
+- Asignación de roles mediante función de base de datos, con comprobación del Founder.
+- Moderación global y por espacios revalidada dentro de funciones PostgreSQL.
+- RLS aplicado a las tablas centrales de comunidad y a datos privados.
+- Límites de mensajes, comentarios, reacciones y chat de reuniones aplicados en PostgreSQL.
+- Miguel detecta ráfagas de altas y cambios administrativos sospechosos sin ejecutar baneos automáticos.
+- Rafael y KÉRUV separan moderación de conducta y revisión de contenido.
+- Emisión de tokens LiveKit solo tras autenticación y lectura RLS de un canal activo de voz/escenario.
+- Permisos LiveKit firmados en servidor y con TTL de 15 minutos.
+- Moderación remota de micrófono/cámara con verificación de rol dentro de la comunidad o espacio.
+- Límites de tamaño de body y sanitización de imágenes para subida de adjuntos.
+
+## Hallazgo corregido en esta rama
+
+### MEDIUM — faltaba presupuesto de peticiones por usuario en operaciones contra LiveKit
+
+La ruta de tokens de reunión verificaba autenticación, visibilidad del canal, configuración y credenciales, pero ejecutaba operaciones del proveedor (incluida la consulta de salas y creación de salas) sin consumir un presupuesto por usuario.
+
+La ruta de moderación remota de micrófono/cámara también llegaba a LiveKit sin límite de frecuencia por usuario.
+
+**Impacto:** una cuenta autenticada abusiva o comprometida podía repetir peticiones y aumentar innecesariamente las llamadas al proveedor y la presión sobre los recursos de reuniones.
+
+**Mitigación aplicada:**
+
+- `community-meeting-token`: máximo de 8 solicitudes por usuario cada 60 segundos.
+- `community-meeting-media`: máximo de 30 cambios remotos por usuario cada 60 segundos.
+- Los límites los decide PostgreSQL; el cliente no puede elegirlos.
+- Si el limitador no está disponible, las rutas fallan cerradas con HTTP 503.
+- Si se agota el cupo, las rutas responden HTTP 429.
+- Se reutiliza el limitador de base de datos existente; no se añade ninguna dependencia o servicio de pago.
+
+## Comprobaciones pendientes de despliegue
+
+1. Aplicar `20261204090000_community_meeting_endpoint_rate_limits.sql` en el proyecto Supabase antes de desplegar el código. Hasta entonces, los nuevos buckets no existirán y las rutas nuevas responderán 503 de forma segura.
+2. Configurar límites de abuso en el edge/WAF para ataques distribuidos desde múltiples cuentas. Los límites por usuario no detienen por sí solos una botnet.
+3. Confirmar en el panel de LiveKit los límites y cuotas del proyecto. El límite suave de participantes de la aplicación no sustituye los controles del proveedor.
+4. Probar la revocación inmediata de conexiones Realtime y participantes LiveKit cuando se expulsa o banea a alguien.
+5. Revisar cada ruta que utiliza service role, porque sus consultas evitan RLS y requieren autorización explícita sobre cada objeto.
+6. Verificar las políticas de Storage directamente en el entorno Supabase.
+7. Exigir MFA y reautenticación para acciones privilegiadas de Founder/administrador; esta rama no cambia la configuración del proveedor de identidad.
+
+## Validación
+
+Se añadió una prueba contractual que verifica que ambos límites se consumen antes de las operaciones costosas de LiveKit y que los buckets están definidos en la migración.
+
+El conector de GitHub permite escribir commits, pero no ejecutar el proyecto Next.js. Build, lint, pruebas completas, aplicación real de la migración y pruebas de ataque en staging quedan pendientes de ejecución local/CI.

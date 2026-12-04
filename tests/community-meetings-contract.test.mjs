@@ -2142,3 +2142,24 @@ testCase("joining a voice channel plays its cue from the actual click gesture", 
   assert.match(selectHandler, /playMeetingEventSound\("member-join"\)/);
   assert.match(selectHandler, /channel\.channel_type === "voice" \|\| channel\.channel_type === "stage"/);
 });
+
+const communityPresenceMigration = await readFile(
+  new URL("../supabase/migrations/20261204130000_community_presence_private_channel.sql", import.meta.url),
+  "utf8",
+);
+
+testCase("global community presence requires a private, authenticated Realtime channel", () => {
+  assert.match(
+    communityPage,
+    /supabase\.channel\("community-presence",\s*\{\s*\/\/[\s\S]*?config:\s*\{\s*private:\s*true,\s*presence:\s*\{\s*key:\s*userId\s*\}\s*\}\s*\}\s*\)/,
+  );
+  assert.match(
+    communityPresenceMigration,
+    /create policy community_presence_read[\s\S]*?for select to authenticated[\s\S]*?extension = 'presence'[\s\S]*?realtime\.topic\(\).*community-presence[\s\S]*?auth\.uid\(\).*is not null[\s\S]*?private\.is_community_enabled\(\)[\s\S]*?not \(select private\.is_community_kicked\(\)\)/i,
+  );
+  assert.match(
+    communityPresenceMigration,
+    /create policy community_presence_send[\s\S]*?for insert to authenticated[\s\S]*?extension = 'presence'[\s\S]*?realtime\.topic\(\).*community-presence[\s\S]*?auth\.uid\(\).*is not null[\s\S]*?private\.is_community_enabled\(\)[\s\S]*?not \(select private\.is_community_kicked\(\)\)/i,
+  );
+  assert.doesNotMatch(communityPresenceMigration, /to anon/i);
+});

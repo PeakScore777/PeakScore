@@ -658,6 +658,7 @@ export default function CommunityMeetingRoom({
   const [isScreenShareStarting, setIsScreenShareStarting] = useState(false);
   const [isCameraStarting, setIsCameraStarting] = useState(false);
   const cameraStartAtRef = useRef<number | null>(null);
+  const pendingCameraEffectRef = useRef<BackgroundMode>("none");
   const screenShareStartAtRef = useRef<number | null>(null);
   const screenShareFirstFrameTimeoutRef = useRef<number | null>(null);
   const meetingShellRef = useRef<HTMLElement | null>(null);
@@ -2312,14 +2313,25 @@ export default function CommunityMeetingRoom({
   const handleCameraFirstFrame = useCallback(() => {
     const startedAt = cameraStartAtRef.current;
     setIsCameraStarting(false);
-    if (startedAt === null) return;
-    cameraStartAtRef.current = null;
-    if (process.env.NODE_ENV !== "production") {
-      console.info("[PeakScore Meetings] Camera first frame", {
-        clickToFirstFrameMs: Math.round(performance.now() - startedAt),
+    if (startedAt !== null) {
+      cameraStartAtRef.current = null;
+      if (process.env.NODE_ENV !== "production") {
+        console.info("[PeakScore Meetings] Camera first frame", {
+          clickToFirstFrameMs: Math.round(performance.now() - startedAt),
+        });
+      }
+    }
+
+    // Let the first live frame reach the tile before booting segmentation. This
+    // keeps camera-on responsive and avoids holding the button spinner for GPU setup.
+    const pendingEffect = pendingCameraEffectRef.current;
+    if (pendingEffect !== "none") {
+      pendingCameraEffectRef.current = "none";
+      window.requestAnimationFrame(() => {
+        void applyBackgroundEffect(pendingEffect);
       });
     }
-  }, []);
+  }, [applyBackgroundEffect]);
 
   const toggleCamera = useCallback(async () => {
     if (!room || !permissions?.canUseCamera || busyControl || backgroundBusy) return;
@@ -2335,6 +2347,7 @@ export default function CommunityMeetingRoom({
       if (!nextEnabled) {
         const cameraStopStartedAt = performance.now();
         cameraStartAtRef.current = null;
+        pendingCameraEffectRef.current = "none";
         setIsCameraStarting(false);
         // Shut down the GPU pipeline before LiveKit unpublishes/stops the camera.
         // Dropping only the refs left the old processor attached to a dead track.
@@ -2356,6 +2369,7 @@ export default function CommunityMeetingRoom({
       } else {
         // Release the private preview device before LiveKit publishes the camera.
         await stopCameraPreview();
+        pendingCameraEffectRef.current = backgroundMode;
         cameraStartAtRef.current = performance.now();
         setIsCameraStarting(true);
         await room.localParticipant.setCameraEnabled(true, {
@@ -2363,15 +2377,11 @@ export default function CommunityMeetingRoom({
         });
         void playMeetingEventSound("camera-on");
         refreshRoom();
-        // Let LocalTrackPublished reach the room before attaching a fresh processor.
-        await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
-        if (backgroundMode !== "none") {
-          await applyBackgroundEffect(backgroundMode);
-        }
       }
       refreshRoom();
     } catch (cause) {
       cameraStartAtRef.current = null;
+      pendingCameraEffectRef.current = "none";
       setIsCameraStarting(false);
       if (await handleMediaPermissionFailure("camera", cause)) return;
       if (isBrowserMediaDeviceMissing(cause)) {

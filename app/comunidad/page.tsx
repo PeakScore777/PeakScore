@@ -2,6 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import Image from "next/image";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
@@ -1743,7 +1744,7 @@ export default function CommunityPage() {
     const closeAppearanceOnOutsidePointer = (event: PointerEvent) => {
       const target = event.target;
       if (!(target instanceof Element)) return;
-      if (target.closest(".community-appearance-popover, .community-appearance-toggle")) return;
+      if (target.closest(".community-appearance-overlay, .community-appearance-dialog, .community-appearance-toggle")) return;
       setAppearanceOpen(false);
     };
     const closeAppearanceOnEscape = (event: KeyboardEvent) => {
@@ -2913,7 +2914,7 @@ export default function CommunityPage() {
     if (!appearanceOpen) return;
     const closeOnOutsidePointer = (event: PointerEvent) => {
       if (event.target instanceof Element
-        && !event.target.closest(".community-member-own-dock, .community-member-self-section, .community-appearance-popover, .ps-community-editor-community-theme-entry, .ps-community-editor-overlay")) {
+        && !event.target.closest(".community-member-own-dock, .community-member-self-section, .community-appearance-overlay, .community-appearance-dialog, .ps-community-editor-community-theme-entry, .ps-community-editor-overlay")) {
         setAppearanceOpen(false);
       }
     };
@@ -5767,64 +5768,102 @@ export default function CommunityPage() {
 
 
   const renderCommunityAppearancePicker = (variant: "desktop" | "mobile") => (
-    !isMeetingChannel && appearanceOpen ? (
-      <div className={"community-appearance-popover community-appearance-popover-" + variant}
-        role="dialog" aria-label="Personalizar ambiente de PeakScore" onPointerDown={(event) => event.stopPropagation()}>
-        <div className="community-appearance-heading">
-          <div>
-            <span>Fondo de la comunidad</span>
-            <small>Elige un tema oscuro y su color de acento</small>
-          </div>
-          <button type="button" onClick={() => setAppearanceOpen(false)} aria-label="Cerrar personalización">
-            <X size={16}/>
-          </button>
-        </div>
+    !isMeetingChannel && appearanceOpen
+      ? createPortal((
+        <div
+          className={"community-appearance-overlay community-appearance-overlay-" + variant}
+          role="presentation"
+          onPointerDown={(event) => {
+            if (event.target === event.currentTarget) setAppearanceOpen(false);
+          }}
+        >
+          <section
+            className="community-appearance-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Personalizar apariencia de PeakScore Community"
+            onPointerDown={(event) => event.stopPropagation()}
+          >
+            <aside className="community-appearance-sidebar">
+              <div className="community-appearance-brand">
+                <span className="community-appearance-brand-mark">P</span>
+                <span><strong>PeakScore</strong><small>Community settings</small></span>
+              </div>
+              <div className="community-appearance-sidebar-label">COMUNIDAD</div>
+              <button type="button" className="community-appearance-nav-item is-active">
+                <Palette size={16}/><span>Apariencia</span>
+              </button>
+              <div className="community-appearance-subnav"><span aria-hidden="true"/><strong>Fondo de la comunidad</strong></div>
+              <div className="community-appearance-sidebar-footer">
+                <span>PEAKSCORE COMMUNITY</span><small>Personalización visual</small>
+              </div>
+            </aside>
 
-        <div className="community-appearance-mode" role="group" aria-label="Modo de iluminación">
-          <button type="button" className={appearanceSurfaceMode === "dark" ? "is-selected" : ""} onClick={() => setAppearanceSurfaceMode("dark")} aria-pressed={appearanceSurfaceMode === "dark"}><Moon size={14}/> Oscuro</button>
-          <button type="button" className={appearanceSurfaceMode === "light" ? "is-selected" : ""} onClick={() => setAppearanceSurfaceMode("light")} aria-pressed={appearanceSurfaceMode === "light"}><Sun size={14}/> Claro</button>
-        </div>
+            <div className="community-appearance-main">
+              <header className="community-appearance-page-header">
+                <div>
+                  <span>APARIENCIA</span>
+                  <h1>Personalizar comunidad</h1>
+                  <p>Define el fondo y el tono visual de tu espacio.</p>
+                </div>
+                <button type="button" onClick={() => setAppearanceOpen(false)} aria-label="Cerrar personalización"><X size={19}/></button>
+              </header>
 
-        <div className="community-appearance-preview" aria-label="Vista previa del fondo de la comunidad">
-          <div className="community-appearance-preview-window" style={{ background: visibleCanvasBackground }}>
-            <span style={{ background: visibleThemePanel }}/>
-            <div>
-              <span style={{ background: visibleThemeRaised }}/>
-              <i style={{ background: communityThemeAccent }}/>
+              <div className="community-appearance-settings-scroll">
+                <section className="community-appearance-settings-section">
+                  <div className="community-appearance-settings-heading">
+                    <div><h2>Tema</h2><p>Elige cómo quieres ver PeakScore Community.</p></div>
+                  </div>
+                  <div className="community-appearance-mode" role="group" aria-label="Modo de iluminación">
+                    <button type="button" className={appearanceSurfaceMode === "dark" ? "is-selected" : ""} onClick={() => setAppearanceSurfaceMode("dark")} aria-pressed={appearanceSurfaceMode === "dark"}><Moon size={15}/> Oscuro</button>
+                    <button type="button" className={appearanceSurfaceMode === "light" ? "is-selected" : ""} onClick={() => setAppearanceSurfaceMode("light")} aria-pressed={appearanceSurfaceMode === "light"}><Sun size={15}/> Claro</button>
+                  </div>
+                </section>
+
+                <section className="community-appearance-settings-section">
+                  <div className="community-appearance-settings-heading">
+                    <div><h2>Vista previa</h2><p>Así se verá el ambiente seleccionado en canales y mensajes.</p></div>
+                  </div>
+                  <div className="community-appearance-preview" aria-label="Vista previa del fondo de la comunidad">
+                    <div className="community-appearance-preview-window" style={{ background: visibleCanvasBackground }}>
+                      <span style={{ background: visibleThemePanel }}/>
+                      <div><span style={{ background: visibleThemeRaised }}/><i style={{ background: communityThemeAccent }}/></div>
+                    </div>
+                    <small>{selectedAppearancePalette?.label ?? "Ónix"} · Vista previa en vivo</small>
+                  </div>
+                </section>
+
+                <section className="community-appearance-settings-section">
+                  <div className="community-appearance-settings-heading">
+                    <div><h2>Temas predeterminados</h2><p>Selecciona una combinación de fondo y color de acento.</p></div>
+                    <button type="button" className="community-appearance-reset" onClick={() => {
+                      setAppearanceMode("onyx");
+                      setAppearanceSurfaceMode("dark");
+                      setAppearanceSecondaryColor("#B7C0CB");
+                    }}>Restablecer</button>
+                  </div>
+                  <div className="community-appearance-presets" role="group" aria-label="Temas de fondo de la comunidad">
+                    {COMMUNITY_APPEARANCE_PALETTES.map((option) => (
+                      <button key={option.id} type="button"
+                        className={"community-appearance-swatch" + (appearanceMode === option.id ? " is-selected" : "")}
+                        onClick={() => {
+                          setAppearanceMode(option.id);
+                          setAppearanceSecondaryColor(option.accent);
+                        }}
+                        aria-label={option.label} aria-pressed={appearanceMode === option.id} title={option.label}>
+                        <i style={{ background: option.canvas }}><span style={{ background: option.accent }}/></i>
+                        <span>{option.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <p className="community-appearance-note">El cambio se aplica al instante en canales, mensajes y paneles.</p>
+                </section>
+              </div>
             </div>
-          </div>
-          <small>{selectedAppearancePalette?.label ?? "Ónix"} · Vista previa en vivo</small>
+          </section>
         </div>
-
-        <div className="community-appearance-divider"/>
-        <div className="community-appearance-section-title">
-          <span>Temas disponibles</span>
-          <button type="button" onClick={() => {
-            setAppearanceMode("onyx");
-            setAppearanceSurfaceMode("dark");
-            setAppearanceSecondaryColor("#B7C0CB");
-          }}>Restablecer</button>
-        </div>
-        <div className="community-appearance-presets" role="group" aria-label="Temas de fondo de la comunidad">
-          {COMMUNITY_APPEARANCE_PALETTES.map((option) => (
-            <button key={option.id} type="button"
-              className={"community-appearance-swatch" + (appearanceMode === option.id ? " is-selected" : "")}
-              onClick={() => {
-                setAppearanceMode(option.id);
-                setAppearanceSecondaryColor(option.accent);
-                  }}
-              aria-label={option.label}
-              aria-pressed={appearanceMode === option.id} title={option.label}>
-              <i style={{ background: option.canvas }}>
-                <span style={{ background: option.accent }}/>
-              </i>
-              <span>{option.label}</span>
-            </button>
-          ))}
-        </div>
-        <p className="community-appearance-note">El cambio se aplica al instante en canales, mensajes y paneles.</p>
-      </div>
-    ) : null
+      ), document.body)
+      : null
   );
 
   if (loading) {
@@ -7301,7 +7340,6 @@ export default function CommunityPage() {
                     title="Personalizar ambiente">
                     <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M19.14 12.94c.04-.31.06-.62.06-.94s-.02-.63-.07-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7.3 7.3 0 0 0-1.63-.95l-.36-2.54A.49.49 0 0 0 13.88 2h-3.76a.49.49 0 0 0-.49.41L9.27 4.95c-.59.23-1.14.55-1.63.95l-2.39-.96a.5.5 0 0 0-.61.22L2.72 8.48a.5.5 0 0 0 .12.64l2.03 1.58c-.05.31-.07.64-.07.96s.02.63.07.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.12.21.37.3.61.22l2.39-.96c.49.4 1.04.72 1.63.95l.36 2.54c.04.24.25.41.49.41h3.76c.24 0 .45-.17.49-.41l.36-2.54c.59-.23 1.14-.55 1.63-.95l2.39.96c.24.09.49-.01.61-.22l1.92-3.32a.5.5 0 0 0-.12-.64zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>
                   </button>
-                  {!communityProfileStudioOpen && renderCommunityAppearancePicker("desktop")}
                 </footer>
               )}
             </div>
@@ -7359,7 +7397,6 @@ export default function CommunityPage() {
                       <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M19.14 12.94c.04-.31.06-.62.06-.94s-.02-.63-.07-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7.3 7.3 0 0 0-1.63-.95l-.36-2.54A.49.49 0 0 0 13.88 2h-3.76a.49.49 0 0 0-.49.41L9.27 4.95c-.59.23-1.14.55-1.63.95l-2.39-.96a.5.5 0 0 0-.61.22L2.72 8.48a.5.5 0 0 0 .12.64l2.03 1.58c-.05.31-.07.64-.07.96s.02.63.07.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.12.21.37.3.61.22l2.39-.96c.49.4 1.04.72 1.63.95l.36 2.54c.04.24.25.41.49.41h3.76c.24 0 .45-.17.49-.41l.36-2.54c.59-.23 1.14-.55 1.63-.95l2.39.96c.24.09.49-.01.61-.22l1.92-3.32a.5.5 0 0 0-.12-.64zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>
                     </button>
                   </div>
-                  {!communityProfileStudioOpen && renderCommunityAppearancePicker("mobile")}
                   <button
                     type="button"
                     className={"community-member-row community-member-self-row" + (ownCommunityIsOnline ? " community-member-online" : " community-member-offline")}
@@ -8087,6 +8124,7 @@ export default function CommunityPage() {
             </section>
           </div>
         )}
+        {!communityProfileStudioOpen && renderCommunityAppearancePicker(isMobileCommunityViewport ? "mobile" : "desktop")}
       </div>
     </main>
   );

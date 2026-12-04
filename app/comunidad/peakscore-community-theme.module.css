@@ -9913,3 +9913,101 @@
   outline: 2px solid #aeb4bc !important;
   outline-offset: 2px !important;
 }
+
+
+/* Discord-style appearance settings: a real modal, detached from the member sidebar. */
+:global(.community-appearance-overlay) {
+  position: fixed !important; inset: 0 !important; z-index: 1000000 !important;
+  display: grid !important; place-items: center !important; padding: 24px !important;
+  background: rgb(0 0 0 / 76%) !important;
+  backdrop-filter: blur(7px) !important; -webkit-backdrop-filter: blur(7px) !important;
+}
+:global(.community-appearance-dialog) {
+  display: grid !important; width: min(1040px, calc(100vw - 48px)) !important;
+  height: min(790px, calc(100dvh - 48px)) !important; min-height: 480px !important; min-width: 0 !important;
+  grid-template-columns: 248px minmax(0, 1fr) !important; overflow: hidden !important;
+  border: 1px solid #303640 !important; border-radius: 12px !important;
+  background: #11141b !important; color: #e8ebf0 !important;
+  box-shadow: 0 28px 100px rgb(0 0 0 / 78%) !important;
+}
+:global(.community-appearance-sidebar) {
+  display: flex !important; min-width: 0 !important; flex-direction: column !important;
+  padding: 24px 14px 16px !important; border-right: 1px solid #292f39 !important; background: #0d1016 !important;
+}
+:global(.community-appearance-brand) { display: flex !important; align-items: center !important; gap: 11px !important; padding: 0 8px 24px !important; }
+:global(.community-appearance-brand-mark) {
+  display: grid !important; width: 38px !important; height: 38px !important; flex: 0 0 38px !important;
+  place-items: center !important; border: 1px solid #3a414c !important; border-radius: 10px !important;
+  background: #191e27 !important; color: #f3f5f8 !important; font-size: 17px !important; font-weight: 850 !important;
+}
+:global(.community-appearance-brand > span:last-child) { display: flex !important; min-width: 0 !important; flex-direction: column !important; gap: 3px !important; }
+:global(.community-appearance-brand strong) { color: #f0f2f6 !important; font-size: 13px !important; font-weight: 750 !important; }
+:global(.community-appearance-brand small) { color: #8993a1 !important; font-size: 10px !important; }
+:global(.community-appearance-sidebar-label) { padding: 0 10px !important; margin: 0 0 8px !important; color: #7f8997 !important; font-size: 9px !important; font-weight: 800 !important; letter-spacing: .1em !important; }
+:global(.community-appearance-nav-item) {
+  display: flex !important; min-height: 39px !important; align-items: center !important; gap: 10px !important;
+  padding: 0 11px !important; border: 0 !important; border-radius: 6px !important;
+  background: transparent !important; color: #c4cad3 !important; font-size: 12px !important; font-weight: 650 !important; text-align: left !important;
+}
+:global(.community-appearance-nav-item.is-active) { background: #252b35 !important; color: #ffffff !important; }
+:global(.community-appearance-subnav) {
+  display: flex !important; min-height: 34px !important; align-items: center !important; gap: 10px !important;
+  margin: 3px 0 0 22px !important; padding: 0 10px !important; border-left: 2px solid #c4cbd4 !important;
+  color: #d6dbe3 !important; font-size: 11px !important;
+}
+:global(.community-appearance-sidebar-footer) {
+  display: flex !important; flex-direction: column !important; gap: 5px !important; margin-top: auto !important;
+  padding: 14px 10px 2px !important; border-top: 1px solid #252b34 !important;
+}
+:global(.community-appearance-sidebar-footer span) { color: #aeb6c1 !important; font-size: 8px !important; font-weight: 800 !important; letter-spacing: .09em !important; }
+:global(.community-appearance-sidebar-footer small) { color: #727d8b !important; font-size: 9px !important; }
+:global(.community-appearance-main) { display: flex !important; min-width: 0 !important; min-height: 0 !important; flex-direction: column !important; background: #11141b !important; }
+:global(.community-appearance-page-header) {
+  display: flex !important; min-height: 112px !important; align-items: flex-start !important; justify-content: space-between !important;
+  gap: 18px !important; padding: 28px 38px 20px !important; border-bottom: 1px solid #272d37 !important;
+}
+:global(.community-appearance-page-header > div) { display: flex !important; min-width: 0 !important; flex-direction: column !important; gap: 6px !important; }
+:global(.community-appearance-page-header > div > span) { color: #87919f !important; font-size: 9px !important; font-weight: 800 !important; letter-spacing: .12em !important; }
+:global(.community-appearance-page-header h1) { margin: 0 !important; color: #f4f6f9 !important; font-size: 21px !important; font-weight: 750 !important; letter-spacing: -.025em !important; }
+:global(.community-appearance-page-header p) { margin: 0 !important; color: #99a2af !important; font-size: 11px !important; }
+:global(.community-appearance-page-header > button) {
+  display: grid !important; width: 32px !important; height: 32px !important; flex: 0 0 32px !important;
+  place-items: center !important; border: 1px solid #303742 !important; border-radius: 7px !important;
+  background: #191e26 !important; color: #b8c0cb !important;
+}
+:global(.community-appearance-settings-scroll) {
+  min-width: 0 !important; min-height: 0 !important; flex: 1 1 auto !important;
+  overflow-x: hidden !important; overflow-y: auto !important; padding: 26px 38px 34px !important;
+  scrollbar-width: thin !important; scrollbar-color: #414955 transparent !important;
+}
+:global(.community-appearance-settings-section) { display: flex !important; flex-direction: column !important; gap: 14px !important; margin: 0 0 30px !important; }
+:global(.community-appearance-settings-heading) { display: flex !important; align-items: flex-end !important; justify-content: space-between !important; gap: 16px !important; }
+:global(.community-appearance-settings-heading > div) { display: flex !important; min-width: 0 !important; flex-direction: column !important; gap: 5px !important; }
+:global(.community-appearance-settings-heading h2) { margin: 0 !important; color: #edf0f4 !important; font-size: 15px !important; font-weight: 750 !important; }
+:global(.community-appearance-settings-heading p) { margin: 0 !important; color: #8f99a7 !important; font-size: 10px !important; line-height: 1.45 !important; }
+:global(.community-appearance-reset) { border: 0 !important; background: transparent !important; color: #b7c0cb !important; font-size: 10px !important; font-weight: 650 !important; cursor: pointer !important; }
+:global(.community-appearance-mode) { width: min(100%, 440px) !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; margin: 0 !important; }
+:global(.community-appearance-preview-window) { height: 116px !important; grid-template-columns: 24% minmax(0, 1fr) !important; }
+:global(.community-appearance-preview-window > div > span) { height: 58px !important; }
+:global(.community-appearance-presets) { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 10px !important; }
+:global(.community-appearance-swatch) { gap: 7px !important; padding: 7px !important; }
+:global(.community-appearance-swatch > i) { height: 66px !important; }
+:global(.community-appearance-swatch > span) { font-size: 10px !important; }
+:global(.community-appearance-note) { padding-top: 2px !important; font-size: 10px !important; }
+@media (max-width: 760px) {
+  :global(.community-appearance-overlay) { place-items: stretch !important; padding: 0 !important; }
+  :global(.community-appearance-dialog) {
+    width: 100vw !important; height: 100dvh !important; min-height: 0 !important;
+    grid-template-columns: minmax(0, 1fr) !important; border: 0 !important; border-radius: 0 !important;
+  }
+  :global(.community-appearance-sidebar) { display: none !important; }
+  :global(.community-appearance-page-header) { min-height: 94px !important; padding: max(22px, env(safe-area-inset-top)) 18px 16px !important; }
+  :global(.community-appearance-page-header h1) { font-size: 19px !important; }
+  :global(.community-appearance-settings-scroll) { padding: 20px 18px max(28px, env(safe-area-inset-bottom)) !important; }
+  :global(.community-appearance-settings-section) { margin-bottom: 25px !important; }
+  :global(.community-appearance-settings-heading h2) { font-size: 14px !important; }
+  :global(.community-appearance-presets) { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 8px !important; }
+  :global(.community-appearance-swatch) { padding: 5px !important; }
+  :global(.community-appearance-swatch > i) { height: 54px !important; }
+  :global(.community-appearance-swatch > span) { font-size: 9px !important; }
+}

@@ -659,6 +659,7 @@ export default function CommunityMeetingRoom({
   const [isCameraStarting, setIsCameraStarting] = useState(false);
   const cameraStartAtRef = useRef<number | null>(null);
   const pendingCameraEffectRef = useRef<BackgroundMode>("none");
+  const pendingCameraEffectTimerRef = useRef<number | null>(null);
   const screenShareStartAtRef = useRef<number | null>(null);
   const screenShareFirstFrameTimeoutRef = useRef<number | null>(null);
   const meetingShellRef = useRef<HTMLElement | null>(null);
@@ -2188,6 +2189,10 @@ export default function CommunityMeetingRoom({
   }, [deviceMenu, cameraPreviewTrack, stopCameraPreview]);
 
   useEffect(() => () => {
+    if (pendingCameraEffectTimerRef.current !== null) {
+      window.clearTimeout(pendingCameraEffectTimerRef.current);
+      pendingCameraEffectTimerRef.current = null;
+    }
     const previewTrack = cameraPreviewTrackRef.current;
     cameraPreviewTrackRef.current = null;
     cameraPreviewProcessorRef.current = null;
@@ -2327,6 +2332,10 @@ export default function CommunityMeetingRoom({
     const pendingEffect = pendingCameraEffectRef.current;
     if (pendingEffect !== "none") {
       pendingCameraEffectRef.current = "none";
+      if (pendingCameraEffectTimerRef.current !== null) {
+        window.clearTimeout(pendingCameraEffectTimerRef.current);
+        pendingCameraEffectTimerRef.current = null;
+      }
       window.requestAnimationFrame(() => {
         void applyBackgroundEffect(pendingEffect);
       });
@@ -2348,6 +2357,10 @@ export default function CommunityMeetingRoom({
         const cameraStopStartedAt = performance.now();
         cameraStartAtRef.current = null;
         pendingCameraEffectRef.current = "none";
+        if (pendingCameraEffectTimerRef.current !== null) {
+          window.clearTimeout(pendingCameraEffectTimerRef.current);
+          pendingCameraEffectTimerRef.current = null;
+        }
         setIsCameraStarting(false);
         // Shut down the GPU pipeline before LiveKit unpublishes/stops the camera.
         // Dropping only the refs left the old processor attached to a dead track.
@@ -2377,11 +2390,29 @@ export default function CommunityMeetingRoom({
         });
         void playMeetingEventSound("camera-on");
         refreshRoom();
+
+        // A hidden-self tile has no VideoSurface first-frame callback. Use a
+        // short fallback so the selected effect still activates without delaying
+        // camera publication or waiting for the user to reveal their own tile.
+        if (pendingCameraEffectRef.current !== "none") {
+          const queuedMode = pendingCameraEffectRef.current;
+          pendingCameraEffectTimerRef.current = window.setTimeout(() => {
+            pendingCameraEffectTimerRef.current = null;
+            if (!room.localParticipant.isCameraEnabled
+              || pendingCameraEffectRef.current === "none") return;
+            pendingCameraEffectRef.current = "none";
+            void applyBackgroundEffect(queuedMode);
+          }, 850);
+        }
       }
       refreshRoom();
     } catch (cause) {
       cameraStartAtRef.current = null;
       pendingCameraEffectRef.current = "none";
+      if (pendingCameraEffectTimerRef.current !== null) {
+        window.clearTimeout(pendingCameraEffectTimerRef.current);
+        pendingCameraEffectTimerRef.current = null;
+      }
       setIsCameraStarting(false);
       if (await handleMediaPermissionFailure("camera", cause)) return;
       if (isBrowserMediaDeviceMissing(cause)) {

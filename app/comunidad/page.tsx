@@ -4062,10 +4062,9 @@ export default function CommunityPage() {
     setComposerEmojiOpen(false);
     const isCurrentChannel = channel.id === activeChannelIdRef.current || channel.id === activeChannelId;
     const isVoiceChannel = channel.channel_type === "voice" || channel.channel_type === "stage";
-    if (!isCurrentChannel && isVoiceChannel) {
-      // Keep the voice room code and token warm, but selecting a channel only opens
-      // its lobby. The actual join sound and LiveKit connection start on the CTA.
-      primeMeetingEventSoundsForUserGesture();
+    if (isVoiceChannel) {
+      // Warm the code and signed token as soon as the user focuses a voice channel.
+      // Selecting the channel only opens its lobby; it never connects the room.
       void loadCommunityMeetingRoom();
       prefetchMeetingJoinToken(channel.id);
     }

@@ -2,7 +2,7 @@
 
 import "@/app/community-meetings.css";
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent } from "react";
 import Image from "next/image";
 import SpaceMoonErrorAnimation from "@/components/community/SpaceMoonErrorAnimation";
 import { supabase } from "@/lib/supabase/browser";
@@ -445,7 +445,7 @@ function ScreenShareFrameLoader({ label, showProgress = true }: { label: string;
   );
 }
 
-function VideoSurface({
+const VideoSurface = memo(function VideoSurface({
   track,
   muted = false,
   onFirstFrame,
@@ -489,9 +489,7 @@ function VideoSurface({
       {showFrameLoader && !hasVideoFrame ? <ScreenShareFrameLoader label="Recibiendo imagen…"/> : null}
     </>
   );
-}
-
-function AudioSurface({ track, volume = 1 }: { track: Track; volume?: number }) {
+});const AudioSurface = memo(function AudioSurface({ track, volume = 1 }: { track: Track; volume?: number }) {
   const elementRef = useRef<HTMLAudioElement>(null);
   useEffect(() => {
     const element = elementRef.current;
@@ -504,9 +502,7 @@ function AudioSurface({ track, volume = 1 }: { track: Track; volume?: number }) 
     if (elementRef.current) elementRef.current.volume = Math.max(0, Math.min(1, volume));
   }, [volume]);
   return <audio ref={elementRef} autoPlay className="ps-meetings-audio-surface"/>;
-}
-
-function mergeMeetingChatMessage(current: MeetingChatMessage[], incoming: MeetingChatMessage) {
+});function mergeMeetingChatMessage(current: MeetingChatMessage[], incoming: MeetingChatMessage) {
   const exists = current.some((message) => message.id === incoming.id);
   const next = exists
     ? current.map((message) => message.id === incoming.id ? incoming : message)
@@ -528,7 +524,7 @@ function participantAvatarUrl(participant: Participant): string {
   }
 }
 
-function ParticipantAvatar({
+const ParticipantAvatar = memo(function ParticipantAvatar({
   name,
   speaking = false,
   avatarUrl,
@@ -553,9 +549,7 @@ function ParticipantAvatar({
         : <span>{initials(name)}</span>}
     </div>
   );
-}
-
-export default function CommunityMeetingRoom({
+});export default function CommunityMeetingRoom({
   channelId,
   channelName,
   channelType,
@@ -588,7 +582,7 @@ export default function CommunityMeetingRoom({
   const [mediaPermissionHint, setMediaPermissionHint] = useState("");
   const [permissionRetryBusy, setPermissionRetryBusy] = useState(false);
   const [hasLeftMeeting, setHasLeftMeeting] = useState(false);
-  const [, setRoomRevision] = useState(0);
+  const [roomRevision, setRoomRevision] = useState(0);
   const [audioUnlocked, setAudioUnlocked] = useState(true);
   const [busyControl, setBusyControl] = useState<"mic" | "camera" | "screen" | null>(null);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
@@ -1473,45 +1467,63 @@ export default function CommunityMeetingRoom({
     return () => document.removeEventListener("fullscreenchange", syncFullscreen);
   }, []);
 
-  // Room events bump the refresh state above. Read LiveKit's mutable participant
-  // collections directly on each render instead of memoizing against a force-refresh
-  // counter that the memo callback does not otherwise consume.
-  const participants = room
-    ? [room.localParticipant, ...Array.from(room.remoteParticipants.values())]
-    : [];
-
-  const publishedTracks: PublishedTrack[] = participants.flatMap((participant) =>
-    participant.getTrackPublications().flatMap((publication) => {
-      const track = publication.track;
-      if (!track) return [];
-      return [{
-        id: publication.trackSid,
-        track,
-        source: publication.source,
-        participant,
-        isLocal: participant.isLocal,
-      }];
-    }),
+  // LiveKit mutates participant collections in place. Rebuild these projections
+  // only when room events bump roomRevision, not when a menu or sheet is toggled.
+  const participants = useMemo(
+    () => room ? [room.localParticipant, ...Array.from(room.remoteParticipants.values())] : [],
+    [room, roomRevision],
   );
 
-  const screenShare = publishedTracks.find((item) => item.source === Track.Source.ScreenShare && item.track.kind === Track.Kind.Video);
-  const cameraTracks = publishedTracks.filter((item) => item.source === Track.Source.Camera && item.track.kind === Track.Kind.Video);
-  const remoteAudioTracks = publishedTracks.filter((item) => !item.isLocal && item.track.kind === Track.Kind.Audio);
-  const galleryParticipants = participants.filter((participant) => {
-    if (displayPreferences.hideOwnView && participant.isLocal) return false;
-    if (displayPreferences.hideParticipantsWithoutVideo && !cameraTracks.some((item) => item.participant.identity === participant.identity)) return false;
-    return true;
-  });
+  const publishedTracks = useMemo<PublishedTrack[]>(
+    () => participants.flatMap((participant) =>
+      participant.getTrackPublications().flatMap((publication) => {
+        const track = publication.track;
+        if (!track) return [];
+        return [{
+          id: publication.trackSid,
+          track,
+          source: publication.source,
+          participant,
+          isLocal: participant.isLocal,
+        }];
+      }),
+    ),
+    [participants],
+  );
+
+  const screenShare = useMemo(
+    () => publishedTracks.find((item) => item.source === Track.Source.ScreenShare && item.track.kind === Track.Kind.Video),
+    [publishedTracks],
+  );
+  const cameraTracks = useMemo(
+    () => publishedTracks.filter((item) => item.source === Track.Source.Camera && item.track.kind === Track.Kind.Video),
+    [publishedTracks],
+  );
+  const remoteAudioTracks = useMemo(
+    () => publishedTracks.filter((item) => !item.isLocal && item.track.kind === Track.Kind.Audio),
+    [publishedTracks],
+  );
+  const galleryParticipants = useMemo(
+    () => participants.filter((participant) => {
+      if (displayPreferences.hideOwnView && participant.isLocal) return false;
+      if (displayPreferences.hideParticipantsWithoutVideo && !cameraTracks.some((item) => item.participant.identity === participant.identity)) return false;
+      return true;
+    }),
+    [participants, displayPreferences.hideOwnView, displayPreferences.hideParticipantsWithoutVideo, cameraTracks],
+  );
 
   // Preserve the gallery breakpoints while accounting for the number of tiles
   // that remain after the user applies local visibility preferences.
-  const galleryLayout = participants.length <= 1
-    ? (galleryParticipants.length <= 1 ? "is-single" : "is-small-group")
-    : participants.length <= 4
+  const galleryLayout = useMemo(() => (
+    participants.length <= 1
       ? (galleryParticipants.length <= 1 ? "is-single" : "is-small-group")
-      : participants.length <= 9
-        ? (galleryParticipants.length <= 4 ? "is-small-group" : "is-gallery")
-        : (galleryParticipants.length <= 4 ? "is-small-group" : galleryParticipants.length <= 9 ? "is-gallery" : "is-large-gallery");
+      : participants.length <= 4
+        ? (galleryParticipants.length <= 1 ? "is-single" : "is-small-group")
+        : participants.length <= 9
+          ? (galleryParticipants.length <= 4 ? "is-small-group" : "is-gallery")
+          : (galleryParticipants.length <= 4 ? "is-small-group" : galleryParticipants.length <= 9 ? "is-gallery" : "is-large-gallery")
+  ), [participants.length, galleryParticipants.length]);
+
 
   useEffect(() => {
     chatOpenRef.current = chatOpen;
@@ -2316,23 +2328,33 @@ export default function CommunityMeetingRoom({
     }
   }, [room, permissions?.canShareScreen, busyControl, refreshRoom]);
 
-  const refreshMeetingDevices = useCallback(async () => {
-    if (!room) return;
+  const deviceInventoryFreshAtRef = useRef<{ microphone: number; camera: number }>({
+    microphone: 0,
+    camera: 0,
+  });
+
+  const refreshMeetingDevices = useCallback(async (menu: Exclude<DeviceMenu, null>) => {
+    if (!room) return false;
     setDevicesLoading(true);
     try {
-      const [inputs, outputs, cameras] = await Promise.all([
-        Room.getLocalDevices("audioinput", false),
-        Room.getLocalDevices("audiooutput", false),
-        Room.getLocalDevices("videoinput", false),
-      ]);
-      setAudioInputs(inputs);
-      setAudioOutputs(outputs);
+      if (menu === "microphone") {
+        const [inputs, outputs] = await Promise.all([
+          Room.getLocalDevices("audioinput", false),
+          Room.getLocalDevices("audiooutput", false),
+        ]);
+        setAudioInputs(inputs);
+        setAudioOutputs(outputs);
+        setActiveAudioInput(room.getActiveDevice("audioinput") ?? "");
+        setActiveAudioOutput(room.getActiveDevice("audiooutput") ?? "");
+        deviceInventoryFreshAtRef.current.microphone = Date.now();
+        return inputs.length === 0;
+      }
+
+      const cameras = await Room.getLocalDevices("videoinput", false);
       setVideoInputs(cameras);
-      setActiveAudioInput(room.getActiveDevice("audioinput") ?? "");
-      setActiveAudioOutput(room.getActiveDevice("audiooutput") ?? "");
       setActiveVideoInput(room.getActiveDevice("videoinput") ?? "");
-    } catch {
-      // Device enumeration can be unavailable until the browser grants access.
+      deviceInventoryFreshAtRef.current.camera = Date.now();
+      return cameras.length === 0;
     } finally {
       setDevicesLoading(false);
     }
@@ -2340,15 +2362,14 @@ export default function CommunityMeetingRoom({
 
   useEffect(() => {
     if (!deviceMenu) return;
-    const frame = window.requestAnimationFrame(() => void refreshMeetingDevices());
     const mediaDevices = navigator.mediaDevices;
-    if (!mediaDevices?.addEventListener) return () => window.cancelAnimationFrame(frame);
-    const handleDeviceChange = () => void refreshMeetingDevices();
-    mediaDevices.addEventListener("devicechange", handleDeviceChange);
-    return () => {
-      window.cancelAnimationFrame(frame);
-      mediaDevices.removeEventListener("devicechange", handleDeviceChange);
+    if (!mediaDevices?.addEventListener) return;
+    const handleDeviceChange = () => {
+      deviceInventoryFreshAtRef.current[deviceMenu] = 0;
+      void refreshMeetingDevices(deviceMenu).catch(() => undefined);
     };
+    mediaDevices.addEventListener("devicechange", handleDeviceChange);
+    return () => mediaDevices.removeEventListener("devicechange", handleDeviceChange);
   }, [deviceMenu, refreshMeetingDevices]);
 
   const openDeviceMenu = useCallback(async (menu: Exclude<DeviceMenu, null>) => {
@@ -2357,9 +2378,7 @@ export default function CommunityMeetingRoom({
       return;
     }
 
-    // On mobile the chat/participants views are full-height sheets and cover the
-    // control dock. When the member asks for device options, close the active
-    // sheet first so the camera/microphone menu is actually visible.
+    // A device dropdown replaces the mobile chat/participant sheet, never layers below it.
     if (typeof window !== "undefined" && window.matchMedia("(max-width: 760px)").matches) {
       if (chatOpenRef.current) {
         chatOpenRef.current = false;
@@ -2379,56 +2398,62 @@ export default function CommunityMeetingRoom({
     setSoundboardOpen(false);
     setMoreMenuOpen(false);
     if (!room) return;
-    setDevicesLoading(true);
-    try {
-      const [inputs, outputs, cameras] = await Promise.all([
-        Room.getLocalDevices("audioinput", false),
-        Room.getLocalDevices("audiooutput", false),
-        Room.getLocalDevices("videoinput", false),
-      ]);
-      setAudioInputs(inputs);
-      setAudioOutputs(outputs);
-      setVideoInputs(cameras);
-      setActiveAudioInput(room.getActiveDevice("audioinput") ?? "");
-      setActiveAudioOutput(room.getActiveDevice("audiooutput") ?? "");
-      setActiveVideoInput(room.getActiveDevice("videoinput") ?? "");
 
-      if (menu === "camera" && cameras.length === 0) {
+    // Reuse a just-read inventory when the user opens/closes menus quickly.
+    // The short TTL keeps hot-plugged devices from remaining stale.
+    const inventoryAge = Date.now() - deviceInventoryFreshAtRef.current[menu];
+    const inventoryIsFresh = inventoryAge >= 0 && inventoryAge < 2_000;
+    if (!inventoryIsFresh) {
+      try {
+        const noDevices = await refreshMeetingDevices(menu);
+        if (noDevices && menu === "camera") {
+          setDeviceMenu(null);
+          showDeviceNotice({
+            kind: "camera",
+            title: "Cámara no disponible",
+            message: "No encontramos una cámara conectada. Conecta una o revisa los permisos del navegador.",
+          });
+        } else if (noDevices && menu === "microphone") {
+          showDeviceNotice({
+            kind: "microphone",
+            title: "Micrófono no disponible",
+            message: "No encontramos un micrófono conectado. Revisa el dispositivo y sus permisos.",
+          });
+        }
+      } catch (cause) {
         setDeviceMenu(null);
-        showDeviceNotice({
-          kind: "camera",
-          title: "Cámara no disponible",
-          message: "No encontramos una cámara conectada. Conecta una o revisa los permisos del navegador.",
-        });
-      } else if (menu === "microphone" && inputs.length === 0) {
-        showDeviceNotice({
-          kind: "microphone",
-          title: "Micrófono no disponible",
-          message: "No encontramos un micrófono conectado. Revisa el dispositivo y sus permisos.",
-        });
+        if (await handleMediaPermissionFailure(menu, cause)) return;
+        if (isBrowserMediaDeviceMissing(cause)) {
+          showDeviceNotice({
+            kind: menu === "camera" ? "camera" : "microphone",
+            title: menu === "camera" ? "Cámara no disponible" : "Micrófono no disponible",
+            message: menu === "camera"
+              ? "No encontramos una cámara conectada. Conecta una o revisa los permisos del navegador."
+              : "No encontramos un micrófono conectado. Revisa el dispositivo y sus permisos.",
+          });
+        } else {
+          showDeviceNotice({
+            kind: "devices",
+            title: "No se pudieron consultar los dispositivos",
+            message: "Comprueba que sigan conectados y vuelve a intentarlo.",
+          });
+        }
       }
-    } catch (cause) {
-      setDeviceMenu(null);
-      if (await handleMediaPermissionFailure(menu, cause)) return;
-      if (isBrowserMediaDeviceMissing(cause)) {
-        showDeviceNotice({
-          kind: menu === "camera" ? "camera" : "microphone",
-          title: menu === "camera" ? "Cámara no disponible" : "Micrófono no disponible",
-          message: menu === "camera"
-            ? "No encontramos una cámara conectada. Conecta una o revisa los permisos del navegador."
-            : "No encontramos un micrófono conectado. Revisa el dispositivo y sus permisos.",
-        });
-      } else {
-        showDeviceNotice({
-          kind: "devices",
-          title: "No se pudieron consultar los dispositivos",
-          message: "Comprueba que sigan conectados y vuelve a intentarlo.",
-        });
-      }
-    } finally {
-      setDevicesLoading(false);
+      return;
     }
-  }, [room, deviceMenu, participantsOpen, clearDeviceNoticeTimer, showDeviceNotice, handleMediaPermissionFailure, resetMobileMeetingSheetDrag]);
+
+    const noCachedDevices = menu === "camera" ? videoInputs.length === 0 : audioInputs.length === 0;
+    if (noCachedDevices) {
+      if (menu === "camera") setDeviceMenu(null);
+      showDeviceNotice({
+        kind: menu === "camera" ? "camera" : "microphone",
+        title: menu === "camera" ? "Cámara no disponible" : "Micrófono no disponible",
+        message: menu === "camera"
+          ? "No encontramos una cámara conectada. Conecta una o revisa los permisos del navegador."
+          : "No encontramos un micrófono conectado. Revisa el dispositivo y sus permisos.",
+      });
+    }
+  }, [room, deviceMenu, participantsOpen, clearDeviceNoticeTimer, showDeviceNotice, handleMediaPermissionFailure, resetMobileMeetingSheetDrag, refreshMeetingDevices, videoInputs.length, audioInputs.length]);
 
   const selectMeetingDevice = useCallback(async (kind: MediaDeviceKind, deviceId: string) => {
     if (!room || !deviceId) return;

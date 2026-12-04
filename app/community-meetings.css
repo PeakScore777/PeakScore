@@ -10033,6 +10033,7 @@
     position:relative!important;
     display:grid!important;
     width:min(calc(100% - 32px),430px,52dvh)!important;
+    box-sizing:border-box!important;
     height:auto!important;
     min-width:0!important;
     min-height:0!important;

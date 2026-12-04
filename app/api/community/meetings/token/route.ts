@@ -8,6 +8,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const GLOBAL_COMMUNITY_SPACE_ID = "00000000-0000-4000-8000-000000000001";
 const DEFAULT_SCREEN_SHARE_ROLES = ["fundador", "administrador", "moderador", "profesor"];
 const DEFAULT_STAGE_SPEAKER_ROLES = ["fundador", "administrador", "moderador", "profesor", "docente"];
 const PREMIUM_MEETING_EFFECT_ROLES = ["fundador", "administrador", "moderador", "profesor"];
@@ -79,6 +80,9 @@ async function createMeetingToken(request: Request) {
   if (channelError || !channel) {
     return fail("No tienes acceso a este canal de reunión o ya no está disponible.", 404);
   }
+  // Legacy global channels may still have a null space_id; treat them as global,
+  // never as a PreICFES space that would require a non-null space authorization.
+  const isGlobalChannel = channel.space_id === null || channel.space_id === GLOBAL_COMMUNITY_SPACE_ID;
 
   if (process.env.PEAKSCORE_MEETINGS_ENABLED !== "true") {
     return fail(
@@ -129,7 +133,7 @@ async function createMeetingToken(request: Request) {
   if (restriction.blocked === true || restriction.restriction_type === "kick" || restriction.restriction_type === "ban") {
     return fail("Tu acceso a las reuniones de la comunidad está restringido.", 403, "MEETING_ACCESS_RESTRICTED");
   }
-  if (channel.space_id !== "00000000-0000-4000-8000-000000000001") {
+  if (!isGlobalChannel) {
     const { data: spaceAccessStatus, error: spaceAccessStatusError } = await supabase.rpc(
       "get_my_community_space_access_status",
       { p_space_id: channel.space_id },
@@ -137,8 +141,8 @@ async function createMeetingToken(request: Request) {
     if (spaceAccessStatusError || !spaceAccessStatus || typeof spaceAccessStatus !== "object") {
       return fail("No se pudo verificar tu acceso al espacio PreICFES.", 503, "MEETING_SPACE_ACCESS_STATUS_UNAVAILABLE");
     }
-    const spaceRestriction = spaceAccessStatus as { blocked?: unknown; timed_out?: unknown };
-    if (spaceRestriction.blocked === true) {
+    const spaceRestriction = spaceAccessStatus as { accessible?: unknown; blocked?: unknown; timed_out?: unknown };
+    if (spaceRestriction.blocked === true || spaceRestriction.accessible === false) {
       return fail("Tu acceso a este espacio PreICFES está restringido.", 403, "MEETING_SPACE_ACCESS_REVOKED");
     }
     hasActiveTimeout = hasActiveTimeout || spaceRestriction.timed_out === true;
@@ -242,7 +246,9 @@ async function createMeetingToken(request: Request) {
       try {
         activeRoom = await liveKit.room.createRoom({
           name: roomName,
-          emptyTimeout: 5 * 60,
+          // Keep the room alive longer than the 10-minute join-token TTL so
+          // a moderation action can still revoke an already-issued room token.
+          emptyTimeout: 12 * 60,
           maxParticipants: settings.max_participants,
         });
       } catch {
@@ -309,15 +315,77 @@ async function createMeetingToken(request: Request) {
       return fail("Tu acceso a esta reunión cambió. Vuelve a cargar la comunidad.", 403, "MEETING_ACCESS_REVOKED");
     }
 
+    // Re-check restrictions after room/session provisioning. A timeout or kick
+    // committed while the external LiveKit calls were in flight must not receive
+    // a fresh publisher-capable token.
+    const { data: finalAccessStatus, error: finalAccessStatusError } = await supabase.rpc("get_my_community_access_status");
+    if (
+      finalAccessStatusError
+      || !finalAccessStatus
+      || typeof finalAccessStatus !== "object"
+      || Array.isArray(finalAccessStatus)
+    ) {
+      return fail("No se pudo confirmar tu estado final de acceso. Inténtalo de nuevo.", 503, "MEETING_FINAL_ACCESS_CHECK_UNAVAILABLE");
+    }
+    const finalRestriction = finalAccessStatus as {
+      blocked?: unknown;
+      restriction_type?: unknown;
+      expires_at?: unknown;
+    };
+    if (
+      finalRestriction.blocked === true
+      || finalRestriction.restriction_type === "kick"
+      || finalRestriction.restriction_type === "ban"
+    ) {
+      return fail("Tu acceso a las reuniones de la comunidad fue revocado.", 403, "MEETING_ACCESS_REVOKED");
+    }
+
+    const finalGlobalTimeout = finalRestriction.restriction_type === "timeout"
+      && typeof finalRestriction.expires_at === "string"
+      && Date.parse(finalRestriction.expires_at) > Date.now();
+    let finalSpaceTimeout = false;
+    if (!isGlobalChannel) {
+      const { data: finalSpaceAccess, error: finalSpaceAccessError } = await supabase.rpc(
+        "get_my_community_space_access_status",
+        { p_space_id: channel.space_id },
+      );
+      if (
+        finalSpaceAccessError
+        || !finalSpaceAccess
+        || typeof finalSpaceAccess !== "object"
+        || Array.isArray(finalSpaceAccess)
+      ) {
+        return fail("No se pudo confirmar tu acceso final al espacio.", 503, "MEETING_FINAL_SPACE_CHECK_UNAVAILABLE");
+      }
+      const finalSpaceRestriction = finalSpaceAccess as {
+        accessible?: unknown;
+        blocked?: unknown;
+        timed_out?: unknown;
+      };
+      if (finalSpaceRestriction.blocked === true || finalSpaceRestriction.accessible === false) {
+        return fail("Tu acceso a este espacio fue revocado.", 403, "MEETING_SPACE_ACCESS_REVOKED");
+      }
+      finalSpaceTimeout = finalSpaceRestriction.timed_out === true;
+    }
+
+    const finalHasActiveTimeout = hasActiveTimeout || finalGlobalTimeout || finalSpaceTimeout;
+    const finalAllowedSources = finalHasActiveTimeout ? [] : allowedSources;
+    const finalCanSpeak = !finalHasActiveTimeout && canSpeak;
+    const finalCanUseCamera = !finalHasActiveTimeout && canUseCamera;
+    const finalCanShareScreen = !finalHasActiveTimeout && canShareScreen;
+    const finalCanUseSoundboard = !finalHasActiveTimeout && canUseSoundboard;
+    const finalCanUseBackgroundEffects = !finalHasActiveTimeout && canUseBackgroundEffects;
+    const finalCanModerateParticipants = !finalHasActiveTimeout && canModerateParticipants;
+
     failureStage = "token";
     const grant: VideoGrant = {
       roomJoin: true,
       room: roomName,
       canSubscribe: true,
-      canPublish: allowedSources.length > 0,
-      canPublishSources: allowedSources,
+      canPublish: finalAllowedSources.length > 0,
+      canPublishSources: finalAllowedSources,
       // Only community staff can publish the allowlisted soundboard event IDs.
-      canPublishData: canUseSoundboard,
+      canPublishData: finalCanUseSoundboard,
     };
     const accessToken = new AccessToken(apiKey, apiSecret, {
       identity: user.id,
@@ -342,13 +410,13 @@ async function createMeetingToken(request: Request) {
       sessionId: meetingSession.id,
       channel: { id: channel.id, name: channel.name, type: channel.channel_type },
       permissions: {
-        canSpeak,
-        canUseCamera,
-        canShareScreen,
-        canUseSoundboard,
-        canUseBackgroundEffects,
-        canModerateParticipants,
-        isStageSpeaker: !isStage || canSpeak,
+        canSpeak: finalCanSpeak,
+        canUseCamera: finalCanUseCamera,
+        canShareScreen: finalCanShareScreen,
+        canUseSoundboard: finalCanUseSoundboard,
+        canUseBackgroundEffects: finalCanUseBackgroundEffects,
+        canModerateParticipants: finalCanModerateParticipants,
+        isStageSpeaker: !isStage || finalCanSpeak,
       },
       capacity: { maxParticipants: settings.max_participants },
     }, {

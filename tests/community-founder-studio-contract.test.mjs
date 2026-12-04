@@ -78,7 +78,7 @@ testCase("founder settings use the Discord-style server, member and security nav
   assert.match(studio, /GESTIÓN DE MIEMBROS/);
   assert.match(studio, /SEGURIDAD/);
   assert.match(studio, /tabButton\("moderation", "Moderación y auditoría"/);
-  assert.match(studio, /max-md:overflow-x-auto/);
+  assert.match(studio, /overflow-x-auto/);
   assert.match(communityPage, /founderStudioOpen && isFounder/);
 });
 

@@ -4888,6 +4888,13 @@ export default function CommunityPage() {
         return;
       }
 
+      const cleanChatCommand = /^\\/keruv\\s+clean\\s+chat\\s*$/i.test(body);
+      if (cleanChatCommand && !window.confirm(
+        "KÉRUV eliminará permanentemente todos los mensajes de este chat, incluidos los avisos anteriores del bot. El canal y sus integrantes no se eliminarán. ¿Deseas continuar?"
+      )) {
+        return;
+      }
+
       const botKey = botCommand[1].toLocaleLowerCase("en");
       const commandEndpoint = botKey === "miguel"
         ? "/api/community/miguel/commands"
@@ -4900,7 +4907,7 @@ export default function CommunityPage() {
           method: "POST",
           credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ channel_id: channel.id, command: body }),
+          body: JSON.stringify({ channel_id: channel.id, command: body, confirm_clean_chat: cleanChatCommand }),
         });
         const payload = await response.json().catch(() => null) as {
           error?: string;
@@ -4933,6 +4940,9 @@ export default function CommunityPage() {
           commandKey: payload.message.command_key,
           botMetadata: payload.message.metadata,
         };
+        if (payload.message.command_key === "founder_clean_chat") {
+          setMessages((current) => current.filter((item) => item.channel_id !== channel.id));
+        }
         shouldStickToBottomRef.current = true;
         setMessages((current) => [...current.filter((item) => item.id !== botMessage.id), botMessage]
           .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)));

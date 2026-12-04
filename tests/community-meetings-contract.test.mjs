@@ -1762,6 +1762,20 @@ testCase("meeting header panel state is synchronized without rerendering the ful
   assert.match(communityPage, /data-meeting-panel="chat"/);
 });
 
+
+testCase("mobile call header controls toggle their panels without being caught by outside dismissal", () => {
+  const outsideStart = meetingRoom.indexOf("const handleOutsideMeetingPointer");
+  const outsideEnd = meetingRoom.indexOf('document.addEventListener("pointerdown", handleOutsideMeetingPointer, true)', outsideStart);
+  const outsideHandler = meetingRoom.slice(outsideStart, outsideEnd);
+  assert.ok(outsideStart >= 0 && outsideEnd > outsideStart);
+  assert.match(outsideHandler, /".community-meeting-mobile-header-actions"/);
+  assert.match(outsideHandler, /"\\[data-meeting-panel\\]"/);
+  assert.match(communityPage, /onClick=\\{\\(\\) => meetingMobilePanelActionsRef\\.current\\?\\.toggleParticipants\\(\\)\\}/);
+  assert.match(communityPage, /onClick=\\{\\(\\) => meetingMobilePanelActionsRef\\.current\\?\\.toggleChat\\(\\)\\}/);
+  assert.match(meetingRoom, /const next = !chatOpenRef\\.current/);
+  assert.match(meetingRoom, /const next = !participantsOpen/);
+});
+
 testCase("meeting notification sounds use a local gesture-unlocked Web Audio player", () => {
   for (const [id, file] of [
     ["member-join", "meeting-join.mp3"],

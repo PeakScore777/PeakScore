@@ -818,6 +818,7 @@ export default function CommunityMeetingRoom({
   }, [reactionsOpen]);
 
   const toggleReactionsPanel = useCallback(() => {
+    void playMeetingEventSound("interface-click");
     setReactionsOpen((open) => !open);
     setAllReactionsOpen(false);
     setParticipantsOpen(false);
@@ -1794,6 +1795,7 @@ export default function CommunityMeetingRoom({
   }, [meetingSessionId, chatMuted, chatDraft, ownDisplayName, ownAvatarUrl, room]);
 
   const toggleChatPanel = useCallback(() => {
+    void playMeetingEventSound("interface-click");
     const next = !chatOpenRef.current;
     chatOpenRef.current = next;
     setChatOpen(next);
@@ -1809,6 +1811,7 @@ export default function CommunityMeetingRoom({
   }, []);
 
   const toggleParticipantsPanel = useCallback(() => {
+    void playMeetingEventSound("interface-click");
     const next = !participantsOpen;
     setParticipantsOpen(next);
     setMobileSheetExpanded(false);
@@ -2222,6 +2225,7 @@ export default function CommunityMeetingRoom({
     const participant = room?.localParticipant;
     if (!room || !participant || !permissions?.canShareScreen || busyControl) return;
     const shouldStartSharing = !participant.isScreenShareEnabled;
+    void playMeetingEventSound("interface-click");
     setBusyControl("screen");
     setError("");
     if (shouldStartSharing) {

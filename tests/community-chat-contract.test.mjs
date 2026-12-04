@@ -393,7 +393,7 @@ testCase("realtime subscriptions are coalesced and presence is channel-independe
   assert.match(scopedTypingSendPolicy, /for\s+insert\s+to\s+authenticated/i);
   assert.match(scopedTypingSendPolicy, /private\.has_space_permission\(channel\.space_id, 'view_channels'\)/);
   assert.match(scopedTypingSendPolicy, /private\.has_space_permission\(channel\.space_id, 'send_messages'\)/);
-  assert.match(scopedTypingSendPolicy, /channel\\.is_read_only = false/);
+  assert.match(scopedTypingSendPolicy, /channel\.is_read_only = false/);
   assert.match(scopedTypingSendPolicy, /private\.can_view_private_community_channel\(channel\.space_id\)/);
   assert.match(scopedTypingSendPolicy, /private\.is_community_enabled\(\)/);
   assert.match(scopedTypingSendPolicy, /realtime\.topic\(\)/);

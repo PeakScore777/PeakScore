@@ -8855,10 +8855,10 @@
   display: grid !important;
   width: 100% !important;
   max-width: 1120px !important;
-  grid-template-columns: minmax(0, 650px) 344px !important;
+  grid-template-columns: minmax(0, 620px) 344px !important;
   align-items: start !important;
   justify-content: start !important;
-  gap: 32px !important;
+  gap: 46px !important;
   margin: 0 !important;
 }
 .root :global(.ps-discord-server-form-main) {

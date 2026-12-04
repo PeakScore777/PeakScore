@@ -9230,3 +9230,21 @@
     display:none!important;
   }
 }
+
+
+/* During the initial LiveKit handshake, let the blue voice lobby remain visible. */
+.ps-meetings-room.is-joining {
+  position:relative!important;
+  min-width:0!important;
+  min-height:0!important;
+  width:100%!important;
+  height:100%!important;
+  flex:1 1 auto!important;
+  gap:0!important;
+  padding:0!important;
+  overflow:hidden!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}

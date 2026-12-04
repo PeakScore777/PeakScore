@@ -875,7 +875,7 @@ export default function CommunityFounderStudio({
             </div>
           </aside>
           <main className="ps-discord-settings-main">
-            <div className="ps-discord-settings-mobile-nav">
+            <div className="ps-discord-settings-mobile-nav overflow-x-auto">
               {tabButton("branding", "Perfil")}
               {tabButton("channels", "Canales", channels.length)}
               {tabButton("spaces", "PreICFES")}

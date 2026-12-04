@@ -196,8 +196,8 @@ testCase("client starts with camera and microphone disabled and checks grants be
   assert.match(meetingRoom, /Camera stopped/);
   assert.match(meetingRoom, /handleCameraFirstFrame/);
   assert.match(meetingSounds, /const SOUND_SOURCES: Record<MeetingEventSoundId, string>/);
-  assert.match(meetingSounds, /"member-join": "\/meetings\/sounds\/meeting-join\.wav"/);
-  assert.match(meetingSounds, /"member-leave": "\/meetings\/sounds\/meeting-leave\.wav"/);
+  assert.match(meetingSounds, /"member-join": "\/meetings\/sounds\/meeting-join\.mp3"/);
+  assert.match(meetingSounds, /"member-leave": "\/meetings\/sounds\/meeting-leave\.mp3"/);
   assert.match(meetingSounds, /"microphone-on": "\/meetings\/sounds\/meeting-mic-on\.mp3"/);
   assert.match(meetingSounds, /"microphone-off": "\/meetings\/sounds\/meeting-mic-off\.mp3"/);
   assert.match(meetingSounds, /"camera-on": "\/meetings\/sounds\/meeting-camera-on\.mp3"/);

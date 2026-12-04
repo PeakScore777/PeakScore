@@ -34,10 +34,15 @@ async function disconnectFromGlobalCommunityMeetings(targetUserId: string): Prom
       if (typeof room.name !== "string" || !room.name.startsWith(roomPrefix)) return false;
       return UUID_PATTERN.test(room.name.slice(roomPrefix.length));
     });
-    const removals = await Promise.allSettled(
-      globalCommunityRooms.map((room) => liveKit.room.removeParticipant(room.name, targetUserId)),
+    const revocations = await Promise.allSettled(
+      globalCommunityRooms.map(async (room) => {
+        const participants = await liveKit.room.listParticipants(room.name);
+        const isPresent = participants.some((participant) => participant.identity === targetUserId);
+        if (!isPresent) return;
+        await liveKit.room.removeParticipant(room.name, targetUserId);
+      }),
     );
-    return removals.some((result) => result.status === "rejected") ? "pending" : "completed";
+    return revocations.some((result) => result.status === "rejected") ? "pending" : "completed";
   } catch (error) {
     console.warn("[Community security] LiveKit revocation did not fully complete.", {
       errorName: error instanceof Error ? error.name : "UnknownError",

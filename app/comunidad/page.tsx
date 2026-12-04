@@ -1289,9 +1289,30 @@ export default function CommunityPage() {
   const [meetingJoinRequested, setMeetingJoinRequested] = useState(false);
   const [meetingJoinCompleted, setMeetingJoinCompleted] = useState(false);
   const [meetingJoinError, setMeetingJoinError] = useState("");
-  const [meetingMobilePanelActions, setMeetingMobilePanelActions] = useState<MeetingMobilePanelActions | null>(null);
+  const meetingMobilePanelActionsRef = useRef<MeetingMobilePanelActions | null>(null);
+  const meetingMobileHeaderActionsRef = useRef<HTMLDivElement | null>(null);
   const handleMeetingMobilePanelActionsChange = useCallback((actions: MeetingMobilePanelActions | null) => {
-    setMeetingMobilePanelActions(actions);
+    meetingMobilePanelActionsRef.current = actions;
+    const header = meetingMobileHeaderActionsRef.current;
+    if (!header) return;
+
+    const participantsOpen = actions?.participantsOpen ?? false;
+    const chatOpen = actions?.chatOpen ?? false;
+    const syncButton = (
+      panel: "participants" | "chat",
+      isOpen: boolean,
+      openLabel: string,
+      closeLabel: string,
+    ) => {
+      const button = header.querySelector<HTMLButtonElement>('[data-meeting-panel="' + panel + '"]');
+      if (!button) return;
+      button.classList.toggle("is-active", isOpen);
+      button.setAttribute("aria-expanded", String(isOpen));
+      button.setAttribute("aria-label", isOpen ? closeLabel : openLabel);
+    };
+
+    syncButton("participants", participantsOpen, "Mostrar participantes", "Ocultar participantes");
+    syncButton("chat", chatOpen, "Abrir chat de la reunión", "Cerrar chat de la reunión");
   }, []);
   useEffect(() => {
     // The CSP derives this endpoint from server-side LIVEKIT_URL. Reuse that
@@ -5749,24 +5770,24 @@ export default function CommunityPage() {
                 <Users size={19} strokeWidth={2.2}/>
               </button>
             </div>}
-            {isMeetingChannel && meetingJoinCompleted && meetingMobilePanelActions && (
-              <div className="community-chat-header-actions community-meeting-mobile-header-actions" aria-label="Controles de la llamada">
+            {isMeetingChannel && meetingJoinCompleted && (
+              <div ref={meetingMobileHeaderActionsRef} className="community-chat-header-actions community-meeting-mobile-header-actions" aria-label="Controles de la llamada">
                 <button
                   type="button"
-                  className={meetingMobilePanelActions.participantsOpen ? "is-active" : ""}
-                  onClick={meetingMobilePanelActions.toggleParticipants}
-                  aria-label={meetingMobilePanelActions.participantsOpen ? "Ocultar participantes" : "Mostrar participantes"}
-                  aria-expanded={meetingMobilePanelActions.participantsOpen}
+                  data-meeting-panel="participants"
+                  onClick={() => meetingMobilePanelActionsRef.current?.toggleParticipants()}
+                  aria-label="Mostrar participantes"
+                  aria-expanded="false"
                   title="Participantes"
                 >
                   <Users size={19} strokeWidth={2.2}/>
                 </button>
                 <button
                   type="button"
-                  className={meetingMobilePanelActions.chatOpen ? "is-active" : ""}
-                  onClick={meetingMobilePanelActions.toggleChat}
-                  aria-label={meetingMobilePanelActions.chatOpen ? "Cerrar chat de la reunión" : "Abrir chat de la reunión"}
-                  aria-expanded={meetingMobilePanelActions.chatOpen}
+                  data-meeting-panel="chat"
+                  onClick={() => meetingMobilePanelActionsRef.current?.toggleChat()}
+                  aria-label="Abrir chat de la reunión"
+                  aria-expanded="false"
                   title="Chat"
                 >
                   <MessageCircle size={19}/>
@@ -5877,7 +5898,7 @@ export default function CommunityPage() {
                     setMeetingJoinRequested(false);
                     setMeetingJoinCompleted(false);
                     setMeetingJoinError("");
-                    setMeetingMobilePanelActions(null);
+                    handleMeetingMobilePanelActionsChange(null);
                   }}
                 />
               )}

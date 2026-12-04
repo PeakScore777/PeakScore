@@ -4,7 +4,7 @@ import testCase from "node:test";
 
 const [page, migration] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261121016000_community_channel_chat_messages.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261121161453_community_channel_chat_messages.sql", import.meta.url), "utf8"),
 ]);
 
 testCase("a reply is a normal community message in the same timeline", () => {

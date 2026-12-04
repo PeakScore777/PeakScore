@@ -111,3 +111,17 @@ The client-side cleanup is scoped to Realtime topics beginning with `community-`
 
 
 Provider reference: LiveKit's [RoomServiceClient v2.20.1](https://docs.livekit.io/reference/server-sdk-js/classes/RoomServiceClient.html) documents `removeParticipant`; the [Room Service API](https://docs.livekit.io/reference/other/roomservice-api/) states LiveKit Cloud also revokes the participant's current access token when that API succeeds. This behavior is provider-specific; do not assume it for self-hosted LiveKit without validating its configuration and version.
+
+ 
+## Follow-up hardening — voice timeout enforcement
+
+The meeting-chat route already checked active timeouts, but the LiveKit token route did not consult the canonical `get_my_community_access_status()` RPC. A timed-out member could therefore receive microphone/camera publishing permission in an active voice room.
+
+Mitigation added:
+- Token issuance reads the caller's own restriction state with the member JWT. RPC errors fail closed with HTTP 503.
+- An active timeout receives a listen-only grant: microphone, camera and screen-share sources are omitted, soundboard data publishing is disabled, and remote participant moderation is disabled. Subscription remains enabled so the member can listen.
+- Kick and ban are explicitly denied at token issuance, independently of channel RLS.
+- The participant-media moderation route rejects a timed-out actor.
+- Applying a timeout now invokes the same global-only LiveKit participant revocation as kick/ban. The member can reconnect with listen-only access until expiry; after the timeout expires, a fresh token restores role-based permissions.
+
+This is enforced in the signed server-side LiveKit grant, not by hiding browser controls.

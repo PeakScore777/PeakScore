@@ -2343,7 +2343,10 @@ export default function CommunityMeetingRoom({
   }, [applyBackgroundEffect]);
 
   const toggleCamera = useCallback(async () => {
-    if (!room || !permissions?.canUseCamera || busyControl || backgroundBusy) return;
+    if (!room || !permissions?.canUseCamera || busyControl) return;
+    const nextEnabled = !room.localParticipant.isCameraEnabled;
+    // Never let segmentation setup delay the explicit camera-off action.
+    if (nextEnabled && backgroundBusy) return;
     primeMeetingEventSoundsForUserGesture();
     void room.startAudio()
       .then(() => setAudioUnlocked(true))
@@ -2352,7 +2355,6 @@ export default function CommunityMeetingRoom({
     setError("");
     setMediaPermissionDialog(null);
     try {
-      const nextEnabled = !room.localParticipant.isCameraEnabled;
       if (!nextEnabled) {
         const cameraStopStartedAt = performance.now();
         cameraStartAtRef.current = null;

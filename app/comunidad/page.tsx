@@ -3606,7 +3606,7 @@ export default function CommunityPage() {
       active = false;
       void supabase.removeChannel(accessEvents);
     };
-  }, [userId, activeSpace?.space_type]);
+  }, [userId, activeSpace?.space_type, stopCommunityTyping, updateCommunityVoicePresence]);
 
   useEffect(() => {
     if (!userId || activeSpace?.space_type !== "preicfes" || !activeSpace.id) return;

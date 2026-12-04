@@ -885,8 +885,9 @@ testCase("meeting soundboard uses curated Freesound effects with local fallbacks
     assert.match(meetingRoom, new RegExp('id: "' + id + '"'));
   }
   assert.match(meetingRoom, /source: "\/meetings\/sounds\/applause\.mp3"/);
-  assert.match(meetingRoom, /fallbackSource: "\/meetings\/sounds\/golf-clap\.mp3"/);
-  assert.match(meetingRoom, /source: "\/meetings\/sounds\/sad-horn-fanfare\.mp3"/);
+  assert.match(meetingRoom, /creator: "qubodup"/);
+  assert.doesNotMatch(meetingRoom, /fallbackSource: "\/meetings\/sounds\/golf-clap\.mp3"/);
+  assert.match(meetingRoom, /creator: "kirbydx"/);
   assert.match(meetingRoom, /source: "\/meetings\/sounds\/sad-trombone\.mp3"/);
   assert.match(meetingRoom, /fallbackSource: "\/meetings\/sounds\/sad-trombone-alt\.mp3"/);
   assert.match(meetingRoom, /description: "Meme de trompeta triste · Wah wah"/);
@@ -904,11 +905,12 @@ testCase("meeting soundboard uses curated Freesound effects with local fallbacks
   assert.doesNotMatch(meetingRoom, /MEETING_EVENT_SOUND_FALLBACKS/);
 });
 
-testCase("meeting soundboard fallback keeps creator, source and exact CC BY licence links", () => {
-  assert.ok(meetingRoom.includes("MEETING_SOUND_FALLBACK_CREDIT"));
-  assert.ok(meetingRoom.includes('license: "CC BY 4.0"'));
-  assert.ok(meetingRoom.includes("https://creativecommons.org/licenses/by/4.0/"));
-  assert.ok(meetingRoom.includes("https://freesound.org/people/xtrgamr/sounds/257793/"));
+testCase("meeting soundboard uses curated CC0 fail, applause and airhorn sources", () => {
+  assert.match(meetingRoom, /https:\/\/freesound\.org\/people\/kirbydx\/sounds\/175409/);
+  assert.match(meetingRoom, /https:\/\/freesound\.org\/people\/TaranP\/sounds\/362206/);
+  assert.match(meetingRoom, /https:\/\/freesound\.org\/people\/qubodup\/sounds\/182571/);
+  assert.match(meetingRoom, /https:\/\/freesound\.org\/people\/neopolitansixth\/sounds\/547020/);
+  assert.doesNotMatch(meetingRoom, /MEETING_SOUND_FALLBACK_CREDIT|xtrgamr|CC BY 4\.0/);
 });
 
 testCase("meeting chat keeps moderation invisible and preserves the Zoom-style group composer", () => {

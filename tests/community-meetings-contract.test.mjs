@@ -1878,6 +1878,7 @@ testCase("meeting provider endpoints have database-owned per-member rate limits"
   assert.ok(sentinelRateLimitMigration.includes("when 'community-meeting-media' then"));
   assert.ok(sentinelRateLimitMigration.includes("v_limit := 8;"));
   assert.ok(sentinelRateLimitMigration.includes("v_limit := 30;"));
+  assert.match(sentinelRateLimitMigration, /least\(public\.api_rate_limits\.request_count \+ 1, v_limit \+ 1\)/);
   assert.ok(sentinelRateLimitMigration.includes("from public, anon;"));
   assert.ok(sentinelRateLimitMigration.includes("to authenticated;"));
   assert.ok(securityRequestGuards.includes('"community-meeting-token"'));

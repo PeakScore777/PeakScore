@@ -58,6 +58,9 @@ begin
     when 'orby-generate-image' then
       v_limit := 8;
       v_window_seconds := 3600;
+    when 'english-question-image' then
+      v_limit := 20;
+      v_window_seconds := 3600;
     when 'community-meeting-token' then
       v_limit := 8;
       v_window_seconds := 60;

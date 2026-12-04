@@ -5892,7 +5892,7 @@ export default function CommunityPage() {
 
         <div className="community-appearance-section-title">
           <span>Colecciones de ambiente</span>
-          <button type="button" onClick={() => setAppearanceMode("onyx")}>Restablecer</button>
+          <button type="button" onClick={() => { setAppearanceMode("onyx"); setAppearanceSurfaceMode("dark"); setAppearanceSecondaryColor("#8B9BF4"); setChromaEnabled(true); }}>Restablecer</button>
         </div>
         <div className="community-appearance-presets" role="group" aria-label="Paletas de color">
           <button type="button"

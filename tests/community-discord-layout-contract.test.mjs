@@ -555,3 +555,20 @@ testCase("the channel sidebar does not show the professor application entry", ()
   const communitySidebar = page.slice(channelListStart, channelListEnd);
   assert.doesNotMatch(communitySidebar, /Ser profesor|\/comunidad\/ser-profesor/);
 });
+
+
+testCase("the Founder settings chevron is visible immediately beside the community name", () => {
+  const headerStart = page.indexOf('<div className="community-server-header');
+  const founderTriggerStart = page.indexOf('{isFounder ? (', headerStart);
+  const memberFallbackStart = page.indexOf(') : (', founderTriggerStart);
+  assert.ok(headerStart >= 0 && founderTriggerStart > headerStart && memberFallbackStart > founderTriggerStart);
+  const founderHeader = page.slice(founderTriggerStart, memberFallbackStart);
+  assert.match(founderHeader, /className="community-server-menu-trigger"/);
+  assert.match(founderHeader, /className="community-server-name"/);
+  assert.match(founderHeader, /className="community-server-chevron-button"/);
+  assert.match(founderHeader, /ChevronDown size=\{18\} strokeWidth=\{2\.5\}/);
+  assert.match(founderHeader, /aria-controls="community-server-founder-menu"/);
+  assert.match(founderHeader, /onClick=\{\(\) => setCommunityServerMenuOpen/);
+  assert.match(page, /Configuración de la comunidad/);
+  assert.match(communityThemeStyles, /community-server-menu-trigger \.community-server-chevron-button[\s\S]*?visibility: visible !important;[\s\S]*?opacity: 1 !important;/);
+});

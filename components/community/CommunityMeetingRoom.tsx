@@ -635,7 +635,20 @@ export default function CommunityMeetingRoom({
     : 0;
   const [deviceMenu, setDeviceMenu] = useState<DeviceMenu>(null);
   const [soundboardOpen, setSoundboardOpen] = useState(false);
+  const soundboardWrapRef = useRef<HTMLDivElement | null>(null);
   const [recentSoundIds, setRecentSoundIds] = useState<SoundId[]>([]);
+  useEffect(() => {
+    if (!soundboardOpen) return;
+    const handleOutsideSoundboardPointer = (event: PointerEvent) => {
+      if (!window.matchMedia("(max-width: 760px)").matches) return;
+      const panelRoot = soundboardWrapRef.current;
+      const target = event.target;
+      if (panelRoot && target instanceof Node && panelRoot.contains(target)) return;
+      setSoundboardOpen(false);
+    };
+    document.addEventListener("pointerdown", handleOutsideSoundboardPointer, true);
+    return () => document.removeEventListener("pointerdown", handleOutsideSoundboardPointer, true);
+  }, [soundboardOpen]);
   const [backgroundMode, setBackgroundMode] = useState<BackgroundMode>("none");
   const [backgroundBusy, setBackgroundBusy] = useState(false);
   const [devicesLoading, setDevicesLoading] = useState(false);
@@ -3151,7 +3164,7 @@ export default function CommunityMeetingRoom({
               </div>
 
               {permissions?.canUseSoundboard && (
-              <div className="ps-meetings-control-group ps-meetings-sound-wrap">
+              <div ref={soundboardWrapRef} className="ps-meetings-control-group ps-meetings-sound-wrap">
                 <button type="button" className={"ps-meetings-control" + (soundboardOpen ? " is-active" : "")}
                   data-tooltip={soundboardOpen ? "Cerrar biblioteca de sonidos" : "Abrir biblioteca de sonidos"}
                   onClick={() => { setSoundboardOpen((open) => !open); setDeviceMenu(null); setMoreMenuOpen(false); }}

@@ -4530,3 +4530,83 @@ body:has(.community-page) {
 .community-appearance-popover {
   display: none !important;
 }
+
+
+/* Channel navigation: black surfaces, neutral-gray labels, white hover/active state. */
+body:has(.community-page) .community-page .community-layout .community-sidebar,
+body:has(.community-page) .community-page .community-layout .community-channel-list,
+body:has(.community-page) .community-page .community-layout .community-nav-section,
+body:has(.community-page) .community-page .community-layout .community-nav-heading-row {
+  background: #000000 !important;
+  background-color: #000000 !important;
+  background-image: none !important;
+  border-color: #111111 !important;
+  box-shadow: none !important;
+}
+
+body:has(.community-page) .community-page .community-layout .community-nav-item,
+body:has(.community-page) .community-page .community-layout .community-channel-link,
+body:has(.community-page) .community-page .community-layout .community-channel-item,
+body:has(.community-page) .community-page .community-layout .community-channel-row {
+  background: #000000 !important;
+  background-color: #000000 !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  color: #a0a0a0 !important;
+}
+
+body:has(.community-page) .community-page .community-layout .community-channel-name,
+body:has(.community-page) .community-page .community-layout .community-channel-link .community-channel-name {
+  color: #a0a0a0 !important;
+  text-shadow: none !important;
+}
+
+body:has(.community-page) .community-page .community-layout .community-channel-glyph,
+body:has(.community-page) .community-page .community-layout .community-private-channel-glyph,
+body:has(.community-page) .community-page .community-layout .community-private-channel-glyph svg {
+  color: #929292 !important;
+  filter: none !important;
+}
+
+body:has(.community-page) .community-page .community-layout .community-nav-item:hover,
+body:has(.community-page) .community-page .community-layout .community-channel-link:hover,
+body:has(.community-page) .community-page .community-layout .community-channel-item:hover {
+  background: #080808 !important;
+  background-color: #080808 !important;
+  border-color: #171717 !important;
+  box-shadow: none !important;
+  color: #ffffff !important;
+}
+
+body:has(.community-page) .community-page .community-layout .community-channel-link:hover .community-channel-name,
+body:has(.community-page) .community-page .community-layout .community-channel-item:hover .community-channel-name,
+body:has(.community-page) .community-page .community-layout .community-channel-link[aria-current="page"] .community-channel-name,
+body:has(.community-page) .community-page .community-layout .community-channel-link.community-nav-active .community-channel-name {
+  color: #ffffff !important;
+  text-shadow: none !important;
+}
+
+body:has(.community-page) .community-page .community-layout .community-channel-link:hover .community-channel-glyph,
+body:has(.community-page) .community-page .community-layout .community-channel-link[aria-current="page"] .community-channel-glyph,
+body:has(.community-page) .community-page .community-layout .community-channel-link.community-nav-active .community-channel-glyph,
+body:has(.community-page) .community-page .community-layout .community-channel-link:hover .community-private-channel-glyph,
+body:has(.community-page) .community-page .community-layout .community-channel-link[aria-current="page"] .community-private-channel-glyph {
+  color: #ffffff !important;
+}
+
+body:has(.community-page) .community-page .community-layout .community-channel-link[aria-current="page"],
+body:has(.community-page) .community-page .community-layout .community-channel-link.community-nav-active,
+body:has(.community-page) .community-page .community-layout .community-channel-item.active,
+body:has(.community-page) .community-page .community-layout .community-channel-active {
+  background: #090909 !important;
+  background-color: #090909 !important;
+  border-color: #202020 !important;
+  box-shadow: none !important;
+  color: #ffffff !important;
+}
+
+body:has(.community-page) .community-page .community-layout .community-nav-heading,
+body:has(.community-page) .community-page .community-layout .community-nav-count {
+  color: #777777 !important;
+}

@@ -9222,3 +9222,11 @@
     margin-left:-1px!important; /* +6px from the shared -7px position */
   }
 }
+
+
+/* Mobile: remove only the three-dot More control from the call dock. */
+@media (max-width:760px) {
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group.ps-meetings-more-wrap {
+    display:none!important;
+  }
+}

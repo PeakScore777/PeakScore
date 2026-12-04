@@ -13,7 +13,7 @@ import { createPortal } from "react-dom";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import {
   Camera, Check, Copy, Film, ImagePlus, Pencil,
-  LoaderCircle, Plus, Save, Settings2, Smile, Trash2, Type, Undo2, X,
+  LoaderCircle, Plus, Save, Settings, Smile, Trash2, Type, Undo2, X,
 } from "lucide-react";
 
 type PlateStyle = "classic" | "grid" | "arcade" | "signal";
@@ -2048,7 +2048,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                   aria-label="Personalizar fondo de la comunidad"
                   title="Personalizar fondo de la comunidad"
                 >
-                  <Settings2 size={19}/>
+                  <Settings size={19}/>
                 </button>
               </div>
             </section>

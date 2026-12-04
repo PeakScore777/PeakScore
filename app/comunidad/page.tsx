@@ -20,6 +20,7 @@ import "../community-name-style.css";
 import CommunityProfileLoader from "@/components/community/CommunityProfileLoader";
 import CommunitySaturnLoader from "@/components/community/CommunitySaturnLoader";
 import CommunitySpaceJourneyLoader from "@/components/community/CommunitySpaceJourneyLoader";
+import CommunityVoiceLiquidBackground from "@/components/community/CommunityVoiceLiquidBackground";
 import { prefetchMeetingJoinToken } from "@/lib/community/meeting-join-prefetch";
 import {
   playMeetingEventSound,
@@ -5797,6 +5798,7 @@ export default function CommunityPage() {
             ) : (
               <section className={"community-voice-lobby" + (activeChannel?.channel_type === "stage" ? " is-stage" : "")}
                 aria-labelledby="community-voice-lobby-title">
+                <CommunityVoiceLiquidBackground />
                 <div className="community-voice-lobby-center">
                   <div className="community-voice-lobby-icon" aria-hidden="true">
                     {activeChannel?.channel_type === "stage" ? <Podcast size={31}/> : <Volume2 size={31}/>}

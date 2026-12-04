@@ -9250,3 +9250,121 @@
   visibility:hidden!important;
   pointer-events:none!important;
 }
+
+
+/* Desktop AV controls — obsidian split buttons with restrained red mute accents.
+   Mobile keeps its separately tuned compact dock styles. */
+@media (min-width:761px) {
+  .ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-device-wrap {
+    min-width:0;
+    gap:6px;
+  }
+  .ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-split-control {
+    display:flex;
+    min-height:46px;
+    align-items:stretch;
+    overflow:hidden;
+    border:1px solid #34343b!important;
+    border-radius:14px!important;
+    background:#08090b!important;
+    box-shadow:0 5px 16px rgb(0 0 0 / 24%),inset 0 1px 0 rgb(255 255 255 / 4%)!important;
+    transition:border-color .16s ease,box-shadow .16s ease,background .16s ease;
+  }
+  .ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-split-control:hover {
+    border-color:#48434a!important;
+    background:#0b0b0e!important;
+    box-shadow:0 7px 19px rgb(0 0 0 / 30%),inset 0 1px 0 rgb(255 255 255 / 4%)!important;
+  }
+  .ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-split-control > .ps-meetings-control {
+    display:grid;
+    width:49px!important;
+    min-width:49px!important;
+    height:46px!important;
+    min-height:46px!important;
+    place-items:center;
+    padding:0!important;
+    border:0!important;
+    border-radius:0!important;
+    background:transparent!important;
+    color:#e8e9ed!important;
+    box-shadow:none!important;
+    transform:none!important;
+  }
+  .ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-split-control > .ps-meetings-control:hover:not(:disabled),
+  .ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-split-control > .ps-meetings-control:active:not(:disabled) {
+    background:rgb(255 255 255 / 4%)!important;
+    color:#fff!important;
+    box-shadow:none!important;
+    animation:none!important;
+    transform:none!important;
+  }
+
+  /* Muted microphone and disabled camera use the PeakScore red slash accent. */
+  .ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-split-control.is-muted > .ps-meetings-control,
+  .ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-split-control.is-camera-off > .ps-meetings-control {
+    color:#f05268!important;
+  }
+  .ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-split-control.is-muted > .ps-meetings-control svg,
+  .ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-split-control.is-camera-off > .ps-meetings-control svg {
+    color:#f05268!important;
+    stroke:#f05268!important;
+    filter:drop-shadow(0 0 5px rgb(240 82 104 / 13%));
+  }
+  .ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-split-control.is-enabled > .ps-meetings-control,
+  .ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-split-control.is-enabled > .ps-meetings-control.is-active {
+    color:#f1f2f5!important;
+  }
+
+  /* The caret has its own narrow segment, visually attached to the main action. */
+  .ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-split-control > .ps-meetings-device-chevron {
+    display:grid;
+    width:34px!important;
+    min-width:34px!important;
+    height:46px!important;
+    min-height:46px!important;
+    place-items:center;
+    margin:0!important;
+    padding:0!important;
+    border:0!important;
+    border-left:1px solid #292a30!important;
+    border-radius:0!important;
+    background:#101115!important;
+    color:#bfc1c8!important;
+    box-shadow:none!important;
+    transition:background .16s ease,color .16s ease,border-color .16s ease;
+  }
+  .ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-split-control.is-muted > .ps-meetings-device-chevron {
+    border-left-color:#3b1d25!important;
+    background:#180d12!important;
+    color:#f05268!important;
+  }
+  .ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-split-control > .ps-meetings-device-chevron:hover,
+  .ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-split-control > .ps-meetings-device-chevron[aria-expanded="true"] {
+    background:#1a1116!important;
+    color:#ff6579!important;
+  }
+
+  .ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-control-group > small {
+    margin-top:1px;
+    color:#a6a8af;
+    font-size:10px;
+    font-weight:600;
+    letter-spacing:-.01em;
+  }
+  .ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-device-wrap:has(.ps-meetings-split-control.is-muted) > small,
+  .ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-device-wrap:has(.ps-meetings-split-control.is-camera-off) > small {
+    color:#c8a0a6;
+  }
+
+  .ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-split-control > .ps-meetings-control:focus-visible,
+  .ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-split-control > .ps-meetings-device-chevron:focus-visible {
+    position:relative;
+    z-index:1;
+    outline:2px solid rgb(240 82 104 / 72%)!important;
+    outline-offset:-3px!important;
+  }
+  .ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-split-control > .ps-meetings-control:disabled {
+    cursor:not-allowed;
+    opacity:.48;
+  }
+}

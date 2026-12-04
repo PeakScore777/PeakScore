@@ -87,7 +87,7 @@ begin
       when public.api_rate_limits.window_started_at
         <= v_now - make_interval(secs => v_window_seconds)
         then 1
-      else public.api_rate_limits.request_count + 1
+      else least(public.api_rate_limits.request_count + 1, v_limit + 1)
     end
   returning request_count into v_count;
 

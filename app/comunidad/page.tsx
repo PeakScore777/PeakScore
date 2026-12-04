@@ -3562,8 +3562,9 @@ export default function CommunityPage() {
             issued_at?: unknown;
             expires_at?: unknown;
           };
-          const isGlobalBan = activeSpace?.space_type === "global"
-            && status.blocked === true
+          // A global restriction must cut access even when the member is currently
+          // inside a PreICFES space. It is never scoped to the visible space.
+          const isGlobalBan = status.blocked === true
             && (status.restriction_type === "ban" || status.restriction_type === "kick");
           if (isGlobalBan) {
             setCommunityAccessRestriction({
@@ -3573,8 +3574,16 @@ export default function CommunityPage() {
               expires_at: typeof status.expires_at === "string" ? status.expires_at : null,
             });
             setActiveChannelId(null);
+            activeChannelIdRef.current = null;
+            setMeetingJoinRequested(false);
+            setMeetingJoinCompleted(false);
+            setMeetingJoinError("");
+            updateCommunityVoicePresence(null);
+            stopCommunityTyping();
             setUserId(null);
-            const communityChannels = supabase.getChannels().filter((channel) => channel.topic.replace(/^realtime:/, "").startsWith("community-"));
+            const communityChannels = supabase.getChannels().filter((channel) =>
+              channel.topic.replace(/^realtime:/, "").startsWith("community-")
+            );
             await Promise.allSettled(communityChannels.map((channel) => supabase.removeChannel(channel)));
             return;
           }

@@ -80,33 +80,34 @@ testCase("live schedule details are available without exposing provider credenti
 });
 
 
+
 testCase("typing broadcasts require current channel view and send permissions", () => {
-  assert.match(realtimeBroadcastMigration, /create policy community_chat_typing_broadcast_read[\\s\\S]*?for select[\\s\\S]*?private\\.has_space_permission\\(channel\\.space_id, 'view_channels'\\)/i);
-  assert.match(realtimeBroadcastMigration, /create policy community_chat_typing_broadcast_send[\\s\\S]*?for insert[\\s\\S]*?private\\.has_space_permission\\(channel\\.space_id, 'view_channels'\\)[\\s\\S]*?private\\.has_space_permission\\(channel\\.space_id, 'send_messages'\\)/i);
-  assert.match(realtimeBroadcastMigration, /private\\.is_community_enabled\\(\\)/i);
-  assert.match(realtimeBroadcastMigration, /private\\.can_view_private_community_channel\\(channel\\.space_id\\)/i);
+  assert.match(realtimeBroadcastMigration, /create policy community_chat_typing_broadcast_read[\s\S]*?for select[\s\S]*?private\.has_space_permission\(channel\.space_id, 'view_channels'\)/i);
+  assert.match(realtimeBroadcastMigration, /create policy community_chat_typing_broadcast_send[\s\S]*?for insert[\s\S]*?private\.has_space_permission\(channel\.space_id, 'view_channels'\)[\s\S]*?private\.has_space_permission\(channel\.space_id, 'send_messages'\)/i);
+  assert.match(realtimeBroadcastMigration, /private\.is_community_enabled\(\)/i);
+  assert.match(realtimeBroadcastMigration, /private\.can_view_private_community_channel\(channel\.space_id\)/i);
 });
 
 testCase("access revocation events are private and PreICFES access is checked server-side", () => {
-  assert.match(accessRevocationMigration, /create table if not exists public\\.community_access_status_events/i);
-  assert.match(accessRevocationMigration, /create table if not exists public\\.community_space_access_events/i);
-  assert.match(accessRevocationMigration, /create policy community_access_status_events_read_own[\\s\\S]*?using \\(user_id = \\(select auth\\.uid\\(\\)\\)\\)/i);
-  assert.match(accessRevocationMigration, /create policy community_space_access_events_read_own[\\s\\S]*?using \\(user_id = \\(select auth\\.uid\\(\\)\\)\\)/i);
-  assert.match(accessRevocationMigration, /create or replace function public\\.get_my_community_space_access_status\\(p_space_id uuid\\)/i);
-  assert.match(accessRevocationMigration, /grant execute on function public\\.get_my_community_space_access_status\\(uuid\\) to authenticated/i);
+  assert.match(accessRevocationMigration, /create table if not exists public\.community_access_status_events/i);
+  assert.match(accessRevocationMigration, /create table if not exists public\.community_space_access_events/i);
+  assert.match(accessRevocationMigration, /create policy community_access_status_events_read_own[\s\S]*?using \(user_id = \(select auth\.uid\(\)\)\)/i);
+  assert.match(accessRevocationMigration, /create policy community_space_access_events_read_own[\s\S]*?using \(user_id = \(select auth\.uid\(\)\)\)/i);
+  assert.match(accessRevocationMigration, /create or replace function public\.get_my_community_space_access_status\(p_space_id uuid\)/i);
+  assert.match(accessRevocationMigration, /grant execute on function public\.get_my_community_space_access_status\(uuid\) to authenticated/i);
 });
 
 testCase("private global presence and membership-role changes are scoped and revoke stale subscriptions", () => {
-  assert.match(presenceRevocationMigration, /realtime\\.topic\\(\\) = 'community-presence'/i);
-  assert.match(presenceRevocationMigration, /private\\.has_space_permission\\([\\s\\S]*?'view_channels'/i);
-  assert.match(presenceRevocationMigration, /after insert or update or delete on public\\.community_space_members/i);
-  assert.match(presenceRevocationMigration, /after insert or update or delete on public\\.community_space_member_roles/i);
-  assert.match(communityPage, /event\\.change_type === "membership" \\|\\| event\\.change_type === "role"/);
-  assert.match(communityPage, /window\\.location\\.replace\\("\/comunidad"\\)/);
+  assert.match(presenceRevocationMigration, /realtime\.topic\(\) = 'community-presence'/i);
+  assert.match(presenceRevocationMigration, /private\.has_space_permission\([\s\S]*?'view_channels'/i);
+  assert.match(presenceRevocationMigration, /after insert or update or delete on public\.community_space_members/i);
+  assert.match(presenceRevocationMigration, /after insert or update or delete on public\.community_space_member_roles/i);
+  assert.match(communityPage, /event\.change_type === "membership" \|\| event\.change_type === "role"/);
+  assert.match(communityPage, /window\.location\.replace\("\/comunidad"\)/);
 });
 
 testCase("global kicks and bans terminate the active meeting even from a PreICFES space", () => {
-  assert.match(communityPage, /const isGlobalBan = status\\.blocked === true[\\s\\S]*?status\\.restriction_type === "ban"[\\s\\S]*?status\\.restriction_type === "kick"/);
-  assert.doesNotMatch(communityPage, /const isGlobalBan = activeSpace\\?\\.space_type === "global"/);
-  assert.match(communityPage, /setMeetingJoinCompleted\\(false\\)[\\s\\S]*?stopCommunityTyping\\(\\)/);
+  assert.match(communityPage, /const isGlobalBan = status\.blocked === true[\s\S]*?status\.restriction_type === "ban"[\s\S]*?status\.restriction_type === "kick"/);
+  assert.doesNotMatch(communityPage, /const isGlobalBan = activeSpace\?\.space_type === "global"/);
+  assert.match(communityPage, /setMeetingJoinCompleted\(false\)[\s\S]*?stopCommunityTyping\(\)/);
 });

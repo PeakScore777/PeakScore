@@ -9787,3 +9787,27 @@
     animation:none!important;
   }
 }
+
+
+/* The meeting participant roster uses the same black surface on desktop and mobile. */
+.ps-meetings-room .ps-meetings-participants,
+.ps-meetings-room .ps-meetings-participants > header,
+.ps-meetings-room .ps-meetings-participant-list,
+.ps-meetings-room .ps-meetings-participant,
+.ps-meetings-room .ps-meetings-participant-profile,
+.ps-meetings-room .ps-meetings-participant-media-controls {
+  border-color:#1b1b1b!important;
+  background:#030303!important;
+  background-color:#030303!important;
+  background-image:none!important;
+  color:#ededed!important;
+  box-shadow:none!important;
+}
+.ps-meetings-room .ps-meetings-participant:hover,
+.ps-meetings-room .ps-meetings-participant:active,
+.ps-meetings-room .ps-meetings-participant-profile:hover,
+.ps-meetings-room .ps-meetings-participant-profile:focus-visible {
+  background:#0b0b0b!important;
+}
+.ps-meetings-room .ps-meetings-participant-name strong {color:#f2f2f2!important}
+.ps-meetings-room .ps-meetings-participant-name small {color:#858585!important}

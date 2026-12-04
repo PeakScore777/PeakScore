@@ -3480,3 +3480,86 @@
 }
 
 
+
+
+/* PeakScore connectivity state — black shell, clear white copy, blue primary action. */
+.ps-community-profile-error-overlay {
+  background: rgb(0 0 0 / 82%) !important;
+  backdrop-filter: blur(9px) saturate(.78);
+}
+.ps-community-profile-load-error {
+  border: 1px solid #292e37 !important;
+  border-radius: 16px !important;
+  background: #08090b !important;
+  color: #f7f8fa !important;
+  box-shadow: 0 28px 90px rgb(0 0 0 / 76%), inset 0 1px 0 rgb(255 255 255 / 4%) !important;
+}
+.ps-community-profile-load-error > strong {
+  color: #fff !important;
+  font-size: 15px !important;
+  letter-spacing: -.01em;
+}
+.ps-community-profile-load-error > span {
+  color: #c2c8d2 !important;
+}
+.ps-community-profile-load-error > p {
+  max-width: 320px !important;
+  margin: 0 !important;
+  color: #858e9b !important;
+  font-size: 11px !important;
+  line-height: 1.55 !important;
+}
+.ps-community-profile-load-error .ps-community-profile-error-mark {
+  display: grid !important;
+  width: 36px !important;
+  height: 36px !important;
+  place-items: center !important;
+  border: 1px solid #343a45 !important;
+  border-radius: 50% !important;
+  background: #12151b !important;
+  color: #d8dde5 !important;
+}
+.ps-community-profile-load-error button {
+  min-height: 36px !important;
+  border: 1px solid #353b46 !important;
+  border-radius: 8px !important;
+  background: #171b22 !important;
+  color: #f1f3f6 !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  transition: background .16s ease, border-color .16s ease, transform .16s ease !important;
+}
+.ps-community-profile-load-error button:first-child,
+.ps-community-profile-load-error .ps-community-profile-retry-button {
+  border-color: #496be0 !important;
+  background: #4568e8 !important;
+  color: #fff !important;
+  box-shadow: 0 3px 12px rgb(69 104 232 / 22%) !important;
+}
+.ps-community-profile-load-error button:first-child:hover,
+.ps-community-profile-load-error .ps-community-profile-retry-button:hover {
+  border-color: #6e89f5 !important;
+  background: #5879f0 !important;
+  color: #fff !important;
+  transform: translateY(-1px);
+}
+.ps-community-profile-load-error button:last-child:hover {
+  border-color: #596271 !important;
+  background: #222832 !important;
+}
+.ps-community-profile-load-error button:focus-visible {
+  outline: 2px solid #8ca3ff !important;
+  outline-offset: 3px !important;
+}
+@media (max-width: 480px) {
+  .ps-community-profile-load-error {
+    width: min(390px, calc(100vw - 28px)) !important;
+    padding: 22px 18px !important;
+  }
+  .ps-community-profile-load-error > div {
+    width: 100% !important;
+  }
+  .ps-community-profile-load-error button {
+    flex: 1 1 0;
+  }
+}

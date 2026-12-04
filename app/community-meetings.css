@@ -10824,3 +10824,39 @@
     height:76px!important;
   }
 }
+
+
+/* Touch-sized controls stay compact while preserving the same fixed baseline. */
+@media (max-width:760px) {
+  .ps-meetings-room .ps-meetings-controls > .ps-meetings-control-group {
+    min-height:64px!important;
+    height:64px!important;
+    gap:6px!important;
+  }
+
+  .ps-meetings-room .ps-meetings-controls > .ps-meetings-control-group > small {
+    min-height:18px!important;
+    height:18px!important;
+    line-height:18px!important;
+  }
+
+  .ps-meetings-room .ps-meetings-controls > .ps-meetings-control-group .ps-meetings-split-control,
+  .ps-meetings-room .ps-meetings-controls > .ps-meetings-control-group .ps-meetings-control {
+    height:36px!important;
+    min-height:36px!important;
+    flex-basis:36px!important;
+  }
+
+  .ps-meetings-room .ps-meetings-controls > .ps-meetings-control-group .ps-meetings-split-control > .ps-meetings-control,
+  .ps-meetings-room .ps-meetings-controls > .ps-meetings-control-group .ps-meetings-split-control > .ps-meetings-device-chevron {
+    height:36px!important;
+    min-height:36px!important;
+  }
+
+  .ps-meetings-room .ps-meetings-controls > .ps-meetings-control-group .ps-meetings-control,
+  .ps-meetings-room .ps-meetings-controls > .ps-meetings-control-group .ps-meetings-device-chevron {
+    transform:none!important;
+    margin-top:0!important;
+    align-self:center!important;
+  }
+}

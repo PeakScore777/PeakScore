@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, communityChatLiveStyles, legacyProjection, communityThemeCss, massMentionMigration, imageOnlyMigration, pollMigration, pollRealtimeMigration, api, pollFounderHelperFix, pollIrreversibleMigration, pollNoChangeMigration, pollExpirationMigration, typingRealtimeMigration, typingReadAccessScopeMigration, keruvPublicChatPolicy, chatCoreStyles] = await Promise.all([
+const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss, massMentionMigration, imageOnlyMigration, pollMigration, pollRealtimeMigration, api, pollFounderHelperFix, pollIrreversibleMigration, pollNoChangeMigration, pollExpirationMigration, typingRealtimeMigration, typingReadAccessScopeMigration, keruvPublicChatPolicy, chatCoreStyles] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
@@ -20,7 +20,6 @@ const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, so
   readFile(new URL("../app/comunidad/en-vivo/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/community-global.css", import.meta.url), "utf8"),
   readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8"),
-  readFile(new URL("../app/comunidad/community-chat-live.css", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261121162133_retire_legacy_game_profile_community_projection.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/peakscore-community-theme.module.css", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261130153658_community_everyone_mentions.sql", import.meta.url), "utf8"),
@@ -315,7 +314,7 @@ testCase("mention autocomplete and persisted mention labels use independent soci
   assert.match(communityStyles, /\.ps-community-profile-overlay/);
   assert.match(communityStyles, /\.ps-community-profile-dialog/);
   assert.match(communityStyles, /\.ps-community-profile-actions button/);
-  assert.match(communityStyles, /\.ps-community-profile-presence > i\.is-online/);
+  assert.match(communityStyles, /\.community-page \.community-member-avatar > i\.is-online/);
   assert.match(legacyProjection, /drop trigger if exists sync_community_public_profile_trigger/);
   assert.match(legacyProjection, /drop function if exists public\.sync_community_public_profile/);
   assert.match(legacyProjection, /revoke all on table public\.community_public_profiles/);

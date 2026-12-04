@@ -199,7 +199,7 @@ const MEETING_SOUNDS: MeetingSound[] = [
   },
   {
     id: "sad-trombone", label: "Sad Trombone", description: "Meme de trompeta triste · Wah wah", category: "Reacciones",
-    source: "/meetings/sounds/sad-trombone.mp3", fallbackSource: "/meetings/sounds/sad-trombone-alt.mp3",
+    source: "https://cdn.freesound.org/previews/175/175409_1326576-hq.mp3", fallbackSource: "https://cdn.freesound.org/previews/362/362206_6629901-hq.mp3",
     creator: "kirbydx", attributionUrl: "https://freesound.org/people/kirbydx/sounds/175409/", license: "CC0",
   },
   {

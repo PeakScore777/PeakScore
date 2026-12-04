@@ -249,3 +249,20 @@ Migration `20261204184347_rafael_timeout_rls_initplan.sql` was applied and verif
 
 ### Supabase Auth password warning
 Supabase's security advisor still reports **Leaked Password Protection Disabled**. Current Supabase documentation says the HaveIBeenPwned-backed feature is available on Pro and above. It was not enabled or upgraded from this session; do not upgrade the project just to clear this warning without explicitly reviewing the recurring plan cost. Keep this as an operator-level setting to revisit if the project plan already supports it.
+
+
+### Community attachment bucket and endpoint — live verification
+The connected production bucket `community-attachments` is private, has a 5 MiB limit, and accepts only `image/png`, `image/jpeg`, and `image/webp`. RLS is enabled on `storage.objects`. The only client SELECT policy for this bucket requires an active Community member with `view_channels`, a non-archived message referencing the exact object path, and explicit private-channel visibility where applicable. There are no client INSERT, UPDATE, or DELETE policies for this bucket; the upload path uses the server-side service client.
+
+The current `POST /api/community/attachments` route:
+- rejects cross-origin mutations and checks request content length before parsing multipart data;
+- validates the authenticated user, channel UUID, and reply UUID;
+- checks global or PreICFES access/timeout state and MIGUEL's global hold/raid holds;
+- checks `can_attach_community_files(p_channel_id)` and consumes the database-owned 8-per-hour rate limit before KÉRUV review, image processing, and storage upload;
+- restricts MIME to PNG/JPEG/WebP, limits the file to 5 MiB, sanitizes the raster bytes, and stores the sanitized result under a user-scoped random UUID path with `upsert: false`;
+- inserts the message using the caller's JWT, so message RLS rechecks current channel permission; if insertion fails, it deletes the just-uploaded object.
+
+The DB-backed access check and user-JWT message insert mean a permission change between pre-check and insert causes the insert to fail and the endpoint to attempt object cleanup. Keep the bucket private and do not add client upload or delete policies.
+
+### Anonymous Auth identity check
+The connected project currently has 24 Auth users, zero with `auth.users.is_anonymous = true`. Supabase's security advisor did not report `auth_allow_anonymous_sign_ins`. The Auth provider toggle itself was not directly readable through the connected project tools, so this is evidence against current anonymous-user exposure, not a proof of the Dashboard setting. If anonymous sign-ins are enabled in future, add explicit JWT `is_anonymous = false` checks to the Community authorization boundary before relying on `TO authenticated` alone.

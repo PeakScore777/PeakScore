@@ -428,7 +428,7 @@ jobs:
             count(*) OVER () AS result_count,
             'DROP POLICY IF EXISTS ' || quote_ident(policyname) || ' ON '
               || quote_ident(schemaname) || '.' || quote_ident(tablename) || ';'
-              || E'\\n'
+              || E'\n'
               || 'CREATE POLICY ' || quote_ident(policyname) || ' ON '
               || quote_ident(schemaname) || '.' || quote_ident(tablename)
               || ' AS ' || lower(permissive)
@@ -476,9 +476,9 @@ jobs:
 
           target = Path("artifacts/remote_managed_policies.sql")
           target.write_text(
-              "-- Custom policies on Supabase-managed schemas; exported read-only.\\n"
-              + f"-- Policy count: {len(ddls)}\\n\\n"
-              + "\\n\\n".join(ddls) + "\\n",
+              "-- Custom policies on Supabase-managed schemas; exported read-only.\n"
+              + f"-- Policy count: {len(ddls)}\n\n"
+              + "\n\n".join(ddls) + "\n",
               encoding="utf-8"
           )
           print(f"Exported and validated {len(data)} managed-schema policies.")
@@ -525,9 +525,9 @@ jobs:
 
           target = Path("artifacts/remote_storage_buckets.sql")
           target.write_text(
-              "-- Recreates bucket settings only; no Storage objects or files are copied.\\n"
-              + f"-- Bucket count: {len(data)}\\n\\n"
-              + "\\n".join(row[1] for row in data) + "\\n",
+              "-- Recreates bucket settings only; no Storage objects or files are copied.\n"
+              + f"-- Bucket count: {len(data)}\n\n"
+              + "\n".join(row[1] for row in data) + "\n",
               encoding="utf-8"
           )
           print(f"Exported and validated {len(data)} bucket definitions.")
@@ -572,9 +572,9 @@ jobs:
 
           target = Path("artifacts/remote_realtime_publication.sql")
           target.write_text(
-              "-- Restores table membership in supabase_realtime.\\n"
-              + f"-- Publication member count: {len(data)}\\n\\n"
-              + "\\n".join(row[1] for row in data) + "\\n",
+              "-- Restores table membership in supabase_realtime.\n"
+              + f"-- Publication member count: {len(data)}\n\n"
+              + "\n".join(row[1] for row in data) + "\n",
               encoding="utf-8"
           )
           print(f"Exported and validated {len(data)} Realtime publication members.")

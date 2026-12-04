@@ -9886,3 +9886,30 @@
 @media (max-width: 680px) {
   :global(.community-appearance-popover-desktop) { right: 12px !important; bottom: max(16px, env(safe-area-inset-bottom)) !important; left: 12px !important; width: auto !important; max-width: 420px !important; }
 }
+
+
+/* Account dock: plain filled-gray settings control, without an outlined frame. */
+.root :global(.community-member-own-dock > .community-appearance-toggle) {
+  width: 38px !important;
+  height: 38px !important;
+  flex: 0 0 38px !important;
+  margin-left: 8px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  outline: 0 !important;
+  border-radius: 9px !important;
+  background: #4a4d52 !important;
+  color: #f0f1f2 !important;
+  box-shadow: none !important;
+}
+.root :global(.community-member-own-dock > .community-appearance-toggle:hover),
+.root :global(.community-member-own-dock > .community-appearance-toggle.is-active) {
+  border: 0 !important;
+  background: #5a5e64 !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+}
+.root :global(.community-member-own-dock > .community-appearance-toggle:focus-visible) {
+  outline: 2px solid #aeb4bc !important;
+  outline-offset: 2px !important;
+}

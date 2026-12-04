@@ -544,7 +544,7 @@ testCase("meeting gallery switches between single-speaker, small-group and large
 });
 
 testCase("meeting gallery renders each LiveKit participant once and marks the local user", () => {
-  assert.match(meetingRoom, /const participants = room\s*\? \[room\.localParticipant, \.\.\.Array\.from\(room\.remoteParticipants\.values\(\)\)\]/);
+  assert.match(meetingRoom, /const participants = useMemo\([\s\S]*?room\.localParticipant, \.\.\.Array\.from\(room\.remoteParticipants\.values\(\)\)[\s\S]*?\[room, roomRevision\]/);
   assert.match(meetingRoom, /participant\.isLocal \? ownDisplayName : \(participant\.name \|\| participant\.identity\)/);
   assert.match(meetingRoom, /participant\.isLocal \? \" · Tú\"/);
 });
@@ -627,15 +627,21 @@ testCase("microphone recovery uses LiveKit failure classification and tries alte
   assert.match(meetingsStyles, /\.ps-meetings-permission-dialog/);
 });
 
-testCase("opening AV menus enumerates devices without triggering microphone or camera permission prompts", () => {
+testCase("AV menus enumerate only the requested device types and reuse a short-lived inventory", () => {
+  const refreshStart = meetingRoom.indexOf("const refreshMeetingDevices");
   const menuStart = meetingRoom.indexOf("const openDeviceMenu");
   const menuEnd = meetingRoom.indexOf("const selectMeetingDevice", menuStart);
+  const refresh = meetingRoom.slice(refreshStart, menuStart);
   const menu = meetingRoom.slice(menuStart, menuEnd);
-  assert.ok(menuStart >= 0 && menuEnd > menuStart);
-  assert.match(menu, /Room\.getLocalDevices\("audioinput", false\)/);
-  assert.match(menu, /Room\.getLocalDevices\("audiooutput", false\)/);
-  assert.match(menu, /Room\.getLocalDevices\("videoinput", false\)/);
-  assert.doesNotMatch(menu, /Room\.getLocalDevices\("(?:audioinput|videoinput)"\)/);
+  assert.ok(refreshStart >= 0 && menuStart > refreshStart && menuEnd > menuStart);
+  assert.match(refresh, /if \(menu === "microphone"\)/);
+  assert.match(refresh, /Room\.getLocalDevices\("audioinput", false\)/);
+  assert.match(refresh, /Room\.getLocalDevices\("audiooutput", false\)/);
+  assert.match(refresh, /Room\.getLocalDevices\("videoinput", false\)/);
+  assert.match(menu, /refreshMeetingDevices\(menu\)/);
+  assert.match(menu, /inventoryIsFresh/);
+  assert.doesNotMatch(menu, /Room\.getLocalDevices/);
+  assert.match(meetingRoom, /mediaDevices\.addEventListener\("devicechange"/);
 });
 
 testCase("AV dropdown uses titanium accents and a custom scrollbar instead of lime or native styling", () => {

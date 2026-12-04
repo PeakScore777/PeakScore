@@ -6,8 +6,7 @@ import {
   Search, ShieldCheck, X, UserRound, Check, Plus, Minus, RefreshCw,
   Trash2, Hash, Megaphone, Lock, Eye, EyeOff, MessageSquare, Paperclip,
   Smile, Archive, Save, SlidersHorizontal, GraduationCap, Palette, ImagePlus, FolderPlus, Pencil, Volume2, Podcast,
-  Users, ShieldAlert,
-  Users, ShieldAlert, ScrollText, Clock3, Ban, UserX, RefreshCw,
+  Users, ShieldAlert, ScrollText, Clock3, Ban, UserX,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 import CommunitySpacesStudio from "@/components/community/CommunitySpacesStudio";
@@ -770,11 +769,11 @@ export default function CommunityFounderStudio({
         className="flex h-[min(900px,94dvh)] max-h-[94dvh] w-full max-w-[1280px] flex-col overflow-hidden rounded-[10px] border border-[#303136] bg-[#111214] text-[#f2f3f5] shadow-[0_28px_100px_rgba(0,0,0,.55)]">
         <header className="flex min-h-[76px] items-center justify-between border-b border-[#303136] bg-[#1e1f22] px-5 sm:px-7">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[9px] border border-[#547f42] bg-[#7fe05c] text-[#09140b] shadow-[0_3px_0_#315d28]"><ShieldCheck size={19}/></span>
-            <div className="min-w-0"><p className="font-sans text-[10px] tracking-[.12em] text-[#8ca4b5]">PEAKSCORE COMMUNITY / CONFIGURACIÓN</p>
-              <h2 id="ps-founder-title" className="mt-1 truncate text-[16px] font-bold text-white">Ajustes del servidor</h2></div>
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[8px] bg-[#2b2d31] text-white"><ShieldCheck size={19}/></span>
+            <div className="min-w-0"><p className="font-sans text-[10px] tracking-[.08em] text-[#b5bac1]">PEAKSCORE COMMUNITY / AJUSTES</p>
+              <h2 id="ps-founder-title" className="mt-1 truncate text-[17px] font-semibold text-white">Configuración de la comunidad</h2></div>
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar ajustes" className="grid h-9 w-9 shrink-0 place-items-center rounded-[7px] border border-[#2a3b48] text-[#a7b7c3] transition hover:border-[#71828f] hover:bg-[#1a2631] hover:text-white"><X size={18}/></button>
+          <button type="button" onClick={onClose} aria-label="Cerrar ajustes" className="grid h-9 w-9 shrink-0 place-items-center rounded-[6px] text-[#b5bac1] transition hover:bg-[#2b2d31] hover:text-white"><X size={18}/></button>
         </header>
 
         {(error || notice) && (

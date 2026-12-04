@@ -45,7 +45,7 @@ testCase("community header renders the normal server name without a verification
   assert.match(styles, /#69b1ff/);
 });
 
-testCase("only the Founder can upload community branding, and only banners may be GIFs", () => {
+testCase("only the Founder can upload community branding; icons stay static and banners support GIF, MP4 and WAV", () => {
   assert.match(assetsRoute, /verifyCommunityFounder\(user\.id\)/);
   assert.match(assetsRoute, /assetType === "banner" && file\.type === "image\/gif"/);
   assert.match(assetsRoute, /file\.type === "video\/mp4"/);
@@ -54,7 +54,7 @@ testCase("only the Founder can upload community branding, and only banners may b
   assert.match(assetsRoute, /isWavContainer/);
   assert.match(assetsRoute, /assetType === "icon"/);
   assert.match(assetsRoute, /PNG, JPG o WebP estáticos/);
-  assert.match(assetsRoute, /PNG, JPG, WebP o GIF animado/);
+  assert.match(assetsRoute, /PNG, JPG, WebP, GIF, video MP4 o audio WAV/);
   assert.match(assetsRoute, /MAX_IMAGE_BYTES = 5 \* 1024 \* 1024/);
   assert.match(assetsRoute, /MAX_VIDEO_BYTES = 20 \* 1024 \* 1024/);
   assert.match(assetsRoute, /MAX_AUDIO_BYTES = 10 \* 1024 \* 1024/);

@@ -9655,3 +9655,135 @@
     animation:none!important;
   }
 }
+
+
+/* Mobile call layout: use the community header for chat/participants entry points. */
+@media (max-width:760px) {
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) > .ps-meetings-mobile-topbar {
+    display:none!important;
+  }
+
+  /* Chat is now in the top-right community header, not in the bottom dock. */
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group:has(> .ps-meetings-control[aria-label="Abrir chat"]),
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group:has(> .ps-meetings-control[aria-label="Cerrar chat"]) {
+    display:none!important;
+  }
+
+  /* Both panels open as compact top-right popovers, directly below the header icons. */
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-content > .ps-meetings-participants,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-panel {
+    position:fixed!important;
+    z-index:130!important;
+    top:calc(env(safe-area-inset-top,0px) + 66px)!important;
+    right:10px!important;
+    bottom:auto!important;
+    left:auto!important;
+    width:min(370px,calc(100vw - 20px))!important;
+    min-width:0!important;
+    max-width:calc(100vw - 20px)!important;
+    max-height:calc(100dvh - 86px - env(safe-area-inset-top,0px))!important;
+    margin:0!important;
+    border:1px solid #202020!important;
+    border-radius:16px!important;
+    background:#030303!important;
+    background-image:none!important;
+    box-shadow:0 20px 56px rgb(0 0 0 / 70%),inset 0 1px 0 rgb(255 255 255 / 3%)!important;
+    color:#f0f0f0!important;
+    transform-origin:top right;
+    animation:psMeetingsMobileHeaderPopoverIn .2s cubic-bezier(.2,.8,.2,1) both!important;
+  }
+
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-content > .ps-meetings-participants {
+    height:auto!important;
+    min-height:0!important;
+    max-height:min(58dvh,440px)!important;
+  }
+
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-panel {
+    height:min(64dvh,550px)!important;
+    min-height:270px!important;
+    max-height:min(72dvh,600px)!important;
+  }
+
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-content > .ps-meetings-participants.is-expanded,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-panel.is-expanded {
+    height:min(78dvh,680px)!important;
+    max-height:calc(100dvh - 82px - env(safe-area-inset-top,0px))!important;
+  }
+
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-sheet-grabber {
+    display:none!important;
+  }
+
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-content > .ps-meetings-participants > header,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-panel > header,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-header {
+    min-height:44px!important;
+    flex:0 0 44px!important;
+    padding:0 13px!important;
+    border-bottom:1px solid #1c1c1c!important;
+    background:#050505!important;
+    background-image:none!important;
+    color:#f2f2f2!important;
+  }
+
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-content > .ps-meetings-participants > header > span,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-content > .ps-meetings-participants > header > strong {
+    color:#ededed!important;
+  }
+
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-content > .ps-meetings-participants > header > button,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-header > button {
+    color:#bdbdbd!important;
+  }
+
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-content > .ps-meetings-participant-list {
+    flex:0 1 auto!important;
+    max-height:calc(min(58dvh,440px) - 48px)!important;
+    padding:5px 8px 9px!important;
+    overflow-y:auto!important;
+    background:#030303!important;
+  }
+
+  /* The roster, header, row cards and profile buttons never inherit silver surfaces. */
+  .ps-meetings-room .ps-meetings-participants,
+  .ps-meetings-room .ps-meetings-participants > header,
+  .ps-meetings-room .ps-meetings-participant-list,
+  .ps-meetings-room .ps-meetings-participant,
+  .ps-meetings-room .ps-meetings-participant-profile,
+  .ps-meetings-room .ps-meetings-participant-media-controls {
+    border-color:#1a1a1a!important;
+    background:#030303!important;
+    background-color:#030303!important;
+    background-image:none!important;
+    color:#ededed!important;
+    box-shadow:none!important;
+  }
+  .ps-meetings-room .ps-meetings-participant:hover,
+  .ps-meetings-room .ps-meetings-participant:active,
+  .ps-meetings-room .ps-meetings-participant-profile:hover,
+  .ps-meetings-room .ps-meetings-participant-profile:focus-visible {
+    background:#0b0b0b!important;
+  }
+  .ps-meetings-room .ps-meetings-participant-name strong {
+    color:#f2f2f2!important;
+  }
+  .ps-meetings-room .ps-meetings-participant-name small {
+    color:#858585!important;
+  }
+  .ps-meetings-room .ps-meetings-chat-history {
+    background:#030303!important;
+  }
+}
+
+@keyframes psMeetingsMobileHeaderPopoverIn {
+  from {opacity:0;transform:translateY(-7px) scale(.985)}
+  to {opacity:1;transform:translateY(0) scale(1)}
+}
+
+@media (prefers-reduced-motion:reduce) {
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-content > .ps-meetings-participants,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-panel {
+    animation:none!important;
+  }
+}

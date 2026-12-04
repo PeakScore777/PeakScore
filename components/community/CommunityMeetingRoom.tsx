@@ -3248,7 +3248,6 @@ export default function CommunityMeetingRoom({
                   })}
                 </div>
               )}
-              )}
               {screenShare && !screenShareFocused && participants.some((participant) => !(displayPreferences.hideOwnView && participant.isLocal)) && (
                 <div className="ps-meetings-mini-grid">
                   {participants.filter((participant) => !(displayPreferences.hideOwnView && participant.isLocal)).map((participant) => {

@@ -114,7 +114,8 @@ testCase("meeting token preparation overlaps auth/body parsing and independent r
   assert.match(parallelReadBlock, /liveKit\.room\.listRooms\(\)/);
   assert.match(parallelReadBlock, /from\("community_meeting_sessions"\)/);
   assert.match(meetingRoom, /clickToConnectedMs/);
-  assert.match(meetingRoom, /void activeRoom\.prepareConnection\(payload\.url, payload\.token\)/);
+  assert.match(meetingRoom, /const preparePromise = activeRoom\.prepareConnection\(payload\.url, payload\.token\)/);
+  assert.match(meetingRoom, /void preparePromise/);
   assert.doesNotMatch(meetingRoom, /await activeRoom\.prepareConnection/);
   assert.match(meetingRoom, /prepareConnectionMs/);
   assert.match(meetingRoom, /liveKitConnectMs/);
@@ -158,7 +159,7 @@ testCase("client starts with camera and microphone disabled and checks grants be
   assert.match(meetingRoom, /dynacast: true/);
   assert.match(meetingRoom, /if \(!room \|\| !permissions\?\.canSpeak/);
   assert.match(meetingRoom, /if \(!room \|\| !permissions\?\.canUseCamera/);
-  assert.match(meetingRoom, /if \(!room \|\| !permissions\?\.canShareScreen/);
+  assert.match(meetingRoom, /if \(!room \|\| !participant \|\| !permissions\?\.canShareScreen/);
   assert.match(meetingRoom, /createLocalScreenTracks\(\{/);
   assert.match(meetingRoom, /await updateScreenShareReservation\("claim"\)/);
   assert.match(meetingRoom, /participant\.publishTrack\(screenVideoTrack, \{ source: Track\.Source\.ScreenShare \}\)/);

@@ -9888,7 +9888,7 @@
 }
 
 
-/* Account dock: plain filled-gray settings control, without an outlined frame. */
+/* Profile appearance control: only the solid gear glyph, no button tile. */
 .root :global(.community-member-own-dock > .community-appearance-toggle) {
   width: 38px !important;
   height: 38px !important;
@@ -9897,16 +9897,16 @@
   padding: 0 !important;
   border: 0 !important;
   outline: 0 !important;
-  border-radius: 9px !important;
-  background: #4a4d52 !important;
-  color: #f0f1f2 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: #d0d2d5 !important;
   box-shadow: none !important;
 }
 .root :global(.community-member-own-dock > .community-appearance-toggle:hover),
 .root :global(.community-member-own-dock > .community-appearance-toggle.is-active) {
   border: 0 !important;
-  background: #5a5e64 !important;
-  color: #ffffff !important;
+  background: transparent !important;
+  color: #f1f2f3 !important;
   box-shadow: none !important;
 }
 .root :global(.community-member-own-dock > .community-appearance-toggle:focus-visible) {

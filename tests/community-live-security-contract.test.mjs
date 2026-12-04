@@ -12,6 +12,7 @@ const [
   presenceRevocationMigration,
   globalSpaceRestrictionMigration,
   revokeExcessClientTablePrivilegesMigration,
+  globalRoleAccessEventsMigration,
 ] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261121014000_harden_community_live_session_ownership_and_definer_paths.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/en-vivo/page.tsx", import.meta.url), "utf8"),
@@ -22,6 +23,7 @@ const [
   readFile(new URL("../supabase/migrations/20261204180555_community_presence_and_space_permission_revocation.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261204183650_community_global_restriction_all_spaces.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261204185404_revoke_excess_client_table_privileges.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261204184359_community_global_role_access_events.sql", import.meta.url), "utf8"),
 ]);
 
 testCase("live-session updates retain host ownership after the update", () => {
@@ -138,4 +140,13 @@ testCase("anonymous and authenticated clients cannot truncate or add DDL metadat
     revokeExcessClientTablePrivilegesMigration,
     /revoke\s+(all|select|insert|update|delete)\b/i,
   );
+});
+
+
+testCase("global Community role changes emit self-only access refresh events", () => {
+  assert.match(globalRoleAccessEventsMigration, /alter table public\.community_access_status_events[\s\S]*?add column if not exists change_type text/i);
+  assert.match(globalRoleAccessEventsMigration, /values \(old\.user_id, 'role'\)/i);
+  assert.match(globalRoleAccessEventsMigration, /values \(new\.user_id, 'role'\)/i);
+  assert.match(globalRoleAccessEventsMigration, /create trigger community_global_role_access_event[\s\S]*?after insert or update or delete on public\.community_member_roles/i);
+  assert.match(globalRoleAccessEventsMigration, /revoke all on function private\.publish_community_global_role_access_event\(\)[\s\S]*?from public, anon, authenticated/i);
 });

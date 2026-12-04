@@ -1920,7 +1920,7 @@ testCase("participant join and leave cues play louder than the subtle interface 
 });
 
 
-const [sentinelRateLimitMigration, sentinelAccessRevocationMigration, sentinelSpaceAccessRevocationMigration, sentinelModerationRoute, sentinelSpaceModerationRoute, sentinelPage, securityRequestGuards, sentinelLiveKitRevocation] = await Promise.all([
+const [sentinelRateLimitMigration, sentinelAccessRevocationMigration, sentinelSpaceAccessRevocationMigration, sentinelModerationRoute, sentinelSpaceModerationRoute, sentinelPage, securityRequestGuards, sentinelLiveKitRevocation, sentinelMessagesRoute, sentinelAttachmentsRoute, sentinelMeetingChatRoute] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261204090000_community_meeting_endpoint_rate_limits.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261204100000_community_access_status_events.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261204120000_community_space_access_revocation_events.sql", import.meta.url), "utf8"),
@@ -1929,6 +1929,9 @@ const [sentinelRateLimitMigration, sentinelAccessRevocationMigration, sentinelSp
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../lib/security/request-guards.ts", import.meta.url), "utf8"),
   readFile(new URL("../lib/community/livekit-revocation.ts", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/meetings/chat/route.ts", import.meta.url), "utf8"),
 ]);
 
 testCase("meeting provider endpoints have database-owned per-member rate limits", () => {
@@ -1936,6 +1939,8 @@ testCase("meeting provider endpoints have database-owned per-member rate limits"
   assert.ok(sentinelRateLimitMigration.includes("when 'community-meeting-media' then"));
   assert.ok(sentinelRateLimitMigration.includes("v_limit := 8;"));
   assert.ok(sentinelRateLimitMigration.includes("v_limit := 30;"));
+  assert.ok(sentinelRateLimitMigration.includes("when 'community-message-ai-review' then"));
+  assert.ok(sentinelRateLimitMigration.includes("v_limit := 12;"));
   assert.match(sentinelRateLimitMigration, /least\(public\.api_rate_limits\.request_count \+ 1, v_limit \+ 1\)/);
   assert.ok(sentinelRateLimitMigration.includes("from public, anon;"));
   assert.ok(sentinelRateLimitMigration.includes("to authenticated;"));
@@ -1949,6 +1954,7 @@ testCase("meeting provider endpoints have database-owned per-member rate limits"
     "english-question-image",
     "community-meeting-token",
     "community-meeting-media",
+    "community-message-ai-review",
   ]) {
     assert.match(securityRequestGuards, new RegExp('"' + bucket + '"'));
     assert.match(sentinelRateLimitMigration, new RegExp("when '" + bucket + "' then"));
@@ -2029,4 +2035,21 @@ testCase("timed-out members cannot use remote meeting media moderation", () => {
   assert.match(participantMediaApi, /get_my_community_access_status/);
   assert.match(participantMediaApi, /hasActiveTimeout/);
   assert.match(participantMediaApi, /MEETING_MODERATION_ACCESS_RESTRICTED/);
+});
+
+
+testCase("community chat AI moderation is rate-limited before external review", () => {
+  assert.ok(securityRequestGuards.includes('"community-message-ai-review"'));
+  assert.match(sentinelRateLimitMigration, /when 'community-message-ai-review' then[\s\S]*?v_limit := 12;[\s\S]*?v_window_seconds := 60;/);
+  const messageLimit = sentinelMessagesRoute.indexOf('consumeUserRateLimit(supabase, "community-message-ai-review")');
+  const messageReview = sentinelMessagesRoute.indexOf("moderateKeruvMessageWithGemini");
+  assert.ok(messageLimit >= 0 && messageLimit < messageReview);
+
+  const attachmentLimit = sentinelAttachmentsRoute.indexOf('"consume_community_attachment_rate_limit"');
+  const attachmentReview = sentinelAttachmentsRoute.indexOf("moderateKeruvMessageWithGemini");
+  assert.ok(attachmentLimit >= 0 && attachmentLimit < attachmentReview);
+
+  const meetingLimit = sentinelMeetingChatRoute.indexOf('consumeUserRateLimit(authorized.supabase, "community-message-ai-review")');
+  const meetingReview = sentinelMeetingChatRoute.indexOf("moderateKeruvMessageWithGemini");
+  assert.ok(meetingLimit >= 0 && meetingLimit < meetingReview);
 });

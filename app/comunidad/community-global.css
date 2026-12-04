@@ -4044,3 +4044,206 @@ body:has(.community-page) {
   flex:0 0 14px;
   color:#929aa4;
 }
+
+
+/* --------------------------------------------------------------------------
+   PeakScore Community — live theme tokens
+   These overrides intentionally use PeakScore's own surfaces and palette tokens.
+   The appearance picker itself remains dark so it stays legible in either mode.
+   -------------------------------------------------------------------------- */
+.community-page {
+  background: var(--community-theme-canvas, #08090b) !important;
+  color: var(--community-theme-text, #e8eaee);
+}
+.community-page .community-layout,
+.community-page .community-chat-column {
+  background: var(--community-theme-canvas, #08090b) !important;
+}
+.community-page .community-server-rail {
+  background: color-mix(in srgb, var(--community-theme-panel, #11151d) 58%, #000) !important;
+  border-color: var(--community-theme-border, #252b33) !important;
+}
+.community-page .community-sidebar,
+.community-page .community-member-sidebar {
+  background: var(--community-theme-panel, #11151d) !important;
+  border-color: var(--community-theme-border, #252b33) !important;
+}
+.community-page .community-server-header,
+.community-page .community-chat-header,
+.community-page .community-member-sidebar-header,
+.community-page .community-member-own-dock,
+.community-page .community-chat-composer-wrap {
+  background: var(--community-theme-raised, #1a202b) !important;
+  border-color: var(--community-theme-border, #30343d) !important;
+}
+.community-page .community-channel-list,
+.community-page .community-member-sidebar-scroll,
+.community-page .community-chat-scroll {
+  background: var(--community-theme-panel, #11151d) !important;
+  scrollbar-color: color-mix(in srgb, var(--community-theme-accent, #a9b5c9) 38%, #353b45) transparent;
+}
+.community-page .community-chat-title h1,
+.community-page .community-server-name,
+.community-page .community-member-copy strong,
+.community-page .community-member-own-dock-name,
+.community-page .community-chat-message-body {
+  color: var(--community-theme-text, #e8eaee) !important;
+}
+.community-page .community-server-eyebrow,
+.community-page .community-nav-heading,
+.community-page .community-member-group h2,
+.community-page .community-member-copy small,
+.community-page .community-chat-online,
+.community-page .community-chat-member-count,
+.community-page .community-date-divider,
+.community-page .community-member-sidebar-header span {
+  color: var(--community-theme-muted, #9aa2ad) !important;
+}
+.community-page .community-nav-item:hover,
+.community-page .community-member-row:hover,
+.community-page .community-channel-link:hover {
+  background: color-mix(in srgb, var(--community-theme-accent, #a9b5c9) 10%, var(--community-theme-raised, #1a202b)) !important;
+  border-color: color-mix(in srgb, var(--community-theme-accent, #a9b5c9) 28%, transparent) !important;
+}
+.community-page .community-nav-active,
+.community-page .community-server-icon-active {
+  background: color-mix(in srgb, var(--community-theme-accent, #a9b5c9) 17%, var(--community-theme-panel, #11151d)) !important;
+  border-color: color-mix(in srgb, var(--community-theme-accent, #a9b5c9) 48%, transparent) !important;
+  box-shadow: inset 3px 0 var(--community-theme-accent, #a9b5c9);
+}
+.community-page .community-nav-active svg,
+.community-page .community-nav-item:hover svg,
+.community-page .community-channel-glyph,
+.community-page .community-chat-hash {
+  color: var(--community-theme-accent, #a9b5c9) !important;
+}
+.community-page .community-chat-composer {
+  background: var(--community-theme-panel, #11151d) !important;
+  border-color: var(--community-theme-border, #30343d) !important;
+}
+.community-page .community-chat-composer:focus-within {
+  border-color: var(--community-theme-accent, #a9b5c9) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--community-theme-accent, #a9b5c9) 17%, transparent) !important;
+}
+.community-page .community-chat-send {
+  background: var(--community-theme-accent, #5865f2) !important;
+  border-color: var(--community-theme-accent, #5865f2) !important;
+  color: var(--community-theme-accent-ink, #fff) !important;
+}
+.community-page .community-chat-send:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+.community-page .community-appearance-popover {
+  background: #090b10 !important;
+  border-color: #303640 !important;
+  color: #eef2f7 !important;
+}
+.community-page .community-appearance-popover button {
+  color: inherit;
+}
+.community-page .community-appearance-mode {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  margin: 13px 0 16px;
+  padding: 4px;
+  border: 1px solid #292f39;
+  border-radius: 9px;
+  background: #10141b;
+}
+.community-page .community-appearance-mode button {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: #aeb7c4;
+  font-size: 11px;
+  font-weight: 700;
+  transition: background .15s ease, border-color .15s ease, color .15s ease;
+}
+.community-page .community-appearance-mode button:hover {
+  background: #1b222d;
+  color: #fff;
+}
+.community-page .community-appearance-mode button.is-selected {
+  border-color: #3d5686;
+  background: #1a2a49;
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgb(104 145 229 / 13%);
+}
+.community-page .community-appearance-popover .community-appearance-swatch.is-selected {
+  border-color: var(--community-theme-accent, #8ea5d2) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--community-theme-accent, #8ea5d2) 40%, transparent);
+}
+.community-page .community-appearance-popover .community-theme-picker-thumb {
+  outline: 2px solid #fff;
+  box-shadow: 0 2px 12px rgb(0 0 0 / 52%);
+}
+.community-page .community-appearance-preview {
+  border: 1px solid #343b46;
+  border-radius: 9px;
+  background: #11151d;
+  overflow: hidden;
+}
+.community-page .community-appearance-preview > span {
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 5px;
+}
+
+/* Day mode changes the actual workspace surfaces, not just the preview chip. */
+.community-page[data-community-surface="light"] {
+  color: var(--community-theme-text, #202630) !important;
+}
+.community-page[data-community-surface="light"] .community-server-name,
+.community-page[data-community-surface="light"] .community-chat-title h1,
+.community-page[data-community-surface="light"] .community-member-copy strong,
+.community-page[data-community-surface="light"] .community-chat-message-body,
+.community-page[data-community-surface="light"] .community-nav-item,
+.community-page[data-community-surface="light"] .community-channel-name {
+  color: #202630 !important;
+}
+.community-page[data-community-surface="light"] .community-server-eyebrow,
+.community-page[data-community-surface="light"] .community-nav-heading,
+.community-page[data-community-surface="light"] .community-member-group h2,
+.community-page[data-community-surface="light"] .community-member-copy small,
+.community-page[data-community-surface="light"] .community-chat-online,
+.community-page[data-community-surface="light"] .community-chat-member-count,
+.community-page[data-community-surface="light"] .community-date-divider,
+.community-page[data-community-surface="light"] .community-member-sidebar-header span {
+  color: #626d7b !important;
+}
+.community-page[data-community-surface="light"] .community-verified-badge,
+.community-page[data-community-surface="light"] .community-member-avatar {
+  box-shadow: none;
+}
+.community-page[data-community-surface="light"] .community-chat-composer {
+  background: #fff !important;
+  border-color: #cbd3de !important;
+}
+.community-page[data-community-surface="light"] .community-chat-input {
+  color: #202630 !important;
+}
+.community-page[data-community-surface="light"] .community-chat-input::placeholder {
+  color: #7b8491 !important;
+}
+.community-page[data-community-surface="light"] .community-member-row:hover,
+.community-page[data-community-surface="light"] .community-nav-item:hover {
+  background: color-mix(in srgb, var(--community-theme-accent, #5865f2) 10%, #fff) !important;
+}
+.community-page[data-community-surface="light"] .community-nav-active {
+  color: #202630 !important;
+}
+.community-page[data-community-surface="light"] .community-member-own-dock {
+  background: #fff !important;
+}
+.community-page[data-community-surface="light"] .community-member-sidebar {
+  border-left-color: #d6dce4 !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .community-page .community-appearance-mode button {
+    transition: none;
+  }
+}

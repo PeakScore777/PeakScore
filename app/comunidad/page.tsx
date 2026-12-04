@@ -10,6 +10,7 @@ import {
   Megaphone, Trophy, BookOpen, GraduationCap, Radio, Volume2, Podcast, MessageCircle,
   MoreHorizontal, Layers3, SmilePlus, Smile, Reply, FileImage, Pencil, Check, Copy,
   Palette, Settings2, ChevronDown, Settings, Plus, FolderPlus, Trash2, Star, Bot,
+  ArrowRight, MicOff, CameraOff,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 import "./community-global.css";
@@ -1298,6 +1299,7 @@ export default function CommunityPage() {
   const [communityChannelCategories, setCommunityChannelCategories] = useState<CommunityChannelCategory[]>([]);
   const [communitySpaces, setCommunitySpaces] = useState<CommunitySpace[]>([]);
   const [activeChannelId, setActiveChannelId] = useState<string | null>(null);
+  const [meetingJoinRequested, setMeetingJoinRequested] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [mentionDisplayNames, setMentionDisplayNames] = useState<Record<string, string>>({});
   const draftRef = useRef("");
@@ -4074,10 +4076,9 @@ export default function CommunityPage() {
     const isCurrentChannel = channel.id === activeChannelIdRef.current || channel.id === activeChannelId;
     const isVoiceChannel = channel.channel_type === "voice" || channel.channel_type === "stage";
     if (!isCurrentChannel && isVoiceChannel) {
-      // The channel click is the trusted user gesture that unlocks Web Audio.
-      // Play the local join cue here, not later from an async LiveKit connect callback.
+      // Keep the voice room code and token warm, but selecting a channel only opens
+      // its lobby. The actual join sound and LiveKit connection start on the CTA.
       primeMeetingEventSoundsForUserGesture();
-      void playMeetingEventSound("member-join");
       void loadCommunityMeetingRoom();
       prefetchMeetingJoinToken(channel.id);
     }
@@ -4087,6 +4088,7 @@ export default function CommunityPage() {
     // Re-selecting the current channel is only a navigation action. Keeping
     // the loaded messages avoids blanking a chat whose channel ID never changed.
     if (!isCurrentChannel) {
+      setMeetingJoinRequested(false);
       stopCommunityTyping();
       activeChannelIdRef.current = channel.id;
       messageLoadRequestRef.current += 1;
@@ -5782,15 +5784,66 @@ export default function CommunityPage() {
           )}
 
           {isMeetingChannel ? (
-            <CommunityMeetingRoom
-              key={activeChannel?.id ?? "meeting"}
-              channelId={activeChannel?.id ?? ""}
-              channelName={activeChannel?.name ?? "Sala de voz"}
-              channelType={activeChannel?.channel_type === "stage" ? "stage" : "voice"}
-              ownDisplayName={ownCommunityDisplayName}
-              ownAvatarUrl={ownCommunityAvatarUrl}
-              onOpenMemberProfile={(memberId) => { requestOpenCommunityProfile(memberId); }}
-            />
+            meetingJoinRequested ? (
+              <CommunityMeetingRoom
+                key={activeChannel?.id ?? "meeting"}
+                channelId={activeChannel?.id ?? ""}
+                channelName={activeChannel?.name ?? "Sala de voz"}
+                channelType={activeChannel?.channel_type === "stage" ? "stage" : "voice"}
+                ownDisplayName={ownCommunityDisplayName}
+                ownAvatarUrl={ownCommunityAvatarUrl}
+                onOpenMemberProfile={(memberId) => { requestOpenCommunityProfile(memberId); }}
+              />
+            ) : (
+              <section className={"community-voice-lobby" + (activeChannel?.channel_type === "stage" ? " is-stage" : "")}
+                aria-labelledby="community-voice-lobby-title">
+                <div className="community-voice-lobby-grid" aria-hidden="true"/>
+                <div className="community-voice-lobby-orbit community-voice-lobby-orbit-one" aria-hidden="true"/>
+                <div className="community-voice-lobby-orbit community-voice-lobby-orbit-two" aria-hidden="true"/>
+                <div className="community-voice-lobby-content">
+                  <div className="community-voice-lobby-symbol" aria-hidden="true">
+                    {activeChannel?.channel_type === "stage" ? <Podcast size={26}/> : <Volume2 size={26}/>}
+                    <span/>
+                  </div>
+                  <div className="community-voice-lobby-eyebrow">
+                    <i aria-hidden="true"/> PEAKSCORE <span>/</span> {activeChannel?.channel_type === "stage" ? "ESCENARIO" : "SALA DE VOZ"}
+                  </div>
+                  <h2 id="community-voice-lobby-title">{activeChannel?.name ?? "Sala de voz"}</h2>
+                  <p className="community-voice-lobby-description">
+                    {activeChannel?.channel_type === "stage"
+                      ? "El escenario está preparado. Entra para escuchar y participar con la comunidad."
+                      : "Las mejores conversaciones empiezan cuando alguien da el primer paso. Este espacio ya está listo para ti."}
+                  </p>
+                  <div className="community-voice-lobby-wave" aria-hidden="true">
+                    {Array.from({ length: 27 }, (_, index) => <i key={index}/>)}
+                  </div>
+                  <div className="community-voice-lobby-device-note">
+                    <div className="community-voice-lobby-device">
+                      <span><MicOff size={16}/></span>
+                      <div><strong>Micrófono apagado</strong><small>Lo activas cuando tú quieras</small></div>
+                    </div>
+                    <div className="community-voice-lobby-device">
+                      <span><CameraOff size={16}/></span>
+                      <div><strong>Cámara apagada</strong><small>Sin vídeo al entrar</small></div>
+                    </div>
+                  </div>
+                  <button type="button" className="community-voice-lobby-join"
+                    onClick={() => {
+                      primeMeetingEventSoundsForUserGesture();
+                      void playMeetingEventSound("member-join");
+                      setMeetingJoinRequested(true);
+                    }}>
+                    <span>{activeChannel?.channel_type === "stage" ? "Entrar al escenario" : "Unirse al canal de voz"}</span>
+                    <ArrowRight size={18}/>
+                  </button>
+                  <p className="community-voice-lobby-footnote">Al entrar podrás activar tus dispositivos desde los controles de la sala.</p>
+                </div>
+                <div className="community-voice-lobby-footer" aria-hidden="true">
+                  <span>PEAKSCORE COMMUNITY</span>
+                  <span>VOICE CHANNEL <i/> READY</span>
+                </div>
+              </section>
+            )
           ) : (
             <>
           <div ref={feedScrollRef} onScroll={handleFeedScroll} className={"community-chat-scroll" + (editingMessageId ? " is-editing-message" : "")}>

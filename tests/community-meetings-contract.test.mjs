@@ -2004,6 +2004,8 @@ testCase("PreICFES access changes revoke only the affected space Realtime channe
   assert.match(sentinelSpaceAccessRevocationMigration, /using \(user_id = \(select auth\.uid\(\)\)\)/i);
   assert.match(sentinelSpaceAccessRevocationMigration, /on private\.community_space_restrictions[\s\S]*?execute function private\.publish_community_space_restriction_access_event\(\)/i);
   assert.match(sentinelSpaceAccessRevocationMigration, /on public\.community_space_members[\s\S]*?execute function private\.publish_community_space_membership_access_event\(\)/i);
+  assert.match(sentinelSpaceAccessRevocationMigration, /if tg_op = 'INSERT' then[\s\S]*?elsif tg_op = 'UPDATE' then[\s\S]*?else[\s\S]*?old\.user_id/i);
+  assert.match(sentinelSpaceAccessRevocationMigration, /on public\.community_space_member_roles[\s\S]*?execute function private\.publish_community_space_role_access_event\(\)/i);
   assert.match(sentinelSpaceAccessRevocationMigration, /alter publication supabase_realtime add table public\.community_space_access_events/i);
   assert.match(sentinelSpaceAccessRevocationMigration, /get_my_community_space_access_status\(p_space_id uuid\)/);
   assert.match(sentinelPage, /table: "community_space_access_events"/);

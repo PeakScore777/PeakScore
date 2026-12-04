@@ -9122,3 +9122,92 @@
     -webkit-tap-highlight-color:transparent!important;
   }
 }
+
+
+/* Definitive mobile AV caret override: defeat the older 44px circular-chevron rules
+   in every state (idle, hover, pressed, focused and menu-open). */
+@media (max-width:760px) {
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group.ps-meetings-device-wrap {
+    width:40px!important;
+    min-width:40px!important;
+    max-width:40px!important;
+    flex:0 0 40px!important;
+    gap:0!important;
+  }
+
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group.ps-meetings-device-wrap button.ps-meetings-device-chevron,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group.ps-meetings-device-wrap button.ps-meetings-device-chevron:hover,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group.ps-meetings-device-wrap button.ps-meetings-device-chevron:active,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group.ps-meetings-device-wrap button.ps-meetings-device-chevron:focus,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group.ps-meetings-device-wrap button.ps-meetings-device-chevron:focus-visible,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group.ps-meetings-device-wrap button.ps-meetings-device-chevron[aria-expanded="true"] {
+    all:unset!important;
+    display:grid!important;
+    width:18px!important;
+    min-width:18px!important;
+    max-width:18px!important;
+    height:34px!important;
+    min-height:34px!important;
+    flex:0 0 18px!important;
+    place-items:center!important;
+    box-sizing:border-box!important;
+    margin:0 0 0 -7px!important;
+    padding:0!important;
+    border:0!important;
+    border-width:0!important;
+    border-style:none!important;
+    border-radius:0!important;
+    outline:0!important;
+    background:transparent!important;
+    background-image:none!important;
+    box-shadow:none!important;
+    filter:none!important;
+    color:#f1f1f1!important;
+    cursor:pointer!important;
+    appearance:none!important;
+    -webkit-appearance:none!important;
+    -webkit-tap-highlight-color:transparent!important;
+    transform:none!important;
+  }
+
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group.ps-meetings-device-wrap button.ps-meetings-device-chevron::before,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group.ps-meetings-device-wrap button.ps-meetings-device-chevron::after {
+    content:none!important;
+    display:none!important;
+    border:0!important;
+    border-radius:0!important;
+    background:transparent!important;
+    box-shadow:none!important;
+  }
+
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group.ps-meetings-device-wrap button.ps-meetings-device-chevron svg {
+    display:block!important;
+    width:11px!important;
+    height:11px!important;
+    margin:0!important;
+    padding:0!important;
+    color:inherit!important;
+    stroke-width:2.2!important;
+  }
+
+  /* Keep the microphone/camera glyphs next to their arrows, with no internal gap. */
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group.ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group.ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control.is-active,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group.ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control.is-muted,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group.ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control.is-speaking,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group.ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control.is-camera-on,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group.ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control.is-camera-off {
+    width:27px!important;
+    min-width:27px!important;
+    max-width:27px!important;
+    flex:0 0 27px!important;
+    margin:0!important;
+    padding:0!important;
+    border:0!important;
+    border-radius:0!important;
+    outline:0!important;
+    background:transparent!important;
+    box-shadow:none!important;
+    transform:none!important;
+  }
+}

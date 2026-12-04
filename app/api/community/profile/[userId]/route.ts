@@ -59,14 +59,44 @@ export async function GET(_request: Request, context: { params: Promise<{ userId
   const { userId } = await context.params;
   if (!UUID_PATTERN.test(userId)) return fail("El miembro solicitado no es válido.", 400);
 
-  // Read the core public identity with the authenticated client and the
-  // stable base columns only. Optional profile migrations must not break it.
-  let profileResult = await supabase.from("community_member_profiles")
+  // Read the base profile and all independent metadata in one parallel
+  // round-trip. The previous flow awaited the base row before launching five
+  // more reads, adding avoidable latency to every cold profile open.
+  const readBaseProfile = () => supabase.from("community_member_profiles")
     .select("user_id,display_name,avatar_path,pronouns,status_text,about,created_at")
     .eq("user_id", userId)
     .maybeSingle();
 
-  // Social identity is independent: never seed it from public.profiles or account email.
+  const readSupportingProfileData = () => Promise.all([
+    supabase.from("community_public_role_badges")
+      .select("role_key,label,badge_color")
+      .eq("user_id", userId),
+    supabase.from("community_member_profiles")
+      .select("banner_path,banner_poster_id,card_color,theme_color_secondary,plate_style,display_name_style,display_name_effect,display_name_animation,display_name_fuzzy_settings,display_name_color,display_name_gradient_start,display_name_gradient_end,display_name_prism_colors,accent_color,avatar_frame,avatar_decoration_id,profile_frame_id,profile_effect_id,status_expires_at")
+      .eq("user_id", userId)
+      .maybeSingle(),
+    supabase.from("community_member_profiles")
+      .select("member_number")
+      .eq("user_id", userId)
+      .maybeSingle(),
+    supabaseAdmin.from("community_member_profiles")
+      .select("account_name")
+      .eq("user_id", userId)
+      .maybeSingle(),
+    supabaseAdmin.from("user_profile_cosmetic_equipment")
+      .select("cosmetic_id")
+      .eq("user_id", userId)
+      .eq("slot", "nameplate")
+      .maybeSingle(),
+  ]);
+
+  let [profileResult, supportingProfileData] = await Promise.all([
+    readBaseProfile(),
+    readSupportingProfileData(),
+  ]);
+
+  // A first visit can require creating the signed-in user's community row.
+  // Repeat the parallel read set only for this one-time initialization path.
   if (!profileResult.data && !profileResult.error && userId === user.id) {
     const { data: targetUserData, error: targetUserError } =
       await supabaseAdmin.auth.admin.getUserById(userId);
@@ -86,10 +116,10 @@ export async function GET(_request: Request, context: { params: Promise<{ userId
       console.error("[Community] Could not initialize the signed-in member profile.", { code: seedError.code });
       return fail("No se pudo inicializar tu perfil comunitario.", 503);
     }
-    profileResult = await supabaseAdmin.from("community_member_profiles")
-      .select("user_id,display_name,avatar_path,pronouns,status_text,about,created_at")
-      .eq("user_id", userId)
-      .maybeSingle();
+    [profileResult, supportingProfileData] = await Promise.all([
+      readBaseProfile(),
+      readSupportingProfileData(),
+    ]);
   }
 
   if (profileResult.error) {
@@ -98,33 +128,13 @@ export async function GET(_request: Request, context: { params: Promise<{ userId
   }
   if (!profileResult.data) return fail("Este miembro todavía no tiene perfil comunitario.", 404);
 
-  const [rolesResult, appearanceResult, memberNumberResult, accountNameResult, nameplateEquipmentResult] = await Promise.all([
-    supabase.from("community_public_role_badges")
-      .select("role_key,label,badge_color")
-      .eq("user_id", userId),
-    supabase.from("community_member_profiles")
-      .select("banner_path,banner_poster_id,card_color,theme_color_secondary,plate_style,display_name_style,display_name_effect,display_name_animation,display_name_fuzzy_settings,display_name_color,display_name_gradient_start,display_name_gradient_end,display_name_prism_colors,accent_color,avatar_frame,avatar_decoration_id,profile_frame_id,profile_effect_id,status_expires_at")
-      .eq("user_id", userId)
-      .maybeSingle(),
-    // Member number is optional: do not fail a public profile if its migration is pending.
-    supabase.from("community_member_profiles")
-      .select("member_number")
-      .eq("user_id", userId)
-      .maybeSingle(),
-    // The authenticated read above already establishes that this profile is visible.
-    // Resolve its public handle server-side so RLS/Data API rollout differences
-    // cannot silently turn a real handle into an empty string in the editor.
-    supabaseAdmin.from("community_member_profiles")
-      .select("account_name")
-      .eq("user_id", userId)
-      .maybeSingle(),
-    // Fetch the nameplate equipment alongside the other profile metadata.
-    supabaseAdmin.from("user_profile_cosmetic_equipment")
-      .select("cosmetic_id")
-      .eq("user_id", userId)
-      .eq("slot", "nameplate")
-      .maybeSingle(),
-  ]);
+  const [
+    rolesResult,
+    appearanceResult,
+    memberNumberResult,
+    accountNameResult,
+    nameplateEquipmentResult,
+  ] = supportingProfileData;
 
   // Appearance is optional metadata. A missing column, policy mismatch or a
   // partially applied studio migration must never hide the core social profile.

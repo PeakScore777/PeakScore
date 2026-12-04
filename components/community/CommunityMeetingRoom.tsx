@@ -1292,6 +1292,10 @@ export default function CommunityMeetingRoom({
         })
         .on(RoomEvent.ActiveSpeakersChanged, refreshRoom)
         .on(RoomEvent.ConnectionQualityChanged, refreshRoom)
+        .on(RoomEvent.ParticipantNameChanged, refreshRoom)
+        .on(RoomEvent.ParticipantMetadataChanged, refreshRoom)
+        .on(RoomEvent.ParticipantAttributesChanged, refreshRoom)
+        .on(RoomEvent.ParticipantPermissionsChanged, refreshRoom)
         .on(RoomEvent.DataReceived, (payload, participant, _kind, topic) => {
           if (topic === MEETING_SOUNDBOARD_TOPIC) {
             const soundId = new TextDecoder().decode(payload);

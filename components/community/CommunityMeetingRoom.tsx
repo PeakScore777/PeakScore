@@ -861,6 +861,8 @@ export default function CommunityMeetingRoom({
         ".ps-meetings-chat-panel",
         ".ps-meetings-participants",
         ".ps-meetings-mobile-actions",
+        ".community-meeting-mobile-header-actions",
+        "[data-meeting-panel]",
         ".ps-meetings-fullscreen-actions > button",
         '.ps-meetings-control-group > button[aria-label*="chat" i]',
         '.ps-meetings-control-group > button[aria-label*="participante" i]',

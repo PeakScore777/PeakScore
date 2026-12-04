@@ -4152,6 +4152,18 @@ export default function CommunityPage() {
           });
         }
       })
+      .on("broadcast", { event: "message_deleted" }, (message) => {
+        const payload = message.payload as { message_id?: unknown; channel_id?: unknown };
+        if (payload.channel_id !== channelId || typeof payload.message_id !== "string") return;
+        const deletedId = payload.message_id;
+        setMessages((current) => current.filter((item) => item.id !== deletedId));
+        setCommunityPollsByMessageId((current) => {
+          if (!(deletedId in current)) return current;
+          const next = { ...current };
+          delete next[deletedId];
+          return next;
+        });
+      })
       .on("postgres_changes", {
         event: "INSERT", schema: "public", table: "community_messages",
         filter: "channel_id=eq." + channelId,
@@ -4282,26 +4294,7 @@ export default function CommunityPage() {
           void loadMessages(channelId);
         }
       })
-      .on("postgres_changes", {
-        event: "DELETE",
-        schema: "public",
-        table: "community_messages",
-      }, (payload) => {
-        const deletedId = payload.old && "id" in payload.old && typeof payload.old.id === "string"
-          ? payload.old.id
-          : null;
-        if (!deletedId) {
-          void loadMessages(channelId);
-          return;
-        }
-        setMessages((current) => current.filter((item) => item.id !== deletedId));
-        setCommunityPollsByMessageId((current) => {
-          if (!(deletedId in current)) return current;
-          const next = { ...current };
-          delete next[deletedId];
-          return next;
-        });
-      })
+
       .on("postgres_changes", {
         event: "UPDATE",
         schema: "public",

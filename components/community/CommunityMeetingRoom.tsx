@@ -242,13 +242,6 @@ const MEETING_SOUND_EMOJI: Record<SoundId, string> = {
   "ba-dum-tss": "🥁",
   "cricket": "🦗",
 };
-const MEETING_SOUND_FALLBACK_CREDIT = {
-  creator: "xtrgamr",
-  license: "CC BY 4.0" as const,
-  attributionUrl: "https://freesound.org/people/xtrgamr/sounds/257793/",
-  licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
-};
-
 const meetingSoundElements = new Map<SoundId, HTMLAudioElement>();
 
 function isSoundId(value: string): value is SoundId {
@@ -3227,13 +3220,6 @@ export default function CommunityMeetingRoom({
                       })}
                       {!filteredMeetingSounds.length && <p className="ps-meetings-sound-empty">No hay sonidos que coincidan con esa búsqueda.</p>}
                     </section>
-                    <p className="ps-meetings-sound-credit">
-                      Freesound (CC0):{" "}
-                      {MEETING_SOUNDS.filter((sound) => sound.creator && sound.license === "CC0").map((sound, index) => (
-                        <span key={sound.id}>{index > 0 ? " · " : ""}<a href={sound.attributionUrl} target="_blank" rel="noreferrer">{sound.creator}</a></span>
-                      ))}
-                      {" · "}Aplauso de respaldo temporal: <a href={MEETING_SOUND_FALLBACK_CREDIT.attributionUrl} target="_blank" rel="noreferrer">{MEETING_SOUND_FALLBACK_CREDIT.creator}</a> · <a href={MEETING_SOUND_FALLBACK_CREDIT.licenseUrl} target="_blank" rel="noreferrer">{MEETING_SOUND_FALLBACK_CREDIT.license}</a>
-                    </p>
                   </div>
                 )}
               </div>

@@ -67,6 +67,12 @@ type CommunitySpace = {
   icon_url?: string | null;
   banner_url?: string | null;
 };
+function communitySpaceBannerMediaKind(path?: string | null): "image" | "video" | "audio" {
+  if (/\.mp4$/i.test(path ?? "")) return "video";
+  if (/\.wav$/i.test(path ?? "")) return "audio";
+  return "image";
+}
+
 type Channel = {
   id: string; slug: string; name: string; description: string;
   category: string; position: number; is_read_only: boolean; is_private: boolean;
@@ -1186,6 +1192,7 @@ type CommunityReadClient = {
 export default function CommunityPage() {
   // Initialize the selected space before effects and derived moderation values.
   const [activeSpace, setActiveSpace] = useState<CommunitySpace | null>(null);
+  const activeSpaceBannerMediaKind = communitySpaceBannerMediaKind(activeSpace?.banner_path);
 
   useEffect(() => {
     let active = true;
@@ -1326,6 +1333,21 @@ export default function CommunityPage() {
   const [profile, setProfile] = useState<CommunityMemberSummary | null>(null);
   const [selectedCommunityProfile, setSelectedCommunityProfile] = useState<CommunityMemberProfile | null>(null);
   const keruvProfileAudioRef = useRef<HTMLAudioElement | null>(null);
+  const communityHeaderBannerAudioRef = useRef<HTMLAudioElement | null>(null);
+  const [communityHeaderBannerAudioPlaying, setCommunityHeaderBannerAudioPlaying] = useState(false);
+  const toggleCommunityHeaderBannerAudio = useCallback(() => {
+    const audio = communityHeaderBannerAudioRef.current;
+    if (!audio) return;
+    if (!audio.paused) { audio.pause(); return; }
+    void audio.play().catch(() => setCommunityHeaderBannerAudioPlaying(false));
+  }, []);
+  useEffect(() => {
+    const audio = communityHeaderBannerAudioRef.current;
+    setCommunityHeaderBannerAudioPlaying(false);
+    if (audio) { audio.pause(); audio.currentTime = 0; }
+    return () => audio?.pause();
+  }, [activeSpace?.banner_url]);
+
   const communityMessageNotificationAudioRef = useRef<HTMLAudioElement | null>(null);
   const playCommunityMessageNotification = useCallback(() => {
     if (typeof window === "undefined") return;
@@ -5973,46 +5995,41 @@ export default function CommunityPage() {
 
         <aside id="community-channel-drawer" className={"community-sidebar " + (mobileChannelsOpen ? "community-sidebar-open" : "")}>
           <div className="community-server-header relative isolate flex min-h-[78px] items-center overflow-visible border-b border-[#28313d] px-3 py-2">
-            {activeSpace?.banner_url && (
-              <Image
-                src={activeSpace.banner_url}
-                alt=""
-                fill
-                unoptimized
-                loading="eager"
-                sizes="360px"
-                className="community-server-banner-image"
-              />
+            {activeSpace?.banner_url && activeSpaceBannerMediaKind === "video" && (
+              <video key={activeSpace.banner_path ?? activeSpace.banner_url} src={activeSpace.banner_url}
+                autoPlay muted loop playsInline preload="metadata" disablePictureInPicture
+                aria-hidden="true" className="community-server-banner-image community-server-banner-video"/>
             )}
+            {activeSpace?.banner_url && activeSpaceBannerMediaKind === "image" && (
+              <Image src={activeSpace.banner_url} alt="" fill unoptimized loading="eager"
+                sizes="360px" className="community-server-banner-image"/>
+            )}
+            {activeSpace?.banner_url && activeSpaceBannerMediaKind === "audio" && (
+              <>
+                <div className="community-server-audio-banner-visual absolute inset-0" aria-hidden="true"/>
+                <audio ref={communityHeaderBannerAudioRef} src={activeSpace.banner_url} preload="none"
+                  aria-label="Audio de portada de PeakScore Community" className="sr-only"
+                  onPlay={() => setCommunityHeaderBannerAudioPlaying(true)}
+                  onPause={() => setCommunityHeaderBannerAudioPlaying(false)}
+                  onEnded={() => setCommunityHeaderBannerAudioPlaying(false)}/>
+              </>
+            )}
+
             <div className="community-server-banner-shade pointer-events-none absolute inset-0" aria-hidden="true"/>
             <div className="relative z-20 min-w-0 flex-1">
               {isFounder ? (
                 <div className="community-server-menu-wrap relative min-w-0" ref={communityServerMenuRef}>
                   <div className="community-server-menu-trigger">
-                    {activeSpace?.verification_status === "verified" && (
-                      <span className="community-verified-dot" tabIndex={0} aria-label="Comunidad verificada" aria-describedby="community-verified-tooltip">
-  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-    <path d="M12 1.2c1.8 0 3 2.1 4.7 2.5 1.8.4 4.1-.4 5.1 1.2 1 1.6-.1 3.7.5 5.4.6 1.7 2.7 3.1 2.2 4.9-.5 1.8-2.9 2.3-4 3.8-1.1 1.5-.9 4-2.6 4.9-1.7.9-3.7-.5-5.5-.5s-3.8 1.4-5.5.5c-1.7-.9-1.5-3.4-2.6-4.9-1.1-1.5-3.5-2-4-3.8-.5-1.8 1.6-3.2 2.2-4.9.6-1.7-.5-3.8.5-5.4 1-1.6 3.3-.8 5.1-1.2C9 3.3 10.2 1.2 12 1.2Z" fill="currentColor"/>
-    <path d="m6.9 12.2 3.3 3.3 7-7" fill="none" stroke="#fff" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"/>
-  </svg>
-  <span className="community-verified-tooltip" role="tooltip">
-    <span className="community-verified-tooltip-head">
-      <span className="community-verified-tooltip-mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24"><path d="M12 1.2c1.8 0 3 2.1 4.7 2.5 1.8.4 4.1-.4 5.1 1.2 1 1.6-.1 3.7.5 5.4.6 1.7 2.7 3.1 2.2 4.9-.5 1.8-2.9 2.3-4 3.8-1.1 1.5-.9 4-2.6 4.9-1.7.9-3.7-.5-5.5-.5s-3.8 1.4-5.5.5c-1.7-.9-1.5-3.4-2.6-4.9-1.1-1.5-3.5-2-4-3.8-.5-1.8 1.6-3.2 2.2-4.9.6-1.7-.5-3.8.5-5.4 1-1.6 3.3-.8 5.1-1.2C9 3.3 10.2 1.2 12 1.2Z" fill="currentColor"/><path d="m6.9 12.2 3.3 3.3 7-7" fill="none" stroke="#fff" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"/></svg>
-      </span>
-      <span className="community-verified-tooltip-copy">
-        <strong>Comunidad verificada</strong>
-        <span>Esta comunidad ha sido verificada por PeakScore.</span>
-      </span>
-    </span>
-    <span className="community-verified-tooltip-divider"/>
-    <span className="community-verified-tooltip-item"><ShieldCheck size={18}/>Autenticidad confirmada</span>
-    <span className="community-verified-tooltip-item"><Star size={18}/>Comunidad oficial</span>
-    <span className="community-verified-tooltip-item"><Users size={18}/>Entorno seguro y confiable</span>
-  </span>
-</span>
-                    )}
                     <span className="community-server-name">{activeSpace?.name ?? "PeakScore Community"}</span>
+                    {activeSpaceBannerMediaKind === "audio" && (
+                      <button type="button"
+                        className={"community-server-audio-toggle" + (communityHeaderBannerAudioPlaying ? " is-playing" : "")}
+                        onClick={toggleCommunityHeaderBannerAudio}
+                        aria-label={communityHeaderBannerAudioPlaying ? "Pausar audio de portada" : "Reproducir audio de portada"}
+                        aria-pressed={communityHeaderBannerAudioPlaying}>
+                        <Volume2 size={14}/>
+                      </button>
+                    )}
                     <button type="button" className="community-server-chevron-button"
                       onClick={() => setCommunityServerMenuOpen((open) => !open)}
                       aria-haspopup="menu" aria-controls="community-server-founder-menu"
@@ -6048,30 +6065,16 @@ export default function CommunityPage() {
                 </div>
               ) : (
                 <div className="community-server-member-heading">
-                  {activeSpace?.verification_status === "verified" && (
-                    <span className="community-verified-dot" tabIndex={0} aria-label="Comunidad verificada" aria-describedby="community-verified-tooltip">
-  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-    <path d="M12 1.2c1.8 0 3 2.1 4.7 2.5 1.8.4 4.1-.4 5.1 1.2 1 1.6-.1 3.7.5 5.4.6 1.7 2.7 3.1 2.2 4.9-.5 1.8-2.9 2.3-4 3.8-1.1 1.5-.9 4-2.6 4.9-1.7.9-3.7-.5-5.5-.5s-3.8 1.4-5.5.5c-1.7-.9-1.5-3.4-2.6-4.9-1.1-1.5-3.5-2-4-3.8-.5-1.8 1.6-3.2 2.2-4.9.6-1.7-.5-3.8.5-5.4 1-1.6 3.3-.8 5.1-1.2C9 3.3 10.2 1.2 12 1.2Z" fill="currentColor"/>
-    <path d="m6.9 12.2 3.3 3.3 7-7" fill="none" stroke="#fff" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"/>
-  </svg>
-  <span className="community-verified-tooltip" role="tooltip">
-    <span className="community-verified-tooltip-head">
-      <span className="community-verified-tooltip-mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24"><path d="M12 1.2c1.8 0 3 2.1 4.7 2.5 1.8.4 4.1-.4 5.1 1.2 1 1.6-.1 3.7.5 5.4.6 1.7 2.7 3.1 2.2 4.9-.5 1.8-2.9 2.3-4 3.8-1.1 1.5-.9 4-2.6 4.9-1.7.9-3.7-.5-5.5-.5s-3.8 1.4-5.5.5c-1.7-.9-1.5-3.4-2.6-4.9-1.1-1.5-3.5-2-4-3.8-.5-1.8 1.6-3.2 2.2-4.9.6-1.7-.5-3.8.5-5.4 1-1.6 3.3-.8 5.1-1.2C9 3.3 10.2 1.2 12 1.2Z" fill="currentColor"/><path d="m6.9 12.2 3.3 3.3 7-7" fill="none" stroke="#fff" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"/></svg>
-      </span>
-      <span className="community-verified-tooltip-copy">
-        <strong>Comunidad verificada</strong>
-        <span>Esta comunidad ha sido verificada por PeakScore.</span>
-      </span>
-    </span>
-    <span className="community-verified-tooltip-divider"/>
-    <span className="community-verified-tooltip-item"><ShieldCheck size={18}/>Autenticidad confirmada</span>
-    <span className="community-verified-tooltip-item"><Star size={18}/>Comunidad oficial</span>
-    <span className="community-verified-tooltip-item"><Users size={18}/>Entorno seguro y confiable</span>
-  </span>
-</span>
-                  )}
                   <span className="community-server-name">{activeSpace?.name ?? "PeakScore Community"}</span>
+                  {activeSpaceBannerMediaKind === "audio" && (
+                    <button type="button"
+                      className={"community-server-audio-toggle" + (communityHeaderBannerAudioPlaying ? " is-playing" : "")}
+                      onClick={toggleCommunityHeaderBannerAudio}
+                      aria-label={communityHeaderBannerAudioPlaying ? "Pausar audio de portada" : "Reproducir audio de portada"}
+                      aria-pressed={communityHeaderBannerAudioPlaying}>
+                      <Volume2 size={14}/>
+                    </button>
+                  )}
                 </div>
               )}
               {activeSpace?.space_type === "preicfes" && activeSpace.verification_status !== "verified" && (

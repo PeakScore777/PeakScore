@@ -85,3 +85,35 @@ export function consumeMeetingJoinToken(channelId: string): Promise<MeetingJoinT
 
   return startJoinTokenRequest(channelId).promise;
 }
+
+
+/**
+ * Pre-warm DNS/TLS for the configured LiveKit edge before a token exists.
+ * This does not authorize or join a room; the signed per-user token is still
+ * requested and validated on explicit entry.
+ */
+let liveKitTransportWarmup: Promise<void> | null = null;
+let liveKitTransportWarmupUrl: string | null = null;
+
+export function prewarmMeetingTransport(serverUrl?: string | null): void {
+  const url = (serverUrl || "").trim();
+  if (!url || typeof window === "undefined") return;
+  if (liveKitTransportWarmup && liveKitTransportWarmupUrl === url) return;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "wss:" && parsed.protocol !== "https:") return;
+    liveKitTransportWarmupUrl = url;
+    const httpUrl = new URL(url);
+    if (httpUrl.protocol === "wss:") httpUrl.protocol = "https:";
+    const target = httpUrl.origin;
+    liveKitTransportWarmup = fetch(target, {
+      method: "HEAD",
+      mode: "no-cors",
+      cache: "no-store",
+      credentials: "omit",
+    }).then(() => undefined).catch(() => undefined);
+  } catch {
+    liveKitTransportWarmup = null;
+    liveKitTransportWarmupUrl = null;
+  }
+}

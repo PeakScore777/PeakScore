@@ -34,7 +34,7 @@ begin
           'revocation_reason', restriction.revocation_reason,
           'is_active', restriction.revoked_at is null and (
             restriction.restriction_type in ('ban','kick')
-            or restriction.expires_at > clock_timestamp()
+            or restriction.expires_at > now()
           )
         )
         order by restriction.issued_at desc

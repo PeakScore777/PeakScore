@@ -5,7 +5,6 @@ import "@/app/community-meetings.css";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent } from "react";
 import Image from "next/image";
 import SpaceMoonErrorAnimation from "@/components/community/SpaceMoonErrorAnimation";
-import CommunitySpaceJourneyLoader from "@/components/community/CommunitySpaceJourneyLoader";
 import { supabase } from "@/lib/supabase/browser";
 import type { MeetingDisplayPreferences } from "@/components/community/MeetingMediaSettingsModal";
 import { consumeMeetingJoinToken, type MeetingJoinPayload } from "@/lib/community/meeting-join-prefetch";
@@ -2482,32 +2481,32 @@ export default function CommunityMeetingRoom({
       )}
 
       {status !== "connected" && status !== "reconnecting" ? (
-        <div className={"ps-meetings-connecting" + (error && !hasLeftMeeting ? " is-error-state" : "")} role="status" aria-live="polite">
-          {hasLeftMeeting ? (
-            <>
-              <p>Has salido de la sala.</p>
-              <button type="button" className="ps-meetings-retry" onClick={() => void connect()}>
-                Volver a entrar
-              </button>
-            </>
-          ) : error ? (
-            <section className="ps-meetings-connection-error" aria-labelledby="ps-meetings-connection-error-title">
-              <div className="ps-meetings-connection-visual">
-                <SpaceMoonErrorAnimation className="ps-meetings-connection-moon-art"/>
-              </div>
-              <div className="ps-meetings-connection-copy">
-                <h2 id="ps-meetings-connection-error-title">No logramos conectar con la sala.</h2>
-                <p>{error}</p>
-                <div className="ps-meetings-connection-error-actions">
-                  <button type="button" className="ps-meetings-retry" onClick={() => void connect()}>Volver a conectar</button>
-                  <button type="button" className="ps-meetings-connection-exit" onClick={leaveMeeting}>Salir de la sala</button>
+        hasLeftMeeting || error ? (
+          <div className={"ps-meetings-connecting" + (error && !hasLeftMeeting ? " is-error-state" : "")} role="status" aria-live="polite">
+            {hasLeftMeeting ? (
+              <>
+                <p>Has salido de la sala.</p>
+                <button type="button" className="ps-meetings-retry" onClick={() => void connect()}>
+                  Volver a entrar
+                </button>
+              </>
+            ) : (
+              <section className="ps-meetings-connection-error" aria-labelledby="ps-meetings-connection-error-title">
+                <div className="ps-meetings-connection-visual">
+                  <SpaceMoonErrorAnimation className="ps-meetings-connection-moon-art"/>
                 </div>
-              </div>
-            </section>
-          ) : (
-            <CommunitySpaceJourneyLoader label="Conectando con la sala" detail="Preparando audio y vídeo"/>
-          )}
-        </div>
+                <div className="ps-meetings-connection-copy">
+                  <h2 id="ps-meetings-connection-error-title">No logramos conectar con la sala.</h2>
+                  <p>{error}</p>
+                  <div className="ps-meetings-connection-error-actions">
+                    <button type="button" className="ps-meetings-retry" onClick={() => void connect()}>Volver a conectar</button>
+                    <button type="button" className="ps-meetings-connection-exit" onClick={leaveMeeting}>Salir de la sala</button>
+                  </div>
+                </div>
+              </section>
+            )}
+          </div>
+        ) : null
       ) : (
         <>
           <header className="ps-meetings-mobile-topbar" aria-label="Controles de la reunión">

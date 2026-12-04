@@ -1280,6 +1280,8 @@ export default function CommunityPage() {
   const [communitySpaces, setCommunitySpaces] = useState<CommunitySpace[]>([]);
   const [activeChannelId, setActiveChannelId] = useState<string | null>(null);
   const [meetingJoinRequested, setMeetingJoinRequested] = useState(false);
+  const [meetingJoinCompleted, setMeetingJoinCompleted] = useState(false);
+  const [meetingJoinError, setMeetingJoinError] = useState("");
   useEffect(() => {
     // The CSP derives this endpoint from server-side LIVEKIT_URL. Reuse that
     // public WebSocket host without exposing the LiveKit API key or secret.
@@ -4075,6 +4077,8 @@ export default function CommunityPage() {
     // the loaded messages avoids blanking a chat whose channel ID never changed.
     if (!isCurrentChannel) {
       setMeetingJoinRequested(false);
+      setMeetingJoinCompleted(false);
+      setMeetingJoinError("");
       stopCommunityTyping();
       activeChannelIdRef.current = channel.id;
       messageLoadRequestRef.current += 1;
@@ -5773,14 +5777,18 @@ export default function CommunityPage() {
             <div className="community-voice-channel-shell">
               <section
                 className={"community-voice-lobby community-voice-channel-background" + (activeChannel?.channel_type === "stage" ? " is-stage" : "")}
-                aria-labelledby={!meetingJoinRequested ? "community-voice-lobby-title" : undefined}
-                aria-hidden={meetingJoinRequested || undefined}
+                aria-labelledby={!meetingJoinCompleted ? "community-voice-lobby-title" : undefined}
+                aria-hidden={meetingJoinCompleted || undefined}
               >
                 <CommunityVoiceLiquidBackground />
-                {!meetingJoinRequested && (
+                {!meetingJoinCompleted && (
                   <div className="community-voice-lobby-center">
                     <h2 id="community-voice-lobby-title">{activeChannel?.name ?? "Sala de voz"}</h2>
-                    <button type="button" className="community-voice-lobby-join"
+                    <button
+                      type="button"
+                      className={"community-voice-lobby-join" + (meetingJoinRequested ? " is-loading" : "")}
+                      disabled={meetingJoinRequested}
+                      aria-busy={meetingJoinRequested}
                       onPointerEnter={() => {
                         void loadCommunityMeetingRoom();
                         if (activeChannel?.id) prefetchMeetingJoinToken(activeChannel.id);
@@ -5790,12 +5798,16 @@ export default function CommunityPage() {
                         if (activeChannel?.id) prefetchMeetingJoinToken(activeChannel.id);
                       }}
                       onClick={() => {
+                        if (meetingJoinRequested) return;
+                        setMeetingJoinError("");
                         setMeetingJoinRequested(true);
                         primeMeetingEventSoundsForUserGesture("member-join");
                         void playMeetingEventSound("member-join");
                       }}>
                       <span>{activeChannel?.channel_type === "stage" ? "Entrar al escenario" : "Unirse al canal de voz"}</span>
+                      <span className="community-voice-lobby-join-spinner" aria-hidden="true"/>
                     </button>
+                    {meetingJoinError && <p className="community-voice-lobby-error" role="alert">{meetingJoinError}</p>}
                     <div className="community-voice-lobby-device-status" aria-label="Estado inicial de los dispositivos">
                       <span><MicOff size={14}/> Micrófono apagado</span>
                       <i aria-hidden="true"/>
@@ -5813,7 +5825,17 @@ export default function CommunityPage() {
                   ownDisplayName={ownCommunityDisplayName}
                   ownAvatarUrl={ownCommunityAvatarUrl}
                   onOpenMemberProfile={(memberId) => { requestOpenCommunityProfile(memberId); }}
-                  onReturnToLobby={() => setMeetingJoinRequested(false)}
+                  onRoomConnected={() => setMeetingJoinCompleted(true)}
+                  onConnectionFailed={(message) => {
+                    setMeetingJoinRequested(false);
+                    setMeetingJoinCompleted(false);
+                    setMeetingJoinError(message);
+                  }}
+                  onReturnToLobby={() => {
+                    setMeetingJoinRequested(false);
+                    setMeetingJoinCompleted(false);
+                    setMeetingJoinError("");
+                  }}
                 />
               )}
             </div>

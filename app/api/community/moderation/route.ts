@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { LiveKitAPI } from "livekit-server-sdk";
+import { supabaseAdmin } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { isSameOriginMutation, readBodyWithinLimit } from "@/lib/security/request-guards";
 
@@ -6,6 +8,44 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const GLOBAL_COMMUNITY_SPACE_ID = "00000000-0000-4000-8000-000000000001";
+
+type LiveKitRevocationStatus = "completed" | "pending" | "not_configured";
+
+async function disconnectFromGlobalCommunityMeetings(targetUserId: string): Promise<LiveKitRevocationStatus> {
+  const liveKitUrl = process.env.LIVEKIT_URL?.trim() ?? "";
+  const apiKey = process.env.LIVEKIT_API_KEY?.trim() ?? "";
+  const apiSecret = process.env.LIVEKIT_API_SECRET?.trim() ?? "";
+  if (!liveKitUrl && !apiKey && !apiSecret) return "not_configured";
+  if (!liveKitUrl || !apiKey || !apiSecret) return "pending";
+
+  try {
+    const hostUrl = new URL(liveKitUrl);
+    if (hostUrl.protocol === "wss:") hostUrl.protocol = "https:";
+    else if (hostUrl.protocol === "ws:") hostUrl.protocol = "http:";
+    if (hostUrl.protocol !== "https:" && hostUrl.protocol !== "http:") return "pending";
+    const liveKit = new LiveKitAPI({
+      host: hostUrl.toString().replace(/\\/$/, ""),
+      apiKey,
+      secret: apiSecret,
+    });
+    const roomPrefix = "peakscore-" + GLOBAL_COMMUNITY_SPACE_ID + "-";
+    const rooms = await liveKit.room.listRooms();
+    const globalCommunityRooms = rooms.filter((room) => {
+      if (typeof room.name !== "string" || !room.name.startsWith(roomPrefix)) return false;
+      return UUID_PATTERN.test(room.name.slice(roomPrefix.length));
+    });
+    const removals = await Promise.allSettled(
+      globalCommunityRooms.map((room) => liveKit.room.removeParticipant(room.name, targetUserId)),
+    );
+    return removals.some((result) => result.status === "rejected") ? "pending" : "completed";
+  } catch (error) {
+    console.warn("[Community security] LiveKit revocation did not fully complete.", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
+    return "pending";
+  }
+}
 
 function fail(message: string, status: number) {
   return NextResponse.json(
@@ -87,8 +127,17 @@ export async function POST(request: Request) {
     );
   }
 
+  const livekitRevocation = action === "ban" || action === "kick"
+    ? await disconnectFromGlobalCommunityMeetings(targetUserId)
+    : "not_configured";
+
   return NextResponse.json(
-    { success: true, restriction_id: typeof data === "string" ? data : null, action },
+    {
+      success: true,
+      restriction_id: typeof data === "string" ? data : null,
+      action,
+      livekit_revocation: livekitRevocation,
+    },
     { status: 200, headers: { "Cache-Control": "no-store" } },
   );
 }

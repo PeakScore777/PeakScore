@@ -2189,7 +2189,10 @@ export default function CommunityMeetingRoom({
 
   useEffect(() => {
     if (deviceMenu === "camera" || !cameraPreviewTrack) return;
-    void stopCameraPreview();
+    // Defer teardown by one frame so this effect never causes a synchronous
+    // state update while the menu transition is being committed.
+    const frame = window.requestAnimationFrame(() => stopCameraPreview());
+    return () => window.cancelAnimationFrame(frame);
   }, [deviceMenu, cameraPreviewTrack, stopCameraPreview]);
 
   useEffect(() => () => {

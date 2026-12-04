@@ -4006,19 +4006,22 @@ export default function CommunityPage() {
       const nextVoiceParticipants: Record<string, CommunityVoiceParticipant[]> = {};
       for (const [memberId, sessions] of Object.entries(state)) {
         if (!Array.isArray(sessions)) continue;
-        const voiceSession = sessions
-          .filter((session) => (
-            session.voice_space_id === activeSpace?.id
-            && typeof session.voice_channel_id === "string"
-            && typeof session.voice_joined_at === "string"
-            && Number.isFinite(Date.parse(session.voice_joined_at))
-          ))
-          .sort((a, b) => Date.parse(a.voice_joined_at as string) - Date.parse(b.voice_joined_at as string))[0];
-        if (!voiceSession || typeof voiceSession.voice_channel_id !== "string" || typeof voiceSession.voice_joined_at !== "string") continue;
-        (nextVoiceParticipants[voiceSession.voice_channel_id] ??= []).push({
-          userId: memberId,
-          joinedAt: voiceSession.voice_joined_at,
-        });
+        const voiceSessions = sessions.filter((session) => (
+          session.voice_space_id === activeSpace?.id
+          && typeof session.voice_channel_id === "string"
+          && typeof session.voice_joined_at === "string"
+          && Number.isFinite(Date.parse(session.voice_joined_at))
+        ));
+        for (const voiceSession of voiceSessions) {
+          if (typeof voiceSession.voice_channel_id !== "string" || typeof voiceSession.voice_joined_at !== "string") continue;
+          const channelParticipants = nextVoiceParticipants[voiceSession.voice_channel_id] ??= [];
+          const existingParticipant = channelParticipants.find((participant) => participant.userId === memberId);
+          if (!existingParticipant) {
+            channelParticipants.push({ userId: memberId, joinedAt: voiceSession.voice_joined_at });
+          } else if (Date.parse(voiceSession.voice_joined_at) < Date.parse(existingParticipant.joinedAt)) {
+            existingParticipant.joinedAt = voiceSession.voice_joined_at;
+          }
+        }
       }
       const ownVoiceSession = currentVoicePresenceRef.current;
       if (

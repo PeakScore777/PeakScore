@@ -94,6 +94,19 @@ export async function POST(request: Request) {
     if (restriction.blocked === true || restriction.restriction_type === "kick" || restriction.restriction_type === "ban" || hasActiveTimeout) {
       return fail("Tu estado de acceso no permite moderar los dispositivos de esta reunión.", 403, "MEETING_MODERATION_ACCESS_RESTRICTED");
     }
+    if (channel.space_id !== "00000000-0000-4000-8000-000000000001") {
+      const { data: spaceAccessStatus, error: spaceAccessStatusError } = await supabase.rpc(
+        "get_my_community_space_access_status",
+        { p_space_id: channel.space_id },
+      );
+      if (spaceAccessStatusError || !spaceAccessStatus || typeof spaceAccessStatus !== "object") {
+        return fail("No se pudo verificar tu acceso al espacio PreICFES.", 503, "MEETING_SPACE_ACCESS_STATUS_UNAVAILABLE");
+      }
+      const spaceRestriction = spaceAccessStatus as { blocked?: unknown; timed_out?: unknown };
+      if (spaceRestriction.blocked === true || spaceRestriction.timed_out === true) {
+        return fail("Tu estado de acceso no permite moderar esta reunión PreICFES.", 403, "MEETING_SPACE_MODERATION_ACCESS_RESTRICTED");
+      }
+    }
 
     if (meeting.room_name !== expectedRoomName) {
       return fail("La sesión no corresponde a esta sala.", 409, "MEETING_ROOM_MISMATCH");

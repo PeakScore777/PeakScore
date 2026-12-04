@@ -12949,3 +12949,86 @@
   }
 }
 
+/* Stable mobile nameplate: its anchor never depends on whether the call dock
+   is visible. Keep the same centre point with or without the muted glyph. */
+@media (max-width:760px) {
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar)
+  .ps-meetings-stage > .ps-meetings-participant-grid.is-single
+  > .ps-meetings-camera-tile:only-child
+  > .ps-meetings-camera-name.is-local.is-muted,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar)
+  .ps-meetings-stage > .ps-meetings-participant-grid.is-single
+  > .ps-meetings-camera-tile:only-child
+  > .ps-meetings-camera-name.is-local:not(.is-muted) {
+    position:absolute!important;
+    z-index:5!important;
+    top:auto!important;
+    right:auto!important;
+    bottom:12px!important;
+    left:50%!important;
+    inset-block:auto 12px!important;
+    inset-inline-start:50%!important;
+    display:inline-flex!important;
+    width:max-content!important;
+    min-width:0!important;
+    max-width:calc(100% - 24px)!important;
+    height:auto!important;
+    min-height:0!important;
+    flex-direction:row!important;
+    flex-wrap:nowrap!important;
+    align-items:center!important;
+    justify-content:center!important;
+    gap:7px!important;
+    margin:0!important;
+    padding:0!important;
+    border:0!important;
+    border-radius:0!important;
+    background:transparent!important;
+    color:#f2f2f2!important;
+    box-shadow:none!important;
+    transform:translate3d(-50%,0,0)!important;
+    translate:none!important;
+    white-space:nowrap!important;
+    text-align:center!important;
+  }
+
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar)
+  .ps-meetings-stage > .ps-meetings-participant-grid.is-single
+  > .ps-meetings-camera-tile:only-child
+  > .ps-meetings-camera-name.is-local.is-muted
+  > .ps-meetings-camera-name-text,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar)
+  .ps-meetings-stage > .ps-meetings-participant-grid.is-single
+  > .ps-meetings-camera-tile:only-child
+  > .ps-meetings-camera-name.is-local:not(.is-muted)
+  > .ps-meetings-camera-name-text {
+    display:block!important;
+    min-width:0!important;
+    max-width:100%!important;
+    overflow:hidden!important;
+    text-overflow:ellipsis!important;
+    white-space:nowrap!important;
+  }
+
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar)
+  .ps-meetings-stage > .ps-meetings-participant-grid.is-single
+  > .ps-meetings-camera-tile:only-child
+  > .ps-meetings-camera-name.is-local.is-muted
+  > .ps-meetings-camera-muted-icon {
+    display:block!important;
+    position:static!important;
+    flex:0 0 14px!important;
+    width:14px!important;
+    min-width:14px!important;
+    height:14px!important;
+    margin:0!important;
+    color:#ff647d!important;
+    transform:none!important;
+  }
+
+  /* Move the complete dock down by 3vh while leaving its height unchanged. */
+  .ps-meetings-room .ps-meetings-controlbar,
+  .ps-meetings-room .ps-meetings-controlbar.is-hidden {
+    bottom:calc(env(safe-area-inset-bottom,0px) + 5px - 3vh)!important;
+  }
+}

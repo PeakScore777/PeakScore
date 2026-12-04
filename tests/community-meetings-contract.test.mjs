@@ -137,7 +137,7 @@ testCase("screen sharing and stage publishing are server-signed role permissions
   assert.match(tokenRoute, /screen_share_roles/);
   assert.match(tokenRoute, /stage_speaker_roles/);
   assert.match(tokenRoute, /const canShareScreen = !hasActiveTimeout && settings\.screen_share_roles\.some/);
-  assert.match(tokenRoute, /const canSpeak = !isStage \|\| settings\.stage_speaker_roles\.some/);
+  assert.match(tokenRoute, /const canSpeak = !hasActiveTimeout && \(!isStage \|\| settings\.stage_speaker_roles\.some/);
   assert.match(tokenRoute, /canPublishSources: allowedSources/);
   assert.match(tokenRoute, /canPublishData: canUseSoundboard/);
   assert.match(tokenRoute, /GLOBAL_SOFT_PARTICIPANT_CAP = 90/);

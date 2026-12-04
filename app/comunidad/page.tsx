@@ -7586,13 +7586,16 @@ export default function CommunityPage() {
         )}
 
         {!communityProfileStudioOpen && !communityProfileLoading && !selectedCommunityProfile && communityProfileError && communityProfilePendingId && (
-          <div className="ps-community-profile-overlay">
-            <div className="ps-community-profile-load-error" role="alert">
-              <strong>No se pudo preparar el perfil</strong>
+          <div className="ps-community-profile-overlay ps-community-profile-error-overlay">
+            <div className="ps-community-profile-load-error" role="alert" aria-labelledby="ps-community-profile-load-error-title">
+              <span className="ps-community-profile-error-mark" aria-hidden="true">!</span>
+              <strong id="ps-community-profile-load-error-title">No se pudo cargar el perfil</strong>
               <span>{communityProfileError}</span>
+              <p>Tu perfil sigue intacto. Revisa la conexión e inténtalo nuevamente.</p>
               <div>
-                <button type="button" onClick={() => requestOpenCommunityProfile(communityProfilePendingId)}>Reintentar</button>
-                <button type="button" onClick={() => {
+                <button type="button" className="ps-community-profile-retry-button"
+                  onClick={() => requestOpenCommunityProfile(communityProfilePendingId)}>Volver a intentar</button>
+                <button type="button" className="ps-community-profile-close-button" onClick={() => {
                   communityProfileRequestRef.current += 1;
                   setCommunityProfilePendingId(null);
                   setCommunityProfileError("");

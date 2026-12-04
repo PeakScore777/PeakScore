@@ -206,6 +206,11 @@ testCase("personal community ambience is opened from the own-profile dock and re
   }
   assert.match(communityPage, /Crear mi tono/);
   assert.match(communityPage, /communityHslToHex/);
+  assert.match(communityPage, /communityHexToHsl/);
+  assert.match(communityPage, /const customCanvas = communityHslToHex/);
+  assert.match(communityPage, /const customPanel = communityHslToHex/);
+  assert.match(communityPage, /const customRaised = communityHslToHex/);
+  assert.match(communityPage, /setCustomHue\(hsl\.hue\)/);
   assert.match(communityPage, /appearanceStorageKey/);
   assert.match(communityPage, /window\.localStorage\.setItem\(appearanceStorageKey/);
   assert.match(communityPage, /Solo cambia tu pantalla/);

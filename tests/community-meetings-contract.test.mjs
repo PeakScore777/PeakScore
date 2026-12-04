@@ -1986,8 +1986,15 @@ testCase("global kick/ban/timeout revokes only rooms in the restricted space and
   assert.match(sentinelModerationRoute, /disconnectCommunitySpaceParticipant/);
   assert.match(sentinelModerationRoute, /disconnectCommunitySpaceParticipant\(targetUserId, "00000000-0000-4000-8000-000000000001"\)/);
   assert.match(sentinelLiveKitRevocation, /liveKit\.room\.listRooms\(\)/);
-  assert.match(sentinelLiveKitRevocation, /liveKit\.room\.listParticipants\(room\.name\)/);
-  assert.match(sentinelLiveKitRevocation, /liveKit\.room\.removeParticipant\(room\.name, targetUserId\)/);
+  assert.doesNotMatch(sentinelLiveKitRevocation, /listParticipants/);
+  assert.match(sentinelLiveKitRevocation, /revokeTokenTs/);
+  assert.match(sentinelLiveKitRevocation, /removeParticipant\(room\.name, targetUserId, \{ revokeTokenTs \}\)/);
+  assert.match(sentinelLiveKitRevocation, /spaceRooms\.length === 0/);
+  assert.match(sentinelLiveKitRevocation, /LIVEKIT_TOKEN_REVOCATION_CONFIRMED/);
+  assert.match(tokenRoute, /emptyTimeout: 12 \* 60/);
+  assert.match(tokenRoute, /finalHasActiveTimeout/);
+  assert.match(tokenRoute, /MEETING_FINAL_ACCESS_CHECK_UNAVAILABLE/);
+  assert.match(tokenRoute, /channel\.space_id === null/);
   assert.match(sentinelLiveKitRevocation, /roomPrefix = "peakscore-" \+ spaceId \+ "-"/);
   assert.match(sentinelLiveKitRevocation, /UUID_PATTERN\.test\(room\.name\.slice\(roomPrefix\.length\)\)/);
   assert.match(sentinelModerationRoute, /action === "ban" \|\| action === "kick" \|\| action === "timeout"/);

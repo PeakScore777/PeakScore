@@ -143,6 +143,8 @@ type CommunityMemberProfile = {
   bannerType?: "image" | "video";
   bannerPreviewUrl?: string | null;
   bannerPosterId?: string | null;
+  /** True when a saved custom banner failed; never replace it with generic art. */
+  bannerFailed?: boolean;
   cardColor?: string;
   themeColorSecondary?: string;
   plateStyle?: "classic" | "grid" | "arcade" | "signal";
@@ -2023,19 +2025,36 @@ export default function CommunityPage() {
 
   const handleCommunityProfileBannerError = useCallback((memberId: string) => {
     if (communityProfilePendingId !== memberId) return;
-    if (selectedCommunityProfile?.userId !== memberId || !selectedCommunityProfile.bannerUrl) {
-      // If even the local fallback cannot load, never leave the loader spinning forever.
+    const currentProfile = selectedCommunityProfile;
+    if (currentProfile?.userId !== memberId || !currentProfile.bannerUrl) {
       finishCommunityProfileBannerReveal(memberId);
       return;
     }
-    // A catalogue MP4 can pass detached preloading but fail in the actual
-    // card element (decode/codec/network race). Switch to the image fallback.
-    const fallbackProfile = { ...selectedCommunityProfile, bannerUrl: null, bannerType: "image" as const, bannerPreviewUrl: null, bannerPosterId: null };
+
+    // If a catalogue MP4 fails in the visible element, keep its own thumbnail.
+    // Never discard a user's custom asset and silently substitute the generic banner.
+    const previewUrl = currentProfile.bannerType === "video"
+      ? currentProfile.bannerPreviewUrl ?? null
+      : null;
+    const fallbackProfile = {
+      ...currentProfile,
+      bannerUrl: previewUrl,
+      bannerType: "image" as const,
+      bannerPreviewUrl: null,
+      bannerFailed: true,
+    };
     setSelectedCommunityProfile((current) => current?.userId === memberId ? fallbackProfile : current);
-    communityProfileCacheRef.current.set(memberId, fallbackProfile);
+    communityProfileCacheRef.current.set(memberId, {
+      ...fallbackProfile,
+      cacheTimestamp: Date.now(),
+    });
     setCommunityMembers((current) => current.map((member) => member.id === memberId
-      ? { ...member, banner_url: null, banner_type: "image" }
+      ? { ...member, banner_url: previewUrl, banner_type: "image" }
       : member));
+
+    // A failed asset with no usable thumbnail has nothing left to decode.
+    // Reveal the real profile surface instead of leaving the loader indefinitely.
+    if (!previewUrl) finishCommunityProfileBannerReveal(memberId);
   }, [communityProfilePendingId, selectedCommunityProfile, finishCommunityProfileBannerReveal, setCommunityMembers]);
 
   const requestOpenCommunityProfile = useCallback((memberId: string) => {
@@ -7671,6 +7690,11 @@ export default function CommunityPage() {
                         onError={() => handleCommunityProfileBannerError(selectedCommunityProfile.userId)}
                       />
                     )
+                  ) : selectedCommunityProfile.bannerFailed ? (
+                    <div
+                      className="ps-community-profile-default-banner-art ps-community-profile-banner-unavailable"
+                      aria-hidden="true"
+                    />
                   ) : (
                     <Image
                       src={DEFAULT_COMMUNITY_BANNER}

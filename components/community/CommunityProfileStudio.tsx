@@ -10,10 +10,10 @@ import { PencilLoader } from "@/components/loading-ui/pencil-loader";
 import { displayNameColorForEffect } from "@/components/community/display-name-color";
 import { normalizeFuzzyTextSettings, type FuzzyTextSettings } from "@/components/community/fuzzy-text-settings";
 import { createPortal } from "react-dom";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import {
   Camera, Check, Copy, Film, ImagePlus, Pencil,
-  LoaderCircle, Plus, Save, Smile, Trash2, Type, Undo2, X,
+  LoaderCircle, Plus, Save, Settings2, Smile, Trash2, Type, Undo2, X,
 } from "lucide-react";
 
 type PlateStyle = "classic" | "grid" | "arcade" | "signal";
@@ -133,6 +133,8 @@ type Props = {
   onClose: () => void;
   onSaved: (profileUpdate?: Partial<CommunityIdentity>) => void;
   onNameplateEquipped?: (plate: CommunityNameplateAsset | null) => void;
+  onOpenCommunityAppearance: () => void;
+  communityAppearancePopover?: ReactNode;
   isOnline: boolean;
 };
 
@@ -566,7 +568,7 @@ function PosterCollectionVideoPreview({
   );
 }
 
-export default function CommunityProfileStudio({ userId, initialProfile, onClose, onSaved, onNameplateEquipped, isOnline }: Props) {
+export default function CommunityProfileStudio({ userId, initialProfile, onClose, onSaved, onNameplateEquipped, onOpenCommunityAppearance, communityAppearancePopover, isOnline }: Props) {
   const [portalReady, setPortalReady] = useState(false);
   const [closeConfirmationOpen, setCloseConfirmationOpen] = useState(false);
   const editorDialogRef = useRef<HTMLDivElement | null>(null);
@@ -2033,27 +2035,21 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
             )}
 
             <section className="ps-community-editor-settings-section">
-              <div className="ps-community-editor-settings-section-title">Tema de perfil</div>
-              <div ref={cardColorControlRef} className="ps-community-editor-theme-picker-anchor">
-<div className="ps-community-editor-theme-stop-list">
-                <button type="button" className={"ps-community-editor-theme-stop" + (activeThemeStop === "top" ? " is-active" : "")} onClick={() => openThemeColorPicker("top")} aria-label="Editar primer color del tema" aria-pressed={activeThemeStop === "top"}>
-                  <span style={{ backgroundColor: cardColor }}/><span>Color 1</span><small>{cardColor.toUpperCase()}</small>
-                </button>
-                <button type="button" className={"ps-community-editor-theme-stop" + (activeThemeStop === "bottom" ? " is-active" : "")} onClick={() => openThemeColorPicker("bottom")} aria-label="Editar segundo color del tema" aria-pressed={activeThemeStop === "bottom"}>
-                  <span style={{ backgroundColor: themeColorSecondary }}/><span>Color 2</span><small>{themeColorSecondary.toUpperCase()}</small>
-                </button>
-              </div>
-              {colorPickerOpen && (
-                <div className="ps-community-color-picker ps-community-editor-sidebar-color-picker" role="dialog" aria-label={"Editar " + (activeThemeStop === "top" ? "primer" : "segundo") + " color del tema"}>
-                  <div className="ps-community-color-picker-plane" style={{ backgroundColor: "hsl(" + cardHue + " 100% 50%)" }} onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); updateCardColorFromPlane(event); }} onPointerMove={(event) => { if (event.buttons === 1) updateCardColorFromPlane(event); }}>
-                    <span className="ps-community-color-picker-cursor" style={{ left: (hexToHsv(activeThemeColor).s * 100) + "%", top: ((1 - hexToHsv(activeThemeColor).v) * 100) + "%" }}/>
-                  </div>
-                  <label className="ps-community-color-picker-hue-wrap" aria-label="Espectro de colores"><input className="ps-community-color-picker-hue" aria-label="Tono" type="range" min="0" max="360" value={cardHue} onChange={(event) => updateCardHue(Number(event.target.value))}/></label>
-                  <label className="ps-community-color-picker-hex"><span>#</span><input value={cardColorDraft} maxLength={6} aria-label="Código hexadecimal" inputMode="text" onChange={(event) => { const next = event.target.value.replace(/[^0-9a-f]/gi, "").slice(0, 6).toUpperCase(); setCardColorDraft(next); if (next.length === 6) updateActiveThemeColor("#" + next); }} onBlur={() => setCardColorDraft(activeThemeColor.slice(1))}/><button type="button" aria-label="Copiar color" onClick={() => void navigator.clipboard.writeText(activeThemeColor.toUpperCase())}><Copy size={14}/></button></label>
-                  <div className="ps-community-color-picker-recent">{recentCardColors.map((color) => <button key={color} type="button" style={{ background: color }} onClick={() => updateActiveThemeColor(color)} aria-label="Usar muestra de color"/>)}</div>
-                  <div className="ps-community-color-picker-actions"><button type="button" onClick={() => { updateCardColor(DEFAULT_CARD); setThemeColorSecondary(DEFAULT_THEME_SECONDARY); setCardColorDraft((activeThemeStop === "top" ? DEFAULT_CARD : DEFAULT_THEME_SECONDARY).slice(1)); setCardHue(hexToHsv(activeThemeStop === "top" ? DEFAULT_CARD : DEFAULT_THEME_SECONDARY).h); }}>Restablecer</button><button type="button" onClick={() => setColorPickerOpen(false)}>Listo</button></div>
+              <div className="ps-community-editor-settings-section-title">Fondo de la comunidad</div>
+              <div ref={cardColorControlRef} className="ps-community-editor-theme-picker-anchor ps-community-editor-community-theme-entry">
+                <div className="ps-community-editor-community-theme-copy">
+                  <strong>Personalizar el ambiente</strong>
+                  <small>Elige el fondo y el color de acento de PeakScore Community.</small>
                 </div>
-              )}
+                <button
+                  type="button"
+                  className="ps-community-editor-community-theme-button"
+                  onClick={onOpenCommunityAppearance}
+                  aria-label="Personalizar fondo de la comunidad"
+                  title="Personalizar fondo de la comunidad"
+                >
+                  <Settings2 size={19}/>
+                </button>
               </div>
             </section>
 
@@ -7847,6 +7843,7 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
 `}
 </style>
     </div>
+    {communityAppearancePopover && createPortal(communityAppearancePopover, document.body)}
     </div>,
     document.body,
   );

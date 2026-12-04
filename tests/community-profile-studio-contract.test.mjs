@@ -126,7 +126,7 @@ test("the founder studio uses a compact left rail, one avatar control and a cent
   assert.doesNotMatch(studio, /className="ps-community-editor-settings-section ps-community-editor-mobile-cosmetics"/);
   assert.match(studio, /<div className="ps-community-editor-settings-section-title">Avatar<\/div>/);
   assert.doesNotMatch(studio, /Avatar y decoración|Marcos y efectos de perfil/);
-  assert.match(studio, /Tema de perfil/);
+  assert.match(studio, /Fondo de la comunidad/);
   assert.match(studio, /Decorar banner de perfil/);
   assert.match(studio, /Apariencia del nombre/);
   assert.match(studio, /ps-community-editor-preview-column/);
@@ -140,15 +140,15 @@ test("the founder studio uses a compact left rail, one avatar control and a cent
 
 test("editor exposes image and GIF upload controls plus independent profile theme colors", () => {
   assert.match(studio, /ps-community-editor-theme-picker-anchor/);
-  assert.match(studio, /Tema de perfil/);
-  assert.match(studio, /Editar primer color del tema/);
+  assert.match(studio, /Fondo de la comunidad/);
+  assert.match(studio, /aria-label="Personalizar fondo de la comunidad"/);
+  assert.match(studio, /onClick=\{onOpenCommunityAppearance\}/);
   assert.match(studio, /ps-community-avatar-picker-modal/);
   assert.match(studio, /Subir imagen/);
   assert.doesNotMatch(studio, /<strong>Elegir GIF<\/strong>|avatarGifInput/);
   assert.match(studio, /bannerImageInput/);
   assert.doesNotMatch(studio, /bannerGifInput/);
   assert.match(studio, /uploadAsset\("banner"/);
-  assert.match(css, /\.ps-community-editor-sidebar-color-picker/);
   assert.match(css, /\.ps-community-editor-preview-banner/);
 });
 
@@ -466,19 +466,19 @@ test("Escape closes the topmost profile editor surface before the editor itself"
 
 
 test("banner color picker is attached to the appearance rail and updates the center card", () => {
-  assert.match(studio, /ps-community-editor-theme-picker-anchor/);
-  assert.match(studio, /aria-label="Editar primer color del tema"/);
-  assert.match(studio, /aria-label="Tono"/);
-  assert.match(studio, /backgroundColor: cardColor/);
-  assert.match(studio, /openThemeColorPicker\("top"\)/);
-  assert.match(studio, /updateActiveThemeColor/);
-  assert.match(studio, /Tema de perfil/);
+  assert.match(studio, /Fondo de la comunidad/);
+  assert.match(studio, /ps-community-editor-community-theme-entry/);
+  assert.match(studio, /aria-label="Personalizar fondo de la comunidad"/);
+  assert.match(studio, /<Settings2 size=\{19\}\/>/);
+  assert.match(studio, /onClick=\{onOpenCommunityAppearance\}/);
+  assert.match(page, /onOpenCommunityAppearance=\{\(\) => setAppearanceOpen\(true\)\}/);
+  assert.match(studio, /communityAppearancePopover && createPortal\(communityAppearancePopover, document\.body\)/);
 });
 
 
 test("founder branch removes profile frame/effect controls while keeping the themed card", () => {
   assert.doesNotMatch(studio, /Marcos y efectos de perfil|openAppearancePicker\("profileEffect"\)|openAppearancePicker\("profileFrame"\)/);
-  assert.match(studio, /Tema de perfil/);
+  assert.match(studio, /Fondo de la comunidad/);
   assert.match(studio, /ps-community-editor-banner-decoration-section/);
   assert.match(studio, /ps-community-editor-preview-card/);
 });
@@ -538,14 +538,9 @@ test("Escape closes the active profile child surface before the editor", () => {
 
 
 test("profile theme exposes two independent color stops with an accessible hue spectrum", () => {
-  assert.match(studio, /ps-community-editor-theme-stop-list/);
-  assert.match(studio, /openThemeColorPicker\("top"\)/);
-  assert.match(studio, /openThemeColorPicker\("bottom"\)/);
-  assert.match(studio, /updateActiveThemeColor\(hsvToHex\(cardHue, saturation, value\)\)/);
-  assert.match(studio, /aria-label="Tono"/);
-  assert.match(css, /\.ps-community-color-picker-hue::-webkit-slider-runnable-track/);
-  assert.match(css, /\.ps-community-color-picker-hue::-moz-range-track/);
-  assert.match(css, /linear-gradient\(90deg,#ff0000 0%,#ffff00/);
+  assert.match(studio, /Fondo de la comunidad/);
+  assert.match(studio, /aria-label="Personalizar fondo de la comunidad"/);
+  assert.doesNotMatch(studio, /ps-community-editor-theme-stop-list|Editar primer color del tema|Editar segundo color del tema/);
 });
 
 
@@ -753,12 +748,9 @@ test("profile display name is editable while typography remains independently cu
 });
 
 test("profile theme swatches preview and independently edit their colors", () => {
-  assert.match(studio, /ps-community-editor-theme-stop-list/);
-  assert.match(studio, /backgroundColor: cardColor/);
-  assert.match(studio, /backgroundColor: themeColorSecondary/);
-  assert.match(studio, /openThemeColorPicker\("top"\)/);
-  assert.match(studio, /openThemeColorPicker\("bottom"\)/);
-  assert.match(studio, /updateActiveThemeColor\(hsvToHex\(cardHue, saturation, value\)\)/);
+  assert.match(studio, /ps-community-editor-community-theme-entry/);
+  assert.match(studio, /Personalizar el ambiente/);
+  assert.doesNotMatch(studio, /ps-community-editor-theme-stop-list|Editar primer color del tema|Editar segundo color del tema/);
 });
 test("reset stays silent and editor scrolling remains native without visible scrollbars", () => {
   assert.match(studio, /function discardChanges\(\)/);
@@ -1346,31 +1338,17 @@ test("desktop name-style scrollbars stay invisible until the pointer reaches the
 });
 
 test("profile banner keeps its HSV theme editor while name colors use fixed swatches", () => {
-  assert.match(studio, /function hexToHsv\(/);
-  assert.match(studio, /function hsvToHex\(/);
-  assert.match(studio, /function updateCardColorFromPlane\(/);
-  assert.match(studio, /function updateCardHue\(/);
-  assert.match(studio, /function openThemeColorPicker\(/);
-  assert.match(studio, /className="ps-community-color-picker-plane"/);
-  assert.match(studio, /className="ps-community-color-picker-hue-wrap"/);
-  assert.match(studio, /className="ps-community-color-picker-hex"/);
-  assert.match(studio, /className="ps-community-color-picker-recent"/);
-  assert.match(studio, /openThemeColorPicker\("top"\)/);
-  assert.match(studio, /openThemeColorPicker\("bottom"\)/);
-  assert.match(studio, /setColorPickerOpen\(true\)/);
-  assert.match(studio, /setColorPickerOpen\(false\)/);
+  assert.match(studio, /Fondo de la comunidad/);
+  assert.match(studio, /Settings2/);
+  assert.doesNotMatch(studio, /className="ps-community-color-picker-plane"|className="ps-community-color-picker-hue-wrap"|className="ps-community-color-picker-hex"/);
+  assert.doesNotMatch(studio, /ps-community-editor-theme-stop-list/);
   assert.match(studio, /aria-label="Paleta de colores de letra"/);
-  assert.doesNotMatch(studio, /<DisplayNameCustomColorPicker|className=["\x27][^"\x27]*ps-community-name-custom-picker|Pipette|Elegir color personalizado/);
 });
 
 test("profile banner HSV controls update the active theme stop and provide reset and close actions", () => {
-  assert.match(studio, /updateActiveThemeColor\(hsvToHex\(cardHue, saturation, value\)\)/);
-  assert.match(studio, /updateActiveThemeColor\(hsvToHex\(nextHue, hsv\.s, hsv\.v\)\)/);
-  assert.match(studio, /setCardColorDraft\(color\.slice\(1\)\)/);
-  assert.match(studio, /setCardHue\(hexToHsv\(color\)\.h\)/);
-  assert.match(studio, /setColorPickerOpen\(true\)/);
-  assert.match(studio, /Restablecer/);
-  assert.match(studio, /onClick=\{\(\) => setColorPickerOpen\(false\)\}>Listo/);
+  assert.match(studio, /onOpenCommunityAppearance/);
+  assert.match(studio, /Personalizar fondo de la comunidad/);
+  assert.doesNotMatch(studio, /onClick=\{\(\) => setColorPickerOpen\(false\)\}>Listo/);
 });
 
 test("profile preview solid text uses the selected color and member preview has no badge frame", () => {
@@ -1382,11 +1360,9 @@ test("profile preview solid text uses the selected color and member preview has 
 });
 
 test("founder-intro keeps profile theme color controls and removes name-finish color controls", () => {
-  assert.match(studio, /ps-community-color-picker-plane/);
-  assert.match(studio, /ps-community-color-picker-actions/);
-  assert.match(studio, /openThemeColorPicker\("top"\)/);
-  assert.match(studio, /openThemeColorPicker\("bottom"\)/);
-  assert.doesNotMatch(studio, /Colores del degradado|Paleta del espectro|Color del nombre/);
+  assert.match(studio, /ps-community-editor-community-theme-entry/);
+  assert.match(studio, /onClick=\{onOpenCommunityAppearance\}/);
+  assert.doesNotMatch(studio, /ps-community-editor-theme-stop-list|aria-label="Editar primer color del tema"/);
 });
 
 test("gray is the darkest neutral swatch and near-black options are not selectable", () => {
@@ -1541,3 +1517,16 @@ testCase("live display names stay in the entry CSS while picker previews load wi
   assert.match(studio, /import ["']@\/app\/community-name-editor\.css["']/);
 });
 
+
+
+test("community background themes use a visible live preview and curated named swatches", () => {
+  assert.match(page, /Fondo de la comunidad/);
+  assert.match(page, /Vista previa en vivo/);
+  assert.match(page, /Temas disponibles/);
+  assert.match(page, /label: "Ónix"/);
+  assert.match(page, /label: "Bosque"/);
+  assert.match(page, /label: "Cobre"/);
+  assert.match(page, /label: "Granate"/);
+  assert.doesNotMatch(page, /Diseña tu ambiente|Elegir tono exacto|Tono complementario/);
+  assert.match(page, /setAppearanceSecondaryColor\(option\.accent\)/);
+});

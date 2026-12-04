@@ -4423,3 +4423,13 @@ body:has(.community-page) {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
+
+
+/* Selected channel: remove the colored left rail while keeping its active background. */
+.community-page .community-nav-active,
+.community-page .community-channel-link[aria-current="page"],
+.community-page .community-channel-item.active,
+.community-page .community-channel-active {
+  box-shadow: none !important;
+  border-left: 0 !important;
+}

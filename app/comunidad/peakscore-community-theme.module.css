@@ -8530,3 +8530,37 @@
 .root :global(.community-member-sheet-grabber:active > span) {
   background:#292929!important;
 }
+
+
+/* Founder server-menu chevron: keep the control clearly visible beside the community name. */
+.root :global(.community-server-menu-trigger .community-server-chevron-button) {
+  display: inline-flex !important;
+  width: 30px !important;
+  height: 30px !important;
+  flex: 0 0 30px !important;
+  align-items: center !important;
+  justify-content: center !important;
+  margin-left: 6px !important;
+  padding: 0 !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  border: 1px solid rgb(255 255 255 / 13%) !important;
+  border-radius: 7px !important;
+  background: rgb(255 255 255 / 7%) !important;
+  color: #f2f3f5 !important;
+  cursor: pointer !important;
+  filter: drop-shadow(0 1px 5px rgb(0 0 0 / 70%));
+}
+.root :global(.community-server-menu-trigger .community-server-chevron-button svg) {
+  display: block !important;
+  width: 18px !important;
+  height: 18px !important;
+  opacity: 1 !important;
+  color: inherit !important;
+}
+.root :global(.community-server-menu-trigger .community-server-chevron-button:hover),
+.root :global(.community-server-menu-trigger .community-server-chevron-button[aria-expanded="true"]) {
+  border-color: rgb(255 255 255 / 24%) !important;
+  background: rgb(255 255 255 / 15%) !important;
+  color: #fff !important;
+}

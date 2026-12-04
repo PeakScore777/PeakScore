@@ -3772,42 +3772,47 @@ export default function CommunityPage() {
         return;
       }
 
-      let resolvedSpaceAccessStatus: {
-        accessible?: unknown;
-        blocked?: unknown;
-        timed_out?: unknown;
-        reason?: unknown;
-        issued_at?: unknown;
-        expires_at?: unknown;
-      } | null = null;
+      let hasActiveTimeout = false;
+      let timeoutReason: unknown = accessStatus?.reason;
+      let timeoutIssuedAt: unknown = accessStatus?.issued_at;
+      let timeoutExpiresAt: unknown = accessStatus?.expires_at;
+
       if (resolvedSpace.space_type === "preicfes") {
         const { data, error } = await supabase.rpc("get_my_community_space_access_status", {
           p_space_id: resolvedSpace.id,
         });
         if (!alive) return;
-        if (error || !data || typeof data !== "object") {
+        if (error || !data || typeof data !== "object" || Array.isArray(data)) {
           setError("No se pudo verificar el acceso a esta aula. Actualiza e inténtalo de nuevo.");
           setLoading(false);
           return;
         }
-        resolvedSpaceAccessStatus = data as NonNullable<typeof resolvedSpaceAccessStatus>;
-        if (resolvedSpaceAccessStatus.blocked === true || resolvedSpaceAccessStatus.accessible === false) {
+
+        const spaceAccessStatus = data as {
+          accessible?: unknown;
+          blocked?: unknown;
+          timed_out?: unknown;
+          reason?: unknown;
+          issued_at?: unknown;
+          expires_at?: unknown;
+        };
+        if (spaceAccessStatus.blocked === true || spaceAccessStatus.accessible === false) {
           router.replace("/comunidad");
           setLoading(false);
           return;
         }
-      }
 
-      const hasActiveTimeout = resolvedSpace.space_type === "preicfes"
-        ? resolvedSpaceAccessStatus?.timed_out === true
-          && typeof resolvedSpaceAccessStatus.expires_at === "string"
-          && Date.parse(resolvedSpaceAccessStatus.expires_at) > Date.now()
-        : accessStatus?.restriction_type === "timeout"
+        timeoutExpiresAt = spaceAccessStatus.expires_at;
+        timeoutReason = spaceAccessStatus.reason;
+        timeoutIssuedAt = spaceAccessStatus.issued_at;
+        hasActiveTimeout = spaceAccessStatus.timed_out === true
+          && typeof spaceAccessStatus.expires_at === "string"
+          && Date.parse(spaceAccessStatus.expires_at) > Date.now();
+      } else {
+        hasActiveTimeout = accessStatus?.restriction_type === "timeout"
           && typeof accessStatus.expires_at === "string"
           && Date.parse(accessStatus.expires_at) > Date.now();
-      const timeoutReason = resolvedSpace.space_type === "preicfes" ? resolvedSpaceAccessStatus?.reason : accessStatus?.reason;
-      const timeoutIssuedAt = resolvedSpace.space_type === "preicfes" ? resolvedSpaceAccessStatus?.issued_at : accessStatus?.issued_at;
-      const timeoutExpiresAt = resolvedSpace.space_type === "preicfes" ? resolvedSpaceAccessStatus?.expires_at : accessStatus?.expires_at;
+      }
       if (hasActiveTimeout && typeof timeoutExpiresAt === "string") {
         setCommunityTimeoutRestriction({
           ...(resolvedSpace.space_type === "preicfes" ? { space_id: resolvedSpace.id } : {}),

@@ -146,10 +146,10 @@ testCase("screen sharing and stage publishing are server-signed role permissions
   assert.match(tokenRoute, /Space-specific staff assignments count only inside the channel's own space/);
   assert.match(tokenRoute, /screen_share_roles/);
   assert.match(tokenRoute, /stage_speaker_roles/);
-  assert.match(tokenRoute, /const canShareScreen = !hasActiveTimeout && settings\.screen_share_roles\.some/);
-  assert.match(tokenRoute, /const canSpeak = !hasActiveTimeout && \(!isStage \|\| settings\.stage_speaker_roles\.some/);
-  assert.match(tokenRoute, /canPublishSources: allowedSources/);
-  assert.match(tokenRoute, /canPublishData: canUseSoundboard/);
+  assert.match(tokenRoute, /const finalCanShareScreen = !finalHasActiveTimeout/);
+  assert.match(tokenRoute, /const finalCanSpeak = !finalHasActiveTimeout/);
+  assert.match(tokenRoute, /canPublishSources: finalAllowedSources/);
+  assert.match(tokenRoute, /canPublishData: finalCanUseSoundboard/);
   assert.match(tokenRoute, /GLOBAL_SOFT_PARTICIPANT_CAP = 90/);
   assert.match(tokenRoute, /maxParticipants: settings\.max_participants/);
 });
@@ -387,7 +387,7 @@ testCase("microphone and camera split controls enumerate and switch real LiveKit
 });
 
 testCase("PeakScore soundboard broadcasts a short allow-listed sound ID to other room participants", () => {
-  assert.match(tokenRoute, /canPublishData: canUseSoundboard/);
+  assert.match(tokenRoute, /canPublishData: finalCanUseSoundboard/);
   assert.match(meetingRoom, /MEETING_SOUNDBOARD_TOPIC/);
   assert.match(meetingRoom, /const localPlayback = playPeakScoreSound\(soundId, 1\)\.then\(\(\) => true\)\.catch\(\(\) => false\)/);
   assert.match(meetingRoom, /if \(!\(await localPlayback\)\) setAudioUnlocked\(false\)/);
@@ -401,17 +401,18 @@ testCase("PeakScore soundboard broadcasts a short allow-listed sound ID to other
 });
 
 
-testCase("premium meeting effects are granted only to founder, admin, moderator and professor roles", () => {
+testCase("premium meeting effects are granted only to current founder, admin, moderator and professor roles", () => {
   assert.match(tokenRoute, /PREMIUM_MEETING_EFFECT_ROLES = \["fundador", "administrador", "moderador", "profesor"\]/);
-  assert.match(tokenRoute, /const canUsePremiumMeetingEffects = !hasActiveTimeout && PREMIUM_MEETING_EFFECT_ROLES\.some\(\(role\) => roleKeys\.has\(role\)\)/);
-  assert.match(tokenRoute, /const canUseSoundboard = canUsePremiumMeetingEffects/);
-  assert.match(tokenRoute, /const canUseBackgroundEffects = canUsePremiumMeetingEffects/);
-  assert.match(tokenRoute, /const canSpeak = !hasActiveTimeout/);
-  assert.match(tokenRoute, /const canShareScreen = !hasActiveTimeout/);
-  assert.match(tokenRoute, /const canModerateParticipants = !hasActiveTimeout/);
-  assert.match(tokenRoute, /canPublishData: canUseSoundboard/);
-  assert.match(tokenRoute, /canUseSoundboard,/);
-  assert.match(tokenRoute, /canUseBackgroundEffects,/);
+  assert.match(tokenRoute, /const finalCanUsePremiumMeetingEffects = !finalHasActiveTimeout[\s\S]*?finalRoleKeys\.has\(role\)/);
+  assert.match(tokenRoute, /const finalCanUseSoundboard = finalCanUsePremiumMeetingEffects/);
+  assert.match(tokenRoute, /const finalCanUseBackgroundEffects = finalCanUsePremiumMeetingEffects/);
+  assert.match(tokenRoute, /const finalCanSpeak = !finalHasActiveTimeout/);
+  assert.match(tokenRoute, /const finalCanShareScreen = !finalHasActiveTimeout/);
+  assert.match(tokenRoute, /const finalCanModerateParticipants = !finalHasActiveTimeout/);
+  assert.match(tokenRoute, /canPublishData: finalCanUseSoundboard/);
+  assert.match(tokenRoute, /canUseSoundboard: finalCanUseSoundboard/);
+  assert.match(tokenRoute, /canUseBackgroundEffects: finalCanUseBackgroundEffects/);
+  assert.match(tokenRoute, /MEETING_FINAL_PERMISSIONS_UNAVAILABLE/);
   assert.match(meetingRoom, /permissions\?\.canUseSoundboard/);
   assert.match(meetingRoom, /permissions\?\.canUseBackgroundEffects/);
 });
@@ -1431,8 +1432,8 @@ testCase("meeting chat stays visually quiet while history loads or has no messag
 });
 
 testCase("founder, admins, moderators and professors can moderate remote meeting tracks through a server-validated route", () => {
-  assert.match(tokenRoute, /canModerateParticipants = !hasActiveTimeout && \["fundador", "administrador", "moderador", "profesor"\]\.some\(\(role\) => roleKeys\.has\(role\)\)/);
-  assert.match(tokenRoute, /canModerateParticipants,/);
+  assert.match(tokenRoute, /finalCanModerateParticipants = !finalHasActiveTimeout[\s\S]*?finalRoleKeys\.has\(role\)/);
+  assert.match(tokenRoute, /canModerateParticipants: finalCanModerateParticipants/);
   assert.match(meetingRoom, /permissions\?\.canModerateParticipants === true/);
   assert.match(meetingRoom, /participant-media-control/);
   assert.match(meetingRoom, /setParticipantMedia\(participant\.identity, "microphone"/);
@@ -2035,14 +2036,14 @@ testCase("PreICFES access changes revoke only the affected space Realtime channe
   assert.match(sentinelLiveKitRevocation, /roomPrefix = "peakscore-" \+ spaceId \+ "-"/);
 });
 
-testCase("an active community timeout grants listen-only LiveKit access", () => {
+testCase("an active community timeout grants listen-only LiveKit access even when applied during provisioning", () => {
   assert.match(tokenRoute, /get_my_community_access_status/);
-  assert.match(tokenRoute, /hasActiveTimeout/);
-  assert.match(tokenRoute, /const canSpeak = !hasActiveTimeout/);
-  assert.match(tokenRoute, /const canShareScreen = !hasActiveTimeout/);
-  assert.match(tokenRoute, /const canModerateParticipants = !hasActiveTimeout/);
-  assert.match(tokenRoute, /canPublish: allowedSources\.length > 0/);
-  assert.match(tokenRoute, /canPublishData: canUseSoundboard/);
+  assert.match(tokenRoute, /finalHasActiveTimeout = hasActiveTimeout \|\| finalGlobalTimeout \|\| finalSpaceTimeout/);
+  assert.match(tokenRoute, /const finalCanSpeak = !finalHasActiveTimeout/);
+  assert.match(tokenRoute, /const finalCanShareScreen = !finalHasActiveTimeout/);
+  assert.match(tokenRoute, /const finalCanModerateParticipants = !finalHasActiveTimeout/);
+  assert.match(tokenRoute, /canPublish: finalAllowedSources\.length > 0/);
+  assert.match(tokenRoute, /canPublishData: finalCanUseSoundboard/);
 });
 
 testCase("timed-out members cannot use remote meeting media moderation", () => {

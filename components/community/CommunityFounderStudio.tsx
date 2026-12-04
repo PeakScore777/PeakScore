@@ -6,6 +6,7 @@ import {
   Search, ShieldCheck, X, UserRound, Check, Plus, Minus, RefreshCw,
   Trash2, Hash, Megaphone, Lock, Eye, EyeOff, MessageSquare, Paperclip,
   Smile, Archive, Save, SlidersHorizontal, GraduationCap, Palette, ImagePlus, FolderPlus, Pencil, Volume2, Podcast,
+  Users, ShieldAlert, ScrollText, Clock3, Ban, UserX,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 import CommunitySpacesStudio from "@/components/community/CommunitySpacesStudio";
@@ -17,6 +18,7 @@ type Member = {
   display_name: string;
   avatar_path: string | null;
   member_number: number | null;
+  account_name?: string | null;
   role_keys: string[];
 };
 
@@ -54,7 +56,32 @@ type ChannelForm = Omit<Channel, "id">;
 type Category = { id: string; name: string; position: number; is_archived: boolean };
 type CategoryForm = { name: string; position: number };
 
-type Tab = "branding" | "members" | "roles" | "channels" | "spaces";
+type Tab = "branding" | "members" | "roles" | "channels" | "spaces" | "moderation";
+type ModerationRestriction = {
+  id: string | number;
+  user_id: string;
+  display_name: string;
+  restriction_type: "ban" | "kick" | "timeout";
+  reason: string;
+  issued_at: string;
+  expires_at: string | null;
+  revoked_at: string | null;
+  revocation_reason?: string | null;
+  is_active: boolean;
+};
+type ModerationAuditEvent = {
+  id: string | number;
+  action_key: string;
+  reason: string;
+  details: Record<string, unknown> | null;
+  created_at: string;
+  actor_display_name: string;
+  target_display_name: string;
+};
+type ModerationSnapshot = {
+  restrictions: ModerationRestriction[];
+  audit: ModerationAuditEvent[];
+};
 type GlobalBrandingForm = {
   name: string; description: string; icon_key: string; accent_color: string; background_color: string;
   icon_path: string | null; banner_path: string | null; icon_url: string | null; banner_url: string | null;
@@ -192,6 +219,15 @@ export default function CommunityFounderStudio({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [pendingKey, setPendingKey] = useState<string | null>(null);
+  const [moderationSnapshot, setModerationSnapshot] = useState<ModerationSnapshot | null>(null);
+  const [moderationLoading, setModerationLoading] = useState(false);
+  const [moderationSearchLoading, setModerationSearchLoading] = useState(false);
+  const [moderationSearchResults, setModerationSearchResults] = useState<Member[]>([]);
+  const [moderationSearch, setModerationSearch] = useState("");
+  const [moderationTargetId, setModerationTargetId] = useState("");
+  const [moderationAction, setModerationAction] = useState<"timeout" | "kick" | "ban">("timeout");
+  const [moderationDuration, setModerationDuration] = useState(60);
+  const [moderationReason, setModerationReason] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -372,6 +408,90 @@ export default function CommunityFounderStudio({
       || member.role_keys.some((key) => key.toLocaleLowerCase("es").includes(needle)),
     );
   }, [members, query]);
+
+  const moderationCandidates = moderationSearchResults;
+
+  useEffect(() => {
+    if (tab !== "moderation") return;
+    const needle = moderationSearch.trim();
+    let active = true;
+    const controller = new AbortController();
+
+    if (needle.length < 2) {
+      setModerationSearchLoading(false);
+      setModerationSearchResults(
+        members.filter((member) => !member.role_keys.includes(PROTECTED_ROLE)).slice(0, 20),
+      );
+      return () => { active = false; controller.abort(); };
+    }
+
+    const timer = window.setTimeout(() => {
+      setModerationSearchLoading(true);
+      void (async () => {
+        try {
+          const response = await fetch("/api/community/moderation?search=" + encodeURIComponent(needle), {
+            method: "GET",
+            credentials: "same-origin",
+            cache: "no-store",
+            signal: controller.signal,
+          });
+          const data = await response.json().catch(() => null) as {
+            members?: Array<Member & { account_name?: string | null }>;
+            error?: string;
+          } | null;
+          if (!response.ok) {
+            if (active) setError(data?.error ?? "No se pudo buscar el miembro.");
+            return;
+          }
+          if (active) {
+            setModerationSearchResults((data?.members ?? [])
+              .filter((member) => !member.role_keys?.includes(PROTECTED_ROLE))
+              .map((member) => ({ ...member, role_keys: member.role_keys ?? [] })));
+          }
+        } catch (cause) {
+          if (active && !(cause instanceof DOMException && cause.name === "AbortError")) {
+            setError("No se pudo buscar el miembro.");
+          }
+        } finally {
+          if (active) setModerationSearchLoading(false);
+        }
+      })();
+    }, 220);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [tab, moderationSearch, members]);
+
+  const loadModerationSnapshot = useCallback(async () => {
+    setModerationLoading(true);
+    try {
+      const response = await fetch("/api/community/moderation", {
+        method: "GET",
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      const data = await response.json().catch(() => null) as (ModerationSnapshot & { error?: string }) | null;
+      if (!response.ok || !data || !Array.isArray(data.restrictions) || !Array.isArray(data.audit)) {
+        setError(data?.error ?? "No se pudo cargar el registro de seguridad.");
+        return;
+      }
+      setModerationSnapshot({
+        restrictions: data.restrictions,
+        audit: data.audit,
+      });
+    } catch {
+      setError("No se pudo consultar el registro de seguridad. Inténtalo de nuevo.");
+    } finally {
+      setModerationLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (tab === "moderation") void loadModerationSnapshot();
+  }, [tab, loadModerationSnapshot]);
 
   const selectedRole = roles.find((role) => role.role_key === selectedRoleKey) ?? null;
   const selectedChannel = channels.find((channel) => channel.id === selectedChannelId) ?? null;
@@ -588,35 +708,121 @@ export default function CommunityFounderStudio({
     }
   }
 
+  async function applyModeration(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pendingKey || !moderationTargetId || moderationReason.trim().length < 3) return;
+    const target = members.find((member) => member.user_id === moderationTargetId);
+    if (!target) {
+      setError("Selecciona un miembro válido.");
+      return;
+    }
+    const actionLabel = moderationAction === "ban" ? "banear permanentemente" :
+      moderationAction === "kick" ? "expulsar" : "silenciar temporalmente";
+    if ((moderationAction === "ban" || moderationAction === "kick")
+      && !window.confirm("¿Confirmas " + actionLabel + " a " + target.display_name + "? La acción quedará en el registro de seguridad.")) {
+      return;
+    }
+
+    setPendingKey("moderation-apply");
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch("/api/community/moderation", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          target_user_id: target.user_id,
+          action: moderationAction,
+          reason: moderationReason.trim(),
+          ...(moderationAction === "timeout" ? { duration_minutes: moderationDuration } : {}),
+        }),
+      });
+      const data = await response.json().catch(() => null) as { error?: string } | null;
+      if (!response.ok) {
+        setError(data?.error ?? "No se pudo aplicar la medida de moderación.");
+        return;
+      }
+      setNotice(
+        moderationAction === "ban" ? "Baneo permanente aplicado a " + target.display_name + "." :
+          moderationAction === "kick" ? target.display_name + " fue expulsado de PeakScore Community." :
+            "Silencio temporal aplicado a " + target.display_name + ".",
+      );
+      setModerationReason("");
+      setModerationTargetId("");
+      await Promise.all([load(), loadModerationSnapshot()]);
+    } catch {
+      setError("No se pudo completar la acción de moderación.");
+    } finally {
+      setPendingKey(null);
+    }
+  }
+
+  async function restoreModeration(restriction: ModerationRestriction) {
+    if (pendingKey || !restriction.is_active) return;
+    if (!window.confirm("¿Restaurar el acceso de " + restriction.display_name + "?")) return;
+    setPendingKey("moderation-restore-" + restriction.id);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch("/api/community/moderation", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          target_user_id: restriction.user_id,
+          action: "restore",
+          reason: "Restauración autorizada por el Founder.",
+        }),
+      });
+      const data = await response.json().catch(() => null) as { error?: string } | null;
+      if (!response.ok) {
+        setError(data?.error ?? "No se pudo restaurar el acceso.");
+        return;
+      }
+      setNotice("Acceso restaurado para " + restriction.display_name + ".");
+      await Promise.all([load(), loadModerationSnapshot()]);
+    } catch {
+      setError("No se pudo completar la restauración.");
+    } finally {
+      setPendingKey(null);
+    }
+  }
+
   const tabButton = (value: Tab, label: string, count?: number, description?: string) => {
-    const Icon = value === "branding" ? Palette : value === "members" ? UserRound : value === "roles" ? ShieldCheck : value === "channels" ? Hash : GraduationCap;
+    const Icon = value === "branding" ? Palette
+      : value === "members" ? Users
+      : value === "roles" ? ShieldCheck
+      : value === "channels" ? Hash
+      : value === "spaces" ? GraduationCap
+      : ShieldAlert;
     return <button type="button" onClick={() => { setTab(value); setError(""); setNotice(""); }}
       aria-current={tab === value ? "page" : undefined}
-      className={"group flex w-full items-center gap-3 rounded-[7px] border px-3 py-2.5 text-left transition " +
-        (tab === value ? "border-[#405a42] bg-[#19281c] text-white shadow-[inset_3px_0_0_#7fe05c]" : "border-transparent text-[#9aa9b8] hover:border-[#2b3b49] hover:bg-[#17212c] hover:text-white")}>
-      <span className={"grid h-8 w-8 shrink-0 place-items-center rounded-[6px] border " +
-        (tab === value ? "border-[#53764a] bg-[#223a24] text-[#a7e98e]" : "border-[#2a3b49] bg-[#121c26] text-[#91a4b4] group-hover:text-[#d8e4ec]")}><Icon size={15}/></span>
-      <span className="min-w-0 flex-1"><span className="flex items-center gap-2 text-[11px] font-semibold">{label}
-        {count !== undefined && <span className="rounded-[4px] bg-[#1b2934] px-1.5 py-0.5 text-[9px] tabular-nums text-[#9bb3c1]">{count}</span>}</span>
-        {description && <span className="mt-0.5 block truncate text-[9px] text-[#718494]">{description}</span>}</span>
+      className={"group flex w-full items-center gap-3 rounded-[5px] border px-3 py-2 text-left transition max-md:w-auto max-md:shrink-0 " +
+        (tab === value ? "border-transparent bg-[#2b2d31] text-white" : "border-transparent text-[#b5bac1] hover:bg-[#232428] hover:text-[#f2f3f5]")}>
+      <span className={"grid h-7 w-7 shrink-0 place-items-center rounded-[4px] " +
+        (tab === value ? "text-white" : "text-[#b5bac1] group-hover:text-[#f2f3f5]")}><Icon size={16}/></span>
+      <span className="min-w-0 flex-1"><span className="flex items-center gap-2 text-[12px] font-medium">{label}
+        {count !== undefined && <span className="rounded-[4px] bg-[#1e1f22] px-1.5 py-0.5 text-[10px] tabular-nums text-[#c2c5ca]">{count}</span>}</span>
+        {description && <span className="mt-0.5 block truncate text-[10px] text-[#949ba4]">{description}</span></span>
     </button>;
   };
 
-  const fieldClass = "mt-1.5 h-10 w-full rounded-[6px] border border-[#2b414f] bg-[#0d1721] px-3 text-[11px] text-[#e8eef3] outline-none transition placeholder:text-[#647a89] focus:border-[#01c8ef] focus:ring-2 focus:ring-[#01c8ef]/10";
+  const fieldClass = "mt-1.5 h-10 w-full rounded-[6px] border border-[#303136] bg-[#1e1f22] px-3 text-[11px] text-[#f2f3f5] outline-none transition placeholder:text-[#647a89] focus:border-[#01c8ef] focus:ring-2 focus:ring-[#01c8ef]/10";
   const labelClass = "block text-[10px] font-semibold tracking-wide text-[#a4b5c0]";
 
   return (
-    <div className="fixed inset-0 z-[160] flex items-center justify-center bg-[#05080dcc] p-3 backdrop-blur-[5px]"
+    <div className="fixed inset-0 z-[160] flex items-center justify-center bg-[#050506e6] p-3 backdrop-blur-[5px]"
       onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section role="dialog" aria-modal="true" aria-labelledby="ps-founder-title"
-        className="flex h-[min(900px,94dvh)] max-h-[94dvh] w-full max-w-[1280px] flex-col overflow-hidden rounded-[10px] border border-[#2b3c4a] bg-[#101720] text-[#e8eef3] shadow-[0_28px_100px_rgba(0,0,0,.55)]">
-        <header className="flex min-h-[76px] items-center justify-between border-b border-[#27333e] bg-[#0e151d] px-5 sm:px-7">
+        className="flex h-[min(900px,94dvh)] max-h-[94dvh] w-full max-w-[1280px] flex-col overflow-hidden rounded-[10px] border border-[#303136] bg-[#111214] text-[#f2f3f5] shadow-[0_28px_100px_rgba(0,0,0,.55)]">
+        <header className="flex min-h-[76px] items-center justify-between border-b border-[#303136] bg-[#1e1f22] px-5 sm:px-7">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[9px] border border-[#547f42] bg-[#7fe05c] text-[#09140b] shadow-[0_3px_0_#315d28]"><ShieldCheck size={19}/></span>
-            <div className="min-w-0"><p className="font-sans text-[10px] tracking-[.12em] text-[#8ca4b5]">PEAKSCORE COMMUNITY / CONFIGURACIÓN</p>
-              <h2 id="ps-founder-title" className="mt-1 truncate text-[16px] font-bold text-white">Ajustes del servidor</h2></div>
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[8px] bg-[#2b2d31] text-white"><ShieldCheck size={19}/></span>
+            <div className="min-w-0"><p className="font-sans text-[10px] tracking-[.08em] text-[#b5bac1]">PEAKSCORE COMMUNITY / AJUSTES</p>
+              <h2 id="ps-founder-title" className="mt-1 truncate text-[17px] font-semibold text-white">Configuración de la comunidad</h2></div>
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar ajustes" className="grid h-9 w-9 shrink-0 place-items-center rounded-[7px] border border-[#2a3b48] text-[#a7b7c3] transition hover:border-[#71828f] hover:bg-[#1a2631] hover:text-white"><X size={18}/></button>
+          <button type="button" onClick={onClose} aria-label="Cerrar ajustes" className="grid h-9 w-9 shrink-0 place-items-center rounded-[6px] text-[#b5bac1] transition hover:bg-[#2b2d31] hover:text-white"><X size={18}/></button>
         </header>
 
         {(error || notice) && (
@@ -627,24 +833,46 @@ export default function CommunityFounderStudio({
         )}
 
         <div className="flex min-h-0 flex-1 overflow-hidden">
-          <aside className="flex w-[236px] shrink-0 flex-col border-r border-[#273642] bg-[#0d151e] max-md:hidden">
-            <div className="border-b border-[#263541] px-4 py-4"><p className="font-sans text-[9px] tracking-[.13em] text-[#7e94a4]">PEAKSCORE COMMUNITY</p>
-              <div className="mt-3 flex items-center gap-2.5"><span className="grid h-9 w-9 place-items-center rounded-[8px] border border-[#3b6240] bg-[#17281b] text-[#9eea86]"><ShieldCheck size={17}/></span>
-                <span className="min-w-0"><span className="block truncate text-[11px] font-bold text-[#e8eff4]">Servidor PeakScore</span><span className="mt-0.5 block text-[9px] text-[#718594]">Panel del founder</span></span></div>
+          <aside className="flex w-[252px] shrink-0 flex-col border-r border-[#303136] bg-[#18191c] max-md:hidden">
+            <div className="border-b border-[#303136] px-4 py-4">
+              <p className="font-sans text-[10px] tracking-[.1em] text-[#b5bac1]">PEAKSCORE COMMUNITY</p>
+              <div className="mt-3 flex items-center gap-2.5">
+                <span className="grid h-9 w-9 place-items-center rounded-[8px] bg-[#232428] text-[#e3e5e8]"><ShieldCheck size={17}/></span>
+                <span className="min-w-0"><span className="block truncate text-[12px] font-semibold text-[#f2f3f5]">{globalBranding.name || "PeakScore Community"}</span><span className="mt-0.5 block text-[10px] text-[#949ba4]">Ajustes · Founder</span></span>
+              </div>
             </div>
-            <div className="space-y-1.5 p-3"><p className="mb-2 px-2 font-sans text-[9px] tracking-[.12em] text-[#708696]">GESTIÓN DEL SERVIDOR</p>
-              {tabButton("branding", "Identidad", undefined, "Nombre, icono y banner")}
-              {tabButton("members", "Miembros", members.length, "Buscar y administrar personas")}
-              {tabButton("roles", "Roles", roles.length, "Jerarquía y permisos")}
-              {tabButton("channels", "Canales", channels.length, "Categorías y acceso")}
-              {tabButton("spaces", "PreICFES", undefined, "Espacios y comunidades")}
+            <div className="space-y-4 overflow-y-auto p-3">
+              <div className="space-y-1">
+                <p className="mb-1 px-2 font-sans text-[10px] font-semibold text-[#949ba4]">SERVIDOR</p>
+                {tabButton("branding", "Perfil del servidor", undefined, "Nombre, icono y portada")}
+                {tabButton("channels", "Canales", channels.length, "Materias, anuncios y voz")}
+                {tabButton("spaces", "Espacios PreICFES", undefined, "Aulas y comunidades")}
+              </div>
+              <div className="space-y-1">
+                <p className="mb-1 px-2 font-sans text-[10px] font-semibold text-[#949ba4]">GESTIÓN DE MIEMBROS</p>
+                {tabButton("members", "Miembros", members.length, "Asignar acceso a roles")}
+                {tabButton("roles", "Roles", roles.length, "Jerarquía y permisos")}
+              </div>
+              <div className="space-y-1">
+                <p className="mb-1 px-2 font-sans text-[10px] font-semibold text-[#949ba4]">SEGURIDAD</p>
+                {tabButton("moderation", "Moderación y auditoría", undefined, "Sanciones y actividad sensible")}
+              </div>
             </div>
-            <div className="mt-auto border-t border-[#263541] px-4 py-3"><div className="flex items-center gap-2 text-[9px] text-[#8b9ca8]"><span className="h-1.5 w-1.5 rounded-full bg-[#7fe05c] shadow-[0_0_8px_#7fe05c66]"/> Solo founder</div>
-              <p className="mt-1.5 text-[9px] leading-4 text-[#617687]">Tus cambios de administración quedan protegidos y auditados.</p></div>
+            <div className="mt-auto border-t border-[#303136] px-4 py-3">
+              <div className="flex items-center gap-2 text-[10px] text-[#c2c5ca]"><span className="h-1.5 w-1.5 rounded-full bg-[#7fe05c]"/> Solo Founder</div>
+              <p className="mt-1.5 text-[10px] leading-4 text-[#949ba4]">Las operaciones críticas se verifican en el servidor y quedan registradas.</p>
+            </div>
           </aside>
-          <div className="min-w-0 flex-1 overflow-hidden bg-[#111a23]"><div className="hidden h-11 items-center gap-2 border-b border-[#263744] bg-[#101a24] px-5 max-md:flex">
-              {tabButton("branding", "Identidad")}{tabButton("members", "Miembros", members.length)}{tabButton("roles", "Roles", roles.length)}{tabButton("channels", "Canales", channels.length)}{tabButton("spaces", "PreICFES")}
-            </div><div className="h-full min-h-0 overflow-hidden">
+          <div className="min-w-0 flex-1 overflow-hidden bg-[#111214]">
+            <div className="flex h-12 items-center gap-1 overflow-x-auto border-b border-[#303136] bg-[#111214] px-3 md:hidden">
+              {tabButton("branding", "Perfil")}
+              {tabButton("channels", "Canales", channels.length)}
+              {tabButton("spaces", "PreICFES")}
+              {tabButton("members", "Miembros", members.length)}
+              {tabButton("roles", "Roles", roles.length)}
+              {tabButton("moderation", "Seguridad")}
+            </div>
+            <div className="h-full min-h-0 overflow-hidden">
           {tab === "branding" && (
             <div className="h-full min-h-0 overflow-y-auto p-5 sm:p-7">
               <form onSubmit={(event) => void saveGlobalBranding(event)} className="mx-auto max-w-[900px] space-y-5">
@@ -694,7 +922,7 @@ export default function CommunityFounderStudio({
                       onChange={(event) => setGlobalBranding((current) => ({ ...current, name: event.target.value }))}/>
                   </label>
                   <label className={labelClass}>Color de acento
-                    <div className="mt-1.5 flex h-10 items-center gap-3 rounded-[6px] border border-[#2b414f] bg-[#0d1721] px-3">
+                    <div className="mt-1.5 flex h-10 items-center gap-3 rounded-[6px] border border-[#303136] bg-[#1e1f22] px-3">
                       <input type="color" value={globalBranding.accent_color}
                         onChange={(event) => setGlobalBranding((current) => ({ ...current, accent_color: event.target.value }))}
                         className="h-7 w-9 cursor-pointer bg-transparent"/>
@@ -702,7 +930,7 @@ export default function CommunityFounderStudio({
                     </div>
                   </label>
                   <label className={labelClass}>Fondo predeterminado del servidor
-                    <div className="mt-1.5 flex h-10 items-center gap-3 rounded-[6px] border border-[#2b414f] bg-[#0d1721] px-3">
+                    <div className="mt-1.5 flex h-10 items-center gap-3 rounded-[6px] border border-[#303136] bg-[#1e1f22] px-3">
                       <input type="color" value={globalBranding.background_color}
                         onChange={(event) => setGlobalBranding((current) => ({ ...current, background_color: event.target.value }))}
                         className="h-7 w-9 cursor-pointer bg-transparent"/>
@@ -718,7 +946,7 @@ export default function CommunityFounderStudio({
                     </select>
                   </label>
                   <label className={labelClass}>Descripción
-                    <textarea className="mt-1.5 min-h-[80px] w-full rounded-[6px] border border-[#2b414f] bg-[#0d1721] px-3 py-2 text-[11px] text-[#e8eef3] outline-none focus:border-[#01c8ef]"
+                    <textarea className="mt-1.5 min-h-[80px] w-full rounded-[6px] border border-[#303136] bg-[#1e1f22] px-3 py-2 text-[11px] text-[#f2f3f5] outline-none focus:border-[#01c8ef]"
                       value={globalBranding.description} maxLength={500}
                       onChange={(event) => setGlobalBranding((current) => ({ ...current, description: event.target.value }))}/>
                   </label>
@@ -736,7 +964,7 @@ export default function CommunityFounderStudio({
 
           {tab === "members" && (
             <div className="grid h-full min-h-0 grid-cols-1 md:grid-cols-[320px_minmax(0,1fr)]">
-              <aside className="flex min-h-0 flex-col border-b border-[#263744] bg-[#0c141e] md:border-r md:border-b-0">
+              <aside className="flex min-h-0 flex-col border-b border-[#303136] bg-[#18191c] md:border-r md:border-b-0">
                 <div className="border-b border-[#253644] p-4">
                   <div className="flex items-center justify-between">
                     <p className="font-sans text-[9px] tracking-[.12em] text-[#8198a9]">DIRECTORIO</p>
@@ -744,7 +972,7 @@ export default function CommunityFounderStudio({
                       <RefreshCw size={11}/> Actualizar
                     </button>
                   </div>
-                  <div className="mt-3 flex h-10 items-center gap-2 rounded-[6px] border border-[#2b414f] bg-[#111d28] px-3 focus-within:border-[#01c8ef]">
+                  <div className="mt-3 flex h-10 items-center gap-2 rounded-[6px] border border-[#303136] bg-[#111d28] px-3 focus-within:border-[#01c8ef]">
                     <Search size={15} className="shrink-0 text-[#8098a9]"/>
                     <input value={query} onChange={(event) => setQuery(event.target.value)}
                       placeholder="Buscar miembro..." aria-label="Buscar miembros"
@@ -789,7 +1017,7 @@ export default function CommunityFounderStudio({
                   ))}
                 </div>
                 {!catalogReady && <p className="mt-4 rounded-[5px] border border-[#6b542e] bg-[#2c2417] px-3 py-2 text-[10px] leading-5 text-[#edcb8d]">El editor avanzado de roles requiere la migración de catálogo y permisos. Las asignaciones existentes siguen visibles, pero las nuevas acciones no se activarán hasta validar la migración.</p>}
-                <div className="mt-5 border-t border-[#263744] pt-3">
+                <div className="mt-5 border-t border-[#303136] pt-3">
                   <div className="mb-2 grid grid-cols-[minmax(0,1fr)_auto] gap-3 font-sans text-[9px] tracking-[.1em] text-[#7891a2]">
                     <span>MIEMBRO</span><span>ACCESO AL ROL</span>
                   </div>
@@ -827,7 +1055,7 @@ export default function CommunityFounderStudio({
 
           {tab === "roles" && (
             <div className="grid h-full min-h-0 grid-cols-1 md:grid-cols-[280px_minmax(0,1fr)]">
-              <aside className="flex min-h-0 flex-col border-b border-[#263744] bg-[#0c141e] md:border-r md:border-b-0">
+              <aside className="flex min-h-0 flex-col border-b border-[#303136] bg-[#18191c] md:border-r md:border-b-0">
                 <div className="flex items-center justify-between border-b border-[#253644] p-4">
                   <span className="font-sans text-[9px] tracking-[.12em] text-[#8198a9]">CATÁLOGO DE ROLES</span>
                   <button type="button" onClick={() => { setIsCreatingRole(true); setRoleForm(emptyRole()); }}
@@ -874,13 +1102,13 @@ export default function CommunityFounderStudio({
                       </label>
                     </div>
                     <label className={labelClass}>Descripción
-                      <textarea className="mt-1.5 min-h-[66px] w-full rounded-[6px] border border-[#2b414f] bg-[#0d1721] px-3 py-2 text-[11px] text-[#e8eef3] outline-none focus:border-[#01c8ef]" value={roleForm.description} maxLength={240} disabled={!catalogReady}
+                      <textarea className="mt-1.5 min-h-[66px] w-full rounded-[6px] border border-[#303136] bg-[#1e1f22] px-3 py-2 text-[11px] text-[#f2f3f5] outline-none focus:border-[#01c8ef]" value={roleForm.description} maxLength={240} disabled={!catalogReady}
                         onChange={(event) => setRoleForm((current) => ({ ...current, description: event.target.value }))} placeholder="Para qué existe este rol y qué puede hacer."/>
                     </label>
 
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                       <label className={labelClass}>Color de insignia
-                        <div className="mt-1.5 flex h-10 items-center gap-2 rounded-[6px] border border-[#2b414f] bg-[#0d1721] px-2">
+                        <div className="mt-1.5 flex h-10 items-center gap-2 rounded-[6px] border border-[#303136] bg-[#1e1f22] px-2">
                           <input type="color" value={roleForm.badge_color} disabled={!catalogReady} onChange={(event) => setRoleForm((current) => ({ ...current, badge_color: event.target.value }))} className="h-7 w-8 cursor-pointer bg-transparent"/>
                           <span className="text-[10px] text-[#a2b4c0]">{roleForm.badge_color.toUpperCase()}</span>
                         </div>
@@ -889,10 +1117,10 @@ export default function CommunityFounderStudio({
                         <input className={fieldClass} type="number" min={0} max={1000} value={roleForm.position} disabled={!catalogReady}
                           onChange={(event) => setRoleForm((current) => ({ ...current, position: Number(event.target.value) }))}/>
                       </label>
-                      <label className="flex items-center gap-2 self-end rounded-[6px] border border-[#2b414f] bg-[#0d1721] p-2.5 text-[10px] text-[#9cafbb]">
+                      <label className="flex items-center gap-2 self-end rounded-[6px] border border-[#303136] bg-[#1e1f22] p-2.5 text-[10px] text-[#9cafbb]">
                         <input type="checkbox" checked={roleForm.display_as_badge} disabled={!catalogReady} onChange={(event) => setRoleForm((current) => ({ ...current, display_as_badge: event.target.checked }))}/> Insignia
                       </label>
-                      <label className="flex items-center gap-2 self-end rounded-[6px] border border-[#2b414f] bg-[#0d1721] p-2.5 text-[10px] text-[#9cafbb]">
+                      <label className="flex items-center gap-2 self-end rounded-[6px] border border-[#303136] bg-[#1e1f22] p-2.5 text-[10px] text-[#9cafbb]">
                         <input type="checkbox" checked={roleForm.hoist} disabled={!catalogReady} onChange={(event) => setRoleForm((current) => ({ ...current, hoist: event.target.checked }))}/> Separar lista
                       </label>
                     </div>
@@ -933,7 +1161,7 @@ export default function CommunityFounderStudio({
 
           {tab === "channels" && (
             <div className="grid h-full min-h-0 grid-cols-1 md:grid-cols-[300px_minmax(0,1fr)]">
-              <aside className="flex min-h-0 flex-col border-b border-[#263744] bg-[#0c141e] md:border-r md:border-b-0">
+              <aside className="flex min-h-0 flex-col border-b border-[#303136] bg-[#18191c] md:border-r md:border-b-0">
                 <div className="flex items-center justify-between border-b border-[#253644] p-4">
                   <span className="font-sans text-[9px] tracking-[.12em] text-[#8198a9]">CANALES Y CATEGORÍAS</span>
                   <div className="flex items-center gap-1.5">
@@ -1050,7 +1278,7 @@ export default function CommunityFounderStudio({
                       </label>
                     </div>
                     <label className={labelClass}>Descripción
-                      <textarea className="mt-1.5 min-h-[62px] w-full rounded-[6px] border border-[#2b414f] bg-[#0d1721] px-3 py-2 text-[11px] text-[#e8eef3] outline-none focus:border-[#01c8ef]" maxLength={240} value={channelForm.description} disabled={!channelsReady}
+                      <textarea className="mt-1.5 min-h-[62px] w-full rounded-[6px] border border-[#303136] bg-[#1e1f22] px-3 py-2 text-[11px] text-[#f2f3f5] outline-none focus:border-[#01c8ef]" maxLength={240} value={channelForm.description} disabled={!channelsReady}
                         onChange={(event) => setChannelForm((current) => ({ ...current, description: event.target.value }))} placeholder="Describe qué se publica aquí."/>
                     </label>
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -1087,15 +1315,15 @@ export default function CommunityFounderStudio({
                     </div>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_2fr]">
                       <label className={labelClass}>Color de acento
-                        <div className="mt-1.5 flex h-10 items-center gap-2 rounded-[6px] border border-[#2b414f] bg-[#0d1721] px-2">
+                        <div className="mt-1.5 flex h-10 items-center gap-2 rounded-[6px] border border-[#303136] bg-[#1e1f22] px-2">
                           <input type="color" value={channelForm.accent_color} disabled={!channelsReady} onChange={(event) => setChannelForm((current) => ({ ...current, accent_color: event.target.value }))} className="h-7 w-8 cursor-pointer bg-transparent"/>
                           <span className="text-[10px] text-[#a2b4c0]">{channelForm.accent_color.toUpperCase()}</span>
                         </div>
                       </label>
-                      <label className="flex items-center gap-2 self-end rounded-[6px] border border-[#2b414f] bg-[#0d1721] p-2.5 text-[10px] text-[#9cafbb]">
+                      <label className="flex items-center gap-2 self-end rounded-[6px] border border-[#303136] bg-[#1e1f22] p-2.5 text-[10px] text-[#9cafbb]">
                         <input type="checkbox" checked={channelForm.is_private} disabled={!channelsReady} onChange={(event) => setChannelForm((current) => ({ ...current, is_private: event.target.checked }))}/> Privado
                       </label>
-                      <label className="flex items-center gap-2 self-end rounded-[6px] border border-[#2b414f] bg-[#0d1721] p-2.5 text-[10px] text-[#9cafbb]">
+                      <label className="flex items-center gap-2 self-end rounded-[6px] border border-[#303136] bg-[#1e1f22] p-2.5 text-[10px] text-[#9cafbb]">
                         <input type="checkbox" checked={channelForm.is_read_only} disabled={!channelsReady} onChange={(event) => setChannelForm((current) => ({ ...current, is_read_only: event.target.checked }))}/> Solo lectura
                       </label>
                     </div>
@@ -1141,10 +1369,196 @@ export default function CommunityFounderStudio({
               <CommunitySpacesStudio/>
             </div>
           )}
+
+          {tab === "moderation" && (
+            <div className="h-full min-h-0 overflow-y-auto p-4 sm:p-7">
+              <div className="mx-auto max-w-[1080px] space-y-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="text-[10px] font-semibold tracking-[.12em] text-[#b5bac1]">SEGURIDAD DE LA COMUNIDAD</p>
+                    <h3 className="mt-1 text-[22px] font-semibold text-white">Moderación y auditoría</h3>
+                    <p className="mt-1 max-w-[700px] text-[12px] leading-5 text-[#b5bac1]">
+                      Gestiona expulsiones, silencios temporales y baneos. Cada medida conserva su motivo y queda registrada.
+                    </p>
+                  </div>
+                  <button type="button" onClick={() => void loadModerationSnapshot()} disabled={moderationLoading}
+                    className="inline-flex items-center gap-2 rounded-[5px] border border-[#404249] bg-[#232428] px-3 py-2 text-[11px] font-medium text-[#f2f3f5] transition hover:bg-[#2b2d31] disabled:opacity-50">
+                    <RefreshCw size={13} className={moderationLoading ? "animate-spin" : ""}/> Actualizar registro
+                  </button>
+                </div>
+
+                <section className="grid gap-4 rounded-[8px] border border-[#303136] bg-[#18191c] p-4 sm:p-5">
+                  <div className="flex items-center gap-2">
+                    <ShieldAlert size={17} className="text-[#e0a45a]"/>
+                    <h4 className="text-[14px] font-semibold text-[#f2f3f5]">Aplicar una medida</h4>
+                  </div>
+                  <form onSubmit={(event) => void applyModeration(event)} className="space-y-4">
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <label className={labelClass}>Buscar miembro
+                        <input className={fieldClass} value={moderationSearch} maxLength={80}
+                          onChange={(event) => setModerationSearch(event.target.value)}
+                          placeholder="Nombre o número de miembro"/>
+                      </label>
+                      <label className={labelClass}>Miembro
+                        <select className={fieldClass} value={moderationTargetId} required
+                          onChange={(event) => setModerationTargetId(event.target.value)}>
+                          <option value="">Selecciona un miembro…</option>
+                          {moderationCandidates.map((member) => (
+                            <option key={member.user_id} value={member.user_id}>
+                              {member.display_name}{member.account_name ? " · @" + member.account_name : ""}{member.member_number ? " · #" + member.member_number : ""}
+                            </option>
+                          ))}
+                        </select>
+                        <span className="mt-1 block text-[10px] font-normal text-[#949ba4]">
+                          {moderationSearchLoading ? "Buscando en la comunidad…" :
+                            moderationSearch.trim().length < 2 ? "Muestra los primeros miembros. Escribe al menos 2 caracteres para buscar en toda la comunidad." :
+                              moderationCandidates.length + " coincidencias"}
+                        </span>
+                      </label>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <label className={labelClass}>Tipo de medida
+                        <select className={fieldClass} value={moderationAction}
+                          onChange={(event) => setModerationAction(event.target.value as "timeout" | "kick" | "ban")}>
+                          <option value="timeout">Silencio temporal</option>
+                          <option value="kick">Expulsar de la comunidad</option>
+                          <option value="ban">Baneo permanente</option>
+                        </select>
+                      </label>
+                      {moderationAction === "timeout" && (
+                        <label className={labelClass}>Duración
+                          <select className={fieldClass} value={moderationDuration}
+                            onChange={(event) => setModerationDuration(Number(event.target.value))}>
+                            <option value={10}>10 minutos</option>
+                            <option value={60}>1 hora</option>
+                            <option value={360}>6 horas</option>
+                            <option value={1440}>1 día</option>
+                            <option value={10080}>7 días</option>
+                            <option value={40320}>28 días</option>
+                          </select>
+                        </label>
+                      )}
+                    </div>
+                    <label className={labelClass}>Motivo obligatorio
+                      <textarea className="mt-1.5 min-h-[82px] w-full resize-y rounded-[6px] border border-[#303136] bg-[#1e1f22] px-3 py-2 text-[12px] text-[#f2f3f5] outline-none transition placeholder:text-[#777d86] focus:border-[#20d8f2]"
+                        value={moderationReason} maxLength={500} minLength={3} required
+                        onChange={(event) => setModerationReason(event.target.value)}
+                        placeholder="Describe la infracción o la razón de la medida…"/>
+                    </label>
+                    {moderationAction === "ban" && (
+                      <p className="rounded-[5px] border border-[#704148] bg-[#2b1d21] px-3 py-2 text-[11px] leading-5 text-[#f0b7bd]">
+                        El baneo bloquea permanentemente el acceso a PeakScore Community. Solo el Founder puede emitirlo o restaurar el acceso.
+                      </p>
+                    )}
+                    {moderationAction === "kick" && (
+                      <p className="rounded-[5px] border border-[#5b4a33] bg-[#29231b] px-3 py-2 text-[11px] leading-5 text-[#e5c58f]">
+                        La expulsión bloquea el acceso a la comunidad hasta que el Founder lo restaure.
+                      </p>
+                    )}
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#303136] pt-4">
+                      <p className="text-[10px] text-[#949ba4]">El motivo y la identidad del responsable quedan en el registro privado.</p>
+                      <button type="submit" disabled={pendingKey !== null || !moderationTargetId || moderationReason.trim().length < 3}
+                        className={"inline-flex min-h-10 items-center gap-2 rounded-[5px] border px-4 text-[12px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-45 " +
+                          (moderationAction === "ban" || moderationAction === "kick"
+                            ? "border-[#88464e] bg-[#4a242b] text-[#ffd9dd] hover:bg-[#5b2a33]"
+                            : "border-[#404249] bg-[#2b2d31] text-white hover:bg-[#36383d]")}>
+                        {moderationAction === "ban" ? <Ban size={14}/> : moderationAction === "kick" ? <UserX size={14}/> : <Clock3 size={14}/>}
+                        {pendingKey === "moderation-apply" ? "Aplicando…" : moderationAction === "ban" ? "Aplicar baneo" : moderationAction === "kick" ? "Expulsar miembro" : "Silenciar miembro"}
+                      </button>
+                    </div>
+                  </form>
+                </section>
+
+                <section className="overflow-hidden rounded-[8px] border border-[#303136] bg-[#18191c]">
+                  <div className="flex items-center justify-between border-b border-[#303136] px-4 py-3">
+                    <div>
+                      <h4 className="text-[14px] font-semibold text-[#f2f3f5]">Medidas recientes</h4>
+                      <p className="mt-0.5 text-[10px] text-[#949ba4]">Baneos, expulsiones y silencios registrados.</p>
+                    </div>
+                    <span className="rounded-[4px] bg-[#2b2d31] px-2 py-1 text-[10px] tabular-nums text-[#c2c5ca]">{moderationSnapshot?.restrictions.length ?? 0}</span>
+                  </div>
+                  {moderationLoading && !moderationSnapshot ? (
+                    <p className="p-5 text-[12px] text-[#949ba4]">Cargando registro de medidas…</p>
+                  ) : (moderationSnapshot?.restrictions.length ?? 0) === 0 ? (
+                    <p className="p-5 text-[12px] text-[#949ba4]">Todavía no hay medidas registradas.</p>
+                  ) : (
+                    <div className="divide-y divide-[#303136]">
+                      {moderationSnapshot?.restrictions.map((restriction) => (
+                        <article key={String(restriction.id)} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                          <span className={"grid h-9 w-9 shrink-0 place-items-center rounded-full " +
+                            (restriction.restriction_type === "ban" ? "bg-[#40252a] text-[#f19aa5]" :
+                              restriction.restriction_type === "kick" ? "bg-[#3a3022] text-[#e4bb75]" : "bg-[#252d39] text-[#a9c5ed]")}>
+                            {restriction.restriction_type === "ban" ? <Ban size={16}/> :
+                              restriction.restriction_type === "kick" ? <UserX size={16}/> : <Clock3 size={16}/>}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <strong className="text-[12px] font-semibold text-[#f2f3f5]">{restriction.display_name}</strong>
+                              <span className="rounded-[4px] bg-[#2b2d31] px-1.5 py-0.5 text-[9px] text-[#c2c5ca]">
+                                {restriction.restriction_type === "ban" ? "Baneo permanente" : restriction.restriction_type === "kick" ? "Expulsión" : "Silencio temporal"}
+                              </span>
+                              <span className={"text-[9px] " + (restriction.is_active ? "text-[#e6b772]" : "text-[#8e949c]")}>
+                                {restriction.is_active ? "Activo" : restriction.revoked_at ? "Restaurado" : "Vencido"}
+                              </span>
+                            </div>
+                            <p className="mt-1 break-words text-[11px] text-[#b5bac1]">{restriction.reason || "Sin motivo registrado."}</p>
+                            <p className="mt-1 text-[10px] text-[#858b94]">
+                              {new Date(restriction.issued_at).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" })}
+                              {restriction.expires_at ? " · Vence " + new Date(restriction.expires_at).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" }) : ""}
+                            </p>
+                          </div>
+                          {restriction.is_active && (
+                            <button type="button" onClick={() => void restoreModeration(restriction)}
+                              disabled={pendingKey !== null}
+                              className="inline-flex items-center gap-1.5 rounded-[5px] border border-[#404249] px-3 py-2 text-[10px] font-medium text-[#d7dade] transition hover:bg-[#2b2d31] disabled:opacity-50">
+                              <RefreshCw size={12}/> Restaurar acceso
+                            </button>
+                          )}
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                </section>
+
+                <section className="overflow-hidden rounded-[8px] border border-[#303136] bg-[#18191c]">
+                  <div className="flex items-center justify-between border-b border-[#303136] px-4 py-3">
+                    <div className="flex items-center gap-2">
+                      <ScrollText size={16} className="text-[#c2c5ca]"/>
+                      <div><h4 className="text-[14px] font-semibold text-[#f2f3f5]">Registro de auditoría</h4>
+                        <p className="mt-0.5 text-[10px] text-[#949ba4]">Historial privado de acciones administrativas.</p></div>
+                    </div>
+                    <span className="rounded-[4px] bg-[#2b2d31] px-2 py-1 text-[10px] tabular-nums text-[#c2c5ca]">{moderationSnapshot?.audit.length ?? 0}</span>
+                  </div>
+                  {moderationLoading && !moderationSnapshot ? (
+                    <p className="p-5 text-[12px] text-[#949ba4]">Cargando auditoría…</p>
+                  ) : (moderationSnapshot?.audit.length ?? 0) === 0 ? (
+                    <p className="p-5 text-[12px] text-[#949ba4]">No hay eventos de auditoría recientes.</p>
+                  ) : (
+                    <div className="divide-y divide-[#303136]">
+                      {moderationSnapshot?.audit.map((entry) => (
+                        <article key={String(entry.id)} className="grid gap-1 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+                          <div className="min-w-0">
+                            <p className="text-[11px] font-medium text-[#f2f3f5]">
+                              {entry.action_key.replaceAll("_", " ")}
+                              <span className="font-normal text-[#949ba4]"> · {entry.actor_display_name}{entry.target_display_name && entry.target_display_name !== "—" ? " → " + entry.target_display_name : ""}</span>
+                            </p>
+                            {entry.reason && <p className="mt-1 break-words text-[10px] text-[#b5bac1]">{entry.reason}</p>}
+                          </div>
+                          <time className="text-[10px] text-[#858b94]" dateTime={entry.created_at}>
+                            {new Date(entry.created_at).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" })}
+                          </time>
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              </div>
+            </div>
+          )}
             </div></div>
         </div>
 
-        <footer className="flex min-h-[42px] items-center justify-between border-t border-[#263744] bg-[#0c141d] px-5 text-[9px] text-[#728897] sm:px-7">
+        <footer className="flex min-h-[42px] items-center justify-between border-t border-[#303136] bg-[#0c141d] px-5 text-[9px] text-[#728897] sm:px-7">
           <span>Founder conserva el control global. Las sanciones y cambios quedan auditados.</span>
           <span className="inline-flex items-center gap-1.5 text-[#8ea7b5]"><Check size={12} className="text-[#7fe05c]"/> PROTECCIÓN ACTIVA</span>
         </footer>

@@ -666,11 +666,44 @@ jobs:
               raise SystemExit("The versioned Orby cadence migration does not specify the production 3-minute cadence.")
 
           poll_source = polls_path.read_text(encoding="utf-8")
-          poll_blocks = re.findall(
-              r"select\s+cron\.schedule\s*\(.*?\)\s*;",
-              poll_source,
-              flags=re.IGNORECASE | re.DOTALL,
-          )
+
+          def extract_cron_schedule_statements(sql):
+              statements = []
+              cursor = 0
+              while True:
+                  match = re.search(r"select\s+cron\.schedule\s*\(", sql[cursor:], re.IGNORECASE)
+                  if match is None:
+                      break
+                  start = cursor + match.start()
+                  open_paren = cursor + match.end() - 1
+                  depth = 1
+                  in_dollar_quote = False
+                  index = open_paren + 1
+                  while index < len(sql):
+                      if sql.startswith("$", index):
+                          in_dollar_quote = not in_dollar_quote
+                          index += 2
+                          continue
+                      if not in_dollar_quote:
+                          if sql[index] == "(":
+                              depth += 1
+                          elif sql[index] == ")":
+                              depth -= 1
+                              if depth == 0:
+                                  end = index + 1
+                                  while end < len(sql) and sql[end].isspace():
+                                      end += 1
+                                  if end >= len(sql) or sql[end] != ";":
+                                      raise SystemExit("Cron schedule statement is missing its semicolon.")
+                                  statements.append(sql[start:end + 1].strip())
+                                  cursor = end + 1
+                                  break
+                      index += 1
+                  else:
+                      raise SystemExit("Unterminated cron.schedule statement in versioned migration.")
+              return statements
+
+          poll_blocks = extract_cron_schedule_statements(poll_source)
           expected_poll_jobs = {
               "community-poll-expiration",
               "community-poll-expiration-history-cleanup",

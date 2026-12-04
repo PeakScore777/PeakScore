@@ -10356,3 +10356,74 @@
     display:none!important;
   }
 }
+
+
+/* Mobile soundboard layout: center on the call dock and fit every card. */
+@media (max-width:760px) {
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls {
+    position:relative!important;
+    isolation:isolate;
+  }
+
+  /* The popover must anchor to the full dock, not to the ear button at its right end. */
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group.ps-meetings-sound-wrap {
+    position:static!important;
+    z-index:auto!important;
+  }
+
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-sound-menu {
+    position:absolute!important;
+    top:auto!important;
+    right:auto!important;
+    bottom:calc(100% + 14px)!important;
+    left:50%!important;
+    width:min(420px,calc(100vw - 28px))!important;
+    max-width:calc(100vw - 28px)!important;
+    max-height:min(64dvh,560px)!important;
+    box-sizing:border-box!important;
+    margin:0!important;
+    padding:13px!important;
+    overflow-x:hidden!important;
+    overflow-y:auto!important;
+    transform:translateX(-50%)!important;
+    transform-origin:50% 100%!important;
+    border-radius:16px!important;
+  }
+
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-sound-grid {
+    display:grid!important;
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    width:100%!important;
+    min-width:0!important;
+    gap:8px!important;
+  }
+
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-sound-grid button {
+    width:100%!important;
+    min-width:0!important;
+    min-height:64px!important;
+    box-sizing:border-box!important;
+    overflow:hidden!important;
+  }
+
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-sound-grid button strong,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-sound-grid button small {
+    min-width:0!important;
+    max-width:100%!important;
+    overflow:hidden!important;
+    text-overflow:ellipsis!important;
+  }
+}
+
+@media (max-width:380px) {
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-sound-menu {
+    width:calc(100vw - 20px)!important;
+    max-width:calc(100vw - 20px)!important;
+    max-height:min(60dvh,500px)!important;
+    padding:11px!important;
+  }
+
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-sound-grid {
+    grid-template-columns:minmax(0,1fr)!important;
+  }
+}

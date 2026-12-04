@@ -183,22 +183,12 @@ async function createMeetingToken(request: Request) {
     const liveKit = new LiveKitAPI({ host, apiKey, secret: apiSecret });
 
     const [
-      { data: roleRows },
-      { data: spaceRoleRows },
       { data: profile },
-      { data: isPlatformAdmin },
       { data: settingsRow },
       rooms,
       { data: activeSession },
     ] = await Promise.all([
-      supabase.from("community_member_roles").select("role_key").eq("user_id", user.id),
-      // Space-specific staff assignments count only inside the channel's own space.
-      supabase.from("community_space_member_roles")
-        .select("role_key")
-        .eq("user_id", user.id)
-        .eq("space_id", channel.space_id),
       supabase.from("community_member_profiles").select("display_name,avatar_path").eq("user_id", user.id).maybeSingle(),
-      supabase.rpc("is_current_platform_admin"),
       supabaseAdmin.from("community_voice_channel_settings")
         .select("max_participants,screen_share_roles,stage_speaker_roles")
         .eq("channel_id", channel.id)
@@ -216,13 +206,6 @@ async function createMeetingToken(request: Request) {
       .trim()
       .slice(0, 48) || "Miembro";
 
-    const roleKeys = new Set(
-      [...(roleRows ?? []), ...(spaceRoleRows ?? [])]
-        .map((row) => row.role_key)
-        .filter((role): role is string => typeof role === "string"),
-    );
-    if (isPlatformAdmin === true) roleKeys.add("fundador");
-
     const configuredMaxParticipants = settingsRow?.max_participants;
     const settings: VoiceSettings = {
       max_participants: typeof configuredMaxParticipants === "number" && Number.isInteger(configuredMaxParticipants)
@@ -233,21 +216,6 @@ async function createMeetingToken(request: Request) {
     };
 
     const isStage = channel.channel_type === "stage";
-    // Enforce community timeout in the provider-signed grant, not only in the chat UI.
-    // Timed-out members can listen but cannot publish media, share a screen or send soundboard data.
-    const canSpeak = !hasActiveTimeout && (!isStage || settings.stage_speaker_roles.some((role) => roleKeys.has(role)));
-    const canShareScreen = !hasActiveTimeout && settings.screen_share_roles.some((role) => roleKeys.has(role));
-    const canUseCamera = canSpeak;
-    const canUsePremiumMeetingEffects = !hasActiveTimeout && PREMIUM_MEETING_EFFECT_ROLES.some((role) => roleKeys.has(role));
-    const canUseSoundboard = canUsePremiumMeetingEffects;
-    const canUseBackgroundEffects = canUsePremiumMeetingEffects;
-    const canModerateParticipants = !hasActiveTimeout && ["fundador", "administrador", "moderador", "profesor"].some((role) => roleKeys.has(role));
-
-    const allowedSources: NonNullable<VideoGrant["canPublishSources"]> = [];
-    if (canSpeak) allowedSources.push(TrackSource.MICROPHONE);
-    if (canUseCamera) allowedSources.push(TrackSource.CAMERA);
-    if (canShareScreen) allowedSources.push(TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO);
-
     const currentRoom = rooms.find((candidate) => candidate.name === roomName) ?? null;
     const activeParticipants = rooms.reduce((total, candidate) => total + Number(candidate.numParticipants ?? 0), 0);
     if (activeParticipants >= GLOBAL_SOFT_PARTICIPANT_CAP) {

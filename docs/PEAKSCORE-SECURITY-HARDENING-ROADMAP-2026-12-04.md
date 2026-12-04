@@ -202,3 +202,16 @@ Este documento es una hoja de ruta basada en la lectura del código de la rama y
 - Production `community-attachments` bucket is private (5 MiB; PNG/JPEG/WebP only). Storage RLS is enabled; member SELECT is limited to exact message-referenced objects in visible, active channels; no client INSERT/UPDATE/DELETE policy exists.
 - The upload route checks same-origin, user identity, space/global sanctions, channel permission, an 8-per-hour DB quota, KÉRUV moderation and raster sanitization; it uses a server-side storage client, random non-overwriting paths and cleanup if message insertion fails.
 - Current Auth table: 24 users, 0 anonymous. No Supabase advisor issue for anonymous sign-ins was present; the Dashboard toggle itself is not exposed by the connected tools.
+
+
+## Client database privilege minimization — applied 2026-12-04
+- Applied `20261204185404_revoke_excess_client_table_privileges.sql`.
+- Live effective grants on all public base tables now show zero `TRUNCATE`, `REFERENCES`, `TRIGGER`, or `MAINTAIN` for both `anon` and `authenticated`.
+- The default ACL for future public tables created by `postgres` also no longer grants those privileges to client roles.
+- Normal DML grants were preserved and remain subject to each table's RLS; the single intentional anonymous lesson-media SELECT remains.
+- The migration path in the branch matches the production migration ledger; the old duplicate timestamp path was deleted.
+
+## Attachment ownership — applied 2026-12-04
+- Applied `20261204185007_community_attachment_author_path_guard.sql`.
+- Storage SELECT policy binds the object path to the author ID on the referencing message and a server-generated UUIDv4 filename.
+- A restrictive INSERT RLS guard prevents direct clients from attaching an object path owned by a different user.

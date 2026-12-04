@@ -1849,3 +1849,47 @@ testCase("joining a voice channel plays its cue from the actual click gesture", 
   assert.match(selectHandler, /playMeetingEventSound\("member-join"\)/);
   assert.match(selectHandler, /channel\.channel_type === "voice" \|\| channel\.channel_type === "stage"/);
 });
+
+
+const [sentinelRateLimitMigration, sentinelAccessRevocationMigration, sentinelModerationRoute, sentinelPage] = await Promise.all([
+  readFile(new URL("../supabase/migrations/20261204090000_community_meeting_endpoint_rate_limits.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261204100000_community_access_status_events.sql", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/moderation/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
+]);
+
+testCase("meeting provider endpoints have database-owned per-member rate limits", () => {
+  assert.ok(sentinelRateLimitMigration.includes("when 'community-meeting-token' then"));
+  assert.ok(sentinelRateLimitMigration.includes("when 'community-meeting-media' then"));
+  assert.ok(sentinelRateLimitMigration.includes("v_limit := 8;"));
+  assert.ok(sentinelRateLimitMigration.includes("v_limit := 30;"));
+  assert.ok(securityRequestGuards.includes('"community-meeting-token"'));
+  assert.ok(securityRequestGuards.includes('"community-meeting-media"'));
+  assert.ok(tokenRoute.includes('consumeUserRateLimit(supabase, "community-meeting-token")'));
+  assert.ok(participantMediaApi.includes('consumeUserRateLimit(supabase, "community-meeting-media")'));
+  assert.ok(tokenRoute.indexOf('consumeUserRateLimit(supabase, "community-meeting-token")') < tokenRoute.indexOf("liveKit.room.listRooms()"));
+  assert.ok(participantMediaApi.indexOf('consumeUserRateLimit(supabase, "community-meeting-media")') < participantMediaApi.indexOf("new LiveKitAPI("));
+});
+
+testCase("kick and ban produce a private self-only realtime access-status event", () => {
+  assert.match(sentinelAccessRevocationMigration, /alter table public\.community_access_status_events enable row level security/i);
+  assert.match(sentinelAccessRevocationMigration, /user_id = \(select auth\.uid\(\)\)/i);
+  assert.match(sentinelAccessRevocationMigration, /after insert or update of restriction_type, revoked_at, expires_at, issued_at/i);
+  assert.match(sentinelAccessRevocationMigration, /alter publication supabase_realtime add table public\.community_access_status_events/i);
+  assert.match(sentinelPage, /table: "community_access_status_events"/);
+  assert.match(sentinelPage, /filter: "user_id=eq\." \+ userId/);
+  assert.match(sentinelPage, /get_my_community_access_status/);
+  assert.match(sentinelPage, /supabase\.getChannels\(\)/);
+  assert.match(sentinelPage, /setCommunityAccessRestriction/);
+});
+
+testCase("global kick/ban revokes active global LiveKit rooms and new tokens are rechecked", () => {
+  assert.match(sentinelModerationRoute, /disconnectFromGlobalCommunityMeetings/);
+  assert.match(sentinelModerationRoute, /liveKit\.room\.removeParticipant\(room\.name, targetUserId\)/);
+  assert.match(sentinelModerationRoute, /action === "ban" \|\| action === "kick"/);
+  assert.match(sentinelModerationRoute, /livekit_revocation/);
+  assert.match(tokenRoute, /MEETING_ACCESS_REVOKED/);
+  assert.match(tokenRoute, /finalChannelAccessError/);
+  assert.match(tokenRoute, /ttl: "10m"/);
+  assert.doesNotMatch(tokenRoute, /ttl: "15m"/);
+});

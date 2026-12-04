@@ -147,3 +147,11 @@ testCase("server profile follows Discord's name, icon, cover and right-side prev
   assert.match(studio, /ps-discord-server-asset-label">Portada del servidor<\/p>/);
   assert.match(studio, /Nombre visible/);
 });
+
+
+testCase("Founder settings close with Escape like Discord's settings window", () => {
+  assert.match(studio, /const closeOnEscape = \(event: KeyboardEvent\) =>/);
+  assert.match(studio, /event\.key !== "Escape"/);
+  assert.match(studio, /window\.addEventListener\("keydown", closeOnEscape\)/);
+  assert.match(studio, /onClose\(\)/);
+});

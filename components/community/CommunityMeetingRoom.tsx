@@ -1578,7 +1578,7 @@ export default function CommunityMeetingRoom({
       setChatMessages((current) => mergeMeetingChatMessage(current, message));
     };
 
-    const historyChannel = supabase.channel("peakscore-meeting-chat-" + meetingSessionId);
+    const historyChannel = supabase.channel("peakscore-meeting-chat-" + meetingSessionId, { config: { private: true } });
     historyChannel
       .on("postgres_changes", {
         event: "INSERT",

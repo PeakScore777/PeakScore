@@ -1734,8 +1734,11 @@ export default function CommunityPage() {
 
     const [unreadCounts, setUnreadCounts] = useState<Record<string, number>>({});
   const [appearanceOpen, setAppearanceOpen] = useState(false);
-  const [appearanceMode, setAppearanceMode] = useState<"server" | "black" | "white" | "custom">("black");
-  const [appearanceCustomColor, setAppearanceCustomColor] = useState("#090a0c");
+  const [appearanceMode, setAppearanceMode] = useState<CommunityAppearanceMode>("onyx");
+  const [appearanceCustomColor, setAppearanceCustomColor] = useState("#65B9C7");
+  const [customHue, setCustomHue] = useState(190);
+  const [customSaturation, setCustomSaturation] = useState(62);
+  const [customLightness, setCustomLightness] = useState(56);
   const [chromaEnabled, setChromaEnabled] = useState(true);
   const [appearanceLoadedKey, setAppearanceLoadedKey] = useState<string | null>(null);
   const [verificationFeedback, setVerificationFeedback] = useState("");

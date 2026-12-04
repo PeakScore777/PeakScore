@@ -530,9 +530,9 @@ const GLOBAL_COMMUNITY_SPACE_ID = "00000000-0000-4000-8000-000000000001";
 const DEFAULT_COMMUNITY_AVATAR = "/avatars/default-user.png";
 const DEFAULT_COMMUNITY_BANNER = "/images/profile/default-new-member-banner.png";
 
-type CommunityAppearanceMode = "server" | "onyx" | "bosque" | "ambar" | "brasa" | "aurora" | "orquidea" | "cobalto" | "jade" | "granate" | "glaciar" | "lumen" | "coral" | "safiro" | "custom";
+type CommunityAppearanceMode = "onyx" | "bosque" | "ambar" | "brasa" | "aurora" | "orquidea" | "cobalto" | "jade" | "granate" | "glaciar" | "lumen" | "coral" | "safiro";
 const COMMUNITY_APPEARANCE_PALETTES: Array<{
-  id: Exclude<CommunityAppearanceMode, "server" | "custom">;
+  id: CommunityAppearanceMode;
   label: string;
   accent: string;
   canvas: string;
@@ -553,47 +553,6 @@ const COMMUNITY_APPEARANCE_PALETTES: Array<{
   { id: "coral", label: "Arcilla", accent: "#C1846C", canvas: "#100B09", panel: "#1B1411", raised: "#2A1D18" },
   { id: "safiro", label: "Carmesí", accent: "#B85E5B", canvas: "#100909", panel: "#1D1110", raised: "#2B1A18" },
 ];
-
-function communityHslToHex(hue: number, saturation: number, lightness: number): string {
-  const h = ((hue % 360) + 360) % 360;
-  const s = Math.max(0, Math.min(100, saturation)) / 100;
-  const l = Math.max(0, Math.min(100, lightness)) / 100;
-  const chroma = (1 - Math.abs(2 * l - 1)) * s;
-  const segment = h / 60;
-  const x = chroma * (1 - Math.abs((segment % 2) - 1));
-  let rgb: [number, number, number] = [0, 0, 0];
-  if (segment < 1) rgb = [chroma, x, 0];
-  else if (segment < 2) rgb = [x, chroma, 0];
-  else if (segment < 3) rgb = [0, chroma, x];
-  else if (segment < 4) rgb = [0, x, chroma];
-  else if (segment < 5) rgb = [x, 0, chroma];
-  else rgb = [chroma, 0, x];
-  const match = l - chroma / 2;
-  return "#" + rgb.map((channel) => Math.round((channel + match) * 255)
-    .toString(16).padStart(2, "0")).join("").toUpperCase();
-}
-
-function communityHexToHsl(hex: string): { hue: number; saturation: number; lightness: number } {
-  const normalized = hex.replace("#", "");
-  if (!/^[0-9a-f]{6}$/i.test(normalized)) return { hue: 190, saturation: 62, lightness: 56 };
-  const [r, g, b] = [0, 2, 4].map((offset) => parseInt(normalized.slice(offset, offset + 2), 16) / 255);
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const delta = max - min;
-  const lightness = (max + min) / 2;
-  let hue = 0;
-  if (delta !== 0) {
-    if (max === r) hue = 60 * (((g - b) / delta) % 6);
-    else if (max === g) hue = 60 * ((b - r) / delta + 2);
-    else hue = 60 * ((r - g) / delta + 4);
-  }
-  const saturation = delta === 0 ? 0 : delta / (1 - Math.abs(2 * lightness - 1));
-  return {
-    hue: Math.round((hue + 360) % 360),
-    saturation: Math.round(saturation * 100),
-    lightness: Math.round(lightness * 100),
-  };
-}
 
 const CATEGORY_LABELS: Record<string, string> = {
   COMUNIDAD: "Canales",
@@ -1774,12 +1733,7 @@ export default function CommunityPage() {
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [appearanceMode, setAppearanceMode] = useState<CommunityAppearanceMode>("onyx");
   const [appearanceSurfaceMode, setAppearanceSurfaceMode] = useState<"dark" | "light">("dark");
-  const [appearanceCustomColor, setAppearanceCustomColor] = useState("#65B9C7");
   const [appearanceSecondaryColor, setAppearanceSecondaryColor] = useState("#B7C0CB");
-  const [customHue, setCustomHue] = useState(190);
-  const [customSaturation, setCustomSaturation] = useState(62);
-  const [customLightness, setCustomLightness] = useState(56);
-  const [chromaEnabled, setChromaEnabled] = useState(false);
   const [appearanceLoadedKey, setAppearanceLoadedKey] = useState<string | null>(null);
   const [verificationFeedback, setVerificationFeedback] = useState("");
   const [verificationRequestBusy, setVerificationRequestBusy] = useState(false);
@@ -2878,29 +2832,10 @@ export default function CommunityPage() {
   }, []);
 
   const selectedAppearancePalette = COMMUNITY_APPEARANCE_PALETTES.find((palette) => palette.id === appearanceMode);
-  const customCanvas = communityHslToHex(customHue, Math.round(customSaturation * 0.24), 7);
-  const customPanel = communityHslToHex(customHue, Math.round(customSaturation * 0.38), 12);
-  const customRaised = communityHslToHex(customHue, Math.round(customSaturation * 0.5), 18);
-  const canvasBackground = appearanceMode === "server"
-    ? (activeSpace?.background_color ?? "#090B10")
-    : appearanceMode === "custom"
-      ? customCanvas
-      : (selectedAppearancePalette?.canvas ?? "#090B10");
-  const communityThemeAccent = appearanceMode === "server"
-    ? (activeSpace?.accent_color ?? "#A9B5C9")
-    : appearanceMode === "custom"
-      ? appearanceCustomColor
-      : (selectedAppearancePalette?.accent ?? "#A9B5C9");
-  const communityThemePanel = appearanceMode === "server"
-    ? (activeSpace?.background_color ?? "#11151D")
-    : appearanceMode === "custom"
-      ? customPanel
-      : (selectedAppearancePalette?.panel ?? "#11151D");
-  const communityThemeRaised = appearanceMode === "server"
-    ? "#1A2028"
-    : appearanceMode === "custom"
-      ? customRaised
-      : (selectedAppearancePalette?.raised ?? "#1A2028");
+  const canvasBackground = selectedAppearancePalette?.canvas ?? "#090B0D";
+  const communityThemeAccent = selectedAppearancePalette?.accent ?? "#B7C0CB";
+  const communityThemePanel = selectedAppearancePalette?.panel ?? "#111418";
+  const communityThemeRaised = selectedAppearancePalette?.raised ?? "#1A1F25";
   const visibleCanvasBackground = appearanceSurfaceMode === "light" ? "#F3F5F8" : canvasBackground;
   const visibleThemePanel = appearanceSurfaceMode === "light" ? "#E9EDF2" : communityThemePanel;
   const visibleThemeRaised = appearanceSurfaceMode === "light" ? "#FFFFFF" : communityThemeRaised;
@@ -2922,7 +2857,7 @@ export default function CommunityPage() {
     "--community-theme-muted": visibleThemeMuted,
     "--community-theme-border": visibleThemeBorder,
     "--community-theme-accent-ink": "#FFFFFF",
-    "--community-chroma-opacity": chromaEnabled ? ".72" : "0",
+    "--community-chroma-opacity": "0",
     "--community-theme-accent": communityThemeAccent,
     "--community-theme-accent-secondary": appearanceSecondaryColor,
     "--community-theme-accent-soft": "color-mix(in srgb, " + communityThemeAccent + " 16%, transparent)",
@@ -2932,63 +2867,29 @@ export default function CommunityPage() {
     "--community-theme-glow": "color-mix(in srgb, " + communityThemeAccent + " 10%, transparent)",
   } as CSSProperties;
 
-  const updateCommunityThemePlane = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
-    const rect = event.currentTarget.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    const x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
-    const y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
-    const nextSaturation = Math.round(x * 100);
-    const nextLightness = Math.round(84 - y * 54);
-    setCustomSaturation(nextSaturation);
-    setCustomLightness(nextLightness);
-    setAppearanceCustomColor(communityHslToHex(customHue, nextSaturation, nextLightness));
-    setAppearanceMode("custom");
-  }, [customHue]);
-
   useEffect(() => {
     if (!appearanceStorageKey) return;
     let cancelled = false;
     queueMicrotask(() => {
       if (cancelled) return;
-      let saved: {
-        mode?: string;
-        customColor?: string;
-        secondaryColor?: string;
-        chroma?: boolean;
-        surfaceMode?: "dark" | "light";
-        hue?: number;
-        saturation?: number;
-        lightness?: number;
-      } = {};
+      let saved: { mode?: string; surfaceMode?: "dark" | "light" } = {};
       try {
         saved = JSON.parse(window.localStorage.getItem(appearanceStorageKey) || "{}");
       } catch {
         saved = {};
       }
-      const savedMode = saved.mode === "black" || saved.mode === "white" || saved.mode === "server" || saved.mode === "custom"
+      const savedMode = saved.mode === "server" || saved.mode === "custom" || saved.mode === "black" || saved.mode === "white"
         ? "onyx"
         : saved.mode;
       const allowedModes: CommunityAppearanceMode[] = [
         "onyx", "bosque", "ambar", "brasa", "aurora", "orquidea", "cobalto", "jade", "granate", "glaciar", "lumen", "coral", "safiro",
       ];
-      setAppearanceMode(allowedModes.includes(savedMode as CommunityAppearanceMode)
+      const restoredMode = allowedModes.includes(savedMode as CommunityAppearanceMode)
         ? savedMode as CommunityAppearanceMode
-        : "onyx");
-      if (typeof saved.customColor === "string" && /^#[0-9a-f]{6}$/i.test(saved.customColor)) {
-        setAppearanceCustomColor(saved.customColor.toUpperCase());
-      }
-      const savedPalette = COMMUNITY_APPEARANCE_PALETTES.find((palette) => palette.id === savedMode);
-      setAppearanceSecondaryColor(savedPalette?.accent ?? "#B7C0CB");
-      if (typeof saved.hue === "number" && Number.isFinite(saved.hue)) {
-        setCustomHue(Math.max(0, Math.min(360, saved.hue)));
-      }
-      if (typeof saved.saturation === "number" && Number.isFinite(saved.saturation)) {
-        setCustomSaturation(Math.max(0, Math.min(100, saved.saturation)));
-      }
-      if (typeof saved.lightness === "number" && Number.isFinite(saved.lightness)) {
-        setCustomLightness(Math.max(30, Math.min(84, saved.lightness)));
-      }
-      setChromaEnabled(false);
+        : "onyx";
+      setAppearanceMode(restoredMode);
+      const restoredPalette = COMMUNITY_APPEARANCE_PALETTES.find((palette) => palette.id === restoredMode);
+      setAppearanceSecondaryColor(restoredPalette?.accent ?? "#B7C0CB");
       setAppearanceSurfaceMode(saved.surfaceMode === "light" ? "light" : "dark");
       setAppearanceLoadedKey(appearanceStorageKey);
     });
@@ -3000,18 +2901,13 @@ export default function CommunityPage() {
     try {
       window.localStorage.setItem(appearanceStorageKey, JSON.stringify({
         mode: appearanceMode,
-        customColor: appearanceCustomColor,
         secondaryColor: appearanceSecondaryColor,
-        hue: customHue,
-        saturation: customSaturation,
-        lightness: customLightness,
-        chroma: chromaEnabled,
         surfaceMode: appearanceSurfaceMode,
       }));
     } catch {
       // Appearance still applies in memory if local storage is unavailable.
     }
-  }, [appearanceStorageKey, appearanceLoadedKey, appearanceMode, appearanceCustomColor, appearanceSecondaryColor, customHue, customSaturation, customLightness, chromaEnabled, appearanceSurfaceMode]);
+  }, [appearanceStorageKey, appearanceLoadedKey, appearanceMode, appearanceSecondaryColor, appearanceSurfaceMode]);
 
   useEffect(() => {
     if (!appearanceOpen) return;
@@ -5907,7 +5803,6 @@ export default function CommunityPage() {
             setAppearanceMode("onyx");
             setAppearanceSurfaceMode("dark");
             setAppearanceSecondaryColor("#B7C0CB");
-            setChromaEnabled(false);
           }}>Restablecer</button>
         </div>
         <div className="community-appearance-presets" role="group" aria-label="Temas de fondo de la comunidad">
@@ -5917,8 +5812,7 @@ export default function CommunityPage() {
               onClick={() => {
                 setAppearanceMode(option.id);
                 setAppearanceSecondaryColor(option.accent);
-                setChromaEnabled(false);
-              }}
+                  }}
               aria-label={option.label}
               aria-pressed={appearanceMode === option.id} title={option.label}>
               <i style={{ background: option.canvas }}>

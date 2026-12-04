@@ -10,7 +10,7 @@ import {
   Megaphone, Trophy, BookOpen, GraduationCap, Radio, Volume2, Podcast, MessageCircle,
   MoreHorizontal, Layers3, SmilePlus, Smile, Reply, FileImage, Pencil, Check, Copy,
   Palette, Settings2, ChevronDown, Settings, Plus, FolderPlus, Trash2, Star, Bot,
-  MicOff, CameraOff,
+  MicOff, CameraOff, Moon, Sun,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 import "./community-global.css";
@@ -530,7 +530,7 @@ const GLOBAL_COMMUNITY_SPACE_ID = "00000000-0000-4000-8000-000000000001";
 const DEFAULT_COMMUNITY_AVATAR = "/avatars/default-user.png";
 const DEFAULT_COMMUNITY_BANNER = "/images/profile/default-new-member-banner.png";
 
-type CommunityAppearanceMode = "server" | "onyx" | "bosque" | "ambar" | "brasa" | "aurora" | "orquidea" | "custom";
+type CommunityAppearanceMode = "server" | "onyx" | "bosque" | "ambar" | "brasa" | "aurora" | "orquidea" | "cobalto" | "jade" | "granate" | "glaciar" | "lumen" | "coral" | "safiro" | "custom";
 const COMMUNITY_APPEARANCE_PALETTES: Array<{
   id: Exclude<CommunityAppearanceMode, "server" | "custom">;
   label: string;
@@ -545,6 +545,13 @@ const COMMUNITY_APPEARANCE_PALETTES: Array<{
   { id: "brasa", label: "Brasa", accent: "#E18A69", canvas: "#160D0B", panel: "#211411", raised: "#30201A" },
   { id: "aurora", label: "Aurora", accent: "#65B9C7", canvas: "#081115", panel: "#101C22", raised: "#192A32" },
   { id: "orquidea", label: "Orquídea", accent: "#B69AE8", canvas: "#100D18", panel: "#191426", raised: "#241C34" },
+  { id: "cobalto", label: "Cobalto", accent: "#78A8FF", canvas: "#09111F", panel: "#111D31", raised: "#1B2B45" },
+  { id: "jade", label: "Jade", accent: "#78D4B5", canvas: "#071410", panel: "#101F19", raised: "#1A3027" },
+  { id: "granate", label: "Granate", accent: "#E58AA5", canvas: "#170B12", panel: "#24121B", raised: "#351D2A" },
+  { id: "glaciar", label: "Glaciar", accent: "#80D5F0", canvas: "#08141B", panel: "#10222C", raised: "#1B3440" },
+  { id: "lumen", label: "Lumen", accent: "#D4B6FF", canvas: "#100D1C", panel: "#1C1730", raised: "#2A2244" },
+  { id: "coral", label: "Coral", accent: "#FF9C83", canvas: "#180F0D", panel: "#261713", raised: "#39231C" },
+  { id: "safiro", label: "Zafiro", accent: "#A0A7FF", canvas: "#0D1020", panel: "#171C35", raised: "#252C4D" },
 ];
 
 function communityHslToHex(hue: number, saturation: number, lightness: number): string {
@@ -1766,6 +1773,7 @@ export default function CommunityPage() {
     const [unreadCounts, setUnreadCounts] = useState<Record<string, number>>({});
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [appearanceMode, setAppearanceMode] = useState<CommunityAppearanceMode>("onyx");
+  const [appearanceSurfaceMode, setAppearanceSurfaceMode] = useState<"dark" | "light">("dark");
   const [appearanceCustomColor, setAppearanceCustomColor] = useState("#65B9C7");
   const [customHue, setCustomHue] = useState(190);
   const [customSaturation, setCustomSaturation] = useState(62);
@@ -2892,23 +2900,33 @@ export default function CommunityPage() {
     : appearanceMode === "custom"
       ? customRaised
       : (selectedAppearancePalette?.raised ?? "#1A2028");
+  const visibleCanvasBackground = appearanceSurfaceMode === "light" ? "#F3F5F8" : canvasBackground;
+  const visibleThemePanel = appearanceSurfaceMode === "light" ? "#E9EDF2" : communityThemePanel;
+  const visibleThemeRaised = appearanceSurfaceMode === "light" ? "#FFFFFF" : communityThemeRaised;
+  const visibleThemeText = appearanceSurfaceMode === "light" ? "#202630" : "#E8EBEF";
+  const visibleThemeMuted = appearanceSurfaceMode === "light" ? "#626D7B" : "#9AA2AD";
+  const visibleThemeBorder = appearanceSurfaceMode === "light" ? "#D6DCE4" : "color-mix(in srgb, " + communityThemeAccent + " 21%, #30343D)";
   const canvasLuminance = (() => {
-    const normalized = canvasBackground.replace("#", "");
+    const normalized = visibleCanvasBackground.replace("#", "");
     const rgb = [0, 2, 4].map((offset) => parseInt(normalized.slice(offset, offset + 2), 16) / 255);
     const linear = rgb.map((channel) => channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4);
     return .2126 * linear[0] + .7152 * linear[1] + .0722 * linear[2];
   })();
   const communityCanvasStyle = {
-    "--community-canvas-bg": canvasBackground,
-    "--community-theme-canvas": canvasBackground,
+    "--community-canvas-bg": visibleCanvasBackground,
+    "--community-theme-canvas": visibleCanvasBackground,
     "--community-canvas-text": canvasLuminance > .42 ? "#171a1f" : "#e8ebef",
-    "--community-canvas-muted": canvasLuminance > .42 ? "#4d5560" : "#9aa2ad",
+    "--community-canvas-muted": canvasLuminance > .42 ? "#626D7B" : "#9aa2ad",
+    "--community-theme-text": visibleThemeText,
+    "--community-theme-muted": visibleThemeMuted,
+    "--community-theme-border": visibleThemeBorder,
+    "--community-theme-accent-ink": "#FFFFFF",
     "--community-chroma-opacity": chromaEnabled ? ".72" : "0",
     "--community-theme-accent": communityThemeAccent,
     "--community-theme-accent-soft": "color-mix(in srgb, " + communityThemeAccent + " 16%, transparent)",
     "--community-theme-accent-border": "color-mix(in srgb, " + communityThemeAccent + " 44%, #30343d)",
-    "--community-theme-panel": communityThemePanel,
-    "--community-theme-raised": communityThemeRaised,
+    "--community-theme-panel": visibleThemePanel,
+    "--community-theme-raised": visibleThemeRaised,
     "--community-theme-glow": "color-mix(in srgb, " + communityThemeAccent + " 10%, transparent)",
   } as CSSProperties;
 
@@ -2934,6 +2952,7 @@ export default function CommunityPage() {
         mode?: string;
         customColor?: string;
         chroma?: boolean;
+        surfaceMode?: "dark" | "light";
         hue?: number;
         saturation?: number;
         lightness?: number;
@@ -2947,7 +2966,7 @@ export default function CommunityPage() {
         ? "onyx"
         : saved.mode;
       const allowedModes: CommunityAppearanceMode[] = [
-        "server", "onyx", "bosque", "ambar", "brasa", "aurora", "orquidea", "custom",
+        "server", "onyx", "bosque", "ambar", "brasa", "aurora", "orquidea", "cobalto", "jade", "granate", "glaciar", "lumen", "coral", "safiro", "custom",
       ];
       setAppearanceMode(allowedModes.includes(savedMode as CommunityAppearanceMode)
         ? savedMode as CommunityAppearanceMode
@@ -2965,6 +2984,7 @@ export default function CommunityPage() {
         setCustomLightness(Math.max(30, Math.min(84, saved.lightness)));
       }
       setChromaEnabled(saved.chroma !== false);
+      setAppearanceSurfaceMode(saved.surfaceMode === "light" ? "light" : "dark");
       setAppearanceLoadedKey(appearanceStorageKey);
     });
     return () => { cancelled = true; };
@@ -2980,11 +3000,12 @@ export default function CommunityPage() {
         saturation: customSaturation,
         lightness: customLightness,
         chroma: chromaEnabled,
+        surfaceMode: appearanceSurfaceMode,
       }));
     } catch {
       // Appearance still applies in memory if local storage is unavailable.
     }
-  }, [appearanceStorageKey, appearanceLoadedKey, appearanceMode, appearanceCustomColor, customHue, customSaturation, customLightness, chromaEnabled]);
+  }, [appearanceStorageKey, appearanceLoadedKey, appearanceMode, appearanceCustomColor, customHue, customSaturation, customLightness, chromaEnabled, appearanceSurfaceMode]);
 
   useEffect(() => {
     if (!appearanceOpen) return;
@@ -5857,8 +5878,13 @@ export default function CommunityPage() {
           </button>
         </div>
 
+        <div className="community-appearance-mode" role="group" aria-label="Modo de iluminación">
+          <button type="button" className={appearanceSurfaceMode === "dark" ? "is-selected" : ""} onClick={() => setAppearanceSurfaceMode("dark")} aria-pressed={appearanceSurfaceMode === "dark"}><Moon size={14}/> Noche</button>
+          <button type="button" className={appearanceSurfaceMode === "light" ? "is-selected" : ""} onClick={() => setAppearanceSurfaceMode("light")} aria-pressed={appearanceSurfaceMode === "light"}><Sun size={14}/> Día</button>
+        </div>
+
         <div className="community-appearance-section-title">
-          <span>Paletas</span>
+          <span>Colecciones de ambiente</span>
           <button type="button" onClick={() => setAppearanceMode("onyx")}>Restablecer</button>
         </div>
         <div className="community-appearance-presets" role="group" aria-label="Paletas de color">
@@ -5866,7 +5892,7 @@ export default function CommunityPage() {
             className={"community-appearance-swatch" + (appearanceMode === "server" ? " is-selected" : "")}
             onClick={() => setAppearanceMode("server")} aria-pressed={appearanceMode === "server"}>
             <i style={{ background: "linear-gradient(135deg, " + (activeSpace?.accent_color ?? "#A9B5C9") + ", " + (activeSpace?.background_color ?? "#20242b") + ")" }}/>
-            <span>Del espacio</span>
+            <span>Identidad del espacio</span>
           </button>
           {COMMUNITY_APPEARANCE_PALETTES.map((option) => (
             <button key={option.id} type="button"
@@ -5881,7 +5907,7 @@ export default function CommunityPage() {
 
         <div className="community-appearance-divider"/>
         <div className="community-appearance-section-title">
-          <span>Crear mi tono</span>
+          <span>Diseña tu ambiente</span>
           <span className="community-appearance-live-dot">EN VIVO</span>
         </div>
         <div className="community-theme-picker">
@@ -5916,7 +5942,7 @@ export default function CommunityPage() {
           </div>
           <div className="community-theme-picker-controls">
             <div className="community-theme-hue-control">
-              <label htmlFor="community-theme-hue">Espectro</label>
+              <label htmlFor="community-theme-hue">Tonalidad</label>
               <input id="community-theme-hue" type="range" min={0} max={360} value={customHue}
                 onChange={(event) => {
                   const hue = Number(event.target.value);
@@ -5945,16 +5971,16 @@ export default function CommunityPage() {
         <div className="community-appearance-divider"/>
         <button type="button" className={"community-appearance-chroma" + (chromaEnabled ? " is-enabled" : "")}
           onClick={() => setChromaEnabled((enabled) => !enabled)} aria-pressed={chromaEnabled}>
-          <span><i/> Resplandor ambiental</span>
+          <span><i/> Brillo de acento</span>
           <strong>{chromaEnabled ? "Activado" : "Desactivado"}</strong>
         </button>
         <div className="community-appearance-preview" aria-label="Vista previa del ambiente">
-          <span style={{ background: communityThemePanel }}/>
-          <span style={{ background: communityThemeRaised }}/>
+          <span style={{ background: visibleThemePanel }}/>
+          <span style={{ background: visibleThemeRaised }}/>
           <span style={{ background: communityThemeAccent }}/>
           <small>Vista previa</small>
         </div>
-        <p className="community-appearance-note">Solo cambia tu pantalla. Se guarda en este dispositivo para esta comunidad.</p>
+        <p className="community-appearance-note">Tu combinación se aplica a canales, mensajes y paneles. Se guarda en este dispositivo para esta comunidad.</p>
       </div>
     ) : null
   );
@@ -5974,7 +6000,7 @@ export default function CommunityPage() {
   }
 
   return (
-    <main className={"community-page " + communityTheme.root} style={communityCanvasStyle}>
+    <main className={"community-page " + communityTheme.root} data-community-surface={appearanceSurfaceMode} style={communityCanvasStyle}>
       <div
         ref={communityLayoutRef}
         className={"community-layout" + (mobileChannelsOpen ? " community-mobile-channels-open" : "") + (memberListOpen ? " community-mobile-members-open" : "")}

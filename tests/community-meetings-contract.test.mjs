@@ -1878,6 +1878,48 @@ testCase("joining a voice channel primes local sounds from the explicit lobby cl
 });
 
 
+testCase("remote arrivals and departures play presence cues for everyone already connected to the room", async () => {
+  const [joinCue, leaveCue] = await Promise.all([
+    readFile(new URL("../public/meetings/sounds/meeting-join.mp3", import.meta.url)),
+    readFile(new URL("../public/meetings/sounds/meeting-leave.mp3", import.meta.url)),
+  ]);
+  assert.ok(joinCue.byteLength > 0, "compressed join cue exists");
+  assert.ok(leaveCue.byteLength > 0, "compressed leave cue exists");
+  assert.match(meetingSounds, /"member-join": "\/meetings\/sounds\/meeting-join\.mp3"/);
+  assert.match(meetingSounds, /"member-leave": "\/meetings\/sounds\/meeting-leave\.mp3"/);
+
+  const connectedHandlerStart = meetingRoom.indexOf(".on(RoomEvent.ParticipantConnected");
+  const disconnectedHandlerStart = meetingRoom.indexOf(".on(RoomEvent.ParticipantDisconnected", connectedHandlerStart);
+  const handlersEnd = meetingRoom.indexOf(".on(RoomEvent.ActiveSpeakersChanged", disconnectedHandlerStart);
+  assert.ok(connectedHandlerStart >= 0 && disconnectedHandlerStart > connectedHandlerStart && handlersEnd > disconnectedHandlerStart);
+  const connectedHandler = meetingRoom.slice(connectedHandlerStart, disconnectedHandlerStart);
+  const disconnectedHandler = meetingRoom.slice(disconnectedHandlerStart, handlersEnd);
+  assert.match(connectedHandler, /!participant\.isLocal && isNewParticipant && participantSoundsReadyRef\.current/);
+  assert.match(connectedHandler, /playMeetingEventSound\("member-join"\)/);
+  assert.match(disconnectedHandler, /!participant\.isLocal && wasKnownParticipant && participantSoundsReadyRef\.current/);
+  assert.match(disconnectedHandler, /playMeetingEventSound\("member-leave"\)/);
+
+  // The initial participant hydration is treated as a baseline. Only after
+  // Room.connect() resolves can later remote ParticipantConnected events sound.
+  const connectResolved = meetingRoom.indexOf("await activeRoom.connect(payload.url, payload.token");
+  const initialBaseline = meetingRoom.indexOf("knownParticipantIdentitiesRef.current = new Set(", connectResolved);
+  assert.ok(connectResolved >= 0 && initialBaseline > connectResolved);
+  assert.match(meetingRoom, /initialParticipantSyncCompletedRef\.current = true/);
+  assert.match(meetingRoom, /participantSoundsReadyRef\.current = true/);
+  assert.match(meetingRoom, /connectionState === ConnectionState\.Connected\s*&&\s*initialParticipantSyncCompletedRef\.current/);
+  assert.match(meetingRoom, /connectionState === ConnectionState\.Reconnecting[\s\S]*?participantSoundsReadyRef\.current = false/);
+});
+
+
+testCase("participant join and leave cues play louder than the subtle interface sounds", () => {
+  assert.match(meetingSounds, /"member-join": 0\.42/);
+  assert.match(meetingSounds, /"member-leave": 0\.36/);
+  assert.match(meetingSounds, /"member-join": 0\.42,[\s\S]*?"member-leave": 0\.36,[\s\S]*?"interface-click": 0\.22/);
+  assert.match(meetingSounds, /"microphone-on": 0\.11/);
+  assert.match(meetingSounds, /"camera-on": 0\.10/);
+});
+
+
 const [sentinelRateLimitMigration, sentinelAccessRevocationMigration, sentinelSpaceAccessRevocationMigration, sentinelModerationRoute, sentinelSpaceModerationRoute, sentinelPage, securityRequestGuards, sentinelLiveKitRevocation] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261204090000_community_meeting_endpoint_rate_limits.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261204100000_community_access_status_events.sql", import.meta.url), "utf8"),

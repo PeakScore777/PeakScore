@@ -114,8 +114,9 @@ testCase("meeting token preparation overlaps auth/body parsing and independent r
   assert.match(parallelReadBlock, /liveKit\.room\.listRooms\(\)/);
   assert.match(parallelReadBlock, /from\("community_meeting_sessions"\)/);
   assert.match(meetingRoom, /clickToConnectedMs/);
-  assert.match(meetingRoom, /void activeRoom\.prepareConnection\(payload\.url, payload\.token\)/);
+  assert.match(meetingRoom, /const preparePromise = activeRoom\.prepareConnection\(payload\.url, payload\.token\)/);
   assert.doesNotMatch(meetingRoom, /await activeRoom\.prepareConnection/);
+  assert.ok(meetingRoom.indexOf("const preparePromise = activeRoom.prepareConnection") < meetingRoom.indexOf("await activeRoom.connect(payload.url, payload.token"));
   assert.match(meetingRoom, /prepareConnectionMs/);
   assert.match(meetingRoom, /liveKitConnectMs/);
 });

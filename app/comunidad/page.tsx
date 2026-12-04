@@ -1271,7 +1271,7 @@ export default function CommunityPage() {
           expires_at: status.expires_at,
         });
       } else {
-        setCommunityTimeoutRestriction(null);
+        setCommunityTimeoutRestriction((current) => current?.space_id ? current : null);
       }
     };
     const onFocus = () => void refreshTimeoutStatus();
@@ -3452,7 +3452,7 @@ export default function CommunityPage() {
               expires_at: status.expires_at,
             });
           } else {
-            setCommunityTimeoutRestriction(null);
+            setCommunityTimeoutRestriction((current) => current?.space_id ? current : null);
           }
         })();
       })
@@ -3645,7 +3645,7 @@ export default function CommunityPage() {
           expires_at: accessStatus.expires_at,
         });
       } else {
-        setCommunityTimeoutRestriction(null);
+        setCommunityTimeoutRestriction((current) => current?.space_id ? current : null);
       }
 
       if (resolvedSpace.space_type === "preicfes" && resolvedSpace.visibility === "public") {

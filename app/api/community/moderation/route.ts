@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { LiveKitAPI } from "livekit-server-sdk";
-import { supabaseAdmin } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { isSameOriginMutation, readBodyWithinLimit } from "@/lib/security/request-guards";
 

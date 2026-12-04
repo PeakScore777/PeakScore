@@ -1769,10 +1769,10 @@ testCase("mobile call header controls toggle their panels without being caught b
   const outsideHandler = meetingRoom.slice(outsideStart, outsideEnd);
   assert.ok(outsideStart >= 0 && outsideEnd > outsideStart);
   assert.match(outsideHandler, /".community-meeting-mobile-header-actions"/);
-  assert.match(outsideHandler, /"\\[data-meeting-panel\\]"/);
-  assert.match(communityPage, /onClick=\\{\\(\\) => meetingMobilePanelActionsRef\\.current\\?\\.toggleParticipants\\(\\)\\}/);
-  assert.match(communityPage, /onClick=\\{\\(\\) => meetingMobilePanelActionsRef\\.current\\?\\.toggleChat\\(\\)\\}/);
-  assert.match(meetingRoom, /const next = !chatOpenRef\\.current/);
+  assert.match(outsideHandler, /"\[data-meeting-panel\]"/);
+  assert.match(communityPage, /onClick=\{\(\) => meetingMobilePanelActionsRef\.current\?\.toggleParticipants\(\)\}/);
+  assert.match(communityPage, /onClick=\{\(\) => meetingMobilePanelActionsRef\.current\?\.toggleChat\(\)\}/);
+  assert.match(meetingRoom, /const next = !chatOpenRef\.current/);
   assert.match(meetingRoom, /const next = !participantsOpen/);
 });
 

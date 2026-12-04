@@ -3245,6 +3245,64 @@ export default function CommunityPage() {
   }, []);
 
   useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    const accessEvents = supabase.channel("community-access-status-" + userId)
+      .on("postgres_changes", {
+        event: "*",
+        schema: "public",
+        table: "community_access_status_events",
+        filter: "user_id=eq." + userId,
+      }, () => {
+        void (async () => {
+          const { data, error } = await supabase.rpc("get_my_community_access_status");
+          if (!active || error || !data || typeof data !== "object") return;
+          const status = data as {
+            blocked?: unknown;
+            restriction_type?: unknown;
+            reason?: unknown;
+            issued_at?: unknown;
+            expires_at?: unknown;
+          };
+          const isGlobalBan = activeSpace?.space_type === "global"
+            && status.blocked === true
+            && (status.restriction_type === "ban" || status.restriction_type === "kick");
+          if (isGlobalBan) {
+            setCommunityAccessRestriction({
+              restriction_type: status.restriction_type as "ban" | "kick",
+              reason: typeof status.reason === "string" ? status.reason : "Incumplimiento de las normas de la comunidad.",
+              issued_at: typeof status.issued_at === "string" ? status.issued_at : new Date().toISOString(),
+              expires_at: typeof status.expires_at === "string" ? status.expires_at : null,
+            });
+            setActiveChannelId(null);
+            setUserId(null);
+            const existingChannels = supabase.getChannels();
+            await Promise.allSettled(existingChannels.map((channel) => supabase.removeChannel(channel)));
+            return;
+          }
+          if (
+            status.restriction_type === "timeout"
+            && typeof status.expires_at === "string"
+            && Date.parse(status.expires_at) > Date.now()
+          ) {
+            setCommunityTimeoutRestriction({
+              reason: typeof status.reason === "string" ? status.reason : "Silencio temporal aplicado por moderación.",
+              issued_at: typeof status.issued_at === "string" ? status.issued_at : new Date().toISOString(),
+              expires_at: status.expires_at,
+            });
+          } else {
+            setCommunityTimeoutRestriction(null);
+          }
+        })();
+      })
+      .subscribe();
+    return () => {
+      active = false;
+      void supabase.removeChannel(accessEvents);
+    };
+  }, [userId, activeSpace?.space_type]);
+
+  useEffect(() => {
     let alive = true;
     async function initialize() {
       // Auth validation, accessible spaces and the access gate are independent

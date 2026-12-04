@@ -1321,6 +1321,187 @@ export default function CommunityFounderStudio({
               <CommunitySpacesStudio/>
             </div>
           )}
+
+          {tab === "moderation" && (
+            <div className="h-full min-h-0 overflow-y-auto p-4 sm:p-7">
+              <div className="mx-auto max-w-[1080px] space-y-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="text-[10px] font-semibold tracking-[.12em] text-[#b5bac1]">SEGURIDAD DE LA COMUNIDAD</p>
+                    <h3 className="mt-1 text-[22px] font-semibold text-white">Moderación y auditoría</h3>
+                    <p className="mt-1 max-w-[700px] text-[12px] leading-5 text-[#b5bac1]">
+                      Gestiona expulsiones, silencios temporales y baneos. Cada medida conserva su motivo y queda registrada.
+                    </p>
+                  </div>
+                  <button type="button" onClick={() => void loadModerationSnapshot()} disabled={moderationLoading}
+                    className="inline-flex items-center gap-2 rounded-[5px] border border-[#404249] bg-[#232428] px-3 py-2 text-[11px] font-medium text-[#f2f3f5] transition hover:bg-[#2b2d31] disabled:opacity-50">
+                    <RefreshCw size={13} className={moderationLoading ? "animate-spin" : ""}/> Actualizar registro
+                  </button>
+                </div>
+
+                <section className="grid gap-4 rounded-[8px] border border-[#303136] bg-[#18191c] p-4 sm:p-5">
+                  <div className="flex items-center gap-2">
+                    <ShieldAlert size={17} className="text-[#e0a45a]"/>
+                    <h4 className="text-[14px] font-semibold text-[#f2f3f5]">Aplicar una medida</h4>
+                  </div>
+                  <form onSubmit={(event) => void applyModeration(event)} className="space-y-4">
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <label className={labelClass}>Buscar miembro
+                        <input className={fieldClass} value={moderationSearch} maxLength={80}
+                          onChange={(event) => setModerationSearch(event.target.value)}
+                          placeholder="Nombre o número de miembro"/>
+                      </label>
+                      <label className={labelClass}>Miembro
+                        <select className={fieldClass} value={moderationTargetId} required
+                          onChange={(event) => setModerationTargetId(event.target.value)}>
+                          <option value="">Selecciona un miembro…</option>
+                          {moderationCandidates.map((member) => (
+                            <option key={member.user_id} value={member.user_id}>
+                              {member.display_name}{member.member_number ? " · #" + member.member_number : ""}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <label className={labelClass}>Tipo de medida
+                        <select className={fieldClass} value={moderationAction}
+                          onChange={(event) => setModerationAction(event.target.value as "timeout" | "kick" | "ban")}>
+                          <option value="timeout">Silencio temporal</option>
+                          <option value="kick">Expulsar de la comunidad</option>
+                          <option value="ban">Baneo permanente</option>
+                        </select>
+                      </label>
+                      {moderationAction === "timeout" && (
+                        <label className={labelClass}>Duración
+                          <select className={fieldClass} value={moderationDuration}
+                            onChange={(event) => setModerationDuration(Number(event.target.value))}>
+                            <option value={10}>10 minutos</option>
+                            <option value={60}>1 hora</option>
+                            <option value={360}>6 horas</option>
+                            <option value={1440}>1 día</option>
+                            <option value={10080}>7 días</option>
+                            <option value={40320}>28 días</option>
+                          </select>
+                        </label>
+                      )}
+                    </div>
+                    <label className={labelClass}>Motivo obligatorio
+                      <textarea className="mt-1.5 min-h-[82px] w-full resize-y rounded-[6px] border border-[#303136] bg-[#1e1f22] px-3 py-2 text-[12px] text-[#f2f3f5] outline-none transition placeholder:text-[#777d86] focus:border-[#20d8f2]"
+                        value={moderationReason} maxLength={500} minLength={3} required
+                        onChange={(event) => setModerationReason(event.target.value)}
+                        placeholder="Describe la infracción o la razón de la medida…"/>
+                    </label>
+                    {moderationAction === "ban" && (
+                      <p className="rounded-[5px] border border-[#704148] bg-[#2b1d21] px-3 py-2 text-[11px] leading-5 text-[#f0b7bd]">
+                        El baneo bloquea permanentemente el acceso a PeakScore Community. Solo el Founder puede emitirlo o restaurar el acceso.
+                      </p>
+                    )}
+                    {moderationAction === "kick" && (
+                      <p className="rounded-[5px] border border-[#5b4a33] bg-[#29231b] px-3 py-2 text-[11px] leading-5 text-[#e5c58f]">
+                        La expulsión bloquea el acceso a la comunidad hasta que el Founder lo restaure.
+                      </p>
+                    )}
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#303136] pt-4">
+                      <p className="text-[10px] text-[#949ba4]">El motivo y la identidad del responsable quedan en el registro privado.</p>
+                      <button type="submit" disabled={pendingKey !== null || !moderationTargetId || moderationReason.trim().length < 3}
+                        className={"inline-flex min-h-10 items-center gap-2 rounded-[5px] border px-4 text-[12px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-45 " +
+                          (moderationAction === "ban" || moderationAction === "kick"
+                            ? "border-[#88464e] bg-[#4a242b] text-[#ffd9dd] hover:bg-[#5b2a33]"
+                            : "border-[#404249] bg-[#2b2d31] text-white hover:bg-[#36383d]")}>
+                        {moderationAction === "ban" ? <Ban size={14}/> : moderationAction === "kick" ? <UserX size={14}/> : <Clock3 size={14}/>}
+                        {pendingKey === "moderation-apply" ? "Aplicando…" : moderationAction === "ban" ? "Aplicar baneo" : moderationAction === "kick" ? "Expulsar miembro" : "Silenciar miembro"}
+                      </button>
+                    </div>
+                  </form>
+                </section>
+
+                <section className="overflow-hidden rounded-[8px] border border-[#303136] bg-[#18191c]">
+                  <div className="flex items-center justify-between border-b border-[#303136] px-4 py-3">
+                    <div>
+                      <h4 className="text-[14px] font-semibold text-[#f2f3f5]">Medidas recientes</h4>
+                      <p className="mt-0.5 text-[10px] text-[#949ba4]">Baneos, expulsiones y silencios registrados.</p>
+                    </div>
+                    <span className="rounded-[4px] bg-[#2b2d31] px-2 py-1 text-[10px] tabular-nums text-[#c2c5ca]">{moderationSnapshot?.restrictions.length ?? 0}</span>
+                  </div>
+                  {moderationLoading && !moderationSnapshot ? (
+                    <p className="p-5 text-[12px] text-[#949ba4]">Cargando registro de medidas…</p>
+                  ) : (moderationSnapshot?.restrictions.length ?? 0) === 0 ? (
+                    <p className="p-5 text-[12px] text-[#949ba4]">Todavía no hay medidas registradas.</p>
+                  ) : (
+                    <div className="divide-y divide-[#303136]">
+                      {moderationSnapshot?.restrictions.map((restriction) => (
+                        <article key={String(restriction.id)} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                          <span className={"grid h-9 w-9 shrink-0 place-items-center rounded-full " +
+                            (restriction.restriction_type === "ban" ? "bg-[#40252a] text-[#f19aa5]" :
+                              restriction.restriction_type === "kick" ? "bg-[#3a3022] text-[#e4bb75]" : "bg-[#252d39] text-[#a9c5ed]")}>
+                            {restriction.restriction_type === "ban" ? <Ban size={16}/> :
+                              restriction.restriction_type === "kick" ? <UserX size={16}/> : <Clock3 size={16}/>}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <strong className="text-[12px] font-semibold text-[#f2f3f5]">{restriction.display_name}</strong>
+                              <span className="rounded-[4px] bg-[#2b2d31] px-1.5 py-0.5 text-[9px] text-[#c2c5ca]">
+                                {restriction.restriction_type === "ban" ? "Baneo permanente" : restriction.restriction_type === "kick" ? "Expulsión" : "Silencio temporal"}
+                              </span>
+                              <span className={"text-[9px] " + (restriction.is_active ? "text-[#e6b772]" : "text-[#8e949c]")}>
+                                {restriction.is_active ? "Activo" : restriction.revoked_at ? "Restaurado" : "Vencido"}
+                              </span>
+                            </div>
+                            <p className="mt-1 break-words text-[11px] text-[#b5bac1]">{restriction.reason || "Sin motivo registrado."}</p>
+                            <p className="mt-1 text-[10px] text-[#858b94]">
+                              {new Date(restriction.issued_at).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" })}
+                              {restriction.expires_at ? " · Vence " + new Date(restriction.expires_at).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" }) : ""}
+                            </p>
+                          </div>
+                          {restriction.is_active && (
+                            <button type="button" onClick={() => void restoreModeration(restriction)}
+                              disabled={pendingKey !== null}
+                              className="inline-flex items-center gap-1.5 rounded-[5px] border border-[#404249] px-3 py-2 text-[10px] font-medium text-[#d7dade] transition hover:bg-[#2b2d31] disabled:opacity-50">
+                              <RefreshCw size={12}/> Restaurar acceso
+                            </button>
+                          )}
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                </section>
+
+                <section className="overflow-hidden rounded-[8px] border border-[#303136] bg-[#18191c]">
+                  <div className="flex items-center justify-between border-b border-[#303136] px-4 py-3">
+                    <div className="flex items-center gap-2">
+                      <ScrollText size={16} className="text-[#c2c5ca]"/>
+                      <div><h4 className="text-[14px] font-semibold text-[#f2f3f5]">Registro de auditoría</h4>
+                        <p className="mt-0.5 text-[10px] text-[#949ba4]">Historial privado de acciones administrativas.</p></div>
+                    </div>
+                    <span className="rounded-[4px] bg-[#2b2d31] px-2 py-1 text-[10px] tabular-nums text-[#c2c5ca]">{moderationSnapshot?.audit.length ?? 0}</span>
+                  </div>
+                  {moderationLoading && !moderationSnapshot ? (
+                    <p className="p-5 text-[12px] text-[#949ba4]">Cargando auditoría…</p>
+                  ) : (moderationSnapshot?.audit.length ?? 0) === 0 ? (
+                    <p className="p-5 text-[12px] text-[#949ba4]">No hay eventos de auditoría recientes.</p>
+                  ) : (
+                    <div className="divide-y divide-[#303136]">
+                      {moderationSnapshot?.audit.map((entry) => (
+                        <article key={String(entry.id)} className="grid gap-1 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+                          <div className="min-w-0">
+                            <p className="text-[11px] font-medium text-[#f2f3f5]">
+                              {entry.action_key.replaceAll("_", " ")}
+                              <span className="font-normal text-[#949ba4]"> · {entry.actor_display_name}{entry.target_display_name && entry.target_display_name !== "—" ? " → " + entry.target_display_name : ""}</span>
+                            </p>
+                            {entry.reason && <p className="mt-1 break-words text-[10px] text-[#b5bac1]">{entry.reason}</p>}
+                          </div>
+                          <time className="text-[10px] text-[#858b94]" dateTime={entry.created_at}>
+                            {new Date(entry.created_at).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" })}
+                          </time>
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              </div>
+            </div>
+          )}
             </div></div>
         </div>
 

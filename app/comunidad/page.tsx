@@ -5929,9 +5929,7 @@ export default function CommunityPage() {
               {space.icon_url ? <Image src={space.icon_url} alt="" width={36} height={36} unoptimized className="h-full w-full rounded-[inherit] object-cover"/> : <GraduationCap size={19}/>}
             </button>
           ))}
-          <Link href={activeSpace?.space_type === "preicfes" ? "/comunidad/en-vivo?space=" + encodeURIComponent(activeSpace.slug) : "/comunidad/en-vivo"} className="community-server-icon" aria-label="Sesiones en vivo">
-            <Radio size={20}/>
-          </Link>
+
         </nav>
 
         <aside id="community-channel-drawer" className={"community-sidebar " + (mobileChannelsOpen ? "community-sidebar-open" : "")}>

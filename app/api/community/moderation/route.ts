@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { isSameOriginMutation, readBodyWithinLimit } from "@/lib/security/request-guards";
 import { verifyCommunityFounder } from "@/lib/community/verify-founder";
-import { disconnectCommunitySpaceParticipant } from "@/lib/community/livekit-revocation";
+import { disconnectCommunityParticipantEverywhere, disconnectCommunitySpaceParticipant } from "@/lib/community/livekit-revocation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -146,9 +146,11 @@ export async function POST(request: Request) {
     );
   }
 
-  const livekitRevocation = action === "ban" || action === "kick" || action === "timeout"
-    ? await disconnectCommunitySpaceParticipant(targetUserId, "00000000-0000-4000-8000-000000000001")
-    : "not_configured";
+  const livekitRevocation = action === "ban" || action === "kick"
+    ? await disconnectCommunityParticipantEverywhere(targetUserId)
+    : action === "timeout"
+      ? await disconnectCommunitySpaceParticipant(targetUserId, "00000000-0000-4000-8000-000000000001")
+      : "not_configured";
   if (livekitRevocation === "pending") {
     console.warn("[Community security] Member restriction is active, but LiveKit disconnect needs follow-up.", { action });
   }

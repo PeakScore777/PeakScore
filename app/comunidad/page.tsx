@@ -7089,7 +7089,7 @@ export default function CommunityPage() {
                     onPointerEnter={() => prefetchCommunityProfile(userId)}
                     onPointerDown={() => prefetchCommunityProfile(userId)}
                     onClick={() => { requestOpenCommunityProfile(userId); }}
-                    aria-label={"Abrir mi perfil,  + (ownCommunityIsOnline ? "conectado" : "desconectado")}
+                    aria-label={"Abrir mi perfil, " + (ownCommunityIsOnline ? "conectado" : "desconectado")}
                   >
                     <span className={"community-member-avatar community-member-own-dock-avatar frame-" + (ownCommunityMember?.avatar_frame ?? "none")}>
                       {ownCommunityAvatarUrl
@@ -7171,7 +7171,7 @@ export default function CommunityPage() {
                     onPointerEnter={() => prefetchCommunityProfile(userId)}
                     onPointerDown={() => prefetchCommunityProfile(userId)}
                     onClick={() => requestOpenCommunityProfile(userId)}
-                    aria-label={"Abrir mi perfil,  + (ownCommunityIsOnline ? "conectado" : "desconectado")}
+                    aria-label={"Abrir mi perfil, " + (ownCommunityIsOnline ? "conectado" : "desconectado")}
                   >
                     <span className={"community-member-avatar frame-" + (ownCommunityMember?.avatar_frame ?? "none")}>
                       {ownCommunityAvatarUrl
@@ -7246,6 +7246,8 @@ export default function CommunityPage() {
                         type="button"
                         key={member.id}
                         className={"community-member-row" + (isOnline ? " community-member-online" : " community-member-offline")}
+                        onPointerEnter={() => prefetchCommunityProfile(member.id)}
+                        onPointerDown={() => prefetchCommunityProfile(member.id)}
                         onClick={() => { requestOpenCommunityProfile(member.id); }}
                         aria-label={"Abrir perfil de " + member.full_name + ", " + (isOnline ? "conectado" : "desconectado")}
                       >
@@ -7555,24 +7557,26 @@ export default function CommunityPage() {
                   {selectedCommunityProfile.bannerUrl ? (
                     selectedCommunityProfile.bannerType === "video" ? (
                       <>
-                        <Image
-                          src={selectedCommunityProfile.bannerPreviewUrl || DEFAULT_COMMUNITY_BANNER}
-                          alt=""
-                          fill
-                          unoptimized
-                          loading="eager"
-                          fetchPriority="high"
-                          sizes="458px"
-                          className="ps-community-profile-default-banner-art ps-community-profile-banner-static-preview"
-                          style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", opacity: 1, transition: "opacity .18s ease" }}
-                          onLoad={() => finishCommunityProfileBannerReveal(selectedCommunityProfile.userId)}
-                          onError={() => finishCommunityProfileBannerReveal(selectedCommunityProfile.userId)}
-                        />
+                        {selectedCommunityProfile.bannerPreviewUrl && (
+                          <Image
+                            src={selectedCommunityProfile.bannerPreviewUrl}
+                            alt=""
+                            fill
+                            unoptimized
+                            loading="eager"
+                            fetchPriority="high"
+                            sizes="458px"
+                            className="ps-community-profile-default-banner-art ps-community-profile-banner-static-preview"
+                            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", opacity: 1, transition: "opacity .18s ease" }}
+                            onLoad={() => finishCommunityProfileBannerReveal(selectedCommunityProfile.userId)}
+                            onError={() => finishCommunityProfileBannerReveal(selectedCommunityProfile.userId)}
+                          />
+                        )}
                         <video
                           key={selectedCommunityProfile.bannerUrl || "community-profile-banner-video"}
                           src={selectedCommunityProfile.bannerUrl}
                           crossOrigin="anonymous"
-                          poster={selectedCommunityProfile.bannerPreviewUrl || DEFAULT_COMMUNITY_BANNER}
+                          poster={selectedCommunityProfile.bannerPreviewUrl || undefined}
                           autoPlay
                           muted
                           loop

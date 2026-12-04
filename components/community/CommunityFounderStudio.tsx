@@ -418,11 +418,18 @@ export default function CommunityFounderStudio({
     const controller = new AbortController();
 
     if (needle.length < 2) {
-      setModerationSearchLoading(false);
-      setModerationSearchResults(
-        members.filter((member) => !member.role_keys.includes(PROTECTED_ROLE)).slice(0, 20),
-      );
-      return () => { active = false; controller.abort(); };
+      const timer = window.setTimeout(() => {
+        if (!active) return;
+        setModerationSearchLoading(false);
+        setModerationSearchResults(
+          members.filter((member) => !member.role_keys.includes(PROTECTED_ROLE)).slice(0, 20),
+        );
+      }, 0);
+      return () => {
+        active = false;
+        window.clearTimeout(timer);
+        controller.abort();
+      };
     }
 
     const timer = window.setTimeout(() => {
@@ -490,7 +497,15 @@ export default function CommunityFounderStudio({
   }, []);
 
   useEffect(() => {
-    if (tab === "moderation") void loadModerationSnapshot();
+    if (tab !== "moderation") return;
+    let active = true;
+    const timer = window.setTimeout(() => {
+      if (active) void loadModerationSnapshot();
+    }, 0);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
   }, [tab, loadModerationSnapshot]);
 
   const selectedRole = roles.find((role) => role.role_key === selectedRoleKey) ?? null;

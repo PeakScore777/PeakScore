@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [migration, nameplateDeleteMigration, nameplateAuthorityMigration, bannerSourceMigration, route, nameplateRoute, assetRoute, bannerCollectionRoute, bannerApplyRoute, sanitizer, publicRoute, editor, publicPage, charactersPage, styles, communityPage, communityStudio, nameplateMedia, nameplateCatalog, nameplateUploadApi, assets, communityTheme, nameStyleCss, communityMemberProfileUi, communityGlobalBaseStyles, profileGlobalStyles, editorGlobalStyles] = await Promise.all([
+const [migration, nameplateDeleteMigration, nameplateAuthorityMigration, bannerSourceMigration, route, nameplateRoute, assetRoute, bannerCollectionRoute, bannerApplyRoute, sanitizer, publicRoute, editor, publicPage, charactersPage, communityPage, communityStudio, nameplateMedia, nameplateCatalog, nameplateUploadApi, assets, communityTheme, nameStyleCss, communityMemberProfileUi, communityGlobalBaseStyles, profileGlobalStyles, editorGlobalStyles] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261121019000_peakstyle_profile_cosmetics.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261129090000_peakstyle_admin_remove_nameplate.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261204110000_peakstyle_founder_authority_hardening.sql", import.meta.url), "utf8"),
@@ -17,7 +17,6 @@ const [migration, nameplateDeleteMigration, nameplateAuthorityMigration, bannerS
   readFile(new URL("../app/perfil/estilo/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/perfil/ver/[userId]/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/perfil/personajes/page.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../app/comunidad/community-global.css", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/community-profile-global.css", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/community-editor-global.css", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),

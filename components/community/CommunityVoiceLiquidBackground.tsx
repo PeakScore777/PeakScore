@@ -6,12 +6,12 @@ import {
   type LiquidRipple,
 } from "./liquid-ripple/core";
 
-const DESKTOP_POINTER = "(min-width: 761px) and (hover: hover) and (pointer: fine)";
+const DESKTOP_VIEWPORT = "(min-width: 761px)";
 
 /**
- * Desktop-only water interaction for the voice-channel lobby.
- * Pointer events are filtered to the lobby bounds; the shader never reacts
- * to cursor movement elsewhere in the community.
+ * Desktop-only Liquid Ripple background for the voice-channel lobby.
+ * Initialization is deferred one frame so React Strict Mode's development
+ * setup/cleanup cycle cannot destroy the WebGL context before the real mount.
  */
 export default function CommunityVoiceLiquidBackground() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -20,13 +20,16 @@ export default function CommunityVoiceLiquidBackground() {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const desktopPointer = window.matchMedia(DESKTOP_POINTER);
+    const desktopViewport = window.matchMedia(DESKTOP_VIEWPORT);
     let water: LiquidRipple | null = null;
     let lastDropAt = 0;
+    let initFrame = 0;
 
     const isInsideCanvas = (event: PointerEvent) => {
       const bounds = canvas.getBoundingClientRect();
       return (
+        bounds.width > 0 &&
+        bounds.height > 0 &&
         event.clientX >= bounds.left &&
         event.clientX <= bounds.right &&
         event.clientY >= bounds.top &&
@@ -34,73 +37,96 @@ export default function CommunityVoiceLiquidBackground() {
       );
     };
 
-    const onPointerMove = (event: PointerEvent) => {
+    const dropAtPointer = (event: PointerEvent, force = false) => {
       if (!water || (event.pointerType !== "mouse" && event.pointerType !== "pen")) return;
       if (!isInsideCanvas(event)) return;
       const now = performance.now();
-      if (now - lastDropAt < 64) return;
+      if (!force && now - lastDropAt < 38) return;
       lastDropAt = now;
-      water.drop(event.clientX, event.clientY);
+      water.drop(event.clientX, event.clientY, "client");
     };
 
-    const onPointerDown = (event: PointerEvent) => {
-      if (!water || (event.pointerType !== "mouse" && event.pointerType !== "pen")) return;
-      if (!isInsideCanvas(event)) return;
-      lastDropAt = performance.now();
-      water.drop(event.clientX, event.clientY);
-    };
+    const onPointerMove = (event: PointerEvent) => dropAtPointer(event);
+    const onPointerDown = (event: PointerEvent) => dropAtPointer(event, true);
 
     const stop = () => {
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerdown", onPointerDown);
       water?.destroy();
       water = null;
+      canvas.dataset.liquidRipple = "off";
     };
 
     const start = () => {
-      if (!desktopPointer.matches || water) return;
+      if (!desktopViewport.matches || water || initFrame) return;
 
-      water = createLiquidRipple(canvas, {
-        palette: {
-          top: "#090d2b",
-          bottom: "#1d32b2",
-          glint: "#b69aff",
-        },
-        wave: {
-          swell: 0.18,
-          amplitude: 0.42,
-          ringSpeed: 0.23,
-          decay: 1.65,
-          wavelength: 44,
-          life: 4.2,
-          refraction: 0.2,
-          caustics: 0.22,
-          specular: 0.58,
-        },
-        maxRipples: 12,
-        interactive: false,
-        ambient: 0,
-        dprCap: 1,
-        speed: 0.78,
-        opacity: 0.84,
-        respectReducedMotion: true,
+      // Wait until layout has assigned the canvas its real CSS width/height.
+      initFrame = window.requestAnimationFrame(() => {
+        initFrame = 0;
+        if (!desktopViewport.matches || !canvas.isConnected || water) return;
+
+        water = createLiquidRipple(canvas, {
+          palette: {
+            top: "#11194f",
+            bottom: "#243fe0",
+            glint: "#d9d5ff",
+          },
+          wave: {
+            swell: 0.3,
+            amplitude: 0.78,
+            ringSpeed: 0.3,
+            decay: 1.15,
+            wavelength: 38,
+            life: 5.2,
+            refraction: 0.48,
+            caustics: 0.58,
+            specular: 1.1,
+          },
+          maxRipples: 16,
+          interactive: false,
+          ambient: 0,
+          pointerThrottle: 42,
+          dprCap: 1,
+          speed: 0.9,
+          opacity: 0.96,
+          respectReducedMotion: true,
+          onUnsupported: (reason) => {
+            canvas.dataset.liquidRipple = "unsupported";
+            if (process.env.NODE_ENV !== "production") {
+              console.warn("[PeakScore] Liquid Ripple unavailable:", reason);
+            }
+          },
+        });
+
+        if (!water) return;
+        canvas.dataset.liquidRipple = "ready";
+        // Start with a visible ripple so the water texture is apparent before
+        // the first cursor movement, then react to pointer movement normally.
+        const bounds = canvas.getBoundingClientRect();
+        water.drop(bounds.left + bounds.width * 0.5, bounds.top + bounds.height * 0.58, "client");
+        window.addEventListener("pointermove", onPointerMove, { passive: true });
+        window.addEventListener("pointerdown", onPointerDown, { passive: true });
       });
-
-      if (!water) return;
-      window.addEventListener("pointermove", onPointerMove, { passive: true });
-      window.addEventListener("pointerdown", onPointerDown, { passive: true });
     };
 
     const syncDesktopMode = () => {
-      if (desktopPointer.matches) start();
-      else stop();
+      if (desktopViewport.matches) start();
+      else {
+        if (initFrame) {
+          window.cancelAnimationFrame(initFrame);
+          initFrame = 0;
+        }
+        stop();
+      }
     };
 
     syncDesktopMode();
-    desktopPointer.addEventListener("change", syncDesktopMode);
+    desktopViewport.addEventListener("change", syncDesktopMode);
 
     return () => {
-      desktopPointer.removeEventListener("change", syncDesktopMode);
+      desktopViewport.removeEventListener("change", syncDesktopMode);
+      if (initFrame) window.cancelAnimationFrame(initFrame);
+      initFrame = 0;
       stop();
     };
   }, []);
@@ -110,6 +136,7 @@ export default function CommunityVoiceLiquidBackground() {
       ref={canvasRef}
       className="community-voice-lobby-liquid-canvas"
       aria-hidden="true"
+      style={{ width: "100%", height: "100%", pointerEvents: "none" }}
     />
   );
 }

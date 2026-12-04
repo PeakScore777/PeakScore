@@ -2170,6 +2170,7 @@ const communityPresenceMigration = await readFile(
 testCase("global community presence requires a private, authenticated Realtime channel", () => {
   assert.ok(communityPage.includes('supabase.channel("community-presence"'));
   assert.ok(communityPage.includes("config: { private: true, presence: { key: userId } }"));
+  assert.ok(communityPage.includes("never use the key or payload as proof of identity or authorization."));
   assert.match(
     communityPresenceMigration,
     /create policy community_presence_read[\s\S]*?for\s+select\s+to\s+authenticated[\s\S]*?extension = 'presence'[\s\S]*?realtime\.topic\(\).*community-presence[\s\S]*?auth\.uid\(\).*is not null[\s\S]*?private\.is_community_enabled\(\)[\s\S]*?not \(select private\.is_community_kicked\(\)\)[\s\S]*?private\.has_community_permission\('view_channels'\)/i,

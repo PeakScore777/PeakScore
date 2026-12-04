@@ -2911,7 +2911,7 @@ export default function CommunityMeetingRoom({
                     <ChevronDown size={14}/>
                   </button>
                 </div>
-                <small>{microphoneEnabled ? "Silenciar" : "Activar audio"}</small>
+                <small>{microphoneEnabled ? "Silenciar" : "Cancelar silencio"}</small>
                 {deviceMenu === "microphone" && (
                   <div className="ps-meetings-device-menu" role="dialog" aria-label="Dispositivos de audio">
                     <header>Dispositivo de entrada</header>
@@ -2989,7 +2989,7 @@ export default function CommunityMeetingRoom({
                     <ChevronDown size={14}/>
                   </button>
                 </div>
-                <small>{cameraEnabled ? "Detener video" : "Iniciar video"}</small>
+                <small>Video</small>
                 {deviceMenu === "camera" && (
                   <div className="ps-meetings-device-menu" role="dialog" aria-label="Dispositivos de cámara">
                     <header>Cámara</header>

@@ -1840,3 +1840,24 @@ testCase("joining a voice channel plays its cue from the actual click gesture", 
   assert.match(selectHandler, /playMeetingEventSound\("member-join"\)/);
   assert.match(selectHandler, /channel\.channel_type === "voice" \|\| channel\.channel_type === "stage"/);
 });
+
+
+const [sentinelRateLimitMigration, securityRequestGuards] = await Promise.all([
+  readFile(new URL("../supabase/migrations/20261204090000_community_meeting_endpoint_rate_limits.sql", import.meta.url), "utf8"),
+  readFile(new URL("../lib/security/request-guards.ts", import.meta.url), "utf8"),
+]);
+
+testCase("meeting provider endpoints are rate-limited before expensive LiveKit operations", () => {
+  assert.ok(sentinelRateLimitMigration.includes("when 'community-meeting-token' then"));
+  assert.ok(sentinelRateLimitMigration.includes("when 'community-meeting-media' then"));
+  assert.ok(sentinelRateLimitMigration.includes("v_limit := 8;"));
+  assert.ok(sentinelRateLimitMigration.includes("v_limit := 30;"));
+  assert.ok(securityRequestGuards.includes('"community-meeting-token"'));
+  assert.ok(securityRequestGuards.includes('"community-meeting-media"'));
+  assert.ok(tokenRoute.includes('consumeUserRateLimit(supabase, "community-meeting-token")'));
+  assert.ok(participantMediaApi.includes('consumeUserRateLimit(supabase, "community-meeting-media")'));
+  assert.ok(tokenRoute.indexOf('consumeUserRateLimit(supabase, "community-meeting-token")') < tokenRoute.indexOf("liveKit.room.listRooms()"));
+  assert.ok(participantMediaApi.indexOf('consumeUserRateLimit(supabase, "community-meeting-media")') < participantMediaApi.indexOf("new LiveKitAPI("));
+  assert.ok(tokenRoute.includes("MEETING_TOKEN_RATE_LIMITED"));
+  assert.ok(participantMediaApi.includes("MEETING_MEDIA_RATE_LIMITED"));
+});

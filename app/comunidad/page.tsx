@@ -4888,7 +4888,7 @@ export default function CommunityPage() {
         return;
       }
 
-      const cleanChatCommand = /^\\/keruv\\s+clean\\s+chat\\s*$/i.test(body);
+      const cleanChatCommand = /^\/keruv\s+clean\s+chat\s*$/i.test(body);
       if (cleanChatCommand && !window.confirm(
         "KÉRUV eliminará permanentemente todos los mensajes de este chat, incluidos los avisos anteriores del bot. El canal y sus integrantes no se eliminarán. ¿Deseas continuar?"
       )) {

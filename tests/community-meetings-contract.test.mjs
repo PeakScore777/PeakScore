@@ -1893,6 +1893,8 @@ testCase("kick and ban produce a private self-only realtime access-status event"
 testCase("global kick/ban revokes active global LiveKit rooms and new tokens are rechecked", () => {
   assert.match(sentinelModerationRoute, /disconnectFromGlobalCommunityMeetings/);
   assert.match(sentinelModerationRoute, /liveKit\.room\.removeParticipant\(room\.name, targetUserId\)/);
+  assert.match(sentinelModerationRoute, /liveKit\.room\.listParticipants\(room\.name\)/);
+  assert.match(sentinelModerationRoute, /participants\.some\(\(participant\) => participant\.identity === targetUserId\)/);
   assert.match(sentinelModerationRoute, /GLOBAL_COMMUNITY_SPACE_ID/);
   assert.match(sentinelModerationRoute, /roomPrefix/);
   assert.doesNotMatch(sentinelModerationRoute, /peakscore-" \+ channel\.space_id/);

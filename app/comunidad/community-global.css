@@ -4378,3 +4378,36 @@ body:has(.community-page) {
 .community-page[data-community-surface="light"] .community-layout .community-date-divider {
   color: #626d7b !important;
 }
+
+
+/* The expanded collection stays usable on short displays without leaving the screen. */
+.community-page .community-appearance-popover-desktop {
+  max-height: min(72vh, 720px) !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #586477 transparent;
+}
+.community-page .community-appearance-popover-mobile {
+  max-height: min(72dvh, 720px) !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #586477 transparent;
+}
+.community-page .community-appearance-popover-desktop::-webkit-scrollbar,
+.community-page .community-appearance-popover-mobile::-webkit-scrollbar {
+  width: 7px;
+}
+.community-page .community-appearance-popover-desktop::-webkit-scrollbar-track,
+.community-page .community-appearance-popover-mobile::-webkit-scrollbar-track {
+  background: transparent;
+}
+.community-page .community-appearance-popover-desktop::-webkit-scrollbar-thumb,
+.community-page .community-appearance-popover-mobile::-webkit-scrollbar-thumb {
+  border: 2px solid #090b10;
+  border-radius: 20px;
+  background: #586477;
+}

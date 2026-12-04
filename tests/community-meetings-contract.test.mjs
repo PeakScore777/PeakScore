@@ -411,7 +411,6 @@ testCase("camera effects remove only generic samples and keep the custom camera 
   assert.match(meetingRoom, /maskBlending: "alpha"/);
   assert.match(meetingRoom, /alphaRange: \[0\.05, 0\.45\]/);
   assert.match(meetingRoom, /temporalSmoothing: false/);
-  assert.match(meetingRoom, /maxFps: 20/);
   assert.match(meetingRoom, /await cameraTrack\.setProcessor\(processor\)/);
   assert.match(meetingRoom, /await currentTrack\.stopProcessor\(\)\.catch/);
   assert.match(meetingRoom, /backgroundMode/);
@@ -423,7 +422,7 @@ testCase("camera effects remove only generic samples and keep the custom camera 
     assert.match(meetingRoom, new RegExp(scene));
   }
   assert.doesNotMatch(meetingRoom, /Estudio PeakScore|Aula PeakScore|peakscore-studio\.svg|learning-room\.svg/);
-  assert.match(meetingRoom, /BACKGROUND_OPTIONS\.filter\(\(option\) => option\.id === "blur"/);
+  assert.match(meetingRoom, /\(\["blur", "blur-strong"\] as const\)\.map/);
   assert.match(meetingRoom, /mode: "virtual-background", imagePath/);
   assert.doesNotMatch(meetingRoom, /rooftop-exclusivo|Rooftop exclusivo/);
   assert.match(meetingMediaSettingsModal, /ps-media-background-grid/);

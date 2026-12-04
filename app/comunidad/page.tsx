@@ -2855,6 +2855,7 @@ export default function CommunityPage() {
   })();
   const communityCanvasStyle = {
     "--community-canvas-bg": canvasBackground,
+    "--community-theme-canvas": canvasBackground,
     "--community-canvas-text": canvasLuminance > .42 ? "#171a1f" : "#e8ebef",
     "--community-canvas-muted": canvasLuminance > .42 ? "#4d5560" : "#9aa2ad",
     "--community-chroma-opacity": chromaEnabled ? ".72" : "0",

@@ -1210,8 +1210,11 @@ testCase("audio and camera menus use premium graphite controls without a microph
   assert.doesNotMatch(meetingsStyles, /ps-meetings-audio-signal|psMeetingsMicSignal/);
 });
 
-testCase("the VC fallback and LiveKit connection use the Moon-Earth loader only inside the meeting panel", () => {
-  assert.match(communityPage, /loading: \(\) => \([\s\S]*?ps-meetings-lobby-astronaut[\s\S]*?CommunitySpaceJourneyLoader label="Conectando con la sala"/);
+testCase("the VC chunk preserves the blue lobby while the Moon-Earth loader stays inside the meeting panel", () => {
+  // The lobby remains visible while the lazy LiveKit chunk resolves. The
+  // dedicated Moon-Earth journey loader starts only after the room mounts.
+  assert.match(communityPage, /loading: \(\) => null/);
+  assert.doesNotMatch(communityPage, /CommunitySpaceJourneyLoader label="Conectando con la sala"/);
   assert.doesNotMatch(communityPage, /CommunitySpaceJourneyLoader label="Preparando PeakScore Community"/);
   assert.match(meetingRoom, /<CommunitySpaceJourneyLoader label="Conectando con la sala"/);
   assert.doesNotMatch(meetingRoom, /fullCanvas/);

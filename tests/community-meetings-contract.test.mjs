@@ -1891,6 +1891,7 @@ testCase("kick and ban produce a private self-only realtime access-status event"
   assert.match(sentinelPage, /filter: "user_id=eq\." \+ userId/);
   assert.match(sentinelPage, /get_my_community_access_status/);
   assert.match(sentinelPage, /supabase\.getChannels\(\)/);
+  assert.match(sentinelPage, /getChannels\(\)\.filter\(\(channel\) => channel\.topic\.startsWith\("community-"\)\)/);
   assert.match(sentinelPage, /setCommunityAccessRestriction/);
   assert.match(sentinelPage, /activeSpace\?\.space_type === "global"/);
   assert.match(sentinelPage, /Promise\.allSettled\(existingChannels\.map/);

@@ -172,7 +172,10 @@ async function createMeetingToken(request: Request) {
     );
   }
 
-  const roomName = "peakscore-" + channel.space_id + "-" + channel.id;
+  // Normalize legacy global channels with null space_id so token naming and
+  // moderation revocation use the same canonical global-space prefix.
+  const roomSpaceId = channel.space_id ?? GLOBAL_COMMUNITY_SPACE_ID;
+  const roomName = "peakscore-" + roomSpaceId + "-" + channel.id;
   let displayName = (user.user_metadata?.full_name || "Miembro")
     .toString()
     .trim()

@@ -2,7 +2,7 @@ name: CodeQL
 
 on:
   push:
-    branches: ["main", "feat/founder-intro"]
+    branches: ["main", "feat/founder-intro", "feat/community-sentinel-revocation-2026-12-04"]
   pull_request:
     branches: ["main"]
   schedule:

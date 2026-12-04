@@ -169,7 +169,7 @@ Este documento es una hoja de ruta basada en la lectura del código de la rama y
 
 ## Realtime residuals added — 2026-12-04
 - Presence keys are client-selected and therefore display-only; latest source explicitly forbids using them as identity or authorization.
-- Both staged Presence policies require identical read/write predicates, including `view_channels`.
+- Live Presence read/write policies require global `view_channels` and are applied.
 - Three upstream Supabase Realtime advisories were reviewed. Upstream `v2.186.0` source contains positive checks/fixes, but the active managed tenant binary version is not exposed by connected project metadata/logs; provider confirmation remains open.
 - The project JWT expiry was observed at 3,600 seconds. Realtime socket authorization caching means client cleanup is not a hard server revocation. A database `auth.sessions`/JWT `session_id` guard for sensitive operations is planned but not yet implemented.
 - The dashboard setting `Realtime → Settings → Allow public access` remains unverified; do not toggle it without a whole-app Realtime topic inventory.
@@ -180,9 +180,9 @@ Este documento es una hoja de ruta basada en la lectura del código de la rama y
 - The connected production ledger includes the 17:59 Broadcast authorization, 18:03 self-only access event streams, 18:05 Presence and PreICFES revocation, 18:25 private Postgres Change topics, 18:31 server-owned delete Broadcasts, and 18:31 restricted Realtime send executor migrations.
 - Live RLS checks confirm Presence read/write are private and require global `view_channels`; typing read/write require channel-view/private-channel authorization, with write also requiring `send_messages` and a writable channel.
 - Both access-event tables are in Realtime publication, RLS-protected, and self-readable only.
-- **Pending:** global role-change access event migration `20261204190000_community_global_role_access_events.sql`. The live ledger, event-table columns and `community_member_roles` trigger catalog were checked; it is not applied.
+- **Applied and verified:** global role-change access event migration `20261204184359_community_global_role_access_events.sql`; `change_type` and its check constraint exist, the trigger is installed, and the event table remains self-only.
 - A client reacting to this event closes its own Community chat/Presence subscriptions and reloads. This is not forced server-side revocation of a hostile socket that ignores the event; Realtime authorization is cached per established connection.
-- The latest contract CI was still running when this note was written; verify final run status before merging/deploying.
+- Rafael timeout notice policy uses `(select auth.uid())`; the Supabase `auth_rls_initplan` warning is no longer present. Recheck the newest GitHub run before merge; Vercel remains blocked by the account-level deployment page.
 
 
 ## Realtime function ACL qualification — 2026-12-04
@@ -190,3 +190,9 @@ Este documento es una hoja de ruta basada en la lectura del código de la rama y
 - Current effective application boundary: `realtime.messages` has RLS; no anon INSERT policy exists; authenticated Broadcast INSERT is limited to exact self-typing payloads and authorized writable Community channels. This blocks browser-forged `message_deleted` events.
 - Project Data API exposed schemas could not be queried through the connector. Supabase documents defaults as `public`, `storage`, `graphql_public`; verify that this project has not added `realtime` to its exposed schemas.
 - Treat provider-level function ACL tightening as defense-in-depth pending; retain strict RLS as the enforced client boundary.
+
+
+- Applied and verified migration `20261204184347_rafael_timeout_rls_initplan.sql`; it preserves the existing Rafael notice authorization while clearing the row-by-row auth RLS initplan warning.
+- Supabase's leaked-password protection setting remains disabled. The current Supabase docs say HaveIBeenPwned-backed protection is Pro+; no plan upgrade or Auth setting change was made.
+- Catalog audit: 175 public SECURITY DEFINER functions; zero executable by `anon` or PostgreSQL `PUBLIC`; 56 intentionally executable by `authenticated`. All have explicit `search_path`; sensitive Founder/KÉRUV/MIGUEL and Community business RPCs were checked for actor/permission guards.
+- Eight multiple-permissive-policy warnings remain for additive Founder/guardian exceptions. They were inspected and retained rather than removed blindly.

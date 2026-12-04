@@ -67,6 +67,9 @@ begin
     when 'community-meeting-media' then
       v_limit := 30;
       v_window_seconds := 60;
+    when 'community-message-ai-review' then
+      v_limit := 12;
+      v_window_seconds := 60;
     else
       return false;
   end case;

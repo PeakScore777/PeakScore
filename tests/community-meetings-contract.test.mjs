@@ -99,7 +99,7 @@ testCase("meeting access stays disabled until both free-tier and server credenti
   assert.match(tokenRoute, /LIVEKIT_FREE_TIER_NOT_CONFIRMED/);
   assert.match(tokenRoute, /LIVEKIT_URL_INVALID/);
   assert.doesNotMatch(tokenRoute, /NEXT_PUBLIC_LIVEKIT/);
-  assert.match(tokenRoute, /ttl: "15m"/);
+  assert.match(tokenRoute, /ttl: "10m"/);
   assert.match(meetingRoom, /connectionFailureMessage = payload\?\.error/);
   assert.match(meetingRoom, /<p>\{error\}<\/p>/);
 });

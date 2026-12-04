@@ -1852,6 +1852,8 @@ testCase("meeting provider endpoints are rate-limited before expensive LiveKit o
   assert.ok(sentinelRateLimitMigration.includes("when 'community-meeting-media' then"));
   assert.ok(sentinelRateLimitMigration.includes("v_limit := 8;"));
   assert.ok(sentinelRateLimitMigration.includes("v_limit := 30;"));
+  assert.ok(sentinelRateLimitMigration.includes("from public, anon;"));
+  assert.ok(sentinelRateLimitMigration.includes("to authenticated;"));
   assert.ok(securityRequestGuards.includes('"community-meeting-token"'));
   assert.ok(securityRequestGuards.includes('"community-meeting-media"'));
   assert.ok(tokenRoute.includes('consumeUserRateLimit(supabase, "community-meeting-token")'));

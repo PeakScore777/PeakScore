@@ -928,3 +928,62 @@
   min-height:0;
   flex:1 1 auto;
 }
+
+
+/* Join CTA stays pressed with its original label while LiveKit connects. */
+.community-page .community-voice-lobby-join {
+  position:relative;
+}
+.community-page .community-voice-lobby-join.is-loading,
+.community-page .community-voice-lobby-join.is-loading:hover,
+.community-page .community-voice-lobby-join.is-loading:active {
+  background:#e4e7ff;
+  box-shadow:
+    inset 0 2px 5px rgb(30 35 84 / 18%),
+    0 3px 10px rgb(0 0 0 / 22%);
+  filter:saturate(.9);
+  cursor:wait;
+  transform:translateY(1px);
+}
+.community-page .community-voice-lobby-join:disabled {
+  opacity:1;
+  cursor:wait;
+}
+.community-page .community-voice-lobby-join-spinner {
+  position:absolute;
+  top:50%;
+  right:16px;
+  display:none;
+  width:15px;
+  height:15px;
+  border:2px solid rgb(30 34 68 / 24%);
+  border-top-color:#282d78;
+  border-right-color:#282d78;
+  border-radius:50%;
+  transform:translateY(-50%);
+}
+.community-page .community-voice-lobby-join.is-loading .community-voice-lobby-join-spinner {
+  display:block;
+  animation:communityVoiceJoinSpin .72s linear infinite;
+}
+.community-page .community-voice-lobby-join.is-loading > span:first-child {
+  opacity:1;
+}
+.community-page .community-voice-lobby-error {
+  max-width:min(440px,100%);
+  margin:13px 0 0;
+  color:#ffd2d2;
+  font-size:12px;
+  line-height:1.5;
+  text-align:center;
+  text-wrap:balance;
+}
+@keyframes communityVoiceJoinSpin {
+  to {transform:translateY(-50%) rotate(360deg)}
+}
+@media (prefers-reduced-motion:reduce) {
+  .community-page .community-voice-lobby-join.is-loading .community-voice-lobby-join-spinner {
+    animation:none;
+    border-top-color:transparent;
+  }
+}

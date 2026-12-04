@@ -430,7 +430,6 @@ type CommunityTimeoutRestriction = {
   reason: string;
   issued_at: string;
   expires_at: string;
-  space_id?: string;
 };
 function communityBotMetadata(
   botKey: string,
@@ -530,6 +529,43 @@ const CATEGORIES = ["COMUNIDAD", "MATERIAS", "PROFESORES", "AULAS Y EVENTOS"];
 const GLOBAL_COMMUNITY_SPACE_ID = "00000000-0000-4000-8000-000000000001";
 const DEFAULT_COMMUNITY_AVATAR = "/avatars/default-user.png";
 const DEFAULT_COMMUNITY_BANNER = "/images/profile/default-new-member-banner.png";
+
+type CommunityAppearanceMode = "server" | "onyx" | "bosque" | "ambar" | "brasa" | "aurora" | "orquidea" | "custom";
+const COMMUNITY_APPEARANCE_PALETTES: Array<{
+  id: Exclude<CommunityAppearanceMode, "server" | "custom">;
+  label: string;
+  accent: string;
+  canvas: string;
+  panel: string;
+  raised: string;
+}> = [
+  { id: "onyx", label: "Ónix", accent: "#A9B5C9", canvas: "#090B10", panel: "#11151D", raised: "#1A202B" },
+  { id: "bosque", label: "Bosque", accent: "#69C69C", canvas: "#08110E", panel: "#101B16", raised: "#192820" },
+  { id: "ambar", label: "Ámbar", accent: "#DDB36B", canvas: "#120F09", panel: "#1B1710", raised: "#282116" },
+  { id: "brasa", label: "Brasa", accent: "#E18A69", canvas: "#160D0B", panel: "#211411", raised: "#30201A" },
+  { id: "aurora", label: "Aurora", accent: "#65B9C7", canvas: "#081115", panel: "#101C22", raised: "#192A32" },
+  { id: "orquidea", label: "Orquídea", accent: "#B69AE8", canvas: "#100D18", panel: "#191426", raised: "#241C34" },
+];
+
+function communityHslToHex(hue: number, saturation: number, lightness: number): string {
+  const h = ((hue % 360) + 360) % 360;
+  const s = Math.max(0, Math.min(100, saturation)) / 100;
+  const l = Math.max(0, Math.min(100, lightness)) / 100;
+  const chroma = (1 - Math.abs(2 * l - 1)) * s;
+  const segment = h / 60;
+  const x = chroma * (1 - Math.abs((segment % 2) - 1));
+  let rgb: [number, number, number] = [0, 0, 0];
+  if (segment < 1) rgb = [chroma, x, 0];
+  else if (segment < 2) rgb = [x, chroma, 0];
+  else if (segment < 3) rgb = [0, chroma, x];
+  else if (segment < 4) rgb = [0, x, chroma];
+  else if (segment < 5) rgb = [x, 0, chroma];
+  else rgb = [chroma, 0, x];
+  const match = l - chroma / 2;
+  return "#" + rgb.map((channel) => Math.round((channel + match) * 255)
+    .toString(16).padStart(2, "0")).join("").toUpperCase();
+}
+
 const CATEGORY_LABELS: Record<string, string> = {
   COMUNIDAD: "Canales",
   MATERIAS: "Áreas ICFES",
@@ -1188,10 +1224,7 @@ export default function CommunityPage() {
   const [communityMiguelUrgentHoldExpiresAt, setCommunityMiguelUrgentHoldExpiresAt] = useState<string | null>(null);
   const [communityMiguelUrgentHoldReason, setCommunityMiguelUrgentHoldReason] = useState<string | null>(null);
   const [communityClockNow, setCommunityClockNow] = useState(() => Date.now());
-  const activeCommunityTimeoutRestriction = communityTimeoutRestriction?.space_id
-    ? communityTimeoutRestriction.space_id === activeSpace?.id ? communityTimeoutRestriction : null
-    : activeSpace?.space_type === "global" ? communityTimeoutRestriction : null;
-  const communityTimeoutExpiresAt = activeCommunityTimeoutRestriction?.expires_at ?? null;
+  const communityTimeoutExpiresAt = communityTimeoutRestriction?.expires_at ?? null;
   const communityTimeoutRemainingSeconds = communityTimeoutExpiresAt
     ? Math.max(0, Math.ceil((Date.parse(communityTimeoutExpiresAt) - communityClockNow) / 1000))
     : 0;
@@ -1271,7 +1304,7 @@ export default function CommunityPage() {
           expires_at: status.expires_at,
         });
       } else {
-        setCommunityTimeoutRestriction((current) => current?.space_id ? current : null);
+        setCommunityTimeoutRestriction(null);
       }
     };
     const onFocus = () => void refreshTimeoutStatus();
@@ -1701,8 +1734,11 @@ export default function CommunityPage() {
 
     const [unreadCounts, setUnreadCounts] = useState<Record<string, number>>({});
   const [appearanceOpen, setAppearanceOpen] = useState(false);
-  const [appearanceMode, setAppearanceMode] = useState<"server" | "black" | "white" | "custom">("black");
-  const [appearanceCustomColor, setAppearanceCustomColor] = useState("#090a0c");
+  const [appearanceMode, setAppearanceMode] = useState<CommunityAppearanceMode>("onyx");
+  const [appearanceCustomColor, setAppearanceCustomColor] = useState("#65B9C7");
+  const [customHue, setCustomHue] = useState(190);
+  const [customSaturation, setCustomSaturation] = useState(62);
+  const [customLightness, setCustomLightness] = useState(56);
   const [chromaEnabled, setChromaEnabled] = useState(true);
   const [appearanceLoadedKey, setAppearanceLoadedKey] = useState<string | null>(null);
   const [verificationFeedback, setVerificationFeedback] = useState("");
@@ -2123,21 +2159,17 @@ export default function CommunityPage() {
       void loadCommunityProfileUiStyles().catch(() => undefined);
       prefetchCommunityProfile(userId);
     };
-    const idleWindow = window as unknown as {
+    const idleWindow = window as typeof window & {
       requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
       cancelIdleCallback?: (handle: number) => void;
     };
-    const usedIdleCallback = typeof idleWindow.requestIdleCallback === "function";
-    const handle = usedIdleCallback
-      ? idleWindow.requestIdleCallback!(warmOwnProfile, { timeout: 900 })
+    const handle = idleWindow.requestIdleCallback
+      ? idleWindow.requestIdleCallback(warmOwnProfile, { timeout: 900 })
       : window.setTimeout(warmOwnProfile, 320);
     return () => {
       cancelled = true;
-      if (usedIdleCallback && typeof idleWindow.cancelIdleCallback === "function") {
-        idleWindow.cancelIdleCallback(handle);
-      } else {
-        window.clearTimeout(handle);
-      }
+      if (idleWindow.requestIdleCallback) idleWindow.cancelIdleCallback?.(handle as number);
+      else window.clearTimeout(handle as number);
     };
   }, [userId, prefetchCommunityProfile]);
 
@@ -2800,13 +2832,21 @@ export default function CommunityPage() {
     readMarkerWriteTimersRef.current.set(channelId, timeout);
   }, []);
 
+  const selectedAppearancePalette = COMMUNITY_APPEARANCE_PALETTES.find((palette) => palette.id === appearanceMode);
   const canvasBackground = appearanceMode === "server"
-    ? (activeSpace?.background_color ?? "#08090b")
-    : appearanceMode === "white"
-      ? "#f1f3f5"
-      : appearanceMode === "custom"
-          ? appearanceCustomColor
-          : "#0b0d11";
+    ? (activeSpace?.background_color ?? "#090B10")
+    : (selectedAppearancePalette?.canvas ?? "#090B10");
+  const communityThemeAccent = appearanceMode === "server"
+    ? (activeSpace?.accent_color ?? "#A9B5C9")
+    : appearanceMode === "custom"
+      ? appearanceCustomColor
+      : (selectedAppearancePalette?.accent ?? "#A9B5C9");
+  const communityThemePanel = appearanceMode === "server"
+    ? (activeSpace?.background_color ?? "#11151D")
+    : (selectedAppearancePalette?.panel ?? "#11151D");
+  const communityThemeRaised = appearanceMode === "server"
+    ? "#1A2028"
+    : (selectedAppearancePalette?.raised ?? "#1A2028");
   const canvasLuminance = (() => {
     const normalized = canvasBackground.replace("#", "");
     const rgb = [0, 2, 4].map((offset) => parseInt(normalized.slice(offset, offset + 2), 16) / 255);
@@ -2818,24 +2858,65 @@ export default function CommunityPage() {
     "--community-canvas-text": canvasLuminance > .42 ? "#171a1f" : "#e8ebef",
     "--community-canvas-muted": canvasLuminance > .42 ? "#4d5560" : "#9aa2ad",
     "--community-chroma-opacity": chromaEnabled ? ".72" : "0",
+    "--community-theme-accent": communityThemeAccent,
+    "--community-theme-accent-soft": "color-mix(in srgb, " + communityThemeAccent + " 16%, transparent)",
+    "--community-theme-accent-border": "color-mix(in srgb, " + communityThemeAccent + " 44%, #30343d)",
+    "--community-theme-panel": communityThemePanel,
+    "--community-theme-raised": communityThemeRaised,
+    "--community-theme-glow": "color-mix(in srgb, " + communityThemeAccent + " 10%, transparent)",
   } as CSSProperties;
+
+  const updateCommunityThemePlane = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+    const y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
+    const nextSaturation = Math.round(x * 100);
+    const nextLightness = Math.round(84 - y * 54);
+    setCustomSaturation(nextSaturation);
+    setCustomLightness(nextLightness);
+    setAppearanceCustomColor(communityHslToHex(customHue, nextSaturation, nextLightness));
+    setAppearanceMode("custom");
+  }, [customHue]);
 
   useEffect(() => {
     if (!appearanceStorageKey) return;
     let cancelled = false;
     queueMicrotask(() => {
       if (cancelled) return;
-      let saved: { mode?: string; customColor?: string; chroma?: boolean } = {};
+      let saved: {
+        mode?: string;
+        customColor?: string;
+        chroma?: boolean;
+        hue?: number;
+        saturation?: number;
+        lightness?: number;
+      } = {};
       try {
         saved = JSON.parse(window.localStorage.getItem(appearanceStorageKey) || "{}");
       } catch {
         saved = {};
       }
-      setAppearanceMode(
-        saved.mode === "white" || saved.mode === "custom" ? saved.mode : "black",
-      );
+      const savedMode = saved.mode === "black" || saved.mode === "white"
+        ? "onyx"
+        : saved.mode;
+      const allowedModes: CommunityAppearanceMode[] = [
+        "server", "onyx", "bosque", "ambar", "brasa", "aurora", "orquidea", "custom",
+      ];
+      setAppearanceMode(allowedModes.includes(savedMode as CommunityAppearanceMode)
+        ? savedMode as CommunityAppearanceMode
+        : "onyx");
       if (typeof saved.customColor === "string" && /^#[0-9a-f]{6}$/i.test(saved.customColor)) {
-        setAppearanceCustomColor(saved.customColor);
+        setAppearanceCustomColor(saved.customColor.toUpperCase());
+      }
+      if (typeof saved.hue === "number" && Number.isFinite(saved.hue)) {
+        setCustomHue(Math.max(0, Math.min(360, saved.hue)));
+      }
+      if (typeof saved.saturation === "number" && Number.isFinite(saved.saturation)) {
+        setCustomSaturation(Math.max(0, Math.min(100, saved.saturation)));
+      }
+      if (typeof saved.lightness === "number" && Number.isFinite(saved.lightness)) {
+        setCustomLightness(Math.max(30, Math.min(84, saved.lightness)));
       }
       setChromaEnabled(saved.chroma !== false);
       setAppearanceLoadedKey(appearanceStorageKey);
@@ -2849,12 +2930,34 @@ export default function CommunityPage() {
       window.localStorage.setItem(appearanceStorageKey, JSON.stringify({
         mode: appearanceMode,
         customColor: appearanceCustomColor,
+        hue: customHue,
+        saturation: customSaturation,
+        lightness: customLightness,
         chroma: chromaEnabled,
       }));
     } catch {
       // Appearance still applies in memory if local storage is unavailable.
     }
-  }, [appearanceStorageKey, appearanceLoadedKey, appearanceMode, appearanceCustomColor, chromaEnabled]);
+  }, [appearanceStorageKey, appearanceLoadedKey, appearanceMode, appearanceCustomColor, customHue, customSaturation, customLightness, chromaEnabled]);
+
+  useEffect(() => {
+    if (!appearanceOpen) return;
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      if (event.target instanceof Element
+        && !event.target.closest(".community-member-own-dock, .community-member-self-section")) {
+        setAppearanceOpen(false);
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setAppearanceOpen(false);
+    };
+    document.addEventListener("pointerdown", closeOnOutsidePointer, true);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsidePointer, true);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [appearanceOpen]);
 
   async function requestCommunityVerification() {
     if (!activeSpace || activeSpace.space_type !== "preicfes" || verificationRequestBusy) return;
@@ -3649,7 +3752,7 @@ export default function CommunityPage() {
           expires_at: accessStatus.expires_at,
         });
       } else {
-        setCommunityTimeoutRestriction((current) => current?.space_id ? current : null);
+        setCommunityTimeoutRestriction(null);
       }
 
       if (resolvedSpace.space_type === "preicfes" && resolvedSpace.visibility === "public") {
@@ -5005,11 +5108,10 @@ export default function CommunityPage() {
 
     let timeoutActivatedDuringSend = false;
     let raidHoldActivatedDuringSend = false;
-    const activateTimeoutFromResponse = (timeout: { space_id?: string | null; expires_at?: string | null; reason?: string } | undefined) => {
+    const activateTimeoutFromResponse = (timeout: { expires_at?: string | null; reason?: string } | undefined) => {
       if (!timeout?.expires_at || Date.parse(timeout.expires_at) <= Date.now()) return false;
       timeoutActivatedDuringSend = true;
       setCommunityTimeoutRestriction({
-        ...(timeout.space_id ? { space_id: timeout.space_id } : {}),
         reason: timeout.reason ?? "Silencio temporal aplicado por RAFAEL.",
         issued_at: new Date().toISOString(),
         expires_at: timeout.expires_at,
@@ -5828,6 +5930,117 @@ export default function CommunityPage() {
   }
 
 
+  const renderCommunityAppearancePicker = (variant: "desktop" | "mobile") => (
+    !isMeetingChannel && appearanceOpen ? (
+      <div className={"community-appearance-popover community-appearance-popover-" + variant}
+        role="dialog" aria-label="Personalizar ambiente de PeakScore" onPointerDown={(event) => event.stopPropagation()}>
+        <div className="community-appearance-heading">
+          <div>
+            <span>Ambiente de PeakScore</span>
+            <small>Personaliza los colores que ves tú</small>
+          </div>
+          <button type="button" onClick={() => setAppearanceOpen(false)} aria-label="Cerrar personalización">
+            <X size={16}/>
+          </button>
+        </div>
+
+        <div className="community-appearance-section-title">
+          <span>Paletas</span>
+          <button type="button" onClick={() => setAppearanceMode("onyx")}>Restablecer</button>
+        </div>
+        <div className="community-appearance-presets" role="group" aria-label="Paletas de color">
+          <button type="button"
+            className={"community-appearance-swatch" + (appearanceMode === "server" ? " is-selected" : "")}
+            onClick={() => setAppearanceMode("server")} aria-pressed={appearanceMode === "server"}>
+            <i style={{ background: "linear-gradient(135deg, " + (activeSpace?.accent_color ?? "#A9B5C9") + ", " + (activeSpace?.background_color ?? "#20242b") + ")" }}/>
+            <span>Del espacio</span>
+          </button>
+          {COMMUNITY_APPEARANCE_PALETTES.map((option) => (
+            <button key={option.id} type="button"
+              className={"community-appearance-swatch" + (appearanceMode === option.id ? " is-selected" : "")}
+              onClick={() => setAppearanceMode(option.id)} aria-label={option.label}
+              aria-pressed={appearanceMode === option.id} title={option.label}>
+              <i style={{ background: "linear-gradient(135deg, " + option.accent + " 0%, " + option.panel + " 100%)" }}/>
+              <span>{option.label}</span>
+            </button>
+          ))}
+        </div>
+
+        <div className="community-appearance-divider"/>
+        <div className="community-appearance-section-title">
+          <span>Crear mi tono</span>
+          <span className="community-appearance-live-dot">EN VIVO</span>
+        </div>
+        <div className="community-theme-picker">
+          <div className="community-theme-picker-spectrum"
+            role="slider" tabIndex={0} aria-label="Saturación y luminosidad del color"
+            aria-valuemin={0} aria-valuemax={100} aria-valuenow={customSaturation}
+            style={{ backgroundImage: "linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, hsl(" + customHue + " 100% 50%))" }}
+            onPointerDown={(event) => {
+              event.currentTarget.setPointerCapture(event.pointerId);
+              updateCommunityThemePlane(event);
+            }}
+            onPointerMove={(event) => {
+              if (event.buttons === 1) updateCommunityThemePlane(event);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowLeft" || event.key === "ArrowRight" || event.key === "ArrowUp" || event.key === "ArrowDown") {
+                event.preventDefault();
+                const step = event.shiftKey ? 8 : 2;
+                const nextSaturation = Math.max(0, Math.min(100, customSaturation + (event.key === "ArrowRight" ? step : event.key === "ArrowLeft" ? -step : 0)));
+                const nextLightness = Math.max(30, Math.min(84, customLightness + (event.key === "ArrowUp" ? step : event.key === "ArrowDown" ? -step : 0)));
+                setCustomSaturation(nextSaturation);
+                setCustomLightness(nextLightness);
+                setAppearanceCustomColor(communityHslToHex(customHue, nextSaturation, nextLightness));
+                setAppearanceMode("custom");
+              }
+            }}>
+            <span className="community-theme-picker-thumb" style={{
+              left: customSaturation + "%",
+              top: ((84 - customLightness) / 54 * 100) + "%",
+              background: appearanceCustomColor,
+            }}/>
+          </div>
+          <div className="community-theme-picker-controls">
+            <div className="community-theme-hue-control">
+              <label htmlFor="community-theme-hue">Espectro</label>
+              <input id="community-theme-hue" type="range" min={0} max={360} value={customHue}
+                onChange={(event) => {
+                  const hue = Number(event.target.value);
+                  setCustomHue(hue);
+                  setAppearanceCustomColor(communityHslToHex(hue, customSaturation, customLightness));
+                  setAppearanceMode("custom");
+                }}/>
+            </div>
+            <div className="community-theme-selected-color">
+              <i style={{ background: appearanceCustomColor }}/>
+              <span>{appearanceCustomColor.toUpperCase()}</span>
+              <input type="color" aria-label="Elegir tono exacto" value={appearanceCustomColor}
+                onChange={(event) => {
+                  setAppearanceCustomColor(event.target.value.toUpperCase());
+                  setAppearanceMode("custom");
+                }}/>
+            </div>
+          </div>
+        </div>
+
+        <div className="community-appearance-divider"/>
+        <button type="button" className={"community-appearance-chroma" + (chromaEnabled ? " is-enabled" : "")}
+          onClick={() => setChromaEnabled((enabled) => !enabled)} aria-pressed={chromaEnabled}>
+          <span><i/> Resplandor ambiental</span>
+          <strong>{chromaEnabled ? "Activado" : "Desactivado"}</strong>
+        </button>
+        <div className="community-appearance-preview" aria-label="Vista previa del ambiente">
+          <span style={{ background: communityThemePanel }}/>
+          <span style={{ background: communityThemeRaised }}/>
+          <span style={{ background: communityThemeAccent }}/>
+          <small>Vista previa</small>
+        </div>
+        <p className="community-appearance-note">Solo cambia tu pantalla. Se guarda en este dispositivo para esta comunidad.</p>
+      </div>
+    ) : null
+  );
+
   if (loading) {
     return (
       <main className="relative flex h-[calc(100dvh-72px)] min-h-[calc(100dvh-72px)] w-full items-center justify-center overflow-hidden bg-[#070b13] p-0 text-white">
@@ -6223,41 +6436,6 @@ export default function CommunityPage() {
             )}
           </header>
 
-          {!isMeetingChannel && appearanceOpen && (
-            <div className="community-appearance-popover" role="dialog" aria-label="Apariencia de la comunidad">
-              <div className="community-appearance-title">
-                <span>Fondo de la comunidad</span>
-                <button type="button" onClick={() => setAppearanceOpen(false)} aria-label="Cerrar apariencia"><X size={15}/></button>
-              </div>
-              <div className="community-appearance-presets" role="group" aria-label="Colores predeterminados">
-                {([
-                  { id: "server", label: "Servidor", color: activeSpace?.background_color ?? "#08090b" },
-                  { id: "black", label: "Negro", color: "#08090b" },
-                  { id: "white", label: "Blanco", color: "#f1f3f5" },
-                ] as const).map((option) => (
-                  <button key={option.id} type="button"
-                    className={"community-appearance-swatch" + (appearanceMode === option.id ? " is-selected" : "")}
-                    onClick={() => setAppearanceMode(option.id)}
-                    aria-label={option.label} aria-pressed={appearanceMode === option.id}
-                    title={option.label}>
-                    <i style={{ background: option.color }}/>
-                    <span>{option.label}</span>
-                  </button>
-                ))}
-              </div>
-              <label className="community-appearance-custom">
-                <span>Color personalizado</span>
-                <input type="color" value={appearanceCustomColor}
-                  onChange={(event) => { setAppearanceCustomColor(event.target.value); setAppearanceMode("custom"); }}/>
-              </label>
-              <button type="button" className={"community-appearance-chroma" + (chromaEnabled ? " is-enabled" : "")}
-                onClick={() => setChromaEnabled((enabled) => !enabled)} aria-pressed={chromaEnabled}>
-                <span><i/> Fondo Chroma</span>
-                <strong>{chromaEnabled ? "Activado" : "Desactivado"}</strong>
-              </button>
-              <p>Tu apariencia se guarda en este dispositivo y solo cambia tu vista.</p>
-            </div>
-          )}
 
           {isMeetingChannel ? (
             <div className="community-voice-channel-shell">
@@ -7331,6 +7509,13 @@ export default function CommunityPage() {
 
                     </span>
                   </button>
+                  <button type="button" className={"community-appearance-toggle" + (appearanceOpen ? " is-active" : "")}
+                    onClick={() => setAppearanceOpen((open) => !open)}
+                    aria-label="Personalizar colores de la comunidad" aria-haspopup="dialog" aria-expanded={appearanceOpen}
+                    title="Personalizar ambiente">
+                    <Settings2 size={19}/>
+                  </button>
+                  {renderCommunityAppearancePicker("desktop")}
                 </footer>
               )}
             </div>
@@ -7379,7 +7564,16 @@ export default function CommunityPage() {
             <div className="community-member-sidebar-scroll">
               {userId && (
                 <section className="community-member-self-section" aria-label="Tu perfil">
-                  <span className="community-member-self-label">Tu perfil</span>
+                  <div className="community-member-self-heading">
+                    <span className="community-member-self-label">Tu perfil</span>
+                    <button type="button" className={"community-appearance-toggle community-appearance-toggle-mobile" + (appearanceOpen ? " is-active" : "")}
+                      onClick={() => setAppearanceOpen((open) => !open)}
+                      aria-label="Personalizar colores de la comunidad" aria-haspopup="dialog" aria-expanded={appearanceOpen}
+                      title="Personalizar ambiente">
+                      <Settings2 size={17}/>
+                    </button>
+                  </div>
+                  {renderCommunityAppearancePicker("mobile")}
                   <button
                     type="button"
                     className={"community-member-row community-member-self-row" + (ownCommunityIsOnline ? " community-member-online" : " community-member-offline")}
@@ -7728,13 +7922,16 @@ export default function CommunityPage() {
         )}
 
         {!communityProfileStudioOpen && !communityProfileLoading && !selectedCommunityProfile && communityProfileError && communityProfilePendingId && (
-          <div className="ps-community-profile-overlay">
-            <div className="ps-community-profile-load-error" role="alert">
-              <strong>No se pudo preparar el perfil</strong>
+          <div className="ps-community-profile-overlay ps-community-profile-error-overlay">
+            <div className="ps-community-profile-load-error" role="alert" aria-labelledby="ps-community-profile-load-error-title">
+              <span className="ps-community-profile-error-mark" aria-hidden="true">!</span>
+              <strong id="ps-community-profile-load-error-title">No se pudo cargar el perfil</strong>
               <span>{communityProfileError}</span>
+              <p>Tu perfil sigue intacto. Revisa la conexión e inténtalo nuevamente.</p>
               <div>
-                <button type="button" onClick={() => requestOpenCommunityProfile(communityProfilePendingId)}>Reintentar</button>
-                <button type="button" onClick={() => {
+                <button type="button" className="ps-community-profile-retry-button"
+                  onClick={() => requestOpenCommunityProfile(communityProfilePendingId)}>Volver a intentar</button>
+                <button type="button" className="ps-community-profile-close-button" onClick={() => {
                   communityProfileRequestRef.current += 1;
                   setCommunityProfilePendingId(null);
                   setCommunityProfileError("");

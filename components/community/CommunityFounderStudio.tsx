@@ -1576,6 +1576,7 @@ export default function CommunityFounderStudio({
           )}
             </div>
           </main>
+        </div>
       </section>
     </div>
   );

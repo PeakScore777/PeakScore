@@ -1997,7 +1997,46 @@ testCase("device, soundboard and More popovers dismiss on outside pointer on des
   assert.match(handler, /\.ps-meetings-device-menu/);
   assert.match(handler, /\.ps-meetings-sound-wrap/);
   assert.match(handler, /\.ps-meetings-more-menu/);
-  assert.match(handler, /if \(deviceMenu !== null\) setDeviceMenu\(null\)/);
-  assert.match(handler, /if \(moreMenuOpen\) setMoreMenuOpen\(false\)/);
+  assert.match(handler, /current\.deviceMenu !== null\) setDeviceMenu\(null\)/);
+  assert.match(handler, /current\.moreMenuOpen\) setMoreMenuOpen\(false\)/);
+  assert.match(meetingRoom, /outsideMeetingStateRef = useRef/);
+  assert.match(handler, /outsideMeetingStateRef\.current/);
   assert.doesNotMatch(handler, /window\.matchMedia/);
+  const outsideEffect = meetingRoom.slice(start, end);
+  assert.match(meetingRoom.slice(end, end + 260), /\[\s*soundboardOpen,\s*deviceMenu !== null,\s*moreMenuOpen \|\| chatOpen \|\| participantsOpen,\s*closeMobileMeetingSheet,?\s*\]/);
+});
+
+testCase("meeting outside-dismiss hook keeps a stable dependency tuple for Fast Refresh", () => {
+  const start = meetingRoom.indexOf("const outsideMeetingStateRef = useRef");
+  const effectStart = meetingRoom.indexOf("useEffect(() => {", start);
+  const effectEnd = meetingRoom.indexOf("document.addEventListener(\"pointerdown\", handleOutsideMeetingPointer, true)", effectStart);
+  const effect = meetingRoom.slice(effectStart, effectEnd);
+  assert.ok(start >= 0 && effectStart > start && effectEnd > effectStart);
+  assert.match(effect, /outsideMeetingStateRef\.current/);
+  assert.match(meetingRoom.slice(effectEnd, effectEnd + 320), /\[\s*soundboardOpen,\s*deviceMenu !== null,\s*moreMenuOpen \|\| chatOpen \|\| participantsOpen,\s*closeMobileMeetingSheet,?\s*\]/);
+});
+
+testCase("screen-share video detects the first decoded frame across browsers", () => {
+  assert.match(meetingRoom, /requestVideoFrameCallback/);
+  assert.match(meetingRoom, /setInterval\(reportFirstFrame, 160\)/);
+  assert.match(meetingRoom, /loadedmetadata/);
+  assert.match(meetingRoom, /canplay/);
+  assert.match(meetingRoom, /cancelVideoFrameCallback/);
+  assert.match(meetingRoom, /}, 18000\)/);
+  assert.match(meetingRoom, /isLocalBrowserTabShare/);
+  assert.match(meetingRoom, /efecto espejo/);
+});
+
+testCase("screen share fills the meeting stage while preserving its source aspect ratio", () => {
+  const finalShareStyles = meetingsStyles.slice(meetingsStyles.lastIndexOf("Stable, presentation-grade screen-share stage"));
+  assert.match(finalShareStyles, /\.ps-meetings-screen-share[\s\S]*?display:grid!important/);
+  assert.match(finalShareStyles, /\.ps-meetings-screen-share > \.ps-meetings-video-surface[\s\S]*?position:absolute!important/);
+  assert.match(finalShareStyles, /object-fit:contain!important/);
+  assert.match(finalShareStyles, /\.ps-meetings-share-source-hint/);
+});
+
+testCase("meeting error card uses two columns so diagnostic text is not squeezed", () => {
+  const finalShareStyles = meetingsStyles.slice(meetingsStyles.lastIndexOf("Stable, presentation-grade screen-share stage"));
+  assert.match(finalShareStyles, /\.ps-meetings-error-card[\s\S]*?grid-template-columns:minmax\(0,1fr\) 28px!important/);
+  assert.match(finalShareStyles, /\.ps-meetings-error-copy small[\s\S]*?overflow-wrap:anywhere!important/);
 });

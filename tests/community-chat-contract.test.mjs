@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss, massMentionMigration, imageOnlyMigration, pollMigration, pollRealtimeMigration, api, pollFounderHelperFix, pollIrreversibleMigration, pollNoChangeMigration, pollExpirationMigration, typingRealtimeMigration, keruvPublicChatPolicy, chatCoreStyles] = await Promise.all([
+const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss, massMentionMigration, imageOnlyMigration, pollMigration, pollRealtimeMigration, api, pollFounderHelperFix, pollIrreversibleMigration, pollNoChangeMigration, pollExpirationMigration, typingRealtimeMigration, keruvPublicChatPolicy, chatCoreStyles, keruvCommandRoute, cleanChatMigration] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
@@ -35,6 +35,8 @@ const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, so
   readFile(new URL("../supabase/migrations/20261201040654_community_typing_broadcast_private_channels.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202145624_rafael_timeout_notice_visibility.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/community-chat-live.css", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/keruv/commands/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261204163100_keruv_founder_clean_chat.sql", import.meta.url), "utf8"),
 ]);
 
 testCase("channel replies are first-class messages and target checks preserve channel isolation", () => {
@@ -532,4 +534,20 @@ testCase("publishing a poll hydrates only its new message instead of the full ch
 
 testCase("poll hydration queries only the signed-in member's recorded votes", () => {
   assert.match(page, /const viewerVotesResult = pollIds\.length && userId\s*\? await supabase\.from\("community_message_poll_votes"\)[\s\S]*?\.in\("poll_id", pollIds\)[\s\S]*?\.eq\("user_id", userId\)/);
+});
+
+
+testCase("KÉRUV clean chat is Founder-only, confirmed, audited and scoped to the active channel", () => {
+  assert.match(page, /cleanChatCommand\s*&&\s*!window\.confirm/);
+  assert.match(page, /confirm_clean_chat: cleanChatCommand/);
+  assert.match(page, /payload\.message\.command_key === "founder_clean_chat"/);
+  assert.match(keruvCommandRoute, /verifyPlatformAdmin\(supabase\)/);
+  assert.match(keruvCommandRoute, /payload\.confirm_clean_chat !== true/);
+  assert.match(keruvCommandRoute, /supabase\.rpc\("keruv_clean_community_channel_chat"/);
+  assert.match(keruvCommandRoute, /from\("community-attachments"\)[\s\S]*?remove\(batch\)/);
+  assert.match(cleanChatMigration, /private\.is_community_founder\(\)/);
+  assert.match(cleanChatMigration, /delete from public\.community_messages[\s\S]*?delete from public\.community_bot_messages/);
+  assert.match(cleanChatMigration, /insert into private\.community_security_audit/);
+  assert.doesNotMatch(cleanChatMigration, /delete from public\.community_channels/);
+  assert.doesNotMatch(cleanChatMigration, /delete from public\.community_member_profiles/);
 });

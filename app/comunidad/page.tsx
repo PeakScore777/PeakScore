@@ -2046,12 +2046,10 @@ export default function CommunityPage() {
       bannerType: "image" as const,
       bannerPreviewUrl: null,
       bannerFailed: true,
+      cacheTimestamp: Date.now(),
     };
     setSelectedCommunityProfile((current) => current?.userId === memberId ? fallbackProfile : current);
-    communityProfileCacheRef.current.set(memberId, {
-      ...fallbackProfile,
-      cacheTimestamp: Date.now(),
-    });
+    communityProfileCacheRef.current.set(memberId, fallbackProfile);
     setCommunityMembers((current) => current.map((member) => member.id === memberId
       ? { ...member, banner_url: previewUrl, banner_type: "image" }
       : member));

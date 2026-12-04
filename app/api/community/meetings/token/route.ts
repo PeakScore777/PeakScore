@@ -122,6 +122,19 @@ async function createMeetingToken(request: Request) {
     return fail("LIVEKIT_URL no es válida. Usa la URL ws:// o wss:// entregada por tu proyecto LiveKit.", 503, "LIVEKIT_URL_INVALID");
   }
 
+  const liveKitHostname = new URL(host).hostname;
+  const tokenRevocationSupported =
+    liveKitHostname === "livekit.cloud"
+    || liveKitHostname.endsWith(".livekit.cloud")
+    || process.env.LIVEKIT_TOKEN_REVOCATION_CONFIRMED === "true";
+  if (!tokenRevocationSupported) {
+    return fail(
+      "Meetings permanece bloqueado hasta confirmar que LiveKit puede revocar tokens al expulsar participantes. En dominios personalizados o servidores propios, verifica token_revocation y su retención.",
+      503,
+      "LIVEKIT_TOKEN_REVOCATION_UNCONFIRMED",
+    );
+  }
+
   const { data: accessStatus, error: accessStatusError } = await supabase.rpc("get_my_community_access_status");
   if (accessStatusError || !accessStatus || typeof accessStatus !== "object" || Array.isArray(accessStatus)) {
     return fail("No se pudo verificar tu estado de acceso a la comunidad. Inténtalo de nuevo.", 503, "MEETING_ACCESS_STATUS_UNAVAILABLE");
@@ -369,13 +382,62 @@ async function createMeetingToken(request: Request) {
     }
 
     const finalHasActiveTimeout = hasActiveTimeout || finalGlobalTimeout || finalSpaceTimeout;
-    const finalAllowedSources = finalHasActiveTimeout ? [] : allowedSources;
-    const finalCanSpeak = !finalHasActiveTimeout && canSpeak;
-    const finalCanUseCamera = !finalHasActiveTimeout && canUseCamera;
-    const finalCanShareScreen = !finalHasActiveTimeout && canShareScreen;
-    const finalCanUseSoundboard = !finalHasActiveTimeout && canUseSoundboard;
-    const finalCanUseBackgroundEffects = !finalHasActiveTimeout && canUseBackgroundEffects;
-    const finalCanModerateParticipants = !finalHasActiveTimeout && canModerateParticipants;
+
+    // Re-read authorization inputs after all external provisioning work. This
+    // prevents a role removal or voice-settings change during room creation from
+    // leaking the privileges captured by the earlier reads.
+    const [
+      { data: finalRoleRows, error: finalRoleRowsError },
+      { data: finalSpaceRoleRows, error: finalSpaceRoleRowsError },
+      { data: finalIsPlatformAdmin, error: finalPlatformAdminError },
+      { data: finalSettingsRow, error: finalSettingsError },
+    ] = await Promise.all([
+      supabase.from("community_member_roles").select("role_key").eq("user_id", user.id),
+      supabase.from("community_space_member_roles")
+        .select("role_key")
+        .eq("user_id", user.id)
+        .eq("space_id", channel.space_id),
+      supabase.rpc("is_current_platform_admin"),
+      supabaseAdmin.from("community_voice_channel_settings")
+        .select("max_participants,screen_share_roles,stage_speaker_roles")
+        .eq("channel_id", channel.id)
+        .maybeSingle(),
+    ]);
+    if (finalRoleRowsError || finalSpaceRoleRowsError || finalPlatformAdminError || finalSettingsError) {
+      return fail("No se pudieron confirmar tus permisos actuales de reunión.", 503, "MEETING_FINAL_PERMISSIONS_UNAVAILABLE");
+    }
+
+    const finalRoleKeys = new Set(
+      [...(finalRoleRows ?? []), ...(finalSpaceRoleRows ?? [])]
+        .map((row) => row.role_key)
+        .filter((role): role is string => typeof role === "string"),
+    );
+    if (finalIsPlatformAdmin === true) finalRoleKeys.add("fundador");
+
+    const finalSettings: VoiceSettings = {
+      max_participants: typeof finalSettingsRow?.max_participants === "number" && Number.isInteger(finalSettingsRow.max_participants)
+        ? Math.max(2, Math.min(25, finalSettingsRow.max_participants))
+        : 25,
+      screen_share_roles: parseRoleList(finalSettingsRow?.screen_share_roles, DEFAULT_SCREEN_SHARE_ROLES),
+      stage_speaker_roles: parseRoleList(finalSettingsRow?.stage_speaker_roles, DEFAULT_STAGE_SPEAKER_ROLES),
+    };
+
+    const finalCanSpeak = !finalHasActiveTimeout
+      && (!isStage || finalSettings.stage_speaker_roles.some((role) => finalRoleKeys.has(role)));
+    const finalCanUseCamera = finalCanSpeak;
+    const finalCanShareScreen = !finalHasActiveTimeout
+      && finalSettings.screen_share_roles.some((role) => finalRoleKeys.has(role));
+    const finalCanUsePremiumMeetingEffects = !finalHasActiveTimeout
+      && PREMIUM_MEETING_EFFECT_ROLES.some((role) => finalRoleKeys.has(role));
+    const finalCanUseSoundboard = finalCanUsePremiumMeetingEffects;
+    const finalCanUseBackgroundEffects = finalCanUsePremiumMeetingEffects;
+    const finalCanModerateParticipants = !finalHasActiveTimeout
+      && ["fundador", "administrador", "moderador", "profesor"].some((role) => finalRoleKeys.has(role));
+
+    const finalAllowedSources: NonNullable<VideoGrant["canPublishSources"]> = [];
+    if (finalCanSpeak) finalAllowedSources.push(TrackSource.MICROPHONE);
+    if (finalCanUseCamera) finalAllowedSources.push(TrackSource.CAMERA);
+    if (finalCanShareScreen) finalAllowedSources.push(TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO);
 
     failureStage = "token";
     const grant: VideoGrant = {

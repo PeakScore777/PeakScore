@@ -1878,10 +1878,12 @@ testCase("joining a voice channel primes local sounds from the explicit lobby cl
 });
 
 
-const [sentinelRateLimitMigration, sentinelAccessRevocationMigration, sentinelModerationRoute, sentinelPage, securityRequestGuards, sentinelLiveKitRevocation] = await Promise.all([
+const [sentinelRateLimitMigration, sentinelAccessRevocationMigration, sentinelSpaceAccessRevocationMigration, sentinelModerationRoute, sentinelSpaceModerationRoute, sentinelPage, securityRequestGuards, sentinelLiveKitRevocation] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261204090000_community_meeting_endpoint_rate_limits.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261204100000_community_access_status_events.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261204120000_community_space_access_revocation_events.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/moderation/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/spaces/moderation/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../lib/security/request-guards.ts", import.meta.url), "utf8"),
   readFile(new URL("../lib/community/livekit-revocation.ts", import.meta.url), "utf8"),
@@ -1947,6 +1949,26 @@ testCase("global kick/ban/timeout revokes only rooms in the restricted space and
   assert.match(tokenRoute, /finalChannelAccessError/);
   assert.match(tokenRoute, /ttl: "10m"/);
   assert.doesNotMatch(tokenRoute, /ttl: "15m"/);
+});
+
+testCase("PreICFES access changes revoke only the affected space Realtime channels and LiveKit room", () => {
+  assert.match(sentinelSpaceAccessRevocationMigration, /alter table public\.community_space_access_events enable row level security/i);
+  assert.match(sentinelSpaceAccessRevocationMigration, /using \(user_id = \(select auth\.uid\(\)\)\)/i);
+  assert.match(sentinelSpaceAccessRevocationMigration, /on private\.community_space_restrictions[\s\S]*?execute function private\.publish_community_space_restriction_access_event\(\)/i);
+  assert.match(sentinelSpaceAccessRevocationMigration, /on public\.community_space_members[\s\S]*?execute function private\.publish_community_space_membership_access_event\(\)/i);
+  assert.match(sentinelSpaceAccessRevocationMigration, /alter publication supabase_realtime add table public\.community_space_access_events/i);
+  assert.match(sentinelSpaceAccessRevocationMigration, /get_my_community_space_access_status\(p_space_id uuid\)/);
+  assert.match(sentinelPage, /table: "community_space_access_events"/);
+  assert.match(sentinelPage, /filter: "user_id=eq\." \+ userId/);
+  assert.match(sentinelPage, /get_my_community_space_access_status", \{\s*p_space_id: spaceId/);
+  assert.match(sentinelPage, /community-roster-events-" \+ spaceId/);
+  assert.match(sentinelPage, /community-unread-" \+ spaceId/);
+  assert.match(sentinelPage, /community-messages-" \+ channel\.id/);
+  assert.match(sentinelPage, /window\.location\.replace\("\/comunidad"\)/);
+  assert.match(sentinelPage, /space_id\?: string/);
+  assert.match(sentinelPage, /communityTimeoutRestriction\?\.space_id === activeSpace\?\.id/);
+  assert.match(sentinelSpaceModerationRoute, /disconnectCommunitySpaceParticipant\(targetUserId, spaceId\)/);
+  assert.match(sentinelLiveKitRevocation, /roomPrefix = "peakscore-" \+ spaceId \+ "-"/);
 });
 
 testCase("an active community timeout grants listen-only LiveKit access", () => {

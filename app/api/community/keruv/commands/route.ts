@@ -188,7 +188,8 @@ export async function POST(request: Request) {
       return fail("KÉRUV no recibió la confirmación de la limpieza.", 503);
     }
 
-    prepublishedBotMessage = returnedMessage as Awaited<ReturnType<typeof publishBotMessage>>;
+    const cleanedChatMessage = returnedMessage as NonNullable<Awaited<ReturnType<typeof publishBotMessage>>>;
+    prepublishedBotMessage = cleanedChatMessage;
     const attachmentPaths = (Array.isArray(cleanup.attachment_paths) ? cleanup.attachment_paths : [])
       .filter((value): value is string =>
         typeof value === "string"
@@ -219,8 +220,8 @@ export async function POST(request: Request) {
       attachmentsRemoved,
       attachmentsPending,
     };
-    responseText = prepublishedBotMessage.body;
-    metadata = prepublishedBotMessage.metadata as KeruvEmbed;
+    responseText = cleanedChatMessage.body;
+    metadata = cleanedChatMessage.metadata as KeruvEmbed;
     commandKey = "founder_clean_chat";
 } else if (action === "decir" || action === "say") {
     if (!argument || argument.length > 1_000) return fail("Escribe un mensaje de 1 a 1.000 caracteres.", 400);

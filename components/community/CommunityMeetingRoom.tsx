@@ -637,24 +637,6 @@ export default function CommunityMeetingRoom({
   const [soundboardOpen, setSoundboardOpen] = useState(false);
   const soundboardWrapRef = useRef<HTMLDivElement | null>(null);
   const [recentSoundIds, setRecentSoundIds] = useState<SoundId[]>([]);
-  useEffect(() => {
-    if (!soundboardOpen) return;
-    const handleOutsideSoundboardPointer = (event: PointerEvent) => {
-      // Include touch devices whose CSS viewport is wider than the phone breakpoint.
-      if (!window.matchMedia("(max-width: 760px), (pointer: coarse)").matches) return;
-      const panelRoot = soundboardWrapRef.current;
-      const target = event.target;
-      const eventPath = typeof event.composedPath === "function" ? event.composedPath() : [];
-      const pointerIsInsidePanel = panelRoot && (
-        eventPath.includes(panelRoot) ||
-        (target instanceof Node && panelRoot.contains(target))
-      );
-      if (pointerIsInsidePanel) return;
-      setSoundboardOpen(false);
-    };
-    document.addEventListener("pointerdown", handleOutsideSoundboardPointer, true);
-    return () => document.removeEventListener("pointerdown", handleOutsideSoundboardPointer, true);
-  }, [soundboardOpen]);
   const [backgroundMode, setBackgroundMode] = useState<BackgroundMode>("none");
   const [backgroundBusy, setBackgroundBusy] = useState(false);
   const [devicesLoading, setDevicesLoading] = useState(false);
@@ -863,6 +845,41 @@ export default function CommunityMeetingRoom({
     setMobileSheetExpanded(false);
     resetMobileMeetingSheetDrag();
   }, [resetMobileMeetingSheetDrag]);
+
+  // Dismiss mobile popovers and sheets when tapping anywhere outside them.
+  // Keep their own controls and launch buttons interactive; desktop behavior is unchanged.
+  useEffect(() => {
+    if (!soundboardOpen && deviceMenu === null && !chatOpen && !participantsOpen) return;
+    if (!window.matchMedia("(max-width: 900px), (pointer: coarse)").matches) return;
+
+    const handleOutsideMeetingPointer = (event: PointerEvent) => {
+      const eventPath = typeof event.composedPath === "function" ? event.composedPath() : [];
+      const protectedSelectors = [
+        ".ps-meetings-sound-wrap",
+        ".ps-meetings-device-menu",
+        ".ps-meetings-device-chevron",
+        ".ps-meetings-chat-panel",
+        ".ps-meetings-participants",
+        ".ps-meetings-mobile-actions",
+        ".ps-meetings-fullscreen-actions > button",
+        '.ps-meetings-control-group > button[aria-label*="chat" i]',
+        '.ps-meetings-control-group > button[aria-label*="participante" i]',
+      ];
+      const tappedProtectedArea = eventPath.some((entry) => {
+        if (!(entry instanceof Element)) return false;
+        return protectedSelectors.some((selector) => entry.matches(selector) || entry.closest(selector));
+      });
+      if (tappedProtectedArea) return;
+
+      if (soundboardOpen) setSoundboardOpen(false);
+      if (deviceMenu !== null) setDeviceMenu(null);
+      if (chatOpen) closeMobileMeetingSheet("chat");
+      if (participantsOpen) closeMobileMeetingSheet("participants");
+    };
+
+    document.addEventListener("pointerdown", handleOutsideMeetingPointer, true);
+    return () => document.removeEventListener("pointerdown", handleOutsideMeetingPointer, true);
+  }, [soundboardOpen, deviceMenu, chatOpen, participantsOpen, closeMobileMeetingSheet]);
 
   const handleMobileSheetPointerDown = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.pointerType === "mouse") return;

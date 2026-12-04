@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss, massMentionMigration, imageOnlyMigration, pollMigration, pollRealtimeMigration, api, pollFounderHelperFix, pollIrreversibleMigration, pollNoChangeMigration, pollExpirationMigration, typingRealtimeMigration, keruvPublicChatPolicy, chatCoreStyles] = await Promise.all([
+const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss, massMentionMigration, imageOnlyMigration, pollMigration, pollRealtimeMigration, api, pollFounderHelperFix, pollIrreversibleMigration, pollNoChangeMigration, pollExpirationMigration, typingRealtimeMigration, typingReadAccessScopeMigration, keruvPublicChatPolicy, chatCoreStyles] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
@@ -33,6 +33,7 @@ const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, so
   readFile(new URL("../supabase/migrations/20261130195223_community_poll_no_change.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261130200201_community_poll_expiration_cleanup.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261201040654_community_typing_broadcast_private_channels.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261204140000_community_typing_read_access_scope.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202145624_rafael_timeout_notice_visibility.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/community-chat-live.css", import.meta.url), "utf8"),
 ]);
@@ -370,6 +371,15 @@ testCase("realtime subscriptions are coalesced and presence is channel-independe
   assert.match(channelEffect, /expires_at \* 1000 <= Date\.now\(\) \+ 30000/);
   assert.match(channelEffect, /supabase\.realtime\.setAuth\(activeSession\.access_token\)/);
   assert.match(typingRealtimeMigration, /create policy community_chat_typing_broadcast_read[\s\S]*?extension = 'broadcast'/);
+  const scopedTypingReadPolicyStart = typingReadAccessScopeMigration.indexOf("create policy community_chat_typing_broadcast_read");
+  const scopedTypingReadPolicyEnd = typingReadAccessScopeMigration.indexOf("commit;", scopedTypingReadPolicyStart);
+  assert.ok(scopedTypingReadPolicyStart >= 0 && scopedTypingReadPolicyEnd > scopedTypingReadPolicyStart);
+  const scopedTypingReadPolicy = typingReadAccessScopeMigration.slice(scopedTypingReadPolicyStart, scopedTypingReadPolicyEnd);
+  assert.match(scopedTypingReadPolicy, /for\s+select\s+to\s+authenticated/i);
+  assert.match(scopedTypingReadPolicy, /private\.has_space_permission\([\s\S]*?'view_channels'/);
+  assert.match(scopedTypingReadPolicy, /private\.can_view_private_community_channel\(/);
+  assert.match(scopedTypingReadPolicy, /coalesce\(channel\.space_id, '00000000-0000-4000-8000-000000000001'::uuid\)/);
+  assert.doesNotMatch(scopedTypingReadPolicy, /is_read_only\s*=\s*false|send_messages/);
   assert.match(typingRealtimeMigration, /create policy community_chat_typing_broadcast_send[\s\S]*?private\.has_space_permission\(channel\.space_id, 'send_messages'\)/);
   assert.match(typingRealtimeMigration, /private\.can_view_private_community_channel\(channel\.space_id\)/);
   assert.match(typingRealtimeMigration, /realtime\.topic\(\)/);

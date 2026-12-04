@@ -10024,3 +10024,129 @@
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
+
+
+/* Permanent black community skin. Keep the controls readable, but remove colored surfaces. */
+.root {
+  --community-discord-bg: #000000;
+  --community-discord-rail: #000000;
+  --community-discord-sidebar: #000000;
+  --community-discord-header: #000000;
+  --community-discord-hover: #090909;
+  --community-discord-border: #111111;
+  --community-canvas-bg: #000000;
+  --community-theme-canvas: #000000;
+  --community-theme-panel: #000000;
+  --community-theme-raised: #000000;
+  background: #000000 !important;
+  color: #f1f1f1 !important;
+}
+
+.root :global(.community-page),
+.root :global(.community-layout),
+.root :global(.community-server-rail),
+.root :global(.community-sidebar),
+.root :global(.community-server-header),
+.root :global(.community-chat-column),
+.root :global(.community-chat-header),
+.root :global(.community-chat-scroll),
+.root :global(.community-chat-messages),
+.root :global(.community-chat-composer-wrap),
+.root :global(.community-member-sidebar),
+.root :global(.community-member-sidebar-header),
+.root :global(.community-member-sidebar-scroll),
+.root :global(.community-user-panel),
+.root :global(.community-user-panel-shell),
+.root :global(.community-member-own-dock),
+.root :global(.community-member-self-section) {
+  background: #000000 !important;
+  background-color: #000000 !important;
+  background-image: none !important;
+  border-color: #101010 !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+.root :global(.community-chat-column::before) {
+  display: none !important;
+  background: none !important;
+  opacity: 0 !important;
+}
+
+.root :global(.community-chat-composer-wrap) {
+  border: 0 !important;
+}
+
+.root :global(.community-chat-composer),
+.root :global(.community-chat-add),
+.root :global(.community-chat-send),
+.root :global(.community-chat-composer-emoji-trigger),
+.root :global(.community-chat-action),
+.root :global(.community-chat-tool),
+.root :global(.community-mobile-menu),
+.root :global(.community-nav-item),
+.root :global(.community-channel-link),
+.root :global(.community-channel-item),
+.root :global(.community-server-icon),
+.root :global(.community-user-panel-button),
+.root :global(.community-member-row) {
+  background: #000000 !important;
+  background-color: #000000 !important;
+  border-color: #181818 !important;
+  box-shadow: none !important;
+}
+
+.root :global(.community-chat-composer) {
+  border: 1px solid #202020 !important;
+}
+
+.root :global(.community-chat-composer:focus-within),
+.root :global(.community-chat-add:hover:not(:disabled)),
+.root :global(.community-chat-send:hover:not(:disabled)),
+.root :global(.community-nav-item:hover),
+.root :global(.community-channel-link:hover),
+.root :global(.community-channel-item:hover),
+.root :global(.community-member-row:hover),
+.root :global(.community-user-panel-button:hover) {
+  background: #090909 !important;
+  background-color: #090909 !important;
+  border-color: #242424 !important;
+  box-shadow: none !important;
+}
+
+.root :global(.community-nav-active),
+.root :global(.community-channel-link[aria-current="page"]),
+.root :global(.community-channel-item.active),
+.root :global(.community-channel-active),
+.root :global(.community-server-icon-active) {
+  background: #090909 !important;
+  background-color: #090909 !important;
+  border-color: #202020 !important;
+  box-shadow: none !important;
+  color: #ffffff !important;
+}
+
+.root :global(.community-chat-composer),
+.root :global(.community-chat-input),
+.root :global(.community-search-input) {
+  color: #f0f0f0 !important;
+}
+
+.root :global(.community-chat-input::placeholder),
+.root :global(.community-search-input::placeholder),
+.root :global(.community-member-copy small),
+.root :global(.community-member-group h2),
+.root :global(.community-nav-heading),
+.root :global(.community-server-eyebrow) {
+  color: #777777 !important;
+}
+
+/* The community-wide appearance switcher and its profile-editor entry are retired. */
+.root :global(.community-appearance-toggle),
+.root :global(.ps-community-editor-community-theme-entry),
+.root :global(.community-appearance-overlay),
+.root :global(.community-appearance-dialog),
+.root :global(.community-appearance-popover) {
+  display: none !important;
+}

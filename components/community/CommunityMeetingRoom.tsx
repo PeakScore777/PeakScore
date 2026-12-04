@@ -3291,7 +3291,7 @@ export default function CommunityMeetingRoom({
             aria-hidden={!controlsVisible}
           >
             <div className="ps-meetings-controls">
-              <div className="ps-meetings-control-group ps-meetings-device-wrap">
+              <div className="ps-meetings-control-group ps-meetings-device-wrap" data-mobile-av-control="microphone">
                 <div className={"ps-meetings-split-control" + (microphoneEnabled ? " is-enabled" : " is-muted")}>
                   <button type="button" className={"ps-meetings-control" + (microphoneEnabled ? " is-active" : " is-muted") + (microphoneEnabled && isLocalSpeaking ? " is-speaking" : "")}
                     data-tooltip={!canSpeak ? "Solo los ponentes pueden activar el micrófono" : microphoneEnabled ? (isLocalSpeaking ? "Estás hablando" : "Silenciar micrófono") : "Activar micrófono"}
@@ -3369,7 +3369,7 @@ export default function CommunityMeetingRoom({
                 )}
               </div>
 
-              <div className="ps-meetings-control-group ps-meetings-device-wrap">
+              <div className="ps-meetings-control-group ps-meetings-device-wrap" data-mobile-av-control="camera">
                 <div className={"ps-meetings-split-control" + (cameraEnabled ? " is-enabled" : " is-camera-off")}>
                   <button type="button" className={"ps-meetings-control" + (cameraEnabled ? " is-active is-camera-on" : " is-camera-off")}
                     data-tooltip={!permissions?.canUseCamera ? "La cámara no está habilitada en este canal" : cameraEnabled ? "Apagar cámara" : "Iniciar cámara"}

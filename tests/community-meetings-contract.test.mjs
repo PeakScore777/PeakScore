@@ -815,14 +815,15 @@ testCase("mobile camera and audio menus are portaled above the viewport-safe doc
   assert.match(meetingsStyles, /\.ps-meetings-device-menu-mobile-portal[\s\S]*?max-height:min\(48dvh,440px/);
 });
 
-testCase("mobile device menus center against the full dock instead of the camera control", () => {
-  const centeredDock = meetingsStyles.slice(meetingsStyles.lastIndexOf("Center mobile device menus against the whole dock"));
-  assert.match(centeredDock, /\.ps-meetings-controls \{[\s\S]*?position:relative!important/);
-  assert.match(centeredDock, /\.ps-meetings-controls > \.ps-meetings-device-wrap \{[\s\S]*?position:static!important/);
-  assert.match(centeredDock, /\.ps-meetings-device-menu,[\s\S]*?left:50%!important/);
-  assert.match(centeredDock, /width:min\(360px,calc\(100vw - 24px\)\)!important/);
-  assert.match(centeredDock, /max-width:calc\(100vw - 24px\)!important/);
-  assert.match(centeredDock, /transform:translateX\(-50%\)!important/);
+testCase("mobile device menus are independent viewport portals and never resize the dock", () => {
+  const componentPortal = meetingRoom.slice(meetingRoom.indexOf("const mountDeviceMenu"), meetingRoom.indexOf("const [soundboardOpen"));
+  assert.match(componentPortal, /createPortal\(content, document\.body\)/);
+  assert.doesNotMatch(componentPortal, /matchMedia/);
+  const portalStyles = meetingsStyles.slice(meetingsStyles.lastIndexOf("Device menus are portaled to body on desktop too"));
+  assert.match(portalStyles, /\.ps-meetings-device-menu-portal[\s\S]*?position:fixed!important/);
+  assert.match(portalStyles, /left:50%!important/);
+  assert.match(portalStyles, /transform:translate3d\(-50%,0,0\)!important/);
+  assert.match(meetingsStyles, /\.ps-meetings-device-menu-mobile-portal[\s\S]*?width:min\(390px,calc\(100vw - 32px\)\)!important/);
 });
 
 testCase("meeting chat overlaps independent checks and atomically rate-limits plus inserts after moderation", () => {

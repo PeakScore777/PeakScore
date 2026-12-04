@@ -546,3 +546,12 @@ testCase("chat hover controls do not trigger full-page React renders", () => {
   assert.match(communityThemeStyles, /community-chat-message:hover \.community-chat-message-actions/);
   assert.match(communityThemeStyles, /community-chat-composer-wrap[\s\S]*?backdrop-filter: none !important/);
 });
+
+
+testCase("the channel sidebar does not show the professor application entry", () => {
+  const channelListStart = page.indexOf('<nav className="community-channel-list"');
+  const channelListEnd = page.indexOf("{groupedChannels.map", channelListStart);
+  assert.ok(channelListStart >= 0 && channelListEnd > channelListStart);
+  const communitySidebar = page.slice(channelListStart, channelListEnd);
+  assert.doesNotMatch(communitySidebar, /Ser profesor|\/comunidad\/ser-profesor/);
+});

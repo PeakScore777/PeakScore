@@ -3433,7 +3433,7 @@ export default function CommunityPage() {
             });
             setActiveChannelId(null);
             setUserId(null);
-            const communityChannels = supabase.getChannels().filter((channel) => channel.topic.startsWith("community-"));
+            const communityChannels = supabase.getChannels().filter((channel) => channel.topic.replace(/^realtime:/, "").startsWith("community-"));
             await Promise.allSettled(communityChannels.map((channel) => supabase.removeChannel(channel)));
             return;
           }

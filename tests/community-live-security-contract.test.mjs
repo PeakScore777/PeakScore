@@ -11,6 +11,7 @@ const [
   accessRevocationMigration,
   presenceRevocationMigration,
   globalSpaceRestrictionMigration,
+  revokeExcessClientTablePrivilegesMigration,
 ] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261121014000_harden_community_live_session_ownership_and_definer_paths.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/en-vivo/page.tsx", import.meta.url), "utf8"),
@@ -20,6 +21,7 @@ const [
   readFile(new URL("../supabase/migrations/20261204180308_community_access_revocation_event_stream.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261204180555_community_presence_and_space_permission_revocation.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261204183650_community_global_restriction_all_spaces.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261204185000_revoke_excess_client_table_privileges.sql", import.meta.url), "utf8"),
 ]);
 
 testCase("live-session updates retain host ownership after the update", () => {
@@ -120,4 +122,20 @@ testCase("global community bans block every space while scoped PreICFES kicks re
   assert.match(globalSpaceRestrictionMigration, /and not private\.is_community_kicked\(\)\s+and exists/i);
   assert.doesNotMatch(globalSpaceRestrictionMigration, /space\.space_type <> 'global'/i);
   assert.match(globalSpaceRestrictionMigration, /restriction\.space_id = p_space_id[\s\S]*?restriction\.restriction_type = 'kick'/i);
+});
+
+
+testCase("anonymous and authenticated clients cannot truncate or add DDL metadata to public tables", () => {
+  assert.match(
+    revokeExcessClientTablePrivilegesMigration,
+    /revoke\s+truncate,\s*references,\s*trigger,\s*maintain\s+on all tables in schema public\s+from anon, authenticated/i,
+  );
+  assert.match(
+    revokeExcessClientTablePrivilegesMigration,
+    /alter default privileges for role postgres in schema public\s+revoke\s+truncate,\s*references,\s*trigger,\s*maintain\s+on tables\s+from anon, authenticated/i,
+  );
+  assert.doesNotMatch(
+    revokeExcessClientTablePrivilegesMigration,
+    /revoke\s+(all|select|insert|update|delete)\b/i,
+  );
 });

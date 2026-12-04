@@ -10524,8 +10524,10 @@
     overscroll-behavior: contain;
   }
 
-  /* The sound library closes by tapping outside; its X is desktop-only. */
-  .ps-meetings-room .ps-meetings-sound-heading.is-minimal > button {
+  /* Mobile sheets close on an outside tap, so their X controls are unnecessary. */
+  .ps-meetings-room .ps-meetings-sound-heading.is-minimal > button,
+  .ps-meetings-room .ps-meetings-chat-header > button,
+  .ps-meetings-room .ps-meetings-participants > header > button {
     display: none !important;
   }
 }

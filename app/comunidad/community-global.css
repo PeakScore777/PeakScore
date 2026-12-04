@@ -4610,3 +4610,18 @@ body:has(.community-page) .community-page .community-layout .community-nav-headi
 body:has(.community-page) .community-page .community-layout .community-nav-count {
   color: #777777 !important;
 }
+
+
+/* Unread channels get the same white emphasis as hover/active navigation. */
+body:has(.community-page) .community-page .community-layout .community-channel-link.community-channel-has-unread,
+body:has(.community-page) .community-page .community-layout .community-channel-link.community-channel-has-unread .community-channel-name {
+  color: #ffffff !important;
+  text-shadow: none !important;
+}
+
+body:has(.community-page) .community-page .community-layout .community-channel-link.community-channel-has-unread .community-channel-glyph,
+body:has(.community-page) .community-page .community-layout .community-channel-link.community-channel-has-unread .community-private-channel-glyph,
+body:has(.community-page) .community-page .community-layout .community-channel-link.community-channel-has-unread .community-private-channel-glyph svg {
+  color: #ffffff !important;
+  filter: none !important;
+}

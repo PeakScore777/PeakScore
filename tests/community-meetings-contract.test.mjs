@@ -1925,13 +1925,15 @@ testCase("mobile room taps toggle the dock without swallowing outside-panel dism
   assert.match(handler, /reactionsOpen \|\| deviceMenu !== null \|\| soundboardOpen \|\| moreMenuOpen \|\| chatOpen \|\| participantsOpen/);
 });
 
-testCase("local meeting tile keeps only the muted microphone glyph when the dock is hidden", () => {
+testCase("local meeting nameplate stays centred when the mobile dock is hidden", () => {
   assert.match(meetingRoom, /participant\.isLocal && !microphoneEnabled && <MicOff/);
-  assert.match(meetingRoom, /ps-meetings-camera-name[\s\S]*?is-controls-hidden[\s\S]*?is-muted/);
-  assert.match(meetingRoom, /aria-label=\{\(participant\.isLocal \? ownDisplayName[\s\S]*?micrófono silenciado/);
-  assert.match(meetingsStyles, /\.ps-meetings-camera-name\.is-controls-hidden:not\(\.is-muted\)[\s\S]*?display:none!important/);
-  assert.match(meetingsStyles, /\.ps-meetings-camera-name\.is-controls-hidden\.is-muted[\s\S]*?display:inline-flex!important/);
-  assert.match(meetingsStyles, /\.ps-meetings-camera-name\.is-controls-hidden\.is-muted \.ps-meetings-camera-name-text[\s\S]*?display:none!important/);
+  assert.match(meetingRoom, /className=\{\"ps-meetings-camera-name\" \+ \(participant\.isLocal \? \" is-local\" \+ \(!microphoneEnabled \? \" is-muted\" : \"\"\) : \"\"\)\}/);
+  assert.doesNotMatch(meetingRoom, /className=\{\"ps-meetings-camera-name\"[^\n]*is-controls-hidden/);
+  const stableNameplate = meetingsStyles.slice(meetingsStyles.lastIndexOf("Stable mobile nameplate:"));
+  assert.match(stableNameplate, /left:50%!important/);
+  assert.match(stableNameplate, /transform:translate3d\(-50%,0,0\)!important/);
+  assert.match(stableNameplate, /ps-meetings-camera-name\.is-local\.is-muted[\s\S]*?ps-meetings-camera-name\.is-local:not\(\.is-muted\)/);
+  assert.match(stableNameplate, /bottom:calc\(env\(safe-area-inset-bottom,0px\) \+ 5px - 3vh\)!important/);
 });
 
 testCase("desktop microphone and camera icons use the shared jelly hover without changing touch controls", () => {

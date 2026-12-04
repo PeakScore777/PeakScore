@@ -5746,7 +5746,7 @@ export default function CommunityPage() {
                 <Users size={19} strokeWidth={2.2}/>
               </button>
             </div>}
-            {isMeetingChannel && meetingJoinRequested && meetingMobilePanelActions && (
+            {isMeetingChannel && meetingJoinCompleted && meetingMobilePanelActions && (
               <div className="community-chat-header-actions community-meeting-mobile-header-actions" aria-label="Controles de la llamada">
                 <button
                   type="button"

@@ -202,3 +202,30 @@ For custom/self-hosted deployments, stock LiveKit `RemoveParticipant` does not i
 Official references:
 - LiveKit token grants and revocation window: https://docs.livekit.io/frontends/reference/tokens-grants/
 - LiveKit participant removal and `revoke_token_ts`: https://docs.livekit.io/intro/basics/rooms-participants-tracks/participants/
+
+
+## Live Supabase verification — 2026-12-04 18:35 UTC
+
+Unlike the initial static pass above, this follow-up also inspected the connected Supabase project's live schema, RLS catalog, publication membership, triggers and migration ledger. This was a read-only verification; no SQL migration was applied from this session.
+
+### Confirmed in the connected production database
+- `community_presence_read_global_members` and `community_presence_write_global_members` exist on `realtime.messages`. Both require the private `community-presence` topic, enabled Community, and effective global `view_channels` permission.
+- The active typing Broadcast read policy requires `view_channels` and private-channel visibility. The send policy additionally requires `send_messages`, a non-archived, writable channel, and the same private-channel check.
+- `community_access_status_events` and `community_space_access_events` are in `supabase_realtime`, have RLS enabled, and grant authenticated users only self-row SELECT. The global event table currently has only `id`, `user_id`, and `created_at`.
+- The server-owned delete Broadcast migration and the restriction of `realtime.send(jsonb,text,text,boolean)` to `postgres` are present in the production migration ledger.
+- No trigger currently exists on `public.community_member_roles` other than the guard that rejects a PreICFES-only role in the global role table. Therefore global role changes do not yet emit a self-only access event.
+
+### Global role change notification — prepared, not yet deployed
+Branch migration `20261204190000_community_global_role_access_events.sql` adds a constrained `change_type` column and a security-definer trigger on `public.community_member_roles`. The browser listener recognizes only the affected user's own `role` event, closes its local Community chat and Presence channels, and reloads with fresh permissions.
+
+The exact migration ledger query did **not** contain `20261204190000`; the live table did **not** contain `change_type`; and the global role trigger was absent. This migration is **pending** and this session did not apply it to production. Apply it through the normal reviewed migration pipeline, then verify the ledger, column, trigger and self-only RLS again.
+
+This client refresh is containment for a cooperative PeakScore client, not hard remote socket revocation. A hostile client can ignore the event, and Supabase Realtime caches channel authorization for an established connection. Do not claim immediate forced revocation for an already-open hostile socket. Database RLS remains authoritative for Postgres operations; existing Broadcast/Presence socket authorization still needs a provider-supported invalidation path or expiry/reconnect boundary.
+
+### Latest repository CI state
+The current branch contains the updated contract that checks expired poll deletion through server-owned private `message_deleted` Broadcasts rather than browser-side Postgres DELETE subscriptions. The latest CI run was still in progress at the time of this note; report no green result until its final job conclusions are available. The Vercel status check also remained blocked by an account-level deployment page, separately from GitHub Actions.
+
+### Current state summary
+- **Applied and live:** private typing authorization, private Presence authorization, self-only access event streams for restrictions and PreICFES access, private Postgres Change topics, server-owned message deletion Broadcasts, restricted Realtime send executor.
+- **In branch, not live:** global Community role-change event column and trigger.
+- **Still unverified / residual:** managed Realtime binary version, Dashboard `Allow public access`, hard server-side termination of hostile existing sockets, session-id validation against `auth.sessions`.

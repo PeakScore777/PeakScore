@@ -48,7 +48,7 @@ import {
 } from "lucide-react";
 
 type MeetingChannelType = "voice" | "stage";
-type SoundId = "race-start" | "race-countdown" | "sad-horn" | "airhorn" | "cricket" | "applause" | "game-over" | "record-scratch" | "ba-dum-tss";
+type SoundId = "race-start" | "race-countdown" | "sad-trombone" | "airhorn" | "cricket" | "applause" | "ba-dum-tss";
 type DeviceMenu = "microphone" | "camera" | null;
 type MediaPermissionTarget = "microphone" | "camera";
 type BackgroundMode = "none" | "cutout" | "blur" | "blur-strong" | "cabana-alpina" | "catedral-gotica" | "dark-academia" | "galeria-de-arte" | "jardin-zen" | "jet-privado" | "estudio-ejecutivo" | "penthouse-nocturno" | "villa-frente-al-mar";
@@ -198,7 +198,7 @@ const MEETING_SOUNDS: MeetingSound[] = [
     attributionUrl: "https://freesound.org/people/neopolitansixth/sounds/547020/", license: "CC0",
   },
   {
-    id: "sad-horn", label: "Fail de trompeta", description: "Fanfarria de derrota", category: "Reacciones",
+    id: "sad-trombone", label: "Sad Trombone", description: "Meme de trompeta triste · Wah wah", category: "Reacciones",
     source: "/meetings/sounds/sad-trombone.mp3", fallbackSource: "/meetings/sounds/sad-trombone-alt.mp3",
     creator: "kirbydx", attributionUrl: "https://freesound.org/people/kirbydx/sounds/175409/", license: "CC0",
   },
@@ -207,16 +207,7 @@ const MEETING_SOUNDS: MeetingSound[] = [
     source: "/meetings/sounds/applause.mp3", creator: "qubodup",
     attributionUrl: "https://freesound.org/people/qubodup/sounds/182571", license: "CC0",
   },
-  {
-    id: "record-scratch", label: "Scratch", description: "Corte inesperado", category: "Reacciones",
-    source: "/meetings/sounds/record-scratch.mp3", fallbackSource: "/meetings/sounds/ba-dum-tss.mp3",
-    creator: "f-r-a-g-i-l-e", attributionUrl: "https://freesound.org/people/f-r-a-g-i-l-e/sounds/483448/", license: "CC0",
-  },
-  {
-    id: "game-over", label: "Game Over", description: "Meme de trompeta triste · Wah wah", category: "Reacciones",
-    source: "/meetings/sounds/sad-trombone.mp3", fallbackSource: "/meetings/sounds/sad-trombone-alt.mp3",
-    creator: "kirbydx", attributionUrl: "https://freesound.org/people/kirbydx/sounds/175409/", license: "CC0",
-  },
+
   {
     id: "ba-dum-tss", label: "Ba-dum-tss", description: "Remate de comedia", category: "Reacciones",
     source: "/meetings/sounds/ba-dum-tss.mp3", creator: "DJczyszy",
@@ -234,10 +225,8 @@ const MEETING_SOUND_EMOJI: Record<SoundId, string> = {
   "race-start": "🚀",
   "race-countdown": "⏳",
   "airhorn": "📢",
-  "sad-horn": "🎺",
+  "sad-trombone": "🎺",
   "applause": "👏",
-  "record-scratch": "💿",
-  "game-over": "🕹️",
   "ba-dum-tss": "🥁",
   "cricket": "🦗",
 };

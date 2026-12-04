@@ -226,6 +226,19 @@ This client refresh is containment for a cooperative PeakScore client, not hard 
 The current branch contains the updated contract that checks expired poll deletion through server-owned private `message_deleted` Broadcasts rather than browser-side Postgres DELETE subscriptions. The latest CI run was still in progress at the time of this note; report no green result until its final job conclusions are available. The Vercel status check also remained blocked by an account-level deployment page, separately from GitHub Actions.
 
 ### Current state summary
-- **Applied and live:** private typing authorization, private Presence authorization, self-only access event streams for restrictions and PreICFES access, private Postgres Change topics, server-owned message deletion Broadcasts, restricted Realtime send executor.
+- **Applied and live:** private typing authorization, private Presence authorization, self-only access event streams for restrictions and PreICFES access, private Postgres Change topics, server-owned message deletion Broadcasts, and RLS that permits authenticated Broadcast inserts only for strict self-typing payloads. The `realtime.send` function's catalog ACL still grants PUBLIC EXECUTE; do not claim provider-level executor-only ACL was achieved.
 - **In branch, not live:** global Community role-change event column and trigger.
 - **Still unverified / residual:** managed Realtime binary version, Dashboard `Allow public access`, hard server-side termination of hostile existing sockets, session-id validation against `auth.sessions`.
+
+
+### Realtime `send` function ACL — provider-owned residual
+A live catalog query found that `realtime.send(jsonb,text,text,boolean)` is owned by `supabase_realtime_admin`, is **not** `SECURITY DEFINER`, and its ACL still contains `=X` (EXECUTE for PostgreSQL `PUBLIC`). `has_function_privilege` therefore reports EXECUTE for `anon`, `authenticated` and `service_role`, even though the repository's `20261204183146_realtime_send_private_executor_only.sql` migration attempts to revoke those grants. Do not describe that global function privilege as successfully removed. The managed function's owner is not the project `postgres` role, and this connector cannot change Supabase's provider-owned ownership/default ACL.
+
+The current application protection is the `realtime.messages` RLS boundary:
+- RLS is enabled on `realtime.messages`.
+- There is no INSERT policy for `anon`.
+- The only authenticated Broadcast INSERT policy requires `event = 'typing'`, JSON object payload, `payload.user_id = auth.uid()`, a boolean `typing` field, no extra payload fields, a valid Community message topic, enabled Community, and current view/send/private-channel permissions.
+- Presence has its own separate authenticated policy and topic.
+- The SQL `realtime.send` function is invoker-security, so it does not bypass these message-table RLS checks.
+
+This prevents the browser from using that function to forge `message_deleted` under the current policies. However, the project-specific Data API exposed-schema setting was not available through the connector. Supabase's documented default API schema list is `public`, `storage`, and `graphql_public`; the `realtime` schema is not in that default list. Confirm that this project's Data API does not expose `realtime` before considering the direct RPC path closed. Keep the strict RLS policy regardless. Provider-owned ACL hardening remains a defense-in-depth residual.

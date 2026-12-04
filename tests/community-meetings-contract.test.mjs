@@ -1851,11 +1851,12 @@ testCase("joining a voice channel plays its cue from the actual click gesture", 
 });
 
 
-const [sentinelRateLimitMigration, sentinelAccessRevocationMigration, sentinelModerationRoute, sentinelPage] = await Promise.all([
+const [sentinelRateLimitMigration, sentinelAccessRevocationMigration, sentinelModerationRoute, sentinelPage, securityRequestGuards] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261204090000_community_meeting_endpoint_rate_limits.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261204100000_community_access_status_events.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/moderation/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../lib/security/request-guards.ts", import.meta.url), "utf8"),
 ]);
 
 testCase("meeting provider endpoints have database-owned per-member rate limits", () => {

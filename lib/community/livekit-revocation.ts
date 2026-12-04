@@ -6,8 +6,8 @@ export type LiveKitRevocationStatus = "completed" | "pending" | "not_configured"
 
 /**
  * Removes one member only from rooms whose encoded space ID matches the
- * restriction scope. Global Community and each PreICFES space therefore
- * have independent revocation boundaries.
+ * restriction scope. Explicit token cutoffs also revoke credentials for
+ * participants who have already left (or have not joined yet) on LiveKit Cloud.
  */
 export async function disconnectCommunitySpaceParticipant(
   targetUserId: string,
@@ -27,6 +27,14 @@ export async function disconnectCommunitySpaceParticipant(
     else if (hostUrl.protocol === "ws:") hostUrl.protocol = "http:";
     if (hostUrl.protocol !== "https:" && hostUrl.protocol !== "http:") return "pending";
 
+    // LiveKit Cloud enables token revocation on RemoveParticipant. For a
+    // custom domain or self-hosted deployment, require an explicit operator
+    // confirmation that token_revocation is enabled and retained beyond TTL.
+    const tokenRevocationSupported =
+      hostUrl.hostname === "livekit.cloud"
+      || hostUrl.hostname.endsWith(".livekit.cloud")
+      || process.env.LIVEKIT_TOKEN_REVOCATION_CONFIRMED === "true";
+
     const liveKit = new LiveKitAPI({
       host: hostUrl.toString().replace(/\/$/, ""),
       apiKey,
@@ -38,14 +46,22 @@ export async function disconnectCommunitySpaceParticipant(
       if (typeof room.name !== "string" || !room.name.startsWith(roomPrefix)) return false;
       return UUID_PATTERN.test(room.name.slice(roomPrefix.length));
     });
+
+    // A token can outlive an empty room. If no room is present, we cannot
+    // prove that its old room-scoped credential was revoked; fail closed.
+    if (spaceRooms.length === 0) return "pending";
+
+    // LiveKit expects a Unix timestamp in seconds. Adding one second rejects
+    // tokens minted in the same second as the moderation action as well.
+    const revokeTokenTs = BigInt(Math.floor(Date.now() / 1_000) + 1);
     const revocations = await Promise.allSettled(
-      spaceRooms.map(async (room) => {
-        const participants = await liveKit.room.listParticipants(room.name);
-        if (!participants.some((participant) => participant.identity === targetUserId)) return;
-        await liveKit.room.removeParticipant(room.name, targetUserId);
-      }),
+      spaceRooms.map((room) =>
+        liveKit.room.removeParticipant(room.name, targetUserId, { revokeTokenTs }),
+      ),
     );
-    return revocations.some((result) => result.status === "rejected") ? "pending" : "completed";
+
+    if (revocations.some((result) => result.status === "rejected")) return "pending";
+    return tokenRevocationSupported ? "completed" : "pending";
   } catch (error) {
     console.warn("[Community security] Scoped LiveKit revocation did not fully complete.", {
       errorName: error instanceof Error ? error.name : "UnknownError",

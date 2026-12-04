@@ -5,7 +5,7 @@ import Image from "next/image";
 import {
   Search, ShieldCheck, X, UserRound, Check, Plus, Minus, RefreshCw,
   Trash2, Hash, Megaphone, Lock, Eye, EyeOff, MessageSquare, Paperclip,
-  Smile, Archive, Save, SlidersHorizontal, GraduationCap, Palette, ImagePlus, FolderPlus, Pencil, Volume2, Podcast,
+  Smile, Archive, Save, SlidersHorizontal, GraduationCap, ImagePlus, FolderPlus, Pencil, Volume2, Podcast,
   Users, ShieldAlert, ScrollText, Clock3, Ban, UserX,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
@@ -431,21 +431,16 @@ export default function CommunityFounderStudio({
     );
   }, [members, query]);
 
-  const moderationCandidates = moderationSearchResults;
+  const moderationCandidates = moderationSearch.trim().length < 2
+    ? members.filter((member) => !member.role_keys.includes(PROTECTED_ROLE)).slice(0, 20)
+    : moderationSearchResults;
 
   useEffect(() => {
     if (tab !== "moderation") return;
     const needle = moderationSearch.trim();
+    if (needle.length < 2) return;
     let active = true;
     const controller = new AbortController();
-
-    if (needle.length < 2) {
-      setModerationSearchLoading(false);
-      setModerationSearchResults(
-        members.filter((member) => !member.role_keys.includes(PROTECTED_ROLE)).slice(0, 20),
-      );
-      return () => { active = false; controller.abort(); };
-    }
 
     const timer = window.setTimeout(() => {
       setModerationSearchLoading(true);
@@ -512,7 +507,11 @@ export default function CommunityFounderStudio({
   }, []);
 
   useEffect(() => {
-    if (tab === "moderation") void loadModerationSnapshot();
+    if (tab !== "moderation") return;
+    const timer = window.setTimeout(() => {
+      void loadModerationSnapshot();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [tab, loadModerationSnapshot]);
 
   const selectedRole = roles.find((role) => role.role_key === selectedRoleKey) ?? null;

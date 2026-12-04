@@ -2,7 +2,8 @@
 
 import "@/app/community-meetings.css";
 
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import Image from "next/image";
 import SpaceMoonErrorAnimation from "@/components/community/SpaceMoonErrorAnimation";
 import { supabase } from "@/lib/supabase/browser";
@@ -625,6 +626,15 @@ export default function CommunityMeetingRoom({
     ? Math.max(0, Math.ceil((chatFeedbackExpiresAtMs - chatClockNow) / 1000))
     : 0;
   const [deviceMenu, setDeviceMenu] = useState<DeviceMenu>(null);
+  const mountDeviceMenu = (content: ReactNode): ReactNode => {
+    if (typeof document === "undefined"
+      || !window.matchMedia("(max-width: 760px), (pointer: coarse)").matches) {
+      return content;
+    }
+    // Mobile device panels live under body, outside the transformed/flex dock.
+    // This prevents them from changing the dock layout or being clipped by it.
+    return createPortal(content, document.body);
+  };
   const [soundboardOpen, setSoundboardOpen] = useState(false);
   const soundboardWrapRef = useRef<HTMLDivElement | null>(null);
   const [recentSoundIds, setRecentSoundIds] = useState<SoundId[]>([]);
@@ -3355,8 +3365,12 @@ export default function CommunityMeetingRoom({
                   </button>
                 </div>
                 <small>{microphoneEnabled ? "Silenciar" : "Cancelar silencio"}</small>
-                {deviceMenu === "microphone" && (
-                  <div className="ps-meetings-device-menu" role="dialog" aria-label="Dispositivos de audio">
+                {deviceMenu === "microphone" && mountDeviceMenu(
+                  <div className="ps-meetings-device-menu ps-meetings-device-menu-mobile-portal" role="dialog" aria-label="Dispositivos de audio">
+                    <div className="ps-meetings-device-menu-mobile-head">
+                      <strong>Audio y dispositivos</strong>
+                      <button type="button" onClick={() => setDeviceMenu(null)} aria-label="Cerrar opciones de audio"><X size={17}/></button>
+                    </div>
                     <header>Dispositivo de entrada</header>
                     {devicesLoading ? <p className="ps-meetings-menu-empty">Buscando dispositivos…</p> : audioInputs.length ? audioInputs.map((device,index) => (
                       <button type="button" key={device.deviceId || "audio-in-"+index}
@@ -3433,8 +3447,12 @@ export default function CommunityMeetingRoom({
                   </button>
                 </div>
                 <small>Video</small>
-                {deviceMenu === "camera" && (
-                  <div className="ps-meetings-device-menu" role="dialog" aria-label="Dispositivos de cámara">
+                {deviceMenu === "camera" && mountDeviceMenu(
+                  <div className="ps-meetings-device-menu ps-meetings-device-menu-mobile-portal" role="dialog" aria-label="Dispositivos de cámara">
+                    <div className="ps-meetings-device-menu-mobile-head">
+                      <strong>Cámara y efectos</strong>
+                      <button type="button" onClick={() => setDeviceMenu(null)} aria-label="Cerrar opciones de cámara"><X size={17}/></button>
+                    </div>
                     <header>Cámara</header>
                     {!cameraEnabled && (
                       <section className="ps-meetings-camera-preview-card" aria-label="Prueba de vídeo">

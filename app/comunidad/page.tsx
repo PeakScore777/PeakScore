@@ -5740,6 +5740,7 @@ export default function CommunityPage() {
               <button type="button"
                 className={"community-chat-tool community-member-toggle " + (memberListOpen ? "community-chat-tool-active" : "")}
                 onClick={() => {
+                  void playMeetingEventSound("interface-click");
                   if (!memberListOpen) setMobileMembersMounted(true);
                   setMemberListOpen((value) => !value);
                 }}

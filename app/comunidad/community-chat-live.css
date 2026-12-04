@@ -907,10 +907,17 @@
   padding:0!important;
   border:0!important;
   border-radius:0!important;
-  pointer-events:none!important;
+  pointer-events:auto!important;
 }
 .community-page .community-voice-channel-background .community-voice-lobby-center {
+  position:relative;
   z-index:1;
+  pointer-events:auto!important;
+}
+.community-page .community-voice-channel-background .community-voice-lobby-join {
+  position:relative;
+  z-index:2;
+  pointer-events:auto!important;
 }
 .community-page .community-voice-channel-shell > .ps-meetings-room {
   position:relative;

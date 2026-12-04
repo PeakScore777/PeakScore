@@ -200,12 +200,17 @@ and every automatic action is retained for review.
   does not establish that arbitrary documents or archives are safe. Keep
   executable and untrusted document uploads disabled until a scanner and
   quarantine workflow are designed.
-- **Production activation:** phase 1 Miguel migrations
-  `20261202170000`–`20261202173500` and the phase 2 migration must be applied
-  in timestamp order in a validated staging project first. The active project
-  currently has the Rafael/Kérūv migrations but not Miguel's migrations.
-  Deploy only after regression tests, a staging incident simulation and a
-  successful Vercel build.
+- **Database deployment:** the connected Supabase project's migration
+  ledger includes the applied MIGUEL sequence
+  `20261203004058`, `20261203004104`, `20261203004106`,
+  `20261203004108`, `20261203004110` and
+  `20261203004111`. Read-only production checks also confirm the expected
+  private incident/hold tables and MIGUEL status/resolution RPCs exist.
+  This verifies database objects, not that the matching client build is
+  deployed or that the whole end-to-end feature has passed a staging incident
+  simulation. The connected GitHub/Vercel status currently reports an account
+  deployment block; do not claim the client rollout is complete until a
+  successful deployment and smoke test are recorded.
 
 ## Operational safety and tuning
 

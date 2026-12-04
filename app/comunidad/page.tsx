@@ -6006,8 +6006,8 @@ export default function CommunityPage() {
             )}
             {activeSpace?.banner_url && activeSpaceBannerMediaKind === "audio" && (
               <>
-                <div className="community-server-audio-banner-visual absolute inset-0" aria-hidden="true"/>
-                <audio ref={communityHeaderBannerAudioRef} src={activeSpace.banner_url} preload="none"
+                <div className="community-server-banner-image community-server-audio-banner-visual absolute inset-0" aria-hidden="true"/>
+                <audio ref={communityHeaderBannerAudioRef} src={activeSpace.banner_url} preload="none" loop
                   aria-label="Audio de portada de PeakScore Community" className="sr-only"
                   onPlay={() => setCommunityHeaderBannerAudioPlaying(true)}
                   onPause={() => setCommunityHeaderBannerAudioPlaying(false)}

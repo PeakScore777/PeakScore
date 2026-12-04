@@ -9117,32 +9117,33 @@
 }
 .root :global(.ps-discord-server-form-main > section:nth-of-type(2) > div:first-child) {
   display: grid !important;
-  grid-template-columns: 150px 76px minmax(0, 1fr) !important;
-  grid-template-rows: auto auto !important;
+  grid-template-columns: 76px minmax(0, 1fr) !important;
+  grid-template-rows: auto auto auto !important;
   align-items: center !important;
   justify-content: start !important;
-  gap: 4px 18px !important;
+  gap: 3px 18px !important;
 }
 .root :global(.ps-discord-server-form-main > section:nth-of-type(2) > div:first-child > .ps-discord-server-asset-label) {
   grid-column: 1 / -1 !important;
-  margin-bottom: 2px !important;
+  grid-row: 1 !important;
+  margin-bottom: 7px !important;
 }
 .root :global(.ps-discord-server-form-main > section:nth-of-type(2) > div:first-child > div) {
   grid-column: 1 !important;
-  grid-row: 2 !important;
+  grid-row: 2 / 4 !important;
   width: 76px !important;
   height: 76px !important;
 }
 .root :global(.ps-discord-server-form-main > section:nth-of-type(2) > div:first-child > label) {
-  grid-column: 2 / 4 !important;
+  grid-column: 2 !important;
   grid-row: 2 !important;
   justify-self: start !important;
 }
 .root :global(.ps-discord-server-form-main > section:nth-of-type(2) > div:first-child > p:last-child) {
-  grid-column: 2 / 4 !important;
-  grid-row: 2 !important;
-  align-self: end !important;
-  margin: 34px 0 0 0 !important;
+  grid-column: 2 !important;
+  grid-row: 3 !important;
+  align-self: start !important;
+  margin: 2px 0 0 !important;
   font-size: 11px !important;
 }
 .root :global(.ps-discord-server-form-main > section:nth-of-type(2) > div:nth-child(2) > .ps-discord-server-asset-label) {

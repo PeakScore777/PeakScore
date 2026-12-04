@@ -122,6 +122,22 @@ async function createMeetingToken(request: Request) {
     return fail("LIVEKIT_URL no es válida. Usa la URL ws:// o wss:// entregada por tu proyecto LiveKit.", 503, "LIVEKIT_URL_INVALID");
   }
 
+  // Do not mint room credentials unless the provider can revoke previously
+  // issued tokens as part of a participant removal. LiveKit Cloud supports this;
+  // custom/self-hosted endpoints require explicit operator verification.
+  const liveKitHostname = new URL(host).hostname;
+  const tokenRevocationSupported =
+    liveKitHostname === "livekit.cloud"
+    || liveKitHostname.endsWith(".livekit.cloud")
+    || process.env.LIVEKIT_TOKEN_REVOCATION_CONFIRMED === "true";
+  if (!tokenRevocationSupported) {
+    return fail(
+      "Meetings permanece bloqueado hasta confirmar que LiveKit puede revocar tokens al expulsar participantes. En dominios personalizados o servidores propios, verifica token_revocation y su retención.",
+      503,
+      "LIVEKIT_TOKEN_REVOCATION_UNCONFIRMED",
+    );
+  }
+
   const liveKitHostname = new URL(host).hostname;
   const tokenRevocationSupported =
     liveKitHostname === "livekit.cloud"

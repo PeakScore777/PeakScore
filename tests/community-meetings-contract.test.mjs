@@ -73,7 +73,7 @@ const [
   readFile(new URL("../components/community/CommunitySpaceJourneyLoader.tsx", import.meta.url), "utf8"),
   readFile(new URL("../lib/community/meeting-join-prefetch.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/community-chat-live.css", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261204190000_community_global_role_access_events.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261204184359_community_global_role_access_events.sql", import.meta.url), "utf8"),
 ]);
 
 testCase("PreICFES space kicks and timeouts are checked before meeting tokens and device moderation", () => {

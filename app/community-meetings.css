@@ -10485,3 +10485,47 @@
     display:none!important;
   }
 }
+
+
+/* Mobile/touch meeting UI: remove scrollbar chrome without disabling touch scrolling. */
+@media (max-width: 900px), (pointer: coarse) {
+  .ps-meetings-room,
+  .ps-meetings-room *,
+  .ps-media-settings-sidebar,
+  .ps-media-settings-content {
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
+  }
+
+  .ps-meetings-room::-webkit-scrollbar,
+  .ps-meetings-room *::-webkit-scrollbar,
+  .ps-media-settings-sidebar::-webkit-scrollbar,
+  .ps-media-settings-content::-webkit-scrollbar,
+  .ps-meetings-room *::-webkit-scrollbar-track,
+  .ps-meetings-room *::-webkit-scrollbar-thumb {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+    background: transparent !important;
+  }
+
+  /* Keep all existing scroll areas swipeable after hiding the scrollbar. */
+  .ps-meetings-room .ps-meetings-device-menu,
+  .ps-meetings-room .ps-meetings-chat-panel,
+  .ps-meetings-room .ps-meetings-chat-history,
+  .ps-meetings-room .ps-meetings-participants,
+  .ps-meetings-room .ps-meetings-participant-list,
+  .ps-meetings-room .ps-meetings-participant-grid,
+  .ps-meetings-room .ps-meetings-more-menu,
+  .ps-meetings-room .ps-meetings-sound-menu,
+  .ps-media-settings-sidebar,
+  .ps-media-settings-content {
+    -webkit-overflow-scrolling: touch !important;
+    overscroll-behavior: contain;
+  }
+
+  /* The sound library closes by tapping outside; its X is desktop-only. */
+  .ps-meetings-room .ps-meetings-sound-heading.is-minimal > button {
+    display: none !important;
+  }
+}

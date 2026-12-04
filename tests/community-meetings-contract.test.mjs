@@ -1959,3 +1959,15 @@ testCase("mobile dock clears reaction sheets and uses larger touch targets with 
   assert.match(mobileGeometry, /width:min\(390px,calc\(100vw - 32px\)\)!important/);
   assert.match(mobileGeometry, /max-height:min\(48dvh,440px,calc\(100dvh - 180px\)\)!important/);
 });
+
+testCase("mobile device sheets have no close X and the control dock uses the desktop idle animation", () => {
+  const finalMobileIdle = meetingsStyles.slice(meetingsStyles.lastIndexOf("Mobile popovers sit a little higher"));
+  assert.match(finalMobileIdle, /\.ps-meetings-device-menu-mobile-head > button[\s\S]*?display:none!important/);
+  assert.match(finalMobileIdle, /bottom:calc\(104px \+ env\(safe-area-inset-bottom,0px\)\)!important/);
+  assert.match(finalMobileIdle, /transition:opacity \.24s ease,transform \.32s cubic-bezier\(\.2,\.8,\.2,1\)!important/);
+  assert.match(finalMobileIdle, /transform:translate3d\(-50%,15px,0\)!important/);
+  assert.doesNotMatch(finalMobileIdle, /transform:translate3d\(-50%,105%/);
+  const outsideDismiss = meetingRoom.slice(meetingRoom.indexOf("const handleOutsideMeetingPointer"), meetingRoom.indexOf("const handleMobileSheetPointerDown"));
+  assert.match(outsideDismiss, /\.ps-meetings-device-menu/);
+  assert.match(outsideDismiss, /if \(deviceMenu !== null\) setDeviceMenu\(null\)/);
+});

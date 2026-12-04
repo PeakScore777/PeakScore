@@ -2172,11 +2172,11 @@ testCase("global community presence requires a private, authenticated Realtime c
   assert.ok(communityPage.includes("config: { private: true, presence: { key: userId } }"));
   assert.match(
     communityPresenceMigration,
-    /create policy community_presence_read[\s\S]*?for select to authenticated[\s\S]*?extension = 'presence'[\s\S]*?realtime\.topic\(\).*community-presence[\s\S]*?auth\.uid\(\).*is not null[\s\S]*?private\.is_community_enabled\(\)[\s\S]*?not \(select private\.is_community_kicked\(\)\)/i,
+    /create policy community_presence_read[\s\S]*?for\s+select\s+to\s+authenticated[\s\S]*?extension = 'presence'[\s\S]*?realtime\.topic\(\).*community-presence[\s\S]*?auth\.uid\(\).*is not null[\s\S]*?private\.is_community_enabled\(\)[\s\S]*?not \(select private\.is_community_kicked\(\)\)/i,
   );
   assert.match(
     communityPresenceMigration,
-    /create policy community_presence_send[\s\S]*?for insert to authenticated[\s\S]*?extension = 'presence'[\s\S]*?realtime\.topic\(\).*community-presence[\s\S]*?auth\.uid\(\).*is not null[\s\S]*?private\.is_community_enabled\(\)[\s\S]*?not \(select private\.is_community_kicked\(\)\)/i,
+    /create policy community_presence_send[\s\S]*?for\s+insert\s+to\s+authenticated[\s\S]*?extension = 'presence'[\s\S]*?realtime\.topic\(\).*community-presence[\s\S]*?auth\.uid\(\).*is not null[\s\S]*?private\.is_community_enabled\(\)[\s\S]*?not \(select private\.is_community_kicked\(\)\)/i,
   );
   assert.doesNotMatch(communityPresenceMigration, /to anon/i);
 });

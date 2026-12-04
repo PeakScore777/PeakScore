@@ -239,10 +239,11 @@ testCase("voice channel migrations preserve founder-only administration and keep
   assert.match(settingsMigration, /stage_speaker_roles text\[\] not null default/);
 });
 
-testCase("meeting layout has responsive desktop/mobile modes without injecting a member roster into channel navigation", () => {
+testCase("meeting layout keeps LiveKit tiles in the room and renders the separate voice roster in community navigation", () => {
   assert.match(meetingsStyles, /\.ps-meetings-content/);
   assert.match(meetingsStyles, /\.ps-meetings-screen-share/);
   assert.doesNotMatch(meetingRoom, /sidebarMount|ps-meetings-sidebar-presence|ps-meetings-sidebar-participant/);
+  assert.match(communityPage, /community-voice-channel-roster/);
   assert.match(meetingRoom, /ps-meetings-participants/);
   assert.match(meetingsStyles, /@media \(max-width:760px\)/);
   assert.match(meetingsStyles, /\.ps-meetings-hide-community-roster/);
@@ -267,10 +268,11 @@ testCase("switching voice or stage channels leaves the previous LiveKit room", (
 });
 
 
-testCase("meeting room uses an in-call participant panel and never injects participants into channel navigation", () => {
+testCase("meeting room uses an in-call participant panel while channel navigation owns the compact voice roster", () => {
   assert.match(meetingRoom, /ps-meetings-participant-grid/);
   assert.match(meetingRoom, /ps-meetings-participant-placeholder/);
   assert.doesNotMatch(meetingRoom, /createPortal\(|sidebarMount|community-channel-row > \.community-nav-active/);
+  assert.match(communityPage, /community-voice-channel-roster/);
   assert.match(meetingRoom, /className=\{"ps-meetings-participants"/);
   assert.match(meetingRoom, /aria-label="Más opciones de reunión"/);
   assert.match(meetingRoom, /aria-label="Salir de la reunión"/);
@@ -303,9 +305,13 @@ testCase("LiveKit Cloud regional signalling and HTTPS region lookup are allowed 
 });
 
 
-testCase("connected meeting participants stay inside the VC and never appear as rows beneath the channel", () => {
+testCase("voice channel sidebar roster uses global presence and keeps LiveKit rendering inside the room", () => {
   assert.doesNotMatch(meetingRoom, /sidebarMount|createPortal\(|ps-meetings-sidebar-presence|ps-meetings-sidebar-participant/);
   assert.doesNotMatch(meetingsStyles, /ps-meetings-sidebar-presence|ps-meetings-sidebar-participant|ps-meetings-sidebar-avatar/);
+  assert.match(communityPage, /voice_joined_at: next\.joinedAt/);
+  assert.match(communityPage, /participants\.sort\(\(a, b\) => Date\.parse\(a\.joinedAt\) - Date\.parse\(b\.joinedAt\)\)/);
+  assert.match(communityPage, /voiceParticipants\.slice\(0, 8\)/);
+  assert.match(communityPage, /\+\{overflowCount\} conectados a la llamada/);
   assert.match(meetingRoom, /ps-meetings-participants/);
   assert.match(meetingRoom, /participantsOpen/);
   assert.match(meetingRoom, /Ocultar participantes/);

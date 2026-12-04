@@ -89,19 +89,19 @@ Límites de esta verificación:
 
 ## Realtime presence — audited 2026-12-04
 
-The production database was queried read-only. The shared `community-presence` topic was created by the browser without `config.private: true`, and there were no `realtime.messages` policies for the `presence` extension. The Supabase project setting that disables public channel access was not available through the connected project metadata, so its current value remains unverified. Supabase documents that public channels bypass Realtime Authorization when public access is enabled, while private channels use RLS policies.
+The initial read-only inspection found that the browser created `community-presence` as a public channel and that no `presence` RLS policies existed at that point. Those findings are historical and have since been remediated in production.
 
-Correction committed to this branch:
-- The client now creates `community-presence` as a private channel.
-- A new migration adds separate authenticated SELECT and INSERT policies for the exact `community-presence` topic and `presence` extension.
-- Both policies fail closed unless the caller has a session, the community lifecycle is enabled, and the caller is not globally kicked/banned.
-- Contract tests require the private client configuration and both RLS policies.
+Applied and verified:
+- The client creates `community-presence` with `config.private: true`.
+- Migration `20261204180555_community_presence_and_space_permission_revocation.sql` installs separate authenticated SELECT and INSERT policies for the exact `community-presence` topic. Both require enabled Community and effective global `view_channels`.
+- Global restriction, PreICFES membership and PreICFES role changes publish self-only access events. Global role changes are covered by `20261204184359_community_global_role_access_events.sql`; the client closes its local Community chat/Presence channels and reloads.
+- Contract tests cover the private client configuration, authorization predicates and revocation listener.
 
-Operational limits:
-- This migration has **not** been applied to production. Deploying the client change before applying the migration will cause the presence subscription to be rejected; apply the migration in staging first, then deploy the matching application build.
-- Supabase caches Realtime authorization for the WebSocket connection. Removing a member from an underlying membership/permission table does not itself revoke an already-joined socket until the client sends a new JWT or the existing JWT expires. PeakScore's client closes its own channels on revocation events, but a hostile client can ignore that UI path. Verify Auth JWT expiry and plan a server-enforced session/token invalidation strategy for strict disconnect guarantees.
-- Presence keys are client-selected by the current implementation. The RLS policy authenticates community membership, but does not cryptographically bind the caller's chosen Presence key to `auth.uid()`; do not treat Presence state as an authorization source. Use database-backed presence or a server-validated identity layer before using it for security decisions.
-- The Dashboard setting `Realtime → Settings → Allow public access` must be reviewed. Disabling it globally can reject other public channel topics, so inventory all channels before changing it.
+Operational residuals:
+- The Dashboard setting `Realtime → Settings → Allow public access` is still not directly readable through the connected project tools. Do not change it globally without inventorying other public Realtime topics across PeakScore.
+- Supabase caches Realtime authorization for established WebSocket connections. The event path closes a cooperative PeakScore client, but a hostile client can ignore it. It is not hard server-side socket revocation.
+- Presence keys are client-selected and can be spoofed for display/roster purposes. Presence remains display-only and must never authorize actions, roles or access.
+- The connected project's JWT expiry is 3,600 seconds (one hour). Supabase access tokens include a `session_id` claim that can be checked against `auth.sessions` on especially sensitive database operations. The current project has 16 session rows and no `not_after` values; this is consistent with default indefinite sessions. Add a measured, scoped `session_id` guard only to high-risk actions rather than every row-level policy, to avoid an unnecessary per-row database lookup.
 
 Supabase official references:
 - Realtime Authorization: https://supabase.com/docs/guides/realtime/authorization
@@ -215,3 +215,6 @@ Este documento es una hoja de ruta basada en la lectura del código de la rama y
 - Applied `20261204185007_community_attachment_author_path_guard.sql`.
 - Storage SELECT policy binds the object path to the author ID on the referencing message and a server-generated UUIDv4 filename.
 - A restrictive INSERT RLS guard prevents direct clients from attaching an object path owned by a different user.
+
+
+Supabase session reference: https://supabase.com/docs/guides/auth/sessions

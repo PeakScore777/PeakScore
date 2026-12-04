@@ -1156,7 +1156,7 @@ export default function CommunityPage() {
     let active = true;
     let idleToken: number | null = null;
     let fallbackTimer: number | null = null;
-    const idleWindow = window as typeof window & {
+    const idleWindow = window as unknown as {
       requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
       cancelIdleCallback?: (handle: number) => void;
     };
@@ -1451,7 +1451,7 @@ export default function CommunityPage() {
     const warmMemberRoster = () => {
       if (!cancelled) setMobileMembersMounted(true);
     };
-    const idleWindow = window as typeof window & {
+    const idleWindow = window as unknown as {
       requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
       cancelIdleCallback?: (handle: number) => void;
     };

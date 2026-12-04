@@ -961,3 +961,52 @@
   text-align:center;
   text-wrap:balance;
 }
+
+
+/* Mobile voice-channel shortcuts live in the community header, beside the channel title. */
+.community-page .community-meeting-mobile-header-actions {
+  display:none;
+}
+@media (max-width:760px) {
+  .community-page .community-chat-header:has(.community-meeting-mobile-header-actions) {
+    position:relative;
+    z-index:140;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    padding-inline:10px;
+  }
+  .community-page .community-meeting-mobile-header-actions {
+    display:flex!important;
+    flex:0 0 auto;
+    align-items:center;
+    justify-content:flex-end;
+    gap:8px;
+    margin-left:auto;
+  }
+  .community-page .community-meeting-mobile-header-actions > button {
+    display:grid;
+    width:40px;
+    min-width:40px;
+    height:40px;
+    place-items:center;
+    padding:0;
+    border:1px solid #292929;
+    border-radius:12px;
+    background:#050505;
+    color:#eeeeee;
+    box-shadow:0 3px 10px rgb(0 0 0 / 30%),inset 0 1px 0 rgb(255 255 255 / 5%);
+    -webkit-tap-highlight-color:transparent;
+    touch-action:manipulation;
+  }
+  .community-page .community-meeting-mobile-header-actions > button.is-active {
+    border-color:#454545;
+    background:#181818;
+    color:#fff;
+  }
+  .community-page .community-meeting-mobile-header-actions > button:active {
+    transform:scale(.94);
+    background:#202020;
+  }
+}

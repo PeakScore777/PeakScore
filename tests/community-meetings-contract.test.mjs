@@ -288,7 +288,7 @@ testCase("meeting room uses an in-call participant panel while channel navigatio
 testCase("meeting participants remain visible as avatar tiles when cameras are off", () => {
   assert.match(meetingRoom, /participants\.map\(\(participant\) => \{/);
   assert.match(meetingRoom, /cameraTracks\.find\(\(item\) => item\.participant\.identity === participant\.identity\)/);
-  assert.match(meetingRoom, /<ParticipantAvatar\s+name=\{participant\.name \|\| participant\.identity\}\s+speaking=\{participant\.isSpeaking\}\s+avatarUrl=\{participant\.isLocal \? \(ownAvatarUrl \|\| participantAvatarUrl\(participant\)\) : participantAvatarUrl\(participant\)\}/);
+  assert.match(meetingRoom, /<ParticipantAvatar\s+name=\{participant\.isLocal \? ownDisplayName : \(participant\.name \|\| participant\.identity\)\}\s+speaking=\{participant\.isSpeaking\}\s+avatarUrl=\{participant\.isLocal \? \(ownAvatarUrl \|\| participantAvatarUrl\(participant\)\) : participantAvatarUrl\(participant\)\}/);
 });
 
 
@@ -409,8 +409,9 @@ testCase("camera effects remove only generic samples and keep the custom camera 
   assert.match(meetingRoom, /supportsModernBackgroundProcessors\(\)/);
   assert.match(meetingRoom, /maxFps: 20/);
   assert.match(meetingRoom, /maskBlending: "alpha"/);
-  assert.match(meetingRoom, /alphaRange: \[0\.12, 0\.62\]/);
-  assert.match(meetingRoom, /temporalSmoothing: true/);
+  assert.match(meetingRoom, /alphaRange: \[0\.05, 0\.45\]/);
+  assert.match(meetingRoom, /temporalSmoothing: false/);
+  assert.match(meetingRoom, /maxFps: 20/);
   assert.match(meetingRoom, /await cameraTrack\.setProcessor\(processor\)/);
   assert.match(meetingRoom, /await currentTrack\.stopProcessor\(\)\.catch/);
   assert.match(meetingRoom, /backgroundMode/);
@@ -1668,13 +1669,20 @@ testCase("camera cutout replaces the entire room background and media controls s
 testCase("camera cutout uses confidence masks and temporal smoothing without a stuck processor", () => {
   assert.equal(packageJson.dependencies["@livekit/track-processors"], "0.9.0");
   assert.match(meetingRoom, /maskBlending: "alpha"/);
-  assert.match(meetingRoom, /alphaRange: \[0\.12, 0\.62\]/);
-  assert.match(meetingRoom, /temporalSmoothing: true/);
+  assert.match(meetingRoom, /alphaRange: \[0\.05, 0\.45\]/);
+  assert.match(meetingRoom, /temporalSmoothing: false/);
+  assert.match(meetingRoom, /maxFps: 20/);
   assert.match(meetingRoom, /await processor\.switchTo\(\{ mode: "disabled" \}\)/);
   assert.match(meetingRoom, /await currentTrack\.stopProcessor\(\)\.catch/);
   assert.match(meetingRoom, /await room\.localParticipant\.setCameraEnabled\(false\)/);
   assert.match(meetingRoom, /await room\.localParticipant\.setCameraEnabled\(true/);
-  assert.match(meetingRoom, /await applyBackgroundEffect\(backgroundMode\)/);
+  assert.match(meetingRoom, /pendingCameraEffectRef\.current = backgroundMode/);
+  assert.match(meetingRoom, /void applyBackgroundEffect\(pendingEffect\)/);
+  assert.match(meetingRoom, /pendingCameraEffectTimerRef\.current = window\.setTimeout/);
+  const toggleStart = meetingRoom.indexOf("const toggleCamera = useCallback");
+  const toggleEnd = meetingRoom.indexOf("const retryMediaPermission", toggleStart);
+  assert.ok(toggleStart >= 0 && toggleEnd > toggleStart);
+  assert.doesNotMatch(meetingRoom.slice(toggleStart, toggleEnd), /await applyBackgroundEffect/);
   assert.match(meetingRoom, /void element\.play\(\)\.catch/);
 });
 
@@ -1805,7 +1813,7 @@ testCase("meeting notification sounds use a local gesture-unlocked Web Audio pla
     ["member-leave", "meeting-leave.mp3"],
     ["microphone-on", "meeting-mic-on.mp3"],
     ["microphone-off", "meeting-mic-off.mp3"],
-    ["camera-on", "meeting-camera-on.mp3"],
+    ["camera-on", "meeting-mic-on.mp3"],
     ["camera-off", "meeting-camera-off.mp3"],
   ]) {
     assert.ok(meetingSounds.includes('"' + id + '": "/meetings/sounds/' + file + '"'));
@@ -1892,5 +1900,5 @@ testCase("participant join and leave cues play louder than the subtle interface 
   assert.match(meetingSounds, /"member-leave": 0\.36/);
   assert.match(meetingSounds, /"member-join": 0\.42,[\s\S]*?"member-leave": 0\.36,[\s\S]*?"interface-click": 0\.22/);
   assert.match(meetingSounds, /"microphone-on": 0\.11/);
-  assert.match(meetingSounds, /"camera-on": 0\.10/);
+  assert.match(meetingSounds, /"camera-on": 0\.11/);
 });

@@ -15,7 +15,7 @@ const SOUND_SOURCES: Record<MeetingEventSoundId, string> = {
   "interface-click": "/meetings/sounds/meeting-click.wav",
   "microphone-on": "/meetings/sounds/meeting-mic-on.mp3",
   "microphone-off": "/meetings/sounds/meeting-mic-off.mp3",
-  "camera-on": "/meetings/sounds/meeting-camera-on.mp3",
+  "camera-on": "/meetings/sounds/meeting-mic-on.mp3",
   "camera-off": "/meetings/sounds/meeting-camera-off.mp3",
 };
 
@@ -26,7 +26,7 @@ const SOUND_VOLUMES: Record<MeetingEventSoundId, number> = {
   "interface-click": 0.22,
   "microphone-on": 0.11,
   "microphone-off": 0.10,
-  "camera-on": 0.10,
+  "camera-on": 0.11,
   "camera-off": 0.10,
 };
 

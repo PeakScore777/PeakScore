@@ -174,3 +174,12 @@ Este documento es una hoja de ruta basada en la lectura del código de la rama y
 - The project JWT expiry was observed at 3,600 seconds. Realtime socket authorization caching means client cleanup is not a hard server revocation. A database `auth.sessions`/JWT `session_id` guard for sensitive operations is planned but not yet implemented.
 - The dashboard setting `Realtime → Settings → Allow public access` remains unverified; do not toggle it without a whole-app Realtime topic inventory.
 - See `docs/PEAKSCORE-SENTINEL-SECURITY-AUDIT-2026-12-04.md` for the full advisory analysis and scope conditions.
+
+
+## Live database reconciliation — 2026-12-04
+- The connected production ledger includes the 17:59 Broadcast authorization, 18:03 self-only access event streams, 18:05 Presence and PreICFES revocation, 18:25 private Postgres Change topics, 18:31 server-owned delete Broadcasts, and 18:31 restricted Realtime send executor migrations.
+- Live RLS checks confirm Presence read/write are private and require global `view_channels`; typing read/write require channel-view/private-channel authorization, with write also requiring `send_messages` and a writable channel.
+- Both access-event tables are in Realtime publication, RLS-protected, and self-readable only.
+- **Pending:** global role-change access event migration `20261204190000_community_global_role_access_events.sql`. The live ledger, event-table columns and `community_member_roles` trigger catalog were checked; it is not applied.
+- A client reacting to this event closes its own Community chat/Presence subscriptions and reloads. This is not forced server-side revocation of a hostile socket that ignores the event; Realtime authorization is cached per established connection.
+- The latest contract CI was still running when this note was written; verify final run status before merging/deploying.

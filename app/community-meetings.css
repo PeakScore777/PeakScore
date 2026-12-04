@@ -8912,3 +8912,66 @@
     transform:none!important;
   }
 }
+
+
+/* Hard reset for the two device-option chevrons: bare arrows, no oval button skin. */
+.ps-meetings-room button.ps-meetings-device-chevron,
+.ps-meetings-room button.ps-meetings-device-chevron:hover,
+.ps-meetings-room button.ps-meetings-device-chevron:active,
+.ps-meetings-room button.ps-meetings-device-chevron:focus,
+.ps-meetings-room button.ps-meetings-device-chevron:focus-visible,
+.ps-meetings-room button.ps-meetings-device-chevron[aria-expanded="true"] {
+  all:unset!important;
+  display:grid!important;
+  width:13px!important;
+  min-width:13px!important;
+  max-width:13px!important;
+  height:34px!important;
+  min-height:34px!important;
+  flex:0 0 13px!important;
+  place-items:center!important;
+  margin:0 0 0 -4px!important;
+  padding:0!important;
+  box-sizing:border-box!important;
+  border:0!important;
+  border-width:0!important;
+  border-style:none!important;
+  border-radius:0!important;
+  outline:0!important;
+  background:transparent!important;
+  background-image:none!important;
+  box-shadow:none!important;
+  filter:none!important;
+  color:#f1f1f1!important;
+  cursor:pointer!important;
+  appearance:none!important;
+  -webkit-appearance:none!important;
+  -webkit-tap-highlight-color:transparent!important;
+  transform:none!important;
+}
+.ps-meetings-room button.ps-meetings-device-chevron::before {
+  content:none!important;
+  display:none!important;
+}
+.ps-meetings-room button.ps-meetings-device-chevron svg {
+  display:block!important;
+  width:11px!important;
+  height:11px!important;
+  margin:0!important;
+  padding:0!important;
+  color:inherit!important;
+  stroke-width:2.2!important;
+}
+.ps-meetings-room button.ps-meetings-device-chevron:hover,
+.ps-meetings-room button.ps-meetings-device-chevron:active,
+.ps-meetings-room button.ps-meetings-device-chevron:focus,
+.ps-meetings-room button.ps-meetings-device-chevron:focus-visible,
+.ps-meetings-room button.ps-meetings-device-chevron[aria-expanded="true"] {
+  border:0!important;
+  border-radius:0!important;
+  outline:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  filter:none!important;
+  transform:none!important;
+}

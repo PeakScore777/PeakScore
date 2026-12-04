@@ -196,3 +196,9 @@ Este documento es una hoja de ruta basada en la lectura del código de la rama y
 - Supabase's leaked-password protection setting remains disabled. The current Supabase docs say HaveIBeenPwned-backed protection is Pro+; no plan upgrade or Auth setting change was made.
 - Catalog audit: 175 public SECURITY DEFINER functions; zero executable by `anon` or PostgreSQL `PUBLIC`; 56 intentionally executable by `authenticated`. All have explicit `search_path`; sensitive Founder/KÉRUV/MIGUEL and Community business RPCs were checked for actor/permission guards.
 - Eight multiple-permissive-policy warnings remain for additive Founder/guardian exceptions. They were inspected and retained rather than removed blindly.
+
+
+## Attachments and Auth identity verification — 2026-12-04
+- Production `community-attachments` bucket is private (5 MiB; PNG/JPEG/WebP only). Storage RLS is enabled; member SELECT is limited to exact message-referenced objects in visible, active channels; no client INSERT/UPDATE/DELETE policy exists.
+- The upload route checks same-origin, user identity, space/global sanctions, channel permission, an 8-per-hour DB quota, KÉRUV moderation and raster sanitization; it uses a server-side storage client, random non-overwriting paths and cleanup if message insertion fails.
+- Current Auth table: 24 users, 0 anonymous. No Supabase advisor issue for anonymous sign-ins was present; the Dashboard toggle itself is not exposed by the connected tools.

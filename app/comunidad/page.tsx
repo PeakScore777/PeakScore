@@ -3356,8 +3356,8 @@ export default function CommunityPage() {
             });
             setActiveChannelId(null);
             setUserId(null);
-            const existingChannels = supabase.getChannels();
-            await Promise.allSettled(existingChannels.map((channel) => supabase.removeChannel(channel)));
+            const communityChannels = supabase.getChannels().filter((channel) => channel.topic.startsWith("community-"));
+            await Promise.allSettled(communityChannels.map((channel) => supabase.removeChannel(channel)));
             return;
           }
           if (

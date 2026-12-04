@@ -73,6 +73,7 @@ type Channel = {
   channel_type?: "text" | "announcement" | "voice" | "stage"; icon_key?: string; accent_color?: string;
 };
 type CommunityChannelCategory = { id: string; name: string; position: number };
+type CommunityVoiceParticipant = { userId: string; joinedAt: string };
 type CommunityRole = {
   role_key: string; label: string; badge_color: string; display_as_badge: boolean;
   position?: number; mentionable?: boolean; hoist?: boolean;
@@ -1387,6 +1388,7 @@ export default function CommunityPage() {
   const [mobileChannelsOpen, setMobileChannelsOpen] = useState(false);
 
   const [onlineMemberIds, setOnlineMemberIds] = useState<string[]>([]);
+  const [voiceParticipantsByChannel, setVoiceParticipantsByChannel] = useState<Record<string, CommunityVoiceParticipant[]>>({});
   const [communityTypingUsers, setCommunityTypingUsers] = useState<CommunityTypingUser[]>([]);
   const [presenceReconnectKey, setPresenceReconnectKey] = useState(0);
   const [communityMembers, setCommunityMembers] = useState<CommunityMemberSummary[]>([]);
@@ -1699,11 +1701,41 @@ export default function CommunityPage() {
   const pendingRealtimeMessageIdsRef = useRef<Set<string>>(new Set());
   const pendingReactionKeysRef = useRef<Set<string>>(new Set());
   const communityPresenceChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const currentVoicePresenceRef = useRef<{ channelId: string | null; spaceId: string | null; joinedAt: string | null }>({
+    channelId: null,
+    spaceId: null,
+    joinedAt: null,
+  });
   const communityTypingChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const communityMembersRef = useRef<CommunityMemberSummary[]>([]);
   useEffect(() => {
     communityMembersRef.current = communityMembers;
   }, [communityMembers]);
+
+  const updateCommunityVoicePresence = useCallback((channelId: string | null) => {
+    const next = channelId && activeSpace?.id
+      ? { channelId, spaceId: activeSpace.id, joinedAt: new Date().toISOString() }
+      : { channelId: null, spaceId: null, joinedAt: null };
+    currentVoicePresenceRef.current = next;
+
+    const presence = communityPresenceChannelRef.current;
+    if (!presence) return;
+    void presence.track({
+      online_at: presenceOnlineAtRef.current,
+      voice_channel_id: next.channelId,
+      voice_space_id: next.spaceId,
+      voice_joined_at: next.joinedAt,
+    }).catch((presenceError: unknown) => {
+      console.warn("[PeakScore Community] Voice presence update failed.", presenceError);
+    });
+  }, [activeSpace?.id]);
+
+  useEffect(() => {
+    const current = currentVoicePresenceRef.current;
+    if (current.spaceId && current.spaceId !== activeSpace?.id) {
+      updateCommunityVoicePresence(null);
+    }
+  }, [activeSpace?.id, updateCommunityVoicePresence]);
   const typingExpiryTimersRef = useRef(new Map<string, number>());
   const presenceReconnectTimeoutRef = useRef<number | null>(null);
   const presenceReconnectInFlightRef = useRef(false);
@@ -3938,8 +3970,8 @@ export default function CommunityPage() {
     return () => subscription.unsubscribe();
   }, []);
 
-  // Presence is global to the community and carries online state only.
-  // Typing is a short-lived Broadcast scoped to the currently open channel.
+  // Global presence carries online state and the member's current voice-channel session.
+  // The same low-frequency Presence sync powers the compact Discord-style voice roster.
   useEffect(() => {
     if (!userId) return;
     let isPresenceEffectActive = true;
@@ -3947,7 +3979,11 @@ export default function CommunityPage() {
       config: { presence: { key: userId } },
     });
     presence.on("presence", { event: "sync" }, () => {
-      const state = presence.presenceState() as Record<string, unknown>;
+      const state = presence.presenceState() as Record<string, Array<{
+        voice_channel_id?: unknown;
+        voice_space_id?: unknown;
+        voice_joined_at?: unknown;
+      }>>;
       const memberIds = new Set(Object.keys(state));
       if (ownPresenceTrackedRef.current === userId) memberIds.add(userId);
       const syncedMemberIds = Array.from(memberIds).sort();
@@ -3957,6 +3993,28 @@ export default function CommunityPage() {
           ? current
           : syncedMemberIds
       ));
+
+      const nextVoiceParticipants: Record<string, CommunityVoiceParticipant[]> = {};
+      for (const [memberId, sessions] of Object.entries(state)) {
+        if (!Array.isArray(sessions)) continue;
+        const voiceSession = sessions
+          .filter((session) => (
+            session.voice_space_id === activeSpace?.id
+            && typeof session.voice_channel_id === "string"
+            && typeof session.voice_joined_at === "string"
+            && Number.isFinite(Date.parse(session.voice_joined_at))
+          ))
+          .sort((a, b) => Date.parse(a.voice_joined_at as string) - Date.parse(b.voice_joined_at as string))[0];
+        if (!voiceSession || typeof voiceSession.voice_channel_id !== "string" || typeof voiceSession.voice_joined_at !== "string") continue;
+        (nextVoiceParticipants[voiceSession.voice_channel_id] ??= []).push({
+          userId: memberId,
+          joinedAt: voiceSession.voice_joined_at,
+        });
+      }
+      for (const participants of Object.values(nextVoiceParticipants)) {
+        participants.sort((a, b) => Date.parse(a.joinedAt) - Date.parse(b.joinedAt));
+      }
+      setVoiceParticipantsByChannel(nextVoiceParticipants);
     }).subscribe(async (status, subscribeError) => {
       // Supabase may finish a subscription callback after React has already
       // cleaned up this effect (route changes / Strict Mode / unmount).
@@ -3964,7 +4022,13 @@ export default function CommunityPage() {
       if (status === "SUBSCRIBED") {
         communityPresenceChannelRef.current = presence;
         try {
-          const trackStatus = await presence.track({ online_at: presenceOnlineAtRef.current });
+          const currentVoice = currentVoicePresenceRef.current;
+          const trackStatus = await presence.track({
+            online_at: presenceOnlineAtRef.current,
+            voice_channel_id: currentVoice.channelId,
+            voice_space_id: currentVoice.spaceId,
+            voice_joined_at: currentVoice.joinedAt,
+          });
           if (!isPresenceEffectActive) return;
           if (trackStatus === "ok") {
             ownPresenceTrackedRef.current = userId;
@@ -3991,6 +4055,7 @@ export default function CommunityPage() {
         const state = presence.presenceState() as Record<string, unknown>;
         const memberIds = Object.keys(state);
         setOnlineMemberIds(memberIds);
+        setVoiceParticipantsByChannel({});
       }
     });
     presence.on("system", {}, (payload: {
@@ -4068,7 +4133,7 @@ export default function CommunityPage() {
       }
       void supabase.removeChannel(presence);
     };
-  }, [userId, presenceReconnectKey]);
+  }, [userId, presenceReconnectKey, activeSpace?.id]);
 
   const visibleMessages = useMemo(() => {
     const term = search.trim().toLowerCase();

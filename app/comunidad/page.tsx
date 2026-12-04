@@ -2543,7 +2543,11 @@ export default function CommunityPage() {
       });
   }, [communityMembers, onlineMemberIds]);
 
-  const ownCommunityMember = communityMembers.find((member) => member.id === userId) ?? null;
+  const communityMembersById = useMemo(
+    () => new Map(communityMembers.map((member) => [member.id, member] as const)),
+    [communityMembers],
+  );
+  const ownCommunityMember = communityMembersById.get(userId ?? "") ?? null;
   const ownCommunityIsOnline = Boolean(userId && onlineMemberIds.includes(userId));
   const ownCommunityDisplayName = ownCommunityMember?.full_name || profile?.full_name || "Mi perfil";
   const ownCommunityAvatarUrl = ownCommunityMember?.avatar_url || profile?.avatar_url || DEFAULT_COMMUNITY_AVATAR;
@@ -5775,7 +5779,7 @@ export default function CommunityPage() {
                         <div className="community-voice-channel-roster" aria-label={"Conectados a " + channel.name}>
                           {visibleVoiceParticipants.map((voiceParticipant) => {
                             const isSelf = voiceParticipant.userId === userId;
-                            const member = isSelf ? null : communityMembers.find((item) => item.id === voiceParticipant.userId);
+                            const member = isSelf ? null : communityMembersById.get(voiceParticipant.userId);
                             const displayName = isSelf ? ownCommunityDisplayName : member?.full_name ?? "Miembro";
                             const avatarUrl = isSelf
                               ? ownCommunityAvatarUrl || DEFAULT_COMMUNITY_AVATAR

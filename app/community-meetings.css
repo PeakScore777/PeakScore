@@ -10315,7 +10315,11 @@
 
 
 /* Compact soundboard top spacing: align close control with the library title. */
-.ps-meetings-sound-menu {position:relative!important}
+.ps-meetings-sound-menu {
+  position:absolute!important;
+  top:auto!important;
+  bottom:calc(100% + 13px)!important;
+}
 .ps-meetings-sound-heading.is-minimal {
   position:absolute!important;
   top:12px!important;

@@ -7299,7 +7299,7 @@ export default function CommunityPage() {
                     onClick={() => setAppearanceOpen((open) => !open)}
                     aria-label="Personalizar colores de la comunidad" aria-haspopup="dialog" aria-expanded={appearanceOpen}
                     title="Personalizar ambiente">
-                    <Settings size={19}/>
+                    <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M19.14 12.94c.04-.31.06-.62.06-.94s-.02-.63-.07-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7.3 7.3 0 0 0-1.63-.95l-.36-2.54A.49.49 0 0 0 13.88 2h-3.76a.49.49 0 0 0-.49.41L9.27 4.95c-.59.23-1.14.55-1.63.95l-2.39-.96a.5.5 0 0 0-.61.22L2.72 8.48a.5.5 0 0 0 .12.64l2.03 1.58c-.05.31-.07.64-.07.96s.02.63.07.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.12.21.37.3.61.22l2.39-.96c.49.4 1.04.72 1.63.95l.36 2.54c.04.24.25.41.49.41h3.76c.24 0 .45-.17.49-.41l.36-2.54c.59-.23 1.14-.55 1.63-.95l2.39.96c.24.09.49-.01.61-.22l1.92-3.32a.5.5 0 0 0-.12-.64zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>
                   </button>
                   {!communityProfileStudioOpen && renderCommunityAppearancePicker("desktop")}
                 </footer>
@@ -7356,7 +7356,7 @@ export default function CommunityPage() {
                       onClick={() => setAppearanceOpen((open) => !open)}
                       aria-label="Personalizar colores de la comunidad" aria-haspopup="dialog" aria-expanded={appearanceOpen}
                       title="Personalizar ambiente">
-                      <Settings2 size={17}/>
+                      <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M19.14 12.94c.04-.31.06-.62.06-.94s-.02-.63-.07-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7.3 7.3 0 0 0-1.63-.95l-.36-2.54A.49.49 0 0 0 13.88 2h-3.76a.49.49 0 0 0-.49.41L9.27 4.95c-.59.23-1.14.55-1.63.95l-2.39-.96a.5.5 0 0 0-.61.22L2.72 8.48a.5.5 0 0 0 .12.64l2.03 1.58c-.05.31-.07.64-.07.96s.02.63.07.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.12.21.37.3.61.22l2.39-.96c.49.4 1.04.72 1.63.95l.36 2.54c.04.24.25.41.49.41h3.76c.24 0 .45-.17.49-.41l.36-2.54c.59-.23 1.14-.55 1.63-.95l2.39.96c.24.09.49-.01.61-.22l1.92-3.32a.5.5 0 0 0-.12-.64zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>
                     </button>
                   </div>
                   {!communityProfileStudioOpen && renderCommunityAppearancePicker("mobile")}

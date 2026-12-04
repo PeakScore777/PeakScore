@@ -658,6 +658,7 @@ export default function CommunityMeetingRoom({
   const [isScreenShareStarting, setIsScreenShareStarting] = useState(false);
   const [isCameraStarting, setIsCameraStarting] = useState(false);
   const cameraStartAtRef = useRef<number | null>(null);
+  const cameraFirstFrameTimeoutRef = useRef<number | null>(null);
   const pendingCameraEffectRef = useRef<BackgroundMode>("none");
   const pendingCameraEffectTimerRef = useRef<number | null>(null);
   const screenShareStartAtRef = useRef<number | null>(null);
@@ -2189,6 +2190,10 @@ export default function CommunityMeetingRoom({
   }, [deviceMenu, cameraPreviewTrack, stopCameraPreview]);
 
   useEffect(() => () => {
+    if (cameraFirstFrameTimeoutRef.current !== null) {
+      window.clearTimeout(cameraFirstFrameTimeoutRef.current);
+      cameraFirstFrameTimeoutRef.current = null;
+    }
     if (pendingCameraEffectTimerRef.current !== null) {
       window.clearTimeout(pendingCameraEffectTimerRef.current);
       pendingCameraEffectTimerRef.current = null;
@@ -2328,6 +2333,10 @@ export default function CommunityMeetingRoom({
 
   const handleCameraFirstFrame = useCallback(() => {
     const startedAt = cameraStartAtRef.current;
+    if (cameraFirstFrameTimeoutRef.current !== null) {
+      window.clearTimeout(cameraFirstFrameTimeoutRef.current);
+      cameraFirstFrameTimeoutRef.current = null;
+    }
     setIsCameraStarting(false);
     if (startedAt !== null) {
       cameraStartAtRef.current = null;
@@ -2370,6 +2379,10 @@ export default function CommunityMeetingRoom({
         const cameraStopStartedAt = performance.now();
         cameraStartAtRef.current = null;
         pendingCameraEffectRef.current = "none";
+        if (cameraFirstFrameTimeoutRef.current !== null) {
+          window.clearTimeout(cameraFirstFrameTimeoutRef.current);
+          cameraFirstFrameTimeoutRef.current = null;
+        }
         if (pendingCameraEffectTimerRef.current !== null) {
           window.clearTimeout(pendingCameraEffectTimerRef.current);
           pendingCameraEffectTimerRef.current = null;
@@ -2398,6 +2411,14 @@ export default function CommunityMeetingRoom({
         pendingCameraEffectRef.current = backgroundMode;
         cameraStartAtRef.current = performance.now();
         setIsCameraStarting(true);
+        if (cameraFirstFrameTimeoutRef.current !== null) {
+          window.clearTimeout(cameraFirstFrameTimeoutRef.current);
+        }
+        cameraFirstFrameTimeoutRef.current = window.setTimeout(() => {
+          cameraFirstFrameTimeoutRef.current = null;
+          cameraStartAtRef.current = null;
+          setIsCameraStarting(false);
+        }, 1800);
         await room.localParticipant.setCameraEnabled(true, {
           resolution: CAMERA_CAPTURE_PRESETS[cameraQualityRef.current].resolution,
         });
@@ -2414,6 +2435,12 @@ export default function CommunityMeetingRoom({
             if (!room.localParticipant.isCameraEnabled
               || pendingCameraEffectRef.current === "none") return;
             pendingCameraEffectRef.current = "none";
+            if (cameraFirstFrameTimeoutRef.current !== null) {
+              window.clearTimeout(cameraFirstFrameTimeoutRef.current);
+              cameraFirstFrameTimeoutRef.current = null;
+            }
+            cameraStartAtRef.current = null;
+            setIsCameraStarting(false);
             void applyBackgroundEffect(queuedMode);
           }, 850);
         }
@@ -2422,6 +2449,10 @@ export default function CommunityMeetingRoom({
     } catch (cause) {
       cameraStartAtRef.current = null;
       pendingCameraEffectRef.current = "none";
+      if (cameraFirstFrameTimeoutRef.current !== null) {
+        window.clearTimeout(cameraFirstFrameTimeoutRef.current);
+        cameraFirstFrameTimeoutRef.current = null;
+      }
       if (pendingCameraEffectTimerRef.current !== null) {
         window.clearTimeout(pendingCameraEffectTimerRef.current);
         pendingCameraEffectTimerRef.current = null;

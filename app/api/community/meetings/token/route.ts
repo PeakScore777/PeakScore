@@ -123,11 +123,25 @@ async function createMeetingToken(request: Request) {
     return fail("No se pudo verificar tu estado de acceso a la comunidad. Inténtalo de nuevo.", 503, "MEETING_ACCESS_STATUS_UNAVAILABLE");
   }
   const restriction = accessStatus as { blocked?: unknown; restriction_type?: unknown; expires_at?: unknown };
-  const hasActiveTimeout = restriction.restriction_type === "timeout"
+  let hasActiveTimeout = restriction.restriction_type === "timeout"
     && typeof restriction.expires_at === "string"
     && Date.parse(restriction.expires_at) > Date.now();
   if (restriction.blocked === true || restriction.restriction_type === "kick" || restriction.restriction_type === "ban") {
     return fail("Tu acceso a las reuniones de la comunidad está restringido.", 403, "MEETING_ACCESS_RESTRICTED");
+  }
+  if (channel.space_id !== "00000000-0000-4000-8000-000000000001") {
+    const { data: spaceAccessStatus, error: spaceAccessStatusError } = await supabase.rpc(
+      "get_my_community_space_access_status",
+      { p_space_id: channel.space_id },
+    );
+    if (spaceAccessStatusError || !spaceAccessStatus || typeof spaceAccessStatus !== "object") {
+      return fail("No se pudo verificar tu acceso al espacio PreICFES.", 503, "MEETING_SPACE_ACCESS_STATUS_UNAVAILABLE");
+    }
+    const spaceRestriction = spaceAccessStatus as { blocked?: unknown; timed_out?: unknown };
+    if (spaceRestriction.blocked === true) {
+      return fail("Tu acceso a este espacio PreICFES está restringido.", 403, "MEETING_SPACE_ACCESS_REVOKED");
+    }
+    hasActiveTimeout = hasActiveTimeout || spaceRestriction.timed_out === true;
   }
 
   const tokenRateLimit = await consumeUserRateLimit(supabase, "community-meeting-token");

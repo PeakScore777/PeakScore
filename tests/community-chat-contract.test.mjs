@@ -385,9 +385,9 @@ testCase("realtime subscriptions are coalesced and presence is channel-independe
   assert.match(channelEffect, /supabase\.realtime\.setAuth\(activeSession\.access_token\)/);
   assert.match(typingRealtimeMigration, /create policy community_chat_typing_broadcast_read[\s\S]*?extension = 'broadcast'/);
   const scopedTypingReadPolicyStart = typingReadAccessScopeMigration.indexOf("create policy community_chat_typing_broadcast_read");
-  const scopedTypingReadPolicyEnd = typingReadAccessScopeMigration.indexOf("commit;", scopedTypingReadPolicyStart);
-  assert.ok(scopedTypingReadPolicyStart >= 0 && scopedTypingReadPolicyEnd > scopedTypingReadPolicyStart);
-  const scopedTypingReadPolicy = typingReadAccessScopeMigration.slice(scopedTypingReadPolicyStart, scopedTypingReadPolicyEnd);
+  const scopedTypingSendPolicyMarker = typingReadAccessScopeMigration.indexOf("create policy community_chat_typing_broadcast_send", scopedTypingReadPolicyStart);
+  assert.ok(scopedTypingReadPolicyStart >= 0 && scopedTypingSendPolicyMarker > scopedTypingReadPolicyStart);
+  const scopedTypingReadPolicy = typingReadAccessScopeMigration.slice(scopedTypingReadPolicyStart, scopedTypingSendPolicyMarker);
   assert.match(scopedTypingReadPolicy, /for\s+select\s+to\s+authenticated/i);
   assert.match(scopedTypingReadPolicy, /private\.has_space_permission\([\s\S]*?'view_channels'/);
   assert.match(scopedTypingReadPolicy, /private\.can_view_private_community_channel\(/);

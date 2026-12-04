@@ -851,3 +851,31 @@
     transition:none!important;
   }
 }
+
+
+/* Premium channel typography: DM Sans / Creator Sans already loaded by the app. */
+.community-page .community-voice-lobby-center h2 {
+  font-family:var(--font-name-creator-sans),var(--font-geist-sans),Inter,ui-sans-serif,sans-serif;
+  font-size:clamp(32px,3.6vw,42px);
+  font-weight:700;
+  letter-spacing:-.055em;
+  line-height:1.04;
+  text-shadow:0 2px 30px rgb(5 8 38 / 28%);
+  font-feature-settings:"ss01" 1;
+}
+.community-page .community-voice-lobby-join {
+  font-family:var(--font-name-creator-sans),var(--font-geist-sans),Inter,ui-sans-serif,sans-serif;
+  font-size:13px;
+  font-weight:700;
+  letter-spacing:-.02em;
+}
+.community-page .community-voice-lobby-device-status {
+  font-family:var(--font-name-creator-sans),var(--font-geist-sans),Inter,ui-sans-serif,sans-serif;
+  font-weight:500;
+}
+@media (max-width:760px) {
+  .community-page .community-voice-lobby-center h2 {
+    font-size:clamp(29px,8vw,36px);
+    letter-spacing:-.05em;
+  }
+}

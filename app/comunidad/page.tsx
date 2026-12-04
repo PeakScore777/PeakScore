@@ -5866,7 +5866,10 @@ export default function CommunityPage() {
       : null
   );
 
-  if (loading) {
+  // Keep the existing full-page loader visible until the first member roster is ready.
+  // The signed-in user's own row is part of that roster; rendering earlier briefly
+  // falls back to the generic "Estudiante" identity and default avatar on hard refresh.
+  if (loading || (Boolean(userId) && communityMembersLoading && communityMembers.length === 0)) {
     return (
       <main className="relative flex h-[calc(100dvh-72px)] min-h-[calc(100dvh-72px)] w-full items-center justify-center overflow-hidden bg-[#070b13] p-0 text-white">
         <CommunitySaturnLoader/>

@@ -10864,7 +10864,7 @@
 
 /* Final VC control geometry: the dock and both media buttons keep one baseline
    across muted/unmuted and camera-off/camera-on states. */
-.ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-controlbar {
+.ps-meetings-room .ps-meetings-controlbar {
   display:flex!important;
   flex:0 0 76px!important;
   width:max-content!important;
@@ -10878,7 +10878,7 @@
   translate:0 0!important;
 }
 
-.ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-controls {
+.ps-meetings-room .ps-meetings-controls {
   display:flex!important;
   height:76px!important;
   min-height:76px!important;
@@ -10888,7 +10888,7 @@
   transform:none!important;
 }
 
-.ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-controls > .ps-meetings-control-group {
+.ps-meetings-room .ps-meetings-controls > .ps-meetings-control-group {
   display:flex!important;
   height:72px!important;
   min-height:72px!important;
@@ -10902,7 +10902,7 @@
   transform:none!important;
 }
 
-.ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-controls > .ps-meetings-control-group > small {
+.ps-meetings-room .ps-meetings-controls > .ps-meetings-control-group > small {
   display:flex!important;
   height:18px!important;
   min-height:18px!important;
@@ -10915,10 +10915,10 @@
 }
 
 /* Normalize the full split control in both states, not just the muted state. */
-.ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-control-group.ps-meetings-device-wrap > .ps-meetings-split-control,
-.ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-control-group.ps-meetings-device-wrap > .ps-meetings-split-control.is-enabled,
-.ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-control-group.ps-meetings-device-wrap > .ps-meetings-split-control.is-muted,
-.ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-control-group.ps-meetings-device-wrap > .ps-meetings-split-control.is-camera-off {
+.ps-meetings-room .ps-meetings-control-group.ps-meetings-device-wrap > .ps-meetings-split-control,
+.ps-meetings-room .ps-meetings-control-group.ps-meetings-device-wrap > .ps-meetings-split-control.is-enabled,
+.ps-meetings-room .ps-meetings-control-group.ps-meetings-device-wrap > .ps-meetings-split-control.is-muted,
+.ps-meetings-room .ps-meetings-control-group.ps-meetings-device-wrap > .ps-meetings-split-control.is-camera-off {
   display:flex!important;
   height:46px!important;
   min-height:46px!important;
@@ -10932,14 +10932,14 @@
   transform:none!important;
 }
 
-.ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-control-group.ps-meetings-device-wrap > .ps-meetings-split-control > .ps-meetings-control,
-.ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-control-group.ps-meetings-device-wrap > .ps-meetings-split-control.is-enabled > .ps-meetings-control,
-.ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-control-group.ps-meetings-device-wrap > .ps-meetings-split-control.is-muted > .ps-meetings-control,
-.ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-control-group.ps-meetings-device-wrap > .ps-meetings-split-control.is-camera-off > .ps-meetings-control,
-.ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-control-group.ps-meetings-device-wrap > .ps-meetings-split-control > .ps-meetings-control.is-active,
-.ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-control-group.ps-meetings-device-wrap > .ps-meetings-split-control > .ps-meetings-control.is-muted,
-.ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-control-group.ps-meetings-device-wrap > .ps-meetings-split-control > .ps-meetings-control.is-camera-on,
-.ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-control-group.ps-meetings-device-wrap > .ps-meetings-split-control > .ps-meetings-control.is-camera-off {
+.ps-meetings-room .ps-meetings-control-group.ps-meetings-device-wrap > .ps-meetings-split-control > .ps-meetings-control,
+.ps-meetings-room .ps-meetings-control-group.ps-meetings-device-wrap > .ps-meetings-split-control.is-enabled > .ps-meetings-control,
+.ps-meetings-room .ps-meetings-control-group.ps-meetings-device-wrap > .ps-meetings-split-control.is-muted > .ps-meetings-control,
+.ps-meetings-room .ps-meetings-control-group.ps-meetings-device-wrap > .ps-meetings-split-control.is-camera-off > .ps-meetings-control,
+.ps-meetings-room .ps-meetings-control-group.ps-meetings-device-wrap > .ps-meetings-split-control > .ps-meetings-control.is-active,
+.ps-meetings-room .ps-meetings-control-group.ps-meetings-device-wrap > .ps-meetings-split-control > .ps-meetings-control.is-muted,
+.ps-meetings-room .ps-meetings-control-group.ps-meetings-device-wrap > .ps-meetings-split-control > .ps-meetings-control.is-camera-on,
+.ps-meetings-room .ps-meetings-control-group.ps-meetings-device-wrap > .ps-meetings-split-control > .ps-meetings-control.is-camera-off {
   display:grid!important;
   height:46px!important;
   min-height:46px!important;
@@ -10956,8 +10956,8 @@
   transition:background .14s ease,color .14s ease,border-color .14s ease!important;
 }
 
-.ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-control-group.ps-meetings-device-wrap > .ps-meetings-split-control > .ps-meetings-device-chevron,
-.ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-control-group.ps-meetings-device-wrap > .ps-meetings-split-control > .ps-meetings-device-chevron[aria-expanded="true"] {
+.ps-meetings-room .ps-meetings-control-group.ps-meetings-device-wrap > .ps-meetings-split-control > .ps-meetings-device-chevron,
+.ps-meetings-room .ps-meetings-control-group.ps-meetings-device-wrap > .ps-meetings-split-control > .ps-meetings-device-chevron[aria-expanded="true"] {
   display:grid!important;
   height:46px!important;
   min-height:46px!important;
@@ -10974,18 +10974,18 @@
 }
 
 /* Do not lift one active glyph on hover/focus. It stays centred in the same slot. */
-.ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control:hover:not(:disabled),
-.ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control:active:not(:disabled),
-.ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control:focus,
-.ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control:focus-visible,
-.ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-device-chevron:hover,
-.ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-device-chevron:active {
+.ps-meetings-room .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control:hover:not(:disabled),
+.ps-meetings-room .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control:active:not(:disabled),
+.ps-meetings-room .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control:focus,
+.ps-meetings-room .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control:focus-visible,
+.ps-meetings-room .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-device-chevron:hover,
+.ps-meetings-room .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-device-chevron:active {
   translate:0 0!important;
   transform:none!important;
 }
 
-.ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control svg,
-.ps-meetings-room:not(:has(.ps-meetings-mobile-topbar)) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-device-chevron svg {
+.ps-meetings-room .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control svg,
+.ps-meetings-room .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-device-chevron svg {
   display:block!important;
   margin:0!important;
   translate:0 0!important;

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss, massMentionMigration, imageOnlyMigration, pollMigration, pollRealtimeMigration, api, pollFounderHelperFix, pollIrreversibleMigration, pollNoChangeMigration, pollExpirationMigration, typingRealtimeMigration, typingReadAccessScopeMigration, keruvPublicChatPolicy, chatCoreStyles, privatePostgresChangeTopicsMigration, meetingRoom] = await Promise.all([
+const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss, massMentionMigration, imageOnlyMigration, pollMigration, pollRealtimeMigration, api, pollFounderHelperFix, pollIrreversibleMigration, pollNoChangeMigration, pollExpirationMigration, typingRealtimeMigration, typingReadAccessScopeMigration, keruvPublicChatPolicy, chatCoreStyles, privatePostgresChangeTopicsMigration, meetingRoom, serverOwnedDeleteBroadcastsMigration] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
@@ -37,6 +37,7 @@ const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, so
   readFile(new URL("../app/comunidad/community-chat-live.css", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261204182527_community_private_postgres_change_topics.sql", import.meta.url), "utf8"),
   readFile(new URL("../components/community/CommunityMeetingRoom.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261204183111_community_server_owned_delete_broadcasts.sql", import.meta.url), "utf8"),
 ]);
 
 testCase("channel replies are first-class messages and target checks preserve channel isolation", () => {
@@ -575,4 +576,27 @@ testCase("all Community Postgres Changes topics are private and scoped to their 
   assert.match(privatePostgresChangeTopicsMigration, /create policy community_unread_private_topic_read[\s\S]*?private\.has_space_permission\(space\.id, 'view_channels'\)/);
   assert.match(privatePostgresChangeTopicsMigration, /create policy community_meeting_chat_private_topic_read[\s\S]*?meeting\.ended_at is null[\s\S]*?private\.has_space_permission\(channel\.space_id, 'view_channels'\)/);
   assert.doesNotMatch(privatePostgresChangeTopicsMigration, /for insert|with check/i);
+});
+
+
+testCase("deletions are broadcast by server triggers to their exact private channel or meeting", () => {
+  assert.doesNotMatch(page, /\.on\("postgres_changes",\s*\{\s*event:\s*"DELETE",\s*schema:\s*"public",\s*table:\s*"community_messages"/);
+  assert.doesNotMatch(meetingRoom, /\.on\("postgres_changes",\s*\{\s*event:\s*"DELETE",\s*schema:\s*"public",\s*table:\s*"community_meeting_messages"/);
+  assert.match(page, /\.on\("broadcast",\s*\{\s*event:\s*"message_deleted"\s*\}/);
+  assert.match(page, /payload\.channel_id !== channelId/);
+  assert.match(meetingRoom, /\.on\("broadcast",\s*\{\s*event:\s*"message_deleted"\s*\}/);
+  assert.match(meetingRoom, /payload\.session_id !== meetingSessionId/);
+  assert.match(serverOwnedDeleteBroadcastsMigration, /create trigger community_messages_private_delete_broadcast[\s\S]*?after delete on public\.community_messages/i);
+  assert.match(serverOwnedDeleteBroadcastsMigration, /'community-messages-' \|\| old\.channel_id::text/);
+  assert.match(serverOwnedDeleteBroadcastsMigration, /create trigger community_meeting_messages_private_delete_broadcast[\s\S]*?after delete on public\.community_meeting_messages/i);
+  assert.match(serverOwnedDeleteBroadcastsMigration, /'peakscore-meeting-chat-' \|\| old\.session_id::text/);
+});
+
+testCase("clients may publish only their own strict typing event, not impersonate members or forge deletion events", () => {
+  assert.match(serverOwnedDeleteBroadcastsMigration, /event = 'typing'/);
+  assert.match(serverOwnedDeleteBroadcastsMigration, /payload ->> 'user_id' = \(select auth\.uid\(\)\)::text/);
+  assert.match(serverOwnedDeleteBroadcastsMigration, /jsonb_typeof\(payload -> 'typing'\) = 'boolean'/);
+  assert.match(serverOwnedDeleteBroadcastsMigration, /\(payload - 'user_id' - 'typing'\) = '\{\}'::jsonb/);
+  assert.match(serverOwnedDeleteBroadcastsMigration, /revoke all on function private\.broadcast_community_message_deleted\(\) from public, anon, authenticated/i);
+  assert.match(serverOwnedDeleteBroadcastsMigration, /revoke all on function private\.broadcast_community_meeting_message_deleted\(\) from public, anon, authenticated/i);
 });

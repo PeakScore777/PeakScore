@@ -10,6 +10,7 @@ const [
   realtimeBroadcastMigration,
   accessRevocationMigration,
   presenceRevocationMigration,
+  globalSpaceRestrictionMigration,
 ] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261121014000_harden_community_live_session_ownership_and_definer_paths.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/en-vivo/page.tsx", import.meta.url), "utf8"),
@@ -18,6 +19,7 @@ const [
   readFile(new URL("../supabase/migrations/20261204175942_community_realtime_broadcast_authorization.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261204180308_community_access_revocation_event_stream.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261204180555_community_presence_and_space_permission_revocation.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261204183650_community_global_restriction_all_spaces.sql", import.meta.url), "utf8"),
 ]);
 
 testCase("live-session updates retain host ownership after the update", () => {
@@ -110,4 +112,12 @@ testCase("global kicks and bans terminate the active meeting even from a PreICFE
   assert.match(communityPage, /const isGlobalBan = status\.blocked === true[\s\S]*?status\.restriction_type === "ban"[\s\S]*?status\.restriction_type === "kick"/);
   assert.doesNotMatch(communityPage, /const isGlobalBan = activeSpace\?\.space_type === "global"/);
   assert.match(communityPage, /setMeetingJoinCompleted\(false\)[\s\S]*?stopCommunityTyping\(\)/);
+});
+
+
+testCase("global community bans block every space while scoped PreICFES kicks remain separate", () => {
+  assert.match(globalSpaceRestrictionMigration, /create or replace function private\.can_access_community_space\(p_space_id uuid\)/i);
+  assert.match(globalSpaceRestrictionMigration, /and not private\.is_community_kicked\(\)\s+and exists/i);
+  assert.doesNotMatch(globalSpaceRestrictionMigration, /space\.space_type <> 'global'/i);
+  assert.match(globalSpaceRestrictionMigration, /restriction\.space_id = p_space_id[\s\S]*?restriction\.restriction_type = 'kick'/i);
 });

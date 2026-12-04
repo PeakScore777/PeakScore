@@ -2053,7 +2053,7 @@ testCase("meeting error card uses two columns so diagnostic text is not squeezed
 
 testCase("screen share is single-owner per call with server reservation and remote focus mode", async () => {
   const screenShareApi = await readFile(new URL("../app/api/community/meetings/screen-share/route.ts", import.meta.url), "utf8");
-  const lockMigration = await readFile(new URL("../supabase/migrations/20261204223000_community_meeting_screen_share_lock.sql", import.meta.url), "utf8");
+  const lockMigration = await readFile(new URL("../supabase/migrations/20261204232121_community_meeting_screen_share_lock.sql", import.meta.url), "utf8");
   assert.match(screenShareApi, /supabase\.auth\.getUser\(\)/);
   assert.match(screenShareApi, /\.is\("screen_share_user_id", null\)/);
   assert.match(screenShareApi, /TrackSource\.SCREEN_SHARE/);

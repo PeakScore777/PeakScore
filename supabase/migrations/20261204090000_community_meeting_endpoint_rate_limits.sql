@@ -92,6 +92,11 @@ begin
 end;
 $function$;
 
+revoke all on function public.consume_api_rate_limit(text, integer, integer)
+  from public, anon;
+grant execute on function public.consume_api_rate_limit(text, integer, integer)
+  to authenticated;
+
 comment on function public.consume_api_rate_limit(text, integer, integer) is
   'Server-enforced fixed-window request limiter. Community meeting buckets protect LiveKit token issuance and remote media moderation. Bucket limits are database-owned; client-supplied limit/window arguments are ignored.';
 

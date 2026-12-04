@@ -741,28 +741,33 @@ export default function CommunityFounderStudio({
   }
 
   const tabButton = (value: Tab, label: string, count?: number, description?: string) => {
-    const Icon = value === "branding" ? Palette : value === "members" ? UserRound : value === "roles" ? ShieldCheck : value === "channels" ? Hash : GraduationCap;
+    const Icon = value === "branding" ? Palette
+      : value === "members" ? Users
+      : value === "roles" ? ShieldCheck
+      : value === "channels" ? Hash
+      : value === "spaces" ? GraduationCap
+      : ShieldAlert;
     return <button type="button" onClick={() => { setTab(value); setError(""); setNotice(""); }}
       aria-current={tab === value ? "page" : undefined}
-      className={"group flex w-full items-center gap-3 rounded-[7px] border px-3 py-2.5 text-left transition " +
-        (tab === value ? "border-[#405a42] bg-[#19281c] text-white shadow-[inset_3px_0_0_#7fe05c]" : "border-transparent text-[#9aa9b8] hover:border-[#2b3b49] hover:bg-[#17212c] hover:text-white")}>
-      <span className={"grid h-8 w-8 shrink-0 place-items-center rounded-[6px] border " +
-        (tab === value ? "border-[#53764a] bg-[#223a24] text-[#a7e98e]" : "border-[#2a3b49] bg-[#121c26] text-[#91a4b4] group-hover:text-[#d8e4ec]")}><Icon size={15}/></span>
-      <span className="min-w-0 flex-1"><span className="flex items-center gap-2 text-[11px] font-semibold">{label}
-        {count !== undefined && <span className="rounded-[4px] bg-[#1b2934] px-1.5 py-0.5 text-[9px] tabular-nums text-[#9bb3c1]">{count}</span>}</span>
-        {description && <span className="mt-0.5 block truncate text-[9px] text-[#718494]">{description}</span>}</span>
+      className={"group flex w-full items-center gap-3 rounded-[5px] border px-3 py-2 text-left transition max-md:w-auto max-md:shrink-0 " +
+        (tab === value ? "border-transparent bg-[#2b2d31] text-white" : "border-transparent text-[#b5bac1] hover:bg-[#232428] hover:text-[#f2f3f5]")}>
+      <span className={"grid h-7 w-7 shrink-0 place-items-center rounded-[4px] " +
+        (tab === value ? "text-white" : "text-[#b5bac1] group-hover:text-[#f2f3f5]")}><Icon size={16}/></span>
+      <span className="min-w-0 flex-1"><span className="flex items-center gap-2 text-[12px] font-medium">{label}
+        {count !== undefined && <span className="rounded-[4px] bg-[#1e1f22] px-1.5 py-0.5 text-[10px] tabular-nums text-[#c2c5ca]">{count}</span>}</span>
+        {description && <span className="mt-0.5 block truncate text-[10px] text-[#949ba4]">{description}</span></span>
     </button>;
   };
 
-  const fieldClass = "mt-1.5 h-10 w-full rounded-[6px] border border-[#2b414f] bg-[#0d1721] px-3 text-[11px] text-[#e8eef3] outline-none transition placeholder:text-[#647a89] focus:border-[#01c8ef] focus:ring-2 focus:ring-[#01c8ef]/10";
+  const fieldClass = "mt-1.5 h-10 w-full rounded-[6px] border border-[#303136] bg-[#1e1f22] px-3 text-[11px] text-[#f2f3f5] outline-none transition placeholder:text-[#647a89] focus:border-[#01c8ef] focus:ring-2 focus:ring-[#01c8ef]/10";
   const labelClass = "block text-[10px] font-semibold tracking-wide text-[#a4b5c0]";
 
   return (
-    <div className="fixed inset-0 z-[160] flex items-center justify-center bg-[#05080dcc] p-3 backdrop-blur-[5px]"
+    <div className="fixed inset-0 z-[160] flex items-center justify-center bg-[#050506e6] p-3 backdrop-blur-[5px]"
       onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section role="dialog" aria-modal="true" aria-labelledby="ps-founder-title"
-        className="flex h-[min(900px,94dvh)] max-h-[94dvh] w-full max-w-[1280px] flex-col overflow-hidden rounded-[10px] border border-[#2b3c4a] bg-[#101720] text-[#e8eef3] shadow-[0_28px_100px_rgba(0,0,0,.55)]">
-        <header className="flex min-h-[76px] items-center justify-between border-b border-[#27333e] bg-[#0e151d] px-5 sm:px-7">
+        className="flex h-[min(900px,94dvh)] max-h-[94dvh] w-full max-w-[1280px] flex-col overflow-hidden rounded-[10px] border border-[#303136] bg-[#111214] text-[#f2f3f5] shadow-[0_28px_100px_rgba(0,0,0,.55)]">
+        <header className="flex min-h-[76px] items-center justify-between border-b border-[#303136] bg-[#1e1f22] px-5 sm:px-7">
           <div className="flex min-w-0 items-center gap-3">
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[9px] border border-[#547f42] bg-[#7fe05c] text-[#09140b] shadow-[0_3px_0_#315d28]"><ShieldCheck size={19}/></span>
             <div className="min-w-0"><p className="font-sans text-[10px] tracking-[.12em] text-[#8ca4b5]">PEAKSCORE COMMUNITY / CONFIGURACIÓN</p>
@@ -779,24 +784,46 @@ export default function CommunityFounderStudio({
         )}
 
         <div className="flex min-h-0 flex-1 overflow-hidden">
-          <aside className="flex w-[236px] shrink-0 flex-col border-r border-[#273642] bg-[#0d151e] max-md:hidden">
-            <div className="border-b border-[#263541] px-4 py-4"><p className="font-sans text-[9px] tracking-[.13em] text-[#7e94a4]">PEAKSCORE COMMUNITY</p>
-              <div className="mt-3 flex items-center gap-2.5"><span className="grid h-9 w-9 place-items-center rounded-[8px] border border-[#3b6240] bg-[#17281b] text-[#9eea86]"><ShieldCheck size={17}/></span>
-                <span className="min-w-0"><span className="block truncate text-[11px] font-bold text-[#e8eff4]">Servidor PeakScore</span><span className="mt-0.5 block text-[9px] text-[#718594]">Panel del founder</span></span></div>
+          <aside className="flex w-[252px] shrink-0 flex-col border-r border-[#303136] bg-[#18191c] max-md:hidden">
+            <div className="border-b border-[#303136] px-4 py-4">
+              <p className="font-sans text-[10px] tracking-[.1em] text-[#b5bac1]">PEAKSCORE COMMUNITY</p>
+              <div className="mt-3 flex items-center gap-2.5">
+                <span className="grid h-9 w-9 place-items-center rounded-[8px] bg-[#232428] text-[#e3e5e8]"><ShieldCheck size={17}/></span>
+                <span className="min-w-0"><span className="block truncate text-[12px] font-semibold text-[#f2f3f5]">{globalBranding.name || "PeakScore Community"}</span><span className="mt-0.5 block text-[10px] text-[#949ba4]">Ajustes · Founder</span></span>
+              </div>
             </div>
-            <div className="space-y-1.5 p-3"><p className="mb-2 px-2 font-sans text-[9px] tracking-[.12em] text-[#708696]">GESTIÓN DEL SERVIDOR</p>
-              {tabButton("branding", "Identidad", undefined, "Nombre, icono y banner")}
-              {tabButton("members", "Miembros", members.length, "Buscar y administrar personas")}
-              {tabButton("roles", "Roles", roles.length, "Jerarquía y permisos")}
-              {tabButton("channels", "Canales", channels.length, "Categorías y acceso")}
-              {tabButton("spaces", "PreICFES", undefined, "Espacios y comunidades")}
+            <div className="space-y-4 overflow-y-auto p-3">
+              <div className="space-y-1">
+                <p className="mb-1 px-2 font-sans text-[10px] font-semibold text-[#949ba4]">SERVIDOR</p>
+                {tabButton("branding", "Perfil del servidor", undefined, "Nombre, icono y portada")}
+                {tabButton("channels", "Canales", channels.length, "Materias, anuncios y voz")}
+                {tabButton("spaces", "Espacios PreICFES", undefined, "Aulas y comunidades")}
+              </div>
+              <div className="space-y-1">
+                <p className="mb-1 px-2 font-sans text-[10px] font-semibold text-[#949ba4]">GESTIÓN DE MIEMBROS</p>
+                {tabButton("members", "Miembros", members.length, "Asignar acceso a roles")}
+                {tabButton("roles", "Roles", roles.length, "Jerarquía y permisos")}
+              </div>
+              <div className="space-y-1">
+                <p className="mb-1 px-2 font-sans text-[10px] font-semibold text-[#949ba4]">SEGURIDAD</p>
+                {tabButton("moderation", "Moderación y auditoría", undefined, "Sanciones y actividad sensible")}
+              </div>
             </div>
-            <div className="mt-auto border-t border-[#263541] px-4 py-3"><div className="flex items-center gap-2 text-[9px] text-[#8b9ca8]"><span className="h-1.5 w-1.5 rounded-full bg-[#7fe05c] shadow-[0_0_8px_#7fe05c66]"/> Solo founder</div>
-              <p className="mt-1.5 text-[9px] leading-4 text-[#617687]">Tus cambios de administración quedan protegidos y auditados.</p></div>
+            <div className="mt-auto border-t border-[#303136] px-4 py-3">
+              <div className="flex items-center gap-2 text-[10px] text-[#c2c5ca]"><span className="h-1.5 w-1.5 rounded-full bg-[#7fe05c]"/> Solo Founder</div>
+              <p className="mt-1.5 text-[10px] leading-4 text-[#949ba4]">Las operaciones críticas se verifican en el servidor y quedan registradas.</p>
+            </div>
           </aside>
-          <div className="min-w-0 flex-1 overflow-hidden bg-[#111a23]"><div className="hidden h-11 items-center gap-2 border-b border-[#263744] bg-[#101a24] px-5 max-md:flex">
-              {tabButton("branding", "Identidad")}{tabButton("members", "Miembros", members.length)}{tabButton("roles", "Roles", roles.length)}{tabButton("channels", "Canales", channels.length)}{tabButton("spaces", "PreICFES")}
-            </div><div className="h-full min-h-0 overflow-hidden">
+          <div className="min-w-0 flex-1 overflow-hidden bg-[#111214]">
+            <div className="flex h-12 items-center gap-1 overflow-x-auto border-b border-[#303136] bg-[#111214] px-3 md:hidden">
+              {tabButton("branding", "Perfil")}
+              {tabButton("channels", "Canales", channels.length)}
+              {tabButton("spaces", "PreICFES")}
+              {tabButton("members", "Miembros", members.length)}
+              {tabButton("roles", "Roles", roles.length)}
+              {tabButton("moderation", "Seguridad")}
+            </div>
+            <div className="h-full min-h-0 overflow-hidden">
           {tab === "branding" && (
             <div className="h-full min-h-0 overflow-y-auto p-5 sm:p-7">
               <form onSubmit={(event) => void saveGlobalBranding(event)} className="mx-auto max-w-[900px] space-y-5">
@@ -846,7 +873,7 @@ export default function CommunityFounderStudio({
                       onChange={(event) => setGlobalBranding((current) => ({ ...current, name: event.target.value }))}/>
                   </label>
                   <label className={labelClass}>Color de acento
-                    <div className="mt-1.5 flex h-10 items-center gap-3 rounded-[6px] border border-[#2b414f] bg-[#0d1721] px-3">
+                    <div className="mt-1.5 flex h-10 items-center gap-3 rounded-[6px] border border-[#303136] bg-[#1e1f22] px-3">
                       <input type="color" value={globalBranding.accent_color}
                         onChange={(event) => setGlobalBranding((current) => ({ ...current, accent_color: event.target.value }))}
                         className="h-7 w-9 cursor-pointer bg-transparent"/>
@@ -854,7 +881,7 @@ export default function CommunityFounderStudio({
                     </div>
                   </label>
                   <label className={labelClass}>Fondo predeterminado del servidor
-                    <div className="mt-1.5 flex h-10 items-center gap-3 rounded-[6px] border border-[#2b414f] bg-[#0d1721] px-3">
+                    <div className="mt-1.5 flex h-10 items-center gap-3 rounded-[6px] border border-[#303136] bg-[#1e1f22] px-3">
                       <input type="color" value={globalBranding.background_color}
                         onChange={(event) => setGlobalBranding((current) => ({ ...current, background_color: event.target.value }))}
                         className="h-7 w-9 cursor-pointer bg-transparent"/>
@@ -870,7 +897,7 @@ export default function CommunityFounderStudio({
                     </select>
                   </label>
                   <label className={labelClass}>Descripción
-                    <textarea className="mt-1.5 min-h-[80px] w-full rounded-[6px] border border-[#2b414f] bg-[#0d1721] px-3 py-2 text-[11px] text-[#e8eef3] outline-none focus:border-[#01c8ef]"
+                    <textarea className="mt-1.5 min-h-[80px] w-full rounded-[6px] border border-[#303136] bg-[#1e1f22] px-3 py-2 text-[11px] text-[#f2f3f5] outline-none focus:border-[#01c8ef]"
                       value={globalBranding.description} maxLength={500}
                       onChange={(event) => setGlobalBranding((current) => ({ ...current, description: event.target.value }))}/>
                   </label>
@@ -888,7 +915,7 @@ export default function CommunityFounderStudio({
 
           {tab === "members" && (
             <div className="grid h-full min-h-0 grid-cols-1 md:grid-cols-[320px_minmax(0,1fr)]">
-              <aside className="flex min-h-0 flex-col border-b border-[#263744] bg-[#0c141e] md:border-r md:border-b-0">
+              <aside className="flex min-h-0 flex-col border-b border-[#303136] bg-[#18191c] md:border-r md:border-b-0">
                 <div className="border-b border-[#253644] p-4">
                   <div className="flex items-center justify-between">
                     <p className="font-sans text-[9px] tracking-[.12em] text-[#8198a9]">DIRECTORIO</p>
@@ -896,7 +923,7 @@ export default function CommunityFounderStudio({
                       <RefreshCw size={11}/> Actualizar
                     </button>
                   </div>
-                  <div className="mt-3 flex h-10 items-center gap-2 rounded-[6px] border border-[#2b414f] bg-[#111d28] px-3 focus-within:border-[#01c8ef]">
+                  <div className="mt-3 flex h-10 items-center gap-2 rounded-[6px] border border-[#303136] bg-[#111d28] px-3 focus-within:border-[#01c8ef]">
                     <Search size={15} className="shrink-0 text-[#8098a9]"/>
                     <input value={query} onChange={(event) => setQuery(event.target.value)}
                       placeholder="Buscar miembro..." aria-label="Buscar miembros"
@@ -941,7 +968,7 @@ export default function CommunityFounderStudio({
                   ))}
                 </div>
                 {!catalogReady && <p className="mt-4 rounded-[5px] border border-[#6b542e] bg-[#2c2417] px-3 py-2 text-[10px] leading-5 text-[#edcb8d]">El editor avanzado de roles requiere la migración de catálogo y permisos. Las asignaciones existentes siguen visibles, pero las nuevas acciones no se activarán hasta validar la migración.</p>}
-                <div className="mt-5 border-t border-[#263744] pt-3">
+                <div className="mt-5 border-t border-[#303136] pt-3">
                   <div className="mb-2 grid grid-cols-[minmax(0,1fr)_auto] gap-3 font-sans text-[9px] tracking-[.1em] text-[#7891a2]">
                     <span>MIEMBRO</span><span>ACCESO AL ROL</span>
                   </div>
@@ -979,7 +1006,7 @@ export default function CommunityFounderStudio({
 
           {tab === "roles" && (
             <div className="grid h-full min-h-0 grid-cols-1 md:grid-cols-[280px_minmax(0,1fr)]">
-              <aside className="flex min-h-0 flex-col border-b border-[#263744] bg-[#0c141e] md:border-r md:border-b-0">
+              <aside className="flex min-h-0 flex-col border-b border-[#303136] bg-[#18191c] md:border-r md:border-b-0">
                 <div className="flex items-center justify-between border-b border-[#253644] p-4">
                   <span className="font-sans text-[9px] tracking-[.12em] text-[#8198a9]">CATÁLOGO DE ROLES</span>
                   <button type="button" onClick={() => { setIsCreatingRole(true); setRoleForm(emptyRole()); }}
@@ -1026,13 +1053,13 @@ export default function CommunityFounderStudio({
                       </label>
                     </div>
                     <label className={labelClass}>Descripción
-                      <textarea className="mt-1.5 min-h-[66px] w-full rounded-[6px] border border-[#2b414f] bg-[#0d1721] px-3 py-2 text-[11px] text-[#e8eef3] outline-none focus:border-[#01c8ef]" value={roleForm.description} maxLength={240} disabled={!catalogReady}
+                      <textarea className="mt-1.5 min-h-[66px] w-full rounded-[6px] border border-[#303136] bg-[#1e1f22] px-3 py-2 text-[11px] text-[#f2f3f5] outline-none focus:border-[#01c8ef]" value={roleForm.description} maxLength={240} disabled={!catalogReady}
                         onChange={(event) => setRoleForm((current) => ({ ...current, description: event.target.value }))} placeholder="Para qué existe este rol y qué puede hacer."/>
                     </label>
 
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                       <label className={labelClass}>Color de insignia
-                        <div className="mt-1.5 flex h-10 items-center gap-2 rounded-[6px] border border-[#2b414f] bg-[#0d1721] px-2">
+                        <div className="mt-1.5 flex h-10 items-center gap-2 rounded-[6px] border border-[#303136] bg-[#1e1f22] px-2">
                           <input type="color" value={roleForm.badge_color} disabled={!catalogReady} onChange={(event) => setRoleForm((current) => ({ ...current, badge_color: event.target.value }))} className="h-7 w-8 cursor-pointer bg-transparent"/>
                           <span className="text-[10px] text-[#a2b4c0]">{roleForm.badge_color.toUpperCase()}</span>
                         </div>
@@ -1041,10 +1068,10 @@ export default function CommunityFounderStudio({
                         <input className={fieldClass} type="number" min={0} max={1000} value={roleForm.position} disabled={!catalogReady}
                           onChange={(event) => setRoleForm((current) => ({ ...current, position: Number(event.target.value) }))}/>
                       </label>
-                      <label className="flex items-center gap-2 self-end rounded-[6px] border border-[#2b414f] bg-[#0d1721] p-2.5 text-[10px] text-[#9cafbb]">
+                      <label className="flex items-center gap-2 self-end rounded-[6px] border border-[#303136] bg-[#1e1f22] p-2.5 text-[10px] text-[#9cafbb]">
                         <input type="checkbox" checked={roleForm.display_as_badge} disabled={!catalogReady} onChange={(event) => setRoleForm((current) => ({ ...current, display_as_badge: event.target.checked }))}/> Insignia
                       </label>
-                      <label className="flex items-center gap-2 self-end rounded-[6px] border border-[#2b414f] bg-[#0d1721] p-2.5 text-[10px] text-[#9cafbb]">
+                      <label className="flex items-center gap-2 self-end rounded-[6px] border border-[#303136] bg-[#1e1f22] p-2.5 text-[10px] text-[#9cafbb]">
                         <input type="checkbox" checked={roleForm.hoist} disabled={!catalogReady} onChange={(event) => setRoleForm((current) => ({ ...current, hoist: event.target.checked }))}/> Separar lista
                       </label>
                     </div>
@@ -1085,7 +1112,7 @@ export default function CommunityFounderStudio({
 
           {tab === "channels" && (
             <div className="grid h-full min-h-0 grid-cols-1 md:grid-cols-[300px_minmax(0,1fr)]">
-              <aside className="flex min-h-0 flex-col border-b border-[#263744] bg-[#0c141e] md:border-r md:border-b-0">
+              <aside className="flex min-h-0 flex-col border-b border-[#303136] bg-[#18191c] md:border-r md:border-b-0">
                 <div className="flex items-center justify-between border-b border-[#253644] p-4">
                   <span className="font-sans text-[9px] tracking-[.12em] text-[#8198a9]">CANALES Y CATEGORÍAS</span>
                   <div className="flex items-center gap-1.5">
@@ -1202,7 +1229,7 @@ export default function CommunityFounderStudio({
                       </label>
                     </div>
                     <label className={labelClass}>Descripción
-                      <textarea className="mt-1.5 min-h-[62px] w-full rounded-[6px] border border-[#2b414f] bg-[#0d1721] px-3 py-2 text-[11px] text-[#e8eef3] outline-none focus:border-[#01c8ef]" maxLength={240} value={channelForm.description} disabled={!channelsReady}
+                      <textarea className="mt-1.5 min-h-[62px] w-full rounded-[6px] border border-[#303136] bg-[#1e1f22] px-3 py-2 text-[11px] text-[#f2f3f5] outline-none focus:border-[#01c8ef]" maxLength={240} value={channelForm.description} disabled={!channelsReady}
                         onChange={(event) => setChannelForm((current) => ({ ...current, description: event.target.value }))} placeholder="Describe qué se publica aquí."/>
                     </label>
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -1239,15 +1266,15 @@ export default function CommunityFounderStudio({
                     </div>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_2fr]">
                       <label className={labelClass}>Color de acento
-                        <div className="mt-1.5 flex h-10 items-center gap-2 rounded-[6px] border border-[#2b414f] bg-[#0d1721] px-2">
+                        <div className="mt-1.5 flex h-10 items-center gap-2 rounded-[6px] border border-[#303136] bg-[#1e1f22] px-2">
                           <input type="color" value={channelForm.accent_color} disabled={!channelsReady} onChange={(event) => setChannelForm((current) => ({ ...current, accent_color: event.target.value }))} className="h-7 w-8 cursor-pointer bg-transparent"/>
                           <span className="text-[10px] text-[#a2b4c0]">{channelForm.accent_color.toUpperCase()}</span>
                         </div>
                       </label>
-                      <label className="flex items-center gap-2 self-end rounded-[6px] border border-[#2b414f] bg-[#0d1721] p-2.5 text-[10px] text-[#9cafbb]">
+                      <label className="flex items-center gap-2 self-end rounded-[6px] border border-[#303136] bg-[#1e1f22] p-2.5 text-[10px] text-[#9cafbb]">
                         <input type="checkbox" checked={channelForm.is_private} disabled={!channelsReady} onChange={(event) => setChannelForm((current) => ({ ...current, is_private: event.target.checked }))}/> Privado
                       </label>
-                      <label className="flex items-center gap-2 self-end rounded-[6px] border border-[#2b414f] bg-[#0d1721] p-2.5 text-[10px] text-[#9cafbb]">
+                      <label className="flex items-center gap-2 self-end rounded-[6px] border border-[#303136] bg-[#1e1f22] p-2.5 text-[10px] text-[#9cafbb]">
                         <input type="checkbox" checked={channelForm.is_read_only} disabled={!channelsReady} onChange={(event) => setChannelForm((current) => ({ ...current, is_read_only: event.target.checked }))}/> Solo lectura
                       </label>
                     </div>
@@ -1296,7 +1323,7 @@ export default function CommunityFounderStudio({
             </div></div>
         </div>
 
-        <footer className="flex min-h-[42px] items-center justify-between border-t border-[#263744] bg-[#0c141d] px-5 text-[9px] text-[#728897] sm:px-7">
+        <footer className="flex min-h-[42px] items-center justify-between border-t border-[#303136] bg-[#0c141d] px-5 text-[9px] text-[#728897] sm:px-7">
           <span>Founder conserva el control global. Las sanciones y cambios quedan auditados.</span>
           <span className="inline-flex items-center gap-1.5 text-[#8ea7b5]"><Check size={12} className="text-[#7fe05c]"/> PROTECCIÓN ACTIVA</span>
         </footer>

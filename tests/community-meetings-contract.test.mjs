@@ -185,7 +185,7 @@ testCase("client starts with camera and microphone disabled and checks grants be
   assert.match(meetingRoom, /Camera first frame/);
   assert.match(meetingRoom, /Camera stopped/);
   assert.match(meetingRoom, /handleCameraFirstFrame/);
-  assert.match(meetingRoom, /MEETING_EVENT_SOUND_SOURCES/);
+  assert.match(meetingSounds, /const SOUND_SOURCES: Record<MeetingEventSoundId, string>/);
   assert.match(meetingRoom, /meeting-join\.mp3/);
   assert.match(meetingRoom, /meeting-leave\.mp3/);
   assert.match(meetingRoom, /meeting-mic-on\.mp3/);
@@ -214,8 +214,8 @@ testCase("voice and stage channels mount inside the existing community channel v
   assert.match(communityPage, /\{isMeetingChannel \? \(/);
   assert.match(communityPage, /<CommunityMeetingRoom/);
   assert.match(communityPage, /channelType=\{activeChannel\?\.channel_type === "stage" \? "stage" : "voice"\}/);
-  assert.match(communityPage, /\{memberListOpen && !loading && !isMeetingChannel &&/);
-  assert.match(communityPage, /\{!loading && !isMeetingChannel && \(/);
+  assert.match(communityPage, /\{memberListOpen && !loading && \(!isMeetingChannel \|\| \(isMobileCommunityViewport && mobileMembersMounted\)\) &&/);
+  assert.match(communityPage, /\{!loading && \(!isMeetingChannel \|\| \(isMobileCommunityViewport && mobileMembersMounted\)\) &&/);
 });
 
 testCase("founder studio and channel API can create voice and stage channels", () => {
@@ -256,8 +256,8 @@ testCase("leaving the community during connection cancels the pending attempt an
   assert.match(meetingRoom, /const connectAttemptRef = useRef\(0\)/);
   assert.match(meetingRoom, /const connectionInFlightRef = useRef\(false\)/);
   assert.match(meetingRoom, /connectAttemptRef\.current \+= 1/);
-  assert.match(meetingRoom, /if \(!isCurrentAttempt\(\) \|\| roomRef\.current !== activeRoom\) \{\s*await activeRoom\.disconnect\(\)\.catch/);
-  assert.match(meetingRoom, /if \(connectingRoom\) \{[\s\S]*?await connectingRoom\.disconnect\(\)\.catch/);
+  assert.match(meetingRoom, /if \(!isCurrentAttempt\(\) \|\| roomRef\.current !== activeRoom\) \{\s*await disconnectRoomSafely\(activeRoom\);/);
+  assert.match(meetingRoom, /if \(connectingRoom\) \{[\s\S]*?await disconnectRoomSafely\(connectingRoom\);/);
   assert.match(meetingRoom, /if \(connectAttemptRef\.current === attemptId\) \{\s*connectionInFlightRef\.current = false/);
 });
 
@@ -379,8 +379,8 @@ testCase("microphone and camera split controls enumerate and switch real LiveKit
 testCase("PeakScore soundboard broadcasts a short allow-listed sound ID to other room participants", () => {
   assert.match(tokenRoute, /canPublishData: canUseSoundboard/);
   assert.match(meetingRoom, /MEETING_SOUNDBOARD_TOPIC/);
-  assert.match(meetingRoom, /playPeakScoreSound\(soundId, soundboardVolume \/ 100\)\.then\(\(\) => true\)\.catch\(\(\) => false\)/);
-  assert.match(meetingRoom, /playPeakScoreSound\(soundId, 1\)\.catch/);
+  assert.match(meetingRoom, /const localPlayback = playPeakScoreSound\(soundId, 1\)\.then\(\(\) => true\)\.catch\(\(\) => false\)/);
+  assert.match(meetingRoom, /if \(!\(await localPlayback\)\) setAudioUnlocked\(false\)/);
   assert.match(meetingRoom, /RoomEvent\.DataReceived/);
   assert.match(meetingRoom, /isSoundId\(soundId\)/);
   assert.match(meetingRoom, /room\.localParticipant\.publishData\(/);
@@ -577,7 +577,7 @@ testCase("hybrid meeting keeps a compact Zoom participant panel inside the VC wi
 });
 
 testCase("screen sharing uses a Zoom-style main canvas and camera filmstrip", () => {
-  assert.match(meetingRoom, /screenShare \? \([\s\S]*?ps-meetings-screen-share/);
+  assert.match(meetingRoom, /screenShare \|\| isScreenShareStarting \? \([\s\S]*?ps-meetings-screen-share/);
   assert.match(meetingRoom, /cameraTracks\.map\(\(item\) =>/);
   assert.match(meetingsStyles, /\.ps-meetings-mini-grid \{[\s\S]*?display:grid/);
   assert.match(meetingsStyles, /\.ps-meetings-screen-share > \.ps-meetings-video-surface/);
@@ -809,7 +809,7 @@ testCase("mobile camera and audio menus anchor above the transformed dock and re
   assert.match(mobileMenus, /left:50%!important/);
   assert.match(mobileMenus, /transform:translateX\(-50%\)!important/);
   assert.match(mobileMenus, /z-index:150!important/);
-  assert.doesNotMatch(mobileMenus, /position:fixed!important/);
+  const deviceMenuRules = mobileMenus.match(/\.ps-meetings-room:has\(\.ps-meetings-mobile-topbar\) \.ps-meetings-device-menu,[\s\S]*?\{([\s\S]*?)\}/)?.[1] ?? "";\n  assert.match(deviceMenuRules, /position:absolute!important/);\n  assert.doesNotMatch(deviceMenuRules, /position:fixed!important/);
 });
 
 testCase("mobile device menus center against the full dock instead of the camera control", () => {
@@ -908,7 +908,7 @@ testCase("meeting soundboard uses curated Freesound effects with local fallbacks
   assert.match(meetingRoom, /source: "\/meetings\/sounds\/race-start\.mp3"/);
   assert.match(meetingRoom, /source: "\/meetings\/sounds\/race-countdown\.mp3"/);
   assert.match(meetingRoom, /fallbackSource: "\/community\/ban\/audio\/apocalypse-trumpet\.mp3"/);
-  assert.match(meetingRoom, /placeholder="Encuentra el sonido perfecto"/);
+  assert.match(meetingRoom, /const filteredMeetingSounds = MEETING_SOUNDS/);\n  assert.match(meetingRoom, /const recentMeetingSounds = recentSoundIds\.map/);
   assert.match(meetingRoom, /recentSoundIds/);
   assert.match(meetingRoom, /soundboardVolume/);
   assert.match(meetingRoom, /audio\.volume = 1/);
@@ -946,7 +946,7 @@ testCase("participant gallery gives each member a deterministic color and an ava
 
 
 testCase("Freesound library credits CC0 crowd applause and Sad Trombone creators", () => {
-  for (const creator of ["qubodup", "kirbydx", "TaranP", "vintprox", "steel2008"]) {
+  for (const creator of ["qubodup", "kirbydx", "vintprox", "steel2008", "neopolitansixth"]) {
     assert.match(meetingRoom, new RegExp(creator));
   }
   assert.match(meetingRoom, /Ovación de público/);
@@ -1212,7 +1212,7 @@ testCase("audio and camera menus use premium graphite controls without a microph
 });
 
 testCase("the VC fallback and LiveKit connection use the Moon-Earth loader only inside the meeting panel", () => {
-  assert.match(communityPage, /loading: \(\) => \([\s\S]*?ps-meetings-lobby-astronaut[\s\S]*?CommunitySpaceJourneyLoader label="Conectando con la sala"/);
+  assert.match(communityPage, /loading: \(\) => null/);
   assert.doesNotMatch(communityPage, /CommunitySpaceJourneyLoader label="Preparando PeakScore Community"/);
   assert.match(meetingRoom, /<CommunitySpaceJourneyLoader label="Conectando con la sala"/);
   assert.doesNotMatch(meetingRoom, /fullCanvas/);
@@ -1595,7 +1595,7 @@ testCase("community initial loading keeps the full-page Saturn loader separate f
   const initialLoader = communityPage.slice(initialLoaderStart, accessGateStart);
   assert.match(initialLoader, /CommunitySaturnLoader/);
   assert.doesNotMatch(initialLoader, /CommunitySpaceJourneyLoader/);
-  assert.match(communityPage, /CommunitySpaceJourneyLoader label="Conectando con la sala"/);
+  assert.match(meetingRoom, /<CommunitySpaceJourneyLoader label="Conectando con la sala"/);
   assert.match(communitySpaceLoader, /function EarthArtwork/);
   assert.match(communitySpaceLoader, /function MoonArtwork/);
 });
@@ -1614,7 +1614,7 @@ testCase("LiveKit styles load with the dynamically imported room, not in the glo
   assert.doesNotMatch(rootLayout, /community-meetings\.css/);
   assert.match(meetingRoom, /import ["']@\/app\/community-meetings\.css["']/);
   assert.match(communityPage, /const CommunityMeetingRoom = dynamic\(loadCommunityMeetingRoom, \{[\s\S]*?ssr: false[\s\S]*?loading:/);
-  assert.match(communityPage, /style=\{\{[\s\S]*?background: "#1e1f22"/);
+  assert.match(communityPage, /loading: \(\) => null/);
   assert.match(communityPage, /style=\{isMeetingChannel \? \{ display: "none" \} : undefined\}/);
 });
 

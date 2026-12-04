@@ -8349,53 +8349,63 @@
   }
 }
 
-/* Screen-share loader matched to the supplied reference: pure black, a morphing white mark and a slim progress line. */
+/* Screen-share loader: round profile silhouette, no secondary progress rail. */
 .ps-meetings-screen-boot {
-  position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;
-  gap:34px;padding:24px;background:#000;text-align:center;animation:psMeetingsScreenBootIn .14s ease-out both;
+  position:absolute;
+  inset:0;
+  z-index:4;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:24px;
+  background:#000;
+  text-align:center;
+  animation:psMeetingsScreenBootIn .14s ease-out both;
 }
 .ps-meetings-screen-boot-mark {
-  display:block;flex:0 0 68px;width:68px;height:68px;background:#f3f3f3;
-  clip-path:polygon(50% 0%,59% 26%,78% 7%,74% 34%,100% 40%,78% 50%,100% 60%,74% 66%,78% 93%,59% 74%,50% 100%,41% 74%,22% 93%,26% 66%,0% 60%,22% 50%,0% 40%,26% 34%,22% 7%,41% 26%);
-  animation:psMeetingsScreenBootMorph 1.55s ease-in-out infinite;
+  position:relative;
+  display:block;
+  flex:0 0 76px;
+  width:76px;
+  height:76px;
+  overflow:hidden;
+  border:1px solid rgb(255 255 255 / 18%);
+  border-radius:50%;
+  background:radial-gradient(circle at 32% 26%,#fff 0%,#e5e7eb 44%,#aeb5c0 100%);
+  box-shadow:0 0 0 5px rgb(255 255 255 / 4%),0 8px 28px rgb(0 0 0 / 38%),inset -8px -7px 16px rgb(23 27 34 / 20%);
+  animation:psMeetingsScreenBootProfile 1.8s ease-in-out infinite;
   transform-origin:50% 50%;
-  will-change:clip-path,transform;
 }
-.ps-meetings-screen-boot-progress {
-  position:relative;display:block;flex:0 0 3px;width:min(184px,60%);height:3px;overflow:hidden;
-  border-radius:1px;background:#292929;
+.ps-meetings-screen-boot-profile-head {
+  position:absolute;
+  top:15px;
+  left:50%;
+  display:block;
+  width:19px;
+  height:19px;
+  border-radius:50%;
+  background:#111318;
+  transform:translateX(-50%);
 }
-.ps-meetings-screen-boot-progress i {
-  position:absolute;inset:0 auto 0 0;width:48%;height:3px;border-radius:1px;background:#f3f3f3;
-  animation:psMeetingsScreenBootProgress 2.05s cubic-bezier(.28,.72,.42,1) infinite;
+.ps-meetings-screen-boot-profile-shoulders {
+  position:absolute;
+  right:14px;
+  bottom:10px;
+  left:14px;
+  display:block;
+  height:24px;
+  border-radius:22px 22px 13px 13px;
+  background:#111318;
 }
-@keyframes psMeetingsScreenBootMorph {
-  0%,100% {
-    clip-path:polygon(50% 0%,59% 26%,78% 7%,74% 34%,100% 40%,78% 50%,100% 60%,74% 66%,78% 93%,59% 74%,50% 100%,41% 74%,22% 93%,26% 66%,0% 60%,22% 50%,0% 40%,26% 34%,22% 7%,41% 26%);
-    transform:rotate(0deg) scale(1);
-  }
-  35% {
-    clip-path:polygon(50% 7%,59% 13%,70% 6%,78% 17%,84% 27%,94% 34%,90% 44%,97% 54%,89% 64%,84% 76%,73% 82%,64% 94%,53% 89%,43% 97%,33% 88%,21% 90%,15% 79%,8% 68%,13% 56%,4% 46%);
-    transform:rotate(18deg) scale(.96);
-  }
-  68% {
-    clip-path:polygon(50% 2%,60% 17%,73% 8%,70% 29%,94% 25%,80% 43%,99% 52%,77% 59%,88% 82%,64% 72%,54% 100%,43% 75%,22% 90%,29% 65%,2% 66%,22% 50%,5% 29%,32% 35%,30% 10%,43% 24%);
-    transform:rotate(-13deg) scale(1.02);
-  }
-}
-@keyframes psMeetingsScreenBootProgress {
-  0% {width:47%}
-  45% {width:66%}
-  82%,100% {width:78%}
+@keyframes psMeetingsScreenBootProfile {
+  0%,100% {transform:scale(.96);filter:brightness(.96)}
+  50% {transform:scale(1.04);filter:brightness(1.05)}
 }
 @keyframes psMeetingsScreenBootIn {from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion:reduce) {
-  .ps-meetings-screen-boot,.ps-meetings-screen-boot-mark,.ps-meetings-screen-boot-progress i {animation:none}
-  .ps-meetings-screen-boot-mark {clip-path:polygon(50% 0%,59% 26%,78% 7%,74% 34%,100% 40%,78% 50%,100% 60%,74% 66%,78% 93%,59% 74%,50% 100%,41% 74%,22% 93%,26% 66%,0% 60%,22% 50%,0% 40%,26% 34%,22% 7%,41% 26%)}
-  .ps-meetings-screen-boot-progress i {width:72%}
+  .ps-meetings-screen-boot,.ps-meetings-screen-boot-mark {animation:none}
 }
-
-
+ 
 /* Final AV split controls: one continuous black surface, with no visible divider. */
 .ps-meetings-room .ps-meetings-device-wrap .ps-meetings-split-control,
 .ps-meetings-room .ps-meetings-device-wrap .ps-meetings-split-control.is-muted,
@@ -13295,4 +13305,36 @@
     transform:translate3d(-50%,15px,0)!important;
     transition:opacity .24s ease,transform .32s cubic-bezier(.2,.8,.2,1)!important;
   }
+}
+
+/* Device menus are portaled to body on desktop too, so opening them never
+   participates in the dock's flex sizing or moves either AV control. */
+@media (min-width:761px) {
+  .ps-meetings-device-menu-portal {
+    position:fixed!important;
+    z-index:1400!important;
+    top:auto!important;
+    right:auto!important;
+    bottom:clamp(108px,12vh,148px)!important;
+    left:50%!important;
+    width:min(460px,calc(100vw - 40px))!important;
+    min-width:0!important;
+    max-width:calc(100vw - 40px)!important;
+    max-height:min(68dvh,660px)!important;
+    margin:0!important;
+    box-sizing:border-box!important;
+    overflow-x:hidden!important;
+    overflow-y:auto!important;
+    overscroll-behavior:contain!important;
+    transform:translate3d(-50%,0,0)!important;
+    transform-origin:center bottom!important;
+    scrollbar-width:thin!important;
+  }
+}
+
+/* Keep the popover anchored while it scrolls; its open state cannot alter the
+   dimensions, order, or transform of the microphone/camera dock slots. */
+.ps-meetings-device-menu-portal {
+  flex:none!important;
+  pointer-events:auto!important;
 }

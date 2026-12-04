@@ -78,10 +78,10 @@ testCase("PreICFES space kicks and timeouts are checked before meeting tokens an
   assert.match(tokenRoute, /get_my_community_space_access_status/);
   assert.match(tokenRoute, /spaceRestriction\.blocked === true/);
   assert.match(tokenRoute, /hasActiveTimeout = hasActiveTimeout \|\| spaceRestriction\.timed_out === true/);
-  assert.match(mediaRoute, /get_my_community_space_access_status/);
-  assert.match(mediaRoute, /spaceRestriction\.blocked === true \|\| spaceRestriction\.timed_out === true/);
+  assert.match(participantMediaApi, /get_my_community_space_access_status/);
+  assert.match(participantMediaApi, /spaceRestriction\.blocked === true \|\| spaceRestriction\.timed_out === true/);
   assert.match(tokenRoute, /MEETING_SPACE_ACCESS_REVOKED/);
-  assert.match(mediaRoute, /MEETING_SPACE_MODERATION_ACCESS_RESTRICTED/);
+  assert.match(participantMediaApi, /MEETING_SPACE_MODERATION_ACCESS_RESTRICTED/);
 });
 
 testCase("meeting tokens require a real user and an RLS-visible active voice or stage channel", () => {
@@ -1878,12 +1878,13 @@ testCase("joining a voice channel primes local sounds from the explicit lobby cl
 });
 
 
-const [sentinelRateLimitMigration, sentinelAccessRevocationMigration, sentinelModerationRoute, sentinelPage, securityRequestGuards] = await Promise.all([
+const [sentinelRateLimitMigration, sentinelAccessRevocationMigration, sentinelModerationRoute, sentinelPage, securityRequestGuards, sentinelLiveKitRevocation] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261204090000_community_meeting_endpoint_rate_limits.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261204100000_community_access_status_events.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/moderation/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../lib/security/request-guards.ts", import.meta.url), "utf8"),
+  readFile(new URL("../lib/community/livekit-revocation.ts", import.meta.url), "utf8"),
 ]);
 
 testCase("meeting provider endpoints have database-owned per-member rate limits", () => {
@@ -1931,18 +1932,17 @@ testCase("kick and ban produce a private self-only realtime access-status event"
   assert.match(sentinelPage, /Promise\.allSettled\(communityChannels\.map/);
 });
 
-testCase("global kick/ban/timeout revokes active global LiveKit rooms and new tokens are rechecked", () => {
-  assert.match(sentinelModerationRoute, /revokeGlobalCommunityMeetingAccess/);
-  assert.match(sentinelModerationRoute, /liveKit\.room\.removeParticipant\(room\.name, targetUserId\)/);
-  assert.match(sentinelModerationRoute, /liveKit\.room\.listParticipants\(room\.name\)/);
-  assert.match(sentinelModerationRoute, /participants\.some\(\(participant\) => participant\.identity === targetUserId\)/);
-  assert.match(sentinelModerationRoute, /GLOBAL_COMMUNITY_SPACE_ID/);
-  assert.match(sentinelModerationRoute, /roomPrefix/);
-  assert.doesNotMatch(sentinelModerationRoute, /peakscore-" \+ channel\.space_id/);
+testCase("global kick/ban/timeout revokes only rooms in the restricted space and new tokens are rechecked", () => {
+  assert.match(sentinelModerationRoute, /disconnectCommunitySpaceParticipant/);
+  assert.match(sentinelModerationRoute, /disconnectCommunitySpaceParticipant\(targetUserId, "00000000-0000-4000-8000-000000000001"\)/);
+  assert.match(sentinelLiveKitRevocation, /liveKit\.room\.listRooms\(\)/);
+  assert.match(sentinelLiveKitRevocation, /liveKit\.room\.listParticipants\(room\.name\)/);
+  assert.match(sentinelLiveKitRevocation, /liveKit\.room\.removeParticipant\(room\.name, targetUserId\)/);
+  assert.match(sentinelLiveKitRevocation, /roomPrefix = "peakscore-" \+ spaceId \+ "-"/);
+  assert.match(sentinelLiveKitRevocation, /UUID_PATTERN\.test\(room\.name\.slice\(roomPrefix\.length\)\)/);
   assert.match(sentinelModerationRoute, /action === "ban" \|\| action === "kick" \|\| action === "timeout"/);
   assert.match(sentinelModerationRoute, /livekit_revocation/);
   assert.match(sentinelModerationRoute, /livekitRevocation === "pending"/);
-  assert.match(sentinelModerationRoute, /roomPrefix/);
   assert.match(tokenRoute, /MEETING_ACCESS_REVOKED/);
   assert.match(tokenRoute, /finalChannelAccessError/);
   assert.match(tokenRoute, /ttl: "10m"/);

@@ -1738,7 +1738,7 @@ export default function CommunityPage() {
     }).catch((presenceError: unknown) => {
       console.warn("[PeakScore Community] Voice presence update failed.", presenceError);
     });
-  }, [activeSpace?.id, activeSpace?.visibility, channels]);
+  }, [activeSpace, channels]);
 
   useEffect(() => {
     const current = currentVoicePresenceRef.current;

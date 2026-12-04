@@ -65,8 +65,15 @@ begin
     where reaction.user_id = auth.uid()
     group by reaction.message_id
   ),
+  reply_summary as (
+    select reply.reply_to_message_id as message_id, count(*)::bigint as reply_count
+    from public.community_messages reply
+    join visible_messages visible on visible.id = reply.reply_to_message_id
+    where reply.reply_to_message_id is not null
+    group by reply.reply_to_message_id
+  ),
   comment_summary as (
-    select comment.message_id, count(*)::bigint as reply_count
+    select comment.message_id, count(*)::bigint as comment_count
     from public.community_message_comments comment
     join visible_messages visible on visible.id = comment.message_id
     group by comment.message_id
@@ -74,14 +81,15 @@ begin
   select
     visible.id as message_id,
     coalesce(reactions.reaction_count, 0)::bigint as reaction_count,
-    coalesce(comments.reply_count, 0)::bigint as reply_count,
+    coalesce(replies.reply_count, 0)::bigint as reply_count,
     coalesce(reactions.reaction_counts, '{}'::jsonb) as reaction_counts,
     coalesce(viewer.viewer_reactions, array[]::text[]) as viewer_reactions,
-    coalesce(comments.reply_count, 0)::bigint as comment_count,
+    coalesce(comments.comment_count, 0)::bigint as comment_count,
     coalesce('👍' = any(viewer.viewer_reactions), false) as viewer_liked
   from visible_messages visible
   left join reaction_summary reactions on reactions.message_id = visible.id
   left join viewer_summary viewer on viewer.message_id = visible.id
+  left join reply_summary replies on replies.message_id = visible.id
   left join comment_summary comments on comments.message_id = visible.id
   order by visible.id;
 end;

@@ -1863,6 +1863,8 @@ testCase("meeting provider endpoints have database-owned per-member rate limits"
   assert.ok(sentinelRateLimitMigration.includes("when 'community-meeting-media' then"));
   assert.ok(sentinelRateLimitMigration.includes("v_limit := 8;"));
   assert.ok(sentinelRateLimitMigration.includes("v_limit := 30;"));
+  assert.ok(sentinelRateLimitMigration.includes("from public, anon;"));
+  assert.ok(sentinelRateLimitMigration.includes("to authenticated;"));
   assert.ok(securityRequestGuards.includes('"community-meeting-token"'));
   assert.ok(securityRequestGuards.includes('"community-meeting-media"'));
   assert.ok(tokenRoute.includes('consumeUserRateLimit(supabase, "community-meeting-token")'));
@@ -1886,6 +1888,9 @@ testCase("kick and ban produce a private self-only realtime access-status event"
 testCase("global kick/ban revokes active global LiveKit rooms and new tokens are rechecked", () => {
   assert.match(sentinelModerationRoute, /disconnectFromGlobalCommunityMeetings/);
   assert.match(sentinelModerationRoute, /liveKit\.room\.removeParticipant\(room\.name, targetUserId\)/);
+  assert.match(sentinelModerationRoute, /GLOBAL_COMMUNITY_SPACE_ID/);
+  assert.match(sentinelModerationRoute, /roomPrefix/);
+  assert.doesNotMatch(sentinelModerationRoute, /peakscore-" \+ channel\.space_id/);
   assert.match(sentinelModerationRoute, /action === "ban" \|\| action === "kick"/);
   assert.match(sentinelModerationRoute, /livekit_revocation/);
   assert.match(tokenRoute, /MEETING_ACCESS_REVOKED/);

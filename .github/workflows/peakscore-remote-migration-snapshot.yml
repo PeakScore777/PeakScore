@@ -684,14 +684,14 @@ jobs:
               "-- Recreates scheduled jobs from reviewed migrations; no Vault values are exported.\n"
               "-- Required Orby Vault secret names are referenced by the source migration; values must be provisioned separately.\n\n"
               + orby_block + "\n\n"
-              + "DO $\n"
+              + "DO $$\n"
               + "DECLARE v_job_id bigint;\n"
               + "BEGIN\n"
               + "  SELECT jobid INTO v_job_id FROM cron.job WHERE jobname = 'orby-knowledge-worker';\n"
               + "  IF v_job_id IS NULL THEN RAISE EXCEPTION 'orby-knowledge-worker cron job was not created'; END IF;\n"
               + "  PERFORM cron.alter_job(job_id := v_job_id, schedule := '*/3 * * * *');\n"
               + "END\n"
-              + "$;\n\n"
+              + "$$;\n\n"
               + "\n\n".join(poll_blocks) + "\n",
               encoding="utf-8"
           )
@@ -722,6 +722,7 @@ jobs:
           test -s artifacts/remote_triggers.sql
           test -s artifacts/remote_auth_triggers.sql
           test -s artifacts/remote_extensions.csv
+          test -s artifacts/remote_extensions.sql
           test -s artifacts/remote_event_triggers.csv
           test -s artifacts/remote_roles.sql
           test -s artifacts/remote_managed_policies.sql
@@ -730,6 +731,7 @@ jobs:
           test -s artifacts/remote_storage_buckets.csv
           test -s artifacts/remote_realtime_publication.csv
           test -s artifacts/remote_cron_jobs_inventory.csv
+          test -s artifacts/remote_cron_restore.sql
           grep -q 'CREATE TRIGGER ' artifacts/remote_triggers.sql
           grep -q 'CREATE TRIGGER ' artifacts/remote_auth_triggers.sql
           grep -q 'CREATE SCHEMA IF NOT EXISTS "private"' artifacts/remote_app_schema.sql

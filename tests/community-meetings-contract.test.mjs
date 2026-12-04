@@ -1882,3 +1882,12 @@ testCase("remote arrivals and departures play presence cues for everyone already
   assert.match(meetingRoom, /connectionState === ConnectionState\.Connected\s*&&\s*initialParticipantSyncCompletedRef\.current/);
   assert.match(meetingRoom, /connectionState === ConnectionState\.Reconnecting[\s\S]*?participantSoundsReadyRef\.current = false/);
 });
+
+
+testCase("participant join and leave cues play louder than the subtle interface sounds", () => {
+  assert.match(meetingSounds, /"member-join": 0\.42/);
+  assert.match(meetingSounds, /"member-leave": 0\.36/);
+  assert.match(meetingSounds, /"member-join": 0\.42,[\s\S]*?"member-leave": 0\.36,[\s\S]*?"interface-click": 0\.22/);
+  assert.match(meetingSounds, /"microphone-on": 0\.11/);
+  assert.match(meetingSounds, /"camera-on": 0\.10/);
+});

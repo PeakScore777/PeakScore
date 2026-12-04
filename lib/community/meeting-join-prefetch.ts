@@ -70,7 +70,9 @@ function startJoinTokenRequest(channelId: string): PendingJoinToken {
  * so code loading and server-side access preparation happen in parallel.
  */
 export function prefetchMeetingJoinToken(channelId: string): void {
-  if (!channelId || pendingJoinTokens.has(channelId)) return;
+  if (!channelId) return;
+  const pending = pendingJoinTokens.get(channelId);
+  if (pending && Date.now() - pending.startedAt <= MAX_PREFETCH_AGE_MS) return;
   pendingJoinTokens.set(channelId, startJoinTokenRequest(channelId));
 }
 

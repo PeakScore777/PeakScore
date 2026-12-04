@@ -891,6 +891,8 @@ testCase("meeting soundboard uses curated Freesound effects with local fallbacks
   assert.match(meetingRoom, /fallbackSource: "\/meetings\/sounds\/sad-trombone-alt\.mp3"/);
   assert.match(meetingRoom, /description: "Meme de trompeta triste · Wah wah"/);
   assert.doesNotMatch(meetingRoom, /source: "\/sounds\/game-over\.wav"/);
+  assert.match(meetingRoom, /source: "\/meetings\/sounds\/airhorn\.mp3"/);
+  assert.match(meetingRoom, /neopolitansixth/);
   assert.match(meetingRoom, /source: "\/meetings\/sounds\/race-start\.mp3"/);
   assert.match(meetingRoom, /source: "\/meetings\/sounds\/race-countdown\.mp3"/);
   assert.match(meetingRoom, /fallbackSource: "\/community\/ban\/audio\/apocalypse-trumpet\.mp3"/);

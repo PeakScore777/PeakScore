@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [studio, roleApi, channelApi, founderHelper, migration, communityPage, communityThemeStyles] = await Promise.all([
+const [studio, roleApi, channelApi, founderHelper, migration, communityPage, communityThemeStyles, profileLoader] = await Promise.all([
   readFile(new URL("../components/community/CommunityFounderStudio.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/roles/catalog/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/channels/route.ts", import.meta.url), "utf8"),
@@ -10,6 +10,7 @@ const [studio, roleApi, channelApi, founderHelper, migration, communityPage, com
   readFile(new URL("../supabase/migrations/20261124230100_community_role_and_channel_control.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/peakscore-community-theme.module.css", import.meta.url), "utf8"),
+  readFile(new URL("../components/community/CommunityProfileLoader.tsx", import.meta.url), "utf8"),
 ]);
 
 testCase("founder studio contains working member, role and channel sections", () => {
@@ -166,4 +167,49 @@ testCase("full-screen founder settings close the main content, layout, dialog an
   assert.ok(closeLayout > closeMain);
   assert.ok(closeDialog > closeLayout);
   assert.ok(closeOverlay > closeDialog);
+});
+
+
+testCase("role order is automatic and no manual position or separate-list controls are exposed", () => {
+  const roleAppearanceStart = studio.indexOf("Color de insignia");
+  const rolePermissionsStart = studio.indexOf("Permisos de participación", roleAppearanceStart);
+  assert.ok(roleAppearanceStart >= 0 && rolePermissionsStart > roleAppearanceStart);
+  const roleAppearanceControls = studio.slice(roleAppearanceStart, rolePermissionsStart);
+  assert.doesNotMatch(roleAppearanceControls, /Posición|Separar lista|roleForm\.position|roleForm\.hoist/);
+  assert.match(studio, /const SYSTEM_ROLE_POSITIONS: Record<string, number>/);
+  assert.match(studio, /fundador: 0[\s\S]*administrador: 10[\s\S]*moderador: 20[\s\S]*profesor: 30[\s\S]*docente: 40[\s\S]*colaborador_preicfes: 60[\s\S]*estudiante: 100/);
+  assert.match(studio, /hoist: false/);
+  assert.match(studio, /SYSTEM_ROLE_POSITIONS\[roleForm\.role_key\]/);
+});
+
+testCase("profile loading and connection failure use PeakScore black surfaces and blue retry controls", () => {
+  assert.match(profileLoader, /ps-community-profile-loading-card/);
+  assert.match(profileLoader, /Conectando con PeakScore Community/);
+  assert.match(profileLoader, /if \(!isMeetingLoader\)/);
+  assert.match(communityPage, /No se pudo cargar el perfil/);
+  assert.match(communityPage, /ps-community-profile-retry-button/);
+  assert.match(communityPage, /ps-community-profile-close-button/);
+  assert.match(communityThemeStyles, /ps-community-profile-loading-card[\s\S]*?background: radial-gradient[\s\S]*?#07080b/);
+  assert.match(communityThemeStyles, /ps-community-profile-retry-button[\s\S]*?background: #3268ec !important;[\s\S]*?color: #fff !important;/);
+});
+
+testCase("personal community ambience is opened from the own-profile dock and remembers per-user space settings", () => {
+  assert.match(communityPage, /community-member-own-dock/);
+  assert.match(communityPage, /community-appearance-toggle/);
+  assert.match(communityPage, /renderCommunityAppearancePicker\("desktop"\)/);
+  assert.match(communityPage, /community-member-self-section/);
+  assert.match(communityPage, /community-appearance-toggle-mobile/);
+  assert.match(communityPage, /renderCommunityAppearancePicker\("mobile"\)/);
+  assert.match(communityPage, /Ambiente de PeakScore/);
+  for (const palette of ["onyx", "bosque", "ambar", "brasa", "aurora", "orquidea"]) {
+    assert.ok(communityPage.includes('id: "' + palette + '"'), "Missing palette: " + palette);
+  }
+  assert.match(communityPage, /Crear mi tono/);
+  assert.match(communityPage, /communityHslToHex/);
+  assert.match(communityPage, /appearanceStorageKey/);
+  assert.match(communityPage, /window\.localStorage\.setItem\(appearanceStorageKey/);
+  assert.match(communityPage, /Solo cambia tu pantalla/);
+  assert.match(communityPage, /"--community-theme-canvas": canvasBackground/);
+  assert.match(communityThemeStyles, /community-appearance-popover-desktop[\s\S]*?bottom: calc\(100% \+ 10px\)/);
+  assert.match(communityThemeStyles, /community-appearance-popover-mobile[\s\S]*?position: fixed/);
 });

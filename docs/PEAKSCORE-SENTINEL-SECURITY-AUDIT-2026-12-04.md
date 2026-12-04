@@ -146,3 +146,8 @@ The PreICFES access-event trigger for `community_space_member_roles` now handles
 ## Follow-up hardening — scoped timeout presentation
 
 The community UI now derives the timeout banner/write hold from the active space: a global timeout is shown only in Global Community, and a PreICFES timeout only in the matching PreICFES space. Switching spaces can no longer make a timeout from one scope appear as if it applies to another.
+## Follow-up hardening — RLS-preserving aggregate message metrics
+
+The message metrics RPC now returns reaction totals by emoji, only the caller's own selected reactions, and reply/comment totals. It is `SECURITY INVOKER`, retains `search_path = ''`, requires `auth.uid()`, and rejects batches larger than 60 message IDs. Aggregates are computed only from RLS-visible messages/reactions/comments; no other users' reaction identifiers are returned.
+
+The old table-return signature could not be widened with `CREATE OR REPLACE`, so the new migration drops and recreates the same function signature with the expanded return schema, then revokes public/anon/authenticated defaults and grants execute only to authenticated users.

@@ -49,16 +49,42 @@ export default function CommunityVoiceLiquidBackground() {
     const onPointerMove = (event: PointerEvent) => dropAtPointer(event);
     const onPointerDown = (event: PointerEvent) => dropAtPointer(event, true);
 
-    const stop = () => {
+    const detachPointerListeners = () => {
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerdown", onPointerDown);
+    };
+
+    const attachPointerListeners = () => {
+      window.addEventListener("pointermove", onPointerMove, { passive: true });
+      window.addEventListener("pointerdown", onPointerDown, { passive: true });
+    };
+
+    // A breakpoint change must not destroy the WebGL context: browsers do not
+    // guarantee that a lost context can be recreated on the same canvas.
+    const pause = () => {
+      detachPointerListeners();
+      water?.pause();
+      if (water) canvas.dataset.liquidRipple = "paused";
+    };
+
+    // Destroy only when React removes this component, not when F12 changes
+    // between mobile and desktop viewport sizes.
+    const dispose = () => {
+      detachPointerListeners();
       water?.destroy();
       water = null;
       canvas.dataset.liquidRipple = "off";
     };
 
     const start = () => {
-      if (!desktopViewport.matches || water || initFrame) return;
+      if (!desktopViewport.matches || initFrame) return;
+
+      if (water) {
+        water.resume();
+        canvas.dataset.liquidRipple = "ready";
+        attachPointerListeners();
+        return;
+      }
 
       // Wait until layout has assigned the canvas its real CSS width/height.
       initFrame = window.requestAnimationFrame(() => {
@@ -104,8 +130,7 @@ export default function CommunityVoiceLiquidBackground() {
         // the first cursor movement, then react to pointer movement normally.
         const bounds = canvas.getBoundingClientRect();
         water.drop(bounds.left + bounds.width * 0.5, bounds.top + bounds.height * 0.58, "client");
-        window.addEventListener("pointermove", onPointerMove, { passive: true });
-        window.addEventListener("pointerdown", onPointerDown, { passive: true });
+        attachPointerListeners();
       });
     };
 
@@ -116,7 +141,7 @@ export default function CommunityVoiceLiquidBackground() {
           window.cancelAnimationFrame(initFrame);
           initFrame = 0;
         }
-        stop();
+        pause();
       }
     };
 
@@ -127,7 +152,7 @@ export default function CommunityVoiceLiquidBackground() {
       desktopViewport.removeEventListener("change", syncDesktopMode);
       if (initFrame) window.cancelAnimationFrame(initFrame);
       initFrame = 0;
-      stop();
+      dispose();
     };
   }, []);
 

@@ -13338,3 +13338,149 @@
   flex:none!important;
   pointer-events:auto!important;
 }
+
+/* Stable, presentation-grade screen-share stage.
+   The shared video occupies the available stage while preserving the
+   source aspect ratio; it never grows from its intrinsic dimensions. */
+.ps-meetings-room .ps-meetings-screen-share {
+  position:relative!important;
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr)!important;
+  grid-template-rows:minmax(0,1fr)!important;
+  place-items:center!important;
+  flex:1 1 0!important;
+  width:100%!important;
+  height:100%!important;
+  min-width:0!important;
+  min-height:0!important;
+  max-width:100%!important;
+  overflow:hidden!important;
+  border:1px solid #20242a!important;
+  border-radius:12px!important;
+  background:#050607!important;
+  isolation:isolate!important;
+}
+
+.ps-meetings-room .ps-meetings-screen-share > .ps-meetings-video-surface {
+  position:absolute!important;
+  inset:0!important;
+  display:block!important;
+  width:100%!important;
+  height:100%!important;
+  min-width:0!important;
+  min-height:0!important;
+  max-width:100%!important;
+  max-height:100%!important;
+  object-fit:contain!important;
+  object-position:center!important;
+  border:0!important;
+  border-radius:inherit!important;
+  background:#050607!important;
+}
+
+.ps-meetings-room .ps-meetings-screen-share > .ps-meetings-stream-label {
+  z-index:3!important;
+  max-width:calc(100% - 24px)!important;
+  overflow:hidden!important;
+  text-overflow:ellipsis!important;
+  white-space:nowrap!important;
+}
+
+.ps-meetings-share-source-hint {
+  position:absolute!important;
+  z-index:4!important;
+  top:12px!important;
+  left:50%!important;
+  display:flex!important;
+  width:min(460px,calc(100% - 24px))!important;
+  min-width:0!important;
+  flex-direction:column!important;
+  gap:4px!important;
+  margin:0!important;
+  padding:9px 12px!important;
+  border:1px solid rgb(255 255 255 / 12%)!important;
+  border-radius:10px!important;
+  background:rgb(8 9 12 / 88%)!important;
+  color:#e9edf3!important;
+  box-shadow:0 8px 26px rgb(0 0 0 / 34%)!important;
+  -webkit-backdrop-filter:blur(12px)!important;
+  backdrop-filter:blur(12px)!important;
+  transform:translateX(-50%)!important;
+  pointer-events:none!important;
+}
+
+.ps-meetings-share-source-hint strong {
+  color:#f4f6f9!important;
+  font-size:11px!important;
+  font-weight:780!important;
+  line-height:1.35!important;
+}
+
+.ps-meetings-share-source-hint span {
+  color:#b8c0cb!important;
+  font-size:10px!important;
+  font-weight:500!important;
+  line-height:1.4!important;
+  overflow-wrap:anywhere!important;
+}
+
+/* The error card only has two children (copy + dismiss); the old four-column
+   template squeezed the entire message into a 38px rail. */
+.ps-meetings-room .ps-meetings-error-card {
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr) 28px!important;
+  align-items:center!important;
+  gap:10px!important;
+  width:min(540px,calc(100% - 32px))!important;
+  min-width:0!important;
+  max-width:540px!important;
+  box-sizing:border-box!important;
+}
+
+.ps-meetings-room .ps-meetings-error-card > .ps-meetings-error-copy {
+  grid-column:1!important;
+  grid-row:1!important;
+  display:flex!important;
+  min-width:0!important;
+  max-width:100%!important;
+  flex-direction:column!important;
+  overflow-wrap:anywhere!important;
+}
+
+.ps-meetings-room .ps-meetings-error-card > .ps-meetings-error-dismiss {
+  grid-column:2!important;
+  grid-row:1!important;
+  justify-self:end!important;
+}
+
+.ps-meetings-room .ps-meetings-error-copy small {
+  min-width:0!important;
+  max-width:100%!important;
+  overflow-wrap:anywhere!important;
+  word-break:normal!important;
+}
+
+@media (max-width:760px) {
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) > .ps-meetings-error-card {
+    top:74px!important;
+    right:12px!important;
+    left:12px!important;
+    width:auto!important;
+    max-width:none!important;
+    grid-template-columns:minmax(0,1fr) 28px!important;
+    gap:9px!important;
+    margin:0!important;
+    padding:10px 11px!important;
+  }
+
+  .ps-meetings-room .ps-meetings-screen-share {
+    min-height:0!important;
+    border-radius:10px!important;
+  }
+
+  .ps-meetings-room .ps-meetings-share-source-hint {
+    top:8px!important;
+    width:calc(100% - 16px)!important;
+    padding:7px 9px!important;
+  }
+}

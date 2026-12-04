@@ -135,12 +135,16 @@ type CommunityMemberProfile = {
   memberNumber?: number | null;
   accountName?: string | null;
   accountNameReady?: boolean;
+  /** Client-only freshness marker for the short-lived profile cache. */
+  cacheTimestamp?: number;
   displayName: string;
   avatarUrl: string | null;
   bannerUrl?: string | null;
   bannerType?: "image" | "video";
   bannerPreviewUrl?: string | null;
   bannerPosterId?: string | null;
+  /** True when a saved custom banner failed; never replace it with generic art. */
+  bannerFailed?: boolean;
   cardColor?: string;
   themeColorSecondary?: string;
   plateStyle?: "classic" | "grid" | "arcade" | "signal";
@@ -1849,7 +1853,13 @@ export default function CommunityPage() {
       };
     });
     communityProfileFetchesRef.current.set(memberId, request);
-    void request.catch(() => {
+    // Keep in-flight requests deduplicated, but let a later cache expiry
+    // trigger a real network refresh instead of reusing a resolved Promise forever.
+    void request.then(() => {
+      if (communityProfileFetchesRef.current.get(memberId) === request) {
+        communityProfileFetchesRef.current.delete(memberId);
+      }
+    }, () => {
       if (communityProfileFetchesRef.current.get(memberId) === request) {
         communityProfileFetchesRef.current.delete(memberId);
       }
@@ -1860,16 +1870,24 @@ export default function CommunityPage() {
   const prefetchCommunityProfile = useCallback((memberId: string) => {
     if (!memberId) return;
     const cached = communityProfileCacheRef.current.get(memberId);
-    if (cached?.appearanceReady && cached.accountNameReady) return;
-    // Start only for the profile the pointer/touch is approaching; this avoids
-    // a request burst across the whole member directory.
-    void loadCommunityProfileData(memberId).then((profile) => {
-      const stylesPromise = loadCommunityProfileUiStyles().catch(() => undefined);
-      void Promise.all([preloadCommunityProfileBanner(profile), stylesPromise]).then(([banner]) => {
-        const prepared = { ...profile, ...banner };
-        communityProfileCacheRef.current.set(memberId, prepared);
-        void preloadCommunityProfileMedia(prepared).catch(() => undefined);
-      });
+    const cacheIsFresh = Boolean(
+      cached?.isSystemBot
+      || (cached?.cacheTimestamp && Date.now() - cached.cacheTimestamp < 15_000),
+    );
+    if (cached?.appearanceReady && cached.accountNameReady && cacheIsFresh) return;
+
+    // Start stylesheet loading at the same time as the profile request. Only
+    // prefetch the member being approached; never fan out across the directory.
+    void loadCommunityProfileUiStyles().catch(() => undefined);
+    void loadCommunityProfileData(memberId).then(async (profile) => {
+      // Cache the complete profile payload immediately; banner decode and
+      // decorative media continue warming in parallel with a later click.
+      const baseProfile = { ...profile, cacheTimestamp: Date.now() };
+      communityProfileCacheRef.current.set(memberId, baseProfile);
+      const banner = await preloadCommunityProfileBanner(profile);
+      const prepared = { ...baseProfile, ...banner, cacheTimestamp: Date.now() };
+      communityProfileCacheRef.current.set(memberId, prepared);
+      void preloadCommunityProfileMedia(prepared).catch(() => undefined);
     }).catch((prefetchError: unknown) => {
       console.debug("[PeakScore Community] Profile prefetch skipped.", prefetchError);
     });
@@ -1895,10 +1913,15 @@ export default function CommunityPage() {
 
     try {
       let resolvedProfile: CommunityMemberProfile | null = null;
+      const cachedIsFresh = Boolean(
+        cached?.isSystemBot
+        || (cached?.cacheTimestamp && Date.now() - cached.cacheTimestamp < 15_000),
+      );
       const cachedIsComplete = Boolean(
         cached
         && cached.appearanceReady
-        && cached.accountNameReady,
+        && cached.accountNameReady
+        && cachedIsFresh,
       );
 
       if (cachedIsComplete && cached) {
@@ -1942,6 +1965,7 @@ export default function CommunityPage() {
       if (memberId === userId && resolvedProfile.accountName) {
       }
 
+      resolvedProfile = { ...resolvedProfile, cacheTimestamp: Date.now() };
       communityProfileCacheRef.current.set(memberId, resolvedProfile);
       setCommunityMembers((current) => current.map((item) => item.id === memberId ? {
         ...item,
@@ -2005,19 +2029,34 @@ export default function CommunityPage() {
 
   const handleCommunityProfileBannerError = useCallback((memberId: string) => {
     if (communityProfilePendingId !== memberId) return;
-    if (selectedCommunityProfile?.userId !== memberId || !selectedCommunityProfile.bannerUrl) {
-      // If even the local fallback cannot load, never leave the loader spinning forever.
+    const currentProfile = selectedCommunityProfile;
+    if (currentProfile?.userId !== memberId || !currentProfile.bannerUrl) {
       finishCommunityProfileBannerReveal(memberId);
       return;
     }
-    // A catalogue MP4 can pass detached preloading but fail in the actual
-    // card element (decode/codec/network race). Switch to the image fallback.
-    const fallbackProfile = { ...selectedCommunityProfile, bannerUrl: null, bannerType: "image" as const, bannerPreviewUrl: null, bannerPosterId: null };
+
+    // If a catalogue MP4 fails in the visible element, keep its own thumbnail.
+    // Never discard a user's custom asset and silently substitute the generic banner.
+    const previewUrl = currentProfile.bannerType === "video"
+      ? currentProfile.bannerPreviewUrl ?? null
+      : null;
+    const fallbackProfile = {
+      ...currentProfile,
+      bannerUrl: previewUrl,
+      bannerType: "image" as const,
+      bannerPreviewUrl: null,
+      bannerFailed: true,
+      cacheTimestamp: Date.now(),
+    };
     setSelectedCommunityProfile((current) => current?.userId === memberId ? fallbackProfile : current);
     communityProfileCacheRef.current.set(memberId, fallbackProfile);
     setCommunityMembers((current) => current.map((member) => member.id === memberId
-      ? { ...member, banner_url: null, banner_type: "image" }
+      ? { ...member, banner_url: previewUrl, banner_type: "image" }
       : member));
+
+    // A failed asset with no usable thumbnail has nothing left to decode.
+    // Reveal the real profile surface instead of leaving the loader indefinitely.
+    if (!previewUrl) finishCommunityProfileBannerReveal(memberId);
   }, [communityProfilePendingId, selectedCommunityProfile, finishCommunityProfileBannerReveal, setCommunityMembers]);
 
   const requestOpenCommunityProfile = useCallback((memberId: string) => {
@@ -7551,7 +7590,11 @@ export default function CommunityPage() {
                 ? { ...current, ...profileUpdate }
                 : current);
               const cached = communityProfileCacheRef.current.get(memberId) ?? selectedCommunityProfile;
-              communityProfileCacheRef.current.set(memberId, { ...cached, ...profileUpdate });
+              communityProfileCacheRef.current.set(memberId, {
+                ...cached,
+                ...profileUpdate,
+                cacheTimestamp: Date.now(),
+              });
               setCommunityMembers((current) => current.map((member) => member.id === memberId
                 ? { ...member, ...summaryUpdate }
                 : member));
@@ -7712,6 +7755,11 @@ export default function CommunityPage() {
                         onError={() => handleCommunityProfileBannerError(selectedCommunityProfile.userId)}
                       />
                     )
+                  ) : selectedCommunityProfile.bannerFailed ? (
+                    <div
+                      className="ps-community-profile-default-banner-art ps-community-profile-banner-unavailable"
+                      aria-hidden="true"
+                    />
                   ) : (
                     <Image
                       src={DEFAULT_COMMUNITY_BANNER}

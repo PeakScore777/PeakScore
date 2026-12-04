@@ -1857,7 +1857,7 @@ testCase("meeting notification sounds use a local gesture-unlocked Web Audio pla
 
 testCase("media permission retry delegates to LiveKit without opening and closing a probe track", () => {
   const retryStart = meetingRoom.indexOf("const retryMediaPermission");
-  const retryEnd = meetingRoom.indexOf("const handleScreenShareFirstFrame", retryStart);
+  const retryEnd = meetingRoom.indexOf("const toggleScreenShare = useCallback", retryStart);
   const retryHandler = meetingRoom.slice(retryStart, retryEnd);
   assert.match(retryHandler, /await toggleMicrophone\(activeAudioInput \|\| undefined\)/);
   assert.match(retryHandler, /await toggleCamera\(\)/);

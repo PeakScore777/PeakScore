@@ -91,15 +91,19 @@ security definer
 set search_path = ''
 as $function$
 begin
-  if tg_op = 'DELETE' or
-     (old.user_id, old.space_id) is distinct from (new.user_id, new.space_id) then
-    perform private.record_community_space_access_event(old.user_id, old.space_id);
-  end if;
-  if tg_op <> 'DELETE' then
+  if tg_op = 'INSERT' then
     perform private.record_community_space_access_event(new.user_id, new.space_id);
     return new;
+  elsif tg_op = 'UPDATE' then
+    if (old.user_id, old.space_id) is distinct from (new.user_id, new.space_id) then
+      perform private.record_community_space_access_event(old.user_id, old.space_id);
+    end if;
+    perform private.record_community_space_access_event(new.user_id, new.space_id);
+    return new;
+  else
+    perform private.record_community_space_access_event(old.user_id, old.space_id);
+    return old;
   end if;
-  return old;
 end;
 $function$;
 

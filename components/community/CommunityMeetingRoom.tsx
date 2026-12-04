@@ -36,7 +36,6 @@ import {
   Minimize2,
   MoreHorizontal,
   MessageCircle,
-  Search,
   Send,
   X,
   Mic,
@@ -45,7 +44,6 @@ import {
   PhoneOff,
   Users,
   Volume2,
-  Waves,
   Ear,
 } from "lucide-react";
 

@@ -5699,7 +5699,8 @@ export default function CommunityPage() {
                       : CHANNEL_ICON_KEYS[channel.icon_key ?? ""] ?? CHANNEL_ICONS[channel.slug] ?? Hash;
                   const active = channel.id === activeChannelId;
                   return (
-                    <div className="community-channel-row" key={channel.id}>
+                    <div className="community-channel-entry" key={channel.id}>
+                    <div className="community-channel-row">
                       <button type="button"
                         onPointerEnter={() => {
                           if (channel.channel_type === "voice" || channel.channel_type === "stage") {
@@ -5741,6 +5742,47 @@ export default function CommunityPage() {
                           <Settings2 size={14}/>
                         </button>
                       )}
+                    </div>
+                    {(channel.channel_type === "voice" || channel.channel_type === "stage") && (() => {
+                      const voiceParticipants = voiceParticipantsByChannel[channel.id] ?? [];
+                      if (voiceParticipants.length === 0) return null;
+                      const visibleVoiceParticipants = voiceParticipants.slice(0, 8);
+                      const overflowCount = Math.max(0, voiceParticipants.length - visibleVoiceParticipants.length);
+                      return (
+                        <div className="community-voice-channel-roster" aria-label={"Conectados a " + channel.name}>
+                          {visibleVoiceParticipants.map((voiceParticipant) => {
+                            const isSelf = voiceParticipant.userId === userId;
+                            const member = isSelf ? null : communityMembers.find((item) => item.id === voiceParticipant.userId);
+                            const displayName = isSelf ? ownCommunityDisplayName : member?.full_name ?? "Miembro";
+                            const avatarUrl = isSelf
+                              ? ownCommunityAvatarUrl || DEFAULT_COMMUNITY_AVATAR
+                              : member?.avatar_url || DEFAULT_COMMUNITY_AVATAR;
+                            return (
+                              <button
+                                type="button"
+                                key={voiceParticipant.userId}
+                                className="community-voice-channel-participant"
+                                onClick={() => requestOpenCommunityProfile(voiceParticipant.userId)}
+                                title={displayName}
+                                aria-label={"Abrir perfil de " + displayName + ", conectado a la llamada"}
+                              >
+                                <span className="community-voice-channel-avatar">
+                                  <Image src={avatarUrl} alt="" width={22} height={22} unoptimized/>
+                                </span>
+                                <span className="community-voice-channel-participant-name">{displayName}</span>
+                                <i aria-label="Conectado"/>
+                              </button>
+                            );
+                          })}
+                          {overflowCount > 0 && (
+                            <div className="community-voice-channel-overflow">
+                              <Users size={12}/>
+                              <span>+{overflowCount} conectados a la llamada</span>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
                     </div>
                   );
                 })}

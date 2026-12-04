@@ -37,6 +37,7 @@ const [
   communitySpaceLoader,
   meetingJoinPrefetch,
   communityChatLiveStyles,
+  globalRoleAccessMigration,
 ] = await Promise.all([
   readFile(new URL("../app/api/community/meetings/token/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../components/community/CommunityMeetingRoom.tsx", import.meta.url), "utf8"),
@@ -72,6 +73,7 @@ const [
   readFile(new URL("../components/community/CommunitySpaceJourneyLoader.tsx", import.meta.url), "utf8"),
   readFile(new URL("../lib/community/meeting-join-prefetch.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/community-chat-live.css", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261204190000_community_global_role_access_events.sql", import.meta.url), "utf8"),
 ]);
 
 testCase("PreICFES space kicks and timeouts are checked before meeting tokens and device moderation", () => {
@@ -2171,6 +2173,33 @@ const communityPresenceMigration = await readFile(
   new URL("../supabase/migrations/20261204180555_community_presence_and_space_permission_revocation.sql", import.meta.url),
   "utf8",
 );
+
+
+testCase("global community role changes emit a self-only access event and refresh the current client's private channels", () => {
+  assert.match(
+    globalRoleAccessMigration,
+    /alter table public\.community_access_status_events[\s\S]*?add column if not exists change_type text not null default 'restriction'/i,
+  );
+  assert.match(
+    globalRoleAccessMigration,
+    /create or replace function private\.publish_community_global_role_access_event\(\)[\s\S]*?security definer[\s\S]*?set search_path = ''/i,
+  );
+  assert.match(
+    globalRoleAccessMigration,
+    /insert into public\.community_access_status_events \(user_id, change_type\)[\s\S]*?values \(new\.user_id, 'role'\)/i,
+  );
+  assert.match(
+    globalRoleAccessMigration,
+    /after insert or update or delete on public\.community_member_roles[\s\S]*?execute function private\.publish_community_global_role_access_event\(\)/i,
+  );
+  assert.match(
+    globalRoleAccessMigration,
+    /revoke all on function private\.publish_community_global_role_access_event\(\)\s+from public, anon, authenticated/i,
+  );
+  assert.match(communityPage, /accessEvent\.change_type === "role"/);
+  assert.match(communityPage, /topic === "community-presence" \|\| topic\.startsWith\("community-messages-"\)/);
+  assert.match(communityPage, /window\.location\.reload\(\)/);
+});
 
 testCase("global community presence requires a private, authenticated Realtime channel", () => {
   assert.ok(communityPage.includes('supabase.channel("community-presence"'));

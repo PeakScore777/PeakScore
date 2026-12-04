@@ -8643,3 +8643,122 @@
     box-shadow:none!important;
   }
 }
+
+
+/* iPhone-style mobile call controls: floating glyphs, compact caret, label below. */
+@media (max-width:760px) {
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap {
+    display:flex!important;
+    width:92px!important;
+    min-width:92px!important;
+    flex:0 0 92px!important;
+    flex-direction:column!important;
+    align-items:center!important;
+    justify-content:flex-start!important;
+    gap:2px!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control.is-enabled,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control.is-muted,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control.is-camera-off {
+    display:flex!important;
+    width:74px!important;
+    min-width:74px!important;
+    height:36px!important;
+    min-height:36px!important;
+    flex:0 0 36px!important;
+    align-items:center!important;
+    justify-content:center!important;
+    gap:0!important;
+    overflow:visible!important;
+    margin:0!important;
+    padding:0!important;
+    border:0!important;
+    border-radius:0!important;
+    outline:0!important;
+    background:transparent!important;
+    box-shadow:none!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control.is-active,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control.is-muted,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control.is-speaking,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control.is-camera-on,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control.is-camera-off {
+    display:grid!important;
+    width:48px!important;
+    min-width:48px!important;
+    height:36px!important;
+    min-height:36px!important;
+    flex:0 0 48px!important;
+    place-items:center!important;
+    margin:0!important;
+    padding:0!important;
+    border:0!important;
+    border-radius:0!important;
+    outline:0!important;
+    background:transparent!important;
+    color:#f4f4f4!important;
+    box-shadow:none!important;
+    transform:none!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control svg {
+    width:21px!important;
+    height:21px!important;
+    stroke-width:1.8!important;
+    color:#f4f4f4!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control.is-muted svg path:last-child,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control.is-camera-off svg path:last-child {
+    stroke:#f04462!important;
+    stroke-width:2.4!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-device-chevron,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-device-chevron[aria-expanded="true"] {
+    display:grid!important;
+    width:20px!important;
+    min-width:20px!important;
+    height:36px!important;
+    min-height:36px!important;
+    flex:0 0 20px!important;
+    place-items:center!important;
+    margin:0 0 0 1px!important;
+    padding:0!important;
+    border:0!important;
+    border-radius:0!important;
+    outline:0!important;
+    background:transparent!important;
+    color:#f1f1f1!important;
+    box-shadow:none!important;
+    transform:none!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-device-chevron svg {
+    width:12px!important;
+    height:12px!important;
+    stroke-width:2!important;
+    transform:rotate(180deg)!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-device-chevron[aria-expanded="true"] svg {
+    transform:rotate(0deg)!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-control-group > small,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap > small {
+    display:block!important;
+    width:92px!important;
+    max-width:92px!important;
+    margin:0!important;
+    overflow:hidden!important;
+    color:#f0f0f0!important;
+    font-size:11px!important;
+    font-weight:500!important;
+    line-height:14px!important;
+    letter-spacing:-.015em!important;
+    text-align:center!important;
+    text-overflow:ellipsis!important;
+    white-space:nowrap!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > button:active:not(:disabled) {
+    background:rgb(255 255 255 / 6%)!important;
+    transform:none!important;
+  }
+}

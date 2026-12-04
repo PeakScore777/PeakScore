@@ -10531,3 +10531,23 @@
     display: none !important;
   }
 }
+
+
+/* Mobile multi-person calls: portrait Discord-style tiles that grow with the call.
+   Keep the solo-participant card and all desktop breakpoints unchanged. */
+@media (max-width:760px) {
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-stage > .ps-meetings-participant-grid:not(.is-single) {
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    grid-auto-rows:minmax(clamp(260px,48dvh,465px),auto)!important;
+    align-content:start!important;
+    justify-content:stretch!important;
+    gap:8px!important;
+    padding:3px 1px calc(104px + env(safe-area-inset-bottom,0px))!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-stage > .ps-meetings-participant-grid:not(.is-single) > .ps-meetings-camera-tile {
+    width:100%!important;
+    min-height:clamp(260px,48dvh,465px)!important;
+    aspect-ratio:.68!important;
+    border-radius:13px!important;
+  }
+}

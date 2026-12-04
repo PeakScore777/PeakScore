@@ -3790,7 +3790,7 @@ export default function CommunityPage() {
           setLoading(false);
           return;
         }
-        resolvedSpaceAccessStatus = data as typeof resolvedSpaceAccessStatus;
+        resolvedSpaceAccessStatus = data as NonNullable<typeof resolvedSpaceAccessStatus>;
         if (resolvedSpaceAccessStatus.blocked === true || resolvedSpaceAccessStatus.accessible === false) {
           router.replace("/comunidad");
           setLoading(false);

@@ -731,38 +731,6 @@
   text-align:center;
   animation:communityVoiceLobbyIn .28s ease-out both;
 }
-.community-page .community-voice-lobby-icon {
-  display:grid;
-  width:64px;
-  height:64px;
-  flex:0 0 64px;
-  place-items:center;
-  margin:0 0 21px;
-  border:1px solid rgb(255 255 255 / 16%);
-  border-radius:18px;
-  background:linear-gradient(145deg,rgb(15 19 52 / 78%),rgb(10 12 34 / 78%));
-  color:#e6e8ff;
-  box-shadow:0 12px 34px rgb(0 0 0 / 28%),inset 0 1px 0 rgb(255 255 255 / 8%);
-  backdrop-filter:blur(12px);
-  -webkit-backdrop-filter:blur(12px);
-}
-.community-page .community-voice-lobby-eyebrow {
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  gap:9px;
-  margin:0 0 12px;
-  color:#c0c6f5;
-  font-family:var(--font-silkscreen),ui-monospace,monospace;
-  font-size:8px;
-  font-weight:700;
-  letter-spacing:.13em;
-  line-height:1.5;
-  text-shadow:0 1px 12px rgb(0 0 0 / 35%);
-}
-.community-page .community-voice-lobby-eyebrow > span {
-  color:#767fc3;
-}
 .community-page .community-voice-lobby-center h2 {
   max-width:100%;
   margin:0;
@@ -773,16 +741,6 @@
   letter-spacing:-.045em;
   line-height:1.12;
   text-shadow:0 2px 26px rgb(0 0 0 / 32%);
-  text-wrap:balance;
-}
-.community-page .community-voice-lobby-description {
-  max-width:440px;
-  margin:13px 0 0;
-  color:#d0d4f0;
-  font-size:14px;
-  font-weight:450;
-  line-height:1.7;
-  text-shadow:0 1px 12px rgb(0 0 0 / 42%);
   text-wrap:balance;
 }
 .community-page .community-voice-lobby-join {
@@ -849,10 +807,6 @@
   height:13px;
   background:rgb(219 222 255 / 28%);
 }
-.community-page .community-voice-lobby.is-stage .community-voice-lobby-icon {
-  border-color:rgb(169 197 140 / 24%);
-  color:#d3e2ff;
-}
 @keyframes communityVoiceLobbyIn {
   from {opacity:0;transform:translateY(5px)}
   to {opacity:1;transform:translateY(0)}
@@ -868,20 +822,8 @@
     width:min(100%,480px);
     padding:22px 8px;
   }
-  .community-page .community-voice-lobby-icon {
-    width:58px;
-    height:58px;
-    flex-basis:58px;
-    margin-bottom:18px;
-    border-radius:16px;
-  }
   .community-page .community-voice-lobby-center h2 {
     font-size:clamp(26px,7.5vw,34px);
-  }
-  .community-page .community-voice-lobby-description {
-    max-width:340px;
-    margin-top:11px;
-    font-size:13px;
   }
   .community-page .community-voice-lobby-join {
     width:min(100%,280px);

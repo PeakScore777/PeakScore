@@ -9105,3 +9105,72 @@
     padding-top: 0 !important;
   }
 }
+
+
+.root :global(.ps-discord-server-asset-label) {
+  display: block !important;
+  margin: 0 0 10px !important;
+  color: #dbdee1 !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  line-height: 18px !important;
+}
+.root :global(.ps-discord-server-form-main > section:nth-of-type(2) > div:first-child) {
+  display: grid !important;
+  grid-template-columns: 150px 76px minmax(0, 1fr) !important;
+  grid-template-rows: auto auto !important;
+  align-items: center !important;
+  justify-content: start !important;
+  gap: 4px 18px !important;
+}
+.root :global(.ps-discord-server-form-main > section:nth-of-type(2) > div:first-child > .ps-discord-server-asset-label) {
+  grid-column: 1 / -1 !important;
+  margin-bottom: 2px !important;
+}
+.root :global(.ps-discord-server-form-main > section:nth-of-type(2) > div:first-child > div) {
+  grid-column: 1 !important;
+  grid-row: 2 !important;
+  width: 76px !important;
+  height: 76px !important;
+}
+.root :global(.ps-discord-server-form-main > section:nth-of-type(2) > div:first-child > label) {
+  grid-column: 2 / 4 !important;
+  grid-row: 2 !important;
+  justify-self: start !important;
+}
+.root :global(.ps-discord-server-form-main > section:nth-of-type(2) > div:first-child > p:last-child) {
+  grid-column: 2 / 4 !important;
+  grid-row: 2 !important;
+  align-self: end !important;
+  margin: 34px 0 0 0 !important;
+  font-size: 11px !important;
+}
+.root :global(.ps-discord-server-form-main > section:nth-of-type(2) > div:nth-child(2) > .ps-discord-server-asset-label) {
+  margin-bottom: 10px !important;
+}
+.root :global(.ps-discord-server-form-main > section:nth-of-type(2) > div:nth-child(2) > label) {
+  margin-top: 2px !important;
+}
+.root :global(.ps-discord-settings-tab-content [class*="bg-[#"]) {
+  background-color: #000 !important;
+}
+.root :global(.ps-discord-settings-tab-content [class*="border-[#"]) {
+  border-color: #303136 !important;
+}
+.root :global(.ps-discord-settings-tab-content [class*="text-[#8bea45]"]),
+.root :global(.ps-discord-settings-tab-content [class*="text-[#a9e794]"]),
+.root :global(.ps-discord-settings-tab-content [class*="text-[#01c8ef]"]) {
+  color: #b5bac1 !important;
+}
+@media (max-width: 760px) {
+  .root :global(.ps-discord-server-form-main > section:nth-of-type(2) > div:first-child) {
+    grid-template-columns: 84px minmax(0, 1fr) !important;
+  }
+  .root :global(.ps-discord-server-form-main > section:nth-of-type(2) > div:first-child > .ps-discord-server-asset-label) {
+    grid-column: 1 / -1 !important;
+  }
+  .root :global(.ps-discord-server-form-main > section:nth-of-type(2) > div:first-child > label),
+  .root :global(.ps-discord-server-form-main > section:nth-of-type(2) > div:first-child > p:last-child) {
+    grid-column: 2 !important;
+  }
+}

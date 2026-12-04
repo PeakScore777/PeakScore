@@ -572,3 +572,12 @@ testCase("the Founder settings chevron is visible immediately beside the communi
   assert.match(page, /Configuración de la comunidad/);
   assert.match(communityThemeStyles, /community-server-menu-trigger \.community-server-chevron-button[\s\S]*?visibility: visible !important;[\s\S]*?opacity: 1 !important;/);
 });
+
+
+testCase("member roster order follows the role catalogue positions rather than a separate hard-coded priority list", () => {
+  assert.match(page, /function communityMemberRolePriority\(member: CommunityMemberSummary\): number/);
+  assert.match(page, /role\.position \?\? COMMUNITY_ROLE_PRESENTATION\[role\.role_key\]\?\.position/);
+  assert.match(page, /fundador:[\s\S]*?position: 0[\s\S]*administrador:[\s\S]*?position: 10[\s\S]*moderador:[\s\S]*?position: 20[\s\S]*profesor:[\s\S]*?position: 30[\s\S]*docente:[\s\S]*?position: 40[\s\S]*colaborador_preicfes:[\s\S]*?position: 60[\s\S]*estudiante:[\s\S]*?position: 100/);
+  assert.match(page, /communityMemberRolePriority\(a\) - communityMemberRolePriority\(b\)/);
+  assert.doesNotMatch(page, /const rolePriority = \(member: CommunityMemberSummary\) =>/);
+});

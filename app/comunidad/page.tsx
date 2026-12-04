@@ -1326,6 +1326,31 @@ export default function CommunityPage() {
   const [profile, setProfile] = useState<CommunityMemberSummary | null>(null);
   const [selectedCommunityProfile, setSelectedCommunityProfile] = useState<CommunityMemberProfile | null>(null);
   const keruvProfileAudioRef = useRef<HTMLAudioElement | null>(null);
+  const communityMessageNotificationAudioRef = useRef<HTMLAudioElement | null>(null);
+  const playCommunityMessageNotification = useCallback(() => {
+    if (typeof window === "undefined") return;
+    const audio = communityMessageNotificationAudioRef.current
+      ?? new Audio("https://cdn.freesound.org/previews/269/269189_4409114-hq.mp3");
+    audio.preload = "auto";
+    audio.volume = 0.24;
+    communityMessageNotificationAudioRef.current = audio;
+    audio.currentTime = 0;
+    void audio.play().catch(() => {
+      // Browsers may block playback until the visitor has interacted with the page.
+    });
+  }, []);
+  useEffect(() => {
+    const audio = new Audio("https://cdn.freesound.org/previews/269/269189_4409114-hq.mp3");
+    audio.preload = "auto";
+    audio.volume = 0.24;
+    communityMessageNotificationAudioRef.current = audio;
+    audio.load();
+    return () => {
+      audio.pause();
+      audio.src = "";
+      communityMessageNotificationAudioRef.current = null;
+    };
+  }, []);
   const [keruvProfileAudioBlocked, setKeruvProfileAudioBlocked] = useState(false);
   const profileFromUrlRef = useRef<string | null>(null);
   const communityProfileRequestRef = useRef(0);
@@ -4180,6 +4205,7 @@ export default function CommunityPage() {
           markChannelRead(channelId, userId, activeSpaceId);
           return;
         }
+        playCommunityMessageNotification();
         setUnreadCounts((current) => ({
           ...current,
           [channelId]: Math.min(99, (current[channelId] ?? 0) + 1),
@@ -4197,6 +4223,7 @@ export default function CommunityPage() {
           markChannelRead(channelId, userId, activeSpaceId);
           return;
         }
+        playCommunityMessageNotification();
         setUnreadCounts((current) => ({
           ...current,
           [channelId]: Math.min(99, (current[channelId] ?? 0) + 1),
@@ -4204,7 +4231,7 @@ export default function CommunityPage() {
       })
       .subscribe();
     return () => { void supabase.removeChannel(notificationChannel); };
-  }, [userId, activeSpaceId, channels, markChannelRead, isFounder]);
+  }, [userId, activeSpaceId, channels, markChannelRead, isFounder, playCommunityMessageNotification]);
 
   useEffect(() => {
     function handleVisibilityChange() {
@@ -6066,6 +6093,7 @@ export default function CommunityPage() {
                       ? Podcast
                       : CHANNEL_ICON_KEYS[channel.icon_key ?? ""] ?? CHANNEL_ICONS[channel.slug] ?? Hash;
                   const active = channel.id === activeChannelId;
+                  const hasUnreadMessages = (unreadCounts[channel.id] ?? 0) > 0;
                   return (
                     <div className="community-channel-entry" key={channel.id}>
                     <div className="community-channel-row">
@@ -6089,7 +6117,7 @@ export default function CommunityPage() {
                         }}
                         onClick={() => void selectChannel(channel)}
                         aria-current={active ? "page" : undefined}
-                        className={"community-nav-item community-channel-link " + (active ? "community-nav-active" : "")}>
+                        className={"community-nav-item community-channel-link " + (active ? "community-nav-active" : "") + (hasUnreadMessages ? " community-channel-has-unread" : "")}>
                         {channel.is_private ? (
                           <span className="community-private-channel-glyph" aria-label="Canal privado">
                             <Hash size={17}/><LockKeyhole size={9}/>

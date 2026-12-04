@@ -199,13 +199,13 @@ const MEETING_SOUNDS: MeetingSound[] = [
   },
   {
     id: "sad-horn", label: "Fail de trompeta", description: "Fanfarria de derrota", category: "Reacciones",
-    source: "/meetings/sounds/sad-horn-fanfare.mp3", fallbackSource: "/meetings/sounds/sad-horn.mp3",
-    creator: "Wagna", attributionUrl: "https://freesound.org/people/Wagna/sounds/242208/", license: "CC0",
+    source: "/meetings/sounds/sad-trombone.mp3", fallbackSource: "/meetings/sounds/sad-trombone-alt.mp3",
+    creator: "kirbydx", attributionUrl: "https://freesound.org/people/kirbydx/sounds/175409/", license: "CC0",
   },
   {
     id: "applause", label: "Aplausos", description: "Ovación de público", category: "Reacciones",
-    source: "https://sfxfree.com/audio/fs-277021?v=6.320000",
-    creator: "Plutoniumisotop", attributionUrl: "https://sfxfree.com/sound/fs-277021-concert-hall-audience-applause", license: "CC0",
+    source: "/meetings/sounds/applause.mp3", creator: "qubodup",
+    attributionUrl: "https://freesound.org/people/qubodup/sounds/182571", license: "CC0",
   },
   {
     id: "record-scratch", label: "Scratch", description: "Corte inesperado", category: "Reacciones",
@@ -213,8 +213,9 @@ const MEETING_SOUNDS: MeetingSound[] = [
     creator: "f-r-a-g-i-l-e", attributionUrl: "https://freesound.org/people/f-r-a-g-i-l-e/sounds/483448/", license: "CC0",
   },
   {
-    id: "game-over", label: "Game Over", description: "Derrota de videojuego", category: "Reacciones",
-    source: "/sounds/game-over.wav",
+    id: "game-over", label: "Game Over", description: "Meme de trompeta triste · Wah wah", category: "Reacciones",
+    source: "/meetings/sounds/sad-trombone.mp3", fallbackSource: "/meetings/sounds/sad-trombone-alt.mp3",
+    creator: "kirbydx", attributionUrl: "https://freesound.org/people/kirbydx/sounds/175409/", license: "CC0",
   },
   {
     id: "ba-dum-tss", label: "Ba-dum-tss", description: "Remate de comedia", category: "Reacciones",

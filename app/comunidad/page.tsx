@@ -1774,6 +1774,26 @@ export default function CommunityPage() {
   const [appearanceLoadedKey, setAppearanceLoadedKey] = useState<string | null>(null);
   const [verificationFeedback, setVerificationFeedback] = useState("");
   const [verificationRequestBusy, setVerificationRequestBusy] = useState(false);
+
+  useEffect(() => {
+    if (!appearanceOpen) return;
+    const closeAppearanceOnOutsidePointer = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (target.closest(".community-appearance-popover, .community-appearance-toggle")) return;
+      setAppearanceOpen(false);
+    };
+    const closeAppearanceOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setAppearanceOpen(false);
+    };
+    document.addEventListener("pointerdown", closeAppearanceOnOutsidePointer, true);
+    document.addEventListener("keydown", closeAppearanceOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeAppearanceOnOutsidePointer, true);
+      document.removeEventListener("keydown", closeAppearanceOnEscape);
+    };
+  }, [appearanceOpen]);
+
   const searchControlRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const feedScrollRef = useRef<HTMLDivElement | null>(null);

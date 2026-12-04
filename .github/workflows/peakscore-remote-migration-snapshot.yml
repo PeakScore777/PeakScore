@@ -667,7 +667,7 @@ jobs:
 
           poll_source = polls_path.read_text(encoding="utf-8")
           poll_blocks = re.findall(
-              r"select\\s+cron\\.schedule\\s*\\(.*?\\)\\s*;",
+              r"select\s+cron\.schedule\s*\(.*?\)\s*;",
               poll_source,
               flags=re.IGNORECASE | re.DOTALL,
           )

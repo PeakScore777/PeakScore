@@ -111,7 +111,7 @@ testCase("Founder polls publish as channel messages and render in the message ti
   assert.ok(pollCardStart >= 0 && pollCardEnd > pollCardStart);
   const pollCard = page.slice(pollCardStart, pollCardEnd);
   assert.doesNotMatch(pollCard, /poll\.expires_at|remainingLabel|remainingMs|Tiempo restante/);
-  assert.match(page, /event: "DELETE",\s*schema: "public",\s*table: "community_messages"/s);
+  assert.match(page, /\.on\("broadcast",\s*\{\s*event: "message_deleted"\s*\}/);\n  assert.match(page, /payload\.message_id/);
   assert.match(page, /toggleCommunityPollOption\(poll, optionIndex\)/);
   assert.match(page, /onClick=\{\(\) => void toggleCommunityPollOption\(poll, optionIndex\)\}/);
   assert.match(page, /pollVoteInFlightRef/);

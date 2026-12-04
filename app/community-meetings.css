@@ -10427,3 +10427,25 @@
     grid-template-columns:minmax(0,1fr)!important;
   }
 }
+
+
+/* Mobile soundboard: hide scrollbar chrome but keep native finger scrolling. */
+@media (max-width:760px) {
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-sound-menu {
+    overflow-x:hidden!important;
+    overflow-y:auto!important;
+    scrollbar-width:none!important;
+    -ms-overflow-style:none!important;
+    -webkit-overflow-scrolling:touch!important;
+    overscroll-behavior-y:contain!important;
+    touch-action:pan-y!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-sound-menu::-webkit-scrollbar,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-sound-menu::-webkit-scrollbar-track,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-sound-menu::-webkit-scrollbar-thumb {
+    display:none!important;
+    width:0!important;
+    height:0!important;
+    background:transparent!important;
+  }
+}

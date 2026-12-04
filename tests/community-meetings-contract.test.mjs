@@ -1950,3 +1950,12 @@ testCase("desktop microphone and camera jelly hover animates only the SVG glyph,
   assert.match(meetingsStyles, /@media \(prefers-reduced-motion:reduce\)[\s\S]*?ps-meetings-device-wrap[\s\S]*?animation:none!important/);
   assert.doesNotMatch(meetingsStyles.slice(meetingsStyles.lastIndexOf("@keyframes psMeetingsDiscordJellyIcon")), /psMeetingsDiscordJellySurface/);
 });
+
+testCase("mobile dock clears reaction sheets and uses larger touch targets with compact device panels", () => {
+  const mobileGeometry = meetingsStyles.slice(meetingsStyles.lastIndexOf("Mobile dock spacing pass:"));
+  assert.match(mobileGeometry, /margin-bottom:-20px!important/);
+  assert.match(mobileGeometry, /width:clamp\(44px,11\.8vw,50px\)!important/);
+  assert.match(mobileGeometry, /bottom:calc\(100px \+ env\(safe-area-inset-bottom,0px\)\)!important/);
+  assert.match(mobileGeometry, /width:min\(390px,calc\(100vw - 32px\)\)!important/);
+  assert.match(mobileGeometry, /max-height:min\(48dvh,440px,calc\(100dvh - 180px\)\)!important/);
+});

@@ -9917,3 +9917,77 @@
     flex:0 0 auto!important;
   }
 }
+
+/* Mobile solo profile stack: avatar row then name row. */
+@media (max-width:760px) {
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-stage > .ps-meetings-participant-grid.is-single > .ps-meetings-camera-tile.is-audio-only:only-child {
+    position:relative!important;
+    display:grid!important;
+    width:100%!important;
+    height:100%!important;
+    min-height:0!important;
+    max-height:100%!important;
+    grid-template-columns:minmax(0,1fr)!important;
+    grid-template-rows:auto auto!important;
+    align-content:center!important;
+    justify-content:center!important;
+    justify-items:center!important;
+    row-gap:13px!important;
+    padding:0!important;
+    overflow:hidden!important;
+  }
+
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-stage > .ps-meetings-participant-grid.is-single > .ps-meetings-camera-tile.is-audio-only:only-child .ps-meetings-participant-placeholder {
+    grid-column:1!important;
+    grid-row:1!important;
+    display:flex!important;
+    width:auto!important;
+    height:auto!important;
+    min-height:0!important;
+    flex:0 0 auto!important;
+    align-items:center!important;
+    justify-content:center!important;
+    margin:0!important;
+    padding:0!important;
+  }
+
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-stage > .ps-meetings-participant-grid.is-single > .ps-meetings-camera-tile.is-audio-only:only-child .ps-meetings-avatar {
+    display:grid!important;
+    width:clamp(78px,21vw,92px)!important;
+    height:clamp(78px,21vw,92px)!important;
+    flex:0 0 clamp(78px,21vw,92px)!important;
+  }
+
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-stage > .ps-meetings-participant-grid.is-single > .ps-meetings-camera-tile.is-audio-only:only-child > span {
+    grid-column:1!important;
+    grid-row:2!important;
+    position:relative!important;
+    top:auto!important;
+    right:auto!important;
+    bottom:auto!important;
+    left:auto!important;
+    inset:auto!important;
+    justify-self:center!important;
+    align-self:start!important;
+    display:block!important;
+    width:auto!important;
+    max-width:calc(100vw - 48px)!important;
+    margin:0!important;
+    padding:0!important;
+    border:0!important;
+    border-radius:0!important;
+    background:transparent!important;
+    color:#f2f2f2!important;
+    font-size:14px!important;
+    font-weight:750!important;
+    line-height:1.4!important;
+    text-align:center!important;
+    text-overflow:ellipsis!important;
+    white-space:nowrap!important;
+    transform:none!important;
+    box-shadow:none!important;
+    filter:none!important;
+    backdrop-filter:none!important;
+    -webkit-backdrop-filter:none!important;
+  }
+}

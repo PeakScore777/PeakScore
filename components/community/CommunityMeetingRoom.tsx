@@ -2132,7 +2132,7 @@ export default function CommunityMeetingRoom({
   }, []);
 
   const startCameraPreview = useCallback(async () => {
-    if (!room || !permissions?.canUseCamera || cameraPreviewBusy
+    if (!room || !permissions?.canUseCamera || cameraPreviewBusy || busyControl !== null || backgroundBusy
       || cameraPreviewTrackRef.current || room.localParticipant.isCameraEnabled) return;
 
     setCameraPreviewBusy(true);
@@ -2164,7 +2164,7 @@ export default function CommunityMeetingRoom({
     } finally {
       setCameraPreviewBusy(false);
     }
-  }, [room, permissions?.canUseCamera, cameraPreviewBusy, activeVideoInput, backgroundMode, applyPreviewBackgroundEffect, handleMediaPermissionFailure]);
+  }, [room, permissions?.canUseCamera, cameraPreviewBusy, busyControl, backgroundBusy, activeVideoInput, backgroundMode, applyPreviewBackgroundEffect, handleMediaPermissionFailure]);
 
   useEffect(() => {
     const video = cameraPreviewVideoRef.current;
@@ -3321,7 +3321,7 @@ export default function CommunityMeetingRoom({
                           <button
                             type="button"
                             onClick={() => cameraPreviewTrack ? void stopCameraPreview() : void startCameraPreview()}
-                            disabled={cameraPreviewBusy}
+                            disabled={cameraPreviewBusy || busyControl !== null || backgroundBusy}
                           >
                             {cameraPreviewBusy
                               ? <><LoaderCircle size={14} className="ps-meetings-spinner"/> Preparando…</>

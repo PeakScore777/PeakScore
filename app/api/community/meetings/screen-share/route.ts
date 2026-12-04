@@ -151,6 +151,11 @@ export async function POST(request: Request) {
       return fail("No se pudo verificar quién está transmitiendo en esta sala. Inténtalo de nuevo.", 503, "SCREEN_SHARE_STATE_UNAVAILABLE");
     }
 
+    const requester = liveParticipants.find((participant) => participant.identity === user.id);
+    if (!requester) {
+      return fail("Debes estar conectado a esta llamada para compartir pantalla.", 403, "SCREEN_SHARE_NOT_IN_MEETING");
+    }
+
     const ownerId = meeting.screen_share_user_id as string | null;
     const claimedAt = meeting.screen_share_claimed_at ? Date.parse(meeting.screen_share_claimed_at) : Number.NaN;
     const reservationAge = Number.isFinite(claimedAt) ? Date.now() - claimedAt : Number.POSITIVE_INFINITY;

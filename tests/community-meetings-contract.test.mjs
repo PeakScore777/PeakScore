@@ -2057,6 +2057,7 @@ testCase("screen share is single-owner per call with server reservation and remo
   assert.match(screenShareApi, /supabase\.auth\.getUser\(\)/);
   assert.match(screenShareApi, /\.is\("screen_share_user_id", null\)/);
   assert.match(screenShareApi, /TrackSource\.SCREEN_SHARE/);
+  assert.match(screenShareApi, /SCREEN_SHARE_NOT_IN_MEETING/);
   assert.match(screenShareApi, /SCREEN_SHARE_OCCUPIED/);
   assert.match(screenShareApi, /action !== "claim" && action !== "release"/);
   assert.match(lockMigration, /screen_share_user_id uuid references public\.profiles\(id\)/);

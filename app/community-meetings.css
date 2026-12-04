@@ -13484,3 +13484,47 @@
     padding:7px 9px!important;
   }
 }
+
+
+/* Focusable presentation canvas with a compact, non-recursive local state. */
+.ps-meetings-stage.has-focused-screen-share {
+  min-height:0!important;height:100%!important;overflow:hidden!important;
+}
+.ps-meetings-screen-share.is-focused {
+  min-height:0!important;height:100%!important;flex:1 1 100%!important;
+  border-color:#454a55!important;cursor:zoom-out;
+}
+.ps-meetings-screen-share[role="button"] {cursor:zoom-in}
+.ps-meetings-screen-share[role="button"]:focus-visible {outline:2px solid #d5d9df;outline-offset:3px}
+.ps-meetings-stage.has-focused-screen-share .ps-meetings-mini-grid {display:none!important}
+.ps-meetings-stage.has-focused-screen-share .ps-meetings-screen-share > .ps-meetings-video-surface {
+  min-height:0!important;height:100%!important;
+}
+.ps-meetings-local-share-status {
+  display:flex;width:100%;height:100%;min-height:240px;flex:1 1 auto;
+  flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:28px;
+  color:#f1f3f5;text-align:center;
+  background:radial-gradient(ellipse at 50% 40%,#1e2229 0%,#090b0e 68%);
+}
+.ps-meetings-local-share-status > svg {color:#c3cad3}
+.ps-meetings-local-share-status > strong {font-size:15px;font-weight:750}
+.ps-meetings-local-share-status > span {max-width:420px;color:#a8b0bb;font-size:12px;line-height:1.6}
+@media (max-width:760px) {
+  .ps-meetings-stage.has-focused-screen-share {min-height:0!important}
+  .ps-meetings-screen-share.is-focused {min-height:0!important;aspect-ratio:auto}
+}
+
+
+/* Camera-off attendees remain visible in the share filmstrip as compact avatars. */
+.ps-meetings-mini-placeholder {
+  display:grid;
+  width:100%;
+  height:100%;
+  min-height:0;
+  place-items:center;
+  background:radial-gradient(ellipse at 50% 40%,#343943 0%,#171a20 78%);
+}
+.ps-meetings-mini-placeholder .ps-meetings-avatar {
+  width:42px;height:42px;flex-basis:42px;font-size:13px;
+}
+.ps-meetings-mini-tile.is-audio-only {background:#171a20}

@@ -159,10 +159,11 @@ testCase("client starts with camera and microphone disabled and checks grants be
   assert.match(meetingRoom, /if \(!room \|\| !permissions\?\.canSpeak/);
   assert.match(meetingRoom, /if \(!room \|\| !permissions\?\.canUseCamera/);
   assert.match(meetingRoom, /if \(!room \|\| !permissions\?\.canShareScreen/);
-  assert.match(meetingRoom, /participant\.setScreenShareEnabled\(true, \{/);
-  assert.match(meetingRoom, /audio: false/);
-  assert.match(meetingRoom, /systemAudio: "exclude"/);
+  assert.match(meetingRoom, /createLocalScreenTracks\(\{/);
+  assert.match(meetingRoom, /await updateScreenShareReservation\("claim"\)/);
+  assert.match(meetingRoom, /participant\.publishTrack\(screenVideoTrack, \{ source: Track\.Source\.ScreenShare \}\)/);
   assert.match(meetingRoom, /participant\.setScreenShareEnabled\(false\)/);
+  assert.match(meetingRoom, /await releaseScreenShareReservation\(\)/);
   assert.match(meetingRoom, /ScreenSharePresets\.h720fps15\.resolution/);
   assert.match(meetingRoom, /async function disconnect|const disconnect = useCallback/);
   assert.match(meetingRoom, /disconnectRoomSafely/);
@@ -178,7 +179,9 @@ testCase("client starts with camera and microphone disabled and checks grants be
   assert.match(meetingRoom, /setIsCameraStarting\(false\)/);
   assert.match(meetingRoom, /showFrameLoader={cameraTrack\.isLocal && isCameraStarting}/);
   assert.match(meetingRoom, /isCameraStarting \? <ScreenShareFrameLoader label="Iniciando cámara…"/);
-  assert.match(meetingRoom, /onFirstFrame={screenShare\.isLocal \? handleScreenShareFirstFrame : undefined}/);
+  assert.match(meetingRoom, /screenShare\.isLocal \? \([\s\S]*?ps-meetings-local-share-status/);
+  assert.doesNotMatch(meetingRoom, /<VideoSurface[\s\S]{0,500}screenShare\.track[\s\S]{0,100}muted=\{screenShare\.isLocal\}/);
+  assert.match(meetingRoom, /clickToPublishMs/);
   assert.match(meetingRoom, /clickToFirstFrameMs/);
   assert.match(meetingRoom, /clickToStopMs/);
   assert.match(meetingRoom, /Camera first frame/);
@@ -583,7 +586,8 @@ testCase("hybrid meeting keeps a compact Zoom participant panel inside the VC wi
 
 testCase("screen sharing uses a Zoom-style main canvas and camera filmstrip", () => {
   assert.match(meetingRoom, /screenShare \|\| isScreenShareStarting \? \([\s\S]*?ps-meetings-screen-share/);
-  assert.match(meetingRoom, /cameraTracks\.map\(\(item\) =>/);
+  assert.match(meetingRoom, /participants\.filter\(\(participant\) =>/);
+  assert.match(meetingRoom, /ps-meetings-mini-placeholder/);
   assert.match(meetingsStyles, /\.ps-meetings-mini-grid \{[\s\S]*?display:grid/);
   assert.match(meetingsStyles, /\.ps-meetings-screen-share > \.ps-meetings-video-surface/);
 });
@@ -2024,8 +2028,12 @@ testCase("screen-share video detects the first decoded frame across browsers", (
   assert.match(meetingRoom, /canplay/);
   assert.match(meetingRoom, /cancelVideoFrameCallback/);
   assert.match(meetingRoom, /}, 18000\)/);
-  assert.match(meetingRoom, /isLocalBrowserTabShare/);
-  assert.match(meetingRoom, /efecto espejo/);
+  assert.match(meetingRoom, /createLocalScreenTracks/);
+  assert.match(meetingRoom, /ps-meetings-local-share-status/);
+  assert.doesNotMatch(meetingRoom, /isLocalBrowserTabShare|efecto espejo/);
+  assert.match(meetingRoom, /screenShareFocused/);
+  assert.match(meetingRoom, /setFocusedScreenShareId/);
+  assert.match(meetingRoom, /participantsOpen && !screenShareFocused/);
 });
 
 testCase("screen share fills the meeting stage while preserving its source aspect ratio", () => {
@@ -2040,4 +2048,20 @@ testCase("meeting error card uses two columns so diagnostic text is not squeezed
   const finalShareStyles = meetingsStyles.slice(meetingsStyles.lastIndexOf("Stable, presentation-grade screen-share stage"));
   assert.match(finalShareStyles, /\.ps-meetings-error-card[\s\S]*?grid-template-columns:minmax\(0,1fr\) 28px!important/);
   assert.match(finalShareStyles, /\.ps-meetings-error-copy small[\s\S]*?overflow-wrap:anywhere!important/);
+});
+
+
+testCase("screen share is single-owner per call with server reservation and remote focus mode", async () => {
+  const screenShareApi = await readFile(new URL("../app/api/community/meetings/screen-share/route.ts", import.meta.url), "utf8");
+  const lockMigration = await readFile(new URL("../supabase/migrations/20261204223000_community_meeting_screen_share_lock.sql", import.meta.url), "utf8");
+  assert.match(screenShareApi, /supabase\.auth\.getUser\(\)/);
+  assert.match(screenShareApi, /\.is\("screen_share_user_id", null\)/);
+  assert.match(screenShareApi, /TrackSource\.SCREEN_SHARE/);
+  assert.match(screenShareApi, /SCREEN_SHARE_OCCUPIED/);
+  assert.match(screenShareApi, /action !== "claim" && action !== "release"/);
+  assert.match(lockMigration, /screen_share_user_id uuid references public\.profiles\(id\)/);
+  assert.match(lockMigration, /screen_share_claimed_at timestamptz/);
+  assert.match(meetingRoom, /screenShareTakenByAnother/);
+  assert.match(meetingRoom, /is-focused/);
+  assert.match(meetingsStyles, /\.ps-meetings-stage\.has-focused-screen-share/);
 });

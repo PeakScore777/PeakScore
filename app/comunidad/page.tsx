@@ -3134,7 +3134,12 @@ export default function CommunityPage() {
           attachment_alt: hasExtendedSchema ? row.attachment_alt ?? null : null,
           attachment_mime_type: row.attachment_mime_type ?? null,
           attachment_url: null,
-          author: null,
+          // Reuse the already-hydrated roster identity immediately. Rendering
+          // author:null here triggers the generic "Estudiante" + default avatar
+          // for the signed-in user's own historical messages until the second
+          // profile query finishes.
+          author: communityMembersById.get(row.author_id)
+            ?? (row.author_id === userId && profile?.id === userId ? profile : null),
           channel: channelById.get(row.channel_id) ?? null,
           reaction_count: 0,
           reaction_counts: {},
@@ -3383,9 +3388,17 @@ export default function CommunityPage() {
           : null
         ),
         attachment_url: row.attachment_path ? signedUrlByPath.get(row.attachment_path) ?? null : null,
-        author: authorMap.has(row.author_id)
-          ? { ...authorMap.get(row.author_id)!, roles: roleMap.get(row.author_id) ?? [] }
-          : null,
+        // Keep the current user's canonical roster identity as the source
+        // of truth during reload; the message-profile query can lag behind it.
+        author: row.author_id === userId
+          ? communityMembersById.get(row.author_id)
+            ?? (profile?.id === userId ? profile : null)
+            ?? (authorMap.has(row.author_id)
+              ? { ...authorMap.get(row.author_id)!, roles: roleMap.get(row.author_id) ?? [] }
+              : null)
+          : authorMap.has(row.author_id)
+            ? { ...authorMap.get(row.author_id)!, roles: roleMap.get(row.author_id) ?? [] }
+            : communityMembersById.get(row.author_id) ?? null,
         channel: channels.find((channel) => channel.id === row.channel_id) ?? null,
         reaction_count: legacyReactionCount,
         reaction_counts: itemMetrics?.reaction_counts ?? (legacyReactionCount > 0 ? { "👍": legacyReactionCount } : {}),
@@ -3454,7 +3467,7 @@ export default function CommunityPage() {
     }
     if (!onlyMessageIds?.length) messageHydrationReadyChannelRef.current = channelId;
     setError("");
-  }, [channels, activeSpaceId, activeSpaceType, userId]);
+  }, [channels, activeSpaceId, activeSpaceType, userId, communityMembersById, profile]);
 
   const stopCommunityTyping = useCallback(() => {
     if (typingStopTimeoutRef.current !== null) {
@@ -5866,10 +5879,7 @@ export default function CommunityPage() {
       : null
   );
 
-  // Keep the existing full-page loader visible until the first member roster is ready.
-  // The signed-in user's own row is part of that roster; rendering earlier briefly
-  // falls back to the generic "Estudiante" identity and default avatar on hard refresh.
-  if (loading || (Boolean(userId) && communityMembersLoading && communityMembers.length === 0)) {
+  if (loading) {
     return (
       <main className="relative flex h-[calc(100dvh-72px)] min-h-[calc(100dvh-72px)] w-full items-center justify-center overflow-hidden bg-[#070b13] p-0 text-white">
         <CommunitySaturnLoader/>

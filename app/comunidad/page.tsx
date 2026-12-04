@@ -5859,13 +5859,6 @@ export default function CommunityPage() {
           </div>
 
           <nav className="community-channel-list" aria-label="Canales de PeakScore">
-            <div className="community-nav-section">
-              <p className="community-nav-heading">COMUNIDAD</p>
-              <Link href="/comunidad/ser-profesor" className="community-nav-item">
-                <GraduationCap size={17}/><span>Ser profesor</span>
-              </Link>
-            </div>
-
             {groupedChannels.map((group) => (
               <section key={group.category} className="community-nav-section">
                 <div className="community-nav-heading-row">

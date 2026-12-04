@@ -430,6 +430,7 @@ type CommunityTimeoutRestriction = {
   reason: string;
   issued_at: string;
   expires_at: string;
+  space_id?: string;
 };
 function communityBotMetadata(
   botKey: string,

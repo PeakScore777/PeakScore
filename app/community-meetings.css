@@ -10988,6 +10988,7 @@
 .ps-meetings-room .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-device-chevron svg {
   display:block!important;
   margin:0!important;
+  animation:none!important;
   translate:0 0!important;
   transform:none!important;
 }
@@ -11091,6 +11092,7 @@
   .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group.ps-meetings-device-wrap .ps-meetings-split-control > button svg {
     display:block!important;
     margin:0!important;
+    animation:none!important;
     translate:0 0!important;
     transform:none!important;
   }

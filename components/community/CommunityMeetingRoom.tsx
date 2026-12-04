@@ -436,11 +436,11 @@ function initials(name: string) {
   return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0] ?? "").join("").toUpperCase() || "PS";
 }
 
-function ScreenShareFrameLoader({ label }: { label: string }) {
+function ScreenShareFrameLoader({ label, showProgress = true }: { label: string; showProgress?: boolean }) {
   return (
-    <div className="ps-meetings-screen-boot" role="status" aria-live="polite" aria-label={label}>
+    <div className={"ps-meetings-screen-boot" + (!showProgress ? " is-camera-boot" : "")} role="status" aria-live="polite" aria-label={label}>
       <span className="ps-meetings-screen-boot-mark" aria-hidden="true"/>
-      <span className="ps-meetings-screen-boot-progress" aria-hidden="true"><i/></span>
+      {showProgress ? <span className="ps-meetings-screen-boot-progress" aria-hidden="true"><i/></span> : null}
     </div>
   );
 }
@@ -2653,7 +2653,7 @@ export default function CommunityMeetingRoom({
                               identity={participant.identity}
                               isLocal={participant.isLocal}
                             />
-                            {participant.isLocal && isCameraStarting ? <ScreenShareFrameLoader label="Iniciando cámara…"/> : null}
+                            {participant.isLocal && isCameraStarting ? <ScreenShareFrameLoader label="Iniciando cámara…" showProgress={false}/> : null}
                           </div>
                         )}
                         <span>{participant.isLocal ? ownDisplayName : (participant.name || participant.identity)}{participant.isLocal ? " · Tú" : displayPreferences.showActiveSpeaker && participant.isSpeaking ? " · Hablando" : ""}</span>

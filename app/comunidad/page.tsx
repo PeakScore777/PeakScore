@@ -1294,6 +1294,7 @@ export default function CommunityPage() {
   const [keruvProfileAudioBlocked, setKeruvProfileAudioBlocked] = useState(false);
   const profileFromUrlRef = useRef<string | null>(null);
   const communityProfileRequestRef = useRef(0);
+  const communityProfileDeadlineTimerRef = useRef<number | null>(null);
   const communityProfileBannerRevealRef = useRef<string | null>(null);
   const communityPosterThumbnailRequestsRef = useRef<Set<string>>(new Set());
   const communityProfileCloseRef = useRef<HTMLButtonElement | null>(null);
@@ -1898,6 +1899,10 @@ export default function CommunityPage() {
     // Only the own-profile editor needs this heavier studio bundle.
     if (memberId === userId) void loadCommunityProfileStudio();
     const requestId = ++communityProfileRequestRef.current;
+    if (communityProfileDeadlineTimerRef.current !== null) {
+      window.clearTimeout(communityProfileDeadlineTimerRef.current);
+      communityProfileDeadlineTimerRef.current = null;
+    }
     communityProfileBannerRevealRef.current = null;
     const cached = communityProfileCacheRef.current.get(memberId);
     const profileUiStylesPromise = loadCommunityProfileUiStyles().catch((styleError: unknown) => {
@@ -1908,6 +1913,18 @@ export default function CommunityPage() {
     setCommunityProfileTransitioning(false);
     setCommunityProfileLoading(true);
     setCommunityProfileError("");
+    // A stalled image/video must not leave the profile loader spinning forever.
+    // On deadline, show an explicit retry state instead of a partially loaded card.
+    communityProfileDeadlineTimerRef.current = window.setTimeout(() => {
+      communityProfileDeadlineTimerRef.current = null;
+      if (requestId !== communityProfileRequestRef.current) return;
+      communityProfileRequestRef.current += 1;
+      communityProfileBannerRevealRef.current = null;
+      setSelectedCommunityProfile(null);
+      setCommunityProfileLoading(false);
+      setCommunityProfileTransitioning(false);
+      setCommunityProfileError("El perfil no terminó de cargar en 2,3 segundos. Comprueba tu conexión e inténtalo de nuevo.");
+    }, 2300);
     // Never reveal the roster's partial/default appearance as the public card.
     setSelectedCommunityProfile(null);
 
@@ -2014,6 +2031,10 @@ export default function CommunityPage() {
       // below must signal that its own first frame or decoded image is ready.
     } catch (cause) {
       if (requestId === communityProfileRequestRef.current) {
+        if (communityProfileDeadlineTimerRef.current !== null) {
+          window.clearTimeout(communityProfileDeadlineTimerRef.current);
+          communityProfileDeadlineTimerRef.current = null;
+        }
         communityProfileBannerRevealRef.current = null;
         setSelectedCommunityProfile(null);
         setCommunityProfileLoading(false);
@@ -2026,6 +2047,10 @@ export default function CommunityPage() {
   const finishCommunityProfileBannerReveal = useCallback((memberId: string) => {
     if (communityProfilePendingId !== memberId) return;
     if (communityProfileBannerRevealRef.current === memberId) return;
+    if (communityProfileDeadlineTimerRef.current !== null) {
+      window.clearTimeout(communityProfileDeadlineTimerRef.current);
+      communityProfileDeadlineTimerRef.current = null;
+    }
     communityProfileBannerRevealRef.current = memberId;
     const requestId = communityProfileRequestRef.current;
     setCommunityProfileTransitioning(true);

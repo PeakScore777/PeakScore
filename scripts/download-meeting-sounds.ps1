@@ -8,6 +8,8 @@ New-Item -ItemType Directory -Force -Path $target | Out-Null
 $assets = @(
   @{ File = "race-start.mp3"; Url = "https://cdn.freesound.org/previews/854/854137_3428684-hq.mp3"; Creator = "vintprox" },
   @{ File = "race-countdown.mp3"; Url = "https://cdn.freesound.org/previews/231/231277_696454-hq.mp3"; Creator = "steel2008" },
+  @{ File = "sad-trombone.mp3"; Url = "https://cdn.freesound.org/previews/175/175409_1326576-hq.mp3"; Creator = "kirbydx" },
+  @{ File = "sad-trombone-alt.mp3"; Url = "https://cdn.freesound.org/previews/362/362206_6629901-hq.mp3"; Creator = "TaranP" },
   @{ File = "sad-horn-fanfare.mp3"; Url = "https://cdn.freesound.org/previews/242/242208_3271346-hq.mp3"; Creator = "Wagna" },
   @{ File = "applause.mp3"; Url = "https://cdn.freesound.org/previews/777/777709_5287430-hq.mp3"; Creator = "Sadiquecat" },
   @{ File = "record-scratch.mp3"; Url = "https://cdn.freesound.org/previews/483/483448_8466114-hq.mp3"; Creator = "f-r-a-g-i-l-e" },

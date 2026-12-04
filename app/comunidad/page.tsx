@@ -1880,8 +1880,12 @@ export default function CommunityPage() {
     // prefetch the member being approached; never fan out across the directory.
     void loadCommunityProfileUiStyles().catch(() => undefined);
     void loadCommunityProfileData(memberId).then(async (profile) => {
+      // Cache the complete profile payload immediately; banner decode and
+      // decorative media continue warming in parallel with a later click.
+      const baseProfile = { ...profile, cacheTimestamp: Date.now() };
+      communityProfileCacheRef.current.set(memberId, baseProfile);
       const banner = await preloadCommunityProfileBanner(profile);
-      const prepared = { ...profile, ...banner, cacheTimestamp: Date.now() };
+      const prepared = { ...baseProfile, ...banner, cacheTimestamp: Date.now() };
       communityProfileCacheRef.current.set(memberId, prepared);
       void preloadCommunityProfileMedia(prepared).catch(() => undefined);
     }).catch((prefetchError: unknown) => {

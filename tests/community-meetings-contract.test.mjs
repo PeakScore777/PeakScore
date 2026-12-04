@@ -309,6 +309,8 @@ testCase("voice channel sidebar roster uses global presence and keeps LiveKit re
   assert.doesNotMatch(meetingRoom, /sidebarMount|createPortal\(|ps-meetings-sidebar-presence|ps-meetings-sidebar-participant/);
   assert.doesNotMatch(meetingsStyles, /ps-meetings-sidebar-presence|ps-meetings-sidebar-participant|ps-meetings-sidebar-avatar/);
   assert.match(communityPage, /voice_joined_at: next\.joinedAt/);
+  assert.match(communityPage, /activeSpace\.visibility === "public"/);
+  assert.match(communityPage, /!voiceChannel\.is_private/);
   assert.match(communityPage, /participants\.sort\(\(a, b\) => Date\.parse\(a\.joinedAt\) - Date\.parse\(b\.joinedAt\)\)/);
   assert.match(communityPage, /voiceParticipants\.slice\(0, 8\)/);
   assert.match(communityPage, /\+\{overflowCount\} conectados a la llamada/);

@@ -15,7 +15,6 @@ $assets = @(
   @{ File = "sad-trombone-alt.mp3"; Url = "https://cdn.freesound.org/previews/362/362206_6629901-hq.mp3"; Creator = "TaranP" },
   @{ File = "airhorn.mp3"; Url = "https://cdn.freesound.org/previews/547/547020_7295304-hq.mp3"; Creator = "neopolitansixth" },
   @{ File = "applause.mp3"; Url = "https://cdn.freesound.org/previews/182/182571_71257-hq.mp3"; Creator = "qubodup" },
-  @{ File = "record-scratch.mp3"; Url = "https://cdn.freesound.org/previews/483/483448_8466114-hq.mp3"; Creator = "f-r-a-g-i-l-e" }
 )
 
 $ffmpeg = Get-Command ffmpeg -ErrorAction SilentlyContinue

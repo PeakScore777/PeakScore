@@ -378,7 +378,7 @@ jobs:
               )
 
           target = Path("artifacts/remote_extensions.sql")
-          target.write_text("\\n".join(statements).rstrip() + "\\n", encoding="utf-8")
+          target.write_text("\n".join(statements).rstrip() + "\n", encoding="utf-8")
           if target.read_text(encoding="utf-8").count("CREATE EXTENSION IF NOT EXISTS") != len(required - {"plpgsql"}):
               raise SystemExit("Extension setup SQL does not match the extension inventory.")
           print("Generated extension setup SQL for all 7 installable extensions.")
@@ -675,24 +675,24 @@ jobs:
               "community-poll-expiration",
               "community-poll-expiration-history-cleanup",
           }
-          combined_poll = "\\n".join(poll_blocks)
+          combined_poll = "\n".join(poll_blocks)
           if len(poll_blocks) != 2 or not all(name in combined_poll for name in expected_poll_jobs):
               raise SystemExit("Could not validate both community poll cron schedules.")
 
           target = Path("artifacts/remote_cron_restore.sql")
           target.write_text(
-              "-- Recreates scheduled jobs from reviewed migrations; no Vault values are exported.\\n"
-              "-- Required Orby Vault secret names are referenced by the source migration; values must be provisioned separately.\\n\\n"
-              + orby_block + "\\n\\n"
-              + "DO $\\n"
-              + "DECLARE v_job_id bigint;\\n"
-              + "BEGIN\\n"
-              + "  SELECT jobid INTO v_job_id FROM cron.job WHERE jobname = 'orby-knowledge-worker';\\n"
-              + "  IF v_job_id IS NULL THEN RAISE EXCEPTION 'orby-knowledge-worker cron job was not created'; END IF;\\n"
-              + "  PERFORM cron.alter_job(job_id := v_job_id, schedule := '*/3 * * * *');\\n"
-              + "END\\n"
-              + "$;\\n\\n"
-              + "\\n\\n".join(poll_blocks) + "\\n",
+              "-- Recreates scheduled jobs from reviewed migrations; no Vault values are exported.\n"
+              "-- Required Orby Vault secret names are referenced by the source migration; values must be provisioned separately.\n\n"
+              + orby_block + "\n\n"
+              + "DO $\n"
+              + "DECLARE v_job_id bigint;\n"
+              + "BEGIN\n"
+              + "  SELECT jobid INTO v_job_id FROM cron.job WHERE jobname = 'orby-knowledge-worker';\n"
+              + "  IF v_job_id IS NULL THEN RAISE EXCEPTION 'orby-knowledge-worker cron job was not created'; END IF;\n"
+              + "  PERFORM cron.alter_job(job_id := v_job_id, schedule := '*/3 * * * *');\n"
+              + "END\n"
+              + "$;\n\n"
+              + "\n\n".join(poll_blocks) + "\n",
               encoding="utf-8"
           )
 

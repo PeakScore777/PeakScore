@@ -507,10 +507,15 @@ testCase("meeting control jelly motion animates only the icon glyph, never the w
 });
 
 
-testCase("selecting a voice channel automatically joins without the old connect lobby", () => {
-  assert.match(meetingRoom, /useEffect\(\(\) => \{\s*if \(!channelId\) return;\s*const frame = window\.requestAnimationFrame\(\(\) => void connect\(\)\);\s*return \(\) => window\.cancelAnimationFrame\(frame\);\s*\}, \[channelId, connect\]\)/);
-  assert.doesNotMatch(meetingRoom, /Conectarte a la sala/);
-  assert.doesNotMatch(meetingRoom, /Entrar a la reunión/);
+testCase("voice lobby prefetches first and connects only after an explicit user action", () => {
+  const selectStart = communityPage.indexOf("async function selectChannel");
+  const selectEnd = communityPage.indexOf("function updateCommunityTyping", selectStart);
+  const selectHandler = communityPage.slice(selectStart, selectEnd);
+  assert.match(selectHandler, /void loadCommunityMeetingRoom\(\)/);
+  assert.match(selectHandler, /prefetchMeetingJoinToken\(channel\.id\)/);
+  assert.doesNotMatch(selectHandler, /setMeetingJoinRequested\(true\)/);
+  assert.match(communityPage, /setMeetingJoinRequested\(true\);[\s\S]*?primeMeetingEventSoundsForUserGesture\("member-join"\);[\s\S]*?playMeetingEventSound\("member-join"\)/);
+  assert.match(meetingRoom, /useEffect\(\(\) => \{\s*if \(!channelId\) return;[\s\S]*?void connect\(\)/);
   assert.match(meetingRoom, /<CommunitySpaceJourneyLoader label="Conectando con la sala"/);
   assert.match(meetingRoom, /Volver a entrar/);
   assert.match(meetingRoom, /onClick=\{leaveMeeting\}/);
@@ -908,7 +913,8 @@ testCase("meeting soundboard uses curated Freesound effects with local fallbacks
   assert.match(meetingRoom, /source: "\/meetings\/sounds\/race-start\.mp3"/);
   assert.match(meetingRoom, /source: "\/meetings\/sounds\/race-countdown\.mp3"/);
   assert.match(meetingRoom, /fallbackSource: "\/community\/ban\/audio\/apocalypse-trumpet\.mp3"/);
-  assert.match(meetingRoom, /const filteredMeetingSounds = MEETING_SOUNDS/);\n  assert.match(meetingRoom, /const recentMeetingSounds = recentSoundIds\.map/);
+  assert.match(meetingRoom, /const filteredMeetingSounds = MEETING_SOUNDS/);
+  assert.match(meetingRoom, /const recentMeetingSounds = recentSoundIds\.map/);
   assert.match(meetingRoom, /recentSoundIds/);
   assert.match(meetingRoom, /soundboardVolume/);
   assert.match(meetingRoom, /audio\.volume = 1/);
@@ -918,7 +924,7 @@ testCase("meeting soundboard uses curated Freesound effects with local fallbacks
 
 testCase("meeting soundboard uses curated CC0 fail, applause and airhorn sources", () => {
   assert.match(meetingRoom, /https:\/\/freesound\.org\/people\/kirbydx\/sounds\/175409/);
-  assert.match(meetingRoom, /https:\/\/freesound\.org\/people\/TaranP\/sounds\/362206/);
+  assert.match(meetingRoom, /fallbackSource: "https:\/\/cdn\.freesound\.org\/previews\/362\/362206_6629901-hq\.mp3"/);
   assert.match(meetingRoom, /https:\/\/freesound\.org\/people\/qubodup\/sounds\/182571/);
   assert.match(meetingRoom, /https:\/\/freesound\.org\/people\/neopolitansixth\/sounds\/547020/);
   assert.doesNotMatch(meetingRoom, /MEETING_SOUND_FALLBACK_CREDIT|xtrgamr|CC BY 4\.0/);
@@ -952,7 +958,7 @@ testCase("Freesound library credits CC0 crowd applause and Sad Trombone creators
   assert.match(meetingRoom, /Ovación de público/);
   assert.match(meetingRoom, /Meme de trompeta triste · Wah wah/);
   assert.match(meetingRoom, /https:\/\/freesound\.org\/people\/kirbydx\/sounds\/175409/);
-  assert.match(meetingRoom, /https:\/\/freesound\.org\/people\/TaranP\/sounds\/362206/);
+  assert.match(meetingRoom, /fallbackSource: "https:\/\/cdn\.freesound\.org\/previews\/362\/362206_6629901-hq\.mp3"/);
   assert.doesNotMatch(meetingRoom, /record-scratch|game-over|f-r-a-g-i-l-e/);
 });
 
@@ -1799,8 +1805,8 @@ testCase("mobile call header controls toggle their panels without being caught b
 
 testCase("meeting notification sounds use a local gesture-unlocked Web Audio player", () => {
   for (const [id, file] of [
-    ["member-join", "meeting-join.mp3"],
-    ["member-leave", "meeting-leave.mp3"],
+    ["member-join", "meeting-join.wav"],
+    ["member-leave", "meeting-leave.wav"],
     ["microphone-on", "meeting-mic-on.mp3"],
     ["microphone-off", "meeting-mic-off.mp3"],
     ["camera-on", "meeting-camera-on.mp3"],
@@ -1842,13 +1848,10 @@ testCase("media permission retry delegates to LiveKit without opening and closin
   assert.match(meetingRoom, /Permitir esta vez/);
 });
 
-testCase("joining a voice channel plays its cue from the actual click gesture", () => {
-  const selectStart = communityPage.indexOf("async function selectChannel");
-  const selectEnd = communityPage.indexOf("function updateCommunityTyping", selectStart);
-  const selectHandler = communityPage.slice(selectStart, selectEnd);
-  assert.match(selectHandler, /primeMeetingEventSoundsForUserGesture\("member-join"\)/);
-  assert.match(selectHandler, /playMeetingEventSound\("member-join"\)/);
-  assert.match(selectHandler, /channel\.channel_type === "voice" \|\| channel\.channel_type === "stage"/);
+testCase("joining a voice channel primes local sounds from the explicit lobby click", () => {
+  assert.match(communityPage, /setMeetingJoinRequested\(true\);\s*primeMeetingEventSoundsForUserGesture\("member-join"\);\s*void playMeetingEventSound\("member-join"\)/);
+  assert.match(communityPage, /Unirse al canal de voz/);
+  assert.match(communityPage, /Unirse al escenario/);
 });
 
 

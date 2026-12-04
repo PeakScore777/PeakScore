@@ -334,7 +334,57 @@ jobs:
           SQL
 
           npx --yes supabase@latest db query --remote --read-only --output csv             --file artifacts/export_extensions.sql             > artifacts/remote_extensions.csv
-          test -s artifacts/remote_extensions.csv || { echo "::error::Extension inventory is empty"; exit 1; }
+          test -s artifacts/remote_extensions.csv
+          test -s artifacts/remote_extensions.sql || { echo "::error::Extension inventory is empty"; exit 1; }
+
+      - name: Build extension installation SQL from inventory
+        shell: bash
+        run: |
+          python - <<'PY'
+          import csv
+          from pathlib import Path
+
+          source = Path("artifacts/remote_extensions.csv")
+          with source.open(newline="", encoding="utf-8") as handle:
+              rows = list(csv.reader(handle))
+          if not rows or rows[0] != ["extension_name", "version", "schema_name"]:
+              raise SystemExit("Unexpected extension inventory header.")
+
+          data = rows[1:]
+          required = {"pg_cron", "pg_net", "pg_stat_statements", "pgcrypto", "supabase_vault", "uuid-ossp", "vector", "plpgsql"}
+          observed = {row[0] for row in data if len(row) == 3}
+          if observed != required:
+              raise SystemExit(f"Extension inventory mismatch: {sorted(observed)}")
+
+          def quote_ident(value):
+              return '"' + value.replace('"', '""') + '"'
+
+          statements = [
+              "-- Re-enables the extensions observed in production.",
+              "-- Versions are recorded in remote_extensions.csv; target uses its installed compatible version.",
+              'CREATE SCHEMA IF NOT EXISTS "extensions";',
+              'CREATE SCHEMA IF NOT EXISTS "vault";',
+              "",
+          ]
+          for name, version, schema_name in data:
+              if name == "plpgsql":
+                  # Installed automatically as PostgreSQL's procedural language.
+                  continue
+              if schema_name not in {"pg_catalog", "extensions", "vault"}:
+                  raise SystemExit(f"Unexpected extension schema {schema_name!r} for {name!r}.")
+              statements.append(
+                  f"CREATE EXTENSION IF NOT EXISTS {quote_ident(name)} WITH SCHEMA {quote_ident(schema_name)};"
+                  f" -- production version {version}"
+              )
+
+          target = Path("artifacts/remote_extensions.sql")
+          target.write_text("\\n".join(statements).rstrip() + "\\n", encoding="utf-8")
+          if target.read_text(encoding="utf-8").count("CREATE EXTENSION IF NOT EXISTS") != len(required - {"plpgsql"}):
+              raise SystemExit("Extension setup SQL does not match the extension inventory.")
+          print("Generated extension setup SQL for all 7 installable extensions.")
+          PY
+
+          test -s artifacts/remote_extensions.sql || { echo "::error::Extension setup SQL is empty"; exit 1; }
 
       # Supabase installs several platform-managed event triggers. Record
       # their names and handlers for baseline review, but do not recreate them
@@ -417,7 +467,8 @@ jobs:
           npx --yes supabase@latest db query --remote --read-only --output csv \
             --file artifacts/export_cron_jobs.sql \
             > artifacts/remote_cron_jobs_inventory.csv
-          test -s artifacts/remote_cron_jobs_inventory.csv || { echo "::error::Cron job inventory is empty"; exit 1; }
+          test -s artifacts/remote_cron_jobs_inventory.csv
+          test -s artifacts/remote_cron_restore.sql || { echo "::error::Cron job inventory is empty"; exit 1; }
 
       # Custom policies on Supabase-managed schemas are excluded from the app dump.
       - name: Export managed-schema policy DDL (read-only)
@@ -581,6 +632,79 @@ jobs:
           PY
 
           test -s artifacts/remote_realtime_publication.sql || { echo "::error::Realtime publication DDL is empty"; exit 1; }
+
+      # Cron commands are not copied from cron.job because the Orby command
+      # reads secrets from Vault. Rebuild them from reviewed, versioned migrations.
+      - name: Build scheduled-job restore SQL from versioned migrations
+        shell: bash
+        run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+
+          migrations = Path("supabase/migrations")
+          orby_path = migrations / "20261101183030_orby_autopilot_vault_connection.sql"
+          cadence_path = migrations / "20261102195658_orby_autopilot_100_cycles_3_minute_cadence.sql"
+          polls_path = migrations / "20261130200201_community_poll_expiration_cleanup.sql"
+
+          for path in (orby_path, cadence_path, polls_path):
+              if not path.is_file():
+                  raise SystemExit(f"Required reviewed cron migration is missing: {path.name}")
+
+          orby_source = orby_path.read_text(encoding="utf-8")
+          start = orby_source.find("do $schedule$")
+          end_marker = "$schedule$;"
+          end = orby_source.find(end_marker, start)
+          if start < 0 or end < 0:
+              raise SystemExit("Could not extract the Orby cron scheduler block.")
+          orby_block = orby_source[start:end + len(end_marker)]
+          if "orby-knowledge-worker" not in orby_block or "vault.decrypted_secrets" not in orby_block:
+              raise SystemExit("Orby scheduler block failed its source validation.")
+
+          cadence_source = cadence_path.read_text(encoding="utf-8")
+          if "schedule := '*/3 * * * *'" not in cadence_source:
+              raise SystemExit("The versioned Orby cadence migration does not specify the production 3-minute cadence.")
+
+          poll_source = polls_path.read_text(encoding="utf-8")
+          poll_blocks = re.findall(
+              r"select\\s+cron\\.schedule\\s*\\(.*?\\)\\s*;",
+              poll_source,
+              flags=re.IGNORECASE | re.DOTALL,
+          )
+          expected_poll_jobs = {
+              "community-poll-expiration",
+              "community-poll-expiration-history-cleanup",
+          }
+          combined_poll = "\\n".join(poll_blocks)
+          if len(poll_blocks) != 2 or not all(name in combined_poll for name in expected_poll_jobs):
+              raise SystemExit("Could not validate both community poll cron schedules.")
+
+          target = Path("artifacts/remote_cron_restore.sql")
+          target.write_text(
+              "-- Recreates scheduled jobs from reviewed migrations; no Vault values are exported.\\n"
+              "-- Required Orby Vault secret names are referenced by the source migration; values must be provisioned separately.\\n\\n"
+              + orby_block + "\\n\\n"
+              + "DO $\\n"
+              + "DECLARE v_job_id bigint;\\n"
+              + "BEGIN\\n"
+              + "  SELECT jobid INTO v_job_id FROM cron.job WHERE jobname = 'orby-knowledge-worker';\\n"
+              + "  IF v_job_id IS NULL THEN RAISE EXCEPTION 'orby-knowledge-worker cron job was not created'; END IF;\\n"
+              + "  PERFORM cron.alter_job(job_id := v_job_id, schedule := '*/3 * * * *');\\n"
+              + "END\\n"
+              + "$;\\n\\n"
+              + "\\n\\n".join(poll_blocks) + "\\n",
+              encoding="utf-8"
+          )
+
+          output = target.read_text(encoding="utf-8")
+          if output.count("cron.schedule(") != 3:
+              raise SystemExit("Cron restore SQL must create exactly the 3 production jobs.")
+          if "*/3 * * * *" not in output:
+              raise SystemExit("Cron restore SQL does not preserve the 3-minute Orby cadence.")
+          print("Generated restore SQL for 3 jobs from the reviewed migration sources.")
+          PY
+
+          test -s artifacts/remote_cron_restore.sql || { echo "::error::Cron restore SQL is empty"; exit 1; }
 
       # Preserve database role settings separately for diagnosis. This does not
       # copy passwords or grant extra privileges to application users.

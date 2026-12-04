@@ -604,3 +604,20 @@ testCase("clients may publish only their own strict typing event, not impersonat
   assert.match(serverOwnedDeleteBroadcastsMigration, /revoke all on function private\.broadcast_community_message_deleted\(\) from public, anon, authenticated/i);
   assert.match(serverOwnedDeleteBroadcastsMigration, /revoke all on function private\.broadcast_community_meeting_message_deleted\(\) from public, anon, authenticated/i);
 });
+
+
+testCase("Rafael timeout notices keep self-only row access and evaluate auth.uid once per statement", async () => {
+  const rafaelTimeoutPolicy = await readFile(
+    new URL("../supabase/migrations/20261204184000_rafael_timeout_rls_initplan.sql", import.meta.url),
+    "utf8",
+  );
+  assert.match(
+    rafaelTimeoutPolicy,
+    /create policy community_bot_messages_read_own_rafael_timeout[\s\S]*?for\s+select\s+to\s+authenticated/i,
+  );
+  assert.match(rafaelTimeoutPolicy, /metadata ->> 'target_user_id'\) = \(select auth\.uid\(\)\)::text/);
+  assert.match(rafaelTimeoutPolicy, /bot_key = 'rafael'[\s\S]*?command_key = 'automatic_timeout'/);
+  assert.match(rafaelTimeoutPolicy, /private\.has_space_permission\(channel\.space_id, 'view_channels'\)/);
+  assert.match(rafaelTimeoutPolicy, /private\.can_view_private_community_channel\(channel\.space_id\)/);
+  assert.doesNotMatch(rafaelTimeoutPolicy, /metadata ->> 'target_user_id'\) = \(auth\.uid\(\)\)::text/);
+});

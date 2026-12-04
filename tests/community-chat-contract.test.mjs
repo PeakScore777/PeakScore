@@ -608,7 +608,7 @@ testCase("clients may publish only their own strict typing event, not impersonat
 
 testCase("Rafael timeout notices keep self-only row access and evaluate auth.uid once per statement", async () => {
   const rafaelTimeoutPolicy = await readFile(
-    new URL("../supabase/migrations/20261204184000_rafael_timeout_rls_initplan.sql", import.meta.url),
+    new URL("../supabase/migrations/20261204184347_rafael_timeout_rls_initplan.sql", import.meta.url),
     "utf8",
   );
   assert.match(

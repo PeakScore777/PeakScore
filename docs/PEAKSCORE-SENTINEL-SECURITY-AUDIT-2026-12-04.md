@@ -281,3 +281,13 @@ The branch migration filename is aligned to the actual remote ledger version `20
 
 ### Attachment object path ownership — live verification
 Migration `20261204185007_community_attachment_author_path_guard.sql` is present in the production ledger. The live Storage SELECT policy requires the object path to be under the referencing message author's UUID with a server-generated UUIDv4 filename and sanitized raster extension. A restrictive `community_message_attachment_path_owner_guard` on `public.community_messages` INSERT independently requires any new `attachment_path` to begin with the authenticated author's UUID and match the UUIDv4 plus `.png|.jpg|.webp` pattern. This closes direct-message insertion attempts that try to reference another member's stored object path.
+
+
+### Founder MFA — critical account-hardening gap
+The connected Auth database contains **zero MFA factors**; there are zero verified factors across the 24 current Auth users, including the immutable Founder account. The database confirms a single legacy `profiles.role='admin'` and exactly one matching `private.community_founder_control.founder_user_id`. The Founder singleton is therefore internally consistent, but the privileged account currently relies on its first authentication factor.
+
+Supabase Auth supports TOTP app-authenticator enrollment, challenge and verification APIs, and includes the `aal` claim in access JWTs. No MFA enrollment/challenge UI or server-side `aal2` requirement is currently deployed for Founder operations.
+
+Do **not** add a restrictive `aal2` policy before a tested enrollment, login challenge, recovery and support path exists: with zero enrolled factors this could lock the only Founder account out of all administrative actions. Priority next step is a Founder-only TOTP enrollment and step-up challenge flow; after testing, require `aal2` in the Founder management RPCs and other high-risk privileged actions, with a safe recovery procedure.
+
+Official Supabase reference: https://supabase.com/docs/guides/auth/auth-mfa

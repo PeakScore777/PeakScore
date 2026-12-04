@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [migration, nameplateDeleteMigration, bannerSourceMigration, route, nameplateRoute, assetRoute, bannerCollectionRoute, bannerApplyRoute, sanitizer, publicRoute, editor, publicPage, charactersPage, styles, communityPage, communityStudio, nameplateMedia, nameplateCatalog, nameplateUploadApi, assets, communityTheme, nameStyleCss, communityMemberProfileUi, communityGlobalBaseStyles, profileGlobalStyles, editorGlobalStyles] = await Promise.all([
+const [migration, nameplateDeleteMigration, nameplateAuthorityMigration, bannerSourceMigration, route, nameplateRoute, assetRoute, bannerCollectionRoute, bannerApplyRoute, sanitizer, publicRoute, editor, publicPage, charactersPage, styles, communityPage, communityStudio, nameplateMedia, nameplateCatalog, nameplateUploadApi, assets, communityTheme, nameStyleCss, communityMemberProfileUi, communityGlobalBaseStyles, profileGlobalStyles, editorGlobalStyles] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261121019000_peakstyle_profile_cosmetics.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261129090000_peakstyle_admin_remove_nameplate.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261204110000_peakstyle_founder_authority_hardening.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261129091500_peakstyle_banner_source_tracking.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/api/profile/cosmetics/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/nameplate-collection/route.ts", import.meta.url), "utf8"),
@@ -99,7 +100,13 @@ testCase("nameplate catalog deletion accepts generated and safe legacy IDs", () 
   assert.doesNotMatch(nameplateRoute, /from\("user_profile_cosmetic_equipment"\)[\s\S]*?delete\(/);
   assert.match(nameplateRoute, /\.rpc\("admin_remove_community_nameplate", \{ p_cosmetic_id: id, p_actor_user_id: user\.id \}\)/);
   assert.match(nameplateDeleteMigration, /security definer[\s\S]*?set search_path = ''/);
-  assert.match(nameplateDeleteMigration, /coalesce\(v_role, ''\) <> 'admin'/);
+  assert.match(nameplateAuthorityMigration, /private\.community_founder_control/);
+  assert.match(nameplateAuthorityMigration, /founder_user_id = v_user_id/);
+  assert.doesNotMatch(nameplateAuthorityMigration, /select profile\.role into v_role/i);
+  assert.match(nameplateRoute, /supabase\.rpc\("is_current_platform_admin"\)/);
+  assert.doesNotMatch(nameplateRoute, /from\("profiles"\)[\s\S]*?select\("role"\)/);
+  assert.match(bannerCollectionRoute, /supabase\.rpc\("is_current_platform_admin"\)/);
+  assert.doesNotMatch(bannerCollectionRoute, /from\("profiles"\)[\s\S]*?select\("role"\)/);
   assert.match(nameplateDeleteMigration, /delete from public\.user_profile_cosmetic_equipment/);
   assert.match(nameplateDeleteMigration, /delete from public\.user_profile_cosmetics/);
   assert.match(nameplateDeleteMigration, /set is_active = false/);

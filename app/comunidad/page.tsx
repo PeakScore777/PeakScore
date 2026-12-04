@@ -7357,6 +7357,13 @@ export default function CommunityPage() {
 
                     </span>
                   </button>
+                  <button type="button" className={"community-appearance-toggle" + (appearanceOpen ? " is-active" : "")}
+                    onClick={() => setAppearanceOpen((open) => !open)}
+                    aria-label="Personalizar colores de la comunidad" aria-haspopup="dialog" aria-expanded={appearanceOpen}
+                    title="Personalizar ambiente">
+                    <Settings2 size={19}/>
+                  </button>
+                  {renderCommunityAppearancePicker("desktop")}
                 </footer>
               )}
             </div>

@@ -2123,15 +2123,18 @@ export default function CommunityMeetingRoom({
     await cameraPreviewProcessorRef.current.switchTo({ mode: "virtual-background", imagePath });
   }, []);
 
-  const stopCameraPreview = useCallback(async () => {
+  const stopCameraPreview = useCallback(() => {
     const previewTrack = cameraPreviewTrackRef.current;
     cameraPreviewTrackRef.current = null;
     cameraPreviewProcessorRef.current = null;
     setCameraPreviewTrack(null);
     setCameraPreviewError("");
     if (!previewTrack) return;
-    await previewTrack.stopProcessor().catch(() => undefined);
+
+    // Release the physical camera immediately. The compositor cleanup is
+    // non-blocking so the live camera can acquire the device on the same click.
     previewTrack.stop();
+    void previewTrack.stopProcessor().catch(() => undefined);
   }, []);
 
   const startCameraPreview = useCallback(async () => {
@@ -2202,7 +2205,8 @@ export default function CommunityMeetingRoom({
     cameraPreviewTrackRef.current = null;
     cameraPreviewProcessorRef.current = null;
     if (previewTrack) {
-      void previewTrack.stopProcessor().catch(() => undefined).finally(() => previewTrack.stop());
+      previewTrack.stop();
+      void previewTrack.stopProcessor().catch(() => undefined);
     }
   }, []);
 

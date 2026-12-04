@@ -185,6 +185,10 @@ jobs:
         if: always()
         run: npm run test:community-profile-studio
 
+      - name: Community founder settings and appearance contract tests
+        if: always()
+        run: npm run test:community-founder-studio
+
 
       - name: Community Discord layout contract tests
         if: always()

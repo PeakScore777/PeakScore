@@ -4175,6 +4175,7 @@ export default function CommunityPage() {
     // Re-selecting the current channel is only a navigation action. Keeping
     // the loaded messages avoids blanking a chat whose channel ID never changed.
     if (!isCurrentChannel) {
+      updateCommunityVoicePresence(null);
       setMeetingJoinRequested(false);
       setMeetingJoinCompleted(false);
       setMeetingJoinError("");
@@ -5953,13 +5954,18 @@ export default function CommunityPage() {
                   ownAvatarUrl={ownCommunityAvatarUrl}
                   onOpenMemberProfile={(memberId) => { requestOpenCommunityProfile(memberId); }}
                   onMobilePanelActionsChange={handleMeetingMobilePanelActionsChange}
-                  onRoomConnected={() => setMeetingJoinCompleted(true)}
+                  onRoomConnected={() => {
+                    setMeetingJoinCompleted(true);
+                    updateCommunityVoicePresence(activeChannel?.id ?? null);
+                  }}
                   onConnectionFailed={(message) => {
+                    updateCommunityVoicePresence(null);
                     setMeetingJoinRequested(false);
                     setMeetingJoinCompleted(false);
                     setMeetingJoinError(message);
                   }}
                   onReturnToLobby={() => {
+                    updateCommunityVoicePresence(null);
                     setMeetingJoinRequested(false);
                     setMeetingJoinCompleted(false);
                     setMeetingJoinError("");

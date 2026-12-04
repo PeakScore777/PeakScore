@@ -183,3 +183,31 @@ test("on-demand poster thumbnail caching is restricted to the member who equips 
   assert.match(thumbnailRoute, /cacheControl: "31536000"/);
   assert.match(thumbnailRoute, /\.remove\(\[path\]\)/);
 });
+
+
+test("profile opens refresh stale cache data and keep custom banners instead of replacing failures with default art", () => {
+  assert.match(page, /cacheTimestamp\?: number/);
+  assert.match(page, /Date\.now\(\) - cached\.cacheTimestamp < 15_000/);
+  assert.match(page, /communityProfileFetchesRef\.current\.delete\(memberId\)/);
+  assert.match(page, /const previewUrl = currentProfile\.bannerType === "video"/);
+  assert.match(page, /bannerUrl: previewUrl/);
+  assert.match(page, /bannerFailed: true/);
+  assert.match(page, /\) : selectedCommunityProfile\.bannerFailed \?/);
+  assert.match(page, /ps-community-profile-banner-unavailable/);
+  assert.match(page, /Never discard a user's custom asset and silently substitute the generic banner/);
+});
+
+test("profile identity and optional metadata reads start concurrently on a cold open", () => {
+  assert.match(route, /const readBaseProfile = \(\) => supabase\.from\("community_member_profiles"\)/);
+  assert.match(route, /const readSupportingProfileData = \(\) => Promise\.all\(\[/);
+  assert.match(route, /let \[profileResult, supportingProfileData\] = await Promise\.all\(\[/);
+  assert.match(route, /readBaseProfile\(\),\s*readSupportingProfileData\(\)/);
+});
+
+
+test("the cold profile API request and banner preparation share a bounded 2.3-second budget", () => {
+  assert.match(page, /const profileDataBudget = Math\.max\(0, 2300 - \(performance\.now\(\) - profileOpenStartedAt\)\)/);
+  assert.match(page, /withCommunityProfileDeadline\(\s*loadCommunityProfileData\(memberId\),\s*profileDataBudget/);
+  assert.match(page, /if \(!fetchedProfile\) \{\s*throw new Error\("El perfil tardó demasiado en prepararse/);
+  assert.match(page, /const remainingBudget = Math\.max\(0, 2300 - \(performance\.now\(\) - profileOpenStartedAt\)\)/);
+});

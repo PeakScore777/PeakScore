@@ -112,6 +112,45 @@ Supabase official references:
 
 The project's live Security Issues check reports Supabase Auth leaked-password protection disabled. Enable it in Supabase Auth password security settings and test signup/password-reset UX; this is a project-level setting and has not been changed by this branch.
 
+
+## Production audit addendum — 2026-12-04
+
+### MIGUEL migration state clarified
+A read-only query of the connected Supabase migration ledger confirms the MIGUEL database sequence is already applied:
+- `20261203004058_miguel_raid_guardian`
+- `20261203004104_miguel_raid_concurrency_and_edit_guard`
+- `20261203004106_miguel_new_account_hold_status`
+- `20261203004108_miguel_resolution_audit`
+- `20261203004110_miguel_incident_detection_audit`
+- `20261203004111_miguel_phase_two_security_controls`
+
+The expected private incident and hold tables plus the status/resolution RPCs are present in the connected database. This verifies database migration state only; it does not prove that the matching frontend branch is deployed or that every UI/Realtime behavior has passed an end-to-end incident simulation. The current Vercel check reports an account deployment block, so client rollout remains unconfirmed.
+
+### Realtime authorization and session lifetime
+Supabase's current Realtime Authorization documentation states that authorization policies are calculated when a client joins a topic and cached for the connection. The cache is refreshed when a new JWT is sent to Realtime; otherwise the socket is disconnected when that JWT expires. A malicious client can ignore PeakScore's frontend channel-removal event. This is why client-side cleanup is useful UX, but not a strict server-side revocation guarantee.
+
+Recommended next controls:
+- Review the project's Auth JWT expiry and choose a safe short-lived window consistent with Supabase's documented refresh and clock-skew tradeoffs; do not arbitrarily set a 1–2 minute JWT.
+- For highly sensitive server-side operations, validate the JWT `session_id` against `auth.sessions` so a deleted session is rejected even while a previously issued JWT has not expired.
+- Test a hostile stale WebSocket after kick/ban in staging, including no client-side unsubscribe and reconnect with an old JWT.
+- Presence data remains display/roster data only. The client chooses its Presence key, so it is not a trusted user identity and must never authorize actions.
+
+### Supabase RLS/advisor findings interpreted
+Read-only production queries and advisor output showed:
+- 90 public-schema `SECURITY DEFINER` functions; 55 are executable by `authenticated`, and none of the audited public functions are executable by `anon`.
+- The 55 signed-in RPCs are not automatically vulnerabilities. The inspected privileged community helpers have `search_path = ''` and delegate to private authorization checks. Do not revoke all authenticated RPCs blindly; audit each signature and caller before changing grants.
+- One exception was confirmed: `public.ensure_current_user_season()` is a `SECURITY DEFINER` function with `search_path=public, pg_catalog`, although the committed migration `20261121014000_harden_community_live_session_ownership_and_definer_paths.sql` explicitly sets its path to empty. Its function body schema-qualifies application tables and checks `auth.uid()`, but production configuration has drifted from the intended hardened setting.
+- Follow-up: generate a proper new migration through `supabase migration new` in a working checkout, set this function's search path back to empty, then test the season RPC and verify `pg_proc.proconfig`. No production mutation was made in this audit.
+- The `rls_enabled_no_policy` advisor warning includes private-schema tables and public internal tables with no policies. The queried public no-policy tables have no direct SELECT/INSERT/UPDATE grant to `anon` or `authenticated`; this is restrictive, not a reason to add broad policies. Keep them closed.
+- The advisor reports multiple permissive policies on several community tables, commonly the normal member policy plus a Founder override. Treat these as a performance/maintenance warning; inspect each policy's effective OR semantics before consolidating. Do not remove Founder access or create broad exceptions merely to silence the advisor.
+- Supabase Auth currently reports leaked-password protection disabled. Enable it in Dashboard → Authentication → Password Security and test signup/password reset. The connected tools did not expose Auth config mutation, so it remains a manual project setting.
+
+Official Supabase references:
+- Realtime Authorization and policy caching: https://supabase.com/docs/guides/realtime/authorization
+- JWT session claim and session validation: https://supabase.com/docs/guides/auth/jwts
+- Password security / leaked password protection: https://supabase.com/docs/guides/auth/password-security
+- Security advisor remediation for SECURITY DEFINER functions: https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable
+
 ## Fuentes oficiales revisadas
 
 - Discord Anti-Raid: https://support.discord.com/hc/en-us/articles/10989121220631-How-to-Protect-Your-Server-from-Raids-101

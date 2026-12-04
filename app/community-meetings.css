@@ -10551,3 +10551,276 @@
     border-radius:13px!important;
   }
 }
+
+
+/* PeakScore camera preflight: private preview with the same effects as the live feed. */
+.ps-meetings-camera-preview-card {
+  display:flex;
+  flex-direction:column;
+  gap:0;
+  margin:4px 0 12px;
+  overflow:hidden;
+  border:1px solid #292929;
+  border-radius:12px;
+  background:#080808;
+}
+
+.ps-meetings-camera-preview-stage {
+  position:relative;
+  display:grid;
+  width:100%;
+  min-height:156px;
+  aspect-ratio:16/9;
+  overflow:hidden;
+  place-items:center;
+  background:
+    radial-gradient(ellipse at 50% 38%,#202020 0%,#111 62%,#050505 100%);
+}
+
+.ps-meetings-camera-preview-stage.has-preview {
+  background:#000;
+}
+
+.ps-meetings-camera-preview-stage > video {
+  display:block;
+  width:100%;
+  height:100%;
+  min-height:156px;
+  object-fit:cover;
+  transform:scaleX(-1);
+  background:#000;
+}
+
+.ps-meetings-camera-preview-placeholder {
+  display:flex;
+  max-width:280px;
+  flex-direction:column;
+  align-items:center;
+  gap:8px;
+  padding:18px;
+  color:#a7a7a7;
+  text-align:center;
+}
+
+.ps-meetings-camera-preview-placeholder > svg {
+  color:#d0d0d0;
+}
+
+.ps-meetings-camera-preview-placeholder strong {
+  color:#ededed;
+  font-size:12px;
+  font-weight:700;
+}
+
+.ps-meetings-camera-preview-placeholder small {
+  color:#858585;
+  font-size:10px;
+  line-height:1.45;
+}
+
+.ps-meetings-camera-preview-footer {
+  display:flex;
+  min-width:0;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding:11px 12px;
+  border-top:1px solid #202020;
+  background:#090909;
+}
+
+.ps-meetings-camera-preview-footer > span {
+  display:flex;
+  min-width:0;
+  flex-direction:column;
+  gap:3px;
+}
+
+.ps-meetings-camera-preview-footer > span strong {
+  color:#ededed;
+  font-size:11px;
+  font-weight:750;
+}
+
+.ps-meetings-camera-preview-footer > span small {
+  color:#858585;
+  font-size:9px;
+  line-height:1.35;
+}
+
+.ps-meetings-camera-preview-footer > button {
+  display:inline-flex;
+  min-height:34px;
+  flex:0 0 auto;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  padding:0 11px;
+  border:1px solid #3b3b3b;
+  border-radius:8px;
+  background:#1a1a1a;
+  color:#f2f2f2;
+  font-size:10px;
+  font-weight:750;
+  transition:background .14s ease,border-color .14s ease;
+}
+
+.ps-meetings-camera-preview-footer > button:hover:not(:disabled) {
+  border-color:#666;
+  background:#242424;
+}
+
+.ps-meetings-camera-preview-footer > button:disabled {
+  cursor:wait;
+  opacity:.65;
+}
+
+.ps-meetings-camera-preview-error {
+  margin:0;
+  padding:8px 12px 10px;
+  border-top:1px solid #2b2020;
+  background:#100909;
+  color:#ffb8b8;
+  font-size:10px;
+  line-height:1.4;
+}
+
+/* Camera effects share one consistent switch row: cutout, soft blur and strong blur. */
+.ps-meetings-device-menu .ps-meetings-effect-toggle-row {
+  display:flex!important;
+  min-height:58px!important;
+  align-items:center!important;
+  justify-content:space-between!important;
+  gap:14px!important;
+  margin:6px 2px 8px!important;
+  padding:10px 11px!important;
+  border:1px solid #242424!important;
+  border-radius:11px!important;
+  background:#080808!important;
+}
+
+.ps-meetings-device-menu .ps-meetings-effect-toggle-copy {
+  display:flex!important;
+  min-width:0;
+  flex:1 1 auto;
+  flex-direction:column;
+  gap:4px;
+}
+
+.ps-meetings-device-menu .ps-meetings-effect-toggle-copy strong {
+  color:#ededed!important;
+  font-size:11px!important;
+  font-weight:750!important;
+}
+
+.ps-meetings-device-menu .ps-meetings-effect-toggle-copy small {
+  color:#858585!important;
+  font-size:9px!important;
+  line-height:1.35!important;
+}
+
+.ps-meetings-device-menu .ps-meetings-effect-switch {
+  position:relative!important;
+  display:inline-flex!important;
+  width:46px!important;
+  min-width:46px!important;
+  height:26px!important;
+  min-height:26px!important;
+  flex:0 0 46px!important;
+  align-items:center!important;
+  padding:3px!important;
+  border:1px solid #383838!important;
+  border-radius:999px!important;
+  background:#222!important;
+  box-shadow:none!important;
+}
+
+.ps-meetings-device-menu .ps-meetings-effect-switch > span {
+  display:block!important;
+  width:18px!important;
+  height:18px!important;
+  border-radius:50%!important;
+  background:#eeeeee!important;
+  box-shadow:0 1px 3px rgb(0 0 0 / 38%)!important;
+  transition:transform .16s ease!important;
+}
+
+.ps-meetings-device-menu .ps-meetings-effect-switch.is-on {
+  border-color:#696969!important;
+  background:#555!important;
+}
+
+.ps-meetings-device-menu .ps-meetings-effect-switch.is-on > span {
+  transform:translateX(19px)!important;
+}
+
+.ps-meetings-device-menu .ps-meetings-effect-switch:disabled {
+  cursor:wait!important;
+  opacity:.55!important;
+}
+
+/* Stable control slots: labels may change, but the microphone and camera buttons
+   keep the same baseline and never jump when toggled. */
+.ps-meetings-room .ps-meetings-controlbar {
+  align-items:flex-start!important;
+}
+
+.ps-meetings-room .ps-meetings-controls {
+  align-items:flex-start!important;
+}
+
+.ps-meetings-room .ps-meetings-controls > .ps-meetings-control-group {
+  display:flex!important;
+  min-height:78px!important;
+  height:78px!important;
+  flex:0 0 auto!important;
+  flex-direction:column!important;
+  align-items:center!important;
+  justify-content:flex-start!important;
+  gap:7px!important;
+}
+
+.ps-meetings-room .ps-meetings-controls > .ps-meetings-control-group > small {
+  display:flex!important;
+  min-height:18px!important;
+  height:18px!important;
+  align-items:center!important;
+  justify-content:center!important;
+  margin:0!important;
+  line-height:18px!important;
+  text-align:center!important;
+  white-space:nowrap!important;
+}
+
+.ps-meetings-room .ps-meetings-controls > .ps-meetings-control-group .ps-meetings-split-control {
+  height:48px!important;
+  min-height:48px!important;
+  flex:0 0 48px!important;
+}
+
+.ps-meetings-room .ps-meetings-controls > .ps-meetings-control-group .ps-meetings-control {
+  height:48px!important;
+  min-height:48px!important;
+  flex:0 0 48px!important;
+}
+
+@media (max-width:760px) {
+  .ps-meetings-camera-preview-stage,
+  .ps-meetings-camera-preview-stage > video {
+    min-height:132px;
+  }
+
+  .ps-meetings-camera-preview-footer {
+    align-items:flex-start;
+    padding:10px;
+  }
+
+  .ps-meetings-camera-preview-footer > span small {
+    max-width:185px;
+  }
+
+  .ps-meetings-room .ps-meetings-controls > .ps-meetings-control-group {
+    min-height:76px!important;
+    height:76px!important;
+  }
+}

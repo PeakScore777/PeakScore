@@ -10298,3 +10298,17 @@
   font-size:25px!important;
   filter:drop-shadow(0 2px 4px rgb(0 0 0 / 38%));
 }
+
+
+/* Keep the minimal soundboard close control in the upper-right corner. */
+.ps-meetings-sound-heading.is-minimal {
+  display:flex!important;
+  width:100%!important;
+  justify-content:flex-end!important;
+  align-items:center!important;
+  padding:3px 3px 10px!important;
+}
+.ps-meetings-sound-heading.is-minimal > button {
+  margin-left:auto!important;
+  margin-right:0!important;
+}

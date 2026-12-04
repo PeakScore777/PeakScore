@@ -6,6 +6,7 @@ import {
   Search, ShieldCheck, X, UserRound, Check, Plus, Minus, RefreshCw,
   Trash2, Hash, Megaphone, Lock, Eye, EyeOff, MessageSquare, Paperclip,
   Smile, Archive, Save, SlidersHorizontal, GraduationCap, Palette, ImagePlus, FolderPlus, Pencil, Volume2, Podcast,
+  Users, ShieldAlert,
   Users, ShieldAlert, ScrollText, Clock3, Ban, UserX, RefreshCw,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";

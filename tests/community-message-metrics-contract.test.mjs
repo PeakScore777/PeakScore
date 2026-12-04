@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
 const [migration, page] = await Promise.all([
-  readFile(new URL("../supabase/migrations/20261121015000_community_message_metrics_rpc.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261204130000_community_message_metrics_reaction_aggregates.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
 ]);
 

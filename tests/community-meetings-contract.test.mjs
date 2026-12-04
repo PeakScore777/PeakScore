@@ -1882,6 +1882,18 @@ testCase("meeting provider endpoints have database-owned per-member rate limits"
   assert.ok(sentinelRateLimitMigration.includes("to authenticated;"));
   assert.ok(securityRequestGuards.includes('"community-meeting-token"'));
   assert.ok(securityRequestGuards.includes('"community-meeting-media"'));
+  for (const bucket of [
+    "admin-game-image",
+    "bug-report",
+    "orby-image-save",
+    "orby-generate-image",
+    "english-question-image",
+    "community-meeting-token",
+    "community-meeting-media",
+  ]) {
+    assert.match(securityRequestGuards, new RegExp('"' + bucket + '"'));
+    assert.match(sentinelRateLimitMigration, new RegExp("when '" + bucket + "' then"));
+  }
   assert.ok(tokenRoute.includes('consumeUserRateLimit(supabase, "community-meeting-token")'));
   assert.ok(participantMediaApi.includes('consumeUserRateLimit(supabase, "community-meeting-media")'));
   assert.ok(tokenRoute.indexOf('consumeUserRateLimit(supabase, "community-meeting-token")') < tokenRoute.indexOf("liveKit.room.listRooms()"));

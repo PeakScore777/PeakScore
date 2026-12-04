@@ -9216,9 +9216,9 @@
 /* Fine spacing: nudge each mobile device caret independently to the right. */
 @media (max-width:760px) {
   .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group.ps-meetings-device-wrap:nth-child(1) button.ps-meetings-device-chevron {
-    margin-left:-4px!important; /* +3px from the shared -7px position */
+    margin-left:-2px!important; /* +5px from the shared -7px position */
   }
   .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group.ps-meetings-device-wrap:nth-child(2) button.ps-meetings-device-chevron {
-    margin-left:-3px!important; /* +4px from the shared -7px position */
+    margin-left:-1px!important; /* +6px from the shared -7px position */
   }
 }

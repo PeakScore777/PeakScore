@@ -2683,7 +2683,9 @@ export default function CommunityPage() {
       }
     }
     let rosterRefreshTimeout: number | null = null;
-    const rosterEventChannel = supabase.channel("community-roster-events-" + activeSpace.id)
+    const rosterEventChannel = supabase.channel("community-roster-events-" + activeSpace.id, {
+        config: { private: true },
+      })
       .on("postgres_changes", {
         event: "INSERT",
         schema: "public",
@@ -3545,7 +3547,9 @@ export default function CommunityPage() {
   useEffect(() => {
     if (!userId) return;
     let active = true;
-    const accessEvents = supabase.channel("community-access-status-" + userId)
+    const accessEvents = supabase.channel("community-access-status-" + userId, {
+        config: { private: true },
+      })
       .on("postgres_changes", {
         event: "*",
         schema: "public",
@@ -3612,7 +3616,9 @@ export default function CommunityPage() {
     if (!userId || activeSpace?.space_type !== "preicfes" || !activeSpace.id) return;
     let active = true;
     const spaceId = activeSpace.id;
-    const accessEvents = supabase.channel("community-space-access-" + userId + "-" + spaceId)
+    const accessEvents = supabase.channel("community-space-access-" + userId + "-" + spaceId, {
+        config: { private: true },
+      })
       .on("postgres_changes", {
         event: "*",
         schema: "public",
@@ -4394,7 +4400,9 @@ export default function CommunityPage() {
   useEffect(() => {
     if (!userId || !activeSpaceId || channels.length === 0) return;
     const allowedChannelIds = new Set(channels.map((channel) => channel.id));
-    const notificationChannel = supabase.channel("community-unread-" + activeSpaceId)
+    const notificationChannel = supabase.channel("community-unread-" + activeSpaceId, {
+        config: { private: true },
+      })
       .on("postgres_changes", {
         event: "INSERT",
         schema: "public",

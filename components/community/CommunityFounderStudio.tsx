@@ -18,6 +18,7 @@ type Member = {
   display_name: string;
   avatar_path: string | null;
   member_number: number | null;
+  account_name?: string | null;
   role_keys: string[];
 };
 
@@ -220,6 +221,8 @@ export default function CommunityFounderStudio({
   const [pendingKey, setPendingKey] = useState<string | null>(null);
   const [moderationSnapshot, setModerationSnapshot] = useState<ModerationSnapshot | null>(null);
   const [moderationLoading, setModerationLoading] = useState(false);
+  const [moderationSearchLoading, setModerationSearchLoading] = useState(false);
+  const [moderationSearchResults, setModerationSearchResults] = useState<Member[]>([]);
   const [moderationSearch, setModerationSearch] = useState("");
   const [moderationTargetId, setModerationTargetId] = useState("");
   const [moderationAction, setModerationAction] = useState<"timeout" | "kick" | "ban">("timeout");
@@ -406,15 +409,61 @@ export default function CommunityFounderStudio({
     );
   }, [members, query]);
 
-  const moderationCandidates = useMemo(() => {
-    const needle = moderationSearch.trim().toLocaleLowerCase("es");
-    return members.filter((member) => {
-      if (member.role_keys.includes(PROTECTED_ROLE)) return false;
-      if (!needle) return true;
-      return member.display_name.toLocaleLowerCase("es").includes(needle)
-        || String(member.member_number ?? "").includes(needle);
-    });
-  }, [members, moderationSearch]);
+  const moderationCandidates = moderationSearchResults;
+
+  useEffect(() => {
+    if (tab !== "moderation") return;
+    const needle = moderationSearch.trim();
+    let active = true;
+    const controller = new AbortController();
+
+    if (needle.length < 2) {
+      setModerationSearchLoading(false);
+      setModerationSearchResults(
+        members.filter((member) => !member.role_keys.includes(PROTECTED_ROLE)).slice(0, 20),
+      );
+      return () => { active = false; controller.abort(); };
+    }
+
+    const timer = window.setTimeout(() => {
+      setModerationSearchLoading(true);
+      void (async () => {
+        try {
+          const response = await fetch("/api/community/moderation?search=" + encodeURIComponent(needle), {
+            method: "GET",
+            credentials: "same-origin",
+            cache: "no-store",
+            signal: controller.signal,
+          });
+          const data = await response.json().catch(() => null) as {
+            members?: Array<Member & { account_name?: string | null }>;
+            error?: string;
+          } | null;
+          if (!response.ok) {
+            if (active) setError(data?.error ?? "No se pudo buscar el miembro.");
+            return;
+          }
+          if (active) {
+            setModerationSearchResults((data?.members ?? [])
+              .filter((member) => !member.role_keys?.includes(PROTECTED_ROLE))
+              .map((member) => ({ ...member, role_keys: member.role_keys ?? [] })));
+          }
+        } catch (cause) {
+          if (active && !(cause instanceof DOMException && cause.name === "AbortError")) {
+            setError("No se pudo buscar el miembro.");
+          }
+        } finally {
+          if (active) setModerationSearchLoading(false);
+        }
+      })();
+    }, 220);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [tab, moderationSearch, members]);
 
   const loadModerationSnapshot = useCallback(async () => {
     setModerationLoading(true);
@@ -1356,10 +1405,15 @@ export default function CommunityFounderStudio({
                           <option value="">Selecciona un miembro…</option>
                           {moderationCandidates.map((member) => (
                             <option key={member.user_id} value={member.user_id}>
-                              {member.display_name}{member.member_number ? " · #" + member.member_number : ""}
+                              {member.display_name}{member.account_name ? " · @" + member.account_name : ""}{member.member_number ? " · #" + member.member_number : ""}
                             </option>
                           ))}
                         </select>
+                        <span className="mt-1 block text-[10px] font-normal text-[#949ba4]">
+                          {moderationSearchLoading ? "Buscando en la comunidad…" :
+                            moderationSearch.trim().length < 2 ? "Muestra los primeros miembros. Escribe al menos 2 caracteres para buscar en toda la comunidad." :
+                              moderationCandidates.length + " coincidencias"}
+                        </span>
                       </label>
                     </div>
                     <div className="grid gap-3 sm:grid-cols-2">

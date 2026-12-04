@@ -82,6 +82,11 @@ export default function RootLayout({
 }) {
   return (
     <html lang="es">
+      <head>
+        {process.env.LIVEKIT_URL && (
+          <meta name="peakscore-livekit-url" content={process.env.LIVEKIT_URL} />
+        )}
+      </head>
       <body className={`${pixelFont.variable} ${silkscreenFont.variable} ${handwritingFont.variable} ${nameFont_classic.variable} ${nameFont_tempo.variable} ${nameFont_sakura.variable} ${nameFont_jellybean.variable} ${nameFont_modern.variable} ${nameFont_medieval.variable} ${nameFont_pixel.variable} ${nameFont_vampyre.variable} ${nameFont_monkey.variable} ${nameFont_mainframe.variable} ${nameFont_headbang.variable} ${nameFont_display.variable} ${nameFont_editorial.variable} ${nameFont_elegant.variable} ${nameFont_geometric.variable} ${nameFont_retro.variable} ${nameFont_handwritten.variable} ${nameFont_signature.variable} ${nameFont_techno.variable} ${nameFont_rounded.variable} ${nameFont_stencil.variable} ${nameFont_discordDisplay.variable} ${nameFont_creatorSans.variable} ${nameFont_streamMono.variable} ${nameFont_streetBlock.variable} ${nameFont_actionCondensed.variable} ${nameFont_cyberRacer.variable} ${nameFont_epicRpg.variable}`}>
         <GlobalNavbar />
         {children}

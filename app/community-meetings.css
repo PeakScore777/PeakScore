@@ -10340,3 +10340,19 @@
   height:28px!important;
   margin:0!important;
 }
+
+
+/* Keep the staff soundboard visible in the mobile call dock; only More is hidden. */
+@media (max-width:760px) {
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group.ps-meetings-sound-wrap {
+    display:flex!important;
+    position:relative!important;
+    flex:0 0 auto!important;
+    visibility:visible!important;
+    opacity:1!important;
+    pointer-events:auto!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group.ps-meetings-more-wrap:not(.ps-meetings-sound-wrap) {
+    display:none!important;
+  }
+}

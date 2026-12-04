@@ -9,7 +9,8 @@ export type RateLimitBucket =
   | "orby-generate-image"
   | "english-question-image"
   | "community-meeting-token"
-  | "community-meeting-media";
+  | "community-meeting-media"
+  | "community-message-ai-review";
 
 export type RateLimitResult =
   | { allowed: true; unavailable: false }

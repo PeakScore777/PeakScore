@@ -39,7 +39,6 @@ const [migration, nameplateDeleteMigration, nameplateAuthorityMigration, bannerS
 ]);
 const styles = communityGlobalBaseStyles + "\n" + profileGlobalStyles + "\n" + editorGlobalStyles;
 
-const styles = communityGlobalBaseStyles + "\n" + profileGlobalStyles;
 
 
 testCase("PeakStyle uses the existing profiles.coins wallet and never adds a real-money payment path", () => {

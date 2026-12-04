@@ -1876,6 +1876,8 @@ testCase("meeting provider endpoints have database-owned per-member rate limits"
 testCase("kick and ban produce a private self-only realtime access-status event", () => {
   assert.match(sentinelAccessRevocationMigration, /alter table public\.community_access_status_events enable row level security/i);
   assert.match(sentinelAccessRevocationMigration, /user_id = \(select auth\.uid\(\)\)/i);
+  assert.match(sentinelAccessRevocationMigration, /revoke all on public\.community_access_status_events from public, anon, authenticated/i);
+  assert.match(sentinelAccessRevocationMigration, /grant select on public\.community_access_status_events to authenticated/i);
   assert.match(sentinelAccessRevocationMigration, /after insert or update of restriction_type, revoked_at, expires_at, issued_at/i);
   assert.match(sentinelAccessRevocationMigration, /alter publication supabase_realtime add table public\.community_access_status_events/i);
   assert.match(sentinelPage, /table: "community_access_status_events"/);
@@ -1883,6 +1885,8 @@ testCase("kick and ban produce a private self-only realtime access-status event"
   assert.match(sentinelPage, /get_my_community_access_status/);
   assert.match(sentinelPage, /supabase\.getChannels\(\)/);
   assert.match(sentinelPage, /setCommunityAccessRestriction/);
+  assert.match(sentinelPage, /activeSpace\?\.space_type === "global"/);
+  assert.match(sentinelPage, /Promise\.allSettled\(existingChannels\.map/);
 });
 
 testCase("global kick/ban revokes active global LiveKit rooms and new tokens are rechecked", () => {
@@ -1893,6 +1897,8 @@ testCase("global kick/ban revokes active global LiveKit rooms and new tokens are
   assert.doesNotMatch(sentinelModerationRoute, /peakscore-" \+ channel\.space_id/);
   assert.match(sentinelModerationRoute, /action === "ban" \|\| action === "kick"/);
   assert.match(sentinelModerationRoute, /livekit_revocation/);
+  assert.match(sentinelModerationRoute, /livekitRevocation === "pending"/);
+  assert.match(sentinelModerationRoute, /roomPrefix/);
   assert.match(tokenRoute, /MEETING_ACCESS_REVOKED/);
   assert.match(tokenRoute, /finalChannelAccessError/);
   assert.match(tokenRoute, /ttl: "10m"/);

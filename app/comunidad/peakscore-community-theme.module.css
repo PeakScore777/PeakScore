@@ -8803,7 +8803,7 @@
   font-weight: 600 !important;
   letter-spacing: 0 !important;
 }
-.root :global(.ps-discord-settings-tab-content input:not([type="file"]):not([type="color"]),
+.root :global(.ps-discord-settings-tab-content input:not([type="file"]):not([type="color"])),
 .root :global(.ps-discord-settings-tab-content select),
 .root :global(.ps-discord-settings-tab-content textarea) {
   border: 1px solid #303136 !important;
@@ -8858,7 +8858,7 @@
   grid-template-columns: minmax(0, 650px) 344px !important;
   align-items: start !important;
   justify-content: start !important;
-  gap: 46px !important;
+  gap: 32px !important;
   margin: 0 !important;
 }
 .root :global(.ps-discord-server-form-main) {

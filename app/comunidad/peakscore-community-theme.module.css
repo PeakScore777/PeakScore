@@ -10249,3 +10249,47 @@
   background: #111419 !important;
   color: #ffffff !important;
 }
+
+
+/* Mobile member details must use the full workspace width.
+   The desktop toggle rule above sets a fixed 264px width; override it here
+   so the full-screen member sheet cannot leave a clipped black strip beside it. */
+@media (max-width: 680px) {
+  .root :global(.community-layout > .community-member-sidebar),
+  .root :global(.community-layout > .community-member-sidebar.community-member-sidebar-open) {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    min-width: 100% !important;
+    max-width: 100% !important;
+    height: 100% !important;
+    overflow: hidden !important;
+  }
+
+  .root :global(.community-layout > .community-member-sidebar .community-member-mobile-view),
+  .root :global(.community-layout > .community-member-sidebar .community-member-sidebar-header),
+  .root :global(.community-layout > .community-member-sidebar .community-member-channel-info),
+  .root :global(.community-layout > .community-member-sidebar .community-member-details-tabs),
+  .root :global(.community-layout > .community-member-sidebar .community-member-sidebar-scroll) {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .root :global(.community-layout > .community-member-sidebar .community-member-sidebar-scroll) {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+  }
+
+  .root :global(.community-layout > .community-member-sidebar .community-member-self-row),
+  .root :global(.community-layout > .community-member-sidebar .community-member-row) {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+}

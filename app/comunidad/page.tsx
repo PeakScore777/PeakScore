@@ -1281,9 +1281,10 @@ export default function CommunityPage() {
   const [activeChannelId, setActiveChannelId] = useState<string | null>(null);
   const [meetingJoinRequested, setMeetingJoinRequested] = useState(false);
   useEffect(() => {
-    // Warm the public LiveKit endpoint's DNS/TLS path only. No room token
-    // is issued and no call is joined until the user explicitly presses Join.
-    prewarmMeetingTransport(process.env.NEXT_PUBLIC_LIVEKIT_URL);
+    // The CSP derives this endpoint from server-side LIVEKIT_URL. Reuse that
+    // public WebSocket host without exposing the LiveKit API key or secret.
+    const endpoint = document.querySelector<HTMLMetaElement>('meta[name="peakscore-livekit-url"]')?.content;
+    prewarmMeetingTransport(endpoint);
   }, []);
 
   const [messages, setMessages] = useState<Message[]>([]);

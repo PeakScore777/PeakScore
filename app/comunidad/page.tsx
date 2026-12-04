@@ -600,14 +600,23 @@ const COMMUNITY_ROLE_ICON_PATHS: Record<string, string> = {
 };
 
 const COMMUNITY_ROLE_PRESENTATION: Record<string, { label: string; badgeColor: string; position: number }> = {
+  bot: { label: "Ofanim", badgeColor: "#D6B56C", position: -1 },
   fundador: { label: "Founder", badgeColor: "#8B5CF6", position: 0 },
   administrador: { label: "Admin", badgeColor: "#ED4245", position: 10 },
   moderador: { label: "Moderador", badgeColor: "#57F287", position: 20 },
-  profesor: { label: "Profesor", badgeColor: "#E6B85C", position: 30 },
-  docente: { label: "Docente", badgeColor: "#E6B85C", position: 30 },
+  profesor: { label: "Profesor PeakScore", badgeColor: "#E6B85C", position: 30 },
+  docente: { label: "Docente", badgeColor: "#E6B85C", position: 40 },
+  colaborador_preicfes: { label: "Colaborador PreICFES", badgeColor: "#DDB36B", position: 60 },
+  estudiante: { label: "Estudiante", badgeColor: "#929AA6", position: 100 },
   miembro: { label: "Miembro", badgeColor: "#929AA6", position: 100 },
-  bot: { label: "Ofanim", badgeColor: "#D6B56C", position: -1 },
 };
+
+function communityMemberRolePriority(member: CommunityMemberSummary): number {
+  const positions = (member.roles ?? [])
+    .map((role) => role.position ?? COMMUNITY_ROLE_PRESENTATION[role.role_key]?.position)
+    .filter((position): position is number => typeof position === "number" && Number.isFinite(position));
+  return positions.length ? Math.min(...positions) : 1000;
+}
 
 function effectiveCommunityRoleKeys(assignedRoleKeys: string[]) {
   const assigned = new Set(assignedRoleKeys);
@@ -2698,17 +2707,8 @@ export default function CommunityPage() {
   // Both directories render only the remaining human members in their role/presence order.
   const communityRoster = useMemo(() => {
     const onlineIds = new Set(onlineMemberIds);
-    const rolePriority = (member: CommunityMemberSummary) => {
-      const roles = new Set((member.roles ?? []).map((role) => role.role_key));
-      if (roles.has("fundador")) return 0;
-      if (roles.has("administrador")) return 1;
-      if (roles.has("moderador")) return 2;
-      if (roles.has("profesor") || roles.has("docente")) return 3;
-      return 4;
-    };
-
     return communityMembers.filter((member) => member.id !== userId).filter((member) => !member.isSystemBot).sort((a, b) => {
-        const roleDifference = rolePriority(a) - rolePriority(b);
+        const roleDifference = communityMemberRolePriority(a) - communityMemberRolePriority(b);
         if (roleDifference !== 0) return roleDifference;
         const onlineDifference = Number(onlineIds.has(b.id)) - Number(onlineIds.has(a.id));
         if (onlineDifference !== 0) return onlineDifference;
@@ -2720,16 +2720,9 @@ export default function CommunityPage() {
   // and keeps its separate fixed profile dock below, matching Discord's layout.
   const communityDesktopRoster = useMemo(() => {
     const onlineIds = new Set(onlineMemberIds);
-    const rolePriority = (member: CommunityMemberSummary) => {
-      const roles = new Set((member.roles ?? []).map((role) => role.role_key));
-      if (roles.has("fundador")) return 0;
-      if (roles.has("administrador")) return 1;
-      if (roles.has("moderador")) return 2;
-      if (roles.has("profesor") || roles.has("docente")) return 3;
-      return 4;
-    };
+
     return communityMembers.filter((member) => !member.isSystemBot).sort((a, b) => {
-        const roleDifference = rolePriority(a) - rolePriority(b);
+        const roleDifference = communityMemberRolePriority(a) - communityMemberRolePriority(b);
         if (roleDifference !== 0) return roleDifference;
         const presenceDifference = Number(onlineIds.has(b.id)) - Number(onlineIds.has(a.id));
         if (presenceDifference !== 0) return presenceDifference;

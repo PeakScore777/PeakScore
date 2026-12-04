@@ -135,13 +135,16 @@ testCase("Founder polls publish as channel messages and render in the message ti
   assert.doesNotMatch(page, /className="community-message-poll-action community-message-poll-action-primary"/);
 });
 
-testCase("expired community polls are deleted by backend cron and disappear from active chats", () => {
+testCase("expired community polls are deleted by backend cron and disappear from private Broadcast chat feeds", () => {
   assert.match(pollExpirationMigration, /create index if not exists community_message_polls_expires_at_idx/);
   assert.match(pollExpirationMigration, /cron\.schedule\(\s*'community-poll-expiration'\s*,\s*'10 seconds'/);
   assert.match(pollExpirationMigration, /delete from public\.community_messages/);
   assert.match(pollExpirationMigration, /poll\.expires_at <= statement_timestamp\(\)/);
   assert.match(pollExpirationMigration, /community-poll-expiration-history-cleanup/);
-  assert.match(page, /event: "DELETE",\s*schema: "public",\s*table: "community_messages"/s);
+  assert.doesNotMatch(page, /\.on\("postgres_changes",\s*\{\s*event:\s*"DELETE",\s*schema:\s*"public",\s*table:\s*"community_messages"/);
+  assert.match(page, /\.on\("broadcast",\s*\{\s*event:\s*"message_deleted"\s*\}/);
+  assert.match(serverOwnedDeleteBroadcastsMigration, /create trigger community_messages_private_delete_broadcast[\s\S]*?after delete on public\.community_messages/i);
+  assert.match(serverOwnedDeleteBroadcastsMigration, /'community-messages-' \|\| old\.channel_id::text/);
 });
 
 testCase("poll votes cannot be withdrawn and multiple-choice selections are permanent", () => {

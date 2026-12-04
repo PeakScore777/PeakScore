@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { AccessToken, LiveKitAPI, TrackSource, type VideoGrant } from "livekit-server-sdk";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { isSameOriginMutation, readBodyWithinLimit } from "@/lib/security/request-guards";
+import { consumeUserRateLimit, isSameOriginMutation, readBodyWithinLimit } from "@/lib/security/request-guards";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -116,6 +116,17 @@ async function createMeetingToken(request: Request) {
     host = httpLiveKitHost(liveKitUrl);
   } catch {
     return fail("LIVEKIT_URL no es válida. Usa la URL ws:// o wss:// entregada por tu proyecto LiveKit.", 503, "LIVEKIT_URL_INVALID");
+  }
+
+  const tokenRateLimit = await consumeUserRateLimit(supabase, "community-meeting-token");
+  if (!tokenRateLimit.allowed) {
+    return fail(
+      tokenRateLimit.unavailable
+        ? "No se pudo verificar el límite de seguridad de reuniones. Inténtalo de nuevo."
+        : "Has solicitado demasiadas conexiones en poco tiempo. Espera un minuto antes de volver a intentarlo.",
+      tokenRateLimit.unavailable ? 503 : 429,
+      tokenRateLimit.unavailable ? "MEETING_TOKEN_RATE_LIMIT_UNAVAILABLE" : "MEETING_TOKEN_RATE_LIMITED",
+    );
   }
 
   const roomName = "peakscore-" + channel.space_id + "-" + channel.id;
@@ -258,6 +269,18 @@ async function createMeetingToken(request: Request) {
     }
     if (!meetingSession) throw new Error("Meeting session is unavailable");
 
+    // Re-check the caller JWT against RLS immediately before signing. A kick/ban
+    // committed while the room was being provisioned must not receive a fresh token.
+    const { data: finalChannelAccess, error: finalChannelAccessError } = await supabase
+      .from("community_channels")
+      .select("id")
+      .eq("id", channel.id)
+      .eq("is_archived", false)
+      .maybeSingle();
+    if (finalChannelAccessError || !finalChannelAccess) {
+      return fail("Tu acceso a esta reunión cambió. Vuelve a cargar la comunidad.", 403, "MEETING_ACCESS_REVOKED");
+    }
+
     failureStage = "token";
     const grant: VideoGrant = {
       roomJoin: true,
@@ -271,7 +294,7 @@ async function createMeetingToken(request: Request) {
     const accessToken = new AccessToken(apiKey, apiSecret, {
       identity: user.id,
       name: displayName,
-      ttl: "15m",
+      ttl: "10m",
       metadata: JSON.stringify({
         displayName,
         // Match the member/profile API: new accounts without an uploaded avatar

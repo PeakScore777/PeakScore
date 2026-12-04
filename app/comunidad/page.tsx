@@ -3581,9 +3581,7 @@ export default function CommunityPage() {
             updateCommunityVoicePresence(null);
             stopCommunityTyping();
             setUserId(null);
-            const communityChannels = supabase.getChannels().filter((channel) =>
-              channel.topic.replace(/^realtime:/, "").startsWith("community-")
-            );
+            const communityChannels = supabase.getChannels().filter((channel) => channel.topic.replace(/^realtime:/, "").startsWith("community-"));
             await Promise.allSettled(communityChannels.map((channel) => supabase.removeChannel(channel)));
             return;
           }

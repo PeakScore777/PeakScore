@@ -804,7 +804,7 @@ export default function CommunityFounderStudio({
         (tab === value ? "text-white" : "text-[#b5bac1] group-hover:text-[#f2f3f5]")}><Icon size={16}/></span>
       <span className="min-w-0 flex-1"><span className="flex items-center gap-2 text-[12px] font-medium">{label}
         {count !== undefined && <span className="rounded-[4px] bg-[#1e1f22] px-1.5 py-0.5 text-[10px] tabular-nums text-[#c2c5ca]">{count}</span>}</span>
-        {description && <span className="mt-0.5 block truncate text-[10px] text-[#949ba4]">{description}</span></span>
+        {description && <span className="mt-0.5 block truncate text-[10px] text-[#949ba4]">{description}</span>}</span>
     </button>;
   };
 

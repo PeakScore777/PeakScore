@@ -5764,12 +5764,41 @@ export default function CommunityPage() {
           )}
 
           {isMeetingChannel ? (
-            meetingJoinRequested ? (
-              <div className="community-voice-joining-shell">
-                <section className={"community-voice-lobby community-voice-joining-background" + (activeChannel?.channel_type === "stage" ? " is-stage" : "")}
-                  aria-hidden="true">
-                  <CommunityVoiceLiquidBackground />
-                </section>
+            <div className="community-voice-channel-shell">
+              <section
+                className={"community-voice-lobby community-voice-channel-background" + (activeChannel?.channel_type === "stage" ? " is-stage" : "")}
+                aria-labelledby={!meetingJoinRequested ? "community-voice-lobby-title" : undefined}
+                aria-hidden={meetingJoinRequested || undefined}
+              >
+                <CommunityVoiceLiquidBackground />
+                {!meetingJoinRequested && (
+                  <div className="community-voice-lobby-center">
+                    <h2 id="community-voice-lobby-title">{activeChannel?.name ?? "Sala de voz"}</h2>
+                    <button type="button" className="community-voice-lobby-join"
+                      onPointerEnter={() => {
+                        void loadCommunityMeetingRoom();
+                        if (activeChannel?.id) prefetchMeetingJoinToken(activeChannel.id);
+                      }}
+                      onFocus={() => {
+                        void loadCommunityMeetingRoom();
+                        if (activeChannel?.id) prefetchMeetingJoinToken(activeChannel.id);
+                      }}
+                      onClick={() => {
+                        setMeetingJoinRequested(true);
+                        primeMeetingEventSoundsForUserGesture();
+                        void playMeetingEventSound("member-join");
+                      }}>
+                      <span>{activeChannel?.channel_type === "stage" ? "Entrar al escenario" : "Unirse al canal de voz"}</span>
+                    </button>
+                    <div className="community-voice-lobby-device-status" aria-label="Estado inicial de los dispositivos">
+                      <span><MicOff size={14}/> Micrófono apagado</span>
+                      <i aria-hidden="true"/>
+                      <span><CameraOff size={14}/> Cámara apagada</span>
+                    </div>
+                  </div>
+                )}
+              </section>
+              {meetingJoinRequested && (
                 <CommunityMeetingRoom
                   key={activeChannel?.id ?? "meeting"}
                   channelId={activeChannel?.id ?? ""}
@@ -5780,37 +5809,8 @@ export default function CommunityPage() {
                   onOpenMemberProfile={(memberId) => { requestOpenCommunityProfile(memberId); }}
                   onReturnToLobby={() => setMeetingJoinRequested(false)}
                 />
-              </div>
-            ) : (
-              <section className={"community-voice-lobby" + (activeChannel?.channel_type === "stage" ? " is-stage" : "")}
-                aria-labelledby="community-voice-lobby-title">
-                <CommunityVoiceLiquidBackground />
-                <div className="community-voice-lobby-center">
-                  <h2 id="community-voice-lobby-title">{activeChannel?.name ?? "Sala de voz"}</h2>
-                  <button type="button" className="community-voice-lobby-join"
-                    onPointerEnter={() => {
-                      void loadCommunityMeetingRoom();
-                      if (activeChannel?.id) prefetchMeetingJoinToken(activeChannel.id);
-                    }}
-                    onFocus={() => {
-                      void loadCommunityMeetingRoom();
-                      if (activeChannel?.id) prefetchMeetingJoinToken(activeChannel.id);
-                    }}
-                    onClick={() => {
-                      setMeetingJoinRequested(true);
-                      primeMeetingEventSoundsForUserGesture();
-                      void playMeetingEventSound("member-join");
-                    }}>
-                    <span>{activeChannel?.channel_type === "stage" ? "Entrar al escenario" : "Unirse al canal de voz"}</span>
-                  </button>
-                  <div className="community-voice-lobby-device-status" aria-label="Estado inicial de los dispositivos">
-                    <span><MicOff size={14}/> Micrófono apagado</span>
-                    <i aria-hidden="true"/>
-                    <span><CameraOff size={14}/> Cámara apagada</span>
-                  </div>
-                </div>
-              </section>
-            )
+              )}
+            </div>
           ) : (
             <>
           <div ref={feedScrollRef} onScroll={handleFeedScroll} className={"community-chat-scroll" + (editingMessageId ? " is-editing-message" : "")}>

@@ -406,6 +406,44 @@ export default function CommunityFounderStudio({
     );
   }, [members, query]);
 
+  const moderationCandidates = useMemo(() => {
+    const needle = moderationSearch.trim().toLocaleLowerCase("es");
+    return members.filter((member) => {
+      if (member.role_keys.includes(PROTECTED_ROLE)) return false;
+      if (!needle) return true;
+      return member.display_name.toLocaleLowerCase("es").includes(needle)
+        || String(member.member_number ?? "").includes(needle);
+    });
+  }, [members, moderationSearch]);
+
+  const loadModerationSnapshot = useCallback(async () => {
+    setModerationLoading(true);
+    try {
+      const response = await fetch("/api/community/moderation", {
+        method: "GET",
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      const data = await response.json().catch(() => null) as (ModerationSnapshot & { error?: string }) | null;
+      if (!response.ok || !data || !Array.isArray(data.restrictions) || !Array.isArray(data.audit)) {
+        setError(data?.error ?? "No se pudo cargar el registro de seguridad.");
+        return;
+      }
+      setModerationSnapshot({
+        restrictions: data.restrictions,
+        audit: data.audit,
+      });
+    } catch {
+      setError("No se pudo consultar el registro de seguridad. Inténtalo de nuevo.");
+    } finally {
+      setModerationLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (tab === "moderation") void loadModerationSnapshot();
+  }, [tab, loadModerationSnapshot]);
+
   const selectedRole = roles.find((role) => role.role_key === selectedRoleKey) ?? null;
   const selectedChannel = channels.find((channel) => channel.id === selectedChannelId) ?? null;
   const selectedCategory = categories.find((category) => category.id === selectedCategoryId) ?? null;

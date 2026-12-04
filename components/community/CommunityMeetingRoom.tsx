@@ -1050,6 +1050,9 @@ export default function CommunityMeetingRoom({
   const connectAttemptRef = useRef(0);
   const connectionInFlightRef = useRef(false);
   const participantSoundsReadyRef = useRef(false);
+  // Do not classify the room's initial participant sync as live arrivals.
+  // This flips only after Room.connect() has completed successfully.
+  const initialParticipantSyncCompletedRef = useRef(false);
   const knownParticipantIdentitiesRef = useRef(new Set<string>());
   const previousChannelIdRef = useRef(channelId);
 
@@ -1060,6 +1063,7 @@ export default function CommunityMeetingRoom({
       connectAttemptRef.current += 1;
       connectionInFlightRef.current = false;
       participantSoundsReadyRef.current = false;
+      initialParticipantSyncCompletedRef.current = false;
       knownParticipantIdentitiesRef.current.clear();
       if (screenShareFirstFrameTimeoutRef.current !== null) {
         window.clearTimeout(screenShareFirstFrameTimeoutRef.current);
@@ -1195,6 +1199,9 @@ export default function CommunityMeetingRoom({
     setConnectionConfirmed(false);
     setHasLeftMeeting(false);
     setError("");
+    participantSoundsReadyRef.current = false;
+    initialParticipantSyncCompletedRef.current = false;
+    knownParticipantIdentitiesRef.current.clear();
 
     let connectionFailureMessage = "No pudimos conectar con la sala. Comprueba tu conexión e inténtalo de nuevo.";
     try {
@@ -1228,6 +1235,7 @@ export default function CommunityMeetingRoom({
       const activeRoom = connectingRoom;
       const handleDisconnected = () => {
         participantSoundsReadyRef.current = false;
+        initialParticipantSyncCompletedRef.current = false;
         knownParticipantIdentitiesRef.current.clear();
         if (roomRef.current !== activeRoom) return;
         roomRef.current = null;
@@ -1308,8 +1316,12 @@ export default function CommunityMeetingRoom({
           if (connectionState === ConnectionState.Reconnecting) {
             participantSoundsReadyRef.current = false;
             setStatus("reconnecting");
-          } else if (connectionState === ConnectionState.Connected) {
-            // Snapshot existing members so initial room sync/reconnect never plays join sounds.
+          } else if (
+            connectionState === ConnectionState.Connected
+            && initialParticipantSyncCompletedRef.current
+          ) {
+            // After a reconnect, take a fresh baseline before announcing arrivals.
+            // During the very first connect, Room.connect() below owns that baseline.
             knownParticipantIdentitiesRef.current = new Set(
               Array.from(activeRoom.remoteParticipants.values()).map((participant) => participant.identity),
             );
@@ -1337,6 +1349,16 @@ export default function CommunityMeetingRoom({
       // Start the LiveKit handshake immediately; DNS/TLS preparation runs in parallel.
       await activeRoom.connect(payload.url, payload.token, { autoSubscribe: true });
       void preparePromise;
+
+      // Mark the room ready only after LiveKit has completed its first participant
+      // sync. Any ParticipantConnected events emitted during initial hydration are
+      // included in this baseline and must not sound as if those people just arrived.
+      knownParticipantIdentitiesRef.current = new Set(
+        Array.from(activeRoom.remoteParticipants.values()).map((participant) => participant.identity),
+      );
+      initialParticipantSyncCompletedRef.current = true;
+      participantSoundsReadyRef.current = true;
+
       const liveKitConnectDurationMs = Date.now() - liveKitConnectStartedAt;
       if (!isCurrentAttempt() || roomRef.current !== activeRoom) {
         await disconnectRoomSafely(activeRoom);
@@ -1404,6 +1426,7 @@ export default function CommunityMeetingRoom({
     connectionInFlightRef.current = false;
     // Prevent room teardown from sounding like every remote participant left.
     participantSoundsReadyRef.current = false;
+    initialParticipantSyncCompletedRef.current = false;
     knownParticipantIdentitiesRef.current.clear();
     const currentRoom = roomRef.current;
     const closingSessionId = meetingSessionIdRef.current;

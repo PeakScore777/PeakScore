@@ -2088,3 +2088,42 @@ testCase("chat timeout checks follow the destination space, not a global pre-bod
   assert.match(sentinelPage, /\.\.\.\(timeout\.space_id \? \{ space_id: timeout\.space_id \} : \{\}\)/);
   assert.match(sentinelPage, /activeCommunityTimeoutRestriction/);
 });
+
+
+testCase("selecting a voice channel automatically joins without the old connect lobby", () => {
+  assert.match(meetingRoom, /useEffect\(\(\) => \{\s*if \(!channelId\) return;\s*const frame = window\.requestAnimationFrame\(\(\) => void connect\(\)\);\s*return \(\) => window\.cancelAnimationFrame\(frame\);\s*\}, \[channelId, connect\]\)/);
+  assert.doesNotMatch(meetingRoom, /Conectarte a la sala/);
+  assert.doesNotMatch(meetingRoom, /Entrar a la reunión/);
+  assert.match(meetingRoom, /<CommunitySpaceJourneyLoader label="Conectando con la sala"/);
+  assert.match(meetingRoom, /Volver a entrar/);
+  assert.match(meetingRoom, /onClick=\{leaveMeeting\}/);
+  const connectStart = meetingRoom.indexOf("const connect = useCallback");
+  const connectEnd = meetingRoom.indexOf("const disconnect = useCallback", connectStart);
+  const joinFlow = meetingRoom.slice(connectStart, connectEnd);
+  assert.doesNotMatch(joinFlow, /setMicrophoneEnabled\(true\)|setCameraEnabled\(true\)/);
+});
+
+
+testCase("the VC chunk preserves the blue lobby while the Moon-Earth loader stays inside the meeting panel", () => {
+  // The lobby remains visible while the lazy LiveKit chunk resolves. The
+  // dedicated Moon-Earth journey loader starts only after the room mounts.
+  assert.match(communityPage, /loading: \(\) => null/);
+  assert.doesNotMatch(communityPage, /CommunitySpaceJourneyLoader label="Conectando con la sala"/);
+  assert.doesNotMatch(communityPage, /CommunitySpaceJourneyLoader label="Preparando PeakScore Community"/);
+  assert.match(meetingRoom, /<CommunitySpaceJourneyLoader label="Conectando con la sala"/);
+  assert.doesNotMatch(meetingRoom, /fullCanvas/);
+  assert.doesNotMatch(meetingRoom, /CommunityProfileLoader variant="meeting"/);
+  assert.match(communitySpaceLoader, /ps-community-space-journey/);
+  assert.match(communitySpaceLoader, /function EarthArtwork/);
+  assert.match(communitySpaceLoader, /function MoonArtwork/);
+});
+
+
+testCase("joining a voice channel plays its cue from the actual click gesture", () => {
+  const selectStart = communityPage.indexOf("async function selectChannel");
+  const selectEnd = communityPage.indexOf("function updateCommunityTyping", selectStart);
+  const selectHandler = communityPage.slice(selectStart, selectEnd);
+  assert.match(selectHandler, /primeMeetingEventSoundsForUserGesture\("member-join"\)/);
+  assert.match(selectHandler, /playMeetingEventSound\("member-join"\)/);
+  assert.match(selectHandler, /channel\.channel_type === "voice" \|\| channel\.channel_type === "stage"/);
+});

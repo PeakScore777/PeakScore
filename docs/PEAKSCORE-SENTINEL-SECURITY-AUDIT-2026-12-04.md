@@ -151,3 +151,13 @@ The community UI now derives the timeout banner/write hold from the active space
 The message metrics RPC now returns reaction totals by emoji, only the caller's own selected reactions, and reply/comment totals. It is `SECURITY INVOKER`, retains `search_path = ''`, requires `auth.uid()`, and rejects batches larger than 60 message IDs. Aggregates are computed only from RLS-visible messages/reactions/comments; no other users' reaction identifiers are returned.
 
 The old table-return signature could not be widened with `CREATE OR REPLACE`, so the new migration drops and recreates the same function signature with the expanded return schema, then revokes public/anon/authenticated defaults and grants execute only to authenticated users.
+
+## Follow-up hardening — typing Broadcast read authorization
+
+A read-only policy flaw was confirmed in the production database's existing `community_chat_typing_broadcast_read` policy. It checked that a channel UUID existed and was not archived, but did not check whether the subscribing member had permission to view the channel's space or the private channel itself. A member who learned a channel UUID could therefore attempt to subscribe to its typing indicator even without normal channel visibility.
+
+The new forward migration `20261204140000_community_typing_read_access_scope.sql` replaces only the read policy. It requires `private.has_space_permission(..., 'view_channels')` and, for private channels, `private.can_view_private_community_channel(...)`. Legacy channels whose `space_id` is NULL are resolved to the immutable Global Community space ID before those checks.
+
+Read authorization deliberately does not require `send_messages` or `is_read_only = false`; read-only members must still be able to see typing activity in channels they are allowed to read. The existing send policy remains unchanged. A regression test verifies the read policy's visibility checks and that it does not accidentally require write permission.
+
+The migration is staged in GitHub only. It has not been applied to the production Supabase database. Supabase Realtime's dashboard-level `Allow public access` setting also needs operator verification: private-channel RLS is not enforced for public-channel joins when that setting remains enabled.

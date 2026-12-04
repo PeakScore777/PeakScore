@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [studio, roleApi, channelApi, founderHelper, migration, communityPage] = await Promise.all([
+const [studio, roleApi, channelApi, founderHelper, migration, communityPage, communityThemeStyles] = await Promise.all([
   readFile(new URL("../components/community/CommunityFounderStudio.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/roles/catalog/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/channels/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../lib/community/verify-founder.ts", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261124230100_community_role_and_channel_control.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../app/comunidad/peakscore-community-theme.module.css", import.meta.url), "utf8"),
 ]);
 
 testCase("founder studio contains working member, role and channel sections", () => {
@@ -75,8 +76,8 @@ const [moderationApi, moderationSnapshotMigration] = await Promise.all([
 
 testCase("founder settings use the Discord-style server, member and security navigation", () => {
   assert.match(studio, /Perfil del servidor/);
-  assert.match(studio, /GESTIÓN DE MIEMBROS/);
-  assert.match(studio, /SEGURIDAD/);
+  assert.match(studio, />GENTE</);
+  assert.match(studio, />MODERACIÓN</);
   assert.match(studio, /tabButton\("moderation", "Moderación y auditoría"/);
   assert.match(studio, /overflow-x-auto/);
   assert.match(communityPage, /founderStudioOpen && isFounder/);
@@ -118,4 +119,44 @@ testCase("moderation member search is server-side, founder-only, bounded and can
   assert.match(studio, /setTimeout\(\(\) => \{/);
   assert.match(studio, /community\/moderation\?search=/);
   assert.match(studio, /Escribe al menos 2 caracteres para buscar en toda la comunidad/);
+});
+
+
+testCase("Founder settings use the full-screen Discord settings shell, native left navigation and floating ESC close", () => {
+  assert.match(studio, /className="ps-discord-settings-overlay"/);
+  assert.match(studio, /className="ps-discord-settings-shell"/);
+  assert.match(studio, /className="ps-discord-settings-nav"/);
+  assert.match(studio, /className="ps-discord-settings-main"/);
+  assert.match(studio, /className="ps-discord-settings-close"/);
+  assert.match(studio, /<X size=\{22\}\/\><span>ESC<\/span>/);
+  assert.doesNotMatch(studio, /Ajustes · Founder/);
+  assert.doesNotMatch(studio, /PROTECCIÓN ACTIVA/);
+  assert.match(communityThemeStyles, /ps-discord-settings-overlay[\s\S]*?width: 100vw !important/);
+  assert.match(communityThemeStyles, /ps-discord-settings-shell[\s\S]*?height: 100dvh !important/);
+  assert.match(communityThemeStyles, /ps-discord-settings-nav-item\.is-active[\s\S]*?background: #242529 !important/);
+  assert.match(communityThemeStyles, /ps-discord-settings-tab-content input:not\(\[type="file"\]\):not\(\[type="color"\]\)/);
+});
+
+testCase("server profile follows Discord's name, icon, cover and right-side preview arrangement", () => {
+  assert.match(studio, /ps-discord-server-form-grid/);
+  assert.match(studio, /ps-discord-server-form-main/);
+  assert.match(studio, /ps-discord-server-preview-card/);
+  assert.match(studio, /ps-discord-server-preview-icon/);
+  assert.match(studio, /ps-discord-server-preview-banner/);
+  assert.match(studio, /ps-discord-server-asset-label">Icono<\/p>/);
+  assert.match(studio, /ps-discord-server-asset-label">Portada del servidor<\/p>/);
+  assert.match(studio, /Nombre visible/);
+});
+
+
+testCase("Founder settings close with Escape like Discord's settings window", () => {
+  assert.match(studio, /const closeOnEscape = \(event: KeyboardEvent\) =>/);
+  assert.match(studio, /event\.key !== "Escape"/);
+  assert.match(studio, /window\.addEventListener\("keydown", closeOnEscape\)/);
+  assert.match(studio, /onClose\(\)/);
+});
+
+
+test("Founder settings layout closes its sidebar/main wrapper before the dialog", () => {
+  assert.match(founderStudio, /className="ps-discord-settings-layout"[\s\S]*?<aside[\s\S]*?<main[\s\S]*?<\/main>\s*<\/div>\s*<\/section>/);
 });

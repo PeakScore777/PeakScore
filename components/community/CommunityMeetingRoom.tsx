@@ -3151,7 +3151,7 @@ export default function CommunityMeetingRoom({
               </div>
 
               {permissions?.canUseSoundboard && (
-              <div className="ps-meetings-control-group ps-meetings-more-wrap ps-meetings-sound-wrap">
+              <div className="ps-meetings-control-group ps-meetings-sound-wrap">
                 <button type="button" className={"ps-meetings-control" + (soundboardOpen ? " is-active" : "")}
                   data-tooltip={soundboardOpen ? "Cerrar biblioteca de sonidos" : "Abrir biblioteca de sonidos"}
                   onClick={() => { setSoundboardOpen((open) => !open); setDeviceMenu(null); setMoreMenuOpen(false); }}

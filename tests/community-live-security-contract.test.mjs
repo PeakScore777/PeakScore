@@ -21,7 +21,7 @@ const [
   readFile(new URL("../supabase/migrations/20261204180308_community_access_revocation_event_stream.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261204180555_community_presence_and_space_permission_revocation.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261204183650_community_global_restriction_all_spaces.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261204185000_revoke_excess_client_table_privileges.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261204185404_revoke_excess_client_table_privileges.sql", import.meta.url), "utf8"),
 ]);
 
 testCase("live-session updates retain host ownership after the update", () => {

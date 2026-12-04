@@ -229,6 +229,16 @@ export default function CommunityFounderStudio({
   const [moderationDuration, setModerationDuration] = useState(60);
   const [moderationReason, setModerationReason] = useState("");
 
+  useEffect(() => {
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      onClose();
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [onClose]);
+
   const load = useCallback(async () => {
     setLoading(true);
     setError("");

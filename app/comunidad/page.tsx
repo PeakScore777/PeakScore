@@ -5800,20 +5800,7 @@ export default function CommunityPage() {
                 aria-labelledby="community-voice-lobby-title">
                 <CommunityVoiceLiquidBackground />
                 <div className="community-voice-lobby-center">
-                  <div className="community-voice-lobby-icon" aria-hidden="true">
-                    {activeChannel?.channel_type === "stage" ? <Podcast size={31}/> : <Volume2 size={31}/>}
-                  </div>
-                  <div className="community-voice-lobby-eyebrow">
-                    {activeChannel?.channel_type === "stage" ? "ESCENARIO" : "CANAL DE VOZ"}
-                    <span aria-hidden="true">·</span>
-                    {activeChannel?.is_private ? "PRIVADO" : "COMUNIDAD"}
-                  </div>
                   <h2 id="community-voice-lobby-title">{activeChannel?.name ?? "Sala de voz"}</h2>
-                  <p className="community-voice-lobby-description">
-                    {activeChannel?.description?.trim() || (activeChannel?.channel_type === "stage"
-                      ? "Entra para escuchar y participar en este escenario."
-                      : "Entra para hablar en directo con las personas de esta comunidad.")}
-                  </p>
                   <button type="button" className="community-voice-lobby-join"
                     onClick={() => {
                       primeMeetingEventSoundsForUserGesture();

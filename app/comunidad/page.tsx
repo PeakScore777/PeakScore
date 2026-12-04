@@ -1387,6 +1387,9 @@ export default function CommunityPage() {
     if (copyFeedbackTimeoutRef.current !== null) {
       window.clearTimeout(copyFeedbackTimeoutRef.current);
     }
+    if (communityProfileDeadlineTimerRef.current !== null) {
+      window.clearTimeout(communityProfileDeadlineTimerRef.current);
+    }
   }, []);
 
   useEffect(() => {

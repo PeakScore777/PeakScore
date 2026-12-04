@@ -4411,3 +4411,15 @@ body:has(.community-page) {
   border-radius: 20px;
   background: #586477;
 }
+
+
+/* Keep the message composer on the chat canvas; the input remains its own surface. */
+.community-page[data-community-surface] .community-layout .community-chat-column > .community-chat-composer-wrap {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}

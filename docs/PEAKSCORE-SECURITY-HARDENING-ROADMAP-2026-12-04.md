@@ -165,3 +165,12 @@ Official Supabase references:
 ## Regla de estado
 
 Este documento es una hoja de ruta basada en la lectura del código de la rama y documentación oficial. No afirma que los controles pendientes estén implementados, que CI haya pasado en este SHA, ni que se hayan aplicado migraciones o desplegado cambios.
+
+
+## Realtime residuals added — 2026-12-04
+- Presence keys are client-selected and therefore display-only; latest source explicitly forbids using them as identity or authorization.
+- Both staged Presence policies require identical read/write predicates, including `view_channels`.
+- Three upstream Supabase Realtime advisories were reviewed. Upstream `v2.186.0` source contains positive checks/fixes, but the active managed tenant binary version is not exposed by connected project metadata/logs; provider confirmation remains open.
+- The project JWT expiry was observed at 3,600 seconds. Realtime socket authorization caching means client cleanup is not a hard server revocation. A database `auth.sessions`/JWT `session_id` guard for sensitive operations is planned but not yet implemented.
+- The dashboard setting `Realtime → Settings → Allow public access` remains unverified; do not toggle it without a whole-app Realtime topic inventory.
+- See `docs/PEAKSCORE-SENTINEL-SECURITY-AUDIT-2026-12-04.md` for the full advisory analysis and scope conditions.

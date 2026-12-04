@@ -516,7 +516,7 @@ testCase("voice lobby prefetches first and connects only after an explicit user 
   assert.doesNotMatch(selectHandler, /setMeetingJoinRequested\(true\)/);
   assert.match(communityPage, /setMeetingJoinRequested\(true\);[\s\S]*?primeMeetingEventSoundsForUserGesture\("member-join"\);[\s\S]*?playMeetingEventSound\("member-join"\)/);
   assert.match(meetingRoom, /useEffect\(\(\) => \{\s*if \(!channelId\) return;[\s\S]*?void connect\(\)/);
-  assert.match(meetingRoom, /<CommunitySpaceJourneyLoader label="Conectando con la sala"/);
+  assert.match(meetingRoom, /className=\{"ps-meetings-room"[^\n]*" is-joining"/);\n  assert.match(meetingsStyles, /\.ps-meetings-room\.is-joining \{[\s\S]*?visibility:hidden!important/);
   assert.match(meetingRoom, /Volver a entrar/);
   assert.match(meetingRoom, /onClick=\{leaveMeeting\}/);
   const connectStart = meetingRoom.indexOf("const connect = useCallback");
@@ -918,7 +918,7 @@ testCase("meeting soundboard uses curated Freesound effects with local fallbacks
   assert.match(meetingRoom, /const filteredMeetingSounds = MEETING_SOUNDS/);
   assert.match(meetingRoom, /const recentMeetingSounds = recentSoundIds\.map/);
   assert.match(meetingRoom, /recentSoundIds/);
-  assert.match(meetingRoom, /soundboardVolume/);
+  assert.match(meetingRoom, /now - lastSoundSentAtRef\.current < 850/);\n  assert.match(meetingRoom, /permissions\?\.canUseSoundboard/);\n  assert.match(meetingRoom, /publishData\([\s\S]*?MEETING_SOUNDBOARD_TOPIC/);
   assert.match(meetingRoom, /audio\.volume = 1/);
   assert.match(meetingRoom, /await fallback\.play\(\)/);
   assert.doesNotMatch(meetingRoom, /MEETING_EVENT_SOUND_FALLBACKS/);
@@ -929,7 +929,7 @@ testCase("meeting soundboard uses curated CC0 fail, applause and airhorn sources
   assert.match(meetingRoom, /fallbackSource: "https:\/\/cdn\.freesound\.org\/previews\/362\/362206_6629901-hq\.mp3"/);
   assert.match(meetingRoom, /https:\/\/freesound\.org\/people\/qubodup\/sounds\/182571/);
   assert.match(meetingRoom, /https:\/\/freesound\.org\/people\/neopolitansixth\/sounds\/547020/);
-  assert.doesNotMatch(meetingRoom, /MEETING_SOUND_FALLBACK_CREDIT|xtrgamr|CC BY 4\.0/);
+  assert.equal((meetingRoom.match(/license: "CC0"/g) ?? []).length, 7);\n  assert.doesNotMatch(meetingRoom, /MEETING_SOUND_FALLBACK_CREDIT|xtrgamr|license: "CC BY 4\\.0"/);
 });
 
 testCase("meeting chat keeps moderation invisible and preserves the Zoom-style group composer", () => {
@@ -1222,9 +1222,9 @@ testCase("audio and camera menus use premium graphite controls without a microph
 testCase("the VC fallback and LiveKit connection use the Moon-Earth loader only inside the meeting panel", () => {
   assert.match(communityPage, /loading: \(\) => null/);
   assert.doesNotMatch(communityPage, /CommunitySpaceJourneyLoader label="Preparando PeakScore Community"/);
-  assert.match(meetingRoom, /<CommunitySpaceJourneyLoader label="Conectando con la sala"/);
+  assert.match(meetingRoom, /className=\{"ps-meetings-room"[^\n]*" is-joining"/);\n  assert.match(meetingsStyles, /\.ps-meetings-room\.is-joining \{[\s\S]*?visibility:hidden!important/);
   assert.doesNotMatch(meetingRoom, /fullCanvas/);
-  assert.doesNotMatch(meetingRoom, /CommunityProfileLoader variant="meeting"/);
+  assert.doesNotMatch(meetingRoom, /CommunityProfileLoader variant="meeting"/);\n  assert.match(meetingRoom, /<SpaceMoonErrorAnimation className="ps-meetings-connection-moon-art"\/>/);
   assert.match(communitySpaceLoader, /ps-community-space-journey/);
   assert.match(communitySpaceLoader, /function EarthArtwork/);
   assert.match(communitySpaceLoader, /function MoonArtwork/);
@@ -1603,7 +1603,7 @@ testCase("community initial loading keeps the full-page Saturn loader separate f
   const initialLoader = communityPage.slice(initialLoaderStart, accessGateStart);
   assert.match(initialLoader, /CommunitySaturnLoader/);
   assert.doesNotMatch(initialLoader, /CommunitySpaceJourneyLoader/);
-  assert.match(meetingRoom, /<CommunitySpaceJourneyLoader label="Conectando con la sala"/);
+  assert.match(meetingRoom, /className=\{"ps-meetings-room"[^\n]*" is-joining"/);\n  assert.match(meetingsStyles, /\.ps-meetings-room\.is-joining \{[\s\S]*?visibility:hidden!important/);
   assert.match(communitySpaceLoader, /function EarthArtwork/);
   assert.match(communitySpaceLoader, /function MoonArtwork/);
 });
@@ -1623,7 +1623,7 @@ testCase("LiveKit styles load with the dynamically imported room, not in the glo
   assert.match(meetingRoom, /import ["']@\/app\/community-meetings\.css["']/);
   assert.match(communityPage, /const CommunityMeetingRoom = dynamic\(loadCommunityMeetingRoom, \{[\s\S]*?ssr: false[\s\S]*?loading:/);
   assert.match(communityPage, /loading: \(\) => null/);
-  assert.match(communityPage, /style=\{isMeetingChannel \? \{ display: "none" \} : undefined\}/);
+  assert.match(communityPage, /aria-hidden=\{meetingJoinCompleted \|\| undefined\}/);\n  assert.match(meetingsStyles, /\.ps-meetings-room\.is-joining \{[\s\S]*?visibility:hidden!important/);
 });
 
 
@@ -1853,7 +1853,7 @@ testCase("media permission retry delegates to LiveKit without opening and closin
 testCase("joining a voice channel primes local sounds from the explicit lobby click", () => {
   assert.match(communityPage, /setMeetingJoinRequested\(true\);\s*primeMeetingEventSoundsForUserGesture\("member-join"\);\s*void playMeetingEventSound\("member-join"\)/);
   assert.match(communityPage, /Unirse al canal de voz/);
-  assert.match(communityPage, /Unirse al escenario/);
+  assert.match(communityPage, /Entrar al escenario/);
 });
 
 

@@ -566,6 +566,28 @@ function communityHslToHex(hue: number, saturation: number, lightness: number): 
     .toString(16).padStart(2, "0")).join("").toUpperCase();
 }
 
+function communityHexToHsl(hex: string): { hue: number; saturation: number; lightness: number } {
+  const normalized = hex.replace("#", "");
+  if (!/^[0-9a-f]{6}$/i.test(normalized)) return { hue: 190, saturation: 62, lightness: 56 };
+  const [r, g, b] = [0, 2, 4].map((offset) => parseInt(normalized.slice(offset, offset + 2), 16) / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const delta = max - min;
+  const lightness = (max + min) / 2;
+  let hue = 0;
+  if (delta !== 0) {
+    if (max === r) hue = 60 * (((g - b) / delta) % 6);
+    else if (max === g) hue = 60 * ((b - r) / delta + 2);
+    else hue = 60 * ((r - g) / delta + 4);
+  }
+  const saturation = delta === 0 ? 0 : delta / (1 - Math.abs(2 * lightness - 1));
+  return {
+    hue: Math.round((hue + 360) % 360),
+    saturation: Math.round(saturation * 100),
+    lightness: Math.round(lightness * 100),
+  };
+}
+
 const CATEGORY_LABELS: Record<string, string> = {
   COMUNIDAD: "Canales",
   MATERIAS: "Áreas ICFES",
@@ -2826,9 +2848,14 @@ export default function CommunityPage() {
   }, []);
 
   const selectedAppearancePalette = COMMUNITY_APPEARANCE_PALETTES.find((palette) => palette.id === appearanceMode);
+  const customCanvas = communityHslToHex(customHue, Math.round(customSaturation * 0.24), 7);
+  const customPanel = communityHslToHex(customHue, Math.round(customSaturation * 0.38), 12);
+  const customRaised = communityHslToHex(customHue, Math.round(customSaturation * 0.5), 18);
   const canvasBackground = appearanceMode === "server"
     ? (activeSpace?.background_color ?? "#090B10")
-    : (selectedAppearancePalette?.canvas ?? "#090B10");
+    : appearanceMode === "custom"
+      ? customCanvas
+      : (selectedAppearancePalette?.canvas ?? "#090B10");
   const communityThemeAccent = appearanceMode === "server"
     ? (activeSpace?.accent_color ?? "#A9B5C9")
     : appearanceMode === "custom"
@@ -2836,10 +2863,14 @@ export default function CommunityPage() {
       : (selectedAppearancePalette?.accent ?? "#A9B5C9");
   const communityThemePanel = appearanceMode === "server"
     ? (activeSpace?.background_color ?? "#11151D")
-    : (selectedAppearancePalette?.panel ?? "#11151D");
+    : appearanceMode === "custom"
+      ? customPanel
+      : (selectedAppearancePalette?.panel ?? "#11151D");
   const communityThemeRaised = appearanceMode === "server"
     ? "#1A2028"
-    : (selectedAppearancePalette?.raised ?? "#1A2028");
+    : appearanceMode === "custom"
+      ? customRaised
+      : (selectedAppearancePalette?.raised ?? "#1A2028");
   const canvasLuminance = (() => {
     const normalized = canvasBackground.replace("#", "");
     const rgb = [0, 2, 4].map((offset) => parseInt(normalized.slice(offset, offset + 2), 16) / 255);
@@ -5878,7 +5909,12 @@ export default function CommunityPage() {
               <span>{appearanceCustomColor.toUpperCase()}</span>
               <input type="color" aria-label="Elegir tono exacto" value={appearanceCustomColor}
                 onChange={(event) => {
-                  setAppearanceCustomColor(event.target.value.toUpperCase());
+                  const color = event.target.value.toUpperCase();
+                  const hsl = communityHexToHsl(color);
+                  setAppearanceCustomColor(color);
+                  setCustomHue(hsl.hue);
+                  setCustomSaturation(hsl.saturation);
+                  setCustomLightness(hsl.lightness);
                   setAppearanceMode("custom");
                 }}/>
             </div>

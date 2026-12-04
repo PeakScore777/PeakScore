@@ -3302,6 +3302,43 @@ export default function CommunityMeetingRoom({
                 {deviceMenu === "camera" && (
                   <div className="ps-meetings-device-menu" role="dialog" aria-label="Dispositivos de cámara">
                     <header>Cámara</header>
+                    {!cameraEnabled && (
+                      <section className="ps-meetings-camera-preview-card" aria-label="Prueba de vídeo">
+                        <div className={"ps-meetings-camera-preview-stage" + (cameraPreviewTrack ? " has-preview" : "")}>
+                          {cameraPreviewTrack ? (
+                            <video
+                              ref={cameraPreviewVideoRef}
+                              autoPlay
+                              muted
+                              playsInline
+                              aria-label="Vista previa privada de la cámara"
+                            />
+                          ) : (
+                            <div className="ps-meetings-camera-preview-placeholder">
+                              <Camera size={23}/>
+                              <strong>Vista previa de cámara</strong>
+                              <small>Comprueba el encuadre y tus efectos antes de salir en vivo.</small>
+                            </div>
+                          )}
+                        </div>
+                        <div className="ps-meetings-camera-preview-footer">
+                          <span>
+                            <strong>Prueba de vídeo</strong>
+                            <small>Solo tú puedes verla. No se transmite a la sala.</small>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => cameraPreviewTrack ? void stopCameraPreview() : void startCameraPreview()}
+                            disabled={cameraPreviewBusy}
+                          >
+                            {cameraPreviewBusy
+                              ? <><LoaderCircle size={14} className="ps-meetings-spinner"/> Preparando…</>
+                              : cameraPreviewTrack ? "Detener prueba" : "Probar vídeo"}
+                          </button>
+                        </div>
+                        {cameraPreviewError && <p className="ps-meetings-camera-preview-error" role="alert">{cameraPreviewError}</p>}
+                      </section>
+                    )}
                     {devicesLoading ? <p className="ps-meetings-menu-empty">Buscando cámaras…</p> : videoInputs.length ? videoInputs.map((device,index) => (
                       <button type="button" key={device.deviceId || "video-"+index}
                         className={"ps-meetings-device-option" + (activeVideoInput === device.deviceId ? " is-selected" : "")}
@@ -3347,9 +3384,30 @@ export default function CommunityMeetingRoom({
                             onClick={() => void applyBackgroundEffect(backgroundMode === "cutout" ? "none" : "cutout")}
                           ><span/></button>
                         </div>
+                        {(["blur", "blur-strong"] as const).map((mode) => {
+                          const option = BACKGROUND_OPTIONS.find((item) => item.id === mode)!;
+                          const selected = backgroundMode === mode;
+                          return (
+                            <div className="ps-meetings-effect-toggle-row" key={mode}>
+                              <span className="ps-meetings-effect-toggle-copy">
+                                <strong>{option.label}</strong>
+                                <small>{option.detail}</small>
+                              </span>
+                              <button
+                                type="button"
+                                role="switch"
+                                className={"ps-meetings-effect-switch" + (selected ? " is-on" : "")}
+                                aria-checked={selected}
+                                aria-label={option.label}
+                                disabled={backgroundBusy}
+                                onClick={() => void applyBackgroundEffect(selected ? "none" : mode)}
+                              ><span/></button>
+                            </div>
+                          );
+                        })}
                         {backgroundBusy && <p className="ps-meetings-menu-empty">Preparando efecto de cámara…</p>}
                         <div className="ps-meetings-background-grid">
-                          {BACKGROUND_OPTIONS.filter((option) => option.id === "blur" || option.id === "blur-strong" || (option.image && permissions?.canUseBackgroundEffects)).map((option) => (
+                          {BACKGROUND_OPTIONS.filter((option) => Boolean(option.image && permissions?.canUseBackgroundEffects)).map((option) => (
                             <button
                               type="button"
                               key={option.id}

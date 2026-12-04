@@ -2018,6 +2018,7 @@ testCase("PreICFES access changes revoke only the affected space Realtime channe
   assert.match(sentinelPage, /space_id\?: string/);
   assert.match(sentinelPage, /communityTimeoutRestriction\?\.space_id/);
   assert.match(sentinelPage, /communityTimeoutRestriction\.space_id === activeSpace\?\.id/);
+  assert.match(sentinelPage, /setCommunityTimeoutRestriction\(\(current\) => current\?\.space_id \? current : null\)/);
   assert.match(sentinelPage, /activeSpace\?\.space_type === "global"/);
   assert.match(sentinelSpaceModerationRoute, /disconnectCommunitySpaceParticipant\(targetUserId, spaceId\)/);
   assert.match(sentinelLiveKitRevocation, /roomPrefix = "peakscore-" \+ spaceId \+ "-"/);

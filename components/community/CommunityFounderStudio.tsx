@@ -120,13 +120,13 @@ const CATEGORIES = [
 ];
 
 const SYSTEM_ROLE_POSITIONS: Record<string, number> = {
+  // Match the protected catalogue order defined by the community migration.
   fundador: 0,
   administrador: 10,
   moderador: 20,
   profesor: 30,
-  docente: 30,
-  colaborador_preicfes: 40,
-  estudiante: 50,
+  docente: 40,
+  estudiante: 100,
   miembro: 100,
 };
 

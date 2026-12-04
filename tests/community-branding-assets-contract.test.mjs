@@ -62,7 +62,7 @@ testCase("only the Founder can upload community branding, and only banners may b
   assert.match(assetsRoute, /Branding space lookup failed/);
 });
 
-testCase("the branding editor exposes GIF only on the banner picker and avoids a duplicated title", () => {
+testCase("the branding editor exposes image, GIF, MP4 and WAV banner uploads with accurate media previews", () => {
   assert.match(founderStudio, /accept="image\/png,image\/jpeg,image\/webp"/);
   assert.match(founderStudio, /accept="image\/png,image\/jpeg,image\/webp,image\/gif,video\/mp4,audio\/wav,audio\/x-wav"/);
   assert.match(founderStudio, /video src=\{globalBranding\.banner_url\} autoPlay muted loop playsInline/);
@@ -70,7 +70,8 @@ testCase("the branding editor exposes GIF only on the banner picker and avoids a
   assert.match(founderStudio, /communityBannerMediaKind\(globalBranding\.banner_path\)/);
   assert.match(founderStudio, /uploadGlobalBrandingAsset\("icon", file\)/);
   assert.match(founderStudio, /uploadGlobalBrandingAsset\("banner", file\)/);
-  assert.match(founderStudio, /hasta 60 fotogramas y 30 segundos/);
+  assert.match(founderStudio, /video MP4 \(máx\. 20 MB\) o audio WAV \(máx\. 10 MB\)/);
+  assert.match(founderStudio, /Los videos se reproducen en bucle y sin sonido/);
   const previewStart = founderStudio.indexOf("Vista previa del servidor");
   const previewEnd = founderStudio.indexOf("Nombre visible", previewStart);
   const preview = founderStudio.slice(previewStart, previewEnd);

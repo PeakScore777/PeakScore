@@ -1775,6 +1775,7 @@ export default function CommunityPage() {
   const [appearanceMode, setAppearanceMode] = useState<CommunityAppearanceMode>("onyx");
   const [appearanceSurfaceMode, setAppearanceSurfaceMode] = useState<"dark" | "light">("dark");
   const [appearanceCustomColor, setAppearanceCustomColor] = useState("#65B9C7");
+  const [appearanceSecondaryColor, setAppearanceSecondaryColor] = useState("#8B9BF4");
   const [customHue, setCustomHue] = useState(190);
   const [customSaturation, setCustomSaturation] = useState(62);
   const [customLightness, setCustomLightness] = useState(56);
@@ -2923,6 +2924,7 @@ export default function CommunityPage() {
     "--community-theme-accent-ink": "#FFFFFF",
     "--community-chroma-opacity": chromaEnabled ? ".72" : "0",
     "--community-theme-accent": communityThemeAccent,
+    "--community-theme-accent-secondary": appearanceSecondaryColor,
     "--community-theme-accent-soft": "color-mix(in srgb, " + communityThemeAccent + " 16%, transparent)",
     "--community-theme-accent-border": "color-mix(in srgb, " + communityThemeAccent + " 44%, #30343d)",
     "--community-theme-panel": visibleThemePanel,
@@ -2951,6 +2953,7 @@ export default function CommunityPage() {
       let saved: {
         mode?: string;
         customColor?: string;
+        secondaryColor?: string;
         chroma?: boolean;
         surfaceMode?: "dark" | "light";
         hue?: number;
@@ -2974,6 +2977,9 @@ export default function CommunityPage() {
       if (typeof saved.customColor === "string" && /^#[0-9a-f]{6}$/i.test(saved.customColor)) {
         setAppearanceCustomColor(saved.customColor.toUpperCase());
       }
+      if (typeof saved.secondaryColor === "string" && /^#[0-9a-f]{6}$/i.test(saved.secondaryColor)) {
+        setAppearanceSecondaryColor(saved.secondaryColor.toUpperCase());
+      }
       if (typeof saved.hue === "number" && Number.isFinite(saved.hue)) {
         setCustomHue(Math.max(0, Math.min(360, saved.hue)));
       }
@@ -2996,6 +3002,7 @@ export default function CommunityPage() {
       window.localStorage.setItem(appearanceStorageKey, JSON.stringify({
         mode: appearanceMode,
         customColor: appearanceCustomColor,
+        secondaryColor: appearanceSecondaryColor,
         hue: customHue,
         saturation: customSaturation,
         lightness: customLightness,
@@ -3005,7 +3012,7 @@ export default function CommunityPage() {
     } catch {
       // Appearance still applies in memory if local storage is unavailable.
     }
-  }, [appearanceStorageKey, appearanceLoadedKey, appearanceMode, appearanceCustomColor, customHue, customSaturation, customLightness, chromaEnabled, appearanceSurfaceMode]);
+  }, [appearanceStorageKey, appearanceLoadedKey, appearanceMode, appearanceCustomColor, appearanceSecondaryColor, customHue, customSaturation, customLightness, chromaEnabled, appearanceSurfaceMode]);
 
   useEffect(() => {
     if (!appearanceOpen) return;
@@ -5965,6 +5972,16 @@ export default function CommunityPage() {
                   setAppearanceMode("custom");
                 }}/>
             </div>
+            <div className="community-theme-secondary-control">
+              <label htmlFor="community-theme-secondary">Tono complementario</label>
+              <div>
+                <i style={{ background: appearanceSecondaryColor }}/>
+                <span>{appearanceSecondaryColor}</span>
+                <input id="community-theme-secondary" type="color" value={appearanceSecondaryColor}
+                  onChange={(event) => setAppearanceSecondaryColor(event.target.value.toUpperCase())}
+                  aria-label="Elegir tono complementario"/>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -5977,7 +5994,7 @@ export default function CommunityPage() {
         <div className="community-appearance-preview" aria-label="Vista previa del ambiente">
           <span style={{ background: visibleThemePanel }}/>
           <span style={{ background: visibleThemeRaised }}/>
-          <span style={{ background: communityThemeAccent }}/>
+          <span style={{ background: "linear-gradient(110deg, " + communityThemeAccent + ", " + appearanceSecondaryColor + ")" }}/>
           <small>Vista previa</small>
         </div>
         <p className="community-appearance-note">Tu combinación se aplica a canales, mensajes y paneles. Se guarda en este dispositivo para esta comunidad.</p>

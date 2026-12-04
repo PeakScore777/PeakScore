@@ -640,10 +640,16 @@ export default function CommunityMeetingRoom({
   useEffect(() => {
     if (!soundboardOpen) return;
     const handleOutsideSoundboardPointer = (event: PointerEvent) => {
-      if (!window.matchMedia("(max-width: 760px)").matches) return;
+      // Include touch devices whose CSS viewport is wider than the phone breakpoint.
+      if (!window.matchMedia("(max-width: 760px), (pointer: coarse)").matches) return;
       const panelRoot = soundboardWrapRef.current;
       const target = event.target;
-      if (panelRoot && target instanceof Node && panelRoot.contains(target)) return;
+      const eventPath = typeof event.composedPath === "function" ? event.composedPath() : [];
+      const pointerIsInsidePanel = panelRoot && (
+        eventPath.includes(panelRoot) ||
+        (target instanceof Node && panelRoot.contains(target))
+      );
+      if (pointerIsInsidePanel) return;
       setSoundboardOpen(false);
     };
     document.addEventListener("pointerdown", handleOutsideSoundboardPointer, true);

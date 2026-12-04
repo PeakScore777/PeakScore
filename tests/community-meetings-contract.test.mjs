@@ -1938,3 +1938,11 @@ testCase("desktop microphone and camera icons use the shared jelly hover without
   assert.match(meetingsStyles, /@media \(hover:hover\) and \(pointer:fine\) and \(prefers-reduced-motion:no-preference\)[\s\S]*?ps-meetings-device-wrap[\s\S]*?psMeetingsControlJelly/);
   assert.match(meetingsStyles, /@media \(max-width:760px\), \(pointer:coarse\)[\s\S]*?\.ps-meetings-controlbar\.is-hidden[\s\S]*?opacity:0!important[\s\S]*?pointer-events:none!important/);
 });
+
+
+testCase("desktop microphone and camera surfaces run the Discord-style jelly hover animation", () => {
+  assert.match(meetingsStyles, /@keyframes psMeetingsDiscordJellySurface[\s\S]*?18%\s*\{\s*scale:1\.10 \.88; rotate:-1\.7deg/);
+  assert.match(meetingsStyles, /\.ps-meetings-control-group\.ps-meetings-device-wrap[\s\S]*?\.ps-meetings-control:hover:not\(:disabled\)[\s\S]*?animation:psMeetingsDiscordJellySurface \.68s[\s\S]*?transform:none!important/);
+  assert.match(meetingsStyles, /@media \(min-width:761px\) and \(hover:hover\) and \(pointer:fine\) and \(prefers-reduced-motion:no-preference\)/);
+  assert.match(meetingsStyles, /@media \(prefers-reduced-motion:reduce\)[\s\S]*?ps-meetings-device-wrap[\s\S]*?animation:none!important/);
+});

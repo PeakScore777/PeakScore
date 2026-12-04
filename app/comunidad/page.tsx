@@ -6216,7 +6216,7 @@ export default function CommunityPage() {
                       onClick={() => setCommunityServerMenuOpen((open) => !open)}
                       aria-haspopup="menu" aria-controls="community-server-founder-menu"
                       aria-expanded={communityServerMenuOpen}
-                      aria-label="Abrir configuración de PeakScore Community"
+                      aria-label={isFounder ? "Abrir control central de founder" : "Abrir ajustes de la comunidad"}
                       title="Configuración de la comunidad">
                       <ChevronDown size={18} strokeWidth={2.5}
                         className={"community-server-menu-chevron" + (communityServerMenuOpen ? " is-open" : "")}/>

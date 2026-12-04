@@ -2015,7 +2015,12 @@ testCase("global kick/ban/timeout revokes only rooms in the restricted space and
   assert.match(sentinelLiveKitRevocation, /matchingPrefix\.length/);
   assert.match(tokenRoute, /channel\.space_id \?\? GLOBAL_COMMUNITY_SPACE_ID/);
   assert.match(sentinelLiveKitRevocation, /UUID_PATTERN\.test\(room\.name\.slice\(matchingPrefix\.length\)\)/);
-  assert.match(sentinelModerationRoute, /action === "ban" \|\| action === "kick" \|\| action === "timeout"/);
+  assert.match(sentinelModerationRoute, /action === "ban" \|\| action === "kick"[\s\S]*?disconnectCommunityParticipantEverywhere\(targetUserId\)/);
+  assert.match(sentinelModerationRoute, /action === "timeout"[\s\S]*?disconnectCommunitySpaceParticipant\(targetUserId, "00000000-0000-4000-8000-000000000001"\)/);
+  assert.match(sentinelLiveKitRevocation, /export async function disconnectCommunityParticipantEverywhere\(targetUserId: string\)/);
+  assert.match(sentinelLiveKitRevocation, /communityRoomPattern = \/\^peakscore-/);
+  assert.match(sentinelLiveKitRevocation, /communityRooms\.length === 0/);
+  assert.match(sentinelLiveKitRevocation, /offset \+= 25/);
   assert.match(sentinelModerationRoute, /livekit_revocation/);
   assert.match(sentinelModerationRoute, /livekitRevocation === "pending"/);
   assert.match(tokenRoute, /MEETING_ACCESS_REVOKED/);

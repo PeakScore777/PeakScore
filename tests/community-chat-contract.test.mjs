@@ -640,7 +640,9 @@ testCase("community attachment downloads require active membership and visibilit
 
 testCase("messages cannot reference another member's attachment object", () => {
   assert.match(communityAttachmentAuthorPathMigration, /create policy community_message_attachment_path_owner_guard[\s\S]*?as restrictive[\s\S]*?for insert\s+to authenticated/i);
-  assert.match(communityAttachmentAuthorPathMigration, /attachment_path is null[\s\S]*?or attachment_path ~[\s\S]*?auth\.uid\(\)[\s\S]*?\/[0-9a-f]\{8\}-[0-9a-f]\{4\}-4[0-9a-f]\{3\}-\[89ab\]\[0-9a-f\]\{3\}/i);
+  assert.ok(communityAttachmentAuthorPathMigration.includes("attachment_path is null\n    or attachment_path ~ ("));
+  assert.ok(communityAttachmentAuthorPathMigration.includes("' || (select auth.uid())::text"));
+  assert.ok(communityAttachmentAuthorPathMigration.includes(String.raw\`/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\\.(png|jpg|webp)$\`));
   assert.match(communityAttachmentAuthorPathMigration, /message\.attachment_path = objects\.name[\s\S]*?objects\.name ~ \([\s\S]*?message\.author_id::text/);
   assert.match(communityAttachmentAuthorPathMigration, /private\.has_space_permission\(channel\.space_id, 'view_channels'\)/);
   assert.match(communityAttachmentAuthorPathMigration, /private\.can_view_private_community_channel\(channel\.space_id\)/);

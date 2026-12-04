@@ -11,7 +11,7 @@ const GLOBAL_COMMUNITY_SPACE_ID = "00000000-0000-4000-8000-000000000001";
 
 type LiveKitRevocationStatus = "completed" | "pending" | "not_configured";
 
-async function disconnectFromGlobalCommunityMeetings(targetUserId: string): Promise<LiveKitRevocationStatus> {
+async function revokeGlobalCommunityMeetingAccess(targetUserId: string): Promise<LiveKitRevocationStatus> {
   const liveKitUrl = process.env.LIVEKIT_URL?.trim() ?? "";
   const apiKey = process.env.LIVEKIT_API_KEY?.trim() ?? "";
   const apiSecret = process.env.LIVEKIT_API_SECRET?.trim() ?? "";
@@ -131,8 +131,8 @@ export async function POST(request: Request) {
     );
   }
 
-  const livekitRevocation = action === "ban" || action === "kick"
-    ? await disconnectFromGlobalCommunityMeetings(targetUserId)
+  const livekitRevocation = action === "ban" || action === "kick" || action === "timeout"
+    ? await revokeGlobalCommunityMeetingAccess(targetUserId)
     : "not_configured";
   if (livekitRevocation === "pending") {
     console.warn("[Community security] Member restriction is active, but LiveKit disconnect needs follow-up.", { action });

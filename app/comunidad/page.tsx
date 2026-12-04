@@ -1714,7 +1714,16 @@ export default function CommunityPage() {
   }, [communityMembers]);
 
   const updateCommunityVoicePresence = useCallback((channelId: string | null) => {
-    const next = channelId && activeSpace?.id
+    const voiceChannel = channelId ? channels.find((channel) => channel.id === channelId) : null;
+    const canShareVoicePresence = Boolean(
+      channelId
+      && activeSpace?.id
+      && activeSpace.visibility === "public"
+      && voiceChannel
+      && !voiceChannel.is_private
+      && (voiceChannel.channel_type === "voice" || voiceChannel.channel_type === "stage")
+    );
+    const next = canShareVoicePresence && channelId && activeSpace?.id
       ? { channelId, spaceId: activeSpace.id, joinedAt: new Date().toISOString() }
       : { channelId: null, spaceId: null, joinedAt: null };
     currentVoicePresenceRef.current = next;
@@ -1729,7 +1738,7 @@ export default function CommunityPage() {
     }).catch((presenceError: unknown) => {
       console.warn("[PeakScore Community] Voice presence update failed.", presenceError);
     });
-  }, [activeSpace?.id]);
+  }, [activeSpace?.id, activeSpace?.visibility, channels]);
 
   useEffect(() => {
     const current = currentVoicePresenceRef.current;

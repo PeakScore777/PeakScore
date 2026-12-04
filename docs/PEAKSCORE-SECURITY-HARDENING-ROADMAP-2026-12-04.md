@@ -1,0 +1,102 @@
+# PeakScore Community — siguiente fase de blindaje
+
+Fecha: 2026-12-04  
+Rama: `feat/community-sentinel-revocation-2026-12-04`  
+Alcance: documentación de investigación y verificación; no activa controles nuevos ni sustituye validación de staging.
+
+## Estado verificado en código
+
+Se inspeccionaron:
+- `app/api/community/messages/route.ts`
+- `app/api/community/attachments/route.ts`
+- `app/api/community/miguel/security/route.ts`
+- `app/api/community/moderation/route.ts`
+- `lib/security/request-guards.ts`
+- `supabase/migrations/20261203004058_miguel_raid_guardian.sql`
+- `supabase/migrations/20261203004111_miguel_phase_two_security_controls.sql`
+- pruebas `tests/miguel-raid-guardian-contract.test.mjs`, `tests/miguel-phase-two-security.test.mjs`, `tests/guardian-moderation-hardening.test.mjs` y `tests/community-live-security-contract.test.mjs`.
+
+Defensas observadas:
+- Mutaciones de mensajes, adjuntos y moderación verifican origen, usuario, cuerpo acotado y, según endpoint, límites de velocidad.
+- El limitador compartido usa RPC de PostgreSQL y falla cerrado si no está disponible.
+- Adjuntos tienen límites de bytes, tipos raster admitidos, saneamiento/re-encode y límites en base de datos.
+- MIGUEL detecta ráfagas de cuentas nuevas, serializa el conteo con advisory lock y aplica contención temporal reversible en canales globales, incluidos edits, comentarios, reacciones y votos.
+- MIGUEL observa ráfagas de acciones administrativas y aplica contención a operaciones sensibles en la base de datos.
+- Las funciones privilegiadas inspeccionadas declaran `SECURITY DEFINER SET search_path = ''`; las tablas de incidentes tienen RLS y revocación de grants directos.
+- Hay pruebas de contrato para la mayoría de estos invariantes.
+
+Límites de esta verificación:
+- Una prueba de contrato estática no demuestra que la migración esté aplicada, que la ruta esté desplegada o que una política sea correcta en producción.
+- Los documentos existentes mencionan rutas de autenticación alternativas (Google OAuth) que deben incluirse en step-up CAPTCHA y no debe proclamarse CAPTCHA adaptativo hasta probarlo.
+- El escaneo raster no es antivirus ni análisis de malware.
+- No se confirmó en esta revisión el estado completo de LiveKit token minting/revocation en producción ni cada canal Realtime.
+
+## Controles de siguiente etapa priorizados
+
+### P0 — identidad, roles y sesiones
+1. Revisar todas las decisiones de autorización contra roles server-controlled/tabla privada; nunca usar `user_metadata` editable por el usuario como fuente de permisos.
+2. Auditar cambio de rol, expulsión, timeout, suspensión y revocación: cada uno debe invalidar/denegar sesiones de app, tokens de LiveKit y permisos Realtime anteriores.
+3. Para LiveKit: generar tokens cortos, limitar grant a la sala exacta y capacidades mínimas; reservar `roomAdmin` para servidor. En caso de sanción llamar RemoveParticipant/revocación en el servidor y denegar emisión de tokens nuevos consultando estado vigente.
+4. Establecer versión de sesión/revocación en servidor para invalidar refresh/session tokens de la app en las rutas críticas.
+5. Exigir MFA/step-up para Founder y acciones destructivas de alto impacto. No confiar en estado de UI.
+
+### P0 — canales y realtime
+1. Auditar `realtime.messages` y Broadcast/Presence por topic, extensión y tipo de operación. No permitir política genérica `USING (true)` en un canal global de chat multi-tenant.
+2. Verificar aislamiento de espacios privados y globales: no basta con el UUID de canal provisto por el cliente; derivar permisos en servidor/SQL.
+3. Revocar o refrescar autorización de socket cuando cambian roles, membresías, sanciones o ban.
+4. Pruebas de fuga cruzada con dos usuarios, dos espacios, usuario expulsado y token/socket previo a la revocación.
+
+### P1 — anti-automatización y abuso
+1. Extender límites por IP, cuenta, bucket, canal y tipo de operación, sin depender solo de IP. Identidad derivada de sesión verificada; no crear fingerprint invasivo.
+2. Añadir token bucket/leaky bucket distribuido, límites de concurrencia, jitter y backoff para ráfagas, y respetar Retry-After.
+3. Aplicar cuotas diferenciadas para acciones costosas: creación de salas, emisión de tokens, adjuntos, reacciones, menciones, ediciones, invitaciones y búsquedas.
+4. Añadir límites de tamaño y complejidad antes del parseo, controles de tiempo y límites de concurrencia de imágenes/audio.
+5. Mantener contención temporal reversible y revisión humana para falsos positivos; no banear automáticamente por una sola señal.
+
+### P1 — contenido y archivos
+1. Continuar permitiendo únicamente raster validado si no hay scanner; rechazar SVG, HTML, PDF, ZIP, ejecutables y formatos no inspeccionados.
+2. Verificar magic bytes además de MIME/extensión, límites de dimensiones/píxeles, re-encoding y bucket privado con rutas no adivinables.
+3. Si se habilitan documentos, usar cuarentena y scanner en entorno aislado antes de publicación.
+4. Auditar XSS persistente/reflejado en nombres, mensajes, bios, estados, embeds, alt text y metadatos; renderizar texto, nunca HTML proporcionado por usuarios.
+
+### P1 — privilegios y Postgres
+1. Inventariar tablas expuestas; exigir RLS y grants mínimos en todas las tablas, vistas, funciones y RPC.
+2. Revisar `SECURITY DEFINER`: search_path vacío, nombres schema-qualified, EXECUTE revocado a PUBLIC/anon y otorgado explícitamente; no definirlas en schemas expuestos.
+3. Auditar `WITH CHECK` además de `USING` en inserts/updates; comprobar que el usuario no pueda cambiar `author_id`, `space_id`, roles, estado o propietario.
+4. Revisar triggers que puedan saltarse rutas API y funciones RPC ejecutables directamente.
+5. No usar service-role en requests iniciados por usuario salvo una operación privilegiada estrecha y con autorización validada antes del bypass RLS.
+
+### P2 — auditoría, observabilidad y recuperación
+1. Log de seguridad con actor, operación, recurso, resultado, request ID, timestamp y razón; nunca tokens, contraseñas ni contenido sensible innecesario.
+2. Alertas para fallas repetidas de auth, anomalías de roles, reconexiones tras sanción, alta de salas, mutaciones masivas y abuso de uploads.
+3. Redactar secretos y datos personales; retención corta y acceso del Founder/auditor estrictamente controlado.
+4. Runbooks: revocar sesión, desconectar participante, congelar escrituras globales, restaurar permisos y resolver falsos positivos.
+5. Copias de seguridad y procedimiento de recuperación probado.
+
+## Pruebas de aceptación requeridas
+
+- Usuario A no puede leer/escribir datos de espacio privado B.
+- Usuario que cambia su `user_metadata` no obtiene rol ni acceso adicional.
+- Usuario expulsado no puede reconectar con token LiveKit viejo ni emitir otro token.
+- Token LiveKit de un usuario normal no tiene `roomAdmin`, `roomCreate`, `roomList` ni capacidad no necesaria.
+- Usuario conectado antes de revocar un permiso pierde el acceso Realtime tras el mecanismo de renovación/reconexión definido.
+- Edición, adjunto, respuesta, reacción, voto y RPC no eluden holds, slowmode o membresía.
+- Peticiones paralelas no superan los límites transaccionales.
+- Fallo de limitador o de verificación de identidad falla cerrado en operaciones de escritura.
+- Ninguna salida de error incluye secretos, JWT, stack trace o datos privados de otro usuario.
+- Ejecutar todas las pruebas de seguridad, TypeScript, ESLint y build en el SHA final; luego ensayo en staging. No aplicar migraciones en producción por esta documentación.
+
+## Fuentes oficiales revisadas
+
+- Discord Anti-Raid: https://support.discord.com/hc/en-us/articles/10989121220631-How-to-Protect-Your-Server-from-Raids-101
+- Discord AutoMod: https://support.discord.com/hc/en-us/articles/4421269296535-AutoMod-FAQ
+- Discord Auto Moderation: https://discord.com/safety/auto-moderation-in-discord
+- Supabase Secure Data: https://supabase.com/docs/guides/database/secure-data
+- Supabase RLS: https://supabase.com/docs/guides/database/postgres/row-level-security
+- Supabase Edge Function Auth: https://supabase.com/docs/guides/functions/auth
+- LiveKit Tokens and Grants: https://docs.livekit.io/frontends/reference/tokens-grants/
+- LiveKit Room Service API: https://docs.livekit.io/reference/other/roomservice-api/
+
+## Regla de estado
+
+Este documento es una hoja de ruta basada en la lectura del código de la rama y documentación oficial. No afirma que los controles pendientes estén implementados, que CI haya pasado en este SHA, ni que se hayan aplicado migraciones o desplegado cambios.

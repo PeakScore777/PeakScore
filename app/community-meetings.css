@@ -9061,3 +9061,64 @@
     gap:0!important;
   }
 }
+
+
+/* Final mobile fix: remove the split-control wrapper itself from the layout.
+   The mic/camera button and its caret become direct items in the single outer dock. */
+@media (max-width:760px) {
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls .ps-meetings-device-wrap > .ps-meetings-split-control,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls .ps-meetings-device-wrap > .ps-meetings-split-control.is-enabled,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls .ps-meetings-device-wrap > .ps-meetings-split-control.is-muted,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls .ps-meetings-device-wrap > .ps-meetings-split-control.is-camera-off {
+    display:contents!important;
+    width:0!important;
+    min-width:0!important;
+    max-width:0!important;
+    height:0!important;
+    min-height:0!important;
+    margin:0!important;
+    padding:0!important;
+    border:0!important;
+    border-radius:0!important;
+    outline:0!important;
+    background:transparent!important;
+    background-image:none!important;
+    box-shadow:none!important;
+    filter:none!important;
+    overflow:visible!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls .ps-meetings-device-wrap > .ps-meetings-split-control::before,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls .ps-meetings-device-wrap > .ps-meetings-split-control::after {
+    content:none!important;
+    display:none!important;
+  }
+
+  /* Keep only the actual arrow glyph clickable; no oval, border, ring or fill. */
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls .ps-meetings-device-wrap button.ps-meetings-device-chevron,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls .ps-meetings-device-wrap button.ps-meetings-device-chevron:hover,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls .ps-meetings-device-wrap button.ps-meetings-device-chevron:active,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls .ps-meetings-device-wrap button.ps-meetings-device-chevron:focus,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls .ps-meetings-device-wrap button.ps-meetings-device-chevron:focus-visible,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls .ps-meetings-device-wrap button.ps-meetings-device-chevron[aria-expanded="true"] {
+    display:grid!important;
+    width:12px!important;
+    min-width:12px!important;
+    max-width:12px!important;
+    height:32px!important;
+    min-height:32px!important;
+    flex:0 0 12px!important;
+    margin:0 0 0 -3px!important;
+    padding:0!important;
+    border:0!important;
+    border-radius:0!important;
+    outline:0!important;
+    background:transparent!important;
+    background-image:none!important;
+    box-shadow:none!important;
+    filter:none!important;
+    transform:none!important;
+    appearance:none!important;
+    -webkit-appearance:none!important;
+    -webkit-tap-highlight-color:transparent!important;
+  }
+}

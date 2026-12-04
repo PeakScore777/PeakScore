@@ -19,7 +19,6 @@ import communityTheme from "./peakscore-community-theme.module.css";
 import "../community-name-style.css";
 import CommunityProfileLoader from "@/components/community/CommunityProfileLoader";
 import CommunitySaturnLoader from "@/components/community/CommunitySaturnLoader";
-import CommunitySpaceJourneyLoader from "@/components/community/CommunitySpaceJourneyLoader";
 import CommunityVoiceLiquidBackground from "@/components/community/CommunityVoiceLiquidBackground";
 import { prefetchMeetingJoinToken, prewarmMeetingTransport } from "@/lib/community/meeting-join-prefetch";
 import {
@@ -3216,7 +3215,7 @@ export default function CommunityPage() {
     }
     if (!onlyMessageIds?.length) messageHydrationReadyChannelRef.current = channelId;
     setError("");
-  }, [channels, activeSpaceId, activeSpaceType]);
+  }, [channels, activeSpaceId, activeSpaceType, userId]);
 
   const stopCommunityTyping = useCallback(() => {
     if (typingStopTimeoutRef.current !== null) {

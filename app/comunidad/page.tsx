@@ -430,7 +430,6 @@ type CommunityTimeoutRestriction = {
   reason: string;
   issued_at: string;
   expires_at: string;
-  space_id?: string;
 };
 function communityBotMetadata(
   botKey: string,
@@ -1157,7 +1156,7 @@ export default function CommunityPage() {
     let active = true;
     let idleToken: number | null = null;
     let fallbackTimer: number | null = null;
-    const idleWindow = window as unknown as {
+    const idleWindow = window as typeof window & {
       requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
       cancelIdleCallback?: (handle: number) => void;
     };
@@ -1198,11 +1197,7 @@ export default function CommunityPage() {
   const communityMiguelUrgentHoldRemainingSeconds = communityMiguelUrgentHoldExpiresAt
     ? Math.max(0, Math.ceil((Date.parse(communityMiguelUrgentHoldExpiresAt) - communityClockNow) / 1000))
     : 0;
-  const isCommunityTimedOut = communityTimeoutRemainingSeconds > 0 && (
-    communityTimeoutRestriction?.space_id
-      ? communityTimeoutRestriction.space_id === activeSpace?.id
-      : activeSpace?.space_type === "global"
-  );
+  const isCommunityTimedOut = communityTimeoutRemainingSeconds > 0;
   const isCommunityRaidHeld = communityRaidHoldRemainingSeconds > 0;
   const isCommunityMiguelUrgentHeld = activeSpace?.space_type !== "preicfes"
     && communityMiguelUrgentHoldRemainingSeconds > 0;
@@ -1456,7 +1451,7 @@ export default function CommunityPage() {
     const warmMemberRoster = () => {
       if (!cancelled) setMobileMembersMounted(true);
     };
-    const idleWindow = window as unknown as {
+    const idleWindow = window as typeof window & {
       requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
       cancelIdleCallback?: (handle: number) => void;
     };
@@ -2124,22 +2119,17 @@ export default function CommunityPage() {
       void loadCommunityProfileUiStyles().catch(() => undefined);
       prefetchCommunityProfile(userId);
     };
-    const idleWindow = window as unknown as {
+    const idleWindow = window as typeof window & {
       requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
       cancelIdleCallback?: (handle: number) => void;
     };
-    const requestIdleCallback = idleWindow.requestIdleCallback;
-    const usedIdleCallback = typeof requestIdleCallback === "function";
-    const handle = usedIdleCallback
-      ? requestIdleCallback.call(window, warmOwnProfile, { timeout: 900 })
+    const handle = idleWindow.requestIdleCallback
+      ? idleWindow.requestIdleCallback(warmOwnProfile, { timeout: 900 })
       : window.setTimeout(warmOwnProfile, 320);
     return () => {
       cancelled = true;
-      if (usedIdleCallback && typeof idleWindow.cancelIdleCallback === "function") {
-        idleWindow.cancelIdleCallback(handle as number);
-      } else if (!usedIdleCallback) {
-        window.clearTimeout(handle as number);
-      }
+      if (idleWindow.requestIdleCallback) idleWindow.cancelIdleCallback?.(handle as number);
+      else window.clearTimeout(handle as number);
     };
   }, [userId, prefetchCommunityProfile]);
 
@@ -6002,13 +5992,6 @@ export default function CommunityPage() {
           </div>
 
           <nav className="community-channel-list" aria-label="Canales de PeakScore">
-            <div className="community-nav-section">
-              <p className="community-nav-heading">COMUNIDAD</p>
-              <Link href="/comunidad/ser-profesor" className="community-nav-item">
-                <GraduationCap size={17}/><span>Ser profesor</span>
-              </Link>
-            </div>
-
             {groupedChannels.map((group) => (
               <section key={group.category} className="community-nav-section">
                 <div className="community-nav-heading-row">

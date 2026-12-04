@@ -114,15 +114,19 @@ jobs:
         run: npm run test:community-meetings
 
       - name: Miguel security and autonomous-response contract tests
+        if: always()
         run: npm run test:miguel-raid-guardian && npm run test:miguel-phase-two && npm run test:miguel-commands
 
       - name: TypeScript
+        if: always()
         run: npx tsc --noEmit
 
       - name: Meetings ESLint
+        if: always()
         run: npx eslint app/api/community/meetings/token/route.ts components/community/CommunityMeetingRoom.tsx
 
       - name: Next.js production build
+        if: always()
         # The dedicated Orby step above already ran the test suite. Invoke
         # Next directly here to avoid running the same suite a second time.
         run: npx next build
@@ -134,55 +138,72 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: build-check-service-placeholder
 
       - name: CRT monitor projection regression tests
+        if: always()
         run: npm run test:monitor-projection
 
       - name: CRT camera framing regression tests
+        if: always()
         run: npm run test:monitor-camera-fit
 
       - name: Archivo Oculto passage progress contract tests
+        if: always()
         run: npm run test:archivo-oculto-contract
 
       - name: Archivo Oculto 3D text asset tests
+        if: always()
         run: npm run test:archivo-3d-text
 
       - name: Community role privacy contract tests
+        if: always()
         run: npm run test:community-role-privacy
 
       - name: Community message metrics contract tests
+        if: always()
         run: npm run test:community-message-metrics
 
       - name: Community comments and reply pagination contract tests
+        if: always()
         run: npm run test:community-comments-pagination
 
       - name: Community channel chat contract tests
+        if: always()
         run: npm run test:community-chat-contract
 
       - name: Community founder authority contract tests
+        if: always()
         run: npm run test:community-founder-authority
 
       - name: PeakStyle profile cosmetics security contract tests
+        if: always()
         run: npm run test:peakstyle
 
       - name: Community profile banner and upload contract tests
+        if: always()
         run: npm run test:community-profile-banner
 
       - name: Community identity studio contract tests
+        if: always()
         run: npm run test:community-profile-studio
 
 
       - name: Community Discord layout contract tests
+        if: always()
         run: npm run test:community-discord-layout
 
       - name: Community live security contract tests
+        if: always()
         run: npm run test:community-live-security
 
       - name: File upload security contract tests
+        if: always()
         run: npm run test:upload-security
 
       - name: GitHub Actions immutable pinning tests
+        if: always()
         run: npm run test:github-actions-pinning
 
       - name: Rafael and KÉRUV moderation contract tests
+        if: always()
         run: npm run test:rafael-guardian && npm run test:guardian-moderation-hardening && npm run test:rafael-gemini && npm run test:keruv-phone-guard && npm run test:keruv-auto-timeout
 
 

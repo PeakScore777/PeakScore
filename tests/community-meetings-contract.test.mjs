@@ -2163,7 +2163,7 @@ testCase("voice lobby prefetches on channel selection and plays the join cue onl
 });
 
 const communityPresenceMigration = await readFile(
-  new URL("../supabase/migrations/20261204130000_community_presence_private_channel.sql", import.meta.url),
+  new URL("../supabase/migrations/20261204180555_community_presence_and_space_permission_revocation.sql", import.meta.url),
   "utf8",
 );
 
@@ -2173,11 +2173,11 @@ testCase("global community presence requires a private, authenticated Realtime c
   assert.ok(communityPage.includes("never use the key or payload as proof of identity or authorization."));
   assert.match(
     communityPresenceMigration,
-    /create policy community_presence_read[\s\S]*?for\s+select\s+to\s+authenticated[\s\S]*?extension = 'presence'[\s\S]*?realtime\.topic\(\).*community-presence[\s\S]*?auth\.uid\(\).*is not null[\s\S]*?private\.is_community_enabled\(\)[\s\S]*?not \(select private\.is_community_kicked\(\)\)[\s\S]*?private\.has_community_permission\('view_channels'\)/i,
+    /create policy community_presence_read_global_members[\s\S]*?for\s+select\s+to\s+authenticated[\s\S]*?extension = 'presence'[\s\S]*?realtime\.topic\(\).*community-presence[\s\S]*?private\.is_community_enabled\(\)[\s\S]*?private\.has_space_permission\([\s\S]*?'view_channels'/i,
   );
   assert.match(
     communityPresenceMigration,
-    /create policy community_presence_send[\s\S]*?for\s+insert\s+to\s+authenticated[\s\S]*?extension = 'presence'[\s\S]*?realtime\.topic\(\).*community-presence[\s\S]*?auth\.uid\(\).*is not null[\s\S]*?private\.is_community_enabled\(\)[\s\S]*?not \(select private\.is_community_kicked\(\)\)[\s\S]*?private\.has_community_permission\('view_channels'\)/i,
+    /create policy community_presence_write_global_members[\s\S]*?for\s+insert\s+to\s+authenticated[\s\S]*?extension = 'presence'[\s\S]*?realtime\.topic\(\).*community-presence[\s\S]*?private\.is_community_enabled\(\)[\s\S]*?private\.has_space_permission\([\s\S]*?'view_channels'/i,
   );
   assert.doesNotMatch(communityPresenceMigration, /to anon/i);
 });

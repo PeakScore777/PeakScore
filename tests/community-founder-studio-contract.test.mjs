@@ -106,3 +106,16 @@ testCase("the moderation and audit snapshot is private, bounded and founder-only
   assert.match(moderationSnapshotMigration, /grant execute on function public\.get_community_founder_moderation_snapshot\(integer\)\s+to authenticated/);
   assert.doesNotMatch(moderationSnapshotMigration, /grant select on table private\.community_security_audit/);
 });
+
+
+testCase("moderation member search is server-side, founder-only, bounded and cancellation-friendly", () => {
+  assert.match(moderationApi, /searchParams\.get\("search"\)/);
+  assert.match(moderationApi, /verifyCommunityFounder\(user\.id\)/);
+  assert.match(moderationApi, /\.limit\(20\)/);
+  assert.match(moderationApi, /account_name/);
+  assert.match(moderationApi, /member_number/);
+  assert.match(studio, /AbortController/);
+  assert.match(studio, /setTimeout\(\(\) => \{/);
+  assert.match(studio, /community\/moderation\?search=/);
+  assert.match(studio, /Escribe al menos 2 caracteres para buscar en toda la comunidad/);
+});

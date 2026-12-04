@@ -159,7 +159,7 @@ testCase("client starts with camera and microphone disabled and checks grants be
   assert.match(meetingRoom, /dynacast: true/);
   assert.match(meetingRoom, /if \(!room \|\| !permissions\?\.canSpeak/);
   assert.match(meetingRoom, /if \(!room \|\| !permissions\?\.canUseCamera/);
-  assert.match(meetingRoom, /if \(!room \|\| !permissions\?\.canShareScreen/);
+  assert.match(meetingRoom, /if \(!room \|\| !participant \|\| !permissions\?\.canShareScreen \|\| busyControl\) return;/);
   assert.match(meetingRoom, /participant\.setScreenShareEnabled\(true, \{/);
   assert.match(meetingRoom, /audio: false/);
   assert.match(meetingRoom, /systemAudio: "exclude"/);

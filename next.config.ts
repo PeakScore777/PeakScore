@@ -140,7 +140,7 @@ const securityHeaders = [
 
       "worker-src 'self' blob:",
 
-      ["media-src 'self' blob: ", supabaseOrigin, supabaseStorageOrigin].filter(Boolean).join(" "),
+      ["media-src 'self' blob: https://sfxfree.com", supabaseOrigin, supabaseStorageOrigin].filter(Boolean).join(" "),
     ].join("; "),
   },
 ];

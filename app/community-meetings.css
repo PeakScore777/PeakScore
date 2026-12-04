@@ -12203,3 +12203,85 @@
     display:none!important;
   }
 }
+
+/* Local member label follows the call dock: muted status stays visible when
+   the rest of the controls and the member name are parked. */
+.ps-meetings-room .ps-meetings-camera-tile > .ps-meetings-camera-name {
+  display:inline-flex!important;
+  align-items:center!important;
+  justify-content:flex-start!important;
+  gap:7px!important;
+  width:max-content!important;
+  max-width:calc(100% - 20px)!important;
+  min-width:0!important;
+  text-align:left!important;
+}
+.ps-meetings-room .ps-meetings-camera-name-text {
+  display:block!important;
+  min-width:0!important;
+  overflow:hidden!important;
+  text-overflow:ellipsis!important;
+  white-space:nowrap!important;
+}
+.ps-meetings-room .ps-meetings-camera-muted-icon {
+  display:block!important;
+  flex:0 0 14px!important;
+  width:14px!important;
+  height:14px!important;
+  color:#ff647d!important;
+  stroke:currentColor!important;
+}
+.ps-meetings-room .ps-meetings-camera-name.is-controls-hidden:not(.is-muted) {
+  display:none!important;
+}
+.ps-meetings-room .ps-meetings-camera-name.is-controls-hidden.is-muted {
+  position:absolute!important;
+  z-index:4!important;
+  right:auto!important;
+  bottom:12px!important;
+  left:12px!important;
+  display:inline-flex!important;
+  width:30px!important;
+  min-width:30px!important;
+  max-width:30px!important;
+  height:30px!important;
+  min-height:30px!important;
+  align-items:center!important;
+  justify-content:center!important;
+  margin:0!important;
+  padding:0!important;
+  border:1px solid rgb(255 255 255 / 15%)!important;
+  border-radius:9px!important;
+  background:rgb(5 6 8 / 78%)!important;
+  box-shadow:0 4px 14px rgb(0 0 0 / 24%)!important;
+  backdrop-filter:blur(9px);
+  -webkit-backdrop-filter:blur(9px);
+}
+.ps-meetings-room .ps-meetings-camera-name.is-controls-hidden.is-muted .ps-meetings-camera-name-text {
+  display:none!important;
+}
+
+/* Mic and camera receive the same icon-only jelly hover as the other desktop
+   call actions. Touch devices intentionally do not emulate hover. */
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  .ps-meetings-room .ps-meetings-control-group.ps-meetings-device-wrap
+  .ps-meetings-split-control > .ps-meetings-control:hover:not(:disabled) svg {
+    transform-origin:center!important;
+    animation:psMeetingsControlJelly .58s cubic-bezier(.2,.75,.25,1) both!important;
+  }
+}
+
+/* Final touch behavior: the dock can be parked by tapping the room canvas,
+   then restored by the next tap. Keep the hidden dock non-interactive. */
+@media (max-width:760px), (pointer:coarse) {
+  .ps-meetings-room .ps-meetings-controlbar {
+    transition:opacity .18s ease,transform .22s cubic-bezier(.2,.8,.2,1),visibility .18s ease!important;
+  }
+  .ps-meetings-room .ps-meetings-controlbar.is-hidden {
+    opacity:0!important;
+    visibility:hidden!important;
+    pointer-events:none!important;
+    transform:translate3d(0,16px,0)!important;
+  }
+}
+

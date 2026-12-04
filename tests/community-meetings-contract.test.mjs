@@ -889,8 +889,9 @@ testCase("meeting soundboard uses curated Freesound effects with local fallbacks
   assert.doesNotMatch(meetingRoom, /fallbackSource: "\/meetings\/sounds\/golf-clap\.mp3"/);
   assert.match(meetingRoom, /id: "sad-trombone", label: "Sad Trombone"/);
   assert.match(meetingRoom, /creator: "kirbydx"/);
-  assert.match(meetingRoom, /source: "\/meetings\/sounds\/sad-trombone\.mp3"/);
-  assert.match(meetingRoom, /fallbackSource: "\/meetings\/sounds\/sad-trombone-alt\.mp3"/);
+  assert.match(meetingRoom, /source: "https:\/\/cdn\.freesound\.org\/previews\/175\/175409_1326576-hq\.mp3"/);
+  assert.match(meetingRoom, /fallbackSource: "https:\/\/cdn\.freesound\.org\/previews\/362\/362206_6629901-hq\.mp3"/);
+  assert.match(nextConfig, /media-src 'self' blob: https:\/\/sfxfree\.com https:\/\/cdn\.freesound\.org/);
   assert.match(meetingRoom, /description: "Meme de trompeta triste · Wah wah"/);
   assert.doesNotMatch(meetingRoom, /id: "game-over"|id: "record-scratch"|label: "Scratch"/);
   assert.match(meetingRoom, /source: "\/meetings\/sounds\/airhorn\.mp3"/);

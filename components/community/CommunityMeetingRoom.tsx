@@ -53,6 +53,7 @@ import {
   Users,
   Volume2,
   Waves,
+  Ear,
 } from "lucide-react";
 
 type MeetingChannelType = "voice" | "stage";
@@ -236,6 +237,18 @@ const MEETING_SOUNDS: MeetingSound[] = [
   },
 ];
 const MEETING_SOUND_CATEGORIES = ["Inicio y energía", "Reacciones", "Silencios"] as const;
+
+const MEETING_SOUND_EMOJI: Record<SoundId, string> = {
+  "race-start": "🚀",
+  "race-countdown": "⏳",
+  "airhorn": "📢",
+  "sad-horn": "🎺",
+  "applause": "👏",
+  "record-scratch": "💿",
+  "game-over": "🕹️",
+  "ba-dum-tss": "🥁",
+  "cricket": "🦗",
+};
 const MEETING_SOUND_FALLBACK_CREDIT = {
   creator: "xtrgamr",
   license: "CC BY 4.0" as const,
@@ -3164,7 +3177,7 @@ export default function CommunityMeetingRoom({
                   data-tooltip={soundboardOpen ? "Cerrar biblioteca de sonidos" : "Abrir biblioteca de sonidos"}
                   onClick={() => { setSoundboardOpen((open) => !open); setDeviceMenu(null); setMoreMenuOpen(false); }}
                   aria-label="Abrir soundboard" aria-expanded={soundboardOpen}>
-                  <Waves size={19}/>
+                  <Ear size={19}/>
                 </button>
                 <small>Sonidos</small>
                 {soundboardOpen && (
@@ -3190,14 +3203,7 @@ export default function CommunityMeetingRoom({
                           {recentMeetingSounds.map((sound) => (
                             <button type="button" key={"recent-"+sound.id} onClick={() => void playSoundboard(sound.id)} title={sound.description}>
                               <span className="ps-meetings-sound-icon">
-                                {sound.id === "race-start" ? <Radio size={17}/>
-                                  : sound.id === "race-countdown" ? <Clock3 size={17}/>
-                                  : sound.id === "sad-horn" ? <Music2 size={17}/>
-                                  : sound.id === "airhorn" ? <Megaphone size={17}/>
-                                  : sound.id === "cricket" ? <Bug size={17}/>
-                                  : sound.id === "applause" ? <Users size={17}/>
-                                  : sound.id === "record-scratch" ? <Disc3 size={17}/>
-                                  : <Drum size={17}/>}
+                                <span className={"ps-meetings-sound-emoji is-" + sound.id} aria-hidden="true">{MEETING_SOUND_EMOJI[sound.id]}</span>
                               </span>
                               <strong>{sound.label}</strong>
                             </button>
@@ -3217,14 +3223,7 @@ export default function CommunityMeetingRoom({
                               {sounds.map((sound) => (
                                 <button type="button" key={sound.id} onClick={() => void playSoundboard(sound.id)} title={sound.description} aria-label={"Reproducir " + sound.label}>
                                   <span className="ps-meetings-sound-icon">
-                                    {sound.id === "race-start" ? <Radio size={17}/>
-                                      : sound.id === "race-countdown" ? <Clock3 size={17}/>
-                                      : sound.id === "sad-horn" ? <Music2 size={17}/>
-                                      : sound.id === "airhorn" ? <Megaphone size={17}/>
-                                      : sound.id === "cricket" ? <Bug size={17}/>
-                                      : sound.id === "applause" ? <Users size={17}/>
-                                      : sound.id === "record-scratch" ? <Disc3 size={17}/>
-                                      : <Drum size={17}/>}
+                                    <span className={"ps-meetings-sound-emoji is-" + sound.id} aria-hidden="true">{MEETING_SOUND_EMOJI[sound.id]}</span>
                                   </span>
                                   <strong>{sound.label}</strong><small>{sound.description}</small>
                                 </button>

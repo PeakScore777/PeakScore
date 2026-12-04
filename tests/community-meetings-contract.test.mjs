@@ -115,14 +115,22 @@ testCase("meeting access stays disabled until both free-tier and server credenti
 });
 
 
-testCase("meeting token preparation overlaps auth/body parsing and independent room/session reads", () => {
+testCase("meeting token preparation overlaps auth/body parsing and keeps authorization reads fresh before signing", () => {
   assert.match(tokenRoute, /const \[authResult, body\] = await Promise\.all\(\[/);
-  const parallelReadStart = tokenRoute.indexOf("const [\n      { data: roleRows }");
+  const parallelReadStart = tokenRoute.indexOf("const [\n      { data: profile }");
   const parallelReadEnd = tokenRoute.indexOf("] = await Promise.all([", parallelReadStart);
   assert.ok(parallelReadStart >= 0 && parallelReadEnd > parallelReadStart);
   const parallelReadBlock = tokenRoute.slice(parallelReadStart, tokenRoute.indexOf("]);", parallelReadEnd));
   assert.match(parallelReadBlock, /liveKit\.room\.listRooms\(\)/);
   assert.match(parallelReadBlock, /from\("community_meeting_sessions"\)/);
+  const finalPermissionsStart = tokenRoute.indexOf("const [\n      { data: finalRoleRows");
+  const finalPermissionsEnd = tokenRoute.indexOf("] = await Promise.all([", finalPermissionsStart);
+  assert.ok(finalPermissionsStart > parallelReadEnd && finalPermissionsEnd > finalPermissionsStart);
+  const finalPermissionsBlock = tokenRoute.slice(finalPermissionsStart, tokenRoute.indexOf("]);", finalPermissionsEnd));
+  assert.match(finalPermissionsBlock, /from\("community_member_roles"\)/);
+  assert.match(finalPermissionsBlock, /from\("community_space_member_roles"\)/);
+  assert.match(finalPermissionsBlock, /is_current_platform_admin/);
+  assert.match(finalPermissionsBlock, /community_voice_channel_settings/);
   assert.match(meetingRoom, /clickToConnectedMs/);
   assert.match(meetingRoom, /const preparePromise = activeRoom\.prepareConnection\(payload\.url, payload\.token\)/);
   assert.doesNotMatch(meetingRoom, /await activeRoom\.prepareConnection/);

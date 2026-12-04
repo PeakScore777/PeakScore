@@ -19,7 +19,6 @@ import communityTheme from "./peakscore-community-theme.module.css";
 import "../community-name-style.css";
 import CommunityProfileLoader from "@/components/community/CommunityProfileLoader";
 import CommunitySaturnLoader from "@/components/community/CommunitySaturnLoader";
-import CommunitySpaceJourneyLoader from "@/components/community/CommunitySpaceJourneyLoader";
 import CommunityVoiceLiquidBackground from "@/components/community/CommunityVoiceLiquidBackground";
 import { prefetchMeetingJoinToken, prewarmMeetingTransport } from "@/lib/community/meeting-join-prefetch";
 import {
@@ -1738,7 +1737,7 @@ export default function CommunityPage() {
     }).catch((presenceError: unknown) => {
       console.warn("[PeakScore Community] Voice presence update failed.", presenceError);
     });
-  }, [activeSpace?.id, activeSpace?.visibility, channels]);
+  }, [activeSpace, channels]);
 
   useEffect(() => {
     const current = currentVoicePresenceRef.current;
@@ -2544,7 +2543,11 @@ export default function CommunityPage() {
       });
   }, [communityMembers, onlineMemberIds]);
 
-  const ownCommunityMember = communityMembers.find((member) => member.id === userId) ?? null;
+  const communityMembersById = useMemo(
+    () => new Map(communityMembers.map((member) => [member.id, member] as const)),
+    [communityMembers],
+  );
+  const ownCommunityMember = communityMembersById.get(userId ?? "") ?? null;
   const ownCommunityIsOnline = Boolean(userId && onlineMemberIds.includes(userId));
   const ownCommunityDisplayName = ownCommunityMember?.full_name || profile?.full_name || "Mi perfil";
   const ownCommunityAvatarUrl = ownCommunityMember?.avatar_url || profile?.avatar_url || DEFAULT_COMMUNITY_AVATAR;
@@ -3216,7 +3219,7 @@ export default function CommunityPage() {
     }
     if (!onlyMessageIds?.length) messageHydrationReadyChannelRef.current = channelId;
     setError("");
-  }, [channels, activeSpaceId, activeSpaceType]);
+  }, [channels, activeSpaceId, activeSpaceType, userId]);
 
   const stopCommunityTyping = useCallback(() => {
     if (typingStopTimeoutRef.current !== null) {
@@ -5834,7 +5837,7 @@ export default function CommunityPage() {
                         <div className="community-voice-channel-roster" aria-label={"Conectados a " + channel.name}>
                           {visibleVoiceParticipants.map((voiceParticipant) => {
                             const isSelf = voiceParticipant.userId === userId;
-                            const member = isSelf ? null : communityMembers.find((item) => item.id === voiceParticipant.userId);
+                            const member = isSelf ? null : communityMembersById.get(voiceParticipant.userId);
                             const displayName = isSelf ? ownCommunityDisplayName : member?.full_name ?? "Miembro";
                             const avatarUrl = isSelf
                               ? ownCommunityAvatarUrl || DEFAULT_COMMUNITY_AVATAR

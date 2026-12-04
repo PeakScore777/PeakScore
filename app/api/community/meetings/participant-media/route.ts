@@ -83,6 +83,18 @@ export async function POST(request: Request) {
       return fail("No tienes acceso a esta sala de reunión.", 404, "MEETING_CHANNEL_UNAVAILABLE");
     }
     const expectedRoomName = "peakscore-" + channel.space_id + "-" + channel.id;
+    const { data: accessStatus, error: accessStatusError } = await supabase.rpc("get_my_community_access_status");
+    if (accessStatusError || !accessStatus || typeof accessStatus !== "object" || Array.isArray(accessStatus)) {
+      return fail("No se pudo verificar tu estado de acceso a la comunidad.", 503, "MEETING_ACCESS_STATUS_UNAVAILABLE");
+    }
+    const restriction = accessStatus as { blocked?: unknown; restriction_type?: unknown; expires_at?: unknown };
+    const hasActiveTimeout = restriction.restriction_type === "timeout"
+      && typeof restriction.expires_at === "string"
+      && Date.parse(restriction.expires_at) > Date.now();
+    if (restriction.blocked === true || restriction.restriction_type === "kick" || restriction.restriction_type === "ban" || hasActiveTimeout) {
+      return fail("Tu estado de acceso no permite moderar los dispositivos de esta reunión.", 403, "MEETING_MODERATION_ACCESS_RESTRICTED");
+    }
+
     if (meeting.room_name !== expectedRoomName) {
       return fail("La sesión no corresponde a esta sala.", 409, "MEETING_ROOM_MISMATCH");
     }

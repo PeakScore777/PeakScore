@@ -25,7 +25,7 @@ export async function GET() {
 
   const searchTerm = new URL(request.url).searchParams.get("search")?.trim() ?? "";
   if (searchTerm.length >= 2) {
-    const safeTerm = searchTerm.replace(/[%,_()]/g, "").slice(0, 80);
+    const safeTerm = searchTerm.replace(/[^a-zA-Z0-9áéíóúüñÁÉÍÓÚÜÑ@.\s-]/g, "").trim().slice(0, 80);
     if (!safeTerm) return NextResponse.json({ members: [] }, {
       status: 200,
       headers: { "Cache-Control": "no-store" },

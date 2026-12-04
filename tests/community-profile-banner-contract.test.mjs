@@ -203,3 +203,11 @@ test("profile identity and optional metadata reads start concurrently on a cold 
   assert.match(route, /let \[profileResult, supportingProfileData\] = await Promise\.all\(\[/);
   assert.match(route, /readBaseProfile\(\),\s*readSupportingProfileData\(\)/);
 });
+
+
+test("the cold profile API request and banner preparation share a bounded 2.3-second budget", () => {
+  assert.match(page, /const profileDataBudget = Math\.max\(0, 2300 - \(performance\.now\(\) - profileOpenStartedAt\)\)/);
+  assert.match(page, /withCommunityProfileDeadline\(\s*loadCommunityProfileData\(memberId\),\s*profileDataBudget/);
+  assert.match(page, /if \(!fetchedProfile\) \{\s*throw new Error\("El perfil tardó demasiado en prepararse/);
+  assert.match(page, /const remainingBudget = Math\.max\(0, 2300 - \(performance\.now\(\) - profileOpenStartedAt\)\)/);
+});

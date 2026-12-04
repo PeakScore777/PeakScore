@@ -428,11 +428,13 @@ function initials(name: string) {
   return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0] ?? "").join("").toUpperCase() || "PS";
 }
 
-function ScreenShareFrameLoader({ label, showProgress = true }: { label: string; showProgress?: boolean }) {
+function ScreenShareFrameLoader({ label }: { label: string }) {
   return (
-    <div className={"ps-meetings-screen-boot" + (!showProgress ? " is-camera-boot" : "")} role="status" aria-live="polite" aria-label={label}>
-      <span className="ps-meetings-screen-boot-mark" aria-hidden="true"/>
-      {showProgress ? <span className="ps-meetings-screen-boot-progress" aria-hidden="true"><i/></span> : null}
+    <div className="ps-meetings-screen-boot" role="status" aria-live="polite" aria-label={label}>
+      <span className="ps-meetings-screen-boot-mark" aria-hidden="true">
+        <span className="ps-meetings-screen-boot-profile-head"/>
+        <span className="ps-meetings-screen-boot-profile-shoulders"/>
+      </span>
     </div>
   );
 }
@@ -627,12 +629,10 @@ export default function CommunityMeetingRoom({
     : 0;
   const [deviceMenu, setDeviceMenu] = useState<DeviceMenu>(null);
   const mountDeviceMenu = (content: ReactNode): ReactNode => {
-    if (typeof document === "undefined"
-      || !window.matchMedia("(max-width: 760px), (pointer: coarse)").matches) {
-      return content;
-    }
-    // Mobile device panels live under body, outside the transformed/flex dock.
-    // This prevents them from changing the dock layout or being clipped by it.
+    if (typeof document === "undefined") return content;
+    // Device panels live under body on every platform, never inside the flex
+    // dock. Opening either menu therefore cannot change the width of its group
+    // or move the microphone/camera controls.
     return createPortal(content, document.body);
   };
   const [soundboardOpen, setSoundboardOpen] = useState(false);
@@ -856,11 +856,10 @@ export default function CommunityMeetingRoom({
     resetMobileMeetingSheetDrag();
   }, [resetMobileMeetingSheetDrag]);
 
-  // Dismiss mobile popovers and sheets when tapping anywhere outside them.
-  // Keep their own controls and launch buttons interactive; desktop behavior is unchanged.
+  // Dismiss device, sound and More popovers when clicking outside on every
+  // platform. Their contents and trigger buttons remain interactive.
   useEffect(() => {
-    if (!soundboardOpen && deviceMenu === null && !chatOpen && !participantsOpen) return;
-    if (!window.matchMedia("(max-width: 900px), (pointer: coarse)").matches) return;
+    if (!soundboardOpen && deviceMenu === null && !moreMenuOpen && !chatOpen && !participantsOpen) return;
 
     const handleOutsideMeetingPointer = (event: PointerEvent) => {
       const eventPath = typeof event.composedPath === "function" ? event.composedPath() : [];
@@ -868,6 +867,8 @@ export default function CommunityMeetingRoom({
         ".ps-meetings-sound-wrap",
         ".ps-meetings-device-menu",
         ".ps-meetings-device-chevron",
+        ".ps-meetings-more-menu",
+        ".ps-meetings-more-wrap",
         ".ps-meetings-chat-panel",
         ".ps-meetings-participants",
         ".ps-meetings-mobile-actions",
@@ -885,13 +886,14 @@ export default function CommunityMeetingRoom({
 
       if (soundboardOpen) setSoundboardOpen(false);
       if (deviceMenu !== null) setDeviceMenu(null);
+      if (moreMenuOpen) setMoreMenuOpen(false);
       if (chatOpen) closeMobileMeetingSheet("chat");
       if (participantsOpen) closeMobileMeetingSheet("participants");
     };
 
     document.addEventListener("pointerdown", handleOutsideMeetingPointer, true);
     return () => document.removeEventListener("pointerdown", handleOutsideMeetingPointer, true);
-  }, [soundboardOpen, deviceMenu, chatOpen, participantsOpen, closeMobileMeetingSheet]);
+  }, [soundboardOpen, deviceMenu, moreMenuOpen, chatOpen, participantsOpen, closeMobileMeetingSheet]);
 
   const handleMobileSheetPointerDown = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.pointerType === "mouse") return;
@@ -3059,7 +3061,7 @@ export default function CommunityMeetingRoom({
                               identity={participant.identity}
                               isLocal={participant.isLocal}
                             />
-                            {participant.isLocal && isCameraStarting ? <ScreenShareFrameLoader label="Iniciando cámara…" showProgress={false}/> : null}
+                            {participant.isLocal && isCameraStarting ? <ScreenShareFrameLoader label="Iniciando cámara…"/> : null}
                           </div>
                         )}
                         <span
@@ -3366,7 +3368,7 @@ export default function CommunityMeetingRoom({
                 </div>
                 <small>{microphoneEnabled ? "Silenciar" : "Cancelar silencio"}</small>
                 {deviceMenu === "microphone" && mountDeviceMenu(
-                  <div className="ps-meetings-device-menu ps-meetings-device-menu-mobile-portal" role="dialog" aria-label="Dispositivos de audio">
+                  <div className="ps-meetings-device-menu ps-meetings-device-menu-portal ps-meetings-device-menu-mobile-portal" role="dialog" aria-label="Dispositivos de audio">
                     <div className="ps-meetings-device-menu-mobile-head">
                       <strong>Audio y dispositivos</strong>
                       <button type="button" onClick={() => setDeviceMenu(null)} aria-label="Cerrar opciones de audio"><X size={17}/></button>

@@ -1942,9 +1942,11 @@ testCase("desktop microphone and camera icons use the shared jelly hover without
 });
 
 
-testCase("desktop microphone and camera surfaces run the Discord-style jelly hover animation", () => {
-  assert.match(meetingsStyles, /@keyframes psMeetingsDiscordJellySurface[\s\S]*?18%\s*\{\s*scale:1\.10 \.88; rotate:-1\.7deg/);
-  assert.match(meetingsStyles, /\.ps-meetings-control-group\.ps-meetings-device-wrap[\s\S]*?\.ps-meetings-control:hover:not\(:disabled\)[\s\S]*?animation:psMeetingsDiscordJellySurface \.68s[\s\S]*?transform:none!important/);
-  assert.match(meetingsStyles, /@media \(min-width:761px\) and \(hover:hover\) and \(pointer:fine\) and \(prefers-reduced-motion:no-preference\)/);
-  assert.match(meetingsStyles, /@media \(prefers-reduced-motion:reduce\)[\s\S]*?ps-meetings-device-wrap[\s\S]*?animation:none!important/);
+testCase("desktop microphone and camera jelly hover animates only the SVG glyph, never the button surface", () => {
+  assert.match(meetingsStyles, /@keyframes psMeetingsDiscordJellyIcon[\\s\\S]*?18%\\s*\\{\\s*scale:1\\.14 \\.84; rotate:-3deg/);
+  assert.match(meetingsStyles, /\\.ps-meetings-control:hover:not\\(:disabled\\) > svg[\\s\\S]*?animation:psMeetingsDiscordJellyIcon \\.68s/);
+  assert.match(meetingsStyles, /\\.ps-meetings-control:hover:not\\(:disabled\\) \\{[\\s\\S]*?animation:none!important[\\s\\S]*?scale:1!important/);
+  assert.match(meetingsStyles, /@media \\(min-width:761px\\) and \\(hover:hover\\) and \\(pointer:fine\\) and \\(prefers-reduced-motion:no-preference\\)/);
+  assert.match(meetingsStyles, /@media \\(prefers-reduced-motion:reduce\\)[\\s\\S]*?ps-meetings-device-wrap[\\s\\S]*?animation:none!important/);
+  assert.doesNotMatch(meetingsStyles.slice(meetingsStyles.lastIndexOf("@keyframes psMeetingsDiscordJellyIcon")), /psMeetingsDiscordJellySurface/);
 });

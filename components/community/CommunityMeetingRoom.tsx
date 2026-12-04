@@ -315,6 +315,7 @@ type Props = {
   ownDisplayName: string;
   ownAvatarUrl: string | null;
   onOpenMemberProfile: (memberId: string) => void;
+  onReturnToLobby?: () => void;
 };
 type PublishedTrack = {
   id: string;
@@ -556,6 +557,7 @@ export default function CommunityMeetingRoom({
   ownDisplayName,
   ownAvatarUrl,
   onOpenMemberProfile,
+  onReturnToLobby,
 }: Props) {
   const [room, setRoom] = useState<Room | null>(null);
   const roomRef = useRef<Room | null>(null);
@@ -1341,8 +1343,9 @@ export default function CommunityMeetingRoom({
   // Microphone and camera remain disabled until the user explicitly enables them.
   useEffect(() => {
     if (!channelId) return;
-    const frame = window.requestAnimationFrame(() => void connect());
-    return () => window.cancelAnimationFrame(frame);
+    // The room code and auth token are prefetched from the lobby. Start LiveKit
+    // as soon as this component mounts; do not spend an extra animation frame.
+    void connect();
   }, [channelId, connect]);
 
   const disconnect = useCallback(async () => {
@@ -1394,9 +1397,15 @@ export default function CommunityMeetingRoom({
   const leaveMeeting = useCallback(() => {
     primeMeetingEventSoundsForUserGesture();
     void playMeetingEventSound("member-leave");
-    setHasLeftMeeting(true);
+    // Start teardown immediately, then return the parent to the blue voice lobby.
     void disconnect();
-  }, [disconnect]);
+    if (onReturnToLobby) {
+      setHasLeftMeeting(false);
+      onReturnToLobby();
+    } else {
+      setHasLeftMeeting(true);
+    }
+  }, [disconnect, onReturnToLobby]);
 
   useEffect(() => {
     if (previousChannelIdRef.current === channelId) return;
@@ -2418,7 +2427,7 @@ export default function CommunityMeetingRoom({
     <>
     <section
       ref={meetingShellRef}
-      className={"ps-meetings-room" + (isStage ? " is-stage" : " is-voice") + (isFullscreen ? " is-fullscreen" : "")}
+      className={"ps-meetings-room" + (isStage ? " is-stage" : " is-voice") + (isFullscreen ? " is-fullscreen" : "") + (status !== "connected" && status !== "reconnecting" && !error && !hasLeftMeeting ? " is-joining" : "")}
       aria-label={isStage ? "Escenario de reunión" : "Sala de voz"}
       onPointerMove={(event) => {
         if (event.pointerType === "mouse" || event.pointerType === "pen") revealMeetingControls();

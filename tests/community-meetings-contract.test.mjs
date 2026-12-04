@@ -1185,7 +1185,7 @@ testCase("meeting exposes real audio processing, camera quality, background blur
 testCase("basic blur and cutout remain available to camera-enabled members while custom scenes respect room permissions", () => {
   assert.match(meetingRoom, /const isVirtualBackground = mode !== "none" && mode !== "cutout" && mode !== "blur" && mode !== "blur-strong"/);
   assert.match(meetingRoom, /const canApplyEffect = permissions\?\.canUseCamera[\s\S]*?permissions\.canUseBackgroundEffects/);
-  assert.match(meetingRoom, /mode === "blur" \? 8 : 16/);
+  assert.match(meetingRoom, /blurRadius: mode === "blur" \? 14 : 28/);
   assert.match(meetingRoom, /id: "blur", label: "Desenfoque"/);
   assert.match(meetingRoom, /id: "blur-strong", label: "Desenfoque intenso"/);
   assert.match(meetingRoom, /backgroundMode === option\.id/);

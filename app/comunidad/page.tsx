@@ -1188,7 +1188,10 @@ export default function CommunityPage() {
   const [communityMiguelUrgentHoldExpiresAt, setCommunityMiguelUrgentHoldExpiresAt] = useState<string | null>(null);
   const [communityMiguelUrgentHoldReason, setCommunityMiguelUrgentHoldReason] = useState<string | null>(null);
   const [communityClockNow, setCommunityClockNow] = useState(() => Date.now());
-  const communityTimeoutExpiresAt = communityTimeoutRestriction?.expires_at ?? null;
+  const activeCommunityTimeoutRestriction = communityTimeoutRestriction?.space_id
+    ? communityTimeoutRestriction.space_id === activeSpace?.id ? communityTimeoutRestriction : null
+    : activeSpace?.space_type === "global" ? communityTimeoutRestriction : null;
+  const communityTimeoutExpiresAt = activeCommunityTimeoutRestriction?.expires_at ?? null;
   const communityTimeoutRemainingSeconds = communityTimeoutExpiresAt
     ? Math.max(0, Math.ceil((Date.parse(communityTimeoutExpiresAt) - communityClockNow) / 1000))
     : 0;

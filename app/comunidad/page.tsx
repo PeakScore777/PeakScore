@@ -5805,7 +5805,7 @@ export default function CommunityPage() {
                         void playMeetingEventSound("member-join");
                       }}>
                       <span>{activeChannel?.channel_type === "stage" ? "Entrar al escenario" : "Unirse al canal de voz"}</span>
-                      <span className="community-voice-lobby-join-spinner" aria-hidden="true"/>
+
                     </button>
                     {meetingJoinError && <p className="community-voice-lobby-error" role="alert">{meetingJoinError}</p>}
                     <div className="community-voice-lobby-device-status" aria-label="Estado inicial de los dispositivos">

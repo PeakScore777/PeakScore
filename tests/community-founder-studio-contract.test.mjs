@@ -155,3 +155,15 @@ testCase("Founder settings close with Escape like Discord's settings window", ()
   assert.match(studio, /window\.addEventListener\("keydown", closeOnEscape\)/);
   assert.match(studio, /onClose\(\)/);
 });
+
+
+testCase("full-screen founder settings close the main content, layout, dialog and overlay in order", () => {
+  const closeMain = studio.lastIndexOf("</main>");
+  const closeLayout = studio.lastIndexOf("</div>", closeMain);
+  const closeDialog = studio.lastIndexOf("</section>");
+  const closeOverlay = studio.lastIndexOf("</div>");
+  assert.ok(closeMain >= 0);
+  assert.ok(closeLayout > closeMain);
+  assert.ok(closeDialog > closeLayout);
+  assert.ok(closeOverlay > closeDialog);
+});

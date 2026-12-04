@@ -1395,6 +1395,7 @@ export default function CommunityMeetingRoom({
     if (!channelId) return;
     // The room code and auth token are prefetched from the lobby. Start LiveKit
     // as soon as this component mounts; do not spend an extra animation frame.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Mounting this room intentionally starts its LiveKit session immediately.
     void connect();
   }, [channelId, connect]);
 
@@ -1473,6 +1474,7 @@ export default function CommunityMeetingRoom({
   // only when room events bump roomRevision, not when a menu or sheet is toggled.
   const participants = useMemo(
     () => room ? [room.localParticipant, ...Array.from(room.remoteParticipants.values())] : [],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- LiveKit mutates participant maps in place; roomRevision is the explicit invalidation signal.
     [room, roomRevision],
   );
 

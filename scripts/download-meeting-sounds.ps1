@@ -5,7 +5,7 @@ $repoRoot = Split-Path -Parent $PSScriptRoot
 $target = Join-Path $repoRoot "public/meetings/sounds"
 New-Item -ItemType Directory -Force -Path $target | Out-Null
 
-# Locally hosted previews. All Freesound samples below were verified as CC0 1.0.
+# Locally hosted previews. All listed Freesound samples were verified as CC0 1.0.
 # Keep event sounds distinct: race-start is only the start fanfare; sad-trombone
 # is only the fail/lose cue; level-up sounds never enter the failure path.
 $assets = @(
@@ -13,7 +13,7 @@ $assets = @(
   @{ File = "race-countdown.mp3"; Url = "https://cdn.freesound.org/previews/231/231277_696454-hq.mp3"; Creator = "steel2008" },
   @{ File = "sad-trombone.mp3"; Url = "https://cdn.freesound.org/previews/175/175409_1326576-hq.mp3"; Creator = "kirbydx" },
   @{ File = "sad-trombone-alt.mp3"; Url = "https://cdn.freesound.org/previews/362/362206_6629901-hq.mp3"; Creator = "TaranP" },
-  @{ File = "airhorn.mp3"; Url = "https://cdn.freesound.org/previews/528/528807_10305775-hq.mp3"; Creator = "pfranzen" },
+  @{ File = "airhorn.mp3"; Url = "https://cdn.freesound.org/previews/547/547020_7295304-hq.mp3"; Creator = "neopolitansixth" },
   @{ File = "applause.mp3"; Url = "https://cdn.freesound.org/previews/182/182571_71257-hq.mp3"; Creator = "qubodup" },
   @{ File = "record-scratch.mp3"; Url = "https://cdn.freesound.org/previews/483/483448_8466114-hq.mp3"; Creator = "f-r-a-g-i-l-e" }
 )

@@ -204,7 +204,11 @@ testCase("client starts with camera and microphone disabled and checks grants be
   assert.match(meetingRoom, /showFrameLoader/);
   assert.match(meetingRoom, /setHasVideoFrame\(true\)/);
   assert.match(meetingRoom, /publication\.source === Track\.Source\.ScreenShare/);
-  assert.match(meetingsStyles, /ps-meetings-screen-boot-progress/);
+  assert.match(meetingRoom, /ps-meetings-screen-boot-profile-head/);
+  assert.match(meetingRoom, /ps-meetings-screen-boot-profile-shoulders/);
+  assert.doesNotMatch(meetingRoom, /ps-meetings-screen-boot-progress/);
+  assert.doesNotMatch(meetingsStyles, /ps-meetings-screen-boot-progress/);
+  assert.match(meetingsStyles, /\.ps-meetings-screen-boot-mark[\\s\\S]*?border-radius:50%/);
 });
 
 testCase("voice and stage channels mount inside the existing community channel view", () => {
@@ -1970,4 +1974,30 @@ testCase("mobile device sheets have no close X and the control dock uses the des
   const outsideDismiss = meetingRoom.slice(meetingRoom.indexOf("const handleOutsideMeetingPointer"), meetingRoom.indexOf("const handleMobileSheetPointerDown"));
   assert.match(outsideDismiss, /\.ps-meetings-device-menu/);
   assert.match(outsideDismiss, /if \(deviceMenu !== null\) setDeviceMenu\(null\)/);
+});
+
+testCase("microphone and camera option panels are portaled outside the dock on every platform", () => {
+  const portalStart = meetingRoom.indexOf("const mountDeviceMenu");
+  const portalEnd = meetingRoom.indexOf("const [soundboardOpen", portalStart);
+  const portalHelper = meetingRoom.slice(portalStart, portalEnd);
+  assert.ok(portalStart >= 0 && portalEnd > portalStart);
+  assert.match(portalHelper, /createPortal\(content, document\.body\)/);
+  assert.doesNotMatch(portalHelper, /matchMedia/);
+  assert.equal((meetingRoom.match(/ps-meetings-device-menu-portal/g) || []).length >= 2, true);
+  const desktopPortal = meetingsStyles.slice(meetingsStyles.lastIndexOf("Device menus are portaled to body on desktop too"));
+  assert.match(desktopPortal, /@media \(min-width:761px\)/);
+  assert.match(desktopPortal, /\.ps-meetings-device-menu-portal[\s\S]*?position:fixed!important/);
+});
+
+testCase("device, soundboard and More popovers dismiss on outside pointer on desktop and mobile", () => {
+  const start = meetingRoom.indexOf("const handleOutsideMeetingPointer");
+  const end = meetingRoom.indexOf('document.addEventListener("pointerdown", handleOutsideMeetingPointer, true)', start);
+  const handler = meetingRoom.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(handler, /\.ps-meetings-device-menu/);
+  assert.match(handler, /\.ps-meetings-sound-wrap/);
+  assert.match(handler, /\.ps-meetings-more-menu/);
+  assert.match(handler, /if \(deviceMenu !== null\) setDeviceMenu\(null\)/);
+  assert.match(handler, /if \(moreMenuOpen\) setMoreMenuOpen\(false\)/);
+  assert.doesNotMatch(handler, /window\.matchMedia/);
 });

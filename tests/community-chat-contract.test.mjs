@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss, massMentionMigration, imageOnlyMigration, pollMigration, pollRealtimeMigration, api, pollFounderHelperFix, pollIrreversibleMigration, pollNoChangeMigration, pollExpirationMigration, typingRealtimeMigration, typingReadAccessScopeMigration, keruvPublicChatPolicy, chatCoreStyles] = await Promise.all([
+const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss, massMentionMigration, imageOnlyMigration, pollMigration, pollRealtimeMigration, api, pollFounderHelperFix, pollIrreversibleMigration, pollNoChangeMigration, pollExpirationMigration, typingRealtimeMigration, typingReadAccessScopeMigration, keruvPublicChatPolicy, chatCoreStyles, privatePostgresChangeTopicsMigration, meetingRoom] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
@@ -35,6 +35,8 @@ const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, so
   readFile(new URL("../supabase/migrations/20261204175942_community_realtime_broadcast_authorization.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202145624_rafael_timeout_notice_visibility.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/community-chat-live.css", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261204182527_community_private_postgres_change_topics.sql", import.meta.url), "utf8"),
+  readFile(new URL("../components/community/CommunityMeetingRoom.tsx", import.meta.url), "utf8"),
 ]);
 
 testCase("channel replies are first-class messages and target checks preserve channel isolation", () => {
@@ -556,4 +558,21 @@ testCase("publishing a poll hydrates only its new message instead of the full ch
 
 testCase("poll hydration queries only the signed-in member's recorded votes", () => {
   assert.match(page, /const viewerVotesResult = pollIds\.length && userId\s*\? await supabase\.from\("community_message_poll_votes"\)[\s\S]*?\.in\("poll_id", pollIds\)[\s\S]*?\.eq\("user_id", userId\)/);
+});
+
+
+testCase("all Community Postgres Changes topics are private and scoped to their real owner or space", () => {
+  assert.match(page, /supabase\.channel\("community-roster-events-" \+ activeSpace\.id,\s*\{\s*config:\s*\{\s*private:\s*true\s*\}/);
+  assert.match(page, /supabase\.channel\("community-access-status-" \+ userId,\s*\{\s*config:\s*\{\s*private:\s*true\s*\}/);
+  assert.match(page, /supabase\.channel\("community-space-access-" \+ userId \+ "-" \+ spaceId,\s*\{\s*config:\s*\{\s*private:\s*true\s*\}/);
+  assert.match(page, /supabase\.channel\("community-unread-" \+ activeSpaceId,\s*\{\s*config:\s*\{\s*private:\s*true\s*\}/);
+  assert.match(page, /supabase\.channel\("community-presence",\s*\{[\s\S]*?config:\s*\{\s*private:\s*true/);
+  assert.match(meetingRoom, /supabase\.channel\("peakscore-meeting-chat-" \+ meetingSessionId,\s*\{\s*config:\s*\{\s*private:\s*true\s*\}/);
+
+  assert.match(privatePostgresChangeTopicsMigration, /create policy community_roster_events_private_topic_read[\s\S]*?private\.has_space_permission\(space\.id, 'view_channels'\)/);
+  assert.match(privatePostgresChangeTopicsMigration, /create policy community_access_status_events_private_topic_read[\s\S]*?auth\.uid\(\)[\s\S]*?community-access-status-/);
+  assert.match(privatePostgresChangeTopicsMigration, /create policy community_space_access_events_private_topic_read[\s\S]*?community-space-access-[\s\S]*?space\.id::text/);
+  assert.match(privatePostgresChangeTopicsMigration, /create policy community_unread_private_topic_read[\s\S]*?private\.has_space_permission\(space\.id, 'view_channels'\)/);
+  assert.match(privatePostgresChangeTopicsMigration, /create policy community_meeting_chat_private_topic_read[\s\S]*?meeting\.ended_at is null[\s\S]*?private\.has_space_permission\(channel\.space_id, 'view_channels'\)/);
+  assert.doesNotMatch(privatePostgresChangeTopicsMigration, /for insert|with check/i);
 });

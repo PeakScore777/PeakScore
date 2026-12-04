@@ -161,3 +161,32 @@ The new forward migration `20261204140000_community_typing_read_access_scope.sql
 Read authorization deliberately does not require `send_messages` or `is_read_only = false`; read-only members must still be able to see typing activity in channels they are allowed to read. The existing send policy remains unchanged. A regression test verifies the read policy's visibility checks and that it does not accidentally require write permission.
 
 The migration is staged in GitHub only. It has not been applied to the production Supabase database. Supabase Realtime's dashboard-level `Allow public access` setting also needs operator verification: private-channel RLS is not enforced for public-channel joins when that setting remains enabled.
+
+
+## Realtime security advisory review — 2026-12-04
+
+### Presence identity is display-only
+The global `community-presence` client uses the signed-in user's UUID as its Presence key, but Supabase allows the subscribing client to choose that key. A hostile client can publish a different key and falsify an online/voice-roster entry. This is an integrity-of-display issue, not a role escalation or a grant of channel permissions.
+
+The source now marks Presence key and payload as display-only and explicitly forbids using them as identity or authorization proof. Both Presence read and write policies deliberately use the same authorization predicate: authenticated caller, enabled community, no global kick/ban, and effective `view_channels` permission. No action, role check, moderation decision, or server authorization may trust the Presence key. A future server-authoritative roster would need to derive identity from an authenticated database write or another trusted server path.
+
+### Upstream Supabase Realtime advisories
+The upstream repository was reviewed separately from the connected hosted tenant. Its latest release page at the time of this audit reports Realtime `v2.186.0` on 2026-12-04. The connected Supabase project metadata and available Realtime logs do **not** expose the active managed tenant binary version, so upstream source inspection is not proof of the exact build currently serving PeakScore.
+
+- **GHSA-rcr8-2525-4r7p — Presence read authorization (Moderate).** The advisory lists versions `<=2.111.1` as affected and `>=2.111.2` as patched. The precondition is differential access: a client may write Presence but is explicitly denied Presence read. PeakScore's staged read/write Presence policies deliberately use the same authorization predicate, so this differential is not present in the policies being prepared. Confirm the hosted service version with Supabase before treating provider-side exposure as closed.
+- **GHSA-2rcv-vpjw-5g6c — private-channel tenant namespace collision (High).** The advisory lists `>=2.29.7 and <2.146.0` as affected, with `>=2.146.0` patched. Its precondition involves creating a second Realtime tenant with a crafted `external_id` that collides with another tenant's private namespace. PeakScore uses a Supabase-managed project whose tenant identifier is provider-assigned; the community client has no tenant-management interface or permission. This makes the stated tenant-creation precondition unavailable to an ordinary PeakScore member. The hosted tenant's actual binary version is still unverified.
+- **GHSA-9vjf-j9f7-j42c — binary Broadcast frame injection (High).** The published advisory describes unvalidated client bytes being inserted into JSON frames for V1 subscribers. The advisory page currently has no patched-version field. The current upstream `v2.186.0` source calls `Jason.decode` to validate a JSON user payload before emitting it as a `Jason.Fragment`; the current upstream `mix.exs` also documents that its custom MessageDispatcher does not send binary UserBroadcasts to V1 clients and contains encode errors per subscriber. These are positive upstream source checks, not evidence of the managed PeakScore tenant's deployed build. Ask Supabase to confirm its deployed Realtime version and relevant fixes.
+
+Advisory references:
+- https://github.com/supabase/realtime/security/advisories/GHSA-rcr8-2525-4r7p
+- https://github.com/supabase/realtime/security/advisories/GHSA-2rcv-vpjw-5g6c
+- https://github.com/supabase/realtime/security/advisories/GHSA-9vjf-j9f7-j42c
+- https://github.com/supabase/realtime/releases/tag/v2.186.0
+
+### JWT and existing Realtime sockets
+The connected project's JWT expiry setting was read as `3600` seconds (one hour). Supabase documents that Realtime channel authorization is cached for the connection and refreshed when a new JWT is sent; otherwise the socket closes when that JWT expires. A browser-side unsubscribe is not a hard revocation boundary against a hostile client.
+
+Do not arbitrarily lower the JWT lifetime to a few minutes: Supabase documents clock-skew and refresh-load tradeoffs for very short expiry. For strict protection on sensitive database operations, implement and test an `auth.sessions` lookup against the JWT `session_id`, so a deleted/revoked session is rejected even while an earlier JWT remains cryptographically unexpired. This audit did not add that guard or change global JWT settings. Staging must also test an old hostile WebSocket that ignores client cleanup.
+
+### Unverified provider setting
+The Supabase Dashboard setting `Realtime → Settings → Allow public access` could not be read through the connected project tools. Keep the setting explicitly unverified; inventory every public Realtime topic across the full application before disabling it globally. The community's private-channel and RLS changes are staged in the repository and have not been applied to production.

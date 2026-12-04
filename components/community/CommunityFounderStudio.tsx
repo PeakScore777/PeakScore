@@ -6,6 +6,7 @@ import {
   Search, ShieldCheck, X, UserRound, Check, Plus, Minus, RefreshCw,
   Trash2, Hash, Megaphone, Lock, Eye, EyeOff, MessageSquare, Paperclip,
   Smile, Archive, Save, SlidersHorizontal, GraduationCap, Palette, ImagePlus, FolderPlus, Pencil, Volume2, Podcast,
+  Users, ShieldAlert, ScrollText, Clock3, Ban, UserX, RefreshCw,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 import CommunitySpacesStudio from "@/components/community/CommunitySpacesStudio";
@@ -54,7 +55,32 @@ type ChannelForm = Omit<Channel, "id">;
 type Category = { id: string; name: string; position: number; is_archived: boolean };
 type CategoryForm = { name: string; position: number };
 
-type Tab = "branding" | "members" | "roles" | "channels" | "spaces";
+type Tab = "branding" | "members" | "roles" | "channels" | "spaces" | "moderation";
+type ModerationRestriction = {
+  id: string | number;
+  user_id: string;
+  display_name: string;
+  restriction_type: "ban" | "kick" | "timeout";
+  reason: string;
+  issued_at: string;
+  expires_at: string | null;
+  revoked_at: string | null;
+  revocation_reason?: string | null;
+  is_active: boolean;
+};
+type ModerationAuditEvent = {
+  id: string | number;
+  action_key: string;
+  reason: string;
+  details: Record<string, unknown> | null;
+  created_at: string;
+  actor_display_name: string;
+  target_display_name: string;
+};
+type ModerationSnapshot = {
+  restrictions: ModerationRestriction[];
+  audit: ModerationAuditEvent[];
+};
 type GlobalBrandingForm = {
   name: string; description: string; icon_key: string; accent_color: string; background_color: string;
   icon_path: string | null; banner_path: string | null; icon_url: string | null; banner_url: string | null;
@@ -192,6 +218,13 @@ export default function CommunityFounderStudio({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [pendingKey, setPendingKey] = useState<string | null>(null);
+  const [moderationSnapshot, setModerationSnapshot] = useState<ModerationSnapshot | null>(null);
+  const [moderationLoading, setModerationLoading] = useState(false);
+  const [moderationSearch, setModerationSearch] = useState("");
+  const [moderationTargetId, setModerationTargetId] = useState("");
+  const [moderationAction, setModerationAction] = useState<"timeout" | "kick" | "ban">("timeout");
+  const [moderationDuration, setModerationDuration] = useState(60);
+  const [moderationReason, setModerationReason] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);

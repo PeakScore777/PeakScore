@@ -529,6 +529,43 @@ const CATEGORIES = ["COMUNIDAD", "MATERIAS", "PROFESORES", "AULAS Y EVENTOS"];
 const GLOBAL_COMMUNITY_SPACE_ID = "00000000-0000-4000-8000-000000000001";
 const DEFAULT_COMMUNITY_AVATAR = "/avatars/default-user.png";
 const DEFAULT_COMMUNITY_BANNER = "/images/profile/default-new-member-banner.png";
+
+type CommunityAppearanceMode = "server" | "onyx" | "bosque" | "ambar" | "brasa" | "aurora" | "orquidea" | "custom";
+const COMMUNITY_APPEARANCE_PALETTES: Array<{
+  id: Exclude<CommunityAppearanceMode, "server" | "custom">;
+  label: string;
+  accent: string;
+  canvas: string;
+  panel: string;
+  raised: string;
+}> = [
+  { id: "onyx", label: "Ónix", accent: "#A9B5C9", canvas: "#090B10", panel: "#11151D", raised: "#1A202B" },
+  { id: "bosque", label: "Bosque", accent: "#69C69C", canvas: "#08110E", panel: "#101B16", raised: "#192820" },
+  { id: "ambar", label: "Ámbar", accent: "#DDB36B", canvas: "#120F09", panel: "#1B1710", raised: "#282116" },
+  { id: "brasa", label: "Brasa", accent: "#E18A69", canvas: "#160D0B", panel: "#211411", raised: "#30201A" },
+  { id: "aurora", label: "Aurora", accent: "#65B9C7", canvas: "#081115", panel: "#101C22", raised: "#192A32" },
+  { id: "orquidea", label: "Orquídea", accent: "#B69AE8", canvas: "#100D18", panel: "#191426", raised: "#241C34" },
+];
+
+function communityHslToHex(hue: number, saturation: number, lightness: number): string {
+  const h = ((hue % 360) + 360) % 360;
+  const s = Math.max(0, Math.min(100, saturation)) / 100;
+  const l = Math.max(0, Math.min(100, lightness)) / 100;
+  const chroma = (1 - Math.abs(2 * l - 1)) * s;
+  const segment = h / 60;
+  const x = chroma * (1 - Math.abs((segment % 2) - 1));
+  let rgb: [number, number, number] = [0, 0, 0];
+  if (segment < 1) rgb = [chroma, x, 0];
+  else if (segment < 2) rgb = [x, chroma, 0];
+  else if (segment < 3) rgb = [0, chroma, x];
+  else if (segment < 4) rgb = [0, x, chroma];
+  else if (segment < 5) rgb = [x, 0, chroma];
+  else rgb = [chroma, 0, x];
+  const match = l - chroma / 2;
+  return "#" + rgb.map((channel) => Math.round((channel + match) * 255)
+    .toString(16).padStart(2, "0")).join("").toUpperCase();
+}
+
 const CATEGORY_LABELS: Record<string, string> = {
   COMUNIDAD: "Canales",
   MATERIAS: "Áreas ICFES",

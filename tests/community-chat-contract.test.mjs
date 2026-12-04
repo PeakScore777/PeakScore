@@ -355,13 +355,16 @@ testCase("realtime subscriptions are coalesced and presence is channel-independe
   assert.match(page, /realtimeRefreshTimeoutRef\.current = window\.setTimeout/);
   assert.match(page, /\}, 120\);/);
   const channelEffectStart = page.indexOf("if (!activeChannelId || !userId) return;");
-  const presenceEffectStart = page.indexOf("// Presence is global to the community");
+  const presenceEffectStart = page.indexOf("// Global presence carries online state and the member's current voice-channel session.");
   const visibleMessagesStart = page.indexOf("const visibleMessages = useMemo");
   assert.ok(channelEffectStart >= 0 && presenceEffectStart > channelEffectStart && visibleMessagesStart > presenceEffectStart);
   const channelEffect = page.slice(channelEffectStart, presenceEffectStart);
   const presenceEffect = page.slice(presenceEffectStart, visibleMessagesStart);
   assert.doesNotMatch(channelEffect, /refreshStats\(/);
-  assert.match(presenceEffect, /presence\.track\(\{ online_at: presenceOnlineAtRef\.current \}\)/);
+  assert.match(
+    presenceEffect,
+    /presence\.track\(\{[\s\S]*?online_at: presenceOnlineAtRef\.current[\s\S]*?voice_channel_id: next\.channelId[\s\S]*?voice_space_id: next\.spaceId[\s\S]*?voice_joined_at: next\.joinedAt/,
+  );
   assert.match(presenceEffect, /presenceReconnectKey/);
   assert.doesNotMatch(presenceEffect, /typing_channel_id|typing_name|typing_expires_at/);
   assert.doesNotMatch(page.slice(page.indexOf("function updateCommunityTyping"), page.indexOf("function updateComposerMentionSearch")), /presence\.track/);
@@ -416,7 +419,7 @@ testCase("the final Community skin uses GameCode palette and reserves pixel type
 
 testCase("remote inserts are coalesced without refetching the current user's optimistic message", () => {
   const channelEffectStart = page.indexOf("if (!activeChannelId || !userId) return;");
-  const presenceEffectStart = page.indexOf("// Presence is global to the community");
+  const presenceEffectStart = page.indexOf("// Global presence carries online state and the member's current voice-channel session.");
   const channelEffect = page.slice(channelEffectStart, presenceEffectStart);
   assert.match(channelEffect, /payload\.new && "author_id" in payload\.new && payload\.new\.author_id === userId/);
   assert.match(channelEffect, /window\.setTimeout\([\s\S]*?\}, 120\)/);

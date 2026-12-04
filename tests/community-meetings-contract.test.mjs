@@ -275,7 +275,8 @@ testCase("switching voice or stage channels leaves the previous LiveKit room", (
 testCase("meeting room uses an in-call participant panel while channel navigation owns the compact voice roster", () => {
   assert.match(meetingRoom, /ps-meetings-participant-grid/);
   assert.match(meetingRoom, /ps-meetings-participant-placeholder/);
-  assert.doesNotMatch(meetingRoom, /createPortal\(|sidebarMount|community-channel-row > \.community-nav-active/);
+  assert.doesNotMatch(meetingRoom, /sidebarMount|community-channel-row > \.community-nav-active/);
+  assert.match(meetingRoom, /const mountDeviceMenu = \(content: ReactNode\): ReactNode =>/);
   assert.match(communityPage, /community-voice-channel-roster/);
   assert.match(meetingRoom, /className=\{"ps-meetings-participants"/);
   assert.match(meetingRoom, /aria-label="Más opciones de reunión"/);
@@ -310,7 +311,8 @@ testCase("LiveKit Cloud regional signalling and HTTPS region lookup are allowed 
 
 
 testCase("voice channel sidebar roster uses global presence and keeps LiveKit rendering inside the room", () => {
-  assert.doesNotMatch(meetingRoom, /sidebarMount|createPortal\(|ps-meetings-sidebar-presence|ps-meetings-sidebar-participant/);
+  assert.doesNotMatch(meetingRoom, /sidebarMount|ps-meetings-sidebar-presence|ps-meetings-sidebar-participant/);
+  assert.match(meetingRoom, /createPortal\(content, document\.body\)/);
   assert.doesNotMatch(meetingsStyles, /ps-meetings-sidebar-presence|ps-meetings-sidebar-participant|ps-meetings-sidebar-avatar/);
   assert.match(communityPage, /voice_joined_at: next\.joinedAt/);
   assert.match(communityPage, /activeSpace\.visibility === "public"/);
@@ -580,7 +582,7 @@ testCase("hybrid meeting keeps a compact Zoom participant panel inside the VC wi
 });
 
 testCase("screen sharing uses a Zoom-style main canvas and camera filmstrip", () => {
-  assert.match(meetingRoom, /screenShare \? \([\s\S]*?ps-meetings-screen-share/);
+  assert.match(meetingRoom, /screenShare \|\| isScreenShareStarting \? \([\s\S]*?ps-meetings-screen-share/);
   assert.match(meetingRoom, /cameraTracks\.map\(\(item\) =>/);
   assert.match(meetingsStyles, /\.ps-meetings-mini-grid \{[\s\S]*?display:grid/);
   assert.match(meetingsStyles, /\.ps-meetings-screen-share > \.ps-meetings-video-surface/);
@@ -802,17 +804,15 @@ testCase("mobile camera options replace the open chat sheet when the camera chev
   assert.match(cameraMenuHandler, /setDeviceMenu\(menu\)/);
   assert.ok(cameraMenuHandler.indexOf('setChatOpen(false)') < cameraMenuHandler.indexOf('setDeviceMenu(menu)'));
   assert.match(meetingRoom, /\{chatOpen && \(/);
-  assert.match(meetingRoom, /\{deviceMenu === "camera" && \(/);
+  assert.match(meetingRoom, /\{deviceMenu === "camera" && mountDeviceMenu\(/);
 });
 
-testCase("mobile camera and audio menus anchor above the transformed dock and remain visible", () => {
-  const mobileMenus = meetingsStyles.slice(meetingsStyles.lastIndexOf("Device options are a secondary floating surface"));
-  assert.match(mobileMenus, /\.ps-meetings-device-menu,[\s\S]*?position:absolute!important/);
-  assert.match(mobileMenus, /bottom:calc\(100% \+ 12px\)!important/);
-  assert.match(mobileMenus, /left:50%!important/);
-  assert.match(mobileMenus, /transform:translateX\(-50%\)!important/);
-  assert.match(mobileMenus, /z-index:150!important/);
-  assert.doesNotMatch(mobileMenus, /position:fixed!important/);
+testCase("mobile camera and audio menus are portaled above the viewport-safe dock", () => {
+  const portalMenus = meetingsStyles.slice(meetingsStyles.lastIndexOf("Device menus are portaled to body on desktop too"));
+  assert.match(portalMenus, /\.ps-meetings-device-menu-portal[\s\S]*?position:fixed!important/);
+  assert.match(portalMenus, /left:50%!important/);
+  assert.match(portalMenus, /transform:translate3d\(-50%,0,0\)!important/);
+  assert.match(meetingsStyles, /\.ps-meetings-device-menu-mobile-portal[\s\S]*?max-height:min\(48dvh,440px/);
 });
 
 testCase("mobile device menus center against the full dock instead of the camera control", () => {

@@ -2026,8 +2026,8 @@ export default function CommunityPage() {
       setSelectedCommunityProfile(null);
       setCommunityProfileLoading(false);
       setCommunityProfileTransitioning(false);
-      setCommunityProfileError("El perfil no terminó de cargar en 15 segundos. Comprueba tu conexión e inténtalo de nuevo.");
-    }, 15000);
+      setCommunityProfileError("El perfil no terminó de cargar en 2,3 segundos. Comprueba tu conexión e inténtalo de nuevo.");
+    }, 2300);
     // Never reveal the roster's partial/default appearance as the public card.
     setSelectedCommunityProfile(null);
 
@@ -2048,8 +2048,8 @@ export default function CommunityPage() {
         resolvedProfile = cached;
       } else {
         // Bound the cold profile request itself, not just the later image
-        // preloader. The full click-to-ready preparation shares one 15s budget.
-        const profileDataBudget = Math.max(0, 15000 - (performance.now() - profileOpenStartedAt));
+        // preloader. The full click-to-ready preparation shares one 2.3s budget.
+        const profileDataBudget = Math.max(0, 2300 - (performance.now() - profileOpenStartedAt));
         const fetchedProfile = await withCommunityProfileDeadline(
           loadCommunityProfileData(memberId),
           profileDataBudget,
@@ -2079,7 +2079,7 @@ export default function CommunityPage() {
         preloadCommunityProfileBanner(resolvedProfile),
         profileUiStylesPromise,
       ]).then(([banner]) => banner);
-      const remainingBudget = Math.max(0, 15000 - (performance.now() - profileOpenStartedAt));
+      const remainingBudget = Math.max(0, 2300 - (performance.now() - profileOpenStartedAt));
       const preparedBanner = await withCommunityProfileDeadline(preparation, remainingBudget);
       if (requestId !== communityProfileRequestRef.current) return;
       if (preparedBanner) resolvedProfile = { ...resolvedProfile, ...preparedBanner };

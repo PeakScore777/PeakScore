@@ -1741,6 +1741,18 @@ testCase("community profile studios, pickers and name controls use black neutral
 
 
 
+
+testCase("memoized LiveKit participant data refreshes on name, metadata, attribute and permission events", () => {
+  for (const event of [
+    "ParticipantNameChanged",
+    "ParticipantMetadataChanged",
+    "ParticipantAttributesChanged",
+    "ParticipantPermissionsChanged",
+  ]) {
+    assert.match(meetingRoom, new RegExp("RoomEvent\\." + event + ", refreshRoom"));
+  }
+});
+
 testCase("meeting header panel state is synchronized without rerendering the full community page", () => {
   assert.match(communityPage, /meetingMobilePanelActionsRef = useRef/);
   assert.match(communityPage, /meetingMobileHeaderActionsRef = useRef/);

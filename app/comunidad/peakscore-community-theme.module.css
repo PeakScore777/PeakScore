@@ -8564,3 +8564,544 @@
   background: rgb(255 255 255 / 15%) !important;
   color: #fff !important;
 }
+
+
+/* -------------------------------------------------------------------------- */
+/* Founder server settings — Discord's native dark settings layout             */
+/* -------------------------------------------------------------------------- */
+.root :global(.ps-discord-settings-overlay) {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 500 !important;
+  display: flex !important;
+  align-items: stretch !important;
+  justify-content: stretch !important;
+  overflow: hidden !important;
+  padding: 0 !important;
+  background: #000 !important;
+  color: #dbdee1 !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+.root :global(.ps-discord-settings-shell) {
+  position: relative !important;
+  display: flex !important;
+  width: 100vw !important;
+  max-width: none !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: #000 !important;
+  color: #dbdee1 !important;
+  box-shadow: none !important;
+}
+.root :global(.ps-discord-settings-close) {
+  position: absolute !important;
+  z-index: 20 !important;
+  top: 42px !important;
+  right: 34px !important;
+  display: flex !important;
+  width: 42px !important;
+  min-width: 42px !important;
+  height: 64px !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 8px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: #b5bac1 !important;
+  cursor: pointer !important;
+}
+.root :global(.ps-discord-settings-close svg) {
+  display: block !important;
+  width: 40px !important;
+  height: 40px !important;
+  padding: 9px !important;
+  border: 2px solid #b5bac1 !important;
+  border-radius: 50% !important;
+  color: #dbdee1 !important;
+}
+.root :global(.ps-discord-settings-close span) {
+  color: #b5bac1 !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  letter-spacing: .02em !important;
+}
+.root :global(.ps-discord-settings-close:hover svg) {
+  border-color: #fff !important;
+  background: #232428 !important;
+}
+.root :global(.ps-discord-settings-layout) {
+  display: flex !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+.root :global(.ps-discord-settings-nav) {
+  display: flex !important;
+  width: 360px !important;
+  min-width: 360px !important;
+  height: 100% !important;
+  flex-direction: column !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  padding: 54px 16px 28px max(20px, calc((100vw - 1360px) / 2)) !important;
+  border: 0 !important;
+  background: #000 !important;
+  scrollbar-width: thin !important;
+  scrollbar-color: #202127 transparent !important;
+}
+.root :global(.ps-discord-settings-server-name) {
+  margin: 0 0 25px !important;
+  padding: 0 10px !important;
+  color: #aeb4bc !important;
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  line-height: 20px !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+.root :global(.ps-discord-settings-nav-groups) {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 22px !important;
+  padding: 0 0 28px !important;
+}
+.root :global(.ps-discord-settings-nav-groups > div) {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+}
+.root :global(.ps-discord-settings-nav-groups > div > p) {
+  margin: 0 0 6px !important;
+  padding: 0 10px !important;
+  color: #949ba4 !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  letter-spacing: .025em !important;
+}
+.root :global(.ps-discord-settings-nav-item) {
+  display: flex !important;
+  width: 100% !important;
+  min-height: 42px !important;
+  align-items: center !important;
+  gap: 12px !important;
+  margin: 0 !important;
+  padding: 0 11px !important;
+  border: 0 !important;
+  border-radius: 5px !important;
+  background: transparent !important;
+  color: #b5bac1 !important;
+  text-align: left !important;
+  font-family: inherit !important;
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  line-height: 18px !important;
+  box-shadow: none !important;
+  transition: background-color .12s ease, color .12s ease !important;
+}
+.root :global(.ps-discord-settings-nav-item > svg) {
+  width: 18px !important;
+  height: 18px !important;
+  flex: 0 0 18px !important;
+  color: #b5bac1 !important;
+}
+.root :global(.ps-discord-settings-nav-item:hover) {
+  background: #1e1f22 !important;
+  color: #f2f3f5 !important;
+}
+.root :global(.ps-discord-settings-nav-item.is-active) {
+  background: #242529 !important;
+  color: #fff !important;
+  font-weight: 600 !important;
+}
+.root :global(.ps-discord-settings-nav-item.is-active > svg) {
+  color: #f2f3f5 !important;
+}
+.root :global(.ps-discord-settings-nav-label) {
+  min-width: 0 !important;
+  flex: 1 !important;
+}
+.root :global(.ps-discord-settings-nav-count) {
+  min-width: 20px !important;
+  color: #b5bac1 !important;
+  font-size: 12px !important;
+  font-variant-numeric: tabular-nums !important;
+  text-align: right !important;
+}
+.root :global(.ps-discord-settings-main) {
+  position: relative !important;
+  display: flex !important;
+  min-width: 0 !important;
+  height: 100% !important;
+  flex: 1 1 auto !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  background: #000 !important;
+}
+.root :global(.ps-discord-settings-alerts) {
+  position: absolute !important;
+  z-index: 30 !important;
+  top: 16px !important;
+  left: 380px !important;
+  right: 100px !important;
+  display: grid !important;
+  gap: 6px !important;
+  pointer-events: none !important;
+}
+.root :global(.ps-discord-settings-alerts > *) {
+  width: fit-content !important;
+  max-width: min(700px, 100%) !important;
+  padding: 9px 12px !important;
+  border: 1px solid #303136 !important;
+  border-radius: 5px !important;
+  background: #18191c !important;
+  color: #dbdee1 !important;
+  font-size: 13px !important;
+  box-shadow: 0 8px 28px rgb(0 0 0 / 35%) !important;
+  pointer-events: auto !important;
+}
+.root :global(.ps-discord-settings-mobile-nav) {
+  display: none !important;
+}
+.root :global(.ps-discord-settings-tab-content) {
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  padding: 42px 86px 60px 68px !important;
+  background: #000 !important;
+  scrollbar-width: thin !important;
+  scrollbar-color: #202127 transparent !important;
+}
+.root :global(.ps-discord-settings-tab-content > div) {
+  min-height: 100% !important;
+  overflow: visible !important;
+}
+.root :global(.ps-discord-settings-tab-content h3) {
+  margin-top: 2px !important;
+  color: #f2f3f5 !important;
+  font-size: 24px !important;
+  font-weight: 650 !important;
+  letter-spacing: -.025em !important;
+  line-height: 1.25 !important;
+}
+.root :global(.ps-discord-settings-tab-content p) {
+  color: #b5bac1 !important;
+}
+.root :global(.ps-discord-settings-tab-content label) {
+  color: #dbdee1 !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+}
+.root :global(.ps-discord-settings-tab-content input:not([type="file"]):not([type="color"])),
+.root :global(.ps-discord-settings-tab-content select),
+.root :global(.ps-discord-settings-tab-content textarea) {
+  border: 1px solid #303136 !important;
+  border-radius: 5px !important;
+  background: #000 !important;
+  color: #dbdee1 !important;
+  font-size: 14px !important;
+  box-shadow: none !important;
+}
+.root :global(.ps-discord-settings-tab-content input:focus),
+.root :global(.ps-discord-settings-tab-content select:focus),
+.root :global(.ps-discord-settings-tab-content textarea:focus) {
+  border-color: #00a8fc !important;
+  outline: none !important;
+}
+.root :global(.ps-discord-settings-tab-content button:not(.ps-discord-settings-nav-item)) {
+  border-radius: 4px !important;
+  font-size: 13px !important;
+  box-shadow: none !important;
+}
+.root :global(.ps-discord-settings-tab-content button[type="submit"]) {
+  min-height: 38px !important;
+  border: 0 !important;
+  border-radius: 4px !important;
+  background: #5865f2 !important;
+  color: #fff !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+}
+.root :global(.ps-discord-settings-tab-content button[type="submit"]:hover:not(:disabled)) {
+  background: #4752c4 !important;
+}
+.root :global(.ps-discord-settings-tab-content section.rounded-\[12px\]),
+.root :global(.ps-discord-settings-tab-content section.rounded-\[8px\]) {
+  border: 0 !important;
+  border-bottom: 1px solid #303136 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 20px 0 25px !important;
+}
+.root :global(.ps-discord-settings-tab-content [class*="rounded-[6px]"][class*="border"]),
+.root :global(.ps-discord-settings-tab-content [class*="rounded-[7px]"][class*="border"]),
+.root :global(.ps-discord-settings-tab-content [class*="rounded-[9px]"][class*="border"]) {
+  border-color: #303136 !important;
+  box-shadow: none !important;
+}
+.root :global(.ps-discord-settings-tab-content .ps-discord-server-form-grid) {
+  display: grid !important;
+  width: 100% !important;
+  max-width: 1120px !important;
+  grid-template-columns: minmax(0, 650px) 344px !important;
+  align-items: start !important;
+  justify-content: start !important;
+  gap: 32px !important;
+  margin: 0 !important;
+}
+.root :global(.ps-discord-server-form-main) {
+  min-width: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 22px !important;
+}
+.root :global(.ps-discord-server-form-main > div:first-child > p:first-child) {
+  display: none !important;
+}
+.root :global(.ps-discord-server-form-main > div:first-child > p:last-child) {
+  max-width: 620px !important;
+  margin-top: 8px !important;
+  font-size: 14px !important;
+  line-height: 1.45 !important;
+  color: #b5bac1 !important;
+}
+.root :global(.ps-discord-server-form-main > section:first-of-type) {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+  gap: 18px 14px !important;
+  margin: 0 !important;
+  padding: 20px 0 26px !important;
+}
+.root :global(.ps-discord-server-form-main > section:first-of-type > label:first-child),
+.root :global(.ps-discord-server-form-main > section:first-of-type > label:last-child) {
+  grid-column: 1 / -1 !important;
+}
+.root :global(.ps-discord-server-form-main > section:nth-of-type(2)) {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 20px !important;
+  margin: 0 !important;
+  padding: 20px 0 26px !important;
+}
+.root :global(.ps-discord-server-form-main > section:nth-of-type(2) > div:first-child) {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 20px !important;
+  min-height: 90px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+.root :global(.ps-discord-server-form-main > section:nth-of-type(2) > div:first-child > div) {
+  width: 76px !important;
+  height: 76px !important;
+  flex: 0 0 76px !important;
+  border-radius: 10px !important;
+  box-shadow: none !important;
+}
+.root :global(.ps-discord-server-form-main > section:nth-of-type(2) > div:nth-child(2) > div:first-child) {
+  width: 100% !important;
+  height: 152px !important;
+  border: 1px solid #303136 !important;
+  border-radius: 5px !important;
+}
+.root :global(.ps-discord-server-preview) {
+  position: sticky !important;
+  top: 36px !important;
+  display: block !important;
+  width: 344px !important;
+  padding-top: 18px !important;
+}
+.root :global(.ps-discord-server-preview-card) {
+  overflow: hidden !important;
+  border: 1px solid #303136 !important;
+  border-radius: 12px !important;
+  background: #18191c !important;
+  color: #f2f3f5 !important;
+}
+.root :global(.ps-discord-server-preview-banner) {
+  position: relative !important;
+  width: 100% !important;
+  height: 136px !important;
+  overflow: hidden !important;
+  background: #25262b !important;
+}
+.root :global(.ps-discord-server-preview-body) {
+  position: relative !important;
+  padding: 48px 18px 18px !important;
+}
+.root :global(.ps-discord-server-preview-icon) {
+  position: absolute !important;
+  top: -38px !important;
+  left: 18px !important;
+  display: grid !important;
+  width: 76px !important;
+  height: 76px !important;
+  place-items: center !important;
+  overflow: hidden !important;
+  border: 7px solid #18191c !important;
+  border-radius: 22px !important;
+  background: #000 !important;
+}
+.root :global(.ps-discord-server-preview-icon img) {
+  max-width: 100% !important;
+  max-height: 100% !important;
+}
+.root :global(.ps-discord-server-preview-body h4) {
+  margin: 0 !important;
+  color: #f2f3f5 !important;
+  font-size: 17px !important;
+  font-weight: 700 !important;
+}
+.root :global(.ps-discord-server-preview-body p) {
+  margin: 7px 0 13px !important;
+  color: #b5bac1 !important;
+  font-size: 12px !important;
+  line-height: 1.45 !important;
+}
+.root :global(.ps-discord-server-preview-status) {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  color: #b5bac1 !important;
+  font-size: 12px !important;
+}
+.root :global(.ps-discord-server-preview-status i) {
+  display: inline-block !important;
+  width: 8px !important;
+  height: 8px !important;
+  border-radius: 50% !important;
+  background: #23a55a !important;
+}
+
+/* The settings pages use Discord's plain surfaces, separators and compact rows. */
+.root :global(.ps-discord-settings-tab-content aside),
+.root :global(.ps-discord-settings-tab-content section) {
+  color: #dbdee1 !important;
+}
+.root :global(.ps-discord-settings-tab-content [class*="bg-[#18191c]"]),
+.root :global(.ps-discord-settings-tab-content [class*="bg-[#111214]"]),
+.root :global(.ps-discord-settings-tab-content [class*="bg-[#0d131a]"]),
+.root :global(.ps-discord-settings-tab-content [class*="bg-[#1e1f22]"]) {
+  background-color: #000 !important;
+}
+.root :global(.ps-discord-settings-tab-content [class*="border-[#303136]"]),
+.root :global(.ps-discord-settings-tab-content [class*="border-[#253644]"]),
+.root :global(.ps-discord-settings-tab-content [class*="border-[#293642]"]) {
+  border-color: #303136 !important;
+}
+.root :global(.ps-discord-settings-tab-content [class*="text-[#01c8ef]"]),
+.root :global(.ps-discord-settings-tab-content [class*="text-[#8bea45]"]),
+.root :global(.ps-discord-settings-tab-content [class*="text-[#a9e794]"]) {
+  color: #b5bac1 !important;
+}
+.root :global(.ps-discord-settings-tab-content [class*="hover:bg-[#13212c]"]:hover),
+.root :global(.ps-discord-settings-tab-content [class*="hover:bg-[#14232d]"]:hover),
+.root :global(.ps-discord-settings-tab-content [class*="hover:bg-[#232428]"]:hover) {
+  background: #2b2d31 !important;
+}
+@media (max-width: 1100px) {
+  .root :global(.ps-discord-settings-nav) {
+    width: 300px !important;
+    min-width: 300px !important;
+    padding-right: 12px !important;
+  }
+  .root :global(.ps-discord-settings-tab-content) {
+    padding-left: 42px !important;
+    padding-right: 72px !important;
+  }
+  .root :global(.ps-discord-settings-tab-content .ps-discord-server-form-grid) {
+    grid-template-columns: minmax(0, 1fr) 300px !important;
+    gap: 28px !important;
+  }
+  .root :global(.ps-discord-server-preview) {
+    width: 300px !important;
+  }
+}
+@media (max-width: 760px) {
+  .root :global(.ps-discord-settings-overlay),
+  .root :global(.ps-discord-settings-shell) {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+  }
+  .root :global(.ps-discord-settings-layout) {
+    flex-direction: column !important;
+  }
+  .root :global(.ps-discord-settings-nav) {
+    display: none !important;
+  }
+  .root :global(.ps-discord-settings-main) {
+    min-height: 0 !important;
+  }
+  .root :global(.ps-discord-settings-mobile-nav) {
+    display: flex !important;
+    min-height: 50px !important;
+    gap: 3px !important;
+    overflow-x: auto !important;
+    padding: 6px 12px !important;
+    border-bottom: 1px solid #303136 !important;
+    background: #000 !important;
+    scrollbar-width: none !important;
+  }
+  .root :global(.ps-discord-settings-mobile-nav .ps-discord-settings-nav-item) {
+    width: auto !important;
+    min-width: max-content !important;
+    min-height: 36px !important;
+    padding: 0 12px !important;
+  }
+  .root :global(.ps-discord-settings-mobile-nav .ps-discord-settings-nav-item > svg) {
+    display: none !important;
+  }
+  .root :global(.ps-discord-settings-tab-content) {
+    padding: 26px 20px 48px !important;
+  }
+  .root :global(.ps-discord-settings-close) {
+    top: 8px !important;
+    right: 12px !important;
+    width: 35px !important;
+    height: 38px !important;
+    gap: 3px !important;
+  }
+  .root :global(.ps-discord-settings-close svg) {
+    width: 30px !important;
+    height: 30px !important;
+    padding: 6px !important;
+    border-width: 1.5px !important;
+  }
+  .root :global(.ps-discord-settings-close span) {
+    font-size: 8px !important;
+  }
+  .root :global(.ps-discord-settings-alerts) {
+    top: 48px !important;
+    left: 12px !important;
+    right: 54px !important;
+  }
+  .root :global(.ps-discord-settings-tab-content .ps-discord-server-form-grid) {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 26px !important;
+  }
+  .root :global(.ps-discord-server-preview) {
+    position: static !important;
+    width: 100% !important;
+    max-width: 360px !important;
+    padding-top: 0 !important;
+  }
+}

@@ -489,7 +489,9 @@ const VideoSurface = memo(function VideoSurface({
       {showFrameLoader && !hasVideoFrame ? <ScreenShareFrameLoader label="Recibiendo imagen…"/> : null}
     </>
   );
-});const AudioSurface = memo(function AudioSurface({ track, volume = 1 }: { track: Track; volume?: number }) {
+});
+
+const AudioSurface = memo(function AudioSurface({ track, volume = 1 }: { track: Track; volume?: number }) {
   const elementRef = useRef<HTMLAudioElement>(null);
   useEffect(() => {
     const element = elementRef.current;
@@ -502,7 +504,9 @@ const VideoSurface = memo(function VideoSurface({
     if (elementRef.current) elementRef.current.volume = Math.max(0, Math.min(1, volume));
   }, [volume]);
   return <audio ref={elementRef} autoPlay className="ps-meetings-audio-surface"/>;
-});function mergeMeetingChatMessage(current: MeetingChatMessage[], incoming: MeetingChatMessage) {
+});
+
+function mergeMeetingChatMessage(current: MeetingChatMessage[], incoming: MeetingChatMessage) {
   const exists = current.some((message) => message.id === incoming.id);
   const next = exists
     ? current.map((message) => message.id === incoming.id ? incoming : message)
@@ -549,7 +553,9 @@ const ParticipantAvatar = memo(function ParticipantAvatar({
         : <span>{initials(name)}</span>}
     </div>
   );
-});export default function CommunityMeetingRoom({
+});
+
+export default function CommunityMeetingRoom({
   channelId,
   channelName,
   channelType,
@@ -2360,17 +2366,49 @@ const ParticipantAvatar = memo(function ParticipantAvatar({
     }
   }, [room]);
 
+  // Warm the device inventory in the background as soon as the room is live.
+  // AV menus can then open immediately without waiting for enumerateDevices.
   useEffect(() => {
-    if (!deviceMenu) return;
+    if (!room || status !== "connected") return;
+    let active = true;
+    const warmDeviceInventory = async () => {
+      try {
+        const [inputs, outputs, cameras] = await Promise.all([
+          Room.getLocalDevices("audioinput", false),
+          Room.getLocalDevices("audiooutput", false),
+          Room.getLocalDevices("videoinput", false),
+        ]);
+        if (!active) return;
+        setAudioInputs(inputs);
+        setAudioOutputs(outputs);
+        setVideoInputs(cameras);
+        setActiveAudioInput(room.getActiveDevice("audioinput") ?? "");
+        setActiveAudioOutput(room.getActiveDevice("audiooutput") ?? "");
+        setActiveVideoInput(room.getActiveDevice("videoinput") ?? "");
+        const warmedAt = Date.now();
+        deviceInventoryFreshAtRef.current.microphone = warmedAt;
+        deviceInventoryFreshAtRef.current.camera = warmedAt;
+      } catch {
+        // The first explicit menu open will retry when the browser is ready.
+      }
+    };
+    void warmDeviceInventory();
+    return () => { active = false; };
+  }, [room, status]);
+
+  // Listen even while menus are closed so newly connected devices invalidate the cache.
+  useEffect(() => {
+    if (!room) return;
     const mediaDevices = navigator.mediaDevices;
     if (!mediaDevices?.addEventListener) return;
     const handleDeviceChange = () => {
-      deviceInventoryFreshAtRef.current[deviceMenu] = 0;
-      void refreshMeetingDevices(deviceMenu).catch(() => undefined);
+      deviceInventoryFreshAtRef.current.microphone = 0;
+      deviceInventoryFreshAtRef.current.camera = 0;
+      if (deviceMenu) void refreshMeetingDevices(deviceMenu).catch(() => undefined);
     };
     mediaDevices.addEventListener("devicechange", handleDeviceChange);
     return () => mediaDevices.removeEventListener("devicechange", handleDeviceChange);
-  }, [deviceMenu, refreshMeetingDevices]);
+  }, [room, deviceMenu, refreshMeetingDevices]);
 
   const openDeviceMenu = useCallback(async (menu: Exclude<DeviceMenu, null>) => {
     if (deviceMenu === menu) {
@@ -2402,7 +2440,7 @@ const ParticipantAvatar = memo(function ParticipantAvatar({
     // Reuse a just-read inventory when the user opens/closes menus quickly.
     // The short TTL keeps hot-plugged devices from remaining stale.
     const inventoryAge = Date.now() - deviceInventoryFreshAtRef.current[menu];
-    const inventoryIsFresh = inventoryAge >= 0 && inventoryAge < 2_000;
+    const inventoryIsFresh = inventoryAge >= 0 && inventoryAge < 60_000;
     if (!inventoryIsFresh) {
       try {
         const noDevices = await refreshMeetingDevices(menu);

@@ -74,6 +74,16 @@ const [
   readFile(new URL("../app/comunidad/community-chat-live.css", import.meta.url), "utf8"),
 ]);
 
+testCase("PreICFES space kicks and timeouts are checked before meeting tokens and device moderation", () => {
+  assert.match(tokenRoute, /get_my_community_space_access_status/);
+  assert.match(tokenRoute, /spaceRestriction\.blocked === true/);
+  assert.match(tokenRoute, /hasActiveTimeout = hasActiveTimeout \|\| spaceRestriction\.timed_out === true/);
+  assert.match(participantMediaApi, /get_my_community_space_access_status/);
+  assert.match(participantMediaApi, /spaceRestriction\.blocked === true \|\| spaceRestriction\.timed_out === true/);
+  assert.match(tokenRoute, /MEETING_SPACE_ACCESS_REVOKED/);
+  assert.match(participantMediaApi, /MEETING_SPACE_MODERATION_ACCESS_RESTRICTED/);
+});
+
 testCase("meeting tokens require a real user and an RLS-visible active voice or stage channel", () => {
   assert.match(tokenRoute, /supabase\.auth\.getUser\(\)/);
   assert.match(tokenRoute, /from\("community_channels"\)/);
@@ -99,7 +109,7 @@ testCase("meeting access stays disabled until both free-tier and server credenti
   assert.match(tokenRoute, /LIVEKIT_FREE_TIER_NOT_CONFIRMED/);
   assert.match(tokenRoute, /LIVEKIT_URL_INVALID/);
   assert.doesNotMatch(tokenRoute, /NEXT_PUBLIC_LIVEKIT/);
-  assert.match(tokenRoute, /ttl: "15m"/);
+  assert.match(tokenRoute, /ttl: "10m"/);
   assert.match(meetingRoom, /connectionFailureMessage = payload\?\.error/);
   assert.match(meetingRoom, /<p>\{error\}<\/p>/);
 });
@@ -114,8 +124,9 @@ testCase("meeting token preparation overlaps auth/body parsing and independent r
   assert.match(parallelReadBlock, /liveKit\.room\.listRooms\(\)/);
   assert.match(parallelReadBlock, /from\("community_meeting_sessions"\)/);
   assert.match(meetingRoom, /clickToConnectedMs/);
-  assert.match(meetingRoom, /void activeRoom\.prepareConnection\(payload\.url, payload\.token\)/);
+  assert.match(meetingRoom, /const preparePromise = activeRoom\.prepareConnection\(payload\.url, payload\.token\)/);
   assert.doesNotMatch(meetingRoom, /await activeRoom\.prepareConnection/);
+  assert.ok(meetingRoom.indexOf("const preparePromise = activeRoom.prepareConnection") < meetingRoom.indexOf("await activeRoom.connect(payload.url, payload.token"));
   assert.match(meetingRoom, /prepareConnectionMs/);
   assert.match(meetingRoom, /liveKitConnectMs/);
 });
@@ -135,8 +146,8 @@ testCase("screen sharing and stage publishing are server-signed role permissions
   assert.match(tokenRoute, /Space-specific staff assignments count only inside the channel's own space/);
   assert.match(tokenRoute, /screen_share_roles/);
   assert.match(tokenRoute, /stage_speaker_roles/);
-  assert.match(tokenRoute, /const canShareScreen = settings\.screen_share_roles\.some/);
-  assert.match(tokenRoute, /const canSpeak = !isStage \|\| settings\.stage_speaker_roles\.some/);
+  assert.match(tokenRoute, /const canShareScreen = !hasActiveTimeout && settings\.screen_share_roles\.some/);
+  assert.match(tokenRoute, /const canSpeak = !hasActiveTimeout && \(!isStage \|\| settings\.stage_speaker_roles\.some/);
   assert.match(tokenRoute, /canPublishSources: allowedSources/);
   assert.match(tokenRoute, /canPublishData: canUseSoundboard/);
   assert.match(tokenRoute, /GLOBAL_SOFT_PARTICIPANT_CAP = 90/);
@@ -158,7 +169,7 @@ testCase("client starts with camera and microphone disabled and checks grants be
   assert.match(meetingRoom, /dynacast: true/);
   assert.match(meetingRoom, /if \(!room \|\| !permissions\?\.canSpeak/);
   assert.match(meetingRoom, /if \(!room \|\| !permissions\?\.canUseCamera/);
-  assert.match(meetingRoom, /if \(!room \|\| !permissions\?\.canShareScreen/);
+  assert.match(meetingRoom, /if \(!room \|\| !participant \|\| !permissions\?\.canShareScreen \|\| busyControl\) return;/);
   assert.match(meetingRoom, /participant\.setScreenShareEnabled\(true, \{/);
   assert.match(meetingRoom, /audio: false/);
   assert.match(meetingRoom, /systemAudio: "exclude"/);
@@ -184,12 +195,12 @@ testCase("client starts with camera and microphone disabled and checks grants be
   assert.match(meetingRoom, /Camera first frame/);
   assert.match(meetingRoom, /Camera stopped/);
   assert.match(meetingRoom, /handleCameraFirstFrame/);
-  assert.match(meetingRoom, /MEETING_EVENT_SOUND_SOURCES/);
-  assert.match(meetingRoom, /meeting-join\.mp3/);
-  assert.match(meetingRoom, /meeting-leave\.mp3/);
-  assert.match(meetingRoom, /meeting-mic-on\.mp3/);
-  assert.match(meetingRoom, /meeting-mic-off\.mp3/);
-  assert.match(meetingRoom, /meeting-camera\.mp3/);
+  assert.match(meetingSounds, /const SOUND_SOURCES: Record<MeetingEventSoundId, string>/);
+  assert.match(meetingSounds, /"member-join": "\/meetings\/sounds\/meeting-join\.mp3"/);
+  assert.match(meetingSounds, /"member-leave": "\/meetings\/sounds\/meeting-leave\.mp3"/);
+  assert.match(meetingSounds, /"microphone-on": "\/meetings\/sounds\/meeting-mic-on\.mp3"/);
+  assert.match(meetingSounds, /"microphone-off": "\/meetings\/sounds\/meeting-mic-off\.mp3"/);
+  assert.match(meetingSounds, /"camera-on": "\/meetings\/sounds\/meeting-camera-on\.mp3"/);
   assert.match(meetingRoom, /playMeetingEventSound\("member-join"\)/);
   assert.match(meetingRoom, /playMeetingEventSound\("member-leave"\)/);
   assert.match(meetingRoom, /"microphone-on"/);
@@ -213,8 +224,8 @@ testCase("voice and stage channels mount inside the existing community channel v
   assert.match(communityPage, /\{isMeetingChannel \? \(/);
   assert.match(communityPage, /<CommunityMeetingRoom/);
   assert.match(communityPage, /channelType=\{activeChannel\?\.channel_type === "stage" \? "stage" : "voice"\}/);
-  assert.match(communityPage, /\{memberListOpen && !loading && !isMeetingChannel &&/);
-  assert.match(communityPage, /\{!loading && !isMeetingChannel && \(/);
+  assert.match(communityPage, /\{memberListOpen && !loading && \(!isMeetingChannel \|\| \(isMobileCommunityViewport && mobileMembersMounted\)\) &&/);
+  assert.match(communityPage, /\{!loading && \(!isMeetingChannel \|\| \(isMobileCommunityViewport && mobileMembersMounted\)\) &&/);
 });
 
 testCase("founder studio and channel API can create voice and stage channels", () => {
@@ -255,8 +266,8 @@ testCase("leaving the community during connection cancels the pending attempt an
   assert.match(meetingRoom, /const connectAttemptRef = useRef\(0\)/);
   assert.match(meetingRoom, /const connectionInFlightRef = useRef\(false\)/);
   assert.match(meetingRoom, /connectAttemptRef\.current \+= 1/);
-  assert.match(meetingRoom, /if \(!isCurrentAttempt\(\) \|\| roomRef\.current !== activeRoom\) \{\s*await activeRoom\.disconnect\(\)\.catch/);
-  assert.match(meetingRoom, /if \(connectingRoom\) \{[\s\S]*?await connectingRoom\.disconnect\(\)\.catch/);
+  assert.match(meetingRoom, /if \(!isCurrentAttempt\(\) \|\| roomRef\.current !== activeRoom\) \{\s*await disconnectRoomSafely\(activeRoom\);/);
+  assert.match(meetingRoom, /if \(connectingRoom\) \{[\s\S]*?await disconnectRoomSafely\(connectingRoom\);/);
   assert.match(meetingRoom, /if \(connectAttemptRef\.current === attemptId\) \{\s*connectionInFlightRef\.current = false/);
 });
 
@@ -378,8 +389,8 @@ testCase("microphone and camera split controls enumerate and switch real LiveKit
 testCase("PeakScore soundboard broadcasts a short allow-listed sound ID to other room participants", () => {
   assert.match(tokenRoute, /canPublishData: canUseSoundboard/);
   assert.match(meetingRoom, /MEETING_SOUNDBOARD_TOPIC/);
-  assert.match(meetingRoom, /playPeakScoreSound\(soundId, soundboardVolume \/ 100\)\.then\(\(\) => true\)\.catch\(\(\) => false\)/);
-  assert.match(meetingRoom, /playPeakScoreSound\(soundId, 1\)\.catch/);
+  assert.match(meetingRoom, /const localPlayback = playPeakScoreSound\(soundId, 1\)\.then\(\(\) => true\)\.catch\(\(\) => false\)/);
+  assert.match(meetingRoom, /if \(!\(await localPlayback\)\) setAudioUnlocked\(false\)/);
   assert.match(meetingRoom, /RoomEvent\.DataReceived/);
   assert.match(meetingRoom, /isSoundId\(soundId\)/);
   assert.match(meetingRoom, /room\.localParticipant\.publishData\(/);
@@ -392,9 +403,12 @@ testCase("PeakScore soundboard broadcasts a short allow-listed sound ID to other
 
 testCase("premium meeting effects are granted only to founder, admin, moderator and professor roles", () => {
   assert.match(tokenRoute, /PREMIUM_MEETING_EFFECT_ROLES = \["fundador", "administrador", "moderador", "profesor"\]/);
-  assert.match(tokenRoute, /const canUsePremiumMeetingEffects = PREMIUM_MEETING_EFFECT_ROLES\.some\(\(role\) => roleKeys\.has\(role\)\)/);
+  assert.match(tokenRoute, /const canUsePremiumMeetingEffects = !hasActiveTimeout && PREMIUM_MEETING_EFFECT_ROLES\.some\(\(role\) => roleKeys\.has\(role\)\)/);
   assert.match(tokenRoute, /const canUseSoundboard = canUsePremiumMeetingEffects/);
   assert.match(tokenRoute, /const canUseBackgroundEffects = canUsePremiumMeetingEffects/);
+  assert.match(tokenRoute, /const canSpeak = !hasActiveTimeout/);
+  assert.match(tokenRoute, /const canShareScreen = !hasActiveTimeout/);
+  assert.match(tokenRoute, /const canModerateParticipants = !hasActiveTimeout/);
   assert.match(tokenRoute, /canPublishData: canUseSoundboard/);
   assert.match(tokenRoute, /canUseSoundboard,/);
   assert.match(tokenRoute, /canUseBackgroundEffects,/);
@@ -506,11 +520,17 @@ testCase("meeting control jelly motion animates only the icon glyph, never the w
 });
 
 
-testCase("selecting a voice channel automatically joins without the old connect lobby", () => {
-  assert.match(meetingRoom, /useEffect\(\(\) => \{\s*if \(!channelId\) return;\s*const frame = window\.requestAnimationFrame\(\(\) => void connect\(\)\);\s*return \(\) => window\.cancelAnimationFrame\(frame\);\s*\}, \[channelId, connect\]\)/);
-  assert.doesNotMatch(meetingRoom, /Conectarte a la sala/);
-  assert.doesNotMatch(meetingRoom, /Entrar a la reunión/);
-  assert.match(meetingRoom, /<CommunitySpaceJourneyLoader label="Conectando con la sala"/);
+testCase("voice lobby prefetches first and connects only after an explicit user action", () => {
+  const selectStart = communityPage.indexOf("async function selectChannel");
+  const selectEnd = communityPage.indexOf("function updateCommunityTyping", selectStart);
+  const selectHandler = communityPage.slice(selectStart, selectEnd);
+  assert.match(selectHandler, /void loadCommunityMeetingRoom\(\)/);
+  assert.match(selectHandler, /prefetchMeetingJoinToken\(channel\.id\)/);
+  assert.doesNotMatch(selectHandler, /setMeetingJoinRequested\(true\)/);
+  assert.match(communityPage, /setMeetingJoinRequested\(true\);[\s\S]*?primeMeetingEventSoundsForUserGesture\("member-join"\);[\s\S]*?playMeetingEventSound\("member-join"\)/);
+  assert.match(meetingRoom, /useEffect\(\(\) => \{\s*if \(!channelId\) return;[\s\S]*?void connect\(\)/);
+  assert.match(meetingRoom, /className=\{"ps-meetings-room"[^\n]*" is-joining"/);
+  assert.match(meetingsStyles, /\.ps-meetings-room\.is-joining \{[\s\S]*?visibility:hidden!important/);
   assert.match(meetingRoom, /Volver a entrar/);
   assert.match(meetingRoom, /onClick=\{leaveMeeting\}/);
   const connectStart = meetingRoom.indexOf("const connect = useCallback");
@@ -576,7 +596,7 @@ testCase("hybrid meeting keeps a compact Zoom participant panel inside the VC wi
 });
 
 testCase("screen sharing uses a Zoom-style main canvas and camera filmstrip", () => {
-  assert.match(meetingRoom, /screenShare \? \([\s\S]*?ps-meetings-screen-share/);
+  assert.match(meetingRoom, /screenShare \|\| isScreenShareStarting \? \([\s\S]*?ps-meetings-screen-share/);
   assert.match(meetingRoom, /cameraTracks\.map\(\(item\) =>/);
   assert.match(meetingsStyles, /\.ps-meetings-mini-grid \{[\s\S]*?display:grid/);
   assert.match(meetingsStyles, /\.ps-meetings-screen-share > \.ps-meetings-video-surface/);
@@ -808,7 +828,9 @@ testCase("mobile camera and audio menus anchor above the transformed dock and re
   assert.match(mobileMenus, /left:50%!important/);
   assert.match(mobileMenus, /transform:translateX\(-50%\)!important/);
   assert.match(mobileMenus, /z-index:150!important/);
-  assert.doesNotMatch(mobileMenus, /position:fixed!important/);
+  const deviceMenuRules = mobileMenus.match(/\.ps-meetings-room:has\(\.ps-meetings-mobile-topbar\) \.ps-meetings-device-menu,[\s\S]*?\{([\s\S]*?)\}/)?.[1] ?? "";
+  assert.match(deviceMenuRules, /position:absolute!important/);
+  assert.doesNotMatch(deviceMenuRules, /position:fixed!important/);
 });
 
 testCase("mobile device menus center against the full dock instead of the camera control", () => {
@@ -907,9 +929,12 @@ testCase("meeting soundboard uses curated Freesound effects with local fallbacks
   assert.match(meetingRoom, /source: "\/meetings\/sounds\/race-start\.mp3"/);
   assert.match(meetingRoom, /source: "\/meetings\/sounds\/race-countdown\.mp3"/);
   assert.match(meetingRoom, /fallbackSource: "\/community\/ban\/audio\/apocalypse-trumpet\.mp3"/);
-  assert.match(meetingRoom, /placeholder="Encuentra el sonido perfecto"/);
+  assert.match(meetingRoom, /const filteredMeetingSounds = MEETING_SOUNDS/);
+  assert.match(meetingRoom, /const recentMeetingSounds = recentSoundIds\.map/);
   assert.match(meetingRoom, /recentSoundIds/);
-  assert.match(meetingRoom, /soundboardVolume/);
+  assert.match(meetingRoom, /now - lastSoundSentAtRef\.current < 850/);
+  assert.match(meetingRoom, /permissions\?\.canUseSoundboard/);
+  assert.match(meetingRoom, /publishData\([\s\S]*?MEETING_SOUNDBOARD_TOPIC/);
   assert.match(meetingRoom, /audio\.volume = 1/);
   assert.match(meetingRoom, /await fallback\.play\(\)/);
   assert.doesNotMatch(meetingRoom, /MEETING_EVENT_SOUND_FALLBACKS/);
@@ -917,10 +942,11 @@ testCase("meeting soundboard uses curated Freesound effects with local fallbacks
 
 testCase("meeting soundboard uses curated CC0 fail, applause and airhorn sources", () => {
   assert.match(meetingRoom, /https:\/\/freesound\.org\/people\/kirbydx\/sounds\/175409/);
-  assert.match(meetingRoom, /https:\/\/freesound\.org\/people\/TaranP\/sounds\/362206/);
+  assert.match(meetingRoom, /fallbackSource: "https:\/\/cdn\.freesound\.org\/previews\/362\/362206_6629901-hq\.mp3"/);
   assert.match(meetingRoom, /https:\/\/freesound\.org\/people\/qubodup\/sounds\/182571/);
   assert.match(meetingRoom, /https:\/\/freesound\.org\/people\/neopolitansixth\/sounds\/547020/);
-  assert.doesNotMatch(meetingRoom, /MEETING_SOUND_FALLBACK_CREDIT|xtrgamr|CC BY 4\.0/);
+  assert.equal((meetingRoom.match(/license: "CC0"/g) ?? []).length, 7);
+  assert.doesNotMatch(meetingRoom, /MEETING_SOUND_FALLBACK_CREDIT|xtrgamr|license: "CC BY 4\\.0"/);
 });
 
 testCase("meeting chat keeps moderation invisible and preserves the Zoom-style group composer", () => {
@@ -945,13 +971,13 @@ testCase("participant gallery gives each member a deterministic color and an ava
 
 
 testCase("Freesound library credits CC0 crowd applause and Sad Trombone creators", () => {
-  for (const creator of ["qubodup", "kirbydx", "TaranP", "vintprox", "steel2008"]) {
+  for (const creator of ["qubodup", "kirbydx", "vintprox", "steel2008", "neopolitansixth"]) {
     assert.match(meetingRoom, new RegExp(creator));
   }
   assert.match(meetingRoom, /Ovación de público/);
   assert.match(meetingRoom, /Meme de trompeta triste · Wah wah/);
   assert.match(meetingRoom, /https:\/\/freesound\.org\/people\/kirbydx\/sounds\/175409/);
-  assert.match(meetingRoom, /https:\/\/freesound\.org\/people\/TaranP\/sounds\/362206/);
+  assert.match(meetingRoom, /fallbackSource: "https:\/\/cdn\.freesound\.org\/previews\/362\/362206_6629901-hq\.mp3"/);
   assert.doesNotMatch(meetingRoom, /record-scratch|game-over|f-r-a-g-i-l-e/);
 });
 
@@ -1211,11 +1237,13 @@ testCase("audio and camera menus use premium graphite controls without a microph
 });
 
 testCase("the VC fallback and LiveKit connection use the Moon-Earth loader only inside the meeting panel", () => {
-  assert.match(communityPage, /loading: \(\) => \([\s\S]*?ps-meetings-lobby-astronaut[\s\S]*?CommunitySpaceJourneyLoader label="Conectando con la sala"/);
+  assert.match(communityPage, /loading: \(\) => null/);
   assert.doesNotMatch(communityPage, /CommunitySpaceJourneyLoader label="Preparando PeakScore Community"/);
-  assert.match(meetingRoom, /<CommunitySpaceJourneyLoader label="Conectando con la sala"/);
+  assert.match(meetingRoom, /className=\{"ps-meetings-room"[^\n]*" is-joining"/);
+  assert.match(meetingsStyles, /\.ps-meetings-room\.is-joining \{[\s\S]*?visibility:hidden!important/);
   assert.doesNotMatch(meetingRoom, /fullCanvas/);
   assert.doesNotMatch(meetingRoom, /CommunityProfileLoader variant="meeting"/);
+  assert.match(meetingRoom, /<SpaceMoonErrorAnimation className="ps-meetings-connection-moon-art"\/>/);
   assert.match(communitySpaceLoader, /ps-community-space-journey/);
   assert.match(communitySpaceLoader, /function EarthArtwork/);
   assert.match(communitySpaceLoader, /function MoonArtwork/);
@@ -1403,7 +1431,7 @@ testCase("meeting chat stays visually quiet while history loads or has no messag
 });
 
 testCase("founder, admins, moderators and professors can moderate remote meeting tracks through a server-validated route", () => {
-  assert.match(tokenRoute, /canModerateParticipants = \["fundador", "administrador", "moderador", "profesor"\]/);
+  assert.match(tokenRoute, /canModerateParticipants = !hasActiveTimeout && \["fundador", "administrador", "moderador", "profesor"\]\.some\(\(role\) => roleKeys\.has\(role\)\)/);
   assert.match(tokenRoute, /canModerateParticipants,/);
   assert.match(meetingRoom, /permissions\?\.canModerateParticipants === true/);
   assert.match(meetingRoom, /participant-media-control/);
@@ -1594,7 +1622,8 @@ testCase("community initial loading keeps the full-page Saturn loader separate f
   const initialLoader = communityPage.slice(initialLoaderStart, accessGateStart);
   assert.match(initialLoader, /CommunitySaturnLoader/);
   assert.doesNotMatch(initialLoader, /CommunitySpaceJourneyLoader/);
-  assert.match(communityPage, /CommunitySpaceJourneyLoader label="Conectando con la sala"/);
+  assert.match(meetingRoom, /className=\{"ps-meetings-room"[^\n]*" is-joining"/);
+  assert.match(meetingsStyles, /\.ps-meetings-room\.is-joining \{[\s\S]*?visibility:hidden!important/);
   assert.match(communitySpaceLoader, /function EarthArtwork/);
   assert.match(communitySpaceLoader, /function MoonArtwork/);
 });
@@ -1613,8 +1642,9 @@ testCase("LiveKit styles load with the dynamically imported room, not in the glo
   assert.doesNotMatch(rootLayout, /community-meetings\.css/);
   assert.match(meetingRoom, /import ["']@\/app\/community-meetings\.css["']/);
   assert.match(communityPage, /const CommunityMeetingRoom = dynamic\(loadCommunityMeetingRoom, \{[\s\S]*?ssr: false[\s\S]*?loading:/);
-  assert.match(communityPage, /style=\{\{[\s\S]*?background: "#1e1f22"/);
-  assert.match(communityPage, /style=\{isMeetingChannel \? \{ display: "none" \} : undefined\}/);
+  assert.match(communityPage, /loading: \(\) => null/);
+  assert.match(communityPage, /aria-hidden=\{meetingJoinCompleted \|\| undefined\}/);
+  assert.match(meetingsStyles, /\.ps-meetings-room\.is-joining \{[\s\S]*?visibility:hidden!important/);
 });
 
 
@@ -1823,7 +1853,7 @@ testCase("meeting notification sounds use a local gesture-unlocked Web Audio pla
   assert.match(communityPage, /playMeetingEventSound\("member-join"\)/);
   assert.match(meetingRoom, /const leaveMeeting = useCallback\(\(\) => \{[\s\S]*?playMeetingEventSound\("member-leave"\)/);
   assert.ok(nextConfig.includes("media-src 'self' blob:"));
-  assert.doesNotMatch(nextConfig, /cdn\.freesound\.org/);
+  assert.doesNotMatch(meetingSounds, /https?:\/\/(?:cdn\.freesound\.org|freesound\.org)/);
 });
 
 testCase("media permission retry delegates to LiveKit without opening and closing a probe track", () => {
@@ -1841,13 +1871,10 @@ testCase("media permission retry delegates to LiveKit without opening and closin
   assert.match(meetingRoom, /Permitir esta vez/);
 });
 
-testCase("joining a voice channel plays its cue from the actual click gesture", () => {
-  const selectStart = communityPage.indexOf("async function selectChannel");
-  const selectEnd = communityPage.indexOf("function updateCommunityTyping", selectStart);
-  const selectHandler = communityPage.slice(selectStart, selectEnd);
-  assert.match(selectHandler, /primeMeetingEventSoundsForUserGesture\("member-join"\)/);
-  assert.match(selectHandler, /playMeetingEventSound\("member-join"\)/);
-  assert.match(selectHandler, /channel\.channel_type === "voice" \|\| channel\.channel_type === "stage"/);
+testCase("joining a voice channel primes local sounds from the explicit lobby click", () => {
+  assert.match(communityPage, /setMeetingJoinRequested\(true\);\s*primeMeetingEventSoundsForUserGesture\("member-join"\);\s*void playMeetingEventSound\("member-join"\)/);
+  assert.match(communityPage, /Unirse al canal de voz/);
+  assert.match(communityPage, /Entrar al escenario/);
 });
 
 
@@ -1890,4 +1917,174 @@ testCase("participant join and leave cues play louder than the subtle interface 
   assert.match(meetingSounds, /"member-join": 0\.42,[\s\S]*?"member-leave": 0\.36,[\s\S]*?"interface-click": 0\.22/);
   assert.match(meetingSounds, /"microphone-on": 0\.11/);
   assert.match(meetingSounds, /"camera-on": 0\.10/);
+});
+
+
+const [sentinelRateLimitMigration, sentinelAccessRevocationMigration, sentinelSpaceAccessRevocationMigration, sentinelModerationRoute, sentinelSpaceModerationRoute, sentinelPage, securityRequestGuards, sentinelLiveKitRevocation, sentinelMessagesRoute, sentinelAttachmentsRoute, sentinelMeetingChatRoute] = await Promise.all([
+  readFile(new URL("../supabase/migrations/20261204090000_community_meeting_endpoint_rate_limits.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261204100000_community_access_status_events.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261204120000_community_space_access_revocation_events.sql", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/moderation/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/spaces/moderation/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../lib/security/request-guards.ts", import.meta.url), "utf8"),
+  readFile(new URL("../lib/community/livekit-revocation.ts", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/meetings/chat/route.ts", import.meta.url), "utf8"),
+]);
+
+testCase("meeting provider endpoints have database-owned per-member rate limits", () => {
+  assert.ok(sentinelRateLimitMigration.includes("when 'community-meeting-token' then"));
+  assert.ok(sentinelRateLimitMigration.includes("when 'community-meeting-media' then"));
+  assert.ok(sentinelRateLimitMigration.includes("v_limit := 8;"));
+  assert.ok(sentinelRateLimitMigration.includes("v_limit := 30;"));
+  assert.ok(sentinelRateLimitMigration.includes("when 'community-message-ai-review' then"));
+  assert.ok(sentinelRateLimitMigration.includes("v_limit := 12;"));
+  assert.match(sentinelRateLimitMigration, /least\(public\.api_rate_limits\.request_count \+ 1, v_limit \+ 1\)/);
+  assert.ok(sentinelRateLimitMigration.includes("from public, anon;"));
+  assert.ok(sentinelRateLimitMigration.includes("to authenticated;"));
+  assert.ok(securityRequestGuards.includes('"community-meeting-token"'));
+  assert.ok(securityRequestGuards.includes('"community-meeting-media"'));
+  for (const bucket of [
+    "admin-game-image",
+    "bug-report",
+    "orby-image-save",
+    "orby-generate-image",
+    "english-question-image",
+    "community-meeting-token",
+    "community-meeting-media",
+    "community-message-ai-review",
+  ]) {
+    assert.match(securityRequestGuards, new RegExp('"' + bucket + '"'));
+    assert.match(sentinelRateLimitMigration, new RegExp("when '" + bucket + "' then"));
+  }
+  assert.ok(tokenRoute.includes('consumeUserRateLimit(supabase, "community-meeting-token")'));
+  assert.ok(participantMediaApi.includes('consumeUserRateLimit(supabase, "community-meeting-media")'));
+  assert.ok(tokenRoute.indexOf('consumeUserRateLimit(supabase, "community-meeting-token")') < tokenRoute.indexOf("liveKit.room.listRooms()"));
+  assert.ok(participantMediaApi.indexOf('consumeUserRateLimit(supabase, "community-meeting-media")') < participantMediaApi.indexOf("new LiveKitAPI("));
+});
+
+testCase("kick and ban produce a private self-only realtime access-status event", () => {
+  assert.match(sentinelAccessRevocationMigration, /alter table public\.community_access_status_events enable row level security/i);
+  assert.match(sentinelAccessRevocationMigration, /user_id = \(select auth\.uid\(\)\)/i);
+  assert.match(sentinelAccessRevocationMigration, /revoke all on public\.community_access_status_events from public, anon, authenticated/i);
+  assert.match(sentinelAccessRevocationMigration, /grant select on public\.community_access_status_events to authenticated/i);
+  assert.match(sentinelAccessRevocationMigration, /after insert or update of restriction_type, revoked_at, expires_at, issued_at/i);
+  assert.match(sentinelAccessRevocationMigration, /alter publication supabase_realtime add table public\.community_access_status_events/i);
+  assert.match(sentinelPage, /table: "community_access_status_events"/);
+  assert.match(sentinelPage, /filter: "user_id=eq\." \+ userId/);
+  assert.match(sentinelPage, /get_my_community_access_status/);
+  assert.match(sentinelPage, /supabase\.getChannels\(\)/);
+  assert.match(sentinelPage, /getChannels\(\)\.filter\(\(channel\) => channel\.topic\.replace\(\/\^realtime:\/\, ""\)\.startsWith\("community-"\)\)/);
+  assert.match(sentinelPage, /setCommunityAccessRestriction/);
+  assert.match(sentinelPage, /activeSpace\?\.space_type === "global"/);
+  assert.match(sentinelPage, /Promise\.allSettled\(communityChannels\.map/);
+});
+
+testCase("global kick/ban/timeout revokes only rooms in the restricted space and new tokens are rechecked", () => {
+  assert.match(sentinelModerationRoute, /disconnectCommunitySpaceParticipant/);
+  assert.match(sentinelModerationRoute, /disconnectCommunitySpaceParticipant\(targetUserId, "00000000-0000-4000-8000-000000000001"\)/);
+  assert.match(sentinelLiveKitRevocation, /liveKit\.room\.listRooms\(\)/);
+  assert.match(sentinelLiveKitRevocation, /liveKit\.room\.listParticipants\(room\.name\)/);
+  assert.match(sentinelLiveKitRevocation, /liveKit\.room\.removeParticipant\(room\.name, targetUserId\)/);
+  assert.match(sentinelLiveKitRevocation, /roomPrefix = "peakscore-" \+ spaceId \+ "-"/);
+  assert.match(sentinelLiveKitRevocation, /UUID_PATTERN\.test\(room\.name\.slice\(roomPrefix\.length\)\)/);
+  assert.match(sentinelModerationRoute, /action === "ban" \|\| action === "kick" \|\| action === "timeout"/);
+  assert.match(sentinelModerationRoute, /livekit_revocation/);
+  assert.match(sentinelModerationRoute, /livekitRevocation === "pending"/);
+  assert.match(tokenRoute, /MEETING_ACCESS_REVOKED/);
+  assert.match(tokenRoute, /finalChannelAccessError/);
+  assert.match(tokenRoute, /ttl: "10m"/);
+  assert.doesNotMatch(tokenRoute, /ttl: "15m"/);
+});
+
+testCase("PreICFES access changes revoke only the affected space Realtime channels and LiveKit room", () => {
+  assert.match(sentinelSpaceAccessRevocationMigration, /alter table public\.community_space_access_events enable row level security/i);
+  assert.match(sentinelSpaceAccessRevocationMigration, /using \(user_id = \(select auth\.uid\(\)\)\)/i);
+  assert.match(sentinelSpaceAccessRevocationMigration, /on private\.community_space_restrictions[\s\S]*?execute function private\.publish_community_space_restriction_access_event\(\)/i);
+  assert.match(sentinelSpaceAccessRevocationMigration, /on public\.community_space_members[\s\S]*?execute function private\.publish_community_space_membership_access_event\(\)/i);
+  assert.match(sentinelSpaceAccessRevocationMigration, /if tg_op = 'INSERT' then[\s\S]*?elsif tg_op = 'UPDATE' then[\s\S]*?else[\s\S]*?old\.user_id/i);
+  assert.match(sentinelSpaceAccessRevocationMigration, /on public\.community_space_member_roles[\s\S]*?execute function private\.publish_community_space_role_access_event\(\)/i);
+  assert.match(sentinelSpaceAccessRevocationMigration, /alter publication supabase_realtime add table public\.community_space_access_events/i);
+  assert.match(sentinelSpaceAccessRevocationMigration, /get_my_community_space_access_status\(p_space_id uuid\)/);
+  assert.match(sentinelPage, /table: "community_space_access_events"/);
+  assert.match(sentinelPage, /filter: "user_id=eq\." \+ userId/);
+  assert.match(sentinelPage, /get_my_community_space_access_status", \{\s*p_space_id: spaceId/);
+  assert.match(sentinelPage, /community-roster-events-" \+ spaceId/);
+  assert.match(sentinelPage, /community-unread-" \+ spaceId/);
+  assert.match(sentinelPage, /community-messages-" \+ channel\.id/);
+  assert.match(sentinelPage, /window\.location\.replace\("\/comunidad"\)/);
+  assert.match(sentinelPage, /space_id\?: string/);
+  assert.match(sentinelPage, /communityTimeoutRestriction\?\.space_id/);
+  assert.match(sentinelPage, /communityTimeoutRestriction\.space_id === activeSpace\?\.id/);
+  assert.match(sentinelPage, /setCommunityTimeoutRestriction\(\(current\) => current\?\.space_id \? current : null\)/);
+  assert.match(sentinelPage, /activeSpace\?\.space_type === "global"/);
+  assert.match(sentinelSpaceModerationRoute, /disconnectCommunitySpaceParticipant\(targetUserId, spaceId\)/);
+  assert.match(sentinelLiveKitRevocation, /roomPrefix = "peakscore-" \+ spaceId \+ "-"/);
+});
+
+testCase("an active community timeout grants listen-only LiveKit access", () => {
+  assert.match(tokenRoute, /get_my_community_access_status/);
+  assert.match(tokenRoute, /hasActiveTimeout/);
+  assert.match(tokenRoute, /const canSpeak = !hasActiveTimeout/);
+  assert.match(tokenRoute, /const canShareScreen = !hasActiveTimeout/);
+  assert.match(tokenRoute, /const canModerateParticipants = !hasActiveTimeout/);
+  assert.match(tokenRoute, /canPublish: allowedSources\.length > 0/);
+  assert.match(tokenRoute, /canPublishData: canUseSoundboard/);
+});
+
+testCase("timed-out members cannot use remote meeting media moderation", () => {
+  assert.match(participantMediaApi, /get_my_community_access_status/);
+  assert.match(participantMediaApi, /hasActiveTimeout/);
+  assert.match(participantMediaApi, /MEETING_MODERATION_ACCESS_RESTRICTED/);
+});
+
+
+testCase("community chat AI moderation is rate-limited before external review", () => {
+  assert.ok(securityRequestGuards.includes('"community-message-ai-review"'));
+  assert.match(sentinelRateLimitMigration, /when 'community-message-ai-review' then[\s\S]*?v_limit := 12;[\s\S]*?v_window_seconds := 60;/);
+  const messageLimit = sentinelMessagesRoute.indexOf('consumeUserRateLimit(supabase, "community-message-ai-review")');
+  const messageReview = sentinelMessagesRoute.indexOf("const keruvReview = await moderateKeruvMessageWithGemini");
+  assert.ok(messageLimit >= 0 && messageLimit < messageReview);
+
+  const attachmentLimit = sentinelAttachmentsRoute.indexOf('"consume_community_attachment_rate_limit"');
+  const attachmentReview = sentinelAttachmentsRoute.indexOf("const keruvReview = await moderateKeruvMessageWithGemini");
+  assert.ok(attachmentLimit >= 0 && attachmentLimit < attachmentReview);
+
+  const meetingLimit = sentinelMeetingChatRoute.indexOf('consumeUserRateLimit(authorized.supabase, "community-message-ai-review")');
+  const meetingReview = sentinelMeetingChatRoute.indexOf("const keruvReview = await moderateKeruvMessageWithGemini");
+  assert.ok(meetingLimit >= 0 && meetingLimit < meetingReview);
+});
+
+
+testCase("chat timeout checks follow the destination space, not a global pre-body flag", () => {
+  const messageChannelRead = sentinelMessagesRoute.indexOf('.from("community_channels")');
+  const messageGlobalCheck = sentinelMessagesRoute.indexOf('get_my_community_access_status');
+  const messageSpaceCheck = sentinelMessagesRoute.indexOf('get_my_community_space_access_status');
+  const messageAiReview = sentinelMessagesRoute.indexOf("const keruvReview = await moderateKeruvMessageWithGemini");
+  assert.ok(messageChannelRead >= 0);
+  assert.ok(messageGlobalCheck > messageChannelRead);
+  assert.ok(messageSpaceCheck > messageChannelRead);
+  assert.ok(messageGlobalCheck < sentinelMessagesRoute.indexOf('consumeUserRateLimit(supabase, "community-message-ai-review")'));
+  assert.ok(messageSpaceCheck < messageAiReview);
+  assert.match(sentinelMessagesRoute, /p_space_id: scopedSpaceId/);
+  assert.match(sentinelMessagesRoute, /space_id: scopedSpaceId/);
+  assert.match(sentinelMessagesRoute, /COMMUNITY_SPACE_STATUS_UNAVAILABLE/);
+
+  const attachmentChannelRead = sentinelAttachmentsRoute.indexOf('.from("community_channels")');
+  const attachmentGlobalCheck = sentinelAttachmentsRoute.indexOf('get_my_community_access_status');
+  const attachmentSpaceCheck = sentinelAttachmentsRoute.indexOf('get_my_community_space_access_status');
+  const attachmentAiReview = sentinelAttachmentsRoute.indexOf("const keruvReview = await moderateKeruvMessageWithGemini");
+  assert.ok(attachmentChannelRead >= 0);
+  assert.ok(attachmentGlobalCheck > attachmentChannelRead);
+  assert.ok(attachmentSpaceCheck > attachmentChannelRead);
+  assert.ok(attachmentSpaceCheck < attachmentAiReview);
+  assert.match(sentinelAttachmentsRoute, /p_space_id: scopedSpaceId/);
+  assert.match(sentinelAttachmentsRoute, /space_id: scopedSpaceId/);
+  assert.match(sentinelAttachmentsRoute, /COMMUNITY_SPACE_ACCESS_REVOKED/);
+
+  assert.match(sentinelPage, /space_id\?: string \| null/);
+  assert.match(sentinelPage, /\.\.\.\(timeout\.space_id \? \{ space_id: timeout\.space_id \} : \{\}\)/);
+  assert.match(sentinelPage, /activeCommunityTimeoutRestriction/);
 });

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { isSameOriginMutation, readBodyWithinLimit } from "@/lib/security/request-guards";
 import { verifyCommunityFounder } from "@/lib/community/verify-founder";
+import { disconnectCommunitySpaceParticipant } from "@/lib/community/livekit-revocation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,7 +16,7 @@ function fail(message: string, status: number) {
   );
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   const supabase = await createClient();
   const { data: { user }, error: authError } = await supabase.auth.getUser();
   if (authError || !user) return fail("Debes iniciar sesión.", 401);
@@ -145,8 +146,15 @@ export async function POST(request: Request) {
     );
   }
 
+  const livekitRevocation = action === "ban" || action === "kick" || action === "timeout"
+    ? await disconnectCommunitySpaceParticipant(targetUserId, "00000000-0000-4000-8000-000000000001")
+    : "not_configured";
+  if (livekitRevocation === "pending") {
+    console.warn("[Community security] Member restriction is active, but LiveKit disconnect needs follow-up.", { action });
+  }
+
   return NextResponse.json(
-    { success: true, restriction_id: typeof data === "string" ? data : null, action },
+    { success: true, restriction_id: typeof data === "string" ? data : null, action, livekit_revocation: livekitRevocation },
     { status: 200, headers: { "Cache-Control": "no-store" } },
   );
 }

@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
 const [migration, page] = await Promise.all([
-  readFile(new URL("../supabase/migrations/20261121016000_community_channel_chat_messages.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261204130000_community_message_metrics_reaction_aggregates.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
 ]);
 
@@ -20,6 +20,8 @@ testCase("community metrics RPC is invoker-scoped, batch bounded and returns agg
   assert.match(fn, /viewer_reactions text\[\]/i);
   assert.match(fn, /reply_count bigint/i);
   assert.match(fn, /jsonb_object_agg/);
+  assert.match(fn, /reply_summary as[\s\S]*?reply\.reply_to_message_id[\s\S]*?group by reply\.reply_to_message_id/i);
+  assert.match(fn, /comment_summary as[\s\S]*?community_message_comments/);
   assert.doesNotMatch(fn, /security definer/i);
   assert.match(migration, /grant execute on function public\.get_community_message_metrics\(uuid\[\]\)\s+to authenticated/i);
 });

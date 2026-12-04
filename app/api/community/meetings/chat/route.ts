@@ -3,7 +3,7 @@ import { after, NextResponse } from "next/server";
 import { LiveKitAPI } from "livekit-server-sdk";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { isSameOriginMutation, readBodyWithinLimit } from "@/lib/security/request-guards";
+import { consumeUserRateLimit, isSameOriginMutation, readBodyWithinLimit } from "@/lib/security/request-guards";
 import { moderateKeruvMessageWithGemini } from "@/lib/community/keruv-gemini";
 import { registerRafaelGeminiSignal } from "@/lib/community/rafael-gemini";
 
@@ -287,6 +287,17 @@ export async function POST(request: Request) {
         422,
         "MEETING_MESSAGE_BLOCKED",
         { moderation },
+      );
+    }
+
+    const aiReviewLimit = await consumeUserRateLimit(authorized.supabase, "community-message-ai-review");
+    if (aiReviewLimit.unavailable) {
+      return fail("La protección de revisión de mensajes no está disponible. Inténtalo de nuevo.", 503, "COMMUNITY_AI_RATE_LIMIT_UNAVAILABLE");
+    }
+    if (!aiReviewLimit.allowed) {
+      return NextResponse.json(
+        { error: "Has enviado demasiados mensajes en poco tiempo. Espera un minuto antes de volver a intentarlo." },
+        { status: 429, headers: { "Retry-After": "60", "Cache-Control": "no-store" } },
       );
     }
 

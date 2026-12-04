@@ -1,29 +1,21 @@
-# PeakScore Meetings — Freesound credits
+# PeakScore Meetings — inventario de recursos de audio
 
-The six additional preview MP3s are downloaded by `scripts/download-meeting-sounds.ps1` and hosted locally in this folder. Local hosting avoids external media/CSP playback errors.
+Este archivo enumera los archivos locales de notificación que realmente utiliza `lib/community/meeting-sounds.ts`. La lista de sonidos del soundboard principal está documentada por separado en `docs/PEAKSCORE-MEETINGS-SOUNDBOARD-CREDITS.md`.
 
-| Sound | Creator | License | Source |
+## Notificaciones del VC
+
+| Evento | Archivo usado | Creador y fuente documentada | Licencia declarada en inventario |
 |---|---|---|---|
-| Short trumpet fanfare | vintprox | CC0 | https://freesound.org/people/vintprox/sounds/854137/ |
-| Race countdown, “3, 2, 1, go!” | steel2008 | CC0 | https://freesound.org/people/steel2008/sounds/231277/ |
-| Sad trombone fail (“wah wah”) | kirbydx | CC0 | https://freesound.org/people/kirbydx/sounds/175409/ |
-| Sad trombone backup (“you lose”) | TaranP | CC0 | https://freesound.org/people/TaranP/sounds/362206/ |
-| Crowd applause | qubodup | CC0 | https://freesound.org/people/qubodup/sounds/182571/ |
+| Entrada | `meeting-join.wav` | Qvantor — https://freesound.org/people/Qvantor/sounds/878254/ | CC0 |
+| Salida | `meeting-leave.wav` | Qvantor — https://freesound.org/people/Qvantor/sounds/878252/ | CC0 |
+| Micrófono activado | `meeting-mic-on.mp3` | Qvantor — https://freesound.org/people/Qvantor/sounds/878244/ | CC0 |
+| Micrófono desactivado | `meeting-mic-off.mp3` | Qvantor — https://freesound.org/people/Qvantor/sounds/878243/ | CC0 |
+| Cámara activada | `meeting-camera-on.mp3` | Qvantor — https://freesound.org/people/Qvantor/sounds/878250/ | CC0 |
+| Cámara desactivada | `meeting-camera-off.mp3` | Qvantor — https://freesound.org/people/Qvantor/sounds/878251/ | CC0 |
+| Clic de interfaz | `meeting-click.wav` | No consta fuente en el inventario actual | Pendiente de verificación |
 
-Other retained CC0 samples: Airhorn by neopolitansixth (https://freesound.org/people/neopolitansixth/sounds/547020), Cricket by Sojan and Ba-dum-tss by DJczyszy.
+Los archivos de entrada y salida se sirven como WAV; los tonos de micrófono y cámara se sirven como MP3. El código cliente actual realiza la carga y decodificación local desde `lib/community/meeting-sounds.ts`.
 
+## Antes de redistribuir
 
-## Live room notification cues — Qvantor (CC0), stored locally
-
-The six short CC0 preview MP3s were downloaded from Freesound and committed into the PeakScore repository under `public/meetings/sounds/`. The call UI now loads these same-origin files; it does not request Freesound's CDN at runtime.
-
-| Event | Sound | Duration | Local file | Freesound source | License |
-|---|---|---:|---|---|---|
-| Participant joins | UI Toast Notification | 0.632 s | `meeting-join.mp3` | https://freesound.org/people/Qvantor/sounds/878254/ | CC0 |
-| Participant leaves | UI Pop-up Close | 0.497 s | `meeting-leave.mp3` | https://freesound.org/people/Qvantor/sounds/878252/ | CC0 |
-| Microphone on | UI Toggle Switch On | 0.212 s | `meeting-mic-on.mp3` | https://freesound.org/people/Qvantor/sounds/878244/ | CC0 |
-| Microphone off | UI Toggle Switch Off | 0.205 s | `meeting-mic-off.mp3` | https://freesound.org/people/Qvantor/sounds/878243/ | CC0 |
-| Camera on | UI Panel Slide In | 0.331 s | `meeting-camera-on.mp3` | https://freesound.org/people/Qvantor/sounds/878250/ | CC0 |
-| Camera off | UI Panel Slide Out | 0.262 s | `meeting-camera-off.mp3` | https://freesound.org/people/Qvantor/sounds/878251/ | CC0 |
-
-All six effects come from the same creator and sound-design pack. Playback is handled by the local Web Audio player in `lib/community/meeting-sounds.ts`; the decoded buffers are cached for the active browser session.
+La atribución heredada no sustituye la consulta actual de las páginas originales ni la conservación de las condiciones de la licencia. Confirmar el origen del clic de interfaz y revisar las fuentes originales antes de empaquetar o redistribuir los recursos.

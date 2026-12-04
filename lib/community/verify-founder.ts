@@ -1,27 +1,18 @@
 import "server-only";
 
-import { supabaseAdmin } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
 
 /**
- * Founder identity is anchored to the only platform admin profile.
- * The database bootstrap is idempotent and service-role-only.
+ * Checks the authenticated session against the immutable platform Founder
+ * singleton. Never derive authority from the mutable public profile role.
  */
 export async function verifyCommunityFounder(userId: string): Promise<boolean> {
   if (!userId) return false;
 
-  const { data: platformAdmins, error: adminLookupError } = await supabaseAdmin
-    .from("profiles")
-    .select("id")
-    .eq("role", "admin")
-    .limit(2);
+  const supabase = await createClient();
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError || !user || user.id !== userId) return false;
 
-  if (adminLookupError || platformAdmins?.length !== 1 || platformAdmins[0]?.id !== userId) {
-    return false;
-  }
-
-  const { data, error } = await supabaseAdmin.rpc("bootstrap_community_founder", {
-    p_founder_user_id: userId,
-  });
-
+  const { data, error } = await supabase.rpc("is_current_platform_admin");
   return !error && data === true;
 }

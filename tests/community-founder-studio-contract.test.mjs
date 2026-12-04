@@ -167,3 +167,8 @@ testCase("full-screen founder settings close the main content, layout, dialog an
   assert.ok(closeDialog > closeLayout);
   assert.ok(closeOverlay > closeDialog);
 });
+
+
+test("Founder settings layout closes its sidebar/main wrapper before the dialog", () => {
+  assert.match(founderStudio, /className="ps-discord-settings-layout"[\s\S]*?<aside[\s\S]*?<main[\s\S]*?<\/main>\s*<\/div>\s*<\/section>/);
+});

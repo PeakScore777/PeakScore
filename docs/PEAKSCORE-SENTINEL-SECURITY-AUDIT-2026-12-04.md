@@ -1,0 +1,153 @@
+# PeakScore Sentinel — Auditoría y hardening de Community
+
+Fecha: 4 de diciembre de 2026  
+Base revisada: `feat/founder-intro`  
+Rama de trabajo: `feat/community-sentinel-hardening-2026-12-04`
+
+## Alcance y límites
+
+Se revisaron las rutas de comunidad, roles, moderación, reuniones, utilidades de seguridad, migraciones y pruebas contractuales disponibles en el repositorio.
+
+Esta revisión fue estática sobre el código del repositorio. No se conectó a producción ni a Vercel, Supabase o LiveKit; tampoco se ejecutó un pentest externo. Por tanto, no afirma que el entorno desplegado esté libre de vulnerabilidades.
+
+## Controles existentes que se confirmaron en el código
+
+- Identidad Founder basada en un singleton privado separado de los roles delegados de Community.
+- Asignación de roles mediante función de base de datos, con comprobación del Founder.
+- Moderación global y por espacios revalidada dentro de funciones PostgreSQL.
+- RLS aplicado a las tablas centrales de comunidad y a datos privados.
+- Límites de mensajes, comentarios, reacciones y chat de reuniones aplicados en PostgreSQL.
+- Miguel detecta ráfagas de altas y cambios administrativos sospechosos sin ejecutar baneos automáticos.
+- Rafael y KÉRUV separan moderación de conducta y revisión de contenido.
+- Emisión de tokens LiveKit solo tras autenticación y lectura RLS de un canal activo de voz/escenario.
+- Permisos LiveKit firmados en servidor y con TTL de 10 minutos.
+- Moderación remota de micrófono/cámara con verificación de rol dentro de la comunidad o espacio.
+- Límites de tamaño de body y sanitización de imágenes para subida de adjuntos.
+
+## Hallazgo corregido en esta rama
+
+### MEDIUM — faltaba presupuesto de peticiones por usuario en operaciones contra LiveKit
+
+La ruta de tokens de reunión verificaba autenticación, visibilidad del canal, configuración y credenciales, pero ejecutaba operaciones del proveedor (incluida la consulta de salas y creación de salas) sin consumir un presupuesto por usuario.
+
+La ruta de moderación remota de micrófono/cámara también llegaba a LiveKit sin límite de frecuencia por usuario.
+
+**Impacto:** una cuenta autenticada abusiva o comprometida podía repetir peticiones y aumentar innecesariamente las llamadas al proveedor y la presión sobre los recursos de reuniones.
+
+**Mitigación aplicada:**
+
+- `community-meeting-token`: máximo de 8 solicitudes por usuario cada 60 segundos.
+- `community-meeting-media`: máximo de 30 cambios remotos por usuario cada 60 segundos.
+- Los límites los decide PostgreSQL; el cliente no puede elegirlos.
+- Si el limitador no está disponible, las rutas fallan cerradas con HTTP 503.
+- Si se agota el cupo, las rutas responden HTTP 429.
+- Se reutiliza el limitador de base de datos existente; no se añade ninguna dependencia o servicio de pago.
+
+## Comprobaciones pendientes de despliegue
+
+1. Aplicar `20261204090000_community_meeting_endpoint_rate_limits.sql` en el proyecto Supabase antes de desplegar el código. Hasta entonces, los nuevos buckets no existirán y las rutas nuevas responderán 503 de forma segura.
+2. Configurar límites de abuso en el edge/WAF para ataques distribuidos desde múltiples cuentas. Los límites por usuario no detienen por sí solos una botnet.
+3. Confirmar en el panel de LiveKit los límites y cuotas del proyecto. El límite suave de participantes de la aplicación no sustituye los controles del proveedor.
+4. Probar la revocación inmediata de conexiones Realtime y participantes LiveKit cuando se expulsa o banea a alguien.
+5. Revisar cada ruta que utiliza service role, porque sus consultas evitan RLS y requieren autorización explícita sobre cada objeto.
+6. Verificar las políticas de Storage directamente en el entorno Supabase.
+7. Exigir MFA y reautenticación para acciones privilegiadas de Founder/administrador; esta rama no cambia la configuración del proveedor de identidad.
+
+## Validación
+
+Se añadió una prueba contractual que verifica que ambos límites se consumen antes de las operaciones costosas de LiveKit y que los buckets están definidos en la migración.
+
+El conector de GitHub permite escribir commits, pero no ejecutar el proyecto Next.js. Build, lint, pruebas completas, aplicación real de la migración y pruebas de ataque en staging quedan pendientes de ejecución local/CI.
+
+
+## Follow-up hardening — immediate access revocation
+
+The next hardening pass adds:
+- A self-only Realtime event row for a member whose moderation restriction changes.
+- Client handling that reloads the member's own access status and removes active Realtime channels when a global kick/ban is detected.
+- Server-side removal of a kicked/banned identity from active global PeakScore Community LiveKit rooms; PreICFES rooms are deliberately excluded.
+- A final RLS channel-access check immediately before a new LiveKit token is signed.
+- LiveKit token TTL reduced from 15 to 10 minutes to narrow the stale-token window.
+
+Supabase Realtime authorization is cached per connection and refreshed when a new JWT is sent. The private self-only access event avoids periodic polling and lets the client promptly refresh its state when its own restriction changes. This client cleanup improves immediate containment, while RLS and server-side LiveKit removal remain the actual enforcement controls.
+
+LiveKit removal is attempted after the database restriction commits. The moderation response reports whether provider-side revocation completed, is pending, or was not configured. On LiveKit Cloud, a successful `removeParticipant` disconnects the participant and revokes the participant's current access token, preventing immediate reconnection with that token. If the provider call is unavailable or returns an error, the database ban/kick remains authoritative, new tokens are denied by the server-side RLS check, and the 10-minute TTL bounds any residual previously issued token.
+
+These changes still require CI, migration application, and staging tests before production deployment.
+
+
+## Operational note
+
+A successful database kick/ban remains authoritative even if the LiveKit provider is unavailable. The moderation endpoint returns `livekit_revocation` as `completed`, `pending`, or `not_configured`. A pending status is also written to server logs without logging the target user's PII. Do not treat a pending status as proof that an active media connection has already been closed.
+
+
+## Dependency finding from automated CI — DOMPurify
+
+The first CI security scan found a high-severity production dependency advisory affecting the locked transitive dependency `dompurify@3.4.17`, pulled through `posthog-js`.
+
+- `GHSA-qm7q-q8h9-jg8q` affects versions before 3.4.18.
+- `GHSA-hrxw-jjj6-2g2j` affects versions before 3.5.0 and is marked high by GitHub's advisory database.
+- The issue involves `SAFE_FOR_TEMPLATES` output being reparsed and template expressions reassembled. The scan proves the vulnerable package was present; it does not by itself prove that PeakScore executes the affected option/path.
+- `package.json` now overrides the transitive package to `3.5.1`.
+- The committed `package-lock.json` was regenerated by the repository's lockfile-sync job and checked to resolve `node_modules/dompurify` to `3.5.1`.
+
+The 3.5.1 package release is signed by the upstream maintainer and is the current latest release reported by npm at the time of this audit. CI must rerun the production dependency audit against the committed lockfile before this fix is considered validated.
+
+## Follow-up hardening — immutable Founder checks in PeakStyle admin routes
+
+Two Community catalogue endpoints previously derived `isAdmin` from `profiles.role = 'admin'`: nameplate collection administration and poster collection administration. They now call the authenticated `is_current_platform_admin()` RPC, which checks the private Founder singleton rather than trusting the mutable public profile projection.
+
+The service-role-only `admin_remove_community_nameplate` RPC also now checks that its explicit actor ID equals the `founder_user_id` in `private.community_founder_control`. It still requires the service-role JWT and retains the existing nameplate ID validation, transactional row lock, purchase-ledger tombstone behavior, and service-role-only grant.
+
+This narrows the authority boundary: the browser cannot turn a profile role field into the platform-admin identity, and the database function rechecks the immutable owner identity even if invoked by another server route.
+
+Automated contract coverage asserts that both API routes use `is_current_platform_admin()` and that the SQL RPC compares the actor to the immutable singleton.
+
+## Rebase / integration baseline
+
+The Sentinel working branch was updated with the latest `feat/founder-intro` commit that changed the community page. The current branch includes the latest page plus the self-only Sentinel Realtime revocation listener; the PR is no longer behind its base branch.
+
+The client-side cleanup is scoped to Realtime topics beginning with `community-`. This avoids disconnecting unrelated Supabase subscriptions owned by other features of the app while removing Community feeds, presence and typing channels for the restricted user.
+
+
+Provider reference: LiveKit's [RoomServiceClient v2.20.1](https://docs.livekit.io/reference/server-sdk-js/classes/RoomServiceClient.html) documents `removeParticipant`; the [Room Service API](https://docs.livekit.io/reference/other/roomservice-api/) states LiveKit Cloud also revokes the participant's current access token when that API succeeds. This behavior is provider-specific; do not assume it for self-hosted LiveKit without validating its configuration and version.
+
+ 
+## Follow-up hardening — voice timeout enforcement
+
+The meeting-chat route already checked active timeouts, but the LiveKit token route did not consult the canonical `get_my_community_access_status()` RPC. A timed-out member could therefore receive microphone/camera publishing permission in an active voice room.
+
+Mitigation added:
+- Token issuance reads the caller's own restriction state with the member JWT. RPC errors fail closed with HTTP 503.
+- An active timeout receives a listen-only grant: microphone, camera and screen-share sources are omitted, soundboard data publishing is disabled, and remote participant moderation is disabled. Subscription remains enabled so the member can listen.
+- Kick and ban are explicitly denied at token issuance, independently of channel RLS.
+- The participant-media moderation route rejects a timed-out actor.
+- Applying a timeout now invokes the same global-only LiveKit participant revocation as kick/ban. The member can reconnect with listen-only access until expiry; after the timeout expires, a fresh token restores role-based permissions.
+
+This is enforced in the signed server-side LiveKit grant, not by hiding browser controls.
+
+
+## Follow-up hardening — public poster thumbnail cache poisoning
+
+The on-demand thumbnail endpoint accepted a sanitized JPEG from any authenticated member who currently equipped the relevant catalogue video, then stored it in the shared public poster catalogue. Sanitization prevents active content and malformed image payloads; it does not establish that the picture actually came from the selected video. A member could therefore race to populate a missing shared preview with an unrelated image.
+
+The endpoint now preserves read access to an existing thumbnail for any authenticated member, but requires the immutable `is_current_platform_admin()` check before creating a missing shared preview. It still requires the poster to be equipped by the caller, sanitizes and dimension-limits the JPEG, uses a random non-overwriting storage path, performs a null-only compare-and-set update, and removes duplicate/orphaned uploads. Non-Founder profile videos continue rendering normally; only global preview creation is restricted.
+
+## Follow-up hardening — AI moderation cost/rate budget
+
+Chat text, image attachments, and meeting chat now consume a database-owned per-user budget before any KÉRUV/Gemini review call. The bucket `community-message-ai-review` allows 12 attempts per minute across the three paths. If the limiter is unavailable, the request fails closed with 503; when exhausted it returns 429 with Retry-After. The independent transactional message insert/slowmode limits remain the source of truth for actual publication. Attachments retain their separate 8-per-hour database limit, now consumed before AI review and image processing.
+
+This separates the AI/provider spend budget from the publication budget: rejected content and messages that later fail insert constraints still cannot cause unlimited external moderation calls.
+
+## Follow-up hardening — role-change trigger correctness
+
+The PreICFES access-event trigger for `community_space_member_roles` now handles INSERT, UPDATE, and DELETE in distinct PL/pgSQL branches. In particular it never reads `OLD` during INSERT, while moves between spaces invalidate both the old and new member/space pairs. This preserves role changes and emits private Realtime invalidation events without relying on an unassigned trigger record.
+
+## Follow-up hardening — scoped timeout presentation
+
+The community UI now derives the timeout banner/write hold from the active space: a global timeout is shown only in Global Community, and a PreICFES timeout only in the matching PreICFES space. Switching spaces can no longer make a timeout from one scope appear as if it applies to another.
+## Follow-up hardening — RLS-preserving aggregate message metrics
+
+The message metrics RPC now returns reaction totals by emoji, only the caller's own selected reactions, and reply/comment totals. It is `SECURITY INVOKER`, retains `search_path = ''`, requires `auth.uid()`, and rejects batches larger than 60 message IDs. Aggregates are computed only from RLS-visible messages/reactions/comments; no other users' reaction identifiers are returned.
+
+The old table-return signature could not be widened with `CREATE OR REPLACE`, so the new migration drops and recreates the same function signature with the expanded return schema, then revokes public/anon/authenticated defaults and grants execute only to authenticated users.

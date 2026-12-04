@@ -46,12 +46,8 @@ async function getAuthenticatedUser() {
   const supabase = await createClient();
   const { data: { user }, error } = await supabase.auth.getUser();
   if (error || !user) return { supabase, user: null, isAdmin: false };
-  const { data: profile, error: profileError } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .maybeSingle();
-  return { supabase, user, isAdmin: !profileError && profile?.role === "admin" };
+  const { data: isPlatformAdmin, error: platformAdminError } = await supabase.rpc("is_current_platform_admin");
+  return { supabase, user, isAdmin: !platformAdminError && isPlatformAdmin === true };
 }
 
 export async function GET() {
@@ -64,7 +60,7 @@ export async function GET() {
   const [
     { data, error },
     { data: memberProfile, error: memberProfileError },
-    { data: profile, error: profileError },
+    { data: isPlatformAdmin, error: platformAdminError },
   ] = await Promise.all([
     supabase
       .from("community_poster_collection")
@@ -77,11 +73,7 @@ export async function GET() {
       .select("banner_poster_id")
       .eq("user_id", user.id)
       .maybeSingle(),
-    supabase
-      .from("profiles")
-      .select("role")
-      .eq("id", user.id)
-      .maybeSingle(),
+    supabase.rpc("is_current_platform_admin"),
   ]);
 
   if (error) {
@@ -102,7 +94,7 @@ export async function GET() {
       createdAt: item.created_at,
     }));
 
-  return NextResponse.json({ posters, canManage: !profileError && profile?.role === "admin", activePosterId: memberProfile?.banner_poster_id ?? null }, {
+  return NextResponse.json({ posters, canManage: !platformAdminError && isPlatformAdmin === true, activePosterId: memberProfile?.banner_poster_id ?? null }, {
     headers: { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" },
   });
 }

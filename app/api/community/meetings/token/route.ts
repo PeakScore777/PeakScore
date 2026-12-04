@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { AccessToken, LiveKitAPI, TrackSource, type VideoGrant } from "livekit-server-sdk";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { isSameOriginMutation, readBodyWithinLimit } from "@/lib/security/request-guards";
+import { consumeUserRateLimit, isSameOriginMutation, readBodyWithinLimit } from "@/lib/security/request-guards";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -118,6 +118,43 @@ async function createMeetingToken(request: Request) {
     return fail("LIVEKIT_URL no es válida. Usa la URL ws:// o wss:// entregada por tu proyecto LiveKit.", 503, "LIVEKIT_URL_INVALID");
   }
 
+  const { data: accessStatus, error: accessStatusError } = await supabase.rpc("get_my_community_access_status");
+  if (accessStatusError || !accessStatus || typeof accessStatus !== "object" || Array.isArray(accessStatus)) {
+    return fail("No se pudo verificar tu estado de acceso a la comunidad. Inténtalo de nuevo.", 503, "MEETING_ACCESS_STATUS_UNAVAILABLE");
+  }
+  const restriction = accessStatus as { blocked?: unknown; restriction_type?: unknown; expires_at?: unknown };
+  let hasActiveTimeout = restriction.restriction_type === "timeout"
+    && typeof restriction.expires_at === "string"
+    && Date.parse(restriction.expires_at) > Date.now();
+  if (restriction.blocked === true || restriction.restriction_type === "kick" || restriction.restriction_type === "ban") {
+    return fail("Tu acceso a las reuniones de la comunidad está restringido.", 403, "MEETING_ACCESS_RESTRICTED");
+  }
+  if (channel.space_id !== "00000000-0000-4000-8000-000000000001") {
+    const { data: spaceAccessStatus, error: spaceAccessStatusError } = await supabase.rpc(
+      "get_my_community_space_access_status",
+      { p_space_id: channel.space_id },
+    );
+    if (spaceAccessStatusError || !spaceAccessStatus || typeof spaceAccessStatus !== "object") {
+      return fail("No se pudo verificar tu acceso al espacio PreICFES.", 503, "MEETING_SPACE_ACCESS_STATUS_UNAVAILABLE");
+    }
+    const spaceRestriction = spaceAccessStatus as { blocked?: unknown; timed_out?: unknown };
+    if (spaceRestriction.blocked === true) {
+      return fail("Tu acceso a este espacio PreICFES está restringido.", 403, "MEETING_SPACE_ACCESS_REVOKED");
+    }
+    hasActiveTimeout = hasActiveTimeout || spaceRestriction.timed_out === true;
+  }
+
+  const tokenRateLimit = await consumeUserRateLimit(supabase, "community-meeting-token");
+  if (!tokenRateLimit.allowed) {
+    return fail(
+      tokenRateLimit.unavailable
+        ? "No se pudo verificar el límite de seguridad de reuniones. Inténtalo de nuevo."
+        : "Has solicitado demasiadas conexiones en poco tiempo. Espera un minuto antes de volver a intentarlo.",
+      tokenRateLimit.unavailable ? 503 : 429,
+      tokenRateLimit.unavailable ? "MEETING_TOKEN_RATE_LIMIT_UNAVAILABLE" : "MEETING_TOKEN_RATE_LIMITED",
+    );
+  }
+
   const roomName = "peakscore-" + channel.space_id + "-" + channel.id;
   let displayName = (user.user_metadata?.full_name || "Miembro")
     .toString()
@@ -179,13 +216,15 @@ async function createMeetingToken(request: Request) {
     };
 
     const isStage = channel.channel_type === "stage";
-    const canSpeak = !isStage || settings.stage_speaker_roles.some((role) => roleKeys.has(role));
-    const canShareScreen = settings.screen_share_roles.some((role) => roleKeys.has(role));
+    // Enforce community timeout in the provider-signed grant, not only in the chat UI.
+    // Timed-out members can listen but cannot publish media, share a screen or send soundboard data.
+    const canSpeak = !hasActiveTimeout && (!isStage || settings.stage_speaker_roles.some((role) => roleKeys.has(role)));
+    const canShareScreen = !hasActiveTimeout && settings.screen_share_roles.some((role) => roleKeys.has(role));
     const canUseCamera = canSpeak;
-    const canUsePremiumMeetingEffects = PREMIUM_MEETING_EFFECT_ROLES.some((role) => roleKeys.has(role));
+    const canUsePremiumMeetingEffects = !hasActiveTimeout && PREMIUM_MEETING_EFFECT_ROLES.some((role) => roleKeys.has(role));
     const canUseSoundboard = canUsePremiumMeetingEffects;
     const canUseBackgroundEffects = canUsePremiumMeetingEffects;
-    const canModerateParticipants = ["fundador", "administrador", "moderador", "profesor"].some((role) => roleKeys.has(role));
+    const canModerateParticipants = !hasActiveTimeout && ["fundador", "administrador", "moderador", "profesor"].some((role) => roleKeys.has(role));
 
     const allowedSources: NonNullable<VideoGrant["canPublishSources"]> = [];
     if (canSpeak) allowedSources.push(TrackSource.MICROPHONE);
@@ -258,6 +297,18 @@ async function createMeetingToken(request: Request) {
     }
     if (!meetingSession) throw new Error("Meeting session is unavailable");
 
+    // Re-check the caller JWT against RLS immediately before signing. A kick/ban
+    // committed while the room was being provisioned must not receive a fresh token.
+    const { data: finalChannelAccess, error: finalChannelAccessError } = await supabase
+      .from("community_channels")
+      .select("id")
+      .eq("id", channel.id)
+      .eq("is_archived", false)
+      .maybeSingle();
+    if (finalChannelAccessError || !finalChannelAccess) {
+      return fail("Tu acceso a esta reunión cambió. Vuelve a cargar la comunidad.", 403, "MEETING_ACCESS_REVOKED");
+    }
+
     failureStage = "token";
     const grant: VideoGrant = {
       roomJoin: true,
@@ -271,7 +322,7 @@ async function createMeetingToken(request: Request) {
     const accessToken = new AccessToken(apiKey, apiSecret, {
       identity: user.id,
       name: displayName,
-      ttl: "15m",
+      ttl: "10m",
       metadata: JSON.stringify({
         displayName,
         // Match the member/profile API: new accounts without an uploaded avatar

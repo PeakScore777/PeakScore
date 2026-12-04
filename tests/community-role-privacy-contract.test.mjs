@@ -9,7 +9,7 @@ const [migration, communityPageRaw, privateChannelMigration] = await Promise.all
   ),
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(
-    new URL("../supabase/migrations/20261120235500_community_creator_roles_and_private_channel_access.sql", import.meta.url),
+    new URL("../supabase/migrations/20261121000514_community_creator_roles_and_private_channel_access.sql", import.meta.url),
     "utf8",
   ),
 ]);

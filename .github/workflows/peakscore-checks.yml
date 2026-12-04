@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feat/founder-intro
+      - feat/community-sentinel-revocation-2026-12-04
   pull_request:
     branches:
       - main
@@ -201,7 +202,7 @@ jobs:
 
   sync-lockfile:
     name: Synchronize committed npm lockfile
-    if: github.event_name == 'push' && github.ref == 'refs/heads/feat/founder-intro'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/feat/founder-intro' || github.ref == 'refs/heads/feat/community-sentinel-revocation-2026-12-04')
     runs-on: ubuntu-latest
     timeout-minutes: 12
     permissions:

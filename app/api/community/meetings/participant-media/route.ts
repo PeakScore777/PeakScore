@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { LiveKitAPI, TrackSource } from "livekit-server-sdk";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { isSameOriginMutation, readBodyWithinLimit } from "@/lib/security/request-guards";
+import { consumeUserRateLimit, isSameOriginMutation, readBodyWithinLimit } from "@/lib/security/request-guards";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -83,6 +83,31 @@ export async function POST(request: Request) {
       return fail("No tienes acceso a esta sala de reunión.", 404, "MEETING_CHANNEL_UNAVAILABLE");
     }
     const expectedRoomName = "peakscore-" + channel.space_id + "-" + channel.id;
+    const { data: accessStatus, error: accessStatusError } = await supabase.rpc("get_my_community_access_status");
+    if (accessStatusError || !accessStatus || typeof accessStatus !== "object" || Array.isArray(accessStatus)) {
+      return fail("No se pudo verificar tu estado de acceso a la comunidad.", 503, "MEETING_ACCESS_STATUS_UNAVAILABLE");
+    }
+    const restriction = accessStatus as { blocked?: unknown; restriction_type?: unknown; expires_at?: unknown };
+    const hasActiveTimeout = restriction.restriction_type === "timeout"
+      && typeof restriction.expires_at === "string"
+      && Date.parse(restriction.expires_at) > Date.now();
+    if (restriction.blocked === true || restriction.restriction_type === "kick" || restriction.restriction_type === "ban" || hasActiveTimeout) {
+      return fail("Tu estado de acceso no permite moderar los dispositivos de esta reunión.", 403, "MEETING_MODERATION_ACCESS_RESTRICTED");
+    }
+    if (channel.space_id !== "00000000-0000-4000-8000-000000000001") {
+      const { data: spaceAccessStatus, error: spaceAccessStatusError } = await supabase.rpc(
+        "get_my_community_space_access_status",
+        { p_space_id: channel.space_id },
+      );
+      if (spaceAccessStatusError || !spaceAccessStatus || typeof spaceAccessStatus !== "object") {
+        return fail("No se pudo verificar tu acceso al espacio PreICFES.", 503, "MEETING_SPACE_ACCESS_STATUS_UNAVAILABLE");
+      }
+      const spaceRestriction = spaceAccessStatus as { blocked?: unknown; timed_out?: unknown };
+      if (spaceRestriction.blocked === true || spaceRestriction.timed_out === true) {
+        return fail("Tu estado de acceso no permite moderar esta reunión PreICFES.", 403, "MEETING_SPACE_MODERATION_ACCESS_RESTRICTED");
+      }
+    }
+
     if (meeting.room_name !== expectedRoomName) {
       return fail("La sesión no corresponde a esta sala.", 409, "MEETING_ROOM_MISMATCH");
     }
@@ -117,6 +142,17 @@ export async function POST(request: Request) {
     const apiSecret = process.env.LIVEKIT_API_SECRET?.trim() ?? "";
     if (!liveKitUrl || !apiKey || !apiSecret) {
       return fail("LiveKit no está configurado en este entorno.", 503, "LIVEKIT_ENV_MISSING");
+    }
+
+    const moderationRateLimit = await consumeUserRateLimit(supabase, "community-meeting-media");
+    if (!moderationRateLimit.allowed) {
+      return fail(
+        moderationRateLimit.unavailable
+          ? "No se pudo verificar el límite de seguridad de reuniones. Inténtalo de nuevo."
+          : "Has realizado demasiados cambios de dispositivos en poco tiempo. Espera un minuto.",
+        moderationRateLimit.unavailable ? 503 : 429,
+        moderationRateLimit.unavailable ? "MEETING_MEDIA_RATE_LIMIT_UNAVAILABLE" : "MEETING_MEDIA_RATE_LIMITED",
+      );
     }
 
     const liveKit = new LiveKitAPI({ host: liveKitHttpHost(liveKitUrl), apiKey, secret: apiSecret });

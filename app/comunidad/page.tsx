@@ -3514,6 +3514,139 @@ export default function CommunityPage() {
   }, []);
 
   useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    const accessEvents = supabase.channel("community-access-status-" + userId)
+      .on("postgres_changes", {
+        event: "*",
+        schema: "public",
+        table: "community_access_status_events",
+        filter: "user_id=eq." + userId,
+      }, () => {
+        void (async () => {
+          const { data, error } = await supabase.rpc("get_my_community_access_status");
+          if (!active || error || !data || typeof data !== "object") return;
+          const status = data as {
+            blocked?: unknown;
+            restriction_type?: unknown;
+            reason?: unknown;
+            issued_at?: unknown;
+            expires_at?: unknown;
+          };
+          const isGlobalBan = activeSpace?.space_type === "global"
+            && status.blocked === true
+            && (status.restriction_type === "ban" || status.restriction_type === "kick");
+          if (isGlobalBan) {
+            setCommunityAccessRestriction({
+              restriction_type: status.restriction_type as "ban" | "kick",
+              reason: typeof status.reason === "string" ? status.reason : "Incumplimiento de las normas de la comunidad.",
+              issued_at: typeof status.issued_at === "string" ? status.issued_at : new Date().toISOString(),
+              expires_at: typeof status.expires_at === "string" ? status.expires_at : null,
+            });
+            setActiveChannelId(null);
+            setUserId(null);
+            const communityChannels = supabase.getChannels().filter((channel) => channel.topic.replace(/^realtime:/, "").startsWith("community-"));
+            await Promise.allSettled(communityChannels.map((channel) => supabase.removeChannel(channel)));
+            return;
+          }
+          if (
+            status.restriction_type === "timeout"
+            && typeof status.expires_at === "string"
+            && Date.parse(status.expires_at) > Date.now()
+          ) {
+            setCommunityTimeoutRestriction({
+              reason: typeof status.reason === "string" ? status.reason : "Silencio temporal aplicado por moderación.",
+              issued_at: typeof status.issued_at === "string" ? status.issued_at : new Date().toISOString(),
+              expires_at: status.expires_at,
+            });
+          } else {
+            setCommunityTimeoutRestriction((current) => current?.space_id ? current : null);
+          }
+        })();
+      })
+      .subscribe();
+    return () => {
+      active = false;
+      void supabase.removeChannel(accessEvents);
+    };
+  }, [userId, activeSpace?.space_type]);
+
+  useEffect(() => {
+    if (!userId || activeSpace?.space_type !== "preicfes" || !activeSpace.id) return;
+    let active = true;
+    const spaceId = activeSpace.id;
+    const accessEvents = supabase.channel("community-space-access-" + userId + "-" + spaceId)
+      .on("postgres_changes", {
+        event: "*",
+        schema: "public",
+        table: "community_space_access_events",
+        filter: "user_id=eq." + userId,
+      }, (payload) => {
+        const event = payload.new as { user_id?: unknown; space_id?: unknown } | null;
+        if (!active || event?.user_id !== userId || event.space_id !== spaceId) return;
+        void (async () => {
+          const { data, error } = await supabase.rpc("get_my_community_space_access_status", {
+            p_space_id: spaceId,
+          });
+          if (!active || error || !data || typeof data !== "object") return;
+          const status = data as {
+            accessible?: unknown;
+            blocked?: unknown;
+            timed_out?: unknown;
+            reason?: unknown;
+            issued_at?: unknown;
+            expires_at?: unknown;
+          };
+
+          const isTimedOut = status.timed_out === true
+            && typeof status.expires_at === "string"
+            && Date.parse(status.expires_at) > Date.now();
+          if (isTimedOut) {
+            setCommunityTimeoutRestriction({
+              space_id: spaceId,
+              reason: typeof status.reason === "string" ? status.reason : "Silencio temporal aplicado en este espacio.",
+              issued_at: typeof status.issued_at === "string" ? status.issued_at : new Date().toISOString(),
+              expires_at: status.expires_at as string,
+            });
+          } else {
+            setCommunityTimeoutRestriction((current) => current?.space_id === spaceId ? null : current);
+          }
+
+          if (status.blocked === true || status.accessible === false) {
+            // Revoke only channels owned by this PreICFES space. Global Community
+            // presence and subscriptions are deliberately not part of this set.
+            const scopedTopics = new Set([
+              "community-space-access-" + userId + "-" + spaceId,
+              "community-roster-events-" + spaceId,
+              "community-unread-" + spaceId,
+              ...channels.map((channel) => "community-messages-" + channel.id),
+            ]);
+            const scopedChannels = supabase.getChannels().filter((channel) =>
+              Array.from(scopedTopics).some((topic) => channel.topic === topic || channel.topic.endsWith(topic)),
+            );
+            await Promise.allSettled(scopedChannels.map((channel) => supabase.removeChannel(channel)));
+            updateCommunityVoicePresence(null);
+            stopCommunityTyping();
+            setMeetingJoinRequested(false);
+            setMeetingJoinCompleted(false);
+            setMeetingJoinError("");
+            setActiveChannelId(null);
+            activeChannelIdRef.current = "";
+            // Reload into Global Community so no stale PreICFES UI can continue
+            // rendering after its membership has been revoked.
+            window.location.replace("/comunidad");
+          }
+        })();
+      })
+      .subscribe();
+
+    return () => {
+      active = false;
+      void supabase.removeChannel(accessEvents);
+    };
+  }, [userId, activeSpace?.id, activeSpace?.space_type, channels, stopCommunityTyping, updateCommunityVoicePresence]);
+
+  useEffect(() => {
     let alive = true;
     async function initialize() {
       // Auth validation, accessible spaces and the access gate are independent

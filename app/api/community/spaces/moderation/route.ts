@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { isSameOriginMutation, readBodyWithinLimit } from "@/lib/security/request-guards";
+import { disconnectCommunitySpaceParticipant } from "@/lib/community/livekit-revocation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -66,7 +67,14 @@ export async function POST(request: Request) {
     );
   }
 
-  return NextResponse.json({ success: true, action, expires_at: data }, {
+  const livekitRevocation = action === "kick" || action === "timeout"
+    ? await disconnectCommunitySpaceParticipant(targetUserId, spaceId)
+    : "not_configured";
+  if (livekitRevocation === "pending") {
+    console.warn("[Community security] PreICFES restriction is active, but LiveKit disconnect needs follow-up.", { action });
+  }
+
+  return NextResponse.json({ success: true, action, expires_at: data, livekit_revocation: livekitRevocation }, {
     status: 200,
     headers: { "Cache-Control": "no-store" },
   });

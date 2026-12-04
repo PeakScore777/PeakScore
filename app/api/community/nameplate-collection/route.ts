@@ -30,12 +30,8 @@ async function getActor() {
   const supabase = await createClient();
   const { data: { user }, error } = await supabase.auth.getUser();
   if (error || !user) return { user: null, isAdmin: false };
-  const { data: profile, error: profileError } = await supabaseAdmin
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .maybeSingle();
-  return { user, isAdmin: !profileError && profile?.role === "admin" };
+  const { data: isPlatformAdmin, error: platformAdminError } = await supabase.rpc("is_current_platform_admin");
+  return { user, isAdmin: !platformAdminError && isPlatformAdmin === true };
 }
 
 function publicUrl(path: string) {

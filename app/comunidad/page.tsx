@@ -5797,36 +5797,21 @@ export default function CommunityPage() {
             ) : (
               <section className={"community-voice-lobby" + (activeChannel?.channel_type === "stage" ? " is-stage" : "")}
                 aria-labelledby="community-voice-lobby-title">
-                <div className="community-voice-lobby-grid" aria-hidden="true"/>
-                <div className="community-voice-lobby-orbit community-voice-lobby-orbit-one" aria-hidden="true"/>
-                <div className="community-voice-lobby-orbit community-voice-lobby-orbit-two" aria-hidden="true"/>
-                <div className="community-voice-lobby-content">
-                  <div className="community-voice-lobby-symbol" aria-hidden="true">
-                    {activeChannel?.channel_type === "stage" ? <Podcast size={26}/> : <Volume2 size={26}/>}
-                    <span/>
+                <div className="community-voice-lobby-center">
+                  <div className="community-voice-lobby-icon" aria-hidden="true">
+                    {activeChannel?.channel_type === "stage" ? <Podcast size={31}/> : <Volume2 size={31}/>}
                   </div>
                   <div className="community-voice-lobby-eyebrow">
-                    <i aria-hidden="true"/> PEAKSCORE <span>/</span> {activeChannel?.channel_type === "stage" ? "ESCENARIO" : "SALA DE VOZ"}
+                    {activeChannel?.channel_type === "stage" ? "ESCENARIO" : "CANAL DE VOZ"}
+                    <span aria-hidden="true">·</span>
+                    {activeChannel?.is_private ? "PRIVADO" : "COMUNIDAD"}
                   </div>
                   <h2 id="community-voice-lobby-title">{activeChannel?.name ?? "Sala de voz"}</h2>
                   <p className="community-voice-lobby-description">
-                    {activeChannel?.channel_type === "stage"
-                      ? "El escenario está preparado. Entra para escuchar y participar con la comunidad."
-                      : "Las mejores conversaciones empiezan cuando alguien da el primer paso. Este espacio ya está listo para ti."}
+                    {activeChannel?.description?.trim() || (activeChannel?.channel_type === "stage"
+                      ? "Entra para escuchar y participar en este escenario."
+                      : "Entra para hablar en directo con las personas de esta comunidad.")}
                   </p>
-                  <div className="community-voice-lobby-wave" aria-hidden="true">
-                    {Array.from({ length: 27 }, (_, index) => <i key={index}/>)}
-                  </div>
-                  <div className="community-voice-lobby-device-note">
-                    <div className="community-voice-lobby-device">
-                      <span><MicOff size={16}/></span>
-                      <div><strong>Micrófono apagado</strong><small>Lo activas cuando tú quieras</small></div>
-                    </div>
-                    <div className="community-voice-lobby-device">
-                      <span><CameraOff size={16}/></span>
-                      <div><strong>Cámara apagada</strong><small>Sin vídeo al entrar</small></div>
-                    </div>
-                  </div>
                   <button type="button" className="community-voice-lobby-join"
                     onClick={() => {
                       primeMeetingEventSoundsForUserGesture();
@@ -5834,13 +5819,13 @@ export default function CommunityPage() {
                       setMeetingJoinRequested(true);
                     }}>
                     <span>{activeChannel?.channel_type === "stage" ? "Entrar al escenario" : "Unirse al canal de voz"}</span>
-                    <ArrowRight size={18}/>
+                    <ArrowRight size={17}/>
                   </button>
-                  <p className="community-voice-lobby-footnote">Al entrar podrás activar tus dispositivos desde los controles de la sala.</p>
-                </div>
-                <div className="community-voice-lobby-footer" aria-hidden="true">
-                  <span>PEAKSCORE COMMUNITY</span>
-                  <span>VOICE CHANNEL <i/> READY</span>
+                  <div className="community-voice-lobby-device-status" aria-label="Estado inicial de los dispositivos">
+                    <span><MicOff size={14}/> Micrófono apagado</span>
+                    <i aria-hidden="true"/>
+                    <span><CameraOff size={14}/> Cámara apagada</span>
+                  </div>
                 </div>
               </section>
             )

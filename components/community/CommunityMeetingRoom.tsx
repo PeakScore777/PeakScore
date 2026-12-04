@@ -318,6 +318,12 @@ type Props = {
   onRoomConnected?: () => void;
   onConnectionFailed?: (message: string) => void;
   onReturnToLobby?: () => void;
+  onMobilePanelActionsChange?: (actions: {
+    toggleChat: () => void;
+    toggleParticipants: () => void;
+    chatOpen: boolean;
+    participantsOpen: boolean;
+  } | null) => void;
 };
 type PublishedTrack = {
   id: string;
@@ -562,6 +568,7 @@ export default function CommunityMeetingRoom({
   onRoomConnected,
   onConnectionFailed,
   onReturnToLobby,
+  onMobilePanelActionsChange,
 }: Props) {
   const [room, setRoom] = useState<Room | null>(null);
   const roomRef = useRef<Room | null>(null);
@@ -1815,6 +1822,18 @@ export default function CommunityMeetingRoom({
     setMoreMenuOpen(false);
     setSoundboardOpen(false);
   }, [participantsOpen]);
+
+  // Expose the real panel actions so the mobile community header can own the
+  // two shortcuts. The meeting remains the single source of panel state.
+  useEffect(() => {
+    onMobilePanelActionsChange?.({
+      toggleChat: toggleChatPanel,
+      toggleParticipants: toggleParticipantsPanel,
+      chatOpen,
+      participantsOpen,
+    });
+    return () => onMobilePanelActionsChange?.(null);
+  }, [onMobilePanelActionsChange, toggleChatPanel, toggleParticipantsPanel, chatOpen, participantsOpen]);
 
   const tryAlternateMicrophone = useCallback(async (failedDeviceId: string) => {
     if (!room) return false;

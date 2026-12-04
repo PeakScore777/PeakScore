@@ -4625,3 +4625,59 @@ body:has(.community-page) .community-page .community-layout .community-channel-l
   color: #ffffff !important;
   filter: none !important;
 }
+
+/* Global server cover media: MP4 is a muted, looping visual background.
+   WAV is audio-only and gets a user-initiated playback button in the title row. */
+.community-page .community-server-header .community-server-banner-video {
+  position:absolute!important;
+  z-index:0!important;
+  inset:0!important;
+  display:block!important;
+  width:100%!important;
+  height:100%!important;
+  object-fit:cover!important;
+  object-position:center!important;
+  pointer-events:none!important;
+}
+.community-page .community-server-header .community-server-audio-banner-visual {
+  z-index:0;
+  pointer-events:none;
+  background:
+    radial-gradient(ellipse at 50% 48%,rgb(124 94 245 / 23%),transparent 62%),
+    linear-gradient(110deg,#08090d 0%,#15121f 48%,#08090d 100%);
+}
+.community-page .community-server-header .community-server-audio-banner-visual::after {
+  position:absolute;
+  inset:0;
+  content:"";
+  opacity:.2;
+  background:repeating-linear-gradient(90deg,transparent 0 8px,rgb(190 174 255 / 18%) 8px 9px);
+  mask-image:linear-gradient(90deg,transparent,#000 18% 82%,transparent);
+}
+.community-page .community-server-header .community-server-audio-toggle {
+  display:grid;
+  width:26px;
+  height:26px;
+  min-width:26px;
+  flex:0 0 26px;
+  place-items:center;
+  margin-left:5px;
+  border:1px solid rgb(255 255 255 / 17%);
+  border-radius:7px;
+  background:rgb(8 10 14 / 72%);
+  color:#d9dce5;
+  box-shadow:0 2px 8px rgb(0 0 0 / 20%);
+  transition:background .16s ease,border-color .16s ease,color .16s ease;
+}
+.community-page .community-server-header .community-server-audio-toggle:hover,
+.community-page .community-server-header .community-server-audio-toggle.is-playing {
+  border-color:rgb(168 143 255 / 58%);
+  background:rgb(114 88 205 / 25%);
+  color:#fff;
+}
+@media (prefers-reduced-motion:reduce) {
+  .community-page .community-server-header .community-server-audio-toggle {
+    transition:none;
+  }
+}
+

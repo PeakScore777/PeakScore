@@ -1029,6 +1029,48 @@ export default function CommunityMeetingRoom({
     scheduleControlsHide();
   }, [scheduleControlsHide]);
 
+  const handleMeetingSurfacePointerDown = useCallback((event: ReactPointerEvent<HTMLElement>) => {
+    const isTouchLayout = window.matchMedia("(hover: none), (pointer: coarse), (max-width: 760px)").matches;
+    if (!isTouchLayout) {
+      revealMeetingControls();
+      return;
+    }
+
+    const target = event.target;
+    if (target instanceof Element) {
+      const protectedSurface = target.closest([
+        ".ps-meetings-controlbar",
+        ".ps-meetings-device-menu",
+        ".ps-meetings-sound-menu",
+        ".ps-meetings-more-menu",
+        ".ps-meetings-reaction-panel",
+        ".ps-meetings-chat-panel",
+        ".ps-meetings-participants",
+        ".ps-meetings-mobile-sheet-backdrop",
+        ".ps-meetings-mobile-actions",
+        ".community-meeting-mobile-header-actions",
+        ".ps-meetings-fullscreen-actions",
+        "[data-meeting-panel]",
+      ].join(","));
+      if (protectedSurface) return;
+    }
+
+    // A tap that dismisses an open panel must not also toggle the control dock.
+    if (reactionsOpen || deviceMenu !== null || soundboardOpen || moreMenuOpen || chatOpen || participantsOpen) return;
+
+    clearControlsHideTimer();
+    setControlsVisible((visible) => !visible);
+  }, [
+    clearControlsHideTimer,
+    revealMeetingControls,
+    reactionsOpen,
+    deviceMenu,
+    soundboardOpen,
+    moreMenuOpen,
+    chatOpen,
+    participantsOpen,
+  ]);
+
   const handleControlbarPointerEnter = useCallback(() => {
     controlsHoveringRef.current = true;
     clearControlsHideTimer();
@@ -2817,7 +2859,7 @@ export default function CommunityMeetingRoom({
       onPointerMove={(event) => {
         if (event.pointerType === "mouse" || event.pointerType === "pen") revealMeetingControls();
       }}
-      onPointerDown={revealMeetingControls}
+      onPointerDown={handleMeetingSurfacePointerDown}
       onFocusCapture={() => setControlsVisible(true)}
     >
       {isFullscreen && (status === "connected" || status === "reconnecting") && (
@@ -2989,7 +3031,7 @@ export default function CommunityMeetingRoom({
                         key={participant.identity}
                         data-participant-identity={participant.identity}
                         style={participantAccentStyle(participant.identity, participant.isLocal)}
-                        aria-label={(participant.isLocal ? ownDisplayName : (participant.name || participant.identity)) + (cameraTrack ? ", cámara activa" : ", cámara apagada")}
+                        aria-label={(participant.isLocal ? ownDisplayName : (participant.name || participant.identity)) + (cameraTrack ? ", cámara activa" : ", cámara apagada") + (participant.isLocal && !microphoneEnabled ? ", micrófono silenciado" : "")}
                       >
                         {cameraTrack ? (
                           <VideoSurface
@@ -3010,7 +3052,15 @@ export default function CommunityMeetingRoom({
                             {participant.isLocal && isCameraStarting ? <ScreenShareFrameLoader label="Iniciando cámara…" showProgress={false}/> : null}
                           </div>
                         )}
-                        <span>{participant.isLocal ? ownDisplayName : (participant.name || participant.identity)}{participant.isLocal ? " · Tú" : displayPreferences.showActiveSpeaker && participant.isSpeaking ? " · Hablando" : ""}</span>
+                        <span
+                          className={"ps-meetings-camera-name" + (participant.isLocal ? " is-local" + (!controlsVisible ? " is-controls-hidden" : "") + (!microphoneEnabled ? " is-muted" : "") : "")}
+                          title={participant.isLocal && !microphoneEnabled ? "Tu micrófono está silenciado" : undefined}
+                        >
+                          {participant.isLocal && !microphoneEnabled && <MicOff size={14} className="ps-meetings-camera-muted-icon" aria-hidden="true"/>}
+                          <span className="ps-meetings-camera-name-text">
+                            {participant.isLocal ? ownDisplayName : (participant.name || participant.identity)}{participant.isLocal ? " · Tú" : displayPreferences.showActiveSpeaker && participant.isSpeaking ? " · Hablando" : ""}
+                          </span>
+                        </span>
                         {(presence?.handRaised || presence?.away) && (
                           <div className="ps-meetings-participant-presence" aria-label={presence.away ? "Volverá enseguida" : "Mano levantada"}>
                             {presence.handRaised && <span><Hand size={13}/></span>}

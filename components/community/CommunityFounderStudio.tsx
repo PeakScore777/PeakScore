@@ -126,6 +126,7 @@ const SYSTEM_ROLE_POSITIONS: Record<string, number> = {
   moderador: 20,
   profesor: 30,
   docente: 40,
+  colaborador_preicfes: 60,
   estudiante: 100,
   miembro: 100,
 };
@@ -1152,7 +1153,7 @@ export default function CommunityFounderStudio({
                         <input type="checkbox" checked={roleForm.display_as_badge} disabled={!catalogReady} onChange={(event) => setRoleForm((current) => ({ ...current, display_as_badge: event.target.checked }))}/> Mostrar insignia
                       </label>
                     </div>
-                    <p className="text-[10px] text-[#949ba4]">La jerarquía se asigna automáticamente: Founder → Administrador → Moderador → Profesor → Colaborador PreICFES → Estudiante.</p>
+                    <p className="text-[10px] text-[#949ba4]">La jerarquía se asigna automáticamente: Founder → Administrador → Moderador → Profesor PeakScore → Docente → Colaborador PreICFES → Estudiante.</p>
 
                     <div className="rounded-[8px] border border-[#293c49] bg-[#0d161f] p-4">
                       <div className="mb-3 flex items-center gap-2">

@@ -805,7 +805,7 @@ export default function CommunityFounderStudio({
   }
 
   const tabButton = (value: Tab, label: string, count?: number, description?: string) => {
-    const Icon = value === "branding" ? Palette
+    const Icon = value === "branding" ? UserRound
       : value === "members" ? Users
       : value === "roles" ? ShieldCheck
       : value === "channels" ? Hash
@@ -813,13 +813,11 @@ export default function CommunityFounderStudio({
       : ShieldAlert;
     return <button type="button" onClick={() => { setTab(value); setError(""); setNotice(""); }}
       aria-current={tab === value ? "page" : undefined}
-      className={"group flex w-full items-center gap-3 rounded-[5px] border px-3 py-2 text-left transition max-md:w-auto max-md:shrink-0 " +
-        (tab === value ? "border-transparent bg-[#2b2d31] text-white" : "border-transparent text-[#b5bac1] hover:bg-[#232428] hover:text-[#f2f3f5]")}>
-      <span className={"grid h-7 w-7 shrink-0 place-items-center rounded-[4px] " +
-        (tab === value ? "text-white" : "text-[#b5bac1] group-hover:text-[#f2f3f5]")}><Icon size={16}/></span>
-      <span className="min-w-0 flex-1"><span className="flex items-center gap-2 text-[12px] font-medium">{label}
-        {count !== undefined && <span className="rounded-[4px] bg-[#1e1f22] px-1.5 py-0.5 text-[10px] tabular-nums text-[#c2c5ca]">{count}</span>}</span>
-        {description && <span className="mt-0.5 block truncate text-[10px] text-[#949ba4]">{description}</span>}</span>
+      aria-label={description ? label + ". " + description : label}
+      className={"ps-discord-settings-nav-item group " + (tab === value ? "is-active" : "")}>
+      <Icon size={18} strokeWidth={2}/>
+      <span className="ps-discord-settings-nav-label">{label}</span>
+      {count !== undefined && <span className="ps-discord-settings-nav-count">{count}</span>}
     </button>;
   };
 
@@ -827,36 +825,27 @@ export default function CommunityFounderStudio({
   const labelClass = "block text-[10px] font-semibold tracking-wide text-[#a4b5c0]";
 
   return (
-    <div className="fixed inset-0 z-[160] flex items-center justify-center bg-[#050506e6] p-3 backdrop-blur-[5px]"
+    <div className="ps-discord-settings-overlay"
       onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section role="dialog" aria-modal="true" aria-labelledby="ps-founder-title"
-        className="flex h-[min(900px,94dvh)] max-h-[94dvh] w-full max-w-[1280px] flex-col overflow-hidden rounded-[10px] border border-[#303136] bg-[#111214] text-[#f2f3f5] shadow-[0_28px_100px_rgba(0,0,0,.55)]">
-        <header className="flex min-h-[76px] items-center justify-between border-b border-[#303136] bg-[#1e1f22] px-5 sm:px-7">
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[8px] bg-[#2b2d31] text-white"><ShieldCheck size={19}/></span>
-            <div className="min-w-0"><p className="font-sans text-[10px] tracking-[.08em] text-[#b5bac1]">PEAKSCORE COMMUNITY / AJUSTES</p>
-              <h2 id="ps-founder-title" className="mt-1 truncate text-[17px] font-semibold text-white">Configuración de la comunidad</h2></div>
-          </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar ajustes" className="grid h-9 w-9 shrink-0 place-items-center rounded-[6px] text-[#b5bac1] transition hover:bg-[#2b2d31] hover:text-white"><X size={18}/></button>
-        </header>
+        className="ps-discord-settings-shell">
+        <h2 id="ps-founder-title" className="sr-only">Configuración de la comunidad</h2>
+        <button type="button" onClick={onClose} aria-label="Cerrar ajustes" title="Cerrar ajustes (ESC)"
+          className="ps-discord-settings-close">
+          <X size={22}/><span>ESC</span>
+        </button>
 
         {(error || notice) && (
-          <div className="px-5 pt-3 sm:px-7">
+          <div className="ps-discord-settings-alerts">
             {error && <p role="alert" className="rounded-[5px] border border-[#71363b] bg-[#301b20] px-3 py-2 text-[11px] text-[#ffb9bd]">{error}</p>}
             {notice && <p role="status" className="rounded-[5px] border border-[#3f643b] bg-[#17281b] px-3 py-2 text-[11px] text-[#b8e9aa]">{notice}</p>}
           </div>
         )}
 
-        <div className="flex min-h-0 flex-1 overflow-hidden">
-          <aside className="flex w-[252px] shrink-0 flex-col border-r border-[#303136] bg-[#18191c] max-md:hidden">
-            <div className="border-b border-[#303136] px-4 py-4">
-              <p className="font-sans text-[10px] tracking-[.1em] text-[#b5bac1]">PEAKSCORE COMMUNITY</p>
-              <div className="mt-3 flex items-center gap-2.5">
-                <span className="grid h-9 w-9 place-items-center rounded-[8px] bg-[#232428] text-[#e3e5e8]"><ShieldCheck size={17}/></span>
-                <span className="min-w-0"><span className="block truncate text-[12px] font-semibold text-[#f2f3f5]">{globalBranding.name || "PeakScore Community"}</span><span className="mt-0.5 block text-[10px] text-[#949ba4]">Ajustes · Founder</span></span>
-              </div>
-            </div>
-            <div className="space-y-4 overflow-y-auto p-3">
+        <div className="ps-discord-settings-layout">
+          <aside className="ps-discord-settings-nav">
+            <div className="ps-discord-settings-server-name">{globalBranding.name || "PeakScore Community"}</div>
+            <div className="ps-discord-settings-nav-groups">
               <div className="space-y-1">
                 <p className="mb-1 px-2 font-sans text-[10px] font-semibold text-[#949ba4]">SERVIDOR</p>
                 {tabButton("branding", "Perfil del servidor", undefined, "Nombre, icono y portada")}
@@ -864,22 +853,18 @@ export default function CommunityFounderStudio({
                 {tabButton("spaces", "Espacios PreICFES", undefined, "Aulas y comunidades")}
               </div>
               <div className="space-y-1">
-                <p className="mb-1 px-2 font-sans text-[10px] font-semibold text-[#949ba4]">GESTIÓN DE MIEMBROS</p>
+                <p className="mb-1 px-2 font-sans text-[10px] font-semibold text-[#949ba4]">GENTE</p>
                 {tabButton("members", "Miembros", members.length, "Asignar acceso a roles")}
                 {tabButton("roles", "Roles", roles.length, "Jerarquía y permisos")}
               </div>
               <div className="space-y-1">
-                <p className="mb-1 px-2 font-sans text-[10px] font-semibold text-[#949ba4]">SEGURIDAD</p>
+                <p className="mb-1 px-2 font-sans text-[10px] font-semibold text-[#949ba4]">MODERACIÓN</p>
                 {tabButton("moderation", "Moderación y auditoría", undefined, "Sanciones y actividad sensible")}
               </div>
             </div>
-            <div className="mt-auto border-t border-[#303136] px-4 py-3">
-              <div className="flex items-center gap-2 text-[10px] text-[#c2c5ca]"><span className="h-1.5 w-1.5 rounded-full bg-[#7fe05c]"/> Solo Founder</div>
-              <p className="mt-1.5 text-[10px] leading-4 text-[#949ba4]">Las operaciones críticas se verifican en el servidor y quedan registradas.</p>
-            </div>
           </aside>
-          <div className="min-w-0 flex-1 overflow-hidden bg-[#111214]">
-            <div className="flex h-12 items-center gap-1 overflow-x-auto border-b border-[#303136] bg-[#111214] px-3 md:hidden">
+          <main className="ps-discord-settings-main">
+            <div className="ps-discord-settings-mobile-nav">
               {tabButton("branding", "Perfil")}
               {tabButton("channels", "Canales", channels.length)}
               {tabButton("spaces", "PreICFES")}
@@ -887,50 +872,16 @@ export default function CommunityFounderStudio({
               {tabButton("roles", "Roles", roles.length)}
               {tabButton("moderation", "Seguridad")}
             </div>
-            <div className="h-full min-h-0 overflow-hidden">
+            <div className="ps-discord-settings-tab-content">
           {tab === "branding" && (
             <div className="h-full min-h-0 overflow-y-auto p-5 sm:p-7">
-              <form onSubmit={(event) => void saveGlobalBranding(event)} className="mx-auto max-w-[900px] space-y-5">
+              <form onSubmit={(event) => void saveGlobalBranding(event)} className="ps-discord-server-form-grid">
+                <div className="ps-discord-server-form-main">
                 <div>
                   <p className="text-[10px] font-bold tracking-[.16em] text-[#8ea0ad]">IDENTIDAD DEL SERVIDOR</p>
-                  <h3 className="mt-1 text-[20px] font-bold text-white">Vista previa del servidor</h3>
-                  <p className="mt-1 max-w-[650px] text-[11px] leading-5 text-[#99a6b4]">Personaliza el nombre, el icono y la portada que aparecen en la navegación y en la cabecera de la comunidad.</p>
+                  <h3 className="mt-1 text-[24px] font-semibold text-white">Perfil del servidor</h3>
+                  <p className="mt-1 max-w-[650px] text-[14px] leading-5 text-[#b5bac1]">Personaliza cómo aparece PeakScore Community en la navegación, los enlaces y las invitaciones.</p>
                 </div>
-                <section className="grid gap-4 rounded-[12px] border border-[#303b46] bg-[#0d131a] p-4 sm:grid-cols-[180px_minmax(0,1fr)]">
-                  <div className="flex flex-col items-center gap-3 rounded-[9px] border border-[#2c3742] bg-[#090d12] p-4">
-                    <div className="grid h-24 w-24 place-items-center overflow-hidden rounded-[25px] border border-[#3b4651] bg-black shadow-[0_8px_28px_rgba(0,0,0,.35)]">
-                      {globalBranding.icon_url
-                        ? <Image src={globalBranding.icon_url} alt="Icono de la comunidad" width={96} height={96} unoptimized className="h-full w-full object-cover"/>
-                        : <Image src="/peakscore/peakscore-community-mark.svg" alt="PeakScore" width={86} height={86} unoptimized className="h-[86px] w-[86px] object-contain"/>}
-                    </div>
-                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-[7px] border border-[#3b4c5a] bg-[#1a222b] px-3 py-2 text-[10px] font-semibold text-[#e2e7ed] hover:border-[#8bea45]">
-                      <ImagePlus size={14}/>{brandingAssetPending === "icon" ? "Subiendo…" : "Cambiar icono"}
-                      <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={brandingAssetPending !== null}
-                        onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadGlobalBrandingAsset("icon", file); event.currentTarget.value = ""; }}/>
-                    </label>
-                    <p className="text-center text-[9px] leading-4 text-[#788591]">PNG, JPG o WebP · máximo 5 MB</p>
-                  </div>
-                  <div className="min-w-0 space-y-3">
-                    <div className="relative flex h-[150px] items-center overflow-hidden rounded-[9px] border border-[#333d49] bg-[#101720]" style={{ backgroundColor: globalBranding.background_color }}>
-                      {globalBranding.banner_url
-                        ? <Image src={globalBranding.banner_url} alt="Portada de la comunidad" fill unoptimized className="object-cover"/>
-                        : <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_15%_30%,rgba(0,213,232,.24),transparent_40%),radial-gradient(ellipse_at_90%_80%,rgba(139,234,69,.20),transparent_38%),linear-gradient(110deg,#080b10,#1a2028)]"/>}
-                      <div className="absolute inset-0 bg-gradient-to-r from-black/65 via-black/15 to-black/30"/>
-                      <div className="relative z-10 flex flex-col items-start gap-2 px-5">
-                        <p className="text-[21px] font-extrabold tracking-tight text-white drop-shadow-[0_2px_12px_rgba(0,0,0,.7)]">{globalBranding.name || "PeakScore Community"}</p>
-                        <span className="ps-community-preview-verified" title="Comunidad verificada" aria-label="Comunidad verificada">
-                          <Check size={10} strokeWidth={3.2}/>
-                        </span>
-                      </div>
-                    </div>
-                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-[7px] border border-[#3b4c5a] bg-[#1a222b] px-3 py-2 text-[10px] font-semibold text-[#e2e7ed] hover:border-[#8bea45]">
-                      <ImagePlus size={14}/>{brandingAssetPending === "banner" ? "Subiendo…" : "Cambiar portada"}
-                      <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="sr-only" disabled={brandingAssetPending !== null}
-                        onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadGlobalBrandingAsset("banner", file); event.currentTarget.value = ""; }}/>
-                    </label>
-                    <p className="text-[9px] leading-4 text-[#788591]">Portada panorámica: PNG, JPG, WebP o GIF animado · máximo 5 MB · hasta 60 fotogramas y 30 segundos. Solo el Founder puede cambiarla.</p>
-                  </div>
-                </section>
                 <section className="grid gap-4 rounded-[12px] border border-[#303b46] bg-[#0d131a] p-4 sm:grid-cols-2">
                   <label className={labelClass}>Nombre visible
                     <input className={fieldClass} value={globalBranding.name} required minLength={2} maxLength={60}
@@ -966,6 +917,43 @@ export default function CommunityFounderStudio({
                       onChange={(event) => setGlobalBranding((current) => ({ ...current, description: event.target.value }))}/>
                   </label>
                 </section>
+                <section className="grid gap-4 rounded-[12px] border border-[#303b46] bg-[#0d131a] p-4 sm:grid-cols-[180px_minmax(0,1fr)]">
+                  <div className="flex flex-col items-center gap-3 rounded-[9px] border border-[#2c3742] bg-[#090d12] p-4">
+                    <p className="ps-discord-server-asset-label">Icono</p>
+                    <div className="grid h-24 w-24 place-items-center overflow-hidden rounded-[25px] border border-[#3b4651] bg-black shadow-[0_8px_28px_rgba(0,0,0,.35)]">
+                      {globalBranding.icon_url
+                        ? <Image src={globalBranding.icon_url} alt="Icono de la comunidad" width={96} height={96} unoptimized className="h-full w-full object-cover"/>
+                        : <Image src="/peakscore/peakscore-community-mark.svg" alt="PeakScore" width={86} height={86} unoptimized className="h-[86px] w-[86px] object-contain"/>}
+                    </div>
+                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-[7px] border border-[#3b4c5a] bg-[#1a222b] px-3 py-2 text-[10px] font-semibold text-[#e2e7ed] hover:border-[#8bea45]">
+                      <ImagePlus size={14}/>{brandingAssetPending === "icon" ? "Subiendo…" : "Cambiar icono"}
+                      <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={brandingAssetPending !== null}
+                        onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadGlobalBrandingAsset("icon", file); event.currentTarget.value = ""; }}/>
+                    </label>
+                    <p className="text-center text-[9px] leading-4 text-[#788591]">PNG, JPG o WebP · máximo 5 MB</p>
+                  </div>
+                  <div className="min-w-0 space-y-3">
+                    <p className="ps-discord-server-asset-label">Portada del servidor</p>
+                    <div className="relative flex h-[150px] items-center overflow-hidden rounded-[9px] border border-[#333d49] bg-[#101720]" style={{ backgroundColor: globalBranding.background_color }}>
+                      {globalBranding.banner_url
+                        ? <Image src={globalBranding.banner_url} alt="Portada de la comunidad" fill unoptimized className="object-cover"/>
+                        : <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_15%_30%,rgba(0,213,232,.24),transparent_40%),radial-gradient(ellipse_at_90%_80%,rgba(139,234,69,.20),transparent_38%),linear-gradient(110deg,#080b10,#1a2028)]"/>}
+                      <div className="absolute inset-0 bg-gradient-to-r from-black/65 via-black/15 to-black/30"/>
+                      <div className="relative z-10 flex flex-col items-start gap-2 px-5">
+                        <p className="text-[21px] font-extrabold tracking-tight text-white drop-shadow-[0_2px_12px_rgba(0,0,0,.7)]">{globalBranding.name || "PeakScore Community"}</p>
+                        <span className="ps-community-preview-verified" title="Comunidad verificada" aria-label="Comunidad verificada">
+                          <Check size={10} strokeWidth={3.2}/>
+                        </span>
+                      </div>
+                    </div>
+                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-[7px] border border-[#3b4c5a] bg-[#1a222b] px-3 py-2 text-[10px] font-semibold text-[#e2e7ed] hover:border-[#8bea45]">
+                      <ImagePlus size={14}/>{brandingAssetPending === "banner" ? "Subiendo…" : "Cambiar portada"}
+                      <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="sr-only" disabled={brandingAssetPending !== null}
+                        onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadGlobalBrandingAsset("banner", file); event.currentTarget.value = ""; }}/>
+                    </label>
+                    <p className="text-[9px] leading-4 text-[#788591]">Portada panorámica: PNG, JPG, WebP o GIF animado · máximo 5 MB · hasta 60 fotogramas y 30 segundos. Solo el Founder puede cambiarla.</p>
+                  </div>
+                </section>
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#293642] pt-4">
                   <p className="max-w-[470px] text-[9px] leading-4 text-[#798693]">Los cambios de identidad se aplican al servidor global y se registran en la auditoría del Founder.</p>
                   <button type="submit" disabled={brandingSaving || brandingAssetPending !== null || globalBranding.name.trim().length < 2}
@@ -973,7 +961,28 @@ export default function CommunityFounderStudio({
                     <Save size={14}/>{brandingSaving ? "Guardando…" : "Guardar identidad"}
                   </button>
                 </div>
-              </form>
+              
+                </div>
+                <aside className="ps-discord-server-preview">
+                  <div className="ps-discord-server-preview-card">
+                    <div className="ps-discord-server-preview-banner" style={{ backgroundColor: globalBranding.background_color }}>
+                      {globalBranding.banner_url
+                        ? <Image src={globalBranding.banner_url} alt="" fill unoptimized className="object-cover"/>
+                        : <div className="absolute inset-0 bg-gradient-to-br from-[#24262b] via-[#111214] to-[#050506]"/>}
+                    </div>
+                    <div className="ps-discord-server-preview-body">
+                      <div className="ps-discord-server-preview-icon">
+                        {globalBranding.icon_url
+                          ? <Image src={globalBranding.icon_url} alt="" fill unoptimized className="object-cover"/>
+                          : <Image src="/peakscore/peakscore-community-mark.svg" alt="" width={68} height={68} unoptimized className="object-contain"/>}
+                      </div>
+                      <h4>{globalBranding.name || "PeakScore Community"}</h4>
+                      <p>{globalBranding.description || "Comunidad de preparación Saber 11 de PeakScore."}</p>
+                      <span className="ps-discord-server-preview-status"><i/>Comunidad activa</span>
+                    </div>
+                  </div>
+                </aside>
+</form>
             </div>
           )}
 
@@ -1570,13 +1579,8 @@ export default function CommunityFounderStudio({
               </div>
             </div>
           )}
-            </div></div>
-        </div>
-
-        <footer className="flex min-h-[42px] items-center justify-between border-t border-[#303136] bg-[#0c141d] px-5 text-[9px] text-[#728897] sm:px-7">
-          <span>Founder conserva el control global. Las sanciones y cambios quedan auditados.</span>
-          <span className="inline-flex items-center gap-1.5 text-[#8ea7b5]"><Check size={12} className="text-[#7fe05c]"/> PROTECCIÓN ACTIVA</span>
-        </footer>
+            </div>
+          </main>
       </section>
     </div>
   );

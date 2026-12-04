@@ -1095,6 +1095,7 @@ testCase("mobile meeting VC uses a portrait gallery, mobile call header and pers
   assert.match(meetingRoom, /onClick=\{\(\) => void toggleCamera\(\)\}/);
   assert.match(meetingRoom, /onClick=\{leaveMeeting\}/);
   assert.match(meetingsStyles, /grid-template-columns:repeat\(2,minmax\(0,1fr\)\)!important/);
+  assert.match(meetingsStyles, /clamp\(260px,48dvh,465px\)/);
   assert.match(meetingsStyles, /aspect-ratio:\.68/);
   assert.match(meetingsStyles, /background:#17191c/);
   assert.match(meetingsStyles, /overflow-x:auto/);

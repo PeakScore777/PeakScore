@@ -135,6 +135,8 @@ type CommunityMemberProfile = {
   memberNumber?: number | null;
   accountName?: string | null;
   accountNameReady?: boolean;
+  /** Client-only freshness marker for the short-lived profile cache. */
+  cacheTimestamp?: number;
   displayName: string;
   avatarUrl: string | null;
   bannerUrl?: string | null;
@@ -1849,7 +1851,13 @@ export default function CommunityPage() {
       };
     });
     communityProfileFetchesRef.current.set(memberId, request);
-    void request.catch(() => {
+    // Keep in-flight requests deduplicated, but let a later cache expiry
+    // trigger a real network refresh instead of reusing a resolved Promise forever.
+    void request.then(() => {
+      if (communityProfileFetchesRef.current.get(memberId) === request) {
+        communityProfileFetchesRef.current.delete(memberId);
+      }
+    }, () => {
       if (communityProfileFetchesRef.current.get(memberId) === request) {
         communityProfileFetchesRef.current.delete(memberId);
       }
@@ -1860,16 +1868,20 @@ export default function CommunityPage() {
   const prefetchCommunityProfile = useCallback((memberId: string) => {
     if (!memberId) return;
     const cached = communityProfileCacheRef.current.get(memberId);
-    if (cached?.appearanceReady && cached.accountNameReady) return;
-    // Start only for the profile the pointer/touch is approaching; this avoids
-    // a request burst across the whole member directory.
-    void loadCommunityProfileData(memberId).then((profile) => {
-      const stylesPromise = loadCommunityProfileUiStyles().catch(() => undefined);
-      void Promise.all([preloadCommunityProfileBanner(profile), stylesPromise]).then(([banner]) => {
-        const prepared = { ...profile, ...banner };
-        communityProfileCacheRef.current.set(memberId, prepared);
-        void preloadCommunityProfileMedia(prepared).catch(() => undefined);
-      });
+    const cacheIsFresh = Boolean(
+      cached?.isSystemBot
+      || (cached?.cacheTimestamp && Date.now() - cached.cacheTimestamp < 15_000),
+    );
+    if (cached?.appearanceReady && cached.accountNameReady && cacheIsFresh) return;
+
+    // Start stylesheet loading at the same time as the profile request. Only
+    // prefetch the member being approached; never fan out across the directory.
+    void loadCommunityProfileUiStyles().catch(() => undefined);
+    void loadCommunityProfileData(memberId).then(async (profile) => {
+      const banner = await preloadCommunityProfileBanner(profile);
+      const prepared = { ...profile, ...banner, cacheTimestamp: Date.now() };
+      communityProfileCacheRef.current.set(memberId, prepared);
+      void preloadCommunityProfileMedia(prepared).catch(() => undefined);
     }).catch((prefetchError: unknown) => {
       console.debug("[PeakScore Community] Profile prefetch skipped.", prefetchError);
     });
@@ -1895,10 +1907,15 @@ export default function CommunityPage() {
 
     try {
       let resolvedProfile: CommunityMemberProfile | null = null;
+      const cachedIsFresh = Boolean(
+        cached?.isSystemBot
+        || (cached?.cacheTimestamp && Date.now() - cached.cacheTimestamp < 15_000),
+      );
       const cachedIsComplete = Boolean(
         cached
         && cached.appearanceReady
-        && cached.accountNameReady,
+        && cached.accountNameReady
+        && cachedIsFresh,
       );
 
       if (cachedIsComplete && cached) {
@@ -1942,6 +1959,7 @@ export default function CommunityPage() {
       if (memberId === userId && resolvedProfile.accountName) {
       }
 
+      resolvedProfile = { ...resolvedProfile, cacheTimestamp: Date.now() };
       communityProfileCacheRef.current.set(memberId, resolvedProfile);
       setCommunityMembers((current) => current.map((item) => item.id === memberId ? {
         ...item,
@@ -7488,7 +7506,11 @@ export default function CommunityPage() {
                 ? { ...current, ...profileUpdate }
                 : current);
               const cached = communityProfileCacheRef.current.get(memberId) ?? selectedCommunityProfile;
-              communityProfileCacheRef.current.set(memberId, { ...cached, ...profileUpdate });
+              communityProfileCacheRef.current.set(memberId, {
+                ...cached,
+                ...profileUpdate,
+                cacheTimestamp: Date.now(),
+              });
               setCommunityMembers((current) => current.map((member) => member.id === memberId
                 ? { ...member, ...summaryUpdate }
                 : member));

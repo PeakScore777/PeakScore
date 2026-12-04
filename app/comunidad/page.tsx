@@ -7299,7 +7299,7 @@ export default function CommunityPage() {
                     onClick={() => setAppearanceOpen((open) => !open)}
                     aria-label="Personalizar colores de la comunidad" aria-haspopup="dialog" aria-expanded={appearanceOpen}
                     title="Personalizar ambiente">
-                    <Settings2 size={19}/>
+                    <Settings size={19}/>
                   </button>
                   {!communityProfileStudioOpen && renderCommunityAppearancePicker("desktop")}
                 </footer>

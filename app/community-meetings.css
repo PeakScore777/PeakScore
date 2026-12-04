@@ -10449,3 +10449,39 @@
     background:transparent!important;
   }
 }
+
+
+/* Mobile meeting panels: hide scrollbar chrome and dismiss soundboard outside. */
+@media (max-width:760px) {
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-menu,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-panel,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-history,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-participants,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-participant-list {
+    scrollbar-width:none!important;
+    -ms-overflow-style:none!important;
+    -webkit-overflow-scrolling:touch!important;
+  }
+
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-menu::-webkit-scrollbar,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-panel::-webkit-scrollbar,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-history::-webkit-scrollbar,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-participants::-webkit-scrollbar,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-participant-list::-webkit-scrollbar,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-menu::-webkit-scrollbar-track,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-history::-webkit-scrollbar-track,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-participant-list::-webkit-scrollbar-track,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-menu::-webkit-scrollbar-thumb,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-history::-webkit-scrollbar-thumb,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-participant-list::-webkit-scrollbar-thumb {
+    display:none!important;
+    width:0!important;
+    height:0!important;
+    background:transparent!important;
+  }
+
+  /* Mobile dismisses the soundboard by tapping the screen outside it. */
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-sound-heading.is-minimal > button {
+    display:none!important;
+  }
+}

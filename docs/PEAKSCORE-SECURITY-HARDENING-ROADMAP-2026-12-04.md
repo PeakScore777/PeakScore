@@ -86,6 +86,32 @@ Límites de esta verificación:
 - Ninguna salida de error incluye secretos, JWT, stack trace o datos privados de otro usuario.
 - Ejecutar todas las pruebas de seguridad, TypeScript, ESLint y build en el SHA final; luego ensayo en staging. No aplicar migraciones en producción por esta documentación.
 
+
+## Realtime presence — audited 2026-12-04
+
+The production database was queried read-only. The shared `community-presence` topic was created by the browser without `config.private: true`, and there were no `realtime.messages` policies for the `presence` extension. The Supabase project setting that disables public channel access was not available through the connected project metadata, so its current value remains unverified. Supabase documents that public channels bypass Realtime Authorization when public access is enabled, while private channels use RLS policies.
+
+Correction committed to this branch:
+- The client now creates `community-presence` as a private channel.
+- A new migration adds separate authenticated SELECT and INSERT policies for the exact `community-presence` topic and `presence` extension.
+- Both policies fail closed unless the caller has a session, the community lifecycle is enabled, and the caller is not globally kicked/banned.
+- Contract tests require the private client configuration and both RLS policies.
+
+Operational limits:
+- This migration has **not** been applied to production. Deploying the client change before applying the migration will cause the presence subscription to be rejected; apply the migration in staging first, then deploy the matching application build.
+- Supabase caches Realtime authorization for the WebSocket connection. Removing a member from an underlying membership/permission table does not itself revoke an already-joined socket until the client sends a new JWT or the existing JWT expires. PeakScore's client closes its own channels on revocation events, but a hostile client can ignore that UI path. Verify Auth JWT expiry and plan a server-enforced session/token invalidation strategy for strict disconnect guarantees.
+- Presence keys are client-selected by the current implementation. The RLS policy authenticates community membership, but does not cryptographically bind the caller's chosen Presence key to `auth.uid()`; do not treat Presence state as an authorization source. Use database-backed presence or a server-validated identity layer before using it for security decisions.
+- The Dashboard setting `Realtime → Settings → Allow public access` must be reviewed. Disabling it globally can reject other public channel topics, so inventory all channels before changing it.
+
+Supabase official references:
+- Realtime Authorization: https://supabase.com/docs/guides/realtime/authorization
+- Realtime Settings: https://supabase.com/docs/guides/realtime/settings
+- Realtime Presence: https://supabase.com/docs/guides/realtime/presence
+
+## Auth hardening finding — leaked password protection
+
+The project's live Security Issues check reports Supabase Auth leaked-password protection disabled. Enable it in Supabase Auth password security settings and test signup/password-reset UX; this is a project-level setting and has not been changed by this branch.
+
 ## Fuentes oficiales revisadas
 
 - Discord Anti-Raid: https://support.discord.com/hc/en-us/articles/10989121220631-How-to-Protect-Your-Server-from-Raids-101

@@ -2067,4 +2067,6 @@ testCase("screen share is single-owner per call with server reservation and remo
   assert.match(meetingRoom, /screenShareTakenByAnother/);
   assert.match(meetingRoom, /is-focused/);
   assert.match(meetingsStyles, /\.ps-meetings-stage\.has-focused-screen-share/);
+  assert.match(meetingsStyles, /\.ps-meetings-mini-tile \{[^}]*flex:0 0 164px/);
+  assert.match(meetingsStyles, /\.ps-meetings-mini-placeholder/);
 });

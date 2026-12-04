@@ -637,8 +637,6 @@ export default function CommunityMeetingRoom({
     : 0;
   const [deviceMenu, setDeviceMenu] = useState<DeviceMenu>(null);
   const [soundboardOpen, setSoundboardOpen] = useState(false);
-  const [soundboardSearch, setSoundboardSearch] = useState("");
-  const [soundboardVolume, setSoundboardVolume] = useState(100);
   const [recentSoundIds, setRecentSoundIds] = useState<SoundId[]>([]);
   const [backgroundMode, setBackgroundMode] = useState<BackgroundMode>("none");
   const [backgroundBusy, setBackgroundBusy] = useState(false);
@@ -2428,7 +2426,7 @@ export default function CommunityMeetingRoom({
     try {
       // Start local playback in the click gesture, but do not let browser autoplay
       // restrictions prevent the effect from being shared with other participants.
-      const localPlayback = playPeakScoreSound(soundId, soundboardVolume / 100).then(() => true).catch(() => false);
+      const localPlayback = playPeakScoreSound(soundId, 1).then(() => true).catch(() => false);
       await room.localParticipant.publishData(
         new TextEncoder().encode(soundId),
         { topic: MEETING_SOUNDBOARD_TOPIC, reliable: false },
@@ -2438,7 +2436,7 @@ export default function CommunityMeetingRoom({
     } catch {
       setError("No se pudo compartir el efecto. Inténtalo de nuevo.");
     }
-  }, [room, status, permissions?.canUseSoundboard, soundboardVolume]);
+  }, [room, status, permissions?.canUseSoundboard]);
 
   const toggleFullscreen = useCallback(async () => {
     try {
@@ -2449,10 +2447,7 @@ export default function CommunityMeetingRoom({
     }
   }, []);
 
-  const normalizedSoundSearch = soundboardSearch.trim().toLocaleLowerCase();
-  const filteredMeetingSounds = MEETING_SOUNDS.filter((sound) =>
-    [sound.label, sound.description, sound.category, sound.creator ?? ""].some((value) => value.toLocaleLowerCase().includes(normalizedSoundSearch))
-  );
+  const filteredMeetingSounds = MEETING_SOUNDS;
   const recentMeetingSounds = recentSoundIds.map((id) => MEETING_SOUNDS.find((sound) => sound.id === id)).filter((sound): sound is MeetingSound => Boolean(sound));
   const microphoneEnabled = room?.localParticipant.isMicrophoneEnabled ?? false;
   const cameraEnabled = room?.localParticipant.isCameraEnabled ?? false;
@@ -3168,21 +3163,10 @@ export default function CommunityMeetingRoom({
                 <small>Sonidos</small>
                 {soundboardOpen && (
                   <div className="ps-meetings-sound-menu" role="dialog" aria-label="Soundboard de PeakScore">
-                    <div className="ps-meetings-sound-heading">
-                      <div><Waves size={17}/><strong>Soundboard</strong><small>PeakScore Meetings</small></div>
+                    <div className="ps-meetings-sound-heading is-minimal">
                       <button type="button" onClick={() => setSoundboardOpen(false)} aria-label="Cerrar sonidos"><X size={17}/></button>
                     </div>
-                    <label className="ps-meetings-sound-search">
-                      <Search size={16}/>
-                      <input type="search" value={soundboardSearch} onChange={(event) => setSoundboardSearch(event.target.value)}
-                        placeholder="Encuentra el sonido perfecto" aria-label="Buscar efectos de sonido"/>
-                    </label>
-                    <label className="ps-meetings-sound-volume">
-                      <Volume2 size={15}/>
-                      <input type="range" min="35" max="100" step="5" value={soundboardVolume}
-                        onChange={(event) => setSoundboardVolume(Number(event.target.value))} aria-label="Volumen de los efectos"/>
-                    </label>
-                    {!normalizedSoundSearch && recentMeetingSounds.length > 0 && (
+                    {recentMeetingSounds.length > 0 && (
                       <section className="ps-meetings-sound-section">
                         <h4>Usados recientemente</h4>
                         <div className="ps-meetings-sound-grid is-recent">
@@ -3198,7 +3182,7 @@ export default function CommunityMeetingRoom({
                       </section>
                     )}
                     <section className="ps-meetings-sound-section">
-                      <h4>{normalizedSoundSearch ? "Resultados" : "Biblioteca de sonidos"}</h4>
+                      <h4>Biblioteca de sonidos</h4>
                       {MEETING_SOUND_CATEGORIES.map((category) => {
                         const sounds = filteredMeetingSounds.filter((sound) => sound.category === category);
                         if (!sounds.length) return null;
@@ -3218,7 +3202,6 @@ export default function CommunityMeetingRoom({
                           </div>
                         );
                       })}
-                      {!filteredMeetingSounds.length && <p className="ps-meetings-sound-empty">No hay sonidos que coincidan con esa búsqueda.</p>}
                     </section>
                   </div>
                 )}

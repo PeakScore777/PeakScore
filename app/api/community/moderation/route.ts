@@ -23,6 +23,38 @@ export async function GET() {
     return fail("Solo el founder puede consultar la moderación global.", 403);
   }
 
+  const searchTerm = new URL(request.url).searchParams.get("search")?.trim() ?? "";
+  if (searchTerm.length >= 2) {
+    const safeTerm = searchTerm.replace(/[%,_()]/g, "").slice(0, 80);
+    if (!safeTerm) return NextResponse.json({ members: [] }, {
+      status: 200,
+      headers: { "Cache-Control": "no-store" },
+    });
+
+    let searchQuery = supabase.from("community_member_profiles")
+      .select("user_id,display_name,member_number,account_name")
+      .order("display_name", { ascending: true })
+      .limit(20);
+    const isMemberNumber = /^\d{1,10}$/.test(safeTerm);
+    const isUserId = UUID_PATTERN.test(safeTerm);
+    if (isUserId) {
+      searchQuery = searchQuery.eq("user_id", safeTerm);
+    } else if (isMemberNumber) {
+      searchQuery = searchQuery
+        .or("display_name.ilike.%" + safeTerm + "%,account_name.ilike.%" + safeTerm + "%,member_number.eq." + Number(safeTerm));
+    } else {
+      searchQuery = searchQuery.or(
+        "display_name.ilike.%" + safeTerm + "%,account_name.ilike.%" + safeTerm + "%",
+      );
+    }
+    const { data: members, error: searchError } = await searchQuery;
+    if (searchError) return fail("No se pudo buscar miembros para moderación.", 503);
+    return NextResponse.json({ members: members ?? [] }, {
+      status: 200,
+      headers: { "Cache-Control": "no-store" },
+    });
+  }
+
   const { data, error } = await supabase.rpc("get_community_founder_moderation_snapshot", {
     p_limit: 100,
   });

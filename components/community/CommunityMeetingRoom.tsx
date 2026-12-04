@@ -1277,9 +1277,11 @@ export default function CommunityMeetingRoom({
         })
         .on(RoomEvent.Disconnected, handleDisconnected);
 
+      // prepareConnection must be in flight before the click whenever possible.
+      // Keep it as a best-effort warmup; do not await it before starting connect.
       const prepareStartedAt = Date.now();
       let prepareDurationMs: number | null = null;
-      void activeRoom.prepareConnection(payload.url, payload.token)
+      const preparePromise = activeRoom.prepareConnection(payload.url, payload.token)
         .catch(() => undefined)
         .finally(() => {
           prepareDurationMs = Date.now() - prepareStartedAt;
@@ -1290,7 +1292,9 @@ export default function CommunityMeetingRoom({
       }
 
       const liveKitConnectStartedAt = Date.now();
+      // Start the LiveKit handshake immediately; DNS/TLS preparation runs in parallel.
       await activeRoom.connect(payload.url, payload.token, { autoSubscribe: true });
+      void preparePromise;
       const liveKitConnectDurationMs = Date.now() - liveKitConnectStartedAt;
       if (!isCurrentAttempt() || roomRef.current !== activeRoom) {
         await disconnectRoomSafely(activeRoom);

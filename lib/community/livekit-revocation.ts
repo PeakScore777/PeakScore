@@ -41,10 +41,15 @@ export async function disconnectCommunitySpaceParticipant(
       secret: apiSecret,
     });
     const roomPrefix = "peakscore-" + spaceId + "-";
+    const roomPrefixes = spaceId === "00000000-0000-4000-8000-000000000001"
+      ? [roomPrefix, "peakscore-null-"]
+      : [roomPrefix];
     const rooms = await liveKit.room.listRooms();
     const spaceRooms = rooms.filter((room) => {
-      if (typeof room.name !== "string" || !room.name.startsWith(roomPrefix)) return false;
-      return UUID_PATTERN.test(room.name.slice(roomPrefix.length));
+      if (typeof room.name !== "string") return false;
+      const matchingPrefix = roomPrefixes.find((prefix) => room.name.startsWith(prefix));
+      return matchingPrefix !== undefined
+        && UUID_PATTERN.test(room.name.slice(matchingPrefix.length));
     });
 
     // A token can outlive an empty room. If no room is present, we cannot

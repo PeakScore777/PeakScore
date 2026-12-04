@@ -3555,7 +3555,30 @@ export default function CommunityPage() {
         schema: "public",
         table: "community_access_status_events",
         filter: "user_id=eq." + userId,
-      }, () => {
+      }, (payload) => {
+        const accessEvent = payload.new as { user_id?: unknown; change_type?: unknown } | null;
+        if (!active || accessEvent?.user_id !== userId) return;
+        if (accessEvent.change_type === "role") {
+          // A changed global role can revoke an already-open private-channel
+          // subscription. Close this client's channels and reload for fresh RLS.
+          void (async () => {
+            const roleSensitiveChannels = supabase.getChannels().filter((channel) => {
+              const topic = channel.topic.replace(/^realtime:/, "");
+              return topic === "community-presence" || topic.startsWith("community-messages-");
+            });
+            await Promise.allSettled(roleSensitiveChannels.map((channel) => supabase.removeChannel(channel)));
+            if (!active) return;
+            updateCommunityVoicePresence(null);
+            stopCommunityTyping();
+            setActiveChannelId(null);
+            activeChannelIdRef.current = null;
+            setMeetingJoinRequested(false);
+            setMeetingJoinCompleted(false);
+            setMeetingJoinError("");
+            window.location.reload();
+          })();
+          return;
+        }
         void (async () => {
           const { data, error } = await supabase.rpc("get_my_community_access_status");
           if (!active || error || !data || typeof data !== "object") return;

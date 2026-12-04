@@ -190,3 +190,15 @@ Do not arbitrarily lower the JWT lifetime to a few minutes: Supabase documents c
 
 ### Unverified provider setting
 The Supabase Dashboard setting `Realtime → Settings → Allow public access` could not be read through the connected project tools. Keep the setting explicitly unverified; inventory every public Realtime topic across the full application before disabling it globally. The community's private-channel and RLS changes are staged in the repository and have not been applied to production.
+
+
+### LiveKit token revocation window
+The meeting-token route signs LiveKit credentials with `ttl: "10m"`. LiveKit's current token documentation states that LiveKit Cloud retains participant token revocations for 10 minutes, so the configured maximum token lifetime matches (and does not exceed) the revocation-retention window. This is intentional: increasing the meeting token TTL beyond 10 minutes would weaken the guarantee unless the provider's revocation retention were increased.
+
+The scoped revocation helper supplies a Unix-second `revokeTokenTs` cutoff and uses `Promise.allSettled` across every room identified for the target space. It returns `pending` rather than `completed` when the provider is unavailable, the room cannot be found, or any removal/revocation request fails. Moderation UI and audit records must preserve this distinction; do not report an unverified revocation as successful.
+
+For custom/self-hosted deployments, stock LiveKit `RemoveParticipant` does not invalidate old participant tokens. The environment opt-in is only appropriate for a separately tested server-side revocation implementation. The token endpoint blocks issuance when that capability is not confirmed. Never enable this override for a stock self-hosted server.
+
+Official references:
+- LiveKit token grants and revocation window: https://docs.livekit.io/frontends/reference/tokens-grants/
+- LiveKit participant removal and `revoke_token_ts`: https://docs.livekit.io/intro/basics/rooms-participants-tracks/participants/

@@ -3063,7 +3063,7 @@ export default function CommunityMeetingRoom({
                           </div>
                         )}
                         <span
-                          className={"ps-meetings-camera-name" + (participant.isLocal ? " is-local" + (!controlsVisible ? " is-controls-hidden" : "") + (!microphoneEnabled ? " is-muted" : "") : "")}
+                          className={"ps-meetings-camera-name" + (participant.isLocal ? " is-local" + (!microphoneEnabled ? " is-muted" : "") : "")}
                           title={participant.isLocal && !microphoneEnabled ? "Tu micrófono está silenciado" : undefined}
                         >
                           {participant.isLocal && !microphoneEnabled && <MicOff size={14} className="ps-meetings-camera-muted-icon" aria-hidden="true"/>}

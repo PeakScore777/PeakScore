@@ -8,8 +8,10 @@ export type MeetingEventSoundId =
   | "camera-off";
 
 const SOUND_SOURCES: Record<MeetingEventSoundId, string> = {
-  "member-join": "/meetings/sounds/meeting-join.wav",
-  "member-leave": "/meetings/sounds/meeting-leave.wav",
+  // The compressed MP3 versions are already in public/meetings/sounds.
+  // Keep presence cues tiny so a cold client can decode them before the next arrival.
+  "member-join": "/meetings/sounds/meeting-join.mp3",
+  "member-leave": "/meetings/sounds/meeting-leave.mp3",
   "interface-click": "/meetings/sounds/meeting-click.wav",
   "microphone-on": "/meetings/sounds/meeting-mic-on.mp3",
   "microphone-off": "/meetings/sounds/meeting-mic-off.mp3",
@@ -18,8 +20,9 @@ const SOUND_SOURCES: Record<MeetingEventSoundId, string> = {
 };
 
 const SOUND_VOLUMES: Record<MeetingEventSoundId, number> = {
-  "member-join": 0.18,
-  "member-leave": 0.15,
+  // Presence cues need to stand out clearly over the quiet interface sounds.
+  "member-join": 0.42,
+  "member-leave": 0.36,
   "interface-click": 0.22,
   "microphone-on": 0.11,
   "microphone-off": 0.10,

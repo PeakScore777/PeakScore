@@ -578,6 +578,7 @@ export default function CommunityMeetingRoom({
   }, []);
   const [permissions, setPermissions] = useState<MeetingJoinPayload["permissions"]>(undefined);
   const [status, setStatus] = useState<"idle" | "connecting" | "connected" | "reconnecting">("idle");
+  const [connectionConfirmed, setConnectionConfirmed] = useState(false);
   const [error, setError] = useState("");
   const [mediaPermissionDialog, setMediaPermissionDialog] = useState<MediaPermissionTarget | null>(null);
   const [mediaPermissionHint, setMediaPermissionHint] = useState("");
@@ -1160,6 +1161,7 @@ export default function CommunityMeetingRoom({
       mountedRef.current && connectAttemptRef.current === attemptId;
     let connectingRoom: Room | null = null;
     setStatus("connecting");
+    setConnectionConfirmed(false);
     setHasLeftMeeting(false);
     setError("");
 
@@ -1277,7 +1279,6 @@ export default function CommunityMeetingRoom({
               Array.from(activeRoom.remoteParticipants.values()).map((participant) => participant.identity),
             );
             participantSoundsReadyRef.current = true;
-            setStatus("connected");
           }
           refreshRoom();
         })
@@ -1309,6 +1310,7 @@ export default function CommunityMeetingRoom({
 
       setRoom(activeRoom);
       setPermissions(payload.permissions);
+      setConnectionConfirmed(true);
       setStatus("connected");
       setAudioUnlocked(false);
       // Only replace the lobby once LiveKit has confirmed the room connection.
@@ -2440,7 +2442,7 @@ export default function CommunityMeetingRoom({
     <>
     <section
       ref={meetingShellRef}
-      className={"ps-meetings-room" + (isStage ? " is-stage" : " is-voice") + (isFullscreen ? " is-fullscreen" : "") + (status !== "connected" && status !== "reconnecting" && !error && !hasLeftMeeting ? " is-joining" : "")}
+      className={"ps-meetings-room" + (isStage ? " is-stage" : " is-voice") + (isFullscreen ? " is-fullscreen" : "") + (!connectionConfirmed && !error && !hasLeftMeeting ? " is-joining" : "")}
       aria-label={isStage ? "Escenario de reunión" : "Sala de voz"}
       onPointerMove={(event) => {
         if (event.pointerType === "mouse" || event.pointerType === "pen") revealMeetingControls();

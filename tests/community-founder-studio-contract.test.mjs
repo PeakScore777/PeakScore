@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [studio, roleApi, channelApi, founderHelper, migration, communityPage, communityThemeStyles, profileLoader] = await Promise.all([
+const [studio, roleApi, channelApi, founderHelper, migration, communityPage, communityThemeStyles, profileLoader, communityGlobalStyles] = await Promise.all([
   readFile(new URL("../components/community/CommunityFounderStudio.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/roles/catalog/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/channels/route.ts", import.meta.url), "utf8"),
@@ -11,6 +11,7 @@ const [studio, roleApi, channelApi, founderHelper, migration, communityPage, com
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/peakscore-community-theme.module.css", import.meta.url), "utf8"),
   readFile(new URL("../components/community/CommunityProfileLoader.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../app/comunidad/community-global.css", import.meta.url), "utf8"),
 ]);
 
 testCase("founder studio contains working member, role and channel sections", () => {
@@ -199,12 +200,21 @@ testCase("personal community ambience is opened from the own-profile dock and re
   assert.match(communityPage, /renderCommunityAppearancePicker\("desktop"\)/);
   assert.match(communityPage, /community-member-self-section/);
   assert.match(communityPage, /community-appearance-toggle-mobile/);
+  assert.match(communityPage, /appearanceSurfaceMode/);
+  assert.match(communityPage, /data-community-surface=\{appearanceSurfaceMode\}/);
+  assert.match(communityPage, /Tono complementario/);
+  assert.match(communityPage, /secondaryColor: appearanceSecondaryColor/);
+  assert.match(communityPage, /--community-theme-accent-secondary/);
+  assert.match(communityPage, /Noche/);
+  assert.match(communityPage, /Día/);
+  assert.match(communityGlobalStyles, /community-theme-accent-secondary/);
+  assert.match(communityGlobalStyles, /data-community-surface="light"/);
   assert.match(communityPage, /renderCommunityAppearancePicker\("mobile"\)/);
   assert.match(communityPage, /Ambiente de PeakScore/);
-  for (const palette of ["onyx", "bosque", "ambar", "brasa", "aurora", "orquidea"]) {
+  for (const palette of ["onyx", "bosque", "ambar", "brasa", "aurora", "orquidea", "cobalto", "jade", "granate", "glaciar", "lumen", "coral", "safiro"]) {
     assert.ok(communityPage.includes('id: "' + palette + '"'), "Missing palette: " + palette);
   }
-  assert.match(communityPage, /Crear mi tono/);
+  assert.match(communityPage, /Diseña tu ambiente/);
   assert.match(communityPage, /communityHslToHex/);
   assert.match(communityPage, /communityHexToHsl/);
   assert.match(communityPage, /const customCanvas = communityHslToHex/);
@@ -213,8 +223,8 @@ testCase("personal community ambience is opened from the own-profile dock and re
   assert.match(communityPage, /setCustomHue\(hsl\.hue\)/);
   assert.match(communityPage, /appearanceStorageKey/);
   assert.match(communityPage, /window\.localStorage\.setItem\(appearanceStorageKey/);
-  assert.match(communityPage, /Solo cambia tu pantalla/);
-  assert.match(communityPage, /"--community-theme-canvas": canvasBackground/);
+  assert.match(communityPage, /Tu combinación se aplica a canales, mensajes y paneles/);
+  assert.match(communityPage, /"--community-theme-canvas": visibleCanvasBackground/);
   assert.match(communityThemeStyles, /community-appearance-popover-desktop[\s\S]*?bottom: calc\(100% \+ 10px\)/);
   assert.match(communityThemeStyles, /community-appearance-popover-mobile[\s\S]*?position: fixed/);
 });

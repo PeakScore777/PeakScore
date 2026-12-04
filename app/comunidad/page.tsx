@@ -2123,17 +2123,21 @@ export default function CommunityPage() {
       void loadCommunityProfileUiStyles().catch(() => undefined);
       prefetchCommunityProfile(userId);
     };
-    const idleWindow = window as typeof window & {
+    const idleWindow = window as unknown as {
       requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
       cancelIdleCallback?: (handle: number) => void;
     };
-    const handle = idleWindow.requestIdleCallback
-      ? idleWindow.requestIdleCallback(warmOwnProfile, { timeout: 900 })
+    const usedIdleCallback = typeof idleWindow.requestIdleCallback === "function";
+    const handle = usedIdleCallback
+      ? idleWindow.requestIdleCallback!(warmOwnProfile, { timeout: 900 })
       : window.setTimeout(warmOwnProfile, 320);
     return () => {
       cancelled = true;
-      if (idleWindow.requestIdleCallback) idleWindow.cancelIdleCallback?.(handle as number);
-      else window.clearTimeout(handle as number);
+      if (usedIdleCallback && typeof idleWindow.cancelIdleCallback === "function") {
+        idleWindow.cancelIdleCallback(handle);
+      } else {
+        window.clearTimeout(handle);
+      }
     };
   }, [userId, prefetchCommunityProfile]);
 

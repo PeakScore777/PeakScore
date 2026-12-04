@@ -1666,9 +1666,9 @@ testCase("camera cutout replaces the entire room background and media controls s
 });
 
 testCase("microphone and camera controls keep one fixed vertical baseline in both states", () => {
-  assert.match(meetingsStyles, /Final VC control geometry[\\s\\S]*?height:76px!important/);
-  assert.match(meetingsStyles, /\.ps-meetings-split-control\.is-enabled[\\s\\S]*?height:46px!important/);
-  assert.match(meetingsStyles, /\.ps-meetings-split-control\.is-camera-off[\\s\\S]*?height:46px!important/);
+  assert.match(meetingsStyles, /Final VC control geometry[\s\S]*?height:76px!important/);
+  assert.match(meetingsStyles, /\.ps-meetings-split-control\.is-enabled[\s\S]*?height:46px!important/);
+  assert.match(meetingsStyles, /\.ps-meetings-split-control\.is-camera-off[\s\S]*?height:46px!important/);
   assert.match(meetingsStyles, /translate:0 0!important/);
   assert.match(meetingRoom, /pendingCameraEffectRef\.current = backgroundMode/);
   assert.match(meetingRoom, /setIsCameraStarting\(true\)/);

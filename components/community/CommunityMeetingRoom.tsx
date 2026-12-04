@@ -920,14 +920,16 @@ export default function CommunityMeetingRoom({
     participantsOpen,
     closeMobileMeetingSheet,
   });
-  outsideMeetingStateRef.current = {
-    soundboardOpen,
-    deviceMenu,
-    moreMenuOpen,
-    chatOpen,
-    participantsOpen,
-    closeMobileMeetingSheet,
-  };
+  useEffect(() => {
+    outsideMeetingStateRef.current = {
+      soundboardOpen,
+      deviceMenu,
+      moreMenuOpen,
+      chatOpen,
+      participantsOpen,
+      closeMobileMeetingSheet,
+    };
+  }, [soundboardOpen, deviceMenu, moreMenuOpen, chatOpen, participantsOpen, closeMobileMeetingSheet]);
 
   // Dismiss device, sound and More popovers when clicking outside on every
   // platform. A ref keeps the listener current while the dependency tuple
@@ -1603,7 +1605,7 @@ export default function CommunityMeetingRoom({
         connectionInFlightRef.current = false;
       }
     }
-  }, [channelId, refreshRoom, handleMeetingInteraction, disconnectRoomSafely, onRoomConnected, onConnectionFailed]);
+  }, [channelId, refreshRoom, handleMeetingInteraction, disconnectRoomSafely, releaseScreenShareReservation, onRoomConnected, onConnectionFailed]);
 
   // Enter the selected voice/stage channel as soon as its room component mounts.
   // Microphone and camera remain disabled until the user explicitly enables them.

@@ -5922,19 +5922,22 @@ export default function CommunityPage() {
                     <span className="community-server-name">{activeSpace?.name ?? "PeakScore Community"}</span>
                     <button type="button" className="community-server-chevron-button"
                       onClick={() => setCommunityServerMenuOpen((open) => !open)}
-                      aria-haspopup="menu" aria-expanded={communityServerMenuOpen}
-                      aria-label={isFounder ? "Abrir control central de founder" : "Abrir ajustes de la comunidad"} title="Ajustes del servidor">
-                      <ChevronDown size={15} className={"community-server-menu-chevron" + (communityServerMenuOpen ? " is-open" : "")}/>
+                      aria-haspopup="menu" aria-controls="community-server-founder-menu"
+                      aria-expanded={communityServerMenuOpen}
+                      aria-label="Abrir configuración de PeakScore Community"
+                      title="Configuración de la comunidad">
+                      <ChevronDown size={18} strokeWidth={2.5}
+                        className={"community-server-menu-chevron" + (communityServerMenuOpen ? " is-open" : "")}/>
                     </button>
                   </div>
                   {communityServerMenuOpen && (
-                    <div className="community-server-menu" role="menu" aria-label="Administración del servidor">
+                    <div id="community-server-founder-menu" className="community-server-menu" role="menu" aria-label="Configuración de PeakScore Community">
                       <div className="community-server-menu-heading">
                         <span>ADMINISTRAR COMUNIDAD</span>
                         <span className="community-server-menu-founder">FOUNDER</span>
                       </div>
                       <button type="button" role="menuitem" onClick={() => openFounderStudio("branding")}>
-                        <Settings size={16}/><span><strong>Ajustes del servidor</strong><small>Identidad, icono, portada y apariencia</small></span>
+                        <Settings size={16}/><span><strong>Configuración de la comunidad</strong><small>Identidad, icono, portada, canales y seguridad</small></span>
                       </button>
                       <div className="community-server-menu-divider"/>
                       <button type="button" role="menuitem" onClick={() => openFounderStudio("channels", "create-channel")}>

@@ -5778,6 +5778,117 @@ export default function CommunityPage() {
   }
 
 
+  const renderCommunityAppearancePicker = (variant: "desktop" | "mobile") => (
+    !isMeetingChannel && appearanceOpen ? (
+      <div className={"community-appearance-popover community-appearance-popover-" + variant}
+        role="dialog" aria-label="Personalizar ambiente de PeakScore" onPointerDown={(event) => event.stopPropagation()}>
+        <div className="community-appearance-heading">
+          <div>
+            <span>Ambiente de PeakScore</span>
+            <small>Personaliza los colores que ves tú</small>
+          </div>
+          <button type="button" onClick={() => setAppearanceOpen(false)} aria-label="Cerrar personalización">
+            <X size={16}/>
+          </button>
+        </div>
+
+        <div className="community-appearance-section-title">
+          <span>Paletas</span>
+          <button type="button" onClick={() => setAppearanceMode("onyx")}>Restablecer</button>
+        </div>
+        <div className="community-appearance-presets" role="group" aria-label="Paletas de color">
+          <button type="button"
+            className={"community-appearance-swatch" + (appearanceMode === "server" ? " is-selected" : "")}
+            onClick={() => setAppearanceMode("server")} aria-pressed={appearanceMode === "server"}>
+            <i style={{ background: "linear-gradient(135deg, " + (activeSpace?.accent_color ?? "#A9B5C9") + ", " + (activeSpace?.background_color ?? "#20242b") + ")" }}/>
+            <span>Del espacio</span>
+          </button>
+          {COMMUNITY_APPEARANCE_PALETTES.map((option) => (
+            <button key={option.id} type="button"
+              className={"community-appearance-swatch" + (appearanceMode === option.id ? " is-selected" : "")}
+              onClick={() => setAppearanceMode(option.id)} aria-label={option.label}
+              aria-pressed={appearanceMode === option.id} title={option.label}>
+              <i style={{ background: "linear-gradient(135deg, " + option.accent + " 0%, " + option.panel + " 100%)" }}/>
+              <span>{option.label}</span>
+            </button>
+          ))}
+        </div>
+
+        <div className="community-appearance-divider"/>
+        <div className="community-appearance-section-title">
+          <span>Crear mi tono</span>
+          <span className="community-appearance-live-dot">EN VIVO</span>
+        </div>
+        <div className="community-theme-picker">
+          <div className="community-theme-picker-spectrum"
+            role="slider" tabIndex={0} aria-label="Saturación y luminosidad del color"
+            aria-valuemin={0} aria-valuemax={100} aria-valuenow={customSaturation}
+            style={{ backgroundImage: "linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, hsl(" + customHue + " 100% 50%))" }}
+            onPointerDown={(event) => {
+              event.currentTarget.setPointerCapture(event.pointerId);
+              updateCommunityThemePlane(event);
+            }}
+            onPointerMove={(event) => {
+              if (event.buttons === 1) updateCommunityThemePlane(event);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowLeft" || event.key === "ArrowRight" || event.key === "ArrowUp" || event.key === "ArrowDown") {
+                event.preventDefault();
+                const step = event.shiftKey ? 8 : 2;
+                const nextSaturation = Math.max(0, Math.min(100, customSaturation + (event.key === "ArrowRight" ? step : event.key === "ArrowLeft" ? -step : 0)));
+                const nextLightness = Math.max(30, Math.min(84, customLightness + (event.key === "ArrowUp" ? step : event.key === "ArrowDown" ? -step : 0)));
+                setCustomSaturation(nextSaturation);
+                setCustomLightness(nextLightness);
+                setAppearanceCustomColor(communityHslToHex(customHue, nextSaturation, nextLightness));
+                setAppearanceMode("custom");
+              }
+            }}>
+            <span className="community-theme-picker-thumb" style={{
+              left: customSaturation + "%",
+              top: ((84 - customLightness) / 54 * 100) + "%",
+              background: appearanceCustomColor,
+            }}/>
+          </div>
+          <div className="community-theme-picker-controls">
+            <div className="community-theme-hue-control">
+              <label htmlFor="community-theme-hue">Espectro</label>
+              <input id="community-theme-hue" type="range" min={0} max={360} value={customHue}
+                onChange={(event) => {
+                  const hue = Number(event.target.value);
+                  setCustomHue(hue);
+                  setAppearanceCustomColor(communityHslToHex(hue, customSaturation, customLightness));
+                  setAppearanceMode("custom");
+                }}/>
+            </div>
+            <div className="community-theme-selected-color">
+              <i style={{ background: appearanceCustomColor }}/>
+              <span>{appearanceCustomColor.toUpperCase()}</span>
+              <input type="color" aria-label="Elegir tono exacto" value={appearanceCustomColor}
+                onChange={(event) => {
+                  setAppearanceCustomColor(event.target.value.toUpperCase());
+                  setAppearanceMode("custom");
+                }}/>
+            </div>
+          </div>
+        </div>
+
+        <div className="community-appearance-divider"/>
+        <button type="button" className={"community-appearance-chroma" + (chromaEnabled ? " is-enabled" : "")}
+          onClick={() => setChromaEnabled((enabled) => !enabled)} aria-pressed={chromaEnabled}>
+          <span><i/> Resplandor ambiental</span>
+          <strong>{chromaEnabled ? "Activado" : "Desactivado"}</strong>
+        </button>
+        <div className="community-appearance-preview" aria-label="Vista previa del ambiente">
+          <span style={{ background: communityThemePanel }}/>
+          <span style={{ background: communityThemeRaised }}/>
+          <span style={{ background: communityThemeAccent }}/>
+          <small>Vista previa</small>
+        </div>
+        <p className="community-appearance-note">Solo cambia tu pantalla. Se guarda en este dispositivo para esta comunidad.</p>
+      </div>
+    ) : null
+  );
+
   if (loading) {
     return (
       <main className="relative flex h-[calc(100dvh-72px)] min-h-[calc(100dvh-72px)] w-full items-center justify-center overflow-hidden bg-[#070b13] p-0 text-white">
@@ -6173,41 +6284,6 @@ export default function CommunityPage() {
             )}
           </header>
 
-          {!isMeetingChannel && appearanceOpen && (
-            <div className="community-appearance-popover" role="dialog" aria-label="Apariencia de la comunidad">
-              <div className="community-appearance-title">
-                <span>Fondo de la comunidad</span>
-                <button type="button" onClick={() => setAppearanceOpen(false)} aria-label="Cerrar apariencia"><X size={15}/></button>
-              </div>
-              <div className="community-appearance-presets" role="group" aria-label="Colores predeterminados">
-                {([
-                  { id: "server", label: "Servidor", color: activeSpace?.background_color ?? "#08090b" },
-                  { id: "black", label: "Negro", color: "#08090b" },
-                  { id: "white", label: "Blanco", color: "#f1f3f5" },
-                ] as const).map((option) => (
-                  <button key={option.id} type="button"
-                    className={"community-appearance-swatch" + (appearanceMode === option.id ? " is-selected" : "")}
-                    onClick={() => setAppearanceMode(option.id)}
-                    aria-label={option.label} aria-pressed={appearanceMode === option.id}
-                    title={option.label}>
-                    <i style={{ background: option.color }}/>
-                    <span>{option.label}</span>
-                  </button>
-                ))}
-              </div>
-              <label className="community-appearance-custom">
-                <span>Color personalizado</span>
-                <input type="color" value={appearanceCustomColor}
-                  onChange={(event) => { setAppearanceCustomColor(event.target.value); setAppearanceMode("custom"); }}/>
-              </label>
-              <button type="button" className={"community-appearance-chroma" + (chromaEnabled ? " is-enabled" : "")}
-                onClick={() => setChromaEnabled((enabled) => !enabled)} aria-pressed={chromaEnabled}>
-                <span><i/> Fondo Chroma</span>
-                <strong>{chromaEnabled ? "Activado" : "Desactivado"}</strong>
-              </button>
-              <p>Tu apariencia se guarda en este dispositivo y solo cambia tu vista.</p>
-            </div>
-          )}
 
           {isMeetingChannel ? (
             <div className="community-voice-channel-shell">

@@ -5005,10 +5005,11 @@ export default function CommunityPage() {
 
     let timeoutActivatedDuringSend = false;
     let raidHoldActivatedDuringSend = false;
-    const activateTimeoutFromResponse = (timeout: { expires_at?: string | null; reason?: string } | undefined) => {
+    const activateTimeoutFromResponse = (timeout: { space_id?: string | null; expires_at?: string | null; reason?: string } | undefined) => {
       if (!timeout?.expires_at || Date.parse(timeout.expires_at) <= Date.now()) return false;
       timeoutActivatedDuringSend = true;
       setCommunityTimeoutRestriction({
+        ...(timeout.space_id ? { space_id: timeout.space_id } : {}),
         reason: timeout.reason ?? "Silencio temporal aplicado por RAFAEL.",
         issued_at: new Date().toISOString(),
         expires_at: timeout.expires_at,

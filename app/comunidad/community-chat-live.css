@@ -1010,3 +1010,14 @@
     background:#202020;
   }
 }
+
+
+/* Meeting header shortcuts belong to mobile only; desktop uses the call dock. */
+.community-page .community-chat-header-actions.community-meeting-mobile-header-actions {
+  display:none!important;
+}
+@media (max-width:760px) {
+  .community-page .community-chat-header-actions.community-meeting-mobile-header-actions {
+    display:flex!important;
+  }
+}

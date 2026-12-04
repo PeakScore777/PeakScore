@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { after, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { isSameOriginMutation, readBodyWithinLimit } from "@/lib/security/request-guards";
+import { consumeUserRateLimit, isSameOriginMutation, readBodyWithinLimit } from "@/lib/security/request-guards";
 import { registerRafaelGeminiSignal } from "@/lib/community/rafael-gemini";
 import { moderateKeruvMessageWithGemini } from "@/lib/community/keruv-gemini";
 
@@ -115,6 +115,17 @@ async function createCommunityMessage(request: Request) {
     : typeof payload.reply_to_message_id === "string" ? payload.reply_to_message_id : "";
   if (!UUID_PATTERN.test(channelId) || !body || body.length > 2_000) return fail("El canal o el mensaje no son válidos.", 400);
   if (replyId !== null && !UUID_PATTERN.test(replyId)) return fail("La respuesta citada no es válida.", 400);
+
+  const aiReviewLimit = await consumeUserRateLimit(supabase, "community-message-ai-review");
+  if (aiReviewLimit.unavailable) {
+    return fail("La protección de revisión de mensajes no está disponible. Inténtalo de nuevo.", 503, "COMMUNITY_AI_RATE_LIMIT_UNAVAILABLE");
+  }
+  if (!aiReviewLimit.allowed) {
+    return NextResponse.json(
+      { error: "Has enviado demasiados mensajes en poco tiempo. Espera un minuto antes de volver a intentarlo." },
+      { status: 429, headers: { "Retry-After": "60", "Cache-Control": "no-store" } },
+    );
+  }
 
   const attemptId = randomUUID();
   const keruvReview = await moderateKeruvMessageWithGemini({

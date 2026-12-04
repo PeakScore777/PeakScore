@@ -10011,3 +10011,16 @@
   :global(.community-appearance-swatch > i) { height: 54px !important; }
   :global(.community-appearance-swatch > span) { font-size: 9px !important; }
 }
+
+
+/* Remove the outer panel behind the chat composer; keep the input itself intact. */
+.root :global(.community-page .community-layout .community-chat-composer-wrap) {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: 0 !important;
+  outline: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}

@@ -206,19 +206,19 @@ Official references:
 
 ## Live Supabase verification — 2026-12-04 18:35 UTC
 
-Unlike the initial static pass above, this follow-up also inspected the connected Supabase project's live schema, RLS catalog, publication membership, triggers and migration ledger. This was a read-only verification; no SQL migration was applied from this session.
+Unlike the initial static pass above, this follow-up also inspected the connected Supabase project's live schema, RLS catalog, publication membership, triggers and migration ledger. This pass initially used read-only checks. Two reviewed, non-destructive migrations were subsequently applied from this session, and their live ledger/schema state was verified below.
 
 ### Confirmed in the connected production database
 - `community_presence_read_global_members` and `community_presence_write_global_members` exist on `realtime.messages`. Both require the private `community-presence` topic, enabled Community, and effective global `view_channels` permission.
 - The active typing Broadcast read policy requires `view_channels` and private-channel visibility. The send policy additionally requires `send_messages`, a non-archived, writable channel, and the same private-channel check.
-- `community_access_status_events` and `community_space_access_events` are in `supabase_realtime`, have RLS enabled, and grant authenticated users only self-row SELECT. The global event table currently has only `id`, `user_id`, and `created_at`.
-- The server-owned delete Broadcast migration and the restriction of `realtime.send(jsonb,text,text,boolean)` to `postgres` are present in the production migration ledger.
-- No trigger currently exists on `public.community_member_roles` other than the guard that rejects a PreICFES-only role in the global role table. Therefore global role changes do not yet emit a self-only access event.
+- `community_access_status_events` and `community_space_access_events` are in `supabase_realtime`, have RLS enabled, and grant authenticated users only self-row SELECT. The global event table now has `change_type` constrained to `restriction` or `role`.
+- Server-owned message-delete Broadcasts are applied, and the authenticated Broadcast INSERT policy permits only strict self-typing payloads. The provider-owned `realtime.send` ACL still has `PUBLIC EXECUTE`; the ledger entry does not mean this provider-level privilege was removed.
+- `community_global_role_access_event` now exists on `public.community_member_roles`, alongside the guard that rejects a PreICFES-only role in the global role table. It emits a self-only `change_type='role'` event for global role INSERT/UPDATE/DELETE.
 
-### Global role change notification — prepared, not yet deployed
-Branch migration `20261204190000_community_global_role_access_events.sql` adds a constrained `change_type` column and a security-definer trigger on `public.community_member_roles`. The browser listener recognizes only the affected user's own `role` event, closes its local Community chat and Presence channels, and reloads with fresh permissions.
+### Global role change notification — applied and verified
+Migration `20261204184359_community_global_role_access_events.sql` adds a constrained `change_type` column and a security-definer trigger on `public.community_member_roles`. The browser listener recognizes only the affected user's own `role` event, closes its local Community chat and Presence channels, and reloads with fresh permissions.
 
-The exact migration ledger query did **not** contain `20261204190000`; the live table did **not** contain `change_type`; and the global role trigger was absent. This migration is **pending** and this session did not apply it to production. Apply it through the normal reviewed migration pipeline, then verify the ledger, column, trigger and self-only RLS again.
+The connected ledger contains version `20261204184359` (`community_global_role_access_events`); the `change_type` column and check constraint exist; the trigger is installed; and the event table remains self-readable only. A rollback-only transaction test inserted a temporary non-privileged role assignment, verified that exactly one role event was emitted, and rolled back. Production retained zero test role assignments and zero persisted test role events.
 
 This client refresh is containment for a cooperative PeakScore client, not hard remote socket revocation. A hostile client can ignore the event, and Supabase Realtime caches channel authorization for an established connection. Do not claim immediate forced revocation for an already-open hostile socket. Database RLS remains authoritative for Postgres operations; existing Broadcast/Presence socket authorization still needs a provider-supported invalidation path or expiry/reconnect boundary.
 
@@ -226,8 +226,8 @@ This client refresh is containment for a cooperative PeakScore client, not hard 
 The current branch contains the updated contract that checks expired poll deletion through server-owned private `message_deleted` Broadcasts rather than browser-side Postgres DELETE subscriptions. The latest CI run was still in progress at the time of this note; report no green result until its final job conclusions are available. The Vercel status check also remained blocked by an account-level deployment page, separately from GitHub Actions.
 
 ### Current state summary
-- **Applied and live:** private typing authorization, private Presence authorization, self-only access event streams for restrictions and PreICFES access, private Postgres Change topics, server-owned message deletion Broadcasts, and RLS that permits authenticated Broadcast inserts only for strict self-typing payloads. The `realtime.send` function's catalog ACL still grants PUBLIC EXECUTE; do not claim provider-level executor-only ACL was achieved.
-- **In branch, not live:** global Community role-change event column and trigger.
+- **Applied and live:** private typing authorization, private Presence authorization, self-only access event streams for restrictions, PreICFES access and global role changes, private Postgres Change topics, server-owned message deletion Broadcasts, and RLS that permits authenticated Broadcast inserts only for strict self-typing payloads. The `realtime.send` function's catalog ACL still grants PUBLIC EXECUTE; do not claim provider-level executor-only ACL was achieved.
+- **In branch and live:** the global Community role-change event column and trigger.
 - **Still unverified / residual:** managed Realtime binary version, Dashboard `Allow public access`, hard server-side termination of hostile existing sockets, session-id validation against `auth.sessions`.
 
 
@@ -242,3 +242,10 @@ The current application protection is the `realtime.messages` RLS boundary:
 - The SQL `realtime.send` function is invoker-security, so it does not bypass these message-table RLS checks.
 
 This prevents the browser from using that function to forge `message_deleted` under the current policies. However, the project-specific Data API exposed-schema setting was not available through the connector. Supabase's documented default API schema list is `public`, `storage`, and `graphql_public`; the `realtime` schema is not in that default list. Confirm that this project's Data API does not expose `realtime` before considering the direct RPC path closed. Keep the strict RLS policy regardless. Provider-owned ACL hardening remains a defense-in-depth residual.
+
+
+### Rafael timeout notice RLS performance
+Migration `20261204184347_rafael_timeout_rls_initplan.sql` was applied and verified. It changes the self-only recipient predicate from row-by-row `auth.uid()` evaluation to `(select auth.uid())`, preserving the bot key, automatic-timeout command, recipient ownership, Community lifecycle, kick and channel-view/private-channel checks. Supabase's performance issue `auth_rls_initplan` no longer appears; the remaining performance warning group is the eight reviewed additive Founder/guardian policy pairs.
+
+### Supabase Auth password warning
+Supabase's security advisor still reports **Leaked Password Protection Disabled**. Current Supabase documentation says the HaveIBeenPwned-backed feature is available on Pro and above. It was not enabled or upgraded from this session; do not upgrade the project just to clear this warning without explicitly reviewing the recurring plan cost. Keep this as an operator-level setting to revisit if the project plan already supports it.

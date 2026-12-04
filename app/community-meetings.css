@@ -12593,3 +12593,50 @@
     max-height:calc(100dvh - 96px)!important;
   }
 }
+
+/* The single-participant mobile card has higher-specificity grid label rules.
+   Override those rules so a parked local tile still shows only its mute glyph. */
+@media (max-width:760px) {
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar)
+  .ps-meetings-stage > .ps-meetings-participant-grid.is-single
+  > .ps-meetings-camera-tile:only-child
+  > .ps-meetings-camera-name.is-controls-hidden:not(.is-muted) {
+    display:none!important;
+  }
+
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar)
+  .ps-meetings-stage > .ps-meetings-participant-grid.is-single
+  > .ps-meetings-camera-tile:only-child
+  > .ps-meetings-camera-name.is-controls-hidden.is-muted {
+    position:absolute!important;
+    inset:auto!important;
+    right:auto!important;
+    bottom:12px!important;
+    left:12px!important;
+    display:inline-flex!important;
+    grid-column:auto!important;
+    grid-row:auto!important;
+    width:30px!important;
+    min-width:30px!important;
+    max-width:30px!important;
+    height:30px!important;
+    min-height:30px!important;
+    align-items:center!important;
+    justify-content:center!important;
+    margin:0!important;
+    padding:0!important;
+    border:1px solid rgb(255 255 255 / 15%)!important;
+    border-radius:9px!important;
+    background:rgb(5 6 8 / 78%)!important;
+    box-shadow:0 4px 14px rgb(0 0 0 / 24%)!important;
+  }
+
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar)
+  .ps-meetings-stage > .ps-meetings-participant-grid.is-single
+  > .ps-meetings-camera-tile:only-child
+  > .ps-meetings-camera-name.is-controls-hidden.is-muted
+  > .ps-meetings-camera-name-text {
+    display:none!important;
+  }
+}
+

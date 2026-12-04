@@ -2005,7 +2005,7 @@ testCase("global kick/ban/timeout revokes only rooms in the restricted space and
   assert.match(tokenRoute, /emptyTimeout: 12 \* 60/);
   assert.match(tokenRoute, /finalHasActiveTimeout/);
   assert.match(tokenRoute, /MEETING_FINAL_ACCESS_CHECK_UNAVAILABLE/);
-  assert.match(tokenRoute, /MEETING_TOKEN_REVOCATION_UNCONFIRMED/);
+  assert.match(tokenRoute, /LIVEKIT_TOKEN_REVOCATION_UNCONFIRMED/);
   assert.match(tokenRoute, /LIVEKIT_TOKEN_REVOCATION_CONFIRMED/);
   assert.match(tokenRoute, /MEETING_FINAL_PERMISSIONS_UNAVAILABLE/);
   assert.match(tokenRoute, /finalSettings\.screen_share_roles/);

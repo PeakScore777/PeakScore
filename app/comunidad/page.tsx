@@ -1927,8 +1927,18 @@ export default function CommunityPage() {
       if (cachedIsComplete && cached) {
         resolvedProfile = cached;
       } else {
-        resolvedProfile = await loadCommunityProfileData(memberId);
+        // Bound the cold profile request itself, not just the later image
+        // preloader. The full click-to-ready preparation shares one 2.3s budget.
+        const profileDataBudget = Math.max(0, 2300 - (performance.now() - profileOpenStartedAt));
+        const fetchedProfile = await withCommunityProfileDeadline(
+          loadCommunityProfileData(memberId),
+          profileDataBudget,
+        );
         if (requestId !== communityProfileRequestRef.current) return;
+        if (!fetchedProfile) {
+          throw new Error("El perfil tardó demasiado en prepararse. Inténtalo de nuevo.");
+        }
+        resolvedProfile = fetchedProfile;
       }
 
       const systemGuardian = getCommunityGuardianById(memberId);
@@ -1949,7 +1959,7 @@ export default function CommunityPage() {
         preloadCommunityProfileBanner(resolvedProfile),
         profileUiStylesPromise,
       ]).then(([banner]) => banner);
-      const remainingBudget = Math.max(0, 2200 - (performance.now() - profileOpenStartedAt));
+      const remainingBudget = Math.max(0, 2300 - (performance.now() - profileOpenStartedAt));
       const preparedBanner = await withCommunityProfileDeadline(preparation, remainingBudget);
       if (requestId !== communityProfileRequestRef.current) return;
       if (preparedBanner) resolvedProfile = { ...resolvedProfile, ...preparedBanner };

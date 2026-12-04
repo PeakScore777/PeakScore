@@ -27,9 +27,10 @@ export async function disconnectCommunitySpaceParticipant(
     else if (hostUrl.protocol === "ws:") hostUrl.protocol = "http:";
     if (hostUrl.protocol !== "https:" && hostUrl.protocol !== "http:") return "pending";
 
-    // LiveKit Cloud enables token revocation on RemoveParticipant. For a
-    // custom domain or self-hosted deployment, require an explicit operator
-    // confirmation that token_revocation is enabled and retained beyond TTL.
+    // LiveKit Cloud enables token revocation on RemoveParticipant.
+    // Stock self-hosted LiveKit does not invalidate old tokens on removal.
+    // A custom/self-hosted endpoint is accepted only when an operator has
+    // independently tested a server-side revocation implementation.
     const tokenRevocationSupported =
       hostUrl.hostname === "livekit.cloud"
       || hostUrl.hostname.endsWith(".livekit.cloud")

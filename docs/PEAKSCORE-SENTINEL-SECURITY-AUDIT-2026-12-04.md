@@ -125,3 +125,10 @@ Mitigation added:
 - Applying a timeout now invokes the same global-only LiveKit participant revocation as kick/ban. The member can reconnect with listen-only access until expiry; after the timeout expires, a fresh token restores role-based permissions.
 
 This is enforced in the signed server-side LiveKit grant, not by hiding browser controls.
+
+
+## Follow-up hardening — public poster thumbnail cache poisoning
+
+The on-demand thumbnail endpoint accepted a sanitized JPEG from any authenticated member who currently equipped the relevant catalogue video, then stored it in the shared public poster catalogue. Sanitization prevents active content and malformed image payloads; it does not establish that the picture actually came from the selected video. A member could therefore race to populate a missing shared preview with an unrelated image.
+
+The endpoint now preserves read access to an existing thumbnail for any authenticated member, but requires the immutable `is_current_platform_admin()` check before creating a missing shared preview. It still requires the poster to be equipped by the caller, sanitizes and dimension-limits the JPEG, uses a random non-overwriting storage path, performs a null-only compare-and-set update, and removes duplicate/orphaned uploads. Non-Founder profile videos continue rendering normally; only global preview creation is restricted.

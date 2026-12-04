@@ -183,3 +183,10 @@ Este documento es una hoja de ruta basada en la lectura del código de la rama y
 - **Pending:** global role-change access event migration `20261204190000_community_global_role_access_events.sql`. The live ledger, event-table columns and `community_member_roles` trigger catalog were checked; it is not applied.
 - A client reacting to this event closes its own Community chat/Presence subscriptions and reloads. This is not forced server-side revocation of a hostile socket that ignores the event; Realtime authorization is cached per established connection.
 - The latest contract CI was still running when this note was written; verify final run status before merging/deploying.
+
+
+## Realtime function ACL qualification — 2026-12-04
+- Live catalog: `realtime.send(jsonb,text,text,boolean)` is owned by `supabase_realtime_admin`, uses invoker security, and still has PUBLIC EXECUTE. The migration ledger entry `20261204183146` does not mean the provider-owned function ACL is now executor-only.
+- Current effective application boundary: `realtime.messages` has RLS; no anon INSERT policy exists; authenticated Broadcast INSERT is limited to exact self-typing payloads and authorized writable Community channels. This blocks browser-forged `message_deleted` events.
+- Project Data API exposed schemas could not be queried through the connector. Supabase documents defaults as `public`, `storage`, `graphql_public`; verify that this project has not added `realtime` to its exposed schemas.
+- Treat provider-level function ACL tightening as defense-in-depth pending; retain strict RLS as the enforced client boundary.

@@ -200,6 +200,21 @@ export async function POST(request: Request) {
     return fail("Tu rol no permite adjuntar archivos en la comunidad.", 403);
   }
 
+  // Rate limits are enforced in PostgreSQL and cannot be bypassed by the browser.
+  const { data: withinLimit, error: limitError } = await supabase.rpc(
+    "consume_community_attachment_rate_limit",
+  );
+  if (limitError) {
+    console.error("[community-attachment] Rate limit unavailable.", { code: limitError.code });
+    return fail("La protección de carga no está disponible. Inténtalo de nuevo.", 503);
+  }
+  if (withinLimit !== true) {
+    return NextResponse.json(
+      { error: "Has subido demasiadas imágenes. Inténtalo más tarde." },
+      { status: 429, headers: { "Retry-After": "3600", "Cache-Control": "no-store" } },
+    );
+  }
+
   const attemptId = randomUUID();
   const keruvReview = await moderateKeruvMessageWithGemini({
     userId: user.id,
@@ -229,21 +244,6 @@ export async function POST(request: Request) {
         ? "KÉRUV bloqueó esta publicación porque incluye un enlace a contenido pornográfico o para adultos."
         : "KÉRUV bloqueó esta publicación antes de guardar la imagen por motivos de seguridad.",
       422,
-    );
-  }
-
-  // Rate limits are enforced in PostgreSQL and cannot be bypassed by the browser.
-  const { data: withinLimit, error: limitError } = await supabase.rpc(
-    "consume_community_attachment_rate_limit",
-  );
-  if (limitError) {
-    console.error("[community-attachment] Rate limit unavailable.", { code: limitError.code });
-    return fail("La protección de carga no está disponible. Inténtalo de nuevo.", 503);
-  }
-  if (withinLimit !== true) {
-    return NextResponse.json(
-      { error: "Has subido demasiadas imágenes. Inténtalo más tarde." },
-      { status: 429, headers: { "Retry-After": "3600", "Cache-Control": "no-store" } },
     );
   }
 

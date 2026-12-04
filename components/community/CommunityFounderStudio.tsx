@@ -659,6 +659,87 @@ export default function CommunityFounderStudio({
     }
   }
 
+  async function applyModeration(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pendingKey || !moderationTargetId || moderationReason.trim().length < 3) return;
+    const target = members.find((member) => member.user_id === moderationTargetId);
+    if (!target) {
+      setError("Selecciona un miembro válido.");
+      return;
+    }
+    const actionLabel = moderationAction === "ban" ? "banear permanentemente" :
+      moderationAction === "kick" ? "expulsar" : "silenciar temporalmente";
+    if ((moderationAction === "ban" || moderationAction === "kick")
+      && !window.confirm("¿Confirmas " + actionLabel + " a " + target.display_name + "? La acción quedará en el registro de seguridad.")) {
+      return;
+    }
+
+    setPendingKey("moderation-apply");
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch("/api/community/moderation", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          target_user_id: target.user_id,
+          action: moderationAction,
+          reason: moderationReason.trim(),
+          ...(moderationAction === "timeout" ? { duration_minutes: moderationDuration } : {}),
+        }),
+      });
+      const data = await response.json().catch(() => null) as { error?: string } | null;
+      if (!response.ok) {
+        setError(data?.error ?? "No se pudo aplicar la medida de moderación.");
+        return;
+      }
+      setNotice(
+        moderationAction === "ban" ? "Baneo permanente aplicado a " + target.display_name + "." :
+          moderationAction === "kick" ? target.display_name + " fue expulsado de PeakScore Community." :
+            "Silencio temporal aplicado a " + target.display_name + ".",
+      );
+      setModerationReason("");
+      setModerationTargetId("");
+      await Promise.all([load(), loadModerationSnapshot()]);
+    } catch {
+      setError("No se pudo completar la acción de moderación.");
+    } finally {
+      setPendingKey(null);
+    }
+  }
+
+  async function restoreModeration(restriction: ModerationRestriction) {
+    if (pendingKey || !restriction.is_active) return;
+    if (!window.confirm("¿Restaurar el acceso de " + restriction.display_name + "?")) return;
+    setPendingKey("moderation-restore-" + restriction.id);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch("/api/community/moderation", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          target_user_id: restriction.user_id,
+          action: "restore",
+          reason: "Restauración autorizada por el Founder.",
+        }),
+      });
+      const data = await response.json().catch(() => null) as { error?: string } | null;
+      if (!response.ok) {
+        setError(data?.error ?? "No se pudo restaurar el acceso.");
+        return;
+      }
+      setNotice("Acceso restaurado para " + restriction.display_name + ".");
+      await Promise.all([load(), loadModerationSnapshot()]);
+    } catch {
+      setError("No se pudo completar la restauración.");
+    } finally {
+      setPendingKey(null);
+    }
+  }
+
   const tabButton = (value: Tab, label: string, count?: number, description?: string) => {
     const Icon = value === "branding" ? Palette : value === "members" ? UserRound : value === "roles" ? ShieldCheck : value === "channels" ? Hash : GraduationCap;
     return <button type="button" onClick={() => { setTab(value); setError(""); setNotice(""); }}

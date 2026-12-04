@@ -45,6 +45,13 @@ const CommunityMeetingRoom = dynamic(loadCommunityMeetingRoom, {
   loading: () => null,
 });
 
+type MeetingMobilePanelActions = {
+  toggleChat: () => void;
+  toggleParticipants: () => void;
+  chatOpen: boolean;
+  participantsOpen: boolean;
+};
+
 type CommunitySpace = {
   id: string;
   slug: string;
@@ -1282,6 +1289,10 @@ export default function CommunityPage() {
   const [meetingJoinRequested, setMeetingJoinRequested] = useState(false);
   const [meetingJoinCompleted, setMeetingJoinCompleted] = useState(false);
   const [meetingJoinError, setMeetingJoinError] = useState("");
+  const [meetingMobilePanelActions, setMeetingMobilePanelActions] = useState<MeetingMobilePanelActions | null>(null);
+  const handleMeetingMobilePanelActionsChange = useCallback((actions: MeetingMobilePanelActions | null) => {
+    setMeetingMobilePanelActions(actions);
+  }, []);
   useEffect(() => {
     // The CSP derives this endpoint from server-side LIVEKIT_URL. Reuse that
     // public WebSocket host without exposing the LiveKit API key or secret.
@@ -5735,6 +5746,30 @@ export default function CommunityPage() {
                 <Users size={19} strokeWidth={2.2}/>
               </button>
             </div>}
+            {isMeetingChannel && meetingJoinRequested && meetingMobilePanelActions && (
+              <div className="community-chat-header-actions community-meeting-mobile-header-actions" aria-label="Controles de la llamada">
+                <button
+                  type="button"
+                  className={meetingMobilePanelActions.participantsOpen ? "is-active" : ""}
+                  onClick={meetingMobilePanelActions.toggleParticipants}
+                  aria-label={meetingMobilePanelActions.participantsOpen ? "Ocultar participantes" : "Mostrar participantes"}
+                  aria-expanded={meetingMobilePanelActions.participantsOpen}
+                  title="Participantes"
+                >
+                  <Users size={19} strokeWidth={2.2}/>
+                </button>
+                <button
+                  type="button"
+                  className={meetingMobilePanelActions.chatOpen ? "is-active" : ""}
+                  onClick={meetingMobilePanelActions.toggleChat}
+                  aria-label={meetingMobilePanelActions.chatOpen ? "Cerrar chat de la reunión" : "Abrir chat de la reunión"}
+                  aria-expanded={meetingMobilePanelActions.chatOpen}
+                  title="Chat"
+                >
+                  <MessageCircle size={19}/>
+                </button>
+              </div>
+            )}
           </header>
 
           {!isMeetingChannel && appearanceOpen && (
@@ -5825,6 +5860,7 @@ export default function CommunityPage() {
                   ownDisplayName={ownCommunityDisplayName}
                   ownAvatarUrl={ownCommunityAvatarUrl}
                   onOpenMemberProfile={(memberId) => { requestOpenCommunityProfile(memberId); }}
+                  onMobilePanelActionsChange={handleMeetingMobilePanelActionsChange}
                   onRoomConnected={() => setMeetingJoinCompleted(true)}
                   onConnectionFailed={(message) => {
                     setMeetingJoinRequested(false);
@@ -5835,6 +5871,7 @@ export default function CommunityPage() {
                     setMeetingJoinRequested(false);
                     setMeetingJoinCompleted(false);
                     setMeetingJoinError("");
+                    setMeetingMobilePanelActions(null);
                   }}
                 />
               )}

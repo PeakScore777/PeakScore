@@ -1828,8 +1828,8 @@ testCase("mobile call header controls toggle their panels without being caught b
 
 testCase("meeting notification sounds use a local gesture-unlocked Web Audio player", () => {
   for (const [id, file] of [
-    ["member-join", "meeting-join.wav"],
-    ["member-leave", "meeting-leave.wav"],
+    ["member-join", "meeting-join.mp3"],
+    ["member-leave", "meeting-leave.mp3"],
     ["microphone-on", "meeting-mic-on.mp3"],
     ["microphone-off", "meeting-mic-off.mp3"],
     ["camera-on", "meeting-camera-on.mp3"],
@@ -1970,7 +1970,7 @@ testCase("kick and ban produce a private self-only realtime access-status event"
   assert.match(sentinelPage, /filter: "user_id=eq\." \+ userId/);
   assert.match(sentinelPage, /get_my_community_access_status/);
   assert.match(sentinelPage, /supabase\.getChannels\(\)/);
-  assert.match(sentinelPage, /getChannels\(\)\.filter\(\(channel\) => channel\.topic\.startsWith\("community-"\)\)/);
+  assert.match(sentinelPage, /getChannels\(\)\.filter\(\(channel\) => channel\.topic\.replace\(\/\^realtime:\/\, ""\)\.startsWith\("community-"\)\)/);
   assert.match(sentinelPage, /setCommunityAccessRestriction/);
   assert.match(sentinelPage, /activeSpace\?\.space_type === "global"/);
   assert.match(sentinelPage, /Promise\.allSettled\(communityChannels\.map/);

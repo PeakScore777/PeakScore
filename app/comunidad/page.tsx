@@ -1375,10 +1375,12 @@ export default function CommunityPage() {
   const [mobileMembersDismissing, setMobileMembersDismissing] = useState(false);
   const mobileMembersDragRef = useRef<{ pointerId: number; startY: number; lastY: number; lastAt: number; velocityY: number; panel: HTMLElement; dragging: boolean } | null>(null);
   const [mobileMembersMounted, setMobileMembersMounted] = useState(false);
+  const [isMobileCommunityViewport, setIsMobileCommunityViewport] = useState(false);
 
   useEffect(() => {
     const mobileQuery = window.matchMedia("(max-width: 680px)");
     const syncMemberPanelToViewport = () => {
+      setIsMobileCommunityViewport(mobileQuery.matches);
       setMemberListOpen(!mobileQuery.matches);
       // Desktop keeps the roster visible. Mobile warms it later during idle time,
       // so the first swipe does not mount a large member tree mid-gesture.
@@ -5835,6 +5837,9 @@ export default function CommunityPage() {
                       onClick={() => {
                         if (meetingJoinRequested) return;
                         setMeetingJoinError("");
+                        // Warm the community directory before a user can swipe
+                        // from the call stage to the right-hand members page.
+                        setMobileMembersMounted(true);
                         setMeetingJoinRequested(true);
                         primeMeetingEventSoundsForUserGesture("member-join");
                         void playMeetingEventSound("member-join");
@@ -6728,7 +6733,7 @@ export default function CommunityPage() {
           )}
         </section>
 
-        {memberListOpen && !loading && !isMeetingChannel && (
+        {memberListOpen && !loading && (!isMeetingChannel || (isMobileCommunityViewport && mobileMembersMounted)) && (
           <button
             type="button"
             className="community-member-scrim"
@@ -6736,8 +6741,8 @@ export default function CommunityPage() {
             onClick={() => setMemberListOpen(false)}
           />
         )}
-        {!loading && !isMeetingChannel && (
-        <aside className={"community-member-sidebar" + (memberListOpen ? " community-member-sidebar-open" : "") + (mobileMembersDismissing ? " is-vertical-dismissing" : "") + (isMeetingChannel ? " ps-meetings-hide-community-roster" : "")} style={isMeetingChannel ? { display: "none" } : undefined} aria-label="Directorio de miembros de PeakScore" onTransitionEnd={handleMobileMembersTransitionEnd}>
+        {!loading && (!isMeetingChannel || (isMobileCommunityViewport && mobileMembersMounted)) && (
+        <aside className={"community-member-sidebar" + (memberListOpen ? " community-member-sidebar-open" : "") + (mobileMembersDismissing ? " is-vertical-dismissing" : "") + (isMeetingChannel ? " is-meeting-community-roster" : "")} aria-label="Directorio de miembros de PeakScore" onTransitionEnd={handleMobileMembersTransitionEnd}>
             <div className="community-member-desktop-view">
               <header className="community-member-sidebar-header">
                 <span className="community-member-sidebar-heading">

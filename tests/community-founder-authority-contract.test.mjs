@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [migration, platformAuthorityMigration, roleRoute, moderationRoute, lifecycleRoute, page, theme] = await Promise.all([
+const [migration, platformAuthorityMigration, roleRoute, moderationRoute, lifecycleRoute, founderHelper, page, theme] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261124230000_peakscore_community_authority_consolidated.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261201175616_community_platform_admin_separation.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/roles/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/moderation/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/lifecycle/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../lib/community/verify-founder.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/peakscore-community-theme.module.css", import.meta.url), "utf8"),
 ]);
@@ -26,6 +27,11 @@ testCase("founder identity is immutable and bootstrapped only by the unique plat
   assert.match(roleRoute, /verifyPlatformAdmin/);
   assert.match(lifecycleRoute, /supabase\.rpc\("is_current_platform_admin"\)/);
   assert.match(lifecycleRoute, /set_community_lifecycle/);
+  assert.match(founderHelper, /supabase\.auth\.getUser\(\)/);
+  assert.match(founderHelper, /user\.id !== userId/);
+  assert.match(founderHelper, /supabase\.rpc\("is_current_platform_admin"\)/);
+  assert.doesNotMatch(founderHelper, /supabaseAdmin|from\("profiles"\)|bootstrap_community_founder/);
+
   assert.doesNotMatch(roleRoute + lifecycleRoute, /COMMUNITY_FOUNDER_USER_ID/);
   assert.doesNotMatch(migration, /grant\s+(insert|update|delete|all)\s+on\s+private\.community_founder_control/i);
 });

@@ -2832,13 +2832,21 @@ export default function CommunityPage() {
     readMarkerWriteTimersRef.current.set(channelId, timeout);
   }, []);
 
+  const selectedAppearancePalette = COMMUNITY_APPEARANCE_PALETTES.find((palette) => palette.id === appearanceMode);
   const canvasBackground = appearanceMode === "server"
-    ? (activeSpace?.background_color ?? "#08090b")
-    : appearanceMode === "white"
-      ? "#f1f3f5"
-      : appearanceMode === "custom"
-          ? appearanceCustomColor
-          : "#0b0d11";
+    ? (activeSpace?.background_color ?? "#090B10")
+    : (selectedAppearancePalette?.canvas ?? "#090B10");
+  const communityThemeAccent = appearanceMode === "server"
+    ? (activeSpace?.accent_color ?? "#A9B5C9")
+    : appearanceMode === "custom"
+      ? appearanceCustomColor
+      : (selectedAppearancePalette?.accent ?? "#A9B5C9");
+  const communityThemePanel = appearanceMode === "server"
+    ? (activeSpace?.background_color ?? "#11151D")
+    : (selectedAppearancePalette?.panel ?? "#11151D");
+  const communityThemeRaised = appearanceMode === "server"
+    ? "#1A2028"
+    : (selectedAppearancePalette?.raised ?? "#1A2028");
   const canvasLuminance = (() => {
     const normalized = canvasBackground.replace("#", "");
     const rgb = [0, 2, 4].map((offset) => parseInt(normalized.slice(offset, offset + 2), 16) / 255);
@@ -2850,24 +2858,65 @@ export default function CommunityPage() {
     "--community-canvas-text": canvasLuminance > .42 ? "#171a1f" : "#e8ebef",
     "--community-canvas-muted": canvasLuminance > .42 ? "#4d5560" : "#9aa2ad",
     "--community-chroma-opacity": chromaEnabled ? ".72" : "0",
+    "--community-theme-accent": communityThemeAccent,
+    "--community-theme-accent-soft": "color-mix(in srgb, " + communityThemeAccent + " 16%, transparent)",
+    "--community-theme-accent-border": "color-mix(in srgb, " + communityThemeAccent + " 44%, #30343d)",
+    "--community-theme-panel": communityThemePanel,
+    "--community-theme-raised": communityThemeRaised,
+    "--community-theme-glow": "color-mix(in srgb, " + communityThemeAccent + " 10%, transparent)",
   } as CSSProperties;
+
+  const updateCommunityThemePlane = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+    const y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
+    const nextSaturation = Math.round(x * 100);
+    const nextLightness = Math.round(84 - y * 54);
+    setCustomSaturation(nextSaturation);
+    setCustomLightness(nextLightness);
+    setAppearanceCustomColor(communityHslToHex(customHue, nextSaturation, nextLightness));
+    setAppearanceMode("custom");
+  }, [customHue]);
 
   useEffect(() => {
     if (!appearanceStorageKey) return;
     let cancelled = false;
     queueMicrotask(() => {
       if (cancelled) return;
-      let saved: { mode?: string; customColor?: string; chroma?: boolean } = {};
+      let saved: {
+        mode?: string;
+        customColor?: string;
+        chroma?: boolean;
+        hue?: number;
+        saturation?: number;
+        lightness?: number;
+      } = {};
       try {
         saved = JSON.parse(window.localStorage.getItem(appearanceStorageKey) || "{}");
       } catch {
         saved = {};
       }
-      setAppearanceMode(
-        saved.mode === "white" || saved.mode === "custom" ? saved.mode : "black",
-      );
+      const savedMode = saved.mode === "black" || saved.mode === "white"
+        ? "onyx"
+        : saved.mode;
+      const allowedModes: CommunityAppearanceMode[] = [
+        "server", "onyx", "bosque", "ambar", "brasa", "aurora", "orquidea", "custom",
+      ];
+      setAppearanceMode(allowedModes.includes(savedMode as CommunityAppearanceMode)
+        ? savedMode as CommunityAppearanceMode
+        : "onyx");
       if (typeof saved.customColor === "string" && /^#[0-9a-f]{6}$/i.test(saved.customColor)) {
-        setAppearanceCustomColor(saved.customColor);
+        setAppearanceCustomColor(saved.customColor.toUpperCase());
+      }
+      if (typeof saved.hue === "number" && Number.isFinite(saved.hue)) {
+        setCustomHue(Math.max(0, Math.min(360, saved.hue)));
+      }
+      if (typeof saved.saturation === "number" && Number.isFinite(saved.saturation)) {
+        setCustomSaturation(Math.max(0, Math.min(100, saved.saturation)));
+      }
+      if (typeof saved.lightness === "number" && Number.isFinite(saved.lightness)) {
+        setCustomLightness(Math.max(30, Math.min(84, saved.lightness)));
       }
       setChromaEnabled(saved.chroma !== false);
       setAppearanceLoadedKey(appearanceStorageKey);
@@ -2881,12 +2930,15 @@ export default function CommunityPage() {
       window.localStorage.setItem(appearanceStorageKey, JSON.stringify({
         mode: appearanceMode,
         customColor: appearanceCustomColor,
+        hue: customHue,
+        saturation: customSaturation,
+        lightness: customLightness,
         chroma: chromaEnabled,
       }));
     } catch {
       // Appearance still applies in memory if local storage is unavailable.
     }
-  }, [appearanceStorageKey, appearanceLoadedKey, appearanceMode, appearanceCustomColor, chromaEnabled]);
+  }, [appearanceStorageKey, appearanceLoadedKey, appearanceMode, appearanceCustomColor, customHue, customSaturation, customLightness, chromaEnabled]);
 
   async function requestCommunityVerification() {
     if (!activeSpace || activeSpace.space_type !== "preicfes" || verificationRequestBusy) return;

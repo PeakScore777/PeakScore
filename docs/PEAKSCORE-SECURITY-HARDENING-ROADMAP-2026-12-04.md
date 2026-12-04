@@ -218,3 +218,11 @@ Este documento es una hoja de ruta basada en la lectura del código de la rama y
 
 
 Supabase session reference: https://supabase.com/docs/guides/auth/sessions
+
+
+## Priority account hardening — Founder MFA enrollment
+- Live Auth query found zero MFA factors across all 24 users, including Founder. The immutable Founder singleton matches the only legacy profile admin.
+- Supabase Auth supports TOTP enrollment, challenge and verification and provides the JWT `aal` claim.
+- No AAL2 restriction has been applied. Requiring AAL2 while Founder has no factor and before a tested recovery flow exists would lock the only administrative account.
+- Next step: add Founder-only TOTP enrollment, challenge on subsequent logins, factor management/recovery, and then require `aal2` for role/lifecycle and other high-risk administrative RPCs.
+- Official reference: https://supabase.com/docs/guides/auth/auth-mfa

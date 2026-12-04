@@ -2001,7 +2001,10 @@ testCase("global kick/ban/timeout revokes only rooms in the restricted space and
   assert.match(tokenRoute, /finalSettings\.screen_share_roles/);
   assert.match(tokenRoute, /channel\.space_id === null/);
   assert.match(sentinelLiveKitRevocation, /roomPrefix = "peakscore-" \+ spaceId \+ "-"/);
-  assert.match(sentinelLiveKitRevocation, /UUID_PATTERN\.test\(room\.name\.slice\(roomPrefix\.length\)\)/);
+  assert.match(sentinelLiveKitRevocation, /"peakscore-null-"/);
+  assert.match(sentinelLiveKitRevocation, /matchingPrefix\.length/);
+  assert.match(tokenRoute, /channel\.space_id \?\? GLOBAL_COMMUNITY_SPACE_ID/);
+  assert.match(sentinelLiveKitRevocation, /UUID_PATTERN\.test\(room\.name\.slice\(matchingPrefix\.length\)\)/);
   assert.match(sentinelModerationRoute, /action === "ban" \|\| action === "kick" \|\| action === "timeout"/);
   assert.match(sentinelModerationRoute, /livekit_revocation/);
   assert.match(sentinelModerationRoute, /livekitRevocation === "pending"/);

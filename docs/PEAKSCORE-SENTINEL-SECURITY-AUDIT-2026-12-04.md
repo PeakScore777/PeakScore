@@ -266,3 +266,18 @@ The DB-backed access check and user-JWT message insert mean a permission change 
 
 ### Anonymous Auth identity check
 The connected project currently has 24 Auth users, zero with `auth.users.is_anonymous = true`. Supabase's security advisor did not report `auth_allow_anonymous_sign_ins`. The Auth provider toggle itself was not directly readable through the connected project tools, so this is evidence against current anonymous-user exposure, not a proof of the Dashboard setting. If anonymous sign-ins are enabled in future, add explicit JWT `is_anonymous = false` checks to the Community authorization boundary before relying on `TO authenticated` alone.
+
+
+### PostgreSQL client table privileges — live revocation
+The connected production database originally granted `TRUNCATE`, `REFERENCES`, `TRIGGER`, and `MAINTAIN` to both `anon` and `authenticated` on public tables through the default ACL of owner `postgres`. `TRUNCATE` is not governed by RLS, and none of these four privileges is required by the browser application.
+
+Migration `20261204185404_revoke_excess_client_table_privileges.sql` has been applied and the live catalog verified:
+- Effective `anon` excess privileges across all public base tables: **0**.
+- Effective `authenticated` excess privileges across all public base tables: **0**.
+- The default ACL for future public tables created by `postgres` no longer grants these four privileges to `anon` or `authenticated`.
+- Existing legitimate DML grants were preserved: `anon` still has one intentional SELECT surface for lesson media; authenticated SELECT/INSERT/UPDATE/DELETE grants remain governed by RLS (61/26/19/22 tables in the catalog snapshot).
+
+The branch migration filename is aligned to the actual remote ledger version `20261204185404`; the superseded local timestamp file was removed so future migrations will not be attempted twice.
+
+### Attachment object path ownership — live verification
+Migration `20261204185007_community_attachment_author_path_guard.sql` is present in the production ledger. The live Storage SELECT policy requires the object path to be under the referencing message author's UUID with a server-generated UUIDv4 filename and sanitized raster extension. A restrictive `community_message_attachment_path_owner_guard` on `public.community_messages` INSERT independently requires any new `attachment_path` to begin with the authenticated author's UUID and match the UUIDv4 plus `.png|.jpg|.webp` pattern. This closes direct-message insertion attempts that try to reference another member's stored object path.

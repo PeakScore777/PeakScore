@@ -881,17 +881,18 @@ testCase("meeting chat subscribes by session ID and only loads that session afte
 });
 
 testCase("meeting soundboard uses curated Freesound effects with local fallbacks", () => {
-  for (const id of ["race-start", "race-countdown", "sad-horn", "airhorn", "cricket", "applause", "game-over", "record-scratch", "ba-dum-tss"]) {
+  for (const id of ["race-start", "race-countdown", "sad-trombone", "airhorn", "cricket", "applause", "ba-dum-tss"]) {
     assert.match(meetingRoom, new RegExp('id: "' + id + '"'));
   }
   assert.match(meetingRoom, /source: "\/meetings\/sounds\/applause\.mp3"/);
   assert.match(meetingRoom, /creator: "qubodup"/);
   assert.doesNotMatch(meetingRoom, /fallbackSource: "\/meetings\/sounds\/golf-clap\.mp3"/);
+  assert.match(meetingRoom, /id: "sad-trombone", label: "Sad Trombone"/);
   assert.match(meetingRoom, /creator: "kirbydx"/);
   assert.match(meetingRoom, /source: "\/meetings\/sounds\/sad-trombone\.mp3"/);
   assert.match(meetingRoom, /fallbackSource: "\/meetings\/sounds\/sad-trombone-alt\.mp3"/);
   assert.match(meetingRoom, /description: "Meme de trompeta triste · Wah wah"/);
-  assert.doesNotMatch(meetingRoom, /source: "\/sounds\/game-over\.wav"/);
+  assert.doesNotMatch(meetingRoom, /id: "game-over"|id: "record-scratch"|label: "Scratch"/);
   assert.match(meetingRoom, /source: "\/meetings\/sounds\/airhorn\.mp3"/);
   assert.match(meetingRoom, /neopolitansixth/);
   assert.match(meetingRoom, /source: "\/meetings\/sounds\/race-start\.mp3"/);
@@ -934,14 +935,15 @@ testCase("participant gallery gives each member a deterministic color and an ava
 });
 
 
-testCase("Freesound library credits CC0 crowd applause, sad trombone fail and vinyl scratch creators", () => {
-  for (const creator of ["qubodup", "kirbydx", "TaranP", "vintprox", "f-r-a-g-i-l-e", "steel2008"]) {
+testCase("Freesound library credits CC0 crowd applause and Sad Trombone creators", () => {
+  for (const creator of ["qubodup", "kirbydx", "TaranP", "vintprox", "steel2008"]) {
     assert.match(meetingRoom, new RegExp(creator));
   }
   assert.match(meetingRoom, /Ovación de público/);
   assert.match(meetingRoom, /Meme de trompeta triste · Wah wah/);
   assert.match(meetingRoom, /https:\/\/freesound\.org\/people\/kirbydx\/sounds\/175409/);
   assert.match(meetingRoom, /https:\/\/freesound\.org\/people\/TaranP\/sounds\/362206/);
+  assert.doesNotMatch(meetingRoom, /record-scratch|game-over|f-r-a-g-i-l-e/);
 });
 
 testCase("Freesound playback no longer depends on WebAudio oscillator synthesis", () => {

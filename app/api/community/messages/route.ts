@@ -84,9 +84,76 @@ async function createCommunityMessage(request: Request) {
   const { data: { user }, error: authError } = await supabase.auth.getUser();
   if (authError || !user) return fail("Debes iniciar sesión.", 401);
 
-  const { data: accessStatus, error: accessStatusError } = await supabase.rpc("get_my_community_access_status");
-  if (!accessStatusError && accessStatus && typeof accessStatus === "object") {
-    const status = accessStatus as { restriction_type?: unknown; expires_at?: unknown; reason?: unknown };
+  const rawBody = await readBodyWithinLimit(request, 8_192);
+  if (rawBody === null) return fail("La solicitud no es válida o supera el tamaño permitido.", 413);
+
+  let payload: { channel_id?: unknown; body?: unknown; reply_to_message_id?: unknown };
+  try { payload = JSON.parse(rawBody); }
+  catch { return fail("El formato de la solicitud no es válido.", 400); }
+
+  const channelId = typeof payload.channel_id === "string" ? payload.channel_id : "";
+  const body = typeof payload.body === "string" ? payload.body.trim() : "";
+  const replyId = payload.reply_to_message_id == null ? null
+    : typeof payload.reply_to_message_id === "string" ? payload.reply_to_message_id : "";
+  if (!UUID_PATTERN.test(channelId) || !body || body.length > 2_000) return fail("El canal o el mensaje no son válidos.", 400);
+  if (replyId !== null && !UUID_PATTERN.test(replyId)) return fail("La respuesta citada no es válida.", 400);
+
+  // Resolve the destination before checking moderation: global restrictions
+  // must not leak into a separate PreICFES space.
+  const { data: targetChannel, error: targetChannelError } = await supabase
+    .from("community_channels")
+    .select("id,space_id")
+    .eq("id", channelId)
+    .maybeSingle();
+  if (targetChannelError || !targetChannel) {
+    return fail("No tienes acceso a ese canal o no se pudo verificar su espacio.", targetChannelError ? 503 : 403);
+  }
+  const scopedSpaceId = targetChannel.space_id
+    && targetChannel.space_id !== "00000000-0000-4000-8000-000000000001"
+    ? targetChannel.space_id
+    : null;
+
+  if (scopedSpaceId) {
+    const { data: scopedStatus, error: scopedStatusError } = await supabase.rpc(
+      "get_my_community_space_access_status",
+      { p_space_id: scopedSpaceId },
+    );
+    if (scopedStatusError || !scopedStatus || typeof scopedStatus !== "object") {
+      return fail("No se pudo verificar tu acceso a este espacio. Inténtalo de nuevo.", 503, "COMMUNITY_SPACE_STATUS_UNAVAILABLE");
+    }
+    const status = scopedStatus as {
+      accessible?: unknown;
+      blocked?: unknown;
+      timed_out?: unknown;
+      reason?: unknown;
+      expires_at?: unknown;
+    };
+    if (status.accessible === false || status.blocked === true) {
+      return fail("Tu acceso a este espacio está restringido.", 403, "COMMUNITY_SPACE_ACCESS_REVOKED");
+    }
+    if (status.timed_out === true && typeof status.expires_at === "string" && Date.parse(status.expires_at) > Date.now()) {
+      return fail(
+        "RAFAEL te silenció temporalmente en este espacio. Podrás volver a escribir cuando termine la cuenta regresiva.",
+        423,
+        "COMMUNITY_TIMEOUT_ACTIVE",
+        {
+          timeout: {
+            space_id: scopedSpaceId,
+            expires_at: status.expires_at,
+            reason: typeof status.reason === "string" ? status.reason : "Silencio temporal aplicado en este espacio.",
+          },
+        },
+      );
+    }
+  } else {
+    const { data: accessStatus, error: accessStatusError } = await supabase.rpc("get_my_community_access_status");
+    if (accessStatusError || !accessStatus || typeof accessStatus !== "object") {
+      return fail("No se pudo verificar tu acceso a PeakScore Community. Inténtalo de nuevo.", 503, "COMMUNITY_STATUS_UNAVAILABLE");
+    }
+    const status = accessStatus as { blocked?: unknown; restriction_type?: unknown; expires_at?: unknown; reason?: unknown };
+    if (status.blocked === true) {
+      return fail("Tu acceso a PeakScore Community está restringido.", 403, "COMMUNITY_ACCESS_REVOKED");
+    }
     if (status.restriction_type === "timeout" && typeof status.expires_at === "string" && Date.parse(status.expires_at) > Date.now()) {
       return fail(
         "RAFAEL te silenció temporalmente. Podrás volver a escribir cuando termine la cuenta regresiva.",
@@ -101,20 +168,6 @@ async function createCommunityMessage(request: Request) {
       );
     }
   }
-
-  const rawBody = await readBodyWithinLimit(request, 8_192);
-  if (rawBody === null) return fail("La solicitud no es válida o supera el tamaño permitido.", 413);
-
-  let payload: { channel_id?: unknown; body?: unknown; reply_to_message_id?: unknown };
-  try { payload = JSON.parse(rawBody); }
-  catch { return fail("El formato de la solicitud no es válido.", 400); }
-
-  const channelId = typeof payload.channel_id === "string" ? payload.channel_id : "";
-  const body = typeof payload.body === "string" ? payload.body.trim() : "";
-  const replyId = payload.reply_to_message_id == null ? null
-    : typeof payload.reply_to_message_id === "string" ? payload.reply_to_message_id : "";
-  if (!UUID_PATTERN.test(channelId) || !body || body.length > 2_000) return fail("El canal o el mensaje no son válidos.", 400);
-  if (replyId !== null && !UUID_PATTERN.test(replyId)) return fail("La respuesta citada no es válida.", 400);
 
   const aiReviewLimit = await consumeUserRateLimit(supabase, "community-message-ai-review");
   if (aiReviewLimit.unavailable) {

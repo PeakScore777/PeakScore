@@ -130,6 +130,9 @@ export async function POST(request: Request) {
   const livekitRevocation = action === "ban" || action === "kick"
     ? await disconnectFromGlobalCommunityMeetings(targetUserId)
     : "not_configured";
+  if (livekitRevocation === "pending") {
+    console.warn("[Community security] Member restriction is active, but LiveKit disconnect needs follow-up.", { action });
+  }
 
   return NextResponse.json(
     {

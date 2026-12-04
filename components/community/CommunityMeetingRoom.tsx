@@ -315,6 +315,8 @@ type Props = {
   ownDisplayName: string;
   ownAvatarUrl: string | null;
   onOpenMemberProfile: (memberId: string) => void;
+  onRoomConnected?: () => void;
+  onConnectionFailed?: (message: string) => void;
   onReturnToLobby?: () => void;
 };
 type PublishedTrack = {
@@ -557,6 +559,8 @@ export default function CommunityMeetingRoom({
   ownDisplayName,
   ownAvatarUrl,
   onOpenMemberProfile,
+  onRoomConnected,
+  onConnectionFailed,
   onReturnToLobby,
 }: Props) {
   const [room, setRoom] = useState<Room | null>(null);
@@ -1198,7 +1202,9 @@ export default function CommunityMeetingRoom({
           setRoom(null);
           setPermissions(undefined);
           setStatus("idle");
-          setError("La conexión con la sala se interrumpió. Puedes volver a intentarlo.");
+          const disconnectMessage = "La conexión con la sala se interrumpió. Puedes volver a intentarlo.";
+          setError(disconnectMessage);
+          onConnectionFailed?.(disconnectMessage);
           refreshRoom();
         }
       };
@@ -1305,6 +1311,8 @@ export default function CommunityMeetingRoom({
       setPermissions(payload.permissions);
       setStatus("connected");
       setAudioUnlocked(false);
+      // Only replace the lobby once LiveKit has confirmed the room connection.
+      onRoomConnected?.();
       if (process.env.NODE_ENV !== "production") {
         console.info("[PeakScore Meetings] Join timing", {
           clickToConnectedMs: Date.now() - joinResult.startedAt,
@@ -1327,6 +1335,7 @@ export default function CommunityMeetingRoom({
         setChatMessages([]);
         setStatus("idle");
         setError(connectionFailureMessage);
+        onConnectionFailed?.(connectionFailureMessage);
         if (failedSessionId) {
           void fetch("/api/community/meetings/chat", {
             method: "DELETE",
@@ -1341,7 +1350,7 @@ export default function CommunityMeetingRoom({
         connectionInFlightRef.current = false;
       }
     }
-  }, [channelId, refreshRoom, handleMeetingInteraction, disconnectRoomSafely]);
+  }, [channelId, refreshRoom, handleMeetingInteraction, disconnectRoomSafely, onRoomConnected, onConnectionFailed]);
 
   // Enter the selected voice/stage channel as soon as its room component mounts.
   // Microphone and camera remain disabled until the user explicitly enables them.

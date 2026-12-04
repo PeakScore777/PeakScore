@@ -74,3 +74,8 @@ Supabase Realtime authorization is cached per connection and refreshed when a ne
 LiveKit removal is attempted after the database restriction commits. The moderation response reports whether provider-side revocation completed, is pending, or was not configured. A failed provider call does not undo the database ban/kick; the shorter token TTL limits residual risk if the provider is temporarily unavailable.
 
 These changes still require CI, migration application, and staging tests before production deployment.
+
+
+## Operational note
+
+A successful database kick/ban remains authoritative even if the LiveKit provider is unavailable. The moderation endpoint returns `livekit_revocation` as `completed`, `pending`, or `not_configured`. A pending status is also written to server logs without logging the target user's PII. Do not treat a pending status as proof that an active media connection has already been closed.

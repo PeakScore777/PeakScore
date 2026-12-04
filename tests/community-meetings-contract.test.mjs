@@ -537,7 +537,12 @@ testCase("one audio-only participant gets a centered stage without a dark partic
 
 
 testCase("meeting gallery switches between single-speaker, small-group and large Zoom layouts", () => {
-  assert.match(meetingRoom, /const galleryLayout = participants\.length <= 1[\s\S]*?participants\.length <= 4[\s\S]*?participants\.length <= 9[\s\S]*?is-large-gallery/);
+  assert.match(meetingRoom, /const galleryLayout = useMemo\(\(\) => \([\s\S]*?participants\.length <= 1[\s\S]*?participants\.length <= 4[\s\S]*?participants\.length <= 9[\s\S]*?is-large-gallery/);
+  assert.match(meetingRoom, /const participants = useMemo\([\s\S]*?\[room, roomRevision\]/);
+  assert.match(meetingRoom, /const publishedTracks = useMemo/);
+  assert.match(meetingRoom, /const ParticipantAvatar = memo/);
+  assert.match(meetingRoom, /const VideoSurface = memo/);
+  assert.match(meetingRoom, /const AudioSurface = memo/);
   assert.match(meetingRoom, /ps-meetings-participant-grid \" \+ galleryLayout/);
   assert.match(meetingRoom, /data-participant-count=\{participants\.length\}/);
   assert.match(meetingRoom, /cameraTrack \? \" has-video\" : \" is-audio-only\"/);
@@ -1734,6 +1739,16 @@ testCase("community profile studios, pickers and name controls use black neutral
   assert.match(nameStyleEditorStyles, /\.ps-community-name-effect-option[\s\S]*?background:#050505!important/);
 });
 
+
+
+testCase("meeting header panel state is synchronized without rerendering the full community page", () => {
+  assert.match(communityPage, /meetingMobilePanelActionsRef = useRef/);
+  assert.match(communityPage, /meetingMobileHeaderActionsRef = useRef/);
+  assert.match(communityPage, /handleMeetingMobilePanelActionsChange = useCallback/);
+  assert.doesNotMatch(communityPage, /setMeetingMobilePanelActions/);
+  assert.match(communityPage, /data-meeting-panel="participants"/);
+  assert.match(communityPage, /data-meeting-panel="chat"/);
+});
 
 testCase("meeting notification sounds use a local gesture-unlocked Web Audio player", () => {
   for (const [id, file] of [

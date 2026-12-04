@@ -1049,28 +1049,49 @@ async function preloadCommunityProfileBanner(profile: CommunityMemberProfile): P
   const bannerType = profile.bannerUrl && profile.bannerType === "video" ? "video" : "image";
 
   if (bannerType === "video") {
-    // Use the small static catalogue thumbnail (or a local fallback for legacy
-    // MP4s) as the visible first paint. Never hold the profile loader hostage
-    // while a large video downloads or initializes its decoder.
-    const previewUrl = profile.bannerPreviewUrl || DEFAULT_COMMUNITY_BANNER;
+    // A catalogue video without a generated poster stays on the dark banner
+    // surface until its own first frame arrives; never flash unrelated art.
+    const previewUrl = profile.bannerPreviewUrl || null;
+    if (!previewUrl) {
+      return { bannerUrl: profile.bannerUrl ?? null, bannerType: "video", bannerPreviewUrl: null };
+    }
     try {
       await preloadCommunityProfileImage(previewUrl);
-      return { bannerUrl: profile.bannerUrl ?? null, bannerType: "video", bannerPreviewUrl: previewUrl };
     } catch (error) {
-      console.warn("[PeakScore Community] Banner preview failed; using the local fallback.", error);
-      try { await preloadCommunityProfileImage(DEFAULT_COMMUNITY_BANNER); } catch { /* Local fallback may already be cached. */ }
-      return { bannerUrl: profile.bannerUrl ?? null, bannerType: "video", bannerPreviewUrl: DEFAULT_COMMUNITY_BANNER };
+      console.warn("[PeakScore Community] Banner preview preload failed; the video will paint its own first frame.", error);
+      return { bannerUrl: profile.bannerUrl ?? null, bannerType: "video", bannerPreviewUrl: null };
     }
+    return { bannerUrl: profile.bannerUrl ?? null, bannerType: "video", bannerPreviewUrl: previewUrl };
   }
 
   try {
     await preloadCommunityProfileImage(bannerUrl);
-    return { bannerUrl: profile.bannerUrl ?? null, bannerType: "image", bannerPreviewUrl: null };
   } catch (error) {
-    console.warn("[PeakScore Community] Profile banner failed to preload; using the default banner.", error);
-    try { await preloadCommunityProfileImage(DEFAULT_COMMUNITY_BANNER); } catch { /* Keep the local fallback as best effort. */ }
-    return { bannerUrl: null, bannerType: "image", bannerPreviewUrl: null };
+    console.warn("[PeakScore Community] Profile banner preload failed; the visible image will retry.", error);
   }
+  return { bannerUrl: profile.bannerUrl ?? null, bannerType: "image", bannerPreviewUrl: null };
+}
+
+function withCommunityProfileDeadline<T>(promise: Promise<T>, timeoutMs: number): Promise<T | null> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const timeout = window.setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      resolve(null);
+    }, Math.max(0, timeoutMs));
+    promise.then((value) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeout);
+      resolve(value);
+    }).catch(() => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeout);
+      resolve(null);
+    });
+  });
 }
 
 async function persistCommunityPosterThumbnail(posterId: string, video: HTMLVideoElement): Promise<string | null> {
@@ -1280,6 +1301,7 @@ export default function CommunityPage() {
     [RAFAEL_BOT_ID, RAFAEL_BOT_PROFILE],
     [MIGUEL_BOT_ID, MIGUEL_BOT_PROFILE],
   ]));
+  const communityProfileFetchesRef = useRef(new Map<string, Promise<CommunityMemberProfile>>());
   const [communityProfileStudioOpen, setCommunityProfileStudioOpen] = useState(false);
   const [communityProfileError, setCommunityProfileError] = useState("");
   const [channels, setChannels] = useState<Channel[]>([]);
@@ -1804,14 +1826,62 @@ export default function CommunityPage() {
     () => new Map(messages.map((message) => [message.id, message])),
     [messages],
   );
+  const loadCommunityProfileData = useCallback((memberId: string): Promise<CommunityMemberProfile> => {
+    const existing = communityProfileFetchesRef.current.get(memberId);
+    if (existing) return existing;
+    const request = fetch("/api/community/profile/" + encodeURIComponent(memberId), {
+      method: "GET",
+      credentials: "same-origin",
+      cache: "no-store",
+    }).then(async (response) => {
+      const payload = await response.json().catch(() => null) as { profile?: CommunityMemberProfile; error?: string } | null;
+      if (!response.ok || !payload?.profile) {
+        throw new Error(payload?.error ?? "No se pudo cargar el perfil completo.");
+      }
+      const profileWithRoleStack = {
+        ...payload.profile,
+        roles: withInheritedCommunityProfileRoles(payload.profile.roles ?? []),
+      };
+      return {
+        ...profileWithRoleStack,
+        accountName: profileWithRoleStack.accountName?.trim() ?? "",
+        accountNameReady: true,
+      };
+    });
+    communityProfileFetchesRef.current.set(memberId, request);
+    void request.catch(() => {
+      if (communityProfileFetchesRef.current.get(memberId) === request) {
+        communityProfileFetchesRef.current.delete(memberId);
+      }
+    });
+    return request;
+  }, []);
+
+  const prefetchCommunityProfile = useCallback((memberId: string) => {
+    if (!memberId) return;
+    const cached = communityProfileCacheRef.current.get(memberId);
+    if (cached?.appearanceReady && cached.accountNameReady) return;
+    // Start only for the profile the pointer/touch is approaching; this avoids
+    // a request burst across the whole member directory.
+    void loadCommunityProfileData(memberId).then((profile) => {
+      const stylesPromise = loadCommunityProfileUiStyles().catch(() => undefined);
+      void Promise.all([preloadCommunityProfileBanner(profile), stylesPromise]).then(([banner]) => {
+        const prepared = { ...profile, ...banner };
+        communityProfileCacheRef.current.set(memberId, prepared);
+        void preloadCommunityProfileMedia(prepared).catch(() => undefined);
+      });
+    }).catch((prefetchError: unknown) => {
+      console.debug("[PeakScore Community] Profile prefetch skipped.", prefetchError);
+    });
+  }, [loadCommunityProfileData]);
+
   const openCommunityProfile = useCallback(async (memberId: string) => {
+    const profileOpenStartedAt = performance.now();
     // Only the own-profile editor needs this heavier studio bundle.
     if (memberId === userId) void loadCommunityProfileStudio();
     const requestId = ++communityProfileRequestRef.current;
     communityProfileBannerRevealRef.current = null;
     const cached = communityProfileCacheRef.current.get(memberId);
-    // Profile modal/editor styles are downloaded only after a profile is opened,
-    // in parallel with the profile and banner requests.
     const profileUiStylesPromise = loadCommunityProfileUiStyles().catch((styleError: unknown) => {
       console.error("[PeakScore Community] Profile UI stylesheet could not be loaded.", styleError);
     });
@@ -1828,33 +1898,14 @@ export default function CommunityPage() {
       const cachedIsComplete = Boolean(
         cached
         && cached.appearanceReady
-        && cached.accountNameReady
-        && cached.nameplateReady,
+        && cached.accountNameReady,
       );
 
       if (cachedIsComplete && cached) {
         resolvedProfile = cached;
       } else {
-        const response = await fetch("/api/community/profile/" + memberId, {
-          method: "GET",
-          credentials: "same-origin",
-          cache: "no-store",
-        });
-        const payload = await response.json().catch(() => null) as { profile?: CommunityMemberProfile; error?: string } | null;
+        resolvedProfile = await loadCommunityProfileData(memberId);
         if (requestId !== communityProfileRequestRef.current) return;
-        if (!response.ok || !payload?.profile) {
-          throw new Error(payload?.error ?? "No se pudo cargar el perfil completo.");
-        }
-
-        const profileWithRoleStack = {
-          ...payload.profile,
-          roles: withInheritedCommunityProfileRoles(payload.profile.roles ?? []),
-        };
-        resolvedProfile = {
-          ...profileWithRoleStack,
-          accountName: profileWithRoleStack.accountName?.trim() ?? "",
-          accountNameReady: true,
-        };
       }
 
       const systemGuardian = getCommunityGuardianById(memberId);
@@ -1865,18 +1916,22 @@ export default function CommunityPage() {
         };
       }
 
-      if (!resolvedProfile.appearanceReady || !resolvedProfile.nameplateReady) {
+      if (!resolvedProfile.appearanceReady) {
         throw new Error("Estamos teniendo problemas para preparar la apariencia o la placa de este perfil. Inténtalo de nuevo.");
       }
 
-      // Keep the astronaut loader visible until the banner has actually
-      // downloaded and decoded. That way the profile is revealed with its
-      // header artwork already painted instead of flashing the grey fallback.
-      const preparedBanner = await preloadCommunityProfileBanner(resolvedProfile);
+      // Prepare the real banner and modal styles inside a strict 2.2s budget.
+      // The visible card then retries the exact same asset if the network is slower.
+      const preparation = Promise.all([
+        preloadCommunityProfileBanner(resolvedProfile),
+        profileUiStylesPromise,
+      ]).then(([banner]) => banner);
+      const remainingBudget = Math.max(0, 2200 - (performance.now() - profileOpenStartedAt));
+      const preparedBanner = await withCommunityProfileDeadline(preparation, remainingBudget);
       if (requestId !== communityProfileRequestRef.current) return;
-      resolvedProfile = { ...resolvedProfile, ...preparedBanner };
-      await profileUiStylesPromise;
-      if (requestId !== communityProfileRequestRef.current) return;
+      if (preparedBanner) resolvedProfile = { ...resolvedProfile, ...preparedBanner };
+      // On timeout retain the server-resolved banner URL; the card's own media
+      // element paints it when ready instead of substituting the default artwork.
 
       // Warm the avatar, role art and nameplate in parallel too, without making
       // any of those secondary assets delay the banner-first reveal.
@@ -1932,7 +1987,7 @@ export default function CommunityPage() {
         setCommunityProfileError(cause instanceof Error ? cause.message : "No se pudo preparar el perfil.");
       }
     }
-  }, [userId, setCommunityMembers]);
+  }, [userId, setCommunityMembers, loadCommunityProfileData]);
 
   const finishCommunityProfileBannerReveal = useCallback((memberId: string) => {
     if (communityProfilePendingId !== memberId) return;
@@ -1978,6 +2033,28 @@ export default function CommunityPage() {
     window.addEventListener(COMMUNITY_PROFILE_OPEN_EVENT, handleProfileOpenRequest);
     return () => window.removeEventListener(COMMUNITY_PROFILE_OPEN_EVENT, handleProfileOpenRequest);
   }, [openCommunityProfile]);
+
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    const warmOwnProfile = () => {
+      if (cancelled) return;
+      void loadCommunityProfileUiStyles().catch(() => undefined);
+      prefetchCommunityProfile(userId);
+    };
+    const idleWindow = window as typeof window & {
+      requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
+      cancelIdleCallback?: (handle: number) => void;
+    };
+    const handle = idleWindow.requestIdleCallback
+      ? idleWindow.requestIdleCallback(warmOwnProfile, { timeout: 900 })
+      : window.setTimeout(warmOwnProfile, 320);
+    return () => {
+      cancelled = true;
+      if (idleWindow.requestIdleCallback) idleWindow.cancelIdleCallback?.(handle as number);
+      else window.clearTimeout(handle as number);
+    };
+  }, [userId, prefetchCommunityProfile]);
 
   const clearCommunityMemberProfileUrl = useCallback(() => {
     const url = new URL(window.location.href);
@@ -7020,6 +7097,8 @@ export default function CommunityPage() {
                           type="button"
                           key={member.id}
                           className={"community-member-row" + (isOnline ? " community-member-online" : " community-member-offline") + (isOwnMember ? " community-member-current-user" : "")}
+                          onPointerEnter={() => prefetchCommunityProfile(member.id)}
+                          onPointerDown={() => prefetchCommunityProfile(member.id)}
                           onClick={() => { requestOpenCommunityProfile(member.id); }}
                           aria-label={isOwnMember
                             ? "Abrir mi perfil, " + (isOnline ? "conectado" : "desconectado")
@@ -7065,6 +7144,8 @@ export default function CommunityPage() {
                   <button
                     type="button"
                     className="community-member-own-dock-button"
+                    onPointerEnter={() => prefetchCommunityProfile(userId)}
+                    onPointerDown={() => prefetchCommunityProfile(userId)}
                     onClick={() => { requestOpenCommunityProfile(userId); }}
                     aria-label={"Abrir mi perfil, " + (ownCommunityIsOnline ? "conectado" : "desconectado")}
                   >
@@ -7145,6 +7226,8 @@ export default function CommunityPage() {
                   <button
                     type="button"
                     className={"community-member-row community-member-self-row" + (ownCommunityIsOnline ? " community-member-online" : " community-member-offline")}
+                    onPointerEnter={() => prefetchCommunityProfile(userId)}
+                    onPointerDown={() => prefetchCommunityProfile(userId)}
                     onClick={() => requestOpenCommunityProfile(userId)}
                     aria-label={"Abrir mi perfil, " + (ownCommunityIsOnline ? "conectado" : "desconectado")}
                   >
@@ -7221,6 +7304,8 @@ export default function CommunityPage() {
                         type="button"
                         key={member.id}
                         className={"community-member-row" + (isOnline ? " community-member-online" : " community-member-offline")}
+                        onPointerEnter={() => prefetchCommunityProfile(member.id)}
+                        onPointerDown={() => prefetchCommunityProfile(member.id)}
                         onClick={() => { requestOpenCommunityProfile(member.id); }}
                         aria-label={"Abrir perfil de " + member.full_name + ", " + (isOnline ? "conectado" : "desconectado")}
                       >
@@ -7530,24 +7615,26 @@ export default function CommunityPage() {
                   {selectedCommunityProfile.bannerUrl ? (
                     selectedCommunityProfile.bannerType === "video" ? (
                       <>
-                        <Image
-                          src={selectedCommunityProfile.bannerPreviewUrl || DEFAULT_COMMUNITY_BANNER}
-                          alt=""
-                          fill
-                          unoptimized
-                          loading="eager"
-                          fetchPriority="high"
-                          sizes="458px"
-                          className="ps-community-profile-default-banner-art ps-community-profile-banner-static-preview"
-                          style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", opacity: 1, transition: "opacity .18s ease" }}
-                          onLoad={() => finishCommunityProfileBannerReveal(selectedCommunityProfile.userId)}
-                          onError={() => finishCommunityProfileBannerReveal(selectedCommunityProfile.userId)}
-                        />
+                        {selectedCommunityProfile.bannerPreviewUrl && (
+                          <Image
+                            src={selectedCommunityProfile.bannerPreviewUrl}
+                            alt=""
+                            fill
+                            unoptimized
+                            loading="eager"
+                            fetchPriority="high"
+                            sizes="458px"
+                            className="ps-community-profile-default-banner-art ps-community-profile-banner-static-preview"
+                            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", opacity: 1, transition: "opacity .18s ease" }}
+                            onLoad={() => finishCommunityProfileBannerReveal(selectedCommunityProfile.userId)}
+                            onError={() => finishCommunityProfileBannerReveal(selectedCommunityProfile.userId)}
+                          />
+                        )}
                         <video
                           key={selectedCommunityProfile.bannerUrl || "community-profile-banner-video"}
                           src={selectedCommunityProfile.bannerUrl}
                           crossOrigin="anonymous"
-                          poster={selectedCommunityProfile.bannerPreviewUrl || DEFAULT_COMMUNITY_BANNER}
+                          poster={selectedCommunityProfile.bannerPreviewUrl || undefined}
                           autoPlay
                           muted
                           loop

@@ -20,6 +20,7 @@ import {
   RoomEvent,
   Track,
   ScreenSharePresets,
+  createLocalVideoTrack,
   type LocalVideoTrack,
   type Participant,
 } from "livekit-client";
@@ -629,6 +630,12 @@ export default function CommunityMeetingRoom({
   const [recentSoundIds, setRecentSoundIds] = useState<SoundId[]>([]);
   const [backgroundMode, setBackgroundMode] = useState<BackgroundMode>("none");
   const [backgroundBusy, setBackgroundBusy] = useState(false);
+  const [cameraPreviewTrack, setCameraPreviewTrack] = useState<LocalVideoTrack | null>(null);
+  const [cameraPreviewBusy, setCameraPreviewBusy] = useState(false);
+  const [cameraPreviewError, setCameraPreviewError] = useState("");
+  const cameraPreviewVideoRef = useRef<HTMLVideoElement | null>(null);
+  const cameraPreviewTrackRef = useRef<LocalVideoTrack | null>(null);
+  const cameraPreviewProcessorRef = useRef<BackgroundProcessorController | null>(null);
   const [devicesLoading, setDevicesLoading] = useState(false);
   const [deviceNotice, setDeviceNotice] = useState<MeetingDeviceNotice | null>(null);
   const [participantMediaBusy, setParticipantMediaBusy] = useState<Record<string, boolean>>({});
@@ -1180,6 +1187,9 @@ export default function CommunityMeetingRoom({
     if (!cameraTrack || !room?.localParticipant.isCameraEnabled) return;
     try {
       await cameraTrack.restartTrack({ resolution: CAMERA_CAPTURE_PRESETS[preset].resolution });
+      if (cameraPreviewTrackRef.current) {
+        await cameraPreviewTrackRef.current.restartTrack({ resolution: CAMERA_CAPTURE_PRESETS[preset].resolution });
+      }
       refreshRoom();
     } catch {
       cameraQualityRef.current = previousPreset;
@@ -1523,7 +1533,12 @@ export default function CommunityMeetingRoom({
     [publishedTracks],
   );
   const cameraTracks = useMemo(
-    () => publishedTracks.filter((item) => item.source === Track.Source.Camera && item.track.kind === Track.Kind.Video),
+    () => publishedTracks.filter((item) =>
+      item.source === Track.Source.Camera
+      && item.track.kind === Track.Kind.Video
+      && item.participant.isCameraEnabled
+      && !item.track.isMuted
+    ),
     [publishedTracks],
   );
   const remoteAudioTracks = useMemo(
@@ -2055,6 +2070,127 @@ export default function CommunityMeetingRoom({
     }
   }, [room, permissions?.canSpeak, busyControl, activeAudioInput, refreshRoom, showDeviceNotice, handleMediaPermissionFailure, clearDeviceNoticeTimer, tryAlternateMicrophone, retryMicrophoneAfterPermissionGrant]);
 
+  const applyPreviewBackgroundEffect = useCallback(async (mode: BackgroundMode) => {
+    const previewTrack = cameraPreviewTrackRef.current;
+    if (!previewTrack) return;
+
+    if (mode === "none") {
+      await cameraPreviewProcessorRef.current?.switchTo({ mode: "disabled" });
+      return;
+    }
+
+    const {
+      BackgroundProcessor,
+      supportsBackgroundProcessors,
+      supportsModernBackgroundProcessors,
+    } = await import("@livekit/track-processors");
+    if (!supportsBackgroundProcessors() || !supportsModernBackgroundProcessors()) {
+      throw new Error("Este navegador no admite la vista previa con efectos de fondo.");
+    }
+
+    if (!cameraPreviewProcessorRef.current) {
+      const processor = BackgroundProcessor({
+        mode: "disabled",
+        maxFps: 20,
+        maskBlending: "alpha",
+        alphaRange: [0.05, 0.45],
+        temporalSmoothing: false,
+        segmenterOptions: { delegate: "GPU" },
+      });
+      await previewTrack.setProcessor(processor);
+      cameraPreviewProcessorRef.current = processor as BackgroundProcessorController;
+    }
+
+    if (mode === "blur" || mode === "blur-strong") {
+      await cameraPreviewProcessorRef.current.switchTo({
+        mode: "background-blur",
+        blurRadius: mode === "blur" ? 8 : 16,
+      });
+      return;
+    }
+
+    const imagePath = mode === "cutout"
+      ? CUTOUT_BACKGROUND_IMAGE
+      : BACKGROUND_OPTIONS.find((option) => option.id === mode)?.image;
+    if (!imagePath) throw new Error("El fondo seleccionado no está disponible.");
+    await cameraPreviewProcessorRef.current.switchTo({ mode: "virtual-background", imagePath });
+  }, []);
+
+  const stopCameraPreview = useCallback(async () => {
+    const previewTrack = cameraPreviewTrackRef.current;
+    cameraPreviewTrackRef.current = null;
+    cameraPreviewProcessorRef.current = null;
+    setCameraPreviewTrack(null);
+    setCameraPreviewError("");
+    if (!previewTrack) return;
+    await previewTrack.stopProcessor().catch(() => undefined);
+    previewTrack.stop();
+  }, []);
+
+  const startCameraPreview = useCallback(async () => {
+    if (!room || !permissions?.canUseCamera || cameraPreviewBusy
+      || cameraPreviewTrackRef.current || room.localParticipant.isCameraEnabled) return;
+
+    setCameraPreviewBusy(true);
+    setCameraPreviewError("");
+    setError("");
+    let previewTrack: LocalVideoTrack | null = null;
+    try {
+      previewTrack = await createLocalVideoTrack({
+        deviceId: activeVideoInput || undefined,
+        resolution: CAMERA_CAPTURE_PRESETS[cameraQualityRef.current].resolution,
+      });
+      cameraPreviewTrackRef.current = previewTrack;
+      setCameraPreviewTrack(previewTrack);
+      if (backgroundMode !== "none") {
+        await applyPreviewBackgroundEffect(backgroundMode);
+      }
+    } catch (cause) {
+      if (previewTrack) {
+        await previewTrack.stopProcessor().catch(() => undefined);
+        previewTrack.stop();
+      }
+      cameraPreviewTrackRef.current = null;
+      cameraPreviewProcessorRef.current = null;
+      setCameraPreviewTrack(null);
+      if (await handleMediaPermissionFailure("camera", cause)) return;
+      setCameraPreviewError(isBrowserMediaDeviceMissing(cause)
+        ? "No encontramos la cámara seleccionada."
+        : cause instanceof Error ? cause.message : "No se pudo iniciar la vista previa.");
+    } finally {
+      setCameraPreviewBusy(false);
+    }
+  }, [room, permissions?.canUseCamera, cameraPreviewBusy, activeVideoInput, backgroundMode, applyPreviewBackgroundEffect, handleMediaPermissionFailure]);
+
+  useEffect(() => {
+    const video = cameraPreviewVideoRef.current;
+    if (!video || !cameraPreviewTrack) return;
+    const attached = cameraPreviewTrack.attach(video) as HTMLVideoElement;
+    attached.muted = true;
+    attached.autoplay = true;
+    attached.playsInline = true;
+    void attached.play().catch(() => {
+      setCameraPreviewError("El navegador bloqueó la reproducción de la vista previa.");
+    });
+    return () => {
+      cameraPreviewTrack.detach(video);
+    };
+  }, [cameraPreviewTrack]);
+
+  useEffect(() => {
+    if (deviceMenu === "camera" || !cameraPreviewTrack) return;
+    void stopCameraPreview();
+  }, [deviceMenu, cameraPreviewTrack, stopCameraPreview]);
+
+  useEffect(() => () => {
+    const previewTrack = cameraPreviewTrackRef.current;
+    cameraPreviewTrackRef.current = null;
+    cameraPreviewProcessorRef.current = null;
+    if (previewTrack) {
+      void previewTrack.stopProcessor().catch(() => undefined).finally(() => previewTrack.stop());
+    }
+  }, []);
+
   const applyBackgroundEffect = useCallback(async (mode: BackgroundMode) => {
     const isVirtualBackground = mode !== "none" && mode !== "cutout" && mode !== "blur" && mode !== "blur-strong";
     const canApplyEffect = permissions?.canUseCamera
@@ -2063,6 +2199,17 @@ export default function CommunityMeetingRoom({
     setBackgroundBusy(true);
     setError("");
     try {
+      // While the live camera is off, choosing an effect must only prepare it
+      // in the private preview; never publish video implicitly.
+      if (!room.localParticipant.isCameraEnabled) {
+        if (cameraPreviewTrackRef.current) {
+          await applyPreviewBackgroundEffect(mode);
+        }
+        setBackgroundMode(mode);
+        refreshRoom();
+        return;
+      }
+
       if (mode === "none") {
         const currentTrack = room.localParticipant.getTrackPublication(Track.Source.Camera)?.videoTrack as LocalVideoTrack | undefined;
         if (currentTrack && backgroundProcessorRef.current && processedCameraTrackRef.current === currentTrack) {
@@ -2122,11 +2269,12 @@ export default function CommunityMeetingRoom({
           // 20 fps reduces the visible delay on quick hand movement without
           // forcing the 30 fps segmentation load onto modest CPUs.
           maxFps: 20,
-          // Confidence blending keeps hair/fingers softer than a binary cutoff.
+          // Keep softer arm/hand pixels in the foreground instead of discarding
+          // them when the segmentation model is less confident at the edges.
           maskBlending: "alpha",
-          alphaRange: [0.12, 0.62],
-          // Stabilize the matte between frames without holding the mask behind motion.
-          temporalSmoothing: true,
+          alphaRange: [0.05, 0.45],
+          // Avoid trails when hands or arms move quickly.
+          temporalSmoothing: false,
           segmenterOptions: { delegate: "GPU" },
         });
         await cameraTrack.setProcessor(processor);
@@ -2167,7 +2315,7 @@ export default function CommunityMeetingRoom({
     } finally {
       setBackgroundBusy(false);
     }
-  }, [room, permissions, backgroundBusy, refreshRoom, handleMediaPermissionFailure]);
+  }, [room, permissions, backgroundBusy, refreshRoom, handleMediaPermissionFailure, applyPreviewBackgroundEffect]);
 
   const handleCameraFirstFrame = useCallback(() => {
     const startedAt = cameraStartAtRef.current;
@@ -2214,6 +2362,8 @@ export default function CommunityMeetingRoom({
         backgroundProcessorRef.current = null;
         processedCameraTrackRef.current = null;
       } else {
+        // Release the private preview device before LiveKit publishes the camera.
+        await stopCameraPreview();
         cameraStartAtRef.current = performance.now();
         setIsCameraStarting(true);
         await room.localParticipant.setCameraEnabled(true, {
@@ -2254,7 +2404,7 @@ export default function CommunityMeetingRoom({
     } finally {
       setBusyControl(null);
     }
-  }, [room, permissions, busyControl, backgroundBusy, backgroundMode, applyBackgroundEffect, refreshRoom, showDeviceNotice, handleMediaPermissionFailure]);
+  }, [room, permissions, busyControl, backgroundBusy, backgroundMode, applyBackgroundEffect, stopCameraPreview, refreshRoom, showDeviceNotice, handleMediaPermissionFailure]);
 
   const retryMediaPermission = useCallback(async (target: MediaPermissionTarget) => {
     if (!room || permissionRetryBusy || busyControl !== null) return;
@@ -2767,7 +2917,7 @@ export default function CommunityMeetingRoom({
                         ) : (
                           <div className="ps-meetings-participant-placeholder">
                             <ParticipantAvatar
-                              name={participant.name || participant.identity}
+                              name={participant.isLocal ? ownDisplayName : (participant.name || participant.identity)}
                               speaking={participant.isSpeaking}
                               avatarUrl={participant.isLocal ? (ownAvatarUrl || participantAvatarUrl(participant)) : participantAvatarUrl(participant)}
                               identity={participant.identity}

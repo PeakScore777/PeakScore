@@ -1580,6 +1580,11 @@ export default function CommunityMeetingRoom({
 
     const historyChannel = supabase.channel("peakscore-meeting-chat-" + meetingSessionId, { config: { private: true } });
     historyChannel
+      .on("broadcast", { event: "message_deleted" }, (message) => {
+        const payload = message.payload as { message_id?: unknown; session_id?: unknown };
+        if (payload.session_id !== meetingSessionId || typeof payload.message_id !== "string") return;
+        setChatMessages((current) => current.filter((message) => message.id !== payload.message_id));
+      })
       .on("postgres_changes", {
         event: "INSERT",
         schema: "public",
@@ -1641,15 +1646,7 @@ export default function CommunityMeetingRoom({
           setChatUnread((count) => Math.min(99, count + 1));
         }
       })
-      .on("postgres_changes", {
-        event: "DELETE",
-        schema: "public",
-        table: "community_meeting_messages",
-      }, (event) => {
-        const oldRow = event.old as { id?: unknown; session_id?: unknown };
-        if (typeof oldRow.id !== "string") return;
-        setChatMessages((current) => current.filter((message) => message.id !== oldRow.id));
-      })
+
       .subscribe();
 
     return () => {

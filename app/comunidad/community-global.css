@@ -4433,3 +4433,100 @@ body:has(.community-page) {
   box-shadow: none !important;
   border-left: 0 !important;
 }
+
+
+/* Final high-specificity override: PeakScore Community uses black surfaces only. */
+.community-page.community-page,
+.community-page.community-page .community-layout,
+.community-page.community-page .community-layout .community-server-rail,
+.community-page.community-page .community-layout .community-sidebar,
+.community-page.community-page .community-layout .community-server-header,
+.community-page.community-page .community-layout .community-chat-column,
+.community-page.community-page .community-layout .community-chat-header,
+.community-page.community-page .community-layout .community-chat-scroll,
+.community-page.community-page .community-layout .community-chat-messages,
+.community-page.community-page .community-layout .community-chat-composer-wrap,
+.community-page.community-page .community-layout .community-member-sidebar,
+.community-page.community-page .community-layout .community-member-sidebar-header,
+.community-page.community-page .community-layout .community-member-sidebar-scroll,
+.community-page.community-page .community-layout .community-user-panel,
+.community-page.community-page .community-layout .community-user-panel-shell,
+.community-page.community-page .community-layout .community-member-own-dock,
+.community-page.community-page .community-layout .community-member-self-section,
+.community-page.community-page .community-layout .community-server-menu {
+  background: #000 !important;
+  background-color: #000 !important;
+  background-image: none !important;
+  border-color: #101010 !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+.community-page.community-page .community-layout .community-chat-column::before {
+  display: none !important;
+  background: none !important;
+  opacity: 0 !important;
+}
+
+.community-page.community-page .community-layout .community-chat-composer-wrap {
+  border: 0 !important;
+}
+
+.community-page.community-page .community-layout .community-chat-composer,
+.community-page.community-page .community-layout .community-chat-add,
+.community-page.community-page .community-layout .community-chat-send,
+.community-page.community-page .community-layout .community-chat-composer-emoji-trigger,
+.community-page.community-page .community-layout .community-chat-action,
+.community-page.community-page .community-layout .community-chat-tool,
+.community-page.community-page .community-layout .community-mobile-menu,
+.community-page.community-page .community-layout .community-nav-item,
+.community-page.community-page .community-layout .community-channel-link,
+.community-page.community-page .community-layout .community-channel-item,
+.community-page.community-page .community-layout .community-server-icon,
+.community-page.community-page .community-layout .community-user-panel-button,
+.community-page.community-page .community-layout .community-member-row {
+  background: #000 !important;
+  background-color: #000 !important;
+  border-color: #181818 !important;
+  box-shadow: none !important;
+}
+
+.community-page.community-page .community-layout .community-chat-composer {
+  border: 1px solid #202020 !important;
+}
+
+.community-page.community-page .community-layout .community-nav-active,
+.community-page.community-page .community-layout .community-channel-link[aria-current="page"],
+.community-page.community-page .community-layout .community-channel-item.active,
+.community-page.community-page .community-layout .community-channel-active,
+.community-page.community-page .community-layout .community-server-icon-active {
+  background: #090909 !important;
+  background-color: #090909 !important;
+  border-color: #202020 !important;
+  box-shadow: none !important;
+  color: #fff !important;
+}
+
+.community-page.community-page .community-layout .community-nav-item:hover,
+.community-page.community-page .community-layout .community-channel-link:hover,
+.community-page.community-page .community-layout .community-channel-item:hover,
+.community-page.community-page .community-layout .community-member-row:hover,
+.community-page.community-page .community-layout .community-user-panel-button:hover,
+.community-page.community-page .community-layout .community-chat-add:hover:not(:disabled),
+.community-page.community-page .community-layout .community-chat-send:hover:not(:disabled) {
+  background: #090909 !important;
+  background-color: #090909 !important;
+  border-color: #242424 !important;
+  box-shadow: none !important;
+}
+
+/* Retire all entry points to community-wide appearance customization, including the profile editor portal. */
+.community-page .community-appearance-toggle,
+.community-appearance-toggle,
+.ps-community-editor-community-theme-entry,
+.community-appearance-overlay,
+.community-appearance-dialog,
+.community-appearance-popover {
+  display: none !important;
+}

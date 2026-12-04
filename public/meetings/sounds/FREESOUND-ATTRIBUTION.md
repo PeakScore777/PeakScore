@@ -9,7 +9,6 @@ The five additional preview MP3s are downloaded by `scripts/download-meeting-sou
 | Sad trombone fail (“wah wah”) | kirbydx | CC0 | https://freesound.org/people/kirbydx/sounds/175409/ |
 | Sad trombone backup (“you lose”) | TaranP | CC0 | https://freesound.org/people/TaranP/sounds/362206/ |
 | Crowd applause | qubodup | CC0 | https://freesound.org/people/qubodup/sounds/182571/ |
-| Vinyl record scratch | f-r-a-g-i-l-e | CC0 | https://freesound.org/people/f-r-a-g-i-l-e/sounds/483448/ |
 
 Other retained CC0 samples: Airhorn by neopolitansixth (https://freesound.org/people/neopolitansixth/sounds/547020), Cricket by Sojan and Ba-dum-tss by DJczyszy.
 

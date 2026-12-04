@@ -91,6 +91,12 @@ const EMPTY_GLOBAL_BRANDING: GlobalBrandingForm = {
   accent_color: "#7FE05C", background_color: "#171C24",
   icon_path: null, banner_path: null, icon_url: null, banner_url: null,
 };
+
+function communityBannerMediaKind(path: string | null | undefined): "image" | "video" | "audio" {
+  if (/\.mp4$/i.test(path ?? "")) return "video";
+  if (/\.wav$/i.test(path ?? "")) return "audio";
+  return "image";
+}
 type Props = {
   onClose: () => void;
   initialTab?: Tab;
@@ -947,22 +953,26 @@ export default function CommunityFounderStudio({
                     <p className="ps-discord-server-asset-label">Portada del servidor</p>
                     <div className="relative flex h-[150px] items-center overflow-hidden rounded-[9px] border border-[#333d49] bg-[#101720]" style={{ backgroundColor: globalBranding.background_color }}>
                       {globalBranding.banner_url
-                        ? <Image src={globalBranding.banner_url} alt="Portada de la comunidad" fill unoptimized className="object-cover"/>
+                        ? communityBannerMediaKind(globalBranding.banner_path) === "video"
+                          ? <video src={globalBranding.banner_url} autoPlay muted loop playsInline preload="metadata" aria-label="Video de portada de la comunidad" className="absolute inset-0 h-full w-full object-cover"/>
+                          : communityBannerMediaKind(globalBranding.banner_path) === "audio"
+                            ? <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[radial-gradient(ellipse_at_50%_40%,rgba(124,94,245,.24),transparent_65%),linear-gradient(110deg,#080b10,#1a2028)] px-4">
+                                <div className="flex items-center gap-2 text-[11px] font-semibold text-white"><Volume2 size={15}/> Audio de portada · WAV</div>
+                                <audio src={globalBranding.banner_url} controls preload="none" aria-label="Reproducir audio WAV de portada" className="h-8 w-full max-w-[280px]"/>
+                              </div>
+                            : <Image src={globalBranding.banner_url} alt="Portada de la comunidad" fill unoptimized className="object-cover"/>
                         : <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_15%_30%,rgba(0,213,232,.24),transparent_40%),radial-gradient(ellipse_at_90%_80%,rgba(139,234,69,.20),transparent_38%),linear-gradient(110deg,#080b10,#1a2028)]"/>}
                       <div className="absolute inset-0 bg-gradient-to-r from-black/65 via-black/15 to-black/30"/>
                       <div className="relative z-10 flex flex-col items-start gap-2 px-5">
                         <p className="text-[21px] font-extrabold tracking-tight text-white drop-shadow-[0_2px_12px_rgba(0,0,0,.7)]">{globalBranding.name || "PeakScore Community"}</p>
-                        <span className="ps-community-preview-verified" title="Comunidad verificada" aria-label="Comunidad verificada">
-                          <Check size={10} strokeWidth={3.2}/>
-                        </span>
                       </div>
                     </div>
                     <label className="inline-flex cursor-pointer items-center gap-2 rounded-[7px] border border-[#3b4c5a] bg-[#1a222b] px-3 py-2 text-[10px] font-semibold text-[#e2e7ed] hover:border-[#8bea45]">
                       <ImagePlus size={14}/>{brandingAssetPending === "banner" ? "Subiendo…" : "Cambiar portada"}
-                      <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="sr-only" disabled={brandingAssetPending !== null}
+                      <input type="file" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,audio/wav,audio/x-wav" className="sr-only" disabled={brandingAssetPending !== null}
                         onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadGlobalBrandingAsset("banner", file); event.currentTarget.value = ""; }}/>
                     </label>
-                    <p className="text-[9px] leading-4 text-[#788591]">Portada panorámica: PNG, JPG, WebP o GIF animado · máximo 5 MB · hasta 60 fotogramas y 30 segundos. Solo el Founder puede cambiarla.</p>
+                    <p className="text-[9px] leading-4 text-[#788591]">Portada panorámica: PNG, JPG, WebP, GIF, video MP4 (máx. 20 MB) o audio WAV (máx. 10 MB). Los videos se reproducen en bucle y sin sonido; el audio se activa manualmente. Solo el Founder puede cambiarla.</p>
                   </div>
                 </section>
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#293642] pt-4">
@@ -978,7 +988,11 @@ export default function CommunityFounderStudio({
                   <div className="ps-discord-server-preview-card">
                     <div className="ps-discord-server-preview-banner" style={{ backgroundColor: globalBranding.background_color }}>
                       {globalBranding.banner_url
-                        ? <Image src={globalBranding.banner_url} alt="" fill unoptimized className="object-cover"/>
+                        ? communityBannerMediaKind(globalBranding.banner_path) === "video"
+                          ? <video src={globalBranding.banner_url} autoPlay muted loop playsInline preload="metadata" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover"/>
+                          : communityBannerMediaKind(globalBranding.banner_path) === "audio"
+                            ? <div className="absolute inset-0 flex items-center justify-center gap-2 bg-[radial-gradient(ellipse_at_50%_40%,rgba(124,94,245,.24),transparent_65%),linear-gradient(145deg,#17141f,#050506)] text-[10px] font-semibold text-white"><Volume2 size={15}/>Audio de portada</div>
+                            : <Image src={globalBranding.banner_url} alt="" fill unoptimized className="object-cover"/>
                         : <div className="absolute inset-0 bg-gradient-to-br from-[#24262b] via-[#111214] to-[#050506]"/>}
                     </div>
                     <div className="ps-discord-server-preview-body">

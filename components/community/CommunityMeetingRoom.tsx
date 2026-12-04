@@ -254,16 +254,34 @@ function playPeakScoreSound(soundId: SoundId, volume = 1): Promise<void> {
   if (!sound) return Promise.reject(new Error("Unknown meeting sound."));
 
   let audio = meetingSoundElements.get(soundId);
+  const prepareSoundElement = (element: HTMLAudioElement) => {
+    if (element.dataset.extendedCricketReady === "true") return;
+    element.dataset.extendedCricketReady = "true";
+    element.addEventListener("ended", () => {
+      const remainingPlays = Number(element.dataset.remainingPlays || "0");
+      if (remainingPlays <= 0) return;
+      element.dataset.remainingPlays = String(remainingPlays - 1);
+      element.currentTime = 0;
+      void element.play().catch(() => {
+        element.dataset.remainingPlays = "0";
+      });
+    });
+  };
+
   if (!audio) {
     audio = new Audio(sound.source);
     audio.preload = "auto";
     audio.volume = 1;
+    prepareSoundElement(audio);
     meetingSoundElements.set(soundId, audio);
   }
 
   audio.volume = Math.max(0, Math.min(1, volume));
   audio.pause();
   audio.currentTime = 0;
+  // The cricket ambience now plays three consecutive passes (~3x the original
+  // duration), while all other soundboard effects remain one-shot.
+  audio.dataset.remainingPlays = soundId === "cricket" ? "2" : "0";
   return audio.play().then(() => undefined).catch(async (error) => {
     if (!sound.fallbackSource || audio.dataset.fallbackApplied === "true") throw error;
     const fallback = new Audio(sound.fallbackSource);

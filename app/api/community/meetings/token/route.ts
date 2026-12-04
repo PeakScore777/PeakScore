@@ -118,6 +118,18 @@ async function createMeetingToken(request: Request) {
     return fail("LIVEKIT_URL no es válida. Usa la URL ws:// o wss:// entregada por tu proyecto LiveKit.", 503, "LIVEKIT_URL_INVALID");
   }
 
+  const { data: accessStatus, error: accessStatusError } = await supabase.rpc("get_my_community_access_status");
+  if (accessStatusError || !accessStatus || typeof accessStatus !== "object" || Array.isArray(accessStatus)) {
+    return fail("No se pudo verificar tu estado de acceso a la comunidad. Inténtalo de nuevo.", 503, "MEETING_ACCESS_STATUS_UNAVAILABLE");
+  }
+  const restriction = accessStatus as { blocked?: unknown; restriction_type?: unknown; expires_at?: unknown };
+  const hasActiveTimeout = restriction.restriction_type === "timeout"
+    && typeof restriction.expires_at === "string"
+    && Date.parse(restriction.expires_at) > Date.now();
+  if (restriction.blocked === true || restriction.restriction_type === "kick" || restriction.restriction_type === "ban") {
+    return fail("Tu acceso a las reuniones de la comunidad está restringido.", 403, "MEETING_ACCESS_RESTRICTED");
+  }
+
   const tokenRateLimit = await consumeUserRateLimit(supabase, "community-meeting-token");
   if (!tokenRateLimit.allowed) {
     return fail(
@@ -190,13 +202,15 @@ async function createMeetingToken(request: Request) {
     };
 
     const isStage = channel.channel_type === "stage";
-    const canSpeak = !isStage || settings.stage_speaker_roles.some((role) => roleKeys.has(role));
-    const canShareScreen = settings.screen_share_roles.some((role) => roleKeys.has(role));
+    // Enforce community timeout in the provider-signed grant, not only in the chat UI.
+    // Timed-out members can listen but cannot publish media, share a screen or send soundboard data.
+    const canSpeak = !hasActiveTimeout && (!isStage || settings.stage_speaker_roles.some((role) => roleKeys.has(role)));
+    const canShareScreen = !hasActiveTimeout && settings.screen_share_roles.some((role) => roleKeys.has(role));
     const canUseCamera = canSpeak;
-    const canUsePremiumMeetingEffects = PREMIUM_MEETING_EFFECT_ROLES.some((role) => roleKeys.has(role));
+    const canUsePremiumMeetingEffects = !hasActiveTimeout && PREMIUM_MEETING_EFFECT_ROLES.some((role) => roleKeys.has(role));
     const canUseSoundboard = canUsePremiumMeetingEffects;
     const canUseBackgroundEffects = canUsePremiumMeetingEffects;
-    const canModerateParticipants = ["fundador", "administrador", "moderador", "profesor"].some((role) => roleKeys.has(role));
+    const canModerateParticipants = !hasActiveTimeout && ["fundador", "administrador", "moderador", "profesor"].some((role) => roleKeys.has(role));
 
     const allowedSources: NonNullable<VideoGrant["canPublishSources"]> = [];
     if (canSpeak) allowedSources.push(TrackSource.MICROPHONE);

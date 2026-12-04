@@ -1334,6 +1334,8 @@ export default function CommunityPage() {
     audio.preload = "auto";
     audio.volume = 0.24;
     communityMessageNotificationAudioRef.current = audio;
+    // Coalesce message bursts instead of restarting the same alert repeatedly.
+    if (!audio.paused && !audio.ended) return;
     audio.currentTime = 0;
     void audio.play().catch(() => {
       // Browsers may block playback until the visitor has interacted with the page.

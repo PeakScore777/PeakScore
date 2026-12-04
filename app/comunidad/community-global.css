@@ -4247,3 +4247,134 @@ body:has(.community-page) {
     transition: none;
   }
 }
+
+
+/* Complementary-tone picker control. */
+.community-page .community-theme-secondary-control {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 13px;
+}
+.community-page .community-theme-secondary-control > label {
+  color: #aeb8c6;
+  font-size: 10px;
+  font-weight: 700;
+}
+.community-page .community-theme-secondary-control > div {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 7px;
+  border: 1px solid #303743;
+  border-radius: 7px;
+  background: #11151d;
+  color: #e5e9ef;
+  font: 600 10px/1 var(--font-geist-mono), monospace;
+}
+.community-page .community-theme-secondary-control > div > i {
+  width: 21px;
+  height: 21px;
+  flex: 0 0 21px;
+  border: 1px solid rgb(255 255 255 / 20%);
+  border-radius: 5px;
+}
+.community-page .community-theme-secondary-control > div > span {
+  flex: 1 1 auto;
+}
+.community-page .community-theme-secondary-control input[type="color"] {
+  width: 29px;
+  height: 27px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  cursor: pointer;
+}
+.community-page .community-theme-secondary-control input[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 2px;
+}
+.community-page .community-theme-secondary-control input[type="color"]::-webkit-color-swatch {
+  border: 1px solid #454d59;
+  border-radius: 4px;
+}
+
+/* Final high-specificity surface mapping: overrides the static base palette. */
+.community-page.community-page .community-layout .community-server-rail {
+  background: color-mix(in srgb, var(--community-theme-panel, #11151d) 58%, #000) !important;
+  border-color: var(--community-theme-border, #252b33) !important;
+}
+.community-page.community-page .community-layout .community-sidebar,
+.community-page.community-page .community-layout .community-member-sidebar {
+  background: var(--community-theme-panel, #11151d) !important;
+  border-color: var(--community-theme-border, #252b33) !important;
+}
+.community-page.community-page .community-layout .community-server-header,
+.community-page.community-page .community-layout .community-chat-header,
+.community-page.community-page .community-layout .community-member-sidebar-header,
+.community-page.community-page .community-layout .community-member-own-dock,
+.community-page.community-page .community-layout .community-chat-composer-wrap {
+  background: var(--community-theme-raised, #1a202b) !important;
+  border-color: var(--community-theme-border, #30343d) !important;
+}
+.community-page.community-page .community-layout .community-chat-column,
+.community-page.community-page .community-layout .community-chat-scroll {
+  background: var(--community-theme-canvas, #08090b) !important;
+}
+.community-page.community-page .community-layout .community-nav-active {
+  background: linear-gradient(112deg,
+    color-mix(in srgb, var(--community-theme-accent, #a9b5c9) 17%, var(--community-theme-panel, #11151d)),
+    color-mix(in srgb, var(--community-theme-accent-secondary, #8b9bf4) 11%, var(--community-theme-panel, #11151d))) !important;
+  border-color: color-mix(in srgb, var(--community-theme-accent, #a9b5c9) 46%, transparent) !important;
+}
+.community-page.community-page .community-layout .community-nav-active svg,
+.community-page.community-page .community-layout .community-nav-item:hover svg,
+.community-page.community-page .community-layout .community-channel-glyph {
+  color: var(--community-theme-accent, #a9b5c9) !important;
+}
+.community-page.community-page .community-layout .community-chat-composer:focus-within {
+  border-color: var(--community-theme-accent, #a9b5c9) !important;
+}
+.community-page.community-page .community-layout .community-chat-send {
+  background: linear-gradient(125deg,
+    var(--community-theme-accent, #5865f2),
+    var(--community-theme-accent-secondary, #8b9bf4)) !important;
+  border-color: var(--community-theme-accent, #5865f2) !important;
+  color: #fff !important;
+}
+
+/* Light surface: neutral, high-contrast panels with the selected accent retained. */
+.community-page[data-community-surface="light"] .community-layout .community-server-rail {
+  background: #e4e8ee !important;
+}
+.community-page[data-community-surface="light"] .community-layout .community-chat-column,
+.community-page[data-community-surface="light"] .community-layout .community-chat-scroll {
+  background: #f3f5f8 !important;
+}
+.community-page[data-community-surface="light"] .community-layout .community-sidebar,
+.community-page[data-community-surface="light"] .community-layout .community-member-sidebar {
+  background: #e9edf2 !important;
+}
+.community-page[data-community-surface="light"] .community-layout .community-server-header,
+.community-page[data-community-surface="light"] .community-layout .community-chat-header,
+.community-page[data-community-surface="light"] .community-layout .community-member-sidebar-header,
+.community-page[data-community-surface="light"] .community-layout .community-member-own-dock,
+.community-page[data-community-surface="light"] .community-layout .community-chat-composer-wrap {
+  background: #fff !important;
+  border-color: #d6dce4 !important;
+}
+.community-page[data-community-surface="light"] .community-layout .community-nav-item,
+.community-page[data-community-surface="light"] .community-layout .community-channel-name,
+.community-page[data-community-surface="light"] .community-layout .community-chat-title h1,
+.community-page[data-community-surface="light"] .community-layout .community-server-name,
+.community-page[data-community-surface="light"] .community-layout .community-member-copy strong,
+.community-page[data-community-surface="light"] .community-layout .community-chat-message-body {
+  color: #202630 !important;
+}
+.community-page[data-community-surface="light"] .community-layout .community-nav-heading,
+.community-page[data-community-surface="light"] .community-layout .community-server-eyebrow,
+.community-page[data-community-surface="light"] .community-layout .community-member-group h2,
+.community-page[data-community-surface="light"] .community-layout .community-member-copy small,
+.community-page[data-community-surface="light"] .community-layout .community-date-divider {
+  color: #626d7b !important;
+}

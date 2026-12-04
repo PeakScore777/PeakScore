@@ -12,6 +12,7 @@ const [
   channelMigration,
   preicfesMigration,
   sanitizer,
+  mediaMigration,
 ] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/peakscore-community-theme.module.css", import.meta.url), "utf8"),
@@ -22,39 +23,51 @@ const [
   readFile(new URL("../supabase/migrations/20261124230200_community_spaces_and_preicfes_isolation.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261124230100_community_role_and_channel_control.sql", import.meta.url), "utf8"),
   readFile(new URL("../lib/security/sanitize-raster-image.ts", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261204222000_community_server_banner_video_audio.sql", import.meta.url), "utf8"),
 ]);
 
-testCase("community header is a full-bleed banner with a social-style verification check and Founder-only edit control", () => {
+testCase("community header renders the normal server name without a verification tick and supports media covers", () => {
   assert.match(page, /community-server-header relative isolate flex/);
   assert.match(page, /community-server-banner-image/);
   assert.match(page, /community-server-banner-shade/);
   assert.match(page, /community-server-name/);
-  assert.match(page, /community-verified-dot[\s\S]*?<svg viewBox="0 0 24 24"[\s\S]*?stroke="#fff"/);
-  assert.match(page, /<ShieldCheck size=\{18\}\s*\/>/);
-  assert.match(page, /community-verified-dot/);
+  assert.doesNotMatch(page, /community-verified-dot|community-verified-tooltip/);
+  assert.match(page, /activeSpaceBannerMediaKind === "video"/);
+  assert.match(page, /activeSpaceBannerMediaKind === "audio"/);
+  assert.match(page, /community-server-audio-toggle/);
+  assert.match(page, /community-server-name/);
   assert.match(page, /\{isFounder && \(/);
   assert.match(page, /community-server-branding-edit/);
   assert.match(page, /setFounderStudioOpen\(true\)/);
   assert.match(styles, /\.root :global\(\.community-server-banner-image\)/);
   assert.match(styles, /\.root :global\(\.community-server-branding-edit\)/);
-  assert.match(styles, /ps-community-preview-verified/);
+  assert.doesNotMatch(founderStudio, /ps-community-preview-verified/);
   assert.match(styles, /#69b1ff/);
 });
 
 testCase("only the Founder can upload community branding, and only banners may be GIFs", () => {
   assert.match(assetsRoute, /verifyCommunityFounder\(user\.id\)/);
   assert.match(assetsRoute, /assetType === "banner" && file\.type === "image\/gif"/);
+  assert.match(assetsRoute, /file\.type === "video\/mp4"/);
+  assert.match(assetsRoute, /WAV_MIME_TYPES/);
+  assert.match(assetsRoute, /isMp4Container/);
+  assert.match(assetsRoute, /isWavContainer/);
   assert.match(assetsRoute, /assetType === "icon"/);
   assert.match(assetsRoute, /PNG, JPG o WebP estáticos/);
   assert.match(assetsRoute, /PNG, JPG, WebP o GIF animado/);
   assert.match(assetsRoute, /MAX_IMAGE_BYTES = 5 \* 1024 \* 1024/);
+  assert.match(assetsRoute, /MAX_VIDEO_BYTES = 20 \* 1024 \* 1024/);
+  assert.match(assetsRoute, /MAX_AUDIO_BYTES = 10 \* 1024 \* 1024/);
   assert.match(assetsRoute, /space\.id === "00000000-0000-4000-8000-000000000001"/);
   assert.match(assetsRoute, /Branding space lookup failed/);
 });
 
 testCase("the branding editor exposes GIF only on the banner picker and avoids a duplicated title", () => {
   assert.match(founderStudio, /accept="image\/png,image\/jpeg,image\/webp"/);
-  assert.match(founderStudio, /accept="image\/png,image\/jpeg,image\/webp,image\/gif"/);
+  assert.match(founderStudio, /accept="image\/png,image\/jpeg,image\/webp,image\/gif,video\/mp4,audio\/wav,audio\/x-wav"/);
+  assert.match(founderStudio, /video src=\{globalBranding\.banner_url\} autoPlay muted loop playsInline/);
+  assert.match(founderStudio, /audio src=\{globalBranding\.banner_url\} controls preload="none"/);
+  assert.match(founderStudio, /communityBannerMediaKind\(globalBranding\.banner_path\)/);
   assert.match(founderStudio, /uploadGlobalBrandingAsset\("icon", file\)/);
   assert.match(founderStudio, /uploadGlobalBrandingAsset\("banner", file\)/);
   assert.match(founderStudio, /hasta 60 fotogramas y 30 segundos/);
@@ -90,4 +103,15 @@ testCase("animated GIF sanitation remains bounded", () => {
   assert.match(sanitizer, /frameCount > 60/);
   assert.match(sanitizer, /totalDelayCentiseconds > 3000/);
   assert.match(sanitizer, /width > 1024 \|\| height > 1024/);
+});
+
+
+testCase("database bucket, banner path constraints and Founder RPC accept MP4 video and WAV audio only as banner assets", () => {
+  assert.match(mediaMigration, /community_spaces_banner_path_format[\s\S]*?\(png\|jpg\|webp\|gif\|mp4\|wav\)/);
+  assert.match(mediaMigration, /video\/mp4/);
+  assert.match(mediaMigration, /audio\/wav/);
+  assert.match(mediaMigration, /file_size_limit, allowed_mime_types/);
+  assert.match(mediaMigration, /private\.is_community_founder\(\)/);
+  assert.match(mediaMigration, /p_asset_type = 'icon'[\s\S]*?\(png\|jpg\|webp\)/);
+  assert.match(mediaMigration, /p_asset_type = 'banner'[\s\S]*?\(png\|jpg\|webp\|gif\|mp4\|wav\)/);
 });

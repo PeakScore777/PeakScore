@@ -8762,3 +8762,153 @@
     transform:none!important;
   }
 }
+
+
+/* Compact mobile AV controls: icon and caret are adjacent, not separate pills. */
+@media (max-width:760px) {
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-device-wrap {
+    display:flex!important;
+    width:48px!important;
+    min-width:48px!important;
+    max-width:48px!important;
+    flex:0 0 48px!important;
+    flex-direction:row!important;
+    align-items:center!important;
+    justify-content:center!important;
+    gap:0!important;
+    margin:0!important;
+    padding:0!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control.is-enabled,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control.is-muted,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control.is-camera-off {
+    display:flex!important;
+    width:46px!important;
+    min-width:46px!important;
+    max-width:46px!important;
+    height:34px!important;
+    min-height:34px!important;
+    flex:0 0 46px!important;
+    align-items:center!important;
+    justify-content:flex-start!important;
+    gap:0!important;
+    overflow:visible!important;
+    margin:0!important;
+    padding:0!important;
+    border:0!important;
+    border-radius:0!important;
+    outline:0!important;
+    background:transparent!important;
+    box-shadow:none!important;
+    filter:none!important;
+  }
+
+  /* Main mic/video tap target. */
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control.is-active,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control.is-muted,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control.is-speaking,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control.is-camera-on,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control.is-camera-off {
+    display:grid!important;
+    width:28px!important;
+    min-width:28px!important;
+    max-width:28px!important;
+    height:34px!important;
+    min-height:34px!important;
+    flex:0 0 28px!important;
+    place-items:center!important;
+    margin:0!important;
+    padding:0!important;
+    border:0!important;
+    border-radius:0!important;
+    outline:0!important;
+    background:transparent!important;
+    box-shadow:none!important;
+    filter:none!important;
+    transform:none!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control svg {
+    width:21px!important;
+    height:21px!important;
+    margin:0!important;
+    color:#f4f4f4!important;
+  }
+
+  /* Tiny caret hit target; explicitly remove every circle/ring/pseudo decoration. */
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-device-chevron,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-device-chevron[aria-expanded="true"] {
+    appearance:none!important;
+    -webkit-appearance:none!important;
+    display:grid!important;
+    width:16px!important;
+    min-width:16px!important;
+    max-width:16px!important;
+    height:34px!important;
+    min-height:34px!important;
+    flex:0 0 16px!important;
+    place-items:center!important;
+    margin:0 0 0 -1px!important;
+    padding:0!important;
+    border:0!important;
+    border-width:0!important;
+    border-radius:0!important;
+    outline:0!important;
+    background:transparent!important;
+    box-shadow:none!important;
+    filter:none!important;
+    color:#f1f1f1!important;
+    transform:none!important;
+    -webkit-tap-highlight-color:transparent!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-device-chevron::before,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-device-chevron::after {
+    content:none!important;
+    display:none!important;
+    border:0!important;
+    border-radius:0!important;
+    box-shadow:none!important;
+    background:transparent!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-device-chevron svg {
+    display:block!important;
+    width:11px!important;
+    height:11px!important;
+    margin:0!important;
+    stroke-width:2.2!important;
+    color:#f1f1f1!important;
+    transform:rotate(180deg)!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-device-chevron[aria-expanded="true"] svg {
+    transform:rotate(0deg)!important;
+  }
+
+  /* No captions under mic or camera on the compact call dock. */
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-device-wrap > small,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-device-wrap .ps-meetings-control-group > small {
+    display:none!important;
+    width:0!important;
+    height:0!important;
+    max-width:0!important;
+    margin:0!important;
+    padding:0!important;
+    overflow:hidden!important;
+    font-size:0!important;
+    line-height:0!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control:hover:not(:disabled),
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-device-chevron:hover:not(:disabled),
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-device-chevron[aria-expanded="true"],
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > button:active:not(:disabled),
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > button:focus,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > button:focus-visible {
+    border:0!important;
+    border-radius:0!important;
+    outline:0!important;
+    background:transparent!important;
+    box-shadow:none!important;
+    filter:none!important;
+    transform:none!important;
+  }
+}

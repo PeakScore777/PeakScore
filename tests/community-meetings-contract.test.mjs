@@ -445,7 +445,8 @@ testCase("meeting controls no longer draw the decorative microphone level bar an
   assert.doesNotMatch(meetingRoom, /ps-meetings-mic-bars/);
   assert.doesNotMatch(meetingsStyles, /ps-meetings-mic-bars|psMeetingsMicBar/);
   assert.match(meetingRoom, /isLocalSpeaking/);
-  assert.match(meetingRoom, /data-tooltip=\{screenShareEnabled \? "Dejar de compartir" : "Compartir pantalla"\}/);
+  assert.match(meetingRoom, /data-tooltip=\{screenShareTakenByAnother[\s\S]*?screenShareEnabled \? "Dejar de compartir" : "Compartir pantalla"\}/);
+  assert.match(meetingRoom, /disabled=\{busyControl !== null \|\| screenShareTakenByAnother\}/);
   assert.match(meetingsStyles, /\.ps-meetings-control\[data-tooltip\]/);
   assert.match(meetingsStyles, /@keyframes psMeetingsMicNod/);
   assert.match(meetingsStyles, /\.ps-meetings-control\.is-camera-on/);

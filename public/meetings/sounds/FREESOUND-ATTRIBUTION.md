@@ -6,8 +6,9 @@ The five additional preview MP3s are downloaded by `scripts/download-meeting-sou
 |---|---|---|---|
 | Short trumpet fanfare | vintprox | CC0 | https://freesound.org/people/vintprox/sounds/854137/ |
 | Race countdown, “3, 2, 1, go!” | steel2008 | CC0 | https://freesound.org/people/steel2008/sounds/231277/ |
-| Fail trumpet fanfare | Wagna | CC0 | https://freesound.org/people/Wagna/sounds/242208/ |
-| Crowd applause, about 120 people | Sadiquecat | CC0 | https://freesound.org/people/Sadiquecat/sounds/777709/ |
+| Sad trombone fail (“wah wah”) | kirbydx | CC0 | https://freesound.org/people/kirbydx/sounds/175409/ |
+| Sad trombone backup (“you lose”) | TaranP | CC0 | https://freesound.org/people/TaranP/sounds/362206/ |
+| Crowd applause | qubodup | CC0 | https://freesound.org/people/qubodup/sounds/182571/ |
 | Vinyl record scratch | f-r-a-g-i-l-e | CC0 | https://freesound.org/people/f-r-a-g-i-l-e/sounds/483448/ |
 
 The legacy golf-clap audio is only a temporary fallback while the real applause preview is imported. It is not a crowd ovation. Creator: xtrgamr, CC BY 4.0:

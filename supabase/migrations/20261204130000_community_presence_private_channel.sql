@@ -15,6 +15,7 @@ create policy community_presence_read
     and (select auth.uid()) is not null
     and (select private.is_community_enabled())
     and not (select private.is_community_kicked())
+    and (select private.has_community_permission('view_channels'))
   );
 
 drop policy if exists community_presence_send on realtime.messages;
@@ -28,6 +29,7 @@ create policy community_presence_send
     and (select auth.uid()) is not null
     and (select private.is_community_enabled())
     and not (select private.is_community_kicked())
+    and (select private.has_community_permission('view_channels'))
   );
 
 commit;

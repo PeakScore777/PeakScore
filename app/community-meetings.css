@@ -13264,3 +13264,35 @@
     max-height:min(52dvh,400px,calc(100dvh - 160px))!important;
   }
 }
+
+/* Mobile popovers sit a little higher; their close control is unnecessary
+   because the existing outside-tap and device-chevron dismissal already work. */
+@media (max-width:760px) {
+  .ps-meetings-device-menu-mobile-portal {
+    bottom:calc(104px + env(safe-area-inset-bottom,0px))!important;
+  }
+
+  .ps-meetings-device-menu-mobile-head {
+    justify-content:flex-start!important;
+  }
+
+  .ps-meetings-device-menu-mobile-head > button {
+    display:none!important;
+  }
+
+  /* Match desktop idle animation: fade and move only 15px, never off-screen.
+     Keep the X translation so the dock remains horizontally centred. */
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controlbar {
+    transition:opacity .24s ease,transform .32s cubic-bezier(.2,.8,.2,1)!important;
+    will-change:opacity,transform;
+    visibility:visible!important;
+  }
+
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controlbar.is-hidden {
+    opacity:0!important;
+    visibility:visible!important;
+    pointer-events:none!important;
+    transform:translate3d(-50%,15px,0)!important;
+    transition:opacity .24s ease,transform .32s cubic-bezier(.2,.8,.2,1)!important;
+  }
+}

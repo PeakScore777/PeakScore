@@ -9175,3 +9175,8 @@
     grid-column: 2 !important;
   }
 }
+
+.root :global(.ps-discord-settings-nav-groups > div:not(:last-child)) {
+  padding-bottom: 18px !important;
+  border-bottom: 1px solid #303136 !important;
+}

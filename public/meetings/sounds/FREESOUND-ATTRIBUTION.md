@@ -1,6 +1,6 @@
 # PeakScore Meetings — Freesound credits
 
-The five additional preview MP3s are downloaded by `scripts/download-meeting-sounds.ps1` and hosted locally in this folder. Local hosting avoids external media/CSP playback errors.
+The six additional preview MP3s are downloaded by `scripts/download-meeting-sounds.ps1` and hosted locally in this folder. Local hosting avoids external media/CSP playback errors.
 
 | Sound | Creator | License | Source |
 |---|---|---|---|

@@ -211,3 +211,13 @@ test("the cold profile API request and banner preparation share a bounded 2.3-se
   assert.match(page, /if \(!fetchedProfile\) \{\s*throw new Error\("El perfil tardó demasiado en prepararse/);
   assert.match(page, /const remainingBudget = Math\.max\(0, 2300 - \(performance\.now\(\) - profileOpenStartedAt\)\)/);
 });
+
+
+test("a stalled profile or banner shows a retry state by 2.3 seconds instead of leaving the loader active", () => {
+  assert.match(page, /communityProfileDeadlineTimerRef = useRef<number \| null>\(null\)/);
+  assert.match(page, /communityProfileDeadlineTimerRef\.current = window\.setTimeout\(\(\) => \{/);
+  assert.match(page, /El perfil no terminó de cargar en 2,3 segundos/);
+  assert.match(page, /\}, 2300\)/);
+  assert.match(page, /setCommunityProfileLoading\(false\)/);
+  assert.match(page, /clearTimeout\(communityProfileDeadlineTimerRef\.current\)/);
+});

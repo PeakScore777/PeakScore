@@ -85,7 +85,7 @@ export async function POST(request: Request) {
   const rawBody = await readBodyWithinLimit(request, 4_096);
   if (rawBody === null) return fail("La solicitud no es válida o supera el tamaño permitido.", 413);
 
-  let payload: { channel_id?: unknown; command?: unknown };
+  let payload: { channel_id?: unknown; command?: unknown; confirm_clean_chat?: unknown };
   try { payload = JSON.parse(rawBody); }
   catch { return fail("El formato de la solicitud no es válido.", 400); }
 
@@ -110,6 +110,8 @@ export async function POST(request: Request) {
   const action = match[1].toLocaleLowerCase("es");
   const argument = (match[2] ?? "").trim();
   let responseText = "";
+  let prepublishedBotMessage: Awaited<ReturnType<typeof publishBotMessage>> = null;
+  let cleanChatStats: { messagesDeleted: number; botMessagesDeleted: number; attachmentsRemoved: number; attachmentsPending: number } | null = null;
   let commandKey = "founder_command_" + action;
   let metadata: KeruvEmbed = {
     tone: "info",
@@ -131,6 +133,7 @@ export async function POST(request: Request) {
         { label: "Silenciar", value: "/keruv silenciar @usuario minutos motivo · Aplica una restricción temporal." },
         { label: "Desbanear", value: "/keruv desbanear @usuario motivo · Levanta un baneo o una expulsión." },
         { label: "Mensaje", value: "/keruv decir mensaje · Publica una nota de KÉRUV." },
+        { label: "Limpiar chat", value: "/keruv clean chat · Elimina el historial del canal actual con confirmación." },
       ],
       footer: "Los cambios quedan sujetos a las reglas de autorización y auditoría de Supabase.",
     };
@@ -158,7 +161,68 @@ export async function POST(request: Request) {
       footer: "Verificado directamente en PostgreSQL",
     };
     commandKey = "founder_status";
-  } else if (action === "decir" || action === "say") {
+  } else if ((action === "clean" || action === "limpiar") && argument.toLocaleLowerCase("es") === "chat") {
+    if (payload.confirm_clean_chat !== true) {
+      return fail("Confirma la limpieza del chat antes de continuar.", 409);
+    }
+
+    const { data: cleanupData, error: cleanupError } = await supabase.rpc("keruv_clean_community_channel_chat", {
+      p_channel_id: channelId,
+    });
+    if (cleanupError) {
+      const denied = cleanupError.code === "42501";
+      const invalid = cleanupError.code === "22023";
+      return fail(
+        denied ? "La limpieza del chat está reservada exclusivamente al Founder."
+          : invalid ? "El canal indicado no es válido."
+          : "KÉRUV no pudo limpiar este chat.",
+        denied ? 403 : invalid ? 400 : 503,
+      );
+    }
+
+    const cleanup = cleanupData && typeof cleanupData === "object"
+      ? cleanupData as Record<string, unknown>
+      : null;
+    const returnedMessage = cleanup?.message;
+    if (!cleanup || !returnedMessage || typeof returnedMessage !== "object") {
+      return fail("KÉRUV no recibió la confirmación de la limpieza.", 503);
+    }
+
+    prepublishedBotMessage = returnedMessage as Awaited<ReturnType<typeof publishBotMessage>>;
+    const attachmentPaths = (Array.isArray(cleanup.attachment_paths) ? cleanup.attachment_paths : [])
+      .filter((value): value is string =>
+        typeof value === "string"
+        && /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(?:png|jpg|webp|pdf|txt|csv|docx|xlsx|pptx)$/i.test(value)
+      );
+
+    let attachmentsRemoved = 0;
+    let attachmentsPending = 0;
+    for (let offset = 0; offset < attachmentPaths.length; offset += 100) {
+      const batch = attachmentPaths.slice(offset, offset + 100);
+      const { error: storageError } = await supabaseAdmin.storage
+        .from("community-attachments")
+        .remove(batch);
+      if (storageError) {
+        attachmentsPending += batch.length;
+        console.error("[KÉRUV] Chat cleanup left private attachments pending.", {
+          code: storageError.name,
+          count: batch.length,
+        });
+      } else {
+        attachmentsRemoved += batch.length;
+      }
+    }
+
+    cleanChatStats = {
+      messagesDeleted: typeof cleanup.messages_deleted === "number" ? cleanup.messages_deleted : 0,
+      botMessagesDeleted: typeof cleanup.bot_messages_deleted === "number" ? cleanup.bot_messages_deleted : 0,
+      attachmentsRemoved,
+      attachmentsPending,
+    };
+    responseText = prepublishedBotMessage.body;
+    metadata = prepublishedBotMessage.metadata as KeruvEmbed;
+    commandKey = "founder_clean_chat";
+} else if (action === "decir" || action === "say") {
     if (!argument || argument.length > 1_000) return fail("Escribe un mensaje de 1 a 1.000 caracteres.", 400);
     if (/(https?:\/\/|www\.|discord\.gg\/|t\.me\/)/i.test(argument)) {
       return fail("KÉRUV no publica enlaces externos mediante comandos.", 400);
@@ -283,11 +347,11 @@ export async function POST(request: Request) {
     return fail("Comando desconocido. Usa /keruv ayuda.", 400);
   }
 
-  const botMessage = await publishBotMessage(channelId, commandKey, responseText, metadata);
+  const botMessage = prepublishedBotMessage ?? await publishBotMessage(channelId, commandKey, responseText, metadata);
   if (!botMessage) return fail("No se pudo publicar la respuesta de KÉRUV.", 503);
 
   return NextResponse.json(
-    { success: true, message: botMessage },
+    { success: true, message: botMessage, ...(cleanChatStats ? { cleanup: cleanChatStats } : {}) },
     { status: 201, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } },
   );
 }

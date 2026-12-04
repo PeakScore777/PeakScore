@@ -904,6 +904,7 @@ export default function CommunityFounderStudio({
                 </section>
                 <section className="grid gap-4 rounded-[12px] border border-[#303b46] bg-[#0d131a] p-4 sm:grid-cols-[180px_minmax(0,1fr)]">
                   <div className="flex flex-col items-center gap-3 rounded-[9px] border border-[#2c3742] bg-[#090d12] p-4">
+                    <p className="ps-discord-server-asset-label">Icono</p>
                     <div className="grid h-24 w-24 place-items-center overflow-hidden rounded-[25px] border border-[#3b4651] bg-black shadow-[0_8px_28px_rgba(0,0,0,.35)]">
                       {globalBranding.icon_url
                         ? <Image src={globalBranding.icon_url} alt="Icono de la comunidad" width={96} height={96} unoptimized className="h-full w-full object-cover"/>
@@ -917,6 +918,7 @@ export default function CommunityFounderStudio({
                     <p className="text-center text-[9px] leading-4 text-[#788591]">PNG, JPG o WebP · máximo 5 MB</p>
                   </div>
                   <div className="min-w-0 space-y-3">
+                    <p className="ps-discord-server-asset-label">Portada del servidor</p>
                     <div className="relative flex h-[150px] items-center overflow-hidden rounded-[9px] border border-[#333d49] bg-[#101720]" style={{ backgroundColor: globalBranding.background_color }}>
                       {globalBranding.banner_url
                         ? <Image src={globalBranding.banner_url} alt="Portada de la comunidad" fill unoptimized className="object-cover"/>

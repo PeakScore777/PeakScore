@@ -2257,6 +2257,12 @@ export default function CommunityMeetingRoom({
         throw new Error("Para proteger el rendimiento de este equipo, el desenfoque requiere el modo de vídeo moderno del navegador.");
       }
 
+      // Camera-off can be requested while the effect module is loading.
+      if (!room.localParticipant.isCameraEnabled
+        || room.localParticipant.getTrackPublication(Track.Source.Camera)?.videoTrack !== cameraTrack) {
+        return;
+      }
+
       if (processedCameraTrackRef.current !== cameraTrack || !backgroundProcessorRef.current) {
         const previousTrack = processedCameraTrackRef.current;
         if (previousTrack && previousTrack !== cameraTrack) {
@@ -2276,6 +2282,11 @@ export default function CommunityMeetingRoom({
           segmenterOptions: { delegate: "GPU" },
         });
         await cameraTrack.setProcessor(processor);
+        if (!room.localParticipant.isCameraEnabled
+          || room.localParticipant.getTrackPublication(Track.Source.Camera)?.videoTrack !== cameraTrack) {
+          await cameraTrack.stopProcessor().catch(() => undefined);
+          return;
+        }
         backgroundProcessorRef.current = processor as BackgroundProcessorController;
         processedCameraTrackRef.current = cameraTrack;
       }

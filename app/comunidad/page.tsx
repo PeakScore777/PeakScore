@@ -10,7 +10,7 @@ import {
   Megaphone, Trophy, BookOpen, GraduationCap, Radio, Volume2, Podcast, MessageCircle,
   MoreHorizontal, Layers3, SmilePlus, Smile, Reply, FileImage, Pencil, Check, Copy,
   Palette, Settings2, ChevronDown, Settings, Plus, FolderPlus, Trash2, Star, Bot,
-  ArrowRight, MicOff, CameraOff,
+  MicOff, CameraOff,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 import "./community-global.css";
@@ -41,29 +41,8 @@ const CommunityFounderStudio = dynamic(loadCommunityFounderStudio, { ssr: false 
 const CommunityProfileStudio = dynamic(loadCommunityProfileStudio, { ssr: false });
 const CommunityMeetingRoom = dynamic(loadCommunityMeetingRoom, {
   ssr: false,
-  loading: () => (
-    <div
-      className="ps-meetings-lobby ps-meetings-lobby-astronaut ps-meetings-lobby-lazy"
-      style={{
-        display: "flex",
-        width: "100%",
-        height: "100%",
-        minWidth: 0,
-        minHeight: 0,
-        flex: "1 1 auto",
-        alignItems: "stretch",
-        justifyContent: "stretch",
-        alignSelf: "stretch",
-        padding: 0,
-        overflow: "hidden",
-        border: 0,
-        borderRadius: 0,
-        background: "#1e1f22",
-      }}
-    >
-      <CommunitySpaceJourneyLoader label="Conectando con la sala" detail="Preparando audio y vídeo"/>
-    </div>
-  ),
+  // Keep the blue voice lobby visible while the meeting chunk resolves.
+  loading: () => null,
 });
 
 type CommunitySpace = {
@@ -5786,15 +5765,22 @@ export default function CommunityPage() {
 
           {isMeetingChannel ? (
             meetingJoinRequested ? (
-              <CommunityMeetingRoom
-                key={activeChannel?.id ?? "meeting"}
-                channelId={activeChannel?.id ?? ""}
-                channelName={activeChannel?.name ?? "Sala de voz"}
-                channelType={activeChannel?.channel_type === "stage" ? "stage" : "voice"}
-                ownDisplayName={ownCommunityDisplayName}
-                ownAvatarUrl={ownCommunityAvatarUrl}
-                onOpenMemberProfile={(memberId) => { requestOpenCommunityProfile(memberId); }}
-              />
+              <div className="community-voice-joining-shell">
+                <section className={"community-voice-lobby community-voice-joining-background" + (activeChannel?.channel_type === "stage" ? " is-stage" : "")}
+                  aria-hidden="true">
+                  <CommunityVoiceLiquidBackground />
+                </section>
+                <CommunityMeetingRoom
+                  key={activeChannel?.id ?? "meeting"}
+                  channelId={activeChannel?.id ?? ""}
+                  channelName={activeChannel?.name ?? "Sala de voz"}
+                  channelType={activeChannel?.channel_type === "stage" ? "stage" : "voice"}
+                  ownDisplayName={ownCommunityDisplayName}
+                  ownAvatarUrl={ownCommunityAvatarUrl}
+                  onOpenMemberProfile={(memberId) => { requestOpenCommunityProfile(memberId); }}
+                  onReturnToLobby={() => setMeetingJoinRequested(false)}
+                />
+              </div>
             ) : (
               <section className={"community-voice-lobby" + (activeChannel?.channel_type === "stage" ? " is-stage" : "")}
                 aria-labelledby="community-voice-lobby-title">
@@ -5802,13 +5788,20 @@ export default function CommunityPage() {
                 <div className="community-voice-lobby-center">
                   <h2 id="community-voice-lobby-title">{activeChannel?.name ?? "Sala de voz"}</h2>
                   <button type="button" className="community-voice-lobby-join"
+                    onPointerEnter={() => {
+                      void loadCommunityMeetingRoom();
+                      if (activeChannel?.id) prefetchMeetingJoinToken(activeChannel.id);
+                    }}
+                    onFocus={() => {
+                      void loadCommunityMeetingRoom();
+                      if (activeChannel?.id) prefetchMeetingJoinToken(activeChannel.id);
+                    }}
                     onClick={() => {
+                      setMeetingJoinRequested(true);
                       primeMeetingEventSoundsForUserGesture();
                       void playMeetingEventSound("member-join");
-                      setMeetingJoinRequested(true);
                     }}>
                     <span>{activeChannel?.channel_type === "stage" ? "Entrar al escenario" : "Unirse al canal de voz"}</span>
-                    <ArrowRight size={17}/>
                   </button>
                   <div className="community-voice-lobby-device-status" aria-label="Estado inicial de los dispositivos">
                     <span><MicOff size={14}/> Micrófono apagado</span>

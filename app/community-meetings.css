@@ -9247,4 +9247,6 @@
   border-radius:0!important;
   background:transparent!important;
   box-shadow:none!important;
+  visibility:hidden!important;
+  pointer-events:none!important;
 }

@@ -9813,68 +9813,67 @@
 .ps-meetings-room .ps-meetings-participant-name small {color:#858585!important}
 
 
-/* Mobile single-person call stage: center the profile like WhatsApp/Discord.
-   The solo participant occupies the available stage; avatar and name move together
-   to the visual center instead of staying inside a short top-aligned card. */
+/* Mobile solo call: compact identity at visual center, like WhatsApp/Discord. */
 @media (max-width:760px) {
   .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-content,
   .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-content.has-hidden-participants {
-    flex:1 1 0%!important;
+    display:flex!important;
+    flex:1 1 auto!important;
     min-height:0!important;
     align-items:stretch!important;
-    justify-content:stretch!important;
+    justify-content:center!important;
+    overflow:hidden!important;
   }
-
   .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-stage {
-    flex:1 1 0%!important;
+    display:flex!important;
+    flex:1 1 auto!important;
+    width:100%!important;
+    height:auto!important;
     min-height:0!important;
-    height:100%!important;
-    align-items:stretch!important;
-    justify-content:stretch!important;
+    align-items:center!important;
+    justify-content:center!important;
+    overflow:hidden!important;
   }
-
   .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-stage > .ps-meetings-participant-grid.is-single {
     display:grid!important;
     width:100%!important;
     height:100%!important;
     min-height:0!important;
-    max-height:none!important;
-    flex:1 1 0%!important;
+    max-height:100%!important;
+    flex:1 1 auto!important;
     grid-template-columns:minmax(0,1fr)!important;
     grid-template-rows:minmax(0,1fr)!important;
-    align-content:stretch!important;
-    justify-content:stretch!important;
-    gap:0!important;
+    align-content:center!important;
+    justify-content:center!important;
     overflow:hidden!important;
+    margin:0!important;
     padding:0!important;
   }
-
   .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-stage > .ps-meetings-participant-grid.is-single > .ps-meetings-camera-tile:only-child {
     display:flex!important;
     width:100%!important;
     height:100%!important;
     min-width:0!important;
     min-height:0!important;
-    max-height:none!important;
+    max-height:100%!important;
     aspect-ratio:auto!important;
     flex:1 1 auto!important;
     flex-direction:column!important;
     align-items:center!important;
     justify-content:center!important;
     gap:14px!important;
+    margin:0!important;
     padding:0!important;
+    overflow:visible!important;
     border:0!important;
     border-radius:0!important;
-    outline:0!important;
     background:transparent!important;
     background-image:none!important;
     box-shadow:none!important;
-    overflow:visible!important;
   }
-
   .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-stage > .ps-meetings-participant-grid.is-single > .ps-meetings-camera-tile.is-audio-only:only-child .ps-meetings-participant-placeholder {
     display:flex!important;
-    width:100%!important;
+    width:auto!important;
     height:auto!important;
     min-height:0!important;
     flex:0 0 auto!important;
@@ -9886,14 +9885,11 @@
     padding:0!important;
     background:transparent!important;
   }
-
   .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-stage > .ps-meetings-participant-grid.is-single > .ps-meetings-camera-tile.is-audio-only:only-child .ps-meetings-avatar {
-    width:clamp(82px,22vw,104px)!important;
-    height:clamp(82px,22vw,104px)!important;
-    flex:0 0 clamp(82px,22vw,104px)!important;
+    width:clamp(76px,21vw,94px)!important;
+    height:clamp(76px,21vw,94px)!important;
+    flex:0 0 clamp(76px,21vw,94px)!important;
   }
-
-  /* Keep the participant name directly beneath the avatar as one centered profile. */
   .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-stage > .ps-meetings-participant-grid.is-single > .ps-meetings-camera-tile.is-audio-only:only-child > span {
     position:static!important;
     inset:auto!important;
@@ -9916,5 +9912,8 @@
     box-shadow:none!important;
     backdrop-filter:none!important;
     -webkit-backdrop-filter:none!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controlbar {
+    flex:0 0 auto!important;
   }
 }

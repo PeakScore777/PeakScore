@@ -3450,7 +3450,7 @@ export default function CommunityMeetingRoom({
                 </div>
                 <small>Video</small>
                 {deviceMenu === "camera" && mountDeviceMenu(
-                  <div className="ps-meetings-device-menu ps-meetings-device-menu-mobile-portal" role="dialog" aria-label="Dispositivos de cámara">
+                  <div className="ps-meetings-device-menu ps-meetings-device-menu-portal ps-meetings-device-menu-mobile-portal" role="dialog" aria-label="Dispositivos de cámara">
                     <div className="ps-meetings-device-menu-mobile-head">
                       <strong>Cámara y efectos</strong>
                       <button type="button" onClick={() => setDeviceMenu(null)} aria-label="Cerrar opciones de cámara"><X size={17}/></button>

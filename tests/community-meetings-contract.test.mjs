@@ -1174,7 +1174,7 @@ testCase("meeting exposes real audio processing, camera quality, background blur
   assert.match(meetingRoom, /Equilibrada/);
   assert.match(meetingRoom, /Alta/);
   assert.match(meetingRoom, /background-blur/);
-  assert.match(meetingRoom, /blurRadius: mode === "blur" \? 8 : 16/);
+  assert.match(meetingRoom, /blurRadius: mode === "blur" \? 14 : 28/);
   assert.match(meetingRoom, /ScreenSharePresets\.h720fps15/);
   assert.match(meetingsStyles, /\.ps-meetings-audio-presets/);
   assert.match(meetingsStyles, /\.ps-meetings-setting-row/);
@@ -1663,6 +1663,15 @@ testCase("camera cutout replaces the entire room background and media controls s
   assert.match(obsidianAv, /\.ps-meetings-room \.ps-meetings-control:not\(\.ps-meetings-leave\)[\s\S]*?background:#050505!important/);
   assert.match(obsidianAv, /\.ps-meetings-device-menu[\s\S]*?background:#050505!important/);
   assert.match(obsidianAv, /\.ps-media-settings-modal[\s\S]*?background:#050505!important/);
+});
+
+testCase("microphone and camera controls keep one fixed vertical baseline in both states", () => {
+  assert.match(meetingsStyles, /Final VC control geometry[\\s\\S]*?height:76px!important/);
+  assert.match(meetingsStyles, /\.ps-meetings-split-control\.is-enabled[\\s\\S]*?height:46px!important/);
+  assert.match(meetingsStyles, /\.ps-meetings-split-control\.is-camera-off[\\s\\S]*?height:46px!important/);
+  assert.match(meetingsStyles, /translate:0 0!important/);
+  assert.match(meetingRoom, /pendingCameraEffectRef\.current = backgroundMode/);
+  assert.match(meetingRoom, /setIsCameraStarting\(true\)/);
 });
 
 testCase("camera cutout uses confidence masks and temporal smoothing without a stuck processor", () => {

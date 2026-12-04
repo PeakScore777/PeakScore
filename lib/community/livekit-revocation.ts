@@ -28,7 +28,7 @@ export async function disconnectCommunitySpaceParticipant(
     if (hostUrl.protocol !== "https:" && hostUrl.protocol !== "http:") return "pending";
 
     const liveKit = new LiveKitAPI({
-      host: hostUrl.toString().replace(/\\/$/, ""),
+      host: hostUrl.toString().replace(/\/$/, ""),
       apiKey,
       secret: apiSecret,
     });

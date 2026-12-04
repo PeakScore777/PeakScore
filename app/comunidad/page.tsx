@@ -2940,6 +2940,25 @@ export default function CommunityPage() {
     }
   }, [appearanceStorageKey, appearanceLoadedKey, appearanceMode, appearanceCustomColor, customHue, customSaturation, customLightness, chromaEnabled]);
 
+  useEffect(() => {
+    if (!appearanceOpen) return;
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      if (event.target instanceof Element
+        && !event.target.closest(".community-member-own-dock, .community-member-self-section")) {
+        setAppearanceOpen(false);
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setAppearanceOpen(false);
+    };
+    document.addEventListener("pointerdown", closeOnOutsidePointer, true);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsidePointer, true);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [appearanceOpen]);
+
   async function requestCommunityVerification() {
     if (!activeSpace || activeSpace.space_type !== "preicfes" || verificationRequestBusy) return;
     setVerificationRequestBusy(true);
@@ -7412,7 +7431,16 @@ export default function CommunityPage() {
             <div className="community-member-sidebar-scroll">
               {userId && (
                 <section className="community-member-self-section" aria-label="Tu perfil">
-                  <span className="community-member-self-label">Tu perfil</span>
+                  <div className="community-member-self-heading">
+                    <span className="community-member-self-label">Tu perfil</span>
+                    <button type="button" className={"community-appearance-toggle community-appearance-toggle-mobile" + (appearanceOpen ? " is-active" : "")}
+                      onClick={() => setAppearanceOpen((open) => !open)}
+                      aria-label="Personalizar colores de la comunidad" aria-haspopup="dialog" aria-expanded={appearanceOpen}
+                      title="Personalizar ambiente">
+                      <Settings2 size={17}/>
+                    </button>
+                  </div>
+                  {renderCommunityAppearancePicker("mobile")}
                   <button
                     type="button"
                     className={"community-member-row community-member-self-row" + (ownCommunityIsOnline ? " community-member-online" : " community-member-offline")}

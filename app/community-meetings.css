@@ -10268,3 +10268,33 @@
   .ps-meetings-sound-emoji {animation:none!important;will-change:auto;transform:none!important}
   .ps-meetings-sound-grid button {transition:none!important}
 }
+
+
+/* Soundboard cleanup: no visible attribution footer or emoji tiles. */
+.ps-meetings-sound-grid button .ps-meetings-sound-icon,
+.ps-meetings-sound-grid.is-recent button .ps-meetings-sound-icon {
+  display:inline-grid!important;
+  width:auto!important;
+  height:auto!important;
+  min-width:0!important;
+  min-height:0!important;
+  flex:0 0 auto!important;
+  place-items:center!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  background-image:none!important;
+  color:inherit!important;
+  box-shadow:none!important;
+}
+.ps-meetings-sound-grid button:hover .ps-meetings-sound-icon {
+  border:0!important;
+  background:transparent!important;
+  color:inherit!important;
+  box-shadow:none!important;
+}
+.ps-meetings-sound-emoji {
+  font-size:25px!important;
+  filter:drop-shadow(0 2px 4px rgb(0 0 0 / 38%));
+}

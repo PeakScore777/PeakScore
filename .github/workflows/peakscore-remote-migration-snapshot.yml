@@ -419,6 +419,169 @@ jobs:
             > artifacts/remote_cron_jobs_inventory.csv
           test -s artifacts/remote_cron_jobs_inventory.csv || { echo "::error::Cron job inventory is empty"; exit 1; }
 
+      # Custom policies on Supabase-managed schemas are excluded from the app dump.
+      - name: Export managed-schema policy DDL (read-only)
+        shell: bash
+        run: |
+          cat > artifacts/export_managed_policies.sql <<'SQL'
+          SELECT
+            count(*) OVER () AS result_count,
+            'DROP POLICY IF EXISTS ' || quote_ident(policyname) || ' ON '
+              || quote_ident(schemaname) || '.' || quote_ident(tablename) || ';'
+              || E'\\n'
+              || 'CREATE POLICY ' || quote_ident(policyname) || ' ON '
+              || quote_ident(schemaname) || '.' || quote_ident(tablename)
+              || ' AS ' || lower(permissive)
+              || ' FOR ' || CASE cmd WHEN 'ALL' THEN 'ALL' ELSE cmd END
+              || ' TO ' || (
+                SELECT string_agg(
+                  CASE WHEN role_name::text = 'public' THEN 'PUBLIC' ELSE quote_ident(role_name::text) END,
+                  ', ' ORDER BY role_name::text
+                )
+                FROM unnest(roles) AS role_name
+              )
+              || coalesce(' USING (' || qual || ')','')
+              || coalesce(' WITH CHECK (' || with_check || ')','')
+              || ';' AS ddl
+          FROM pg_catalog.pg_policies
+          WHERE schemaname IN ('storage','realtime','cron')
+          ORDER BY schemaname, tablename, policyname;
+          SQL
+
+          npx --yes supabase@latest db query --remote --read-only --output csv \
+            --file artifacts/export_managed_policies.sql \
+            > artifacts/remote_managed_policies.csv
+
+          python - <<'PY'
+          import csv
+          from pathlib import Path
+
+          source = Path("artifacts/remote_managed_policies.csv")
+          with source.open(newline="", encoding="utf-8") as handle:
+              rows = list(csv.reader(handle))
+          if not rows or rows[0] != ["result_count", "ddl"]:
+              raise SystemExit("Unexpected managed-policy CSV header.")
+          data = rows[1:]
+          if not data:
+              raise SystemExit("No managed-schema policies were exported.")
+          expected = int(data[0][0])
+          if expected != len(data):
+              raise SystemExit(f"Incomplete managed-policy export: expected {expected}, got {len(data)}.")
+
+          ddls = []
+          for row in data:
+              if len(row) != 2 or "CREATE POLICY " not in row[1] or "DROP POLICY IF EXISTS " not in row[1]:
+                  raise SystemExit("Malformed managed-policy DDL row.")
+              ddls.append(row[1].rstrip())
+
+          target = Path("artifacts/remote_managed_policies.sql")
+          target.write_text(
+              "-- Custom policies on Supabase-managed schemas; exported read-only.\\n"
+              + f"-- Policy count: {len(ddls)}\\n\\n"
+              + "\\n\\n".join(ddls) + "\\n",
+              encoding="utf-8"
+          )
+          print(f"Exported and validated {len(data)} managed-schema policies.")
+          PY
+
+          test -s artifacts/remote_managed_policies.sql || { echo "::error::Managed policy SQL is empty"; exit 1; }
+
+      # Bucket definitions are rows in storage.buckets, not schema DDL.
+      - name: Export reproducible Storage bucket configuration (read-only)
+        shell: bash
+        run: |
+          cat > artifacts/export_storage_buckets.sql <<'SQL'
+          SELECT
+            count(*) OVER () AS result_count,
+            format(
+              'INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types) VALUES (%L, %L, %L, %L, %L::text[]) ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name, public=EXCLUDED.public, file_size_limit=EXCLUDED.file_size_limit, allowed_mime_types=EXCLUDED.allowed_mime_types;',
+              id, name, public, file_size_limit, allowed_mime_types::text
+            ) AS ddl
+          FROM storage.buckets
+          ORDER BY id;
+          SQL
+
+          npx --yes supabase@latest db query --remote --read-only --output csv \
+            --file artifacts/export_storage_buckets.sql \
+            > artifacts/remote_storage_buckets_ddl.csv
+
+          python - <<'PY'
+          import csv
+          from pathlib import Path
+
+          source = Path("artifacts/remote_storage_buckets_ddl.csv")
+          with source.open(newline="", encoding="utf-8") as handle:
+              rows = list(csv.reader(handle))
+          if not rows or rows[0] != ["result_count", "ddl"]:
+              raise SystemExit("Unexpected bucket DDL CSV header.")
+          data = rows[1:]
+          if not data:
+              raise SystemExit("No Storage buckets were exported.")
+          expected = int(data[0][0])
+          if expected != len(data):
+              raise SystemExit(f"Incomplete bucket export: expected {expected}, got {len(data)}.")
+          if any(len(row) != 2 or not row[1].startswith("INSERT INTO storage.buckets ") for row in data):
+              raise SystemExit("Malformed Storage bucket DDL.")
+
+          target = Path("artifacts/remote_storage_buckets.sql")
+          target.write_text(
+              "-- Recreates bucket settings only; no Storage objects or files are copied.\\n"
+              + f"-- Bucket count: {len(data)}\\n\\n"
+              + "\\n".join(row[1] for row in data) + "\\n",
+              encoding="utf-8"
+          )
+          print(f"Exported and validated {len(data)} bucket definitions.")
+          PY
+
+          test -s artifacts/remote_storage_buckets.sql || { echo "::error::Storage bucket DDL is empty"; exit 1; }
+
+      # Realtime publication membership is managed database state, not table DDL.
+      - name: Export reproducible Realtime publication membership (read-only)
+        shell: bash
+        run: |
+          cat > artifacts/export_realtime_publication.sql <<'SQL'
+          SELECT
+            count(*) OVER () AS result_count,
+            format('ALTER PUBLICATION %I ADD TABLE %I.%I;', pubname, schemaname, tablename) AS ddl
+          FROM pg_catalog.pg_publication_tables
+          WHERE pubname = 'supabase_realtime'
+          ORDER BY schemaname, tablename;
+          SQL
+
+          npx --yes supabase@latest db query --remote --read-only --output csv \
+            --file artifacts/export_realtime_publication.sql \
+            > artifacts/remote_realtime_publication_ddl.csv
+
+          python - <<'PY'
+          import csv
+          from pathlib import Path
+
+          source = Path("artifacts/remote_realtime_publication_ddl.csv")
+          with source.open(newline="", encoding="utf-8") as handle:
+              rows = list(csv.reader(handle))
+          if not rows or rows[0] != ["result_count", "ddl"]:
+              raise SystemExit("Unexpected Realtime publication DDL header.")
+          data = rows[1:]
+          if not data:
+              raise SystemExit("Realtime publication has no tables.")
+          expected = int(data[0][0])
+          if expected != len(data):
+              raise SystemExit(f"Incomplete Realtime export: expected {expected}, got {len(data)}.")
+          if any(len(row) != 2 or not row[1].startswith("ALTER PUBLICATION ") for row in data):
+              raise SystemExit("Malformed Realtime publication DDL.")
+
+          target = Path("artifacts/remote_realtime_publication.sql")
+          target.write_text(
+              "-- Restores table membership in supabase_realtime.\\n"
+              + f"-- Publication member count: {len(data)}\\n\\n"
+              + "\\n".join(row[1] for row in data) + "\\n",
+              encoding="utf-8"
+          )
+          print(f"Exported and validated {len(data)} Realtime publication members.")
+          PY
+
+          test -s artifacts/remote_realtime_publication.sql || { echo "::error::Realtime publication DDL is empty"; exit 1; }
+
       # Preserve database role settings separately for diagnosis. This does not
       # copy passwords or grant extra privileges to application users.
       - name: Export database role settings (read-only)
@@ -437,6 +600,9 @@ jobs:
           test -s artifacts/remote_extensions.csv
           test -s artifacts/remote_event_triggers.csv
           test -s artifacts/remote_roles.sql
+          test -s artifacts/remote_managed_policies.sql
+          test -s artifacts/remote_storage_buckets.sql
+          test -s artifacts/remote_realtime_publication.sql
           test -s artifacts/remote_storage_buckets.csv
           test -s artifacts/remote_realtime_publication.csv
           test -s artifacts/remote_cron_jobs_inventory.csv
@@ -444,7 +610,7 @@ jobs:
           grep -q 'CREATE TRIGGER ' artifacts/remote_auth_triggers.sql
           grep -q 'CREATE SCHEMA IF NOT EXISTS "private"' artifacts/remote_app_schema.sql
           grep -q 'CREATE SCHEMA IF NOT EXISTS "public"' artifacts/remote_app_schema.sql
-          echo "App schema, public/private/auth triggers, extension and role inventories, Storage buckets, Realtime membership, and cron metadata are present."
+          echo "App schema, custom managed-schema policies, bucket configuration, Realtime publication DDL, triggers, extensions and cron inventories are present."
 
       - name: Upload diagnostic snapshot
         if: always()

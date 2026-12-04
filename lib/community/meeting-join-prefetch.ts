@@ -103,15 +103,19 @@ export function prewarmMeetingTransport(serverUrl?: string | null): void {
     const parsed = new URL(url);
     if (parsed.protocol !== "wss:" && parsed.protocol !== "https:") return;
     liveKitTransportWarmupUrl = url;
-    const httpUrl = new URL(url);
-    if (httpUrl.protocol === "wss:") httpUrl.protocol = "https:";
-    const target = httpUrl.origin;
-    liveKitTransportWarmup = fetch(target, {
-      method: "HEAD",
-      mode: "no-cors",
-      cache: "no-store",
-      credentials: "omit",
-    }).then(() => undefined).catch(() => undefined);
+    // The project CSP allows the exact configured LiveKit host and its Cloud
+    // regional endpoints. A browser link preconnect warms DNS/TCP/TLS without
+    // making an HTTP request to the WebSocket service.
+    const link = document.createElement("link");
+    link.rel = "preconnect";
+    link.href = url;
+    link.crossOrigin = "anonymous";
+    document.head.appendChild(link);
+    const dns = document.createElement("link");
+    dns.rel = "dns-prefetch";
+    dns.href = parsed.origin;
+    document.head.appendChild(dns);
+    liveKitTransportWarmup = Promise.resolve();
   } catch {
     liveKitTransportWarmup = null;
     liveKitTransportWarmupUrl = null;

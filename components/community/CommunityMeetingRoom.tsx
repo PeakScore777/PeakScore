@@ -2109,7 +2109,7 @@ export default function CommunityMeetingRoom({
     if (mode === "blur" || mode === "blur-strong") {
       await cameraPreviewProcessorRef.current.switchTo({
         mode: "background-blur",
-        blurRadius: mode === "blur" ? 8 : 16,
+        blurRadius: mode === "blur" ? 14 : 28,
       });
       return;
     }
@@ -2279,7 +2279,7 @@ export default function CommunityMeetingRoom({
       if (!processor) throw new Error("No se pudo iniciar el procesador de vídeo.");
 
       if (mode === "blur" || mode === "blur-strong") {
-        await processor.switchTo({ mode: "background-blur", blurRadius: mode === "blur" ? 8 : 16 });
+        await processor.switchTo({ mode: "background-blur", blurRadius: mode === "blur" ? 14 : 28 });
       } else {
         const imagePath = mode === "cutout"
           ? CUTOUT_BACKGROUND_IMAGE

@@ -66,3 +66,43 @@ testCase("founder verification is anchored to the unique platform admin, never c
   assert.match(founderHelper, /bootstrap_community_founder/);
   assert.doesNotMatch(founderHelper, /user_metadata|app_metadata|COMMUNITY_FOUNDER_USER_ID/);
 });
+
+
+const [moderationApi, moderationSnapshotMigration] = await Promise.all([
+  readFile(new URL("../app/api/community/moderation/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261204110500_community_founder_settings_snapshot.sql", import.meta.url), "utf8"),
+]);
+
+testCase("founder settings use the Discord-style server, member and security navigation", () => {
+  assert.match(studio, /Perfil del servidor/);
+  assert.match(studio, /GESTIÓN DE MIEMBROS/);
+  assert.match(studio, /SEGURIDAD/);
+  assert.match(studio, /tabButton\("moderation", "Moderación y auditoría"/);
+  assert.match(studio, /max-md:overflow-x-auto/);
+  assert.match(communityPage, /founderStudioOpen && isFounder/);
+});
+
+testCase("the founder moderation center supports timeouts, kicks, permanent bans and restores", () => {
+  assert.match(studio, /async function applyModeration/);
+  assert.match(studio, /action: moderationAction/);
+  assert.match(studio, /duration_minutes: moderationDuration/);
+  assert.match(studio, /action: "restore"/);
+  assert.match(studio, /async function restoreModeration/);
+  assert.match(studio, /Moderación y auditoría/);
+  assert.match(studio, /Baneo permanente/);
+  assert.match(studio, /Motivo obligatorio/);
+  assert.match(moderationApi, /action === "ban"/);
+  assert.match(moderationApi, /restore_community_member/);
+  assert.match(moderationApi, /verifyCommunityFounder\(user\.id\)/);
+});
+
+testCase("the moderation and audit snapshot is private, bounded and founder-only in PostgreSQL", () => {
+  assert.match(moderationApi, /get_community_founder_moderation_snapshot/);
+  assert.match(moderationSnapshotMigration, /private\.is_platform_admin\(\)/);
+  assert.match(moderationSnapshotMigration, /greatest\(1, least\(coalesce\(p_limit, 80\), 200\)\)/);
+  assert.match(moderationSnapshotMigration, /private\.community_member_restrictions/);
+  assert.match(moderationSnapshotMigration, /private\.community_security_audit/);
+  assert.match(moderationSnapshotMigration, /revoke all on function public\.get_community_founder_moderation_snapshot/);
+  assert.match(moderationSnapshotMigration, /grant execute on function public\.get_community_founder_moderation_snapshot\(integer\)\s+to authenticated/);
+  assert.doesNotMatch(moderationSnapshotMigration, /grant select on table private\.community_security_audit/);
+});

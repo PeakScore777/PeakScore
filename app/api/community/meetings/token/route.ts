@@ -138,18 +138,6 @@ async function createMeetingToken(request: Request) {
     );
   }
 
-  const liveKitHostname = new URL(host).hostname;
-  const tokenRevocationSupported =
-    liveKitHostname === "livekit.cloud"
-    || liveKitHostname.endsWith(".livekit.cloud")
-    || process.env.LIVEKIT_TOKEN_REVOCATION_CONFIRMED === "true";
-  if (!tokenRevocationSupported) {
-    return fail(
-      "Meetings permanece bloqueado hasta confirmar que LiveKit puede revocar tokens al expulsar participantes. En dominios personalizados o servidores propios, verifica token_revocation y su retención.",
-      503,
-      "LIVEKIT_TOKEN_REVOCATION_UNCONFIRMED",
-    );
-  }
 
   const { data: accessStatus, error: accessStatusError } = await supabase.rpc("get_my_community_access_status");
   if (accessStatusError || !accessStatus || typeof accessStatus !== "object" || Array.isArray(accessStatus)) {

@@ -1917,15 +1917,15 @@ testCase("kick and ban produce a private self-only realtime access-status event"
   assert.match(sentinelPage, /Promise\.allSettled\(communityChannels\.map/);
 });
 
-testCase("global kick/ban revokes active global LiveKit rooms and new tokens are rechecked", () => {
-  assert.match(sentinelModerationRoute, /disconnectFromGlobalCommunityMeetings/);
+testCase("global kick/ban/timeout revokes active global LiveKit rooms and new tokens are rechecked", () => {
+  assert.match(sentinelModerationRoute, /revokeGlobalCommunityMeetingAccess/);
   assert.match(sentinelModerationRoute, /liveKit\.room\.removeParticipant\(room\.name, targetUserId\)/);
   assert.match(sentinelModerationRoute, /liveKit\.room\.listParticipants\(room\.name\)/);
   assert.match(sentinelModerationRoute, /participants\.some\(\(participant\) => participant\.identity === targetUserId\)/);
   assert.match(sentinelModerationRoute, /GLOBAL_COMMUNITY_SPACE_ID/);
   assert.match(sentinelModerationRoute, /roomPrefix/);
   assert.doesNotMatch(sentinelModerationRoute, /peakscore-" \+ channel\.space_id/);
-  assert.match(sentinelModerationRoute, /action === "ban" \|\| action === "kick"/);
+  assert.match(sentinelModerationRoute, /action === "ban" \|\| action === "kick" \|\| action === "timeout"/);
   assert.match(sentinelModerationRoute, /livekit_revocation/);
   assert.match(sentinelModerationRoute, /livekitRevocation === "pending"/);
   assert.match(sentinelModerationRoute, /roomPrefix/);
@@ -1933,4 +1933,20 @@ testCase("global kick/ban revokes active global LiveKit rooms and new tokens are
   assert.match(tokenRoute, /finalChannelAccessError/);
   assert.match(tokenRoute, /ttl: "10m"/);
   assert.doesNotMatch(tokenRoute, /ttl: "15m"/);
+});
+
+testCase("an active community timeout grants listen-only LiveKit access", () => {
+  assert.match(tokenRoute, /get_my_community_access_status/);
+  assert.match(tokenRoute, /hasActiveTimeout/);
+  assert.match(tokenRoute, /const canSpeak = !hasActiveTimeout/);
+  assert.match(tokenRoute, /const canShareScreen = !hasActiveTimeout/);
+  assert.match(tokenRoute, /const canModerateParticipants = !hasActiveTimeout/);
+  assert.match(tokenRoute, /canPublish: allowedSources\.length > 0/);
+  assert.match(tokenRoute, /canPublishData: canUseSoundboard/);
+});
+
+testCase("timed-out members cannot use remote meeting media moderation", () => {
+  assert.match(participantMediaApi, /get_my_community_access_status/);
+  assert.match(participantMediaApi, /hasActiveTimeout/);
+  assert.match(participantMediaApi, /MEETING_MODERATION_ACCESS_RESTRICTED/);
 });

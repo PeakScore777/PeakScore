@@ -74,6 +74,16 @@ const [
   readFile(new URL("../app/comunidad/community-chat-live.css", import.meta.url), "utf8"),
 ]);
 
+testCase("PreICFES space kicks and timeouts are checked before meeting tokens and device moderation", () => {
+  assert.match(tokenRoute, /get_my_community_space_access_status/);
+  assert.match(tokenRoute, /spaceRestriction\.blocked === true/);
+  assert.match(tokenRoute, /hasActiveTimeout = hasActiveTimeout \|\| spaceRestriction\.timed_out === true/);
+  assert.match(mediaRoute, /get_my_community_space_access_status/);
+  assert.match(mediaRoute, /spaceRestriction\.blocked === true \|\| spaceRestriction\.timed_out === true/);
+  assert.match(tokenRoute, /MEETING_SPACE_ACCESS_REVOKED/);
+  assert.match(mediaRoute, /MEETING_SPACE_MODERATION_ACCESS_RESTRICTED/);
+});
+
 testCase("meeting tokens require a real user and an RLS-visible active voice or stage channel", () => {
   assert.match(tokenRoute, /supabase\.auth\.getUser\(\)/);
   assert.match(tokenRoute, /from\("community_channels"\)/);

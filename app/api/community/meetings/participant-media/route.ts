@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { LiveKitAPI, TrackSource } from "livekit-server-sdk";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { isSameOriginMutation, readBodyWithinLimit } from "@/lib/security/request-guards";
+import { consumeUserRateLimit, isSameOriginMutation, readBodyWithinLimit } from "@/lib/security/request-guards";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -117,6 +117,17 @@ export async function POST(request: Request) {
     const apiSecret = process.env.LIVEKIT_API_SECRET?.trim() ?? "";
     if (!liveKitUrl || !apiKey || !apiSecret) {
       return fail("LiveKit no está configurado en este entorno.", 503, "LIVEKIT_ENV_MISSING");
+    }
+
+    const moderationRateLimit = await consumeUserRateLimit(supabase, "community-meeting-media");
+    if (!moderationRateLimit.allowed) {
+      return fail(
+        moderationRateLimit.unavailable
+          ? "No se pudo verificar el límite de seguridad de reuniones. Inténtalo de nuevo."
+          : "Has realizado demasiados cambios de dispositivos en poco tiempo. Espera un minuto.",
+        moderationRateLimit.unavailable ? 503 : 429,
+        moderationRateLimit.unavailable ? "MEETING_MEDIA_RATE_LIMIT_UNAVAILABLE" : "MEETING_MEDIA_RATE_LIMITED",
+      );
     }
 
     const liveKit = new LiveKitAPI({ host: liveKitHttpHost(liveKitUrl), apiKey, secret: apiSecret });

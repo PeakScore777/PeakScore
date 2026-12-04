@@ -1085,7 +1085,7 @@ testCase("all meeting rooms block isolated sexual terms regardless of the voice 
 
 
 
-testCase("mobile meeting VC uses a portrait gallery, mobile call header and persistent touch controls", () => {
+testCase("mobile meeting VC uses a portrait gallery, mobile call header and tap-toggle touch controls", () => {
   assert.match(meetingRoom, /ps-meetings-mobile-topbar/);
   const mobileHeader = meetingRoom.match(/<header className="ps-meetings-mobile-topbar"[\s\S]*?<\/header>/)?.[0] ?? "";
   assert.doesNotMatch(mobileHeader, /toggleFullscreen|ps-meetings-mobile-expand/);
@@ -1909,4 +1909,32 @@ testCase("participant join and leave cues play louder than the subtle interface 
   assert.match(meetingSounds, /"member-join": 0\.42,[\s\S]*?"member-leave": 0\.36,[\s\S]*?"interface-click": 0\.22/);
   assert.match(meetingSounds, /"microphone-on": 0\.11/);
   assert.match(meetingSounds, /"camera-on": 0\.11/);
+});
+
+
+testCase("mobile room taps toggle the dock without swallowing outside-panel dismissal", () => {
+  const start = meetingRoom.indexOf("const handleMeetingSurfacePointerDown");
+  const end = meetingRoom.indexOf("const handleControlbarPointerEnter", start);
+  const handler = meetingRoom.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(meetingRoom, /onPointerDown=\{handleMeetingSurfacePointerDown\}/);
+  assert.match(handler, /matchMedia\("\(hover: none\), \(pointer: coarse\), \(max-width: 760px\)"\)/);
+  assert.match(handler, /setControlsVisible\(\(visible\) => !visible\)/);
+  assert.match(handler, /\.ps-meetings-reaction-panel/);
+  assert.match(handler, /\.ps-meetings-controlbar/);
+  assert.match(handler, /reactionsOpen \|\| deviceMenu !== null \|\| soundboardOpen \|\| moreMenuOpen \|\| chatOpen \|\| participantsOpen/);
+});
+
+testCase("local meeting tile keeps only the muted microphone glyph when the dock is hidden", () => {
+  assert.match(meetingRoom, /participant\.isLocal && !microphoneEnabled && <MicOff/);
+  assert.match(meetingRoom, /ps-meetings-camera-name[\s\S]*?is-controls-hidden[\s\S]*?is-muted/);
+  assert.match(meetingRoom, /aria-label=\{\(participant\.isLocal \? ownDisplayName[\s\S]*?micrófono silenciado/);
+  assert.match(meetingsStyles, /\.ps-meetings-camera-name\.is-controls-hidden:not\(\.is-muted\)[\s\S]*?display:none!important/);
+  assert.match(meetingsStyles, /\.ps-meetings-camera-name\.is-controls-hidden\.is-muted[\s\S]*?display:inline-flex!important/);
+  assert.match(meetingsStyles, /\.ps-meetings-camera-name\.is-controls-hidden\.is-muted \.ps-meetings-camera-name-text[\s\S]*?display:none!important/);
+});
+
+testCase("desktop microphone and camera icons use the shared jelly hover without changing touch controls", () => {
+  assert.match(meetingsStyles, /@media \(hover:hover\) and \(pointer:fine\) and \(prefers-reduced-motion:no-preference\)[\s\S]*?ps-meetings-device-wrap[\s\S]*?psMeetingsControlJelly/);
+  assert.match(meetingsStyles, /@media \(max-width:760px\), \(pointer:coarse\)[\s\S]*?\.ps-meetings-controlbar\.is-hidden[\s\S]*?opacity:0!important[\s\S]*?pointer-events:none!important/);
 });

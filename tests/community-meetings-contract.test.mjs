@@ -2056,3 +2056,35 @@ testCase("community chat AI moderation is rate-limited before external review", 
   const meetingReview = sentinelMeetingChatRoute.indexOf("const keruvReview = await moderateKeruvMessageWithGemini");
   assert.ok(meetingLimit >= 0 && meetingLimit < meetingReview);
 });
+
+
+testCase("chat timeout checks follow the destination space, not a global pre-body flag", () => {
+  const messageChannelRead = sentinelMessagesRoute.indexOf('.from("community_channels")');
+  const messageGlobalCheck = sentinelMessagesRoute.indexOf('get_my_community_access_status');
+  const messageSpaceCheck = sentinelMessagesRoute.indexOf('get_my_community_space_access_status');
+  const messageAiReview = sentinelMessagesRoute.indexOf("const keruvReview = await moderateKeruvMessageWithGemini");
+  assert.ok(messageChannelRead >= 0);
+  assert.ok(messageGlobalCheck > messageChannelRead);
+  assert.ok(messageSpaceCheck > messageChannelRead);
+  assert.ok(messageGlobalCheck < sentinelMessagesRoute.indexOf('consumeUserRateLimit(supabase, "community-message-ai-review")'));
+  assert.ok(messageSpaceCheck < messageAiReview);
+  assert.match(sentinelMessagesRoute, /p_space_id: scopedSpaceId/);
+  assert.match(sentinelMessagesRoute, /space_id: scopedSpaceId/);
+  assert.match(sentinelMessagesRoute, /COMMUNITY_SPACE_STATUS_UNAVAILABLE/);
+
+  const attachmentChannelRead = sentinelAttachmentsRoute.indexOf('.from("community_channels")');
+  const attachmentGlobalCheck = sentinelAttachmentsRoute.indexOf('get_my_community_access_status');
+  const attachmentSpaceCheck = sentinelAttachmentsRoute.indexOf('get_my_community_space_access_status');
+  const attachmentAiReview = sentinelAttachmentsRoute.indexOf("const keruvReview = await moderateKeruvMessageWithGemini");
+  assert.ok(attachmentChannelRead >= 0);
+  assert.ok(attachmentGlobalCheck > attachmentChannelRead);
+  assert.ok(attachmentSpaceCheck > attachmentChannelRead);
+  assert.ok(attachmentSpaceCheck < attachmentAiReview);
+  assert.match(sentinelAttachmentsRoute, /p_space_id: scopedSpaceId/);
+  assert.match(sentinelAttachmentsRoute, /space_id: scopedSpaceId/);
+  assert.match(sentinelAttachmentsRoute, /COMMUNITY_SPACE_ACCESS_REVOKED/);
+
+  assert.match(sentinelPage, /space_id\?: string \| null/);
+  assert.match(sentinelPage, /\.\.\.\(timeout\.space_id \? \{ space_id: timeout\.space_id \} : \{\}\)/);
+  assert.match(sentinelPage, /activeCommunityTimeoutRestriction/);
+});

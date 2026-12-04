@@ -1706,6 +1706,7 @@ export default function CommunityPage() {
     spaceId: null,
     joinedAt: null,
   });
+  const presenceOnlineAtRef = useRef(new Date().toISOString());
   const communityTypingChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const communityMembersRef = useRef<CommunityMemberSummary[]>([]);
   useEffect(() => {
@@ -1746,7 +1747,6 @@ export default function CommunityPage() {
   const mobileChannelGestureRef = useRef<{ origin: "chat" | "channels"; startX: number; startY: number; lastX: number; lastAt: number; velocityX: number; nextX: number; width: number; dragging: boolean } | null>(null);
   const mobileMemberGestureRef = useRef<{ origin: "chat" | "members"; startX: number; startY: number; lastX: number; lastAt: number; velocityX: number; nextX: number; width: number; dragging: boolean } | null>(null);
   const ownPresenceTrackedRef = useRef<string | null>(null);
-  const presenceOnlineAtRef = useRef(new Date().toISOString());
   const typingStopTimeoutRef = useRef<number | null>(null);
   const typingCooldownTimeoutRef = useRef<number | null>(null);
   const typingLastSentAtRef = useRef(0);

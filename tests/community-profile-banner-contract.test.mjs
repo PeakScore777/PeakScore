@@ -173,10 +173,17 @@ test("legacy equipped MP4 banners cache their first decoded frame as an immutabl
 });
 
 
-test("on-demand poster thumbnail caching is restricted to the member who equips that video", () => {
+test("shared poster thumbnails are read-only for members and first-writer creation is Founder-only", () => {
   assert.match(thumbnailRoute, /isSameOriginMutation\(request\)/);
   assert.match(thumbnailRoute, /await supabase\.auth\.getUser\(\)/);
   assert.match(thumbnailRoute, /banner_poster_id !== rawId/);
+  assert.match(thumbnailRoute, /if \(posterResult\.data\.thumbnail_path\) \{[\s\S]*?cached: true/);
+  assert.match(thumbnailRoute, /supabase\.rpc\("is_current_platform_admin"\)/);
+  assert.match(thumbnailRoute, /isPlatformAdmin !== true/);
+  assert.ok(
+    thumbnailRoute.indexOf('if (posterResult.data.thumbnail_path)') < thumbnailRoute.indexOf('supabase.rpc("is_current_platform_admin")'),
+    "members may read an existing shared preview without receiving write authority",
+  );
   assert.match(thumbnailRoute, /sanitizeRasterImage/);
   assert.match(thumbnailRoute, /MAX_THUMBNAIL_BYTES = 450 \* 1024/);
   assert.match(thumbnailRoute, /\.is\("thumbnail_path", null\)/);

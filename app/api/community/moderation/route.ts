@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { isSameOriginMutation, readBodyWithinLimit } from "@/lib/security/request-guards";
+import { verifyCommunityFounder } from "@/lib/community/verify-founder";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,6 +13,31 @@ function fail(message: string, status: number) {
     { error: message },
     { status, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } },
   );
+}
+
+export async function GET() {
+  const supabase = await createClient();
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError || !user) return fail("Debes iniciar sesión.", 401);
+  if (!(await verifyCommunityFounder(user.id))) {
+    return fail("Solo el founder puede consultar la moderación global.", 403);
+  }
+
+  const { data, error } = await supabase.rpc("get_community_founder_moderation_snapshot", {
+    p_limit: 100,
+  });
+  if (error || !data || typeof data !== "object") {
+    const denied = error?.code === "42501";
+    return fail(
+      denied ? "No tienes autorización para consultar este registro." : "No se pudo cargar el historial de moderación.",
+      denied ? 403 : 503,
+    );
+  }
+
+  return NextResponse.json(data, {
+    status: 200,
+    headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
+  });
 }
 
 export async function POST(request: Request) {

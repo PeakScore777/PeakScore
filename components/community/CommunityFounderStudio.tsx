@@ -5,7 +5,7 @@ import Image from "next/image";
 import {
   Search, ShieldCheck, X, UserRound, Check, Plus, Minus, RefreshCw,
   Trash2, Hash, Megaphone, Lock, Eye, EyeOff, MessageSquare, Paperclip,
-  Smile, Archive, Save, SlidersHorizontal, GraduationCap, ImagePlus, FolderPlus, Pencil, Volume2, Podcast,
+  Smile, Archive, Save, SlidersHorizontal, GraduationCap, Palette, ImagePlus, FolderPlus, Pencil, Volume2, Podcast,
   Users, ShieldAlert, ScrollText, Clock3, Ban, UserX,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
@@ -118,6 +118,17 @@ const CATEGORIES = [
   { value: "PROFESORES", label: "Profesores" },
   { value: "AULAS Y EVENTOS", label: "Aulas y eventos" },
 ];
+
+const SYSTEM_ROLE_POSITIONS: Record<string, number> = {
+  fundador: 0,
+  administrador: 10,
+  moderador: 20,
+  profesor: 30,
+  docente: 30,
+  colaborador_preicfes: 40,
+  estudiante: 50,
+  miembro: 100,
+};
 
 const emptyRole = () => ({
   role_key: "",
@@ -428,18 +439,11 @@ export default function CommunityFounderStudio({
     const controller = new AbortController();
 
     if (needle.length < 2) {
-      const timer = window.setTimeout(() => {
-        if (!active) return;
-        setModerationSearchLoading(false);
-        setModerationSearchResults(
-          members.filter((member) => !member.role_keys.includes(PROTECTED_ROLE)).slice(0, 20),
-        );
-      }, 0);
-      return () => {
-        active = false;
-        window.clearTimeout(timer);
-        controller.abort();
-      };
+      setModerationSearchLoading(false);
+      setModerationSearchResults(
+        members.filter((member) => !member.role_keys.includes(PROTECTED_ROLE)).slice(0, 20),
+      );
+      return () => { active = false; controller.abort(); };
     }
 
     const timer = window.setTimeout(() => {
@@ -507,15 +511,7 @@ export default function CommunityFounderStudio({
   }, []);
 
   useEffect(() => {
-    if (tab !== "moderation") return;
-    let active = true;
-    const timer = window.setTimeout(() => {
-      if (active) void loadModerationSnapshot();
-    }, 0);
-    return () => {
-      active = false;
-      window.clearTimeout(timer);
-    };
+    if (tab === "moderation") void loadModerationSnapshot();
   }, [tab, loadModerationSnapshot]);
 
   const selectedRole = roles.find((role) => role.role_key === selectedRoleKey) ?? null;
@@ -648,9 +644,14 @@ export default function CommunityFounderStudio({
       description: roleForm.description,
       badge_color: roleForm.badge_color,
       display_as_badge: roleForm.display_as_badge,
-      position: roleForm.position,
+      // System-role order is fixed by PeakScore's hierarchy. New custom roles
+      // are appended after the protected roles; no one manually edits positions.
+      position: SYSTEM_ROLE_POSITIONS[roleForm.role_key]
+        ?? (isCreatingRole
+          ? Math.max(60, ...roles.map((role) => role.position)) + 10
+          : selectedRole?.position ?? Math.max(60, ...roles.map((role) => role.position)) + 10),
       mentionable: roleForm.mentionable,
-      hoist: roleForm.hoist,
+      hoist: false,
       permissions: roleForm.permissions,
     };
     const ok = await postJson("/api/community/roles/catalog", payload, "role-save");
@@ -1140,24 +1141,18 @@ export default function CommunityFounderStudio({
                         onChange={(event) => setRoleForm((current) => ({ ...current, description: event.target.value }))} placeholder="Para qué existe este rol y qué puede hacer."/>
                     </label>
 
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <label className={labelClass}>Color de insignia
                         <div className="mt-1.5 flex h-10 items-center gap-2 rounded-[6px] border border-[#303136] bg-[#1e1f22] px-2">
                           <input type="color" value={roleForm.badge_color} disabled={!catalogReady} onChange={(event) => setRoleForm((current) => ({ ...current, badge_color: event.target.value }))} className="h-7 w-8 cursor-pointer bg-transparent"/>
                           <span className="text-[10px] text-[#a2b4c0]">{roleForm.badge_color.toUpperCase()}</span>
                         </div>
                       </label>
-                      <label className={labelClass}>Posición
-                        <input className={fieldClass} type="number" min={0} max={1000} value={roleForm.position} disabled={!catalogReady}
-                          onChange={(event) => setRoleForm((current) => ({ ...current, position: Number(event.target.value) }))}/>
-                      </label>
                       <label className="flex items-center gap-2 self-end rounded-[6px] border border-[#303136] bg-[#1e1f22] p-2.5 text-[10px] text-[#9cafbb]">
-                        <input type="checkbox" checked={roleForm.display_as_badge} disabled={!catalogReady} onChange={(event) => setRoleForm((current) => ({ ...current, display_as_badge: event.target.checked }))}/> Insignia
-                      </label>
-                      <label className="flex items-center gap-2 self-end rounded-[6px] border border-[#303136] bg-[#1e1f22] p-2.5 text-[10px] text-[#9cafbb]">
-                        <input type="checkbox" checked={roleForm.hoist} disabled={!catalogReady} onChange={(event) => setRoleForm((current) => ({ ...current, hoist: event.target.checked }))}/> Separar lista
+                        <input type="checkbox" checked={roleForm.display_as_badge} disabled={!catalogReady} onChange={(event) => setRoleForm((current) => ({ ...current, display_as_badge: event.target.checked }))}/> Mostrar insignia
                       </label>
                     </div>
+                    <p className="text-[10px] text-[#949ba4]">La jerarquía se asigna automáticamente: Founder → Administrador → Moderador → Profesor → Colaborador PreICFES → Estudiante.</p>
 
                     <div className="rounded-[8px] border border-[#293c49] bg-[#0d161f] p-4">
                       <div className="mb-3 flex items-center gap-2">

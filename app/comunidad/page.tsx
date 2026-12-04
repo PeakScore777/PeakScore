@@ -430,6 +430,7 @@ type CommunityTimeoutRestriction = {
   reason: string;
   issued_at: string;
   expires_at: string;
+  space_id?: string;
 };
 function communityBotMetadata(
   botKey: string,
@@ -1224,7 +1225,10 @@ export default function CommunityPage() {
   const [communityMiguelUrgentHoldExpiresAt, setCommunityMiguelUrgentHoldExpiresAt] = useState<string | null>(null);
   const [communityMiguelUrgentHoldReason, setCommunityMiguelUrgentHoldReason] = useState<string | null>(null);
   const [communityClockNow, setCommunityClockNow] = useState(() => Date.now());
-  const communityTimeoutExpiresAt = communityTimeoutRestriction?.expires_at ?? null;
+  const activeCommunityTimeoutRestriction = communityTimeoutRestriction?.space_id
+    ? communityTimeoutRestriction.space_id === activeSpace?.id ? communityTimeoutRestriction : null
+    : activeSpace?.space_type === "global" ? communityTimeoutRestriction : null;
+  const communityTimeoutExpiresAt = activeCommunityTimeoutRestriction?.expires_at ?? null;
   const communityTimeoutRemainingSeconds = communityTimeoutExpiresAt
     ? Math.max(0, Math.ceil((Date.parse(communityTimeoutExpiresAt) - communityClockNow) / 1000))
     : 0;
@@ -1282,9 +1286,34 @@ export default function CommunityPage() {
   }, [communityTimeoutExpiresAt, communityRaidHoldExpiresAt, communityMiguelUrgentHoldExpiresAt]);
 
   useEffect(() => {
-    if (!userId) return;
+    if (!userId || !activeSpace?.id) return;
     let active = true;
     const refreshTimeoutStatus = async () => {
+      if (activeSpace.space_type === "preicfes") {
+        const spaceId = activeSpace.id;
+        const { data, error } = await supabase.rpc("get_my_community_space_access_status", {
+          p_space_id: spaceId,
+        });
+        if (!active || error || !data || typeof data !== "object") return;
+        const status = data as {
+          timed_out?: unknown;
+          reason?: unknown;
+          issued_at?: unknown;
+          expires_at?: unknown;
+        };
+        if (status.timed_out === true && typeof status.expires_at === "string" && Date.parse(status.expires_at) > Date.now()) {
+          setCommunityTimeoutRestriction({
+            space_id: spaceId,
+            reason: typeof status.reason === "string" ? status.reason : "Silencio temporal aplicado en este espacio.",
+            issued_at: typeof status.issued_at === "string" ? status.issued_at : new Date().toISOString(),
+            expires_at: status.expires_at,
+          });
+        } else {
+          setCommunityTimeoutRestriction((current) => current?.space_id === spaceId ? null : current);
+        }
+        return;
+      }
+
       const { data, error } = await supabase.rpc("get_my_community_access_status");
       if (!active || error || !data || typeof data !== "object") return;
       const status = data as {
@@ -1293,18 +1322,14 @@ export default function CommunityPage() {
         issued_at?: unknown;
         expires_at?: unknown;
       };
-      if (
-        status.restriction_type === "timeout"
-        && typeof status.expires_at === "string"
-        && Date.parse(status.expires_at) > Date.now()
-      ) {
+      if (status.restriction_type === "timeout" && typeof status.expires_at === "string" && Date.parse(status.expires_at) > Date.now()) {
         setCommunityTimeoutRestriction({
           reason: typeof status.reason === "string" ? status.reason : "Silencio temporal aplicado por RAFAEL.",
           issued_at: typeof status.issued_at === "string" ? status.issued_at : new Date().toISOString(),
           expires_at: status.expires_at,
         });
       } else {
-        setCommunityTimeoutRestriction(null);
+        setCommunityTimeoutRestriction((current) => current?.space_id ? current : null);
       }
     };
     const onFocus = () => void refreshTimeoutStatus();
@@ -1318,7 +1343,7 @@ export default function CommunityPage() {
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [userId]);
+  }, [userId, activeSpace?.id, activeSpace?.space_type]);
   const [founderStudioOpen, setFounderStudioOpen] = useState(false);
   const [founderStudioTab, setFounderStudioTab] = useState<"branding" | "channels">("branding");
   const [founderStudioAction, setFounderStudioAction] = useState<"create-channel" | "create-category" | null>(null);
@@ -2159,17 +2184,21 @@ export default function CommunityPage() {
       void loadCommunityProfileUiStyles().catch(() => undefined);
       prefetchCommunityProfile(userId);
     };
-    const idleWindow = window as typeof window & {
+    const idleWindow = window as unknown as {
       requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
       cancelIdleCallback?: (handle: number) => void;
     };
-    const handle = idleWindow.requestIdleCallback
-      ? idleWindow.requestIdleCallback(warmOwnProfile, { timeout: 900 })
+    const usedIdleCallback = typeof idleWindow.requestIdleCallback === "function";
+    const handle = usedIdleCallback
+      ? idleWindow.requestIdleCallback!(warmOwnProfile, { timeout: 900 })
       : window.setTimeout(warmOwnProfile, 320);
     return () => {
       cancelled = true;
-      if (idleWindow.requestIdleCallback) idleWindow.cancelIdleCallback?.(handle as number);
-      else window.clearTimeout(handle as number);
+      if (usedIdleCallback && typeof idleWindow.cancelIdleCallback === "function") {
+        idleWindow.cancelIdleCallback(handle);
+      } else {
+        window.clearTimeout(handle);
+      }
     };
   }, [userId, prefetchCommunityProfile]);
 
@@ -3549,7 +3578,8 @@ export default function CommunityPage() {
             return;
           }
           if (
-            status.restriction_type === "timeout"
+            activeSpace?.space_type === "global"
+            && status.restriction_type === "timeout"
             && typeof status.expires_at === "string"
             && Date.parse(status.expires_at) > Date.now()
           ) {
@@ -3741,15 +3771,48 @@ export default function CommunityPage() {
         return;
       }
 
-      if (
-        accessStatus?.restriction_type === "timeout"
-        && typeof accessStatus.expires_at === "string"
-        && Date.parse(accessStatus.expires_at) > Date.now()
-      ) {
+      let resolvedSpaceAccessStatus: {
+        accessible?: unknown;
+        blocked?: unknown;
+        timed_out?: unknown;
+        reason?: unknown;
+        issued_at?: unknown;
+        expires_at?: unknown;
+      } | null = null;
+      if (resolvedSpace.space_type === "preicfes") {
+        const { data, error } = await supabase.rpc("get_my_community_space_access_status", {
+          p_space_id: resolvedSpace.id,
+        });
+        if (!alive) return;
+        if (error || !data || typeof data !== "object") {
+          setError("No se pudo verificar el acceso a esta aula. Actualiza e inténtalo de nuevo.");
+          setLoading(false);
+          return;
+        }
+        resolvedSpaceAccessStatus = data as typeof resolvedSpaceAccessStatus;
+        if (resolvedSpaceAccessStatus.blocked === true || resolvedSpaceAccessStatus.accessible === false) {
+          router.replace("/comunidad");
+          setLoading(false);
+          return;
+        }
+      }
+
+      const hasActiveTimeout = resolvedSpace.space_type === "preicfes"
+        ? resolvedSpaceAccessStatus?.timed_out === true
+          && typeof resolvedSpaceAccessStatus.expires_at === "string"
+          && Date.parse(resolvedSpaceAccessStatus.expires_at) > Date.now()
+        : accessStatus?.restriction_type === "timeout"
+          && typeof accessStatus.expires_at === "string"
+          && Date.parse(accessStatus.expires_at) > Date.now();
+      const timeoutReason = resolvedSpace.space_type === "preicfes" ? resolvedSpaceAccessStatus?.reason : accessStatus?.reason;
+      const timeoutIssuedAt = resolvedSpace.space_type === "preicfes" ? resolvedSpaceAccessStatus?.issued_at : accessStatus?.issued_at;
+      const timeoutExpiresAt = resolvedSpace.space_type === "preicfes" ? resolvedSpaceAccessStatus?.expires_at : accessStatus?.expires_at;
+      if (hasActiveTimeout && typeof timeoutExpiresAt === "string") {
         setCommunityTimeoutRestriction({
-          reason: typeof accessStatus.reason === "string" ? accessStatus.reason : "Reincidencia en las normas de convivencia.",
-          issued_at: typeof accessStatus.issued_at === "string" ? accessStatus.issued_at : new Date().toISOString(),
-          expires_at: accessStatus.expires_at,
+          ...(resolvedSpace.space_type === "preicfes" ? { space_id: resolvedSpace.id } : {}),
+          reason: typeof timeoutReason === "string" ? timeoutReason : "Reincidencia en las normas de convivencia.",
+          issued_at: typeof timeoutIssuedAt === "string" ? timeoutIssuedAt : new Date().toISOString(),
+          expires_at: timeoutExpiresAt,
         });
       } else {
         setCommunityTimeoutRestriction(null);
@@ -5108,10 +5171,11 @@ export default function CommunityPage() {
 
     let timeoutActivatedDuringSend = false;
     let raidHoldActivatedDuringSend = false;
-    const activateTimeoutFromResponse = (timeout: { expires_at?: string | null; reason?: string } | undefined) => {
+    const activateTimeoutFromResponse = (timeout: { space_id?: string | null; expires_at?: string | null; reason?: string } | undefined) => {
       if (!timeout?.expires_at || Date.parse(timeout.expires_at) <= Date.now()) return false;
       timeoutActivatedDuringSend = true;
       setCommunityTimeoutRestriction({
+        ...(timeout.space_id ? { space_id: timeout.space_id } : {}),
         reason: timeout.reason ?? "Silencio temporal aplicado por RAFAEL.",
         issued_at: new Date().toISOString(),
         expires_at: timeout.expires_at,

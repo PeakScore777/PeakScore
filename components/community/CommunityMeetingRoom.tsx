@@ -456,27 +456,81 @@ const VideoSurface = memo(function VideoSurface({
   useEffect(() => {
     const element = elementRef.current;
     if (!element) return;
+
+    type VideoFrameElement = HTMLVideoElement & {
+      requestVideoFrameCallback?: (callback: (now: number, metadata: unknown) => void) => number;
+      cancelVideoFrameCallback?: (handle: number) => void;
+    };
+
+    const video = element as VideoFrameElement;
     let firstFrameReported = false;
-    const reportFirstFrame = () => {
-      if (firstFrameReported || element.readyState < HTMLMediaElement.HAVE_CURRENT_DATA
-        || element.videoWidth <= 0 || element.videoHeight <= 0) return;
+    let pollHandle: number | null = null;
+    let videoFrameHandle: number | null = null;
+
+    const stopFrameWatchers = () => {
+      if (pollHandle !== null) {
+        window.clearInterval(pollHandle);
+        pollHandle = null;
+      }
+      if (videoFrameHandle !== null) {
+        video.cancelVideoFrameCallback?.(videoFrameHandle);
+        videoFrameHandle = null;
+      }
+    };
+
+    const reportFirstFrame = (): boolean => {
+      if (firstFrameReported) return true;
+      if (element.readyState < HTMLMediaElement.HAVE_CURRENT_DATA
+        || element.videoWidth <= 0 || element.videoHeight <= 0) return false;
+
       firstFrameReported = true;
       setHasVideoFrame(true);
+      stopFrameWatchers();
       onFirstFrame?.();
+      return true;
     };
-    element.addEventListener("loadeddata", reportFirstFrame);
-    element.addEventListener("playing", reportFirstFrame);
+
+    const requestNextVideoFrame = () => {
+      if (firstFrameReported || !video.requestVideoFrameCallback) return;
+      videoFrameHandle = video.requestVideoFrameCallback(() => {
+        videoFrameHandle = null;
+        if (!reportFirstFrame()) requestNextVideoFrame();
+      });
+    };
+
+    const onMediaReady = () => {
+      if (!reportFirstFrame()) requestNextVideoFrame();
+    };
+
+    setHasVideoFrame(false);
+    element.addEventListener("loadedmetadata", onMediaReady);
+    element.addEventListener("loadeddata", onMediaReady);
+    element.addEventListener("canplay", onMediaReady);
+    element.addEventListener("playing", onMediaReady);
+    element.addEventListener("resize", onMediaReady);
+
     track.attach(element);
-    void element.play().then(reportFirstFrame).catch(() => undefined);
-    reportFirstFrame();
+    void element.play().then(onMediaReady).catch(() => undefined);
+    onMediaReady();
+
+    // requestVideoFrameCallback is the most reliable signal, while this low-rate
+    // fallback covers browsers that do not expose it or delay media events.
+    requestNextVideoFrame();
+    pollHandle = window.setInterval(reportFirstFrame, 160);
+
     return () => {
-      element.removeEventListener("loadeddata", reportFirstFrame);
-      element.removeEventListener("playing", reportFirstFrame);
+      stopFrameWatchers();
+      element.removeEventListener("loadedmetadata", onMediaReady);
+      element.removeEventListener("loadeddata", onMediaReady);
+      element.removeEventListener("canplay", onMediaReady);
+      element.removeEventListener("playing", onMediaReady);
+      element.removeEventListener("resize", onMediaReady);
       track.detach(element);
       element.pause();
       element.srcObject = null;
     };
   }, [track, mediaStreamTrack, onFirstFrame]);
+
   return (
     <>
       <video ref={elementRef} autoPlay playsInline muted={muted} className="ps-meetings-video-surface"/>
@@ -1593,6 +1647,10 @@ export default function CommunityMeetingRoom({
     () => publishedTracks.find((item) => item.source === Track.Source.ScreenShare && item.track.kind === Track.Kind.Video),
     [publishedTracks],
   );
+  const screenShareDisplaySurface = screenShare?.isLocal
+    ? screenShare.track.mediaStreamTrack?.getSettings?.().displaySurface
+    : undefined;
+  const isLocalBrowserTabShare = screenShare?.isLocal === true && screenShareDisplaySurface === "browser";
   const cameraTracks = useMemo(
     () => publishedTracks.filter((item) =>
       item.source === Track.Source.Camera
@@ -2598,8 +2656,8 @@ export default function CommunityMeetingRoom({
         screenShareFirstFrameTimeoutRef.current = null;
         screenShareStartAtRef.current = null;
         setIsScreenShareStarting(false);
-        setError("La pantalla se publicó, pero no llegó el primer fotograma. Comprueba el navegador e inténtalo de nuevo.");
-      }, 10000);
+        setError("La fuente se publicó, pero el navegador no entregó imagen. Vuelve a abrir el selector y prueba una ventana o pantalla completa; compartir la misma pestaña puede generar un espejo o bloquear la captura.");
+      }, 18000);
     } else {
       setIsScreenShareStarting(false);
       screenShareStartAtRef.current = null;
@@ -3011,7 +3069,7 @@ export default function CommunityMeetingRoom({
           <div className={"ps-meetings-content" + (participantsOpen ? "" : " has-hidden-participants")}>
             <div className="ps-meetings-stage">
               {screenShare || isScreenShareStarting ? (
-                <div className="ps-meetings-screen-share" aria-busy={isScreenShareStarting}>
+                <div className={"ps-meetings-screen-share" + (isLocalBrowserTabShare ? " is-local-browser-tab-share" : "")} aria-busy={isScreenShareStarting}>
                   {screenShare ? (
                     <VideoSurface
                       key={screenShare.id}
@@ -3025,6 +3083,12 @@ export default function CommunityMeetingRoom({
                   )}
                   {screenShare ? (
                     <span className="ps-meetings-stream-label"><MonitorUp size={13}/> Pantalla de {screenShare.participant.name || "Participante"}</span>
+                  ) : null}
+                  {isLocalBrowserTabShare ? (
+                    <aside className="ps-meetings-share-source-hint" role="status">
+                      <strong>Estás compartiendo una pestaña</strong>
+                      <span>Si es esta misma pestaña de PeakScore, verás un efecto espejo. Para una vista limpia, comparte una ventana o la pantalla completa.</span>
+                    </aside>
                   ) : null}
                 </div>
               ) : (

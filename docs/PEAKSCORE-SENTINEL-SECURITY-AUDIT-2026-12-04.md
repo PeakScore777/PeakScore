@@ -132,3 +132,17 @@ This is enforced in the signed server-side LiveKit grant, not by hiding browser 
 The on-demand thumbnail endpoint accepted a sanitized JPEG from any authenticated member who currently equipped the relevant catalogue video, then stored it in the shared public poster catalogue. Sanitization prevents active content and malformed image payloads; it does not establish that the picture actually came from the selected video. A member could therefore race to populate a missing shared preview with an unrelated image.
 
 The endpoint now preserves read access to an existing thumbnail for any authenticated member, but requires the immutable `is_current_platform_admin()` check before creating a missing shared preview. It still requires the poster to be equipped by the caller, sanitizes and dimension-limits the JPEG, uses a random non-overwriting storage path, performs a null-only compare-and-set update, and removes duplicate/orphaned uploads. Non-Founder profile videos continue rendering normally; only global preview creation is restricted.
+
+## Follow-up hardening — AI moderation cost/rate budget
+
+Chat text, image attachments, and meeting chat now consume a database-owned per-user budget before any KÉRUV/Gemini review call. The bucket `community-message-ai-review` allows 12 attempts per minute across the three paths. If the limiter is unavailable, the request fails closed with 503; when exhausted it returns 429 with Retry-After. The independent transactional message insert/slowmode limits remain the source of truth for actual publication. Attachments retain their separate 8-per-hour database limit, now consumed before AI review and image processing.
+
+This separates the AI/provider spend budget from the publication budget: rejected content and messages that later fail insert constraints still cannot cause unlimited external moderation calls.
+
+## Follow-up hardening — role-change trigger correctness
+
+The PreICFES access-event trigger for `community_space_member_roles` now handles INSERT, UPDATE, and DELETE in distinct PL/pgSQL branches. In particular it never reads `OLD` during INSERT, while moves between spaces invalidate both the old and new member/space pairs. This preserves role changes and emits private Realtime invalidation events without relying on an unassigned trigger record.
+
+## Follow-up hardening — scoped timeout presentation
+
+The community UI now derives the timeout banner/write hold from the active space: a global timeout is shown only in Global Community, and a PreICFES timeout only in the matching PreICFES space. Switching spaces can no longer make a timeout from one scope appear as if it applies to another.

@@ -207,7 +207,7 @@ const MEETING_SOUNDS: MeetingSound[] = [
   {
     id: "applause", label: "Aplausos", description: "Ovación de público", category: "Reacciones",
     source: "https://sfxfree.com/audio/fs-277021?v=6.320000",
-    creator: "Plutoniumisotop", attributionUrl: "https://sfxfree.com/sound/fs-503077-concert-crowd-applause", license: "CC0",
+    creator: "Plutoniumisotop", attributionUrl: "https://sfxfree.com/sound/fs-277021-concert-hall-audience-applause", license: "CC0",
   },
   {
     id: "record-scratch", label: "Scratch", description: "Corte inesperado", category: "Reacciones",

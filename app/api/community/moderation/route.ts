@@ -25,7 +25,7 @@ async function disconnectFromGlobalCommunityMeetings(targetUserId: string): Prom
     else if (hostUrl.protocol === "ws:") hostUrl.protocol = "http:";
     if (hostUrl.protocol !== "https:" && hostUrl.protocol !== "http:") return "pending";
     const liveKit = new LiveKitAPI({
-      host: hostUrl.toString().replace(/\\/$/, ""),
+      host: hostUrl.toString().replace(/\/$/, ""),
       apiKey,
       secret: apiSecret,
     });

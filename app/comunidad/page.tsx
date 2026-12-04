@@ -3612,7 +3612,7 @@ export default function CommunityPage() {
         table: "community_space_access_events",
         filter: "user_id=eq." + userId,
       }, (payload) => {
-        const event = payload.new as { user_id?: unknown; space_id?: unknown } | null;
+        const event = payload.new as { user_id?: unknown; space_id?: unknown; change_type?: unknown } | null;
         if (!active || event?.user_id !== userId || event.space_id !== spaceId) return;
         void (async () => {
           const { data, error } = await supabase.rpc("get_my_community_space_access_status", {
@@ -3642,7 +3642,8 @@ export default function CommunityPage() {
             setCommunityTimeoutRestriction((current) => current?.space_id === spaceId ? null : current);
           }
 
-          if (status.blocked === true || status.accessible === false) {
+          const shouldRefreshPermissions = event.change_type === "membership" || event.change_type === "role";
+          if (status.blocked === true || status.accessible === false || shouldRefreshPermissions) {
             // Revoke only channels owned by this PreICFES space. Global Community
             // presence and subscriptions are deliberately not part of this set.
             const scopedTopics = new Set([

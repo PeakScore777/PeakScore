@@ -910,12 +910,32 @@ export default function CommunityMeetingRoom({
     resetMobileMeetingSheetDrag();
   }, [resetMobileMeetingSheetDrag]);
 
-  // Dismiss device, sound and More popovers when clicking outside on every
-  // platform. Their contents and trigger buttons remain interactive.
-  useEffect(() => {
-    if (!soundboardOpen && deviceMenu === null && !moreMenuOpen && !chatOpen && !participantsOpen) return;
+  const outsideMeetingStateRef = useRef({
+    soundboardOpen,
+    deviceMenu,
+    moreMenuOpen,
+    chatOpen,
+    participantsOpen,
+    closeMobileMeetingSheet,
+  });
+  outsideMeetingStateRef.current = {
+    soundboardOpen,
+    deviceMenu,
+    moreMenuOpen,
+    chatOpen,
+    participantsOpen,
+    closeMobileMeetingSheet,
+  };
 
+  // Dismiss device, sound and More popovers when clicking outside on every
+  // platform. A ref keeps the listener current while the dependency tuple
+  // stays fixed, including during Next.js Fast Refresh.
+  useEffect(() => {
     const handleOutsideMeetingPointer = (event: PointerEvent) => {
+      const current = outsideMeetingStateRef.current;
+      if (!current.soundboardOpen && current.deviceMenu === null && !current.moreMenuOpen
+        && !current.chatOpen && !current.participantsOpen) return;
+
       const eventPath = typeof event.composedPath === "function" ? event.composedPath() : [];
       const protectedSelectors = [
         ".ps-meetings-sound-wrap",
@@ -938,16 +958,21 @@ export default function CommunityMeetingRoom({
       });
       if (tappedProtectedArea) return;
 
-      if (soundboardOpen) setSoundboardOpen(false);
-      if (deviceMenu !== null) setDeviceMenu(null);
-      if (moreMenuOpen) setMoreMenuOpen(false);
-      if (chatOpen) closeMobileMeetingSheet("chat");
-      if (participantsOpen) closeMobileMeetingSheet("participants");
+      if (current.soundboardOpen) setSoundboardOpen(false);
+      if (current.deviceMenu !== null) setDeviceMenu(null);
+      if (current.moreMenuOpen) setMoreMenuOpen(false);
+      if (current.chatOpen) current.closeMobileMeetingSheet("chat");
+      if (current.participantsOpen) current.closeMobileMeetingSheet("participants");
     };
 
     document.addEventListener("pointerdown", handleOutsideMeetingPointer, true);
     return () => document.removeEventListener("pointerdown", handleOutsideMeetingPointer, true);
-  }, [soundboardOpen, deviceMenu, moreMenuOpen, chatOpen, participantsOpen, closeMobileMeetingSheet]);
+  }, [
+    soundboardOpen,
+    deviceMenu !== null,
+    moreMenuOpen || chatOpen || participantsOpen,
+    closeMobileMeetingSheet,
+  ]);
 
   const handleMobileSheetPointerDown = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.pointerType === "mouse") return;

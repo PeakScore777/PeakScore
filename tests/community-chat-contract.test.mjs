@@ -361,8 +361,12 @@ testCase("realtime subscriptions are coalesced and presence is channel-independe
   const channelEffect = page.slice(channelEffectStart, presenceEffectStart);
   const presenceEffect = page.slice(presenceEffectStart, visibleMessagesStart);
   assert.doesNotMatch(channelEffect, /refreshStats\(/);
+  const voicePresenceUpdaterStart = page.indexOf("const updateCommunityVoicePresence = useCallback");
+  const voicePresenceUpdaterEnd = page.indexOf("const typingExpiryTimersRef", voicePresenceUpdaterStart);
+  assert.ok(voicePresenceUpdaterStart >= 0 && voicePresenceUpdaterEnd > voicePresenceUpdaterStart);
+  const voicePresenceUpdater = page.slice(voicePresenceUpdaterStart, voicePresenceUpdaterEnd);
   assert.match(
-    presenceEffect,
+    voicePresenceUpdater,
     /presence\.track\(\{[\s\S]*?online_at: presenceOnlineAtRef\.current[\s\S]*?voice_channel_id: next\.channelId[\s\S]*?voice_space_id: next\.spaceId[\s\S]*?voice_joined_at: next\.joinedAt/,
   );
   assert.match(presenceEffect, /presenceReconnectKey/);
@@ -399,7 +403,7 @@ testCase("realtime subscriptions are coalesced and presence is channel-independe
   assert.match(page, /onAuthStateChange\(\(event, session\)/);
   assert.match(page, /const accessToken = session\.access_token/);
   assert.match(page, /supabase\.realtime\.setAuth\(accessToken\)/);
-  assert.match(presenceEffect, /\}, \[userId, presenceReconnectKey\]\);/);
+  assert.match(presenceEffect, /\}, \[userId, presenceReconnectKey, activeSpace\?\.id\]\);/);
   assert.match(page, /requestId !== messageLoadRequestRef\.current \|\| activeChannelIdRef\.current !== channelId/);
 });
 

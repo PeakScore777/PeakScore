@@ -136,7 +136,7 @@ testCase("screen sharing and stage publishing are server-signed role permissions
   assert.match(tokenRoute, /Space-specific staff assignments count only inside the channel's own space/);
   assert.match(tokenRoute, /screen_share_roles/);
   assert.match(tokenRoute, /stage_speaker_roles/);
-  assert.match(tokenRoute, /const canShareScreen = settings\.screen_share_roles\.some/);
+  assert.match(tokenRoute, /const canShareScreen = !hasActiveTimeout && settings\.screen_share_roles\.some/);
   assert.match(tokenRoute, /const canSpeak = !isStage \|\| settings\.stage_speaker_roles\.some/);
   assert.match(tokenRoute, /canPublishSources: allowedSources/);
   assert.match(tokenRoute, /canPublishData: canUseSoundboard/);
@@ -393,9 +393,12 @@ testCase("PeakScore soundboard broadcasts a short allow-listed sound ID to other
 
 testCase("premium meeting effects are granted only to founder, admin, moderator and professor roles", () => {
   assert.match(tokenRoute, /PREMIUM_MEETING_EFFECT_ROLES = \["fundador", "administrador", "moderador", "profesor"\]/);
-  assert.match(tokenRoute, /const canUsePremiumMeetingEffects = PREMIUM_MEETING_EFFECT_ROLES\.some\(\(role\) => roleKeys\.has\(role\)\)/);
+  assert.match(tokenRoute, /const canUsePremiumMeetingEffects = !hasActiveTimeout && PREMIUM_MEETING_EFFECT_ROLES\.some\(\(role\) => roleKeys\.has\(role\)\)/);
   assert.match(tokenRoute, /const canUseSoundboard = canUsePremiumMeetingEffects/);
   assert.match(tokenRoute, /const canUseBackgroundEffects = canUsePremiumMeetingEffects/);
+  assert.match(tokenRoute, /const canSpeak = !hasActiveTimeout/);
+  assert.match(tokenRoute, /const canShareScreen = !hasActiveTimeout/);
+  assert.match(tokenRoute, /const canModerateParticipants = !hasActiveTimeout/);
   assert.match(tokenRoute, /canPublishData: canUseSoundboard/);
   assert.match(tokenRoute, /canUseSoundboard,/);
   assert.match(tokenRoute, /canUseBackgroundEffects,/);
@@ -1418,7 +1421,7 @@ testCase("meeting chat stays visually quiet while history loads or has no messag
 });
 
 testCase("founder, admins, moderators and professors can moderate remote meeting tracks through a server-validated route", () => {
-  assert.match(tokenRoute, /canModerateParticipants = \["fundador", "administrador", "moderador", "profesor"\]/);
+  assert.match(tokenRoute, /canModerateParticipants = !hasActiveTimeout && \["fundador", "administrador", "moderador", "profesor"\]\.some\(\(role\) => roleKeys\.has\(role\)\)/);
   assert.match(tokenRoute, /canModerateParticipants,/);
   assert.match(meetingRoom, /permissions\?\.canModerateParticipants === true/);
   assert.match(meetingRoom, /participant-media-control/);

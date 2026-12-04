@@ -66,6 +66,17 @@ export async function POST(request: Request) {
     });
   }
 
+  // A submitted preview is written to the shared public catalogue, not just
+  // the caller's profile. Only the immutable platform Founder may create that
+  // first shared preview. Ordinary members may still read an existing preview.
+  const { data: isPlatformAdmin, error: platformAdminError } = await supabase.rpc("is_current_platform_admin");
+  if (platformAdminError) {
+    return fail("No se pudo verificar la autoridad para generar esta miniatura.", 503);
+  }
+  if (isPlatformAdmin !== true) {
+    return fail("Solo el Founder puede generar la miniatura compartida del catálogo.", 403);
+  }
+
   let sanitized;
   try {
     sanitized = await sanitizeRasterImage(new Uint8Array(await file.arrayBuffer()), "image/jpeg", MAX_THUMBNAIL_BYTES);

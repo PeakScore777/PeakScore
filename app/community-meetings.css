@@ -8975,3 +8975,89 @@
   filter:none!important;
   transform:none!important;
 }
+
+
+/* Mobile dock: keep the single outer capsule; remove every individual button circle. */
+@media (max-width:760px) {
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group > .ps-meetings-control,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-control,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control > .ps-meetings-device-chevron {
+    border:0!important;
+    border-width:0!important;
+    border-style:none!important;
+    border-radius:0!important;
+    outline:0!important;
+    background:transparent!important;
+    background-image:none!important;
+    box-shadow:none!important;
+    filter:none!important;
+    -webkit-appearance:none!important;
+    appearance:none!important;
+    -webkit-tap-highlight-color:transparent!important;
+  }
+
+  /* Flat action glyphs for screen share, chat, reactions, soundboard and more. */
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group:not(.ps-meetings-device-wrap) > .ps-meetings-control,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group:not(.ps-meetings-device-wrap) > .ps-meetings-control.is-active,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group:not(.ps-meetings-device-wrap) > .ps-meetings-control.is-sharing {
+    width:36px!important;
+    min-width:36px!important;
+    height:36px!important;
+    min-height:36px!important;
+    flex:0 0 36px!important;
+    border:0!important;
+    border-radius:0!important;
+    background:transparent!important;
+    box-shadow:none!important;
+    color:#f2f2f2!important;
+    transform:none!important;
+  }
+
+  /* The leave action stays red only as a glyph, never as a red circular button. */
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group > .ps-meetings-control.ps-meetings-leave,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group > .ps-meetings-control.ps-meetings-leave:hover:not(:disabled),
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group > .ps-meetings-control.ps-meetings-leave:active:not(:disabled) {
+    width:36px!important;
+    min-width:36px!important;
+    height:36px!important;
+    min-height:36px!important;
+    flex:0 0 36px!important;
+    border:0!important;
+    border-radius:0!important;
+    background:transparent!important;
+    box-shadow:none!important;
+    color:#ff526d!important;
+    transform:none!important;
+  }
+
+  /* No round state badges, hover disks, active disks or camera status dot on individual controls. */
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls .ps-meetings-control::before {
+    content:none!important;
+    display:none!important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group > .ps-meetings-control:hover:not(:disabled),
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group > .ps-meetings-control:active:not(:disabled),
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group > .ps-meetings-control:focus,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controls > .ps-meetings-control-group > .ps-meetings-control:focus-visible {
+    border:0!important;
+    border-radius:0!important;
+    outline:0!important;
+    background:transparent!important;
+    box-shadow:none!important;
+    filter:none!important;
+    transform:none!important;
+  }
+
+  /* Mic and camera remain adjacent to their plain chevrons; no inner capsule. */
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control.is-enabled,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control.is-muted,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-wrap .ps-meetings-split-control.is-camera-off {
+    border:0!important;
+    border-radius:0!important;
+    background:transparent!important;
+    box-shadow:none!important;
+    overflow:visible!important;
+    gap:0!important;
+  }
+}

@@ -21,7 +21,7 @@ import CommunityProfileLoader from "@/components/community/CommunityProfileLoade
 import CommunitySaturnLoader from "@/components/community/CommunitySaturnLoader";
 import CommunitySpaceJourneyLoader from "@/components/community/CommunitySpaceJourneyLoader";
 import CommunityVoiceLiquidBackground from "@/components/community/CommunityVoiceLiquidBackground";
-import { prefetchMeetingJoinToken } from "@/lib/community/meeting-join-prefetch";
+import { prefetchMeetingJoinToken, prewarmMeetingTransport } from "@/lib/community/meeting-join-prefetch";
 import {
   playMeetingEventSound,
   primeMeetingEventSoundsForUserGesture,
@@ -1280,6 +1280,12 @@ export default function CommunityPage() {
   const [communitySpaces, setCommunitySpaces] = useState<CommunitySpace[]>([]);
   const [activeChannelId, setActiveChannelId] = useState<string | null>(null);
   const [meetingJoinRequested, setMeetingJoinRequested] = useState(false);
+  useEffect(() => {
+    // Warm the public LiveKit endpoint's DNS/TLS path only. No room token
+    // is issued and no call is joined until the user explicitly presses Join.
+    prewarmMeetingTransport(process.env.NEXT_PUBLIC_LIVEKIT_URL);
+  }, []);
+
   const [messages, setMessages] = useState<Message[]>([]);
   const [mentionDisplayNames, setMentionDisplayNames] = useState<Record<string, string>>({});
   const draftRef = useRef("");
@@ -5785,7 +5791,7 @@ export default function CommunityPage() {
                       }}
                       onClick={() => {
                         setMeetingJoinRequested(true);
-                        primeMeetingEventSoundsForUserGesture();
+                        primeMeetingEventSoundsForUserGesture("member-join");
                         void playMeetingEventSound("member-join");
                       }}>
                       <span>{activeChannel?.channel_type === "stage" ? "Entrar al escenario" : "Unirse al canal de voz"}</span>

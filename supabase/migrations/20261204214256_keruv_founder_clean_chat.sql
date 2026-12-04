@@ -1,0 +1,4 @@
+-- Intentionally empty placeholder migration.
+-- This version was already recorded in PeakScore production before the
+-- KÉRUV cleanup function was added. The actual RPC is created in the
+-- following migration: 20261204214636_keruv_founder_clean_chat_rpc_fix.sql.

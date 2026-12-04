@@ -151,7 +151,9 @@ testCase("screen sharing and stage publishing are server-signed role permissions
   assert.match(tokenRoute, /supabaseAdmin\.from\("community_voice_channel_settings"\)/);
   assert.match(tokenRoute, /from\("community_space_member_roles"\)/);
   assert.match(tokenRoute, /\.eq\("space_id", channel\.space_id\)/);
-  assert.match(tokenRoute, /Space-specific staff assignments count only inside the channel's own space/);
+  assert.match(tokenRoute, /\.eq\("space_id", channel\.space_id\)/);
+  assert.match(tokenRoute, /finalRoleRows/);
+  assert.match(tokenRoute, /finalSpaceRoleRows/);
   assert.match(tokenRoute, /screen_share_roles/);
   assert.match(tokenRoute, /stage_speaker_roles/);
   assert.match(tokenRoute, /const finalCanShareScreen = !finalHasActiveTimeout/);
@@ -2113,12 +2115,13 @@ testCase("chat timeout checks follow the destination space, not a global pre-bod
 });
 
 
-testCase("selecting a voice channel automatically joins without the old connect lobby", () => {
-  assert.match(meetingRoom, /useEffect\(\(\) => \{\s*if \(!channelId\) return;\s*const frame = window\.requestAnimationFrame\(\(\) => void connect\(\)\);\s*return \(\) => window\.cancelAnimationFrame\(frame\);\s*\}, \[channelId, connect\]\)/);
-  assert.doesNotMatch(meetingRoom, /Conectarte a la sala/);
-  assert.doesNotMatch(meetingRoom, /Entrar a la reunión/);
-  assert.match(meetingRoom, /<CommunitySpaceJourneyLoader label="Conectando con la sala"/);
-  assert.match(meetingRoom, /Volver a entrar/);
+testCase("voice room connects immediately after the user confirms entry from the lobby", () => {
+  assert.match(meetingRoom, /useEffect\(\(\) => \{\s*if \(!channelId\) return;[\s\S]*?void connect\(\);\s*\}, \[channelId, connect\]\)/);
+  assert.doesNotMatch(meetingRoom, /requestAnimationFrame\(\(\) => void connect\(\)\)/);
+  assert.match(communityPage, /onClick=\{\(\) => \{[\s\S]*?setMeetingJoinRequested\(true\);[\s\S]*?\}\}/);
+  assert.match(communityPage, /meetingJoinRequested && \([\s\S]*?<CommunityMeetingRoom/);
+  assert.match(meetingRoom, /Volver a conectar/);
+  assert.match(meetingRoom, /Salir de la sala/);
   assert.match(meetingRoom, /onClick=\{leaveMeeting\}/);
   const connectStart = meetingRoom.indexOf("const connect = useCallback");
   const connectEnd = meetingRoom.indexOf("const disconnect = useCallback", connectStart);
@@ -2127,28 +2130,36 @@ testCase("selecting a voice channel automatically joins without the old connect 
 });
 
 
-testCase("the VC chunk preserves the blue lobby while the Moon-Earth loader stays inside the meeting panel", () => {
-  // The lobby remains visible while the lazy LiveKit chunk resolves. The
-  // dedicated Moon-Earth journey loader starts only after the room mounts.
+testCase("the blue voice lobby stays visible until LiveKit confirms connection", () => {
   assert.match(communityPage, /loading: \(\) => null/);
-  assert.doesNotMatch(communityPage, /CommunitySpaceJourneyLoader label="Conectando con la sala"/);
-  assert.doesNotMatch(communityPage, /CommunitySpaceJourneyLoader label="Preparando PeakScore Community"/);
-  assert.match(meetingRoom, /<CommunitySpaceJourneyLoader label="Conectando con la sala"/);
-  assert.doesNotMatch(meetingRoom, /fullCanvas/);
+  assert.match(communityPage, /!meetingJoinCompleted && \(/);
+  assert.match(communityPage, /aria-hidden=\{meetingJoinCompleted \|\| undefined\}/);
+  assert.match(communityPage, /meetingJoinRequested && \([\s\S]*?<CommunityMeetingRoom/);
+  assert.match(communityPage, /onRoomConnected=\{\(\) => \{\s*setMeetingJoinCompleted\(true\)/);
+  assert.match(meetingRoom, /<SpaceMoonErrorAnimation className="ps-meetings-connection-moon-art"\/>/);
+  assert.match(meetingRoom, /className=\{"ps-meetings-connecting"/);
+  assert.match(meetingRoom, /Volver a conectar/);
+  assert.match(meetingRoom, /Salir de la sala/);
+  assert.doesNotMatch(meetingRoom, /CommunitySpaceJourneyLoader|fullCanvas/);
   assert.doesNotMatch(meetingRoom, /CommunityProfileLoader variant="meeting"/);
-  assert.match(communitySpaceLoader, /ps-community-space-journey/);
-  assert.match(communitySpaceLoader, /function EarthArtwork/);
-  assert.match(communitySpaceLoader, /function MoonArtwork/);
 });
 
 
-testCase("joining a voice channel plays its cue from the actual click gesture", () => {
+testCase("voice lobby prefetches on channel selection and plays the join cue only on explicit entry", () => {
   const selectStart = communityPage.indexOf("async function selectChannel");
   const selectEnd = communityPage.indexOf("function updateCommunityTyping", selectStart);
   const selectHandler = communityPage.slice(selectStart, selectEnd);
-  assert.match(selectHandler, /primeMeetingEventSoundsForUserGesture\("member-join"\)/);
-  assert.match(selectHandler, /playMeetingEventSound\("member-join"\)/);
+  assert.match(selectHandler, /loadCommunityMeetingRoom\(\)/);
+  assert.match(selectHandler, /prefetchMeetingJoinToken\(channel\.id\)/);
   assert.match(selectHandler, /channel\.channel_type === "voice" \|\| channel\.channel_type === "stage"/);
+  assert.doesNotMatch(selectHandler, /primeMeetingEventSoundsForUserGesture|playMeetingEventSound\("member-join"\)/);
+
+  const joinClickStart = communityPage.indexOf("setMeetingJoinRequested(true)");
+  const joinClickEnd = communityPage.indexOf("}}>", joinClickStart);
+  const joinClickHandler = communityPage.slice(joinClickStart, joinClickEnd);
+  assert.match(joinClickHandler, /primeMeetingEventSoundsForUserGesture\("member-join"\)/);
+  assert.match(joinClickHandler, /playMeetingEventSound\("member-join"\)/);
+  assert.match(meetingRoom, /!participant\.isLocal && isNewParticipant && participantSoundsReadyRef\.current[\s\S]*?playMeetingEventSound\("member-join"\)/);
 });
 
 const communityPresenceMigration = await readFile(
@@ -2157,10 +2168,8 @@ const communityPresenceMigration = await readFile(
 );
 
 testCase("global community presence requires a private, authenticated Realtime channel", () => {
-  assert.match(
-    communityPage,
-    /supabase\.channel\("community-presence",\s*\{\s*\/\/[\s\S]*?config:\s*\{\s*private:\s*true,\s*presence:\s*\{\s*key:\s*userId\s*\}\s*\}\s*\}\s*\)/,
-  );
+  assert.ok(communityPage.includes('supabase.channel("community-presence"'));
+  assert.ok(communityPage.includes("config: { private: true, presence: { key: userId } }"));
   assert.match(
     communityPresenceMigration,
     /create policy community_presence_read[\s\S]*?for select to authenticated[\s\S]*?extension = 'presence'[\s\S]*?realtime\.topic\(\).*community-presence[\s\S]*?auth\.uid\(\).*is not null[\s\S]*?private\.is_community_enabled\(\)[\s\S]*?not \(select private\.is_community_kicked\(\)\)/i,

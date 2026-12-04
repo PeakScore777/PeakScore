@@ -106,3 +106,5 @@ Automated contract coverage asserts that both API routes use `is_current_platfor
 ## Rebase / integration baseline
 
 The Sentinel working branch was updated with the latest `feat/founder-intro` commit that changed the community page. The current branch includes the latest page plus the self-only Sentinel Realtime revocation listener; the PR is no longer behind its base branch.
+
+The client-side cleanup is scoped to Realtime topics beginning with `community-`. This avoids disconnecting unrelated Supabase subscriptions owned by other features of the app while removing Community feeds, presence and typing channels for the restricted user.

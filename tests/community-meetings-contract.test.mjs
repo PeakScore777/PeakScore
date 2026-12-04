@@ -963,10 +963,9 @@ testCase("Meeting POST restriction checks are scoped to the actual channel space
 });
 
 
-testCase("CC BY attribution includes links to golf-clap creator, source and exact licence", () => {
-  assert.match(meetingRoom, /xtrgamr/);
-  assert.match(meetingRoom, /https:\/\/creativecommons\.org\/licenses\/by\/4\.0\//);
-  assert.match(meetingRoom, /CC BY 4\.0/);
+testCase("soundboard no longer carries the retired golf-clap backup attribution", () => {
+  assert.doesNotMatch(meetingRoom, /xtrgamr|Aplauso de respaldo temporal/);
+  assert.match(meetingRoom, /creator: "qubodup"/);
 });
 
 

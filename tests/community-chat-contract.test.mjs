@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss, massMentionMigration, imageOnlyMigration, pollMigration, pollRealtimeMigration, api, pollFounderHelperFix, pollIrreversibleMigration, pollNoChangeMigration, pollExpirationMigration, typingRealtimeMigration, typingReadAccessScopeMigration, keruvPublicChatPolicy, chatCoreStyles, privatePostgresChangeTopicsMigration, meetingRoom, serverOwnedDeleteBroadcastsMigration, communityAttachmentAccessMigration] = await Promise.all([
+const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss, massMentionMigration, imageOnlyMigration, pollMigration, pollRealtimeMigration, api, pollFounderHelperFix, pollIrreversibleMigration, pollNoChangeMigration, pollExpirationMigration, typingRealtimeMigration, typingReadAccessScopeMigration, keruvPublicChatPolicy, chatCoreStyles, privatePostgresChangeTopicsMigration, meetingRoom, serverOwnedDeleteBroadcastsMigration, communityAttachmentAccessMigration, communityAttachmentAuthorPathMigration] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
@@ -39,6 +39,7 @@ const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, so
   readFile(new URL("../components/community/CommunityMeetingRoom.tsx", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261204183111_community_server_owned_delete_broadcasts.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261204184731_community_attachment_channel_access.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261204185007_community_attachment_author_path_guard.sql", import.meta.url), "utf8"),
 ]);
 
 testCase("channel replies are first-class messages and target checks preserve channel isolation", () => {
@@ -634,4 +635,12 @@ testCase("community attachment downloads require active membership and visibilit
   assert.match(communityAttachmentAccessMigration, /private\.has_space_permission\(channel\.space_id, 'view_channels'\)/);
   assert.match(communityAttachmentAccessMigration, /private\.can_view_private_community_channel\(channel\.space_id\)/);
   assert.match(communityAttachmentAccessMigration, /create policy community_attachments_read_visible_messages[\s\S]*?for select\s+to authenticated/i);
+});
+
+
+testCase("messages cannot reference another member's attachment object", () => {
+  assert.match(communityAttachmentAuthorPathMigration, /create policy community_message_attachment_path_owner_guard[\s\S]*?as restrictive[\s\S]*?for insert to authenticated/i);
+  assert.match(communityAttachmentAuthorPathMigration, /attachment_path is null or attachment_path ~[\s\S]*?auth\.uid\(\)[\s\S]*?\/[0-9a-f]\{8\}-[0-9a-f]\{4\}-4[0-9a-f]\{3\}-\[89ab\]\[0-9a-f\]\{3\}/i);
+  assert.match(communityAttachmentAuthorPathMigration, /message\.author_id::text[\s\S]*?objects\.name/);
+  assert.match(communityAttachmentAuthorPathMigration, /objects\.name ~ \([\s\S]*?message\.author_id::text/);
 });

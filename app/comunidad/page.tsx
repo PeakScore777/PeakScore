@@ -4450,7 +4450,9 @@ export default function CommunityPage() {
     if (!userId) return;
     let isPresenceEffectActive = true;
     const presence = supabase.channel("community-presence", {
-      config: { presence: { key: userId } },
+      // Presence must use Realtime Authorization; the server-side policies
+      // restrict the topic to authenticated, non-banned community members.
+      config: { private: true, presence: { key: userId } },
     });
     presence.on("presence", { event: "sync" }, () => {
       const state = presence.presenceState() as Record<string, Array<{

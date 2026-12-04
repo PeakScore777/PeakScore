@@ -1832,7 +1832,7 @@ testCase("meeting notification sounds use a local gesture-unlocked Web Audio pla
   assert.match(communityPage, /playMeetingEventSound\("member-join"\)/);
   assert.match(meetingRoom, /const leaveMeeting = useCallback\(\(\) => \{[\s\S]*?playMeetingEventSound\("member-leave"\)/);
   assert.ok(nextConfig.includes("media-src 'self' blob:"));
-  assert.doesNotMatch(nextConfig, /cdn\.freesound\.org/);
+  assert.doesNotMatch(meetingSounds, /https?:\/\/(?:cdn\.freesound\.org|freesound\.org)/);
 });
 
 testCase("media permission retry delegates to LiveKit without opening and closing a probe track", () => {

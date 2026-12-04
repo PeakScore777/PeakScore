@@ -20,8 +20,9 @@ const SOUND_SOURCES: Record<MeetingEventSoundId, string> = {
 };
 
 const SOUND_VOLUMES: Record<MeetingEventSoundId, number> = {
-  "member-join": 0.18,
-  "member-leave": 0.15,
+  // Presence cues need to stand out clearly over the quiet interface sounds.
+  "member-join": 0.42,
+  "member-leave": 0.36,
   "interface-click": 0.22,
   "microphone-on": 0.11,
   "microphone-off": 0.10,

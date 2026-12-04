@@ -20,7 +20,7 @@ Esta revisión fue estática sobre el código del repositorio. No se conectó a 
 - Miguel detecta ráfagas de altas y cambios administrativos sospechosos sin ejecutar baneos automáticos.
 - Rafael y KÉRUV separan moderación de conducta y revisión de contenido.
 - Emisión de tokens LiveKit solo tras autenticación y lectura RLS de un canal activo de voz/escenario.
-- Permisos LiveKit firmados en servidor y con TTL de 15 minutos.
+- Permisos LiveKit firmados en servidor y con TTL de 10 minutos.
 - Moderación remota de micrófono/cámara con verificación de rol dentro de la comunidad o espacio.
 - Límites de tamaño de body y sanitización de imágenes para subida de adjuntos.
 
@@ -71,7 +71,7 @@ The next hardening pass adds:
 
 Supabase Realtime authorization is cached per connection and refreshed when a new JWT is sent. The private self-only access event avoids periodic polling and lets the client promptly refresh its state when its own restriction changes. This client cleanup improves immediate containment, while RLS and server-side LiveKit removal remain the actual enforcement controls.
 
-LiveKit removal is attempted after the database restriction commits. The moderation response reports whether provider-side revocation completed, is pending, or was not configured. A failed provider call does not undo the database ban/kick; the shorter token TTL limits residual risk if the provider is temporarily unavailable.
+LiveKit removal is attempted after the database restriction commits. The moderation response reports whether provider-side revocation completed, is pending, or was not configured. On LiveKit Cloud, a successful `removeParticipant` disconnects the participant and revokes the participant's current access token, preventing immediate reconnection with that token. If the provider call is unavailable or returns an error, the database ban/kick remains authoritative, new tokens are denied by the server-side RLS check, and the 10-minute TTL bounds any residual previously issued token.
 
 These changes still require CI, migration application, and staging tests before production deployment.
 
@@ -108,3 +108,6 @@ Automated contract coverage asserts that both API routes use `is_current_platfor
 The Sentinel working branch was updated with the latest `feat/founder-intro` commit that changed the community page. The current branch includes the latest page plus the self-only Sentinel Realtime revocation listener; the PR is no longer behind its base branch.
 
 The client-side cleanup is scoped to Realtime topics beginning with `community-`. This avoids disconnecting unrelated Supabase subscriptions owned by other features of the app while removing Community feeds, presence and typing channels for the restricted user.
+
+
+Provider reference: LiveKit's [RoomServiceClient v2.20.1](https://docs.livekit.io/reference/server-sdk-js/classes/RoomServiceClient.html) documents `removeParticipant`; the [Room Service API](https://docs.livekit.io/reference/other/roomservice-api/) states LiveKit Cloud also revokes the participant's current access token when that API succeeds. This behavior is provider-specific; do not assume it for self-hosted LiveKit without validating its configuration and version.

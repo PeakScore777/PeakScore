@@ -2042,14 +2042,14 @@ testCase("community chat AI moderation is rate-limited before external review", 
   assert.ok(securityRequestGuards.includes('"community-message-ai-review"'));
   assert.match(sentinelRateLimitMigration, /when 'community-message-ai-review' then[\s\S]*?v_limit := 12;[\s\S]*?v_window_seconds := 60;/);
   const messageLimit = sentinelMessagesRoute.indexOf('consumeUserRateLimit(supabase, "community-message-ai-review")');
-  const messageReview = sentinelMessagesRoute.indexOf("moderateKeruvMessageWithGemini");
+  const messageReview = sentinelMessagesRoute.indexOf("const keruvReview = await moderateKeruvMessageWithGemini");
   assert.ok(messageLimit >= 0 && messageLimit < messageReview);
 
   const attachmentLimit = sentinelAttachmentsRoute.indexOf('"consume_community_attachment_rate_limit"');
-  const attachmentReview = sentinelAttachmentsRoute.indexOf("moderateKeruvMessageWithGemini");
+  const attachmentReview = sentinelAttachmentsRoute.indexOf("const keruvReview = await moderateKeruvMessageWithGemini");
   assert.ok(attachmentLimit >= 0 && attachmentLimit < attachmentReview);
 
   const meetingLimit = sentinelMeetingChatRoute.indexOf('consumeUserRateLimit(authorized.supabase, "community-message-ai-review")');
-  const meetingReview = sentinelMeetingChatRoute.indexOf("moderateKeruvMessageWithGemini");
+  const meetingReview = sentinelMeetingChatRoute.indexOf("const keruvReview = await moderateKeruvMessageWithGemini");
   assert.ok(meetingLimit >= 0 && meetingLimit < meetingReview);
 });

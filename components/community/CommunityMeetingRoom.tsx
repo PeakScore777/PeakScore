@@ -1184,11 +1184,15 @@ export default function CommunityMeetingRoom({
     cameraQualityRef.current = preset;
     setCameraQuality(preset);
     const cameraTrack = room?.localParticipant.getTrackPublication(Track.Source.Camera)?.videoTrack;
-    if (!cameraTrack || !room?.localParticipant.isCameraEnabled) return;
+    const previewTrack = cameraPreviewTrackRef.current;
+    const liveCameraEnabled = Boolean(room?.localParticipant.isCameraEnabled);
+    if ((!cameraTrack || !liveCameraEnabled) && !previewTrack) return;
     try {
-      await cameraTrack.restartTrack({ resolution: CAMERA_CAPTURE_PRESETS[preset].resolution });
-      if (cameraPreviewTrackRef.current) {
-        await cameraPreviewTrackRef.current.restartTrack({ resolution: CAMERA_CAPTURE_PRESETS[preset].resolution });
+      if (cameraTrack && liveCameraEnabled) {
+        await cameraTrack.restartTrack({ resolution: CAMERA_CAPTURE_PRESETS[preset].resolution });
+      }
+      if (previewTrack) {
+        await previewTrack.restartTrack({ resolution: CAMERA_CAPTURE_PRESETS[preset].resolution });
       }
       refreshRoom();
     } catch {
@@ -2223,18 +2227,6 @@ export default function CommunityMeetingRoom({
         return;
       }
 
-      if (!room.localParticipant.isCameraEnabled) {
-        void room.startAudio()
-          .then(() => setAudioUnlocked(true))
-          .catch(() => setAudioUnlocked(false));
-        cameraStartAtRef.current = performance.now();
-        setIsCameraStarting(true);
-        await room.localParticipant.setCameraEnabled(true, {
-          resolution: CAMERA_CAPTURE_PRESETS[cameraQualityRef.current].resolution,
-        });
-        void playMeetingEventSound("camera-on");
-        refreshRoom();
-      }
       let cameraTrack = room.localParticipant.getTrackPublication(Track.Source.Camera)?.videoTrack as LocalVideoTrack | undefined;
       // LiveKit publishes the newly enabled camera asynchronously on some browsers.
       // Wait briefly for its publication instead of leaving the tile on a black frame.

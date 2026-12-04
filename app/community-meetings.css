@@ -12900,3 +12900,52 @@
     transform:none!important;
   }
 }
+
+/* Discord-style jelly hover for the actual microphone/camera button surface.
+   Use the individual CSS scale/rotate properties: the legacy AV reset keeps
+   transform:none!important for stable layout, but must not cancel this motion. */
+@keyframes psMeetingsDiscordJellySurface {
+  0%   { scale:1 1; rotate:0deg; }
+  18%  { scale:1.10 .88; rotate:-1.7deg; }
+  36%  { scale:.93 1.08; rotate:1.25deg; }
+  54%  { scale:1.055 .96; rotate:-.7deg; }
+  72%  { scale:.98 1.025; rotate:.35deg; }
+  88%  { scale:1.012 .994; rotate:-.12deg; }
+  100% { scale:1 1; rotate:0deg; }
+}
+
+@media (min-width:761px) and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  .ps-meetings-room .ps-meetings-controlbar .ps-meetings-controls
+  > .ps-meetings-control-group.ps-meetings-device-wrap
+  > .ps-meetings-split-control
+  > .ps-meetings-control:hover:not(:disabled) {
+    animation:psMeetingsDiscordJellySurface .68s cubic-bezier(.2,.78,.22,1) both!important;
+    transform:none!important;
+    transform-origin:center!important;
+    background:#303137!important;
+    border-color:#45464e!important;
+    color:#f6f6f7!important;
+    box-shadow:0 5px 14px rgb(0 0 0 / 26%),inset 0 1px 0 rgb(255 255 255 / 4%)!important;
+    will-change:scale,rotate;
+  }
+
+  .ps-meetings-room .ps-meetings-controlbar .ps-meetings-controls
+  > .ps-meetings-control-group.ps-meetings-device-wrap
+  > .ps-meetings-split-control
+  > .ps-meetings-control:hover:not(:disabled) svg {
+    animation:none!important;
+    scale:1!important;
+    rotate:0deg!important;
+    filter:drop-shadow(0 1px 3px rgb(255 255 255 / 15%))!important;
+  }
+}
+
+@media (prefers-reduced-motion:reduce) {
+  .ps-meetings-room .ps-meetings-control-group.ps-meetings-device-wrap
+  .ps-meetings-control:hover:not(:disabled) {
+    animation:none!important;
+    scale:1!important;
+    rotate:0deg!important;
+  }
+}
+

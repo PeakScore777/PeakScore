@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { Buffer } from "node:buffer";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -11,9 +12,14 @@ export const dynamic = "force-dynamic";
 
 const BUCKET = "community-profile-avatars";
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-const MAX_REQUEST_BYTES = MAX_IMAGE_BYTES + 64 * 1024;
+const MAX_VIDEO_BYTES = 20 * 1024 * 1024;
+const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
+const MAX_REQUEST_BYTES = MAX_VIDEO_BYTES + 64 * 1024;
 const STATIC_IMAGE_MIME_TYPES = new Set<SupportedRasterMime>(["image/png", "image/jpeg", "image/webp"]);
+const WAV_MIME_TYPES = new Set(["audio/wav", "audio/x-wav", "audio/wave"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+type BannerMediaKind = "image" | "video" | "audio";
 
 function fail(message: string, status: number) {
   return NextResponse.json({ error: message }, { status, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
@@ -24,9 +30,21 @@ function ownedSpaceAssetPath(value: string | null, spaceId: string, assetType: "
   if (!value?.startsWith(prefix)) return null;
   const filename = value.slice(prefix.length);
   const allowedExtensions = assetType === "banner"
-    ? /^[0-9a-f-]{36}\.(png|jpg|webp|gif)$/i
+    ? /^[0-9a-f-]{36}\.(png|jpg|webp|gif|mp4|wav)$/i
     : /^[0-9a-f-]{36}\.(png|jpg|webp)$/i;
   return allowedExtensions.test(filename) ? value : null;
+}
+
+function isMp4Container(bytes: Buffer) {
+  if (bytes.length < 16 || bytes.toString("ascii", 4, 8) !== "ftyp") return false;
+  const boxSize = bytes.readUInt32BE(0);
+  return boxSize >= 16 && boxSize <= bytes.length;
+}
+
+function isWavContainer(bytes: Buffer) {
+  return bytes.length >= 44
+    && bytes.toString("ascii", 0, 4) === "RIFF"
+    && bytes.toString("ascii", 8, 12) === "WAVE";
 }
 
 export async function POST(request: Request) {
@@ -37,29 +55,42 @@ export async function POST(request: Request) {
   if (!(await verifyCommunityFounder(user.id))) return fail("Solo el founder puede cambiar la imagen de un servidor.", 403);
 
   const parsed = await readFormDataWithinLimit(request, MAX_REQUEST_BYTES);
-  if (!parsed.ok) return fail(parsed.reason === "too_large" ? "La imagen supera el tamaño permitido." : "El formulario de imagen no es válido.", parsed.reason === "too_large" ? 413 : 400);
+  if (!parsed.ok) return fail(parsed.reason === "too_large" ? "El archivo supera el tamaño permitido." : "El formulario de archivo no es válido.", parsed.reason === "too_large" ? 413 : 400);
 
   const form = parsed.formData;
   const spaceId = String(form.get("space_id") ?? "");
   const assetType = String(form.get("asset_type") ?? "");
   const file = form.get("file");
   if (!UUID.test(spaceId)) return fail("El espacio no es válido.", 400);
-  if (assetType !== "icon" && assetType !== "banner") return fail("El tipo de imagen no es válido.", 400);
-  if (!(file instanceof File) || file.size <= 0) return fail("Selecciona una imagen válida.", 400);
-  if (file.size > MAX_IMAGE_BYTES) return fail("La imagen debe pesar máximo 5 MB.", 413);
+  if (assetType !== "icon" && assetType !== "banner") return fail("El tipo de archivo no es válido.", 400);
+  if (!(file instanceof File) || file.size <= 0) return fail("Selecciona un archivo válido.", 400);
+
+  const lowerFileName = file.name.toLowerCase();
   const isStaticImage = STATIC_IMAGE_MIME_TYPES.has(file.type as SupportedRasterMime);
-  const isAnimatedBanner = assetType === "banner" && file.type === "image/gif";
-  if (!isStaticImage && !isAnimatedBanner) {
+  const isAnimatedBanner = assetType === "banner" && file.type === "image/gif" && lowerFileName.endsWith(".gif");
+  const isVideoBanner = assetType === "banner" && file.type === "video/mp4" && lowerFileName.endsWith(".mp4");
+  const isAudioBanner = assetType === "banner" && WAV_MIME_TYPES.has(file.type) && lowerFileName.endsWith(".wav");
+
+  if (!isStaticImage && !isAnimatedBanner && !isVideoBanner && !isAudioBanner) {
     return fail(assetType === "icon"
       ? "El icono solo admite PNG, JPG o WebP estáticos."
-      : "La portada admite PNG, JPG, WebP o GIF animado.",
+      : "La portada admite PNG, JPG, WebP, GIF, video MP4 o audio WAV.",
     415);
+  }
+
+  const maxFileBytes = isVideoBanner ? MAX_VIDEO_BYTES : isAudioBanner ? MAX_AUDIO_BYTES : MAX_IMAGE_BYTES;
+  if (file.size > maxFileBytes) {
+    return fail(
+      isVideoBanner ? "El video MP4 debe pesar máximo 20 MB."
+        : isAudioBanner ? "El audio WAV debe pesar máximo 10 MB."
+          : "La imagen debe pesar máximo 5 MB.",
+      413,
+    );
   }
 
   // Read the target community with the authenticated Founder session so RLS
   // and the same Supabase project used by the browser govern this lookup.
   // The service-role client is reserved for the actual Storage object upload.
-  // Keep icon changes independent from the optional banner_path migration.
   // Older remote schemas may have icon_path but not banner_path yet.
   const { data: space, error: spaceError } = await supabase.from("community_spaces")
     .select("id,slug,space_type,icon_path")
@@ -71,7 +102,7 @@ export async function POST(request: Request) {
       code: spaceError.code,
       spaceId,
     });
-    return fail("No se pudo consultar la comunidad. Comprueba la conexión del servidor con Supabase.", 503);
+    return fail("No se pudo consultar la comunidad. Verifica la conexión del servidor con Supabase.", 503);
   }
 
   const isPreIcfesCommunity = space?.space_type === "preicfes";
@@ -86,17 +117,55 @@ export async function POST(request: Request) {
     return fail("No encontramos una comunidad activa compatible con esa identidad.", 404);
   }
 
-  let sanitized: Awaited<ReturnType<typeof sanitizeRasterImage>>;
-  try { sanitized = await sanitizeRasterImage(new Uint8Array(await file.arrayBuffer()), file.type as SupportedRasterMime, MAX_IMAGE_BYTES); }
-  catch (error) { return fail(error instanceof Error ? error.message : "La imagen no es válida.", 400); }
+  let uploadBuffer: Buffer;
+  let contentType: string;
+  let extension: "png" | "jpg" | "webp" | "gif" | "mp4" | "wav";
+  let mediaKind: BannerMediaKind = "image";
+  let sanitizedImage = false;
+  let imageWidth: number | null = null;
+  let imageHeight: number | null = null;
 
-  const assetPath = "spaces/" + spaceId + "/" + randomUUID() + "." + sanitized.extension;
-  const { error: uploadError } = await supabaseAdmin.storage.from(BUCKET).upload(assetPath, sanitized.buffer, {
-    contentType: sanitized.contentType, cacheControl: "31536000", upsert: false,
+  if (isVideoBanner || isAudioBanner) {
+    const sourceBytes = Buffer.from(await file.arrayBuffer());
+    if (isVideoBanner) {
+      if (!isMp4Container(sourceBytes)) return fail("El archivo no contiene un video MP4 válido.", 400);
+      uploadBuffer = sourceBytes;
+      contentType = "video/mp4";
+      extension = "mp4";
+      mediaKind = "video";
+    } else {
+      if (!isWavContainer(sourceBytes)) return fail("El archivo no contiene un audio WAV válido.", 400);
+      uploadBuffer = sourceBytes;
+      contentType = "audio/wav";
+      extension = "wav";
+      mediaKind = "audio";
+    }
+  } else {
+    let sanitized: Awaited<ReturnType<typeof sanitizeRasterImage>>;
+    try {
+      sanitized = await sanitizeRasterImage(
+        new Uint8Array(await file.arrayBuffer()),
+        file.type as SupportedRasterMime,
+        MAX_IMAGE_BYTES,
+      );
+    } catch (error) {
+      return fail(error instanceof Error ? error.message : "La imagen no es válida.", 400);
+    }
+    uploadBuffer = sanitized.buffer;
+    contentType = sanitized.contentType;
+    extension = sanitized.extension;
+    sanitizedImage = true;
+    imageWidth = sanitized.width;
+    imageHeight = sanitized.height;
+  }
+
+  const assetPath = "spaces/" + spaceId + "/" + randomUUID() + "." + extension;
+  const { error: uploadError } = await supabaseAdmin.storage.from(BUCKET).upload(assetPath, uploadBuffer, {
+    contentType, cacheControl: "31536000", upsert: false,
   });
   if (uploadError) {
-    console.error("[PeakScore Community] Server branding upload failed.", { code: uploadError.name });
-    return fail("No se pudo guardar la imagen.", 503);
+    console.error("[PeakScore Community] Server branding upload failed.", { code: uploadError.name, mediaKind });
+    return fail("No se pudo guardar el archivo. Comprueba el límite de almacenamiento del bucket.", 503);
   }
 
   let previousAssetPath: string | null = space.icon_path;
@@ -112,7 +181,7 @@ export async function POST(request: Request) {
         code: bannerLookupError.code,
         spaceId,
       });
-      return fail("La portada todavía no está habilitada en la base de datos remota. El icono sí puede actualizarse; primero debe aplicarse la migración de portada en un entorno validado.", 503);
+      return fail("La portada todavía no está habilitada en la base de datos remota. Primero debe aplicarse la migración de portada.", 503);
     }
     previousAssetPath = bannerRow?.banner_path ?? null;
   }
@@ -135,5 +204,15 @@ export async function POST(request: Request) {
   }
 
   const assetUrl = supabaseAdmin.storage.from(BUCKET).getPublicUrl(assetPath).data.publicUrl;
-  return NextResponse.json({ success: true, assetType, assetPath, assetUrl, sanitized: true, metadataRemoved: true, width: sanitized.width, height: sanitized.height }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({
+    success: true,
+    assetType,
+    assetPath,
+    assetUrl,
+    mediaKind,
+    sanitized: sanitizedImage,
+    metadataRemoved: sanitizedImage,
+    width: imageWidth,
+    height: imageHeight,
+  }, { headers: { "Cache-Control": "no-store" } });
 }

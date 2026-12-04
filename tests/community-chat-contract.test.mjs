@@ -32,7 +32,7 @@ const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, so
   readFile(new URL("../supabase/migrations/20261130195223_community_poll_no_change.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261130200201_community_poll_expiration_cleanup.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261201040654_community_typing_broadcast_private_channels.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261204140000_community_typing_read_access_scope.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261204175942_community_realtime_broadcast_authorization.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261202145624_rafael_timeout_notice_visibility.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/community-chat-live.css", import.meta.url), "utf8"),
 ]);
@@ -384,11 +384,19 @@ testCase("realtime subscriptions are coalesced and presence is channel-independe
   assert.match(scopedTypingReadPolicy, /for\s+select\s+to\s+authenticated/i);
   assert.match(scopedTypingReadPolicy, /private\.has_space_permission\([\s\S]*?'view_channels'/);
   assert.match(scopedTypingReadPolicy, /private\.can_view_private_community_channel\(/);
-  assert.match(scopedTypingReadPolicy, /coalesce\(channel\.space_id, '00000000-0000-4000-8000-000000000001'::uuid\)/);
+  assert.match(scopedTypingReadPolicy, /private\.is_community_enabled\(\)/);
   assert.doesNotMatch(scopedTypingReadPolicy, /is_read_only\s*=\s*false|send_messages/);
-  assert.match(typingRealtimeMigration, /create policy community_chat_typing_broadcast_send[\s\S]*?private\.has_space_permission\(channel\.space_id, 'send_messages'\)/);
-  assert.match(typingRealtimeMigration, /private\.can_view_private_community_channel\(channel\.space_id\)/);
-  assert.match(typingRealtimeMigration, /realtime\.topic\(\)/);
+  const scopedTypingSendPolicyStart = typingReadAccessScopeMigration.indexOf("create policy community_chat_typing_broadcast_send");
+  const scopedTypingSendPolicyEnd = typingReadAccessScopeMigration.indexOf("commit;", scopedTypingSendPolicyStart);
+  assert.ok(scopedTypingSendPolicyStart >= 0 && scopedTypingSendPolicyEnd > scopedTypingSendPolicyStart);
+  const scopedTypingSendPolicy = typingReadAccessScopeMigration.slice(scopedTypingSendPolicyStart, scopedTypingSendPolicyEnd);
+  assert.match(scopedTypingSendPolicy, /for\\s+insert\\s+to\\s+authenticated/i);
+  assert.match(scopedTypingSendPolicy, /private\\.has_space_permission\\(channel\\.space_id, 'view_channels'\\)/);
+  assert.match(scopedTypingSendPolicy, /private\\.has_space_permission\\(channel\\.space_id, 'send_messages'\\)/);
+  assert.match(scopedTypingSendPolicy, /channel\\.is_read_only = false/);
+  assert.match(scopedTypingSendPolicy, /private\\.can_view_private_community_channel\\(channel\\.space_id\\)/);
+  assert.match(scopedTypingSendPolicy, /private\\.is_community_enabled\\(\\)/);
+  assert.match(scopedTypingSendPolicy, /realtime\\.topic\\(\\)/);
   assert.match(page, /typingCooldownTimeoutRef\.current = window\.setTimeout/);
   assert.match(page, /\}, 8000\);/);
   assert.match(page, /typingLastSentAtRef\.current === 0/);

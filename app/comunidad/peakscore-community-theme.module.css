@@ -9180,3 +9180,24 @@
   padding-bottom: 18px !important;
   border-bottom: 1px solid #303136 !important;
 }
+
+
+.root :global(.ps-discord-settings-tab-content button:not([type="submit"]):not(.ps-discord-settings-nav-item)) {
+  border-color: #4e5058 !important;
+  background: #2b2d31 !important;
+  color: #dbdee1 !important;
+}
+.root :global(.ps-discord-settings-tab-content button:not([type="submit"]):not(.ps-discord-settings-nav-item):hover:not(:disabled)) {
+  border-color: #686a73 !important;
+  background: #3f4147 !important;
+  color: #fff !important;
+}
+.root :global(.ps-discord-settings-tab-content label.inline-flex[class*="cursor-pointer"]) {
+  border-color: #4e5058 !important;
+  background: #2b2d31 !important;
+  color: #f2f3f5 !important;
+}
+.root :global(.ps-discord-settings-tab-content label.inline-flex[class*="cursor-pointer"]:hover) {
+  border-color: #686a73 !important;
+  background: #3f4147 !important;
+}

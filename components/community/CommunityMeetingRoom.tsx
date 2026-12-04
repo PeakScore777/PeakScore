@@ -193,9 +193,9 @@ const MEETING_SOUNDS: MeetingSound[] = [
     attributionUrl: "https://freesound.org/people/steel2008/sounds/231277/", license: "CC0",
   },
   {
-    id: "airhorn", label: "Airhorn", description: "Entrada con fuerza", category: "Inicio y energía",
-    source: "/meetings/sounds/airhorn.mp3", creator: "pfranzen",
-    attributionUrl: "https://freesound.org/people/pfranzen/sounds/528807/", license: "CC0",
+    id: "airhorn", label: "Airhorn", description: "Golpe corto de bocina", category: "Inicio y energía",
+    source: "/meetings/sounds/airhorn.mp3", creator: "neopolitansixth",
+    attributionUrl: "https://freesound.org/people/neopolitansixth/sounds/547020/", license: "CC0",
   },
   {
     id: "sad-horn", label: "Fail de trompeta", description: "Fanfarria de derrota", category: "Reacciones",

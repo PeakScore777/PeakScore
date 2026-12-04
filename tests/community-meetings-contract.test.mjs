@@ -887,7 +887,10 @@ testCase("meeting soundboard uses curated Freesound effects with local fallbacks
   assert.match(meetingRoom, /source: "\/meetings\/sounds\/applause\.mp3"/);
   assert.match(meetingRoom, /fallbackSource: "\/meetings\/sounds\/golf-clap\.mp3"/);
   assert.match(meetingRoom, /source: "\/meetings\/sounds\/sad-horn-fanfare\.mp3"/);
-  assert.match(meetingRoom, /fallbackSource: "\/meetings\/sounds\/sad-horn\.mp3"/);
+  assert.match(meetingRoom, /source: "\/meetings\/sounds\/sad-trombone\.mp3"/);
+  assert.match(meetingRoom, /fallbackSource: "\/meetings\/sounds\/sad-trombone-alt\.mp3"/);
+  assert.match(meetingRoom, /description: "Meme de trompeta triste · Wah wah"/);
+  assert.doesNotMatch(meetingRoom, /source: "\/sounds\/game-over\.wav"/);
   assert.match(meetingRoom, /source: "\/meetings\/sounds\/race-start\.mp3"/);
   assert.match(meetingRoom, /source: "\/meetings\/sounds\/race-countdown\.mp3"/);
   assert.match(meetingRoom, /fallbackSource: "\/community\/ban\/audio\/apocalypse-trumpet\.mp3"/);
@@ -927,12 +930,14 @@ testCase("participant gallery gives each member a deterministic color and an ava
 });
 
 
-testCase("Freesound library credits the crowd applause, trumpet fail and vinyl scratch creators", () => {
-  for (const creator of ["Sadiquecat", "vintprox", "Wagna", "f-r-a-g-i-l-e", "steel2008"]) {
+testCase("Freesound library credits CC0 crowd applause, sad trombone fail and vinyl scratch creators", () => {
+  for (const creator of ["qubodup", "kirbydx", "TaranP", "vintprox", "f-r-a-g-i-l-e", "steel2008"]) {
     assert.match(meetingRoom, new RegExp(creator));
   }
   assert.match(meetingRoom, /Ovación de público/);
-  assert.match(meetingRoom, /Aplauso de respaldo temporal/);
+  assert.match(meetingRoom, /Meme de trompeta triste · Wah wah/);
+  assert.match(meetingRoom, /https:\/\/freesound\.org\/people\/kirbydx\/sounds\/175409/);
+  assert.match(meetingRoom, /https:\/\/freesound\.org\/people\/TaranP\/sounds\/362206/);
 });
 
 testCase("Freesound playback no longer depends on WebAudio oscillator synthesis", () => {

@@ -1832,8 +1832,9 @@ export default function CommunityMeetingRoom({
       chatOpen,
       participantsOpen,
     });
-    return () => onMobilePanelActionsChange?.(null);
   }, [onMobilePanelActionsChange, toggleChatPanel, toggleParticipantsPanel, chatOpen, participantsOpen]);
+
+  useEffect(() => () => onMobilePanelActionsChange?.(null), [onMobilePanelActionsChange]);
 
   const tryAlternateMicrophone = useCallback(async (failedDeviceId: string) => {
     if (!room) return false;

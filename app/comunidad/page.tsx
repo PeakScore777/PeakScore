@@ -4011,6 +4011,18 @@ export default function CommunityPage() {
           joinedAt: voiceSession.voice_joined_at,
         });
       }
+      const ownVoiceSession = currentVoicePresenceRef.current;
+      if (
+        userId
+        && ownVoiceSession.channelId
+        && ownVoiceSession.spaceId === activeSpace?.id
+        && ownVoiceSession.joinedAt
+      ) {
+        const ownChannelParticipants = nextVoiceParticipants[ownVoiceSession.channelId] ??= [];
+        if (!ownChannelParticipants.some((participant) => participant.userId === userId)) {
+          ownChannelParticipants.push({ userId, joinedAt: ownVoiceSession.joinedAt });
+        }
+      }
       for (const participants of Object.values(nextVoiceParticipants)) {
         participants.sort((a, b) => Date.parse(a.joinedAt) - Date.parse(b.joinedAt));
       }

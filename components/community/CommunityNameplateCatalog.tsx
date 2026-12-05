@@ -185,6 +185,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [canManage, setCanManage] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadUnavailable, setLoadUnavailable] = useState(false);
   const [busy, setBusy] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [uploadTitle, setUploadTitle] = useState("");
@@ -235,6 +236,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
     const catalogController = new AbortController();
     const requestId = ++refreshRequestRef.current;
     setLoading(true);
+    setLoadUnavailable(false);
     setError("");
 
     if (previewWaitTimeoutRef.current !== null) {
@@ -247,7 +249,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
 
     try {
       // One authenticated read returns catalogue, owned items, equipment and admin permission.
-      catalogRequestTimeout = window.setTimeout(() => catalogController.abort(), 2000);
+      catalogRequestTimeout = window.setTimeout(() => catalogController.abort(), 10000);
       const catalogResponse = await fetch("/api/profile/cosmetics", {
         credentials: "same-origin",
         cache: "no-store",
@@ -294,6 +296,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
       setPlates(nextPlates);
       setEquippedId(deferEquip ? initialEquippedPlate?.id ?? null : nextEquipped);
       setCanManage(catalog?.profile?.canManageNameplates === true);
+      setLoadUnavailable(false);
       const equippedPlate = nextPlates.find((item) => item.id === nextEquipped);
       if (!deferEquip) {
         onEquippedRef.current?.(equippedPlate?.assetPath ? {
@@ -313,11 +316,11 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
             : nextPlates[0]?.id ?? null);
 
       if (previewsReady) await previewsReady;
-    } catch (cause) {
+    } catch {
       if (requestId === refreshRequestRef.current) {
-        setError(cause instanceof Error && cause.name === "AbortError"
-          ? "La colección tardó más de 2 segundos en responder. Vuelve a intentarlo."
-          : cause instanceof Error ? cause.message : "No se pudo cargar la colección.");
+        // Loading failures stay out of the red error channel; offer a quiet retry instead.
+        setError("");
+        setLoadUnavailable(true);
       }
     } finally {
       if (catalogRequestTimeout !== null) window.clearTimeout(catalogRequestTimeout);
@@ -662,7 +665,17 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
               <span>Estamos cargando tu colección</span>
             </div>
           )}
-          {!loading && !plates.length && (
+          {!loading && loadUnavailable && !plates.length && (
+            <div className="ps-community-poster-collection-empty" role="status" aria-live="polite">
+              <Film size={30}/>
+              <strong>Preparando firmas visuales</strong>
+              <span>Puedes volver a cargar la colección</span>
+              <button type="button" className="ps-community-poster-back" onClick={() => void refresh(false)}>
+                Reintentar
+              </button>
+            </div>
+          )}
+          {!loading && !loadUnavailable && !plates.length && (
             <div className="ps-community-poster-collection-empty" role="status">
               <Film size={30}/><strong>La colección está vacía</strong>
               <p>{canManage ? "Pulsa «Subir firma visual» para publicar la primera animación." : "Todavía no hay firmas visuales publicadas. Vuelve cuando el administrador agregue diseños."}</p>

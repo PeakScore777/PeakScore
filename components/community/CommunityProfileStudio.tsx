@@ -7396,6 +7396,16 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
 .ps-community-poster-collection-modal>footer>.ps-community-poster-clear-banner.ps-community-delete3d:active:not(:disabled) .ps-community-delete3d-bottom{
   border-radius:10px 10px 8px 8px / 8px!important;padding-top:0!important;
 }
+/* Pure-black surfaces for the banner collection (excluding the signature catalog). */
+.ps-community-poster-collection-modal:not(.ps-community-nameplate-collection-modal),
+.ps-community-poster-collection-modal:not(.ps-community-nameplate-collection-modal) > .ps-community-poster-collection-header,
+.ps-community-poster-collection-modal:not(.ps-community-nameplate-collection-modal) > .ps-community-poster-collection-content,
+.ps-community-poster-collection-modal:not(.ps-community-nameplate-collection-modal) > footer,
+.ps-community-poster-collection-modal:not(.ps-community-nameplate-collection-modal) .ps-community-poster-collection-grid,
+.ps-community-poster-collection-modal:not(.ps-community-nameplate-collection-modal) .ps-community-poster-card,
+.ps-community-poster-collection-modal:not(.ps-community-nameplate-collection-modal) .ps-community-poster-tile {
+  background:#000!important;
+}
 /* Keep banner previews mounted and decoding underneath the pencil loader. */
 .ps-community-poster-collection-content{
   position:relative!important;display:flex!important;flex:1 1 auto!important;
@@ -7412,7 +7422,7 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
   position:absolute!important;inset:0!important;z-index:5!important;
   display:flex!important;flex:1 1 auto!important;min-height:240px!important;
   margin:0!important;border:0!important;border-radius:0!important;
-  background:#111318!important;box-shadow:none!important;
+  background:#000!important;box-shadow:none!important;
 }
 /* Loading state: pencil animation without the old dashed placeholder frame. */
 .ps-community-poster-collection-modal>.ps-community-poster-collection-loading{

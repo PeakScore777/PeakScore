@@ -83,7 +83,7 @@ export async function POST(request: Request) {
     upsert: false,
   });
   if (uploadError) {
-    console.warn("[Community posters] On-demand thumbnail upload failed.", { code: uploadError.name });
+    discardCommunityBackendDiagnostic("[Community posters] On-demand thumbnail upload failed.", { code: uploadError.name });
     return fail("No se pudo guardar la miniatura del banner.", 503);
   }
 
@@ -117,4 +117,10 @@ export async function POST(request: Request) {
   return NextResponse.json({ thumbnailUrl: thumbnailUrl(path), cached: false }, {
     headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
   });
+}
+
+
+function discardCommunityBackendDiagnostic(..._details: unknown[]): void {
+  // Backend diagnostics are intentionally not written to terminal output.
+  void _details;
 }

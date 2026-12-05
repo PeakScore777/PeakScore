@@ -7715,3 +7715,95 @@ body:has(.ps-community-nameplate-collection-overlay) .ps-community-editor-previe
   border-color: #e4e8ef !important;
   background: #f5f7fa !important;
 }
+
+
+/* Name preview contrast: only pure white/black name choices invert the
+   member and chat message cards in the light surface. All other colours and
+   the entire dark surface keep the normal theme palette. */
+.ps-community-picker-modal.is-name-style-modal.is-theme-light
+.ps-community-name-preview-stage[data-name-contrast="white"]
+.ps-community-name-member-row,
+.ps-community-picker-modal.is-name-style-modal.is-theme-light
+.ps-community-name-preview-stage[data-name-contrast="white"]
+.ps-community-name-chat-message {
+  border-color: #242a33 !important;
+  background: #090b0f !important;
+  color: #f8fafc !important;
+  box-shadow: 0 3px 12px rgb(0 0 0 / 18%) !important;
+}
+
+.ps-community-picker-modal.is-name-style-modal.is-theme-light
+.ps-community-name-preview-stage[data-name-contrast="white"]
+.ps-community-name-member-copy > strong.community-member-nameplate,
+.ps-community-picker-modal.is-name-style-modal.is-theme-light
+.ps-community-name-preview-stage[data-name-contrast="white"]
+.ps-community-name-chat-meta > strong.community-chat-author {
+  color: #f8fafc !important;
+  -webkit-text-fill-color: #f8fafc !important;
+  background: none !important;
+  background-image: none !important;
+  text-shadow: none !important;
+  -webkit-text-stroke: 0 transparent !important;
+  filter: none !important;
+}
+
+.ps-community-picker-modal.is-name-style-modal.is-theme-light
+.ps-community-name-preview-stage[data-name-contrast="white"]
+.ps-community-name-member-presence,
+.ps-community-picker-modal.is-name-style-modal.is-theme-light
+.ps-community-name-preview-stage[data-name-contrast="white"]
+.ps-community-name-chat-meta time,
+.ps-community-picker-modal.is-name-style-modal.is-theme-light
+.ps-community-name-preview-stage[data-name-contrast="white"]
+.ps-community-name-chat-content > p {
+  color: #d8dee8 !important;
+  -webkit-text-fill-color: #d8dee8 !important;
+}
+
+.ps-community-picker-modal.is-name-style-modal.is-theme-light
+.ps-community-name-preview-stage[data-name-contrast="white"]
+.ps-community-name-member-avatar > i {
+  border-color: #090b0f !important;
+}
+
+/* Selecting black keeps both preview cards white and guarantees readable
+   black typography, regardless of the profile's separate banner/card colour. */
+.ps-community-picker-modal.is-name-style-modal.is-theme-light
+.ps-community-name-preview-stage[data-name-contrast="black"]
+.ps-community-name-member-row,
+.ps-community-picker-modal.is-name-style-modal.is-theme-light
+.ps-community-name-preview-stage[data-name-contrast="black"]
+.ps-community-name-chat-message {
+  border-color: #d9dee7 !important;
+  background: #ffffff !important;
+  color: #111318 !important;
+  box-shadow: 0 2px 9px rgb(31 42 62 / 5%) !important;
+}
+
+.ps-community-picker-modal.is-name-style-modal.is-theme-light
+.ps-community-name-preview-stage[data-name-contrast="black"]
+.ps-community-name-member-copy > strong.community-member-nameplate,
+.ps-community-picker-modal.is-name-style-modal.is-theme-light
+.ps-community-name-preview-stage[data-name-contrast="black"]
+.ps-community-name-chat-meta > strong.community-chat-author {
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  background: none !important;
+  background-image: none !important;
+  text-shadow: none !important;
+  -webkit-text-stroke: 0 transparent !important;
+  filter: none !important;
+}
+
+.ps-community-picker-modal.is-name-style-modal.is-theme-light
+.ps-community-name-preview-stage[data-name-contrast="black"]
+.ps-community-name-member-presence,
+.ps-community-picker-modal.is-name-style-modal.is-theme-light
+.ps-community-name-preview-stage[data-name-contrast="black"]
+.ps-community-name-chat-meta time,
+.ps-community-picker-modal.is-name-style-modal.is-theme-light
+.ps-community-name-preview-stage[data-name-contrast="black"]
+.ps-community-name-chat-content > p {
+  color: #343b49 !important;
+  -webkit-text-fill-color: #343b49 !important;
+}

@@ -655,7 +655,6 @@ export default function CommunityMeetingRoom({
   const [reactionsOpen, setReactionsOpen] = useState(false);
   const reactionPanelRef = useRef<HTMLElement | null>(null);
   const reactionTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const [allReactionsOpen, setAllReactionsOpen] = useState(false);
   const [reactionToneIndex, setReactionToneIndex] = useState(0);
   const [mobileSheetExpanded, setMobileSheetExpanded] = useState(false);
   const [mobileSheetDismissing, setMobileSheetDismissing] = useState<"participants" | "chat" | null>(null);
@@ -882,12 +881,10 @@ export default function CommunityMeetingRoom({
       if (!(target instanceof Node)) return;
       if (reactionPanelRef.current?.contains(target) || reactionTriggerRef.current?.contains(target)) return;
       setReactionsOpen(false);
-      setAllReactionsOpen(false);
     };
     const dismissOnEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       setReactionsOpen(false);
-      setAllReactionsOpen(false);
     };
     document.addEventListener("pointerdown", dismissOnOutsidePointer, true);
     document.addEventListener("keydown", dismissOnEscape);
@@ -900,7 +897,6 @@ export default function CommunityMeetingRoom({
   const toggleReactionsPanel = useCallback(() => {
     void playMeetingEventSound("interface-click");
     setReactionsOpen((open) => !open);
-    setAllReactionsOpen(false);
     setParticipantsOpen(false);
     setChatOpen(false);
     chatOpenRef.current = false;
@@ -1725,7 +1721,6 @@ export default function CommunityMeetingRoom({
     setChatOpen(false);
     chatOpenRef.current = false;
     setReactionsOpen(false);
-    setAllReactionsOpen(false);
     setParticipantsOpen(false);
     setMobileSheetExpanded(false);
     setMeetingPresence({});
@@ -2980,7 +2975,6 @@ export default function CommunityMeetingRoom({
       setMobileSheetDismissing(null);
       resetMobileMeetingSheetDrag();
       setReactionsOpen(false);
-      setAllReactionsOpen(false);
     }
 
     clearDeviceNoticeTimer();
@@ -4045,13 +4039,6 @@ export default function CommunityMeetingRoom({
                     <small>{label}</small>
                   </button>
                 ))}
-                <button type="button" className={"ps-meetings-reaction-option is-catalog" + (allReactionsOpen ? " is-selected" : "")}
-                  onClick={() => setAllReactionsOpen((open) => !open)}
-                  aria-label={allReactionsOpen ? "Cerrar catálogo de gestos" : "Ver todos los gestos"}
-                  data-reaction-label={allReactionsOpen ? "Cerrar catálogo" : "Todos"}>
-                  <MoreHorizontal size={19}/>
-                  <small>{allReactionsOpen ? "Cerrar" : "Todos"}</small>
-                </button>
               </div>
               <div className="ps-meetings-reaction-presets" aria-label="Señales rápidas">
                 {MEETING_REACTION_PRESETS.map(({ emoji, label }) => (
@@ -4063,18 +4050,6 @@ export default function CommunityMeetingRoom({
                   </button>
                 ))}
               </div>
-              {allReactionsOpen && (
-                <div className="ps-meetings-reaction-grid" aria-label="Catálogo completo de gestos">
-                  {MEETING_REACTION_GRID.map((emoji, index) => (
-                    <button type="button" key={emoji + "-" + index}
-                      onClick={() => void sendMeetingReaction(formatMeetingReaction(emoji))}
-                      aria-label={"Enviar " + getMeetingReactionLabel(emoji)}
-                      data-reaction-label={getMeetingReactionLabel(emoji)}>
-                      {formatMeetingReaction(emoji)}
-                    </button>
-                  ))}
-                </div>
-              )}
               <div className="ps-meetings-reaction-actions">
                 <button type="button" className={currentLocalPresence?.handRaised ? "is-selected" : ""} onClick={() => void toggleMeetingHand()} aria-pressed={Boolean(currentLocalPresence?.handRaised)}>
                   <Hand size={17}/><span>{currentLocalPresence?.handRaised ? "Retirar la mano" : "Pedir turno"}</span>

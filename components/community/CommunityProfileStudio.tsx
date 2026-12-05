@@ -3557,26 +3557,37 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   pointer-events:auto!important;
 }
 
-/* The status dialog remains inside the editor portal. Put the dim + blur on
-   the OUTER page overlay so the community behind it remains visible. */
+/* Keep the actual community chat visible behind the status dialog.
+   The editor becomes a transparent viewport layer; only the compact status
+   card is opaque. Do not blur or paint a full-page grey/white sheet. */
 .ps-community-editor-overlay:has(.ps-community-status-overlay) {
-  background:rgb(4 6 9 / 76%)!important;
-  -webkit-backdrop-filter:blur(9px)!important;
-  backdrop-filter:blur(9px)!important;
+  background:transparent!important;
+  background-color:transparent!important;
+  background-image:none!important;
+  -webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important;
 }
 .ps-community-editor-v2:has(> .ps-community-status-overlay) {
   background:transparent!important;
+  background-color:transparent!important;
   border:0!important;
   outline:0!important;
   box-shadow:none!important;
+  pointer-events:none!important;
 }
 .ps-community-editor-v2:has(> .ps-community-status-overlay) > .ps-community-editor-main {
   display:none!important;
 }
 .ps-community-editor-v2:has(> .ps-community-status-overlay) > .ps-community-status-overlay {
-  background:transparent!important;
+  background:rgb(10 15 22 / 10%)!important;
+  background-color:rgb(10 15 22 / 10%)!important;
+  background-image:none!important;
   -webkit-backdrop-filter:none!important;
   backdrop-filter:none!important;
+  pointer-events:auto!important;
+}
+.ps-community-editor-v2:has(> .ps-community-status-overlay) > .ps-community-status-overlay > .ps-community-status-modal {
+  pointer-events:auto!important;
 }
 
 /* Emoji picker: scroll only the emoji list, never the page behind the status modal.

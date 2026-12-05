@@ -1590,3 +1590,96 @@ body:has(.ps-community-editor-overlay) {
     transition: none !important;
   }
 }
+
+
+/* Curated profile themes: fast selection without opening a freeform color editor. */
+.ps-community-editor-profile-theme-section {
+  gap: 9px;
+}
+
+.ps-community-editor-theme-description {
+  margin: -3px 0 2px;
+  color: #858d96;
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+.ps-community-editor-theme-presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  min-width: 0;
+}
+
+.ps-community-editor-theme-preset {
+  display: flex;
+  min-width: 0;
+  min-height: 58px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid #292e35;
+  border-radius: 9px;
+  background: #0c0f13;
+  color: #dfe3e7;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .16s ease, background .16s ease, transform .16s ease;
+}
+
+.ps-community-editor-theme-preset:hover {
+  border-color: #59616a;
+  background: #13171c;
+}
+
+.ps-community-editor-theme-preset.is-active {
+  border-color: #b9a47a;
+  background: #171713;
+  box-shadow: inset 0 0 0 1px rgb(185 164 122 / 18%);
+}
+
+.ps-community-editor-theme-preset:focus-visible {
+  outline: 2px solid #b9a47a;
+  outline-offset: 2px;
+}
+
+.ps-community-editor-theme-preset-swatch {
+  display: block;
+  width: 100%;
+  height: 27px;
+  border: 1px solid rgb(255 255 255 / 16%);
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 12%);
+}
+
+.ps-community-editor-theme-preset-label {
+  display: block;
+  overflow: hidden;
+  color: #c4c9ce;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ps-community-editor-theme-preset.is-active .ps-community-editor-theme-preset-label {
+  color: #f1e7d2;
+}
+
+@media (max-width: 760px) {
+  .ps-community-editor-theme-presets {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .ps-community-editor-theme-preset {
+    min-height: 54px;
+    padding: 5px;
+  }
+
+  .ps-community-editor-theme-preset-swatch {
+    height: 24px;
+  }
+}

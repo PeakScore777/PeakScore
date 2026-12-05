@@ -109,26 +109,25 @@ testCase("clicking a guardian mention opens the selected member's full profile",
 });
 
 
-testCase("the profile loader waits for a small decoded banner preview, not the full MP4 download", () => {
+testCase("profile opens from roster data first; banner and decoration loading are progressive", () => {
   const openStart = page.indexOf("const openCommunityProfile = useCallback");
-  const openEnd = page.indexOf("const requestOpenCommunityProfile", openStart);
+  const openEnd = page.indexOf("const finishCommunityProfileBannerReveal", openStart);
   const openFlow = page.slice(openStart, openEnd);
-  const bannerAwait = openFlow.indexOf("await preloadCommunityProfileBanner(resolvedProfile)");
-  const reveal = openFlow.indexOf("setSelectedCommunityProfile(resolvedProfile)");
-  const hideLoader = openFlow.indexOf("setCommunityProfileLoading(false)");
-  assert.ok(bannerAwait >= 0, "banner preview readiness is awaited");
-  assert.ok(reveal > bannerAwait, "profile reveal happens only after preview readiness");
-  assert.ok(hideLoader > reveal, "loader closes only after the prepared profile is staged");
+  assert.match(openFlow, /createCommunityProfilePreview\(rosterMember, userId\)/);
+  assert.match(openFlow, /setSelectedCommunityProfile\(immediateProfile\)/);
+  assert.match(openFlow, /setCommunityProfileLoading\(!immediateProfile\)/);
+  assert.match(openFlow, /setSelectedCommunityProfile\(resolvedProfile\)/);
+  assert.match(openFlow, /preloadCommunityProfileBanner\(resolvedProfile\)\.then/);
+  assert.doesNotMatch(openFlow, /await preloadCommunityProfileBanner\(resolvedProfile\)/);
+  assert.doesNotMatch(openFlow, /withCommunityProfileDeadline/);
   assert.match(page, /async function preloadCommunityProfileBanner\(profile: CommunityMemberProfile\)/);
-  assert.match(page, /const previewUrl = profile\.bannerPreviewUrl \|\| DEFAULT_COMMUNITY_BANNER/);
   assert.match(page, /await preloadCommunityProfileImage\(previewUrl\)/);
   assert.match(page, /await preloadCommunityProfileImage\(bannerUrl\)/);
-  assert.doesNotMatch(page, /tasks\.push\(profile\.bannerType === "video"[\s\S]*?preloadCommunityProfileVideo\(profile\.bannerUrl\)/);
-  assert.match(page, /return \{ bannerUrl: null, bannerType: "image", bannerPreviewUrl: null \}/);
+  assert.match(page, /Profile identity exceeded the 2\.5s target/);
 });
 
 
-testCase("catalogue MP4 profile banners keep the loader until the visible card video has decoded its first frame", async () => {
+testCase("catalogue MP4 profile banners never block first paint; the visible video hydrates later", async () => {
   const profileRoute = await readFile(new URL("../app/api/community/profile/[userId]/route.ts", import.meta.url), "utf8");
   const openStart = page.indexOf("const openCommunityProfile = useCallback");
   const openEnd = page.indexOf("const finishCommunityProfileBannerReveal", openStart);
@@ -138,15 +137,16 @@ testCase("catalogue MP4 profile banners keep the loader until the visible card v
   const selectedBanner = page.slice(selectedCardStart, selectedCardEnd);
 
   assert.match(profileRoute, /bannerType = poster\.content_type === "video\/mp4" \|\| poster\.content_type === "video\/webm" \? "video" : "image"/);
-  assert.match(openFlow, /await preloadCommunityProfileBanner\(resolvedProfile\)/);
+  assert.match(openFlow, /preloadCommunityProfileBanner\(resolvedProfile\)\.then/);
+  assert.doesNotMatch(openFlow, /await preloadCommunityProfileBanner\(resolvedProfile\)/);
   assert.match(selectedBanner, /<video[\s\S]*?onLoadedData=\{\(event\) => \{[\s\S]*?finishCommunityProfileBannerReveal\(memberId\)/);
   assert.match(selectedBanner, /poster=\{selectedCommunityProfile\.bannerPreviewUrl \|\| DEFAULT_COMMUNITY_BANNER\}/);
   assert.match(selectedBanner, /ps-community-profile-banner-static-preview/);
   assert.match(selectedBanner, /onError=\{\(\) => handleCommunityProfileBannerError\(selectedCommunityProfile\.userId\)\}/);
   assert.match(selectedBanner, /onLoad=\{\(\) => finishCommunityProfileBannerReveal\(selectedCommunityProfile\.userId\)\}/);
   assert.match(page, /communityProfileBannerRevealRef\.current === memberId/);
-  assert.match(page, /setCommunityProfileLoading\(false\)/);
-  assert.doesNotMatch(openFlow, /window\.setTimeout\(\(\) => \{[\s\S]*?setCommunityProfileLoading\(false\)/);
+  assert.match(openFlow, /setCommunityProfileLoading\(false\)/);
+  assert.match(openFlow, /The request is not cancelled/);
   assert.match(page, /communityProfileCacheRef\.current\.set\(memberId, fallbackProfile\)/);
 });
 
@@ -173,7 +173,8 @@ testCase("profile UI styles load on profile intent while chat-only styles stay i
   const openEnd = page.indexOf("const requestOpenCommunityProfile", openStart);
   const openFlow = page.slice(openStart, openEnd);
   assert.match(openFlow, /const profileUiStylesPromise = loadCommunityProfileUiStyles\(\)/);
-  assert.ok(openFlow.indexOf("await profileUiStylesPromise") > openFlow.indexOf("await preloadCommunityProfileBanner"));
+  assert.match(openFlow, /Promise\.all\(\[[\s\S]*?profileUiStylesPromise[\s\S]*?preloadCommunityProfileBanner/);
+  assert.doesNotMatch(openFlow, /await profileUiStylesPromise/);
   assert.match(studio, /import ["']@\/app\/community-profile-status-preview\.css["']/);
   assert.match(profileStylesLoader, /import ["']@\/app\/comunidad\/community-profile-global\.css["']/);
   assert.doesNotMatch(profileStylesLoader, /community-editor-global\.css/);
@@ -210,4 +211,13 @@ testCase("community bootstrap validates auth alongside space and access reads", 
   assert.match(initializeFlow, /const \[\s*\{ data: \{ user \} \},\s*spaceResult,\s*accessStatusResult,\s*\] = await Promise\.all\(\[\s*supabase\.auth\.getUser\(\),\s*supabase\.from\("community_spaces"\)[\s\S]*?supabase\.rpc\("get_my_community_access_status"\)/);
   assert.ok(initializeFlow.indexOf("setActiveSpace(resolvedSpace)") < initializeFlow.indexOf("setUserId(user.id)"));
   assert.ok(initializeFlow.indexOf("join_community_space") < initializeFlow.indexOf("setUserId(user.id)"));
+});
+
+
+testCase("profile API consolidates member identity and appearance into one row query", () => {
+  return readFile(new URL("../app/api/community/profile/[userId]/route.ts", import.meta.url), "utf8").then((route) => {
+    assert.match(route, /user_id,display_name,avatar_path,pronouns,status_text,about,created_at,member_number,banner_path,banner_poster_id,card_color/);
+    assert.doesNotMatch(route, /appearanceResult|memberNumberResult/);
+    assert.match(route, /Server-Timing/);
+  });
 });

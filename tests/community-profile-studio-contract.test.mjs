@@ -744,10 +744,12 @@ test("profile display name is editable while typography remains independently cu
   assert.match(studio, /openAppearancePicker\("nameStyle"\)/);
 });
 
-test("profile preview keeps its saved card theme without community appearance controls", () => {
+test("profile preview keeps its saved two-color theme independent from community appearance", () => {
   assert.doesNotMatch(studio, /ps-community-editor-community-theme-entry|Personalizar el ambiente/);
-  assert.match(studio, /"--editor-theme-gradient": "linear-gradient\(180deg, " \+ cardColor \+ ", " \+ themeColorSecondary \+ "\)"/);
-  assert.doesNotMatch(studio, /ps-community-editor-theme-stop-list|Editar primer color del tema|Editar segundo color del tema/);
+  assert.match(studio, /"--editor-theme-gradient"/);
+  assert.match(studio, /ps-community-editor-theme-stop-list/);
+  assert.match(studio, /toggleThemeColorPicker\("top"\)/);
+  assert.match(studio, /toggleThemeColorPicker\("bottom"\)/);
 });
 test("reset stays silent and editor scrolling remains native without visible scrollbars", () => {
   assert.match(studio, /function discardChanges\(\)/);
@@ -1334,11 +1336,11 @@ test("desktop name-style scrollbars stay invisible until the pointer reaches the
   assert.match(nameStyleCss, /overscroll-behavior-y:contain/);
 });
 
-test("profile name colors use fixed swatches without a community background section", () => {
+test("display-name colors remain a separate fixed-swatch palette", () => {
   assert.doesNotMatch(studio, /Fondo de la comunidad|Personalizar el ambiente|onOpenCommunityAppearance/);
-  assert.doesNotMatch(studio, /className="ps-community-color-picker-plane"|className="ps-community-color-picker-hue-wrap"|className="ps-community-color-picker-hex"/);
-  assert.doesNotMatch(studio, /ps-community-editor-theme-stop-list/);
   assert.match(studio, /aria-label="Paleta de colores de letra"/);
+  assert.match(studio, /DISPLAY_NAME_COLORS\.filter\(\(item\) => !\["default", "custom-gradient"\]\.includes\(item\.id\)\)/);
+  assert.match(studio, /draftDisplayNameColor === item\.id/);
 });
 
 test("community background picker is not mounted inside the profile editor", () => {

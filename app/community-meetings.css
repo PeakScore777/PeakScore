@@ -15022,3 +15022,105 @@ body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(
   display:none!important;
   border:0!important;
 }
+
+
+/* Tablet accessibility pass — double participant profile visibility while
+   keeping the camera gallery and call controls inside their existing layout. */
+@media (min-width: 681px) and (max-width: 760px) {
+  .ps-meetings-camera-tile:not(.has-video) .ps-meetings-participant-placeholder .ps-meetings-avatar,
+  .ps-meetings-participant-placeholder .ps-meetings-avatar {
+    width: 116px !important;
+    height: 116px !important;
+    min-width: 116px !important;
+    min-height: 116px !important;
+    flex-basis: 116px !important;
+    font-size: 31px !important;
+  }
+
+  .ps-meetings-camera-tile.is-audio-only .ps-meetings-avatar {
+    width: 124px !important;
+    height: 124px !important;
+    min-width: 124px !important;
+    min-height: 124px !important;
+    flex-basis: 124px !important;
+  }
+
+  .ps-meetings-participant-grid .ps-meetings-camera-tile.is-audio-only:only-child .ps-meetings-avatar {
+    width: 152px !important;
+    height: 152px !important;
+    min-width: 152px !important;
+    min-height: 152px !important;
+    flex-basis: 152px !important;
+  }
+}
+
+@media (min-width: 761px) and (max-width: 1180px) {
+  .ps-meetings-camera-tile:not(.has-video) .ps-meetings-participant-placeholder .ps-meetings-avatar,
+  .ps-meetings-participant-placeholder .ps-meetings-avatar {
+    width: 156px !important;
+    height: 156px !important;
+    min-width: 156px !important;
+    min-height: 156px !important;
+    flex-basis: 156px !important;
+    font-size: 40px !important;
+  }
+
+  .ps-meetings-camera-tile.is-audio-only .ps-meetings-avatar {
+    width: 192px !important;
+    height: 192px !important;
+    min-width: 192px !important;
+    min-height: 192px !important;
+    flex-basis: 192px !important;
+  }
+
+  .ps-meetings-participant-grid .ps-meetings-camera-tile.is-audio-only:only-child .ps-meetings-avatar {
+    width: 208px !important;
+    height: 208px !important;
+    min-width: 208px !important;
+    min-height: 208px !important;
+    flex-basis: 208px !important;
+  }
+}
+
+/* The participant drawer and meeting chat use the same larger, finger-friendly
+   profile scale as the stage on tablets. */
+@media (min-width: 681px) and (max-width: 1180px) {
+  .ps-meetings-participants .ps-meetings-participant {
+    min-height: 64px !important;
+    gap: 14px !important;
+    padding: 10px 12px !important;
+  }
+
+  .ps-meetings-participants .ps-meetings-avatar,
+  .ps-meetings-chat-message > .ps-meetings-avatar {
+    width: 68px !important;
+    height: 68px !important;
+    min-width: 68px !important;
+    min-height: 68px !important;
+    flex-basis: 68px !important;
+    font-size: 18px !important;
+  }
+
+  .ps-meetings-participant-name strong {
+    font-size: 14px !important;
+  }
+
+  .ps-meetings-participant-name small {
+    font-size: 12px !important;
+  }
+
+  /* Keep tablet rendering inexpensive: no backdrop blur on the roster or
+     floating call chrome, and avoid retaining transformed layers at rest. */
+  .ps-meetings-room .ps-meetings-participants,
+  .ps-meetings-room .ps-meetings-controlbar,
+  .ps-meetings-room .ps-meetings-camera-name,
+  .ps-meetings-room .ps-meetings-controls {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    will-change: auto !important;
+  }
+
+  .ps-meetings-room .ps-meetings-participant {
+    contain: layout style;
+  }
+}

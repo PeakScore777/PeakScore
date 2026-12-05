@@ -929,3 +929,50 @@
     overflow:hidden!important;
   }
 }
+
+
+/* Canonical Discord status bubble inside the status composer preview. */
+.ps-community-status-profile-preview .ps-community-status-preview-bubble-wrap > .ps-community-status-bubble.status-note-discord,
+.ps-community-status-profile-preview .ps-community-status-preview-bubble-wrap > .ps-community-status-bubble.status-note-discord:hover,
+.ps-community-status-profile-preview .ps-community-status-preview-bubble-wrap > .ps-community-status-bubble.status-note-discord:focus-visible {
+  max-width:100%!important;
+  background:linear-gradient(180deg,#32343a 0%,#292b30 100%)!important;
+  color:#f2f3f5!important;
+}
+.ps-community-status-profile-preview .ps-community-status-bubble.status-note-discord > .ps-community-status-bubble-text {
+  display:-webkit-box!important;
+  width:auto!important;
+  max-width:164px!important;
+  min-width:0!important;
+  overflow:hidden!important;
+  -webkit-box-orient:vertical!important;
+  -webkit-line-clamp:2!important;
+  line-clamp:2!important;
+  white-space:normal!important;
+  text-overflow:ellipsis!important;
+  overflow-wrap:anywhere!important;
+  word-break:normal!important;
+}
+.ps-community-status-profile-preview .ps-community-status-preview-bubble-wrap > .ps-community-status-bubble.status-note-discord:hover {
+  z-index:30!important;
+}
+.ps-community-status-profile-preview .ps-community-status-preview-bubble-wrap > .ps-community-status-bubble.status-note-discord:hover > .ps-community-status-bubble-text,
+.ps-community-status-profile-preview .ps-community-status-preview-bubble-wrap > .ps-community-status-bubble.status-note-discord:focus-visible > .ps-community-status-bubble-text {
+  display:block!important;
+  max-width:230px!important;
+  max-height:160px!important;
+  overflow:visible!important;
+  -webkit-line-clamp:unset!important;
+  line-clamp:unset!important;
+  text-overflow:clip!important;
+  white-space:normal!important;
+}
+@media(hover:none) {
+  .ps-community-status-profile-preview .ps-community-status-bubble.status-note-discord:hover > .ps-community-status-bubble-text {
+    display:-webkit-box!important;
+    -webkit-line-clamp:2!important;
+    line-clamp:2!important;
+    max-height:none!important;
+    overflow:hidden!important;
+  }
+}

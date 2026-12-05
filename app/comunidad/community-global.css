@@ -5025,12 +5025,19 @@ body:has(.community-page[data-community-surface="light"])
     border: 0 !important;
     border-radius: 0 !important;
     overflow: hidden !important;
-    transform: translateX(105%) !important;
+    transform: translate3d(0, var(--community-mobile-member-track-y, 0px), 0) translateX(105%) !important;
     transition: transform .22s cubic-bezier(.2,.8,.2,1) !important;
     box-shadow: none !important;
+    will-change: transform;
   }
   .community-page .community-member-sidebar.community-member-sidebar-open {
-    transform: translateX(0) !important;
+    transform: translate3d(0, var(--community-mobile-member-track-y, 0px), 0) translateX(0) !important;
+  }
+  .community-page.community-mobile-navigating .community-member-sidebar {
+    transition: none !important;
+  }
+  .community-page .community-member-sidebar.is-vertical-dragging {
+    transition: none !important;
   }
   .community-page .community-member-desktop-view {
     display: none !important;

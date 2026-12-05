@@ -4595,8 +4595,31 @@ export default function CommunityPage() {
   useEffect(() => {
     const element = feedScrollRef.current;
     if (!element || !shouldStickToBottomRef.current) return;
-    element.scrollTo({ top: element.scrollHeight, behavior: "auto" });
+    element.scrollTop = element.scrollHeight;
   }, [messages, activeChannel?.slug]);
+
+  // The composer is a fixed sibling of the scrollable feed. When its height
+  // changes (multiline draft, reply preview, attachment preview, or typing
+  // indicator), preserve the bottom edge only if the member was already there.
+  // Reading older messages must never be interrupted by automatic scrolling.
+  useEffect(() => {
+    const feed = feedScrollRef.current;
+    const column = feed?.parentElement;
+    const composer = column?.querySelector<HTMLElement>(".community-chat-composer-wrap");
+    const typingIndicator = column?.querySelector<HTMLElement>(".community-chat-typing-indicator");
+    if (!feed || typeof ResizeObserver === "undefined") return;
+
+    const preserveLatestMessage = () => {
+      if (!shouldStickToBottomRef.current) return;
+      feed.scrollTop = feed.scrollHeight;
+    };
+    const observer = new ResizeObserver(preserveLatestMessage);
+    observer.observe(feed);
+    if (composer) observer.observe(composer);
+    if (typingIndicator) observer.observe(typingIndicator);
+
+    return () => observer.disconnect();
+  }, [activeChannel?.slug]);
 
   async function selectChannel(channel: Channel) {
     setComposerEmojiOpen(false);

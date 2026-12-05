@@ -2160,3 +2160,34 @@ body:has(.community-page[data-community-surface="light"]) {
   border-color: transparent !important;
   box-shadow: none !important;
 }
+
+
+/* Status editor stays layered over the current workspace instead of replacing it with a white sheet. */
+:root:has(.community-page[data-community-surface="light"]) .ps-community-status-overlay.ps-community-status-overlay {
+  background: rgb(25 35 49 / 22%) !important;
+  background-color: rgb(25 35 49 / 22%) !important;
+  background-image: none !important;
+  -webkit-backdrop-filter: blur(5px) !important;
+  backdrop-filter: blur(5px) !important;
+}
+
+/* The inline bio editor sits on a pale field in light mode, so typed text,
+   the caret and its placeholder must use dark, readable ink. */
+:root:has(.community-page[data-community-surface="light"]) .ps-community-editor-v2 .ps-community-editor-preview-card .ps-community-editor-preview-about > textarea.ps-community-editor-bio-inline,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-editor-v2 .ps-community-editor-preview-card .ps-community-editor-preview-about > textarea.ps-community-editor-bio-inline.is-editing,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-editor-v2 .ps-community-editor-preview-card .ps-community-editor-preview-about > textarea.ps-community-editor-bio-inline:focus {
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  background-image: none !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #172131 !important;
+  -webkit-text-fill-color: #172131 !important;
+  caret-color: #172131 !important;
+  text-shadow: none !important;
+  box-shadow: 0 1px 3px rgb(31 45 65 / 6%) !important;
+}
+:root:has(.community-page[data-community-surface="light"]) .ps-community-editor-v2 .ps-community-editor-preview-card .ps-community-editor-preview-about > textarea.ps-community-editor-bio-inline::placeholder {
+  color: #7b8797 !important;
+  -webkit-text-fill-color: #7b8797 !important;
+  opacity: 1 !important;
+}

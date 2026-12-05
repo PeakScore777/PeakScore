@@ -1426,6 +1426,7 @@ export default function CommunityPage() {
   const [meetingJoinRequested, setMeetingJoinRequested] = useState(false);
   const [meetingJoinCompleted, setMeetingJoinCompleted] = useState(false);
   const [meetingJoinError, setMeetingJoinError] = useState("");
+  const [joinedMeetingChannel, setJoinedMeetingChannel] = useState<Channel | null>(null);
   const meetingMobilePanelActionsRef = useRef<MeetingMobilePanelActions | null>(null);
   const meetingMobileHeaderActionsRef = useRef<HTMLDivElement | null>(null);
   const handleMeetingMobilePanelActionsChange = useCallback((actions: MeetingMobilePanelActions | null) => {
@@ -2007,6 +2008,11 @@ export default function CommunityPage() {
     ),
   );
   const isMeetingChannel = activeChannel?.channel_type === "voice" || activeChannel?.channel_type === "stage";
+  const isMeetingDocked = !isMobileCommunityViewport
+    && !isMeetingChannel
+    && meetingJoinRequested
+    && meetingJoinCompleted
+    && joinedMeetingChannel !== null;
   const messageById = useMemo(
     () => new Map(messages.map((message) => [message.id, message])),
     [messages],
@@ -4562,19 +4568,25 @@ export default function CommunityPage() {
     setComposerEmojiOpen(false);
     const isCurrentChannel = channel.id === activeChannelIdRef.current || channel.id === activeChannelId;
     const isVoiceChannel = channel.channel_type === "voice" || channel.channel_type === "stage";
+    const isJoinedVoiceChannel = channel.id === joinedMeetingChannel?.id;
+    const keepMeetingOnDesktop = !isMobileCommunityViewport
+      && meetingJoinRequested
+      && meetingJoinCompleted
+      && (!isVoiceChannel || isJoinedVoiceChannel);
 
-    // Leave the actual LiveKit session before navigating away from a voice
-    // channel. Unmounting the room alone only releases its client connection;
-    // leaveMeeting also closes the server session and frees screen-share state.
-    if (!isVoiceChannel || (!isCurrentChannel && meetingJoinRequested)) {
+    // Desktop keeps the active LiveKit room alive while browsing text channels.
+    // Mobile intentionally leaves the room when the user navigates away.
+    // Choosing a different voice channel leaves the previous room first.
+    if (meetingJoinRequested && !keepMeetingOnDesktop) {
       meetingMobilePanelActionsRef.current?.leave();
-    }
-    if (!isVoiceChannel) {
       updateCommunityVoicePresence(null);
       setMeetingJoinRequested(false);
       setMeetingJoinCompleted(false);
       setMeetingJoinError("");
+      setJoinedMeetingChannel(null);
       handleMeetingMobilePanelActionsChange(null);
+    } else if (!isVoiceChannel && !keepMeetingOnDesktop) {
+      updateCommunityVoicePresence(null);
     }
 
     if (isVoiceChannel) {
@@ -4589,10 +4601,7 @@ export default function CommunityPage() {
     // Re-selecting the current channel is only a navigation action. Keeping
     // the loaded messages avoids blanking a chat whose channel ID never changed.
     if (!isCurrentChannel) {
-      updateCommunityVoicePresence(null);
-      setMeetingJoinRequested(false);
-      setMeetingJoinCompleted(false);
-      setMeetingJoinError("");
+      if (!keepMeetingOnDesktop && !meetingJoinRequested) updateCommunityVoicePresence(null);
       stopCommunityTyping();
       activeChannelIdRef.current = channel.id;
       messageLoadRequestRef.current += 1;
@@ -6471,6 +6480,7 @@ export default function CommunityPage() {
           </header>
 
 
+          <div className="community-channel-body">
           {isMeetingChannel ? (
             <div className="community-voice-channel-shell">
               <section
@@ -6501,6 +6511,8 @@ export default function CommunityPage() {
                         // Warm the community directory before a user can swipe
                         // from the call stage to the right-hand members page.
                         setMobileMembersMounted(true);
+                        if (!activeChannel) return;
+                        setJoinedMeetingChannel(activeChannel);
                         setMeetingJoinRequested(true);
                         primeMeetingEventSoundsForUserGesture("member-join");
                         void playMeetingEventSound("member-join");
@@ -6517,35 +6529,7 @@ export default function CommunityPage() {
                   </div>
                 )}
               </section>
-              {meetingJoinRequested && (
-                <CommunityMeetingRoom
-                  key={activeChannel?.id ?? "meeting"}
-                  channelId={activeChannel?.id ?? ""}
-                  channelName={activeChannel?.name ?? "Sala de voz"}
-                  channelType={activeChannel?.channel_type === "stage" ? "stage" : "voice"}
-                  ownDisplayName={ownCommunityDisplayName}
-                  ownAvatarUrl={ownCommunityAvatarUrl}
-                  onOpenMemberProfile={(memberId) => { requestOpenCommunityProfile(memberId); }}
-                  onMobilePanelActionsChange={handleMeetingMobilePanelActionsChange}
-                  onRoomConnected={() => {
-                    setMeetingJoinCompleted(true);
-                    updateCommunityVoicePresence(activeChannel?.id ?? null);
-                  }}
-                  onConnectionFailed={(message) => {
-                    updateCommunityVoicePresence(null);
-                    setMeetingJoinRequested(false);
-                    setMeetingJoinCompleted(false);
-                    setMeetingJoinError(message);
-                  }}
-                  onReturnToLobby={() => {
-                    updateCommunityVoicePresence(null);
-                    setMeetingJoinRequested(false);
-                    setMeetingJoinCompleted(false);
-                    setMeetingJoinError("");
-                    handleMeetingMobilePanelActionsChange(null);
-                  }}
-                />
-              )}
+
             </div>
           ) : (
             <>
@@ -7448,6 +7432,41 @@ export default function CommunityPage() {
           </div>
             </>
           )}
+          {meetingJoinRequested && joinedMeetingChannel && (
+            <CommunityMeetingRoom
+              key={joinedMeetingChannel.id}
+              channelId={joinedMeetingChannel.id}
+              channelName={joinedMeetingChannel.name}
+              channelType={joinedMeetingChannel.channel_type === "stage" ? "stage" : "voice"}
+              ownDisplayName={ownCommunityDisplayName}
+              ownAvatarUrl={ownCommunityAvatarUrl}
+              isBackgrounded={isMeetingDocked}
+              isChannelView={isMeetingChannel}
+              onReturnToCall={() => { void selectChannel(joinedMeetingChannel); }}
+              onOpenMemberProfile={(memberId) => { requestOpenCommunityProfile(memberId); }}
+              onMobilePanelActionsChange={handleMeetingMobilePanelActionsChange}
+              onRoomConnected={() => {
+                setMeetingJoinCompleted(true);
+                updateCommunityVoicePresence(joinedMeetingChannel.id);
+              }}
+              onConnectionFailed={(message) => {
+                updateCommunityVoicePresence(null);
+                setMeetingJoinRequested(false);
+                setMeetingJoinCompleted(false);
+                setJoinedMeetingChannel(null);
+                setMeetingJoinError(message);
+              }}
+              onReturnToLobby={() => {
+                updateCommunityVoicePresence(null);
+                setMeetingJoinRequested(false);
+                setMeetingJoinCompleted(false);
+                setJoinedMeetingChannel(null);
+                setMeetingJoinError("");
+                handleMeetingMobilePanelActionsChange(null);
+              }}
+            />
+          )}
+          </div>
         </section>
 
         {memberListOpen && !loading && (!isMeetingChannel || (isMobileCommunityViewport && mobileMembersMounted)) && (

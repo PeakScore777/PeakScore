@@ -220,7 +220,7 @@ testCase("client starts with camera and microphone disabled and checks grants be
   assert.match(meetingRoom, /ps-meetings-screen-boot-profile-shoulders/);
   assert.doesNotMatch(meetingRoom, /ps-meetings-screen-boot-progress/);
   assert.doesNotMatch(meetingsStyles, /ps-meetings-screen-boot-progress/);
-  assert.match(meetingsStyles, /\.ps-meetings-screen-boot-mark[\\s\\S]*?border-radius:50%/);
+  assert.match(meetingsStyles, /\.ps-meetings-screen-boot-mark[\s\S]*?border-radius:50%/);
 });
 
 testCase("voice and stage channels share one stable LiveKit room while the channel body changes", () => {
@@ -2292,7 +2292,7 @@ testCase("tablet VC limits media polling, pre-indexes gallery tracks and buffers
   assert.match(meetingRoom, /cameraTrackByParticipant = useMemo/);
   assert.match(meetingRoom, /reactionsByParticipant = useMemo/);
   assert.match(meetingRoom, /function defaultMeetingCameraQuality[\s\S]*?pointer: coarse[\s\S]*?\? "economy"/);
-  assert.match(meetingRoom, /if \(status !== "connected"\) return;[\\s\\S]*?setTimeout\(preloadMeetingEventSounds, 2200\)/);
+  assert.match(meetingRoom, /if \(status !== "connected"\) return;[\s\S]*?setTimeout\(preloadMeetingEventSounds, 2200\)/);
   assert.match(meetingRoom, /on\(RoomEvent\.ConnectionQualityChanged, scheduleSpeakingRefresh\)/);
   assert.match(meetingRoom, /scheduleSpeakingRefresh = useCallback[\s\S]*?}, 180\)/);
   assert.match(meetingRoom, /on\(RoomEvent\.ActiveSpeakersChanged, scheduleSpeakingRefresh\)/);

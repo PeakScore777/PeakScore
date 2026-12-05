@@ -1665,3 +1665,28 @@ test("name-style profile preview uses only the upper theme color and has no red 
   assert.ok(themeFix.includes("::before"));
   assert.ok(themeFix.includes("::after"));
 });
+
+
+test("all typography tiles display Aa in mixed case while the selected font styles the original name", () => {
+  const fontCatalog = studio.match(/const DISPLAY_NAME_STYLES:[\\s\\S]*?\\n\\];/);
+  assert.ok(fontCatalog);
+  const samples = [...fontCatalog[0].matchAll(/sample:\\s*"([^"]+)"/g)].map((match) => match[1]);
+  assert.ok(samples.length >= 20);
+  assert.ok(samples.every((sample) => sample === "Aa"));
+  assert.ok(studio.includes('value={displayName || "Tu nombre"}'));
+
+  const specimenRule = nameStyleEditorCss.slice(nameStyleEditorCss.lastIndexOf("/* Typography specimens always show"));
+  assert.ok(specimenRule.includes("text-transform: none !important"));
+  assert.ok(specimenRule.includes("font-variant-caps: normal !important"));
+  assert.ok(specimenRule.includes('"smcp" 0, "c2sc" 0'));
+});
+
+test("profile theme color picker has no screen eyedropper control", () => {
+  assert.doesNotMatch(studio, /Pipette|sampleThemeColor|Tomar color de la pantalla/);
+});
+
+test("name in the profile preview is lowered by exactly eight pixels", () => {
+  const namePositionFix = nameStyleEditorCss.slice(nameStyleEditorCss.lastIndexOf("/* Move the profile-name sample down exactly 8px"));
+  assert.ok(namePositionFix.includes("top: 177px !important"));
+  assert.ok(namePositionFix.includes("top: 192px !important"));
+});

@@ -2880,3 +2880,9 @@ body:has(.community-page[data-community-surface="light"]) {
   color: #000000 !important;
   -webkit-text-fill-color: #000000 !important;
 }
+
+
+/* Lift the action pill above messages that sit too close to the bottom of the chat viewport. */
+.community-page.community-page .community-layout .community-chat-message-actions.is-actions-above {
+  top: -42px !important;
+}

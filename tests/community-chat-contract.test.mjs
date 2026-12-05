@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss, massMentionMigration, imageOnlyMigration, pollMigration, pollRealtimeMigration, api, pollFounderHelperFix, pollIrreversibleMigration, pollNoChangeMigration, pollExpirationMigration, typingRealtimeMigration, keruvPublicChatPolicy, chatCoreStyles, keruvCommandRoute, cleanChatMigration] = await Promise.all([
+const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss, massMentionMigration, imageOnlyMigration, pollMigration, pollRealtimeMigration, api, pollFounderHelperFix, pollIrreversibleMigration, pollNoChangeMigration, pollExpirationMigration, typingRealtimeMigration, keruvPublicChatPolicy, chatCoreStyles, keruvCommandRoute, cleanChatMigration, staffAttachmentMigration] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
@@ -37,6 +37,7 @@ const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, so
   readFile(new URL("../app/comunidad/community-chat-live.css", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/keruv/commands/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261204163100_keruv_founder_clean_chat.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261205150000_community_staff_only_image_attachments.sql", import.meta.url), "utf8"),
 ]);
 
 testCase("channel replies are first-class messages and target checks preserve channel isolation", () => {
@@ -82,11 +83,24 @@ testCase("community attachments are private and only accept sanitized raster ima
   assert.doesNotMatch(page, /application\/pdf|\/api\/community\/files|Subir un archivo/);
 });
 
-testCase("Founder sees only the two compact composer actions; members open the image picker directly", () => {
-  assert.match(page, /Subir una imagen/);
-  assert.match(page, /Crear encuesta/);
-  assert.match(page, /accept="image\/png,image\/jpeg,image\/webp"/);
-  assert.match(page, /onClick=\{\(\) => fileInputRef\.current\?\.click\(\)\}/);
+testCase("only Founder, Admin, Moderators and Professors can see and use the image attachment action", () => {
+  const composerStart = page.indexOf('className="community-chat-composer"');
+  const composerEnd = page.indexOf("</form>", composerStart);
+  const composer = page.slice(composerStart, composerEnd);
+  assert.ok(composerStart >= 0 && composerEnd > composerStart);
+  assert.match(page, /const canAttachCommunityImages = isFounder \|\| Boolean\(/);
+  assert.match(page, /role\.role_key === "administrador"[\s\S]*?role\.role_key === "moderador"[\s\S]*?role\.role_key === "profesor"/);
+  assert.match(composer, /\{canAttachCommunityImages \? \(/);
+  assert.doesNotMatch(composer, /aria-label="Adjuntar imagen"/);
+  assert.match(composer, /disabled=\{!canAttachCommunityImages \|\| isCommunityInteractionBlocked\}/);
+  assert.match(composer, /if \(isCommunityInteractionBlocked \|\| !canAttachCommunityImages\) return/);
+  assert.match(page, /if \(submittedFile && !canAttachCommunityImages\)/);
+  assert.match(composer, /isFounder && \([\s\S]*?Crear encuesta/);
+  assert.match(composer, /<strong>Subir una imagen<\/strong>/);
+  assert.match(route, /supabase\.rpc\("can_attach_community_files"/);
+  assert.match(staffAttachmentMigration, /create or replace function public\.can_attach_community_files\(p_channel_id uuid\)/);
+  assert.match(staffAttachmentMigration, /assignment\.role_key in \('administrador', 'moderador', 'profesor'\)/);
+  assert.match(staffAttachmentMigration, /create policy community_message_attachment_staff_only[\s\S]*?as restrictive[\s\S]*?public\.can_attach_community_files\(channel_id\)/);
   assert.doesNotMatch(page, /founderDocumentTypes|isFounderDocument|application\/pdf|DOCX|XLSX|PPTX/);
 });
 

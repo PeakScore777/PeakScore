@@ -14726,3 +14726,103 @@ body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(
     -webkit-text-fill-color:#17191d!important;
   }
 }
+
+
+/* Inner content refinements for the light popovers. */
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(.is-backgrounded) .ps-meetings-chat-message,
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(.is-backgrounded) .ps-meetings-chat-intro,
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(.is-backgrounded) .ps-meetings-chat-recipient,
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(.is-backgrounded) .ps-meetings-chat-feedback,
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(.is-backgrounded) .ps-meetings-chat-recipient-pill {
+  border-color:#e3e5e8!important;
+  background:#f7f7f8!important;
+  background-color:#f7f7f8!important;
+  background-image:none!important;
+  color:#17191d!important;
+  -webkit-text-fill-color:#17191d!important;
+}
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(.is-backgrounded) .ps-meetings-chat-message :where(strong,small,time,p,span),
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(.is-backgrounded) .ps-meetings-chat-feedback :where(strong,small,time,p,span),
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(.is-backgrounded) .ps-meetings-chat-intro,
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(.is-backgrounded) .ps-meetings-chat-recipient {
+  color:#17191d!important;
+  -webkit-text-fill-color:#17191d!important;
+}
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(.is-backgrounded) .ps-meetings-chat-editor > button {
+  border-color:#dfe1e5!important;
+  background:#f1f2f4!important;
+  color:#17191d!important;
+  -webkit-text-fill-color:#17191d!important;
+}
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(.is-backgrounded) .ps-meetings-chat-editor > button:hover:not(:disabled) {
+  background:#e7e9ed!important;
+}
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(.is-backgrounded) .ps-meetings-chat-history {
+  scrollbar-color:#c4c7cd #f5f5f6!important;
+}
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(.is-backgrounded) .ps-meetings-chat-history::-webkit-scrollbar-track {
+  background:#f5f5f6!important;
+}
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(.is-backgrounded) .ps-meetings-chat-history::-webkit-scrollbar-thumb {
+  border-color:#f5f5f6!important;
+  background:#c4c7cd!important;
+}
+
+/* Roster labels and per-member controls. */
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(.is-backgrounded) .ps-meetings-participant-name :where(strong,small),
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(.is-backgrounded) .ps-meetings-participant-control-error {
+  color:#17191d!important;
+  -webkit-text-fill-color:#17191d!important;
+}
+
+/* Reaction presets, full gesture grid, hand/pause actions and tone selector. */
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(.is-backgrounded) .ps-meetings-reaction-presets,
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(.is-backgrounded) .ps-meetings-reaction-grid,
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(.is-backgrounded) .ps-meetings-reaction-actions {
+  border-color:#e3e5e8!important;
+  background:#fff!important;
+  color:#17191d!important;
+}
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(.is-backgrounded) .ps-meetings-reaction-presets > button,
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(.is-backgrounded) .ps-meetings-reaction-grid > button,
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(.is-backgrounded) .ps-meetings-reaction-actions > button {
+  border-color:#e0e2e6!important;
+  background:#f7f7f8!important;
+  color:#17191d!important;
+  -webkit-text-fill-color:#17191d!important;
+}
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(.is-backgrounded) .ps-meetings-reaction-presets > button:hover,
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(.is-backgrounded) .ps-meetings-reaction-grid > button:hover,
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(.is-backgrounded) .ps-meetings-reaction-actions > button:hover {
+  background:#eceef1!important;
+  color:#17191d!important;
+}
+
+/* Device settings copy and the switch track are tuned for a white menu. */
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-device-menu-portal .ps-meetings-device-menu :where(.ps-meetings-effect-toggle-copy,.ps-meetings-effect-toggle-copy strong,.ps-meetings-effect-toggle-copy small,.ps-meetings-camera-preview-footer,.ps-meetings-camera-preview-placeholder,.ps-meetings-setting-note) {
+  color:#17191d!important;
+  -webkit-text-fill-color:#17191d!important;
+}
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-device-menu-portal .ps-meetings-effect-switch {
+  border-color:#cfd2d8!important;
+  background:#e5e7eb!important;
+}
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-device-menu-portal .ps-meetings-effect-switch.is-on {
+  border-color:#667085!important;
+  background:#667085!important;
+}
+
+/* Sound categories and individual sound cards use a quiet light-grey inset. */
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(.is-backgrounded) .ps-meetings-sound-category,
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(.is-backgrounded) .ps-meetings-sound-section,
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(.is-backgrounded) .ps-meetings-sound-grid button {
+  border-color:#e2e4e8!important;
+  background:#f8f8f9!important;
+  color:#17191d!important;
+}
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(.is-backgrounded) .ps-meetings-sound-category :where(h4,h5,strong,small),
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(.is-backgrounded) .ps-meetings-sound-empty,
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(.is-backgrounded) .ps-meetings-sound-credit {
+  color:#5b6069!important;
+  -webkit-text-fill-color:#5b6069!important;
+}

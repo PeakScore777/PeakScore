@@ -395,7 +395,7 @@ async function createCommunityMessage(request: Request) {
       mapKeruvWarningCategory(keruvReview.category),
       reason,
     );
-    await publishKeruvNotice(channelId, noticeKey);
+    await publishKeruvNotice(channelId, noticeKey, user.id, attemptId);
     const moderationFeedback = await buildPrivateRafaelFeedback(
       user.id, channelId, attemptId, reason, moderationResult,
     );

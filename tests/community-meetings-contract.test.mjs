@@ -2209,6 +2209,7 @@ testCase("floating call uses a black stateful capsule and shows only the complet
   assert.match(meetingRoom, /if \(isBackgrounded\) return participant\.isLocal/);
   assert.match(meetingRoom, /: galleryParticipants\.map\(\(participant\) => \{/);
   assert.match(meetingRoom, /!isBackgrounded && \(screenShare \|\| isScreenShareStarting\)/);
+  assert.match(meetingRoom, /!isBackgrounded && screenShareFocused \? " has-focused-screen-share"/);
   const dock = meetingsStyles.slice(meetingsStyles.lastIndexOf("Backgrounded desktop dock: true black card"));
   assert.match(dock, /\.ps-meetings-room\.is-backgrounded[\s\S]*?background:#030405!important/);
   assert.match(dock, /\.ps-meetings-room\.is-backgrounded \.ps-meetings-backgrounded-header[\s\S]*?background:#030405!important/);

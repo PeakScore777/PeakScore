@@ -613,6 +613,27 @@ function communityMemberRolePriority(member: CommunityMemberSummary): number {
   return positions.length ? Math.min(...positions) : 1000;
 }
 
+function getPrimaryCommunityChatRoles(roles: CommunityRole[] = [], isBotMessage = false): CommunityRole[] {
+  const visible = roles.filter((role) =>
+    role.display_as_badge && !(isBotMessage && role.role_key === "bot"),
+  );
+  const priority: Record<string, number> = {
+    fundador: 0,
+    administrador: 10,
+    moderador: 20,
+    profesor: 30,
+    docente: 31,
+    colaborador_preicfes: 40,
+    estudiante: 50,
+    miembro: 60,
+  };
+  return [...visible].sort((a, b) => {
+    const rankA = priority[a.role_key] ?? (100 + (a.position ?? 60));
+    const rankB = priority[b.role_key] ?? (100 + (b.position ?? 60));
+    return rankA - rankB || a.label.localeCompare(b.label, "es");
+  }).slice(0, 1);
+}
+
 function effectiveCommunityRoleKeys(assignedRoleKeys: string[]) {
   const assigned = new Set(assignedRoleKeys);
   const inherited: string[] = [];
@@ -5121,6 +5142,10 @@ export default function CommunityPage() {
         }
 
         const row = payload.message;
+        // Remove the composer preview as soon as the server confirms the upload.
+        // The sent image remains visible as the message attachment in the timeline.
+        setAttachmentFile((current) => current === submittedFile ? null : current);
+        setAttachmentPreviewUrl(null);
         let attachmentUrl: string | null = null;
         if (row.attachment_path) {
           const { data: signedAttachment } = await supabase.storage
@@ -5195,9 +5220,6 @@ export default function CommunityPage() {
         ]);
       } else {
         setMessages((current) => current.filter((item) => item.id !== pendingId));
-      }
-      if (submittedFile) {
-        setAttachmentFile((current) => current === submittedFile ? null : current);
       }
       return true;
     } catch (sendError) {
@@ -6540,7 +6562,7 @@ export default function CommunityPage() {
                                   ADVERTENCIA
                                 </span>
                               )}
-                              {message.author?.roles?.filter((role) => role.display_as_badge && !(message.isBotMessage && role.role_key === "bot")).map((role) => {
+                              {getPrimaryCommunityChatRoles(message.author?.roles ?? [], Boolean(message.isBotMessage)).map((role) => {
                                 const roleDescriptions: Record<string, { short: string; detail: string }> = {
                                   fundador: {
                                     short: "Propietario de PeakScore. Tiene el control y la responsabilidad general de la comunidad.",

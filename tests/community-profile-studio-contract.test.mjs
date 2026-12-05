@@ -1639,6 +1639,8 @@ test("name appearance picker uses a black modal, top-right close button and sepa
 
 test("name typeface changes preserve the exact entered uppercase and lowercase characters", async () => {
   assert.ok(studio.includes('value={displayName || "Tu nombre"}'));
+  assert.ok(nameStyleBaseCss.includes("text-transform: none !important"));
+  assert.ok(nameStyleBaseCss.includes("font-variant-caps: normal !important"));
   const caseFixStart = nameStyleEditorCss.lastIndexOf("/* Display names keep the exact casing entered in the profile.");
   assert.ok(caseFixStart >= 0);
   const caseFix = nameStyleEditorCss.slice(caseFixStart);

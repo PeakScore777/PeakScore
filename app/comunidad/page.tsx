@@ -6616,6 +6616,19 @@ export default function CommunityPage() {
                   <X size={16}/>
                 </button>
               </div>
+              <button
+                type="button"
+                className={"community-chat-tool community-theme-toggle " + (appearanceSurfaceMode === "dark" ? "is-sun-mode" : "is-moon-mode")}
+                onClick={() => setAppearanceSurfaceMode((current) => current === "dark" ? "light" : "dark")}
+                disabled={!appearanceStorageKey || appearanceLoadedKey !== appearanceStorageKey}
+                aria-label={appearanceSurfaceMode === "dark" ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
+                aria-pressed={appearanceSurfaceMode === "light"}
+                title={appearanceSurfaceMode === "dark" ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
+              >
+                {appearanceSurfaceMode === "dark"
+                  ? <Sun size={19} strokeWidth={2.4} aria-hidden="true"/>
+                  : <Moon size={19} strokeWidth={2.2} aria-hidden="true"/>}
+              </button>
               {isFounder && (
                 <button
                   type="button"

@@ -430,24 +430,6 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
     } finally { setBusy(false); }
   }
 
-  async function removeCatalogPlate(plate: Plate) {
-    if (busy || !canManage) return;
-    setBusy(true); setError(""); setNotice("");
-    try {
-      const response = await fetch("/api/community/nameplate-collection", {
-        method: "DELETE", credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: plate.id }),
-      });
-      const result = await response.json().catch(() => null) as { error?: string } | null;
-      if (!response.ok) throw new Error(result?.error ?? "No se pudo eliminar la animación.");
-      await refresh(false);
-      setNotice("Animación eliminada de la colección.");
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "No se pudo retirar la firma visual.");
-    } finally { setBusy(false); }
-  }
-
   async function deleteEquippedPlate() {
     if (!equippedId || busy) return;
     setBusy(true); setError(""); setNotice("");
@@ -668,13 +650,6 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
                         <LoaderCircle size={17} className="animate-spin"/> Aplicando…
                       </span>}
                     </button>
-                    {canManage && (
-                      <button type="button" className="ps-community-poster-remove ps-community-nameplate-remove"
-                        onClick={() => void removeCatalogPlate(plate)} disabled={busy || Boolean(applyingId)}
-                        aria-label={"Eliminar animación " + plate.name} title="Eliminar animación">
-                        <Trash2 size={15}/>
-                      </button>
-                    )}
                   </article>
                 );
               })}
@@ -844,21 +819,6 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
         }
         .ps-community-nameplate-unlock:disabled{opacity:.55!important;cursor:not-allowed!important;}
         .ps-community-nameplate-card{position:relative!important;overflow:visible!important;}
-        .ps-community-nameplate-remove{
-          top:7px!important;right:7px!important;width:31px!important;min-width:31px!important;
-          max-width:31px!important;height:31px!important;min-height:31px!important;
-          padding:0!important;display:grid!important;place-items:center!important;
-          border:1px solid rgb(255 132 143 / 42%)!important;border-radius:8px!important;
-          background:rgb(92 27 37 / 94%)!important;color:#ffd3d7!important;
-          opacity:0!important;visibility:hidden!important;
-          box-shadow:0 3px 12px rgb(0 0 0 / 30%)!important;
-        }
-        .ps-community-nameplate-collection-modal.is-nameplate-admin .ps-community-nameplate-remove{
-          opacity:1!important;visibility:visible!important;
-        }
-        .ps-community-nameplate-remove:hover:not(:disabled){
-          border-color:#f28a94!important;background:#8b2b3a!important;color:#fff!important;
-        }
         .ps-community-nameplate-admin-panel .ps-community-poster-admin-fields{
           grid-template-columns:minmax(0,1fr) 110px minmax(0,auto) auto!important;
         }
@@ -964,7 +924,6 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
           .ps-community-nameplate-crop-controls{grid-template-columns:1fr!important;gap:7px!important;}
           .ps-community-nameplate-trim-controls{grid-template-columns:1fr!important;}
           .ps-community-nameplate-trim-controls>small{grid-column:1!important;}
-          .ps-community-nameplate-tile-name,.ps-community-nameplate-remove{opacity:1!important;}
         }
         /* From Uiverse.io by njesenberger - https://uiverse.io/njesenberger/thin-owl-11
            MIT License, Copyright (c) njesenberger (Nicolas Jesenberger) */

@@ -606,7 +606,7 @@ testCase("blocked community posts return a private Rafael notice with warning pr
   assert.match(route, /moderation_feedback: moderationFeedback/);
   assert.match(route, /moderation_feedback: \{/);
   assert.match(page, /privateModerationFeedback = payload\?\.moderation_feedback \?\? null/);
-  assert.match(page, /message\?\.code === "KERUV_ATTACHMENT_BLOCKED"/);
+  assert.match(page, /payload\?\.code === "KERUV_ATTACHMENT_BLOCKED"/);
 
   assert.match(sharedLedger, /if \(v_warning_count < 3\) then/);
   assert.match(sharedLedger, /when v_warning_count = 3 then 10/);

@@ -5241,6 +5241,7 @@ export default function CommunityPage() {
 
     let privateKeruvReason: string | null = null;
     let privateModerationFeedback: PrivateModerationFeedback | null = null;
+    let privateBlockingNotice: PrivateModerationFeedback | null = null;
     let attachmentAcceptedByServer = false;
     try {
       let savedMessage: Message;
@@ -5273,6 +5274,7 @@ export default function CommunityPage() {
           raid_hold?: { expires_at?: string | null };
           urgent_hold?: { expires_at?: string | null; reason?: string | null };
           moderation_feedback?: PrivateModerationFeedback;
+          blocking_notice?: PrivateModerationFeedback;
           message?: {
             id: string; channel_id: string; author_id: string; body: string;
             created_at: string; edited_at: string | null;
@@ -5291,6 +5293,7 @@ export default function CommunityPage() {
         }
         if (!response.ok || !payload?.message) {
           privateModerationFeedback = payload?.moderation_feedback ?? null;
+          privateBlockingNotice = payload?.blocking_notice ?? null;
           if (payload?.code === "KERUV_ATTACHMENT_BLOCKED") {
             privateKeruvReason = payload.keruv?.reason?.trim()
               || payload.error
@@ -5341,6 +5344,7 @@ export default function CommunityPage() {
           raid_hold?: { expires_at?: string | null };
           urgent_hold?: { expires_at?: string | null; reason?: string | null };
           moderation_feedback?: PrivateModerationFeedback;
+          blocking_notice?: PrivateModerationFeedback;
           message?: { id: string; channel_id: string; author_id: string; body: string; created_at: string; edited_at: string | null };
         } | null;
         if (payload?.code === "COMMUNITY_TIMEOUT_ACTIVE") {
@@ -5354,6 +5358,7 @@ export default function CommunityPage() {
         }
         if (!response.ok || !payload?.message) {
           privateModerationFeedback = payload?.moderation_feedback ?? null;
+          privateBlockingNotice = payload?.blocking_notice ?? null;
           throw new Error(payload?.error ?? "El servidor no pudo guardar el mensaje. Tu texto se conserva en el cuadro.");
         }
         savedMessage = {
@@ -5391,6 +5396,42 @@ export default function CommunityPage() {
           setAttachmentFile((current) => current ?? submittedFile);
         }
         if (submittedReply && !timeoutActivatedDuringSend) setReplyingTo((current) => current ?? submittedReply);
+      }
+      if (privateBlockingNotice && activeChannelIdRef.current === channel.id) {
+        const notice = privateBlockingNotice;
+        const guardian = getCommunityGuardianByKey("keruv");
+        const noticeBody = notice.body?.trim() || "KÉRUV detuvo la publicación porque el contenido incumple las normas de la comunidad. No se envió.";
+        const blockerMessage: Message = {
+          id: "private-blocker-" + crypto.randomUUID(),
+          channel_id: channel.id,
+          author_id: guardian.id,
+          body: noticeBody,
+          created_at: new Date().toISOString(),
+          edited_at: null,
+          author: guardian.member,
+          channel,
+          reply_to_message_id: null,
+          attachment_path: null,
+          attachment_alt: null,
+          attachment_mime_type: null,
+          attachment_url: null,
+          reaction_count: 0,
+          reaction_counts: {},
+          viewer_reactions: [],
+          reply_count: 0,
+          isBotMessage: true,
+          isLocalOnlyNotice: true,
+          botKey: "keruv",
+          commandKey: notice.command_key ?? "private_block_notice",
+          botMetadata: communityBotMetadata(
+            "keruv",
+            notice.metadata,
+            notice.command_key ?? "private_block_notice",
+            noticeBody,
+          ),
+        };
+        shouldStickToBottomRef.current = true;
+        setMessages((current) => [...current, blockerMessage]);
       }
       if (privateModerationFeedback && activeChannelIdRef.current === channel.id) {
         const feedback = privateModerationFeedback;

@@ -4364,11 +4364,11 @@ export default function CommunityPage() {
         const row = payload.new as { channel_id?: string; author_id?: string };
         const channelId = row.channel_id;
         if (!channelId || !allowedChannelIds.has(channelId) || row.author_id === userId) return;
+        playCommunityMessageNotification();
         if (activeChannelIdRef.current === channelId && document.visibilityState === "visible") {
           markChannelRead(channelId, userId, activeSpaceId);
           return;
         }
-        playCommunityMessageNotification();
         setUnreadCounts((current) => ({
           ...current,
           [channelId]: Math.min(99, (current[channelId] ?? 0) + 1),
@@ -4382,11 +4382,11 @@ export default function CommunityPage() {
         const row = payload.new as { channel_id?: string };
         const channelId = row.channel_id;
         if (!channelId || !allowedChannelIds.has(channelId)) return;
+        playCommunityMessageNotification();
         if (activeChannelIdRef.current === channelId && document.visibilityState === "visible") {
           markChannelRead(channelId, userId, activeSpaceId);
           return;
         }
-        playCommunityMessageNotification();
         setUnreadCounts((current) => ({
           ...current,
           [channelId]: Math.min(99, (current[channelId] ?? 0) + 1),

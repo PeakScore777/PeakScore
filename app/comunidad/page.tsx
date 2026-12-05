@@ -6020,7 +6020,7 @@ export default function CommunityPage() {
               {isFounder ? (
                 <div className="community-server-menu-wrap relative min-w-0" ref={communityServerMenuRef}>
                   <div className="community-server-menu-trigger">
-                    <span className="community-server-name">{activeSpace?.name ?? "PeakScore Community"}</span>
+                    
                     {activeSpaceBannerMediaKind === "audio" && (
                       <button type="button"
                         className={"community-server-audio-toggle" + (communityHeaderBannerAudioPlaying ? " is-playing" : "")}
@@ -6065,7 +6065,7 @@ export default function CommunityPage() {
                 </div>
               ) : (
                 <div className="community-server-member-heading">
-                  <span className="community-server-name">{activeSpace?.name ?? "PeakScore Community"}</span>
+                  
                   {activeSpaceBannerMediaKind === "audio" && (
                     <button type="button"
                       className={"community-server-audio-toggle" + (communityHeaderBannerAudioPlaying ? " is-playing" : "")}

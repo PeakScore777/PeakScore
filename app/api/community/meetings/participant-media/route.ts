@@ -116,7 +116,7 @@ export async function POST(request: Request) {
     const apiKey = process.env.LIVEKIT_API_KEY?.trim() ?? "";
     const apiSecret = process.env.LIVEKIT_API_SECRET?.trim() ?? "";
     if (!liveKitUrl || !apiKey || !apiSecret) {
-      return fail("LiveKit no está configurado en este entorno.", 503, "LIVEKIT_ENV_MISSING");
+      return fail("La moderación de dispositivos no está disponible temporalmente. Inténtalo más tarde.", 503, "MEETING_SERVICE_UNAVAILABLE");
     }
 
     const liveKit = new LiveKitAPI({ host: liveKitHttpHost(liveKitUrl), apiKey, secret: apiSecret });
@@ -145,7 +145,7 @@ export async function POST(request: Request) {
       const detail = cause instanceof Error ? cause.message.toLowerCase() : "";
       if (enabled && /unmute|permission|not allowed|disabled|forbidden/.test(detail)) {
         return fail(
-          "LiveKit no permite reactivar pistas remotamente en la configuración actual. Activa «Admins can remotely unmute tracks» en los ajustes del proyecto LiveKit para habilitar esta función.",
+          "No se pudo reactivar ese dispositivo desde la moderación. El participante debe activarlo desde su propio dispositivo.",
           409,
           "LIVEKIT_REMOTE_UNMUTE_DISABLED",
         );

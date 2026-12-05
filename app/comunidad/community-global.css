@@ -4837,7 +4837,7 @@ body:has(.community-page[data-community-surface="light"]) .community-page .commu
 
 /* Mobile light-theme channel details: override the legacy obsidian layer.
    Only the signed-in member card stays black; its "Tu perfil" label sits on white. */
-@media (max-width: 680px) {
+@media (max-width: 1180px) and (orientation: portrait), (max-width: 680px) {
   body:has(.community-page[data-community-surface="light"]) .community-page.community-page .community-layout .community-member-sidebar,
   body:has(.community-page[data-community-surface="light"]) .community-page.community-page .community-layout .community-member-sidebar .community-member-sidebar-scroll {
     background: #ffffff !important;

@@ -484,8 +484,6 @@ function accountTag(value?: string | null) {
   return clean;
 }
 
-const DISPLAY_NAME_UNICASE_STYLES = new Set<DisplayNameStyle>(["display", "retro", "street-block"]);
-
 function DisplayNameMotionPreview({ value, animation, className = "", style, tag = "span" }: {
   value: string;
   animation: DisplayNameAnimation;
@@ -494,20 +492,10 @@ function DisplayNameMotionPreview({ value, animation, className = "", style, tag
   tag?: "strong" | "span" | "h2" | "h3";
 }) {
   const Tag = tag;
-  const styleToken = className.split(/\s+/).find((token) => token.startsWith("is-name-style-"));
-  const styleId = styleToken?.replace("is-name-style-", "") as DisplayNameStyle | undefined;
-  const needsLowercaseGlyphFallback = styleId ? DISPLAY_NAME_UNICASE_STYLES.has(styleId) : false;
-  const renderedName = needsLowercaseGlyphFallback
-    ? Array.from(value).map((character, index) => {
-        const isLowercaseLetter = character !== character.toUpperCase() && character === character.toLowerCase();
-        return isLowercaseLetter
-          ? <span key={index} className="ps-community-name-lowercase-glyph">{character}</span>
-          : character;
-      })
-    : value;
-  // Retain the legacy prop shape for stored profiles, but render the name statically.
+  // Apply one complete typeface to the entire original string. CSS selects
+  // mixed-case families; no character is split or rewritten.
   void animation;
-  return <Tag className={className} style={style}>{renderedName}</Tag>;
+  return <Tag className={className} style={style}>{value}</Tag>;
 }
 
 function PosterCollectionVideoPreview({
@@ -2583,11 +2571,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                             title={item.label + " · " + item.description}
                             aria-label={item.label + ". " + item.description}
                             onClick={() => setDraftDisplayNameStyle(item.id)} aria-pressed={draftDisplayNameStyle === item.id}>
-                            <span className="ps-community-name-font-specimen" aria-label="Aa">
-                              {DISPLAY_NAME_UNICASE_STYLES.has(item.id)
-                                ? <>{item.sample.slice(0, 1)}<span className="ps-community-name-lowercase-glyph">{item.sample.slice(1)}</span></>
-                                : item.sample}
-                            </span>
+                            <span className="ps-community-name-font-specimen" aria-label="Aa">{item.sample}</span>
                             <small className="ps-community-name-font-label">{item.label}</small>
                           </button>
                         ))}

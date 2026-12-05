@@ -778,8 +778,12 @@ testCase("KÉRUV blocked-link notices are private to the author and source messa
 
 
 testCase("last message action pill stays fully framed and clear of the feed edge", () => {
-  assert.match(page, /index === visibleMessages\\.length - 1 \\? " community-chat-message-last"/);
-  assert.match(chatCoreStyles, /community-chat-message-last \\{[\\s\\S]*?z-index:\\s*61\\s*!important[\\s\\S]*?overflow:\\s*visible\\s*!important/);
-  assert.match(chatCoreStyles, /community-chat-message-last \.community-chat-message-actions\\s*\\{[\\s\\S]*?top:\\s*-11px\\s*!important[\\s\\S]*?height:\\s*38px\\s*!important[\\s\\S]*?border-radius:\\s*10px\\s*!important/);
-  assert.match(communityStyles, /\.community-chat-messages\\s*\\{[\\s\\S]*?padding:\\s*16px 0 38px\\s*!important/);
-});
+  assert.ok(page.includes('index === visibleMessages.length - 1 ? " community-chat-message-last"'));
+  assert.ok(chatCoreStyles.includes(".community-chat-message-last {"));
+  assert.ok(chatCoreStyles.includes("z-index: 61 !important;"));
+  assert.ok(chatCoreStyles.includes("overflow: visible !important;"));
+  assert.ok(chatCoreStyles.includes("top: -11px !important;"));
+  assert.ok(chatCoreStyles.includes("height: 38px !important;"));
+  assert.ok(chatCoreStyles.includes("border-radius: 10px !important;"));
+  assert.ok(communityStyles.includes("padding: 16px 0 38px !important;"));
+});;

@@ -295,7 +295,7 @@ async function requestClassification(
     });
 
     if (!response.ok) {
-      console.warn("[RAFAEL] Gemini classification unavailable.", { status: response.status });
+      discardCommunityBackendDiagnostic("[RAFAEL] Gemini classification unavailable.", { status: response.status });
       return null;
     }
 
@@ -357,9 +357,15 @@ export async function registerRafaelGeminiSignal(input: RafaelSignalInput): Prom
         });
 
     if (error) {
-      console.warn("[RAFAEL] Gemini signal could not be stored.", { code: error.code ?? "unknown" });
+      discardCommunityBackendDiagnostic("[RAFAEL] Gemini signal could not be stored.", { code: error.code ?? "unknown" });
     }
   } catch {
-    console.warn("[RAFAEL] Gemini signal registration failed.");
+    discardCommunityBackendDiagnostic("[RAFAEL] Gemini signal registration failed.");
   }
+}
+
+
+function discardCommunityBackendDiagnostic(..._details: unknown[]): void {
+  // Bot and backend provider diagnostics are intentionally not written to terminal output.
+  void _details;
 }

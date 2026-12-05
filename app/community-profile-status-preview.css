@@ -976,3 +976,31 @@
     overflow:hidden!important;
   }
 }
+
+
+/* Vertical-only status expansion in the status editor composer. */
+.ps-community-status-profile-preview > .ps-community-status-preview-bubble-wrap {
+  overflow:visible!important;
+}
+.ps-community-status-profile-preview .ps-community-status-preview-bubble-wrap > .ps-community-status-bubble.status-note-discord,
+.ps-community-status-profile-preview .ps-community-status-preview-bubble-wrap > .ps-community-status-bubble.status-note-discord:hover,
+.ps-community-status-profile-preview .ps-community-status-preview-bubble-wrap > .ps-community-status-bubble.status-note-discord:focus-visible {
+  top:0!important;
+  width:fit-content!important;
+  max-width:100%!important;
+  height:auto!important;
+  max-height:none!important;
+  transform:none!important;
+  transform-origin:top left!important;
+}
+.ps-community-status-profile-preview .ps-community-status-preview-bubble-wrap > .ps-community-status-bubble.status-note-discord:hover > .ps-community-status-bubble-text,
+.ps-community-status-profile-preview .ps-community-status-preview-bubble-wrap > .ps-community-status-bubble.status-note-discord:focus-visible > .ps-community-status-bubble-text {
+  width:100%!important;
+  max-width:100%!important;
+  height:auto!important;
+  max-height:none!important;
+  overflow:visible!important;
+  white-space:normal!important;
+  overflow-wrap:anywhere!important;
+  word-break:normal!important;
+}

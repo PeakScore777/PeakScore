@@ -1592,7 +1592,7 @@ export default function CommunityPage() {
 
   // Measure the actual action pill against the scroll viewport. The pill can be
   // clipped even when the message itself still has room, especially on grouped messages.
-  const updateMessageActionsPlacement = (messageId: string, article: HTMLElement) => {
+  const updateMessageActionsPlacement = useCallback((messageId: string, article: HTMLElement) => {
     const scrollViewport = article.closest<HTMLElement>(".community-chat-scroll");
     const actionPill = article.querySelector<HTMLElement>(".community-chat-message-actions");
     if (!scrollViewport || !actionPill) {
@@ -1617,7 +1617,7 @@ export default function CommunityPage() {
       if (current?.messageId === messageId && current.liftPx === liftPx) return current;
       return { messageId, liftPx };
     });
-  };
+  }, []);
   const [messageToDelete, setMessageToDelete] = useState<Message | null>(null);
   const [attachmentPreview, setAttachmentPreview] = useState<{ url: string; alt: string } | null>(null);
   const [deletingMessage, setDeletingMessage] = useState(false);
@@ -4847,7 +4847,7 @@ export default function CommunityPage() {
         updateMessageActionsPlacement(activeMessageId, activeArticle);
       }
     }
-  }, [hoveredMessageId, messageMenuFor, reactionPickerFor]);
+  }, [hoveredMessageId, messageMenuFor, reactionPickerFor, updateMessageActionsPlacement]);
 
   useEffect(() => {
     const element = feedScrollRef.current;

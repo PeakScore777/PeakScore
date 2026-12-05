@@ -1933,3 +1933,59 @@ body:has(.ps-community-editor-overlay) {
   inset:0!important;
   z-index:2147483500!important;
 }
+
+
+/* Collection scrollbar: a visible light thumb, with no dark track stripe. */
+.ps-community-poster-collection-content {
+  scrollbar-color: #f3f5f8 transparent !important;
+  scrollbar-width: thin;
+}
+.ps-community-poster-collection-content::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+.ps-community-poster-collection-content::-webkit-scrollbar-track {
+  background: transparent !important;
+}
+.ps-community-poster-collection-content::-webkit-scrollbar-thumb {
+  border: 1px solid rgb(255 255 255 / 25%);
+  border-radius: 8px;
+  background: #f3f5f8 !important;
+}
+.ps-community-poster-collection-content::-webkit-scrollbar-thumb:hover {
+  background: #ffffff !important;
+}
+
+/* The destructive action keeps a dark label for contrast on its red surface. */
+.ps-community-poster-remove .ps-community-poster-remove-label,
+.ps-community-poster-remove-label {
+  color: #15171b !important;
+  -webkit-text-fill-color: #15171b !important;
+}
+
+/* Collection dialogs are shared by banners and visual signatures. */
+.ps-community-poster-header-actions button[aria-label="Cerrar colección"],
+.ps-community-poster-header-actions button[aria-label="Cerrar colección"] svg {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+}
+.ps-community-poster-header-actions button[aria-label="Cerrar colección"] {
+  background: #11151a !important;
+}
+
+/* Remove the extra panel behind the hue bar and hex value in the profile theme picker. */
+.ps-community-editor-sidebar-color-picker,
+.ps-community-editor-sidebar-color-picker .ps-community-color-picker-hue-wrap,
+.ps-community-editor-sidebar-color-picker .ps-community-color-picker-hex {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.ps-community-editor-sidebar-color-picker .ps-community-color-picker-hue-wrap {
+  border: 0 !important;
+  padding: 0 !important;
+}
+.ps-community-editor-sidebar-color-picker .ps-community-color-picker-hex {
+  border-color: transparent !important;
+  padding-right: 0 !important;
+  padding-left: 0 !important;
+}

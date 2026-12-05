@@ -2099,7 +2099,7 @@ testCase("private professors voice room is seeded under PROFESORES and is filter
 
   assert.match(memberScreenShareMigration, /'voz-de-profesores'[\s\S]*?'Voz de profesores'[\s\S]*?'PROFESORES'[\s\S]*?true[\s\S]*?'voice'/);
   assert.match(memberScreenShareMigration, /private\.can_view_private_community_channel/);
-  assert.match(privateChannelMigration, /private\.can_view_private_community_channel/);
+  assert.match(privateChannelMigration, /assignment\.role_key in \('profesor',\s*'moderador',\s*'administrador'\)/);
   assert.match(privateChannelMigration, /assignment\.role_key in \('profesor','moderador','administrador'\)/);
   assert.match(communityPage, /channel\.channel_type === "voice"[\s\S]*?<Volume2 size=\{17\}\/>[\s\S]*?<LockKeyhole/);
   assert.match(communityPage, /activeChannel\.channel_type === "voice"[\s\S]*?<Volume2 size=\{21\}\/>[\s\S]*?<LockKeyhole/);

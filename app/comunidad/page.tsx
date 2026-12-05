@@ -1701,7 +1701,6 @@ export default function CommunityPage() {
   const [error, setError] = useState("");
   const [isCommunityOnline, setIsCommunityOnline] = useState(true);
   const [mobileChannelsOpen, setMobileChannelsOpen] = useState(false);
-  const [mobileChannelsGestureActive, setMobileChannelsGestureActive] = useState(false);
 
   const [onlineMemberIds, setOnlineMemberIds] = useState<string[]>([]);
   const [voiceParticipantsByChannel, setVoiceParticipantsByChannel] = useState<Record<string, CommunityVoiceParticipant[]>>({});
@@ -6284,7 +6283,7 @@ export default function CommunityPage() {
     const fromMembers = Boolean(target.closest(".community-member-sidebar"));
     const fromChannels = Boolean(target.closest(".community-sidebar, .community-server-rail"));
     const fromChat = Boolean(target.closest(".community-chat-column"));
-    const isMobile = window.matchMedia("(max-width: 680px), (min-width: 681px) and (max-width: 1180px) and (orientation: portrait)").matches;
+    const isMobile = isMobileCommunityViewport;
     const isTextControl = Boolean(target.closest("input, textarea, select, [contenteditable='true']"));
     // clientWidth is read once per gesture, never inside touchmove / animation frames.
     const width = isMobile ? layout.clientWidth : 0;
@@ -6355,9 +6354,9 @@ export default function CommunityPage() {
     }
 
     if (mobileChannelGestureRef.current) {
-      // Mount/preload a video banner before the drawer becomes visible. This is
-      // a one-time state change at gesture start, never a per-frame update.
-      setMobileChannelsGestureActive(true);
+      layout.classList.add("community-mobile-channel-arming");
+    } else if (mobileMemberGestureRef.current) {
+      layout.classList.add("community-mobile-member-arming");
     }
     if (mobileChannelGestureRef.current || mobileMemberGestureRef.current) {
       // Cache the moving DOM layers before the finger moves. The hot path below
@@ -6415,8 +6414,8 @@ export default function CommunityPage() {
         mobileChannelGestureRef.current = null;
         mobileMemberGestureRef.current = null;
         mobileSwipeLayersRef.current = null;
-        setMobileChannelsGestureActive(false);
-        layout.classList.remove("community-mobile-gesture-arming");
+
+        layout.classList.remove("community-mobile-gesture-arming", "community-mobile-channel-arming", "community-mobile-member-arming");
         return;
       }
       const expectsRight = channelGesture
@@ -6425,8 +6424,9 @@ export default function CommunityPage() {
       if ((expectsRight && deltaX <= 0) || (!expectsRight && deltaX >= 0)) return;
       gesture.dragging = true;
       memberSwipeStartRef.current = null;
-      layout.classList.remove("community-mobile-gesture-arming");
+      layout.classList.remove("community-mobile-gesture-arming", "community-mobile-channel-arming", "community-mobile-member-arming");
       if (channelGesture) layout.classList.add("community-mobile-channel-gesture");
+      else layout.classList.add("community-mobile-member-gesture");
       layout.classList.add("community-mobile-navigating");
     }
 
@@ -6485,7 +6485,7 @@ export default function CommunityPage() {
     const layers = mobileSwipeLayersRef.current;
     mobileSwipeLayersRef.current = null;
     const layout = communityLayoutRef.current;
-    layout?.classList.remove("community-mobile-navigating", "community-mobile-gesture-arming", "community-mobile-channel-gesture");
+    layout?.classList.remove("community-mobile-navigating", "community-mobile-gesture-arming", "community-mobile-channel-arming", "community-mobile-member-arming", "community-mobile-channel-gesture", "community-mobile-member-gesture");
     const movingLayers = layers
       ? [layers.serverRail, layers.chatColumn]
       : [];
@@ -6506,7 +6506,7 @@ export default function CommunityPage() {
     const gesture = channelGesture ?? memberGesture;
     mobileChannelGestureRef.current = null;
     mobileMemberGestureRef.current = null;
-    setMobileChannelsGestureActive(false);
+
     const touch = event.changedTouches[0];
 
     if (gesture?.dragging && touch) {
@@ -6724,7 +6724,7 @@ export default function CommunityPage() {
           memberSwipeStartRef.current = null;
           mobileChannelGestureRef.current = null;
           mobileMemberGestureRef.current = null;
-          setMobileChannelsGestureActive(false);
+
           clearMobileChannelDrag();
         }}
       >
@@ -6756,7 +6756,7 @@ export default function CommunityPage() {
           <div className="community-server-header relative isolate flex min-h-[78px] items-center overflow-visible border-b border-[#28313d] px-3 py-2">
             {activeSpace?.banner_url
               && activeSpaceBannerMediaKind === "video"
-              && (!isMobileCommunityViewport || mobileChannelsOpen || mobileChannelsGestureActive) && (
+              && (!isMobileCommunityViewport || mobileChannelsOpen) && (
                 <video key={activeSpace.banner_path ?? activeSpace.banner_url} src={activeSpace.banner_url}
                   autoPlay muted loop playsInline
                   preload="metadata"

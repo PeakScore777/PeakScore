@@ -2201,3 +2201,11 @@ testCase("desktop floating voice dock shows only core controls, preserves the fu
   assert.match(meetingsStyles, /\.ps-meetings-room\.is-backgrounded:has\(\.ps-meetings-controlbar\.is-hidden\)[\s\S]*?padding-bottom:0!important/);
   assert.match(meetingsStyles, /@media \(max-width:760px\)[\s\S]*?\.ps-meetings-room\.is-backgrounded \{display:none!important\}/);
 });
+
+testCase("floating call controls use a thin compact tray without shrinking the three buttons", () => {
+  const compactTray = meetingsStyles.slice(meetingsStyles.lastIndexOf("Compact the floating-call control tray"));
+  assert.match(compactTray, /\.ps-meetings-room\.is-backgrounded \.ps-meetings-controlbar[\s\S]*?height:auto!important[\s\S]*?min-height:0!important[\s\S]*?padding:0!important/);
+  assert.match(compactTray, /\.ps-meetings-room\.is-backgrounded \.ps-meetings-controls[\s\S]*?height:44px!important[\s\S]*?min-height:44px!important[\s\S]*?padding:3px 8px!important/);
+  assert.match(compactTray, /\.ps-meetings-room\.is-backgrounded \.ps-meetings-controls > \.ps-meetings-control-group[\s\S]*?height:auto!important[\s\S]*?min-height:0!important/);
+  assert.match(compactTray, /\.ps-meetings-room\.is-backgrounded \.ps-meetings-control-group:has\(\.ps-meetings-leave\) \.ps-meetings-leave[\s\S]*?width:34px!important[\s\S]*?height:34px!important/);
+});

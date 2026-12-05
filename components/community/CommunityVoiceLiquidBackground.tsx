@@ -8,12 +8,18 @@ import {
 
 const DESKTOP_VIEWPORT = "(min-width: 761px)";
 
+type Props = {
+  /** Allow the offline screen to reuse the water animation on narrow viewports. */
+  enableOnMobile?: boolean;
+};
+
 /**
- * Desktop-only Liquid Ripple background for the voice-channel lobby.
- * Initialization is deferred one frame so React Strict Mode's development
- * setup/cleanup cycle cannot destroy the WebGL context before the real mount.
+ * Liquid Ripple background for the voice-channel lobby.
+ * Normal voice rooms stay desktop-only; the offline screen can opt into a
+ * reduced-resolution mobile version so its fallback screen keeps the same look.
+ * Initialization is deferred one frame for React Strict Mode safety.
  */
-export default function CommunityVoiceLiquidBackground() {
+export default function CommunityVoiceLiquidBackground({ enableOnMobile = false }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -76,8 +82,10 @@ export default function CommunityVoiceLiquidBackground() {
       canvas.dataset.liquidRipple = "off";
     };
 
+    const shouldRun = () => desktopViewport.matches || enableOnMobile;
+
     const start = () => {
-      if (!desktopViewport.matches || initFrame) return;
+      if (!shouldRun() || initFrame) return;
 
       if (water) {
         water.resume();
@@ -89,8 +97,9 @@ export default function CommunityVoiceLiquidBackground() {
       // Wait until layout has assigned the canvas its real CSS width/height.
       initFrame = window.requestAnimationFrame(() => {
         initFrame = 0;
-        if (!desktopViewport.matches || !canvas.isConnected || water) return;
+        if (!shouldRun() || !canvas.isConnected || water) return;
 
+        const isMobileViewport = !desktopViewport.matches;
         water = createLiquidRipple(canvas, {
           palette: {
             top: "#11194f",
@@ -108,11 +117,12 @@ export default function CommunityVoiceLiquidBackground() {
             caustics: 0.58,
             specular: 1.1,
           },
-          maxRipples: 16,
+          maxRipples: isMobileViewport ? 8 : 16,
           interactive: false,
           ambient: 0,
-          pointerThrottle: 42,
-          dprCap: 1,
+          pointerThrottle: isMobileViewport ? 54 : 42,
+          // Keep the offline fallback light on phones and smaller GPUs.
+          dprCap: isMobileViewport ? 0.65 : 1,
           speed: 0.9,
           opacity: 0.96,
           respectReducedMotion: true,
@@ -134,8 +144,8 @@ export default function CommunityVoiceLiquidBackground() {
       });
     };
 
-    const syncDesktopMode = () => {
-      if (desktopViewport.matches) start();
+    const syncViewportMode = () => {
+      if (shouldRun()) start();
       else {
         if (initFrame) {
           window.cancelAnimationFrame(initFrame);
@@ -145,11 +155,11 @@ export default function CommunityVoiceLiquidBackground() {
       }
     };
 
-    syncDesktopMode();
-    desktopViewport.addEventListener("change", syncDesktopMode);
+    syncViewportMode();
+    desktopViewport.addEventListener("change", syncViewportMode);
 
     return () => {
-      desktopViewport.removeEventListener("change", syncDesktopMode);
+      desktopViewport.removeEventListener("change", syncViewportMode);
       if (initFrame) window.cancelAnimationFrame(initFrame);
       initFrame = 0;
       dispose();

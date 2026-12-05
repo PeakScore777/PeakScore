@@ -6249,7 +6249,11 @@ export default function CommunityPage() {
                         className={"community-nav-item community-channel-link " + (active ? "community-nav-active" : "") + (hasUnreadMessages ? " community-channel-has-unread" : "")}>
                         {channel.is_private ? (
                           <span className="community-private-channel-glyph" aria-label="Canal privado" title="Canal privado">
-                            <span className="community-private-channel-hash" aria-hidden="true">#</span>
+                            {channel.channel_type === "voice"
+                              ? <Volume2 size={17}/>
+                              : channel.channel_type === "stage"
+                                ? <Podcast size={17}/>
+                                : <span className="community-private-channel-hash" aria-hidden="true">#</span>}
                             <LockKeyhole className="community-private-channel-lock" size={9} aria-hidden="true"/>
                           </span>
                         ) : <Icon size={17} className="community-channel-glyph"/>}
@@ -6333,7 +6337,12 @@ export default function CommunityPage() {
               </button>
               {activeChannel?.is_private ? (
                 <span className="community-chat-private-channel-glyph" aria-label="Canal privado">
-                  <Hash size={21}/><LockKeyhole size={10}/>
+                  {activeChannel.channel_type === "voice"
+                    ? <Volume2 size={21}/>
+                    : activeChannel.channel_type === "stage"
+                      ? <Podcast size={21}/>
+                      : <Hash size={21}/>}
+                  <LockKeyhole size={10}/>
                 </span>
               ) : activeChannel?.channel_type === "voice"
                 ? <Volume2 size={21} className="community-chat-hash"/>

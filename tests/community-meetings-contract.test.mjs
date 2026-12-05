@@ -2220,7 +2220,9 @@ testCase("floating call uses a black stateful capsule and shows only the complet
   assert.match(dock, /\.ps-meetings-camera-tile\.is-audio-only \.ps-meetings-avatar[\s\S]*?width:124px!important[\s\S]*?height:124px!important/);
   const finalAlignment = meetingsStyles.slice(meetingsStyles.lastIndexOf("Final floating-dock alignment:"));
   assert.match(finalAlignment, /:has\(\.ps-meetings-controlbar\.is-hidden\) \.ps-meetings-content[\s\S]*?padding:0!important/);
-  assert.match(finalAlignment, /\.ps-meetings-camera-name[\s\S]*?bottom:58px!important/);
+  const finalPolish = meetingsStyles.slice(meetingsStyles.lastIndexOf("Final floating call polish:"));
+  assert.match(finalPolish, /\.ps-meetings-camera-name[\s\S]*?bottom:12px!important[\s\S]*?left:12px!important/);
+  assert.match(finalPolish, /\.ps-meetings-controls[\s\S]*?padding:0!important[\s\S]*?border:0!important[\s\S]*?border-radius:0!important[\s\S]*?background:transparent!important[\s\S]*?box-shadow:none!important/);
   assert.match(finalAlignment, /data-mobile-av-control="microphone"[\s\S]*?width:36px!important[\s\S]*?height:36px!important/);
   assert.match(finalAlignment, /data-mobile-av-control="camera"[\s\S]*?width:36px!important[\s\S]*?height:36px!important/);
   assert.match(finalAlignment, /:has\(> \.ps-meetings-control\.ps-meetings-leave\)[\s\S]*?width:36px!important[\s\S]*?height:36px!important/);

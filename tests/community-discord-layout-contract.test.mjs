@@ -609,3 +609,21 @@ testCase("day theme maps black community surfaces to bright layered panels with 
   assert.match(communityChatStyles, /\.community-page\.community-page\[data-community-surface="light"\] \.community-member-sidebar[\s\S]*?background:#eef1f5!important/);
   assert.match(communityChatStyles, /\.community-page\.community-page\[data-community-surface="light"\] \.ps-meetings-room,[\s\S]*?background:#050607!important/);
 });
+
+
+testCase("light theme keeps the channel list and member roster white while the own-profile dock stays black", () => {
+  assert.match(communityChatStyles, /community-page\.community-page\.community-page\[data-community-surface="light"\] \.community-layout \.community-channel-list[\s\S]*?background:#f1f3f6!important/);
+  assert.match(communityChatStyles, /community-page\.community-page\.community-page\[data-community-surface="light"\] \.community-layout \.community-channel-link:hover[\s\S]*?background:#e7ecf2!important/);
+  assert.match(communityChatStyles, /community-page\.community-page\.community-page\[data-community-surface="light"\] \.community-chat-header-actions \.community-member-toggle:hover[\s\S]*?background:#edf1f6!important/);
+  assert.match(communityChatStyles, /community-page\.community-page\.community-page\[data-community-surface="light"\] \.community-layout \.community-member-sidebar[\s\S]*?background:#fff!important/);
+  assert.match(communityChatStyles, /community-member-sidebar-scroll,[\s\S]*?community-member-roster-list[\s\S]*?background:#fff!important/);
+  assert.match(communityChatStyles, /community-member-own-dock,[\s\S]*?background:#050607!important/);
+});
+
+testCase("light theme applies to profile editor and name appearance portals without recoloring user profile previews", () => {
+  assert.match(communityChatStyles, /:root:has\(\.community-page\[data-community-surface="light"\]\) \.ps-community-editor-v2\.ps-community-editor-v2[\s\S]*?background:#f7f8fa!important/);
+  assert.match(communityChatStyles, /:root:has\(\.community-page\[data-community-surface="light"\]\) \.ps-community-editor-main\.ps-community-editor-main[\s\S]*?background:#fff!important/);
+  assert.match(communityChatStyles, /:root:has\(\.community-page\[data-community-surface="light"\]\) \.ps-community-picker-modal\.ps-community-picker-modal[\s\S]*?background:#fff!important/);
+  assert.match(communityChatStyles, /\.ps-community-picker-modal :is\(\.ps-community-picker-header,\.ps-community-picker-collection,\.ps-community-picker-preview,\.ps-community-picker-footer\)/);
+  assert.doesNotMatch(communityChatStyles, /\.ps-community-editor-preview-card\s*\{[^}]*background:#fff!important/);
+});

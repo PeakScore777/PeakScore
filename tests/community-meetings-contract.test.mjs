@@ -2218,6 +2218,9 @@ testCase("blocked messages and images show sender-only Rafael feedback with prog
 
   assert.match(messageRoute, /function buildPrivateRafaelFeedback/);
   assert.match(messageRoute, /moderation_feedback: moderationFeedback/);
+  assert.match(messageRoute, /function buildKeruvBlockingNotice/);
+  assert.match(messageRoute, /blocking_notice: buildKeruvBlockingNotice\(reason\)/);
+  assert.match(messageRoute, /blocking_notice: buildKeruvBlockingNotice\(keruvBlockCopy\(key\)\)/);
   assert.match(messageRoute, /warning_limit: 3/);
   assert.match(messageRoute, /timeout_applied: timeoutApplied/);
   assert.match(messageRoute, /contains\("metadata", \{ source_message_id: messageId, target_user_id: userId \}\)/);
@@ -2225,6 +2228,9 @@ testCase("blocked messages and images show sender-only Rafael feedback with prog
 
   assert.match(attachmentRoute, /function buildAttachmentModerationFeedback/);
   assert.match(attachmentRoute, /moderation_feedback: moderationFeedback/);
+  assert.match(attachmentRoute, /function buildKeruvAttachmentBlockingNotice/);
+  assert.match(attachmentRoute, /blocking_notice: buildKeruvAttachmentBlockingNotice\(reason\)/);
+  assert.match(attachmentRoute, /blocking_notice: buildKeruvAttachmentBlockingNotice\(keruvReason\)/);
   assert.match(attachmentRoute, /warning_limit: 3/);
   assert.match(attachmentRoute, /register_keruv_blocked_attempt/);
 
@@ -2237,6 +2243,10 @@ testCase("blocked messages and images show sender-only Rafael feedback with prog
 
   assert.match(communityPage, /let privateModerationFeedback: PrivateModerationFeedback \| null = null/);
   assert.match(communityPage, /privateModerationFeedback = payload\?\.moderation_feedback \?\? null/);
+  assert.match(communityPage, /privateBlockingNotice = payload\?\.blocking_notice \?\? null/);
+  assert.match(communityPage, /function appendPrivateGuardianNotice/);
+  assert.match(communityPage, /id: "private-blocker-"/);
+  assert.match(communityPage, /botKey: "keruv"/);
   assert.match(communityPage, /id: "private-moderation-"/);
   assert.match(communityPage, /isLocalOnlyNotice\?: boolean/);
   assert.match(communityPage, /isLocalOnlyNotice: true/);

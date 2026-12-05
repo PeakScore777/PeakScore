@@ -8046,3 +8046,49 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
   );
 }
 
+
+
+/* Vertical-only status expansion: keep the anchor and width fixed. */
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row {
+  overflow:visible!important;
+}
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord,
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:hover,
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:focus-visible {
+  top:23.5px!important;
+  width:fit-content!important;
+  min-width:0!important;
+  max-width:min(248px,calc(100% - 154px))!important;
+  height:auto!important;
+  min-height:44px!important;
+  max-height:none!important;
+  transform:none!important;
+  transform-origin:top left!important;
+  align-items:flex-start!important;
+}
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:hover,
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:focus-visible {
+  width:fit-content!important;
+  max-width:min(248px,calc(100% - 154px))!important;
+  height:auto!important;
+  max-height:none!important;
+}
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:hover > .ps-community-note-bubble-text,
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:focus-visible > .ps-community-note-bubble-text {
+  width:100%!important;
+  max-width:100%!important;
+  height:auto!important;
+  max-height:none!important;
+  overflow:visible!important;
+  white-space:normal!important;
+  overflow-wrap:anywhere!important;
+  word-break:normal!important;
+}
+@media(max-width:560px) {
+  .ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord,
+  .ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:hover,
+  .ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:focus-visible {
+    top:16px!important;
+    max-width:min(230px,calc(100% - 120px))!important;
+  }
+}

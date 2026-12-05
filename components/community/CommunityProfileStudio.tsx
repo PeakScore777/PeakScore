@@ -6469,7 +6469,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   bottom:max(0px,calc((100vh - 995px)/2 - 8px))!important;
   width:min(490px,calc(100vw - 40px))!important;
   max-width:490px!important;
-  transform:translateX(-10px)!important;
+  transform:translateX(-40px)!important;
 }
 @media(max-width:760px) {
   .ps-community-editor-savebar {

@@ -1839,18 +1839,16 @@ export default function CommunityMeetingRoom({
     [participants, isBackgrounded, displayPreferences.hideOwnView, displayPreferences.hideParticipantsWithoutVideo, cameraTrackByParticipant],
   );
 
-  // The floating dock always uses the single-profile composition.
-  const galleryLayout = useMemo(() => (
-    isBackgrounded
-      ? "is-single"
-      : participants.length <= 1
-        ? (galleryParticipants.length <= 1 ? "is-single" : "is-small-group")
-        : participants.length <= 4
-          ? (galleryParticipants.length <= 1 ? "is-single" : "is-small-group")
-          : participants.length <= 9
-            ? (galleryParticipants.length <= 4 ? "is-small-group" : "is-gallery")
-            : (galleryParticipants.length <= 4 ? "is-small-group" : galleryParticipants.length <= 9 ? "is-gallery" : "is-large-gallery")
-  ), [isBackgrounded, participants.length, galleryParticipants.length]);
+  // Explicit participant layouts keep the stage predictable across phones,
+  // tablets and desktops. A one-person call remains centered; 2-4 participants
+  // use a two-column mosaic; larger rooms expand to 3/4 columns.
+  const galleryLayout = useMemo(() => {
+    const visibleCount = galleryParticipants.length;
+    if (isBackgrounded || visibleCount <= 1) return "is-single";
+    if (visibleCount <= 4) return "is-small-group";
+    if (visibleCount <= 9) return "is-gallery";
+    return "is-large-gallery";
+  }, [isBackgrounded, galleryParticipants.length]);
 
 
   useEffect(() => {

@@ -242,7 +242,7 @@ export async function POST(request: Request) {
         { p_user_id: authorized.user.id },
       );
       if (everyonePermissionError) {
-        console.error("[meeting-chat] @everyone permission check failed.", { code: everyonePermissionError.code ?? "unknown" });
+        discardCommunityBackendDiagnostic("[meeting-chat] @everyone permission check failed.", { code: everyonePermissionError.code ?? "unknown" });
         return fail("No se pudo comprobar el permiso para mencionar a toda la comunidad.", 503);
       }
       if (canMentionEveryone !== true) {
@@ -262,7 +262,7 @@ export async function POST(request: Request) {
       p_body: body,
     });
     if (deterministic.error) {
-      console.error("[meeting-chat] Deterministic moderation could not complete.", { code: deterministic.error.code ?? "unknown" });
+      discardCommunityBackendDiagnostic("[meeting-chat] Deterministic moderation could not complete.", { code: deterministic.error.code ?? "unknown" });
       return fail("No se pudo completar la revisión de seguridad. Inténtalo de nuevo.", 503);
     }
     if ((deterministic.data as { blocked?: unknown } | null)?.blocked === true) {
@@ -305,7 +305,7 @@ export async function POST(request: Request) {
         p_label: keruvReview.reason,
       });
       if (recorded.error) {
-        console.error("[meeting-chat] KÉRUV block could not be persisted.", { code: recorded.error.code ?? "unknown" });
+        discardCommunityBackendDiagnostic("[meeting-chat] KÉRUV block could not be persisted.", { code: recorded.error.code ?? "unknown" });
         return fail("No se pudo completar la revisión de seguridad. Inténtalo de nuevo.", 503);
       }
       const moderation = safeModerationFeedback(recorded.data);
@@ -345,7 +345,7 @@ export async function POST(request: Request) {
       },
     );
     if (createError) {
-      console.error("[meeting-chat] Atomic message insert failed.", { code: createError.code ?? "unknown" });
+      discardCommunityBackendDiagnostic("[meeting-chat] Atomic message insert failed.", { code: createError.code ?? "unknown" });
       const updatedRestriction = await currentRestriction(authorized.supabase, authorized.channel.space_id);
       if (updatedRestriction) {
         return fail(updatedRestriction.message, 423, updatedRestriction.code, {
@@ -435,4 +435,10 @@ export async function DELETE(request: Request) {
     // A future token request also closes an old session after LiveKit reports zero participants.
     return NextResponse.json({ closed: false });
   }
+}
+
+
+function discardCommunityBackendDiagnostic(..._details: unknown[]): void {
+  // Backend and moderation diagnostics are intentionally not written to terminal output.
+  void _details;
 }

@@ -1039,7 +1039,7 @@ testCase("Meeting connection errors expose only safe, actionable public messages
   assert.match(meetingRoom, /<p>\{error\}<\/p>/);
   assert.match(tokenRoute, /MEETING_SERVICE_UNAVAILABLE/);
   assert.doesNotMatch(tokenRoute, /error\.message/);
-  assert.doesNotMatch(meetingRoom, /LIVEKIT_API_SECRET|LIVEKIT_API_KEY|SUPABASE_SERVICE_ROLE_KEY|PEAKSCORE_MEETINGS_ENABLED|\\.env/);
+  assert.doesNotMatch(meetingRoom, /LIVEKIT_API_SECRET|LIVEKIT_API_KEY|SUPABASE_SERVICE_ROLE_KEY|PEAKSCORE_MEETINGS_ENABLED|\.env/);
   const publicFailureCalls = [...tokenRoute.matchAll(/return fail\(([\s\S]*?)\);/g)]
     .map(([, call]) => call)
     .join("\n");

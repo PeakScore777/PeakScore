@@ -3271,7 +3271,7 @@ export default function CommunityMeetingRoom({
             />
           )}
           <div className={"ps-meetings-content" + (participantsOpen ? "" : " has-hidden-participants")}>
-            <div className={"ps-meetings-stage" + (screenShareFocused ? " has-focused-screen-share" : "")}>
+            <div className={"ps-meetings-stage" + (!isBackgrounded && screenShareFocused ? " has-focused-screen-share" : "")}>
               {!isBackgrounded && (screenShare || isScreenShareStarting) ? (
                 <div
                   className={"ps-meetings-screen-share" + (screenShareFocused ? " is-focused" : "")}

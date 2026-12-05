@@ -4102,9 +4102,8 @@
 }
 
 
-/* Tablet landscape — give the opened member profile more room and clearer
-   hierarchy. Scoped to the live profile popout; the profile editor preview
-   keeps its own carefully sized canvas. */
+/* Tablet landscape — profile card scaled up by 20% from the previous tablet size.
+   Keeps the editor preview untouched and stays within the available viewport. */
 @media (min-width: 681px) and (max-width: 1180px) and (orientation: landscape) {
   .ps-community-profile-overlay {
     padding: 19px !important;
@@ -4151,9 +4150,9 @@
   .ps-community-profile-dialog.ps-community-profile-live-card:not(.ps-community-editor-preview-card) .ps-community-profile-live-status {
     top: 29px !important;
     left: 211px !important;
-    max-width: min(340px, calc(100% - 228px)) !important;
+    max-width: min(408px, calc(100% - 228px)) !important;
     padding: 14px 19px !important;
-    font-size: 22px !important;
+    font-size: 18px !important;
     line-height: 1.45 !important;
   }
 
@@ -4174,11 +4173,11 @@
   .ps-community-profile-dialog.ps-community-profile-live-card:not(.ps-community-editor-preview-card) .ps-community-profile-live-identity-line > span {
     min-height: 41px !important;
     padding-inline: 17px !important;
-    font-size: 20px !important;
+    font-size: 17px !important;
   }
 
   .ps-community-profile-dialog.ps-community-profile-live-card:not(.ps-community-editor-preview-card) .ps-community-profile-live-identity-line > small {
-    font-size: 22px !important;
+    font-size: 18px !important;
   }
 
   .ps-community-profile-dialog.ps-community-profile-live-card:not(.ps-community-editor-preview-card) .ps-community-profile-live-roles {
@@ -4189,7 +4188,7 @@
   .ps-community-profile-dialog.ps-community-profile-live-card:not(.ps-community-editor-preview-card) .ps-community-profile-live-roles > span {
     min-height: 43px !important;
     padding: 8px 17px !important;
-    font-size: 20px !important;
+    font-size: 17px !important;
   }
 
   .ps-community-profile-dialog.ps-community-profile-live-card:not(.ps-community-editor-preview-card) .ps-community-profile-live-about {
@@ -4227,6 +4226,6 @@
   .ps-community-profile-dialog.ps-community-profile-live-card:not(.ps-community-editor-preview-card) .ps-community-profile-close {
     min-height: 60px !important;
     padding-inline: 19px !important;
-    font-size: 20px !important;
+    font-size: 17px !important;
   }
 }

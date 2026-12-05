@@ -15,3 +15,28 @@ export const supabase = createBrowserClient(
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
   { global: { fetch: offlineAwareFetch } },
 );
+
+if (typeof window !== "undefined") {
+  const syncAuthRefresh = () => {
+    if (navigator.onLine && document.visibilityState === "visible") {
+      supabase.auth.startAutoRefresh();
+    } else {
+      supabase.auth.stopAutoRefresh();
+    }
+  };
+  const handleOffline = () => {
+    syncAuthRefresh();
+    supabase.realtime.disconnect();
+  };
+  const handleOnline = () => {
+    syncAuthRefresh();
+    supabase.realtime.connect();
+  };
+
+  window.addEventListener("offline", handleOffline);
+  window.addEventListener("online", handleOnline);
+  document.addEventListener("visibilitychange", syncAuthRefresh);
+
+  if (!navigator.onLine) handleOffline();
+  else syncAuthRefresh();
+}

@@ -12671,3 +12671,49 @@
     z-index: 220 !important;
   }
 }
+
+/* Low-cost direct manipulation: only the drawer under the finger gets a GPU layer. */
+/* Phones and portrait tablets: avoid compositing the whole community page.
+   The chat, server rail and account dock stay still; only the active drawer
+   receives a temporary transform layer. */
+@media (max-width: 680px), (min-width: 681px) and (max-width: 1180px) and (orientation: portrait) {
+  .root :global(.community-layout.community-mobile-gesture-arming .community-server-rail),
+  .root :global(.community-layout.community-mobile-gesture-arming .community-chat-column),
+  .root :global(.community-layout.community-mobile-gesture-arming .community-user-panel-dock) {
+    will-change: auto !important;
+  }
+
+  .root :global(.community-layout.community-mobile-channel-arming .community-sidebar),
+  .root :global(.community-layout.community-mobile-member-arming .community-member-sidebar),
+  .root :global(.community-layout.community-mobile-channel-gesture .community-sidebar),
+  .root :global(.community-layout.community-mobile-member-gesture .community-member-sidebar) {
+    will-change: transform !important;
+    backface-visibility: hidden !important;
+  }
+
+  .root :global(.community-layout.community-mobile-channel-gesture .community-sidebar),
+  .root :global(.community-layout.community-mobile-member-gesture .community-member-sidebar) {
+    transition: none !important;
+  }
+
+  .root :global(.community-layout.community-mobile-channels-open .community-sidebar),
+  .root :global(.community-layout.community-mobile-members-open .community-member-sidebar) {
+    will-change: transform;
+    backface-visibility: hidden;
+  }
+
+  .root :global(.community-layout .community-sidebar) {
+    box-shadow: 8px 0 18px rgb(0 0 0 / 18%) !important;
+    transition: transform 180ms cubic-bezier(.2,.78,.2,1) !important;
+  }
+
+  .root :global(.community-layout .community-member-sidebar) {
+    box-shadow: -8px 0 18px rgb(0 0 0 / 12%) !important;
+    transition: transform 180ms cubic-bezier(.2,.78,.2,1) !important;
+  }
+
+  .root :global(.community-layout.community-mobile-navigating.community-mobile-channel-gesture .community-sidebar),
+  .root :global(.community-layout.community-mobile-navigating.community-mobile-member-gesture .community-member-sidebar) {
+    transition: none !important;
+  }
+}

@@ -72,6 +72,13 @@ const DEFAULT_AUDIO_PROCESSING: AudioProcessingSettings = {
   noiseSuppression: true,
   autoGainControl: true,
 };
+function defaultMeetingCameraQuality(): CameraQualityPreset {
+  if (typeof window === "undefined") return "balanced";
+  return window.matchMedia("(min-width: 561px) and (max-width: 1180px) and (pointer: coarse)").matches
+    ? "economy"
+    : "balanced";
+}
+
 const CAMERA_CAPTURE_PRESETS: Record<CameraQualityPreset, {
   label: string;
   detail: string;
@@ -701,8 +708,9 @@ export default function CommunityMeetingRoom({
   const [speakerVolume, setSpeakerVolume] = useState(100);
   const [audioProcessing, setAudioProcessing] = useState<AudioProcessingSettings>(DEFAULT_AUDIO_PROCESSING);
   const audioProcessingRef = useRef<AudioProcessingSettings>(DEFAULT_AUDIO_PROCESSING);
-  const [cameraQuality, setCameraQuality] = useState<CameraQualityPreset>("balanced");
-  const cameraQualityRef = useRef<CameraQualityPreset>("balanced");
+  const initialCameraQuality = defaultMeetingCameraQuality();
+  const [cameraQuality, setCameraQuality] = useState<CameraQualityPreset>(initialCameraQuality);
+  const cameraQualityRef = useRef<CameraQualityPreset>(initialCameraQuality);
   const [displayPreferences, setDisplayPreferences] = useState<MeetingDisplayPreferences>(DEFAULT_MEETING_DISPLAY_PREFERENCES);
   const [displayPreferencesLoaded, setDisplayPreferencesLoaded] = useState(false);
   const [audioInputs, setAudioInputs] = useState<MediaDeviceInfo[]>([]);
@@ -739,11 +747,12 @@ export default function CommunityMeetingRoom({
   const lastSoundSentAtRef = useRef(0);
 
   useEffect(() => {
-    // Keep sound decoding off the room's first paint and initial media startup.
-    // The direct user-gesture path can still prime sounds immediately.
-    const preloadTimer = window.setTimeout(preloadMeetingEventSounds, 1800);
+    // Do not compete with the LiveKit handshake or first camera frame.
+    // The direct user-gesture path still primes sounds immediately.
+    if (status !== "connected") return;
+    const preloadTimer = window.setTimeout(preloadMeetingEventSounds, 2200);
     return () => window.clearTimeout(preloadTimer);
-  }, []);
+  }, [status]);
 
   useEffect(() => {
     let storedPreferences: MeetingDisplayPreferences | null = null;
@@ -1567,7 +1576,7 @@ export default function CommunityMeetingRoom({
           refreshRoom();
         })
         .on(RoomEvent.ActiveSpeakersChanged, scheduleSpeakingRefresh)
-        .on(RoomEvent.ConnectionQualityChanged, refreshRoom)
+        .on(RoomEvent.ConnectionQualityChanged, scheduleSpeakingRefresh)
         .on(RoomEvent.ParticipantNameChanged, refreshRoom)
         .on(RoomEvent.ParticipantMetadataChanged, refreshRoom)
         .on(RoomEvent.ParticipantAttributesChanged, refreshRoom)

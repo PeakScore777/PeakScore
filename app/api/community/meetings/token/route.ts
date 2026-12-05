@@ -319,7 +319,7 @@ async function createMeetingToken(request: Request) {
     });
   } catch (error) {
     const errorName = error instanceof Error ? error.name : "UnknownError";
-    console.error("[PeakScore Meetings] Token provisioning failed.", { stage: failureStage, errorName });
+    discardCommunityBackendDiagnostic("[PeakScore Meetings] Token provisioning failed.", { stage: failureStage, errorName });
     return fail(
       "No se pudo iniciar la reunión. Inténtalo nuevamente más tarde.",
       503,
@@ -335,7 +335,13 @@ export async function POST(request: Request) {
   } catch (error) {
     // Never serialize Supabase, SDK or infrastructure exception details to the client.
     const errorName = error instanceof Error ? error.name : "UnknownError";
-    console.error("[PeakScore Meetings] Unexpected token route failure.", { errorName });
+    discardCommunityBackendDiagnostic("[PeakScore Meetings] Unexpected token route failure.", { errorName });
     return fail("No se pudo iniciar la reunión. Inténtalo nuevamente más tarde.", 503, "MEETING_SERVICE_UNAVAILABLE");
   }
+}
+
+
+function discardCommunityBackendDiagnostic(..._details: unknown[]): void {
+  // Bot and backend provider diagnostics are intentionally not written to terminal output.
+  void _details;
 }

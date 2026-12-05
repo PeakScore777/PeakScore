@@ -626,3 +626,24 @@ testCase("VC light theme uses black control captions and profile name while rais
   assert.match(lightVcTypography, /translate3d\(0,-60px,0\)!important/);
   assert.doesNotMatch(lightVcTypography, /\.ps-meetings-controls\s*\{/);
 });
+
+
+testCase("VC light theme renders chat, roster, reactions and all action popovers with white surfaces on desktop and mobile", () => {
+  const lightPanels = communityMeetingStyles.slice(communityMeetingStyles.lastIndexOf("/* Light theme: every in-call popup/panel"));
+  assert.match(lightPanels, /body:has\(\.community-page\[data-community-surface="light"\]\)/);
+  for (const selector of [
+    "ps-meetings-chat-panel",
+    "ps-meetings-participants",
+    "ps-meetings-reaction-panel",
+    "ps-meetings-device-menu-portal",
+    "ps-meetings-sound-menu",
+    "ps-meetings-more-menu",
+  ]) {
+    assert.ok(lightPanels.includes(selector), `missing light theme surface rule for ${selector}`);
+  }
+  assert.match(lightPanels, /background:#fff!important/);
+  assert.match(lightPanels, /color:#17191d!important/);
+  assert.match(lightPanels, /@media \(max-width:760px\)/);
+  assert.match(lightPanels, /ps-meetings-controlbar/);
+  assert.doesNotMatch(lightPanels, /\.ps-meetings-controlbar\s*\{[\s\S]*?background:#fff!important/);
+});

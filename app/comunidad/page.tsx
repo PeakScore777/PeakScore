@@ -6503,7 +6503,7 @@ export default function CommunityPage() {
                               : channel.channel_type === "stage"
                                 ? <Podcast size={17}/>
                                 : <span className="community-private-channel-hash" aria-hidden="true">#</span>}
-                            <LockKeyhole className={"community-private-channel-lock" + (channel.slug === "sala-de-profesores" ? " is-teacher-channel" : "")} size={9} aria-hidden="true"/>
+                            <LockKeyhole className={"community-private-channel-lock" + ((channel.slug === "sala-de-profesores" || channel.slug === "voz-de-profesores") ? " is-teacher-channel" : "")} size={9} aria-hidden="true"/>
                           </span>
                         ) : <Icon size={17} className="community-channel-glyph"/>}
                         <span className="community-channel-name min-w-0 flex-1 truncate">{channel.name}</span>

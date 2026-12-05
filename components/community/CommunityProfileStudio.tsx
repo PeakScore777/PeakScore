@@ -516,10 +516,12 @@ function PosterCollectionVideoPreview({
   src,
   poster,
   eager = false,
+  onReady,
 }: {
   src: string;
   poster?: string;
   eager?: boolean;
+  onReady?: () => void;
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [isNearViewport, setIsNearViewport] = useState(false);
@@ -564,15 +566,17 @@ function PosterCollectionVideoPreview({
           const video = event.currentTarget;
           video.pause();
           setFailed(false);
+          onReady?.();
         }}
         onSeeked={(event) => {
           event.currentTarget.pause();
           setFailed(false);
-        }}
+          onReady?.();
+        }} 
         onCanPlay={(event) => {
           if (!event.currentTarget.seeking) event.currentTarget.pause();
         }}
-        onError={() => setFailed(true)}
+        onError={() => { setFailed(true); onReady?.(); }}
         aria-label="Miniatura estática del banner"
       />
       {failed && <span className="ps-community-poster-video-error" role="status">No se pudo cargar la miniatura</span>}
@@ -647,6 +651,10 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   const [posterCollectionLoaded, setPosterCollectionLoaded] = useState(false);
   const [posterCollectionBusy, setPosterCollectionBusy] = useState(false);
   const posterCollectionRequestRef = useRef(0);
+  const posterPreviewReadyIdsRef = useRef<Set<string>>(new Set());
+  const posterPreviewPendingIdsRef = useRef<Set<string>>(new Set());
+  const posterPreviewWaitTimeoutRef = useRef<number | null>(null);
+  const posterPreviewWaitResolveRef = useRef<(() => void) | null>(null);
   const [posterCollectionError, setPosterCollectionError] = useState("");
   const [posterTitleDraft, setPosterTitleDraft] = useState("");
   const [posterFileName, setPosterFileName] = useState("");
@@ -892,6 +900,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
     if (!posterCollectionOpen) return;
     let cancelled = false;
     const requestId = ++posterCollectionRequestRef.current;
+    const loadStartedAt = performance.now();
     const controller = new AbortController();
     const requestTimeout = window.setTimeout(() => controller.abort(), 2300);
 
@@ -913,10 +922,27 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
         if (!response.ok || !payload) throw new Error(payload?.error ?? "No se pudo cargar la colección.");
 
         const posters = Array.isArray(payload.posters) ? payload.posters : [];
+        const firstScreenIds = posters.slice(0, 4).map((poster) => poster.id)
+          .filter((id) => !posterPreviewReadyIdsRef.current.has(id));
+        posterPreviewPendingIdsRef.current = new Set(firstScreenIds);
+        const remainingPreviewMs = Math.max(0, 2300 - (performance.now() - loadStartedAt));
+        let firstFramesReady: Promise<void> | null = null;
+        if (firstScreenIds.length > 0 && remainingPreviewMs > 0) {
+          firstFramesReady = new Promise<void>((resolve) => {
+            posterPreviewWaitResolveRef.current = resolve;
+            posterPreviewWaitTimeoutRef.current = window.setTimeout(() => {
+              posterPreviewWaitTimeoutRef.current = null;
+              posterPreviewPendingIdsRef.current.clear();
+              posterPreviewWaitResolveRef.current = null;
+              resolve();
+            }, remainingPreviewMs);
+          });
+        }
         setPosterCollectionItems(posters);
         setPosterCollectionCanManage(payload.canManage === true);
         setActivePosterId(payload.activePosterId ?? null);
         setPosterCollectionLoaded(true);
+        if (firstFramesReady) await firstFramesReady;
       } catch (cause) {
         if (!cancelled && requestId === posterCollectionRequestRef.current) {
           const message = cause instanceof Error && cause.name === "AbortError"
@@ -926,6 +952,12 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
         }
       } finally {
         window.clearTimeout(requestTimeout);
+        if (posterPreviewWaitTimeoutRef.current !== null) {
+          window.clearTimeout(posterPreviewWaitTimeoutRef.current);
+          posterPreviewWaitTimeoutRef.current = null;
+        }
+        posterPreviewPendingIdsRef.current.clear();
+        posterPreviewWaitResolveRef.current = null;
         if (!cancelled && requestId === posterCollectionRequestRef.current) {
           setPosterCollectionLoading(false);
         }
@@ -937,6 +969,13 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       cancelled = true;
       controller.abort();
       window.clearTimeout(requestTimeout);
+      if (posterPreviewWaitTimeoutRef.current !== null) {
+        window.clearTimeout(posterPreviewWaitTimeoutRef.current);
+        posterPreviewWaitTimeoutRef.current = null;
+      }
+      posterPreviewPendingIdsRef.current.clear();
+      posterPreviewWaitResolveRef.current?.();
+      posterPreviewWaitResolveRef.current = null;
       posterCollectionRequestRef.current += 1;
     };
   }, [posterCollectionOpen]);
@@ -1229,11 +1268,32 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
     setAppearancePicker(null);
   }
 
+  function handlePosterPreviewReady(id: string) {
+    posterPreviewReadyIdsRef.current.add(id);
+    posterPreviewPendingIdsRef.current.delete(id);
+    if (posterPreviewPendingIdsRef.current.size > 0) return;
+    if (posterPreviewWaitTimeoutRef.current !== null) {
+      window.clearTimeout(posterPreviewWaitTimeoutRef.current);
+      posterPreviewWaitTimeoutRef.current = null;
+    }
+    const resolve = posterPreviewWaitResolveRef.current;
+    posterPreviewWaitResolveRef.current = null;
+    resolve?.();
+  }
+
   function openPosterCollection() {
     setBannerPickerOpen(false);
     setPosterCollectionTarget("banner");
     setPosterCollectionError("");
     setPosterCollectionItems([]);
+    posterPreviewReadyIdsRef.current.clear();
+    posterPreviewPendingIdsRef.current.clear();
+    if (posterPreviewWaitTimeoutRef.current !== null) {
+      window.clearTimeout(posterPreviewWaitTimeoutRef.current);
+      posterPreviewWaitTimeoutRef.current = null;
+    }
+    posterPreviewWaitResolveRef.current?.();
+    posterPreviewWaitResolveRef.current = null;
     setPosterCollectionCanManage(false);
     setActivePosterId(null);
     setPosterCollectionLoaded(false);
@@ -3016,6 +3076,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                           src={poster.url}
                           poster={poster.thumbnailUrl ?? undefined}
                           eager={index < 4}
+                          onReady={index < 4 ? () => handlePosterPreviewReady(poster.id) : undefined}
                         />
                         {applyingPosterId === poster.id
                           ? <span className="ps-community-poster-applying"><LoaderCircle size={17} className="animate-spin"/> Aplicando…</span>

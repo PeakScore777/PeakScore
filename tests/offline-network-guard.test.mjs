@@ -102,9 +102,14 @@ test("community backend and bot failures never print diagnostic payloads to the 
     "../lib/community/keruv-gemini.ts",
     "../lib/community/rafael-gemini.ts",
   ];
-  const sources = await Promise.all(serverPaths.map((path) =>
-    readFile(new URL(path, import.meta.url), "utf8"),
-  ));
+  const [sources, communityPage, meetingRoom] = await Promise.all([
+    Promise.all(serverPaths.map((path) => readFile(new URL(path, import.meta.url), "utf8"))),
+    readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../components/community/CommunityMeetingRoom.tsx", import.meta.url), "utf8"),
+  ]);
+
+  assert.doesNotMatch(communityPage, /console\.(?:error|warn|log|info|debug)\s*\(/);
+  assert.match(meetingRoom, /setLogLevel\("silent"\)/);
 
   for (let index = 0; index < sources.length; index += 1) {
     assert.doesNotMatch(

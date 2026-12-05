@@ -591,7 +591,7 @@ testCase("community theme toggle is placed after search and before Founder bots 
   const founderBots = page.indexOf('className="community-chat-tool community-chat-bot-commands"');
   const members = page.indexOf('className={"community-chat-tool community-member-toggle ');
   assert.ok(search >= 0 && toggle > search && founderBots > toggle && members > founderBots);
-  assert.match(page, /appearanceSurfaceMode === "dark" \? <Sun size=\{19\}/);
+  assert.match(page, /appearanceSurfaceMode === "dark"\s*\? <Sun size=\{19\}/);
   assert.match(page, /appearanceSurfaceMode === "dark" \? "Cambiar a modo claro" : "Cambiar a modo oscuro"/);
   assert.match(page, /setAppearanceSurfaceMode\(\(current\) => current === "dark" \? "light" : "dark"\)/);
   assert.match(page, /surfaceMode: appearanceSurfaceMode/);

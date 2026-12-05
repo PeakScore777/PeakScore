@@ -1635,3 +1635,31 @@ test("name appearance picker uses a black modal, top-right close button and sepa
   assert.ok(nameStyleEditorCss.includes("background: #070809 !important"));
   assert.ok(nameStyleEditorCss.includes("var(--status-theme, #08090b)"));
 });
+
+
+test("name typeface changes preserve the exact entered uppercase and lowercase characters", async () => {
+  assert.ok(studio.includes('value={displayName || "Tu nombre"}'));
+  const caseFixStart = nameStyleEditorCss.lastIndexOf("/* Display names keep the exact casing entered in the profile.");
+  assert.ok(caseFixStart >= 0);
+  const caseFix = nameStyleEditorCss.slice(caseFixStart);
+  assert.ok(caseFix.includes("text-transform: none !important"));
+  assert.ok(caseFix.includes("font-variant-caps: normal !important"));
+
+  const profileThemeCss = await readFile(new URL("../app/comunidad/community-profile-global.css", import.meta.url), "utf8");
+  const gtaStart = profileThemeCss.indexOf(".ps-community-editor-preview-name-static.is-name-style-gta {");
+  assert.ok(gtaStart >= 0);
+  const gtaRule = profileThemeCss.slice(gtaStart, profileThemeCss.indexOf("\\n}", gtaStart));
+  assert.ok(gtaRule.includes("text-transform: none !important"));
+});
+
+test("name-style profile preview uses only the upper theme color and has no red top edge", () => {
+  const themeFixStart = nameStyleEditorCss.lastIndexOf("/* The name preview uses only the upper profile-theme stop");
+  assert.ok(themeFixStart >= 0);
+  const themeFix = nameStyleEditorCss.slice(themeFixStart);
+  assert.ok(themeFix.includes("var(--status-theme, #08090b) 44%"));
+  assert.ok(themeFix.includes("var(--status-theme, #08090b) 100%"));
+  assert.ok(!themeFix.includes("status-theme-secondary"));
+  assert.ok(themeFix.includes("border-top: 0 !important"));
+  assert.ok(themeFix.includes("::before"));
+  assert.ok(themeFix.includes("::after"));
+});

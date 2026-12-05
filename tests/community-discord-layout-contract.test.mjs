@@ -634,6 +634,16 @@ testCase("light theme keeps the channel list and member roster white while the o
   assert.match(communityChatStyles, /community-page\.community-page\.community-page\[data-community-surface="light"\] \.community-layout \.community-member-sidebar[\s\S]*?background:#fff!important/);
   assert.match(communityChatStyles, /community-member-sidebar-scroll,[\s\S]*?community-member-roster-list[\s\S]*?background:#fff!important/);
   assert.match(communityChatStyles, /community-member-own-dock,[\s\S]*?background:#050607!important/);
+
+  const mobileLightDetails = communityGlobalStyles.slice(communityGlobalStyles.lastIndexOf("Mobile light-theme channel details: override the legacy obsidian layer."));
+  assert.notEqual(communityGlobalStyles.lastIndexOf("Mobile light-theme channel details: override the legacy obsidian layer."), -1);
+  assert.match(mobileLightDetails, /@media \(max-width: 680px\)/);
+  assert.match(mobileLightDetails, /data-community-surface="light"/);
+  assert.match(mobileLightDetails, /community-member-channel-info[\s\S]*?background: #ffffff !important/);
+  assert.match(mobileLightDetails, /community-member-channel-copy strong[\s\S]*?color: #202630 !important/);
+  assert.match(mobileLightDetails, /community-member-self-section[\s\S]*?background: #ffffff !important/);
+  assert.match(mobileLightDetails, /community-member-self-label[\s\S]*?color: #202630 !important/);
+  assert.match(mobileLightDetails, /community-member-self-row \{[\s\S]*?background: #050607 !important/);
 });
 
 testCase("light theme applies to profile editor and name appearance portals without recoloring user profile previews", () => {

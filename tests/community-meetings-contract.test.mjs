@@ -2218,6 +2218,12 @@ testCase("floating call uses a black stateful capsule and shows only the complet
   assert.match(dock, /\.ps-meetings-control\.is-muted[\s\S]*?background:#190b10!important/);
   assert.match(dock, /\.ps-meetings-control\.is-camera-off[\s\S]*?background:#111214!important/);
   assert.match(dock, /\.ps-meetings-camera-tile\.is-audio-only \.ps-meetings-avatar[\s\S]*?width:124px!important[\s\S]*?height:124px!important/);
+  const finalAlignment = meetingsStyles.slice(meetingsStyles.lastIndexOf("Final floating-dock alignment:"));
+  assert.match(finalAlignment, /:has\(\.ps-meetings-controlbar\.is-hidden\) \.ps-meetings-content[\s\S]*?padding:0!important/);
+  assert.match(finalAlignment, /\.ps-meetings-camera-name[\s\S]*?bottom:58px!important/);
+  assert.match(finalAlignment, /data-mobile-av-control="microphone"[\s\S]*?width:36px!important[\s\S]*?height:36px!important/);
+  assert.match(finalAlignment, /data-mobile-av-control="camera"[\s\S]*?width:36px!important[\s\S]*?height:36px!important/);
+  assert.match(finalAlignment, /:has\(> \.ps-meetings-control\.ps-meetings-leave\)[\s\S]*?width:36px!important[\s\S]*?height:36px!important/);
 });
 
 testCase("blocked messages and images show sender-only Rafael feedback with progressive warnings", async () => {

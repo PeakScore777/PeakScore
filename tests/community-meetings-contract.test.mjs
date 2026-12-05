@@ -88,7 +88,7 @@ testCase("meeting tokens require a real user and an RLS-visible active voice or 
     .join("\n");
   assert.doesNotMatch(publicFailureCalls, /LIVEKIT_|PEAKSCORE_|SUPABASE|\.env|migraci[oó]n/i);
   assert.match(tokenRoute, /token: await accessToken\.toJwt\(\)/);
-  const tokenSuccessResponse = tokenRoute.match(/return NextResponse\.json\(\{\\s*success: true,[\\s\\S]*?\}, \{/);
+  const tokenSuccessResponse = tokenRoute.match(/return NextResponse\.json\(\{\s*success: true,[\s\S]*?\}, \{/);
   assert.ok(tokenSuccessResponse, "meeting token success response must be explicit");
   assert.doesNotMatch(tokenSuccessResponse[0], /roomName,|channel: \{|capacity: \{/);
 });

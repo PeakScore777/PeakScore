@@ -150,7 +150,7 @@ export async function POST(request: Request) {
           "LIVEKIT_REMOTE_UNMUTE_DISABLED",
         );
       }
-      console.error("[PeakScore Meetings] Remote media moderation failed.", {
+      discardCommunityBackendDiagnostic("[PeakScore Meetings] Remote media moderation failed.", {
         media,
         enabled,
         errorName: cause instanceof Error ? cause.name : "UnknownError",
@@ -163,9 +163,15 @@ export async function POST(request: Request) {
       headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
     });
   } catch (cause) {
-    console.error("[PeakScore Meetings] Participant media route failed.", {
+    discardCommunityBackendDiagnostic("[PeakScore Meetings] Participant media route failed.", {
       errorName: cause instanceof Error ? cause.name : "UnknownError",
     });
     return fail("No se pudo completar la acción de moderación.", 503, "MEETING_MEDIA_UNEXPECTED_ERROR");
   }
+}
+
+
+function discardCommunityBackendDiagnostic(..._details: unknown[]): void {
+  // Backend and moderation diagnostics are intentionally not written to terminal output.
+  void _details;
 }

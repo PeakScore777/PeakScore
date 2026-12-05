@@ -1394,13 +1394,13 @@ export default function CommunityMeetingRoom({
       const joinResult = await consumeMeetingJoinToken(channelId);
       const payload = joinResult.payload;
       if (!joinResult.ok || !payload?.success || !payload.url || !payload.token || !payload.permissions || !payload.sessionId) {
-        connectionFailureMessage = joinResult.status === 0 || payload?.code === "COMMUNITY_NETWORK_UNAVAILABLE" || (typeof navigator !== "undefined" && !navigator.onLine)
-          ? "No hay conexión a Internet. Comprueba tu conexión e inténtalo de nuevo."
-          : payload?.error || (
-            payload?.code === "LIVEKIT_ENV_MISSING"
+        connectionFailureMessage = payload?.error || (
+          joinResult.status === 0 || payload?.code === "COMMUNITY_NETWORK_UNAVAILABLE" || (typeof navigator !== "undefined" && !navigator.onLine)
+            ? "No hay conexión a Internet. Comprueba tu conexión e inténtalo de nuevo."
+            : payload?.code === "LIVEKIT_ENV_MISSING"
               ? "Faltan las credenciales de LiveKit en .env.local. Reinicia Next.js después de guardarlas."
               : "No se pudo preparar el acceso a la sala. Revisa la configuración de Meetings."
-          );
+        );
         throw new Error("MEETING_CONNECTION_UNAVAILABLE");
       }
       if (!isCurrentAttempt()) return;

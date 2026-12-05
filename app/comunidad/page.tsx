@@ -2188,7 +2188,7 @@ export default function CommunityPage() {
     if (inFlight) return inFlight;
 
     // A roster summary is not a ready profile. Fetch the full appearance once,
-    // decode its visible assets, and only then promote it into the ready cache.
+    // then warm visual assets in the background so they do not block the card.
     let preparation: Promise<CommunityMemberProfile>;
     preparation = (async () => {
       const sourceProfile = cached?.isSystemBot
@@ -2254,8 +2254,8 @@ export default function CommunityPage() {
     setCommunityProfileTransitioning(false);
     setCommunityProfileError("");
     setSelectedCommunityProfile(immediateProfile);
-    // Always prepare the complete card behind the loader. A roster summary or
-    // a half-filled cache must never reveal a banner/avatar after the dialog.
+    // Keep the loading surface up only until the server profile data is ready.
+    // The complete card then appears while its images and decorative media load.
     setCommunityProfileLoading(true);
 
     try {
@@ -2272,8 +2272,8 @@ export default function CommunityPage() {
         };
       }
 
-      // Reveal only after the banner, avatar, role imagery and required styles
-      // have been prewarmed. The visible element performs the final paint check.
+      // Show the complete profile as soon as its data is ready. The visible
+      // image elements finish loading progressively without blocking the card.
       resolvedProfile = { ...resolvedProfile, bannerReady: true, cacheTimestamp: Date.now() };
       communityProfileCacheRef.current.set(memberId, resolvedProfile);
       setSelectedCommunityProfile(resolvedProfile);
@@ -2320,8 +2320,8 @@ export default function CommunityPage() {
           console.debug("[PeakScore Community] Prepared profile exceeded the 2.5s target.", { elapsedMs: elapsed });
         }
       }
-      // Keep the loader visible until the actual banner element reports that its
-      // decoded pixels are on screen (see finishCommunityProfileBannerReveal).
+      // The banner's load event clears the pending asset state; it no longer
+      // controls whether the actual profile card is allowed to appear.
     } catch (cause) {
       if (requestId === communityProfileRequestRef.current) {
         const attempt = (communityProfileRetryAttemptsRef.current.get(memberId) ?? 0) + 1;

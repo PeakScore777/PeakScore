@@ -14407,3 +14407,61 @@
 @media (max-width:760px) {
   .ps-meetings-room.is-backgrounded {display:none!important}
 }
+
+
+/* Final floating-dock alignment: keep the self profile in the expanded stage
+   whether controls are visible or idle, and reserve equal footprints for all
+   three actions. The control capsule is an overlay, never a layout spacer. */
+.ps-meetings-room.is-backgrounded .ps-meetings-content,
+.ps-meetings-room.is-backgrounded .ps-meetings-content.has-hidden-participants,
+.ps-meetings-room.is-backgrounded:has(.ps-meetings-controlbar.is-hidden) .ps-meetings-content,
+.ps-meetings-room.is-backgrounded:has(.ps-meetings-controlbar.is-hidden) .ps-meetings-content.has-hidden-participants {
+  height:100%!important;
+  min-height:0!important;
+  padding:0!important;
+  margin:0!important;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-stage,
+.ps-meetings-room.is-backgrounded:has(.ps-meetings-controlbar.is-hidden) .ps-meetings-stage,
+.ps-meetings-room.is-backgrounded .ps-meetings-participant-grid,
+.ps-meetings-room.is-backgrounded:has(.ps-meetings-controlbar.is-hidden) .ps-meetings-participant-grid {
+  height:100%!important;
+  min-height:0!important;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-camera-name {
+  bottom:58px!important;
+  z-index:170!important;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-controlbar {
+  bottom:9px!important;
+}
+
+/* Mic, camera and hang up share the same 36px square hit target. */
+.ps-meetings-room.is-backgrounded .ps-meetings-controls > .ps-meetings-control-group[data-mobile-av-control="microphone"] > .ps-meetings-split-control > .ps-meetings-control,
+.ps-meetings-room.is-backgrounded .ps-meetings-controls > .ps-meetings-control-group[data-mobile-av-control="camera"] > .ps-meetings-split-control > .ps-meetings-control,
+.ps-meetings-room.is-backgrounded .ps-meetings-controls > .ps-meetings-control-group:has(> .ps-meetings-control.ps-meetings-leave) > .ps-meetings-control.ps-meetings-leave {
+  box-sizing:border-box!important;
+  display:inline-flex!important;
+  width:36px!important;
+  min-width:36px!important;
+  max-width:36px!important;
+  height:36px!important;
+  min-height:36px!important;
+  max-height:36px!important;
+  flex:0 0 36px!important;
+  align-items:center!important;
+  justify-content:center!important;
+  margin:0!important;
+  padding:0!important;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-controls > .ps-meetings-control-group:has(> .ps-meetings-control.ps-meetings-leave) {
+  width:36px!important;
+  min-width:36px!important;
+  max-width:36px!important;
+  flex:0 0 36px!important;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-controls > .ps-meetings-control-group[data-mobile-av-control] .ps-meetings-control > svg,
+.ps-meetings-room.is-backgrounded .ps-meetings-controls > .ps-meetings-control-group:has(> .ps-meetings-control.ps-meetings-leave) .ps-meetings-control > svg {
+  width:19px!important;
+  height:19px!important;
+}

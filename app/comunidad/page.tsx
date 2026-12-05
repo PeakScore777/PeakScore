@@ -3415,7 +3415,6 @@ export default function CommunityPage() {
       hydratedMessageChannelRef.current = channelId;
       messageHydrationReadyChannelRef.current = channelId;
       setMessageHistoryLoading(false);
-      setMessageHistoryLoading(false);
       setMessages((current) => current.filter((item) =>
         item.channel_id !== channelId || item.pending || item.isLocalOnlyNotice,
       ));
@@ -3455,6 +3454,7 @@ export default function CommunityPage() {
       ]);
       hydratedMessageChannelRef.current = channelId;
       messageHydrationReadyChannelRef.current = channelId;
+      setMessageHistoryLoading(false);
       setError("");
 
       // Bot warnings can contain persisted member mentions too. Resolve them
@@ -3836,8 +3836,11 @@ export default function CommunityPage() {
   useEffect(() => {
     if (!activeChannelId) return;
     const activeMessages = messages.filter((message) => message.channel_id === activeChannelId);
-    if (!activeMessages.length) return;
     const cache = messageHistoryCacheRef.current;
+    if (!activeMessages.length) {
+      cache.delete(activeChannelId);
+      return;
+    }
     cache.delete(activeChannelId);
     cache.set(activeChannelId, activeMessages);
     while (cache.size > 8) {

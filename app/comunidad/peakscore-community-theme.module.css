@@ -11026,3 +11026,229 @@
     border-color: #111419 !important;
   }
 }
+
+
+/* Final chat theme pass — these rules intentionally come after legacy chat
+   presentation so the selected light/dark surface always wins. */
+.root :global(.community-chat-reply-preview-accent) {
+  background: #f5f6f7 !important;
+}
+
+.root :global(.community-chat-reply-reference) {
+  border-left: 2px solid #f5f6f7 !important;
+}
+
+.root :global(.community-chat-composer-replying) {
+  border-color: #353b44 !important;
+  background: #111419 !important;
+  background-image: none !important;
+  color: #e4e7ec !important;
+}
+
+/* Light theme: message actions, overflow menus and both emoji pickers are
+   clean white surfaces with dark, readable controls. */
+.root[data-community-surface="light"] :global(.community-chat-message-actions) {
+  border: 1px solid #d9dee6 !important;
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  background-image: none !important;
+  color: #202630 !important;
+  box-shadow: 0 5px 18px rgb(30 41 59 / 12%) !important;
+  color-scheme: light !important;
+  z-index: 1310 !important;
+}
+
+.root[data-community-surface="light"] :global(.community-chat-message-actions .community-chat-action),
+.root[data-community-surface="light"] :global(.community-chat-message-actions .community-message-more-trigger),
+.root[data-community-surface="light"] :global(.community-chat-message-actions button) {
+  border-color: transparent !important;
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  color: #202630 !important;
+  -webkit-text-fill-color: #202630 !important;
+  box-shadow: none !important;
+}
+
+.root[data-community-surface="light"] :global(.community-chat-message-actions .community-chat-action:hover),
+.root[data-community-surface="light"] :global(.community-chat-message-actions .community-message-more-trigger:hover),
+.root[data-community-surface="light"] :global(.community-chat-message-actions .community-message-more-trigger.is-open),
+.root[data-community-surface="light"] :global(.community-chat-message-actions button:focus-visible) {
+  border-color: #e1e5eb !important;
+  background: #eef1f4 !important;
+  color: #111318 !important;
+  -webkit-text-fill-color: #111318 !important;
+}
+
+.root[data-community-surface="light"] :global(.community-chat-message-actions svg) {
+  color: currentColor !important;
+  stroke: currentColor !important;
+}
+
+.root[data-community-surface="light"] :global(.community-message-context-menu),
+.root[data-community-surface="light"] :global(.community-chat-reaction-picker),
+.root[data-community-surface="light"] :global(.community-chat-composer-emoji-picker),
+.root[data-community-surface="light"] :global(.community-chat-add-menu) {
+  border: 1px solid #d9dee6 !important;
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  background-image: none !important;
+  color: #202630 !important;
+  box-shadow: 0 14px 38px rgb(30 41 59 / 15%) !important;
+  color-scheme: light !important;
+}
+
+.root[data-community-surface="light"] :global(.community-message-context-menu),
+.root[data-community-surface="light"] :global(.community-chat-reaction-picker),
+.root[data-community-surface="light"] :global(.community-chat-composer-emoji-picker),
+.root[data-community-surface="light"] :global(.community-chat-add-menu) {
+  visibility: visible !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+}
+
+.root[data-community-surface="light"] :global(.community-message-context-menu > button),
+.root[data-community-surface="light"] :global(.community-chat-reaction-picker > button),
+.root[data-community-surface="light"] :global(.community-chat-composer-emoji-picker > button),
+.root[data-community-surface="light"] :global(.community-chat-add-menu > button) {
+  border-color: transparent !important;
+  background: transparent !important;
+  color: #202630 !important;
+  -webkit-text-fill-color: #202630 !important;
+  box-shadow: none !important;
+}
+
+.root[data-community-surface="light"] :global(.community-message-context-menu > button:hover),
+.root[data-community-surface="light"] :global(.community-chat-reaction-picker > button:hover),
+.root[data-community-surface="light"] :global(.community-chat-composer-emoji-picker > button:hover),
+.root[data-community-surface="light"] :global(.community-chat-composer-emoji-picker > button:focus-visible),
+.root[data-community-surface="light"] :global(.community-chat-add-menu > button:hover) {
+  border-color: #e4e8ed !important;
+  background: #eef1f4 !important;
+  color: #111318 !important;
+  -webkit-text-fill-color: #111318 !important;
+}
+
+.root[data-community-surface="light"] :global(.community-chat-add-menu > button strong),
+.root[data-community-surface="light"] :global(.community-message-context-menu > button strong) {
+  color: #202630 !important;
+  -webkit-text-fill-color: #202630 !important;
+}
+
+.root[data-community-surface="light"] :global(.community-chat-add-menu > button svg),
+.root[data-community-surface="light"] :global(.community-message-context-menu > button svg),
+.root[data-community-surface="light"] :global(.community-chat-reaction-picker > button svg) {
+  color: currentColor !important;
+  stroke: currentColor !important;
+}
+
+.root[data-community-surface="light"] :global(.community-chat-composer-wrap) {
+  position: relative !important;
+  z-index: 950 !important;
+  overflow: visible !important;
+}
+
+.root[data-community-surface="light"] :global(.community-chat-add-menu-wrap),
+.root[data-community-surface="light"] :global(.community-chat-composer-emoji-anchor),
+.root[data-community-surface="light"] :global(.community-chat-reaction-picker-anchor),
+.root[data-community-surface="light"] :global(.community-message-more-wrap) {
+  position: relative !important;
+  z-index: 1320 !important;
+  overflow: visible !important;
+}
+
+.root[data-community-surface="light"] :global(.community-message-context-menu) {
+  z-index: 1450 !important;
+}
+
+.root[data-community-surface="light"] :global(.community-chat-reaction-picker),
+.root[data-community-surface="light"] :global(.community-chat-composer-emoji-picker),
+.root[data-community-surface="light"] :global(.community-chat-add-menu) {
+  z-index: 1450 !important;
+}
+
+/* Reply surfaces are white; the former cyan/blue stripe is replaced with
+   white in both themes. */
+.root[data-community-surface="light"] :global(.community-chat-composer-replying),
+.root[data-community-surface="light"] :global(.community-chat-file-pending) {
+  border: 1px solid #d9dee6 !important;
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  background-image: none !important;
+  color: #202630 !important;
+  -webkit-text-fill-color: #202630 !important;
+  box-shadow: 0 2px 8px rgb(30 41 59 / 7%) !important;
+  color-scheme: light !important;
+}
+
+.root[data-community-surface="light"] :global(.community-chat-reply-preview-accent) {
+  background: #ffffff !important;
+}
+
+.root[data-community-surface="light"] :global(.community-chat-reply-preview-content),
+.root[data-community-surface="light"] :global(.community-chat-reply-preview-heading),
+.root[data-community-surface="light"] :global(.community-chat-reply-preview-heading strong),
+.root[data-community-surface="light"] :global(.community-chat-reply-preview-content p),
+.root[data-community-surface="light"] :global(.community-chat-reply-preview-content small),
+.root[data-community-surface="light"] :global(.community-chat-composer-replying svg) {
+  color: #202630 !important;
+  -webkit-text-fill-color: #202630 !important;
+}
+
+.root[data-community-surface="light"] :global(.community-chat-reply-preview-heading time) {
+  color: #687282 !important;
+  -webkit-text-fill-color: #687282 !important;
+}
+
+.root[data-community-surface="light"] :global(.community-chat-reply-preview-close) {
+  border-color: #e0e5ec !important;
+  background: #ffffff !important;
+  color: #354154 !important;
+}
+
+.root[data-community-surface="light"] :global(.community-chat-reply-reference) {
+  border: 0 !important;
+  border-left: 2px solid #ffffff !important;
+  background: #ffffff !important;
+  color: #202630 !important;
+  -webkit-text-fill-color: #202630 !important;
+  box-shadow: 0 1px 4px rgb(30 41 59 / 8%) !important;
+}
+
+.root[data-community-surface="light"] :global(.community-chat-reply-reference:hover) {
+  background: #f4f6f8 !important;
+  color: #111318 !important;
+  -webkit-text-fill-color: #111318 !important;
+}
+
+/* The image awaiting upload uses the active theme instead of a hard-coded
+   black preview canvas. */
+.root[data-community-surface="light"] :global(.community-chat-file-pending.has-image-preview),
+.root[data-community-surface="light"] :global(.community-chat-file-pending-media) {
+  border-color: #d9dee6 !important;
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+
+.root[data-community-surface="light"] :global(.community-chat-file-pending.has-image-preview > button) {
+  border: 1px solid #d9dee6 !important;
+  background: #ffffff !important;
+  color: #202630 !important;
+}
+
+/* Professional typography for the connection-lost state. */
+.root.community-offline-page :global(.community-offline-center h2) {
+  font-family: var(--font-geist-sans), Inter, "Segoe UI", "Helvetica Neue", sans-serif !important;
+  font-size: clamp(28px, 4vw, 38px) !important;
+  font-weight: 720 !important;
+  letter-spacing: -0.04em !important;
+  line-height: 1.14 !important;
+  text-shadow: 0 2px 22px rgb(0 0 0 / 20%) !important;
+}
+
+.root.community-offline-page :global(.community-offline-description),
+.root.community-offline-page :global(.community-voice-lobby-join) {
+  font-family: var(--font-geist-sans), Inter, "Segoe UI", "Helvetica Neue", sans-serif !important;
+  letter-spacing: -0.01em !important;
+}

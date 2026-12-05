@@ -2213,6 +2213,7 @@ testCase("floating call uses a full-bleed stage, centred 36px controls, and a li
   assert.match(compactDock, /\.ps-meetings-controls \.ps-meetings-control[\s\S]*?width:36px!important[\s\S]*?height:36px!important/);
   assert.match(compactDock, /\.ps-meetings-room\.is-backgrounded \.ps-meetings-device-chevron[\s\S]*?display:none!important/);
   assert.match(compactDock, /\.ps-meetings-backgrounded-return[\s\S]*?border:0!important[\s\S]*?background:transparent!important[\s\S]*?box-shadow:none!important/);
+  assert.match(compactDock, /\.ps-meetings-backgrounded-return:hover,[\s\S]*?background:transparent!important[\s\S]*?box-shadow:none!important/);
   assert.match(compactDock, /@keyframes psMeetingsReturnAura/);
   assert.match(meetingRoom, /<CornerUpLeft size=\{24\}/);
 });

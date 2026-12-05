@@ -11723,3 +11723,340 @@
     min-width: 0 !important;
   }
 }
+
+
+/* ==========================================================================
+   PEAKSCORE TABLET COMFORT PASS
+   Larger touch targets and typography, a full-bleed chat reading surface,
+   corrected light roster details, and lower-cost rendering on tablets.
+   ========================================================================== */
+
+@media (min-width: 681px) and (max-width: 1180px) {
+  /* Chat typography and controls: readable at arm's length on a tablet. */
+  .root :global(.community-chat-header) {
+    min-height: 68px !important;
+    padding-inline: 16px !important;
+  }
+
+  .root :global(.community-chat-title) {
+    gap: 12px !important;
+  }
+
+  .root :global(.community-chat-title h1) {
+    font-size: 11px !important;
+    line-height: 1.45 !important;
+  }
+
+  .root :global(.community-chat-hash) {
+    width: 23px !important;
+    height: 23px !important;
+  }
+
+  .root :global(.community-chat-tool) {
+    width: 42px !important;
+    min-width: 42px !important;
+    height: 42px !important;
+    min-height: 42px !important;
+  }
+
+  .root :global(.community-chat-tool svg) {
+    width: 21px !important;
+    height: 21px !important;
+  }
+
+  .root :global(.community-chat-messages) {
+    padding: 16px 18px 24px !important;
+  }
+
+  .root :global(.community-chat-message) {
+    gap: 13px !important;
+    padding: 9px 16px !important;
+  }
+
+  .root :global(.community-chat-message-body) {
+    font-size: 15px !important;
+    line-height: 1.62 !important;
+    overflow-wrap: anywhere;
+  }
+
+  .root :global(.community-chat-author-link),
+  .root :global(.community-chat-message-meta strong) {
+    font-size: 14px !important;
+  }
+
+  .root :global(.community-date-divider) {
+    font-size: 8px !important;
+  }
+
+  .root :global(.community-chat-avatar),
+  .root :global(.community-chat-avatar-trigger) {
+    width: 42px !important;
+    height: 42px !important;
+  }
+
+  .root :global(.community-chat-composer-wrap) {
+    padding: 12px 16px max(12px, env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  .root :global(.community-chat-composer) {
+    min-height: 62px !important;
+    gap: 10px !important;
+    padding: 7px 10px !important;
+  }
+
+  .root :global(.community-chat-composer-input),
+  .root :global(.community-chat-composer textarea),
+  .root :global(.community-chat-composer input) {
+    min-height: 44px !important;
+    font-size: 16px !important;
+    line-height: 1.45 !important;
+  }
+
+  .root :global(.community-chat-send),
+  .root :global(.community-chat-add),
+  .root :global(.community-chat-composer-emoji-trigger) {
+    width: 42px !important;
+    min-width: 42px !important;
+    height: 42px !important;
+    min-height: 42px !important;
+  }
+
+  /* Channel browser and server list. */
+  .root :global(.community-server-header) {
+    min-height: 70px !important;
+    padding-inline: 14px !important;
+  }
+
+  .root :global(.community-server-name) {
+    font-size: 14px !important;
+    line-height: 1.3 !important;
+  }
+
+  .root :global(.community-nav-heading) {
+    font-size: 8px !important;
+    line-height: 1.5 !important;
+  }
+
+  .root :global(.community-nav-item) {
+    min-height: 42px !important;
+    gap: 9px !important;
+    padding: 8px 10px !important;
+    font-size: 13px !important;
+  }
+
+  .root :global(.community-nav-item svg) {
+    width: 18px !important;
+    height: 18px !important;
+  }
+
+  .root :global(.community-channel-list) {
+    padding: 14px 9px 18px !important;
+  }
+
+  /* The full-screen member sheet uses the same comfortable type scale. */
+  .root :global(.community-member-sidebar-header) {
+    min-height: 68px !important;
+    padding-inline: 18px !important;
+  }
+
+  .root :global(.community-member-sidebar-heading > span),
+  .root :global(.community-member-group h2),
+  .root :global(.community-member-roster-heading > span) {
+    font-size: 12px !important;
+    line-height: 1.4 !important;
+  }
+
+  .root :global(.community-member-sidebar-header > strong),
+  .root :global(.community-member-roster-heading > strong) {
+    font-size: 13px !important;
+  }
+
+  .root :global(.community-member-sidebar-scroll) {
+    padding: 14px 16px 22px !important;
+  }
+
+  .root :global(.community-member-channel-info) {
+    min-height: 88px !important;
+    padding: 14px 18px !important;
+  }
+
+  .root :global(.community-member-channel-copy > strong) {
+    font-size: 16px !important;
+  }
+
+  .root :global(.community-member-channel-copy small) {
+    font-size: 12px !important;
+  }
+
+  .root :global(.community-member-details-tabs) {
+    min-height: 56px !important;
+  }
+
+  .root :global(.community-member-details-tab) {
+    min-height: 48px !important;
+    font-size: 13px !important;
+  }
+
+  .root :global(.community-member-self-section) {
+    gap: 10px !important;
+    padding-bottom: 15px !important;
+  }
+
+  .root :global(.community-member-self-label) {
+    font-size: 12px !important;
+    line-height: 1.4 !important;
+  }
+
+  .root :global(.community-member-self-row) {
+    min-height: 72px !important;
+    padding: 10px 12px !important;
+  }
+
+  .root :global(.community-member-row) {
+    min-height: 58px !important;
+    gap: 10px !important;
+    padding: 8px 10px !important;
+  }
+
+  .root :global(.community-member-avatar) {
+    width: 42px !important;
+    height: 42px !important;
+    flex-basis: 42px !important;
+  }
+
+  .root :global(.community-member-copy strong) {
+    font-size: 14px !important;
+    line-height: 1.4 !important;
+  }
+
+  .root :global(.community-member-copy small),
+  .root :global(.community-member-presence) {
+    font-size: 12px !important;
+    line-height: 1.4 !important;
+  }
+
+  .root :global(.community-member-role-badges > span) {
+    font-size: 10px !important;
+    padding: 3px 6px !important;
+  }
+
+  /* Keep long content within the viewport rather than stretching columns. */
+  .root :global(.community-chat-column),
+  .root :global(.community-sidebar),
+  .root :global(.community-member-sidebar),
+  .root :global(.community-member-sidebar-scroll),
+  .root :global(.community-chat-scroll) {
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+}
+
+/* In tablet portrait, the selected chat is edge-to-edge. The server rail
+   remains available in the channel browser and member page, not as a dead
+   strip beside the active conversation. */
+@media (min-width: 681px) and (max-width: 1180px) and (orientation: portrait) {
+  .root :global(.community-layout.community-mobile-chat-focused .community-server-rail) {
+    display: none !important;
+  }
+
+  .root :global(.community-layout.community-mobile-chat-focused .community-chat-column) {
+    inset: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+  }
+
+  .root :global(.community-layout.community-mobile-chat-focused .community-chat-header) {
+    padding-left: 18px !important;
+  }
+}
+
+/* Light mode: all channel/member headers are white with dark text. Only the
+   signed-in member's row is black; the "TU PERFIL" label stays white. */
+.root[data-community-surface="light"] :global(.community-chat-header),
+.root[data-community-surface="light"] :global(.community-server-header),
+.root[data-community-surface="light"] :global(.community-member-sidebar-header),
+.root[data-community-surface="light"] :global(.community-member-channel-info),
+.root[data-community-surface="light"] :global(.community-member-details-tabs),
+.root[data-community-surface="light"] :global(.community-member-roster-heading) {
+  border-color: #e0e5ec !important;
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  background-image: none !important;
+  color: #202630 !important;
+  box-shadow: none !important;
+}
+
+.root[data-community-surface="light"] :global(.community-chat-title h1),
+.root[data-community-surface="light"] :global(.community-chat-title svg),
+.root[data-community-surface="light"] :global(.community-server-name),
+.root[data-community-surface="light"] :global(.community-member-sidebar-heading),
+.root[data-community-surface="light"] :global(.community-member-sidebar-heading > span),
+.root[data-community-surface="light"] :global(.community-member-sidebar-header > strong),
+.root[data-community-surface="light"] :global(.community-member-channel-copy > strong),
+.root[data-community-surface="light"] :global(.community-member-roster-heading > span),
+.root[data-community-surface="light"] :global(.community-member-roster-heading > strong),
+.root[data-community-surface="light"] :global(.community-member-details-tab) {
+  color: #202630 !important;
+  -webkit-text-fill-color: #202630 !important;
+}
+
+.root[data-community-surface="light"] :global(.community-member-self-section) {
+  border: 0 !important;
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  color: #202630 !important;
+}
+
+.root[data-community-surface="light"] :global(.community-member-self-label) {
+  border: 0 !important;
+  background: #ffffff !important;
+  color: #202630 !important;
+  -webkit-text-fill-color: #202630 !important;
+}
+
+.root[data-community-surface="light"] :global(.community-member-self-row) {
+  border: 1px solid #252a31 !important;
+  background: #090a0c !important;
+  color: #f2f4f7 !important;
+}
+
+.root[data-community-surface="light"] :global(.community-member-self-row .community-member-copy),
+.root[data-community-surface="light"] :global(.community-member-self-row .community-member-copy strong) {
+  color: #f2f4f7 !important;
+  -webkit-text-fill-color: #f2f4f7 !important;
+}
+
+/* Avoid spending tablet GPU time on perpetual decorative drift and blur.
+   Only content entering/leaving the viewport is promoted during gestures. */
+@media (min-width: 681px) and (max-width: 1180px) {
+  .root :global(.community-chat-column::before) {
+    animation: none !important;
+    will-change: auto !important;
+    filter: none !important;
+  }
+
+  .root :global(.community-chat-composer-wrap),
+  .root :global(.community-member-sidebar),
+  .root :global(.community-sidebar),
+  .root :global(.community-server-header) {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  .root :global(.community-chat-message),
+  .root :global(.community-member-roster-list > .community-member-row) {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 64px;
+  }
+
+  .root :global(.community-chat-message-grouped) {
+    contain-intrinsic-size: auto 28px;
+  }
+
+  .root :global(.community-layout:not(.community-mobile-navigating) .community-server-rail),
+  .root :global(.community-layout:not(.community-mobile-navigating) .community-sidebar),
+  .root :global(.community-layout:not(.community-mobile-navigating) .community-chat-column),
+  .root :global(.community-layout:not(.community-mobile-navigating) .community-member-sidebar) {
+    will-change: auto !important;
+  }
+}

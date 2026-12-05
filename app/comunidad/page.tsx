@@ -584,6 +584,10 @@ const CHANNEL_ICON_KEYS: Record<string, typeof Hash> = {
 };
 
 
+const STAFF_WRITE_ONLY_COMMUNITY_CHANNEL_SLUGS = new Set([
+  "anuncios", "announcements", "community-updates", "noticias", "anuncios-de-clases", "memes", "eventos",
+]);
+
 const COMMUNITY_ROLE_ICON_PATHS: Record<string, string> = {
   fundador: "/images/community/roles/founder.png",
   administrador: "/images/community/roles/admin.png",
@@ -1983,6 +1987,17 @@ export default function CommunityPage() {
   }, [composerEmojiOpen]);
 
   const activeChannel = channels.find((channel) => channel.id === activeChannelId) ?? null;
+  const isStaffOnlyWriteChannel = Boolean(
+    activeChannel && STAFF_WRITE_ONLY_COMMUNITY_CHANNEL_SLUGS.has(activeChannel.slug.toLocaleLowerCase("en")),
+  );
+  const canWriteStaffOnlyChannels = isFounder || Boolean(
+    profile?.roles?.some((role) => role.role_key === "administrador" || role.role_key === "moderador"),
+  );
+  const canWriteActiveChannel = Boolean(activeChannel && (
+    isStaffOnlyWriteChannel
+      ? canWriteStaffOnlyChannels
+      : !activeChannel.is_read_only
+  ));
   const isMeetingChannel = activeChannel?.channel_type === "voice" || activeChannel?.channel_type === "stage";
   const messageById = useMemo(
     () => new Map(messages.map((message) => [message.id, message])),
@@ -4702,12 +4717,12 @@ export default function CommunityPage() {
     if (composerSendButtonRef.current) {
       const disabled = (
         !rawValue.trim() && !attachmentFile
-      ) || sending || uploadingAttachment || Boolean(activeChannel?.is_read_only) || isCommunityInteractionBlocked;
+      ) || sending || uploadingAttachment || !canWriteActiveChannel || isCommunityInteractionBlocked;
       if (composerSendButtonRef.current.disabled !== disabled) {
         composerSendButtonRef.current.disabled = disabled;
       }
     }
-  }, [mentionDisplayNames, attachmentFile, sending, uploadingAttachment, activeChannel?.is_read_only, isCommunityInteractionBlocked]);
+  }, [mentionDisplayNames, attachmentFile, sending, uploadingAttachment, canWriteActiveChannel, isCommunityInteractionBlocked]);
 
   useEffect(() => {
     const currentDraft = draftRef.current;
@@ -4939,7 +4954,13 @@ export default function CommunityPage() {
     const submittedFile = attachmentFile;
     const submittedReply = replyingTo;
     const channel = activeChannel;
-    if ((!body && !submittedFile) || !channel || !userId || sending || uploadingAttachment || channel.is_read_only) return;
+    if ((!body && !submittedFile) || !channel || !userId || sending || uploadingAttachment) return;
+    if (!canWriteActiveChannel) {
+      setError(isStaffOnlyWriteChannel
+        ? "No tienes permiso para enviar mensajes en este canal."
+        : "Este canal es de solo lectura.");
+      return;
+    }
     if (body.length > 2000) {
       setError("El mensaje no puede superar los 2.000 caracteres.");
       return;
@@ -6309,13 +6330,16 @@ export default function CommunityPage() {
                 onClick={() => { setMemberListOpen(false); setMobileChannelsOpen(true); }}>
                 <ArrowLeft size={19}/>
               </button>
-              {activeChannel?.channel_type === "voice"
+              {activeChannel?.is_private ? (
+                <span className="community-chat-private-channel-glyph" aria-label="Canal privado">
+                  <Hash size={21}/><LockKeyhole size={10}/>
+                </span>
+              ) : activeChannel?.channel_type === "voice"
                 ? <Volume2 size={21} className="community-chat-hash"/>
                 : activeChannel?.channel_type === "stage"
                   ? <Podcast size={21} className="community-chat-hash"/>
                   : <Hash size={21} className="community-chat-hash"/>}
               <h1>{activeChannel?.name ?? "Comunidad"}</h1>
-              {activeChannel?.is_private && <LockKeyhole size={14} className="community-channel-lock"/>}
               {activeChannel?.is_read_only && <ShieldCheck size={14} className="community-channel-readonly"/>}
             </div>
             {!isMeetingChannel && <div className="community-chat-header-actions">
@@ -7064,7 +7088,7 @@ export default function CommunityPage() {
                 </div>
               </section>
             )}
-            {activeChannel?.is_read_only && (
+            {activeChannel?.is_read_only && !isStaffOnlyWriteChannel && (
               <p className="community-chat-readonly-note">Este canal es de solo lectura.</p>
             )}
             {replyingTo && (
@@ -7189,7 +7213,7 @@ export default function CommunityPage() {
                     aria-haspopup="menu"
                     aria-expanded={composerActionsOpen}
                     title="Acciones del chat"
-                    disabled={activeChannel?.is_read_only || sending || isCommunityInteractionBlocked}
+                    disabled={!canWriteActiveChannel || sending || isCommunityInteractionBlocked}
                     onClick={() => setComposerActionsOpen((open) => !open)}
                   >
                     <span>+</span>
@@ -7220,7 +7244,7 @@ export default function CommunityPage() {
                   className="community-chat-add"
                   aria-label="Adjuntar imagen"
                   title="Adjuntar imagen"
-                  disabled={activeChannel?.is_read_only || sending || isCommunityInteractionBlocked}
+                  disabled={!canWriteActiveChannel || sending || isCommunityInteractionBlocked}
                   onClick={() => fileInputRef.current?.click()}
                 >
                   <span>+</span>
@@ -7316,14 +7340,16 @@ export default function CommunityPage() {
                 }}
                 rows={1}
                 maxLength={2000}
-                disabled={activeChannel?.is_read_only || sending || isCommunityInteractionBlocked}
+                disabled={!canWriteActiveChannel || sending || isCommunityInteractionBlocked}
                 placeholder={isCommunityRaidHeld
                   ? "Protección temporal de MIGUEL · " + formatCommunityTimeoutCountdown(communityWriteHoldRemainingSeconds)
                   : isCommunityTimedOut
                   ? "Participación pausada · " + formatCommunityTimeoutCountdown(communityWriteHoldRemainingSeconds)
-                  : activeChannel?.is_read_only
-                  ? "Este canal es de solo lectura"
-                  : "Mensaje #" + (activeChannel?.name ?? "comunidad")}
+                  : isStaffOnlyWriteChannel && !canWriteActiveChannel
+                    ? "No tienes permiso para enviar mensajes en este canal."
+                    : activeChannel?.is_read_only
+                      ? "Este canal es de solo lectura"
+                      : "Mensaje #" + (activeChannel?.name ?? "comunidad")}
                 className="community-chat-input"
                 onScroll={(event) => {
                   const layer = event.currentTarget.parentElement;

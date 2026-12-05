@@ -126,6 +126,15 @@ testCase("phone navigation keeps the chat fixed and uses right-side members over
   assert.ok(unifiedNavigation.includes("community-mobile-channel-gesture > .community-member-sidebar"));
 });
 
+testCase("each mobile swipe clears stale drawer transforms before direct manipulation", () => {
+  const captureStart = communityPage.indexOf("mobileSwipeLayersRef.current = {", communityPage.indexOf("function handleCommunityTouchStart"));
+  const captureEnd = communityPage.indexOf("layout.classList.add(\"community-mobile-gesture-arming\")", captureStart);
+  const capture = communityPage.slice(captureStart, captureEnd);
+  assert.ok(capture.includes('channelSidebar?.style.removeProperty("transform")'));
+  assert.ok(capture.includes('memberSidebar?.style.removeProperty("transform")'));
+  assert.ok(capture.includes('memberSidebar?.style.removeProperty("--community-mobile-member-track-y")'));
+});
+
 testCase("channel gestures hide the members sheet until the channel drawer completes", () => {
   assert.ok(communityPage.includes('if (channelGesture) layout.classList.add("community-mobile-channel-gesture");'));
   assert.ok(communityPage.includes('layout?.classList.remove("community-mobile-navigating", "community-mobile-gesture-arming", "community-mobile-channel-gesture");'));

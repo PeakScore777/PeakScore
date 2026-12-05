@@ -2032,7 +2032,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                 </div>
                 {colorPickerOpen && (
                   <div className="ps-community-color-picker ps-community-editor-sidebar-color-picker" role="dialog" aria-label={"Selector de color " + (activeThemeStop === "top" ? "superior" : "inferior")}>
-                    <div className="ps-community-color-picker-header">Colores</div>
                     <div
                       className="ps-community-color-picker-plane"
                       style={{ backgroundColor: "hsl(" + cardHue + " 100% 50%)" }}

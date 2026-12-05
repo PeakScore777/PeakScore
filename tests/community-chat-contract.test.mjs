@@ -647,3 +647,17 @@ testCase("VC light theme renders chat, roster, reactions and all action popovers
   assert.doesNotMatch(lightPanels, /\.ps-meetings-controlbar\s*\{[^}]*background:#fff!important/);
   assert.doesNotMatch(lightPanels, /\.ps-meetings-controlbar\s*\{[\s\S]*?background:#fff!important/);
 });
+
+
+testCase("VC light-theme final polish keeps device scroll thumb grey, removes separators and clears the fullscreen header", () => {
+  const finalLightFixes = communityMeetingStyles.slice(communityMeetingStyles.lastIndexOf("/* Final light-theme corrections from VC review screenshots."));
+  assert.match(finalLightFixes, /scrollbar-color:#858b94 #fff!important/);
+  assert.match(finalLightFixes, /::-webkit-scrollbar-track[\s\S]*?background:#fff!important/);
+  assert.match(finalLightFixes, /::-webkit-scrollbar-thumb[\s\S]*?#abb1ba 0%,#69717c 100%/);
+  assert.match(finalLightFixes, /\.ps-meetings-device-menu > header\.is-separated[\s\S]*?border-top:0!important/);
+  assert.match(finalLightFixes, /\.ps-meetings-volume-control[\s\S]*?border-bottom:0!important/);
+  assert.match(finalLightFixes, /\.ps-meetings-chat-header > button:hover[\s\S]*?background:#f0f1f3!important/);
+  assert.match(finalLightFixes, /\.ps-meetings-chat-header > button:focus-visible[\s\S]*?box-shadow:none!important/);
+  assert.match(finalLightFixes, /\.ps-meetings-room\.is-fullscreen \.ps-meetings-fullscreen-topbar[\s\S]*?background:#fff!important/);
+  assert.match(finalLightFixes, /\.ps-meetings-fullscreen-brand strong[\s\S]*?color:#17191d!important/);
+});

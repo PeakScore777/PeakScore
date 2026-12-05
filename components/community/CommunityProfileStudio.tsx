@@ -938,7 +938,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
     const requestId = ++posterCollectionRequestRef.current;
     const loadStartedAt = performance.now();
     const controller = new AbortController();
-    const requestTimeout = window.setTimeout(() => controller.abort(), 12000);
+    const requestTimeout = window.setTimeout(() => controller.abort(), 2400);
 
     const loadCollection = async () => {
       try {
@@ -1332,22 +1332,29 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   }
 
   async function refreshPosterCollection() {
-    const response = await fetch("/api/community/poster-collection", {
-      method: "GET",
-      credentials: "same-origin",
-      cache: "no-store",
-    });
-    const payload = await response.json().catch(() => null) as {
-      posters?: PosterCollectionItem[];
-      canManage?: boolean;
-      activePosterId?: string | null;
-      error?: string;
-    } | null;
-    if (!response.ok) throw new Error(payload?.error ?? "No se pudo actualizar la colección.");
-    setPosterCollectionItems(Array.isArray(payload?.posters) ? payload.posters : []);
-    setPosterCollectionCanManage(payload?.canManage === true);
-    setActivePosterId(payload?.activePosterId ?? null);
-    setPosterCollectionLoaded(true);
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 2400);
+    try {
+      const response = await fetch("/api/community/poster-collection", {
+        method: "GET",
+        credentials: "same-origin",
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      const payload = await response.json().catch(() => null) as {
+        posters?: PosterCollectionItem[];
+        canManage?: boolean;
+        activePosterId?: string | null;
+        error?: string;
+      } | null;
+      if (!response.ok) throw new Error(payload?.error ?? "No se pudo actualizar la colección.");
+      setPosterCollectionItems(Array.isArray(payload?.posters) ? payload.posters : []);
+      setPosterCollectionCanManage(payload?.canManage === true);
+      setActivePosterId(payload?.activePosterId ?? null);
+      setPosterCollectionLoaded(true);
+    } finally {
+      window.clearTimeout(timeout);
+    }
   }
 
   async function publishPosterCollectionItem() {
@@ -3185,20 +3192,21 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                 </div>
               )}
               {!posterCollectionLoading && posterCollectionLoadUnavailable && posterCollectionItems.length === 0 && (
-                <div className="ps-community-poster-collection-empty" role="status" aria-live="polite">
-                  <Film size={30}/>
-                  <strong>Preparando banners</strong>
-                  <span>Puedes volver a cargar la colección</span>
+                <div className="ps-community-poster-collection-empty ps-community-collection-connection-error" role="alert" aria-live="assertive">
+                  <Film size={34} aria-hidden="true"/>
+                  <strong>Error de conexión</strong>
+                  <span>No se pudo cargar la colección de banners.</span>
                   <button
                     type="button"
                     className="ps-community-poster-back"
                     onClick={() => {
+                      setPosterCollectionError("");
                       setPosterCollectionLoadUnavailable(false);
                       setPosterCollectionLoading(true);
                       setPosterCollectionRetryKey((current) => current + 1);
                     }}
                   >
-                    Reintentar
+                    <Undo2 size={15}/> Reintentar
                   </button>
                 </div>
               )}

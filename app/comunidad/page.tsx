@@ -7368,13 +7368,17 @@ export default function CommunityPage() {
 
                           <div className={
                             "community-chat-message-actions"
-                            + (messageMenuFor === message.id ? " is-actions-visible" : "")
+                            + (messageMenuFor === message.id || reactionPickerFor === message.id ? " is-actions-visible" : "")
                             + (messageMenuFor === message.id ? " is-menu-open" : "")
                           }>
                             <div className="community-chat-reaction-picker-anchor community-chat-reaction-action-anchor">
                               <button
                                 type="button"
-                                onClick={() => setReactionPickerFor((current) => current === message.id ? null : message.id)}
+                                onClick={() => {
+                                  setMessageMenuFor(null);
+                                  setMessageMenuPlacement(null);
+                                  setReactionPickerFor((current) => current === message.id ? null : message.id);
+                                }}
                                 className="community-chat-action community-chat-reaction-action"
                                 aria-label="Añadir reacción"
                                 disabled={isCommunityInteractionBlocked}
@@ -7418,6 +7422,7 @@ export default function CommunityPage() {
                                   const vertical = rect.top >= menuHeight + viewportPadding
                                     ? "above"
                                     : "below";
+                                  setReactionPickerFor(null);
                                   setMessageMenuPlacement({ messageId: message.id, side, vertical });
                                   setMessageMenuFor(message.id);
                                 }}

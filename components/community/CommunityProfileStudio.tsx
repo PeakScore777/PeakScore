@@ -8845,6 +8845,7 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
   .ps-community-editor-savebar > span {
     font-size: 14px !important;
     line-height: 1.4 !important;
+    font-weight: 700 !important;
   }
 
   .ps-community-editor-savebar > div {

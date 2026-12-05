@@ -5003,3 +5003,143 @@ body:has(.community-page[data-community-surface="light"])
   color: #111318 !important;
   -webkit-text-fill-color: #111318 !important;
 }
+
+
+/* Member/channel details sheet: use the full available mobile viewport,
+   centered horizontally with one internal scroll area. Desktop keeps its rail. */
+@media (max-width: 900px) {
+  .community-page .community-member-sidebar {
+    position: fixed !important;
+    z-index: 220 !important;
+    top: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    display: flex !important;
+    width: 100vw !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    overflow: hidden !important;
+    transform: translateX(105%) !important;
+    transition: transform .22s cubic-bezier(.2,.8,.2,1) !important;
+    box-shadow: none !important;
+  }
+  .community-page .community-member-sidebar.community-member-sidebar-open {
+    transform: translateX(0) !important;
+  }
+  .community-page .community-member-desktop-view {
+    display: none !important;
+  }
+  .community-page .community-member-mobile-view {
+    display: flex !important;
+    flex: 1 1 auto !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    overflow: hidden !important;
+  }
+  .community-page .community-member-sidebar-header {
+    position: relative !important;
+    display: grid !important;
+    grid-template-columns: 42px minmax(0,1fr) auto !important;
+    align-items: center !important;
+    gap: 12px !important;
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 64px !important;
+    padding: 0 18px !important;
+    box-sizing: border-box !important;
+  }
+  .community-page .community-member-sidebar-heading {
+    min-width: 0 !important;
+  }
+  .community-page .community-member-channel-info {
+    display: flex !important;
+    align-items: center !important;
+    gap: 13px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 66px !important;
+    margin: 0 !important;
+    padding: 12px 18px !important;
+    box-sizing: border-box !important;
+    border-radius: 0 !important;
+    overflow: hidden !important;
+  }
+  .community-page .community-member-channel-copy {
+    display: flex !important;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    flex-direction: column !important;
+  }
+  .community-page .community-member-channel-copy strong,
+  .community-page .community-member-channel-copy small {
+    min-width: 0 !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+  .community-page .community-member-details-tabs {
+    display: flex !important;
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    padding: 0 18px !important;
+  }
+  .community-page .community-member-sidebar-scroll {
+    display: block !important;
+    flex: 1 1 0% !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    box-sizing: border-box !important;
+    padding: 12px 16px calc(28px + env(safe-area-inset-bottom)) !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+  .community-page .community-member-self-section,
+  .community-page .community-member-roster-list,
+  .community-page .community-member-row {
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+  }
+  .community-page .community-member-row {
+    min-height: 54px !important;
+    margin: 0 0 4px !important;
+    padding: 7px 10px !important;
+    border-radius: 9px !important;
+  }
+  .community-page .community-member-sheet-grabber {
+    display: none !important;
+  }
+  .community-page .community-member-self-heading,
+  .community-page .community-member-roster-heading {
+    width: 100% !important;
+    box-sizing: border-box !important;
+  }
+}
+@media (max-width: 760px) {
+  .community-page .community-member-sidebar {
+    padding: 0 !important;
+  }
+  .community-page .community-member-sidebar-header {
+    min-height: 62px !important;
+    padding-inline: 15px !important;
+  }
+  .community-page .community-member-sidebar-scroll {
+    padding-inline: 12px !important;
+  }
+}

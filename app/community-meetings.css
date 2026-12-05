@@ -14172,6 +14172,14 @@
 }
 
 /* Return action: a luminous, animated glyph with no enclosing button tile. */
+.ps-meetings-room.is-backgrounded .ps-meetings-backgrounded-return:hover,
+.ps-meetings-room.is-backgrounded .ps-meetings-backgrounded-return:active,
+.ps-meetings-room.is-backgrounded .ps-meetings-backgrounded-return:focus-visible {
+  border:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}
+
 .ps-meetings-room.is-backgrounded .ps-meetings-backgrounded-return {
   position:relative!important;
   display:grid!important;

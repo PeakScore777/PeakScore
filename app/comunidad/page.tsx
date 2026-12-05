@@ -4257,6 +4257,41 @@ export default function CommunityPage() {
 
 
 
+  // Keep the active chat snapshot warm while the member sheet is open.
+  // This is a UI-only navigation change: returning to chat must reveal its
+  // current timeline immediately instead of waiting for a second hydration.
+  useEffect(() => {
+    if (!activeChannelId) return;
+    const currentTimeline = messages.filter((message) => message.channel_id === activeChannelId);
+    if (currentTimeline.length) {
+      messageHistoryCacheRef.current.set(activeChannelId, currentTimeline);
+    }
+  }, [messages, activeChannelId]);
+
+  // If the member list is opened before the first chat hydration finishes,
+  // finish warming the conversation underneath that sheet while the user
+  // browses members. Do not duplicate an already-running history request.
+  useEffect(() => {
+    if (
+      !isMobileCommunityViewport
+      || !memberListOpen
+      || !activeChannelId
+      || !userId
+      || !isCommunityOnline
+      || messageHistoryLoading
+      || hydratedMessageChannelRef.current === activeChannelId
+    ) return;
+    void loadMessages(activeChannelId);
+  }, [
+    isMobileCommunityViewport,
+    memberListOpen,
+    activeChannelId,
+    userId,
+    isCommunityOnline,
+    messageHistoryLoading,
+    loadMessages,
+  ]);
+
   useEffect(() => {
     if (!activeChannelId || !userId || !isCommunityOnline) return;
     const channelId = activeChannelId;

@@ -36,6 +36,10 @@ testCase("the full profile is read-only and only its owner can open the profile 
   assert.match(page, /setCommunityProfileStudioOpen\(true\)/);
   assert.match(page, /CommunityProfileStudio/);
 });
+testCase("the owner profile editor action is positioned 20px lower beneath membership details", () => {
+  assert.match(styles, /\.ps-community-profile-live-readonly-body \.ps-community-profile-editor-button[\s\S]*?margin-top:32px!important/);
+});
+
 
 testCase("the full profile shows banner, identity, roles, biography and membership details", () => {
   assert.match(page, /ps-community-editor-preview-banner/);

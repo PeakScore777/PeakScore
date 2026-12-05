@@ -3489,3 +3489,67 @@
   text-transform: none !important;
   font-variant-caps: normal !important;
 }
+
+/* Final unified name-style mapping.
+   The profile card, member row and chat row must use exactly the same family.
+   The earlier member/chat-only rules selected legacy all-caps faces, so these
+   higher-specificity modal selectors intentionally replace those old mappings. */
+.ps-community-name-render.is-name-style-display,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy > strong.is-name-style-display,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-member-copy > .community-member-nameplate.is-name-style-display,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta > .community-chat-author.is-name-style-display,
+.community-member-nameplate.is-name-style-display,
+.community-chat-author.is-name-style-display {
+  font-family: var(--font-name-action-condensed), Teko, sans-serif !important;
+}
+
+.ps-community-name-render.is-name-style-retro,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy > strong.is-name-style-retro,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-member-copy > .community-member-nameplate.is-name-style-retro,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta > .community-chat-author.is-name-style-retro,
+.community-member-nameplate.is-name-style-retro,
+.community-chat-author.is-name-style-retro {
+  font-family: var(--font-name-rounded), Righteous, sans-serif !important;
+}
+
+.ps-community-name-render.is-name-style-street-block,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy > strong.is-name-style-street-block,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-member-copy > .community-member-nameplate.is-name-style-street-block,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta > .community-chat-author.is-name-style-street-block,
+.community-member-nameplate.is-name-style-street-block,
+.community-chat-author.is-name-style-street-block {
+  font-family: var(--font-name-stencil), "Black Ops One", system-ui, sans-serif !important;
+}
+
+/* A typeface must never change the size, baseline or position of a name preview.
+   Fixed sizes are separate for profile, member list and chat surfaces. */
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy > strong.ps-community-name-render,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy > strong.community-member-nameplate,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy > strong.community-chat-author {
+  display: inline-block !important;
+  width: max-content !important;
+  max-width: 100% !important;
+  font-size: 28px !important;
+  font-weight: 800 !important;
+  line-height: 1.2 !important;
+  letter-spacing: 0 !important;
+  font-stretch: normal !important;
+  font-style: normal !important;
+  font-variant: normal !important;
+  font-variant-caps: normal !important;
+  text-transform: none !important;
+  white-space: nowrap !important;
+}
+
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-member-copy > .community-member-nameplate,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta > .community-chat-author {
+  font-size: 15px !important;
+  font-weight: 800 !important;
+  line-height: 1.25 !important;
+  letter-spacing: 0 !important;
+  font-stretch: normal !important;
+  font-style: normal !important;
+  font-variant: normal !important;
+  font-variant-caps: normal !important;
+  text-transform: none !important;
+}

@@ -558,11 +558,13 @@ test("the live profile canvas edits name, pronouns, status and biography in plac
 });
 
 test("biography keystrokes stay native and do not trigger React renders or forced layout", () => {
-  const editorStart = studio.indexOf("function CommunityBiographyEditor");
-  const editorEnd = studio.indexOf("\n}\n\nexport default function CommunityProfileStudio", editorStart);
+  const editorStart = studio.indexOf("const CommunityBiographyEditor = memo(function CommunityBiographyEditor");
+  const editorEnd = studio.indexOf("\n});\n\nexport default function CommunityProfileStudio", editorStart);
   const editor = studio.slice(editorStart, editorEnd);
   assert.ok(editorStart >= 0 && editorEnd > editorStart);
   assert.match(editor, /defaultValue=\{value\}/);
+  assert.match(studio, /const commitBiography = useCallback\(\(nextValue: string\) =>/);
+  assert.match(studio, /const CommunityBiographyEditor = memo\(function CommunityBiographyEditor/);
   assert.match(editor, /onInput=\{\(event\) =>/);
   assert.match(editor, /countRef\.current\.textContent = length \+ "\/256"/);
   assert.match(editor, /onBlur=\{\(event\) => onCommit\(event\.currentTarget\.value\)\}/);

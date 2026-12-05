@@ -98,7 +98,7 @@ export async function POST(request: Request) {
     .eq("is_enabled", true)
     .maybeSingle();
   if (spaceError) {
-    console.error("[PeakScore Community] Branding space lookup failed.", {
+    discardCommunityBackendDiagnostic("[PeakScore Community] Branding space lookup failed.", {
       code: spaceError.code,
       spaceId,
     });
@@ -109,7 +109,7 @@ export async function POST(request: Request) {
   const isGlobalCommunity = space?.space_type === "global"
     && space.id === "00000000-0000-4000-8000-000000000001";
   if (!space || (!isPreIcfesCommunity && !isGlobalCommunity)) {
-    console.warn("[PeakScore Community] Unsupported or missing branding space.", {
+    discardCommunityBackendDiagnostic("[PeakScore Community] Unsupported or missing branding space.", {
       spaceId,
       spaceType: space?.space_type ?? null,
       slug: space?.slug ?? null,
@@ -164,7 +164,7 @@ export async function POST(request: Request) {
     contentType, cacheControl: "31536000", upsert: false,
   });
   if (uploadError) {
-    console.error("[PeakScore Community] Server branding upload failed.", { code: uploadError.name, mediaKind });
+    discardCommunityBackendDiagnostic("[PeakScore Community] Server branding upload failed.", { code: uploadError.name, mediaKind });
     return fail("No se pudo guardar el archivo. Inténtalo nuevamente más tarde.", 503);
   }
 
@@ -177,7 +177,7 @@ export async function POST(request: Request) {
       .maybeSingle();
     if (bannerLookupError) {
       await supabaseAdmin.storage.from(BUCKET).remove([assetPath]);
-      console.error("[PeakScore Community] Banner column is unavailable for this upload.", {
+      discardCommunityBackendDiagnostic("[PeakScore Community] Banner column is unavailable for this upload.", {
         code: bannerLookupError.code,
         spaceId,
       });
@@ -200,7 +200,7 @@ export async function POST(request: Request) {
 
   if (previousPath && previousPath !== assetPath) {
     const { error: cleanupError } = await supabaseAdmin.storage.from(BUCKET).remove([previousPath]);
-    if (cleanupError) console.warn("[PeakScore Community] Previous server image cleanup pending.", { code: cleanupError.name });
+    if (cleanupError) discardCommunityBackendDiagnostic("[PeakScore Community] Previous server image cleanup pending.", { code: cleanupError.name });
   }
 
   const assetUrl = supabaseAdmin.storage.from(BUCKET).getPublicUrl(assetPath).data.publicUrl;
@@ -215,4 +215,10 @@ export async function POST(request: Request) {
     width: imageWidth,
     height: imageHeight,
   }, { headers: { "Cache-Control": "no-store" } });
+}
+
+
+function discardCommunityBackendDiagnostic(..._details: unknown[]): void {
+  // Backend diagnostics are intentionally not written to terminal output.
+  void _details;
 }

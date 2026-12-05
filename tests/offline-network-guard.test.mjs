@@ -54,6 +54,6 @@ test("offline screen reuses the VC water background and join-button design", asy
   assert.match(background, /enableOnMobile\?: boolean/);
   assert.match(background, /maxRipples: isMobileViewport \? 8 : 16/);
   assert.match(background, /dprCap: isMobileViewport \? 0\.65 : 1/);
-  assert.match(background, /ambient: enableOnMobile && isMobileViewport \\? 2400 : 0/);
+  assert.match(background, /ambient: enableOnMobile && isMobileViewport \? 2400 : 0/);
   assert.match(voiceCss, /community-page\.community-offline-page \.community-voice-lobby-liquid-canvas/);
 });

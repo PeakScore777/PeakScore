@@ -1552,6 +1552,7 @@ export default function CommunityPage() {
   }, []);
 
   const [messages, setMessages] = useState<Message[]>([]);
+  const [messageHistoryLoading, setMessageHistoryLoading] = useState(false);
   const [mentionDisplayNames, setMentionDisplayNames] = useState<Record<string, string>>({});
   const draftRef = useRef("");
   const draftRenderTimeoutRef = useRef<number | null>(null);
@@ -2069,6 +2070,7 @@ export default function CommunityPage() {
   const messageLoadRequestRef = useRef(0);
   const hydratedMessageChannelRef = useRef<string | null>(null);
   const messageHydrationReadyChannelRef = useRef<string | null>(null);
+  const messageHistoryCacheRef = useRef(new Map<string, Message[]>());
   const activeChannelIdRef = useRef<string | null>(null);
   const realtimeRefreshTimeoutRef = useRef<number | null>(null);
   const pendingRealtimeMessageIdsRef = useRef<Set<string>>(new Set());
@@ -2126,7 +2128,7 @@ export default function CommunityPage() {
   const pendingReadMarkersRef = useRef(new Map<string, { readerId: string; spaceId: string; readAt: string }>());
   const lastReadMarkerWriteAtRef = useRef(new Map<string, number>());
   const memberSwipeStartRef = useRef<{ x: number; y: number; fromMembers: boolean; fromChannels: boolean; fromLeftEdge: boolean; fromChannelSwipeZone: boolean } | null>(null);
-  const mobileChannelGestureRef = useRef<{ origin: "chat" | "channels"; startX: number; startY: number; lastX: number; lastAt: number; velocityX: number; nextX: number; width: number; dragging: boolean } | null>(null);
+  const mobileChannelGestureRef = useRef<{ origin: "chat" | "channels"; startX: number; startY: number; lastX: number; lastAt: number; velocityX: number; nextX: number; width: number; drawerWidth: number; dragging: boolean } | null>(null);
   const mobileMemberGestureRef = useRef<{ origin: "chat" | "members"; startX: number; startY: number; lastX: number; lastAt: number; velocityX: number; nextX: number; width: number; dragging: boolean } | null>(null);
   const ownPresenceTrackedRef = useRef<string | null>(null);
   const typingStopTimeoutRef = useRef<number | null>(null);
@@ -3297,6 +3299,7 @@ export default function CommunityPage() {
   const loadMessages = useCallback(async (channelId: string, onlyMessageIds?: string[]) => {
     const requestId = ++messageLoadRequestRef.current;
     if (activeChannelIdRef.current !== channelId) return;
+    if (!onlyMessageIds?.length && hydratedMessageChannelRef.current !== channelId && !messageHistoryCacheRef.current.has(channelId)) setMessageHistoryLoading(true);
     const extendedColumns = "id,channel_id,author_id,body,created_at,edited_at,reply_to_message_id,attachment_path,attachment_alt,attachment_mime_type";
     const compatibleColumns = "id,channel_id,author_id,body,created_at,edited_at,reply_to_message_id,attachment_path,attachment_alt";
     const legacyColumns = "id,channel_id,author_id,body,created_at,edited_at";
@@ -3399,6 +3402,7 @@ export default function CommunityPage() {
 
     if (requestId !== messageLoadRequestRef.current || activeChannelIdRef.current !== channelId) return;
     if (queryError) {
+      setMessageHistoryLoading(false);
       setError("No pudimos cargar los mensajes. Vuelve a intentarlo.");
       return;
     }
@@ -3410,6 +3414,8 @@ export default function CommunityPage() {
     if (!rows.length && !botRows.length) {
       hydratedMessageChannelRef.current = channelId;
       messageHydrationReadyChannelRef.current = channelId;
+      setMessageHistoryLoading(false);
+      setMessageHistoryLoading(false);
       setMessages((current) => current.filter((item) =>
         item.channel_id !== channelId || item.pending || item.isLocalOnlyNotice,
       ));
@@ -3534,6 +3540,7 @@ export default function CommunityPage() {
         )),
       ]);
       hydratedMessageChannelRef.current = channelId;
+      setMessageHistoryLoading(false);
       setError("");
     }
 
@@ -3823,6 +3830,22 @@ export default function CommunityPage() {
     if (!onlyMessageIds?.length) messageHydrationReadyChannelRef.current = channelId;
     setError("");
   }, [channels, activeSpaceId, activeSpaceType, userId, communityMembersById, profile, isFounder]);
+
+  // Keep the most recently used channel timelines in memory so returning
+  // from the channel/member drawer never flashes an empty chat while refreshing.
+  useEffect(() => {
+    if (!activeChannelId) return;
+    const activeMessages = messages.filter((message) => message.channel_id === activeChannelId);
+    if (!activeMessages.length) return;
+    const cache = messageHistoryCacheRef.current;
+    cache.delete(activeChannelId);
+    cache.set(activeChannelId, activeMessages);
+    while (cache.size > 8) {
+      const oldestKey = cache.keys().next().value;
+      if (typeof oldestKey !== "string") break;
+      cache.delete(oldestKey);
+    }
+  }, [messages, activeChannelId]);
 
   const stopCommunityTyping = useCallback(() => {
     if (typingStopTimeoutRef.current !== null) {
@@ -4799,12 +4822,13 @@ export default function CommunityPage() {
   }, [userId, presenceReconnectKey, activeSpace?.id, isCommunityOnline]);
 
   const visibleMessages = useMemo(() => {
+    const channelMessages = messages.filter((message) => message.channel_id === activeChannelId);
     const term = search.trim().toLowerCase();
-    if (!term) return messages;
-    return messages.filter((message) =>
+    if (!term) return channelMessages;
+    return channelMessages.filter((message) =>
       message.body.toLowerCase().includes(term)
       || (message.author?.full_name ?? "").toLowerCase().includes(term));
-  }, [messages, search]);
+  }, [messages, activeChannelId, search]);
   const activeChannelTypingUsers = useMemo(
     () => communityTypingUsers.filter((typingUser) => typingUser.channelId === activeChannelId),
     [communityTypingUsers, activeChannelId],
@@ -4887,11 +4911,18 @@ export default function CommunityPage() {
     if (!isCurrentChannel) {
       if (!keepMeetingOnDesktop && !meetingJoinRequested) updateCommunityVoicePresence(null);
       stopCommunityTyping();
+      const previousChannelId = activeChannelIdRef.current;
+      if (previousChannelId) {
+        const currentTimeline = messages.filter((message) => message.channel_id === previousChannelId);
+        if (currentTimeline.length) messageHistoryCacheRef.current.set(previousChannelId, currentTimeline);
+      }
+      const cachedTimeline = messageHistoryCacheRef.current.get(channel.id) ?? [];
       activeChannelIdRef.current = channel.id;
       messageLoadRequestRef.current += 1;
       hydratedMessageChannelRef.current = null;
       messageHydrationReadyChannelRef.current = null;
-      setMessages([]);
+      setMessages(cachedTimeline);
+      setMessageHistoryLoading(cachedTimeline.length === 0);
       setActiveChannelId(channel.id);
     }
 
@@ -6218,6 +6249,9 @@ export default function CommunityPage() {
     const isTextControl = Boolean(target.closest("input, textarea, select, [contenteditable='true']"));
     // clientWidth is read once per gesture, never inside touchmove / animation frames.
     const width = isMobile ? layout.clientWidth : 0;
+    const channelDrawerWidth = isMobile
+      ? Math.max(1, layout.querySelector<HTMLElement>(".community-sidebar")?.offsetWidth ?? Math.min(320, width))
+      : 0;
 
     mobileChannelGestureRef.current = null;
     mobileMemberGestureRef.current = null;
@@ -6232,8 +6266,9 @@ export default function CommunityPage() {
           lastX: touch.clientX,
           lastAt: performance.now(),
           velocityX: 0,
-          nextX: 0,
+          nextX: -channelDrawerWidth,
           width,
+          drawerWidth: channelDrawerWidth,
           dragging: false,
         };
       } else if (!mobileChannelsOpen && !memberListOpen && fromChat && touch.clientX >= width * 0.58) {
@@ -6261,6 +6296,7 @@ export default function CommunityPage() {
           velocityX: 0,
           nextX: 0,
           width,
+          drawerWidth: channelDrawerWidth,
           dragging: false,
         };
       } else if (memberListOpen && fromMembers) {
@@ -6343,8 +6379,8 @@ export default function CommunityPage() {
 
     if (channelGesture) {
       gesture.nextX = gesture.origin === "chat"
-        ? Math.max(-gesture.width, Math.min(0, -gesture.width + deltaX))
-        : Math.max(-gesture.width, Math.min(0, deltaX));
+        ? Math.max(-gesture.drawerWidth, Math.min(0, -gesture.drawerWidth + deltaX))
+        : Math.max(-gesture.drawerWidth, Math.min(0, deltaX));
     } else {
       // The member drawer is a full-screen overlay. While opening, it travels
       // from +width to 0; while closing, it travels from 0 to +width.
@@ -6375,10 +6411,9 @@ export default function CommunityPage() {
         };
 
         if (activeChannelGesture?.dragging) {
-          const trackX = activeChannelGesture.nextX;
-          writeTransform(activeLayers.serverRail, trackX);
-          writeTransform(activeLayers.channelSidebar, trackX);
-          writeTransform(activeLayers.chatColumn, trackX);
+          // The channel drawer is a fixed overlay. Keep the server rail and
+          // chat column stationary so the current conversation stays visible.
+          writeTransform(activeLayers.channelSidebar, activeChannelGesture.nextX);
         } else if (activeMemberGesture?.dragging) {
           // Only the member overlay follows the finger. The chat remains fully
           // rendered below it, so no empty intermediate viewport is exposed.
@@ -6389,7 +6424,7 @@ export default function CommunityPage() {
     if (event.cancelable) event.preventDefault();
   }
 
-  function clearMobileChannelDrag(preserveMemberTrack = false) {
+  function clearMobileChannelDrag(preserveMemberTrack = false, preserveChannelTrack = false) {
     if (mobileSwipeFrameRef.current !== null) {
       window.cancelAnimationFrame(mobileSwipeFrameRef.current);
       mobileSwipeFrameRef.current = null;
@@ -6399,13 +6434,16 @@ export default function CommunityPage() {
     const layout = communityLayoutRef.current;
     layout?.classList.remove("community-mobile-navigating", "community-mobile-gesture-arming");
     const movingLayers = layers
-      ? [layers.serverRail, layers.channelSidebar, layers.chatColumn]
+      ? [layers.serverRail, layers.chatColumn]
       : [];
     for (const layer of movingLayers) layer?.style.removeProperty("transform");
-    // Keep the finger's final member-sheet position until React applies the
-    // open/closed class; removing it on the same frame would snap the sheet.
+    // Keep the overlay's final finger position until React has applied its
+    // open/closed class; removing it earlier would cause a snap on release.
     if (layers?.memberSidebar && !preserveMemberTrack) {
       layers.memberSidebar.style.removeProperty("transform");
+    }
+    if (layers?.channelSidebar && !preserveChannelTrack) {
+      layers.channelSidebar.style.removeProperty("transform");
     }
   }
 
@@ -6433,10 +6471,14 @@ export default function CommunityPage() {
           : !(deltaX >= commitDistance || velocityX >= 0.52);
 
       const memberSidebar = mobileSwipeLayersRef.current?.memberSidebar ?? null;
-      clearMobileChannelDrag(Boolean(memberGesture));
+      const channelSidebar = mobileSwipeLayersRef.current?.channelSidebar ?? null;
+      clearMobileChannelDrag(Boolean(memberGesture), Boolean(channelGesture));
       if (channelGesture) {
         setMemberListOpen(false);
         setMobileChannelsOpen(shouldOpen);
+        if (channelSidebar) {
+          window.requestAnimationFrame(() => channelSidebar.style.removeProperty("transform"));
+        }
       } else {
         setMobileChannelsOpen(false);
         setMobileMembersDismissing(false);
@@ -7075,10 +7117,18 @@ export default function CommunityPage() {
               {error && <p role="alert" className={"community-chat-error" + (error === COMMUNITY_OFFLINE_MESSAGE ? " is-network-offline" : "")}>{error}</p>}
 
               {visibleMessages.length === 0 ? (
-                <div className="community-chat-welcome">
-                  <div className="community-chat-welcome-icon"><Hash size={30}/></div>
-                  <h2>{search ? "No se encontraron mensajes" : "¡Bienvenido a #" + (activeChannel?.name ?? "comunidad") + "!"}</h2>
-                </div>
+                messageHistoryLoading ? (
+                  <div className="community-chat-history-loading" role="status" aria-live="polite" aria-label="Cargando mensajes">
+                    <span className="community-chat-history-loading-line is-wide"/>
+                    <span className="community-chat-history-loading-line"/>
+                    <span className="community-chat-history-loading-line is-short"/>
+                  </div>
+                ) : (
+                  <div className="community-chat-welcome">
+                    <div className="community-chat-welcome-icon"><Hash size={30}/></div>
+                    <h2>{search ? "No se encontraron mensajes" : "¡Bienvenido a #" + (activeChannel?.name ?? "comunidad") + "!"}</h2>
+                  </div>
+                )
               ) : (
                 // eslint-disable-next-line react-hooks/refs -- this render callback builds message JSX; ref reads remain inside event handlers/effects.
                 visibleMessages.map((message, index) => {

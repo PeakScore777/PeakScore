@@ -143,6 +143,13 @@ test("poster catalogue endpoint runs independent catalogue, membership and role 
   assert.match(get, /canManage: !profileError && profile\?\.role === "admin"/);
 });
 
+test("poster banner collection load failures stay neutral and expose a retry action", () => {
+  assert.match(studio, /posterCollectionLoadUnavailable/);
+  assert.match(studio, /setPosterCollectionRetryKey\(\(current\) => current \+ 1\)/);
+  assert.match(studio, /requestTimeout = window\.setTimeout\(\(\) => controller\.abort\(\), 12000\)/);
+  assert.doesNotMatch(studio, /La colección tardó más de 2\.3 segundos en responder/);
+});
+
 
 test("poster catalogue uploads persist small sanitized JPG previews alongside MP4/WebM media", () => {
   assert.match(studio, /async function createPosterThumbnail\(file: File\)/);
@@ -202,6 +209,15 @@ test("profile identity and optional metadata reads start concurrently on a cold 
   assert.match(route, /const readSupportingProfileData = \(\) => Promise\.all\(\[/);
   assert.match(route, /let \[profileResult, supportingProfileData\] = await Promise\.all\(\[/);
   assert.match(route, /readBaseProfile\(\),\s*readSupportingProfileData\(\)/);
+});
+
+test("signature visual catalogue loading uses a neutral retry state instead of a red error", async () => {
+  const catalog = await readFile(new URL("../components/community/CommunityNameplateCatalog.tsx", import.meta.url), "utf8");
+  assert.match(catalog, /const \[loadUnavailable, setLoadUnavailable\] = useState\(false\)/);
+  assert.match(catalog, /setLoadUnavailable\(true\)/);
+  assert.match(catalog, /onClick=\{\(\) => void refresh\(false\)\}/);
+  assert.match(catalog, /catalogRequestTimeout = window\.setTimeout\(\(\) => catalogController\.abort\(\), 10000\)/);
+  assert.doesNotMatch(catalog, /La colección tardó más de 2 segundos en responder/);
 });
 
 

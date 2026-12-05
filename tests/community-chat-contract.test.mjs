@@ -586,9 +586,9 @@ testCase("community attachment preview clears after confirmed upload and sent im
 const messageInsertRlsFix = await readFile(new URL("../supabase/migrations/20261205154653_community_message_insert_rls_recursion_fix.sql", import.meta.url), "utf8");
 
 testCase("community message inserts validate reply parents without recursive message-table RLS", () => {
-  assert.match(messageInsertRlsFix, /drop policy if exists community_messages_insert_as_self/i);
-  assert.match(messageInsertRlsFix, /private\.can_reply_to_community_message\\(reply_to_message_id, channel_id\\)/);
-  assert.match(messageInsertRlsFix, /private\.can_write_community_channel\\(channel_id\\)/);
-  assert.match(messageInsertRlsFix, /private\.can_access_community_space\\(channel\\.space_id\\)/);
-  assert.doesNotMatch(messageInsertRlsFix, /from public\.community_messages parent/i);
+  assert.ok(messageInsertRlsFix.includes("drop policy if exists community_messages_insert_as_self"));
+  assert.ok(messageInsertRlsFix.includes("private.can_reply_to_community_message(reply_to_message_id, channel_id)"));
+  assert.ok(messageInsertRlsFix.includes("private.can_write_community_channel(channel_id)"));
+  assert.ok(messageInsertRlsFix.includes("private.can_access_community_space(channel.space_id)"));
+  assert.ok(!messageInsertRlsFix.includes("from public.community_messages parent"));
 });

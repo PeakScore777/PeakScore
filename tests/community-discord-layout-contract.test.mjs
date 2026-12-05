@@ -683,3 +683,15 @@ testCase("name appearance modal uses a white workspace and dark typography in li
   assert.match(communityChatStyles, /\.ps-community-name-font-option[\s\S]*?background:#f6f8fa!important[\s\S]*?color:#202a38!important/);
   assert.match(communityChatStyles, /\.ps-community-name-font-label[\s\S]*?color:#202a38!important/);
 });
+
+
+testCase("tablet community keeps chat full-width and opens members as an overlay drawer", () => {
+  const tablet = communityThemeStyles.slice(
+    communityThemeStyles.lastIndexOf("Tablet layout: keep channel navigation and chat side by side"),
+  );
+  assert.match(tablet, /@media \(min-width: 681px\) and \(max-width: 920px\)/);
+  assert.match(tablet, /grid-template-columns: 60px minmax\(216px, 244px\) minmax\(0, 1fr\)/);
+  assert.match(tablet, /transform: translateX\(calc\(100% \+ 18px\)\)/);
+  assert.match(tablet, /community-member-sidebar\.community-member-sidebar-open/);
+  assert.match(tablet, /visibility: visible !important/);
+});

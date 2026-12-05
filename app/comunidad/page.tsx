@@ -1487,7 +1487,8 @@ export default function CommunityPage() {
   const [keruvProfileAudioBlocked, setKeruvProfileAudioBlocked] = useState(false);
   const profileFromUrlRef = useRef<string | null>(null);
   const communityProfileRequestRef = useRef(0);
-  const communityProfileDeadlineTimerRef = useRef<number | null>(null);
+  const communityProfileRetryTimerRef = useRef<number | null>(null);
+  const communityProfileRetryAttemptsRef = useRef(new Map<string, number>());
   const communityProfileBannerRevealRef = useRef<string | null>(null);
   const communityPosterThumbnailRequestsRef = useRef<Set<string>>(new Set());
   const communityProfileCloseRef = useRef<HTMLButtonElement | null>(null);
@@ -1584,8 +1585,9 @@ export default function CommunityPage() {
     if (copyFeedbackTimeoutRef.current !== null) {
       window.clearTimeout(copyFeedbackTimeoutRef.current);
     }
-    if (communityProfileDeadlineTimerRef.current !== null) {
-      window.clearTimeout(communityProfileDeadlineTimerRef.current);
+    if (communityProfileRetryTimerRef.current !== null) {
+      window.clearTimeout(communityProfileRetryTimerRef.current);
+      communityProfileRetryTimerRef.current = null;
     }
   }, []);
 
@@ -2122,14 +2124,17 @@ export default function CommunityPage() {
   const loadCommunityProfileData = useCallback((memberId: string): Promise<CommunityMemberProfile> => {
     const existing = communityProfileFetchesRef.current.get(memberId);
     if (existing) return existing;
+    const controller = new AbortController();
+    const requestTimeout = window.setTimeout(() => controller.abort(), 12_000);
     const request = fetch("/api/community/profile/" + encodeURIComponent(memberId), {
       method: "GET",
       credentials: "same-origin",
       cache: "no-store",
+      signal: controller.signal,
     }).then(async (response) => {
       const payload = await response.json().catch(() => null) as { profile?: CommunityMemberProfile; error?: string } | null;
       if (!response.ok || !payload?.profile) {
-        throw new Error(payload?.error ?? "No se pudo cargar el perfil completo.");
+        throw new Error(payload?.error ?? "El servidor todavía no entregó los datos del perfil.");
       }
       const profileWithRoleStack = {
         ...payload.profile,
@@ -2140,6 +2145,13 @@ export default function CommunityPage() {
         accountName: profileWithRoleStack.accountName?.trim() ?? "",
         accountNameReady: true,
       };
+    }).catch((cause: unknown) => {
+      if (controller.signal.aborted) {
+        throw new Error("La conexión con el servidor está tardando. Se volverá a intentar automáticamente.");
+      }
+      throw cause;
+    }).finally(() => {
+      window.clearTimeout(requestTimeout);
     });
     communityProfileFetchesRef.current.set(memberId, request);
     // Keep in-flight requests deduplicated, but let a later cache expiry
@@ -2183,19 +2195,20 @@ export default function CommunityPage() {
         ? cached
         : await loadCommunityProfileData(memberId);
 
-      const [banner] = await Promise.all([
-        preloadCommunityProfileBanner(sourceProfile),
-        preloadCommunityProfileMedia(sourceProfile).catch((mediaError: unknown) => {
-          console.debug("[PeakScore Community] Optional profile media preload skipped.", mediaError);
-        }),
-        loadCommunityProfileUiStyles().catch((styleError: unknown) => {
-          console.debug("[PeakScore Community] Profile styles preload skipped.", styleError);
-        }),
-      ]);
+      // Warm media in the background. A slow banner, avatar, or role icon must
+      // never hold the complete profile data hostage.
+      void preloadCommunityProfileBanner(sourceProfile).catch((bannerError: unknown) => {
+        console.debug("[PeakScore Community] Profile banner will load in the visible card.", bannerError);
+      });
+      void preloadCommunityProfileMedia(sourceProfile).catch((mediaError: unknown) => {
+        console.debug("[PeakScore Community] Optional profile media preload skipped.", mediaError);
+      });
+      void loadCommunityProfileUiStyles().catch((styleError: unknown) => {
+        console.debug("[PeakScore Community] Profile styles preload skipped.", styleError);
+      });
 
       const prepared = {
         ...sourceProfile,
-        ...banner,
         bannerReady: true,
         mediaReady: true,
         cacheTimestamp: Date.now(),
@@ -2224,9 +2237,9 @@ export default function CommunityPage() {
     if (memberId === userId) void loadCommunityProfileStudio();
 
     const requestId = ++communityProfileRequestRef.current;
-    if (communityProfileDeadlineTimerRef.current !== null) {
-      window.clearTimeout(communityProfileDeadlineTimerRef.current);
-      communityProfileDeadlineTimerRef.current = null;
+    if (communityProfileRetryTimerRef.current !== null) {
+      window.clearTimeout(communityProfileRetryTimerRef.current);
+      communityProfileRetryTimerRef.current = null;
     }
     communityProfileBannerRevealRef.current = null;
 
@@ -2244,18 +2257,6 @@ export default function CommunityPage() {
     // Always prepare the complete card behind the loader. A roster summary or
     // a half-filled cache must never reveal a banner/avatar after the dialog.
     setCommunityProfileLoading(true);
-
-    // The loader has a firm deadline. A slow request becomes a retry state,
-    // while its preparation may still finish in the background and warm cache.
-    communityProfileDeadlineTimerRef.current = window.setTimeout(() => {
-      communityProfileDeadlineTimerRef.current = null;
-      if (requestId !== communityProfileRequestRef.current) return;
-      communityProfileRequestRef.current += 1;
-      setSelectedCommunityProfile(null);
-      setCommunityProfileLoading(false);
-      setCommunityProfileTransitioning(false);
-      setCommunityProfileError("El perfil superó el límite de 2,8 segundos. Comprueba tu conexión e inténtalo de nuevo.");
-    }, 2800);
 
     try {
       let resolvedProfile = await prepareCommunityProfile(memberId);
@@ -2277,6 +2278,9 @@ export default function CommunityPage() {
       communityProfileCacheRef.current.set(memberId, resolvedProfile);
       setSelectedCommunityProfile(resolvedProfile);
       setCommunityProfileError("");
+      communityProfileRetryAttemptsRef.current.delete(memberId);
+      setCommunityProfileLoading(false);
+      setCommunityProfileTransitioning(false);
 
       setCommunityMembers((current) => current.map((item) => item.id === memberId ? {
         ...item,
@@ -2320,14 +2324,30 @@ export default function CommunityPage() {
       // decoded pixels are on screen (see finishCommunityProfileBannerReveal).
     } catch (cause) {
       if (requestId === communityProfileRequestRef.current) {
-        if (communityProfileDeadlineTimerRef.current !== null) {
-          window.clearTimeout(communityProfileDeadlineTimerRef.current);
-          communityProfileDeadlineTimerRef.current = null;
-        }
-        setSelectedCommunityProfile(null);
-        setCommunityProfileLoading(false);
+        const attempt = (communityProfileRetryAttemptsRef.current.get(memberId) ?? 0) + 1;
+        communityProfileRetryAttemptsRef.current.set(memberId, attempt);
+        const retryDelay = Math.min(1_000 * (2 ** Math.min(attempt - 1, 4)), 15_000);
+
+        // Do not discard the preview, close the loader, or turn a slow response
+        // into a terminal error. Keep the request alive and retry automatically.
+        setCommunityProfileLoading(true);
         setCommunityProfileTransitioning(false);
-        setCommunityProfileError(cause instanceof Error ? cause.message : "No se pudo preparar el perfil completo.");
+        setCommunityProfileError("La conexión está tardando. Seguimos intentando cargar el perfil automáticamente.");
+
+        if (communityProfileRetryTimerRef.current !== null) {
+          window.clearTimeout(communityProfileRetryTimerRef.current);
+        }
+        communityProfileRetryTimerRef.current = window.setTimeout(() => {
+          communityProfileRetryTimerRef.current = null;
+          if (requestId !== communityProfileRequestRef.current) return;
+          dispatchCommunityProfileOpenEvent(memberId);
+        }, retryDelay);
+
+        console.warn("[PeakScore Community] Profile request will retry automatically.", {
+          attempt,
+          retryDelayMs: retryDelay,
+          reason: cause instanceof Error ? cause.message : "unknown",
+        });
       }
     }
   }, [userId, setCommunityMembers, prepareCommunityProfile, communityMembers, profile]);
@@ -2335,17 +2355,11 @@ export default function CommunityPage() {
   const finishCommunityProfileBannerReveal = useCallback((memberId: string) => {
     if (communityProfilePendingId !== memberId) return;
     if (communityProfileBannerRevealRef.current === memberId) return;
-    if (communityProfileDeadlineTimerRef.current !== null) {
-      window.clearTimeout(communityProfileDeadlineTimerRef.current);
-      communityProfileDeadlineTimerRef.current = null;
-    }
     communityProfileBannerRevealRef.current = memberId;
     const requestId = communityProfileRequestRef.current;
-    setCommunityProfileTransitioning(true);
+    setCommunityProfileTransitioning(false);
     window.setTimeout(() => {
       if (requestId !== communityProfileRequestRef.current) return;
-      setCommunityProfileLoading(false);
-      setCommunityProfileTransitioning(false);
       setCommunityProfilePendingId(null);
     }, 150);
   }, [communityProfilePendingId]);
@@ -2498,6 +2512,10 @@ export default function CommunityPage() {
     function handleProfileKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         communityProfileRequestRef.current += 1;
+        if (communityProfileRetryTimerRef.current !== null) {
+          window.clearTimeout(communityProfileRetryTimerRef.current);
+          communityProfileRetryTimerRef.current = null;
+        }
         setSelectedCommunityProfile(null);
         setCommunityProfileLoading(false);
         setCommunityProfileTransitioning(false);
@@ -8361,28 +8379,7 @@ export default function CommunityPage() {
 
         {!communityProfileStudioOpen && communityProfileLoading && (
           <div className={"ps-community-profile-overlay ps-community-profile-loading-overlay" + (communityProfileTransitioning ? " is-exiting" : "")} role="presentation">
-            <CommunityProfileLoader/>
-          </div>
-        )}
-
-        {!communityProfileStudioOpen && !communityProfileLoading && !selectedCommunityProfile && communityProfileError && communityProfilePendingId && (
-          <div className="ps-community-profile-overlay ps-community-profile-error-overlay">
-            <div className="ps-community-profile-load-error" role="alert" aria-labelledby="ps-community-profile-load-error-title">
-              <span className="ps-community-profile-error-mark" aria-hidden="true">!</span>
-              <strong id="ps-community-profile-load-error-title">No se pudo cargar el perfil</strong>
-              <span>{communityProfileError}</span>
-              <p>Tu perfil sigue intacto. Revisa la conexión e inténtalo nuevamente.</p>
-              <div>
-                <button type="button" className="ps-community-profile-retry-button"
-                  onClick={() => requestOpenCommunityProfile(communityProfilePendingId)}>Volver a intentar</button>
-                <button type="button" className="ps-community-profile-close-button" onClick={() => {
-                  communityProfileRequestRef.current += 1;
-                  setCommunityProfilePendingId(null);
-                  setCommunityProfileError("");
-                  clearCommunityMemberProfileUrl();
-                }}>Cerrar</button>
-              </div>
-            </div>
+            <CommunityProfileLoader label={communityProfileError || "Preparando perfil"}/>
           </div>
         )}
 
@@ -8390,6 +8387,10 @@ export default function CommunityPage() {
           <div className="ps-community-profile-overlay" onMouseDown={(event) => {
             if (event.target === event.currentTarget) {
               communityProfileRequestRef.current += 1;
+              if (communityProfileRetryTimerRef.current !== null) {
+                window.clearTimeout(communityProfileRetryTimerRef.current);
+                communityProfileRetryTimerRef.current = null;
+              }
               setSelectedCommunityProfile(null);
               setCommunityProfileLoading(false);
               setCommunityProfileTransitioning(false);
@@ -8568,6 +8569,10 @@ export default function CommunityPage() {
               <button type="button" className="ps-community-profile-close" ref={communityProfileCloseRef}
                 onClick={() => {
                   communityProfileRequestRef.current += 1;
+                  if (communityProfileRetryTimerRef.current !== null) {
+                    window.clearTimeout(communityProfileRetryTimerRef.current);
+                    communityProfileRetryTimerRef.current = null;
+                  }
                   communityProfileBannerRevealRef.current = null;
                   setSelectedCommunityProfile(null);
                   setCommunityProfileLoading(false);

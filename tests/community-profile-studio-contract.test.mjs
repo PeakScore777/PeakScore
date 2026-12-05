@@ -1667,27 +1667,29 @@ test("name-style profile preview uses only the upper theme color and has no red 
 });
 
 
-test("all typography tiles display Aa in mixed case while the selected font styles the original name", () => {
-  const fontCatalog = studio.match(/const DISPLAY_NAME_STYLES:[\\s\\S]*?\\n\\];/);
-  assert.ok(fontCatalog);
-  const samples = [...fontCatalog[0].matchAll(/sample:\\s*"([^"]+)"/g)].map((match) => match[1]);
-  assert.ok(samples.length >= 20);
+test("all typography tiles render Aa joined and unicase fonts preserve lowercase in real names", () => {
+  const catalogStart = studio.indexOf("const DISPLAY_NAME_STYLES:");
+  const catalogEnd = studio.indexOf("\\n];", catalogStart);
+  assert.ok(catalogStart >= 0 && catalogEnd > catalogStart);
+  const fontCatalog = studio.slice(catalogStart, catalogEnd);
+  const samples = [...fontCatalog.matchAll(/sample:\\s*"([^"]+)"/g)].map((match) => match[1]);
+  assert.equal(samples.length, 29);
   assert.ok(samples.every((sample) => sample === "Aa"));
-  assert.ok(studio.includes('value={displayName || "Tu nombre"}'));
-  assert.ok(studio.includes('className="ps-community-name-font-specimen"'));
-  assert.ok(studio.includes('className="ps-community-name-font-specimen-upper"'));
-  assert.ok(studio.includes('className="ps-community-name-font-specimen-lower"'));
-  assert.ok(studio.includes("{item.sample.slice(0, 1)}"));
-  assert.ok(studio.includes("{item.sample.slice(1)}"));
 
-  const specimenRule = nameStyleEditorCss.slice(nameStyleEditorCss.lastIndexOf("/* Aa specimen is composed glyph-by-glyph"));
-  assert.ok(specimenRule.includes("text-transform: none !important"));
-  assert.ok(specimenRule.includes("font-variant-caps: normal !important"));
-  assert.ok(specimenRule.includes("is-name-style-display .ps-community-name-font-specimen-lower"));
-  assert.ok(specimenRule.includes("is-name-style-retro .ps-community-name-font-specimen-lower"));
-  assert.ok(specimenRule.includes("is-name-style-street-block .ps-community-name-font-specimen-lower"));
-  assert.ok(specimenRule.includes("is-name-style-epic-rpg .ps-community-name-font-specimen-lower"));
-  assert.ok(specimenRule.includes("font-feature-settings: normal !important"));
+  assert.ok(studio.includes('className="ps-community-name-font-specimen"'));
+  assert.ok(!studio.includes("ps-community-name-font-specimen-upper"));
+  assert.ok(!studio.includes("ps-community-name-font-specimen-lower"));
+  assert.ok(studio.includes('return <Tag className={className} style={style}>{renderedName}</Tag>'));
+  assert.ok(studio.includes('new Set<DisplayNameStyle>(["display", "retro", "street-block"])'));
+  assert.ok(studio.includes("needsLowercaseGlyphFallback"));
+  assert.ok(studio.includes("ps-community-name-lowercase-glyph"));
+
+  const specimenCss = nameStyleEditorCss.slice(nameStyleEditorCss.lastIndexOf("/* Joined Aa specimens."));
+  assert.ok(specimenCss.includes("display: inline-block !important"));
+  assert.ok(!specimenCss.includes("display: inline-flex"));
+  assert.ok(specimenCss.includes("font-family: var(--font-name-creator-sans)"));
+  assert.ok(specimenCss.includes("display: inline !important"));
+  assert.ok(specimenCss.includes("letter-spacing: -.035em !important"));
 });
 
 test("profile theme color picker has no screen eyedropper control", () => {

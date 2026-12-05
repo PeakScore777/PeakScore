@@ -13972,3 +13972,68 @@
   height:34px!important;
   min-width:34px!important;
 }
+
+
+/* Desktop floating call: render above every community layer and remove the
+   two nested grey plates around its three compact controls. */
+.ps-meetings-room.is-backgrounded {
+  position:fixed!important;
+  z-index:2147483000!important;
+  isolation:isolate!important;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-controlbar {
+  width:max-content!important;
+  height:auto!important;
+  min-height:0!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-controls {
+  width:max-content!important;
+  height:auto!important;
+  min-height:0!important;
+  gap:8px!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-controls > .ps-meetings-control-group,
+.ps-meetings-room.is-backgrounded .ps-meetings-control-group[data-mobile-av-control] .ps-meetings-split-control {
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-control-group[data-mobile-av-control] .ps-meetings-split-control > .ps-meetings-control,
+.ps-meetings-room.is-backgrounded .ps-meetings-controls > .ps-meetings-control-group > .ps-meetings-control {
+  display:inline-flex!important;
+  width:28px!important;
+  height:28px!important;
+  min-width:28px!important;
+  min-height:28px!important;
+  flex:0 0 28px!important;
+  align-items:center!important;
+  justify-content:center!important;
+  padding:0!important;
+  border-radius:8px!important;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-control-group:has(.ps-meetings-leave) .ps-meetings-leave {
+  width:28px!important;
+  height:28px!important;
+  min-width:28px!important;
+  min-height:28px!important;
+  flex:0 0 28px!important;
+  padding:0!important;
+  border-radius:8px!important;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-controls .ps-meetings-control > svg {
+  width:15px!important;
+  height:15px!important;
+}

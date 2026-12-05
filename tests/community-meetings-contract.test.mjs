@@ -2287,18 +2287,18 @@ testCase("blocked messages and images show sender-only Rafael feedback with prog
 
 
 testCase("tablet VC limits media polling, pre-indexes gallery tracks and buffers hidden chat updates", () => {
-  assert.match(meetingRoom, /if \(!video\\.requestVideoFrameCallback\) \{[\\s\\S]*?setTimeout\(pollForFirstFrame, 480\)/);
+  assert.match(meetingRoom, /if \(!video\.requestVideoFrameCallback\) \{[\s\S]*?setTimeout\(pollForFirstFrame, 480\)/);
   assert.doesNotMatch(meetingRoom, /setInterval\(reportFirstFrame, 160\)/);
   assert.match(meetingRoom, /cameraTrackByParticipant = useMemo/);
   assert.match(meetingRoom, /reactionsByParticipant = useMemo/);
   assert.match(meetingRoom, /queuedChatMessagesRef/);
-  assert.match(meetingRoom, /if \(!chatOpenRef\\.current\) \{[\\s\\S]*?queuedChatMessagesRef\\.current/);
+  assert.match(meetingRoom, /if \(!chatOpenRef\.current\) \{[\s\S]*?queuedChatMessagesRef\.current/);
   assert.match(meetingRoom, /queuedChatDeletesRef/);
 
   const tabletRenderingBudget = meetingsStyles.slice(meetingsStyles.lastIndexOf("Tablet rendering budget."));
   assert.match(tabletRenderingBudget, /backdrop-filter:none !important/);
-  assert.match(tabletRenderingBudget, /\.ps-meetings-camera-tile \{[\\s\\S]*?contain:layout paint/);
-  assert.match(tabletRenderingBudget, /\.ps-meetings-sound-emoji \{[\\s\\S]*?animation:none !important[\\s\\S]*?will-change:auto !important/);
+  assert.match(tabletRenderingBudget, /\.ps-meetings-camera-tile \{[\s\S]*?contain:layout paint/);
+  assert.match(tabletRenderingBudget, /\.ps-meetings-sound-emoji \{[\s\S]*?animation:none !important[\s\S]*?will-change:auto !important/);
 
   const tabletReactionPlacement = meetingsStyles.slice(meetingsStyles.lastIndexOf("Tablet reaction placement:"));
   assert.match(tabletReactionPlacement, /bottom:calc\(138px \+ env\(safe-area-inset-bottom,0px\)\)/);

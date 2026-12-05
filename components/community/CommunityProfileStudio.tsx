@@ -585,33 +585,30 @@ function PosterCollectionVideoPreview({
 }
 
 function CommunityBiographyEditor({ value, onCommit }: { value: string; onCommit: (nextValue: string) => void }) {
-  const [draft, setDraft] = useState(value);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-
-  useLayoutEffect(() => {
-    const field = textareaRef.current;
-    if (!field) return;
-    field.style.height = "0px";
-    field.style.height = Math.max(field.scrollHeight, 36) + "px";
-  }, [draft]);
+  const countRef = useRef<HTMLElement>(null);
 
   return (
     <section className="ps-community-editor-preview-about">
       <div className="ps-community-editor-preview-about-heading">
         <span>Biografía</span>
-        <small>{draft.length}/256</small>
+        <small ref={countRef}>{value.length}/256</small>
       </div>
       <textarea
-        ref={textareaRef}
         className="ps-community-editor-bio-inline is-editing"
-        value={draft}
+        defaultValue={value}
         maxLength={256}
         rows={1}
         autoFocus
-        onChange={(event) => setDraft(event.currentTarget.value)}
-        onBlur={() => onCommit(draft)}
+        onInput={(event) => {
+          const length = event.currentTarget.value.length;
+          if (countRef.current) countRef.current.textContent = length + "/256";
+        }}
+        onBlur={(event) => onCommit(event.currentTarget.value)}
         placeholder="Cuéntanos un poco sobre ti…"
         aria-label="Biografía del perfil"
+        spellCheck={false}
+        autoCorrect="off"
+        autoCapitalize="off"
       />
     </section>
   );
@@ -3953,13 +3950,15 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 }
 .ps-community-editor-preview-about > textarea.ps-community-editor-bio-inline {
   display:block !important; width:100% !important; min-height:36px !important;
-  max-height:none !important; padding:8px 10px !important;
-  margin:5px 0 0 !important; resize:none !important; overflow:hidden !important;
-  scrollbar-width:none !important; -ms-overflow-style:none !important;
+  max-height:220px !important; field-sizing:content !important;
+  padding:8px 10px !important; margin:5px 0 0 !important;
+  resize:none !important; overflow-x:hidden !important; overflow-y:auto !important;
+  scrollbar-width:thin !important; -ms-overflow-style:auto !important;
   box-sizing:border-box !important; border:1px solid rgb(255 255 255 / 18%) !important;
   border-radius:7px !important; background:rgb(30 31 34 / 88%) !important;
   color:#f2f3f5 !important; -webkit-text-fill-color:#f2f3f5 !important;
   caret-color:#fff !important; line-height:1.45 !important; white-space:pre-wrap !important;
+  contain:layout style !important;
 }
 .ps-community-editor-preview-about > textarea.ps-community-editor-bio-inline::-webkit-scrollbar { display:none !important; }
 .ps-community-editor-preview-about > textarea.ps-community-editor-bio-inline::placeholder { color:#b5bac1 !important; }

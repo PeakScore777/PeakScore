@@ -1569,11 +1569,11 @@ test("profile theme exposes two independent color swatches and one Discord-style
   assert.match(studio, /aria-label="Código hexadecimal"/);
   assert.match(studio, /sampleThemeColor/);
   assert.match(studio, /"--editor-theme-gradient"/);
-  assert.match(studio, /themeColorSecondary: payload\\.profile\\.themeColorSecondary/);
+  assert.ok(studio.includes("themeColorSecondary: payload.profile.themeColorSecondary"));
 
   const editorCss = await readFile(new URL("../app/community-editor-global.css", import.meta.url), "utf8");
   assert.match(editorCss, /ps-community-editor-theme-stop-list/);
   assert.match(editorCss, /ps-community-editor-sidebar-color-picker/);
   assert.match(editorCss, /ps-community-color-picker-value-swatch/);
-  assert.match(editorCss, /linear-gradient\\(90deg,#ff0000 0%,#ffff00/);
+  assert.ok(editorCss.includes("linear-gradient(90deg,#ff0000 0%,#ffff00"));
 });

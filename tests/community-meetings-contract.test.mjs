@@ -74,6 +74,23 @@ const [
   readFile(new URL("../app/comunidad/community-chat-live.css", import.meta.url), "utf8"),
 ]);
 
+
+test("participant gallery uses an explicit 2x2 mosaic for groups of two to four", () => {
+  const layoutStart = meetingRoom.indexOf("// Explicit participant layouts keep the stage predictable");
+  assert.ok(layoutStart >= 0);
+  const layout = meetingRoom.slice(layoutStart, layoutStart + 900);
+  assert.match(layout, /visibleCount <= 4/);
+  assert.match(layout, /return "is-small-group"/);
+  assert.match(meetingsStyles, /participant-grid\.is-small-group\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/s);
+  assert.match(meetingsStyles, /participant-grid\.is-small-group\s*\{[^}]*grid-template-rows:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/s);
+});
+
+test("member details sheet fills the mobile viewport and scrolls only its roster", () => {
+  assert.match(communityStyles, /@media \(max-width: 900px\)[\s\S]*?community-member-sidebar\.community-member-sidebar-open[\s\S]*?translateX\(0\)/);
+  assert.match(communityStyles, /community-member-sidebar-scroll[\s\S]*?overflow-y:\s*auto/);
+  assert.match(communityPage, /community-member-mobile-view/);
+});
+
 testCase("meeting tokens require a real user and an RLS-visible active voice or stage channel", () => {
   assert.match(tokenRoute, /supabase\.auth\.getUser\(\)/);
   assert.match(tokenRoute, /from\("community_channels"\)/);

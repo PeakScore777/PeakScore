@@ -2202,12 +2202,15 @@ testCase("desktop floating voice dock shows only core controls, preserves the fu
   assert.match(meetingsStyles, /@media \(max-width:760px\)[\s\S]*?\.ps-meetings-room\.is-backgrounded \{display:none!important\}/);
 });
 
-testCase("floating call controls use a thin compact tray without shrinking the three buttons", () => {
-  const compactTray = meetingsStyles.slice(meetingsStyles.lastIndexOf("Compact the floating-call control tray"));
-  assert.match(compactTray, /\.ps-meetings-room\.is-backgrounded \.ps-meetings-controlbar[\s\S]*?height:auto!important[\s\S]*?min-height:0!important[\s\S]*?padding:0!important/);
-  assert.match(compactTray, /\.ps-meetings-room\.is-backgrounded \.ps-meetings-controls[\s\S]*?height:44px!important[\s\S]*?min-height:44px!important[\s\S]*?padding:3px 8px!important/);
-  assert.match(compactTray, /\.ps-meetings-room\.is-backgrounded \.ps-meetings-controls > \.ps-meetings-control-group[\s\S]*?height:auto!important[\s\S]*?min-height:0!important/);
-  assert.match(compactTray, /\.ps-meetings-room\.is-backgrounded \.ps-meetings-control-group:has\(\.ps-meetings-leave\) \.ps-meetings-leave[\s\S]*?width:34px!important[\s\S]*?height:34px!important/);
+testCase("floating call escapes chat stacking layers and uses three small controls without grey backing plates", () => {
+  assert.match(meetingRoom, /return isBackgrounded && typeof document !== "undefined"\s*\? createPortal\(meetingRoomSurface, document\.body\)/);
+  const compactDock = meetingsStyles.slice(meetingsStyles.lastIndexOf("Desktop floating call: render above every community layer"));
+  assert.match(compactDock, /\.ps-meetings-room\.is-backgrounded\s*\{[\s\S]*?position:fixed!important[\s\S]*?z-index:2147483000!important/);
+  assert.match(compactDock, /\.ps-meetings-room\.is-backgrounded \.ps-meetings-controlbar[\s\S]*?background:transparent!important[\s\S]*?box-shadow:none!important/);
+  assert.match(compactDock, /\.ps-meetings-room\.is-backgrounded \.ps-meetings-controls[\s\S]*?background:transparent!important[\s\S]*?box-shadow:none!important/);
+  assert.match(compactDock, /\.ps-meetings-control-group\[data-mobile-av-control\] \.ps-meetings-split-control[\s\S]*?background:transparent!important/);
+  assert.match(compactDock, /\.ps-meetings-split-control > \.ps-meetings-control[\s\S]*?width:28px!important[\s\S]*?height:28px!important/);
+  assert.match(compactDock, /\.ps-meetings-control-group:has\(\.ps-meetings-leave\) \.ps-meetings-leave[\s\S]*?width:28px!important[\s\S]*?height:28px!important/);
 });
 
 testCase("blocked messages and images show sender-only Rafael feedback with progressive warnings", async () => {

@@ -54,7 +54,19 @@ async function createMeetingToken(request: Request) {
     readBodyWithinLimit(request, 2_048),
   ]);
   const { data: { user }, error: authError } = authResult;
-  if (authError || !user) return fail("Debes iniciar sesión para entrar a la reunión.", 401);
+  if (authError) {
+    const authErrorName = authError.name ?? "";
+    const authErrorMessage = authError.message ?? "";
+    if (/AuthRetryableFetchError|fetch failed|failed to fetch|network|timeout|timed out|load failed|connection/i.test(authErrorName + " " + authErrorMessage)) {
+      return fail(
+        "No hay conexión con el servicio de autenticación. Comprueba tu conexión a Internet e inténtalo de nuevo.",
+        503,
+        "COMMUNITY_NETWORK_UNAVAILABLE",
+      );
+    }
+    return fail("Tu sesión no está disponible. Inicia sesión nuevamente para entrar a la reunión.", 401, "AUTH_SESSION_REQUIRED");
+  }
+  if (!user) return fail("Tu sesión no está disponible. Inicia sesión nuevamente para entrar a la reunión.", 401, "AUTH_SESSION_REQUIRED");
   if (body === null) return fail("La solicitud supera el tamaño permitido o no es válida.", 413);
 
   let payload: { channel_id?: unknown };

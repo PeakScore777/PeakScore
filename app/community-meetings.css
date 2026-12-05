@@ -14472,8 +14472,8 @@
 .ps-meetings-room.is-backgrounded .ps-meetings-camera-name {
   top:auto!important;
   right:auto!important;
-  bottom:12px!important;
-  left:12px!important;
+  bottom:8px!important;
+  left:9px!important;
   width:max-content!important;
   max-width:calc(100% - 24px)!important;
   margin:0!important;

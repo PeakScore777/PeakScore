@@ -4681,3 +4681,26 @@ body:has(.community-page) .community-page .community-layout .community-channel-l
   }
 }
 
+/* Private text channels use Discord's combined hash + lock treatment in the chat header. */
+.community-page .community-chat-private-channel-glyph {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  align-items: center;
+  justify-content: center;
+  color: var(--ps-discord-cyan, var(--ps-gamecode-cyan, #929292));
+}
+.community-page .community-chat-private-channel-glyph svg:last-child {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 10px;
+  height: 10px;
+  padding: 1px;
+  border-radius: 2px;
+  background: #080808;
+  color: #b5bac1;
+  stroke-width: 2.4;
+}

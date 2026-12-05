@@ -135,7 +135,7 @@ async function recordKeruvBlockedAttempt(
     p_label: label,
   });
   if (error) {
-    console.warn("[KÉRUV] Could not register shared Rafael warning.", { code: error.code ?? "unknown" });
+    discardCommunityBackendDiagnostic("[KÉRUV] Could not register shared Rafael warning.", { code: error.code ?? "unknown" });
     return null;
   }
   return data && typeof data === "object" ? data as RafaelBlockedAttemptResult : null;
@@ -354,7 +354,7 @@ export async function POST(request: Request) {
     const urgentRpcNotDeployed = Boolean(urgentHoldError
       && ["42883", "PGRST202", "PGRST203"].includes(urgentHoldError.code ?? ""));
     if (urgentHoldError && !urgentRpcNotDeployed) {
-      console.error("[community-attachment] Miguel urgent hold status unavailable.", { code: urgentHoldError.code });
+      discardCommunityBackendDiagnostic("[community-attachment] Miguel urgent hold status unavailable.", { code: urgentHoldError.code });
       return fail("No se pudo verificar la protección urgente de seguridad. Inténtalo de nuevo.", 503);
     }
     // During a rolling deploy, the legacy moderation path remains available
@@ -383,7 +383,7 @@ export async function POST(request: Request) {
 
     const { data: raidHold, error: raidHoldError } = await supabase.rpc("get_my_miguel_raid_hold");
     if (raidHoldError) {
-      console.error("[community-attachment] Miguel raid status unavailable.", { code: raidHoldError.code });
+      discardCommunityBackendDiagnostic("[community-attachment] Miguel raid status unavailable.", { code: raidHoldError.code });
       return fail("No se pudo verificar la protección de seguridad. Inténtalo de nuevo.", 503);
     }
     if (raidHold && typeof raidHold === "object"
@@ -415,7 +415,7 @@ export async function POST(request: Request) {
     p_channel_id: channelId,
   });
   if (permissionError) {
-    console.error("[community-attachment] Attachment permission check unavailable.", { code: permissionError.code });
+    discardCommunityBackendDiagnostic("[community-attachment] Attachment permission check unavailable.", { code: permissionError.code });
     return fail("No se pudo verificar el permiso para adjuntar archivos.", 503);
   }
   if (mayAttach !== true) {
@@ -429,7 +429,7 @@ export async function POST(request: Request) {
     "consume_community_attachment_rate_limit",
   );
   if (limitError) {
-    console.error("[community-attachment] Rate limit unavailable.", { code: limitError.code });
+    discardCommunityBackendDiagnostic("[community-attachment] Rate limit unavailable.", { code: limitError.code });
     return fail("La protección de carga no está disponible. Inténtalo de nuevo.", 503);
   }
   if (withinLimit !== true) {
@@ -494,7 +494,7 @@ export async function POST(request: Request) {
     });
 
   if (uploadError) {
-    console.error("[community-attachment] Storage upload failed.", { code: uploadError.name });
+    discardCommunityBackendDiagnostic("[community-attachment] Storage upload failed.", { code: uploadError.name });
     return fail("No se pudo guardar la imagen. Inténtalo de nuevo.", 503);
   }
 
@@ -518,7 +518,7 @@ export async function POST(request: Request) {
       .from("community-attachments")
       .remove([storagePath]);
     if (cleanupError) {
-      console.error("[community-attachment] Failed to clean orphaned object.", { code: cleanupError.name });
+      discardCommunityBackendDiagnostic("[community-attachment] Failed to clean orphaned object.", { code: cleanupError.name });
     }
 
     const { data: urgentHoldAfterModeration } = await supabase.rpc("get_my_miguel_global_hold");
@@ -729,4 +729,10 @@ export async function POST(request: Request) {
       },
     },
   );
+}
+
+
+function discardCommunityBackendDiagnostic(..._details: unknown[]): void {
+  // Backend and bot diagnostics are intentionally not written to terminal output.
+  void _details;
 }

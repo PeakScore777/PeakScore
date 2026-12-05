@@ -14950,3 +14950,14 @@ body:has(.community-page[data-community-surface="light"]) .ps-meetings-room.is-f
   color:#17191d!important;
   box-shadow:none!important;
 }
+
+
+/* The quick reaction row now has six options (no Todos tile). Shift that row
+   10px right while keeping its right edge inside the reaction panel. */
+.ps-meetings-room .ps-meetings-reaction-panel .ps-meetings-reaction-quick {
+  box-sizing:border-box!important;
+  width:calc(100% - 10px)!important;
+  margin-left:10px!important;
+  margin-right:0!important;
+  grid-template-columns:repeat(6,minmax(0,1fr))!important;
+}

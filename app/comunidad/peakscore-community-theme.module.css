@@ -10696,3 +10696,9 @@
   background: rgb(23 26 31 / 11%) !important;
   color: #171a1f !important;
 }
+
+
+/* Active community marker: black on the light theme, white on the dark theme. */
+.root[data-community-surface="light"] :global(.community-server-icon-active::before) {
+  background: #171a1f !important;
+}

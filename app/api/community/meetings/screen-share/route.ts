@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const DEFAULT_SCREEN_SHARE_ROLES = ["fundador", "administrador", "moderador", "profesor"];
+const DEFAULT_SCREEN_SHARE_ROLES = ["fundador", "administrador", "moderador", "profesor", "docente", "estudiante", "miembro", "colaborador", "colaborador_preicfes"];
 const RESERVATION_GRACE_MS = 15_000;
 
 function fail(message: string, status: number, code?: string) {
@@ -124,6 +124,8 @@ export async function POST(request: Request) {
         .filter((role): role is string => typeof role === "string"),
     );
     if (isPlatformAdmin === true) roleKeys.add("fundador");
+    // Some legacy community members have baseline access without an explicit role row.
+    if (roleKeys.size === 0) roleKeys.add("miembro");
     const allowedRoles = parseRoleList(settingsRow?.screen_share_roles);
     if (!allowedRoles.some((role) => roleKeys.has(role))) {
       return fail("Tu rol no tiene permiso para compartir pantalla en esta sala.", 403, "SCREEN_SHARE_FORBIDDEN");

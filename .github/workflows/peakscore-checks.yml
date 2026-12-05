@@ -169,6 +169,10 @@ jobs:
         if: always()
         run: npm run test:community-chat-contract
 
+      - name: Community staff channel write access contract tests
+        if: always()
+        run: npm run test:community-channel-write-access
+
       - name: Community founder authority contract tests
         if: always()
         run: npm run test:community-founder-authority

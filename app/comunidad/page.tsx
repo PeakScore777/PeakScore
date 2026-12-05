@@ -6333,6 +6333,12 @@ export default function CommunityPage() {
         chatColumn: layout.querySelector<HTMLElement>(".community-chat-column"),
         memberSidebar: layout.querySelector<HTMLElement>(".community-member-sidebar"),
       };
+      // A new navigation always starts from the CSS-selected resting state.
+      // Clear any inline transform left by an interrupted prior gesture so an
+      // old member avatar can never peek out beneath the channel drawer.
+      mobileSwipeLayersRef.current.channelSidebar?.style.removeProperty("transform");
+      mobileSwipeLayersRef.current.memberSidebar?.style.removeProperty("transform");
+      mobileSwipeLayersRef.current.memberSidebar?.style.removeProperty("--community-mobile-member-track-y");
       layout.classList.add("community-mobile-gesture-arming");
     }
 

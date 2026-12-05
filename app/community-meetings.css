@@ -14980,3 +14980,45 @@ body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(
   display:none!important;
   border:0!important;
 }
+
+
+/* Global divider removal requested for the meeting UI.
+   These are structural separators, not scrollbars or device-option borders.
+   Apply in both light and dark themes on desktop and mobile. */
+.ps-meetings-device-menu > header,
+.ps-meetings-device-menu > header.is-separated,
+.ps-meetings-device-menu-mobile-head {
+  border-top:0!important;
+  border-right:0!important;
+  border-bottom:0!important;
+  border-left:0!important;
+  box-shadow:none!important;
+}
+.ps-meetings-device-menu > header::before,
+.ps-meetings-device-menu > header::after,
+.ps-meetings-device-menu-mobile-head::before,
+.ps-meetings-device-menu-mobile-head::after {
+  display:none!important;
+  content:none!important;
+}
+.ps-meetings-device-menu .ps-meetings-volume-control {
+  border-top:0!important;
+  border-right:0!important;
+  border-bottom:0!important;
+  border-left:0!important;
+  box-shadow:none!important;
+}
+.ps-meetings-reaction-panel .ps-meetings-reaction-heading,
+.ps-meetings-reaction-panel .ps-meetings-reaction-quick,
+.ps-meetings-reaction-panel .ps-meetings-reaction-presets {
+  border-top:0!important;
+  border-right:0!important;
+  border-bottom:0!important;
+  border-left:0!important;
+  box-shadow:none!important;
+}
+.ps-meetings-reaction-panel > hr,
+.ps-meetings-reaction-panel > [role="separator"] {
+  display:none!important;
+  border:0!important;
+}

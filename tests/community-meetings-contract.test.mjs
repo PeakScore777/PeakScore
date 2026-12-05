@@ -103,11 +103,10 @@ testCase("mobile member swipe moves only the full-screen drawer and keeps chat v
   assert.match(communityStyles, /var\(--community-mobile-member-track-y, 0px\)/);
 });
 
-testCase("mobile channel swipe preloads its banner before the drawer becomes fully open", () => {
-  assert.match(communityPage, /mobileChannelsGestureActive, setMobileChannelsGestureActive/);
-  assert.match(communityPage, /setMobileChannelsGestureActive\(true\)/);
-  assert.match(communityPage, /mobileChannelsOpen \|\| mobileChannelsGestureActive/);
-  assert.match(communityPage, /setMobileChannelsGestureActive\(false\)/);
+testCase("mobile channel banner does not trigger a React render during swipe start", () => {
+  assert.doesNotMatch(communityPage, /mobileChannelsGestureActive|setMobileChannelsGestureActive/);
+  assert.match(communityPage, /community-mobile-channel-arming/);
+  assert.match(communityPage, /&& \(!isMobileCommunityViewport \|\| mobileChannelsOpen\) &&/);
 });
 
 testCase("phone navigation keeps the chat fixed and uses right-side members overlay", () => {

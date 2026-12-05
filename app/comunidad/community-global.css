@@ -5168,3 +5168,79 @@ body:has(.community-page[data-community-surface="light"])
     padding-inline: 12px !important;
   }
 }
+
+
+/* Channel drawer is an overlay across phone and portrait-tablet navigation.
+   Do not translate the chat beneath it: keeping the chat mounted and stationary
+   prevents the black gap/frame shown while a finger is still dragging. */
+@media (max-width: 1180px) and (orientation: portrait) {
+  .community-page .community-sidebar {
+    position: fixed !important;
+    z-index: 180 !important;
+    top: 0 !important;
+    right: auto !important;
+    bottom: 0 !important;
+    left: 60px !important;
+    display: flex !important;
+    width: min(320px, calc(100vw - 60px)) !important;
+    min-width: 0 !important;
+    max-width: 320px !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    transform: translate3d(-105%, 0, 0) !important;
+    transition: transform .22s cubic-bezier(.2,.8,.2,1) !important;
+    will-change: transform;
+    overflow: hidden !important;
+    border-radius: 0 12px 12px 0 !important;
+    box-shadow: 16px 0 44px rgb(0 0 0 / 34%) !important;
+  }
+  .community-page .community-sidebar.community-sidebar-open {
+    transform: translate3d(0, 0, 0) !important;
+  }
+  .community-page.community-mobile-navigating .community-sidebar {
+    transition: none !important;
+  }
+  .community-page .community-channel-list {
+    min-height: 0 !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+}
+@media (max-width: 700px) {
+  .community-page .community-sidebar {
+    left: 0 !important;
+    width: min(320px, 100vw) !important;
+    max-width: 320px !important;
+    border-radius: 0 12px 12px 0 !important;
+  }
+}
+
+
+.community-page .community-chat-history-loading {
+  display: flex;
+  width: min(420px, calc(100% - 36px));
+  flex-direction: column;
+  gap: 13px;
+  margin: auto 18px 28px;
+  padding: 0 0 8px;
+}
+.community-page .community-chat-history-loading-line {
+  display: block;
+  width: 76%;
+  height: 13px;
+  border-radius: 7px;
+  background: linear-gradient(90deg, #14171b 20%, #24282e 48%, #14171b 76%);
+  background-size: 220% 100%;
+  animation: community-chat-history-shimmer 1.25s ease-in-out infinite;
+}
+.community-page .community-chat-history-loading-line.is-wide { width: 92%; height: 16px; }
+.community-page .community-chat-history-loading-line.is-short { width: 48%; }
+@keyframes community-chat-history-shimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: -120% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .community-page .community-chat-history-loading-line { animation: none; }
+}

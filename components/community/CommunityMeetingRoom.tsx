@@ -313,6 +313,7 @@ type Props = {
     toggleParticipants: () => void;
     chatOpen: boolean;
     participantsOpen: boolean;
+    leave: () => void;
   } | null) => void;
 };
 type PublishedTrack = {
@@ -2103,8 +2104,9 @@ export default function CommunityMeetingRoom({
       toggleParticipants: toggleParticipantsPanel,
       chatOpen,
       participantsOpen,
+      leave: leaveMeeting,
     });
-  }, [onMobilePanelActionsChange, toggleChatPanel, toggleParticipantsPanel, chatOpen, participantsOpen]);
+  }, [onMobilePanelActionsChange, toggleChatPanel, toggleParticipantsPanel, chatOpen, participantsOpen, leaveMeeting]);
 
   useEffect(() => () => onMobilePanelActionsChange?.(null), [onMobilePanelActionsChange]);
 

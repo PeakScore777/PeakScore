@@ -10599,12 +10599,12 @@
   border-color: #e5e9ef !important;
   background: #f3f5f8 !important;
 }
-.root[data-community-surface="light"] :global(.community-member-copy .community-member-nameplate),
-.root[data-community-surface="light"] :global(.community-member-copy strong),
-.root[data-community-surface="light"] :global(.community-member-own-dock-name .community-member-nameplate) {
+.root[data-community-surface="light"] :global(.community-member-copy strong) {
   color: #171a20 !important;
   -webkit-text-fill-color: #171a20 !important;
 }
+/* Display names carry their own color-* class and --name-solid-color value.
+   Do not flatten those user-selected colours to black on the light roster. */
 .root[data-community-surface="light"] :global(.community-member-presence),
 .root[data-community-surface="light"] :global(.community-member-copy small),
 .root[data-community-surface="light"] :global(.community-member-sidebar-footer) {

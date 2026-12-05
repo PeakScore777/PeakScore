@@ -554,7 +554,15 @@ test("the live profile canvas edits name, pronouns, status and biography in plac
   assert.ok(studio.includes("value={pronouns}"));
   assert.ok(studio.includes("maxLength={24}"));
   assert.match(studio, /onClick=\{openStatusEditor\}/);
-  assert.match(studio, /className="ps-community-editor-bio-inline is-editing"[\s\S]*?value=\{about\}/);
+  assert.match(studio, /<CommunityBiographyEditor[\s\S]*?value=\{about\}/);
+});
+
+test("biography keystrokes update a lightweight local editor and commit on blur", () => {
+  assert.match(studio, /function CommunityBiographyEditor/);
+  assert.match(studio, /const \[draft, setDraft\] = useState\(value\)/);
+  assert.match(studio, /onChange=\{\(event\) => setDraft\(event\.currentTarget\.value\)\}/);
+  assert.match(studio, /onBlur=\{\(\) => onCommit\(draft\)\}/);
+  assert.doesNotMatch(studio, /onChange=\{\(event\) => setAbout\(event\.target\.value\)\}/);
 });
 
 
@@ -617,7 +625,7 @@ test("community profile editor has no right dashboard and keeps editable details
 
 
 test("profile studio uses the Discord left rail and central canvas on desktop, with stacked mobile layout", () => {
-  assert.match(studio, /ps-community-editor-preview-about[\s\S]*?ps-community-editor-bio-inline is-editing[\s\S]*?value=\{about\}/);
+  assert.match(studio, /<CommunityBiographyEditor[\s\S]*?value=\{about\}/);
   assert.match(studio, /ps-community-editor-settings-sidebar/);
   assert.match(studio, /ps-community-editor-preview-column/);
   assert.doesNotMatch(studio, /ps-community-editor-community-column|aria-label="Tablero del perfil"/);

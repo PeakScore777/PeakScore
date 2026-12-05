@@ -25,6 +25,7 @@ import {
   createLocalVideoTrack,
   type LocalVideoTrack,
   type Participant,
+  setLogLevel,
 } from "livekit-client";
 import {
   Camera,
@@ -50,6 +51,10 @@ import {
   Volume2,
   Ear,
 } from "lucide-react";
+
+// LiveKit's default client logs include room, participant and regional
+// connection metadata. Keep SDK diagnostics out of the browser console.
+setLogLevel("silent");
 
 type MeetingChannelType = "voice" | "stage";
 type SoundId = "race-start" | "race-countdown" | "sad-trombone" | "airhorn" | "cricket" | "applause" | "ba-dum-tss";
@@ -1497,12 +1502,6 @@ export default function CommunityMeetingRoom({
         .on(RoomEvent.TrackUnpublished, refreshRoom)
         .on(RoomEvent.LocalTrackPublished, (publication) => {
           if (publication.source === Track.Source.ScreenShare) {
-            const startedAt = screenShareStartAtRef.current;
-            if (startedAt !== null && process.env.NODE_ENV !== "production") {
-              console.info("[PeakScore Meetings] Screen share published", {
-                clickToPublishMs: Math.round(performance.now() - startedAt),
-              });
-            }
             // Keep the watchdog active until VideoSurface confirms decoded pixels.
             setIsScreenShareStarting(true);
           }
@@ -1585,22 +1584,15 @@ export default function CommunityMeetingRoom({
 
       // prepareConnection must be in flight before the click whenever possible.
       // Keep it as a best-effort warmup; do not await it before starting connect.
-      const prepareStartedAt = Date.now();
-      let prepareDurationMs: number | null = null;
-      const preparePromise = activeRoom.prepareConnection(payload.url, payload.token)
-        .catch(() => undefined)
-        .finally(() => {
-          prepareDurationMs = Date.now() - prepareStartedAt;
-        });
+      // Best-effort DNS/TLS warmup runs in parallel with the LiveKit handshake.
+      void activeRoom.prepareConnection(payload.url, payload.token).catch(() => undefined);
       if (!isCurrentAttempt() || roomRef.current !== activeRoom) {
         await disconnectRoomSafely(activeRoom);
         return;
       }
 
-      const liveKitConnectStartedAt = Date.now();
-      // Start the LiveKit handshake immediately; DNS/TLS preparation runs in parallel.
+      // Start the LiveKit handshake immediately; transport preparation runs in parallel.
       await activeRoom.connect(payload.url, payload.token, { autoSubscribe: true });
-      void preparePromise;
 
       // Mark the room ready only after LiveKit has completed its first participant
       // sync. Any ParticipantConnected events emitted during initial hydration are
@@ -1611,7 +1603,6 @@ export default function CommunityMeetingRoom({
       initialParticipantSyncCompletedRef.current = true;
       participantSoundsReadyRef.current = true;
 
-      const liveKitConnectDurationMs = Date.now() - liveKitConnectStartedAt;
       if (!isCurrentAttempt() || roomRef.current !== activeRoom) {
         await disconnectRoomSafely(activeRoom);
         return;
@@ -1624,14 +1615,6 @@ export default function CommunityMeetingRoom({
       setAudioUnlocked(false);
       // Only replace the lobby once LiveKit has confirmed the room connection.
       onRoomConnected?.();
-      if (process.env.NODE_ENV !== "production") {
-        console.info("[PeakScore Meetings] Join timing", {
-          clickToConnectedMs: Date.now() - joinResult.startedAt,
-          tokenRequestMs: joinResult.durationMs,
-          prepareConnectionMs: prepareDurationMs,
-          liveKitConnectMs: liveKitConnectDurationMs,
-        });
-      }
       refreshRoom();
     } catch {
       if (connectingRoom) {
@@ -2267,15 +2250,6 @@ export default function CommunityMeetingRoom({
       const failure = MediaDeviceFailure.getFailure(captureFailure as Error);
       const selectedDeviceId = activeAudioInput || room.getActiveDevice("audioinput") || "";
 
-      if (process.env.NODE_ENV !== "production") {
-        console.warn("[PeakScore Meetings] Microphone capture failed", {
-          currentErrorName: getMediaErrorName(cause),
-          previousLiveKitErrorName: getMediaErrorName(previousLiveKitError),
-          failure,
-          selectedDeviceConfigured: Boolean(selectedDeviceId),
-        });
-      }
-
       if (!room.localParticipant.isMicrophoneEnabled && isBrowserMediaPermissionDenied(captureFailure)) {
         const permissionState = await getBrowserMediaPermissionState("microphone");
         if (permissionState === "denied" || permissionState === "prompt") {
@@ -2581,20 +2555,12 @@ export default function CommunityMeetingRoom({
   }, [room, permissions, backgroundBusy, refreshRoom, handleMediaPermissionFailure, applyPreviewBackgroundEffect]);
 
   const handleCameraFirstFrame = useCallback(() => {
-    const startedAt = cameraStartAtRef.current;
     if (cameraFirstFrameTimeoutRef.current !== null) {
       window.clearTimeout(cameraFirstFrameTimeoutRef.current);
       cameraFirstFrameTimeoutRef.current = null;
     }
     setIsCameraStarting(false);
-    if (startedAt !== null) {
-      cameraStartAtRef.current = null;
-      if (process.env.NODE_ENV !== "production") {
-        console.info("[PeakScore Meetings] Camera first frame", {
-          clickToFirstFrameMs: Math.round(performance.now() - startedAt),
-        });
-      }
-    }
+    cameraStartAtRef.current = null;
 
     // Let the first live frame reach the tile before booting segmentation. This
     // keeps camera-on responsive and avoids holding the button spinner for GPU setup.
@@ -2612,18 +2578,12 @@ export default function CommunityMeetingRoom({
   }, [applyBackgroundEffect]);
 
   const handleScreenShareFirstFrame = useCallback(() => {
-    const startedAt = screenShareStartAtRef.current;
     if (screenShareFirstFrameTimeoutRef.current !== null) {
       window.clearTimeout(screenShareFirstFrameTimeoutRef.current);
       screenShareFirstFrameTimeoutRef.current = null;
     }
     screenShareStartAtRef.current = null;
     setIsScreenShareStarting(false);
-    if (startedAt !== null && process.env.NODE_ENV !== "production") {
-      console.info("[PeakScore Meetings] Screen-share first frame", {
-        clickToFirstFrameMs: Math.round(performance.now() - startedAt),
-      });
-    }
   }, []);
 
   const toggleCamera = useCallback(async () => {
@@ -2640,7 +2600,6 @@ export default function CommunityMeetingRoom({
     setMediaPermissionDialog(null);
     try {
       if (!nextEnabled) {
-        const cameraStopStartedAt = performance.now();
         cameraStartAtRef.current = null;
         pendingCameraEffectRef.current = "none";
         if (cameraFirstFrameTimeoutRef.current !== null) {
@@ -2662,11 +2621,6 @@ export default function CommunityMeetingRoom({
         }
         await room.localParticipant.setCameraEnabled(false);
         void playMeetingEventSound("camera-off");
-        if (process.env.NODE_ENV !== "production") {
-          console.info("[PeakScore Meetings] Camera stopped", {
-            clickToStopMs: Math.round(performance.now() - cameraStopStartedAt),
-          });
-        }
         backgroundProcessorRef.current = null;
         processedCameraTrackRef.current = null;
       } else {
@@ -2791,7 +2745,6 @@ export default function CommunityMeetingRoom({
       }
     }
 
-    const operationStartedAt = performance.now();
     try {
       if (shouldStartSharing) {
         capturedScreenTracks = await createLocalScreenTracks({
@@ -2820,11 +2773,6 @@ export default function CommunityMeetingRoom({
       } else {
         await participant.setScreenShareEnabled(false);
         await releaseScreenShareReservation();
-        if (process.env.NODE_ENV !== "production") {
-          console.info("[PeakScore Meetings] Screen share stopped", {
-            clickToStopMs: Math.round(performance.now() - operationStartedAt),
-          });
-        }
       }
       refreshRoom();
     } catch (cause) {

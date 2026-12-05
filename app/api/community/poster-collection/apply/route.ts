@@ -40,7 +40,7 @@ export async function POST(request: Request) {
     .eq("is_active", true)
     .maybeSingle();
   if (posterError) {
-    console.error("[Community posters] Poster lookup failed.", { code: posterError.code });
+    discardCommunityBackendDiagnostic("[Community posters] Poster lookup failed.", { code: posterError.code });
     return fail("No se pudo consultar ese cartel.", 503);
   }
   if (!poster) return fail("Ese cartel ya no está disponible.", 404);
@@ -87,7 +87,7 @@ export async function POST(request: Request) {
     .update({ banner_path: null, banner_poster_id: poster.id })
     .eq("user_id", user.id);
   if (updateError) {
-    console.error("[Community posters] Profile reference update failed.", {
+    discardCommunityBackendDiagnostic("[Community posters] Profile reference update failed.", {
       code: updateError.code,
       message: updateError.message,
     });
@@ -102,7 +102,7 @@ export async function POST(request: Request) {
     .eq("user_id", user.id)
     .maybeSingle();
   if (confirmError || !confirmed || confirmed.banner_path !== null || confirmed.banner_poster_id !== poster.id) {
-    console.error("[Community posters] Profile reference verification failed.", {
+    discardCommunityBackendDiagnostic("[Community posters] Profile reference verification failed.", {
       code: confirmError?.code,
       foundProfile: Boolean(confirmed),
       bannerPathCleared: confirmed?.banner_path === null,
@@ -116,7 +116,7 @@ export async function POST(request: Request) {
   const previousPath = previous.banner_path as string | null;
   if (previousPath && SAFE_PROFILE_PATH.test(previousPath) && previousPath.startsWith(user.id + "/")) {
     const { error: cleanupError } = await supabaseAdmin.storage.from("community-profile-banners").remove([previousPath]);
-    if (cleanupError) console.warn("[Community posters] Previous banner cleanup pending.", { code: cleanupError.name });
+    if (cleanupError) discardCommunityBackendDiagnostic("[Community posters] Previous banner cleanup pending.", { code: cleanupError.name });
   }
 
   const bannerUrl = supabaseAdmin.storage.from(CATALOGUE_BUCKET).getPublicUrl(poster.file_path).data.publicUrl;
@@ -133,4 +133,10 @@ export async function POST(request: Request) {
     alreadyApplied: false,
     posterId: poster.id,
   }, { headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+}
+
+
+function discardCommunityBackendDiagnostic(..._details: unknown[]): void {
+  // Backend diagnostics are intentionally not written to terminal output.
+  void _details;
 }

@@ -13815,3 +13815,105 @@
   flex-direction:column;
   overflow:hidden;
 }
+
+/* Desktop floating call dock: draggable titlebar, clean three-control mode,
+   and a full-height participant stage while the controls are tucked away. */
+.ps-meetings-room.is-backgrounded .ps-meetings-backgrounded-header {
+  cursor:grab!important;
+  user-select:none!important;
+  -webkit-user-select:none!important;
+  touch-action:none!important;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-backgrounded-header:active {
+  cursor:grabbing!important;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-backgrounded-title {
+  flex:1 1 auto!important;
+  pointer-events:none!important;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-backgrounded-title strong {
+  color:#f5f7fa!important;
+  font-size:12px!important;
+  font-weight:800!important;
+  letter-spacing:.01em!important;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-backgrounded-return {
+  display:inline-flex!important;
+  min-height:30px!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:7px!important;
+  padding:0 11px!important;
+  border:1px solid rgb(184 199 219 / 28%)!important;
+  border-radius:9px!important;
+  background:linear-gradient(180deg,#303b4b 0%,#202936 100%)!important;
+  color:#f4f7fb!important;
+  font-size:10px!important;
+  font-weight:780!important;
+  letter-spacing:.01em!important;
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / 9%),0 4px 12px rgb(0 0 0 / 24%)!important;
+  cursor:pointer!important;
+  touch-action:manipulation!important;
+  transition:background .16s ease,border-color .16s ease,box-shadow .16s ease,transform .16s ease!important;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-backgrounded-return:hover {
+  border-color:rgb(207 220 239 / 46%)!important;
+  background:linear-gradient(180deg,#3a475a 0%,#273344 100%)!important;
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / 12%),0 6px 16px rgb(0 0 0 / 30%)!important;
+  transform:translateY(-1px)!important;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-backgrounded-return:active {
+  transform:translateY(0)!important;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-backgrounded-return:focus-visible {
+  outline:2px solid rgb(172 194 232 / 85%)!important;
+  outline-offset:2px!important;
+}
+
+/* The dock deliberately exposes only microphone, camera and hang up. */
+.ps-meetings-room.is-backgrounded .ps-meetings-control-group:not([data-mobile-av-control="microphone"]):not([data-mobile-av-control="camera"]):not(:has(.ps-meetings-leave)) {
+  display:none!important;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-device-chevron {
+  display:none!important;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-controls {
+  width:max-content!important;
+  min-width:0!important;
+  justify-content:center!important;
+  gap:10px!important;
+  padding:5px 10px!important;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-control-group[data-mobile-av-control] > small,
+.ps-meetings-room.is-backgrounded .ps-meetings-control-group:has(.ps-meetings-leave) > small {
+  display:none!important;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-control-group[data-mobile-av-control] .ps-meetings-split-control {
+  border:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-control-group:has(.ps-meetings-leave) .ps-meetings-leave {
+  border-color:rgb(255 91 112 / 32%)!important;
+  background:linear-gradient(180deg,#a92e43 0%,#721d30 100%)!important;
+  color:#fff!important;
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / 13%),0 4px 12px rgb(91 8 29 / 25%)!important;
+}
+.ps-meetings-room.is-backgrounded.ps-meetings-room:has(.ps-meetings-controlbar.is-hidden) .ps-meetings-content,
+.ps-meetings-room.is-backgrounded:has(.ps-meetings-controlbar.is-hidden) .ps-meetings-content.has-hidden-participants {
+  padding-bottom:0!important;
+}
+.ps-meetings-room.is-backgrounded:has(.ps-meetings-controlbar.is-hidden) .ps-meetings-stage,
+.ps-meetings-room.is-backgrounded:has(.ps-meetings-controlbar.is-hidden) .ps-meetings-participant-grid {
+  min-height:0!important;
+  height:100%!important;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-controlbar.is-hidden {
+  pointer-events:none!important;
+}
+@media (max-width:760px) {
+  .ps-meetings-room.is-backgrounded .ps-meetings-backgrounded-header {
+    cursor:default!important;
+    touch-action:auto!important;
+  }
+}

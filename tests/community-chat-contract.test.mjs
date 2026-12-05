@@ -777,10 +777,10 @@ testCase("KÉRUV blocked-link notices are private to the author and source messa
 });
 
 
-testCase("last chat message keeps reaction and more-actions toolbar visible above the message", () => {
-  assert.match(page, /index === visibleMessages\.length - 1 \? " community-chat-message-last"/);
-  assert.doesNotMatch(page, /messageActionsPlacement|updateMessageActionsPlacement/);
-  assert.match(chatCoreStyles, /community-chat-message-last \.community-chat-message-actions\s*\{[\s\S]*?top:\s*-42px\s*!important/);
-  assert.match(chatCoreStyles, /community-chat-message-last:hover \.community-chat-message-actions[\s\S]*?opacity:\s*1\s*!important/);
+testCase("grouped bottom-message actions stay anchored to the message row being hovered", () => {
+  assert.doesNotMatch(page, /community-chat-message-last|messageActionsPlacement|updateMessageActionsPlacement/);
+  assert.match(page, /hoveredMessageId === message\.id \|\| messageMenuFor === message\.id \|\| reactionPickerFor === message\.id/);
   assert.match(chatCoreStyles, /community-chat-message-actions\.is-actions-visible[\s\S]*?visibility:\s*visible\s*!important/);
+  assert.doesNotMatch(chatCoreStyles, /community-chat-message-last[\s\S]{0,160}top:\s*-42px/);
+  assert.match(chatCoreStyles, /community-chat-message-actions\s*\{[\s\S]*?top:\s*5px\s*!important/);
 });

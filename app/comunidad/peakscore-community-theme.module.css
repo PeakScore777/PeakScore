@@ -2889,22 +2889,32 @@
   height: 17px;
   align-items: center;
   justify-content: center;
+  overflow: visible;
   color: #929aa6;
 }
-.root :global(.community-private-channel-glyph > svg:first-child) {
-  width: 17px;
-  height: 17px;
-  stroke-width: 2.6;
+.root :global(.community-private-channel-hash) {
+  display: block;
+  color: inherit;
+  font: 600 19px/17px Arial, Helvetica, sans-serif;
+  transform: translateY(-.5px);
+  visibility: visible;
+  opacity: 1;
 }
-.root :global(.community-private-channel-glyph > svg:last-child) {
+.root :global(.community-private-channel-lock) {
   position: absolute;
+  z-index: 2;
   right: -2px;
   bottom: -1px;
+  display: block;
+  width: 9px;
+  height: 9px;
   padding: 1px;
   border-radius: 3px;
-  background: #292c32;
+  background: #080808;
   color: #b5bac1;
   stroke-width: 2.8;
+  visibility: visible;
+  opacity: 1;
 }
 
 /* PeakScore mentions use a restrained violet treatment, including @everyone. */

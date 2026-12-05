@@ -1776,3 +1776,45 @@ body:has(.ps-community-editor-overlay) {
     transition: none !important;
   }
 }
+
+
+/* Final founder profile polish: a wider settings rail, one-line identity plate,
+   and avatar rings tied only to the upper profile theme color. */
+.ps-community-editor-workspace-discord {
+  grid-template-columns: 310px minmax(0, 1fr) !important;
+}
+
+.ps-community-editor-nameplate-tile {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+}
+
+.ps-community-editor-nameplate-copy {
+  display: flex !important;
+  flex: 1 1 0% !important;
+  min-width: 0 !important;
+  align-items: center !important;
+  overflow: hidden !important;
+  white-space: nowrap !important;
+}
+
+.ps-community-editor-nameplate-copy > .community-member-nameplate,
+.ps-community-editor-nameplate-copy > .ps-community-name-render {
+  display: block !important;
+  width: max-content !important;
+  max-width: 100% !important;
+  white-space: nowrap !important;
+  word-break: normal !important;
+  overflow-wrap: normal !important;
+  line-height: 1.2 !important;
+}
+
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar {
+  border-color: var(--editor-card, #b7d7c3) !important;
+  box-shadow: 0 0 0 2px var(--editor-card, #b7d7c3), 0 7px 18px #0006 !important;
+}
+
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar > .ps-community-editor-presence-dot {
+  border-color: var(--editor-card, #b7d7c3) !important;
+}

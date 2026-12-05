@@ -2153,7 +2153,7 @@ export default function CommunityPage() {
     const rosterMember = communityMembers.find((member) => member.id === memberId)
       ?? (profile?.id === memberId ? profile : null);
     const immediateProfile = cached ?? (rosterMember
-      ? createCommunityProfilePreview(rosterMember, userId)
+      ? createCommunityProfilePreview(rosterMember, userId ?? "")
       : null);
     const profileUiStylesPromise = loadCommunityProfileUiStyles().catch((styleError: unknown) => {
       console.error("[PeakScore Community] Profile UI stylesheet could not be loaded.", styleError);

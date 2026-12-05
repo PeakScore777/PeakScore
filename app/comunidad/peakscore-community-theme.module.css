@@ -10867,7 +10867,7 @@
   .root :global(.community-chat-column) {
     display: flex !important;
     flex-direction: column !important;
-    height: 100dvh !important;
+    height: 100% !important;
     min-height: 0 !important;
   }
 
@@ -10988,7 +10988,7 @@
     color: #202630 !important;
   }
 
-  .root[data-community-surface="light"] :global(.community-layout .community-member-avatar:not(.community-member-self-row .community-member-avatar)) {
+  .root[data-community-surface="light"] :global(.community-layout .community-member-roster-list .community-member-avatar) {
     background: #eef1f5 !important;
   }
 

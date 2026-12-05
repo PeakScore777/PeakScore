@@ -4833,3 +4833,90 @@ body:has(.community-page[data-community-surface="light"]) .community-page .commu
   background: rgb(190 160 95 / 11%);
   color: inherit;
 }
+
+
+/* Mobile light-theme channel details: override the legacy obsidian layer.
+   Only the signed-in member card stays black; its "Tu perfil" label sits on white. */
+@media (max-width: 680px) {
+  body:has(.community-page[data-community-surface="light"]) .community-page.community-page .community-layout .community-member-sidebar,
+  body:has(.community-page[data-community-surface="light"]) .community-page.community-page .community-layout .community-member-sidebar .community-member-sidebar-scroll {
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color: #202630 !important;
+    border-color: #e0e5ec !important;
+  }
+
+  body:has(.community-page[data-community-surface="light"]) .community-page.community-page .community-layout .community-member-sidebar .community-member-channel-info {
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    background-image: none !important;
+    border-color: #e0e5ec !important;
+    color: #202630 !important;
+    box-shadow: none !important;
+  }
+
+  body:has(.community-page[data-community-surface="light"]) .community-page.community-page .community-layout .community-member-sidebar .community-member-channel-icon {
+    border: 1px solid #e1e6ed !important;
+    background: #f2f4f7 !important;
+    color: #566274 !important;
+  }
+
+  body:has(.community-page[data-community-surface="light"]) .community-page.community-page .community-layout .community-member-sidebar .community-member-channel-copy strong {
+    color: #202630 !important;
+    -webkit-text-fill-color: #202630 !important;
+  }
+
+  body:has(.community-page[data-community-surface="light"]) .community-page.community-page .community-layout .community-member-sidebar .community-member-channel-copy small {
+    color: #687487 !important;
+    -webkit-text-fill-color: #687487 !important;
+  }
+
+  body:has(.community-page[data-community-surface="light"]) .community-page.community-page .community-layout .community-member-sidebar .community-member-self-section {
+    padding-bottom: 13px !important;
+    border: 0 !important;
+    border-bottom: 1px solid #e0e5ec !important;
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color: #202630 !important;
+    box-shadow: none !important;
+  }
+
+  body:has(.community-page[data-community-surface="light"]) .community-page.community-page .community-layout .community-member-sidebar .community-member-self-heading {
+    background: #ffffff !important;
+    color: #202630 !important;
+  }
+
+  body:has(.community-page[data-community-surface="light"]) .community-page.community-page .community-layout .community-member-sidebar .community-member-self-label {
+    background: transparent !important;
+    color: #202630 !important;
+    -webkit-text-fill-color: #202630 !important;
+  }
+
+  body:has(.community-page[data-community-surface="light"]) .community-page.community-page .community-layout .community-member-sidebar .community-member-self-row {
+    border: 1px solid #252a31 !important;
+    background: #050607 !important;
+    background-color: #050607 !important;
+    color: #f2f4f7 !important;
+    box-shadow: none !important;
+  }
+
+  body:has(.community-page[data-community-surface="light"]) .community-page.community-page .community-layout .community-member-sidebar .community-member-self-row:hover,
+  body:has(.community-page[data-community-surface="light"]) .community-page.community-page .community-layout .community-member-sidebar .community-member-self-row:focus-visible {
+    border-color: #353b45 !important;
+    background: #111419 !important;
+    background-color: #111419 !important;
+  }
+
+  body:has(.community-page[data-community-surface="light"]) .community-page.community-page .community-layout .community-member-sidebar .community-member-self-row .community-member-copy {
+    color: #f2f4f7 !important;
+  }
+
+  body:has(.community-page[data-community-surface="light"]) .community-page.community-page .community-layout .community-member-sidebar .community-member-self-row .community-member-avatar {
+    border-color: #cbd2dc !important;
+    background: #20242b !important;
+  }
+
+  body:has(.community-page[data-community-surface="light"]) .community-page.community-page .community-layout .community-member-sidebar .community-member-self-row .community-member-avatar i {
+    border-color: #111419 !important;
+  }
+}

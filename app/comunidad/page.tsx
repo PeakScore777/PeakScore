@@ -6431,16 +6431,17 @@ export default function CommunityPage() {
     }
 
     if (channelGesture) {
-      gesture.nextX = gesture.origin === "chat"
-        ? Math.max(-gesture.drawerWidth, Math.min(0, -gesture.drawerWidth + deltaX))
-        : Math.max(-gesture.drawerWidth, Math.min(0, deltaX));
-    } else {
+      // Keep the channel-only drawer width on its own discriminated gesture.
+      channelGesture.nextX = channelGesture.origin === "chat"
+        ? Math.max(-channelGesture.drawerWidth, Math.min(0, -channelGesture.drawerWidth + deltaX))
+        : Math.max(-channelGesture.drawerWidth, Math.min(0, deltaX));
+    } else if (memberGesture) {
       // The member drawer is a full-screen overlay. While opening, it travels
       // from +width to 0; while closing, it travels from 0 to +width.
       // Keep the chat column stationary beneath it to avoid a black gap.
-      gesture.nextX = gesture.origin === "chat"
-        ? Math.max(0, Math.min(gesture.width, gesture.width + deltaX))
-        : Math.max(0, Math.min(gesture.width, deltaX));
+      memberGesture.nextX = memberGesture.origin === "chat"
+        ? Math.max(0, Math.min(memberGesture.width, memberGesture.width + deltaX))
+        : Math.max(0, Math.min(memberGesture.width, deltaX));
     }
 
     const now = performance.now();

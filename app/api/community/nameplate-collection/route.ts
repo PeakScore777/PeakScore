@@ -125,7 +125,7 @@ export async function POST(request: Request) {
     upsert: false,
   });
   if (uploadError) {
-    console.error("[Community nameplates] Storage upload failed.", { code: uploadError.name });
+    discardCommunityBackendDiagnostic("[Community nameplates] Storage upload failed.", { code: uploadError.name });
     return fail("No se pudo guardar la placa. Inténtalo de nuevo.", 503);
   }
 
@@ -161,7 +161,7 @@ export async function POST(request: Request) {
 
   if (error || !data) {
     await supabaseAdmin.storage.from(BUCKET).remove([storagePath]);
-    console.error("[Community nameplates] Catalogue insert failed.", { code: error?.code });
+    discardCommunityBackendDiagnostic("[Community nameplates] Catalogue insert failed.", { code: error?.code });
     return fail("No se pudo publicar la placa en la colección.", 503);
   }
 
@@ -202,7 +202,7 @@ export async function DELETE(request: Request) {
   const { data: removalResult, error: removalError } = await supabaseAdmin
     .rpc("admin_remove_community_nameplate", { p_cosmetic_id: id, p_actor_user_id: user.id });
   if (removalError) {
-    console.error("[Community nameplates] Admin removal RPC failed.", { code: removalError.code });
+    discardCommunityBackendDiagnostic("[Community nameplates] Admin removal RPC failed.", { code: removalError.code });
     return fail("No se pudo eliminar la animación de la colección.", 503);
   }
 
@@ -221,10 +221,16 @@ export async function DELETE(request: Request) {
 
   if (storagePath) {
     const { error: storageError } = await supabaseAdmin.storage.from(BUCKET).remove([storagePath]);
-    if (storageError) console.warn("[Community nameplates] Storage cleanup pending.", { code: storageError.name });
+    if (storageError) discardCommunityBackendDiagnostic("[Community nameplates] Storage cleanup pending.", { code: storageError.name });
   }
 
   return NextResponse.json({ success: true, removed: true }, {
     headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
   });
+}
+
+
+function discardCommunityBackendDiagnostic(..._details: unknown[]): void {
+  // Backend diagnostics are intentionally not written to terminal output.
+  void _details;
 }

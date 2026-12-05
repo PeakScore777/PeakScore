@@ -11477,3 +11477,73 @@
   max-width: calc(100% - 12px) !important;
   box-sizing: border-box !important;
 }
+
+
+/* Tablet layout: keep channel navigation and chat side by side. The member
+   directory becomes an opt-in drawer instead of covering the chat by default. */
+@media (min-width: 681px) and (max-width: 920px) {
+  .root :global(.community-layout),
+  .root :global(.community-layout:has(.community-member-sidebar)) {
+    position: relative !important;
+    grid-template-columns: 60px minmax(216px, 244px) minmax(0, 1fr) !important;
+    min-width: 0 !important;
+  }
+
+  .root :global(.community-server-rail) {
+    grid-column: 1 !important;
+    width: 60px !important;
+    min-width: 60px !important;
+  }
+
+  .root :global(.community-sidebar) {
+    grid-column: 2 !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+  }
+
+  .root :global(.community-chat-column) {
+    grid-column: 3 !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+  }
+
+  .root :global(.community-member-scrim) {
+    position: absolute !important;
+    z-index: 80 !important;
+    inset: 0 !important;
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
+    background: rgba(0, 0, 0, .48) !important;
+  }
+
+  .root :global(.community-member-sidebar) {
+    position: absolute !important;
+    z-index: 81 !important;
+    top: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    left: auto !important;
+    width: min(280px, calc(100vw - 60px - 216px - 24px)) !important;
+    min-width: 240px !important;
+    max-width: 280px !important;
+    height: 100% !important;
+    transform: translateX(calc(100% + 18px)) !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+    transition: transform 180ms ease, visibility 180ms ease !important;
+    box-shadow: -18px 0 42px rgba(0, 0, 0, .38) !important;
+  }
+
+  .root :global(.community-member-sidebar.community-member-sidebar-open) {
+    transform: translateX(0) !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+  }
+
+  .root :global(.community-user-panel-dock) {
+    width: calc(60px + 244px - 16px) !important;
+  }
+}

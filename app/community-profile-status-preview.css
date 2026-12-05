@@ -860,3 +860,31 @@
     max-width:calc(100% - 137px) !important;
   }
 }
+
+
+/* Keep status bubble height stable like Discord:
+   the editable status remains intact while only its preview is clamped. */
+.ps-community-status-profile-preview .ps-community-status-preview-bubble-wrap > .ps-community-status-bubble {
+  width:fit-content!important;
+  max-width:100%!important;
+  min-width:0!important;
+  overflow:visible!important;
+  white-space:normal!important;
+}
+.ps-community-status-profile-preview .ps-community-status-bubble-text {
+  display:-webkit-box!important;
+  width:100%!important;
+  max-width:100%!important;
+  min-width:0!important;
+  overflow:hidden!important;
+  -webkit-box-orient:vertical!important;
+  -webkit-line-clamp:3!important;
+  line-clamp:3!important;
+  text-overflow:ellipsis!important;
+  white-space:normal!important;
+  overflow-wrap:anywhere!important;
+  word-break:normal!important;
+}
+.ps-community-status-profile-preview .ps-community-status-bubble-text .ps-community-status-placeholder {
+  display:inline!important;
+}

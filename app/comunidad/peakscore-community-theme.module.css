@@ -11450,3 +11450,30 @@
   position: absolute !important;
   z-index: 60 !important;
 }
+
+
+/* Only the message under the pointer (or owning an open popover) may show
+   its toolbar. This overrides :focus-within so an old focused row cannot
+   leave a second toolbar visible after the pointer has moved away. */
+.root :global(.community-chat-message .community-chat-message-actions:not(.is-actions-visible):not(.is-menu-open)) {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+.root :global(.community-chat-message .community-chat-message-actions.is-actions-visible),
+.root :global(.community-chat-message .community-chat-message-actions.is-menu-open) {
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+}
+
+.root :global(.community-chat-message-content) {
+  min-width: 0 !important;
+  overflow: visible !important;
+}
+
+.root :global(.community-chat-message-actions) {
+  max-width: calc(100% - 12px) !important;
+  box-sizing: border-box !important;
+}

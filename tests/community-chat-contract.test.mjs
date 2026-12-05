@@ -782,6 +782,8 @@ testCase("message action controls lift by their real overflow at the bottom of t
   assert.match(page, /article\.querySelector<HTMLElement>\("\.community-chat-message-actions"\)/);
   assert.match(page, /originalPillBottom = pillRect\.bottom \+ existingLift/);
   assert.match(page, /Math\.min\(viewportRect\.bottom, composerTop, typingTop/);
+  assert.match(page, /nearBottomEdge = originalPillBottom > safeBottom - 44/);
+  assert.match(page, /preferredLift = Math\.max\(actionPill\.offsetHeight \+ 8, 42\)/);
   assert.match(page, /availableSpaceAbove = Math\.max/);
   assert.match(page, /messageActionsPlacement\?\.messageId === message\.id/);
   assert.match(page, /--community-message-actions-lift/);

@@ -6639,7 +6639,7 @@ export default function CommunityPage() {
               && (!isMobileCommunityViewport || mobileChannelsOpen) && (
                 <video key={activeSpace.banner_path ?? activeSpace.banner_url} src={activeSpace.banner_url}
                   autoPlay muted loop playsInline
-                  preload={isMobileCommunityViewport ? "metadata" : "none"}
+                  preload="metadata"
                   disablePictureInPicture aria-hidden="true"
                   className="community-server-banner-image community-server-banner-video"/>
               )}

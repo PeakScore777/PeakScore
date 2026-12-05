@@ -94,11 +94,7 @@ test("member details sheet fills the mobile viewport and scrolls only its roster
 });
 
 
-test("member details sheet fills the mobile viewport and scrolls only its roster", () => {
-  assert.match(communityStyles, /@media \(max-width: 900px\)[\s\S]*?community-member-sidebar\.community-member-sidebar-open[\s\S]*?translateX\(0\)/);
-  assert.match(communityStyles, /community-member-sidebar-scroll[\s\S]*?overflow-y:\s*auto/);
-  assert.match(communityPage, /community-member-mobile-view/);
-});
+
 
 testCase("meeting tokens require a real user and an RLS-visible active voice or stage channel", () => {
   assert.match(tokenRoute, /supabase\.auth\.getUser\(\)/);

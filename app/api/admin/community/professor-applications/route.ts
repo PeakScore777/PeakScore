@@ -40,7 +40,7 @@ export async function GET(request: NextRequest) {
     .limit(100);
 
   if (error) {
-    console.error("Community professor application list failed.", { adminId: user.id, errorCode: error.code });
+    discardCommunityBackendDiagnostic("Community professor application list failed.", { adminId: user.id, errorCode: error.code });
     return NextResponse.json({ error: "No se pudieron cargar las solicitudes." }, { status: 500 });
   }
 
@@ -63,4 +63,10 @@ export async function GET(request: NextRequest) {
       applicant: profileMap.get(item.user_id) ?? null,
     })),
   });
+}
+
+
+function discardCommunityBackendDiagnostic(..._details: unknown[]): void {
+  // Backend and moderation diagnostics are intentionally not written to terminal output.
+  void _details;
 }

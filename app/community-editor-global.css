@@ -1989,3 +1989,86 @@ body:has(.ps-community-editor-overlay) {
   padding-right: 0 !important;
   padding-left: 0 !important;
 }
+
+
+/* PeakScore editor final polish: clear section surfaces and close feedback. */
+
+/* Remove the thin divider between every profile editor setting group in both themes. */
+.ps-community-editor-settings-sidebar > .ps-community-editor-settings-section,
+.ps-community-editor-settings-sidebar > .ps-community-editor-settings-section:last-child {
+  border: 0 !important;
+  border-bottom: 0 !important;
+  box-shadow: none !important;
+}
+.ps-community-editor-settings-sidebar > .ps-community-editor-settings-section::before,
+.ps-community-editor-settings-sidebar > .ps-community-editor-settings-section::after {
+  display: none !important;
+  content: none !important;
+}
+
+/* Collection and status close controls are always visible: white inset,
+   dark square outline and a black X, including hover/focus/pressed states. */
+.ps-community-poster-header-actions > button[aria-label="Cerrar colección"],
+.ps-community-poster-header-actions > button[aria-label="Cerrar colección"]:hover,
+.ps-community-poster-header-actions > button[aria-label="Cerrar colección"]:focus,
+.ps-community-poster-header-actions > button[aria-label="Cerrar colección"]:focus-visible,
+.ps-community-poster-header-actions > button[aria-label="Cerrar colección"]:active,
+.ps-community-status-modal > header > button,
+.ps-community-status-modal > header > button:hover,
+.ps-community-status-modal > header > button:focus,
+.ps-community-status-modal > header > button:focus-visible,
+.ps-community-status-modal > header > button:active {
+  display: grid !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  background-image: none !important;
+  border: 1px solid #15171b !important;
+  border-radius: 7px !important;
+  color: #111318 !important;
+  box-shadow: none !important;
+  filter: none !important;
+}
+.ps-community-poster-header-actions > button[aria-label="Cerrar colección"] svg,
+.ps-community-status-modal > header > button svg {
+  display: block !important;
+  color: #111318 !important;
+  stroke: #111318 !important;
+  opacity: 1 !important;
+}
+
+/* Unsaved-change close warning: the editor gives the same red pulse and
+   outline in light and dark mode; the existing JS nudge supplies the shake. */
+.ps-community-editor-v2[data-close-confirming="true"] {
+  border-color: #e0444d !important;
+  outline: 2px solid rgb(224 68 77 / 72%) !important;
+  outline-offset: -2px !important;
+  animation: psCommunityEditorUnsavedPulse .52s ease-out both !important;
+}
+.ps-community-editor-savebar.is-close-warning {
+  border: 1px solid #d9434d !important;
+  background: rgb(127 29 29 / 9%) !important;
+  box-shadow: 0 0 0 1px rgb(217 67 77 / 12%), 0 8px 24px rgb(175 35 47 / 12%) !important;
+}
+.ps-community-editor-savebar.is-close-warning > span {
+  color: #c52f3b !important;
+}
+@keyframes psCommunityEditorUnsavedPulse {
+  0% {
+    border-color: var(--ps-editor-border, #30343b);
+    outline-color: rgb(224 68 77 / 0%);
+  }
+  36% {
+    border-color: #e0444d;
+    outline-color: rgb(224 68 77 / 92%);
+  }
+  72% {
+    border-color: #db424c;
+    outline-color: rgb(224 68 77 / 55%);
+  }
+  100% {
+    border-color: #d9434d;
+    outline-color: rgb(224 68 77 / 62%);
+  }
+}

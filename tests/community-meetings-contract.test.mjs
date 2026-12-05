@@ -37,6 +37,7 @@ const [
   communitySpaceLoader,
   meetingJoinPrefetch,
   communityChatLiveStyles,
+  communityStyles
 ] = await Promise.all([
   readFile(new URL("../app/api/community/meetings/token/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../components/community/CommunityMeetingRoom.tsx", import.meta.url), "utf8"),
@@ -72,6 +73,7 @@ const [
   readFile(new URL("../components/community/CommunitySpaceJourneyLoader.tsx", import.meta.url), "utf8"),
   readFile(new URL("../lib/community/meeting-join-prefetch.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/community-chat-live.css", import.meta.url), "utf8"),
+  readFile(new URL("../app/comunidad/community-global.css", import.meta.url), "utf8"),
 ]);
 
 
@@ -84,6 +86,13 @@ test("participant gallery uses an explicit 2x2 mosaic for groups of two to four"
   assert.match(meetingsStyles, /participant-grid\.is-small-group\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/s);
   assert.match(meetingsStyles, /participant-grid\.is-small-group\s*\{[^}]*grid-template-rows:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/s);
 });
+
+test("member details sheet fills the mobile viewport and scrolls only its roster", () => {
+  assert.match(communityStyles, /@media \(max-width: 900px\)[\s\S]*?community-member-sidebar\.community-member-sidebar-open[\s\S]*?translateX\(0\)/);
+  assert.match(communityStyles, /community-member-sidebar-scroll[\s\S]*?overflow-y:\s*auto/);
+  assert.match(communityPage, /community-member-mobile-view/);
+});
+
 
 test("member details sheet fills the mobile viewport and scrolls only its roster", () => {
   assert.match(communityStyles, /@media \(max-width: 900px\)[\s\S]*?community-member-sidebar\.community-member-sidebar-open[\s\S]*?translateX\(0\)/);

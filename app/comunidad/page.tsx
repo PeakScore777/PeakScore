@@ -6598,6 +6598,22 @@ export default function CommunityPage() {
                                     <summary
                                       className="community-chat-role-icon"
                                       aria-label={role.label + ". Ver información del rol"}
+                                      onClick={(event) => {
+                                        const popout = event.currentTarget.parentElement;
+                                        if (!(popout instanceof HTMLDetailsElement)) return;
+                                        window.requestAnimationFrame(() => {
+                                          const card = popout.querySelector<HTMLElement>(".community-chat-role-card");
+                                          if (!popout.open || !card) {
+                                            popout.classList.remove("opens-up");
+                                            return;
+                                          }
+                                          const triggerRect = popout.getBoundingClientRect();
+                                          const cardHeight = card.getBoundingClientRect().height;
+                                          const spaceBelow = window.innerHeight - triggerRect.top - 12;
+                                          const spaceAbove = triggerRect.bottom - 12;
+                                          popout.classList.toggle("opens-up", spaceBelow < cardHeight && spaceAbove > spaceBelow);
+                                        });
+                                      }}
                                     >
                                       <Image
                                         src={message.isBotMessage && role.role_key === "bot"

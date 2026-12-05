@@ -1141,7 +1141,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
     setThemeColorSecondary(normalized);
     setCardColorDraft(normalized.slice(1));
     setCardHue(hexToHsv(normalized).h);
-    setRecentCardColors((current) => [normalized, ...current.filter((item) => item !== normalized)].slice(0, 6));
   }
 
   function updateCardColorFromPlane(event: ReactPointerEvent<HTMLDivElement>) {
@@ -2196,7 +2195,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
             <div className="ps-community-editor-preview-frame" style={{ position: "relative" }}>
               <article
                 className={"ps-community-profile-dialog ps-community-profile-live-card ps-community-editor-preview-card is-plate-" + plateStyle}
-                style={{ "--editor-accent": accentColor, "--editor-card": cardColor, "--editor-theme-gradient": "linear-gradient(180deg, " + cardColor + ", " + themeColorSecondary + ")", "--editor-banner-background": "#20242D", "--editor-theme-text": profileThemeInk, "--editor-theme-body-text": profileThemeInk, "--editor-theme-bottom-text": profileThemeInk, } as CSSProperties}
+                style={{ "--editor-accent": accentColor, "--editor-card": cardColor, "--status-theme": cardColor, "--status-theme-secondary": themeColorSecondary, "--editor-theme-gradient": "linear-gradient(180deg, " + cardColor + ", " + themeColorSecondary + ")", "--editor-banner-background": "#20242D", "--editor-theme-text": profileThemeInk, "--editor-theme-body-text": profileThemeInk, "--editor-theme-bottom-text": profileThemeInk, } as CSSProperties}
               >
                 <div className="ps-community-editor-banner-anchor">
                   <div className="ps-community-editor-preview-banner has-user-banner" style={{ backgroundColor: "#20242D" }}>
@@ -5952,7 +5951,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 }
 @media(max-width:980px) and (min-width:761px) {
   .ps-community-editor-workspace-discord {
-    grid-template-columns:208px minmax(0,1fr)!important;
+    grid-template-columns:280px minmax(0,1fr)!important;
   }
   .ps-community-editor-preview-column {
     padding-inline:16px!important;

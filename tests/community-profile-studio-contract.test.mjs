@@ -557,12 +557,18 @@ test("the live profile canvas edits name, pronouns, status and biography in plac
   assert.match(studio, /<CommunityBiographyEditor[\s\S]*?value=\{about\}/);
 });
 
-test("biography keystrokes update a lightweight local editor and commit on blur", () => {
-  assert.match(studio, /function CommunityBiographyEditor/);
-  assert.match(studio, /const \[draft, setDraft\] = useState\(value\)/);
-  assert.match(studio, /onChange=\{\(event\) => setDraft\(event\.currentTarget\.value\)\}/);
-  assert.match(studio, /onBlur=\{\(\) => onCommit\(draft\)\}/);
-  assert.doesNotMatch(studio, /onChange=\{\(event\) => setAbout\(event\.target\.value\)\}/);
+test("biography keystrokes stay native and do not trigger React renders or forced layout", () => {
+  const editorStart = studio.indexOf("function CommunityBiographyEditor");
+  const editorEnd = studio.indexOf("\n}\n\nexport default function CommunityProfileStudio", editorStart);
+  const editor = studio.slice(editorStart, editorEnd);
+  assert.ok(editorStart >= 0 && editorEnd > editorStart);
+  assert.match(editor, /defaultValue=\{value\}/);
+  assert.match(editor, /onInput=\{\(event\) =>/);
+  assert.match(editor, /countRef\.current\.textContent = length \+ "\/256"/);
+  assert.match(editor, /onBlur=\{\(event\) => onCommit\(event\.currentTarget\.value\)\}/);
+  assert.doesNotMatch(editor, /useState|setDraft|setAbout|scrollHeight|useLayoutEffect|value=\{draft\}/);
+  assert.match(studio, /field-sizing:content !important/);
+  assert.match(studio, /max-height:220px !important/);
 });
 
 

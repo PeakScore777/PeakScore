@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss, massMentionMigration, imageOnlyMigration, pollMigration, pollRealtimeMigration, api, pollFounderHelperFix, pollIrreversibleMigration, pollNoChangeMigration, pollExpirationMigration, typingRealtimeMigration, keruvPublicChatPolicy, chatCoreStyles, keruvCommandRoute, cleanChatMigration, staffAttachmentMigration] = await Promise.all([
+const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss, massMentionMigration, imageOnlyMigration, pollMigration, pollRealtimeMigration, api, pollFounderHelperFix, pollIrreversibleMigration, pollNoChangeMigration, pollExpirationMigration, typingRealtimeMigration, keruvPublicChatPolicy, chatCoreStyles, keruvCommandRoute, cleanChatMigration, staffAttachmentMigration, communityMeetingStyles] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
@@ -38,6 +38,7 @@ const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, so
   readFile(new URL("../app/api/community/keruv/commands/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261204163100_keruv_founder_clean_chat.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261205150000_community_staff_only_image_attachments.sql", import.meta.url), "utf8"),
+  readFile(new URL("../app/community-meetings.css", import.meta.url), "utf8"),
 ]);
 
 testCase("channel replies are first-class messages and target checks preserve channel isolation", () => {
@@ -602,4 +603,15 @@ testCase("channel chat keeps the composer pinned while new messages scroll upwar
   assert.match(communityThemeCss, /\.root :global\(\.community-chat-composer-wrap\)[\s\S]{0,180}flex: 0 0 auto/);
   assert.match(page, /new ResizeObserver\(preserveLatestMessage\)/);
   assert.match(page, /if \(!shouldStickToBottomRef\.current\) return;/);
+});
+
+
+testCase("VC in light community theme uses a white canvas without changing profile tiles or call controls", () => {
+  const lightVcStart = communityMeetingStyles.lastIndexOf("/* Light community theme: brighten only the VC canvas.");
+  assert.ok(lightVcStart >= 0, "the light VC surface override must be present");
+  const lightVcRules = communityMeetingStyles.slice(lightVcStart);
+  assert.match(lightVcRules, /data-community-surface="light"/);
+  assert.match(lightVcRules, /\.ps-meetings-room:not\(\.is-backgrounded\)[\s\S]*?background:#fff!important/);
+  assert.match(lightVcRules, /\.ps-meetings-stage[\s\S]*?background:#fff!important/);
+  assert.doesNotMatch(lightVcRules, /ps-meetings-camera-tile|ps-meetings-controls|ps-meetings-controlbar/);
 });

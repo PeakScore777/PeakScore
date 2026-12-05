@@ -6523,7 +6523,12 @@ export default function CommunityPage() {
     const deltaY = touch.clientY - start.y;
     if (Math.abs(deltaX) < 64 || Math.abs(deltaX) < Math.abs(deltaY) * 1.25) return;
 
-    if (start.fromMembers && deltaX < 0) {
+    // The member sheet enters from the right, so returning to chat must
+    // follow the reverse direction: a deliberate swipe to the right.
+    // Keep this fallback aligned with the primary member-sheet gesture path.
+    if (start.fromMembers && deltaX > 0) {
+      setMobileChannelsOpen(false);
+      setMobileMembersDismissing(false);
       setMemberListOpen(false);
       return;
     }

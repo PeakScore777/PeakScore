@@ -2882,30 +2882,11 @@ body:has(.community-page[data-community-surface="light"]) {
 }
 
 
-/* The last timeline message anchors its action pill above the message row.
-   This is CSS-only: no hover-time measuring, no disappearing toolbar and no
-   dependency on a scroll race with the composer. */
-.community-page.community-page .community-layout .community-chat-message-last {
-  position: relative !important;
-  z-index: 2 !important;
-}
-.community-page.community-page .community-layout .community-chat-message-last .community-chat-message-actions {
-  top: -42px !important;
-}
+/* Show the action pill for the exact message row receiving hover/focus.
+   Its existing top: 5px anchor stays inside that row, including compact grouped messages. */
 .community-page.community-page .community-layout .community-chat-message-actions.is-actions-visible,
 .community-page.community-page .community-layout .community-chat-message:hover .community-chat-message-actions,
 .community-page.community-page .community-layout .community-chat-message:focus-within .community-chat-message-actions {
-  opacity: 1 !important;
-  visibility: visible !important;
-  pointer-events: auto !important;
-}
-.community-page.community-page .community-layout .community-chat-message-last .community-chat-message-actions {
-  visibility: hidden;
-  pointer-events: none;
-}
-.community-page.community-page .community-layout .community-chat-message-last:hover .community-chat-message-actions,
-.community-page.community-page .community-layout .community-chat-message-last:focus-within .community-chat-message-actions,
-.community-page.community-page .community-layout .community-chat-message-last .community-chat-message-actions.is-actions-visible {
   opacity: 1 !important;
   visibility: visible !important;
   pointer-events: auto !important;

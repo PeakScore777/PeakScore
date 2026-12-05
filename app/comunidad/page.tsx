@@ -145,6 +145,9 @@ type CommunityMemberProfile = {
   accountNameReady?: boolean;
   /** Client-only freshness marker for the short-lived profile cache. */
   cacheTimestamp?: number;
+  /** The banner was downloaded and decoded before the profile becomes visible. */
+  bannerReady?: boolean;
+  mediaReady?: boolean;
   displayName: string;
   avatarUrl: string | null;
   bannerUrl?: string | null;
@@ -1127,14 +1130,14 @@ function CommunityAnimatedName({ value, animation, className, style, tag = "stro
 
 const COMMUNITY_PROFILE_MEDIA_PRELOADS = new Map<string, Promise<void>>();
 
-function preloadCommunityProfileImage(src: string) {
+function preloadCommunityProfileImage(src: string, timeoutMs = 2200) {
   if (!src) return Promise.resolve();
   const key = "image:" + src;
   const cached = COMMUNITY_PROFILE_MEDIA_PRELOADS.get(key);
   if (cached) return cached;
   const task = new Promise<void>((resolve, reject) => {
     const image = new window.Image();
-    const timeout = window.setTimeout(() => reject(new Error("La imagen del perfil tardó demasiado en cargar.")), 10000);
+    const timeout = window.setTimeout(() => reject(new Error("La imagen del perfil tardó demasiado en cargar.")), timeoutMs);
     const finish = () => {
       window.clearTimeout(timeout);
       if (typeof image.decode === "function") {
@@ -1154,7 +1157,7 @@ function preloadCommunityProfileImage(src: string) {
   return task;
 }
 
-function preloadCommunityProfileVideo(src: string) {
+function preloadCommunityProfileVideo(src: string, timeoutMs = 2200) {
   if (!src) return Promise.resolve();
   const key = "video:" + src;
   const cached = COMMUNITY_PROFILE_MEDIA_PRELOADS.get(key);
@@ -1185,7 +1188,7 @@ function preloadCommunityProfileVideo(src: string) {
     }
     timeout = window.setTimeout(() => {
       finish(new Error("El banner animado tardó demasiado en preparar su primer fotograma."));
-    }, 12000);
+    }, timeoutMs);
     video.muted = true;
     video.defaultMuted = true;
     video.playsInline = true;
@@ -1228,27 +1231,42 @@ async function preloadCommunityProfileBanner(profile: CommunityMemberProfile): P
   const bannerType = profile.bannerUrl && profile.bannerType === "video" ? "video" : "image";
 
   if (bannerType === "video") {
-    // A catalogue video without a generated poster stays on the dark banner
-    // surface until its own first frame arrives; never flash unrelated art.
     const previewUrl = profile.bannerPreviewUrl || null;
-    if (!previewUrl) {
-      return { bannerUrl: profile.bannerUrl ?? null, bannerType: "video", bannerPreviewUrl: null };
+    if (previewUrl) {
+      try {
+        // The decoded poster is the visible banner. Warm the MP4 in parallel,
+        // but never make a heavy animation delay the complete profile card.
+        await preloadCommunityProfileImage(previewUrl, 2000);
+        void preloadCommunityProfileVideo(bannerUrl, 2200).catch(() => undefined);
+        return { bannerUrl: profile.bannerUrl ?? null, bannerType: "video", bannerPreviewUrl: previewUrl };
+      } catch (error) {
+        console.warn("[PeakScore Community] Banner poster could not be prepared; using the local banner.", error);
+        return { bannerUrl: DEFAULT_COMMUNITY_BANNER, bannerType: "image", bannerPreviewUrl: null };
+      }
     }
+
     try {
-      await preloadCommunityProfileImage(previewUrl);
-    } catch (error) {
-      console.warn("[PeakScore Community] Banner preview preload failed; the video will paint its own first frame.", error);
+      // A video without a poster must have its first frame decoded before the
+      // profile is revealed. On timeout use a local still rather than loading
+      // the banner after the user has opened the card.
+      await preloadCommunityProfileVideo(bannerUrl, 2200);
       return { bannerUrl: profile.bannerUrl ?? null, bannerType: "video", bannerPreviewUrl: null };
+    } catch (error) {
+      console.warn("[PeakScore Community] Banner video was not ready; using the local banner.", error);
+      return { bannerUrl: DEFAULT_COMMUNITY_BANNER, bannerType: "image", bannerPreviewUrl: null };
     }
-    return { bannerUrl: profile.bannerUrl ?? null, bannerType: "video", bannerPreviewUrl: previewUrl };
   }
 
   try {
-    await preloadCommunityProfileImage(bannerUrl);
+    await preloadCommunityProfileImage(bannerUrl, 2200);
+    return { bannerUrl: profile.bannerUrl ?? null, bannerType: "image", bannerPreviewUrl: null };
   } catch (error) {
-    console.warn("[PeakScore Community] Profile banner preload failed; the visible image will retry.", error);
+    console.warn("[PeakScore Community] Banner image was not ready; using the local banner.", error);
+    if (bannerUrl !== DEFAULT_COMMUNITY_BANNER) {
+      await preloadCommunityProfileImage(DEFAULT_COMMUNITY_BANNER, 2200).catch(() => undefined);
+    }
+    return { bannerUrl: DEFAULT_COMMUNITY_BANNER, bannerType: "image", bannerPreviewUrl: null };
   }
-  return { bannerUrl: profile.bannerUrl ?? null, bannerType: "image", bannerPreviewUrl: null };
 }
 
 async function persistCommunityPosterThumbnail(posterId: string, video: HTMLVideoElement): Promise<string | null> {
@@ -1503,6 +1521,7 @@ export default function CommunityPage() {
     [MIGUEL_BOT_ID, MIGUEL_BOT_PROFILE],
   ]));
   const communityProfileFetchesRef = useRef(new Map<string, Promise<CommunityMemberProfile>>());
+  const communityProfilePreparationsRef = useRef(new Map<string, Promise<CommunityMemberProfile>>());
   const [communityProfileStudioOpen, setCommunityProfileStudioOpen] = useState(false);
   const [communityProfileError, setCommunityProfileError] = useState("");
   const [channels, setChannels] = useState<Channel[]>([]);
@@ -2158,31 +2177,68 @@ export default function CommunityPage() {
     return request;
   }, []);
 
-  const prefetchCommunityProfile = useCallback((memberId: string) => {
-    if (!memberId) return;
+  const prepareCommunityProfile = useCallback((memberId: string): Promise<CommunityMemberProfile> => {
     const cached = communityProfileCacheRef.current.get(memberId);
     const cacheIsFresh = Boolean(
       cached?.isSystemBot
       || (cached?.cacheTimestamp && Date.now() - cached.cacheTimestamp < 15_000),
     );
-    if (cached?.appearanceReady && cached.accountNameReady && cacheIsFresh) return;
+    if (
+      cached
+      && cached.appearanceReady
+      && cached.accountNameReady
+      && cached.bannerReady
+      && cacheIsFresh
+    ) {
+      return Promise.resolve(cached);
+    }
 
-    // Start stylesheet loading at the same time as the profile request. Only
-    // prefetch the member being approached; never fan out across the directory.
-    void loadCommunityProfileUiStyles().catch(() => undefined);
-    void loadCommunityProfileData(memberId).then(async (profile) => {
-      // Cache the complete profile payload immediately; banner decode and
-      // decorative media continue warming in parallel with a later click.
-      const baseProfile = { ...profile, cacheTimestamp: Date.now() };
-      communityProfileCacheRef.current.set(memberId, baseProfile);
-      const banner = await preloadCommunityProfileBanner(profile);
-      const prepared = { ...baseProfile, ...banner, cacheTimestamp: Date.now() };
+    const inFlight = communityProfilePreparationsRef.current.get(memberId);
+    if (inFlight) return inFlight;
+
+    // A roster summary is not a ready profile. Fetch the full appearance once,
+    // decode its visible assets, and only then promote it into the ready cache.
+    let preparation: Promise<CommunityMemberProfile>;
+    preparation = (async () => {
+      const sourceProfile = cached?.isSystemBot
+        ? cached
+        : await loadCommunityProfileData(memberId);
+
+      const [banner] = await Promise.all([
+        preloadCommunityProfileBanner(sourceProfile),
+        preloadCommunityProfileMedia(sourceProfile).catch((mediaError: unknown) => {
+          console.debug("[PeakScore Community] Optional profile media preload skipped.", mediaError);
+        }),
+        loadCommunityProfileUiStyles().catch((styleError: unknown) => {
+          console.debug("[PeakScore Community] Profile styles preload skipped.", styleError);
+        }),
+      ]);
+
+      const prepared = {
+        ...sourceProfile,
+        ...banner,
+        bannerReady: true,
+        mediaReady: true,
+        cacheTimestamp: Date.now(),
+      };
       communityProfileCacheRef.current.set(memberId, prepared);
-      void preloadCommunityProfileMedia(prepared).catch(() => undefined);
-    }).catch((prefetchError: unknown) => {
+      return prepared;
+    })().finally(() => {
+      if (communityProfilePreparationsRef.current.get(memberId) === preparation) {
+        communityProfilePreparationsRef.current.delete(memberId);
+      }
+    });
+
+    communityProfilePreparationsRef.current.set(memberId, preparation);
+    return preparation;
+  }, [loadCommunityProfileData]);
+
+  const prefetchCommunityProfile = useCallback((memberId: string) => {
+    if (!memberId) return;
+    void prepareCommunityProfile(memberId).catch((prefetchError: unknown) => {
       console.debug("[PeakScore Community] Profile prefetch skipped.", prefetchError);
     });
-  }, [loadCommunityProfileData]);
+  }, [prepareCommunityProfile]);
 
   const openCommunityProfile = useCallback(async (memberId: string) => {
     const profileOpenStartedAt = performance.now();
@@ -2201,44 +2257,29 @@ export default function CommunityPage() {
     const immediateProfile = cached ?? (rosterMember
       ? createCommunityProfilePreview(rosterMember, userId ?? "")
       : null);
-    const profileUiStylesPromise = loadCommunityProfileUiStyles().catch((styleError: unknown) => {
-      console.error("[PeakScore Community] Profile UI stylesheet could not be loaded.", styleError);
-    });
 
     setCommunityProfilePendingId(memberId);
     setCommunityProfileTransitioning(false);
     setCommunityProfileError("");
     setSelectedCommunityProfile(immediateProfile);
-    // A roster summary is enough to paint the card. Never hide it behind the
-    // astronaut loader while appearance, nameplate or banner metadata hydrates.
-    setCommunityProfileLoading(!immediateProfile);
+    // Always prepare the complete card behind the loader. A roster summary or
+    // a half-filled cache must never reveal a banner/avatar after the dialog.
+    setCommunityProfileLoading(true);
 
-    // Only show the timeout/retry state when no local summary exists. Do not
-    // cancel or invalidate the request: a slow response can still hydrate later.
-    if (!immediateProfile) {
-      communityProfileDeadlineTimerRef.current = window.setTimeout(() => {
-        communityProfileDeadlineTimerRef.current = null;
-        if (requestId !== communityProfileRequestRef.current) return;
-        setCommunityProfileLoading(false);
-        setCommunityProfileError("Estamos tardando más de lo habitual. El perfil sigue cargando; puedes volver a intentarlo.");
-      }, 2300);
-    }
+    // The loader has a firm deadline. A slow request becomes a retry state,
+    // while its preparation may still finish in the background and warm cache.
+    communityProfileDeadlineTimerRef.current = window.setTimeout(() => {
+      communityProfileDeadlineTimerRef.current = null;
+      if (requestId !== communityProfileRequestRef.current) return;
+      communityProfileRequestRef.current += 1;
+      setSelectedCommunityProfile(null);
+      setCommunityProfileLoading(false);
+      setCommunityProfileTransitioning(false);
+      setCommunityProfileError("El perfil superó el límite de 2,8 segundos. Comprueba tu conexión e inténtalo de nuevo.");
+    }, 2800);
 
     try {
-      const cacheIsFresh = Boolean(
-        cached?.isSystemBot
-        || (cached?.cacheTimestamp && Date.now() - cached.cacheTimestamp < 15_000),
-      );
-      const cachedIsComplete = Boolean(
-        cached
-        && cached.appearanceReady
-        && cached.accountNameReady
-        && cacheIsFresh,
-      );
-
-      let resolvedProfile = cachedIsComplete && cached
-        ? cached
-        : await loadCommunityProfileData(memberId);
+      let resolvedProfile = await prepareCommunityProfile(memberId);
       if (requestId !== communityProfileRequestRef.current) return;
 
       const systemGuardian = getCommunityGuardianById(memberId);
@@ -2246,21 +2287,17 @@ export default function CommunityPage() {
         resolvedProfile = {
           ...systemGuardian.profile,
           avatarUrl: systemGuardian.member.avatar_url ?? systemGuardian.profile.avatarUrl,
+          bannerReady: true,
+          mediaReady: true,
         };
       }
 
-      // The base identity/profile is the critical path. Cosmetic metadata and
-      // media are progressive enhancements; they must not block the card.
-      resolvedProfile = { ...resolvedProfile, cacheTimestamp: Date.now() };
+      // Reveal only after the banner, avatar, role imagery and required styles
+      // have been prewarmed. The visible element performs the final paint check.
+      resolvedProfile = { ...resolvedProfile, bannerReady: true, cacheTimestamp: Date.now() };
       communityProfileCacheRef.current.set(memberId, resolvedProfile);
       setSelectedCommunityProfile(resolvedProfile);
-      setCommunityProfileLoading(false);
       setCommunityProfileError("");
-
-      if (communityProfileDeadlineTimerRef.current !== null) {
-        window.clearTimeout(communityProfileDeadlineTimerRef.current);
-        communityProfileDeadlineTimerRef.current = null;
-      }
 
       setCommunityMembers((current) => current.map((item) => item.id === memberId ? {
         ...item,
@@ -2294,43 +2331,27 @@ export default function CommunityPage() {
         status_expires_at: resolvedProfile.statusExpiresAt,
       } : item));
 
-      // Decode/banner and secondary cosmetic requests continue in parallel after
-      // first paint; a slow MP4 or image can never turn a valid profile into an error.
-      void Promise.all([
-        profileUiStylesPromise,
-        preloadCommunityProfileBanner(resolvedProfile).then((banner) => {
-          if (requestId !== communityProfileRequestRef.current) return;
-          const enriched = { ...resolvedProfile, ...banner, cacheTimestamp: Date.now() };
-          communityProfileCacheRef.current.set(memberId, enriched);
-          setSelectedCommunityProfile((current) => current?.userId === memberId
-            ? { ...current, ...banner }
-            : current);
-        }),
-        preloadCommunityProfileMedia(resolvedProfile),
-      ]).catch((preloadError: unknown) => {
-        console.debug("[PeakScore Community] Optional profile media/style preload skipped.", preloadError);
-      });
-
       if (process.env.NODE_ENV !== "production") {
         const elapsed = Math.round(performance.now() - profileOpenStartedAt);
         if (elapsed > 2500) {
-          console.debug("[PeakScore Community] Profile identity exceeded the 2.5s target.", { elapsedMs: elapsed });
+          console.debug("[PeakScore Community] Prepared profile exceeded the 2.5s target.", { elapsedMs: elapsed });
         }
       }
+      // Keep the loader visible until the actual banner element reports that its
+      // decoded pixels are on screen (see finishCommunityProfileBannerReveal).
     } catch (cause) {
       if (requestId === communityProfileRequestRef.current) {
         if (communityProfileDeadlineTimerRef.current !== null) {
           window.clearTimeout(communityProfileDeadlineTimerRef.current);
           communityProfileDeadlineTimerRef.current = null;
         }
+        setSelectedCommunityProfile(null);
         setCommunityProfileLoading(false);
-        setCommunityProfileError(cause instanceof Error ? cause.message : "No se pudo actualizar el perfil.");
-        // Keep roster data visible when the network fails. Only show the full
-        // error dialog when there was no usable local identity to display.
-        if (!immediateProfile) setSelectedCommunityProfile(null);
+        setCommunityProfileTransitioning(false);
+        setCommunityProfileError(cause instanceof Error ? cause.message : "No se pudo preparar el perfil completo.");
       }
     }
-  }, [userId, setCommunityMembers, loadCommunityProfileData, communityMembers, profile]);
+  }, [userId, setCommunityMembers, prepareCommunityProfile, communityMembers, profile]);
 
   const finishCommunityProfileBannerReveal = useCallback((memberId: string) => {
     if (communityProfilePendingId !== memberId) return;
@@ -2402,6 +2423,9 @@ export default function CommunityPage() {
     const warmOwnProfile = () => {
       if (cancelled) return;
       void loadCommunityProfileUiStyles().catch(() => undefined);
+      // Large editor panels are fetched while the community is idle.
+      void loadCommunityProfileStudio().catch(() => undefined);
+      if (isFounder) void loadCommunityFounderStudio().catch(() => undefined);
       prefetchCommunityProfile(userId);
     };
     const idleApi = window as unknown as {
@@ -2417,7 +2441,7 @@ export default function CommunityPage() {
       if (usesIdleCallback) idleApi.cancelIdleCallback?.(handle as number);
       else window.clearTimeout(handle as number);
     };
-  }, [userId, prefetchCommunityProfile]);
+  }, [userId, prefetchCommunityProfile, isFounder]);
 
   const clearCommunityMemberProfileUrl = useCallback(() => {
     const url = new URL(window.location.href);
@@ -8334,9 +8358,13 @@ export default function CommunityPage() {
                 ? { ...current, ...profileUpdate }
                 : current);
               const cached = communityProfileCacheRef.current.get(memberId) ?? selectedCommunityProfile;
+              const bannerWasUpdated = ["bannerUrl", "bannerType", "bannerPreviewUrl"].some((key) =>
+                Object.prototype.hasOwnProperty.call(profileUpdate, key),
+              );
               communityProfileCacheRef.current.set(memberId, {
                 ...cached,
                 ...profileUpdate,
+                ...(bannerWasUpdated ? { bannerReady: false } : {}),
                 cacheTimestamp: Date.now(),
               });
               setCommunityMembers((current) => current.map((member) => member.id === memberId

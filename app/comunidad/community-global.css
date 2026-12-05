@@ -4779,3 +4779,27 @@ body:has(.community-page[data-community-surface="light"]) .community-page .commu
   fill:none!important;
   box-shadow:0 0 0 1px rgb(32 38 48 / 10%)!important;
 }
+
+
+/* PeakScore Community performance: keep large feeds cheap while scrolling.
+   content-visibility preserves normal DOM behaviour and accessibility; it
+   only defers layout/paint for rows that are outside the scroll viewport. */
+.community-page .community-chat-message {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 88px;
+}
+.community-page .community-member-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 46px;
+}
+.community-page .community-channel-link,
+.community-page .community-channel-item {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 42px;
+}
+.community-page .community-chat-scroll,
+.community-page .community-member-sidebar-scroll,
+.community-page .community-channel-list {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}

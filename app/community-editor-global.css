@@ -2072,3 +2072,19 @@ body:has(.ps-community-editor-overlay) {
     outline-color: rgb(224 68 77 / 62%);
   }
 }
+
+
+/* Editor scrolling: keep independent panes responsive when dragging scrollbars. */
+.ps-community-editor-settings-sidebar,
+.ps-community-editor-preview-column,
+.ps-community-editor-workspace-discord {
+  scroll-behavior: auto !important;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.ps-community-editor-settings-sidebar {
+  scrollbar-gutter: stable;
+}
+.ps-community-editor-settings-sidebar > .ps-community-editor-settings-section {
+  contain: layout style;
+}

@@ -1355,10 +1355,12 @@ test("profile preview solid text uses the selected color and member preview has 
   assert.ok(nameStyleCss.includes(".ps-community-name-style-profile-copy > strong.effect-neon"));
 });
 
-test("founder-intro keeps the themed preview without a community theme editor entry", () => {
+test("founder-intro keeps profile colors separate from community background appearance", () => {
   assert.doesNotMatch(studio, /ps-community-editor-community-theme-entry|onOpenCommunityAppearance/);
   assert.match(studio, /"--editor-theme-gradient"/);
-  assert.doesNotMatch(studio, /ps-community-editor-theme-stop-list|aria-label="Editar primer color del tema"/);
+  assert.match(studio, /ps-community-editor-theme-stop-list/);
+  assert.match(studio, /toggleThemeColorPicker\("top"\)/);
+  assert.match(studio, /toggleThemeColorPicker\("bottom"\)/);
 });
 
 test("gray is the darkest neutral swatch and near-black options are not selectable", () => {
@@ -1553,18 +1555,23 @@ test("community profile loading uses the rotating astronaut inside a portrait pr
 });
 
 
-test("profile theme is selectable through named presets and updates the live preview", async () => {
-  assert.match(studio, /PROFILE_THEME_PRESETS/);
-  assert.match(studio, /<div className="ps-community-editor-settings-section-title">Tema del perfil<\\/div>/);
-  assert.match(studio, /ps-community-editor-theme-presets/);
-  assert.match(studio, /aria-pressed={selected}/);
-  assert.match(studio, /setCardColor\\(theme\\.primary\\)/);
-  assert.match(studio, /setThemeColorSecondary\\(theme\\.secondary\\)/);
+test("profile theme exposes two independent color swatches and one Discord-style picker below them", async () => {
+  assert.doesNotMatch(studio, /PROFILE_THEME_PRESETS|ps-community-editor-theme-presets|ps-community-editor-theme-preset/);
+  assert.match(studio, /ps-community-editor-theme-stop-list/);
+  assert.match(studio, /toggleThemeColorPicker\("top"\)/);
+  assert.match(studio, /toggleThemeColorPicker\("bottom"\)/);
+  assert.match(studio, /backgroundColor: cardColor/);
+  assert.match(studio, /backgroundColor: themeColorSecondary/);
+  assert.match(studio, /ps-community-color-picker-plane/);
+  assert.match(studio, /aria-label="Tono"/);
+  assert.match(studio, /aria-label="Código hexadecimal"/);
+  assert.match(studio, /sampleThemeColor/);
   assert.match(studio, /"--editor-theme-gradient"/);
   assert.match(studio, /themeColorSecondary: payload\\.profile\\.themeColorSecondary/);
-  assert.doesNotMatch(studio, /ps-community-editor-theme-stop-list|aria-label="Editar primer color del tema"/);
 
   const editorCss = await readFile(new URL("../app/community-editor-global.css", import.meta.url), "utf8");
-  assert.match(editorCss, /ps-community-editor-theme-presets/);
-  assert.match(editorCss, /ps-community-editor-theme-preset\\.is-active/);
+  assert.match(editorCss, /ps-community-editor-theme-stop-list/);
+  assert.match(editorCss, /ps-community-editor-sidebar-color-picker/);
+  assert.match(editorCss, /ps-community-color-picker-value-swatch/);
+  assert.match(editorCss, /linear-gradient\\(90deg,#ff0000 0%,#ffff00/);
 });

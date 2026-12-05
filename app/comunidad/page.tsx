@@ -6474,22 +6474,24 @@ export default function CommunityPage() {
 
   if (!isCommunityOnline) {
     return (
-      <main className="relative flex min-h-[calc(100dvh-72px)] w-full items-center justify-center overflow-hidden bg-[#070b13] px-6 py-12 text-white">
-        <section className="mx-auto flex w-full max-w-sm flex-col items-center text-center" role="status" aria-live="polite">
-          <span className="mb-4 text-[10px] font-bold tracking-[0.28em] text-white/45">PEAKSCORE COMMUNITY</span>
-          <h1 className="text-xl font-extrabold tracking-tight">Sin conexión a internet</h1>
-          <p className="mt-3 text-sm leading-6 text-white/65">Comprueba tu conexión. La comunidad se reconectará automáticamente cuando vuelva internet.</p>
-          <button
-            type="button"
-            className="mt-6 rounded-lg border border-white/15 px-5 py-2.5 text-sm font-semibold text-white/85 transition hover:bg-white/10"
-            onClick={() => {
-              if (!navigator.onLine) return;
-              setLoading(true);
-              setIsCommunityOnline(true);
-            }}
-          >
-            Volver a intentar
-          </button>
+      <main className={"community-page " + communityTheme.root + " community-offline-page"}>
+        <section className="community-voice-lobby community-offline-lobby" aria-labelledby="community-offline-title">
+          <CommunityVoiceLiquidBackground enableOnMobile />
+          <div className="community-voice-lobby-center community-offline-center" role="status" aria-live="polite">
+            <h2 id="community-offline-title">Sin conexión a internet</h2>
+            <p className="community-offline-description">Comprueba tu conexión. La comunidad volverá a conectarse automáticamente cuando vuelva internet.</p>
+            <button
+              type="button"
+              className="community-voice-lobby-join"
+              onClick={() => {
+                if (!navigator.onLine) return;
+                setLoading(true);
+                setIsCommunityOnline(true);
+              }}
+            >
+              Volver a entrar
+            </button>
+          </div>
         </section>
       </main>
     );

@@ -14037,3 +14037,210 @@
   width:15px!important;
   height:15px!important;
 }
+
+
+/* Desktop floating call finish: edge-to-edge stage and truly free controls. */
+.ps-meetings-room.is-backgrounded .ps-meetings-content,
+.ps-meetings-room.is-backgrounded .ps-meetings-content.has-hidden-participants {
+  padding:0!important;
+  margin:0!important;
+  background:transparent!important;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-stage {
+  height:100%!important;
+  min-height:0!important;
+  flex:1 1 100%!important;
+  margin:0!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:8px!important;
+  background:#080a0e!important;
+  box-shadow:none!important;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-controlbar {
+  position:absolute!important;
+  z-index:160!important;
+  top:auto!important;
+  right:auto!important;
+  bottom:10px!important;
+  left:50%!important;
+  width:max-content!important;
+  height:auto!important;
+  min-height:0!important;
+  flex:0 0 auto!important;
+  align-items:center!important;
+  justify-content:center!important;
+  margin:0!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  transform:translate3d(-50%,0,0)!important;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-controlbar.is-hidden {
+  transform:translate3d(-50%,14px,0)!important;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-controls {
+  display:flex!important;
+  width:max-content!important;
+  height:36px!important;
+  min-height:36px!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:4px!important;
+  margin:0!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-controls > .ps-meetings-control-group,
+.ps-meetings-room.is-backgrounded .ps-meetings-controls > .ps-meetings-control-group[data-mobile-av-control] {
+  display:flex!important;
+  width:36px!important;
+  min-width:36px!important;
+  max-width:36px!important;
+  height:36px!important;
+  min-height:36px!important;
+  flex:0 0 36px!important;
+  flex-direction:row!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:0!important;
+  margin:0!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-control-group > small {
+  display:none!important;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-control-group[data-mobile-av-control] > .ps-meetings-split-control,
+.ps-meetings-room.is-backgrounded .ps-meetings-control-group[data-mobile-av-control] > .ps-meetings-split-control.is-enabled,
+.ps-meetings-room.is-backgrounded .ps-meetings-control-group[data-mobile-av-control] > .ps-meetings-split-control.is-muted,
+.ps-meetings-room.is-backgrounded .ps-meetings-control-group[data-mobile-av-control] > .ps-meetings-split-control.is-camera-off {
+  display:flex!important;
+  width:36px!important;
+  min-width:36px!important;
+  max-width:36px!important;
+  height:36px!important;
+  min-height:36px!important;
+  flex:0 0 36px!important;
+  align-items:center!important;
+  justify-content:center!important;
+  overflow:visible!important;
+  margin:0!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-device-chevron,
+.ps-meetings-room.is-backgrounded .ps-meetings-control-group[data-mobile-av-control] .ps-meetings-device-chevron,
+.ps-meetings-room.is-backgrounded .ps-meetings-control-group[data-mobile-av-control] .ps-meetings-device-chevron[aria-expanded="true"] {
+  display:none!important;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-controls .ps-meetings-control,
+.ps-meetings-room.is-backgrounded .ps-meetings-controls .ps-meetings-control.ps-meetings-leave {
+  display:inline-flex!important;
+  width:36px!important;
+  min-width:36px!important;
+  max-width:36px!important;
+  height:36px!important;
+  min-height:36px!important;
+  flex:0 0 36px!important;
+  align-items:center!important;
+  justify-content:center!important;
+  margin:0!important;
+  padding:0!important;
+  border-radius:10px!important;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-controls .ps-meetings-control > svg {
+  width:19px!important;
+  height:19px!important;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-controls .ps-meetings-leave > svg {
+  width:18px!important;
+  height:18px!important;
+}
+
+/* Return action: a luminous, animated glyph with no enclosing button tile. */
+.ps-meetings-room.is-backgrounded .ps-meetings-backgrounded-return {
+  position:relative!important;
+  display:grid!important;
+  width:40px!important;
+  min-width:40px!important;
+  height:40px!important;
+  min-height:40px!important;
+  flex:0 0 40px!important;
+  place-items:center!important;
+  margin:0 -5px 0 0!important;
+  padding:0!important;
+  overflow:visible!important;
+  border:0!important;
+  border-radius:50%!important;
+  outline:0!important;
+  background:transparent!important;
+  color:#f4f7fb!important;
+  box-shadow:none!important;
+  cursor:pointer!important;
+  isolation:isolate!important;
+  -webkit-tap-highlight-color:transparent!important;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-backgrounded-return::before {
+  position:absolute;
+  z-index:-1;
+  inset:1px;
+  border-radius:50%;
+  background:radial-gradient(circle,rgb(170 198 235 / 24%) 0%,rgb(120 158 205 / 9%) 48%,transparent 74%);
+  content:"";
+  opacity:.7;
+  transform:scale(.82);
+  transition:opacity .22s ease,transform .28s cubic-bezier(.2,.8,.2,1);
+  animation:psMeetingsReturnAura 3.2s ease-in-out infinite;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-backgrounded-return > svg {
+  width:24px!important;
+  height:24px!important;
+  color:#edf4ff!important;
+  filter:drop-shadow(0 2px 7px rgb(150 190 246 / 24%));
+  transform:translateX(0) rotate(0deg);
+  transition:transform .24s cubic-bezier(.2,.8,.2,1),filter .24s ease,color .24s ease;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-backgrounded-return:hover::before,
+.ps-meetings-room.is-backgrounded .ps-meetings-backgrounded-return:focus-visible::before {
+  opacity:1;
+  transform:scale(1.18);
+  animation:none;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-backgrounded-return:hover > svg,
+.ps-meetings-room.is-backgrounded .ps-meetings-backgrounded-return:focus-visible > svg {
+  color:#fff!important;
+  filter:drop-shadow(0 0 9px rgb(171 205 255 / 68%));
+  transform:translateX(-3px) rotate(-9deg);
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-backgrounded-return:active > svg {
+  transform:translateX(-5px) scale(.92) rotate(-9deg);
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-backgrounded-return:focus-visible {
+  outline:0!important;
+  box-shadow:none!important;
+}
+@keyframes psMeetingsReturnAura {
+  0%,100% {opacity:.42;transform:scale(.78)}
+  50% {opacity:.86;transform:scale(1.05)}
+}
+@media (prefers-reduced-motion:reduce) {
+  .ps-meetings-room.is-backgrounded .ps-meetings-backgrounded-return::before,
+  .ps-meetings-room.is-backgrounded .ps-meetings-backgrounded-return > svg {
+    animation:none!important;
+    transition:none!important;
+  }
+}

@@ -6403,9 +6403,6 @@ export default function CommunityPage() {
                 <div className="community-chat-welcome">
                   <div className="community-chat-welcome-icon"><Hash size={30}/></div>
                   <h2>{search ? "No se encontraron mensajes" : "¡Bienvenido a #" + (activeChannel?.name ?? "comunidad") + "!"}</h2>
-                  <p>{search
-                    ? "Prueba con otra búsqueda."
-                    : "Este es el comienzo del canal. Comparte una pregunta, una idea o ayuda a otro estudiante."}</p>
                 </div>
               ) : (
                 // eslint-disable-next-line react-hooks/refs -- this render callback builds message JSX; ref reads remain inside event handlers/effects.

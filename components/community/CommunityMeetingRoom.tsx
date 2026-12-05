@@ -450,7 +450,7 @@ const VideoSurface = memo(function VideoSurface({
 
     const stopFrameWatchers = () => {
       if (pollHandle !== null) {
-        window.clearInterval(pollHandle);
+        window.clearTimeout(pollHandle);
         pollHandle = null;
       }
       if (videoFrameHandle !== null) {
@@ -494,10 +494,17 @@ const VideoSurface = memo(function VideoSurface({
     void element.play().then(onMediaReady).catch(() => undefined);
     onMediaReady();
 
-    // requestVideoFrameCallback is the most reliable signal, while this low-rate
-    // fallback covers browsers that do not expose it or delay media events.
+    // Prefer native frame notifications. A recurring timer alongside
+    // requestVideoFrameCallback wastes CPU on every active video tile; poll
+    // only on browsers that do not expose the native callback.
     requestNextVideoFrame();
-    pollHandle = window.setInterval(reportFirstFrame, 160);
+    if (!video.requestVideoFrameCallback) {
+      const pollForFirstFrame = () => {
+        if (reportFirstFrame() || firstFrameReported) return;
+        pollHandle = window.setTimeout(pollForFirstFrame, 480);
+      };
+      pollHandle = window.setTimeout(pollForFirstFrame, 480);
+    }
 
     return () => {
       stopFrameWatchers();
@@ -647,6 +654,8 @@ export default function CommunityMeetingRoom({
   const [meetingReactionBursts, setMeetingReactionBursts] = useState<MeetingReactionBurst[]>([]);
   const meetingReactionTimersRef = useRef<Map<string, number>>(new Map());
   const [chatMessages, setChatMessages] = useState<MeetingChatMessage[]>([]);
+  const queuedChatMessagesRef = useRef<MeetingChatMessage[]>([]);
+  const queuedChatDeletesRef = useRef<Set<string>>(new Set());
   const [meetingSessionId, setMeetingSessionId] = useState<string | null>(null);
   const meetingSessionIdRef = useRef<string | null>(null);
   const [chatMuted, setChatMuted] = useState(false);
@@ -729,7 +738,10 @@ export default function CommunityMeetingRoom({
   const lastSoundSentAtRef = useRef(0);
 
   useEffect(() => {
-    preloadMeetingEventSounds();
+    // Keep sound decoding off the room's first paint and initial media startup.
+    // The direct user-gesture path can still prime sounds immediately.
+    const preloadTimer = window.setTimeout(preloadMeetingEventSounds, 1800);
+    return () => window.clearTimeout(preloadTimer);
   }, []);
 
   useEffect(() => {
@@ -1763,6 +1775,19 @@ export default function CommunityMeetingRoom({
     ),
     [publishedTracks],
   );
+  const cameraTrackByParticipant = useMemo(
+    () => new Map(cameraTracks.map((item) => [item.participant.identity, item] as const)),
+    [cameraTracks],
+  );
+  const reactionsByParticipant = useMemo(() => {
+    const grouped = new Map<string, MeetingReactionBurst[]>();
+    for (const reaction of meetingReactionBursts) {
+      const current = grouped.get(reaction.identity);
+      if (current) current.push(reaction);
+      else grouped.set(reaction.identity, [reaction]);
+    }
+    return grouped;
+  }, [meetingReactionBursts]);
   const remoteAudioTracks = useMemo(
     () => publishedTracks.filter((item) => !item.isLocal && item.track.kind === Track.Kind.Audio),
     [publishedTracks],
@@ -1774,10 +1799,10 @@ export default function CommunityMeetingRoom({
       // personal gallery filters while the full room still honours them.
       if (isBackgrounded) return participant.isLocal;
       if (displayPreferences.hideOwnView && participant.isLocal) return false;
-      if (displayPreferences.hideParticipantsWithoutVideo && !cameraTracks.some((item) => item.participant.identity === participant.identity)) return false;
+      if (displayPreferences.hideParticipantsWithoutVideo && !cameraTrackByParticipant.has(participant.identity)) return false;
       return true;
     }),
-    [participants, isBackgrounded, displayPreferences.hideOwnView, displayPreferences.hideParticipantsWithoutVideo, cameraTracks],
+    [participants, isBackgrounded, displayPreferences.hideOwnView, displayPreferences.hideParticipantsWithoutVideo, cameraTrackByParticipant],
   );
 
   // The floating dock always uses the single-profile composition.
@@ -1797,12 +1822,36 @@ export default function CommunityMeetingRoom({
   useEffect(() => {
     chatOpenRef.current = chatOpen;
     if (!chatOpen) return;
+
+    // Realtime messages received while the chat was closed are buffered in refs.
+    // Flush them only when the panel opens, avoiding a full room rerender for
+    // every chat event while participants are using the video stage.
+    const queuedMessages = queuedChatMessagesRef.current;
+    const deletedIds = queuedChatDeletesRef.current;
+    queuedChatMessagesRef.current = [];
+    queuedChatDeletesRef.current = new Set();
+    if (queuedMessages.length || deletedIds.size) {
+      setChatMessages((current) => {
+        const merged = new Map(
+          current.filter((message) => !deletedIds.has(message.id)).map((message) => [message.id, message]),
+        );
+        queuedMessages.forEach((message) => {
+          if (!deletedIds.has(message.id)) merged.set(message.id, message);
+        });
+        return [...merged.values()]
+          .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))
+          .slice(-60);
+      });
+    }
+
     const frame = window.requestAnimationFrame(() => setChatUnread(0));
     return () => window.cancelAnimationFrame(frame);
   }, [chatOpen]);
 
   useEffect(() => {
     chatHistoryLoadedRef.current = false;
+    queuedChatMessagesRef.current = [];
+    queuedChatDeletesRef.current.clear();
     const frame = window.requestAnimationFrame(() => {
       setChatMessages([]);
       setChatFeedback(null);
@@ -1817,6 +1866,14 @@ export default function CommunityMeetingRoom({
     let active = true;
     const addMessage = (message: MeetingChatMessage) => {
       if (!active) return;
+      if (!chatOpenRef.current) {
+        const queued = queuedChatMessagesRef.current;
+        const existingIndex = queued.findIndex((item) => item.id === message.id);
+        if (existingIndex >= 0) queued[existingIndex] = message;
+        else queued.push(message);
+        if (queued.length > 60) queued.splice(0, queued.length - 60);
+        return;
+      }
       setChatMessages((current) => mergeMeetingChatMessage(current, message));
     };
 
@@ -1890,6 +1947,12 @@ export default function CommunityMeetingRoom({
       }, (event) => {
         const oldRow = event.old as { id?: unknown; session_id?: unknown };
         if (typeof oldRow.id !== "string") return;
+        if (!chatOpenRef.current) {
+          queuedChatMessagesRef.current = queuedChatMessagesRef.current
+            .filter((message) => message.id !== oldRow.id);
+          queuedChatDeletesRef.current.add(oldRow.id);
+          return;
+        }
         setChatMessages((current) => current.filter((message) => message.id !== oldRow.id));
       })
       .subscribe();
@@ -3224,10 +3287,10 @@ export default function CommunityMeetingRoom({
                     <div className="ps-meetings-gallery-empty">No hay mosaicos visibles con los filtros actuales.</div>
                   ) : galleryParticipants.map((participant) => {
                     if (!isBackgrounded && displayPreferences.hideOwnView && participant.isLocal) return null;
-                    if (!isBackgrounded && displayPreferences.hideParticipantsWithoutVideo && !cameraTracks.some((item) => item.participant.identity === participant.identity)) return null;
-                    const cameraTrack = cameraTracks.find((item) => item.participant.identity === participant.identity);
+                    if (!isBackgrounded && displayPreferences.hideParticipantsWithoutVideo && !cameraTrackByParticipant.has(participant.identity)) return null;
+                    const cameraTrack = cameraTrackByParticipant.get(participant.identity);
                     const presence = meetingPresence[participant.identity];
-                    const participantReactions = meetingReactionBursts.filter((reaction) => reaction.identity === participant.identity);
+                    const participantReactions = reactionsByParticipant.get(participant.identity) ?? [];
                     return (
                       <article
                         className={"ps-meetings-camera-tile" + (cameraTrack ? " has-video" : " is-audio-only") + (displayPreferences.showActiveSpeaker && participant.isSpeaking ? " is-speaking" : "") + (participant.isLocal ? " is-local" : "") + (participant.isLocal && displayPreferences.mirrorLocalVideo ? " is-mirrored" : "")}
@@ -3287,7 +3350,7 @@ export default function CommunityMeetingRoom({
               {screenShare && !screenShareFocused && participants.some((participant) => !(displayPreferences.hideOwnView && participant.isLocal)) && (
                 <div className="ps-meetings-mini-grid">
                   {participants.filter((participant) => !(displayPreferences.hideOwnView && participant.isLocal)).map((participant) => {
-                    const cameraTrack = cameraTracks.find((item) => item.participant.identity === participant.identity);
+                    const cameraTrack = cameraTrackByParticipant.get(participant.identity);
                     const displayName = participant.isLocal ? ownDisplayName : (participant.name || participant.identity);
                     const avatarUrl = participant.isLocal
                       ? (ownAvatarUrl || participantAvatarUrl(participant))

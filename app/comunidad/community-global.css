@@ -4996,3 +4996,10 @@ body:has(.community-page[data-community-surface="light"])
   .community-page.community-page .community-layout .community-member-close:active {
   transform: none !important;
 }
+
+
+/* Light theme: make the empty-channel welcome heading readable on the pale chat surface. */
+.community-page[data-community-surface="light"] .community-layout .community-chat-welcome h2 {
+  color: #111318 !important;
+  -webkit-text-fill-color: #111318 !important;
+}

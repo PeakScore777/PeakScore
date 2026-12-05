@@ -1319,7 +1319,7 @@ export default function CommunityPage() {
     const loadNameEffects = () => {
       if (!active) return;
       void loadCommunityNameEffectsStyles().catch((styleError: unknown) => {
-        console.debug("[PeakScore Community] Name effect styles are not available yet.", styleError);
+        keepCommunityDiagnosticsPrivate("[PeakScore Community] Name effect styles are not available yet.", styleError);
       });
     };
     if (idleWindow.requestIdleCallback) {
@@ -2246,13 +2246,13 @@ export default function CommunityPage() {
       // Warm media in the background. A slow banner, avatar, or role icon must
       // never hold the complete profile data hostage.
       void preloadCommunityProfileBanner(sourceProfile).catch((bannerError: unknown) => {
-        console.debug("[PeakScore Community] Profile banner will load in the visible card.", bannerError);
+        keepCommunityDiagnosticsPrivate("[PeakScore Community] Profile banner will load in the visible card.", bannerError);
       });
       void preloadCommunityProfileMedia(sourceProfile).catch((mediaError: unknown) => {
-        console.debug("[PeakScore Community] Optional profile media preload skipped.", mediaError);
+        keepCommunityDiagnosticsPrivate("[PeakScore Community] Optional profile media preload skipped.", mediaError);
       });
       void loadCommunityProfileUiStyles().catch((styleError: unknown) => {
-        console.debug("[PeakScore Community] Profile styles preload skipped.", styleError);
+        keepCommunityDiagnosticsPrivate("[PeakScore Community] Profile styles preload skipped.", styleError);
       });
 
       const prepared = {
@@ -2276,7 +2276,7 @@ export default function CommunityPage() {
   const prefetchCommunityProfile = useCallback((memberId: string) => {
     if (!memberId) return;
     void prepareCommunityProfile(memberId).catch((prefetchError: unknown) => {
-      console.debug("[PeakScore Community] Profile prefetch skipped.", prefetchError);
+      keepCommunityDiagnosticsPrivate("[PeakScore Community] Profile prefetch skipped.", prefetchError);
     });
   }, [prepareCommunityProfile]);
 
@@ -2365,7 +2365,7 @@ export default function CommunityPage() {
       if (process.env.NODE_ENV !== "production") {
         const elapsed = Math.round(performance.now() - profileOpenStartedAt);
         if (elapsed > 2500) {
-          console.debug("[PeakScore Community] Prepared profile exceeded the 2.5s target.", { elapsedMs: elapsed });
+          keepCommunityDiagnosticsPrivate("[PeakScore Community] Prepared profile exceeded the 2.5s target.", { elapsedMs: elapsed });
         }
       }
       // The banner's load event clears the pending asset state; it no longer
@@ -5758,7 +5758,7 @@ export default function CommunityPage() {
       }
       shouldStickToBottomRef.current = true;
     } catch (publishError) {
-      setPollError(publishError instanceof Error ? publishError.message : "No se pudo publicar la encuesta.");
+      setPollError(!isCommunityOnline || !navigator.onLine ? COMMUNITY_OFFLINE_MESSAGE : "No se pudo publicar la encuesta. Inténtalo de nuevo.");
     } finally {
       setPollSubmitting(false);
     }

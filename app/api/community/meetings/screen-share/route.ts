@@ -139,14 +139,14 @@ export async function POST(request: Request) {
     const apiKey = process.env.LIVEKIT_API_KEY?.trim() ?? "";
     const apiSecret = process.env.LIVEKIT_API_SECRET?.trim() ?? "";
     if (!liveKitUrl || !apiKey || !apiSecret) {
-      return fail("LiveKit no está configurado en este entorno.", 503, "LIVEKIT_ENV_MISSING");
+      return fail("La función de compartir pantalla no está disponible temporalmente. Inténtalo más tarde.", 503, "MEETING_SERVICE_UNAVAILABLE");
     }
 
     let host = "";
     try {
       host = httpLiveKitHost(liveKitUrl);
     } catch {
-      return fail("LIVEKIT_URL no es válida.", 503, "LIVEKIT_URL_INVALID");
+      return fail("No se pudo conectar con el servicio de reuniones. Inténtalo más tarde.", 503, "MEETING_SERVICE_UNAVAILABLE");
     }
 
     const liveKit = new LiveKitAPI({ host, apiKey, secret: apiSecret });

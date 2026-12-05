@@ -2145,3 +2145,18 @@ body:has(.community-page[data-community-surface="light"]) {
   border-color: #ffffff !important;
   background: #aebbc9 !important;
 }
+
+
+/* Raise specificity above the legacy doubled-class modal-shell rule so the
+   profile colour picker truly inherits the editor background in light mode. */
+:root:has(.community-page[data-community-surface="light"]) .ps-community-editor-sidebar-color-picker.ps-community-editor-sidebar-color-picker,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-editor-sidebar-color-picker.ps-community-editor-sidebar-color-picker::before,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-editor-sidebar-color-picker.ps-community-editor-sidebar-color-picker::after,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-editor-sidebar-color-picker.ps-community-editor-sidebar-color-picker .ps-community-color-picker-hue-wrap,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-editor-sidebar-color-picker.ps-community-editor-sidebar-color-picker .ps-community-color-picker-hex {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}

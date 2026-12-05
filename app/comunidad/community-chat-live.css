@@ -2234,3 +2234,44 @@ body:has(.community-page[data-community-surface="light"]) {
   -webkit-text-stroke: 0 !important;
   text-shadow: none !important;
 }
+
+
+/* Final override: the selected channel is neutral gray in light mode.
+   Keep palette accents out of both the active row and its channel icon. */
+.community-page.community-page.community-page[data-community-surface="light"] .community-layout .community-sidebar .community-channel-row > .community-channel-link.community-nav-active,
+.community-page.community-page.community-page[data-community-surface="light"] .community-layout .community-sidebar .community-channel-row > .community-channel-link.community-nav-active:hover,
+.community-page.community-page.community-page[data-community-surface="light"] .community-layout .community-sidebar .community-channel-row > .community-channel-link[aria-current="page"] {
+  background: #e1e4e9 !important;
+  background-color: #e1e4e9 !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  color: #171a1f !important;
+}
+
+.community-page.community-page.community-page[data-community-surface="light"] .community-layout .community-sidebar .community-channel-row > .community-channel-link.community-nav-active .community-channel-name,
+.community-page.community-page.community-page[data-community-surface="light"] .community-layout .community-sidebar .community-channel-row > .community-channel-link[aria-current="page"] .community-channel-name {
+  color: #171a1f !important;
+  -webkit-text-fill-color: #171a1f !important;
+  text-shadow: none !important;
+  font-weight: 700 !important;
+}
+
+.community-page.community-page.community-page[data-community-surface="light"] .community-layout .community-sidebar .community-channel-row > .community-channel-link.community-nav-active .community-channel-glyph,
+.community-page.community-page.community-page[data-community-surface="light"] .community-layout .community-sidebar .community-channel-row > .community-channel-link.community-nav-active svg,
+.community-page.community-page.community-page[data-community-surface="light"] .community-layout .community-sidebar .community-channel-row > .community-channel-link[aria-current="page"] .community-channel-glyph,
+.community-page.community-page.community-page[data-community-surface="light"] .community-layout .community-sidebar .community-channel-row > .community-channel-link[aria-current="page"] svg,
+.community-page.community-page.community-page[data-community-surface="light"] .community-layout .community-sidebar .community-channel-row > .community-channel-link[aria-current="page"] .community-private-channel-glyph {
+  color: #343a43 !important;
+  -webkit-text-fill-color: #343a43 !important;
+  stroke: #343a43 !important;
+  filter: none !important;
+}
+
+.community-page.community-page.community-page[data-community-surface="light"] .community-layout .community-sidebar .community-channel-row > .community-channel-link.community-nav-active:hover,
+.community-page.community-page.community-page[data-community-surface="light"] .community-layout .community-sidebar .community-channel-row > .community-channel-link[aria-current="page"]:hover {
+  background: #e1e4e9 !important;
+  background-color: #e1e4e9 !important;
+  background-image: none !important;
+  color: #171a1f !important;
+}

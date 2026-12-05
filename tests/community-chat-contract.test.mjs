@@ -687,3 +687,14 @@ testCase("quick reactions are shifted 10px right and use six columns after remov
   assert.match(quickReactionShift, /margin-left:10px!important/);
   assert.match(quickReactionShift, /grid-template-columns:repeat\(6,minmax\(0,1fr\)\)!important/);
 });
+
+
+testCase("meeting divider lines stay removed in both light and dark themes", () => {
+  const globalMeetingRules = communityMeetingStyles.slice(communityMeetingStyles.lastIndexOf("/* Global divider removal requested for the meeting UI."));
+  assert.match(globalMeetingRules, /\.ps-meetings-device-menu > header\.is-separated[\s\S]*?border-top:0!important/);
+  assert.match(globalMeetingRules, /\.ps-meetings-device-menu \.ps-meetings-volume-control[\s\S]*?border-bottom:0!important/);
+  assert.match(globalMeetingRules, /\.ps-meetings-reaction-panel \.ps-meetings-reaction-quick[\s\S]*?border-bottom:0!important/);
+  assert.match(globalMeetingRules, /\.ps-meetings-reaction-panel \.ps-meetings-reaction-presets[\s\S]*?border-top:0!important/);
+  assert.match(globalMeetingRules, /ps-meetings-reaction-panel > hr[\s\S]*?display:none!important/);
+  assert.doesNotMatch(globalMeetingRules, /data-community-surface=/);
+});

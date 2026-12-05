@@ -2690,8 +2690,7 @@ body:has(.community-page[data-community-surface="light"]) {
   -webkit-text-fill-color: #e45b61 !important;
 }
 
-.community-message-context-menu-item:disabled,
-.community-message-menu-quick-reactions > button:disabled {
+.community-message-context-menu-item:disabled {
   opacity: .45 !important;
   cursor: not-allowed !important;
 }

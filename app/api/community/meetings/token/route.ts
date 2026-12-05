@@ -85,7 +85,7 @@ async function createMeetingToken(request: Request) {
   // visibility and kicked members. Never replace this with a service-role read.
   const { data: channel, error: channelError } = await supabase
     .from("community_channels")
-    .select("id,slug,name,channel_type,space_id,is_private,is_archived")
+    .select("id,channel_type,space_id,is_archived")
     .eq("id", channelId)
     .eq("is_archived", false)
     .in("channel_type", ["voice", "stage"])
@@ -320,11 +320,6 @@ async function createMeetingToken(request: Request) {
   } catch (error) {
     const errorName = error instanceof Error ? error.name : "UnknownError";
     console.error("[PeakScore Meetings] Token provisioning failed.", { stage: failureStage, errorName });
-    const code = failureStage === "livekit"
-      ? "LIVEKIT_PROVIDER_ERROR"
-      : failureStage === "session"
-        ? "MEETING_SESSION_ERROR"
-        : "MEETING_TOKEN_SIGNING_ERROR";
     return fail(
       "No se pudo iniciar la reunión. Inténtalo nuevamente más tarde.",
       503,

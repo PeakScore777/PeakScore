@@ -8896,6 +8896,88 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
   background: #000 !important;
 }
 
+
+/* Profile studio mobile/tablet correction: retain the profile's theme card,
+   while making the editor a centered, scrollable full-width sheet. */
+@media (max-width: 900px) {
+  .ps-community-editor-overlay {
+    display: flex !important;
+    align-items: stretch !important;
+    justify-content: center !important;
+    width: 100vw !important;
+    height: 100dvh !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+  }
+  .ps-community-editor-v2 {
+    display: flex !important;
+    width: 100vw !important;
+    max-width: 100vw !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    overflow: hidden !important;
+  }
+  .ps-community-editor-header h1 {
+    color: #f2f4f7 !important;
+    -webkit-text-fill-color: #f2f4f7 !important;
+  }
+  .ps-community-editor-workspace-discord {
+    display: flex !important;
+    flex: 1 1 0% !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    height: 0 !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior-y: contain !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+  .ps-community-editor-preview-column {
+    width: 100% !important;
+    min-width: 0 !important;
+    padding: 12px 12px 8px !important;
+    box-sizing: border-box !important;
+  }
+  .ps-community-editor-preview-frame {
+    width: min(100%, 520px) !important;
+    max-width: 520px !important;
+    margin-inline: auto !important;
+    transform: none !important;
+  }
+  .ps-community-editor-preview-card {
+    width: 100% !important;
+    max-width: 520px !important;
+    margin-inline: auto !important;
+  }
+  .ps-community-editor-settings-sidebar {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 640px !important;
+    margin-inline: auto !important;
+    padding: 10px 14px calc(100px + env(safe-area-inset-bottom)) !important;
+    box-sizing: border-box !important;
+  }
+}
+@media (min-width: 761px) and (max-width: 900px) {
+  .ps-community-editor-preview-column {
+    padding-inline: 22px !important;
+  }
+  .ps-community-editor-preview-card {
+    max-width: 560px !important;
+  }
+  .ps-community-editor-settings-sidebar {
+    max-width: 640px !important;
+    padding-inline: 22px !important;
+  }
+}
+
 `}
 </style>
     </div>

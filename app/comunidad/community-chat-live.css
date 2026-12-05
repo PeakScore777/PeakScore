@@ -2882,7 +2882,7 @@ body:has(.community-page[data-community-surface="light"]) {
 }
 
 
-/* Lift the action pill above messages that sit too close to the bottom of the chat viewport. */
+/* Lift the action pill by the exact amount it would otherwise be clipped by the chat viewport. */
 .community-page.community-page .community-layout .community-chat-message-actions.is-actions-above {
-  top: -42px !important;
+  top: calc(5px - var(--community-message-actions-lift, 0px)) !important;
 }

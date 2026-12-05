@@ -775,3 +775,12 @@ testCase("KÉRUV blocked-link notices are private to the author and source messa
   assert.match(route, /await publishKeruvNotice\(channelId, noticeKey, user\.id, attemptId\)/);
   assert.match(route, /\.contains\("metadata",\s*\{\s*source_message_id: sourceMessageId,\s*target_user_id: targetUserId,/);
 });
+
+
+testCase("message action controls move above messages when the chat viewport has no room below", () => {
+  assert.match(page, /const \[actionsAboveMessageId, setActionsAboveMessageId\]/);
+  assert.match(page, /article\.closest<HTMLElement>\("\.community-chat-scroll"\)/);
+  assert.match(page, /viewport\.bottom - articleTop < requiredSpace/);
+  assert.match(page, /actionsAboveMessageId === message\.id \? " is-actions-above"/);
+  assert.match(chatCoreStyles, /community-chat-message-actions\.is-actions-above\s*\{[\s\S]*?top:\s*-42px\s*!important/);
+});

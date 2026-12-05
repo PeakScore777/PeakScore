@@ -1014,6 +1014,21 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
           .ps-community-nameplate-footer>.ps-community-nameplate-delete.ps-community-delete3d *{transition:none!important;}
         }
 
+        /* Keep the signature gallery and its loading veil pure black. */
+        .ps-community-nameplate-collection-modal,
+        .ps-community-nameplate-collection-modal > .ps-community-poster-collection-header,
+        .ps-community-nameplate-collection-modal > .ps-community-nameplate-content,
+        .ps-community-nameplate-collection-modal > .ps-community-nameplate-footer,
+        .ps-community-nameplate-content,
+        .ps-community-nameplate-content > .ps-community-nameplate-grid,
+        .ps-community-nameplate-content > .ps-community-poster-collection-loading,
+        .ps-community-nameplate-collection-modal > .ps-community-poster-collection-loading,
+        .ps-community-nameplate-card,
+        .ps-community-nameplate-tile,
+        .ps-community-nameplate-admin-panel {
+          background:#000!important;
+        }
+
       `}
       </style>
     </div>,

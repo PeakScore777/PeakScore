@@ -730,6 +730,10 @@ testCase("desktop keeps its joined voice room mounted while mobile leaves when o
   assert.match(communityPage, /onReturnToCall=\{\(\) => \{ void selectChannel\(joinedMeetingChannel\); \}\}/);
   assert.match(meetingsStyles, /\.ps-meetings-room\.is-backgrounded\s*\{[\s\S]*?position:fixed!important/);
   assert.match(meetingsStyles, /\.ps-meetings-room\.is-channel-view:not\(\.is-fullscreen\)/);
+  assert.match(communityPage, /community-meeting-network-notice/);
+  assert.match(communityPage, /Volver a la sala/);
+  assert.match(communityPage, /if \(!isMobileCommunityViewport \|\| !meetingJoinRequested \|\| isMeetingChannel\) return/);
+  assert.match(meetingRoom, /status === "reconnecting" \? "RECONECTANDO" : "EN LLAMADA"/);
 });
 testCase("meeting token auth failures distinguish offline service errors from a missing user session", () => {
   assert.match(tokenRoute, /COMMUNITY_NETWORK_UNAVAILABLE/);

@@ -10636,3 +10636,15 @@
   color: #202630 !important;
   stroke: #202630 !important;
 }
+
+
+/* In the light-theme sidebar, the staff-room lock uses a white badge surface,
+   matching the teachers' voice-channel lock treatment without changing other
+   private channels or their access state. */
+.community-page[data-community-surface="light"] .community-layout .community-private-channel-lock.is-teacher-channel {
+  background:#fff!important;
+  background-color:#fff!important;
+  color:#17191d!important;
+  stroke:#17191d!important;
+  box-shadow:0 0 0 1px rgb(23 25 29 / 10%)!important;
+}

@@ -88,7 +88,9 @@ testCase("meeting tokens require a real user and an RLS-visible active voice or 
     .join("\n");
   assert.doesNotMatch(publicFailureCalls, /LIVEKIT_|PEAKSCORE_|SUPABASE|\.env|migraci[oó]n/i);
   assert.match(tokenRoute, /token: await accessToken\.toJwt\(\)/);
-  assert.doesNotMatch(tokenRoute, /roomName,|channel: \{|capacity: \{/);
+  const tokenSuccessResponse = tokenRoute.match(/return NextResponse\.json\(\{\\s*success: true,[\\s\\S]*?\}, \{/);
+  assert.ok(tokenSuccessResponse, "meeting token success response must be explicit");
+  assert.doesNotMatch(tokenSuccessResponse[0], /roomName,|channel: \{|capacity: \{/);
 });
 
 testCase("meeting access checks stay server-side and never disclose provider configuration", () => {
@@ -191,11 +193,8 @@ testCase("client starts with camera and microphone disabled and checks grants be
   assert.match(meetingRoom, /isCameraStarting \? <ScreenShareFrameLoader label="Iniciando cámara…"/);
   assert.doesNotMatch(meetingRoom, /screenShare\.isLocal \? \([\s\S]*?ps-meetings-local-share-status/);
   assert.match(meetingRoom, /<VideoSurface[\s\S]*?track=\{screenShare\.track\}[\s\S]*?muted=\{screenShare\.isLocal\}/);
-  assert.match(meetingRoom, /clickToPublishMs/);
-  assert.match(meetingRoom, /clickToFirstFrameMs/);
-  assert.match(meetingRoom, /clickToStopMs/);
-  assert.match(meetingRoom, /Camera first frame/);
-  assert.match(meetingRoom, /Camera stopped/);
+  assert.doesNotMatch(meetingRoom, /clickToPublishMs|clickToFirstFrameMs|clickToStopMs/);
+  assert.doesNotMatch(meetingRoom, /console\.(log|info|debug|warn|error)\(/);
   assert.match(meetingRoom, /handleCameraFirstFrame/);
   assert.match(meetingSounds, /const SOUND_SOURCES: Record<MeetingEventSoundId, string>/);
   assert.match(meetingSounds, /meeting-join\.mp3/);
@@ -631,7 +630,7 @@ testCase("participants panel is a single flat surface without borders, separator
 testCase("microphone recovery uses LiveKit failure classification and tries alternate inputs before opening an error", () => {
   assert.match(meetingRoom, /MediaDeviceFailure\.getFailure/);
   assert.match(meetingRoom, /const captureFailure = cause \?\? previousLiveKitError/);
-  assert.match(meetingRoom, /currentErrorName: getMediaErrorName\(cause\)/);
+  assert.doesNotMatch(meetingRoom, /console\.(log|info|debug|warn|error)\(/);
   assert.match(meetingRoom, /Chrome ya concede el permiso del micrófono/);
   assert.match(meetingRoom, /Reintentar micrófono/);
   assert.match(meetingRoom, /mediaDeviceFailureMessage\(target, cause, permissionState\)/);

@@ -286,6 +286,7 @@ test("community pauses backend connections offline and shows only a neutral conn
   assert.match(page, /if \(!userId \|\| !isCommunityOnline\) return/);
   assert.match(page, /is-network-offline/);
   assert.doesNotMatch(page, /console\.warn\(/);
+  assert.doesNotMatch(page, /console\.debug\(/);
   assert.doesNotMatch(page, /commandError instanceof Error \? commandError\.message/);
   assert.doesNotMatch(page, /sendError\.message/);
   assert.doesNotMatch(page, /payload\?\.error \?\? "No se pudo eliminar el mensaje/);

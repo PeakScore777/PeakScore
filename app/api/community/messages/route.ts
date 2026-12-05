@@ -46,11 +46,11 @@ type RafaelBlockedAttemptResult = {
 };
 
 type PrivateModerationFeedback = {
-  bot_key: "rafael";
+  bot_key: "rafael" | "miguel";
   command_key: string;
   body: string;
   metadata: {
-    tone: "warning";
+    tone: "warning" | "security";
     title: string;
     description: string;
     fields: Array<{ label: string; value: string }>;
@@ -68,6 +68,45 @@ type RafaelNoticeRow = {
   body: string | null;
   metadata: unknown;
 };
+
+function buildMiguelHoldFeedback(
+  kind: "urgent" | "new-member",
+  expiresAt: string | null,
+  reason?: string | null,
+): PrivateModerationFeedback {
+  const urgent = kind === "urgent";
+  const safeReason = (reason?.trim() || (
+    urgent ? "señal grave de seguridad detectada durante la revisión" : "protección preventiva de cuentas recién creadas"
+  )).slice(0, 180);
+  const title = urgent ? "Contención urgente de MIGUEL" : "Protección temporal de MIGUEL";
+  const body = urgent
+    ? "MIGUEL activó una contención urgente por " + safeReason
+      + (expiresAt ? ". La participación se reactivará al terminar el temporizador." : ".")
+    : "MIGUEL activó una protección temporal para cuentas recién creadas por " + safeReason
+      + (expiresAt ? ". Podrás participar cuando termine la contención." : ".");
+  return {
+    bot_key: "miguel",
+    command_key: urgent ? "urgent_global_hold" : "new_member_hold",
+    body,
+    metadata: {
+      tone: urgent ? "security" : "warning",
+      title,
+      description: urgent
+        ? "La participación está pausada mientras se revisa una señal grave de seguridad."
+        : "La cuenta está en una pausa preventiva. Podrás volver a participar al finalizar el temporizador.",
+      fields: [
+        { label: "Motivo", value: safeReason },
+        ...(expiresAt ? [{ label: "Vence", value: expiresAt }] : []),
+      ],
+      footer: urgent ? "MIGUEL · Contención de seguridad" : "MIGUEL · Protección de incorporación",
+    },
+    warning_count: null,
+    warning_limit: 3,
+    timeout_applied: false,
+    duration_minutes: null,
+    expires_at: expiresAt,
+  };
+}
 
 async function recordKeruvBlockedAttempt(
   userId: string,
@@ -344,7 +383,10 @@ async function createCommunityMessage(request: Request) {
         "MIGUEL aplicó una contención urgente tras la revisión de seguridad de RAFAEL. Tu participación en PeakScore Community volverá a habilitarse al terminar el temporizador.",
         423,
         "MIGUEL_URGENT_GLOBAL_HOLD",
-        { urgent_hold: { expires_at: urgentStatus.expires_at, reason: typeof urgentStatus.reason === "string" ? urgentStatus.reason : null } },
+        {
+          urgent_hold: { expires_at: urgentStatus.expires_at, reason: typeof urgentStatus.reason === "string" ? urgentStatus.reason : null },
+          moderation_feedback: buildMiguelHoldFeedback("urgent", urgentStatus.expires_at, typeof urgentStatus.reason === "string" ? urgentStatus.reason : null),
+        },
       );
     }
     const message = error?.message ?? "";
@@ -362,6 +404,11 @@ async function createCommunityMessage(request: Request) {
             expires_at: typeof hold?.expires_at === "string" ? hold.expires_at : null,
             reason: typeof hold?.reason === "string" ? hold.reason : null,
           },
+          moderation_feedback: buildMiguelHoldFeedback(
+            "urgent",
+            typeof hold?.expires_at === "string" ? hold.expires_at : null,
+            typeof hold?.reason === "string" ? hold.reason : null,
+          ),
         },
       );
     }
@@ -388,6 +435,10 @@ async function createCommunityMessage(request: Request) {
           raid_hold: {
             expires_at: typeof hold?.expires_at === "string" ? hold.expires_at : null,
           },
+          moderation_feedback: buildMiguelHoldFeedback(
+            "new-member",
+            typeof hold?.expires_at === "string" ? hold.expires_at : null,
+          ),
         },
       );
     }

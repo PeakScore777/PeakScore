@@ -46,7 +46,7 @@ type RafaelBlockedAttemptResult = {
 };
 
 type PrivateModerationFeedback = {
-  bot_key: "rafael" | "miguel";
+  bot_key: "rafael" | "miguel" | "keruv";
   command_key: string;
   body: string;
   metadata: {
@@ -105,6 +105,31 @@ function buildMiguelHoldFeedback(
     timeout_applied: false,
     duration_minutes: null,
     expires_at: expiresAt,
+  };
+}
+
+function buildKeruvBlockingNotice(reason: string): PrivateModerationFeedback {
+  const safeReason = reason.trim().slice(0, 180) || "el contenido no cumple las normas de la comunidad";
+  const body = "KÉRUV no publicó tu mensaje. Motivo: " + safeReason + ". El mensaje no fue enviado.";
+  return {
+    bot_key: "keruv",
+    command_key: "private_message_block",
+    body,
+    metadata: {
+      tone: "warning",
+      title: "Mensaje detenido por KÉRUV",
+      description: "La publicación se bloqueó antes de aparecer en el canal. Si repites la conducta, RAFAEL registrará las advertencias y aplicará las medidas progresivas de convivencia.",
+      fields: [
+        { label: "Motivo", value: safeReason },
+        { label: "Estado", value: "El mensaje no se envió" },
+      ],
+      footer: "KÉRUV · Protección de la comunidad",
+    },
+    warning_count: null,
+    warning_limit: 3,
+    timeout_applied: false,
+    duration_minutes: null,
+    expires_at: null,
   };
 }
 
@@ -359,7 +384,10 @@ async function createCommunityMessage(request: Request) {
         : "KÉRUV bloqueó este mensaje antes de publicarlo porque detectó contenido que incumple las normas de seguridad.",
       422,
       "KERUV_AI_CONTENT",
-      { moderation_feedback: moderationFeedback },
+      {
+        moderation_feedback: moderationFeedback,
+        blocking_notice: buildKeruvBlockingNotice(reason),
+      },
     );
   }
 
@@ -534,7 +562,10 @@ async function createCommunityMessage(request: Request) {
           : "KÉRUV limitó temporalmente tus envíos por actividad acelerada.",
         key === "protection_ai_content" || key === "protection_vulgarity" || key === "protection_adult_content" || key === "protection_suspicious_link" || key === "protection_external_link" || key === "protection_phone_number" ? 422 : 400,
         key,
-        { moderation_feedback: moderationFeedback },
+        {
+          moderation_feedback: moderationFeedback,
+          blocking_notice: buildKeruvBlockingNotice(keruvBlockCopy(key)),
+        },
       );
     }
     const phone = /tel[eé]fono|phone verification|verify your phone/i.test(message);

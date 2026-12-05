@@ -3304,7 +3304,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
               </div>
               <div className="ps-community-status-preview-bubble-wrap">
                 
-                <div className="ps-community-status-bubble" data-full-status={statusDraft.trim()}>
+                <div className="ps-community-status-bubble">
                   <span className="ps-community-status-bubble-text">
                     {statusDraft.trim() || <span className="ps-community-status-placeholder">¿Qué ganas de...</span>}
                   </span>

@@ -668,6 +668,7 @@ testCase("meeting reaction panel has no Todos tile or expanded all-reactions cat
   assert.doesNotMatch(meetingComponent, /data-reaction-label=\{allReactionsOpen \? "Cerrar catálogo" : "Todos"\}/);
   assert.doesNotMatch(meetingComponent, /<small>\{allReactionsOpen \? "Cerrar" : "Todos"\}<\/small>/);
   assert.doesNotMatch(meetingComponent, /allReactionsOpen/);
+  assert.doesNotMatch(meetingComponent, /MEETING_REACTION_NAMES|getMeetingReactionLabel/);
   assert.match(meetingComponent, /QUICK_MEETING_REACTIONS\.map/);
   assert.match(meetingComponent, /MEETING_REACTION_PRESETS\.map/);
   assert.match(meetingComponent, /MEETING_REACTION_GRID\]/);

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss, massMentionMigration, imageOnlyMigration, pollMigration, pollRealtimeMigration, api, pollFounderHelperFix, pollIrreversibleMigration, pollNoChangeMigration, pollExpirationMigration, typingRealtimeMigration, keruvPublicChatPolicy, chatCoreStyles, keruvCommandRoute, cleanChatMigration, staffAttachmentMigration, communityMeetingStyles] = await Promise.all([
+const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss, massMentionMigration, imageOnlyMigration, pollMigration, pollRealtimeMigration, api, pollFounderHelperFix, pollIrreversibleMigration, pollNoChangeMigration, pollExpirationMigration, typingRealtimeMigration, keruvPublicChatPolicy, chatCoreStyles, keruvCommandRoute, cleanChatMigration, staffAttachmentMigration, communityMeetingStyles, meetingComponent] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
@@ -39,6 +39,7 @@ const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, so
   readFile(new URL("../supabase/migrations/20261204163100_keruv_founder_clean_chat.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261205150000_community_staff_only_image_attachments.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/community-meetings.css", import.meta.url), "utf8"),
+  readFile(new URL("../components/community/CommunityMeetingRoom.tsx", import.meta.url), "utf8"),
 ]);
 
 testCase("channel replies are first-class messages and target checks preserve channel isolation", () => {
@@ -660,4 +661,20 @@ testCase("VC light-theme final polish keeps device scroll thumb grey, removes se
   assert.match(finalLightFixes, /\.ps-meetings-chat-header > button:focus-visible[\s\S]*?box-shadow:none!important/);
   assert.match(finalLightFixes, /\.ps-meetings-room\.is-fullscreen \.ps-meetings-fullscreen-topbar[\s\S]*?background:#fff!important/);
   assert.match(finalLightFixes, /\.ps-meetings-fullscreen-brand strong[\s\S]*?color:#17191d!important/);
+});
+
+
+testCase("meeting reaction panel has no Todos tile or expanded all-reactions catalogue", () => {
+  assert.doesNotMatch(meetingComponent, /data-reaction-label=\{allReactionsOpen \? "Cerrar catálogo" : "Todos"\}/);
+  assert.doesNotMatch(meetingComponent, /<small>\{allReactionsOpen \? "Cerrar" : "Todos"\}<\/small>/);
+  assert.doesNotMatch(meetingComponent, /allReactionsOpen/);
+  assert.match(meetingComponent, /QUICK_MEETING_REACTIONS\.map/);
+  assert.match(meetingComponent, /MEETING_REACTION_PRESETS\.map/);
+  assert.match(meetingComponent, /MEETING_REACTION_GRID\]/);
+});
+
+testCase("teacher private channel lock gets a white badge only in the light theme", () => {
+  assert.match(page, /community-private-channel-lock" \+ \(channel\.slug === "sala-de-profesores" \? " is-teacher-channel" : ""\)/);
+  assert.match(communityThemeCss, /data-community-surface="light" \.community-layout \.community-private-channel-lock\.is-teacher-channel[\s\S]*?background:#fff!important/);
+  assert.match(communityThemeCss, /community-private-channel-lock\.is-teacher-channel[\s\S]*?color:#17191d!important/);
 });

@@ -1818,3 +1818,108 @@ body:has(.ps-community-editor-overlay) {
 .ps-community-editor-preview-card .ps-community-editor-preview-avatar > .ps-community-editor-presence-dot {
   border-color: var(--editor-card, #b7d7c3) !important;
 }
+
+
+/* Community editor polish: preserve the current dialog dimensions while
+   placing the profile preview lower in its own right-hand column. */
+@media (min-width: 701px) {
+  .ps-community-editor-preview-column > .ps-community-editor-preview-frame {
+    transform: translateY(50px) !important;
+  }
+}
+
+/* The status composer has a clean, borderless text entry. The emoji panel is
+   part of normal flow below the input, not an upward-floating overlay. */
+.ps-community-status-modal {
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+}
+.ps-community-status-modal > header {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 3 !important;
+}
+.ps-community-status-field {
+  display: grid !important;
+  min-width: 0 !important;
+  gap: 7px !important;
+}
+.ps-community-status-field > label {
+  display: block !important;
+  color: #cbd1d8 !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+}
+.ps-community-status-input-wrap {
+  display: flex !important;
+  min-width: 0 !important;
+  min-height: 42px !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding: 0 2px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.ps-community-status-input-wrap input {
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 42px !important;
+  padding: 0 3px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  outline: 0 !important;
+  background: transparent !important;
+  color: #eef1f4 !important;
+  font-size: 13px !important;
+  font-weight: 550 !important;
+  box-shadow: none !important;
+}
+.ps-community-status-input-wrap input:focus,
+.ps-community-status-input-wrap input:focus-visible {
+  border: 0 !important;
+  outline: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.ps-community-status-emoji-picker {
+  position: static !important;
+  inset: auto !important;
+  display: grid !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-height: none !important;
+  margin: 8px 0 0 !important;
+  gap: 9px !important;
+  box-sizing: border-box !important;
+}
+.ps-community-status-emoji-scroll {
+  max-height: min(22vh, 190px) !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+}
+.ps-community-status-expiry-trigger {
+  justify-content: flex-start !important;
+  text-align: left !important;
+}
+
+/* A long status wraps inside a reserved bubble width. The avatar-relative
+   anchor never changes position as the text grows to the 60-character limit. */
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.has-status {
+  width: min(248px, calc(100% - 154px)) !important;
+  min-width: 0 !important;
+  max-width: calc(100% - 154px) !important;
+  box-sizing: border-box !important;
+}
+.ps-community-editor-preview-card .ps-community-note-bubble.has-status > .ps-community-note-bubble-text {
+  display: block !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+  word-break: normal !important;
+}

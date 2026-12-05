@@ -164,7 +164,7 @@ export default function CommunityVoiceLiquidBackground({ enableOnMobile = false 
       initFrame = 0;
       dispose();
     };
-  }, []);
+  }, [enableOnMobile]);
 
   return (
     <canvas

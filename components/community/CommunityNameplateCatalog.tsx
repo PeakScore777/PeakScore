@@ -721,6 +721,18 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
           background:#080808!important;border-color:#202020!important;color:#f0f2f5!important;
           white-space:nowrap!important;min-width:34px!important;
         }
+        /* The close square stays white with a black outline and X in either theme. */
+        .ps-community-nameplate-collection-modal .ps-community-poster-header-actions button[aria-label="Cerrar colección"],
+        .ps-community-nameplate-collection-modal .ps-community-poster-header-actions button[aria-label="Cerrar colección"]:hover,
+        .ps-community-nameplate-collection-modal .ps-community-poster-header-actions button[aria-label="Cerrar colección"]:focus-visible,
+        .ps-community-nameplate-collection-modal .ps-community-poster-header-actions button[aria-label="Cerrar colección"]:active {
+          background:#fff!important;background-color:#fff!important;background-image:none!important;
+          border:1px solid #15171b!important;color:#111318!important;opacity:1!important;visibility:visible!important;
+          box-shadow:none!important;filter:none!important;
+        }
+        .ps-community-nameplate-collection-modal .ps-community-poster-header-actions button[aria-label="Cerrar colección"] svg {
+          display:block!important;color:#111318!important;stroke:#111318!important;opacity:1!important;
+        }
         .ps-community-nameplate-collection-modal .ps-community-poster-add-trigger {
           min-width:116px!important;padding-inline:10px!important;
         }

@@ -4940,3 +4940,59 @@ body:has(.community-page[data-community-surface="light"]) .community-page .commu
 .community-page[data-community-surface="light"] .community-voice-channel-overflow {
   color: #555d68 !important;
 }
+
+
+/* Light theme navigation arrows remain white with a black outline in every
+   state. The permanent-black skin must not turn them solid black on tap. */
+body:has(.community-page[data-community-surface="light"])
+  .community-page.community-page .community-layout .community-mobile-menu,
+body:has(.community-page[data-community-surface="light"])
+  .community-page.community-page .community-layout .community-mobile-menu:hover,
+body:has(.community-page[data-community-surface="light"])
+  .community-page.community-page .community-layout .community-mobile-menu:active,
+body:has(.community-page[data-community-surface="light"])
+  .community-page.community-page .community-layout .community-mobile-menu:focus,
+body:has(.community-page[data-community-surface="light"])
+  .community-page.community-page .community-layout .community-mobile-menu:focus-visible,
+body:has(.community-page[data-community-surface="light"])
+  .community-page.community-page .community-layout .community-member-close,
+body:has(.community-page[data-community-surface="light"])
+  .community-page.community-page .community-layout .community-member-close:hover,
+body:has(.community-page[data-community-surface="light"])
+  .community-page.community-page .community-layout .community-member-close:active,
+body:has(.community-page[data-community-surface="light"])
+  .community-page.community-page .community-layout .community-member-close:focus,
+body:has(.community-page[data-community-surface="light"])
+  .community-page.community-page .community-layout .community-member-close:focus-visible {
+  border: 1px solid #17191d !important;
+  border-color: #17191d !important;
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  background-image: none !important;
+  color: #17191d !important;
+  -webkit-text-fill-color: #17191d !important;
+  box-shadow: none !important;
+  outline: none !important;
+  filter: none !important;
+  opacity: 1 !important;
+  -webkit-tap-highlight-color: transparent !important;
+}
+
+body:has(.community-page[data-community-surface="light"])
+  .community-page.community-page .community-layout .community-mobile-menu svg,
+body:has(.community-page[data-community-surface="light"])
+  .community-page.community-page .community-layout .community-member-close svg {
+  color: #17191d !important;
+  stroke: currentColor !important;
+}
+
+body:has(.community-page[data-community-surface="light"])
+  .community-page.community-page .community-layout .community-mobile-menu:hover,
+body:has(.community-page[data-community-surface="light"])
+  .community-page.community-page .community-layout .community-mobile-menu:active,
+body:has(.community-page[data-community-surface="light"])
+  .community-page.community-page .community-layout .community-member-close:hover,
+body:has(.community-page[data-community-surface="light"])
+  .community-page.community-page .community-layout .community-member-close:active {
+  transform: none !important;
+}

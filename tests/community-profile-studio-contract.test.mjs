@@ -126,7 +126,7 @@ test("the founder studio uses a compact left rail, one avatar control and a cent
   assert.doesNotMatch(studio, /className="ps-community-editor-settings-section ps-community-editor-mobile-cosmetics"/);
   assert.match(studio, /<div className="ps-community-editor-settings-section-title">Avatar<\/div>/);
   assert.doesNotMatch(studio, /Avatar y decoración|Marcos y efectos de perfil/);
-  assert.match(studio, /Fondo de la comunidad/);
+  assert.doesNotMatch(studio, /Fondo de la comunidad/);
   assert.match(studio, /Decorar banner de perfil/);
   assert.match(studio, /Apariencia del nombre/);
   assert.match(studio, /ps-community-editor-preview-column/);
@@ -139,10 +139,10 @@ test("the founder studio uses a compact left rail, one avatar control and a cent
 });
 
 test("editor exposes image and GIF upload controls plus independent profile theme colors", () => {
-  assert.match(studio, /ps-community-editor-theme-picker-anchor/);
-  assert.match(studio, /Fondo de la comunidad/);
-  assert.match(studio, /aria-label="Personalizar fondo de la comunidad"/);
-  assert.match(studio, /onClick=\{onOpenCommunityAppearance\}/);
+  assert.doesNotMatch(studio, /className="ps-community-editor-theme-picker-anchor/);
+  assert.doesNotMatch(studio, /Fondo de la comunidad/);
+  assert.doesNotMatch(studio, /aria-label="Personalizar fondo de la comunidad"/);
+  assert.doesNotMatch(studio, /onClick=\{onOpenCommunityAppearance\}/);
   assert.match(studio, /ps-community-avatar-picker-modal/);
   assert.match(studio, /Subir imagen/);
   assert.doesNotMatch(studio, /<strong>Elegir GIF<\/strong>|avatarGifInput/);
@@ -465,20 +465,17 @@ test("Escape closes the topmost profile editor surface before the editor itself"
 });
 
 
-test("banner color picker is attached to the appearance rail and updates the center card", () => {
-  assert.match(studio, /Fondo de la comunidad/);
-  assert.match(studio, /ps-community-editor-community-theme-entry/);
-  assert.match(studio, /aria-label="Personalizar fondo de la comunidad"/);
-  assert.match(studio, /<Settings2 size=\{19\}\/>/);
-  assert.match(studio, /onClick=\{onOpenCommunityAppearance\}/);
-  assert.match(page, /onOpenCommunityAppearance=\{\(\) => setAppearanceOpen\(true\)\}/);
-  assert.match(studio, /communityAppearancePopover && createPortal\(communityAppearancePopover, document\.body\)/);
+test("community appearance controls stay outside the profile editor", () => {
+  assert.doesNotMatch(studio, /Fondo de la comunidad|Personalizar el ambiente|Personalizar fondo de la comunidad/);
+  assert.doesNotMatch(studio, /onOpenCommunityAppearance|communityAppearancePopover|ps-community-editor-community-theme-entry/);
+  assert.doesNotMatch(page, /onOpenCommunityAppearance=|communityAppearancePopover=/);
+  assert.match(page, /renderCommunityAppearancePicker\(isMobileCommunityViewport \? "mobile" : "desktop"\)/);
 });
 
 
 test("founder branch removes profile frame/effect controls while keeping the themed card", () => {
   assert.doesNotMatch(studio, /Marcos y efectos de perfil|openAppearancePicker\("profileEffect"\)|openAppearancePicker\("profileFrame"\)/);
-  assert.match(studio, /Fondo de la comunidad/);
+  assert.doesNotMatch(studio, /Fondo de la comunidad/);
   assert.match(studio, /ps-community-editor-banner-decoration-section/);
   assert.match(studio, /ps-community-editor-preview-card/);
 });
@@ -537,10 +534,10 @@ test("Escape closes the active profile child surface before the editor", () => {
 });
 
 
-test("profile theme exposes two independent color stops with an accessible hue spectrum", () => {
-  assert.match(studio, /Fondo de la comunidad/);
-  assert.match(studio, /aria-label="Personalizar fondo de la comunidad"/);
-  assert.doesNotMatch(studio, /ps-community-editor-theme-stop-list|Editar primer color del tema|Editar segundo color del tema/);
+test("profile editor does not show community background controls", () => {
+  assert.doesNotMatch(studio, /Fondo de la comunidad|Personalizar fondo de la comunidad|Personalizar el ambiente/);
+  assert.match(studio, /--editor-theme-gradient/);
+  assert.match(studio, /themeColorSecondary/);
 });
 
 
@@ -624,7 +621,7 @@ test("profile studio uses the Discord left rail and central canvas on desktop, w
   assert.match(studio, /ps-community-editor-settings-sidebar/);
   assert.match(studio, /ps-community-editor-preview-column/);
   assert.doesNotMatch(studio, /ps-community-editor-community-column|aria-label="Tablero del perfil"/);
-  assert.match(studio, /ps-community-editor-theme-picker-anchor/);
+  assert.doesNotMatch(studio, /className="ps-community-editor-theme-picker-anchor/);
   assert.match(css, /Discord profile editor composition: settings rail/);
   assert.match(css, /grid-template-columns: 220px minmax\(0,1fr\)/);
   assert.match(css, /grid-template-areas: "profile" "settings"/);
@@ -747,9 +744,9 @@ test("profile display name is editable while typography remains independently cu
   assert.match(studio, /openAppearancePicker\("nameStyle"\)/);
 });
 
-test("profile theme swatches preview and independently edit their colors", () => {
-  assert.match(studio, /ps-community-editor-community-theme-entry/);
-  assert.match(studio, /Personalizar el ambiente/);
+test("profile preview keeps its saved card theme without community appearance controls", () => {
+  assert.doesNotMatch(studio, /ps-community-editor-community-theme-entry|Personalizar el ambiente/);
+  assert.match(studio, /"--editor-theme-gradient": "linear-gradient\(180deg, " \+ cardColor \+ ", " \+ themeColorSecondary \+ "\)"/);
   assert.doesNotMatch(studio, /ps-community-editor-theme-stop-list|Editar primer color del tema|Editar segundo color del tema/);
 });
 test("reset stays silent and editor scrolling remains native without visible scrollbars", () => {
@@ -1337,17 +1334,16 @@ test("desktop name-style scrollbars stay invisible until the pointer reaches the
   assert.match(nameStyleCss, /overscroll-behavior-y:contain/);
 });
 
-test("profile banner keeps its HSV theme editor while name colors use fixed swatches", () => {
-  assert.match(studio, /Fondo de la comunidad/);
-  assert.match(studio, /Settings2/);
+test("profile name colors use fixed swatches without a community background section", () => {
+  assert.doesNotMatch(studio, /Fondo de la comunidad|Personalizar el ambiente|onOpenCommunityAppearance/);
   assert.doesNotMatch(studio, /className="ps-community-color-picker-plane"|className="ps-community-color-picker-hue-wrap"|className="ps-community-color-picker-hex"/);
   assert.doesNotMatch(studio, /ps-community-editor-theme-stop-list/);
   assert.match(studio, /aria-label="Paleta de colores de letra"/);
 });
 
-test("profile banner HSV controls update the active theme stop and provide reset and close actions", () => {
-  assert.match(studio, /onOpenCommunityAppearance/);
-  assert.match(studio, /Personalizar fondo de la comunidad/);
+test("community background picker is not mounted inside the profile editor", () => {
+  assert.doesNotMatch(studio, /onOpenCommunityAppearance|communityAppearancePopover|Personalizar fondo de la comunidad/);
+  assert.match(page, /renderCommunityAppearancePicker\(isMobileCommunityViewport \? "mobile" : "desktop"\)/);
   assert.doesNotMatch(studio, /onClick=\{\(\) => setColorPickerOpen\(false\)\}>Listo/);
 });
 
@@ -1359,9 +1355,9 @@ test("profile preview solid text uses the selected color and member preview has 
   assert.ok(nameStyleCss.includes(".ps-community-name-style-profile-copy > strong.effect-neon"));
 });
 
-test("founder-intro keeps profile theme color controls and removes name-finish color controls", () => {
-  assert.match(studio, /ps-community-editor-community-theme-entry/);
-  assert.match(studio, /onClick=\{onOpenCommunityAppearance\}/);
+test("founder-intro keeps the themed preview without a community theme editor entry", () => {
+  assert.doesNotMatch(studio, /ps-community-editor-community-theme-entry|onOpenCommunityAppearance/);
+  assert.match(studio, /"--editor-theme-gradient"/);
   assert.doesNotMatch(studio, /ps-community-editor-theme-stop-list|aria-label="Editar primer color del tema"/);
 });
 
@@ -1529,4 +1525,29 @@ test("community background themes use a visible live preview and curated named s
   assert.match(page, /label: "Granate"/);
   assert.doesNotMatch(page, /Diseña tu ambiente|Elegir tono exacto|Tono complementario/);
   assert.match(page, /setAppearanceSecondaryColor\(option\.accent\)/);
+});
+
+test("profile editor removes the community identity eyebrow, helper copy and new typography callout", () => {
+  assert.match(studio, /<h1 id="ps-community-editor-title">Editar perfil<\/h1>/);
+  assert.doesNotMatch(studio, /PEAKSCORE \/ COMMUNITY IDENTITY|Personaliza cómo te ve la comunidad\.|ps-community-editor-new-label|Tipografías seleccionadas y acabados visuales en tiempo real\./);
+});
+
+test("profile editor preview is positioned lower and centered in the available workspace", async () => {
+  const editorCss = await readFile(new URL("../app/comunidad/community-editor-global.css", import.meta.url), "utf8");
+  const finalPreviewLayout = editorCss.slice(editorCss.lastIndexOf("Profile editor: center the live card vertically"));
+  assert.match(finalPreviewLayout, /align-items: center !important/);
+  assert.match(finalPreviewLayout, /padding: 40px 24px 60px !important/);
+  assert.match(finalPreviewLayout, /margin-top: 12px !important/);
+  assert.match(finalPreviewLayout, /@media \(max-width: 760px\)/);
+});
+
+test("community profile loading uses the rotating astronaut inside a portrait profile card", async () => {
+  const loader = await readFile(new URL("../components/community/CommunityProfileLoader.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(loader, /if \(!isMeetingLoader\)|ps-community-profile-loading-mark|ps-community-profile-loading-track/);
+  assert.match(loader, /ps-community-profile-loader-card/);
+  assert.match(loader, /ps-community-astro-astronaut/);
+  assert.match(loader, /psCommunityAstroAstronaut/);
+  assert.match(loader, /width:min\(438px,calc\(100vw - 28px\)\)/);
+  assert.match(loader, /height:min\(760px,88vh\)/);
+  assert.match(page, /<CommunityProfileLoader\/>/);
 });

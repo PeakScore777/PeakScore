@@ -150,9 +150,9 @@ async function buildPrivateRafaelFeedback(
   const durationMinutes = typeof durationValue === "number" && Number.isFinite(durationValue)
     ? durationValue
     : null;
-  const expiresAt = timeoutExpiry ?? (
-    typeof moderationResult?.expires_at === "string" ? moderationResult.expires_at : null
-  );
+  const expiresAt = activeTimeout
+    ? timeoutExpiry
+    : typeof moderationResult?.expires_at === "string" ? moderationResult.expires_at : null;
   const selectedRow = timeoutApplied && timeoutRow ? timeoutRow : warningRow;
   const selectedMetadata = selectedRow?.metadata && typeof selectedRow.metadata === "object"
     ? selectedRow.metadata as Record<string, unknown>
@@ -248,6 +248,28 @@ async function createCommunityMessage(request: Request) {
           timeout: {
             expires_at: status.expires_at,
             reason: typeof status.reason === "string" ? status.reason : "Silencio temporal aplicado por RAFAEL.",
+          },
+          moderation_feedback: {
+            bot_key: "rafael",
+            command_key: "automatic_timeout",
+            body: "RAFAEL mantiene activo tu silencio temporal. Motivo: "
+              + (typeof status.reason === "string" ? status.reason : "reincidencia en infracciones moderadas")
+              + ". El chat volverá a habilitarse cuando termine la cuenta regresiva.",
+            metadata: {
+              tone: "warning",
+              title: "Silencio temporal aplicado por RAFAEL",
+              description: "No podrás enviar mensajes ni reaccionar en PeakScore Community hasta que venza la medida. No es un baneo.",
+              fields: [
+                { label: "Motivo", value: typeof status.reason === "string" ? status.reason.slice(0, 160) : "Reincidencia en infracciones moderadas" },
+                { label: "Vence", value: status.expires_at },
+              ],
+              footer: "RAFAEL · Medida temporal; se levanta automáticamente",
+            },
+            warning_count: null,
+            warning_limit: 3,
+            timeout_applied: true,
+            duration_minutes: null,
+            expires_at: status.expires_at,
           },
         },
       );
@@ -407,7 +429,6 @@ async function createCommunityMessage(request: Request) {
       : message.includes("KERUV_DUPLICATE_MESSAGE") ? "protection_duplicate"
       : message.includes("KERUV_REPEATED_CONTENT") ? "protection_repeated_content"
       : message.includes("KERUV_PHONE_NUMBER") ? "protection_phone_number"
-      : message.includes("KERUV_MASS_MENTION") ? "protection_mass_mention"
       : message.includes("Community rate limit reached.") ? "protection_rate_limit"
       : null);
     if (key) {

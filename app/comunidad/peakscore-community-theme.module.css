@@ -12555,3 +12555,119 @@
     box-shadow: -10px 0 24px rgb(0 0 0 / 28%) !important;
   }
 }
+
+
+/* Unified overlay navigation for phones and portrait tablets.
+   The legacy page-track below used to push .community-chat-column out of view
+   and translate the members sheet toward the LEFT. The current touch handler
+   direct-manipulates only the active drawer, so the chat must remain stationary
+   underneath both sheets. */
+@media (max-width: 680px) {
+  .root :global(.community-layout .community-chat-column) {
+    position: absolute !important;
+    top: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    width: 100% !important;
+    min-width: 100% !important;
+    max-width: 100% !important;
+    transform: translate3d(0, 0, 0) !important;
+    z-index: 20 !important;
+    transition: none !important;
+  }
+
+  .root :global(.community-layout .community-server-rail) {
+    z-index: 35 !important;
+  }
+
+  .root :global(.community-layout .community-sidebar),
+  .root :global(.community-layout .community-sidebar:not(.community-sidebar-open)),
+  .root :global(.community-layout .community-sidebar.community-sidebar-open) {
+    position: absolute !important;
+    top: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    left: 54px !important;
+    width: calc(100% - 54px) !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    transform: translate3d(-100%, 0, 0) !important;
+    z-index: 45 !important;
+    transition: transform 220ms cubic-bezier(.2, .78, .2, 1) !important;
+    overflow: hidden !important;
+  }
+
+  .root :global(.community-layout.community-mobile-channels-open .community-sidebar),
+  .root :global(.community-layout .community-sidebar.community-sidebar-open) {
+    transform: translate3d(0, 0, 0) !important;
+  }
+
+  .root :global(.community-layout.community-mobile-navigating .community-sidebar) {
+    transition: none !important;
+  }
+
+  .root :global(.community-layout > .community-member-sidebar),
+  .root :global(.community-layout > .community-member-sidebar.community-member-sidebar-open) {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    min-width: 100% !important;
+    max-width: 100% !important;
+    height: 100% !important;
+    margin: 0 !important;
+    transform: translate3d(100%, 0, 0) !important;
+    z-index: 90 !important;
+    transition: transform 220ms cubic-bezier(.2, .78, .2, 1) !important;
+    visibility: visible !important;
+    pointer-events: none !important;
+  }
+
+  .root :global(.community-layout.community-mobile-members-open > .community-member-sidebar),
+  .root :global(.community-layout > .community-member-sidebar.community-member-sidebar-open) {
+    transform: translate3d(0, 0, 0) !important;
+    pointer-events: auto !important;
+  }
+
+  .root :global(.community-layout.community-mobile-navigating > .community-member-sidebar) {
+    visibility: visible !important;
+    pointer-events: none !important;
+    transition: none !important;
+  }
+
+  .root :global(.community-layout.community-mobile-channels-open > .community-member-sidebar),
+  .root :global(.community-layout.community-mobile-channel-gesture > .community-member-sidebar) {
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+
+  .root :global(.community-layout .community-member-scrim) {
+    display: none !important;
+  }
+
+  /* The old track variable no longer drives chat/member visibility. */
+  .root :global(.community-layout) {
+    --community-mobile-track-x: 0px !important;
+    --community-mobile-member-track-x: 0px !important;
+  }
+}
+
+@media (min-width: 681px) and (max-width: 1180px) and (orientation: portrait) {
+  .root :global(.community-layout .community-chat-column) {
+    transform: none !important;
+  }
+
+  .root :global(.community-layout.community-mobile-channels-open .community-member-sidebar),
+  .root :global(.community-layout.community-mobile-channel-gesture .community-member-sidebar) {
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+
+  .root :global(.community-layout .community-sidebar) {
+    z-index: 180 !important;
+  }
+
+  .root :global(.community-layout .community-member-sidebar) {
+    z-index: 220 !important;
+  }
+}

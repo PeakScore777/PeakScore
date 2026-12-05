@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [migration, livePage, socialProfiles, supabaseAdminClient, supabaseBrowserClient] = await Promise.all([
+const [migration, livePage, socialProfiles, supabaseAdminClient, supabaseBrowserClient, packageJson, packageLock] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261121014000_harden_community_live_session_ownership_and_definer_paths.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/en-vivo/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261121020000_community_independent_member_profiles.sql", import.meta.url), "utf8"),
   readFile(new URL("../lib/supabase/admin.ts", import.meta.url), "utf8"),
   readFile(new URL("../lib/supabase/browser.ts", import.meta.url), "utf8"),
+  readFile(new URL("../package.json", import.meta.url), "utf8"),
+  readFile(new URL("../package-lock.json", import.meta.url), "utf8"),
 ]);
 
 testCase("live-session updates retain host ownership after the update", () => {
@@ -74,4 +76,11 @@ testCase("Supabase service-role credentials are restricted to server-only module
   assert.match(supabaseAdminClient, /process\.env\.SUPABASE_SERVICE_ROLE_KEY/);
   assert.doesNotMatch(supabaseBrowserClient, /SUPABASE_SERVICE_ROLE_KEY|service_role/i);
   assert.match(supabaseBrowserClient, /NEXT_PUBLIC_SUPABASE_ANON_KEY/);
+});
+
+testCase("cross-spawn remains pinned to the patched security release", () => {
+  const app = JSON.parse(packageJson);
+  const lock = JSON.parse(packageLock);
+  assert.equal(app.overrides?.["cross-spawn"], "7.1.1");
+  assert.equal(lock.packages?.["node_modules/cross-spawn"]?.version, "7.1.1");
 });

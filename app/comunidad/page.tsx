@@ -1998,6 +1998,13 @@ export default function CommunityPage() {
       ? canWriteStaffOnlyChannels
       : !activeChannel.is_read_only
   ));
+  const canAttachCommunityImages = isFounder || Boolean(
+    profile?.roles?.some((role) =>
+      role.role_key === "administrador"
+      || role.role_key === "moderador"
+      || role.role_key === "profesor",
+    ),
+  );
   const isMeetingChannel = activeChannel?.channel_type === "voice" || activeChannel?.channel_type === "stage";
   const messageById = useMemo(
     () => new Map(messages.map((message) => [message.id, message])),
@@ -4954,6 +4961,11 @@ export default function CommunityPage() {
     const submittedFile = attachmentFile;
     const submittedReply = replyingTo;
     const channel = activeChannel;
+    if (submittedFile && !canAttachCommunityImages) {
+      setAttachmentFile(null);
+      setError("Solo Founder, Admin, Moderadores y Profesores pueden enviar imágenes.");
+      return false;
+    }
     if ((!body && !submittedFile) || !channel || !userId || sending || uploadingAttachment) return;
     if (!canWriteActiveChannel) {
       setError(isStaffOnlyWriteChannel
@@ -7156,7 +7168,7 @@ export default function CommunityPage() {
                 ))}
               </div>
             )}
-            {attachmentFile && (
+            {canAttachCommunityImages && attachmentFile && (
               <div className="community-chat-file-pending has-image-preview">
                 <div className="community-chat-file-pending-media">
                   {attachmentPreviewUrl && (
@@ -7178,11 +7190,11 @@ export default function CommunityPage() {
             {canWriteActiveChannel ? (
             <form onSubmit={(event) => void sendMessage(event)} className="community-chat-composer"
               onDragOver={(event) => {
-                if (!isCommunityInteractionBlocked) event.preventDefault();
+                if (canAttachCommunityImages && !isCommunityInteractionBlocked) event.preventDefault();
               }}
               onDrop={(event) => {
                 event.preventDefault();
-                if (isCommunityInteractionBlocked) return;
+                if (isCommunityInteractionBlocked || !canAttachCommunityImages) return;
                 const dropped = event.dataTransfer.files?.[0];
                 const imageTypes = ["image/png", "image/jpeg", "image/webp"];
                 if (dropped && !imageTypes.includes(dropped.type)) {
@@ -7200,9 +7212,14 @@ export default function CommunityPage() {
                 accept="image/png,image/jpeg,image/webp"
                 className="sr-only"
                 aria-label="Seleccionar imagen"
-                disabled={isCommunityInteractionBlocked}
+                disabled={!canAttachCommunityImages || isCommunityInteractionBlocked}
                 onChange={(event) => {
                   const file = event.target.files?.[0] ?? null;
+                  if (!canAttachCommunityImages) {
+                    setAttachmentFile(null);
+                    event.target.value = "";
+                    return;
+                  }
                   const imageTypes = ["image/png", "image/jpeg", "image/webp"];
                   if (file && !imageTypes.includes(file.type)) {
                     setError("Ese formato no se puede adjuntar. Elige una imagen PNG, JPG o WebP.");
@@ -7215,7 +7232,7 @@ export default function CommunityPage() {
                   event.target.value = "";
                 }}
               />
-              {isFounder ? (
+              {canAttachCommunityImages ? (
                 <div className="community-chat-add-menu-wrap" ref={composerActionsRef}>
                   <button
                     type="button"
@@ -7230,7 +7247,7 @@ export default function CommunityPage() {
                     <span>+</span>
                   </button>
                   {composerActionsOpen && (
-                    <div className="community-chat-add-menu" role="menu" aria-label="Acciones del Founder">
+                    <div className="community-chat-add-menu" role="menu" aria-label="Acciones del chat">
                       <button type="button" role="menuitem" onClick={() => {
                         setComposerActionsOpen(false);
                         fileInputRef.current?.click();
@@ -7238,29 +7255,20 @@ export default function CommunityPage() {
                         <FileUp size={19}/>
                         <strong>Subir una imagen</strong>
                       </button>
-                      <button type="button" role="menuitem" onClick={() => {
-                        setComposerActionsOpen(false);
-                        setPollError("");
-                        setPollComposerOpen(true);
-                      }}>
-                        <ClipboardList size={19}/>
-                        <strong>Crear encuesta</strong>
-                      </button>
+                      {isFounder && (
+                        <button type="button" role="menuitem" onClick={() => {
+                          setComposerActionsOpen(false);
+                          setPollError("");
+                          setPollComposerOpen(true);
+                        }}>
+                          <ClipboardList size={19}/>
+                          <strong>Crear encuesta</strong>
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
-              ) : (
-                <button
-                  type="button"
-                  className="community-chat-add"
-                  aria-label="Adjuntar imagen"
-                  title="Adjuntar imagen"
-                  disabled={!canWriteActiveChannel || sending || isCommunityInteractionBlocked}
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  <span>+</span>
-                </button>
-              )}
+              ) : null}
               <div className="community-chat-input-layer">
                 <div
                   ref={composerMirrorRef}

@@ -13773,3 +13773,34 @@
 @media (max-width:680px) {
   .ps-meetings-room.is-backgrounded {display:none!important}
 }
+
+
+.community-meeting-network-notice {
+  display:flex;
+  flex:0 0 auto;
+  min-width:0;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  margin:9px 12px 0;
+  padding:9px 11px;
+  border:1px solid rgb(209 166 89 / 26%);
+  border-radius:9px;
+  background:#171512;
+  color:#e9d7b6;
+  font-size:11px;
+  line-height:1.45;
+}
+.community-meeting-network-notice > span {min-width:0}
+.community-meeting-network-notice > div {display:flex;flex:0 0 auto;align-items:center;gap:6px}
+.community-meeting-network-notice button {
+  min-height:27px;
+  padding:0 8px;
+  border:1px solid #524431;
+  border-radius:6px;
+  background:#252017;
+  color:#f4e5cb;
+  font-size:10px;
+  font-weight:700;
+}
+.community-meeting-network-notice button:hover {background:#342a1d}

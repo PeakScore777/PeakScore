@@ -3868,3 +3868,74 @@
     max-width:min(230px,calc(100% - 120px))!important;
   }
 }
+
+
+/* Public/member profile status bubble mirrors the editor's two-line layout. */
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
+.ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord {
+  display:flex!important;
+  flex-direction:row!important;
+  flex-wrap:nowrap!important;
+  align-items:center!important;
+  justify-content:flex-start!important;
+  gap:8px!important;
+  width:fit-content!important;
+  max-width:min(248px,calc(100% - 154px))!important;
+  min-width:0!important;
+  min-height:44px!important;
+  box-sizing:border-box!important;
+  padding:11px 17px!important;
+  border-radius:19px 19px 19px 9px!important;
+  background:linear-gradient(180deg,#32343a 0%,#292b30 100%)!important;
+  color:#f2f3f5!important;
+  font:600 14px/1.35 var(--font-geist-sans),sans-serif!important;
+}
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
+.ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord > .ps-community-note-bubble-text {
+  order:1!important;
+  display:-webkit-box!important;
+  flex:1 1 0%!important;
+  width:1px!important;
+  min-width:0!important;
+  max-width:100%!important;
+  overflow:hidden!important;
+  -webkit-box-orient:vertical!important;
+  -webkit-line-clamp:2!important;
+  line-clamp:2!important;
+  white-space:normal!important;
+  text-overflow:ellipsis!important;
+  overflow-wrap:anywhere!important;
+  word-break:normal!important;
+}
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
+.ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:hover,
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
+.ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:focus,
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
+.ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:focus-visible {
+  width:fit-content!important;
+  max-width:min(248px,calc(100% - 154px))!important;
+  align-items:center!important;
+  z-index:40!important;
+  background:linear-gradient(180deg,#32343a 0%,#292b30 100%)!important;
+}
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
+.ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:hover > .ps-community-note-bubble-text,
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
+.ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:focus > .ps-community-note-bubble-text,
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
+.ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:focus-visible > .ps-community-note-bubble-text {
+  display:block!important;
+  flex:1 1 0%!important;
+  width:1px!important;
+  min-width:0!important;
+  max-width:100%!important;
+  max-height:none!important;
+  overflow:visible!important;
+  -webkit-line-clamp:unset!important;
+  line-clamp:unset!important;
+  white-space:normal!important;
+  text-overflow:clip!important;
+  overflow-wrap:anywhere!important;
+  word-break:normal!important;
+}

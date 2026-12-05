@@ -602,6 +602,12 @@ testCase("blocked community posts return a private Rafael notice with warning pr
   assert.match(page, /feedback\.timeout_applied && feedback\.expires_at/);
   assert.doesNotMatch(deleteRoute, /No se pudo enviar el mensaje\. Inténtalo de nuevo\./);
 
+  assert.match(route, /function buildAttachmentModerationFeedback/);
+  assert.match(route, /moderation_feedback: moderationFeedback/);
+  assert.match(route, /moderation_feedback: \{/);
+  assert.match(page, /privateModerationFeedback = payload\?\.moderation_feedback \?\? null/);
+  assert.match(page, /message\?\.code === "KERUV_ATTACHMENT_BLOCKED"/);
+
   assert.match(sharedLedger, /if \(v_warning_count < 3\) then/);
   assert.match(sharedLedger, /when v_warning_count = 3 then 10/);
   assert.match(sharedLedger, /when v_warning_count = 4 then 60/);

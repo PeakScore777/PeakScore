@@ -7588,7 +7588,7 @@ body:has(.ps-community-picker-modal.is-name-style-modal) .ps-community-editor-ov
 }
 
 
-/* Final stacking fix: asset collections must be visible above the editor.
+/* Final stacking fix: asset collections must be visible above the editor. */
 .ps-community-banner-picker-overlay,
 .ps-community-poster-collection-overlay,
 .ps-community-nameplate-collection-overlay {

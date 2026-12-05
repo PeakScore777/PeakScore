@@ -3798,3 +3798,73 @@
     text-overflow:ellipsis!important;
   }
 }
+
+
+/* Vertical-only status expansion for profile and member-list profile view. */
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
+.ps-community-editor-preview-avatar-row {
+  overflow:visible!important;
+}
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
+.ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord,
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
+.ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:hover,
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
+.ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:focus,
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
+.ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:focus-visible {
+  top:23.5px!important;
+  width:fit-content!important;
+  min-width:0!important;
+  max-width:min(248px,calc(100% - 154px))!important;
+  height:auto!important;
+  min-height:44px!important;
+  max-height:none!important;
+  transform:none!important;
+  transform-origin:top left!important;
+  align-items:flex-start!important;
+}
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
+.ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:hover,
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
+.ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:focus,
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
+.ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:focus-visible {
+  width:fit-content!important;
+  max-width:min(248px,calc(100% - 154px))!important;
+  height:auto!important;
+  max-height:none!important;
+  z-index:40!important;
+}
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
+.ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:hover > .ps-community-note-bubble-text,
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
+.ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:focus > .ps-community-note-bubble-text,
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
+.ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:focus-visible > .ps-community-note-bubble-text {
+  display:block!important;
+  width:100%!important;
+  max-width:100%!important;
+  height:auto!important;
+  max-height:none!important;
+  overflow:visible!important;
+  white-space:normal!important;
+  overflow-wrap:anywhere!important;
+  word-break:normal!important;
+  text-overflow:clip!important;
+  -webkit-line-clamp:unset!important;
+  line-clamp:unset!important;
+}
+@media(max-width:560px) {
+  .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
+  .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord,
+  .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
+  .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:hover,
+  .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
+  .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:focus,
+  .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
+  .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:focus-visible {
+    top:16px!important;
+    max-width:min(230px,calc(100% - 120px))!important;
+  }
+}

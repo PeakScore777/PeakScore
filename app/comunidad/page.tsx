@@ -1568,11 +1568,14 @@ export default function CommunityPage() {
   const mobileMembersDragRef = useRef<{ pointerId: number; startY: number; lastY: number; lastAt: number; velocityY: number; panel: HTMLElement; dragging: boolean } | null>(null);
   const [mobileMembersMounted, setMobileMembersMounted] = useState(false);
   const [isMobileCommunityViewport, setIsMobileCommunityViewport] = useState(false);
+  const [isMobileMeetingViewport, setIsMobileMeetingViewport] = useState(false);
 
   useEffect(() => {
     const mobileQuery = window.matchMedia("(max-width: 680px)");
+    const meetingMobileQuery = window.matchMedia("(max-width: 760px)");
     const syncMemberPanelToViewport = () => {
       setIsMobileCommunityViewport(mobileQuery.matches);
+      setIsMobileMeetingViewport(meetingMobileQuery.matches);
       setMemberListOpen(!mobileQuery.matches);
       // Desktop keeps the roster visible. Mobile warms it later during idle time,
       // so the first swipe does not mount a large member tree mid-gesture.
@@ -1580,7 +1583,11 @@ export default function CommunityPage() {
     };
     syncMemberPanelToViewport();
     mobileQuery.addEventListener("change", syncMemberPanelToViewport);
-    return () => mobileQuery.removeEventListener("change", syncMemberPanelToViewport);
+    meetingMobileQuery.addEventListener("change", syncMemberPanelToViewport);
+    return () => {
+      mobileQuery.removeEventListener("change", syncMemberPanelToViewport);
+      meetingMobileQuery.removeEventListener("change", syncMemberPanelToViewport);
+    };
   }, []);
 
   useEffect(() => {
@@ -2008,14 +2015,14 @@ export default function CommunityPage() {
     ),
   );
   const isMeetingChannel = activeChannel?.channel_type === "voice" || activeChannel?.channel_type === "stage";
-  const isMeetingDocked = !isMobileCommunityViewport
+  const isMeetingDocked = !isMobileMeetingViewport
     && !isMeetingChannel
     && meetingJoinRequested
     && meetingJoinCompleted
     && joinedMeetingChannel !== null;
 
   useEffect(() => {
-    if (!isMobileCommunityViewport || !meetingJoinRequested || isMeetingChannel) return;
+    if (!isMobileMeetingViewport || !meetingJoinRequested || isMeetingChannel) return;
     meetingMobilePanelActionsRef.current?.leave();
     updateCommunityVoicePresence(null);
     setMeetingJoinRequested(false);
@@ -2023,7 +2030,7 @@ export default function CommunityPage() {
     setJoinedMeetingChannel(null);
     setMeetingJoinError("");
     handleMeetingMobilePanelActionsChange(null);
-  }, [isMobileCommunityViewport, isMeetingChannel, meetingJoinRequested, updateCommunityVoicePresence, handleMeetingMobilePanelActionsChange]);
+  }, [isMobileMeetingViewport, isMeetingChannel, meetingJoinRequested, updateCommunityVoicePresence, handleMeetingMobilePanelActionsChange]);
   const messageById = useMemo(
     () => new Map(messages.map((message) => [message.id, message])),
     [messages],
@@ -4580,7 +4587,7 @@ export default function CommunityPage() {
     const isCurrentChannel = channel.id === activeChannelIdRef.current || channel.id === activeChannelId;
     const isVoiceChannel = channel.channel_type === "voice" || channel.channel_type === "stage";
     const isJoinedVoiceChannel = channel.id === joinedMeetingChannel?.id;
-    const keepMeetingOnDesktop = !isMobileCommunityViewport
+    const keepMeetingOnDesktop = !isMobileMeetingViewport
       && meetingJoinRequested
       && meetingJoinCompleted
       && (!isVoiceChannel || isJoinedVoiceChannel);

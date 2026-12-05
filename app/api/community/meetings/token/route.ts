@@ -56,8 +56,10 @@ async function createMeetingToken(request: Request) {
   const { data: { user }, error: authError } = authResult;
   if (authError) {
     const authErrorName = authError.name ?? "";
-    const authErrorMessage = authError.message ?? "";
-    if (/AuthRetryableFetchError|fetch failed|failed to fetch|network|timeout|timed out|load failed|connection/i.test(authErrorName + " " + authErrorMessage)) {
+    const authErrorStatus = authError.status;
+    if (/AuthRetryableFetchError|fetch failed|failed to fetch|network|timeout|timed out|load failed|connection/i.test(authErrorName)
+      || authErrorStatus === 0
+      || (typeof authErrorStatus === "number" && authErrorStatus >= 500)) {
       return fail(
         "No hay conexión con el servicio de autenticación. Comprueba tu conexión a Internet e inténtalo de nuevo.",
         503,

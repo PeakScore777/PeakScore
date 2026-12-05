@@ -1756,6 +1756,96 @@ body:has(.ps-community-editor-overlay) {
 @media (prefers-reduced-motion: reduce) {
   .ps-community-editor-theme-stop,
   .ps-community-editor-sidebar-color-picker {
+  /* Keep the picker in the settings rail's normal flow so later sections move down. */
+  position: static !important;
+  z-index: auto !important;
+  inset: auto !important;
+  display: grid !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  margin-top: 9px !important;
+  box-sizing: border-box !important;
+  gap: 12px !important;
+  padding: 13px !important;
+  border: 1px solid #3a424d !important;
+  border-radius: 10px !important;
+  background: #171c23 !important;
+  box-shadow: 0 8px 22px #0008, inset 0 1px 0 rgb(255 255 255 / 3%) !important;
+  animation: none !important;
+}
+
+.ps-community-editor-sidebar-color-picker .ps-community-color-picker-plane {
+  width: 100%;
+  height: 174px;
+  border-radius: 6px;
+  background-image: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent);
+}
+
+.ps-community-editor-sidebar-color-picker .ps-community-color-picker-hue-wrap {
+  margin: 1px 0 2px;
+}
+
+.ps-community-editor-sidebar-color-picker .ps-community-color-picker-hue {
+  height: 15px;
+  background: linear-gradient(90deg,#ff0000 0%,#ffff00 16.66%,#00ff00 33.33%,#00ffff 50%,#0000ff 66.66%,#ff00ff 83.33%,#ff0000 100%) !important;
+}
+
+.ps-community-editor-sidebar-color-picker .ps-community-color-picker-hue::-webkit-slider-runnable-track {
+  height: 15px;
+  background: transparent;
+}
+
+.ps-community-editor-sidebar-color-picker .ps-community-color-picker-hue::-moz-range-track {
+  height: 15px;
+  background: transparent;
+}
+
+.ps-community-editor-sidebar-color-picker .ps-community-color-picker-hex {
+  height: 42px;
+  gap: 9px;
+  border-color: #3a424d;
+  border-radius: 7px;
+  background: #222a35;
+  padding: 0 9px;
+}
+
+.ps-community-color-picker-value-swatch {
+  display: block;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 5px;
+}
+
+.ps-community-editor-sidebar-color-picker .ps-community-color-picker-hex button {
+  width: 29px;
+  height: 29px;
+  flex: 0 0 29px;
+  color: #b5c0ce;
+}
+
+.ps-community-editor-sidebar-color-picker .ps-community-color-picker-hex button:hover {
+  background: #354254;
+  color: #fff;
+}
+
+@media (max-width: 760px) {
+  .ps-community-editor-sidebar-color-picker {
+    width: 100% !important;
+    max-width: none !important;
+    padding: 11px !important;
+    gap: 10px !important;
+  }
+
+  .ps-community-editor-sidebar-color-picker .ps-community-color-picker-plane {
+    height: 164px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ps-community-editor-theme-stop {
     animation: none !important;
     transition: none !important;
   }

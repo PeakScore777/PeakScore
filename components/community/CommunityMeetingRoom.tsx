@@ -1272,6 +1272,7 @@ export default function CommunityMeetingRoom({
   }, [status, scheduleControlsHide, clearControlsHideTimer]);
 
   const mountedRef = useRef(true);
+  const roomRefreshFrameRef = useRef<number | null>(null);
   const speakingRefreshTimerRef = useRef<number | null>(null);
   const connectAttemptRef = useRef(0);
   const connectionInFlightRef = useRef(false);
@@ -1286,6 +1287,10 @@ export default function CommunityMeetingRoom({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      if (roomRefreshFrameRef.current !== null) {
+        window.cancelAnimationFrame(roomRefreshFrameRef.current);
+        roomRefreshFrameRef.current = null;
+      }
       if (speakingRefreshTimerRef.current !== null) {
         window.clearTimeout(speakingRefreshTimerRef.current);
         speakingRefreshTimerRef.current = null;
@@ -1307,7 +1312,11 @@ export default function CommunityMeetingRoom({
   }, [disconnectRoomSafely]);
 
   const refreshRoom = useCallback(() => {
-    if (mountedRef.current) setRoomRevision((value) => value + 1);
+    if (!mountedRef.current || roomRefreshFrameRef.current !== null) return;
+    roomRefreshFrameRef.current = window.requestAnimationFrame(() => {
+      roomRefreshFrameRef.current = null;
+      if (mountedRef.current) setRoomRevision((value) => value + 1);
+    });
   }, []);
 
   // Active-speaker events can arrive much more often than roster/track changes.

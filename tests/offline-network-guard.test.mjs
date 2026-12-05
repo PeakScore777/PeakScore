@@ -41,6 +41,7 @@ test("analytics does not initialize offline and pauses when connectivity is lost
 test("offline screen reuses the VC water background and join-button design", async () => {
   const background = await readFile(new URL("../components/community/CommunityVoiceLiquidBackground.tsx", import.meta.url), "utf8");
   const voiceCss = await readFile(new URL("../app/comunidad/community-chat-live.css", import.meta.url), "utf8");
+  const communityCss = await readFile(new URL("../app/comunidad/community-global.css", import.meta.url), "utf8");
   const offlineStart = community.indexOf('if (!isCommunityOnline)');
   const offlineEnd = community.indexOf('if (loading)', offlineStart);
   assert.ok(offlineStart >= 0 && offlineEnd > offlineStart, "offline screen branch exists");
@@ -59,6 +60,6 @@ test("offline screen reuses the VC water background and join-button design", asy
   assert.match(background, /ambient: enableOnMobileRef\.current && isMobileViewport \? 2400 : 0/);
   assert.match(background, /\}, \[\]\);/);
   assert.doesNotMatch(background, /\}, \[enableOnMobile\]\);/);
-  assert.match(voiceCss, /community-page\[data-community-surface="light"\] \.community-voice-channel-participant-name/);
+  assert.match(communityCss, /community-page\[data-community-surface="light"\] \.community-voice-channel-participant-name/);
   assert.match(voiceCss, /community-page\.community-offline-page \.community-voice-lobby-liquid-canvas/);
 });

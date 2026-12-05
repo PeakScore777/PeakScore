@@ -253,11 +253,11 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
         cache: "no-store",
         signal: catalogController.signal,
       });
+      const catalog = await catalogResponse.json().catch(() => null) as CatalogPayload | null;
       if (catalogRequestTimeout !== null) {
         window.clearTimeout(catalogRequestTimeout);
         catalogRequestTimeout = null;
       }
-      const catalog = await catalogResponse.json().catch(() => null) as CatalogPayload | null;
       if (requestId !== refreshRequestRef.current) return;
       if (!catalogResponse.ok) throw new Error(catalog?.error ?? "No se pudo cargar la colección de firmas visuales.");
 
@@ -731,6 +731,33 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
         }
         .ps-community-nameplate-collection-modal .ps-community-poster-header-actions button {
           background:#080808!important;border-color:#202020!important;color:#f0f2f5!important;
+          white-space:nowrap!important;min-width:34px!important;
+        }
+        .ps-community-nameplate-collection-modal .ps-community-poster-add-trigger {
+          min-width:116px!important;padding-inline:10px!important;
+        }
+        .ps-community-nameplate-collection-modal .ps-community-nameplate-card,
+        .ps-community-nameplate-collection-modal .ps-community-nameplate-tile,
+        .ps-community-nameplate-collection-modal .ps-community-nameplate-admin-panel,
+        .ps-community-nameplate-collection-modal .ps-community-nameplate-trim-editor,
+        .ps-community-nameplate-collection-modal .ps-community-nameplate-frame-editor,
+        .ps-community-nameplate-collection-modal .ps-community-nameplate-footer {
+          background:#050607!important;border-color:#181818!important;
+        }
+        .ps-community-nameplate-collection-modal .ps-community-nameplate-tile {
+          background-color:#050607!important;
+        }
+        .ps-community-nameplate-collection-modal .ps-community-nameplate-tile.is-selected {
+          border-color:#292929!important;
+        }
+        .ps-community-nameplate-collection-modal .ps-community-nameplate-admin-panel input,
+        .ps-community-nameplate-collection-modal .ps-community-nameplate-admin-panel select,
+        .ps-community-nameplate-collection-modal .ps-community-nameplate-preview-actions button,
+        .ps-community-nameplate-collection-modal .ps-community-nameplate-footer>.ps-community-poster-back {
+          background:#080808!important;border-color:#202020!important;color:#e8e8e8!important;
+        }
+        .ps-community-nameplate-collection-modal .ps-community-nameplate-content>.ps-community-nameplate-grid {
+          scrollbar-color:#202020 transparent!important;
         }
         .ps-community-nameplate-content>.ps-community-nameplate-grid{
           flex:1 1 auto!important;min-height:0!important;max-height:none!important;

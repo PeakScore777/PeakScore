@@ -2193,3 +2193,44 @@ body:has(.community-page[data-community-surface="light"]) {
   text-shadow: none !important;
 }
 
+
+
+/* Light roster rule requested: every other member name is black, regardless
+   of that member's saved cosmetic colour. The signed-in user's own row is
+   explicitly excluded so their chosen white name remains intact. */
+:root:has(.community-page[data-community-surface="light"])
+.community-page .community-member-sidebar
+.community-member-row:not(.community-member-current-user):not(.community-member-self-row)
+.community-member-nameplate,
+:root:has(.community-page[data-community-surface="light"])
+.community-page .community-member-sidebar
+.community-member-system-bot
+.community-member-nameplate {
+  color: #151b25 !important;
+  -webkit-text-fill-color: #151b25 !important;
+  background: none !important;
+  background-image: none !important;
+  background-color: transparent !important;
+  background-clip: border-box !important;
+  -webkit-background-clip: border-box !important;
+  -webkit-text-stroke: 0 !important;
+  text-shadow: none !important;
+}
+
+/* Keep inner animated glyphs/text fragments in the same black ink for other
+   members only; the current user's own nameplate is deliberately untouched. */
+:root:has(.community-page[data-community-surface="light"])
+.community-page .community-member-sidebar
+.community-member-row:not(.community-member-current-user):not(.community-member-self-row)
+.community-member-nameplate :is(span, i, b, strong),
+:root:has(.community-page[data-community-surface="light"])
+.community-page .community-member-sidebar
+.community-member-system-bot
+.community-member-nameplate :is(span, i, b, strong) {
+  color: #151b25 !important;
+  -webkit-text-fill-color: #151b25 !important;
+  background: none !important;
+  background-image: none !important;
+  -webkit-text-stroke: 0 !important;
+  text-shadow: none !important;
+}

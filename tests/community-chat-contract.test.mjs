@@ -674,8 +674,16 @@ testCase("meeting reaction panel has no Todos tile or expanded all-reactions cat
   assert.match(meetingComponent, /MEETING_REACTION_GRID\]/);
 });
 
-testCase("teacher private channel lock gets a white badge only in the light theme", () => {
-  assert.match(page, /community-private-channel-lock" \+ \(channel\.slug === "sala-de-profesores" \? " is-teacher-channel" : ""\)/);
-  assert.match(communityThemeCss, /data-community-surface="light" \.community-layout \.community-private-channel-lock\.is-teacher-channel[\s\S]*?background:#fff!important/);
-  assert.match(communityThemeCss, /community-private-channel-lock\.is-teacher-channel[\s\S]*?color:#17191d!important/);
+testCase("teacher private channel locks have a white badge and inherit the channel glyph color in light theme", () => {
+  assert.match(page, /channel\.slug === "sala-de-profesores" \|\| channel\.slug === "voz-de-profesores"/);
+  assert.match(styles, /body:has\(\.community-page\[data-community-surface="light"\]\)[\s\S]*?community-private-channel-lock\.is-teacher-channel[\s\S]*?background:#fff!important/);
+  assert.match(styles, /community-private-channel-lock\.is-teacher-channel[\s\S]*?color:inherit!important/);
+  assert.match(styles, /community-private-channel-lock\.is-teacher-channel[\s\S]*?stroke:currentColor!important/);
+});
+
+testCase("quick reactions are shifted 10px right and use six columns after removing Todos", () => {
+  const quickReactionShift = communityMeetingStyles.slice(communityMeetingStyles.lastIndexOf("/* The quick reaction row now has six options"));
+  assert.match(quickReactionShift, /width:calc\(100% - 10px\)!important/);
+  assert.match(quickReactionShift, /margin-left:10px!important/);
+  assert.match(quickReactionShift, /grid-template-columns:repeat\(6,minmax\(0,1fr\)\)!important/);
 });

@@ -581,3 +581,31 @@ testCase("community attachment preview clears after confirmed upload and sent im
   assert.match(page, /onClick=\{\(\) => setAttachmentPreview\(\{/);
   assert.doesNotMatch(page, /<a href=\{message\.attachment_url\}[^>]*target="_blank"/);
 });
+
+testCase("blocked community posts return a private Rafael notice with warning progress and timeout details", async () => {
+  const sharedLedger = await readFile(new URL("../supabase/migrations/20261202143055_keruv_rafael_shared_blocked_attempts.sql", import.meta.url), "utf8");
+  const timeoutOwner = await readFile(new URL("../supabase/migrations/20261202145505_rafael_owns_automatic_timeout_notice.sql", import.meta.url), "utf8");
+
+  assert.match(deleteRoute, /function buildPrivateRafaelFeedback/);
+  assert.match(deleteRoute, /register_keruv_blocked_attempt/);
+  assert.match(deleteRoute, /moderation_feedback: moderationFeedback/);
+  assert.match(deleteRoute, /warning_limit: 3/);
+  assert.match(deleteRoute, /timeout_applied: timeoutApplied/);
+  assert.match(deleteRoute, /warning_count: warningCount/);
+  assert.match(deleteRoute, /contains\("metadata", \{ source_message_id: messageId, target_user_id: userId \}\)/);
+  assert.match(deleteRoute, /if \(status\.restriction_type === "timeout"[\s\S]*?moderation_feedback:/);
+  assert.match(page, /let privateModerationFeedback: PrivateModerationFeedback \| null = null/);
+  assert.match(page, /privateModerationFeedback = payload\?\.moderation_feedback \?\? null/);
+  assert.match(page, /id: "private-moderation-"/);
+  assert.match(page, /setMessages\(\(current\) => \[\.\.\.current, feedbackMessage\]\)/);
+  assert.match(page, /setError\(""\);\s*return false;/);
+  assert.match(page, /feedback\.timeout_applied && feedback\.expires_at/);
+  assert.doesNotMatch(deleteRoute, /No se pudo enviar el mensaje\. Inténtalo de nuevo\./);
+
+  assert.match(sharedLedger, /if \(v_warning_count < 3\) then/);
+  assert.match(sharedLedger, /when v_warning_count = 3 then 10/);
+  assert.match(sharedLedger, /when v_warning_count = 4 then 60/);
+  assert.match(sharedLedger, /else 1440/);
+  assert.match(timeoutOwner, /'automated_by', 'rafael'/);
+  assert.match(timeoutOwner, /'RAFAEL · Silencio temporal aplicado'/);
+});

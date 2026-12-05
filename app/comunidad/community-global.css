@@ -5302,3 +5302,62 @@ body:has(.community-page[data-community-surface="light"])
     z-index: 220 !important;
   }
 }
+
+
+/* Keep the mobile chat canvas mounted at a stable viewport size.
+   A member/channel drawer is only a layer above chat; it must never shrink the
+   flex child, remount the feed, or trigger a late reflow when it slides away. */
+@media (max-width: 1180px) and (orientation: portrait), (max-width: 900px) {
+  .community-page .community-layout {
+    position: relative !important;
+    isolation: isolate !important;
+  }
+
+  .community-page .community-server-rail {
+    position: relative !important;
+    z-index: 260 !important;
+    flex: 0 0 var(--community-mobile-rail-width, 60px) !important;
+    width: var(--community-mobile-rail-width, 60px) !important;
+    min-width: var(--community-mobile-rail-width, 60px) !important;
+  }
+
+  .community-page .community-chat-column {
+    position: fixed !important;
+    top: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    left: var(--community-mobile-rail-width, 60px) !important;
+    z-index: 100 !important;
+    display: flex !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: 100dvh !important;
+    min-height: 0 !important;
+    max-height: 100dvh !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+    transform: none !important;
+    visibility: visible !important;
+  }
+
+  .community-page .community-member-sidebar {
+    left: var(--community-mobile-rail-width, 60px) !important;
+    right: 0 !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+  }
+
+  .community-page .community-layout.community-mobile-members-open .community-chat-column {
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+  }
+}
+
+@media (max-width: 760px) {
+  .community-page {
+    --community-mobile-rail-width: 54px;
+  }
+}

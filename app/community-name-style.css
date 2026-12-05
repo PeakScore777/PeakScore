@@ -214,7 +214,7 @@
 .ps-community-profile-name.is-name-style-8bit,
 .community-chat-author.is-name-style-8bit,
 .ps-community-status-profile-copy > strong.is-name-style-8bit {
-  font-family:var(--font-press-start),var(--font-silkscreen),monospace !important;font-size:.82em !important;letter-spacing:-.08em;
+  font-family:var(--font-name-pixel),Pixelify Sans,monospace !important;
 }
 .ps-community-name-render.is-name-style-vampyre,
 .ps-community-editor-preview-name-static.is-name-style-vampyre,
@@ -3324,22 +3324,7 @@
 }
 
 
-/* Pixel display-name refinement: preserve the 8-bit character while making
-   the glyphs legible at real profile sizes instead of shrinking them. */
-.ps-community-name-render.is-name-style-8bit,
-.ps-community-editor-preview-name-static.is-name-style-8bit,
-.community-member-nameplate.is-name-style-8bit,
-.ps-community-profile-name.is-name-style-8bit,
-.community-chat-author.is-name-style-8bit,
-.ps-community-status-profile-copy > strong.is-name-style-8bit {
-  font-size: 1em !important;
-  letter-spacing: -0.025em !important;
-  line-height: 1.25 !important;
-}
-.ps-community-editor-preview-name-static.is-name-style-8bit {
-  font-size: clamp(21px, 1.8vw, 26px) !important;
-  line-height: 1.3 !important;
-}
+/* The 8Bit face inherits the same size and baseline as every other font. */
 .ps-community-status-profile-preview .ps-community-status-profile-copy>strong.color-default,
 .ps-community-status-profile-preview .ps-community-status-profile-copy>strong.color-default.effect-plain,
 .ps-community-profile-live-card .ps-community-editor-preview-name-static.color-default {

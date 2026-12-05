@@ -185,6 +185,11 @@ type CommunityMemberProfile = {
   isSystemBot?: boolean;
 };
 
+const COMMUNITY_OFFLINE_MESSAGE = "Sin conexión a internet. Comprueba tu conexión y vuelve a intentarlo.";
+
+// Backend and provider diagnostics must never be printed in the browser console.
+function keepCommunityDiagnosticsPrivate(_message: string, _details?: unknown) {}
+
 const miguelMissingStatusRpcWarnings = new Set<string>();
 
 function reportMiguelStatusRpcError(rpcName: string, error: { code?: string | null }) {
@@ -192,13 +197,13 @@ function reportMiguelStatusRpcError(rpcName: string, error: { code?: string | nu
   if (code === "PGRST202") {
     if (miguelMissingStatusRpcWarnings.has(rpcName)) return;
     miguelMissingStatusRpcWarnings.add(rpcName);
-    console.warn("[PeakScore Community] MIGUEL status RPC is missing from the connected Supabase schema. Apply the pending MIGUEL migrations before relying on client-side hold timers.", {
+    keepCommunityDiagnosticsPrivate("[PeakScore Community] MIGUEL status RPC is missing from the connected Supabase schema. Apply the pending MIGUEL migrations before relying on client-side hold timers.", {
       rpc: rpcName,
       code,
     });
     return;
   }
-  console.warn("[PeakScore Community] MIGUEL status could not refresh.", { rpc: rpcName, code });
+  keepCommunityDiagnosticsPrivate("[PeakScore Community] MIGUEL status could not refresh.", { rpc: rpcName, code });
 }
 
 const KERUV_BOT_ID = "system-guardian:keruv";
@@ -1640,6 +1645,9 @@ export default function CommunityPage() {
   const [sending, setSending] = useState(false);
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const [error, setError] = useState("");
+  const [isCommunityOnline, setIsCommunityOnline] = useState(() =>
+    typeof navigator === "undefined" ? true : navigator.onLine,
+  );
   const [mobileChannelsOpen, setMobileChannelsOpen] = useState(false);
 
   const [onlineMemberIds, setOnlineMemberIds] = useState<string[]>([]);
@@ -1655,6 +1663,34 @@ export default function CommunityPage() {
   const [mobileMembersMounted, setMobileMembersMounted] = useState(false);
   const [isMobileCommunityViewport, setIsMobileCommunityViewport] = useState(false);
   const [isMobileMeetingViewport, setIsMobileMeetingViewport] = useState(false);
+
+  useEffect(() => {
+    const handleOffline = () => {
+      setIsCommunityOnline(false);
+      setError(COMMUNITY_OFFLINE_MESSAGE);
+      setSending(false);
+      setUploadingAttachment(false);
+      // Stop token refresh and realtime reconnect loops while the browser is offline.
+      supabase.auth.stopAutoRefresh();
+      supabase.realtime.disconnect();
+    };
+    const handleOnline = () => {
+      setIsCommunityOnline(true);
+      setError((current) => current === COMMUNITY_OFFLINE_MESSAGE ? "" : current);
+      supabase.auth.startAutoRefresh();
+      supabase.realtime.connect();
+      setPresenceReconnectKey((current) => current + 1);
+    };
+
+    window.addEventListener("offline", handleOffline);
+    window.addEventListener("online", handleOnline);
+    if (!navigator.onLine) handleOffline();
+
+    return () => {
+      window.removeEventListener("offline", handleOffline);
+      window.removeEventListener("online", handleOnline);
+    };
+  }, []);
 
   useEffect(() => {
     const mobileQuery = window.matchMedia("(max-width: 680px)");
@@ -2011,16 +2047,16 @@ export default function CommunityPage() {
     currentVoicePresenceRef.current = next;
 
     const presence = communityPresenceChannelRef.current;
-    if (!presence) return;
+    if (!presence || !isCommunityOnline || !navigator.onLine) return;
     void presence.track({
       online_at: presenceOnlineAtRef.current,
       voice_channel_id: next.channelId,
       voice_space_id: next.spaceId,
       voice_joined_at: next.joinedAt,
     }).catch((presenceError: unknown) => {
-      console.warn("[PeakScore Community] Voice presence update failed.", presenceError);
+      keepCommunityDiagnosticsPrivate("[PeakScore Community] Voice presence update failed.", presenceError);
     });
-  }, [activeSpace, channels]);
+  }, [activeSpace, channels, isCommunityOnline]);
 
   useEffect(() => {
     const current = currentVoicePresenceRef.current;
@@ -2343,7 +2379,7 @@ export default function CommunityPage() {
           dispatchCommunityProfileOpenEvent(memberId);
         }, retryDelay);
 
-        console.warn("[PeakScore Community] Profile request will retry automatically.", {
+        keepCommunityDiagnosticsPrivate("[PeakScore Community] Profile request will retry automatically.", {
           attempt,
           retryDelayMs: retryDelay,
           reason: cause instanceof Error ? cause.message : "unknown",
@@ -2557,7 +2593,7 @@ export default function CommunityPage() {
     // On mobile, do not fetch the full member directory until the user opens
     // the member panel or commits to the horizontal chat-to-members gesture.
     // Mentions use their own narrow search RPC and remain available meanwhile.
-    if (!userId || !activeSpace?.id || !mobileMembersMounted) return;
+    if (!userId || !activeSpace?.id || !mobileMembersMounted || !isCommunityOnline) return;
     const authenticatedUserId = userId;
     let active = true;
     async function loadCommunityMembers() {
@@ -2583,7 +2619,7 @@ export default function CommunityPage() {
         if (!active) return;
         if (membershipError) {
           setCommunityMembersError(true);
-          console.warn("[Community] Could not load space memberships.", { code: membershipError.code });
+          keepCommunityDiagnosticsPrivate("[Community] Could not load space memberships.", { code: membershipError.code });
           return;
         }
         const memberIds = (memberships ?? []).map((membership) => membership.user_id);
@@ -2596,7 +2632,7 @@ export default function CommunityPage() {
           if (!active) return;
           if (spaceProfilesError) {
             setCommunityMembersError(true);
-            console.warn("[Community] Could not load space member profiles.", { code: spaceProfilesError.code });
+            keepCommunityDiagnosticsPrivate("[Community] Could not load space member profiles.", { code: spaceProfilesError.code });
             return;
           }
           memberData = (spaceProfiles ?? []) as MemberRow[];
@@ -2610,7 +2646,7 @@ export default function CommunityPage() {
         if (!active) return;
         if (memberError) {
           setCommunityMembersError(true);
-          console.warn("[Community] Could not load the member roster.", { code: memberError.code });
+          keepCommunityDiagnosticsPrivate("[Community] Could not load the member roster.", { code: memberError.code });
           return;
         }
         memberData = (globalProfiles ?? []) as MemberRow[];
@@ -2759,7 +2795,7 @@ export default function CommunityPage() {
       const roleRows = roleRowsResult;
       let appearanceRows: MemberAppearanceRow[] = [];
       if (appearanceResult.error) {
-        console.warn("[Community] Optional member appearance unavailable.", { code: appearanceResult.error.code });
+        keepCommunityDiagnosticsPrivate("[Community] Optional member appearance unavailable.", { code: appearanceResult.error.code });
       } else {
         appearanceRows = (appearanceResult.data ?? []) as MemberAppearanceRow[];
       }
@@ -2909,12 +2945,12 @@ export default function CommunityPage() {
           });
         }
       }).catch((nameplateError: unknown) => {
-        console.warn("[Community] Optional member nameplates could not be hydrated.", nameplateError);
+        keepCommunityDiagnosticsPrivate("[Community] Optional member nameplates could not be hydrated.", nameplateError);
       });
       } catch (memberLoadError) {
         if (active) {
           setCommunityMembersError(true);
-          console.warn("[Community] Member list failed to load.", memberLoadError);
+          keepCommunityDiagnosticsPrivate("[Community] Member list failed to load.", memberLoadError);
         }
       } finally {
         if (active) setCommunityMembersLoading(false);
@@ -2952,7 +2988,7 @@ export default function CommunityPage() {
       if (rosterRefreshTimeout !== null) window.clearTimeout(rosterRefreshTimeout);
       void supabase.removeChannel(rosterEventChannel);
     };
-  }, [userId, activeSpace?.id, activeSpace?.space_type, mobileMembersMounted]);
+  }, [userId, activeSpace?.id, activeSpace?.space_type, mobileMembersMounted, isCommunityOnline]);
 
   const communityBotRoster = useMemo(
     () => communityMembers.filter((member) => member.isSystemBot),
@@ -3073,7 +3109,7 @@ export default function CommunityPage() {
             && markerError.code !== "42P01"
             && markerError.code !== "PGRST205"
           ) {
-            console.warn("[PeakScore Community] Channel read marker was not saved.", { code: markerError.code });
+            keepCommunityDiagnosticsPrivate("[PeakScore Community] Channel read marker was not saved.", { code: markerError.code });
           }
         })
         .catch(() => {
@@ -3245,7 +3281,7 @@ export default function CommunityPage() {
       canModerateBotSecurity,
     ));
     if (botMessagesResult.error && !["42P01", "PGRST205", "PGRST204"].includes(botMessagesResult.error.code ?? "")) {
-      console.warn("[PeakScore Community] Bot messages could not be loaded.", botMessagesResult.error.code);
+      keepCommunityDiagnosticsPrivate("[PeakScore Community] Bot messages could not be loaded.", botMessagesResult.error.code);
     }
 
     let rowsData: Array<{
@@ -3370,7 +3406,7 @@ export default function CommunityPage() {
         );
         if (requestId !== messageLoadRequestRef.current || activeChannelIdRef.current !== channelId) return;
         if (botMentionProfilesError) {
-          console.warn("[PeakScore Community] Bot mention resolution is unavailable.", botMentionProfilesError.code);
+          keepCommunityDiagnosticsPrivate("[PeakScore Community] Bot mention resolution is unavailable.", botMentionProfilesError.code);
           setMentionDisplayNames({});
         } else {
           setMentionDisplayNames(Object.fromEntries(
@@ -3530,7 +3566,7 @@ export default function CommunityPage() {
       compatiblePublicRoleBadges = (legacyBadges.data ?? []) as PublicRoleBadge[];
     }
     if (authorsError || badgeError || metricsError || signedImagesResult.error || mentionProfilesResult.error) {
-      console.warn("[PeakScore Community] Optional profile/badge/metrics/attachment/mention data is unavailable.", {
+      keepCommunityDiagnosticsPrivate("[PeakScore Community] Optional profile/badge/metrics/attachment/mention data is unavailable.", {
         profiles: authorsError?.code ?? null,
         publicBadges: badgeError?.code ?? null,
         metrics: metricsError?.code ?? null,
@@ -3874,7 +3910,7 @@ export default function CommunityPage() {
           p_space_id: resolvedSpace.id,
         });
         if (joinError) {
-          console.warn("[PeakScore Community] Could not register public PreICFES membership.", { code: joinError.code });
+          keepCommunityDiagnosticsPrivate("[PeakScore Community] Could not register public PreICFES membership.", { code: joinError.code });
         }
       }
 
@@ -4120,7 +4156,7 @@ export default function CommunityPage() {
             return next;
           });
         } catch (readMarkerError) {
-          console.warn("[PeakScore Community] Unread markers could not be restored.", readMarkerError);
+          keepCommunityDiagnosticsPrivate("[PeakScore Community] Unread markers could not be restored.", readMarkerError);
         }
       })();
     }
@@ -4131,7 +4167,7 @@ export default function CommunityPage() {
 
 
   useEffect(() => {
-    if (!activeChannelId || !userId) return;
+    if (!activeChannelId || !userId || !isCommunityOnline) return;
     const channelId = activeChannelId;
     const channelTypingExpiryTimers = typingExpiryTimersRef.current;
     const pendingRealtimeMessageIds = pendingRealtimeMessageIdsRef.current;
@@ -4400,7 +4436,7 @@ export default function CommunityPage() {
     };
     void startMessageSubscription().catch((subscriptionError: unknown) => {
       if (isMessageSubscriptionActive) {
-        console.warn("[PeakScore Community] Private chat subscription could not start.", subscriptionError);
+        keepCommunityDiagnosticsPrivate("[PeakScore Community] Private chat subscription could not start.", subscriptionError);
       }
     });
     return () => {
@@ -4433,12 +4469,12 @@ export default function CommunityPage() {
       setCommunityTypingUsers((current) => current.filter((item) => item.channelId !== channelId));
       void supabase.removeChannel(messageSubscription);
     };
-  }, [activeChannelId, userId, loadMessages, channels, isFounder, profile]);
+  }, [activeChannelId, userId, loadMessages, channels, isFounder, profile, isCommunityOnline]);
 
   // Listen for inserts across the channels the member can currently see.
   // The local last-read timestamp is only advanced when a channel is opened.
   useEffect(() => {
-    if (!userId || !activeSpaceId || channels.length === 0) return;
+    if (!userId || !activeSpaceId || channels.length === 0 || !isCommunityOnline) return;
     const allowedChannelIds = new Set(channels.map((channel) => channel.id));
     const notificationChannel = supabase.channel("community-unread-" + activeSpaceId)
       .on("postgres_changes", {
@@ -4492,7 +4528,7 @@ export default function CommunityPage() {
       })
       .subscribe();
     return () => { void supabase.removeChannel(notificationChannel); };
-  }, [userId, activeSpaceId, channels, markChannelRead, isFounder, profile, playCommunityMessageNotification]);
+  }, [userId, activeSpaceId, channels, markChannelRead, isFounder, profile, playCommunityMessageNotification, isCommunityOnline]);
 
   useEffect(() => {
     function handleVisibilityChange() {
@@ -4521,7 +4557,7 @@ export default function CommunityPage() {
   // Global presence carries online state and the member's current voice-channel session.
   // The same low-frequency Presence sync powers the compact Discord-style voice roster.
   useEffect(() => {
-    if (!userId) return;
+    if (!userId || !isCommunityOnline) return;
     let isPresenceEffectActive = true;
     const presence = supabase.channel("community-presence", {
       config: { presence: { key: userId } },
@@ -4601,16 +4637,16 @@ export default function CommunityPage() {
             setOnlineMemberIds(syncedMemberIds);
           } else {
             ownPresenceTrackedRef.current = null;
-            console.warn("[PeakScore Community] Presence registration was not confirmed.", { status: trackStatus });
+            keepCommunityDiagnosticsPrivate("[PeakScore Community] Presence registration was not confirmed.", { status: trackStatus });
           }
         } catch (presenceError) {
           if (!isPresenceEffectActive) return;
           ownPresenceTrackedRef.current = null;
-          console.warn("[PeakScore Community] Presence registration failed.", presenceError);
+          keepCommunityDiagnosticsPrivate("[PeakScore Community] Presence registration failed.", presenceError);
         }
       } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
         // CLOSED is expected when this effect is cleaned up; it is not an app error.
-        console.warn("[PeakScore Community] Presence subscription interrupted.", {
+        keepCommunityDiagnosticsPrivate("[PeakScore Community] Presence subscription interrupted.", {
           status,
           error: subscribeError,
         });
@@ -4627,7 +4663,7 @@ export default function CommunityPage() {
       message?: string;
       channel?: string;
     }) => {
-      if (isPresenceEffectActive && payload.extension === "system" && payload.status === "error") {
+      if (isPresenceEffectActive && isCommunityOnline && navigator.onLine && payload.extension === "system" && payload.status === "error") {
         ownPresenceTrackedRef.current = null;
         const message = (payload.message ?? "").toLowerCase();
         if (message.includes("token has expired")) {
@@ -4637,7 +4673,7 @@ export default function CommunityPage() {
             if (!isPresenceEffectActive) return;
             if (refreshError || !data.session?.access_token) {
               presenceReconnectInFlightRef.current = false;
-              console.warn("[PeakScore Community] Realtime token refresh failed.", {
+              keepCommunityDiagnosticsPrivate("[PeakScore Community] Realtime token refresh failed.", {
                 message: refreshError?.message ?? "No refreshed access token was returned.",
               });
               return;
@@ -4651,7 +4687,7 @@ export default function CommunityPage() {
           }).catch((refreshError: unknown) => {
             if (!isPresenceEffectActive) return;
             presenceReconnectInFlightRef.current = false;
-            console.warn("[PeakScore Community] Realtime token refresh failed.", refreshError);
+            keepCommunityDiagnosticsPrivate("[PeakScore Community] Realtime token refresh failed.", refreshError);
           });
           return;
         }
@@ -4671,7 +4707,7 @@ export default function CommunityPage() {
           return;
         }
 
-        console.warn("[PeakScore Community] Realtime reported a presence-channel issue.", {
+        keepCommunityDiagnosticsPrivate("[PeakScore Community] Realtime reported a presence-channel issue.", {
           message: payload.message,
           channel: payload.channel,
         });
@@ -4696,7 +4732,7 @@ export default function CommunityPage() {
       }
       void supabase.removeChannel(presence);
     };
-  }, [userId, presenceReconnectKey, activeSpace?.id]);
+  }, [userId, presenceReconnectKey, activeSpace?.id, isCommunityOnline]);
 
   const visibleMessages = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -5192,6 +5228,10 @@ export default function CommunityPage() {
 
   async function sendMessage(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
+    if (!isCommunityOnline || !navigator.onLine) {
+      setError(COMMUNITY_OFFLINE_MESSAGE);
+      return false;
+    }
     if (isCommunityMiguelUrgentHeld) {
       appendPrivateGuardianNotice(
         activeChannel,
@@ -5324,7 +5364,7 @@ export default function CommunityPage() {
         setReactionPickerFor(null);
         return true;
       } catch (commandError) {
-        setError(commandError instanceof Error ? commandError.message : "No se pudo ejecutar el comando.");
+        setError(!isCommunityOnline || !navigator.onLine ? COMMUNITY_OFFLINE_MESSAGE : "No se pudo ejecutar el comando. Inténtalo de nuevo.");
         return false;
       } finally {
         setSending(false);
@@ -5656,9 +5696,7 @@ export default function CommunityPage() {
         setError("");
         return false;
       }
-      setError(sendError instanceof Error
-        ? sendError.message
-        : "No se pudo completar el envío. Comprueba tu conexión e inténtalo de nuevo.");
+      setError(!isCommunityOnline || !navigator.onLine ? COMMUNITY_OFFLINE_MESSAGE : "No se pudo enviar el mensaje. Inténtalo de nuevo.");
       return false;
     } finally {
       setSending(false);
@@ -5977,14 +6015,14 @@ export default function CommunityPage() {
       });
       const payload = await response.json().catch(() => null) as { error?: string; attachmentCleanup?: string } | null;
       if (!response.ok) {
-        const messageError = payload?.error ?? "No se pudo eliminar el mensaje. Inténtalo de nuevo.";
+        const messageError = "No se pudo eliminar el mensaje. Inténtalo de nuevo.";
         restoreMessage();
         setDeleteMessageError(messageError);
         setError(messageError);
         return false;
       }
       if (payload?.attachmentCleanup === "pending") {
-        console.warn("[PeakScore Community] Message deleted but its private attachment needs cleanup.");
+        keepCommunityDiagnosticsPrivate("[PeakScore Community] Message deleted but its private attachment needs cleanup.");
       }
       return true;
     } catch {
@@ -6898,7 +6936,7 @@ export default function CommunityPage() {
           <div ref={feedScrollRef} onScroll={handleFeedScroll} className={"community-chat-scroll" + (editingMessageId ? " is-editing-message" : "")}>
             <div className="community-chat-messages">
 
-              {error && <p role="alert" className="community-chat-error">{error}</p>}
+              {error && <p role="alert" className={"community-chat-error" + (error === COMMUNITY_OFFLINE_MESSAGE ? " is-network-offline" : "")}>{error}</p>}
 
               {visibleMessages.length === 0 ? (
                 <div className="community-chat-welcome">
@@ -7805,11 +7843,11 @@ export default function CommunityPage() {
                 setMeetingJoinCompleted(true);
                 updateCommunityVoicePresence(joinedMeetingChannel.id);
               }}
-              onConnectionFailed={(message) => {
+              onConnectionFailed={() => {
                 updateCommunityVoicePresence(null);
                 setMeetingJoinRequested(false);
                 setMeetingJoinCompleted(false);
-                setMeetingJoinError(message);
+                setMeetingJoinError("No se pudo conectar a la sala. Comprueba tu conexión e inténtalo de nuevo.");
               }}
               onReturnToLobby={() => {
                 updateCommunityVoicePresence(null);

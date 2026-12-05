@@ -5130,7 +5130,25 @@ body:has(.community-page[data-community-surface="light"])
     border-radius: 9px !important;
   }
   .community-page .community-member-sheet-grabber {
-    display: none !important;
+    display: flex !important;
+    flex: 0 0 18px !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 18px !important;
+    padding: 5px 0 3px !important;
+    box-sizing: border-box !important;
+    touch-action: none !important;
+    cursor: grab !important;
+  }
+  .community-page .community-member-sheet-grabber > span {
+    display: block !important;
+    width: 36px !important;
+    height: 4px !important;
+    border-radius: 999px !important;
+    background: #737780 !important;
+    opacity: .7 !important;
   }
   .community-page .community-member-self-heading,
   .community-page .community-member-roster-heading {

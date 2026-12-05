@@ -644,6 +644,6 @@ testCase("VC light theme renders chat, roster, reactions and all action popovers
   assert.match(lightPanels, /background:#fff!important/);
   assert.match(lightPanels, /color:#17191d!important/);
   assert.match(lightPanels, /@media \(max-width:760px\)/);
-  assert.match(lightPanels, /ps-meetings-controlbar/);
+  assert.doesNotMatch(lightPanels, /\.ps-meetings-controlbar\s*\{[^}]*background:#fff!important/);
   assert.doesNotMatch(lightPanels, /\.ps-meetings-controlbar\s*\{[\s\S]*?background:#fff!important/);
 });

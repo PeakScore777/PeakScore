@@ -3101,7 +3101,7 @@ export default function CommunityMeetingRoom({
   const isStage = channelType === "stage";
   const canSpeak = permissions?.canSpeak === true;
 
-  return (
+  const meetingRoomSurface = (
     <>
     <section
       ref={meetingShellRef}
@@ -4161,4 +4161,9 @@ export default function CommunityMeetingRoom({
       )}
     </>
   );
+  // The minimized desktop call must escape the chat column's stacking and
+  // clipping contexts, while the active room keeps its original layout.
+  return isBackgrounded && typeof document !== "undefined"
+    ? createPortal(meetingRoomSurface, document.body)
+    : meetingRoomSurface;
 }

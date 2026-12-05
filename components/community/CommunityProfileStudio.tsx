@@ -7876,11 +7876,11 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
 }
 
 /* Profile editor status bubble: one-line preview, same-bubble expansion. */
-.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.has-status,
-.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.has-status:hover,
-.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.has-status:focus,
-.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.has-status:focus-visible,
-.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.has-status:active {
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble,
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble:hover,
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble:focus,
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble:focus-visible,
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble:active {
   background:linear-gradient(180deg,#32343a 0%,#292b30 100%)!important;
   background-color:#292b30!important;
   border-color:#454850!important;
@@ -7928,7 +7928,7 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
   overflow-wrap:anywhere!important;
   word-break:normal!important;
 }
-.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.has-status::before {
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble::before {
   left:-10px!important;
   top:1px!important;
   bottom:auto!important;
@@ -7937,7 +7937,7 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
   background:#2b2d31!important;
   box-shadow:0 0 0 2px #232428!important;
 }
-.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.has-status::after {
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble::after {
   left:-17px!important;
   top:-5px!important;
   bottom:auto!important;

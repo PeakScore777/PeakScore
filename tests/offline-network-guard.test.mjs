@@ -74,6 +74,8 @@ test("community message controls use neutral/dark and white/light surfaces", asy
   assert.match(liveCss, /community-chat-composer-emoji-picker \{/);
   assert.match(liveCss, /community-chat-message-actions \.community-chat-action/);
   assert.match(liveCss, /community-chat-add-menu button:hover/);
+  assert.match(liveCss, /community-chat-reaction-chip-active:hover \{\s*border-color:#818894!important/);
+  assert.match(liveCss, /community-chat-reaction-chip-active:hover \{[\s\S]*?background:#252a31!important/);
   assert.match(liveCss, /community-page\.community-offline-page \.community-offline-center h2/);
   assert.match(liveCss, /font-family:var\(--font-geist-sans\),Inter/);
 });

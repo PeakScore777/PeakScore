@@ -1923,3 +1923,13 @@ body:has(.ps-community-editor-overlay) {
   overflow-wrap: anywhere !important;
   word-break: normal !important;
 }
+
+
+/* Asset collections must sit above the profile editor overlay. */
+.ps-community-banner-picker-overlay,
+.ps-community-poster-collection-overlay,
+.ps-community-nameplate-collection-overlay {
+  position:fixed!important;
+  inset:0!important;
+  z-index:2147483500!important;
+}

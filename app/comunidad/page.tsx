@@ -10,7 +10,7 @@ import {
   Hash, ArrowLeft, Search, Send, Users, X, ShieldCheck, LockKeyhole, ClipboardList, FileUp,
   Megaphone, Trophy, BookOpen, GraduationCap, Radio, Volume2, Podcast, MessageCircle,
   MoreHorizontal, Layers3, SmilePlus, Smile, Reply, FileImage, Pencil, Check, Copy,
-  Palette, Settings2, ChevronDown, Settings, Plus, FolderPlus, Trash2, Star, Bot,
+  Palette, Settings2, ChevronDown, ChevronRight, Settings, Plus, FolderPlus, Trash2, Star, Bot,
   MicOff, CameraOff, Moon, Sun,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
@@ -1579,14 +1579,59 @@ export default function CommunityPage() {
   const copyFeedbackTimeoutRef = useRef<number | null>(null);
   const [messageMenuPlacement, setMessageMenuPlacement] = useState<{
     messageId: string;
-    side: "right" | "left";
-    vertical: "below" | "above";
+    left: number;
+    top: number;
   } | null>(null);
+  const [reactionPickerPlacement, setReactionPickerPlacement] = useState<{
+    messageId: string;
+    left: number;
+    top: number;
+  } | null>(null);
+  const [reactionPickerSearch, setReactionPickerSearch] = useState("");
   const [messageToDelete, setMessageToDelete] = useState<Message | null>(null);
   const [attachmentPreview, setAttachmentPreview] = useState<{ url: string; alt: string } | null>(null);
   const [deletingMessage, setDeletingMessage] = useState(false);
   const [deleteMessageError, setDeleteMessageError] = useState("");
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!messageMenuFor && !reactionPickerFor) return;
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest(
+        ".community-message-context-menu-portal, .community-message-reaction-picker-portal, .community-message-more-trigger, .community-chat-reaction-action",
+      )) return;
+      setMessageMenuFor(null);
+      setMessageMenuPlacement(null);
+      setReactionPickerFor(null);
+      setReactionPickerPlacement(null);
+      setReactionPickerSearch("");
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setMessageMenuFor(null);
+      setMessageMenuPlacement(null);
+      setReactionPickerFor(null);
+      setReactionPickerPlacement(null);
+      setReactionPickerSearch("");
+    };
+    const closeOnViewportChange = () => {
+      setMessageMenuFor(null);
+      setMessageMenuPlacement(null);
+      setReactionPickerFor(null);
+      setReactionPickerPlacement(null);
+    };
+    document.addEventListener("pointerdown", closeOnOutsidePointer);
+    document.addEventListener("keydown", closeOnEscape);
+    window.addEventListener("resize", closeOnViewportChange);
+    window.addEventListener("scroll", closeOnViewportChange, true);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsidePointer);
+      document.removeEventListener("keydown", closeOnEscape);
+      window.removeEventListener("resize", closeOnViewportChange);
+      window.removeEventListener("scroll", closeOnViewportChange, true);
+    };
+  }, [messageMenuFor, reactionPickerFor]);
 
   useEffect(() => () => {
     if (copyFeedbackTimeoutRef.current !== null) {
@@ -7374,10 +7419,29 @@ export default function CommunityPage() {
                             <div className="community-chat-reaction-picker-anchor community-chat-reaction-action-anchor">
                               <button
                                 type="button"
-                                onClick={() => {
+                                onClick={(event) => {
+                                  if (reactionPickerFor === message.id) {
+                                    setReactionPickerFor(null);
+                                    setReactionPickerPlacement(null);
+                                    setReactionPickerSearch("");
+                                    return;
+                                  }
+                                  const rect = event.currentTarget.getBoundingClientRect();
+                                  const pickerWidth = 264;
+                                  const pickerHeight = 224;
+                                  const left = Math.max(12, Math.min(
+                                    rect.right - pickerWidth,
+                                    window.innerWidth - pickerWidth - 12,
+                                  ));
+                                  const preferredTop = rect.top - pickerHeight - 10;
+                                  const top = preferredTop >= 12
+                                    ? preferredTop
+                                    : Math.min(rect.bottom + 10, window.innerHeight - pickerHeight - 12);
                                   setMessageMenuFor(null);
                                   setMessageMenuPlacement(null);
-                                  setReactionPickerFor((current) => current === message.id ? null : message.id);
+                                  setReactionPickerSearch("");
+                                  setReactionPickerPlacement({ messageId: message.id, left, top: Math.max(12, top) });
+                                  setReactionPickerFor(message.id);
                                 }}
                                 className="community-chat-action community-chat-reaction-action"
                                 aria-label="Añadir reacción"
@@ -7387,14 +7451,48 @@ export default function CommunityPage() {
                               >
                                 <SmilePlus size={15}/>
                               </button>
-                              {reactionPickerFor === message.id && (
-                                <div className="community-chat-reaction-picker">
-                                  {CHAT_REACTIONS.map((emoji) => (
-                                    <button type="button" key={emoji} disabled={isCommunityInteractionBlocked} onClick={() => void toggleReaction(message, emoji)}
-                                      aria-label={"Reaccionar con " + emoji}>{emoji}</button>
-                                  ))}
-                                </div>
-                              )}
+                              {reactionPickerFor === message.id
+                                && reactionPickerPlacement?.messageId === message.id
+                                && typeof document !== "undefined"
+                                && createPortal(
+                                  <div
+                                    className="community-message-reaction-picker-portal"
+                                    data-surface={appearanceSurfaceMode}
+                                    role="dialog"
+                                    aria-label="Reaccionar al mensaje"
+                                    style={{ left: reactionPickerPlacement.left, top: reactionPickerPlacement.top }}
+                                  >
+                                    <div className="community-message-reaction-picker-heading">
+                                      <strong>Reacciones</strong>
+                                      <button type="button" aria-label="Cerrar reacciones" onClick={() => {
+                                        setReactionPickerFor(null);
+                                        setReactionPickerPlacement(null);
+                                        setReactionPickerSearch("");
+                                      }}><X size={16}/></button>
+                                    </div>
+                                    <input
+                                      className="community-message-reaction-search"
+                                      type="search"
+                                      value={reactionPickerSearch}
+                                      onChange={(event) => setReactionPickerSearch(event.target.value)}
+                                      placeholder="Buscar emoji"
+                                      aria-label="Buscar emoji"
+                                    />
+                                    <div className="community-message-reaction-grid">
+                                      {CHAT_REACTIONS.filter((emoji) => !reactionPickerSearch.trim() || emoji.includes(reactionPickerSearch.trim())).map((emoji) => (
+                                        <button type="button" key={emoji} disabled={isCommunityInteractionBlocked}
+                                          onClick={() => {
+                                            void toggleReaction(message, emoji);
+                                            setReactionPickerFor(null);
+                                            setReactionPickerPlacement(null);
+                                            setReactionPickerSearch("");
+                                          }}
+                                          aria-label={"Reaccionar con " + emoji}>{emoji}</button>
+                                      ))}
+                                    </div>
+                                  </div>,
+                                  document.body,
+                                )}
                             </div>
                             <button type="button" onClick={() => beginReply(message)} className="community-chat-action" disabled={isCommunityInteractionBlocked}>
                               <Reply size={15}/><span>Responder{message.reply_count > 0 ? " · " + message.reply_count : ""}</span>
@@ -7411,19 +7509,21 @@ export default function CommunityPage() {
                                   const trigger = document.getElementById("community-message-more-" + message.id);
                                   const rect = trigger?.getBoundingClientRect();
                                   if (!rect) return;
-                                  const menuWidth = 194;
-                                  const menuHeight = 174;
-                                  const viewportPadding = 14;
-                                  // Keep the menu on the right of the ellipsis whenever the viewport allows it.
-                                  const side = rect.right + 8 + menuWidth <= window.innerWidth - viewportPadding
-                                    ? "right"
-                                    : "left";
-                                  // Prefer opening above the action bar; only fall below when there is not enough room.
-                                  const vertical = rect.top >= menuHeight + viewportPadding
-                                    ? "above"
-                                    : "below";
+                                  const menuWidth = 260;
+                                  const menuHeight = message.author_id === userId ? 252 : 174;
+                                  const viewportPadding = 12;
+                                  const left = Math.max(viewportPadding, Math.min(
+                                    rect.right - menuWidth,
+                                    window.innerWidth - menuWidth - viewportPadding,
+                                  ));
+                                  const preferredTop = rect.top - menuHeight - 8;
+                                  const top = preferredTop >= viewportPadding
+                                    ? preferredTop
+                                    : Math.min(rect.bottom + 8, window.innerHeight - menuHeight - viewportPadding);
                                   setReactionPickerFor(null);
-                                  setMessageMenuPlacement({ messageId: message.id, side, vertical });
+                                  setReactionPickerPlacement(null);
+                                  setReactionPickerSearch("");
+                                  setMessageMenuPlacement({ messageId: message.id, left, top: Math.max(viewportPadding, top) });
                                   setMessageMenuFor(message.id);
                                 }}
                                 className={"community-chat-action community-message-more-trigger" + (messageMenuFor === message.id ? " is-open" : "")}
@@ -7432,58 +7532,92 @@ export default function CommunityPage() {
                                 aria-expanded={messageMenuFor === message.id}>
                                 <MoreHorizontal size={18}/>
                               </button>
-                              {messageMenuFor === message.id && (
-                                <div
-                                  className={
-                                    "community-message-context-menu"
-                                    + " is-open-to-" + (messageMenuPlacement?.messageId === message.id ? messageMenuPlacement.side : "right")
-                                    + " is-open-" + (messageMenuPlacement?.messageId === message.id ? messageMenuPlacement.vertical : "below")
-                                  }
-                                  role="menu"
-                                  aria-label="Opciones del mensaje"
-                                  onMouseEnter={() => setMessageMenuFor(message.id)}
-                                >
-                                  <button type="button" role="menuitem" onClick={() => { beginReply(message); setMessageMenuFor(null); }}>
-                                    <Reply size={16}/>Responder
-                                  </button>
-                                  <button
-                                    type="button"
-                                    role="menuitem"
-                                    onClick={() => void copyMessageText(message)}
-                                    aria-live="polite"
+                              {messageMenuFor === message.id
+                                && messageMenuPlacement?.messageId === message.id
+                                && typeof document !== "undefined"
+                                && createPortal(
+                                  <div
+                                    className="community-message-context-menu-portal"
+                                    data-surface={appearanceSurfaceMode}
+                                    role="menu"
+                                    aria-label="Opciones del mensaje"
+                                    style={{ left: messageMenuPlacement.left, top: messageMenuPlacement.top }}
                                   >
-                                    {copyFeedbackFor?.messageId === message.id && copyFeedbackFor.status === "copied"
-                                      ? <><Check size={16}/>¡Texto copiado!</>
-                                      : copyFeedbackFor?.messageId === message.id && copyFeedbackFor.status === "failed"
-                                        ? <><Copy size={16}/>No se pudo copiar</>
-                                        : <><Copy size={16}/>Copiar texto</>}
-                                  </button>
-                                  {message.author_id === userId && (
-                                    <>
-                                      <div className="community-message-menu-divider"/>
-                                      <button type="button" role="menuitem" disabled={isCommunityInteractionBlocked} onClick={() => { beginEdit(message); setMessageMenuFor(null); }}>
-                                        <Pencil size={16}/>Editar mensaje
-                                      </button>
-                                      <button type="button" role="menuitem" className="is-danger" onClick={(event) => {
+                                    <div className="community-message-menu-quick-reactions" aria-label="Reacciones rápidas">
+                                      {CHAT_REACTIONS.slice(0, 4).map((emoji) => (
+                                        <button type="button" key={emoji} aria-label={"Reaccionar con " + emoji}
+                                          disabled={isCommunityInteractionBlocked}
+                                          onClick={() => {
+                                            void toggleReaction(message, emoji);
+                                            setMessageMenuFor(null);
+                                            setMessageMenuPlacement(null);
+                                          }}>{emoji}</button>
+                                      ))}
+                                    </div>
+                                    <button type="button" role="menuitem" className="community-message-context-menu-item"
+                                      disabled={isCommunityInteractionBlocked}
+                                      onClick={(event) => {
+                                        const rect = event.currentTarget.getBoundingClientRect();
+                                        const pickerWidth = 264;
+                                        const pickerHeight = 224;
+                                        const left = Math.max(12, Math.min(rect.right - pickerWidth, window.innerWidth - pickerWidth - 12));
+                                        const preferredTop = rect.top - pickerHeight - 8;
+                                        const top = preferredTop >= 12 ? preferredTop : Math.min(rect.bottom + 8, window.innerHeight - pickerHeight - 12);
                                         setMessageMenuFor(null);
-                                        setDeleteMessageError("");
-                                        if (event.shiftKey) {
-                                          // Discord-style shortcut: Shift + click deletes without opening the confirmation.
-                                          setDeletingMessage(true);
-                                          void deleteMessage(message).then((deleted) => {
-                                            setDeletingMessage(false);
-                                            if (!deleted) setMessageToDelete(message);
-                                          });
-                                          return;
-                                        }
-                                        setMessageToDelete(message);
+                                        setMessageMenuPlacement(null);
+                                        setReactionPickerSearch("");
+                                        setReactionPickerPlacement({ messageId: message.id, left, top: Math.max(12, top) });
+                                        setReactionPickerFor(message.id);
                                       }}>
-                                        <Trash2 size={16}/>Eliminar mensaje
-                                      </button>
-                                    </>
-                                  )}
-                                </div>
-                              )}
+                                      <Smile size={16}/><span>Añadir reacción</span><ChevronRight size={15} className="community-message-menu-chevron"/>
+                                    </button>
+                                    <div className="community-message-menu-divider"/>
+                                    <button type="button" role="menuitem" className="community-message-context-menu-item"
+                                      onClick={() => { beginReply(message); setMessageMenuFor(null); setMessageMenuPlacement(null); }}>
+                                      <Reply size={16}/><span>Responder</span>
+                                    </button>
+                                    <button type="button" role="menuitem" className="community-message-context-menu-item"
+                                      onClick={() => void copyMessageText(message)} aria-live="polite">
+                                      {copyFeedbackFor?.messageId === message.id && copyFeedbackFor.status === "copied"
+                                        ? <><Check size={16}/><span>¡Texto copiado!</span></>
+                                        : copyFeedbackFor?.messageId === message.id && copyFeedbackFor.status === "failed"
+                                          ? <><Copy size={16}/><span>No se pudo copiar</span></>
+                                          : <><Copy size={16}/><span>Copiar texto</span></>}
+                                    </button>
+                                    {message.author_id === userId && (
+                                      <>
+                                        <div className="community-message-menu-divider"/>
+                                        <button type="button" role="menuitem" className="community-message-context-menu-item"
+                                          disabled={isCommunityInteractionBlocked}
+                                          onClick={() => {
+                                            beginEdit(message);
+                                            setMessageMenuFor(null);
+                                            setMessageMenuPlacement(null);
+                                          }}>
+                                          <Pencil size={16}/><span>Editar mensaje</span>
+                                        </button>
+                                        <button type="button" role="menuitem" className="community-message-context-menu-item is-danger"
+                                          onClick={(event) => {
+                                            setMessageMenuFor(null);
+                                            setMessageMenuPlacement(null);
+                                            setDeleteMessageError("");
+                                            if (event.shiftKey) {
+                                              setDeletingMessage(true);
+                                              void deleteMessage(message).then((deleted) => {
+                                                setDeletingMessage(false);
+                                                if (!deleted) setMessageToDelete(message);
+                                              });
+                                              return;
+                                            }
+                                            setMessageToDelete(message);
+                                          }}>
+                                          <Trash2 size={16}/><span>Eliminar mensaje</span>
+                                        </button>
+                                      </>
+                                    )}
+                                  </div>,
+                                  document.body,
+                                )}
                             </div>
                           </div>
                         </div>

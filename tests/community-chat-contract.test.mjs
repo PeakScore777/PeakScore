@@ -615,3 +615,14 @@ testCase("VC in light community theme uses a white canvas without changing profi
   assert.match(lightVcRules, /\.ps-meetings-stage[\s\S]*?background:#fff!important/);
   assert.doesNotMatch(lightVcRules, /ps-meetings-camera-tile|ps-meetings-controls|ps-meetings-controlbar/);
 });
+
+
+testCase("VC light theme uses black control captions and profile name while raising the mobile solo tile by 60px", () => {
+  const lightVcTypography = communityMeetingStyles.slice(communityMeetingStyles.lastIndexOf("/* Light theme typography for voice controls"));
+  assert.match(lightVcTypography, /data-community-surface="light"/);
+  assert.match(lightVcTypography, /\.ps-meetings-control-group > small[\s\S]*?color:#111318!important/);
+  assert.match(lightVcTypography, /\.ps-meetings-camera-name-text[\s\S]*?color:#111318!important/);
+  assert.match(lightVcTypography, /background:rgb\(255 255 255 \/ 94%\)!important/);
+  assert.match(lightVcTypography, /translate3d\(0,-60px,0\)!important/);
+  assert.doesNotMatch(lightVcTypography, /\.ps-meetings-controls\s*\{/);
+});

@@ -2047,6 +2047,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   return createPortal(
     <div
       className="ps-community-editor-overlay"
+      data-surface-mode={surfaceMode}
       data-close-confirming={closeConfirmationOpen ? "true" : undefined}
       role="presentation"
       onMouseDown={(event) => {
@@ -2056,6 +2057,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
     <div
       ref={editorDialogRef}
       className="ps-community-editor-v2"
+      data-surface-mode={surfaceMode}
       data-close-confirming={closeConfirmationOpen ? "true" : undefined}
       style={previewStyle}
       role="dialog"
@@ -8876,6 +8878,24 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
     flex: 0 0 18px !important;
   }
 }
+
+/* Dark profile studio: use a true black canvas instead of exposing the page
+   through a translucent gray scrim. Light mode and the live profile card keep
+   their own palettes. */
+.ps-community-editor-overlay[data-surface-mode="dark"] {
+  background: #000 !important;
+}
+.ps-community-editor-v2[data-surface-mode="dark"],
+.ps-community-editor-v2[data-surface-mode="dark"] > .ps-community-editor-main,
+.ps-community-editor-v2[data-surface-mode="dark"] .ps-community-editor-workspace-discord,
+.ps-community-editor-v2[data-surface-mode="dark"] .ps-community-editor-settings-sidebar,
+.ps-community-editor-v2[data-surface-mode="dark"] .ps-community-editor-settings-sidebar > .ps-community-editor-settings-section {
+  background: #000 !important;
+}
+.ps-community-editor-v2[data-surface-mode="dark"] .ps-community-editor-header {
+  background: #000 !important;
+}
+
 `}
 </style>
     </div>

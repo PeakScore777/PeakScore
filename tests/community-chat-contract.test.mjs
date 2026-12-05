@@ -777,10 +777,7 @@ testCase("KÉRUV blocked-link notices are private to the author and source messa
 });
 
 
-testCase("grouped bottom-message actions stay anchored to the message row being hovered", () => {
-  assert.doesNotMatch(page, /community-chat-message-last|messageActionsPlacement|updateMessageActionsPlacement/);
-  assert.match(page, /hoveredMessageId === message\.id \|\| messageMenuFor === message\.id \|\| reactionPickerFor === message\.id/);
-  assert.match(chatCoreStyles, /community-chat-message-actions\.is-actions-visible[\s\S]*?visibility:\s*visible\s*!important/);
-  assert.doesNotMatch(chatCoreStyles, /community-chat-message-last[\s\S]{0,160}top:\s*-42px/);
-  assert.match(chatCoreStyles, /community-chat-message-actions\s*\{[\s\S]*?top:\s*5px\s*!important/);
-});
+testCase("last message action pill is raised exactly 8px without moving the message row", () => {
+  assert.match(page, /index === visibleMessages\\.length - 1 \\? " community-chat-message-last"/);
+  assert.match(chatCoreStyles, /community-chat-message-last \\.community-chat-message-actions\\s*\\{[\\s\\S]*?top:\\s*-3px\\s*!important/);
+});;

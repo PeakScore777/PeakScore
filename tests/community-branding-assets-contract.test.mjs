@@ -60,6 +60,10 @@ testCase("only the Founder can upload community branding; icons stay static and 
   assert.match(assetsRoute, /MAX_AUDIO_BYTES = 10 \* 1024 \* 1024/);
   assert.match(assetsRoute, /space\.id === "00000000-0000-4000-8000-000000000001"/);
   assert.match(assetsRoute, /Branding space lookup failed/);
+  const publicFailureCalls = [...assetsRoute.matchAll(/return fail\(([\s\S]*?)\);/g)]
+    .map(([, call]) => call)
+    .join("\n");
+  assert.doesNotMatch(publicFailureCalls, /error\\.message|Supabase|bucket|migraci[oó]n/i);
 });
 
 testCase("the branding editor exposes image, GIF, MP4 and WAV banner uploads with accurate media previews", () => {

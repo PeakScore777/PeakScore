@@ -439,6 +439,52 @@ type CommunityTimeoutRestriction = {
   issued_at: string;
   expires_at: string;
 };
+type CommunityBotVisibilityRow = {
+  bot_key: string;
+  command_key: string | null;
+  metadata: unknown;
+};
+
+function canViewerReadCommunityBotMessage(
+  row: CommunityBotVisibilityRow,
+  viewerId: string | null,
+  isFounder: boolean,
+  canModerateSecurity: boolean,
+) {
+  if (isFounder) return true;
+  if (!viewerId) return false;
+
+  const metadata = row.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata)
+    ? row.metadata as Record<string, unknown>
+    : {};
+  const targetUserId = typeof metadata.target_user_id === "string"
+    ? metadata.target_user_id
+    : null;
+  const commandKey = row.command_key ?? "";
+
+  if (row.bot_key === "rafael") {
+    return (commandKey.startsWith("warning_") || commandKey === "automatic_timeout")
+      && targetUserId === viewerId;
+  }
+
+  if (row.bot_key === "keruv") {
+    return commandKey.startsWith("protection_") && targetUserId === viewerId;
+  }
+
+  if (row.bot_key === "miguel") {
+    const securityNotice = [
+      "raid_protection",
+      "admin_change_burst",
+      "admin_change_burst_updated",
+      "urgent_containment",
+    ].includes(commandKey);
+    return securityNotice && (targetUserId === viewerId || canModerateSecurity);
+  }
+
+  // Bot commands, status cards, and administrative output are Founder-only.
+  return false;
+}
+
 function communityBotMetadata(
   botKey: string,
   metadata: CommunityBotMetadata | null | undefined,
@@ -3164,10 +3210,19 @@ export default function CommunityPage() {
             .order("id", { ascending: false })
             .limit(60),
     ]);
-    const botRows = botMessagesResult.error ? [] : (botMessagesResult.data ?? []) as Array<{
+    const fetchedBotRows = botMessagesResult.error ? [] : (botMessagesResult.data ?? []) as Array<{
       id: string; channel_id: string; bot_key: string; command_key: string | null;
       body: string; created_at: string; metadata: CommunityBotMetadata | null;
     }>;
+    const canModerateBotSecurity = Boolean(profile?.roles?.some((role) =>
+      role.role_key === "administrador" || role.role_key === "moderador",
+    ));
+    const botRows = fetchedBotRows.filter((bot) => canViewerReadCommunityBotMessage(
+      { bot_key: bot.bot_key, command_key: bot.command_key, metadata: bot.metadata },
+      userId,
+      isFounder,
+      canModerateBotSecurity,
+    ));
     if (botMessagesResult.error && !["42P01", "PGRST205", "PGRST204"].includes(botMessagesResult.error.code ?? "")) {
       console.warn("[PeakScore Community] Bot messages could not be loaded.", botMessagesResult.error.code);
     }
@@ -3655,7 +3710,7 @@ export default function CommunityPage() {
     }
     if (!onlyMessageIds?.length) messageHydrationReadyChannelRef.current = channelId;
     setError("");
-  }, [channels, activeSpaceId, activeSpaceType, userId, communityMembersById, profile]);
+  }, [channels, activeSpaceId, activeSpaceType, userId, communityMembersById, profile, isFounder]);
 
   const stopCommunityTyping = useCallback(() => {
     if (typingStopTimeoutRef.current !== null) {
@@ -4147,6 +4202,15 @@ export default function CommunityPage() {
           created_at?: string;
           metadata?: unknown;
         };
+        const canModerateBotSecurity = Boolean(profile?.roles?.some((role) =>
+          role.role_key === "administrador" || role.role_key === "moderador",
+        ));
+        if (!canViewerReadCommunityBotMessage({
+          bot_key: typeof row.bot_key === "string" ? row.bot_key : "",
+          command_key: typeof row.command_key === "string" ? row.command_key : null,
+          metadata: row.metadata,
+        }, userId, isFounder, canModerateBotSecurity)) return;
+
         if (row.bot_key === "rafael" && row.command_key === "automatic_timeout"
           && row.metadata && typeof row.metadata === "object") {
           const metadata = row.metadata as Record<string, unknown>;
@@ -4348,7 +4412,7 @@ export default function CommunityPage() {
       setCommunityTypingUsers((current) => current.filter((item) => item.channelId !== channelId));
       void supabase.removeChannel(messageSubscription);
     };
-  }, [activeChannelId, userId, loadMessages, channels]);
+  }, [activeChannelId, userId, loadMessages, channels, isFounder, profile]);
 
   // Listen for inserts across the channels the member can currently see.
   // The local last-read timestamp is only advanced when a channel is opened.
@@ -4379,9 +4443,22 @@ export default function CommunityPage() {
         schema: "public",
         table: "community_bot_messages",
       }, (payload) => {
-        const row = payload.new as { channel_id?: string };
+        const row = payload.new as {
+          channel_id?: string;
+          bot_key?: string;
+          command_key?: string | null;
+          metadata?: unknown;
+        };
         const channelId = row.channel_id;
         if (!channelId || !allowedChannelIds.has(channelId)) return;
+        const canModerateBotSecurity = Boolean(profile?.roles?.some((role) =>
+          role.role_key === "administrador" || role.role_key === "moderador",
+        ));
+        if (!canViewerReadCommunityBotMessage({
+          bot_key: typeof row.bot_key === "string" ? row.bot_key : "",
+          command_key: typeof row.command_key === "string" ? row.command_key : null,
+          metadata: row.metadata,
+        }, userId, isFounder, canModerateBotSecurity)) return;
         playCommunityMessageNotification();
         if (activeChannelIdRef.current === channelId && document.visibilityState === "visible") {
           markChannelRead(channelId, userId, activeSpaceId);
@@ -4394,7 +4471,7 @@ export default function CommunityPage() {
       })
       .subscribe();
     return () => { void supabase.removeChannel(notificationChannel); };
-  }, [userId, activeSpaceId, channels, markChannelRead, isFounder, playCommunityMessageNotification]);
+  }, [userId, activeSpaceId, channels, markChannelRead, isFounder, profile, playCommunityMessageNotification]);
 
   useEffect(() => {
     function handleVisibilityChange() {

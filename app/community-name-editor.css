@@ -7586,3 +7586,30 @@ body:has(.ps-community-picker-modal.is-name-style-modal) .ps-community-editor-ov
   line-height: 1.25 !important;
   text-transform: none !important;
 }
+
+
+/* Final stacking fix: asset collections must be visible above the editor.
+.ps-community-banner-picker-overlay,
+.ps-community-poster-collection-overlay,
+.ps-community-nameplate-collection-overlay {
+  position:fixed!important;
+  inset:0!important;
+  z-index:2147483647!important;
+  display:grid!important;
+  pointer-events:auto!important;
+  visibility:visible!important;
+}
+body:has(.ps-community-banner-picker-overlay) .ps-community-editor-overlay,
+body:has(.ps-community-poster-collection-overlay) .ps-community-editor-overlay,
+body:has(.ps-community-nameplate-collection-overlay) .ps-community-editor-overlay {
+  visibility:hidden!important;
+  pointer-events:none!important;
+}
+.ps-community-banner-picker-overlay > .ps-community-avatar-picker-modal,
+.ps-community-poster-collection-overlay > .ps-community-poster-collection-modal,
+.ps-community-nameplate-collection-overlay > .ps-community-nameplate-collection-modal {
+  position:relative!important;
+  z-index:1!important;
+  pointer-events:auto!important;
+  visibility:visible!important;
+}

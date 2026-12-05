@@ -134,36 +134,6 @@ const MEETING_REACTION_GRID = [
   "👌","👍","👎","❤️","💔","🔥","🎉","✨","💯"
 ] as const;
 const MEETING_SKIN_TONES = ["", "🏻", "🏼", "🏽", "🏾", "🏿"] as const;
-const MEETING_REACTION_NAMES: Record<string, string> = {
-  "😀": "Sonrisa", "😃": "Sonrisa abierta", "😄": "Alegría", "😁": "Gran sonrisa",
-  "😆": "Risa", "😅": "Alivio", "😂": "Carcajada", "🤣": "Risa intensa",
-  "😊": "Amabilidad", "😇": "Inocencia", "🙂": "Sonrisa leve", "🙃": "Ironía",
-  "😉": "Guiño", "😍": "Me encanta", "🥰": "Cariño", "😘": "Beso",
-  "😗": "Beso", "😙": "Beso sonriente", "😚": "Beso cariñoso", "😋": "Delicia",
-  "😛": "Lengua", "😜": "Broma", "🤪": "Locura", "😝": "Mueca",
-  "🤗": "Abrazo", "🤭": "Risa tímida", "🤫": "Silencio", "🤔": "Pensando",
-  "🤐": "Sin palabras", "🤨": "Duda", "😐": "Neutral", "😑": "Serio",
-  "😶": "Silencio", "🙄": "Ojos en blanco", "😏": "Pícaro", "😣": "Frustración",
-  "😥": "Sudor frío", "😮": "Sorpresa", "😯": "Asombro", "😪": "Cansancio",
-  "😫": "Agotado", "🥱": "Bostezo", "😴": "Dormido", "😌": "Tranquilo",
-  "😓": "Estrés", "😔": "Triste", "😕": "Confundido", "🙁": "Preocupado",
-  "☹️": "Descontento", "😲": "Impactado", "😟": "Inquieto", "😦": "Preocupación",
-  "😧": "Angustia", "😨": "Miedo", "😰": "Pánico", "😢": "Lágrima",
-  "😭": "Llorando", "😱": "Grito", "😖": "Molesto", "😞": "Decepción",
-  "😩": "Agotamiento", "😤": "Enfado", "😡": "Enojado", "😠": "Molestia",
-  "🤬": "Muy enojado", "😈": "Travieso", "👿": "Diablillo", "💀": "Calavera",
-  "🤡": "Payaso", "👻": "Fantasma", "👽": "Extraterrestre", "🤖": "Robot",
-  "👏": "Aplausos", "🙌": "Manos arriba", "🙏": "Gracias", "💪": "Fuerza",
-  "👋": "Saludo", "🫶": "Apoyo", "✌️": "Paz", "🤞": "Buena suerte",
-  "👌": "Perfecto", "👍": "Me gusta", "👎": "No me gusta", "❤️": "Corazón",
-  "💔": "Corazón roto", "🔥": "Genial", "🎉": "Celebración", "✨": "Brillo",
-  "💯": "Perfecto",
-  "✅": "Correcto", "❌": "No", "⏪": "Volver", "⏩": "Seguir", "☕": "Pausa",
-};
-const getMeetingReactionLabel = (emoji: string) => {
-  const baseEmoji = emoji.replace(/[🏻🏼🏽🏾🏿]/g, "");
-  return MEETING_REACTION_NAMES[baseEmoji] ?? "Reacción";
-};
 const MEETING_TONE_EMOJIS = new Set(["👏","🙌","🙏","💪","👋","🫶","✌️","🤞","👌","👍","👎"]);
 const isAllowedMeetingReaction = (emoji: string) => {
   const normalized = emoji.replace(/[🏻🏼🏽🏾🏿]/g, "");

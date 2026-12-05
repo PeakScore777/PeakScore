@@ -2228,6 +2228,13 @@ testCase("blocked messages and images show sender-only Rafael feedback with prog
   assert.match(attachmentRoute, /warning_limit: 3/);
   assert.match(attachmentRoute, /register_keruv_blocked_attempt/);
 
+  assert.match(messageRoute, /function buildMiguelHoldFeedback/);
+  assert.match(messageRoute, /moderation_feedback: buildMiguelHoldFeedback\("urgent"/);
+  assert.match(messageRoute, /moderation_feedback: buildMiguelHoldFeedback\(\s*"new-member"/);
+  assert.match(attachmentRoute, /function buildMiguelAttachmentHoldFeedback/);
+  assert.match(attachmentRoute, /moderation_feedback: buildMiguelAttachmentHoldFeedback\("urgent"/);
+  assert.match(attachmentRoute, /moderation_feedback: buildMiguelAttachmentHoldFeedback\("new-member"/);
+
   assert.match(communityPage, /let privateModerationFeedback: PrivateModerationFeedback \| null = null/);
   assert.match(communityPage, /privateModerationFeedback = payload\?\.moderation_feedback \?\? null/);
   assert.match(communityPage, /id: "private-moderation-"/);

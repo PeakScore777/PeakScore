@@ -8806,6 +8806,67 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
     width: min(440px, calc(100% - 32px)) !important;
   }
 }
+
+
+/* Tablet editor polish: the inline name field stays borderless in every state,
+   while the save/reset actions use comfortable, readable touch typography. */
+#ps-community-display-name-inline,
+.ps-community-editor-preview-name-input,
+.ps-community-editor-preview-name-input:hover,
+.ps-community-editor-preview-name-input:active,
+.ps-community-editor-preview-name-input:focus,
+.ps-community-editor-preview-name-input:focus-visible {
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  border-radius: 0 !important;
+}
+
+#ps-community-display-name-inline:hover,
+#ps-community-display-name-inline:active,
+#ps-community-display-name-inline:focus,
+#ps-community-display-name-inline:focus-visible {
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+
+@media (min-width: 681px) and (max-width: 1180px) {
+  .ps-community-editor-savebar {
+    width: min(720px, calc(100% - 36px)) !important;
+    min-height: 76px !important;
+    gap: 14px !important;
+    padding: 13px 16px !important;
+    border-radius: 14px !important;
+  }
+
+  .ps-community-editor-savebar > span {
+    font-size: 14px !important;
+    line-height: 1.4 !important;
+  }
+
+  .ps-community-editor-savebar > div {
+    gap: 10px !important;
+  }
+
+  .ps-community-editor-savebar button {
+    min-width: 110px !important;
+    min-height: 50px !important;
+    padding-inline: 15px !important;
+    gap: 9px !important;
+    font-size: 16px !important;
+    line-height: 1.2 !important;
+    border-radius: 9px !important;
+  }
+
+  .ps-community-editor-savebar button svg {
+    width: 18px !important;
+    height: 18px !important;
+    flex: 0 0 18px !important;
+  }
+}
 `}
 </style>
     </div>

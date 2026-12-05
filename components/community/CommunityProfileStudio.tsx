@@ -8152,3 +8152,23 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
     document.body,
   );
 }
+
+/* Prevent the intrinsic-width collapse that stacked long status text vertically. */
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord {
+  width:fit-content!important;
+  min-width:146px!important;
+  max-width:min(248px,calc(100% - 154px))!important;
+}
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord > .ps-community-note-bubble-text {
+  flex:1 1 auto!important;
+  width:auto!important;
+  min-width:0!important;
+  max-width:100%!important;
+}
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:hover > .ps-community-note-bubble-text,
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:focus-visible > .ps-community-note-bubble-text {
+  flex:1 1 auto!important;
+  width:auto!important;
+  min-width:0!important;
+  max-width:100%!important;
+}

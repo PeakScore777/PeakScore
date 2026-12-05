@@ -256,3 +256,22 @@ test("a stalled profile or banner shows a retry state by 2.8 seconds instead of 
   assert.match(page, /clearTimeout\(communityProfileDeadlineTimerRef\.current\)/);
   assert.match(page, /communityProfileRequestRef\.current \+= 1/);
 });
+
+
+test("community pauses backend connections offline and shows only a neutral connection notice", () => {
+  assert.match(page, /const COMMUNITY_OFFLINE_MESSAGE = "Sin conexión a internet/);
+  assert.match(page, /window\.addEventListener\("offline", handleOffline\)/);
+  assert.match(page, /window\.addEventListener\("online", handleOnline\)/);
+  assert.match(page, /supabase\.auth\.stopAutoRefresh\(\)/);
+  assert.match(page, /supabase\.auth\.startAutoRefresh\(\)/);
+  assert.match(page, /supabase\.realtime\.disconnect\(\)/);
+  assert.match(page, /supabase\.realtime\.connect\(\)/);
+  assert.match(page, /if \(!activeChannelId \|\| !userId \|\| !isCommunityOnline\) return/);
+  assert.match(page, /if \(!userId \|\| !isCommunityOnline\) return/);
+  assert.match(page, /is-network-offline/);
+  assert.doesNotMatch(page, /console\.warn\(/);
+  assert.doesNotMatch(page, /commandError instanceof Error \? commandError\.message/);
+  assert.doesNotMatch(page, /sendError\.message/);
+  assert.doesNotMatch(page, /payload\?\.error \?\? "No se pudo eliminar el mensaje/);
+  assert.match(css, /community-chat-error\.is-network-offline/);
+});

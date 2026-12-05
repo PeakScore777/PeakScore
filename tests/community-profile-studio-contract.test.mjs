@@ -53,6 +53,16 @@ const [page, studio, css, profileUiCss, nameStyleBaseCss, nameStyleEditorCss, ro
 const nameStyleCss = nameStyleBaseCss + "\n" + nameStyleEditorCss;
 
 
+
+test("profile editor is centered and scrollable on mobile/tablet without squeezing the preview card", () => {
+  const responsiveFix = studio.slice(studio.lastIndexOf("Profile studio mobile/tablet correction"));
+  assert.match(responsiveFix, /@media \(max-width: 900px\)/);
+  assert.match(responsiveFix, /width: 100vw !important/);
+  assert.match(responsiveFix, /max-width: 520px !important/);
+  assert.match(responsiveFix, /overflow-y: auto !important/);
+  assert.match(studio, /color: #f2f4f7 !important/);
+});
+
 test("dark profile editor uses a pure-black canvas while preserving light-mode styling", () => {
   assert.match(studio, /data-surface-mode=\{surfaceMode\}/);
   assert.match(studio, /\.ps-community-editor-overlay\[data-surface-mode="dark"\]\s*\{\s*background:\s*#000\s*!important;/);

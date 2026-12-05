@@ -282,14 +282,35 @@ function mapKeruvWarningCategory(category: string) {
   return "personal_attack";
 }
 
-async function publishKeruvNotice(channelId: string, key: string) {
-  const since = new Date(Date.now() - 15_000).toISOString();
+async function publishKeruvNotice(
+  channelId: string,
+  key: string,
+  targetUserId: string,
+  sourceMessageId: string,
+) {
+  // Each blocked attempt gets its own recipient-scoped notice. Deduplicate
+  // only retries of the same message, never another member's blocked link.
   const { data: recent } = await supabaseAdmin.from("community_bot_messages")
-    .select("id").eq("channel_id", channelId).eq("bot_key", "keruv")
-    .eq("command_key", key).gt("created_at", since).limit(1).maybeSingle();
+    .select("id")
+    .eq("channel_id", channelId)
+    .eq("bot_key", "keruv")
+    .eq("command_key", key)
+    .contains("metadata", {
+      source_message_id: sourceMessageId,
+      target_user_id: targetUserId,
+    })
+    .limit(1)
+    .maybeSingle();
   if (recent) return;
   const { error } = await supabaseAdmin.from("community_bot_messages").insert({
-    channel_id: channelId, bot_key: "keruv", command_key: key, body: keruvBlockCopy(key),
+    channel_id: channelId,
+    bot_key: "keruv",
+    command_key: key,
+    body: keruvBlockCopy(key),
+    metadata: {
+      source_message_id: sourceMessageId,
+      target_user_id: targetUserId,
+    },
   });
   if (error) console.error("[KÉRUV] Could not publish protection notice.", { code: error.code ?? null });
 }
@@ -541,7 +562,7 @@ async function createCommunityMessage(request: Request) {
           : key === "protection_external_link" || key === "protection_suspicious_link" ? "link_sharing"
           : "personal_attack";
         moderationResult = await recordKeruvBlockedAttempt(user.id, channelId, attemptId, warningCategory, keruvBlockCopy(key));
-        await publishKeruvNotice(channelId, key);
+        await publishKeruvNotice(channelId, key, user.id, attemptId);
       }
       const moderationFeedback = await buildPrivateRafaelFeedback(
         user.id,

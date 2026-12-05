@@ -247,6 +247,26 @@ testCase("message options and reactions open as floating, compact theme-aware dr
 });
 
 
+
+
+testCase("message popovers keep internal clicks active and close when hovering a different message", () => {
+  assert.match(page, /event\.composedPath\(\)\.some/);
+  assert.match(page, /document\.addEventListener\("pointerdown", closeOnOutsidePointer, true\)/);
+  assert.match(page, /document\.removeEventListener\("pointerdown", closeOnOutsidePointer, true\)/);
+  assert.match(page, /onPointerDown=\{\(event\) => event\.stopPropagation\(\)\}/);
+  assert.match(page, /onClick=\{\(event\) => event\.stopPropagation\(\)\}/);
+  assert.match(page, /if \(messageMenuFor && messageMenuFor !== message\.id\)/);
+  assert.match(page, /if \(reactionPickerFor && reactionPickerFor !== message\.id\)/);
+});
+
+testCase("message action bar uses black surfaces in dark mode and white surfaces in light mode", () => {
+  assert.match(communityThemeCss, /community-chat-message-actions[\s\S]*?top: 5px !important/);
+  assert.match(communityThemeCss, /background: #000000 !important/);
+  assert.match(communityThemeCss, /background: #ffffff !important/);
+  assert.match(communityThemeCss, /background: #1b1f26 !important/);
+  assert.match(communityThemeCss, /background: #f0f2f5 !important/);
+});
+
 testCase("message editing is owner-scoped, server-timestamped and cannot change immutable message fields", () => {
   assert.match(editMigration, /revoke update on table public\.community_messages from authenticated/i);
   assert.match(editMigration, /revoke update \(body, edited_at\) on table public\.community_messages from authenticated/i);

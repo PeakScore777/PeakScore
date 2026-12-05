@@ -428,7 +428,7 @@ export default function GlobalNavbar() {
         refreshQueued = true;
         queueMicrotask(() => {
           refreshQueued = false;
-          if (mounted) router.refresh();
+          if (mounted && navigator.onLine) router.refresh();
         });
       }
     });

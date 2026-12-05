@@ -780,7 +780,8 @@ testCase("KÉRUV blocked-link notices are private to the author and source messa
 testCase("message action controls lift by their real overflow at the bottom of the chat viewport", () => {
   assert.match(page, /const \[messageActionsPlacement, setMessageActionsPlacement\]/);
   assert.match(page, /article\.querySelector<HTMLElement>\("\.community-chat-message-actions"\)/);
-  assert.match(page, /pillRect\.bottom - safeBottom/);
+  assert.match(page, /originalPillBottom = pillRect\.bottom \+ existingLift/);
+  assert.match(page, /Math\.min\(viewportRect\.bottom, composerTop, typingTop/);
   assert.match(page, /availableSpaceAbove = Math\.max/);
   assert.match(page, /messageActionsPlacement\?\.messageId === message\.id/);
   assert.match(page, /--community-message-actions-lift/);

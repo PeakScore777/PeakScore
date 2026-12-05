@@ -33,7 +33,7 @@ testCase("the professor room is hidden from ordinary members through private-cha
 });
 
 testCase("private channel title uses the Discord hash-with-lock glyph", () => {
-  assert.match(page, /community-chat-private-channel-glyph[\s\S]*?<Hash size=\{21\}/>[\s\S]*?<LockKeyhole size=\{10\}/>/);
+  assert.match(page, /community-chat-private-channel-glyph[\s\S]*?<Hash size=\{21\}\/>[\s\S]*?<LockKeyhole size=\{10\}\/>/);
   assert.match(styles, /\.community-page \.community-chat-private-channel-glyph[\s\S]*?position: relative/);
   assert.match(styles, /\.community-page \.community-chat-private-channel-glyph svg:last-child[\s\S]*?position: absolute/);
 });

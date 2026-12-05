@@ -2184,3 +2184,19 @@ body:has(.community-page[data-community-surface="light"]) {
   -webkit-text-fill-color: #7b8797 !important;
   opacity: 1 !important;
 }
+
+
+/* Light theme status title: readable dark ink without changing the status card. */
+:root:has(.community-page[data-community-surface="light"]) .ps-community-status-modal > header > h2 {
+  color: #151b25 !important;
+  -webkit-text-fill-color: #151b25 !important;
+  text-shadow: none !important;
+}
+
+/* Keep the display-name palette chosen by each member in the light roster.
+   This overrides only legacy surface text, never the name's own color or gradient. */
+:root:has(.community-page[data-community-surface="light"]) .community-member-sidebar .community-member-copy .community-member-nameplate,
+:root:has(.community-page[data-community-surface="light"]) .community-member-sidebar .community-member-own-dock-name .community-member-nameplate {
+  color: var(--name-solid-color, currentColor) !important;
+  -webkit-text-fill-color: var(--name-solid-color, currentColor) !important;
+}

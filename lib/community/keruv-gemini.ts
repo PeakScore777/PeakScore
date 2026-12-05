@@ -301,7 +301,7 @@ export async function moderateKeruvMessageWithGemini(input: KeruvInput): Promise
     });
 
     if (!response.ok) {
-      console.warn("[KÉRUV] Gemini pre-publication review unavailable.", { status: response.status });
+      discardCommunityBackendDiagnostic("[KÉRUV] Gemini pre-publication review unavailable.", { status: response.status });
       return { status: "unavailable" };
     }
 
@@ -320,4 +320,10 @@ export async function moderateKeruvMessageWithGemini(input: KeruvInput): Promise
     // The server-side deterministic KÉRUV trigger remains active on timeout or quota exhaustion.
     return { status: "unavailable" };
   }
+}
+
+
+function discardCommunityBackendDiagnostic(..._details: unknown[]): void {
+  // Bot and backend provider diagnostics are intentionally not written to terminal output.
+  void _details;
 }

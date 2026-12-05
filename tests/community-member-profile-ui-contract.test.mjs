@@ -146,7 +146,7 @@ testCase("catalogue MP4 profile banners never block first paint; the visible vid
   assert.match(selectedBanner, /onLoad=\{\(\) => finishCommunityProfileBannerReveal\(selectedCommunityProfile\.userId\)\}/);
   assert.match(page, /communityProfileBannerRevealRef\.current === memberId/);
   assert.match(openFlow, /setCommunityProfileLoading\(false\)/);
-  assert.match(openFlow, /The request is not cancelled/);
+  assert.match(openFlow, /Do not cancel or invalidate the request/);
   assert.match(page, /communityProfileCacheRef\.current\.set\(memberId, fallbackProfile\)/);
 });
 

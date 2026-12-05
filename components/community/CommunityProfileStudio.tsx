@@ -12,7 +12,7 @@ import { normalizeFuzzyTextSettings, type FuzzyTextSettings } from "@/components
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import {
-  Camera, Check, Copy, Film, ImagePlus, Pencil,
+  Camera, Check, Film, ImagePlus, Pencil, Pipette,
   LoaderCircle, Plus, Save, Smile, Trash2, Type, Undo2, X,
 } from "lucide-react";
 
@@ -368,22 +368,6 @@ const DEFAULT_ACCENT = "#3987FF";
 const DEFAULT_FRAME: AvatarFrame = "none";
 const DEFAULT_CARD = "#B7D7C3";
 const DEFAULT_THEME_SECONDARY = "#8FB9A6";
-const PROFILE_THEME_PRESETS = [
-  { id: "onyx", label: "Ónix", primary: "#181A1D", secondary: "#08090B" },
-  { id: "graphite", label: "Grafito", primary: "#34393F", secondary: "#171B20" },
-  { id: "ivory", label: "Marfil", primary: "#E7E0D5", secondary: "#C1B6A5" },
-  { id: "mint", label: "Menta", primary: "#B7D7C3", secondary: "#8FB9A6" },
-  { id: "forest", label: "Bosque", primary: "#365947", secondary: "#172D23" },
-  { id: "jade", label: "Jade", primary: "#3E8068", secondary: "#193D32" },
-  { id: "copper", label: "Cobre", primary: "#A36543", secondary: "#4C2B1E" },
-  { id: "garnet", label: "Granate", primary: "#8B4652", secondary: "#3F2027" },
-  { id: "crimson", label: "Carmesí", primary: "#A64B47", secondary: "#481D1C" },
-  { id: "sand", label: "Arena", primary: "#BBA47D", secondary: "#5E4D35" },
-  { id: "olive", label: "Oliva", primary: "#858052", secondary: "#3C3A23" },
-  { id: "mist", label: "Niebla", primary: "#BBC4C7", secondary: "#626E73" },
-] as const;
-
-
 function safeColor(value?: string) {
   return value && /^#[0-9a-f]{6}$/i.test(value) ? value : DEFAULT_CARD;
 }
@@ -606,7 +590,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   const [colorPickerOpen, setColorPickerOpen] = useState(false);
   const [activeThemeStop, setActiveThemeStop] = useState<"top" | "bottom">("top");
   const activeThemeColor = activeThemeStop === "top" ? cardColor : themeColorSecondary;
-  const [recentCardColors, setRecentCardColors] = useState<string[]>(["#F6C7D0", "#F4D7B5", "#C8DDF2", "#CDE8D5", "#D9CFF2", "#F5E7A8"]);
   const [plateStyle, setPlateStyle] = useState<PlateStyle>(safePlate(initialProfile.plateStyle));
   const [displayNameStyle, setDisplayNameStyle] = useState<DisplayNameStyle>(safeDisplayNameStyle(initialProfile.displayNameStyle));
   const [displayNameEffect, setDisplayNameEffect] = useState<DisplayNameEffect>(safeDisplayNameEffect(initialProfile.displayNameEffect));
@@ -1146,7 +1129,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
     setCardColor(normalized);
     setCardColorDraft(normalized.slice(1));
     setCardHue(hexToHsv(normalized).h);
-    setRecentCardColors((current) => [normalized, ...current.filter((item) => item !== normalized)].slice(0, 6));
   }
 
   function updateActiveThemeColor(nextColor: string) {
@@ -1181,6 +1163,33 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
     setCardHue(hexToHsv(color).h);
     setCardColorDraft(color.slice(1));
     setColorPickerOpen(true);
+  }
+
+  function toggleThemeColorPicker(stop: "top" | "bottom") {
+    if (colorPickerOpen && activeThemeStop === stop) {
+      setColorPickerOpen(false);
+      return;
+    }
+    openThemeColorPicker(stop);
+  }
+
+  async function sampleThemeColor() {
+    type EyeDropperResult = { sRGBHex: string };
+    type EyeDropperInstance = { open: () => Promise<EyeDropperResult> };
+    type EyeDropperConstructor = new () => EyeDropperInstance;
+    const EyeDropperApi = (window as Window & { EyeDropper?: EyeDropperConstructor }).EyeDropper;
+    if (!EyeDropperApi) {
+      setError("El cuentagotas de pantalla no está disponible en este navegador.");
+      return;
+    }
+    try {
+      const result = await new EyeDropperApi().open();
+      updateActiveThemeColor(result.sRGBHex);
+      setError("");
+    } catch (reason) {
+      if (reason instanceof Error && reason.name === "AbortError") return;
+      setError("No se pudo tomar el color de la pantalla.");
+    }
   }
 
   function updateProfileHoverPreview(
@@ -1994,34 +2003,81 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
               </div>
             </section>
 
-            <section className="ps-community-editor-settings-section ps-community-editor-profile-theme-section">
+            <section className="ps-community-editor-settings-section">
               <div className="ps-community-editor-settings-section-title">Tema del perfil</div>
-              <p className="ps-community-editor-theme-description">Elige los colores de tu tarjeta. La vista previa se actualiza al instante.</p>
-              <div className="ps-community-editor-theme-presets" role="group" aria-label="Temas de color del perfil">
-                {PROFILE_THEME_PRESETS.map((theme) => {
-                  const selected = cardColor.toUpperCase() === theme.primary && themeColorSecondary.toUpperCase() === theme.secondary;
-                  return (
-                    <button
-                      key={theme.id}
-                      type="button"
-                      className={"ps-community-editor-theme-preset" + (selected ? " is-active" : "")}
-                      aria-label={"Aplicar tema " + theme.label}
-                      aria-pressed={selected}
-                      onClick={() => {
-                        setCardColor(theme.primary);
-                        setThemeColorSecondary(theme.secondary);
-                        setColorPickerOpen(false);
-                      }}
+              <div ref={cardColorControlRef} className="ps-community-editor-theme-picker-anchor">
+                <div className="ps-community-editor-theme-stop-list">
+                  <button
+                    type="button"
+                    className={"ps-community-editor-theme-stop" + (activeThemeStop === "top" ? " is-active" : "")}
+                    onClick={() => toggleThemeColorPicker("top")}
+                    aria-label="Editar color superior del perfil"
+                    aria-pressed={colorPickerOpen && activeThemeStop === "top"}
+                  >
+                    <span className="ps-community-editor-theme-stop-swatch" style={{ backgroundColor: cardColor }} aria-hidden="true"/>
+                    <span>Arriba</span>
+                    <small>{cardColor.toUpperCase()}</small>
+                  </button>
+                  <button
+                    type="button"
+                    className={"ps-community-editor-theme-stop" + (activeThemeStop === "bottom" ? " is-active" : "")}
+                    onClick={() => toggleThemeColorPicker("bottom")}
+                    aria-label="Editar color inferior del perfil"
+                    aria-pressed={colorPickerOpen && activeThemeStop === "bottom"}
+                  >
+                    <span className="ps-community-editor-theme-stop-swatch" style={{ backgroundColor: themeColorSecondary }} aria-hidden="true"/>
+                    <span>Abajo</span>
+                    <small>{themeColorSecondary.toUpperCase()}</small>
+                  </button>
+                </div>
+                {colorPickerOpen && (
+                  <div className="ps-community-color-picker ps-community-editor-sidebar-color-picker" role="dialog" aria-label={"Selector de color " + (activeThemeStop === "top" ? "superior" : "inferior")}>
+                    <div className="ps-community-color-picker-header">Colores</div>
+                    <div
+                      className="ps-community-color-picker-plane"
+                      style={{ backgroundColor: "hsl(" + cardHue + " 100% 50%)" }}
+                      onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); updateCardColorFromPlane(event); }}
+                      onPointerMove={(event) => { if (event.buttons === 1) updateCardColorFromPlane(event); }}
+                      role="application"
+                      aria-label="Elegir saturación e intensidad del color"
                     >
                       <span
-                        className="ps-community-editor-theme-preset-swatch"
-                        aria-hidden="true"
-                        style={{ background: "linear-gradient(135deg, " + theme.primary + " 0%, " + theme.secondary + " 100%)" }}
+                        className="ps-community-color-picker-cursor"
+                        style={{ left: (hexToHsv(activeThemeColor).s * 100) + "%", top: ((1 - hexToHsv(activeThemeColor).v) * 100) + "%" }}
                       />
-                      <span className="ps-community-editor-theme-preset-label">{theme.label}</span>
-                    </button>
-                  );
-                })}
+                    </div>
+                    <label className="ps-community-color-picker-hue-wrap" aria-label="Espectro de colores">
+                      <input
+                        className="ps-community-color-picker-hue"
+                        aria-label="Tono"
+                        type="range"
+                        min="0"
+                        max="360"
+                        value={cardHue}
+                        onChange={(event) => updateCardHue(Number(event.target.value))}
+                      />
+                    </label>
+                    <label className="ps-community-color-picker-hex">
+                      <span className="ps-community-color-picker-value-swatch" style={{ backgroundColor: activeThemeColor }} aria-hidden="true"/>
+                      <span>#</span>
+                      <input
+                        value={cardColorDraft}
+                        maxLength={6}
+                        aria-label="Código hexadecimal"
+                        inputMode="text"
+                        onChange={(event) => {
+                          const next = event.target.value.replace(/[^0-9a-f]/gi, "").slice(0, 6).toUpperCase();
+                          setCardColorDraft(next);
+                          if (next.length === 6) updateActiveThemeColor("#" + next);
+                        }}
+                        onBlur={() => setCardColorDraft(activeThemeColor.slice(1))}
+                      />
+                      <button type="button" aria-label="Tomar color de la pantalla" title="Tomar color de la pantalla" onClick={() => void sampleThemeColor()}>
+                        <Pipette size={16}/>
+                      </button>
+                    </label>
+                  </div>
+                )}
               </div>
             </section>
 

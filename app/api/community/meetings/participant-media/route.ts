@@ -147,7 +147,7 @@ export async function POST(request: Request) {
         return fail(
           "No se pudo reactivar ese dispositivo desde la moderación. El participante debe activarlo desde su propio dispositivo.",
           409,
-          "LIVEKIT_REMOTE_UNMUTE_DISABLED",
+          "MEETING_REMOTE_MEDIA_ACTION_UNAVAILABLE",
         );
       }
       discardCommunityBackendDiagnostic("[PeakScore Meetings] Remote media moderation failed.", {

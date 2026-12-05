@@ -219,7 +219,7 @@ testCase("reactions use aggregate RPC data and do not stream raw member identiti
 testCase("message reaction and overflow popovers remain visible above neighbouring chat rows", () => {
   assert.match(page, /messageMenuFor === message\.id \|\| reactionPickerFor === message\.id/);
   assert.match(page, /setMessageMenuFor\(null\);[\s\S]*?setMessageMenuPlacement\(null\);[\s\S]*?setReactionPickerFor\(\(current\)/);
-  assert.match(page, /setReactionPickerFor\(null\);[\s\S]*?setMessageMenuPlacement\(\{ messageId: message\.id, side, vertical \}\)/);
+  assert.match(page, /setReactionPickerFor\(null\);[\s\S]*?setMessageMenuPlacement\(\{ messageId: message\.id, left, top: Math\.max\(viewportPadding, top\) \}\)/);
   assert.match(communityThemeCss, /community-chat-message:has\(\.community-chat-reaction-picker\)/);
   assert.match(communityThemeCss, /community-chat-message-actions\.is-actions-visible/);
   assert.match(communityThemeCss, /community-message-more-wrap\.is-menu-open > \.community-message-context-menu/);

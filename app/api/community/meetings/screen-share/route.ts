@@ -240,9 +240,15 @@ export async function POST(request: Request) {
       headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
     });
   } catch (cause) {
-    console.error("[PeakScore Meetings] Screen-share reservation failed.", {
+    discardCommunityBackendDiagnostic("[PeakScore Meetings] Screen-share reservation failed.", {
       errorName: cause instanceof Error ? cause.name : "UnknownError",
     });
     return fail("No se pudo completar la operación de pantalla compartida.", 503, "SCREEN_SHARE_UNEXPECTED_ERROR");
   }
+}
+
+
+function discardCommunityBackendDiagnostic(..._details: unknown[]): void {
+  // Backend and moderation diagnostics are intentionally not written to terminal output.
+  void _details;
 }

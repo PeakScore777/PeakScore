@@ -2031,7 +2031,9 @@ testCase("screen-share video detects the first decoded frame across browsers", (
   assert.match(meetingRoom, /cancelVideoFrameCallback/);
   assert.match(meetingRoom, /}, 18000\)/);
   assert.match(meetingRoom, /createLocalScreenTracks/);
-  assert.match(meetingRoom, /ps-meetings-local-share-status/);
+  assert.match(meetingRoom, /muted=\{screenShare\.isLocal\}/);
+  assert.match(meetingRoom, /onFirstFrame=\{screenShare\.isLocal \? handleScreenShareFirstFrame : undefined\}/);
+  assert.doesNotMatch(meetingRoom, /ps-meetings-local-share-status|Estás compartiendo tu pantalla/);
   assert.doesNotMatch(meetingRoom, /isLocalBrowserTabShare|efecto espejo/);
   assert.match(meetingRoom, /screenShareFocused/);
   assert.match(meetingRoom, /setFocusedScreenShareId/);
@@ -2069,4 +2071,48 @@ testCase("screen share is single-owner per call with server reservation and remo
   assert.match(meetingsStyles, /\.ps-meetings-stage\.has-focused-screen-share/);
   assert.match(meetingsStyles, /\.ps-meetings-mini-tile \{[^}]*flex:0 0 164px/);
   assert.match(meetingsStyles, /\.ps-meetings-mini-placeholder/);
+});
+
+
+testCase("all regular community members can share a screen while the one-presenter reservation remains enforced", async () => {
+  const screenShareApi = await readFile(new URL("../app/api/community/meetings/screen-share/route.ts", import.meta.url), "utf8");
+  const memberScreenShareMigration = await readFile(new URL("../supabase/migrations/20261205005500_meeting_member_screen_share_and_private_professor_voice.sql", import.meta.url), "utf8");
+
+  for (const role of ["fundador", "administrador", "moderador", "profesor", "docente", "estudiante", "miembro", "colaborador", "colaborador_preicfes"]) {
+    assert.ok(tokenRoute.includes(`"${role}"`), `Meeting token fallback is missing ${role}`);
+    assert.ok(screenShareApi.includes(`"${role}"`), `Screen-share reservation fallback is missing ${role}`);
+    assert.ok(memberScreenShareMigration.includes(`'${role}'`), `Database screen-share defaults are missing ${role}`);
+  }
+
+  assert.match(tokenRoute, /if \(roleKeys\.size === 0\) roleKeys\.add\("miembro"\)/);
+  assert.match(screenShareApi, /if \(roleKeys\.size === 0\) roleKeys\.add\("miembro"\)/);
+  assert.match(tokenRoute, /if \(roleRowsError \|\| spaceRoleRowsError \|\| platformAdminError \|\| settingsError\)/);
+  assert.match(memberScreenShareMigration, /alter column screen_share_roles set default/);
+  assert.match(memberScreenShareMigration, /update public\.community_voice_channel_settings[\s\S]*?screen_share_roles = array\([\s\S]*?'miembro'/);
+  assert.match(screenShareApi, /SCREEN_SHARE_OCCUPIED/);
+  assert.match(meetingRoom, /updateScreenShareReservation\("claim"\)/);
+});
+
+testCase("private professors voice room is seeded under PROFESORES and is filtered by private-channel RLS", async () => {
+  const memberScreenShareMigration = await readFile(new URL("../supabase/migrations/20261205005500_meeting_member_screen_share_and_private_professor_voice.sql", import.meta.url), "utf8");
+  const privateChannelMigration = await readFile(new URL("../supabase/migrations/20261124230200_community_spaces_and_preicfes_isolation.sql", import.meta.url), "utf8");
+
+  assert.match(memberScreenShareMigration, /'voz-de-profesores'[\s\S]*?'Voz de profesores'[\s\S]*?'PROFESORES'[\s\S]*?true[\s\S]*?'voice'/);
+  assert.match(memberScreenShareMigration, /private\.can_view_private_community_channel/);
+  assert.match(privateChannelMigration, /private\.can_view_private_community_channel/);
+  assert.match(privateChannelMigration, /assignment\.role_key in \('profesor','moderador','administrador'\)/);
+  assert.match(meetingRoom, /channel_type === "voice"/);
+  assert.match(communityPage, /channel\.channel_type === "voice"[\s\S]*?<Volume2 size=\{17\}\/>[\s\S]*?<LockKeyhole/);
+  assert.match(communityPage, /activeChannel\.channel_type === "voice"[\s\S]*?<Volume2 size=\{21\}\/>[\s\S]*?<LockKeyhole/);
+});
+
+testCase("local screen sharing displays its own captured video instead of a text placeholder", () => {
+  assert.match(meetingRoom, /<VideoSurface[\s\S]*?track=\{screenShare\.track\}[\s\S]*?muted=\{screenShare\.isLocal\}[\s\S]*?onFirstFrame=\{screenShare\.isLocal \? handleScreenShareFirstFrame : undefined\}/);
+  assert.match(meetingRoom, /const handleScreenShareFirstFrame = useCallback/);
+  const localPublishedStart = meetingRoom.indexOf(".on(RoomEvent.LocalTrackPublished");
+  const localPublishedEnd = meetingRoom.indexOf(".on(RoomEvent.LocalTrackUnpublished", localPublishedStart);
+  const localPublishedHandler = meetingRoom.slice(localPublishedStart, localPublishedEnd);
+  assert.ok(localPublishedStart >= 0 && localPublishedEnd > localPublishedStart);
+  assert.doesNotMatch(localPublishedHandler, /clearTimeout\(screenShareFirstFrameTimeoutRef/);
+  assert.match(meetingRoom, /screenShareFirstFrameTimeoutRef\.current = window\.setTimeout/);
 });

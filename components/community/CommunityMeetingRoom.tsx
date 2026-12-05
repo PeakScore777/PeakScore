@@ -308,6 +308,9 @@ type Props = {
   onRoomConnected?: () => void;
   onConnectionFailed?: (message: string) => void;
   onReturnToLobby?: () => void;
+  isBackgrounded?: boolean;
+  isChannelView?: boolean;
+  onReturnToCall?: () => void;
   onMobilePanelActionsChange?: (actions: {
     toggleChat: () => void;
     toggleParticipants: () => void;
@@ -615,6 +618,9 @@ export default function CommunityMeetingRoom({
   onRoomConnected,
   onConnectionFailed,
   onReturnToLobby,
+  isBackgrounded = false,
+  isChannelView = false,
+  onReturnToCall,
   onMobilePanelActionsChange,
 }: Props) {
   const [room, setRoom] = useState<Room | null>(null);
@@ -1388,11 +1394,13 @@ export default function CommunityMeetingRoom({
       const joinResult = await consumeMeetingJoinToken(channelId);
       const payload = joinResult.payload;
       if (!joinResult.ok || !payload?.success || !payload.url || !payload.token || !payload.permissions || !payload.sessionId) {
-        connectionFailureMessage = payload?.error || (
-          payload?.code === "LIVEKIT_ENV_MISSING"
-            ? "Faltan las credenciales de LiveKit en .env.local. Reinicia Next.js después de guardarlas."
-            : "No se pudo preparar el acceso a la sala. Revisa la configuración de Meetings."
-        );
+        connectionFailureMessage = joinResult.status === 0 || payload?.code === "COMMUNITY_NETWORK_UNAVAILABLE" || (typeof navigator !== "undefined" && !navigator.onLine)
+          ? "No hay conexión a Internet. Comprueba tu conexión e inténtalo de nuevo."
+          : payload?.error || (
+            payload?.code === "LIVEKIT_ENV_MISSING"
+              ? "Faltan las credenciales de LiveKit en .env.local. Reinicia Next.js después de guardarlas."
+              : "No se pudo preparar el acceso a la sala. Revisa la configuración de Meetings."
+          );
         throw new Error("MEETING_CONNECTION_UNAVAILABLE");
       }
       if (!isCurrentAttempt()) return;
@@ -1423,7 +1431,7 @@ export default function CommunityMeetingRoom({
           setRoom(null);
           setPermissions(undefined);
           setStatus("idle");
-          const disconnectMessage = "La conexión con la sala se interrumpió. Puedes volver a intentarlo.";
+          const disconnectMessage = "Se perdió la conexión con la sala. Comprueba tu conexión a Internet e inténtalo de nuevo.";
           setError(disconnectMessage);
           onConnectionFailed?.(disconnectMessage);
           refreshRoom();
@@ -3013,7 +3021,7 @@ export default function CommunityMeetingRoom({
     <>
     <section
       ref={meetingShellRef}
-      className={"ps-meetings-room" + (isStage ? " is-stage" : " is-voice") + (isFullscreen ? " is-fullscreen" : "") + (!connectionConfirmed && !error && !hasLeftMeeting ? " is-joining" : "")}
+      className={"ps-meetings-room" + (isStage ? " is-stage" : " is-voice") + (isFullscreen ? " is-fullscreen" : "") + (isBackgrounded && !isFullscreen ? " is-backgrounded" : "") + (isChannelView && !isFullscreen ? " is-channel-view" : "") + (!connectionConfirmed && !error && !hasLeftMeeting ? " is-joining" : "")}
       aria-label={isStage ? "Escenario de reunión" : "Sala de voz"}
       onPointerMove={(event) => {
         if (event.pointerType === "mouse" || event.pointerType === "pen") revealMeetingControls();
@@ -3021,6 +3029,18 @@ export default function CommunityMeetingRoom({
       onPointerDown={handleMeetingSurfacePointerDown}
       onFocusCapture={() => setControlsVisible(true)}
     >
+      {isBackgrounded && (status === "connected" || status === "reconnecting") && (
+        <header className="ps-meetings-backgrounded-header">
+          <div className="ps-meetings-backgrounded-title">
+            <span className="ps-meetings-fullscreen-rec-dot" aria-hidden="true"/>
+            <span>EN LLAMADA</span>
+            <strong>{channelName}</strong>
+          </div>
+          <button type="button" onClick={onReturnToCall} aria-label="Volver a la sala de voz">
+            Volver a la sala
+          </button>
+        </header>
+      )}
       {isFullscreen && (status === "connected" || status === "reconnecting") && (
         <header className={"ps-meetings-fullscreen-topbar" + (!controlsVisible ? " is-hidden" : "")}>
           <div className="ps-meetings-fullscreen-brand">

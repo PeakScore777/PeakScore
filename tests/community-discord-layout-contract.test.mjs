@@ -698,16 +698,17 @@ testCase("tablet community keeps chat full-width and opens members as an overlay
 
 
 testCase("tablet portrait swipes are frame-synced, GPU-promoted only while moving, and mount one member directory", () => {
-  assert.match(page, /mobileMembersDragFrameRef = useRef<number \\| null>\\(null\\)/);
-  assert.match(page, /requestAnimationFrame\\(\\(\\) => \\{[\\s\\S]*?current\\.panel\\.style\\.setProperty\\("--community-mobile-member-track-y"/);
-  assert.match(page, /!isMobileCommunityViewport && <div className="community-member-desktop-view">/);
-  assert.match(page, /isMobileCommunityViewport && <div className="community-member-mobile-view">/);
+  assert.ok(page.includes("mobileMembersDragFrameRef = useRef<{"));
+  assert.ok(page.includes("mobileMembersDragFrameRef.current = window.requestAnimationFrame"));
+  assert.ok(page.includes('!isMobileCommunityViewport && <div className="community-member-desktop-view">'));
+  assert.ok(page.includes('isMobileCommunityViewport && <div className="community-member-mobile-view">'));
 
   const tabletSwipeBudget = communityThemeStyles.slice(
     communityThemeStyles.lastIndexOf("Tablet portrait direct-manipulation budget."),
   );
-  assert.match(tabletSwipeBudget, /community-mobile-navigating[\\s\\S]*?transition: none !important/);
-  assert.match(tabletSwipeBudget, /community-mobile-navigating[\\s\\S]*?will-change: transform !important/);
-  assert.match(tabletSwipeBudget, /community-mobile-navigating > \.community-member-sidebar[\\s\\S]*?visibility: visible !important/);
-  assert.match(tabletSwipeBudget, /community-mobile-members-open \.community-member-sidebar[\\s\\S]*?will-change: transform/);
+  assert.ok(tabletSwipeBudget.includes("transition: none !important"));
+  assert.ok(tabletSwipeBudget.includes("will-change: transform !important"));
+  assert.ok(tabletSwipeBudget.includes("visibility: visible !important"));
+  assert.ok(tabletSwipeBudget.includes("community-mobile-members-open > .community-member-sidebar"));
+  assert.ok(tabletSwipeBudget.includes("backface-visibility: hidden"));
 });

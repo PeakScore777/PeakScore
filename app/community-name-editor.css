@@ -6622,3 +6622,44 @@ body:has(.ps-community-picker-modal.is-name-style-modal) .ps-community-editor-ov
     min-width: 104px !important;
   }
 }
+
+/* Display names keep the exact casing entered in the profile.
+   Typeface changes must never rewrite the user's uppercase/lowercase letters. */
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy > strong,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-member-copy > strong,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta > strong,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy > .ps-community-name-render,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-member-copy > .ps-community-name-render,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta > .ps-community-name-render {
+  text-transform: none !important;
+  font-variant-caps: normal !important;
+}
+
+/* The name preview uses only the upper profile-theme stop for its body.
+   Keep the banner artwork, remove the stray top edge, and never blend in the lower stop. */
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-preview {
+  background-image:
+    var(--status-banner-image, none),
+    linear-gradient(
+      180deg,
+      #20242d 0%,
+      #20242d 44%,
+      var(--status-theme, #08090b) 44%,
+      var(--status-theme, #08090b) 100%
+    ) !important;
+  background-size: 100% 44%, 100% 100% !important;
+  background-position: center top, center !important;
+  background-repeat: no-repeat !important;
+  border-top: 0 !important;
+  outline: 0 !important;
+  box-shadow: none !important;
+}
+
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-preview::before,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-preview::after {
+  content: none !important;
+  display: none !important;
+  border: 0 !important;
+  outline: 0 !important;
+  box-shadow: none !important;
+}

@@ -14474,3 +14474,32 @@ html:has(.games-hub)::-webkit-scrollbar-corner {
   .peak-public-role-badge,
   .peak-public-member-badge { min-height: 19px; padding-inline: 5px; font-size: 6px; }
 }
+
+
+/* Light theme: chat @mentions keep enough contrast on the pale message surface. */
+.community-page[data-community-surface="light"] .community-chat-message-body .community-chat-mention,
+.community-page[data-community-surface="light"] .community-chat-message-body button.community-chat-mention {
+  color: #56327f !important;
+  -webkit-text-fill-color: #56327f !important;
+  background: #eee7f6 !important;
+  border-radius: 4px;
+  text-decoration-color: transparent !important;
+}
+.community-page[data-community-surface="light"] .community-chat-message-body button.community-chat-mention:hover {
+  color: #43245f !important;
+  -webkit-text-fill-color: #43245f !important;
+  background: #e4d8f1 !important;
+  text-decoration: underline;
+  text-decoration-color: #8b6bb0 !important;
+}
+.community-page[data-community-surface="light"] .community-chat-message-body .community-chat-mention-self,
+.community-page[data-community-surface="light"] .community-chat-message-body button.community-chat-mention-self {
+  color: #245b37 !important;
+  -webkit-text-fill-color: #245b37 !important;
+  background: #e2f0e5 !important;
+}
+.community-page[data-community-surface="light"] .community-chat-message-body .community-chat-mention-everyone {
+  color: #3f4d84 !important;
+  -webkit-text-fill-color: #3f4d84 !important;
+  background: #e8ecfa !important;
+}

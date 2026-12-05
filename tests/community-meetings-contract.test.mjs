@@ -713,6 +713,20 @@ testCase("full-screen meeting has its own Discord-style topbar and immersive roo
   assert.match(meetingsStyles, /\.ps-meetings-room\.is-fullscreen \{[\s\S]*?width:100vw/);
   assert.match(meetingsStyles, /\.ps-meetings-room\.is-fullscreen \.ps-meetings-controlbar/);
 });
+testCase("switching from voice to any text channel explicitly leaves the LiveKit session before navigation", () => {
+  assert.match(meetingRoom, /leave: leaveMeeting/);
+  assert.match(meetingRoom, /const leaveMeeting = useCallback\(\(\) => \{[\s\S]*?void disconnect\(\)/);
+  assert.match(communityPage, /leave: \(\) => void/);
+  const selectStart = communityPage.indexOf("async function selectChannel(channel: Channel)");
+  const selectEnd = communityPage.indexOf("\n  function updateCommunityTyping", selectStart);
+  const selectChannel = communityPage.slice(selectStart, selectEnd);
+  assert.ok(selectStart >= 0 && selectEnd > selectStart);
+  assert.match(selectChannel, /if \(!isVoiceChannel \|\| \(!isCurrentChannel && meetingJoinRequested\)\)\s*\{\s*meetingMobilePanelActionsRef\.current\?\.leave\(\);/);
+  assert.match(selectChannel, /if \(!isVoiceChannel\)\s*\{[\s\S]*?updateCommunityVoicePresence\(null\)[\s\S]*?setMeetingJoinRequested\(false\)[\s\S]*?setMeetingJoinCompleted\(false\)/);
+  assert.match(selectChannel, /activeChannelIdRef\.current = channel\.id/);
+  assert.match(selectChannel, /setActiveChannelId\(channel\.id\)/);
+});
+
 
 testCase("meeting chat is isolated to a unique call session instead of channel text history", () => {
   assert.match(tokenRoute, /community_meeting_sessions/);

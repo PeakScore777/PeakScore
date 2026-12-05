@@ -16,25 +16,6 @@ export default function CommunityProfileLoader({
   const isMeetingLoader = variant === "meeting";
   const loaderLabel = label ?? (isMeetingLoader ? "Cargando" : "Preparando perfil");
 
-  // The profile wait state is intentionally compact and monochrome. The
-  // astronaut scene remains exclusive to the voice-room loading experience.
-  if (!isMeetingLoader) {
-    return (
-      <div className="ps-community-profile-loading-card" role="status" aria-live="polite"
-        aria-label={loaderLabel} aria-busy="true">
-        <div className="ps-community-profile-loading-mark" aria-hidden="true">
-          <span className="ps-community-profile-loading-ring"/>
-          <span className="ps-community-profile-loading-core">P</span>
-        </div>
-        <div className="ps-community-profile-loading-copy">
-          <strong>{loaderLabel}</strong>
-          <span>Conectando con PeakScore Community</span>
-        </div>
-        <div className="ps-community-profile-loading-track" aria-hidden="true"><span/></div>
-      </div>
-    );
-  }
-
   const starLayer = (layer: number) => (
     <div className={`ps-community-astro-stars ps-community-astro-stars-${layer}`} aria-hidden="true">
       {Array.from({ length: 7 }, (_, index) => (

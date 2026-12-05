@@ -8145,14 +8145,6 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
 }
 
 
-`}
-</style>
-    </div>
-    </div>,
-    document.body,
-  );
-}
-
 /* Prevent the intrinsic-width collapse that stacked long status text vertically. */
 .ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord {
   width:fit-content!important;
@@ -8172,3 +8164,13 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
   min-width:0!important;
   max-width:100%!important;
 }
+
+
+`}
+</style>
+    </div>
+    </div>,
+    document.body,
+  );
+}
+

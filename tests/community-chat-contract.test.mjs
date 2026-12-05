@@ -777,7 +777,9 @@ testCase("KÉRUV blocked-link notices are private to the author and source messa
 });
 
 
-testCase("last message action pill is raised exactly 8px without moving the message row", () => {
+testCase("last message action pill stays fully framed and clear of the feed edge", () => {
   assert.match(page, /index === visibleMessages\\.length - 1 \\? " community-chat-message-last"/);
-  assert.match(chatCoreStyles, /community-chat-message-last \\.community-chat-message-actions\\s*\\{[\\s\\S]*?top:\\s*-3px\\s*!important/);
-});;
+  assert.match(chatCoreStyles, /community-chat-message-last \\{[\\s\\S]*?z-index:\\s*61\\s*!important[\\s\\S]*?overflow:\\s*visible\\s*!important/);
+  assert.match(chatCoreStyles, /community-chat-message-last \.community-chat-message-actions\\s*\\{[\\s\\S]*?top:\\s*-11px\\s*!important[\\s\\S]*?height:\\s*38px\\s*!important[\\s\\S]*?border-radius:\\s*10px\\s*!important/);
+  assert.match(communityStyles, /\.community-chat-messages\\s*\\{[\\s\\S]*?padding:\\s*16px 0 38px\\s*!important/);
+});

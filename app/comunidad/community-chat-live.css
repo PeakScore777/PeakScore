@@ -2893,7 +2893,7 @@ body:has(.community-page[data-community-surface="light"]) {
 }
 
 
-/* Raise only the final message's reaction and more-options pill by exactly 8px. */
+/* Raise the final message's reaction and more-options pill another 8px (16px total). */
 .community-page.community-page .community-layout .community-chat-message-last .community-chat-message-actions {
-  top: -3px !important;
+  top: -11px !important;
 }

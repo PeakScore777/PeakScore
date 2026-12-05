@@ -2893,7 +2893,21 @@ body:has(.community-page[data-community-surface="light"]) {
 }
 
 
-/* Raise the final message's reaction and more-options pill another 8px (16px total). */
+/* Keep the raised action pill in front of the previous row with its full rounded frame visible. */
+.community-page.community-page .community-layout .community-chat-message-last {
+  position: relative !important;
+  z-index: 61 !important;
+  overflow: visible !important;
+}
 .community-page.community-page .community-layout .community-chat-message-last .community-chat-message-actions {
   top: -11px !important;
+  box-sizing: border-box !important;
+  height: 38px !important;
+  min-height: 38px !important;
+  overflow: visible !important;
+  border: 1px solid #252a32 !important;
+  border-radius: 10px !important;
+}
+:root:has(.community-page[data-community-surface="light"]) .community-page.community-page .community-layout .community-chat-message-last .community-chat-message-actions {
+  border-color: #d7dde6 !important;
 }

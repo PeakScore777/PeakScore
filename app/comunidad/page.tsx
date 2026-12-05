@@ -1575,6 +1575,7 @@ export default function CommunityPage() {
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   const [reactionPickerFor, setReactionPickerFor] = useState<string | null>(null);
   const [messageMenuFor, setMessageMenuFor] = useState<string | null>(null);
+  const [hoveredMessageId, setHoveredMessageId] = useState<string | null>(null);
   const [copyFeedbackFor, setCopyFeedbackFor] = useState<{ messageId: string; status: "copied" | "failed" } | null>(null);
   const copyFeedbackTimeoutRef = useRef<number | null>(null);
   const [messageMenuPlacement, setMessageMenuPlacement] = useState<{
@@ -1625,12 +1626,12 @@ export default function CommunityPage() {
       setReactionPickerFor(null);
       setReactionPickerPlacement(null);
     };
-    document.addEventListener("pointerdown", closeOnOutsidePointer, true);
+    document.addEventListener("pointerdown", closeOnOutsidePointer);
     document.addEventListener("keydown", closeOnEscape);
     window.addEventListener("resize", closeOnViewportChange);
     window.addEventListener("scroll", closeOnViewportChange, true);
     return () => {
-      document.removeEventListener("pointerdown", closeOnOutsidePointer, true);
+      document.removeEventListener("pointerdown", closeOnOutsidePointer);
       document.removeEventListener("keydown", closeOnEscape);
       window.removeEventListener("resize", closeOnViewportChange);
       window.removeEventListener("scroll", closeOnViewportChange, true);
@@ -7049,6 +7050,7 @@ export default function CommunityPage() {
                       )}
                       <article id={"post-" + message.id}
                         onMouseEnter={() => {
+                          setHoveredMessageId(message.id);
                           if (messageMenuFor && messageMenuFor !== message.id) {
                             setMessageMenuFor(null);
                             setMessageMenuPlacement(null);
@@ -7057,6 +7059,9 @@ export default function CommunityPage() {
                             setReactionPickerFor(null);
                             setReactionPickerPlacement(null);
                           }
+                        }}
+                        onMouseLeave={() => {
+                          setHoveredMessageId((current) => current === message.id ? null : current);
                         }}
                         className={"community-chat-message group " + (message.isBotMessage ? "community-chat-message-bot" : "") + (message.isBotMessage && (message.botKey === "rafael" || message.botKey === "keruv") ? " community-chat-message-bot-normal" : "") + (message.isBotMessage && message.botKey === "rafael" && message.commandKey?.startsWith("warning_") ? " community-chat-message-rafael-warning" : "") + (groupedWithPrevious ? " community-chat-message-grouped" : "") + (message.pending ? " community-chat-message-pending" : "") + ((userId && communityMessageMentionsUser(message.body, userId)) || /@everyone\b/i.test(message.body) ? " community-chat-message-mentioned" : "") + (editingMessageId === message.id ? " is-message-editing" : "")}>
                         <div className="community-chat-avatar-column">
@@ -7426,12 +7431,13 @@ export default function CommunityPage() {
 
                           <div className={
                             "community-chat-message-actions"
-                            + (messageMenuFor === message.id || reactionPickerFor === message.id ? " is-actions-visible" : "")
+                            + (hoveredMessageId === message.id || messageMenuFor === message.id || reactionPickerFor === message.id ? " is-actions-visible" : "")
                             + (messageMenuFor === message.id ? " is-menu-open" : "")
                           }>
                             <div className="community-chat-reaction-picker-anchor community-chat-reaction-action-anchor">
                               <button
                                 type="button"
+                                onPointerDown={(event) => event.stopPropagation()}
                                 onClick={(event) => {
                                   if (reactionPickerFor === message.id) {
                                     setReactionPickerFor(null);
@@ -7500,6 +7506,7 @@ export default function CommunityPage() {
                             <div className={"community-message-more-wrap" + (messageMenuFor === message.id ? " is-menu-open" : "")}>
                               <button type="button"
                                 id={"community-message-more-" + message.id}
+                                onPointerDown={(event) => event.stopPropagation()}
                                 onClick={() => {
                                   if (messageMenuFor === message.id) {
                                     setMessageMenuFor(null);

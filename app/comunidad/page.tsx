@@ -4602,10 +4602,12 @@ export default function CommunityPage() {
 
     if (isVoiceChannel) {
       setMeetingJoinError("");
-      // Warm the code and signed token as soon as the user focuses a voice channel.
-      // Selecting the channel only opens its lobby; it never connects the room.
+      // Warm the code and token for a new room only. Returning to the same
+      // joined room reuses its existing LiveKit connection and session.
       void loadCommunityMeetingRoom();
-      prefetchMeetingJoinToken(channel.id);
+      if (!isJoinedVoiceChannel || !meetingJoinRequested) {
+        prefetchMeetingJoinToken(channel.id);
+      }
     }
     markChannelRead(channel.id, userId, activeSpaceId);
     shouldStickToBottomRef.current = true;

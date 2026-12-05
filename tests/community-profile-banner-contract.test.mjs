@@ -272,7 +272,7 @@ test("a stalled profile stays in a neutral loader and retries automatically with
 });
 
 
-test("community pauses backend connections offline and shows only a neutral connection notice", () => {
+test("community pauses backend connections offline and shows only a neutral connection notice", async () => {
   assert.match(page, /const COMMUNITY_OFFLINE_MESSAGE = "Sin conexión a internet/);
   assert.match(page, /window\.addEventListener\("offline", handleOffline\)/);
   assert.match(page, /window\.addEventListener\("online", handleOnline\)/);

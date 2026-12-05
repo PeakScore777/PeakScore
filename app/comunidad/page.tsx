@@ -1710,7 +1710,8 @@ export default function CommunityPage() {
   const [communityMembersError, setCommunityMembersError] = useState(false);
   const [memberListOpen, setMemberListOpen] = useState(false);
   const [mobileMembersDismissing, setMobileMembersDismissing] = useState(false);
-  const mobileMembersDragRef = useRef<{ pointerId: number; startY: number; lastY: number; lastAt: number; velocityY: number; panel: HTMLElement; dragging: boolean } | null>(null);
+  const mobileMembersDragRef = useRef<{ pointerId: number; startY: number; lastY: number; lastAt: number; velocityY: number; nextY: number; panel: HTMLElement; dragging: boolean } | null>(null);
+  const mobileMembersDragFrameRef = useRef<number | null>(null);
   const [mobileMembersMounted, setMobileMembersMounted] = useState(false);
   const [isMobileCommunityViewport, setIsMobileCommunityViewport] = useState(false);
   const [isMobileMeetingViewport, setIsMobileMeetingViewport] = useState(false);
@@ -6114,7 +6115,7 @@ export default function CommunityPage() {
     if (!(panel instanceof HTMLElement)) return;
     mobileMembersDragRef.current = {
       pointerId: event.pointerId, startY: event.clientY, lastY: event.clientY,
-      lastAt: performance.now(), velocityY: 0, panel, dragging: false,
+      lastAt: performance.now(), velocityY: 0, nextY: 0, panel, dragging: false,
     };
     try { event.currentTarget.setPointerCapture(event.pointerId); }
     catch { mobileMembersDragRef.current = null; }
@@ -6125,15 +6126,28 @@ export default function CommunityPage() {
     if (!drag || drag.pointerId !== event.pointerId) return;
     const deltaY = event.clientY - drag.startY;
     if (deltaY < 3) return;
-    drag.dragging = true;
-    drag.panel.classList.add("is-vertical-dragging");
+    if (!drag.dragging) {
+      drag.dragging = true;
+      drag.panel.classList.add("is-vertical-dragging");
+    }
     const now = performance.now();
     const elapsed = Math.max(1, now - drag.lastAt);
     const sampledVelocity = (event.clientY - drag.lastY) / elapsed;
     drag.velocityY = drag.velocityY * 0.65 + sampledVelocity * 0.35;
     drag.lastY = event.clientY;
     drag.lastAt = now;
-    drag.panel.style.setProperty("--community-mobile-member-track-y", Math.max(0, deltaY) + "px");
+    drag.nextY = Math.max(0, deltaY);
+
+    // Coalesce high-rate stylus/touch samples to one transform write per frame.
+    if (mobileMembersDragFrameRef.current === null) {
+      const pointerId = drag.pointerId;
+      mobileMembersDragFrameRef.current = window.requestAnimationFrame(() => {
+        mobileMembersDragFrameRef.current = null;
+        const current = mobileMembersDragRef.current;
+        if (!current || current.pointerId !== pointerId || !current.dragging) return;
+        current.panel.style.setProperty("--community-mobile-member-track-y", current.nextY + "px");
+      });
+    }
     if (event.cancelable) event.preventDefault();
   }
 
@@ -6143,6 +6157,10 @@ export default function CommunityPage() {
     const deltaY = event.clientY - drag.startY;
     const elapsed = Math.max(1, performance.now() - drag.lastAt);
     const velocityY = drag.velocityY * 0.7 + ((event.clientY - drag.lastY) / elapsed) * 0.3;
+    if (mobileMembersDragFrameRef.current !== null) {
+      window.cancelAnimationFrame(mobileMembersDragFrameRef.current);
+      mobileMembersDragFrameRef.current = null;
+    }
     mobileMembersDragRef.current = null;
     drag.panel.classList.remove("is-vertical-dragging");
     if (!drag.dragging) {
@@ -6158,6 +6176,10 @@ export default function CommunityPage() {
   }
 
   function handleMobileMembersPointerCancel() {
+    if (mobileMembersDragFrameRef.current !== null) {
+      window.cancelAnimationFrame(mobileMembersDragFrameRef.current);
+      mobileMembersDragFrameRef.current = null;
+    }
     const drag = mobileMembersDragRef.current;
     mobileMembersDragRef.current = null;
     if (!drag) return;
@@ -6167,6 +6189,10 @@ export default function CommunityPage() {
 
   function handleMobileMembersTransitionEnd(event: React.TransitionEvent<HTMLElement>) {
     if (event.target !== event.currentTarget || event.propertyName !== "transform" || !mobileMembersDismissing) return;
+    if (mobileMembersDragFrameRef.current !== null) {
+      window.cancelAnimationFrame(mobileMembersDragFrameRef.current);
+      mobileMembersDragFrameRef.current = null;
+    }
     event.currentTarget.style.removeProperty("--community-mobile-member-track-y");
     setMemberListOpen(false);
     setMobileMembersDismissing(false);
@@ -8028,7 +8054,7 @@ export default function CommunityPage() {
         )}
         {!loading && (!isMeetingChannel || (isMobileCommunityViewport && mobileMembersMounted)) && (
         <aside className={"community-member-sidebar" + (memberListOpen ? " community-member-sidebar-open" : "") + (mobileMembersDismissing ? " is-vertical-dismissing" : "") + (isMeetingChannel ? " is-meeting-community-roster" : "")} aria-label="Directorio de miembros de PeakScore" onTransitionEnd={handleMobileMembersTransitionEnd}>
-            <div className="community-member-desktop-view">
+            {!isMobileCommunityViewport && <div className="community-member-desktop-view">
               <header className="community-member-sidebar-header">
                 <span className="community-member-sidebar-heading">
                   <span>Miembros</span>
@@ -8170,8 +8196,8 @@ export default function CommunityPage() {
                   </button>
                 </footer>
               )}
-            </div>
-            <div className="community-member-mobile-view">
+            </div>}
+            {isMobileCommunityViewport && <div className="community-member-mobile-view">
             <div className="community-member-sheet-grabber"
               onPointerDown={handleMobileMembersPointerDown}
               onPointerMove={handleMobileMembersPointerMove}
@@ -8346,7 +8372,7 @@ export default function CommunityPage() {
               )}
             </div>
           
-            </div>
+            </div>}
         </aside>
         )}
 

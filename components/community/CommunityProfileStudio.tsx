@@ -2570,7 +2570,10 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                             title={item.label + " · " + item.description}
                             aria-label={item.label + ". " + item.description}
                             onClick={() => setDraftDisplayNameStyle(item.id)} aria-pressed={draftDisplayNameStyle === item.id}>
-                            <span>{item.sample}</span>
+                            <span className="ps-community-name-font-specimen" aria-label="Aa">
+                              <span className="ps-community-name-font-specimen-upper" aria-hidden="true">{item.sample.slice(0, 1)}</span>
+                              <span className="ps-community-name-font-specimen-lower" aria-hidden="true">{item.sample.slice(1)}</span>
+                            </span>
                             <small className="ps-community-name-font-label">{item.label}</small>
                           </button>
                         ))}

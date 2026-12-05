@@ -17,7 +17,8 @@ const [page, route, migration, cosmeticsMigration, bannerGifMigration, sanitizer
   readFile(new URL("../app/api/community/poster-collection/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/poster-collection/thumbnail/route.ts", import.meta.url), "utf8"),
 ]);
-const css = globalCss + "\n" + profileCss;
+const communityCss = await readFile(new URL("../app/comunidad/community-global.css", import.meta.url), "utf8");
+const css = globalCss + "\n" + profileCss + "\n" + communityCss;
 
 test("community member summaries keep the banner dark and apply the selected two-color theme to the profile body", () => {
   for (const field of ["card_color", "plate_style", "accent_color", "avatar_frame", "avatar_decoration_id", "profile_frame_id", "profile_effect_id", "status_expires_at"]) {
@@ -233,8 +234,8 @@ test("profile card stays hidden until its loader has prepared the complete banne
 });
 
 test("community scrolling and repeated rows use isolated layout work", () => {
-  assert.match(globalCss, /community-chat-scroll,[\\s\\S]*?overscroll-behavior: contain/);
-  assert.match(globalCss, /community-chat-message,[\\s\\S]*?contain: layout style/);
+  assert.match(css, /community-chat-scroll,[\\s\\S]*?overscroll-behavior: contain/);
+  assert.match(css, /community-chat-message,[\\s\\S]*?contain: layout style/);
 });
 
 test("profile preparation uses bounded asset requests and a 2.8-second reveal deadline", () => {

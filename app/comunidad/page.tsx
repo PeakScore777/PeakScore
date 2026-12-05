@@ -2332,7 +2332,7 @@ export default function CommunityPage() {
         // into a terminal error. Keep the request alive and retry automatically.
         setCommunityProfileLoading(true);
         setCommunityProfileTransitioning(false);
-        setCommunityProfileError("La conexión está tardando. Seguimos intentando cargar el perfil automáticamente.");
+        setCommunityProfileError("Reintentando conexión");
 
         if (communityProfileRetryTimerRef.current !== null) {
           window.clearTimeout(communityProfileRetryTimerRef.current);

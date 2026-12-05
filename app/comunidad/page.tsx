@@ -1606,10 +1606,13 @@ export default function CommunityPage() {
     const composerTop = composer?.getBoundingClientRect().top ?? window.innerHeight;
     const typingTop = typingIndicator?.getBoundingClientRect().top ?? window.innerHeight;
     const pillRect = actionPill.getBoundingClientRect();
+    const existingLift = messageActionsPlacement?.messageId === messageId ? messageActionsPlacement.liftPx : 0;
+    const originalPillBottom = pillRect.bottom + existingLift;
+    const originalPillTop = pillRect.top + existingLift;
     const safeBottom = Math.min(viewportRect.bottom, composerTop, typingTop, window.innerHeight) - 12;
     const safeTop = Math.max(viewportRect.top, 0) + 8;
-    const overflowBelow = Math.max(0, Math.ceil(pillRect.bottom - safeBottom));
-    const availableSpaceAbove = Math.max(0, Math.floor(pillRect.top - safeTop));
+    const overflowBelow = Math.max(0, Math.ceil(originalPillBottom - safeBottom));
+    const availableSpaceAbove = Math.max(0, Math.floor(originalPillTop - safeTop));
     const liftPx = Math.min(overflowBelow, availableSpaceAbove);
 
     setMessageActionsPlacement((current) => {
@@ -1617,7 +1620,7 @@ export default function CommunityPage() {
       if (current?.messageId === messageId && current.liftPx === liftPx) return current;
       return { messageId, liftPx };
     });
-  }, []);
+  }, [messageActionsPlacement]);
   const [messageToDelete, setMessageToDelete] = useState<Message | null>(null);
   const [attachmentPreview, setAttachmentPreview] = useState<{ url: string; alt: string } | null>(null);
   const [deletingMessage, setDeletingMessage] = useState(false);

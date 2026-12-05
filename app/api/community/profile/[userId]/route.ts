@@ -109,7 +109,7 @@ export async function GET(_request: Request, context: { params: Promise<{ userId
       display_name: displayName.length >= 2 ? displayName : "Miembro",
     }, { onConflict: "user_id", ignoreDuplicates: true });
     if (seedError) {
-      console.error("[Community] Could not initialize the signed-in member profile.", { code: seedError.code });
+      discardCommunityBackendDiagnostic("[Community] Could not initialize the signed-in member profile.", { code: seedError.code });
       return fail("No se pudo inicializar tu perfil comunitario.", 503);
     }
     [profileResult, supportingProfileData] = await Promise.all([
@@ -119,7 +119,7 @@ export async function GET(_request: Request, context: { params: Promise<{ userId
   }
 
   if (profileResult.error) {
-    console.error("[Community] Profile read failed.", { code: profileResult.error.code });
+    discardCommunityBackendDiagnostic("[Community] Profile read failed.", { code: profileResult.error.code });
     return fail("No se pudo cargar el perfil comunitario.", 503);
   }
   if (!profileResult.data) return fail("Este miembro todavía no tiene perfil comunitario.", 404);
@@ -133,10 +133,10 @@ export async function GET(_request: Request, context: { params: Promise<{ userId
   // Identity and appearance now come from the same row snapshot.
   const appearanceReady = true;
   if (rolesResult.error) {
-    console.warn("[Community] Optional public role badges unavailable.", { code: rolesResult.error.code });
+    discardCommunityBackendDiagnostic("[Community] Optional public role badges unavailable.", { code: rolesResult.error.code });
   }
   if (accountNameResult.error) {
-    console.warn("[Community] Public account handle unavailable.", { code: accountNameResult.error.code });
+    discardCommunityBackendDiagnostic("[Community] Public account handle unavailable.", { code: accountNameResult.error.code });
   }
 
   const appearance = profileResult.data;
@@ -184,12 +184,12 @@ export async function GET(_request: Request, context: { params: Promise<{ userId
   let nameplate: { id: string; name: string; assetUrl: string; previewUrl: string; metadata: Record<string, unknown> } | null = null;
   let nameplateReady = !nameplateEquipmentError;
   if (nameplateEquipmentError) {
-    console.warn("[Community] Optional equipped nameplate unavailable.", { code: nameplateEquipmentError.code });
+    discardCommunityBackendDiagnostic("[Community] Optional equipped nameplate unavailable.", { code: nameplateEquipmentError.code });
   } else if (equippedNameplate?.cosmetic_id) {
     const { data: plate, error: plateError } = nameplateAssetResult;
     if (plateError) {
       nameplateReady = false;
-      console.warn("[Community] Equipped nameplate asset unavailable.", { code: plateError.code });
+      discardCommunityBackendDiagnostic("[Community] Equipped nameplate asset unavailable.", { code: plateError.code });
     } else if (plate && typeof plate.asset_path === "string") {
       nameplate = {
         id: plate.id,
@@ -216,7 +216,7 @@ export async function GET(_request: Request, context: { params: Promise<{ userId
     } else {
       const { data: poster, error: posterError } = posterLookupResult;
       if (posterError) {
-        console.warn("[Community] Equipped catalogue banner unavailable.", { code: posterError.code });
+        discardCommunityBackendDiagnostic("[Community] Equipped catalogue banner unavailable.", { code: posterError.code });
       } else if (poster && /^[0-9a-f-]{36}\.(mp4|webm)$/i.test(poster.file_path)) {
         bannerUrl = publicAssetUrl("community-poster-collection", poster.file_path)
           ?? "/images/profile/default-new-member-banner.png";
@@ -379,7 +379,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ userI
       .eq("user_id", user.id)
       .maybeSingle();
     if (avatarReadError) {
-      console.error("[Community] Avatar reference read failed during profile save.", { code: avatarReadError.code });
+      discardCommunityBackendDiagnostic("[Community] Avatar reference read failed during profile save.", { code: avatarReadError.code });
       return fail("No se pudo preparar la eliminación del avatar.", 503);
     }
     previousAvatarPath = currentAvatar?.avatar_path ?? null;
@@ -387,7 +387,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ userI
       !OWNED_OBJECT_PATH.test(previousAvatarPath)
       || !previousAvatarPath.startsWith(user.id + "/")
     )) {
-      console.error("[Community] Refusing to remove an avatar with an unexpected storage path.");
+      discardCommunityBackendDiagnostic("[Community] Refusing to remove an avatar with an unexpected storage path.");
       return fail("La ruta del avatar no es válida.", 409);
     }
   }
@@ -425,7 +425,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ userI
     .maybeSingle();
 
   if (error || !data) {
-    console.error("[Community] Profile update failed.", { code: error?.code });
+    discardCommunityBackendDiagnostic("[Community] Profile update failed.", { code: error?.code });
     return fail("No se pudo guardar tu identidad comunitaria.", 503);
   }
 
@@ -436,7 +436,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ userI
       .remove([previousAvatarPath]);
     avatarCleanupPending = Boolean(avatarRemoveError);
     if (avatarRemoveError) {
-      console.warn("[Community] Avatar reference saved as empty but storage cleanup is pending.", {
+      discardCommunityBackendDiagnostic("[Community] Avatar reference saved as empty but storage cleanup is pending.", {
         code: avatarRemoveError.name,
       });
     }
@@ -528,7 +528,7 @@ export async function POST(request: Request, context: { params: Promise<{ userId
 
   const { data: withinLimit, error: limitError } = await supabase.rpc("consume_community_attachment_rate_limit");
   if (limitError) {
-    console.error("[Community] Profile image rate limit unavailable.", { code: limitError.code });
+    discardCommunityBackendDiagnostic("[Community] Profile image rate limit unavailable.", { code: limitError.code });
     return fail("No se pudo validar la subida. Inténtalo de nuevo.", 503);
   }
   if (withinLimit !== true) {
@@ -542,7 +542,7 @@ export async function POST(request: Request, context: { params: Promise<{ userId
   try {
     sanitized = await sanitizeRasterImage(new Uint8Array(await file.arrayBuffer()), file.type, maxBytes);
   } catch (cause) {
-    console.warn("[Community] Profile image processing failed.", {
+    discardCommunityBackendDiagnostic("[Community] Profile image processing failed.", {
       kind,
       reason: cause instanceof Error ? cause.message : "unknown",
     });
@@ -566,7 +566,7 @@ export async function POST(request: Request, context: { params: Promise<{ userId
   });
 
   if (uploadError) {
-    console.error("[Community] Profile asset upload failed.", { bucket, code: uploadError.name });
+    discardCommunityBackendDiagnostic("[Community] Profile asset upload failed.", { bucket, code: uploadError.name });
     return fail("No se pudo guardar la imagen. Inténtalo de nuevo.", 503);
   }
 
@@ -578,7 +578,7 @@ export async function POST(request: Request, context: { params: Promise<{ userId
 
   if (updateError || !updatedProfile) {
     await supabaseAdmin.storage.from(bucket).remove([storagePath]);
-    console.error("[Community] Profile asset reference update failed.", { code: updateError?.code, asset: kind });
+    discardCommunityBackendDiagnostic("[Community] Profile asset reference update failed.", { code: updateError?.code, asset: kind });
     return fail("No se pudo actualizar la imagen del perfil.", 503);
   }
 
@@ -589,7 +589,7 @@ export async function POST(request: Request, context: { params: Promise<{ userId
     && Boolean(previousPath && /^[0-9a-f-]{36}\.(mp4|webm)$/i.test(previousPath));
   if (!previousWasDirectCatalogueBanner && previousPath && OWNED_OBJECT_PATH.test(previousPath) && previousPath.startsWith(user.id + "/")) {
     const { error: cleanupError } = await supabaseAdmin.storage.from(bucket).remove([previousPath]);
-    if (cleanupError) console.warn("[Community] Previous profile asset cleanup failed.", { bucket, code: cleanupError.name });
+    if (cleanupError) discardCommunityBackendDiagnostic("[Community] Previous profile asset cleanup failed.", { bucket, code: cleanupError.name });
   }
 
   return NextResponse.json({
@@ -631,7 +631,7 @@ export async function DELETE(request: Request, context: { params: Promise<{ user
     .eq("user_id", user.id)
     .maybeSingle();
   if (readError) {
-    console.error("[Community] Image reference read failed.", { code: readError.code });
+    discardCommunityBackendDiagnostic("[Community] Image reference read failed.", { code: readError.code });
     return fail("No se pudo leer la imagen actual.", 503);
   }
 
@@ -642,7 +642,7 @@ export async function DELETE(request: Request, context: { params: Promise<{ user
     && (!previousPath || /^[0-9a-f-]{36}\.(mp4|webm)$/i.test(previousPath));
   if (!previousPath && !isCatalogueBanner) return NextResponse.json({ success: true, removed: false }, { headers: { "Cache-Control": "no-store" } });
   if (!isCatalogueBanner && previousPath && (!OWNED_OBJECT_PATH.test(previousPath) || !previousPath.startsWith(user.id + "/"))) {
-    console.error("[Community] Refusing to remove an image with an unexpected storage path.");
+    discardCommunityBackendDiagnostic("[Community] Refusing to remove an image with an unexpected storage path.");
     return fail("La ruta de la imagen no es válida.", 409);
   }
 
@@ -652,7 +652,7 @@ export async function DELETE(request: Request, context: { params: Promise<{ user
     .select("user_id")
     .maybeSingle();
   if (updateError || !updated) {
-    console.error("[Community] Image reference clear failed.", { code: updateError?.code });
+    discardCommunityBackendDiagnostic("[Community] Image reference clear failed.", { code: updateError?.code });
     return fail("No se pudo retirar la imagen del perfil.", 503);
   }
 
@@ -664,7 +664,7 @@ export async function DELETE(request: Request, context: { params: Promise<{ user
     const { error: removeError } = await supabaseAdmin.storage.from(bucket).remove([previousPath]);
     cleanupPending = Boolean(removeError);
     if (removeError) {
-      console.warn("[Community] Removed profile image reference but storage cleanup is pending.", { bucket, code: removeError.name });
+      discardCommunityBackendDiagnostic("[Community] Removed profile image reference but storage cleanup is pending.", { bucket, code: removeError.name });
     }
   }
   return NextResponse.json({
@@ -672,4 +672,10 @@ export async function DELETE(request: Request, context: { params: Promise<{ user
     removed: true,
     cleanupPending,
   }, { headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+}
+
+
+function discardCommunityBackendDiagnostic(..._details: unknown[]): void {
+  // Backend and bot diagnostics are intentionally not written to terminal output.
+  void _details;
 }

@@ -2088,3 +2088,114 @@ body:has(.ps-community-editor-overlay) {
 .ps-community-editor-settings-sidebar > .ps-community-editor-settings-section {
   contain: layout style;
 }
+
+
+/* Collection loading/error state: center the connection message and make
+   retry an obvious tablet-sized action instead of a tiny footer control. */
+.ps-community-poster-collection-modal .ps-community-collection-connection-error,
+.ps-community-nameplate-collection-modal .ps-community-collection-connection-error,
+.ps-community-poster-collection-modal > .ps-community-poster-collection-loading,
+.ps-community-nameplate-collection-modal .ps-community-poster-collection-loading {
+  display:flex !important;
+  flex:1 1 auto !important;
+  min-height:260px !important;
+  width:calc(100% - 36px) !important;
+  margin:12px 18px 18px !important;
+  padding:30px 20px !important;
+  box-sizing:border-box !important;
+  flex-direction:column !important;
+  align-items:center !important;
+  justify-content:center !important;
+  gap:12px !important;
+  text-align:center !important;
+  border:0 !important;
+  background:transparent !important;
+  box-shadow:none !important;
+}
+
+.ps-community-poster-collection-modal .ps-community-collection-connection-error > svg,
+.ps-community-nameplate-collection-modal .ps-community-collection-connection-error > svg {
+  color:#8b96a5 !important;
+  margin-bottom:2px !important;
+}
+
+.ps-community-poster-collection-modal .ps-community-collection-connection-error > strong,
+.ps-community-nameplate-collection-modal .ps-community-collection-connection-error > strong {
+  color:#f4f6f8 !important;
+  font-size:19px !important;
+  font-weight:750 !important;
+  line-height:1.25 !important;
+}
+
+.ps-community-poster-collection-modal .ps-community-collection-connection-error > span,
+.ps-community-nameplate-collection-modal .ps-community-collection-connection-error > span {
+  color:#aeb6c2 !important;
+  font-size:13px !important;
+  line-height:1.5 !important;
+}
+
+.ps-community-poster-collection-modal .ps-community-collection-connection-error > .ps-community-poster-back,
+.ps-community-nameplate-collection-modal .ps-community-collection-connection-error > .ps-community-poster-back {
+  display:inline-flex !important;
+  min-width:152px !important;
+  min-height:46px !important;
+  align-items:center !important;
+  justify-content:center !important;
+  gap:9px !important;
+  margin-top:8px !important;
+  padding:0 20px !important;
+  border:1px solid #647080 !important;
+  border-radius:10px !important;
+  background:#252b34 !important;
+  color:#f4f6f8 !important;
+  font-size:14px !important;
+  font-weight:750 !important;
+  box-shadow:0 3px 10px rgb(0 0 0 / 12%) !important;
+}
+
+.ps-community-poster-collection-modal .ps-community-collection-connection-error > .ps-community-poster-back:hover:not(:disabled),
+.ps-community-nameplate-collection-modal .ps-community-collection-connection-error > .ps-community-poster-back:hover:not(:disabled) {
+  border-color:#8793a2 !important;
+  background:#303844 !important;
+}
+
+:root:has(.community-page[data-community-surface="light"]) .ps-community-poster-collection-modal .ps-community-collection-connection-error > strong,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-nameplate-collection-modal .ps-community-collection-connection-error > strong {
+  color:#202a38 !important;
+  -webkit-text-fill-color:#202a38 !important;
+}
+
+:root:has(.community-page[data-community-surface="light"]) .ps-community-poster-collection-modal .ps-community-collection-connection-error > span,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-nameplate-collection-modal .ps-community-collection-connection-error > span {
+  color:#627083 !important;
+  -webkit-text-fill-color:#627083 !important;
+}
+
+:root:has(.community-page[data-community-surface="light"]) .ps-community-poster-collection-modal .ps-community-collection-connection-error > .ps-community-poster-back,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-nameplate-collection-modal .ps-community-collection-connection-error > .ps-community-poster-back {
+  border-color:#cbd5e1 !important;
+  background:#f1f5f9 !important;
+  color:#253246 !important;
+  box-shadow:0 2px 6px rgb(31 45 65 / 8%) !important;
+}
+
+@media (min-width:561px) and (max-width:1180px) {
+  .ps-community-poster-collection-modal .ps-community-collection-connection-error,
+  .ps-community-nameplate-collection-modal .ps-community-collection-connection-error {
+    min-height:300px !important;
+  }
+  .ps-community-poster-collection-modal .ps-community-collection-connection-error > strong,
+  .ps-community-nameplate-collection-modal .ps-community-collection-connection-error > strong {
+    font-size:21px !important;
+  }
+  .ps-community-poster-collection-modal .ps-community-collection-connection-error > span,
+  .ps-community-nameplate-collection-modal .ps-community-collection-connection-error > span {
+    font-size:14px !important;
+  }
+  .ps-community-poster-collection-modal .ps-community-collection-connection-error > .ps-community-poster-back,
+  .ps-community-nameplate-collection-modal .ps-community-collection-connection-error > .ps-community-poster-back {
+    min-width:176px !important;
+    min-height:50px !important;
+    font-size:15px !important;
+  }
+}

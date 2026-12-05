@@ -964,8 +964,12 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
         .ps-community-nameplate-footer>.ps-community-nameplate-delete.ps-community-delete3d .ps-community-delete3d-top{
           position:relative!important;z-index:0!important;display:flex!important;align-items:center!important;justify-content:center!important;
           gap:8px!important;padding:8px 16px!important;transform:translateY(0)!important;text-align:center!important;
-          color:#fff!important;text-shadow:0 -1px rgb(0 0 0 / 25%)!important;transition:transform .2s ease!important;
+          color:#111318!important;-webkit-text-fill-color:#111318!important;text-shadow:none!important;transition:transform .2s ease!important;
           user-select:none!important;-webkit-user-select:none!important;white-space:nowrap!important;
+        }
+        .ps-community-nameplate-footer>.ps-community-nameplate-delete.ps-community-delete3d .ps-community-delete3d-top span,
+        .ps-community-nameplate-footer>.ps-community-nameplate-delete.ps-community-delete3d .ps-community-delete3d-top svg{
+          color:#111318!important;-webkit-text-fill-color:#111318!important;stroke:#111318!important;text-shadow:none!important;
         }
         .ps-community-nameplate-footer>.ps-community-nameplate-delete.ps-community-delete3d .ps-community-delete3d-top::after{
           content:"";position:absolute!important;z-index:-1!important;inset:0!important;width:100%!important;height:100%!important;

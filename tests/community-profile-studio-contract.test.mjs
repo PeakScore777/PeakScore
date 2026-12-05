@@ -1587,8 +1587,9 @@ test("profile color picker expands the left settings rail and pushes later secti
   assert.match(studio, /Firma visual/);
 
   const editorCss = await readFile(new URL("../app/community-editor-global.css", import.meta.url), "utf8");
-  const pickerStart = editorCss.lastIndexOf(".ps-community-editor-sidebar-color-picker {");
-  assert.ok(pickerStart >= 0);
+  const themeStylesStart = editorCss.lastIndexOf("/* Two independent profile color stops with one Discord-style picker below them. */");
+  const pickerStart = editorCss.indexOf(".ps-community-editor-sidebar-color-picker {", themeStylesStart);
+  assert.ok(themeStylesStart >= 0 && pickerStart > themeStylesStart);
   const pickerRule = editorCss.slice(pickerStart, pickerStart + 900);
   assert.match(pickerRule, /position: static !important/);
   assert.match(pickerRule, /width: 100% !important/);

@@ -105,7 +105,7 @@ testCase("KÉRUV routes Spanish personal-insult candidates through Gemini and ke
   assert.match(keruvGemini, /lidiot\[oa\]s\?/);
   assert.match(keruvGemini, /imb\[eé\]cil/);
   assert.match(keruvGemini, /insultos? como idiota, lidiota, imbécil, estúpido/i);
-  assert.match(keruvInsultMigration, /lidiot\[ao\]s\?/);
+  assert.match(keruvInsultMigration, /l\?idiot\[ao\]s\?/);
   assert.match(keruvContextFallbackMigration, /Contextual\/quoted mentions are left to Gemini/);
   assert.match(keruvContextFallbackFix, /\(un \|una \)/);
   assert.match(keruvContextFallbackFix, /te comportas como\|te crees/);

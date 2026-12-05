@@ -702,6 +702,8 @@ testCase("tablet portrait swipes are frame-synced, GPU-promoted only while movin
   assert.ok(page.includes("mobileMembersDragFrameRef.current = window.requestAnimationFrame"));
   assert.ok(page.includes('!isMobileCommunityViewport && <div className="community-member-desktop-view">'));
   assert.ok(page.includes('isMobileCommunityViewport && <div className="community-member-mobile-view">'));
+  assert.ok(page.includes('&& (!isMobileCommunityViewport || mobileChannelsOpen) && ('));
+  assert.ok(page.includes('community-server-banner-video'));
 
   const tabletSwipeBudget = communityThemeStyles.slice(
     communityThemeStyles.lastIndexOf("Tablet portrait direct-manipulation budget."),

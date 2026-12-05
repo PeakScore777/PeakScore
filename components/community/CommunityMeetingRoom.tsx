@@ -1394,13 +1394,20 @@ export default function CommunityMeetingRoom({
       const joinResult = await consumeMeetingJoinToken(channelId);
       const payload = joinResult.payload;
       if (!joinResult.ok || !payload?.success || !payload.url || !payload.token || !payload.permissions || !payload.sessionId) {
-        connectionFailureMessage = payload?.error || (
-          joinResult.status === 0 || payload?.code === "COMMUNITY_NETWORK_UNAVAILABLE" || (typeof navigator !== "undefined" && !navigator.onLine)
-            ? "No hay conexión a Internet. Comprueba tu conexión e inténtalo de nuevo."
-            : payload?.code === "LIVEKIT_ENV_MISSING"
-              ? "Faltan las credenciales de LiveKit en .env.local. Reinicia Next.js después de guardarlas."
-              : "No se pudo preparar el acceso a la sala. Revisa la configuración de Meetings."
-        );
+        // The browser's offline state must win over a stale 401/auth payload.
+        // Supabase can report a missing session when its auth refresh cannot reach
+        // the network; that does not mean the signed-in user was actually logged out.
+        const browserIsOffline = typeof navigator !== "undefined" && navigator.onLine === false;
+        const networkIsUnavailable = browserIsOffline
+          || joinResult.status === 0
+          || payload?.code === "COMMUNITY_NETWORK_UNAVAILABLE";
+        connectionFailureMessage = networkIsUnavailable
+          ? "No hay conexión a Internet. Comprueba tu conexión e inténtalo de nuevo."
+          : payload?.error || (
+              payload?.code === "LIVEKIT_ENV_MISSING"
+                ? "Faltan las credenciales de LiveKit en .env.local. Reinicia Next.js después de guardarlas."
+                : "No se pudo preparar el acceso a la sala. Revisa la configuración de Meetings."
+            );
         throw new Error("MEETING_CONNECTION_UNAVAILABLE");
       }
       if (!isCurrentAttempt()) return;

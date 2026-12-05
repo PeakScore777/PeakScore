@@ -277,6 +277,8 @@ test("community pauses backend connections offline and shows only a neutral conn
   assert.match(page, /window\.addEventListener\("offline", handleOffline\)/);
   assert.match(page, /window\.addEventListener\("online", handleOnline\)/);
   assert.match(page, /supabase\.auth\.stopAutoRefresh\(\)/);
+  assert.match(page, /document\.addEventListener\("visibilitychange", handleVisibilityChange\)/);
+  assert.match(page, /document\.removeEventListener\("visibilitychange", handleVisibilityChange\)/);
   assert.match(page, /supabase\.auth\.startAutoRefresh\(\)/);
   assert.match(page, /supabase\.realtime\.disconnect\(\)/);
   assert.match(page, /supabase\.realtime\.connect\(\)/);

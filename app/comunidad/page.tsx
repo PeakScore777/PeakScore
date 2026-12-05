@@ -1665,30 +1665,42 @@ export default function CommunityPage() {
   const [isMobileMeetingViewport, setIsMobileMeetingViewport] = useState(false);
 
   useEffect(() => {
+    // Supabase's manual start/stop methods replace its default tab-visibility
+    // listener, so this handler owns both visibility and connectivity.
+    const syncAuthRefresh = () => {
+      if (navigator.onLine && document.visibilityState === "visible") {
+        supabase.auth.startAutoRefresh();
+      } else {
+        supabase.auth.stopAutoRefresh();
+      }
+    };
     const handleOffline = () => {
       setIsCommunityOnline(false);
       setError(COMMUNITY_OFFLINE_MESSAGE);
       setSending(false);
       setUploadingAttachment(false);
-      // Stop token refresh and realtime reconnect loops while the browser is offline.
-      supabase.auth.stopAutoRefresh();
+      syncAuthRefresh();
       supabase.realtime.disconnect();
     };
     const handleOnline = () => {
       setIsCommunityOnline(true);
       setError((current) => current === COMMUNITY_OFFLINE_MESSAGE ? "" : current);
-      supabase.auth.startAutoRefresh();
+      syncAuthRefresh();
       supabase.realtime.connect();
       setPresenceReconnectKey((current) => current + 1);
     };
+    const handleVisibilityChange = () => syncAuthRefresh();
 
     window.addEventListener("offline", handleOffline);
     window.addEventListener("online", handleOnline);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    syncAuthRefresh();
     if (!navigator.onLine) handleOffline();
 
     return () => {
       window.removeEventListener("offline", handleOffline);
       window.removeEventListener("online", handleOnline);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, []);
 
@@ -5363,7 +5375,7 @@ export default function CommunityPage() {
         setReplyingTo(null);
         setReactionPickerFor(null);
         return true;
-      } catch (commandError) {
+      } catch {
         setError(!isCommunityOnline || !navigator.onLine ? COMMUNITY_OFFLINE_MESSAGE : "No se pudo ejecutar el comando. Inténtalo de nuevo.");
         return false;
       } finally {
@@ -5575,7 +5587,7 @@ export default function CommunityPage() {
         setMessages((current) => current.filter((item) => item.id !== pendingId));
       }
       return true;
-    } catch (sendError) {
+    } catch {
       setMessages((current) => current.filter((item) => item.id !== pendingId));
       if (activeChannelIdRef.current === channel.id) {
         if (!draftRef.current) setComposerDraftNow(body);

@@ -559,7 +559,9 @@ testCase("KÉRUV clean chat is Founder-only, confirmed, audited and scoped to th
 testCase("community attachment preview clears after confirmed upload and sent images open inside the chat", () => {
   assert.match(page, /className="community-chat-file-pending has-image-preview"/);
   assert.match(page, /className="community-chat-file-pending-image"/);
+  assert.match(page, /attachmentAcceptedByServer = true/);
   assert.match(page, /setAttachmentFile\(\(current\) => current === submittedFile \? null : current\)/);
+  assert.match(page, /!attachmentAcceptedByServer/);
   assert.match(page, /setAttachmentPreviewUrl\(null\)/);
   assert.doesNotMatch(page, /community-chat-file-pending[\\s\\S]{0,400}attachmentFile\.name/);
   assert.match(page, /onClick=\{\(\) => setAttachmentPreview\(\{/);

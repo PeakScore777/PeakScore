@@ -484,7 +484,7 @@ function accountTag(value?: string | null) {
   return clean;
 }
 
-const DISPLAY_NAME_UNICASE_STYLES = new Set<DisplayNameStyle>(["display", "retro", "street-block", "epic-rpg"]);
+const DISPLAY_NAME_UNICASE_STYLES = new Set<DisplayNameStyle>(["display", "retro", "street-block"]);
 
 function DisplayNameMotionPreview({ value, animation, className = "", style, tag = "span" }: {
   value: string;
@@ -494,7 +494,7 @@ function DisplayNameMotionPreview({ value, animation, className = "", style, tag
   tag?: "strong" | "span" | "h2" | "h3";
 }) {
   const Tag = tag;
-  const styleToken = className.split(/\\s+/).find((token) => token.startsWith("is-name-style-"));
+  const styleToken = className.split(/\s+/).find((token) => token.startsWith("is-name-style-"));
   const styleId = styleToken?.replace("is-name-style-", "") as DisplayNameStyle | undefined;
   const needsLowercaseGlyphFallback = styleId ? DISPLAY_NAME_UNICASE_STYLES.has(styleId) : false;
   const renderedName = needsLowercaseGlyphFallback

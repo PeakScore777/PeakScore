@@ -5361,3 +5361,40 @@ body:has(.community-page[data-community-surface="light"])
     --community-mobile-rail-width: 54px;
   }
 }
+
+/* Opaque sliding-door cover for the channel drawer.
+   Keep the current conversation mounted underneath, but never expose its
+   avatars/messages through the uncovered edge while the channel drawer moves.
+   The curtain stays until the drawer is fully open and is non-interactive. */
+@media (max-width: 1180px) and (orientation: portrait), (max-width: 900px) {
+  .community-page .community-layout.community-mobile-channel-gesture::after,
+  .community-page .community-layout.community-mobile-channels-open::after {
+    content: "";
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: var(--community-mobile-rail-width, 60px);
+    z-index: 170 !important;
+    display: block;
+    background: var(--community-theme-panel, #0d0f13) !important;
+    opacity: 1 !important;
+    pointer-events: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  .community-page .community-layout .community-sidebar {
+    isolation: isolate !important;
+    background: var(--community-theme-panel, #0d0f13) !important;
+    background-color: var(--community-theme-panel, #0d0f13) !important;
+    opacity: 1 !important;
+    z-index: 240 !important;
+    contain: paint !important;
+  }
+
+  .community-page .community-layout .community-sidebar::before {
+    background: var(--community-theme-panel, #0d0f13) !important;
+    opacity: 1 !important;
+  }
+}

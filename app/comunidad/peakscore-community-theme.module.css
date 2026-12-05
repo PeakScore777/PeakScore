@@ -11554,7 +11554,7 @@
 /* PEAKSCORE TABLET ORIENTATION MODEL
    Portrait tablet: same swipe navigation as a phone.
    Landscape tablet: channel list + chat, with members opened on demand. */
-@media (min-width: 681px) and (max-width: 1180px) and (orientation: portrait) and (pointer: coarse) {
+@media (min-width: 681px) and (max-width: 1180px) and (orientation: portrait) {
   .root :global(.community-layout),
   .root :global(.community-layout:has(.community-member-sidebar)) {
     display: block !important;
@@ -11630,11 +11630,21 @@
   .root :global(.community-chat-tool.community-member-toggle) {
     display: none !important;
   }
+
+  .root :global(.community-mobile-menu) {
+    display: inline-grid !important;
+    flex: 0 0 42px !important;
+    width: 42px !important;
+    min-width: 42px !important;
+    height: 42px !important;
+    min-height: 42px !important;
+    place-items: center !important;
+  }
 }
 
 /* Landscape tablet: conventional desktop columns, with member list as an
    opt-in right drawer activated by the Members button. */
-@media (min-width: 681px) and (max-width: 1180px) and (orientation: landscape) and (pointer: coarse) {
+@media (min-width: 681px) and (max-width: 1180px) and (orientation: landscape) {
   .root :global(.community-layout),
   .root :global(.community-layout:has(.community-member-sidebar)) {
     display: grid !important;

@@ -7900,8 +7900,6 @@ export default function CommunityPage() {
             userId={selectedCommunityProfile.userId}
             initialProfile={selectedCommunityProfile}
             isOnline={onlineMemberIds.includes(selectedCommunityProfile.userId)}
-            onOpenCommunityAppearance={() => setAppearanceOpen(true)}
-            communityAppearancePopover={renderCommunityAppearancePicker("desktop")}
             onClose={() => setCommunityProfileStudioOpen(false)}
             onNameplateEquipped={(plate) => {
               const memberId = selectedCommunityProfile.userId;

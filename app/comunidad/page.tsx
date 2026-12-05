@@ -1615,7 +1615,11 @@ export default function CommunityPage() {
       setReactionPickerPlacement(null);
       setReactionPickerSearch("");
     };
-    const closeOnViewportChange = () => {
+    const closeOnViewportChange = (event?: Event) => {
+      const target = event?.target;
+      if (target instanceof Element && target.closest(
+        ".community-message-context-menu-portal, .community-message-reaction-picker-portal",
+      )) return;
       setMessageMenuFor(null);
       setMessageMenuPlacement(null);
       setReactionPickerFor(null);
@@ -7510,7 +7514,7 @@ export default function CommunityPage() {
                                   const rect = trigger?.getBoundingClientRect();
                                   if (!rect) return;
                                   const menuWidth = 260;
-                                  const menuHeight = message.author_id === userId ? 252 : 174;
+                                  const menuHeight = message.author_id === userId ? 292 : 205;
                                   const viewportPadding = 12;
                                   const left = Math.max(viewportPadding, Math.min(
                                     rect.right - menuWidth,

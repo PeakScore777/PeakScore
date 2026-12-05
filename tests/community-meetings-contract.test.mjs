@@ -144,8 +144,10 @@ testCase("screen sharing and stage publishing are server-signed role permissions
   assert.match(tokenRoute, /maxParticipants: settings\.max_participants/);
 });
 
-testCase("voice members can speak and all standard community roles can share screens by default", () => {
-  assert.match(tokenRoute, /DEFAULT_SCREEN_SHARE_ROLES = \["fundador", "administrador", "moderador", "profesor", "docente", "estudiante", "miembro", "colaborador", "colaborador_preicfes"\]/);
+testCase("member screen sharing is enabled by default only for voice channels, not stages", () => {
+  assert.match(tokenRoute, /DEFAULT_SCREEN_SHARE_ROLES = \["fundador", "administrador", "moderador", "profesor"\]/);
+  assert.match(tokenRoute, /DEFAULT_VOICE_SCREEN_SHARE_ROLES = \["fundador", "administrador", "moderador", "profesor", "docente", "estudiante", "miembro", "colaborador", "colaborador_preicfes"\]/);
+  assert.match(tokenRoute, /channel\.channel_type === "voice" \? DEFAULT_VOICE_SCREEN_SHARE_ROLES : DEFAULT_SCREEN_SHARE_ROLES/);
   assert.match(tokenRoute, /DEFAULT_STAGE_SPEAKER_ROLES = \["fundador", "administrador", "moderador", "profesor", "docente"\]/);
   assert.match(tokenRoute, /import \{ AccessToken, LiveKitAPI, TrackSource, type VideoGrant \} from "livekit-server-sdk"/);
   assert.match(tokenRoute, /if \(canSpeak\) allowedSources\.push\(TrackSource\.MICROPHONE\)/);
@@ -2074,9 +2076,10 @@ testCase("screen share is single-owner per call with server reservation and remo
 });
 
 
-testCase("all regular community members can share a screen while the one-presenter reservation remains enforced", async () => {
+testCase("all regular community members can share a screen in voice rooms while the one-presenter reservation remains enforced", async () => {
   const screenShareApi = await readFile(new URL("../app/api/community/meetings/screen-share/route.ts", import.meta.url), "utf8");
   const memberScreenShareMigration = await readFile(new URL("../supabase/migrations/20261205010302_meeting_member_screen_share_and_private_professor_voice.sql", import.meta.url), "utf8");
+  const voiceOnlyMigration = await readFile(new URL("../supabase/migrations/20261205011000_community_member_screen_share_voice_only.sql", import.meta.url), "utf8");
 
   for (const role of ["fundador", "administrador", "moderador", "profesor", "docente", "estudiante", "miembro", "colaborador", "colaborador_preicfes"]) {
     assert.ok(tokenRoute.includes(`"${role}"`), `Meeting token fallback is missing ${role}`);
@@ -2089,6 +2092,10 @@ testCase("all regular community members can share a screen while the one-present
   assert.match(tokenRoute, /if \(roleRowsError \|\| spaceRoleRowsError \|\| platformAdminError \|\| settingsError\)/);
   assert.match(memberScreenShareMigration, /alter column screen_share_roles set default/);
   assert.match(memberScreenShareMigration, /update public\.community_voice_channel_settings[\s\S]*?screen_share_roles = array\([\s\S]*?'miembro'/);
+  assert.match(voiceOnlyMigration, /channel\.channel_type = 'voice'/);
+  assert.match(voiceOnlyMigration, /channel\.channel_type = 'stage'[\s\S]*?'colaborador_preicfes'/);
+  assert.match(voiceOnlyMigration, /if new\.channel_type = 'voice'[\s\S]*?elsif new\.channel_type = 'stage'/);
+  assert.match(screenShareApi, /channel\.channel_type === "voice" \? DEFAULT_VOICE_SCREEN_SHARE_ROLES : DEFAULT_SCREEN_SHARE_ROLES/);
   assert.match(screenShareApi, /SCREEN_SHARE_OCCUPIED/);
   assert.match(meetingRoom, /updateScreenShareReservation\("claim"\)/);
 });

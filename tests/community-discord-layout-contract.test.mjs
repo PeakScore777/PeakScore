@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [page, globalStyles, profileStyles, communityThemeStyles, launcher, stylePage, saturnLoader, profileStudio] = await Promise.all([
+const [page, globalStyles, profileStyles, communityThemeStyles, launcher, stylePage, saturnLoader, profileStudio, communityGlobalStyles, communityChatStyles] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
   readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8"),
@@ -11,6 +11,8 @@ const [page, globalStyles, profileStyles, communityThemeStyles, launcher, styleP
   readFile(new URL("../app/perfil/estilo/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../components/community/CommunitySaturnLoader.tsx", import.meta.url), "utf8"),
   readFile(new URL("../components/community/CommunityProfileStudio.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../app/comunidad/community-global.css", import.meta.url), "utf8"),
+  readFile(new URL("../app/comunidad/community-chat-live.css", import.meta.url), "utf8"),
 ]);
 const styles = globalStyles + "\n" + profileStyles + "\n" + communityThemeStyles;
 
@@ -580,4 +582,30 @@ testCase("member roster order follows the role catalogue positions rather than a
   assert.match(page, /fundador:[\s\S]*?position: 0[\s\S]*administrador:[\s\S]*?position: 10[\s\S]*moderador:[\s\S]*?position: 20[\s\S]*profesor:[\s\S]*?position: 30[\s\S]*docente:[\s\S]*?position: 40[\s\S]*colaborador_preicfes:[\s\S]*?position: 60[\s\S]*estudiante:[\s\S]*?position: 100/);
   assert.match(page, /communityMemberRolePriority\(a\) - communityMemberRolePriority\(b\)/);
   assert.doesNotMatch(page, /const rolePriority = \(member: CommunityMemberSummary\) =>/);
+});
+
+
+testCase("community theme toggle is placed after search and before Founder bots or member list", () => {
+  const search = page.indexOf('className={"community-search-control ');
+  const toggle = page.indexOf('className={"community-chat-tool community-theme-toggle "');
+  const founderBots = page.indexOf('className="community-chat-tool community-chat-bot-commands"');
+  const members = page.indexOf('className={"community-chat-tool community-member-toggle ');
+  assert.ok(search >= 0 && toggle > search && founderBots > toggle && members > founderBots);
+  assert.match(page, /appearanceSurfaceMode === "dark" \? <Sun size=\{19\}/);
+  assert.match(page, /appearanceSurfaceMode === "dark" \? "Cambiar a modo claro" : "Cambiar a modo oscuro"/);
+  assert.match(page, /setAppearanceSurfaceMode\(\(current\) => current === "dark" \? "light" : "dark"\)/);
+  assert.match(page, /surfaceMode: appearanceSurfaceMode/);
+  assert.match(communityChatStyles, /\.community-page \.community-chat-header-actions \.community-theme-toggle/);
+  assert.match(communityChatStyles, /\.community-page\[data-community-surface="dark"\][\s\S]*?\.is-sun-mode[\s\S]*?color:#f6d35d!important/);
+  assert.match(communityChatStyles, /\.community-page\[data-community-surface="light"\][\s\S]*?\.is-moon-mode[\s\S]*?color:#435574!important/);
+});
+
+testCase("day theme maps black community surfaces to bright layered panels with dark text", () => {
+  assert.match(communityChatStyles, /body:has\(\.community-page\[data-community-surface="light"\]\)[\s\S]*?color-scheme:light!important/);
+  assert.match(communityChatStyles, /\.community-page\.community-page\[data-community-surface="light"\] \.community-server-rail[\s\S]*?background:#e9edf2!important/);
+  assert.match(communityChatStyles, /\.community-page\.community-page\[data-community-surface="light"\] \.community-chat-column,[\s\S]*?background:#f7f8fa!important/);
+  assert.match(communityChatStyles, /\.community-page\.community-page\[data-community-surface="light"\] \.community-chat-composer[\s\S]*?background:#fff!important/);
+  assert.match(communityChatStyles, /\.community-page\.community-page\[data-community-surface="light"\] \.community-chat-input,[\s\S]*?color:#202630!important/);
+  assert.match(communityChatStyles, /\.community-page\.community-page\[data-community-surface="light"\] \.community-member-sidebar[\s\S]*?background:#eef1f5!important/);
+  assert.match(communityChatStyles, /\.community-page\.community-page\[data-community-surface="light"\] \.ps-meetings-room,[\s\S]*?background:#050607!important/);
 });

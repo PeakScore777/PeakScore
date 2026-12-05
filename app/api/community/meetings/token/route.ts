@@ -95,34 +95,23 @@ async function createMeetingToken(request: Request) {
     return fail("No tienes acceso a este canal de reunión o ya no está disponible.", 404);
   }
 
-  if (process.env.PEAKSCORE_MEETINGS_ENABLED !== "true") {
+  if (process.env.PEAKSCORE_MEETINGS_ENABLED !== "true"
+    || process.env.PEAKSCORE_LIVEKIT_FREE_TIER_CONFIRMED !== "true") {
     return fail(
-      "PeakScore Meetings está desactivado. Activa PEAKSCORE_MEETINGS_ENABLED=true después de configurar LiveKit.",
+      "Las reuniones no están disponibles temporalmente. Inténtalo más tarde.",
       503,
-      "MEETINGS_DISABLED",
-    );
-  }
-  if (process.env.PEAKSCORE_LIVEKIT_FREE_TIER_CONFIRMED !== "true") {
-    return fail(
-      "Meetings sigue bloqueado hasta confirmar que el proyecto LiveKit utiliza el plan gratuito. No se iniciará ningún servicio de pago automáticamente.",
-      503,
-      "LIVEKIT_FREE_TIER_NOT_CONFIRMED",
+      "MEETINGS_UNAVAILABLE",
     );
   }
 
   const liveKitUrl = process.env.LIVEKIT_URL?.trim() ?? "";
   const apiKey = process.env.LIVEKIT_API_KEY?.trim() ?? "";
   const apiSecret = process.env.LIVEKIT_API_SECRET?.trim() ?? "";
-  const missingLiveKitEnv = [
-    !liveKitUrl ? "LIVEKIT_URL" : null,
-    !apiKey ? "LIVEKIT_API_KEY" : null,
-    !apiSecret ? "LIVEKIT_API_SECRET" : null,
-  ].filter((key): key is string => Boolean(key));
-  if (missingLiveKitEnv.length) {
+  if (!liveKitUrl || !apiKey || !apiSecret) {
     return fail(
-      "Faltan variables de entorno de LiveKit: " + missingLiveKitEnv.join(", ") + ". Añádelas a .env.local y reinicia Next.js.",
+      "El servicio de reuniones no está disponible temporalmente.",
       503,
-      "LIVEKIT_ENV_MISSING",
+      "MEETING_SERVICE_UNAVAILABLE",
     );
   }
 
@@ -130,7 +119,7 @@ async function createMeetingToken(request: Request) {
   try {
     host = httpLiveKitHost(liveKitUrl);
   } catch {
-    return fail("LIVEKIT_URL no es válida. Usa la URL ws:// o wss:// entregada por tu proyecto LiveKit.", 503, "LIVEKIT_URL_INVALID");
+    return fail("No se pudo conectar con el servicio de reuniones. Inténtalo más tarde.", 503, "MEETING_SERVICE_UNAVAILABLE");
   }
 
   const roomName = "peakscore-" + channel.space_id + "-" + channel.id;
@@ -310,11 +299,11 @@ async function createMeetingToken(request: Request) {
 
     return NextResponse.json({
       success: true,
+      // The browser needs the public WebSocket endpoint and this short-lived,
+      // room-scoped participant token. Provider credentials stay server-only.
       url: liveKitUrl,
       token: await accessToken.toJwt(),
-      roomName,
       sessionId: meetingSession.id,
-      channel: { id: channel.id, name: channel.name, type: channel.channel_type },
       permissions: {
         canSpeak,
         canUseCamera,
@@ -324,7 +313,6 @@ async function createMeetingToken(request: Request) {
         canModerateParticipants,
         isStageSpeaker: !isStage || canSpeak,
       },
-      capacity: { maxParticipants: settings.max_participants },
     }, {
       status: 200,
       headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
@@ -337,12 +325,11 @@ async function createMeetingToken(request: Request) {
       : failureStage === "session"
         ? "MEETING_SESSION_ERROR"
         : "MEETING_TOKEN_SIGNING_ERROR";
-    const message = failureStage === "livekit"
-      ? "No se pudo contactar con LiveKit. Verifica LIVEKIT_URL, LIVEKIT_API_KEY y LIVEKIT_API_SECRET en el mismo proyecto."
-      : failureStage === "session"
-        ? "LiveKit respondió, pero no se pudo crear la sesión de chat de la reunión. Revisa las migraciones de Meetings en Supabase."
-        : "LiveKit respondió, pero no se pudo firmar el token de acceso.";
-    return fail(message, 503, code);
+    return fail(
+      "No se pudo iniciar la reunión. Inténtalo nuevamente más tarde.",
+      503,
+      "MEETING_SERVICE_UNAVAILABLE",
+    );
   }
 }
 
@@ -354,6 +341,6 @@ export async function POST(request: Request) {
     // Never serialize Supabase, SDK or infrastructure exception details to the client.
     const errorName = error instanceof Error ? error.name : "UnknownError";
     console.error("[PeakScore Meetings] Unexpected token route failure.", { errorName });
-    return fail("No se pudo preparar la reunión por un error interno. Revisa el registro del servidor.", 503, "MEETING_TOKEN_UNEXPECTED_ERROR");
+    return fail("No se pudo iniciar la reunión. Inténtalo nuevamente más tarde.", 503, "MEETING_SERVICE_UNAVAILABLE");
   }
 }

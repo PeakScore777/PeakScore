@@ -789,3 +789,8 @@ testCase("last message action pill stays fully framed and clear of the feed edge
   assert.ok(chatCoreStyles.includes("border-radius: 10px !important;"));
   assert.ok(communityStyles.includes("padding: 16px 0 38px !important;"));
 });;
+
+
+testCase("empty channel welcome heading uses black text in the light community theme", () => {
+  assert.match(styles, /data-community-surface="light"\] \.community-layout \.community-chat-welcome h2\s*\{[\s\S]*?color:\s*#111318\s*!important[\s\S]*?-webkit-text-fill-color:\s*#111318\s*!important/);
+});

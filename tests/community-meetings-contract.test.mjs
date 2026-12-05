@@ -110,6 +110,22 @@ testCase("mobile channel swipe preloads its banner before the drawer becomes ful
   assert.match(communityPage, /setMobileChannelsGestureActive\(false\)/);
 });
 
+testCase("phone navigation keeps the chat fixed and uses right-side members overlay", () => {
+  const unifiedNavigation = communityThemeStyles.slice(communityThemeStyles.lastIndexOf("Unified overlay navigation for phones and portrait tablets"));
+  assert.match(unifiedNavigation, /community-layout \\.community-chat-column[\\s\\S]*?left: 0 !important[\\s\\S]*?transform: translate3d\\(0, 0, 0\\) !important/);
+  assert.match(unifiedNavigation, /community-layout > \\.community-member-sidebar[\\s\\S]*?transform: translate3d\\(100%, 0, 0\\) !important/);
+  assert.match(unifiedNavigation, /community-mobile-members-open > \\.community-member-sidebar[\\s\\S]*?transform: translate3d\\(0, 0, 0\\) !important/);
+  assert.match(unifiedNavigation, /community-mobile-channels-open > \\.community-member-sidebar[\\s\\S]*?visibility: hidden !important/);
+  assert.match(unifiedNavigation, /community-mobile-channel-gesture > \\.community-member-sidebar[\\s\\S]*?visibility: hidden !important/);
+});
+
+testCase("channel gestures hide the members sheet until the channel drawer completes", () => {
+  assert.match(communityPage, /if \\(channelGesture\\) layout\\.classList\\.add\\("community-mobile-channel-gesture"\\)/);
+  assert.match(communityPage, /community-mobile-channel-gesture"\\);/);
+  assert.match(communityPage, /community-mobile-channel-gesture"\\);/);
+  assert.match(communityPage, /layout\\?\\.classList\\.remove\\("community-mobile-navigating", "community-mobile-gesture-arming", "community-mobile-channel-gesture"\\)/);
+});
+
 testCase("portrait channel drawer overlays without shifting the live chat during a swipe", () => {
   const gestureStart = communityPage.indexOf("Reveal members from the right");
   const channelFormula = communityPage.slice(

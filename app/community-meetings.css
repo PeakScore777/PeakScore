@@ -13770,7 +13770,7 @@
   bottom:49px!important;
   width:min(340px,calc(100% - 8px))!important;
 }
-@media (max-width:680px) {
+@media (max-width:760px) {
   .ps-meetings-room.is-backgrounded {display:none!important}
 }
 
@@ -13804,3 +13804,14 @@
   font-weight:700;
 }
 .community-meeting-network-notice button:hover {background:#342a1d}
+
+/* The channel column owns a fixed-height header and a flexible body. */
+.community-page .community-chat-column {
+  position:relative;
+  display:flex;
+  min-width:0;
+  min-height:0;
+  flex:1 1 auto;
+  flex-direction:column;
+  overflow:hidden;
+}

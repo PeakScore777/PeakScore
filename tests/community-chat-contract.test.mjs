@@ -777,10 +777,12 @@ testCase("KÉRUV blocked-link notices are private to the author and source messa
 });
 
 
-testCase("message action controls move above messages when the chat viewport has no room below", () => {
-  assert.match(page, /const \[actionsAboveMessageId, setActionsAboveMessageId\]/);
-  assert.match(page, /article\.closest<HTMLElement>\("\.community-chat-scroll"\)/);
-  assert.match(page, /viewport\.bottom - articleTop < requiredSpace/);
-  assert.match(page, /actionsAboveMessageId === message\.id \? " is-actions-above"/);
-  assert.match(chatCoreStyles, /community-chat-message-actions\.is-actions-above\s*\{[\s\S]*?top:\s*-42px\s*!important/);
+testCase("message action controls lift by their real overflow at the bottom of the chat viewport", () => {
+  assert.match(page, /const \[messageActionsPlacement, setMessageActionsPlacement\]/);
+  assert.match(page, /article\.querySelector<HTMLElement>\("\.community-chat-message-actions"\)/);
+  assert.match(page, /pillRect\.bottom - safeBottom/);
+  assert.match(page, /availableSpaceAbove = Math\.max/);
+  assert.match(page, /messageActionsPlacement\?\.messageId === message\.id/);
+  assert.match(page, /--community-message-actions-lift/);
+  assert.match(chatCoreStyles, /community-chat-message-actions\.is-actions-above\s*\{[\s\S]*?top:\s*calc\(5px - var\(--community-message-actions-lift, 0px\)\)\s*!important/);
 });

@@ -107,7 +107,7 @@ testCase("meeting access stays disabled until both free-tier and server credenti
 
 testCase("meeting token preparation overlaps auth/body parsing and independent room/session reads", () => {
   assert.match(tokenRoute, /const \[authResult, body\] = await Promise\.all\(\[/);
-  const parallelReadStart = tokenRoute.indexOf("const [\n      { data: roleRows }");
+  const parallelReadStart = tokenRoute.indexOf("const [\n      { data: roleRows, error: roleRowsError }");
   const parallelReadEnd = tokenRoute.indexOf("] = await Promise.all([", parallelReadStart);
   assert.ok(parallelReadStart >= 0 && parallelReadEnd > parallelReadStart);
   const parallelReadBlock = tokenRoute.slice(parallelReadStart, tokenRoute.indexOf("]);", parallelReadEnd));
@@ -180,8 +180,8 @@ testCase("client starts with camera and microphone disabled and checks grants be
   assert.match(meetingRoom, /setIsCameraStarting\(false\)/);
   assert.match(meetingRoom, /showFrameLoader={cameraTrack\.isLocal && isCameraStarting}/);
   assert.match(meetingRoom, /isCameraStarting \? <ScreenShareFrameLoader label="Iniciando cámara…"/);
-  assert.match(meetingRoom, /screenShare\.isLocal \? \([\s\S]*?ps-meetings-local-share-status/);
-  assert.doesNotMatch(meetingRoom, /<VideoSurface[\s\S]{0,500}screenShare\.track[\s\S]{0,100}muted=\{screenShare\.isLocal\}/);
+  assert.doesNotMatch(meetingRoom, /screenShare\.isLocal \? \([\s\S]*?ps-meetings-local-share-status/);
+  assert.match(meetingRoom, /<VideoSurface[\s\S]*?track=\{screenShare\.track\}[\s\S]*?muted=\{screenShare\.isLocal\}/);
   assert.match(meetingRoom, /clickToPublishMs/);
   assert.match(meetingRoom, /clickToFirstFrameMs/);
   assert.match(meetingRoom, /clickToStopMs/);
@@ -221,7 +221,7 @@ testCase("voice and stage channels mount inside the existing community channel v
   assert.match(communityPage, /\{isMeetingChannel \? \(/);
   assert.match(communityPage, /<CommunityMeetingRoom/);
   assert.match(communityPage, /channelType=\{activeChannel\?\.channel_type === "stage" \? "stage" : "voice"\}/);
-  assert.match(communityPage, /\{memberListOpen && !loading && !isMeetingChannel &&/);
+  assert.match(communityPage, /\{memberListOpen && !loading && \(!isMeetingChannel \|\| \(isMobileCommunityViewport && mobileMembersMounted\)\) &&/);
   assert.match(communityPage, /\{!loading && !isMeetingChannel && \(/);
 });
 

@@ -85,8 +85,8 @@ testCase("meeting tokens require a real user and an RLS-visible active voice or 
   assert.doesNotMatch(tokenRoute, /error\.message|authError\.message|channelError\.message/);
   const publicFailureCalls = [...tokenRoute.matchAll(/return fail\(([\s\S]*?)\);/g)]
     .map(([, call]) => call)
-    .join("\\n");
-  assert.doesNotMatch(publicFailureCalls, /LIVEKIT_|PEAKSCORE_|SUPABASE|\\.env|migraci[oó]n/i);
+    .join("\n");
+  assert.doesNotMatch(publicFailureCalls, /LIVEKIT_|PEAKSCORE_|SUPABASE|\.env|migraci[oó]n/i);
   assert.match(tokenRoute, /token: await accessToken\.toJwt\(\)/);
   assert.doesNotMatch(tokenRoute, /roomName,|channel: \{|capacity: \{/);
 });
@@ -101,8 +101,8 @@ testCase("meeting access checks stay server-side and never disclose provider con
   assert.match(tokenRoute, /MEETINGS_UNAVAILABLE/);
   const publicFailureCalls = [...tokenRoute.matchAll(/return fail\(([\s\S]*?)\);/g)]
     .map(([, call]) => call)
-    .join("\\n");
-  assert.doesNotMatch(publicFailureCalls, /LIVEKIT_|PEAKSCORE_|SUPABASE|\\.env|migraci[oó]n/i);
+    .join("\n");
+  assert.doesNotMatch(publicFailureCalls, /LIVEKIT_|PEAKSCORE_|SUPABASE|\.env|migraci[oó]n/i);
   assert.doesNotMatch(tokenRoute, /NEXT_PUBLIC_LIVEKIT/);
   assert.match(tokenRoute, /ttl: "15m"/);
   const offlinePriorityStart = meetingRoom.indexOf("const browserIsOffline = typeof navigator !== \"undefined\" && navigator.onLine === false");
@@ -1040,10 +1040,10 @@ testCase("Meeting connection errors expose only safe, actionable public messages
   assert.match(tokenRoute, /MEETING_SERVICE_UNAVAILABLE/);
   assert.doesNotMatch(tokenRoute, /error\.message/);
   assert.doesNotMatch(meetingRoom, /LIVEKIT_API_SECRET|LIVEKIT_API_KEY|SUPABASE_SERVICE_ROLE_KEY|PEAKSCORE_MEETINGS_ENABLED|\\.env/);
-  const publicFailureCalls = [...tokenRoute.matchAll(/return fail\(([\\s\\S]*?)\\);/g)]
+  const publicFailureCalls = [...tokenRoute.matchAll(/return fail\(([\s\S]*?)\);/g)]
     .map(([, call]) => call)
-    .join("\\n");
-  assert.doesNotMatch(publicFailureCalls, /LIVEKIT_|PEAKSCORE_|SUPABASE|\\.env|migraci[oó]n/i);
+    .join("\n");
+  assert.doesNotMatch(publicFailureCalls, /LIVEKIT_|PEAKSCORE_|SUPABASE|\.env|migraci[oó]n/i);
 });
 
 testCase("Meeting POST restriction checks are scoped to the actual channel space", () => {

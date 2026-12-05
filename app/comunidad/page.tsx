@@ -6260,6 +6260,7 @@ export default function CommunityPage() {
     mobileChannelGestureRef.current = null;
     mobileMemberGestureRef.current = null;
     mobileSwipeLayersRef.current = null;
+    layout.classList.remove("community-mobile-channel-gesture");
 
     if (isMobile && !isTextControl) {
       if (!mobileChannelsOpen && !memberListOpen && fromChat && touch.clientX <= width * 0.42) {
@@ -6384,6 +6385,7 @@ export default function CommunityPage() {
       gesture.dragging = true;
       memberSwipeStartRef.current = null;
       layout.classList.remove("community-mobile-gesture-arming");
+      if (channelGesture) layout.classList.add("community-mobile-channel-gesture");
       layout.classList.add("community-mobile-navigating");
     }
 
@@ -6442,7 +6444,7 @@ export default function CommunityPage() {
     const layers = mobileSwipeLayersRef.current;
     mobileSwipeLayersRef.current = null;
     const layout = communityLayoutRef.current;
-    layout?.classList.remove("community-mobile-navigating", "community-mobile-gesture-arming");
+    layout?.classList.remove("community-mobile-navigating", "community-mobile-gesture-arming", "community-mobile-channel-gesture");
     const movingLayers = layers
       ? [layers.serverRail, layers.chatColumn]
       : [];

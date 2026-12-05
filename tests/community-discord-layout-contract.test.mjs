@@ -328,23 +328,33 @@ testCase("mobile members open as a full-screen channel-details view", () => {
 });
 
 
-testCase("mobile navigation is a synchronized full-page glass track; desktop retains its grid", () => {
+testCase("mobile navigation keeps the chat mounted and moves only the active drawer", () => {
   assert.match(page, /mobileChannelGestureRef = useRef/);
+  assert.match(page, /mobileMemberGestureRef = useRef/);
   assert.match(page, /onTouchMove=\{handleCommunityTouchMove\}/);
-  assert.match(page, /writeTransform\(activeLayers\.serverRail, trackX\)/);
-  assert.match(page, /writeTransform\(activeLayers\.chatColumn, trackX\)/);
+  assert.match(page, /writeTransform\(activeLayers\.channelSidebar, activeChannelGesture\.nextX\)/);
+  assert.match(page, /writeTransform\(activeLayers\.memberSidebar, activeMemberGesture\.nextX\)/);
+  assert.doesNotMatch(page, /writeTransform\(activeLayers\.(serverRail|chatColumn)/);
   assert.match(page, /mobileSwipeLayersRef = useRef/);
   assert.match(page, /ref=\{communityLayoutRef\}/);
   assert.doesNotMatch(page, /setMobileNavigationDragX/);
-  assert.match(styles, /community-layout:not\(\.community-mobile-channels-open\)[\s\S]*?--community-mobile-track-x: -100vw/);
-  assert.match(styles, /community-layout\.community-mobile-channels-open[\s\S]*?--community-mobile-track-x: 0px/);
-  assert.match(styles, /community-layout \.community-server-rail\),[\s\S]*?community-layout \.community-sidebar\),[\s\S]*?community-layout \.community-chat-column\)[\s\S]*?transform: translate3d\(var\(--community-mobile-track-x\), 0, 0\)/);
-  assert.match(styles, /community-chat-column\)[\s\S]*?left: 100% !important;[\s\S]*?width: 100% !important/);
-  assert.match(styles, /community-sidebar:not\(\.community-sidebar-open\)[\s\S]*?visibility: visible !important;[\s\S]*?background-color: var\(--community-discord-sidebar/);
-  assert.match(styles, /community-mobile-scrim\)[\s\S]*?display: none !important/);
-  assert.match(styles, /@media \(max-width: 680px\)/);
+  assert.match(communityGlobalStyles, /community-layout\.community-mobile-channel-gesture::after/);
   assert.match(page, /setMobileChannelsOpen\(true\)/);
   assert.match(page, /setMobileChannelsOpen\(false\)/);
+});
+
+testCase("swipe start does not rerender the community tree or promote stationary layers", () => {
+  assert.doesNotMatch(page, /mobileChannelsGestureActive|setMobileChannelsGestureActive/);
+  assert.match(page, /const isMobile = isMobileCommunityViewport/);
+  assert.match(page, /community-mobile-channel-arming/);
+  assert.match(page, /community-mobile-member-arming/);
+  const swipeBudget = communityThemeStyles.slice(
+    communityThemeStyles.lastIndexOf("Low-cost direct manipulation: only the drawer under the finger gets a GPU layer."),
+  );
+  assert.match(swipeBudget, /community-mobile-channel-arming \.community-sidebar/);
+  assert.match(swipeBudget, /community-mobile-member-arming \.community-member-sidebar/);
+  assert.match(swipeBudget, /community-mobile-navigating\.community-mobile-channel-gesture/);
+  assert.match(swipeBudget, /will-change: auto !important/);
 });
 
 testCase("mobile channel page drag follows the finger and releases with distance or velocity", () => {

@@ -494,6 +494,17 @@ type Message = {
   commandKey?: string | null;
   botMetadata?: CommunityBotMetadata | null;
 };
+type PrivateModerationFeedback = {
+  bot_key?: "rafael" | "keruv" | "miguel" | string;
+  command_key?: string | null;
+  body?: string;
+  metadata?: CommunityBotMetadata | null;
+  warning_count?: number | null;
+  warning_limit?: number;
+  timeout_applied?: boolean;
+  duration_minutes?: number | null;
+  expires_at?: string | null;
+};
 type CommunityPoll = {
   id: string;
   message_id: string;
@@ -4989,18 +5000,76 @@ export default function CommunityPage() {
       : item));
   }
 
+  function appendPrivateGuardianNotice(
+    channel: Channel | null,
+    botKey: "rafael" | "keruv" | "miguel",
+    body: string,
+    commandKey: string,
+    metadata?: CommunityBotMetadata | null,
+  ) {
+    if (!channel || !userId) return;
+    const guardian = getCommunityGuardianByKey(botKey);
+    const noticeId = "private-guardian-" + crypto.randomUUID();
+    const notice: Message = {
+      id: noticeId,
+      channel_id: channel.id,
+      author_id: guardian.id,
+      body,
+      created_at: new Date().toISOString(),
+      edited_at: null,
+      author: guardian.member,
+      channel,
+      reply_to_message_id: null,
+      attachment_path: null,
+      attachment_alt: null,
+      attachment_mime_type: null,
+      attachment_url: null,
+      reaction_count: 0,
+      reaction_counts: {},
+      viewer_reactions: [],
+      reply_count: 0,
+      isBotMessage: true,
+      botKey,
+      commandKey,
+      botMetadata: communityBotMetadata(botKey, metadata, commandKey, body),
+    };
+    shouldStickToBottomRef.current = true;
+    setMessages((current) => [...current.filter((item) => item.id !== noticeId), notice]);
+  }
+
   async function sendMessage(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
     if (isCommunityMiguelUrgentHeld) {
-      setError("MIGUEL mantiene una contención urgente por una señal grave de seguridad. Podrás volver a participar en PeakScore Community cuando termine el temporizador.");
+      appendPrivateGuardianNotice(
+        activeChannel,
+        "miguel",
+        "MIGUEL mantiene una contención urgente por una señal grave de seguridad. Podrás volver a participar en PeakScore Community cuando termine el temporizador.",
+        "urgent_global_hold",
+        { tone: "security", title: "Contención temporal de MIGUEL", description: "La participación está pausada mientras se revisa una señal grave de seguridad.", fields: [], footer: "MIGUEL · Protección de seguridad" },
+      );
+      setError("");
       return false;
     }
     if (isCommunityRaidHeld) {
-      setError("MIGUEL mantiene activa una protección temporal para cuentas recién creadas. Podrás participar cuando termine la contención.");
+      appendPrivateGuardianNotice(
+        activeChannel,
+        "miguel",
+        "MIGUEL activó una protección temporal para cuentas recién creadas. Podrás participar cuando termine la contención.",
+        "new_member_hold",
+        { tone: "warning", title: "Protección temporal de MIGUEL", description: "La cuenta está en una pausa preventiva por actividad inusual de incorporación.", fields: [], footer: "MIGUEL · Protección contra actividad automatizada" },
+      );
+      setError("");
       return false;
     }
     if (isCommunityTimedOut) {
-      setError("RAFAEL mantiene activo tu silencio temporal. Espera a que termine la cuenta regresiva para volver a escribir.");
+      appendPrivateGuardianNotice(
+        activeChannel,
+        "rafael",
+        "RAFAEL mantiene activo tu silencio temporal. Motivo: " + (communityTimeoutRestriction?.reason ?? "reincidencia en infracciones moderadas") + ". Espera a que termine la cuenta regresiva para volver a escribir.",
+        "automatic_timeout",
+        { tone: "warning", title: "Silencio temporal aplicado por RAFAEL", description: "El chat volverá a habilitarse automáticamente cuando venza la medida.", fields: [{ label: "Motivo", value: (communityTimeoutRestriction?.reason ?? "Reincidencia en infracciones moderadas").slice(0, 160) }, ...(communityTimeoutRestriction?.expires_at ? [{ label: "Vence", value: communityTimeoutRestriction.expires_at }] : [])], footer: "RAFAEL · Medida temporal; no es un baneo" },
+      );
+      setError("");
       return false;
     }
     const body = sanitizeBrokenCommunityMentionTokens(draftRef.current).trim();
@@ -5165,6 +5234,7 @@ export default function CommunityPage() {
     };
 
     let privateKeruvReason: string | null = null;
+    let privateModerationFeedback: PrivateModerationFeedback | null = null;
     let attachmentAcceptedByServer = false;
     try {
       let savedMessage: Message;
@@ -5262,6 +5332,7 @@ export default function CommunityPage() {
           timeout?: { expires_at?: string | null; reason?: string };
           raid_hold?: { expires_at?: string | null };
           urgent_hold?: { expires_at?: string | null; reason?: string | null };
+          moderation_feedback?: PrivateModerationFeedback;
           message?: { id: string; channel_id: string; author_id: string; body: string; created_at: string; edited_at: string | null };
         } | null;
         if (payload?.code === "COMMUNITY_TIMEOUT_ACTIVE") {
@@ -5274,7 +5345,8 @@ export default function CommunityPage() {
           activateMiguelUrgentHoldFromResponse(payload.urgent_hold);
         }
         if (!response.ok || !payload?.message) {
-          throw new Error(payload?.error ?? "No se pudo enviar el mensaje. Inténtalo de nuevo.");
+          privateModerationFeedback = payload?.moderation_feedback ?? null;
+          throw new Error(payload?.error ?? "El servidor no pudo guardar el mensaje. Tu texto se conserva en el cuadro.");
         }
         savedMessage = {
           ...payload.message,
@@ -5311,6 +5383,51 @@ export default function CommunityPage() {
           setAttachmentFile((current) => current ?? submittedFile);
         }
         if (submittedReply && !timeoutActivatedDuringSend) setReplyingTo((current) => current ?? submittedReply);
+      }
+      if (privateModerationFeedback && activeChannelIdRef.current === channel.id) {
+        const feedback = privateModerationFeedback;
+        const botKey = feedback.bot_key === "keruv" || feedback.bot_key === "miguel" ? feedback.bot_key : "rafael";
+        const guardian = getCommunityGuardianByKey(botKey);
+        const feedbackBody = feedback.body?.trim()
+          || "KÉRUV detuvo la publicación porque el contenido incumple las normas de la comunidad. No se envió el mensaje.";
+        const feedbackMessage: Message = {
+          id: "private-moderation-" + crypto.randomUUID(),
+          channel_id: channel.id,
+          author_id: guardian.id,
+          body: feedbackBody,
+          created_at: new Date().toISOString(),
+          edited_at: null,
+          author: guardian.member,
+          channel,
+          reply_to_message_id: null,
+          attachment_path: null,
+          attachment_alt: null,
+          attachment_mime_type: null,
+          attachment_url: null,
+          reaction_count: 0,
+          reaction_counts: {},
+          viewer_reactions: [],
+          reply_count: 0,
+          isBotMessage: true,
+          botKey,
+          commandKey: feedback.command_key ?? "private_moderation_feedback",
+          botMetadata: communityBotMetadata(
+            botKey,
+            feedback.metadata,
+            feedback.command_key ?? "private_moderation_feedback",
+            feedbackBody,
+          ),
+        };
+        shouldStickToBottomRef.current = true;
+        setMessages((current) => [...current, feedbackMessage]);
+        if (feedback.timeout_applied && feedback.expires_at) {
+          activateTimeoutFromResponse({
+            expires_at: feedback.expires_at,
+            reason: "RAFAEL aplicó un silencio temporal por reincidencia en advertencias moderadas.",
+          });
+        }
+        setError("");
+        return false;
       }
       if (privateKeruvReason && activeChannelIdRef.current === channel.id) {
         const privateKeruvMessage: Message = {

@@ -223,19 +223,19 @@ test("signature visual catalogue loading uses a neutral retry state instead of a
 
 
 test("profile card stays hidden until its loader has prepared the complete banner", () => {
-  assert.match(page, /!communityProfileStudioOpen && !communityProfileLoading && selectedCommunityProfile && \\(/);
-  assert.match(page, /setCommunityProfileLoading\\(true\\)/);
-  assert.match(page, /await prepareCommunityProfile\\(memberId\\)/);
+  assert.match(page, /!communityProfileStudioOpen && !communityProfileLoading && selectedCommunityProfile && \(/);
+  assert.match(page, /setCommunityProfileLoading\(true\)/);
+  assert.match(page, /await prepareCommunityProfile\(memberId\)/);
   const mediaStart = page.indexOf("async function preloadCommunityProfileMedia");
   const mediaEnd = page.indexOf("async function preloadCommunityProfileBanner", mediaStart);
   assert.ok(mediaStart >= 0 && mediaEnd > mediaStart, "profile media preloader exists");
   const optionalMedia = page.slice(mediaStart, mediaEnd);
-  assert.doesNotMatch(optionalMedia, /tasks\\.push\\(preloadCommunityProfileVideo\\(profile\\.nameplate/);
+  assert.doesNotMatch(optionalMedia, /tasks\.push\(preloadCommunityProfileVideo\(profile\.nameplate/);
 });
 
 test("community scrolling and repeated rows use isolated layout work", () => {
-  assert.match(css, /community-chat-scroll,[\\s\\S]*?overscroll-behavior: contain/);
-  assert.match(css, /community-chat-message,[\\s\\S]*?contain: layout style/);
+  assert.match(css, /community-chat-scroll,[\s\S]*?overscroll-behavior: contain/);
+  assert.match(css, /community-chat-message,[\s\S]*?contain: layout style/);
 });
 
 test("profile preparation uses bounded asset requests and a 2.8-second reveal deadline", () => {

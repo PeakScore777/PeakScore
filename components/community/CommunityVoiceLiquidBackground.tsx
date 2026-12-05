@@ -119,7 +119,7 @@ export default function CommunityVoiceLiquidBackground({ enableOnMobile = false 
           },
           maxRipples: isMobileViewport ? 8 : 16,
           interactive: false,
-          ambient: 0,
+          ambient: enableOnMobile && isMobileViewport ? 2400 : 0,
           pointerThrottle: isMobileViewport ? 54 : 42,
           // Keep the offline fallback light on phones and smaller GPUs.
           dprCap: isMobileViewport ? 0.65 : 1,

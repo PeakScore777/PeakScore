@@ -1669,10 +1669,10 @@ test("name-style profile preview uses only the upper theme color and has no red 
 
 test("all typography tiles render Aa joined and unicase fonts preserve lowercase in real names", () => {
   const catalogStart = studio.indexOf("const DISPLAY_NAME_STYLES:");
-  const catalogEnd = studio.indexOf("\\n];", catalogStart);
+  const catalogEnd = studio.indexOf(String.fromCharCode(10) + "];", catalogStart);
   assert.ok(catalogStart >= 0 && catalogEnd > catalogStart);
   const fontCatalog = studio.slice(catalogStart, catalogEnd);
-  const samples = [...fontCatalog.matchAll(/sample:\\s*"([^"]+)"/g)].map((match) => match[1]);
+  const samples = fontCatalog.split('sample: "').slice(1).map((entry) => entry.slice(0, entry.indexOf('"')));
   assert.equal(samples.length, 29);
   assert.ok(samples.every((sample) => sample === "Aa"));
 

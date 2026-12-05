@@ -60,18 +60,6 @@ function mapKeruvWarningCategory(category: string) {
   return "personal_attack";
 }
 
-async function publishKeruvNotice(channelId: string, commandKey: string, body: string) {
-  const since = new Date(Date.now() - 15_000).toISOString();
-  const { data: recent } = await supabaseAdmin.from("community_bot_messages")
-    .select("id").eq("channel_id", channelId).eq("bot_key", "keruv")
-    .eq("command_key", commandKey).gt("created_at", since).limit(1).maybeSingle();
-  if (recent) return;
-  const { error } = await supabaseAdmin.from("community_bot_messages").insert({
-    channel_id: channelId, bot_key: "keruv", command_key: commandKey, body,
-  });
-  if (error) console.error("[KÉRUV] Could not publish attachment protection notice.", { code: error.code ?? null });
-}
-
 export async function POST(request: Request) {
   if (!isSameOriginMutation(request)) return fail("La solicitud no es válida.", 403);
 
@@ -201,36 +189,6 @@ export async function POST(request: Request) {
   }
 
   const attemptId = randomUUID();
-  const keruvReview = await moderateKeruvMessageWithGemini({
-    userId: user.id,
-    channelId,
-    body: [body, altText ?? ""].filter(Boolean).join("\\n"),
-  });
-  if (keruvReview.status === "blocked") {
-    const noticeKey = keruvReview.category === "adult_content"
-      ? "protection_adult_content"
-      : "protection_ai_content";
-    await recordKeruvBlockedAttempt(
-      user.id,
-      channelId,
-      attemptId,
-      mapKeruvWarningCategory(keruvReview.category),
-      keruvReview.reason ?? "Incumplimiento contextual detectado por KÉRUV",
-    );
-    await publishKeruvNotice(
-      channelId,
-      noticeKey,
-      keruvReview.category === "adult_content"
-        ? "KÉRUV bloqueó un enlace de contenido pornográfico o para adultos."
-        : "KÉRUV revisó la publicación con imagen antes de guardarla y bloqueó contenido que incumple las normas de seguridad.",
-    );
-    return fail(
-      keruvReview.category === "adult_content"
-        ? "KÉRUV bloqueó esta publicación porque incluye un enlace a contenido pornográfico o para adultos."
-        : "KÉRUV bloqueó esta publicación antes de guardar la imagen por motivos de seguridad.",
-      422,
-    );
-  }
 
   // Rate limits are enforced in PostgreSQL and cannot be bypassed by the browser.
   const { data: withinLimit, error: limitError } = await supabase.rpc(
@@ -256,6 +214,32 @@ export async function POST(request: Request) {
     );
   } catch {
     return fail("No se pudo procesar esta imagen. Prueba con una versión PNG, JPG o WebP más ligera.", 415);
+  }
+
+  const keruvReview = await moderateKeruvMessageWithGemini({
+    userId: user.id,
+    channelId,
+    body,
+    image: {
+      data: sanitized.buffer,
+      mimeType: sanitized.contentType as "image/png" | "image/jpeg" | "image/webp",
+    },
+  });
+  if (keruvReview.status === "blocked") {
+    const reason = keruvReview.reason ?? "La imagen no cumple las normas de seguridad de la comunidad.";
+    await recordKeruvBlockedAttempt(
+      user.id,
+      channelId,
+      attemptId,
+      mapKeruvWarningCategory(keruvReview.category),
+      reason,
+    );
+    return fail(
+      "KÉRUV no permitió publicar esta imagen.",
+      422,
+      "KERUV_ATTACHMENT_BLOCKED",
+      { keruv: { category: keruvReview.category, reason } },
+    );
   }
 
   const extension = sanitized.extension;
@@ -400,36 +384,35 @@ export async function POST(request: Request) {
       : rateLimited ? "protection_rate_limit" : null);
 
     if (keruvKey) {
+      const keruvReason = keruvKey === "protection_vulgarity" ? "El texto que acompaña la imagen contiene groserías o doble sentido ofensivo."
+        : keruvKey === "protection_ai_content" ? "El contenido de la publicación no cumple las normas de seguridad."
+        : keruvKey === "protection_adult_content" ? "La publicación contiene contenido pornográfico o para adultos."
+        : keruvKey === "protection_suspicious_link" || keruvKey === "protection_external_link" ? "La publicación contiene un enlace no permitido."
+        : keruvKey === "protection_phone_number" ? "La publicación expone un número o dato de contacto privado."
+        : keruvKey === "protection_mass_mention" ? "La publicación contiene una mención masiva no autorizada."
+        : keruvKey === "protection_duplicate" ? "El contenido ya se había publicado hace unos segundos."
+        : keruvKey === "protection_repeated_content" ? "El texto contiene fragmentos repetidos."
+        : "El canal está aplicando un límite temporal de envíos.";
+
       if (!suppressedByKeruv) {
         const warningCategory = keruvKey === "protection_adult_content" ? "sexual_harassment"
           : keruvKey === "protection_vulgarity" ? "vulgarity"
           : keruvKey === "protection_phone_number" ? "private_information"
           : keruvKey === "protection_external_link" || keruvKey === "protection_suspicious_link" ? "link_sharing"
           : "personal_attack";
-        await recordKeruvBlockedAttempt(user.id, channelId, attemptId, warningCategory, keruvKey);
-        await publishKeruvNotice(
-          channelId,
-          keruvKey,
-          keruvKey === "protection_phone_number"
-            ? "KÉRUV bloqueó un número telefónico o dato de contacto privado."
-            : keruvKey === "protection_external_link"
-              ? "KÉRUV bloqueó el enlace: no se permiten enlaces externos."
-              : keruvKey === "protection_suspicious_link"
-                ? "KÉRUV bloqueó un enlace sospechoso."
-                : "KÉRUV bloqueó esta publicación por motivos de convivencia y seguridad.",
-        );
+        await recordKeruvBlockedAttempt(user.id, channelId, attemptId, warningCategory, keruvReason);
       }
+
+      const status = rateLimited ? 429
+        : ["protection_adult_content","protection_suspicious_link","protection_external_link","protection_phone_number","protection_vulgarity","protection_ai_content"].includes(keruvKey)
+          ? 422
+          : duplicate || repeatedContent ? 409
+            : denied ? 403 : 400;
       return fail(
-        keruvKey === "protection_vulgarity" ? "KÉRUV bloqueó esta publicación por groserías o doble sentido ofensivo."
-          : keruvKey === "protection_ai_content" ? "KÉRUV bloqueó esta publicación antes de guardarla tras revisar su contenido."
-          : keruvKey === "protection_adult_content" ? "KÉRUV bloqueó un enlace o contenido pornográfico."
-          : keruvKey === "protection_suspicious_link" || keruvKey === "protection_external_link" ? "KÉRUV bloqueó el enlace: no se permiten enlaces externos."
-          : keruvKey === "protection_phone_number" ? "KÉRUV bloqueó un número o dato de contacto privado."
-          : keruvKey === "protection_mass_mention" ? "KÉRUV bloqueó una mención masiva no autorizada."
-          : keruvKey === "protection_duplicate" ? "KÉRUV detectó un mensaje duplicado. Espera unos segundos."
-          : keruvKey === "protection_repeated_content" ? "KÉRUV detectó contenido repetido."
-          : "KÉRUV está protegiendo el canal de envíos acelerados.",
-        rateLimited ? 429 : ["protection_adult_content","protection_suspicious_link","protection_external_link","protection_phone_number","protection_vulgarity","protection_ai_content"].includes(keruvKey) ? 422 : duplicate || repeatedContent ? 409 : denied ? 403 : 400,
+        "KÉRUV no permitió publicar esta imagen.",
+        status,
+        "KERUV_ATTACHMENT_BLOCKED",
+        { keruv: { category: keruvKey, reason: keruvReason } },
       );
     }
     return fail(

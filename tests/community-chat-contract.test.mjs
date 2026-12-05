@@ -777,15 +777,10 @@ testCase("KÉRUV blocked-link notices are private to the author and source messa
 });
 
 
-testCase("message action controls lift by their real overflow at the bottom of the chat viewport", () => {
-  assert.match(page, /const \[messageActionsPlacement, setMessageActionsPlacement\]/);
-  assert.match(page, /article\.querySelector<HTMLElement>\("\.community-chat-message-actions"\)/);
-  assert.match(page, /originalPillBottom = pillRect\.bottom \+ existingLift/);
-  assert.match(page, /Math\.min\(viewportRect\.bottom, composerTop, typingTop/);
-  assert.match(page, /nearBottomEdge = originalPillBottom > safeBottom - 44/);
-  assert.match(page, /preferredLift = Math\.max\(actionPill\.offsetHeight \+ 8, 42\)/);
-  assert.match(page, /availableSpaceAbove = Math\.max/);
-  assert.match(page, /messageActionsPlacement\?\.messageId === message\.id/);
-  assert.match(page, /--community-message-actions-lift/);
-  assert.match(chatCoreStyles, /community-chat-message-actions\.is-actions-above\s*\{[\s\S]*?top:\s*calc\(5px - var\(--community-message-actions-lift, 0px\)\)\s*!important/);
+testCase("last chat message keeps reaction and more-actions toolbar visible above the message", () => {
+  assert.match(page, /index === visibleMessages\.length - 1 \? " community-chat-message-last"/);
+  assert.doesNotMatch(page, /messageActionsPlacement|updateMessageActionsPlacement/);
+  assert.match(chatCoreStyles, /community-chat-message-last \.community-chat-message-actions\s*\{[\s\S]*?top:\s*-42px\s*!important/);
+  assert.match(chatCoreStyles, /community-chat-message-last:hover \.community-chat-message-actions[\s\S]*?opacity:\s*1\s*!important/);
+  assert.match(chatCoreStyles, /community-chat-message-actions\.is-actions-visible[\s\S]*?visibility:\s*visible\s*!important/);
 });

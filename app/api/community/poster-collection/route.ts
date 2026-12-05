@@ -85,7 +85,7 @@ export async function GET() {
   ]);
 
   if (error) {
-    console.error("[Community posters] Collection read failed.", { code: error.code });
+    discardCommunityBackendDiagnostic("[Community posters] Collection read failed.", { code: error.code });
     return fail("No se pudo cargar la colección de carteles.", 503);
   }
   if (memberProfileError) return fail("No se pudo comprobar el banner actual.", 503);
@@ -162,7 +162,7 @@ export async function POST(request: Request) {
         upsert: false,
       });
       if (thumbnailUploadError) {
-        console.warn("[Community posters] Thumbnail upload skipped.", { code: thumbnailUploadError.name });
+        discardCommunityBackendDiagnostic("[Community posters] Thumbnail upload skipped.", { code: thumbnailUploadError.name });
         thumbnailPath = null;
       }
     } catch {
@@ -179,7 +179,7 @@ export async function POST(request: Request) {
   });
   if (uploadError) {
     if (thumbnailPath) await supabaseAdmin.storage.from(BUCKET).remove([thumbnailPath]);
-    console.error("[Community posters] Storage upload failed.", { code: uploadError.name });
+    discardCommunityBackendDiagnostic("[Community posters] Storage upload failed.", { code: uploadError.name });
     return fail("No se pudo guardar el cartel. Inténtalo de nuevo.", 503);
   }
 
@@ -199,7 +199,7 @@ export async function POST(request: Request) {
 
   if (error || !data) {
     await supabaseAdmin.storage.from(BUCKET).remove([filePath, ...(thumbnailPath ? [thumbnailPath] : [])]);
-    console.error("[Community posters] Catalogue insert failed.", {
+    discardCommunityBackendDiagnostic("[Community posters] Catalogue insert failed.", {
       code: error?.code,
       message: error?.message,
       details: error?.details,
@@ -267,10 +267,16 @@ export async function DELETE(request: Request) {
     const cleanupPaths = [poster.file_path, ...(poster.thumbnail_path ? [poster.thumbnail_path] : [])];
     const { error: storageError } = await supabaseAdmin.storage.from(BUCKET).remove(cleanupPaths);
     cleanupPending = Boolean(storageError);
-    if (storageError) console.warn("[Community posters] Unreferenced poster cleanup pending.", { code: storageError.name });
+    if (storageError) discardCommunityBackendDiagnostic("[Community posters] Unreferenced poster cleanup pending.", { code: storageError.name });
   }
 
   return NextResponse.json({ success: true, removed: true, retainedForProfiles: Boolean(reference), cleanupPending }, {
     headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
   });
+}
+
+
+function discardCommunityBackendDiagnostic(..._details: unknown[]): void {
+  // Backend diagnostics are intentionally not written to terminal output.
+  void _details;
 }

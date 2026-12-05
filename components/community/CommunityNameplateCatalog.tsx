@@ -230,6 +230,9 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
   }, []);
 
   const refresh = useCallback(async (preserveSelection = true) => {
+    const refreshStartedAt = performance.now();
+    let catalogRequestTimeout: number | null = null;
+    const catalogController = new AbortController();
     const requestId = ++refreshRequestRef.current;
     setLoading(true);
     setError("");
@@ -244,10 +247,16 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
 
     try {
       // One authenticated read returns catalogue, owned items, equipment and admin permission.
+      catalogRequestTimeout = window.setTimeout(() => catalogController.abort(), 2000);
       const catalogResponse = await fetch("/api/profile/cosmetics", {
         credentials: "same-origin",
         cache: "no-store",
+        signal: catalogController.signal,
       });
+      if (catalogRequestTimeout !== null) {
+        window.clearTimeout(catalogRequestTimeout);
+        catalogRequestTimeout = null;
+      }
       const catalog = await catalogResponse.json().catch(() => null) as CatalogPayload | null;
       if (requestId !== refreshRequestRef.current) return;
       if (!catalogResponse.ok) throw new Error(catalog?.error ?? "No se pudo cargar la colección de firmas visuales.");
@@ -268,7 +277,8 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
         .filter((id) => !readyPreviewIdsRef.current.has(id));
       pendingPreviewIdsRef.current = new Set(firstScreenIds);
       let previewsReady: Promise<void> | null = null;
-      if (firstScreenIds.length) {
+      const remainingLoadingMs = Math.max(0, 2400 - (performance.now() - refreshStartedAt));
+      if (firstScreenIds.length && remainingLoadingMs > 0) {
         previewsReady = new Promise<void>((resolve) => {
           previewWaitResolveRef.current = resolve;
           previewWaitTimeoutRef.current = window.setTimeout(() => {
@@ -276,7 +286,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
             pendingPreviewIdsRef.current.clear();
             previewWaitResolveRef.current = null;
             resolve();
-          }, 12000);
+          }, remainingLoadingMs);
         });
       }
 
@@ -305,9 +315,12 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
       if (previewsReady) await previewsReady;
     } catch (cause) {
       if (requestId === refreshRequestRef.current) {
-        setError(cause instanceof Error ? cause.message : "No se pudo cargar la colección.");
+        setError(cause instanceof Error && cause.name === "AbortError"
+          ? "La colección tardó más de 2 segundos en responder. Vuelve a intentarlo."
+          : cause instanceof Error ? cause.message : "No se pudo cargar la colección.");
       }
     } finally {
+      if (catalogRequestTimeout !== null) window.clearTimeout(catalogRequestTimeout);
       if (requestId === refreshRequestRef.current) {
         if (previewWaitTimeoutRef.current !== null) {
           window.clearTimeout(previewWaitTimeoutRef.current);
@@ -701,6 +714,23 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
         .ps-community-nameplate-collection-modal{
           width:min(600px,calc(100vw - 32px))!important;max-width:600px!important;
           max-height:min(90vh,900px)!important;min-height:0!important;
+          background:#050607!important;border-color:#171717!important;color:#f0f2f5!important;
+        }
+        .ps-community-nameplate-collection-modal>.ps-community-poster-collection-header,
+        .ps-community-nameplate-collection-modal>.ps-community-nameplate-footer {
+          background:#050607!important;border-color:#171717!important;
+        }
+        .ps-community-nameplate-content,
+        .ps-community-nameplate-content>.ps-community-nameplate-grid,
+        .ps-community-nameplate-card {
+          background:#050607!important;
+        }
+        .ps-community-nameplate-content>.ps-community-poster-collection-loading,
+        .ps-community-nameplate-collection-modal>.ps-community-poster-collection-loading {
+          background:#050607!important;
+        }
+        .ps-community-nameplate-collection-modal .ps-community-poster-header-actions button {
+          background:#080808!important;border-color:#202020!important;color:#f0f2f5!important;
         }
         .ps-community-nameplate-content>.ps-community-nameplate-grid{
           flex:1 1 auto!important;min-height:0!important;max-height:none!important;

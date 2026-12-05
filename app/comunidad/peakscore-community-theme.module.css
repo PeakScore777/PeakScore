@@ -12458,3 +12458,40 @@
     background: #111214 !important;
   }
 }
+
+
+/* Tablet portrait — hide the server rail while the member details sheet is
+   open. The roster becomes a full-viewport page, identical in width to mobile. */
+@media (min-width: 681px) and (max-width: 1180px) and (orientation: portrait) {
+  .root :global(.community-layout.community-mobile-members-open .community-server-rail) {
+    display: none !important;
+    width: 0 !important;
+    min-width: 0 !important;
+    max-width: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+
+  .root :global(.community-layout.community-mobile-members-open > .community-member-sidebar),
+  .root :global(.community-layout.community-mobile-members-open > .community-member-sidebar.community-member-sidebar-open) {
+    inset: 0 !important;
+    top: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    width: 100% !important;
+    min-width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    transform: translate3d(0, 0, 0) !important;
+  }
+
+  .root :global(.community-layout.community-mobile-members-open .community-member-mobile-view),
+  .root :global(.community-layout.community-mobile-members-open .community-member-sidebar-header),
+  .root :global(.community-layout.community-mobile-members-open .community-member-channel-info),
+  .root :global(.community-layout.community-mobile-members-open .community-member-details-tabs),
+  .root :global(.community-layout.community-mobile-members-open .community-member-sidebar-scroll) {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+}

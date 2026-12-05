@@ -197,7 +197,7 @@
 .ps-community-status-profile-copy > strong.is-name-style-jellybean { font-family:ui-rounded,"Arial Rounded MT Bold",system-ui,sans-serif !important;font-weight:900 !important; }
 .ps-community-status-profile-copy > strong.is-name-style-modern { font-family:system-ui,-apple-system,"Segoe UI",sans-serif !important;font-weight:600 !important; }
 .ps-community-status-profile-copy > strong.is-name-style-medieval { font-family:"Old English Text MT",UnifrakturMaguntia,serif !important; }
-.ps-community-status-profile-copy > strong.is-name-style-8bit { font-family:var(--font-press-start),var(--font-silkscreen),monospace !important;font-size:.7em !important; }
+.ps-community-status-profile-copy > strong.is-name-style-8bit { font-family:var(--font-name-pixel),Pixelify Sans,monospace !important; }
 .ps-community-status-profile-copy > strong.is-name-style-vampyre { font-family:UnifrakturMaguntia,"Old English Text MT",fantasy,serif !important; }
 .ps-community-status-profile-copy > strong.is-name-style-monkey-bars { font-family:"Trebuchet MS",ui-rounded,system-ui,sans-serif !important;font-weight:900 !important; }
 .ps-community-status-profile-copy > strong.is-name-style-mainframe { font-family:ui-monospace,SFMono-Regular,Consolas,monospace !important; }
@@ -315,4 +315,384 @@
   -webkit-text-fill-color:var(--status-theme-text,#202126)!important;
   font:italic 500 12px/1.35 Inter,"DM Sans",sans-serif!important;
   white-space:nowrap!important;
+}
+
+
+/* The name in status/profile preview uses the same canonical font as the
+   editor, member roster and chat; the parent context controls its size. */
+.ps-community-status-profile-copy > strong.is-name-style-classic {
+  font-family:var(--font-name-classic), Inter, system-ui, sans-serif !important;
+  font-weight:400 !important;
+  font-stretch:normal !important;
+  font-style:normal !important;
+  font-variant:normal !important;
+  font-variant-caps:normal !important;
+  font-feature-settings:"smcp" 0,"c2sc" 0,"pcap" 0,"c2pc" 0 !important;
+  font-synthesis:none !important;
+  letter-spacing:0 !important;
+  text-transform:none !important;
+}
+
+.ps-community-status-profile-copy > strong.is-name-style-tempo {
+  font-family:var(--font-name-tempo), Zilla Slab, Georgia, serif !important;
+  font-weight:400 !important;
+  font-stretch:normal !important;
+  font-style:normal !important;
+  font-variant:normal !important;
+  font-variant-caps:normal !important;
+  font-feature-settings:"smcp" 0,"c2sc" 0,"pcap" 0,"c2pc" 0 !important;
+  font-synthesis:none !important;
+  letter-spacing:0 !important;
+  text-transform:none !important;
+}
+
+.ps-community-status-profile-copy > strong.is-name-style-sakura {
+  font-family:var(--font-name-sakura), Cherry Bomb One, cursive !important;
+  font-weight:400 !important;
+  font-stretch:normal !important;
+  font-style:normal !important;
+  font-variant:normal !important;
+  font-variant-caps:normal !important;
+  font-feature-settings:"smcp" 0,"c2sc" 0,"pcap" 0,"c2pc" 0 !important;
+  font-synthesis:none !important;
+  letter-spacing:0 !important;
+  text-transform:none !important;
+}
+
+.ps-community-status-profile-copy > strong.is-name-style-jellybean {
+  font-family:var(--font-name-jellybean), Chicle, cursive !important;
+  font-weight:400 !important;
+  font-stretch:normal !important;
+  font-style:normal !important;
+  font-variant:normal !important;
+  font-variant-caps:normal !important;
+  font-feature-settings:"smcp" 0,"c2sc" 0,"pcap" 0,"c2pc" 0 !important;
+  font-synthesis:none !important;
+  letter-spacing:0 !important;
+  text-transform:none !important;
+}
+
+.ps-community-status-profile-copy > strong.is-name-style-modern {
+  font-family:var(--font-name-modern), MuseoModerno, sans-serif !important;
+  font-weight:400 !important;
+  font-stretch:normal !important;
+  font-style:normal !important;
+  font-variant:normal !important;
+  font-variant-caps:normal !important;
+  font-feature-settings:"smcp" 0,"c2sc" 0,"pcap" 0,"c2pc" 0 !important;
+  font-synthesis:none !important;
+  letter-spacing:0 !important;
+  text-transform:none !important;
+}
+
+.ps-community-status-profile-copy > strong.is-name-style-medieval {
+  font-family:var(--font-name-medieval), UnifrakturMaguntia, serif !important;
+  font-weight:400 !important;
+  font-stretch:normal !important;
+  font-style:normal !important;
+  font-variant:normal !important;
+  font-variant-caps:normal !important;
+  font-feature-settings:"smcp" 0,"c2sc" 0,"pcap" 0,"c2pc" 0 !important;
+  font-synthesis:none !important;
+  letter-spacing:0 !important;
+  text-transform:none !important;
+}
+
+.ps-community-status-profile-copy > strong.is-name-style-8bit {
+  font-family:var(--font-name-pixel), Pixelify Sans, monospace !important;
+  font-weight:400 !important;
+  font-stretch:normal !important;
+  font-style:normal !important;
+  font-variant:normal !important;
+  font-variant-caps:normal !important;
+  font-feature-settings:"smcp" 0,"c2sc" 0,"pcap" 0,"c2pc" 0 !important;
+  font-synthesis:none !important;
+  letter-spacing:0 !important;
+  text-transform:none !important;
+}
+
+.ps-community-status-profile-copy > strong.is-name-style-vampyre {
+  font-family:var(--font-name-vampyre), Creepster, fantasy !important;
+  font-weight:400 !important;
+  font-stretch:normal !important;
+  font-style:normal !important;
+  font-variant:normal !important;
+  font-variant-caps:normal !important;
+  font-feature-settings:"smcp" 0,"c2sc" 0,"pcap" 0,"c2pc" 0 !important;
+  font-synthesis:none !important;
+  letter-spacing:0 !important;
+  text-transform:none !important;
+}
+
+.ps-community-status-profile-copy > strong.is-name-style-monkey-bars {
+  font-family:var(--font-name-monkey), Playpen Sans, cursive !important;
+  font-weight:400 !important;
+  font-stretch:normal !important;
+  font-style:normal !important;
+  font-variant:normal !important;
+  font-variant-caps:normal !important;
+  font-feature-settings:"smcp" 0,"c2sc" 0,"pcap" 0,"c2pc" 0 !important;
+  font-synthesis:none !important;
+  letter-spacing:0 !important;
+  text-transform:none !important;
+}
+
+.ps-community-status-profile-copy > strong.is-name-style-mainframe {
+  font-family:var(--font-name-mainframe), Orbitron, monospace !important;
+  font-weight:400 !important;
+  font-stretch:normal !important;
+  font-style:normal !important;
+  font-variant:normal !important;
+  font-variant-caps:normal !important;
+  font-feature-settings:"smcp" 0,"c2sc" 0,"pcap" 0,"c2pc" 0 !important;
+  font-synthesis:none !important;
+  letter-spacing:0 !important;
+  text-transform:none !important;
+}
+
+.ps-community-status-profile-copy > strong.is-name-style-headbang {
+  font-family:var(--font-name-headbang), New Rocker, serif !important;
+  font-weight:400 !important;
+  font-stretch:normal !important;
+  font-style:normal !important;
+  font-variant:normal !important;
+  font-variant-caps:normal !important;
+  font-feature-settings:"smcp" 0,"c2sc" 0,"pcap" 0,"c2pc" 0 !important;
+  font-synthesis:none !important;
+  letter-spacing:0 !important;
+  text-transform:none !important;
+}
+
+.ps-community-status-profile-copy > strong.is-name-style-journal {
+  font-family:var(--font-handwriting), Kalam, cursive !important;
+  font-weight:400 !important;
+  font-stretch:normal !important;
+  font-style:normal !important;
+  font-variant:normal !important;
+  font-variant-caps:normal !important;
+  font-feature-settings:"smcp" 0,"c2sc" 0,"pcap" 0,"c2pc" 0 !important;
+  font-synthesis:none !important;
+  letter-spacing:0 !important;
+  text-transform:none !important;
+}
+
+.ps-community-status-profile-copy > strong.is-name-style-display {
+  font-family:var(--font-name-display), Barlow Condensed, sans-serif !important;
+  font-weight:400 !important;
+  font-stretch:normal !important;
+  font-style:normal !important;
+  font-variant:normal !important;
+  font-variant-caps:normal !important;
+  font-feature-settings:"smcp" 0,"c2sc" 0,"pcap" 0,"c2pc" 0 !important;
+  font-synthesis:none !important;
+  letter-spacing:0 !important;
+  text-transform:none !important;
+}
+
+.ps-community-status-profile-copy > strong.is-name-style-editorial {
+  font-family:var(--font-name-editorial), DM Serif Display, Georgia, serif !important;
+  font-weight:400 !important;
+  font-stretch:normal !important;
+  font-style:normal !important;
+  font-variant:normal !important;
+  font-variant-caps:normal !important;
+  font-feature-settings:"smcp" 0,"c2sc" 0,"pcap" 0,"c2pc" 0 !important;
+  font-synthesis:none !important;
+  letter-spacing:0 !important;
+  text-transform:none !important;
+}
+
+.ps-community-status-profile-copy > strong.is-name-style-elegant {
+  font-family:var(--font-name-elegant), Bodoni Moda, Georgia, serif !important;
+  font-weight:400 !important;
+  font-stretch:normal !important;
+  font-style:normal !important;
+  font-variant:normal !important;
+  font-variant-caps:normal !important;
+  font-feature-settings:"smcp" 0,"c2sc" 0,"pcap" 0,"c2pc" 0 !important;
+  font-synthesis:none !important;
+  letter-spacing:0 !important;
+  text-transform:none !important;
+}
+
+.ps-community-status-profile-copy > strong.is-name-style-geometric {
+  font-family:var(--font-name-geometric), Space Grotesk, sans-serif !important;
+  font-weight:400 !important;
+  font-stretch:normal !important;
+  font-style:normal !important;
+  font-variant:normal !important;
+  font-variant-caps:normal !important;
+  font-feature-settings:"smcp" 0,"c2sc" 0,"pcap" 0,"c2pc" 0 !important;
+  font-synthesis:none !important;
+  letter-spacing:0 !important;
+  text-transform:none !important;
+}
+
+.ps-community-status-profile-copy > strong.is-name-style-retro {
+  font-family:var(--font-name-retro), Russo One, sans-serif !important;
+  font-weight:400 !important;
+  font-stretch:normal !important;
+  font-style:normal !important;
+  font-variant:normal !important;
+  font-variant-caps:normal !important;
+  font-feature-settings:"smcp" 0,"c2sc" 0,"pcap" 0,"c2pc" 0 !important;
+  font-synthesis:none !important;
+  letter-spacing:0 !important;
+  text-transform:none !important;
+}
+
+.ps-community-status-profile-copy > strong.is-name-style-handwritten {
+  font-family:var(--font-name-handwritten), Permanent Marker, cursive !important;
+  font-weight:400 !important;
+  font-stretch:normal !important;
+  font-style:normal !important;
+  font-variant:normal !important;
+  font-variant-caps:normal !important;
+  font-feature-settings:"smcp" 0,"c2sc" 0,"pcap" 0,"c2pc" 0 !important;
+  font-synthesis:none !important;
+  letter-spacing:0 !important;
+  text-transform:none !important;
+}
+
+.ps-community-status-profile-copy > strong.is-name-style-signature {
+  font-family:var(--font-name-signature), Dancing Script, cursive !important;
+  font-weight:400 !important;
+  font-stretch:normal !important;
+  font-style:normal !important;
+  font-variant:normal !important;
+  font-variant-caps:normal !important;
+  font-feature-settings:"smcp" 0,"c2sc" 0,"pcap" 0,"c2pc" 0 !important;
+  font-synthesis:none !important;
+  letter-spacing:0 !important;
+  text-transform:none !important;
+}
+
+.ps-community-status-profile-copy > strong.is-name-style-techno {
+  font-family:var(--font-name-techno), Audiowide, sans-serif !important;
+  font-weight:400 !important;
+  font-stretch:normal !important;
+  font-style:normal !important;
+  font-variant:normal !important;
+  font-variant-caps:normal !important;
+  font-feature-settings:"smcp" 0,"c2sc" 0,"pcap" 0,"c2pc" 0 !important;
+  font-synthesis:none !important;
+  letter-spacing:0 !important;
+  text-transform:none !important;
+}
+
+.ps-community-status-profile-copy > strong.is-name-style-rounded {
+  font-family:var(--font-name-rounded), Righteous, sans-serif !important;
+  font-weight:400 !important;
+  font-stretch:normal !important;
+  font-style:normal !important;
+  font-variant:normal !important;
+  font-variant-caps:normal !important;
+  font-feature-settings:"smcp" 0,"c2sc" 0,"pcap" 0,"c2pc" 0 !important;
+  font-synthesis:none !important;
+  letter-spacing:0 !important;
+  text-transform:none !important;
+}
+
+.ps-community-status-profile-copy > strong.is-name-style-stencil {
+  font-family:var(--font-name-stencil), Black Ops One, sans-serif !important;
+  font-weight:400 !important;
+  font-stretch:normal !important;
+  font-style:normal !important;
+  font-variant:normal !important;
+  font-variant-caps:normal !important;
+  font-feature-settings:"smcp" 0,"c2sc" 0,"pcap" 0,"c2pc" 0 !important;
+  font-synthesis:none !important;
+  letter-spacing:0 !important;
+  text-transform:none !important;
+}
+
+.ps-community-status-profile-copy > strong.is-name-style-discord-display {
+  font-family:var(--font-name-discord-display), Archivo, sans-serif !important;
+  font-weight:400 !important;
+  font-stretch:normal !important;
+  font-style:normal !important;
+  font-variant:normal !important;
+  font-variant-caps:normal !important;
+  font-feature-settings:"smcp" 0,"c2sc" 0,"pcap" 0,"c2pc" 0 !important;
+  font-synthesis:none !important;
+  letter-spacing:0 !important;
+  text-transform:none !important;
+}
+
+.ps-community-status-profile-copy > strong.is-name-style-creator-sans {
+  font-family:var(--font-name-creator-sans), DM Sans, sans-serif !important;
+  font-weight:400 !important;
+  font-stretch:normal !important;
+  font-style:normal !important;
+  font-variant:normal !important;
+  font-variant-caps:normal !important;
+  font-feature-settings:"smcp" 0,"c2sc" 0,"pcap" 0,"c2pc" 0 !important;
+  font-synthesis:none !important;
+  letter-spacing:0 !important;
+  text-transform:none !important;
+}
+
+.ps-community-status-profile-copy > strong.is-name-style-stream-mono {
+  font-family:var(--font-name-stream-mono), IBM Plex Mono, monospace !important;
+  font-weight:400 !important;
+  font-stretch:normal !important;
+  font-style:normal !important;
+  font-variant:normal !important;
+  font-variant-caps:normal !important;
+  font-feature-settings:"smcp" 0,"c2sc" 0,"pcap" 0,"c2pc" 0 !important;
+  font-synthesis:none !important;
+  letter-spacing:0 !important;
+  text-transform:none !important;
+}
+
+.ps-community-status-profile-copy > strong.is-name-style-street-block {
+  font-family:var(--font-name-street-block), Racing Sans One, sans-serif !important;
+  font-weight:400 !important;
+  font-stretch:normal !important;
+  font-style:normal !important;
+  font-variant:normal !important;
+  font-variant-caps:normal !important;
+  font-feature-settings:"smcp" 0,"c2sc" 0,"pcap" 0,"c2pc" 0 !important;
+  font-synthesis:none !important;
+  letter-spacing:0 !important;
+  text-transform:none !important;
+}
+
+.ps-community-status-profile-copy > strong.is-name-style-action-condensed {
+  font-family:var(--font-name-action-condensed), Teko, sans-serif !important;
+  font-weight:400 !important;
+  font-stretch:normal !important;
+  font-style:normal !important;
+  font-variant:normal !important;
+  font-variant-caps:normal !important;
+  font-feature-settings:"smcp" 0,"c2sc" 0,"pcap" 0,"c2pc" 0 !important;
+  font-synthesis:none !important;
+  letter-spacing:0 !important;
+  text-transform:none !important;
+}
+
+.ps-community-status-profile-copy > strong.is-name-style-cyber-racer {
+  font-family:var(--font-name-cyber-racer), Oxanium, sans-serif !important;
+  font-weight:400 !important;
+  font-stretch:normal !important;
+  font-style:normal !important;
+  font-variant:normal !important;
+  font-variant-caps:normal !important;
+  font-feature-settings:"smcp" 0,"c2sc" 0,"pcap" 0,"c2pc" 0 !important;
+  font-synthesis:none !important;
+  letter-spacing:0 !important;
+  text-transform:none !important;
+}
+
+.ps-community-status-profile-copy > strong.is-name-style-epic-rpg {
+  font-family:var(--font-name-epic-rpg), Cinzel, serif !important;
+  font-weight:400 !important;
+  font-stretch:normal !important;
+  font-style:normal !important;
+  font-variant:normal !important;
+  font-variant-caps:normal !important;
+  font-feature-settings:"smcp" 0,"c2sc" 0,"pcap" 0,"c2pc" 0 !important;
+  font-synthesis:none !important;
+  letter-spacing:0 !important;
+  text-transform:none !important;
 }

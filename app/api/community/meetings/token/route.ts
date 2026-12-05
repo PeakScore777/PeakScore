@@ -8,7 +8,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const DEFAULT_SCREEN_SHARE_ROLES = ["fundador", "administrador", "moderador", "profesor", "docente", "estudiante", "miembro", "colaborador", "colaborador_preicfes"];
+const DEFAULT_SCREEN_SHARE_ROLES = ["fundador", "administrador", "moderador", "profesor"];
+const DEFAULT_VOICE_SCREEN_SHARE_ROLES = ["fundador", "administrador", "moderador", "profesor", "docente", "estudiante", "miembro", "colaborador", "colaborador_preicfes"];
 const DEFAULT_STAGE_SPEAKER_ROLES = ["fundador", "administrador", "moderador", "profesor", "docente"];
 const PREMIUM_MEETING_EFFECT_ROLES = ["fundador", "administrador", "moderador", "profesor"];
 const GLOBAL_SOFT_PARTICIPANT_CAP = 90;
@@ -181,7 +182,10 @@ async function createMeetingToken(request: Request) {
       max_participants: typeof configuredMaxParticipants === "number" && Number.isInteger(configuredMaxParticipants)
         ? Math.max(2, Math.min(25, configuredMaxParticipants))
         : 25,
-      screen_share_roles: parseRoleList(settingsRow?.screen_share_roles, DEFAULT_SCREEN_SHARE_ROLES),
+      screen_share_roles: parseRoleList(
+        settingsRow?.screen_share_roles,
+        channel.channel_type === "voice" ? DEFAULT_VOICE_SCREEN_SHARE_ROLES : DEFAULT_SCREEN_SHARE_ROLES,
+      ),
       stage_speaker_roles: parseRoleList(settingsRow?.stage_speaker_roles, DEFAULT_STAGE_SPEAKER_ROLES),
     };
 

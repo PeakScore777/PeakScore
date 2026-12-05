@@ -3033,7 +3033,7 @@ export default function CommunityMeetingRoom({
         <header className="ps-meetings-backgrounded-header">
           <div className="ps-meetings-backgrounded-title">
             <span className="ps-meetings-fullscreen-rec-dot" aria-hidden="true"/>
-            <span>EN LLAMADA</span>
+            <span>{status === "reconnecting" ? "RECONECTANDO" : "EN LLAMADA"}</span>
             <strong>{channelName}</strong>
           </div>
           <button type="button" onClick={onReturnToCall} aria-label="Volver a la sala de voz">

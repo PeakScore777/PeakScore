@@ -1596,10 +1596,13 @@ export default function CommunityPage() {
   useEffect(() => {
     if (!messageMenuFor && !reactionPickerFor) return;
     const closeOnOutsidePointer = (event: PointerEvent) => {
-      const target = event.target;
-      if (target instanceof Element && target.closest(
-        ".community-message-context-menu-portal, .community-message-reaction-picker-portal, .community-message-more-trigger, .community-chat-reaction-action",
-      )) return;
+      const insideInteractiveSurface = event.composedPath().some((entry) => {
+        if (!(entry instanceof Element)) return false;
+        return Boolean(entry.closest(
+          ".community-message-context-menu-portal, .community-message-reaction-picker-portal, .community-message-more-trigger, .community-chat-reaction-action",
+        ));
+      });
+      if (insideInteractiveSurface) return;
       setMessageMenuFor(null);
       setMessageMenuPlacement(null);
       setReactionPickerFor(null);
@@ -1622,12 +1625,12 @@ export default function CommunityPage() {
       setReactionPickerFor(null);
       setReactionPickerPlacement(null);
     };
-    document.addEventListener("pointerdown", closeOnOutsidePointer);
+    document.addEventListener("pointerdown", closeOnOutsidePointer, true);
     document.addEventListener("keydown", closeOnEscape);
     window.addEventListener("resize", closeOnViewportChange);
     window.addEventListener("scroll", closeOnViewportChange, true);
     return () => {
-      document.removeEventListener("pointerdown", closeOnOutsidePointer);
+      document.removeEventListener("pointerdown", closeOnOutsidePointer, true);
       document.removeEventListener("keydown", closeOnEscape);
       window.removeEventListener("resize", closeOnViewportChange);
       window.removeEventListener("scroll", closeOnViewportChange, true);
@@ -7045,7 +7048,16 @@ export default function CommunityPage() {
                         <div className="community-date-divider"><span>{dayLabel(message.created_at)}</span></div>
                       )}
                       <article id={"post-" + message.id}
-                        onMouseEnter={() => setMessageMenuFor((current) => current && current !== message.id ? null : current)}
+                        onMouseEnter={() => {
+                          if (messageMenuFor && messageMenuFor !== message.id) {
+                            setMessageMenuFor(null);
+                            setMessageMenuPlacement(null);
+                          }
+                          if (reactionPickerFor && reactionPickerFor !== message.id) {
+                            setReactionPickerFor(null);
+                            setReactionPickerPlacement(null);
+                          }
+                        }}
                         className={"community-chat-message group " + (message.isBotMessage ? "community-chat-message-bot" : "") + (message.isBotMessage && (message.botKey === "rafael" || message.botKey === "keruv") ? " community-chat-message-bot-normal" : "") + (message.isBotMessage && message.botKey === "rafael" && message.commandKey?.startsWith("warning_") ? " community-chat-message-rafael-warning" : "") + (groupedWithPrevious ? " community-chat-message-grouped" : "") + (message.pending ? " community-chat-message-pending" : "") + ((userId && communityMessageMentionsUser(message.body, userId)) || /@everyone\b/i.test(message.body) ? " community-chat-message-mentioned" : "") + (editingMessageId === message.id ? " is-message-editing" : "")}>
                         <div className="community-chat-avatar-column">
                           {groupedWithPrevious ? null : (
@@ -7460,6 +7472,8 @@ export default function CommunityPage() {
                                     role="dialog"
                                     aria-label="Reaccionar al mensaje"
                                     style={{ left: reactionPickerPlacement.left, top: reactionPickerPlacement.top }}
+                                    onPointerDown={(event) => event.stopPropagation()}
+                                    onClick={(event) => event.stopPropagation()}
                                   >
                                     <div className="community-message-reaction-picker-heading">
                                       <strong>Reacciones</strong>
@@ -7527,6 +7541,8 @@ export default function CommunityPage() {
                                     role="menu"
                                     aria-label="Opciones del mensaje"
                                     style={{ left: messageMenuPlacement.left, top: messageMenuPlacement.top }}
+                                    onPointerDown={(event) => event.stopPropagation()}
+                                    onClick={(event) => event.stopPropagation()}
                                   >
                                     <button type="button" role="menuitem" className="community-message-context-menu-item"
                                       onClick={() => { beginReply(message); setMessageMenuFor(null); setMessageMenuPlacement(null); }}>

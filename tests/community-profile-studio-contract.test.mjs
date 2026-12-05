@@ -1551,3 +1551,20 @@ test("community profile loading uses the rotating astronaut inside a portrait pr
   assert.match(loader, /height:min\(760px,88vh\)/);
   assert.match(page, /<CommunityProfileLoader\/>/);
 });
+
+
+test("profile theme is selectable through named presets and updates the live preview", async () => {
+  assert.match(studio, /PROFILE_THEME_PRESETS/);
+  assert.match(studio, /<div className="ps-community-editor-settings-section-title">Tema del perfil<\\/div>/);
+  assert.match(studio, /ps-community-editor-theme-presets/);
+  assert.match(studio, /aria-pressed={selected}/);
+  assert.match(studio, /setCardColor\\(theme\\.primary\\)/);
+  assert.match(studio, /setThemeColorSecondary\\(theme\\.secondary\\)/);
+  assert.match(studio, /"--editor-theme-gradient"/);
+  assert.match(studio, /themeColorSecondary: payload\\.profile\\.themeColorSecondary/);
+  assert.doesNotMatch(studio, /ps-community-editor-theme-stop-list|aria-label="Editar primer color del tema"/);
+
+  const editorCss = await readFile(new URL("../app/community-editor-global.css", import.meta.url), "utf8");
+  assert.match(editorCss, /ps-community-editor-theme-presets/);
+  assert.match(editorCss, /ps-community-editor-theme-preset\\.is-active/);
+});

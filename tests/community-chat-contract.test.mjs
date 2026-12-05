@@ -278,12 +278,16 @@ testCase("mention autocomplete and persisted mention labels use independent soci
   assert.match(page, /ps-community-profile-role-section/);
   assert.match(page, /ps-community-profile-role-list/);
   assert.match(page, /ps-community-profile-role-item/);
-  assert.match(page, /message\.author\?\.roles\?\.filter\(\(role\) => role\.display_as_badge &&/);
-  assert.match(page, /!\(message\.isBotMessage && role\.role_key === "bot"\)/);
+  assert.match(page, /function getPrimaryCommunityChatRoles\(roles: CommunityRole\[\] = \[\], isBotMessage = false\)/);
+  assert.match(page, /getPrimaryCommunityChatRoles\(message\.author\?\.roles \?\? \[\], Boolean\(message\.isBotMessage\)\)\.map/);
+  assert.match(page, /fundador:\s*0,[\s\S]*administrador:\s*10,[\s\S]*moderador:\s*20,[\s\S]*profesor:\s*30/);
   assert.match(page, /COMMUNITY_ROLE_ICON_PATHS\[role\.role_key\] \?\? COMMUNITY_ROLE_ICON_PATHS\.miembro/);
   assert.match(page, /className="community-chat-role-icon"/);
   assert.match(page, /className="community-chat-role-icon"[\s\S]*?community-chat-role-icon-image[\s\S]*?<time dateTime=\{message\.created_at\}/);
   assert.match(page, /aria-label=\{role\.label \+ "\. Ver información del rol"\}/);
+  assert.match(page, /spaceBelow < cardHeight && spaceAbove > spaceBelow/);
+  assert.match(page, /popout\.classList\.toggle\("opens-up"/);
+  assert.match(chatCoreStyles, /community-chat-role-popout\.opens-up > \.community-chat-role-card/);
   assert.doesNotMatch(page, /className="community-role-badge"[\s\S]{0,160}\{role\.label\}/);
   assert.match(communityThemeCss, /\.root :global\(\.community-chat-role-icon\)/);
   assert.match(communityThemeCss, /\.root :global\(\.community-chat-role-icon-image\)/);
@@ -550,4 +554,14 @@ testCase("KÉRUV clean chat is Founder-only, confirmed, audited and scoped to th
   assert.match(cleanChatMigration, /insert into private\.community_security_audit/);
   assert.doesNotMatch(cleanChatMigration, /delete from public\.community_channels/);
   assert.doesNotMatch(cleanChatMigration, /delete from public\.community_member_profiles/);
+});
+
+testCase("community attachment preview clears after confirmed upload and sent images open inside the chat", () => {
+  assert.match(page, /className="community-chat-file-pending has-image-preview"/);
+  assert.match(page, /className="community-chat-file-pending-image"/);
+  assert.match(page, /setAttachmentFile\(\(current\) => current === submittedFile \? null : current\)/);
+  assert.match(page, /setAttachmentPreviewUrl\(null\)/);
+  assert.doesNotMatch(page, /community-chat-file-pending[\\s\\S]{0,400}attachmentFile\.name/);
+  assert.match(page, /onClick=\{\(\) => setAttachmentPreview\(\{/);
+  assert.doesNotMatch(page, /<a href=\{message\.attachment_url\}[^>]*target="_blank"/);
 });

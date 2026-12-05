@@ -3560,9 +3560,9 @@
    A full 60-character status wraps inside the bubble instead of shifting it. */
 .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
 .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.has-status {
-  width:min(248px,calc(100% - 154px))!important;
+  width:fit-content!important;
   min-width:0!important;
-  max-width:calc(100% - 154px)!important;
+  max-width:min(248px,calc(100% - 154px))!important;
   box-sizing:border-box!important;
 }
 .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card

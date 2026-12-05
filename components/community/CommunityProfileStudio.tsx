@@ -8038,16 +8038,6 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
 }
 
 
-`}
-</style>
-    </div>
-    </div>,
-    document.body,
-  );
-}
-
-
-
 /* Vertical-only status expansion: keep the anchor and width fixed. */
 .ps-community-editor-preview-card .ps-community-editor-preview-avatar-row {
   overflow:visible!important;
@@ -8091,4 +8081,12 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
     top:16px!important;
     max-width:min(230px,calc(100% - 120px))!important;
   }
+}
+
+`}
+</style>
+    </div>
+    </div>,
+    document.body,
+  );
 }

@@ -1285,7 +1285,7 @@ body:has(.community-page) {
 
 /* Dense, readable Discord message flow: grouped messages do not create giant gaps. */
 .community-page .community-chat-messages {
-  padding: 16px 0 22px !important;
+  padding: 16px 0 38px !important;
 }
 .community-page .community-chat-message {
   min-height: 0 !important;

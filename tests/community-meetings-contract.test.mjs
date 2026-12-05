@@ -87,6 +87,19 @@ test("participant gallery uses an explicit 2x2 mosaic for groups of two to four"
   assert.match(meetingsStyles, /participant-grid\.is-small-group\s*\{[^}]*grid-template-rows:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/s);
 });
 
+
+test("mobile member swipe moves only the full-screen drawer and keeps chat visible underneath", () => {
+  const gestureStart = communityPage.indexOf("Reveal members from the right");
+  const gestureEnd = communityPage.indexOf("function clearMobileChannelDrag", gestureStart);
+  assert.ok(gestureStart >= 0 && gestureEnd > gestureStart);
+  const gesture = communityPage.slice(gestureStart, gestureEnd);
+  assert.match(gesture, /width \+ deltaX/);
+  assert.match(gesture, /writeTransform\(activeLayers\.memberSidebar, activeMemberGesture\.nextX\)/);
+  assert.doesNotMatch(gesture, /writeTransform\(activeLayers\.chatColumn/);
+  assert.match(communityStyles, /community-mobile-navigating \.community-member-sidebar\s*\{\s*transition:\s*none !important;/);
+  assert.match(communityStyles, /var\(--community-mobile-member-track-y, 0px\)/);
+});
+
 test("member details sheet fills the mobile viewport and scrolls only its roster", () => {
   assert.match(communityStyles, /@media \(max-width: 900px\)[\s\S]*?community-member-sidebar\.community-member-sidebar-open[\s\S]*?translateX\(0\)/);
   assert.match(communityStyles, /community-member-sidebar-scroll[\s\S]*?overflow-y:\s*auto/);

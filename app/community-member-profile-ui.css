@@ -1773,7 +1773,7 @@
 .ps-community-profile-live-readonly-body .ps-community-profile-editor-button {
   width: 100% !important;
   min-height: 43px !important;
-  margin-top: 12px !important;
+  margin-top: 32px !important;
 }
 
 @media (max-height: 760px) {
@@ -2657,7 +2657,7 @@
 .ps-community-profile-live-readonly-body .ps-community-profile-editor-button {
   width:100%!important;
   min-height:43px!important;
-  margin-top:12px!important;
+  margin-top:32px!important;
 }
 
 

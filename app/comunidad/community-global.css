@@ -4803,3 +4803,21 @@ body:has(.community-page[data-community-surface="light"]) .community-page .commu
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
 }
+
+
+/* Community performance: isolate repeated rows and keep scrolling on the
+   compositor without forcing smooth-scroll work on every interaction. */
+.community-page .community-chat-scroll,
+.community-page .community-member-sidebar-scroll,
+.community-page .community-channel-list {
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scroll-behavior: auto;
+}
+.community-page .community-chat-message,
+.community-page .community-member-row {
+  contain: layout style;
+}
+.community-page .community-chat-message {
+  overflow-anchor: auto;
+}

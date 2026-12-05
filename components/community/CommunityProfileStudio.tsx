@@ -2262,7 +2262,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                         </div>
                       )}
                     </div>
-                    <button type="button" className={"ps-community-note-bubble" + (status ? " has-status" : " is-empty")} onClick={openStatusEditor} aria-label={status ? "Editar estado personalizado" : "Añadir estado personalizado"}>
+                    <button type="button" className={"ps-community-note-bubble status-note-discord" + (status ? " has-status" : " is-empty")} onClick={openStatusEditor} aria-label={status ? "Editar estado personalizado" : "Añadir estado personalizado"}>
                       {!status && <Plus size={13} aria-hidden="true"/>}
                       <span className="ps-community-note-bubble-text">{status || "Añadir estado"}</span>
                       <Pencil size={11} className="ps-community-note-bubble-edit" aria-hidden="true"/>
@@ -3304,7 +3304,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
               </div>
               <div className="ps-community-status-preview-bubble-wrap">
                 
-                <div className="ps-community-status-bubble">
+                <div className="ps-community-status-bubble status-note-discord">
                   <span className="ps-community-status-bubble-text">
                     {statusDraft.trim() || <span className="ps-community-status-placeholder">¿Qué ganas de...</span>}
                   </span>
@@ -7963,6 +7963,80 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
     text-overflow:ellipsis!important;
   }
 }
+
+/* Canonical Discord status bubble for the editable profile card. */
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord,
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:hover,
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:focus,
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:focus-visible,
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:active {
+  display:flex!important;
+  align-items:center!important;
+  width:max-content!important;
+  min-width:0!important;
+  max-width:min(248px,calc(100% - 154px))!important;
+  overflow:visible!important;
+  white-space:normal!important;
+  background:linear-gradient(180deg,#32343a 0%,#292b30 100%)!important;
+  background-color:#292b30!important;
+  border:1px solid #454850!important;
+  color:#f2f3f5!important;
+  box-shadow:0 7px 18px rgb(0 0 0 / 38%),inset 0 1px 0 rgb(255 255 255 / 5%)!important;
+  filter:none!important;
+  opacity:1!important;
+  cursor:pointer!important;
+}
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord > .ps-community-note-bubble-text {
+  display:-webkit-box!important;
+  flex:1 1 auto!important;
+  width:auto!important;
+  min-width:0!important;
+  max-width:100%!important;
+  overflow:hidden!important;
+  -webkit-box-orient:vertical!important;
+  -webkit-line-clamp:2!important;
+  line-clamp:2!important;
+  white-space:normal!important;
+  text-overflow:ellipsis!important;
+  overflow-wrap:anywhere!important;
+  word-break:normal!important;
+}
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:hover,
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:focus-visible {
+  max-width:min(330px,calc(100vw - 170px))!important;
+  align-items:flex-start!important;
+  z-index:40!important;
+}
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:hover > .ps-community-note-bubble-text,
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:focus-visible > .ps-community-note-bubble-text {
+  display:block!important;
+  -webkit-line-clamp:unset!important;
+  line-clamp:unset!important;
+  max-height:none!important;
+  overflow:visible!important;
+  white-space:normal!important;
+  text-overflow:clip!important;
+}
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord::before,
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord::after {
+  background:#858b95!important;
+}
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord::before {
+  left:-10px!important;top:1px!important;bottom:auto!important;
+}
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord::after {
+  left:-17px!important;top:-5px!important;bottom:auto!important;
+}
+@media(hover:none) {
+  .ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:hover > .ps-community-note-bubble-text {
+    display:-webkit-box!important;
+    -webkit-line-clamp:2!important;
+    line-clamp:2!important;
+    overflow:hidden!important;
+    text-overflow:ellipsis!important;
+  }
+}
+
 
 `}
 </style>

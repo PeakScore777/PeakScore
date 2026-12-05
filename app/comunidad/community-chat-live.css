@@ -2583,3 +2583,26 @@ body:has(.community-page[data-community-surface="light"]) {
   font-weight:650!important;
   letter-spacing:-.015em!important;
 }
+
+
+/* Remove the legacy important cyan reaction state in both colour schemes. */
+.community-page .community-chat-reaction-chip-active,
+.community-page .community-chat-reaction-chip-active:hover {
+  border-color:#818894!important;
+  background:#252a31!important;
+  color:#f4f5f7!important;
+  box-shadow:none!important;
+}
+:root:has(.community-page[data-community-surface="light"]) .community-page.community-page .community-layout .community-chat-reaction-chip,
+:root:has(.community-page[data-community-surface="light"]) .community-page.community-page .community-layout .community-chat-reaction-chip-active,
+:root:has(.community-page[data-community-surface="light"]) .community-page.community-page .community-layout .community-chat-reaction-chip-active:hover {
+  border-color:#d9dee6!important;
+  background:#fff!important;
+  color:#202630!important;
+  box-shadow:none!important;
+}
+:root:has(.community-page[data-community-surface="light"]) .community-page.community-page .community-layout .community-chat-reaction-chip-active {
+  border-color:#aeb7c3!important;
+  background:#eef1f4!important;
+  color:#111318!important;
+}

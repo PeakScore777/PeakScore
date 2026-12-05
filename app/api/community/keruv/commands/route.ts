@@ -205,7 +205,7 @@ export async function POST(request: Request) {
         .remove(batch);
       if (storageError) {
         attachmentsPending += batch.length;
-        console.error("[KÉRUV] Chat cleanup left private attachments pending.", {
+        discardCommunityBackendDiagnostic("[KÉRUV] Chat cleanup left private attachments pending.", {
           code: storageError.name,
           count: batch.length,
         });
@@ -355,4 +355,10 @@ export async function POST(request: Request) {
     { success: true, message: botMessage, ...(cleanChatStats ? { cleanup: cleanChatStats } : {}) },
     { status: 201, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } },
   );
+}
+
+
+function discardCommunityBackendDiagnostic(..._details: unknown[]): void {
+  // Backend and bot diagnostics are intentionally not written to terminal output.
+  void _details;
 }

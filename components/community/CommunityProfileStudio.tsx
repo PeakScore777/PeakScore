@@ -8244,6 +8244,183 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
 }
 
 
+
+/* Tablet profile studio: use one centered column so the live card is never
+   squeezed beside the settings rail on iPad-sized viewports. */
+@media (min-width: 761px) and (max-width: 1024px) {
+  .ps-community-editor-overlay {
+    display: flex !important;
+    align-items: stretch !important;
+    justify-content: center !important;
+    width: 100vw !important;
+    height: 100dvh !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+  }
+
+  .ps-community-editor-v2 {
+    display: flex !important;
+    flex: 1 1 auto !important;
+    flex-direction: column !important;
+    width: 100vw !important;
+    max-width: 100vw !important;
+    height: 100dvh !important;
+    min-height: 0 !important;
+    max-height: 100dvh !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    overflow: hidden !important;
+  }
+
+  .ps-community-editor-main {
+    display: flex !important;
+    flex: 1 1 auto !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+
+  .ps-community-editor-header {
+    position: relative !important;
+    z-index: 40 !important;
+    display: flex !important;
+    flex: 0 0 auto !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    min-height: 68px !important;
+    padding: 12px 28px !important;
+  }
+
+  .ps-community-editor-workspace-discord {
+    position: relative !important;
+    display: flex !important;
+    flex: 1 1 0% !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    width: 100% !important;
+    height: 0 !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    gap: 22px !important;
+    padding: 22px 0 calc(116px + env(safe-area-inset-bottom)) !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior-y: contain !important;
+    -webkit-overflow-scrolling: touch !important;
+    touch-action: pan-y pinch-zoom !important;
+  }
+
+  .ps-community-editor-preview-column {
+    order: 1 !important;
+    display: flex !important;
+    flex: 0 0 auto !important;
+    align-items: flex-start !important;
+    justify-content: center !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 28px !important;
+    overflow: visible !important;
+  }
+
+  .ps-community-editor-preview-frame {
+    display: flex !important;
+    flex: 0 1 560px !important;
+    align-items: flex-start !important;
+    justify-content: center !important;
+    width: min(560px, 100%) !important;
+    max-width: 560px !important;
+    min-width: 0 !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  .ps-community-editor-preview-frame > .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card {
+    width: 100% !important;
+    max-width: 560px !important;
+    min-width: 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 auto !important;
+    transform: none !important;
+    overflow: hidden !important;
+  }
+
+  .ps-community-editor-preview-frame > .ps-community-profile-dialog.ps-community-profile-live-card > .ps-community-editor-preview-body {
+    min-width: 0 !important;
+    overflow: visible !important;
+  }
+
+  .ps-community-editor-settings-sidebar {
+    order: 2 !important;
+    position: relative !important;
+    display: flex !important;
+    flex: 0 0 auto !important;
+    flex-direction: column !important;
+    align-self: stretch !important;
+    width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 clamp(24px, 4vw, 48px) 28px !important;
+    overflow: visible !important;
+    background: transparent !important;
+  }
+
+  .ps-community-editor-settings-sidebar > .ps-community-editor-settings-section {
+    display: flex !important;
+    flex: 0 0 auto !important;
+    flex-direction: column !important;
+    gap: 12px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 18px !important;
+    border: 1px solid #30333a !important;
+    border-radius: 13px !important;
+    background: #17181c !important;
+    box-sizing: border-box !important;
+  }
+
+  .ps-community-editor-nameplate-tile,
+  .ps-community-editor-banner-current,
+  .ps-community-editor-name-style-preview {
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+  }
+
+  .ps-community-editor-savebar {
+    position: fixed !important;
+    z-index: 10050 !important;
+    right: clamp(18px, 4vw, 48px) !important;
+    bottom: max(12px, env(safe-area-inset-bottom)) !important;
+    left: clamp(18px, 4vw, 48px) !important;
+    width: auto !important;
+    max-width: none !important;
+    transform: none !important;
+  }
+}
+
+/* The mobile title shifts independently; the close control stays anchored. */
+@media (max-width: 760px) {
+  .ps-community-editor-header h1 {
+    transform: translateX(7px) !important;
+  }
+}
+
 `}
 </style>
     </div>

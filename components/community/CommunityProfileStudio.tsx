@@ -549,7 +549,7 @@ function PosterCollectionVideoPreview({
         poster={poster}
         muted
         playsInline
-        preload={shouldLoadVideo ? "metadata" : "none"}
+        preload={shouldLoadVideo ? "auto" : "none"}
         disablePictureInPicture
         onLoadedMetadata={(event) => {
           const video = event.currentTarget;
@@ -892,15 +892,16 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
     if (!posterCollectionOpen) return;
     let cancelled = false;
     const requestId = ++posterCollectionRequestRef.current;
+    const controller = new AbortController();
+    const requestTimeout = window.setTimeout(() => controller.abort(), 2300);
 
     const loadCollection = async () => {
       try {
-        // Show catalogue data as soon as the authenticated API responds.
-        // Video metadata and first-frame decoding must never block the gallery.
         const response = await fetch("/api/community/poster-collection", {
           method: "GET",
           credentials: "same-origin",
           cache: "no-store",
+          signal: controller.signal,
         });
         const payload = await response.json().catch(() => null) as {
           posters?: PosterCollectionItem[];
@@ -911,16 +912,20 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
         if (cancelled || requestId !== posterCollectionRequestRef.current) return;
         if (!response.ok || !payload) throw new Error(payload?.error ?? "No se pudo cargar la colección.");
 
-        const posters = Array.isArray(payload?.posters) ? payload.posters : [];
+        const posters = Array.isArray(payload.posters) ? payload.posters : [];
         setPosterCollectionItems(posters);
         setPosterCollectionCanManage(payload.canManage === true);
         setActivePosterId(payload.activePosterId ?? null);
         setPosterCollectionLoaded(true);
       } catch (cause) {
         if (!cancelled && requestId === posterCollectionRequestRef.current) {
-          setPosterCollectionError(cause instanceof Error ? cause.message : "No se pudo cargar la colección.");
+          const message = cause instanceof Error && cause.name === "AbortError"
+            ? "La colección tardó más de 2.3 segundos en responder. Vuelve a intentarlo."
+            : cause instanceof Error ? cause.message : "No se pudo cargar la colección.";
+          setPosterCollectionError(message);
         }
       } finally {
+        window.clearTimeout(requestTimeout);
         if (!cancelled && requestId === posterCollectionRequestRef.current) {
           setPosterCollectionLoading(false);
         }
@@ -930,6 +935,8 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
     void loadCollection();
     return () => {
       cancelled = true;
+      controller.abort();
+      window.clearTimeout(requestTimeout);
       posterCollectionRequestRef.current += 1;
     };
   }, [posterCollectionOpen]);
@@ -1220,6 +1227,19 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
     if (appearancePicker === "plate") setPlateStyle(draftPlate);
     if (appearancePicker === "nameStyle") { setDisplayNameStyle(draftDisplayNameStyle); setDisplayNameEffect(draftDisplayNameEffect); setDisplayNameAnimation(draftDisplayNameAnimation); setDisplayNameFuzzySettings(draftDisplayNameFuzzySettings); setDisplayNameColor(draftDisplayNameColor); setDisplayNameGradientStart(draftDisplayNameGradientStart); setDisplayNameGradientEnd(draftDisplayNameGradientEnd); setDisplayNamePrismColors(draftDisplayNamePrismColors); }
     setAppearancePicker(null);
+  }
+
+  function openPosterCollection() {
+    setBannerPickerOpen(false);
+    setPosterCollectionTarget("banner");
+    setPosterCollectionError("");
+    setPosterCollectionItems([]);
+    setPosterCollectionCanManage(false);
+    setActivePosterId(null);
+    setPosterCollectionLoaded(false);
+    setPosterCollectionLoading(true);
+    setPosterUploadOpen(false);
+    setPosterCollectionOpen(true);
   }
 
   async function refreshPosterCollection() {
@@ -2120,14 +2140,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                 <button
                   type="button"
                   className="ps-community-editor-banner-current ps-community-editor-banner-current-is-preview"
-                  onClick={() => {
-                    setBannerPickerOpen(false);
-                    setPosterCollectionTarget("banner");
-                    setPosterCollectionError("");
-                    setPosterCollectionLoading(!posterCollectionLoaded);
-                    setPosterUploadOpen(false);
-                    setPosterCollectionOpen(true);
-                  }}
+                  onClick={openPosterCollection}
                   disabled={Boolean(uploading) || busy}
                   aria-label="Elegir banner del perfil"
                 >
@@ -2887,18 +2900,12 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                 <span className="ps-community-avatar-choice-copy"><strong>Subir imagen</strong><small>PNG, JPG o WebP</small></span>
               </button>
               {profile.bannerUrl && (
-                <button type="button" className="is-image-choice" onClick={() => {
-                  setBannerPickerOpen(false);
-                  setPosterCollectionTarget("banner");
-                  setPosterCollectionError("");
-                  setPosterCollectionLoading(!posterCollectionLoaded);
-                  setPosterCollectionOpen(true);
-                }} disabled={Boolean(uploading) || Boolean(deleting) || busy}>
+                <button type="button" className="is-image-choice" onClick={openPosterCollection} disabled={Boolean(uploading) || Boolean(deleting) || busy}>
                   <span className="ps-community-avatar-choice-art"><Trash2 size={25}/></span>
                   <span className="ps-community-avatar-choice-copy"><strong>Quitar banner</strong><small>Abre la colección para confirmar o cancelar</small></span>
                 </button>
               )}
-              <button type="button" className="is-collection-choice" onClick={() => { setBannerPickerOpen(false); setPosterCollectionTarget("banner"); setPosterCollectionError(""); setPosterCollectionLoading(!posterCollectionLoaded); setPosterCollectionOpen(true); }} disabled={Boolean(uploading)}>
+              <button type="button" className="is-collection-choice" onClick={openPosterCollection} disabled={Boolean(uploading)}>
                 <span className="ps-community-avatar-choice-art is-collection-art"><Film size={28}/></span>
                 <span className="ps-community-avatar-choice-copy"><strong>Ver colección de banners</strong><small>Explora tus banners guardados</small></span>
               </button>
@@ -3007,8 +3014,8 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                       >
                         <PosterCollectionVideoPreview
                           src={poster.url}
-                          poster={poster.thumbnailUrl ?? (poster.id === "340749ce-e456-4919-8cbb-c03aaf69e7c5" ? "/images/community-posters/silver-moon-preview.jpg" : "/images/profile/default-new-member-banner.png")}
-                          eager={false}
+                          poster={poster.thumbnailUrl ?? undefined}
+                          eager={index < 4}
                         />
                         {applyingPosterId === poster.id
                           ? <span className="ps-community-poster-applying"><LoaderCircle size={17} className="animate-spin"/> Aplicando…</span>

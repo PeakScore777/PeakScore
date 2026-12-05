@@ -216,6 +216,17 @@ testCase("reactions use aggregate RPC data and do not stream raw member identiti
 });
 
 
+testCase("message reaction and overflow popovers remain visible above neighbouring chat rows", () => {
+  assert.match(page, /messageMenuFor === message\.id \|\| reactionPickerFor === message\.id/);
+  assert.match(page, /setMessageMenuFor\(null\);[\s\S]*?setMessageMenuPlacement\(null\);[\s\S]*?setReactionPickerFor\(\(current\)/);
+  assert.match(page, /setReactionPickerFor\(null\);[\s\S]*?setMessageMenuPlacement\(\{ messageId: message\.id, side, vertical \}\)/);
+  assert.match(communityThemeCss, /community-chat-message:has\(\.community-chat-reaction-picker\)/);
+  assert.match(communityThemeCss, /community-chat-message-actions\.is-actions-visible/);
+  assert.match(communityThemeCss, /community-message-more-wrap\.is-menu-open > \.community-message-context-menu/);
+  assert.match(communityThemeCss, /@media \(hover: none\), \(max-width: 680px\)/);
+});
+
+
 testCase("message editing is owner-scoped, server-timestamped and cannot change immutable message fields", () => {
   assert.match(editMigration, /revoke update on table public\.community_messages from authenticated/i);
   assert.match(editMigration, /revoke update \(body, edited_at\) on table public\.community_messages from authenticated/i);

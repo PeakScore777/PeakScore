@@ -1667,7 +1667,7 @@ test("name-style profile preview uses only the upper theme color and has no red 
 });
 
 
-test("all typography tiles render Aa joined and unicase fonts preserve lowercase in real names", () => {
+test("each typography applies one complete mixed-case font to the entire name", () => {
   const catalogStart = studio.indexOf("const DISPLAY_NAME_STYLES:");
   const catalogEnd = studio.indexOf(String.fromCharCode(10) + "];", catalogStart);
   assert.ok(catalogStart >= 0 && catalogEnd > catalogStart);
@@ -1676,20 +1676,24 @@ test("all typography tiles render Aa joined and unicase fonts preserve lowercase
   assert.equal(samples.length, 29);
   assert.ok(samples.every((sample) => sample === "Aa"));
 
-  assert.ok(studio.includes('className="ps-community-name-font-specimen"'));
-  assert.ok(!studio.includes("ps-community-name-font-specimen-upper"));
-  assert.ok(!studio.includes("ps-community-name-font-specimen-lower"));
-  assert.ok(studio.includes('return <Tag className={className} style={style}>{renderedName}</Tag>'));
-  assert.ok(studio.includes('new Set<DisplayNameStyle>(["display", "retro", "street-block"])'));
-  assert.ok(studio.includes("needsLowercaseGlyphFallback"));
-  assert.ok(studio.includes("ps-community-name-lowercase-glyph"));
+  assert.ok(studio.includes('> {value}</Tag>') || studio.includes('>{value}</Tag>'));
+  assert.doesNotMatch(studio, /DISPLAY_NAME_UNICASE_STYLES|ps-community-name-lowercase-glyph/);
+  assert.ok(studio.includes('<span className="ps-community-name-font-specimen" aria-label="Aa">{item.sample}</span>'));
 
-  const specimenCss = nameStyleEditorCss.slice(nameStyleEditorCss.lastIndexOf("/* Joined Aa specimens."));
-  assert.ok(specimenCss.includes("display: inline-block !important"));
-  assert.ok(!specimenCss.includes("display: inline-flex"));
-  assert.ok(specimenCss.includes("font-family: var(--font-name-creator-sans)"));
-  assert.ok(specimenCss.includes("display: inline !important"));
-  assert.ok(specimenCss.includes("letter-spacing: -.035em !important"));
+  const wholeNameFonts = nameStyleBaseCss.slice(nameStyleBaseCss.lastIndexOf("/* Mixed-case-capable display faces."));
+  const specimenFonts = nameStyleEditorCss.slice(nameStyleEditorCss.lastIndexOf("/* Every specimen is a single Aa string"));
+  for (const style of ["display", "retro", "street-block"]) {
+    assert.ok(wholeNameFonts.includes(`.is-name-style-${style}`));
+    assert.ok(specimenFonts.includes(`.is-name-style-${style}`));
+  }
+  assert.ok(wholeNameFonts.includes("var(--font-name-action-condensed)"));
+  assert.ok(wholeNameFonts.includes("var(--font-name-rounded)"));
+  assert.ok(wholeNameFonts.includes("var(--font-name-stencil)"));
+  assert.ok(specimenFonts.includes("var(--font-name-action-condensed)"));
+  assert.ok(specimenFonts.includes("var(--font-name-rounded)"));
+  assert.ok(specimenFonts.includes("var(--font-name-stencil)"));
+  assert.ok(specimenFonts.includes("font-family:"));
+  assert.ok(wholeNameFonts.includes("text-transform: none !important"));
 });
 
 test("profile theme color picker has no screen eyedropper control", () => {

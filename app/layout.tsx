@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import { ReactNode } from "react";
 import { Inter, Kalam, Press_Start_2P, Silkscreen } from "next/font/google";
 import {
-  Archivo, Audiowide, Bebas_Neue, Black_Ops_One, Bodoni_Moda, Bungee_Shade, DM_Sans,
+  Archivo, Audiowide, Barlow_Condensed, Black_Ops_One, Bodoni_Moda, DM_Sans,
   Cherry_Bomb_One, Chicle, Creepster, Dancing_Script, DM_Serif_Display,
   IBM_Plex_Mono, MuseoModerno, New_Rocker, Orbitron, Permanent_Marker, Pixelify_Sans,
-  Bungee, Cinzel, Oxanium, Playpen_Sans, Righteous, Space_Grotesk, Teko, UnifrakturMaguntia, Zilla_Slab,
+  Cinzel, Oxanium, Playpen_Sans, Racing_Sans_One, Righteous, Russo_One, Space_Grotesk, Teko, UnifrakturMaguntia, Zilla_Slab,
 } from "next/font/google";
 
 import GlobalNavbar from "@/components/layout/GlobalNavbar";
@@ -42,11 +42,11 @@ const nameFont_vampyre = Creepster({ weight: "400", subsets: ["latin"], display:
 const nameFont_monkey = Playpen_Sans({ weight: "400", subsets: ["latin"], display: "swap", variable: "--font-name-monkey", preload: false });
 const nameFont_mainframe = Orbitron({ weight: "400", subsets: ["latin"], display: "swap", variable: "--font-name-mainframe", preload: false });
 const nameFont_headbang = New_Rocker({ weight: "400", subsets: ["latin"], display: "swap", variable: "--font-name-headbang", preload: false });
-const nameFont_display = Bebas_Neue({ weight: "400", subsets: ["latin"], display: "swap", variable: "--font-name-display", preload: false });
+const nameFont_display = Barlow_Condensed({ weight: "400", subsets: ["latin"], display: "swap", variable: "--font-name-display", preload: false });
 const nameFont_editorial = DM_Serif_Display({ weight: "400", subsets: ["latin"], display: "swap", variable: "--font-name-editorial", preload: false });
 const nameFont_elegant = Bodoni_Moda({ weight: "400", subsets: ["latin"], display: "swap", variable: "--font-name-elegant", preload: false });
 const nameFont_geometric = Space_Grotesk({ weight: "400", subsets: ["latin"], display: "swap", variable: "--font-name-geometric", preload: false });
-const nameFont_retro = Bungee_Shade({ weight: "400", subsets: ["latin"], display: "swap", variable: "--font-name-retro", preload: false });
+const nameFont_retro = Russo_One({ weight: "400", subsets: ["latin"], display: "swap", variable: "--font-name-retro", preload: false });
 const nameFont_handwritten = Permanent_Marker({ weight: "400", subsets: ["latin"], display: "swap", variable: "--font-name-handwritten", preload: false });
 const nameFont_signature = Dancing_Script({ weight: "400", subsets: ["latin"], display: "swap", variable: "--font-name-signature", preload: false });
 const nameFont_techno = Audiowide({ weight: "400", subsets: ["latin"], display: "swap", variable: "--font-name-techno", preload: false });
@@ -56,7 +56,7 @@ const nameFont_stencil = Black_Ops_One({ weight: "400", subsets: ["latin"], disp
 const nameFont_discordDisplay = Archivo({ weight: ["400", "500", "600", "700", "800", "900"], subsets: ["latin"], display: "swap", variable: "--font-name-discord-display", preload: false });
 const nameFont_creatorSans = DM_Sans({ weight: ["400", "500", "600", "700", "800"], subsets: ["latin"], display: "swap", variable: "--font-name-creator-sans", preload: false });
 const nameFont_streamMono = IBM_Plex_Mono({ weight: ["400", "500", "600", "700"], subsets: ["latin"], display: "swap", variable: "--font-name-stream-mono", preload: false });
-const nameFont_streetBlock = Bungee({ weight: "400", subsets: ["latin"], display: "swap", variable: "--font-name-street-block", preload: false });
+const nameFont_streetBlock = Racing_Sans_One({ weight: "400", subsets: ["latin"], display: "swap", variable: "--font-name-street-block", preload: false });
 const nameFont_actionCondensed = Teko({ weight: ["400", "500", "600", "700"], subsets: ["latin"], display: "swap", variable: "--font-name-action-condensed", preload: false });
 const nameFont_cyberRacer = Oxanium({ weight: ["400", "500", "600", "700", "800"], subsets: ["latin"], display: "swap", variable: "--font-name-cyber-racer", preload: false });
 const nameFont_epicRpg = Cinzel({ weight: ["400", "500", "600", "700", "800", "900"], subsets: ["latin"], display: "swap", variable: "--font-name-epic-rpg", preload: false });

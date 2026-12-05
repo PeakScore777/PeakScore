@@ -1233,40 +1233,22 @@ async function preloadCommunityProfileBanner(profile: CommunityMemberProfile): P
   if (bannerType === "video") {
     const previewUrl = profile.bannerPreviewUrl || null;
     if (previewUrl) {
-      try {
-        // The decoded poster is the visible banner. Warm the MP4 in parallel,
-        // but never make a heavy animation delay the complete profile card.
-        await preloadCommunityProfileImage(previewUrl, 2000);
-        void preloadCommunityProfileVideo(bannerUrl, 2200).catch(() => undefined);
-        return { bannerUrl: profile.bannerUrl ?? null, bannerType: "video", bannerPreviewUrl: previewUrl };
-      } catch (error) {
-        console.warn("[PeakScore Community] Banner poster could not be prepared; using the local banner.", error);
-        return { bannerUrl: DEFAULT_COMMUNITY_BANNER, bannerType: "image", bannerPreviewUrl: null };
-      }
+      // The decoded poster is the visible banner. Warm the MP4 in parallel;
+      // its animation is optional, but its static artwork is not.
+      await preloadCommunityProfileImage(previewUrl, 2000);
+      void preloadCommunityProfileVideo(bannerUrl, 2200).catch(() => undefined);
+      return { bannerUrl: profile.bannerUrl ?? null, bannerType: "video", bannerPreviewUrl: previewUrl };
     }
 
-    try {
-      // A video without a poster must have its first frame decoded before the
-      // profile is revealed. On timeout use a local still rather than loading
-      // the banner after the user has opened the card.
-      await preloadCommunityProfileVideo(bannerUrl, 2200);
-      return { bannerUrl: profile.bannerUrl ?? null, bannerType: "video", bannerPreviewUrl: null };
-    } catch (error) {
-      console.warn("[PeakScore Community] Banner video was not ready; using the local banner.", error);
-      return { bannerUrl: DEFAULT_COMMUNITY_BANNER, bannerType: "image", bannerPreviewUrl: null };
-    }
+    // A video without a poster must decode its first frame before reveal.
+    await preloadCommunityProfileVideo(bannerUrl, 2200);
+    return { bannerUrl: profile.bannerUrl ?? null, bannerType: "video", bannerPreviewUrl: null };
   }
 
-  try {
-    await preloadCommunityProfileImage(bannerUrl, 2200);
-    return { bannerUrl: profile.bannerUrl ?? null, bannerType: "image", bannerPreviewUrl: null };
-  } catch (error) {
-    console.warn("[PeakScore Community] Banner image was not ready; using the local banner.", error);
-    if (bannerUrl !== DEFAULT_COMMUNITY_BANNER) {
-      await preloadCommunityProfileImage(DEFAULT_COMMUNITY_BANNER, 2200).catch(() => undefined);
-    }
-    return { bannerUrl: DEFAULT_COMMUNITY_BANNER, bannerType: "image", bannerPreviewUrl: null };
-  }
+  // Keep a custom banner intact. A timeout/error surfaces the retry state;
+  // it must never silently replace a member's banner with generic artwork.
+  await preloadCommunityProfileImage(bannerUrl, 2200);
+  return { bannerUrl: profile.bannerUrl ?? null, bannerType: "image", bannerPreviewUrl: null };
 }
 
 async function persistCommunityPosterThumbnail(posterId: string, video: HTMLVideoElement): Promise<string | null> {

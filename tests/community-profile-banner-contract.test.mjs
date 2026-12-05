@@ -221,19 +221,21 @@ test("signature visual catalogue loading uses a neutral retry state instead of a
 });
 
 
-test("the cold profile API request and banner preparation share a bounded 2.3-second budget", () => {
-  assert.match(page, /const profileDataBudget = Math\.max\(0, 2300 - \(performance\.now\(\) - profileOpenStartedAt\)\)/);
-  assert.match(page, /withCommunityProfileDeadline\(\s*loadCommunityProfileData\(memberId\),\s*profileDataBudget/);
-  assert.match(page, /if \(!fetchedProfile\) \{\s*throw new Error\("El perfil tardó demasiado en prepararse/);
-  assert.match(page, /const remainingBudget = Math\.max\(0, 2300 - \(performance\.now\(\) - profileOpenStartedAt\)\)/);
+test("profile preparation uses bounded asset requests and a 2.8-second reveal deadline", () => {
+  assert.match(page, /const prepareCommunityProfile = useCallback/);
+  assert.match(page, /await preloadCommunityProfileImage\(bannerUrl, 2200\)/);
+  assert.match(page, /await preloadCommunityProfileVideo\(bannerUrl, 2200\)/);
+  assert.match(page, /await prepareCommunityProfile\(memberId\)/);
+  assert.match(page, /\}, 2800\)/);
 });
 
 
-test("a stalled profile or banner shows a retry state by 2.3 seconds instead of leaving the loader active", () => {
+test("a stalled profile or banner shows a retry state by 2.8 seconds instead of leaving the loader active", () => {
   assert.match(page, /communityProfileDeadlineTimerRef = useRef<number \| null>\(null\)/);
   assert.match(page, /communityProfileDeadlineTimerRef\.current = window\.setTimeout\(\(\) => \{/);
-  assert.match(page, /El perfil no terminó de cargar en 2,3 segundos/);
-  assert.match(page, /\}, 2300\)/);
+  assert.match(page, /El perfil superó el límite de 2,8 segundos/);
+  assert.match(page, /\}, 2800\)/);
   assert.match(page, /setCommunityProfileLoading\(false\)/);
   assert.match(page, /clearTimeout\(communityProfileDeadlineTimerRef\.current\)/);
+  assert.match(page, /communityProfileRequestRef\.current \+= 1/);
 });

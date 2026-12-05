@@ -1757,3 +1757,21 @@ test("selected typeface cannot change name size, line height or preview position
   assert.ok(editorFinal.includes("top: 192px !important"));
   assert.ok(editorFinal.includes("font-size: 24px !important"));
 });
+
+
+test("tablet profile editor stacks the preview above settings without squeezing the card", () => {
+  const tablet = studio.slice(studio.lastIndexOf("Tablet profile studio: use one centered column"));
+  assert.match(tablet, /@media \(min-width: 761px\) and \(max-width: 1024px\)/);
+  assert.match(tablet, /\.ps-community-editor-workspace-discord/);
+  assert.match(tablet, /flex-direction: column !important/);
+  assert.match(tablet, /max-width: 560px !important/);
+  assert.match(tablet, /transform: none !important/);
+});
+
+test("mobile profile editor title receives a 7px offset without moving the close control", () => {
+  const mobileTitle = studio.slice(studio.lastIndexOf("The mobile title shifts independently"));
+  assert.match(mobileTitle, /@media \(max-width: 760px\)/);
+  assert.match(mobileTitle, /\.ps-community-editor-header h1/);
+  assert.match(mobileTitle, /translateX\(7px\)/);
+  assert.doesNotMatch(mobileTitle, /\.ps-community-editor-close/);
+});

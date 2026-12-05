@@ -63,3 +63,17 @@ test("offline screen reuses the VC water background and join-button design", asy
   assert.match(communityCss, /community-page\[data-community-surface="light"\] \.community-voice-channel-participant-name/);
   assert.match(voiceCss, /community-page\.community-offline-page \.community-voice-lobby-liquid-canvas/);
 });
+
+
+test("community message controls use neutral/dark and white/light surfaces", async () => {
+  const liveCss = await readFile(new URL("../app/comunidad/community-chat-live.css", import.meta.url), "utf8");
+  assert.match(liveCss, /community-chat-action:hover,[\s\S]*?background:#252a31/);
+  assert.match(liveCss, /community-chat-reply-reference \{\s*border-left:2px solid #f5f6f7/);
+  assert.match(liveCss, /community-chat-composer-replying \{\s*border:1px solid #353b44/);
+  assert.match(liveCss, /community-chat-file-pending \{/);
+  assert.match(liveCss, /community-chat-composer-emoji-picker \{/);
+  assert.match(liveCss, /community-chat-message-actions \.community-chat-action/);
+  assert.match(liveCss, /community-chat-add-menu button:hover/);
+  assert.match(liveCss, /community-page\.community-offline-page \.community-offline-center h2/);
+  assert.match(liveCss, /font-family:var\(--font-geist-sans\),Inter/);
+});

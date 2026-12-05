@@ -136,7 +136,7 @@ testCase("each mobile swipe clears stale drawer transforms before direct manipul
 
 testCase("channel gestures hide the members sheet until the channel drawer completes", () => {
   assert.ok(communityPage.includes('if (channelGesture) layout.classList.add("community-mobile-channel-gesture");'));
-  assert.ok(communityPage.includes('layout?.classList.remove("community-mobile-navigating", "community-mobile-gesture-arming", "community-mobile-channel-gesture");'));
+  assert.ok(communityPage.includes('layout?.classList.remove("community-mobile-navigating", "community-mobile-gesture-arming", "community-mobile-channel-arming", "community-mobile-member-arming", "community-mobile-channel-gesture", "community-mobile-member-gesture");'));
   assert.ok(communityPage.includes('layout.classList.remove("community-mobile-channel-gesture");'));
 });
 

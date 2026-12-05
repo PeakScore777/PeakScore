@@ -10,7 +10,7 @@ import { PencilLoader } from "@/components/loading-ui/pencil-loader";
 import { displayNameColorForEffect } from "@/components/community/display-name-color";
 import { normalizeFuzzyTextSettings, type FuzzyTextSettings } from "@/components/community/fuzzy-text-settings";
 import { createPortal } from "react-dom";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import {
   Camera, Check, Film, ImagePlus, Pencil,
   LoaderCircle, Plus, Save, Smile, Trash2, Type, Undo2, X,
@@ -584,7 +584,7 @@ function PosterCollectionVideoPreview({
   );
 }
 
-function CommunityBiographyEditor({ value, onCommit }: { value: string; onCommit: (nextValue: string) => void }) {
+const CommunityBiographyEditor = memo(function CommunityBiographyEditor({ value, onCommit }: { value: string; onCommit: (nextValue: string) => void }) {
   const countRef = useRef<HTMLElement | null>(null);
 
   return (
@@ -612,7 +612,7 @@ function CommunityBiographyEditor({ value, onCommit }: { value: string; onCommit
       />
     </section>
   );
-}
+});
 
 export default function CommunityProfileStudio({ userId, initialProfile, onClose, onSaved, onNameplateEquipped, isOnline }: Props) {
   const [portalReady, setPortalReady] = useState(false);
@@ -632,6 +632,10 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   const [status, setStatus] = useState(limitStatusText(initialProfile.statusText ?? ""));
   const [about, setAbout] = useState(initialProfile.about ?? "");
   const [aboutEditing, setAboutEditing] = useState(false);
+  const commitBiography = useCallback((nextValue: string) => {
+    setAbout(nextValue);
+    setAboutEditing(false);
+  }, []);
   const [cardColor, setCardColor] = useState(safeColor(initialProfile.cardColor));
   const [themeColorSecondary, setThemeColorSecondary] = useState(safeColor(initialProfile.themeColorSecondary ?? DEFAULT_THEME_SECONDARY));
   const [cardColorDraft, setCardColorDraft] = useState(safeColor(initialProfile.cardColor).slice(1));
@@ -2421,13 +2425,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                     )}
                   </div>
                   {aboutEditing ? (
-                    <CommunityBiographyEditor
-                      value={about}
-                      onCommit={(nextValue) => {
-                        setAbout(nextValue);
-                        setAboutEditing(false);
-                      }}
-                    />
+                    <CommunityBiographyEditor value={about} onCommit={commitBiography}/>
                   ) : (
                     <section className="ps-community-editor-preview-about">
                       <div className="ps-community-editor-preview-about-heading">

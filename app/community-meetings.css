@@ -13917,3 +13917,58 @@
     touch-action:auto!important;
   }
 }
+
+
+/* Compact the floating-call control tray without resizing its three buttons.
+   Older desktop rules reserve a 76px vertical label row even when labels are
+   hidden; the backgrounded dock uses a tight, centred 44px capsule instead. */
+.ps-meetings-room.is-backgrounded .ps-meetings-controlbar {
+  display:flex!important;
+  width:max-content!important;
+  height:auto!important;
+  min-height:0!important;
+  flex:0 0 auto!important;
+  align-items:center!important;
+  justify-content:center!important;
+  margin:0 auto!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-controls {
+  display:flex!important;
+  width:max-content!important;
+  height:44px!important;
+  min-height:44px!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:10px!important;
+  padding:3px 8px!important;
+  border:1px solid rgb(255 255 255 / 9%)!important;
+  border-radius:10px!important;
+  background:rgb(25 29 36 / 94%)!important;
+  box-shadow:0 6px 16px rgb(0 0 0 / 28%)!important;
+  backdrop-filter:blur(12px)!important;
+  -webkit-backdrop-filter:blur(12px)!important;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-controls > .ps-meetings-control-group {
+  display:flex!important;
+  width:auto!important;
+  height:auto!important;
+  min-height:0!important;
+  flex:0 0 auto!important;
+  align-items:center!important;
+  justify-content:center!important;
+  flex-direction:row!important;
+  gap:0!important;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-control-group > small {
+  display:none!important;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-control-group:has(.ps-meetings-leave) .ps-meetings-leave {
+  width:34px!important;
+  height:34px!important;
+  min-width:34px!important;
+}

@@ -7428,7 +7428,7 @@ export default function CommunityPage() {
                                   }
                                   const rect = event.currentTarget.getBoundingClientRect();
                                   const pickerWidth = 264;
-                                  const pickerHeight = 224;
+                                  const pickerHeight = 180;
                                   const left = Math.max(12, Math.min(
                                     rect.right - pickerWidth,
                                     window.innerWidth - pickerWidth - 12,
@@ -7496,7 +7496,7 @@ export default function CommunityPage() {
                                   const rect = trigger?.getBoundingClientRect();
                                   if (!rect) return;
                                   const menuWidth = 260;
-                                  const menuHeight = message.author_id === userId ? 292 : 205;
+                                  const menuHeight = message.author_id === userId ? 184 : 116;
                                   const viewportPadding = 12;
                                   const left = Math.max(viewportPadding, Math.min(
                                     rect.right - menuWidth,

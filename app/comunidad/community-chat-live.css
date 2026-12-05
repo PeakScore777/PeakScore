@@ -2797,3 +2797,86 @@ body:has(.community-page[data-community-surface="light"]) {
     animation: none !important;
   }
 }
+
+
+/* Final high-specificity pass for the floating message action pill. */
+.community-page.community-page .community-layout .community-chat-message-actions {
+  position: absolute !important;
+  top: 5px !important;
+  right: 10px !important;
+  left: auto !important;
+  z-index: 60 !important;
+  display: inline-flex !important;
+  width: auto !important;
+  min-height: 34px !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  padding: 3px !important;
+  border: 1px solid #252a32 !important;
+  border-radius: 10px !important;
+  background: #000000 !important;
+  background-color: #000000 !important;
+  background-image: none !important;
+  box-shadow: 0 5px 16px rgb(0 0 0 / 34%), inset 0 1px 0 rgb(255 255 255 / 4%) !important;
+}
+
+.community-page.community-page .community-layout .community-chat-message-actions .community-chat-action,
+.community-page.community-page .community-layout .community-chat-message-actions .community-message-more-trigger {
+  display: inline-grid !important;
+  width: 32px !important;
+  min-width: 32px !important;
+  height: 29px !important;
+  min-height: 29px !important;
+  place-items: center !important;
+  padding: 0 !important;
+  border: 1px solid transparent !important;
+  border-radius: 7px !important;
+  background: #000000 !important;
+  background-color: #000000 !important;
+  color: #f2f4f7 !important;
+  -webkit-text-fill-color: #f2f4f7 !important;
+  box-shadow: none !important;
+}
+
+.community-page.community-page .community-layout .community-chat-message-actions .community-chat-action:hover,
+.community-page.community-page .community-layout .community-chat-message-actions .community-message-more-trigger:hover,
+.community-page.community-page .community-layout .community-chat-message-actions .community-message-more-trigger.is-open,
+.community-page.community-page .community-layout .community-chat-message-actions .community-chat-action[aria-expanded="true"] {
+  border-color: #343b46 !important;
+  background: #1b1f26 !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+
+.community-page.community-page .community-layout .community-chat-message-actions svg {
+  color: currentColor !important;
+  stroke: currentColor !important;
+}
+
+:root:has(.community-page[data-community-surface="light"]) .community-page.community-page .community-layout .community-chat-message-actions {
+  border-color: #d7dde6 !important;
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  background-image: none !important;
+  box-shadow: 0 4px 13px rgb(31 42 62 / 10%), inset 0 1px 0 #ffffff !important;
+}
+
+:root:has(.community-page[data-community-surface="light"]) .community-page.community-page .community-layout .community-chat-message-actions .community-chat-action,
+:root:has(.community-page[data-community-surface="light"]) .community-page.community-page .community-layout .community-chat-message-actions .community-message-more-trigger {
+  border-color: transparent !important;
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  color: #111318 !important;
+  -webkit-text-fill-color: #111318 !important;
+}
+
+:root:has(.community-page[data-community-surface="light"]) .community-page.community-page .community-layout .community-chat-message-actions .community-chat-action:hover,
+:root:has(.community-page[data-community-surface="light"]) .community-page.community-page .community-layout .community-chat-message-actions .community-message-more-trigger:hover,
+:root:has(.community-page[data-community-surface="light"]) .community-page.community-page .community-layout .community-chat-message-actions .community-message-more-trigger.is-open,
+:root:has(.community-page[data-community-surface="light"]) .community-page.community-page .community-layout .community-chat-message-actions .community-chat-action[aria-expanded="true"] {
+  border-color: #e1e5eb !important;
+  background: #f0f2f5 !important;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+}

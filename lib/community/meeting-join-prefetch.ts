@@ -56,7 +56,11 @@ function startJoinTokenRequest(channelId: string): PendingJoinToken {
   }).catch((): MeetingJoinTokenResult => ({
     ok: false,
     status: 0,
-    payload: null,
+    payload: {
+      success: false,
+      code: "COMMUNITY_NETWORK_UNAVAILABLE",
+      error: "No hay conexión a Internet. Comprueba tu conexión e inténtalo de nuevo.",
+    },
     startedAt,
     durationMs: Date.now() - startedAt,
   }));

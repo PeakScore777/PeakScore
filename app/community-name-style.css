@@ -3441,3 +3441,51 @@
   text-transform: none !important;
   font-variant-caps: normal !important;
 }
+
+/* Mixed-case-capable display faces. Each family is applied to the complete
+   name so every letter shares the selected typography and the user's casing. */
+.ps-community-name-render.is-name-style-display,
+.ps-community-editor-preview-name-static.is-name-style-display,
+.community-member-nameplate.is-name-style-display,
+.ps-community-profile-name.is-name-style-display,
+.community-chat-author.is-name-style-display,
+.ps-community-member-popout__identity h3.is-name-style-display,
+.ps-community-status-profile-copy > strong.is-name-style-display,
+.ps-community-name-style-profile-copy > strong.is-name-style-display {
+  font-family: var(--font-name-action-condensed), Teko, sans-serif !important;
+  font-weight: 700 !important;
+  letter-spacing: .005em !important;
+  text-transform: none !important;
+  font-variant-caps: normal !important;
+}
+
+.ps-community-name-render.is-name-style-retro,
+.ps-community-editor-preview-name-static.is-name-style-retro,
+.community-member-nameplate.is-name-style-retro,
+.ps-community-profile-name.is-name-style-retro,
+.community-chat-author.is-name-style-retro,
+.ps-community-member-popout__identity h3.is-name-style-retro,
+.ps-community-status-profile-copy > strong.is-name-style-retro,
+.ps-community-name-style-profile-copy > strong.is-name-style-retro {
+  font-family: var(--font-name-rounded), Righteous, sans-serif !important;
+  font-weight: 900 !important;
+  letter-spacing: -.015em !important;
+  text-shadow: 1px 2px 0 rgb(0 0 0 / 28%) !important;
+  text-transform: none !important;
+  font-variant-caps: normal !important;
+}
+
+.ps-community-name-render.is-name-style-street-block,
+.ps-community-editor-preview-name-static.is-name-style-street-block,
+.community-member-nameplate.is-name-style-street-block,
+.ps-community-profile-name.is-name-style-street-block,
+.community-chat-author.is-name-style-street-block,
+.ps-community-member-popout__identity h3.is-name-style-street-block,
+.ps-community-status-profile-copy > strong.is-name-style-street-block,
+.ps-community-name-style-profile-copy > strong.is-name-style-street-block {
+  font-family: var(--font-name-stencil), "Black Ops One", system-ui, sans-serif !important;
+  font-weight: 400 !important;
+  letter-spacing: .015em !important;
+  text-transform: none !important;
+  font-variant-caps: normal !important;
+}

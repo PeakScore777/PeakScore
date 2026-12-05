@@ -8159,7 +8159,7 @@ export default function CommunityPage() {
                   </div>
                   {selectedCommunityProfile.statusText?.trim() && (
                     <span
-                      className="ps-community-note-bubble has-status"
+                      className="ps-community-note-bubble has-status status-note-discord"
                       aria-label={"Estado personalizado: " + selectedCommunityProfile.statusText.trim()}
                       tabIndex={0}
                     >

@@ -2893,10 +2893,14 @@ body:has(.community-page[data-community-surface="light"]) {
 }
 
 
-/* Keep the raised action pill in front of the previous row with its full rounded frame visible. */
+/* content-visibility:auto applies paint containment, which clips the raised
+   toolbar to the message row. Disable it only on the final row so the complete
+   rounded action frame can extend outside the row without clipping. */
 .community-page.community-page .community-layout .community-chat-message-last {
   position: relative !important;
   z-index: 61 !important;
+  content-visibility: visible !important;
+  contain: none !important;
   overflow: visible !important;
 }
 .community-page.community-page .community-layout .community-chat-message-last .community-chat-message-actions {
@@ -2907,7 +2911,9 @@ body:has(.community-page[data-community-surface="light"]) {
   overflow: visible !important;
   border: 1px solid #252a32 !important;
   border-radius: 10px !important;
+  clip-path: none !important;
 }
+
 :root:has(.community-page[data-community-surface="light"]) .community-page.community-page .community-layout .community-chat-message-last .community-chat-message-actions {
   border-color: #d7dde6 !important;
 }

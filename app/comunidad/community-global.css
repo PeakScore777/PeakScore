@@ -4765,3 +4765,17 @@ body:has(.community-page) .community-page .community-layout .community-private-c
   cursor: not-allowed !important;
   user-select: none;
 }
+
+
+/* Light theme: both teacher-only rooms use a white lock badge, and the lock
+   inherits the exact current color of the channel glyph (#), including hover
+   and active states. This is intentionally global: the icon itself is global
+   markup, not a CSS-Modules class. */
+body:has(.community-page[data-community-surface="light"]) .community-page .community-layout .community-private-channel-lock.is-teacher-channel {
+  background:#fff!important;
+  background-color:#fff!important;
+  color:inherit!important;
+  stroke:currentColor!important;
+  fill:none!important;
+  box-shadow:0 0 0 1px rgb(32 38 48 / 10%)!important;
+}

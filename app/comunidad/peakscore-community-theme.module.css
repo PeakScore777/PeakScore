@@ -10638,3 +10638,61 @@
 }
 
 
+
+
+/* Channel names follow the active surface theme and unread state. */
+.root :global(.community-channel-link .community-channel-name) {
+  color: var(--community-canvas-muted, #9aa2ad) !important;
+  text-shadow: none !important;
+  transition: color 120ms ease;
+}
+
+/* New messages are emphasized until the channel is hovered or opened. */
+.root :global(.community-channel-link.community-channel-has-unread .community-channel-name) {
+  color: var(--community-canvas-text, #e8ebef) !important;
+  font-weight: 700 !important;
+  text-shadow: none !important;
+}
+
+/* Hover returns non-active channel labels to the muted tone. */
+.root :global(.community-channel-link:hover .community-channel-name) {
+  color: var(--community-canvas-muted, #9aa2ad) !important;
+  text-shadow: none !important;
+}
+
+/* The selected channel remains the strongest label state. */
+.root :global(.community-channel-link[aria-current="page"] .community-channel-name) {
+  color: var(--community-canvas-text, #e8ebef) !important;
+  font-weight: 700 !important;
+  text-shadow: none !important;
+}
+
+/* Small unread marker in the left gutter, without shifting channel icons. */
+.root :global(.community-channel-link.community-channel-has-unread::before) {
+  position: absolute;
+  top: 50%;
+  left: 2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--community-canvas-text, #e8ebef);
+  content: "";
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+/* The server-menu chevron is dark on the light surface and stays light in dark mode. */
+.root[data-community-surface="light"] :global(.community-server-menu-trigger .community-server-chevron-button),
+.root[data-community-surface="light"] :global(.community-server-menu-trigger .community-server-chevron-button svg) {
+  border-color: rgb(23 26 31 / 16%) !important;
+  background: rgb(23 26 31 / 6%) !important;
+  color: #171a1f !important;
+  filter: none !important;
+}
+
+.root[data-community-surface="light"] :global(.community-server-menu-trigger .community-server-chevron-button:hover),
+.root[data-community-surface="light"] :global(.community-server-menu-trigger .community-server-chevron-button[aria-expanded="true"]) {
+  border-color: rgb(23 26 31 / 25%) !important;
+  background: rgb(23 26 31 / 11%) !important;
+  color: #171a1f !important;
+}

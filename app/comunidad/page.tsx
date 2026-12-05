@@ -6245,7 +6245,9 @@ export default function CommunityPage() {
           lastX: touch.clientX,
           lastAt: performance.now(),
           velocityX: 0,
-          nextX: 0,
+          // The member sheet starts one viewport to the right; the gesture
+          // moves it toward zero without moving the chat underneath.
+          nextX: width,
           width,
           dragging: false,
         };
@@ -6344,9 +6346,12 @@ export default function CommunityPage() {
         ? Math.max(-gesture.width, Math.min(0, -gesture.width + deltaX))
         : Math.max(-gesture.width, Math.min(0, deltaX));
     } else {
+      // The member drawer is a full-screen overlay. While opening, it travels
+      // from +width to 0; while closing, it travels from 0 to +width.
+      // Keep the chat column stationary beneath it to avoid a black gap.
       gesture.nextX = gesture.origin === "chat"
-        ? Math.max(-gesture.width, Math.min(0, deltaX))
-        : Math.max(-gesture.width, Math.min(0, -gesture.width + deltaX));
+        ? Math.max(0, Math.min(gesture.width, gesture.width + deltaX))
+        : Math.max(0, Math.min(gesture.width, deltaX));
     }
 
     const now = performance.now();
@@ -6375,16 +6380,16 @@ export default function CommunityPage() {
           writeTransform(activeLayers.channelSidebar, trackX);
           writeTransform(activeLayers.chatColumn, trackX);
         } else if (activeMemberGesture?.dragging) {
-          const memberTrackX = activeMemberGesture.nextX;
-          writeTransform(activeLayers.chatColumn, -activeMemberGesture.width + memberTrackX);
-          writeTransform(activeLayers.memberSidebar, memberTrackX);
+          // Only the member overlay follows the finger. The chat remains fully
+          // rendered below it, so no empty intermediate viewport is exposed.
+          writeTransform(activeLayers.memberSidebar, activeMemberGesture.nextX);
         }
       });
     }
     if (event.cancelable) event.preventDefault();
   }
 
-  function clearMobileChannelDrag() {
+  function clearMobileChannelDrag(preserveMemberTrack = false) {
     if (mobileSwipeFrameRef.current !== null) {
       window.cancelAnimationFrame(mobileSwipeFrameRef.current);
       mobileSwipeFrameRef.current = null;
@@ -6394,9 +6399,14 @@ export default function CommunityPage() {
     const layout = communityLayoutRef.current;
     layout?.classList.remove("community-mobile-navigating", "community-mobile-gesture-arming");
     const movingLayers = layers
-      ? [layers.serverRail, layers.channelSidebar, layers.chatColumn, layers.memberSidebar]
+      ? [layers.serverRail, layers.channelSidebar, layers.chatColumn]
       : [];
     for (const layer of movingLayers) layer?.style.removeProperty("transform");
+    // Keep the finger's final member-sheet position until React applies the
+    // open/closed class; removing it on the same frame would snap the sheet.
+    if (layers?.memberSidebar && !preserveMemberTrack) {
+      layers.memberSidebar.style.removeProperty("transform");
+    }
   }
 
   function handleCommunityTouchEnd(event: React.TouchEvent<HTMLDivElement>) {
@@ -6422,7 +6432,8 @@ export default function CommunityPage() {
           ? deltaX <= -commitDistance || velocityX <= -0.52
           : !(deltaX >= commitDistance || velocityX >= 0.52);
 
-      clearMobileChannelDrag();
+      const memberSidebar = mobileSwipeLayersRef.current?.memberSidebar ?? null;
+      clearMobileChannelDrag(Boolean(memberGesture));
       if (channelGesture) {
         setMemberListOpen(false);
         setMobileChannelsOpen(shouldOpen);
@@ -6430,6 +6441,13 @@ export default function CommunityPage() {
         setMobileChannelsOpen(false);
         setMobileMembersDismissing(false);
         setMemberListOpen(shouldOpen);
+        // Let React commit the new open state first, then hand transform control
+        // back to CSS so the drawer finishes smoothly at its final position.
+        if (memberSidebar) {
+          window.requestAnimationFrame(() => {
+            memberSidebar.style.removeProperty("transform");
+          });
+        }
       }
       memberSwipeStartRef.current = null;
       return;

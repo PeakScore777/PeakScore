@@ -2855,7 +2855,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                   </article>
                 )}
                 {appearancePicker === "nameStyle" && (
-                  <div className={"ps-community-name-preview-stage" + (surfaceMode === "light" ? " is-theme-light" : "")} style={{ "--status-theme-text": profileThemeInk, "--editor-theme-text": profileThemeInk, } as CSSProperties}>
+                  <div className={"ps-community-name-preview-stage" + (surfaceMode === "light" ? " is-theme-light" : "")} data-name-contrast={draftDisplayNameColor === "white" || draftDisplayNameColor === "black" ? draftDisplayNameColor : "theme"} style={{ "--status-theme-text": profileThemeInk, "--editor-theme-text": profileThemeInk, } as CSSProperties}>
                     <section className="ps-community-name-preview-profile-view">
                       <div className="ps-community-name-context-label">PERFIL</div>
                       <article className="ps-community-name-style-profile-preview"

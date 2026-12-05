@@ -4747,3 +4747,21 @@ body:has(.community-page) .community-page .community-layout .community-private-c
   visibility: visible !important;
   opacity: 1 !important;
 }
+
+/* Read-only channels show one quiet permission notice instead of dead composer controls. */
+.community-page .community-chat-composer-unavailable {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  width: 100% !important;
+  min-height: 48px !important;
+  padding: 10px 16px !important;
+  border: 1px solid #202126 !important;
+  border-radius: 9px !important;
+  background: #000 !important;
+  box-shadow: none !important;
+  color: #949ba4 !important;
+  font: 14px/1.4 Inter, "Segoe UI", system-ui, sans-serif !important;
+  cursor: not-allowed !important;
+  user-select: none;
+}

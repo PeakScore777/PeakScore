@@ -1764,9 +1764,10 @@ export default function CommunityPage() {
       meetingMobileQuery.removeEventListener("change", syncMemberPanelToViewport);
       tabletLandscapeQuery.removeEventListener("change", syncMemberPanelToViewport);
     };
+  }, []);
 
   useEffect(() => {
-    if (!userId || !activeSpace?.id || !window.matchMedia("(max-width: 680px)").matches || mobileMembersMounted) return;
+    if (!userId || !activeSpace?.id || !window.matchMedia("(max-width: 680px), (min-width: 681px) and (max-width: 1180px) and (orientation: portrait) and (pointer: coarse)").matches || mobileMembersMounted) return;
     let cancelled = false;
     let idleToken: number | null = null;
     let fallbackTimer: number | null = null;
@@ -6187,7 +6188,7 @@ export default function CommunityPage() {
     const fromMembers = Boolean(target.closest(".community-member-sidebar"));
     const fromChannels = Boolean(target.closest(".community-sidebar, .community-server-rail"));
     const fromChat = Boolean(target.closest(".community-chat-column"));
-    const isMobile = window.matchMedia("(max-width: 680px)").matches;
+    const isMobile = window.matchMedia("(max-width: 680px), (min-width: 681px) and (max-width: 1180px) and (orientation: portrait) and (pointer: coarse)").matches;
     const isTextControl = Boolean(target.closest("input, textarea, select, [contenteditable='true']"));
     // clientWidth is read once per gesture, never inside touchmove / animation frames.
     const width = isMobile ? layout.clientWidth : 0;

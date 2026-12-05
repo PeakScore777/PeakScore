@@ -7620,3 +7620,67 @@ body:has(.ps-community-nameplate-collection-overlay) .ps-community-editor-previe
   pointer-events:auto!important;
   visibility:visible!important;
 }
+
+
+/* Light surface for the three live name-appearance previews.
+   The member's own profile card keeps its selected profile colors. */
+.ps-community-picker-modal.is-name-style-modal.is-theme-light .ps-community-picker-preview,
+.ps-community-picker-modal.is-name-style-modal.is-theme-light .ps-community-name-style-controls,
+.ps-community-name-preview-stage.is-theme-light,
+.ps-community-name-preview-stage.is-theme-light .ps-community-name-preview-profile-view,
+.ps-community-name-preview-stage.is-theme-light .ps-community-name-preview-members-view,
+.ps-community-name-preview-stage.is-theme-light .ps-community-name-preview-chat-view {
+  background: #ffffff !important;
+  color: #202630 !important;
+}
+
+.ps-community-picker-modal.is-name-style-modal.is-theme-light .ps-community-name-preview-stage {
+  border-color: #d8dee7 !important;
+  box-shadow: 0 5px 18px rgb(20 27 43 / 7%), inset 0 1px 0 #ffffff !important;
+}
+
+.ps-community-name-preview-stage.is-theme-light .ps-community-name-context-label,
+.ps-community-picker-modal.is-name-style-modal.is-theme-light .ps-community-name-context-label {
+  color: #202630 !important;
+  -webkit-text-fill-color: #202630 !important;
+}
+
+.ps-community-name-preview-stage.is-theme-light .ps-community-name-community-shell,
+.ps-community-name-preview-stage.is-theme-light .ps-community-name-chat-message {
+  border-color: #d9dee7 !important;
+  background: #ffffff !important;
+  color: #202630 !important;
+  box-shadow: 0 2px 9px rgb(31 42 62 / 5%) !important;
+}
+
+.ps-community-name-preview-stage.is-theme-light .ps-community-name-community-channel,
+.ps-community-name-preview-stage.is-theme-light .ps-community-name-members-title,
+.ps-community-name-preview-stage.is-theme-light .ps-community-name-chat-content > p,
+.ps-community-name-preview-stage.is-theme-light .ps-community-name-chat-meta time,
+.ps-community-name-preview-stage.is-theme-light .ps-community-name-member-presence {
+  color: #202630 !important;
+  -webkit-text-fill-color: #202630 !important;
+}
+
+.ps-community-name-preview-stage.is-theme-light .ps-community-name-member-row {
+  border-color: #e4e8ef !important;
+  background: #f5f7fa !important;
+}
+
+.ps-community-name-preview-stage.is-theme-light .ps-community-name-channel-hash {
+  color: #5e6878 !important;
+}
+
+.ps-community-picker-modal.is-name-style-modal.is-theme-light .ps-community-name-font-category small {
+  border: 1px solid #111318 !important;
+  background: #111318 !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+
+.ps-community-picker-modal.is-name-style-modal.is-theme-light .ps-community-name-font-category.is-selected small {
+  border-color: #111318 !important;
+  background: #111318 !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}

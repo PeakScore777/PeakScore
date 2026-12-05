@@ -726,9 +726,11 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
         .ps-community-nameplate-collection-modal .ps-community-poster-header-actions button[aria-label="Cerrar colección"]:hover,
         .ps-community-nameplate-collection-modal .ps-community-poster-header-actions button[aria-label="Cerrar colección"]:focus-visible,
         .ps-community-nameplate-collection-modal .ps-community-poster-header-actions button[aria-label="Cerrar colección"]:active {
+          display:grid!important;flex:0 0 34px!important;width:34px!important;min-width:34px!important;
+          height:34px!important;min-height:34px!important;padding:0!important;place-items:center!important;
           background:#fff!important;background-color:#fff!important;background-image:none!important;
-          border:1px solid #15171b!important;color:#111318!important;opacity:1!important;visibility:visible!important;
-          box-shadow:none!important;filter:none!important;
+          border:1px solid #15171b!important;border-radius:7px!important;color:#111318!important;
+          opacity:1!important;visibility:visible!important;box-shadow:none!important;filter:none!important;
         }
         .ps-community-nameplate-collection-modal .ps-community-poster-header-actions button[aria-label="Cerrar colección"] svg {
           display:block!important;color:#111318!important;stroke:#111318!important;opacity:1!important;

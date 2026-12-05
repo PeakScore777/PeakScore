@@ -368,6 +368,21 @@ const DEFAULT_ACCENT = "#3987FF";
 const DEFAULT_FRAME: AvatarFrame = "none";
 const DEFAULT_CARD = "#B7D7C3";
 const DEFAULT_THEME_SECONDARY = "#8FB9A6";
+const PROFILE_THEME_PRESETS = [
+  { id: "onyx", label: "Ónix", primary: "#181A1D", secondary: "#08090B" },
+  { id: "graphite", label: "Grafito", primary: "#34393F", secondary: "#171B20" },
+  { id: "ivory", label: "Marfil", primary: "#E7E0D5", secondary: "#C1B6A5" },
+  { id: "mint", label: "Menta", primary: "#B7D7C3", secondary: "#8FB9A6" },
+  { id: "forest", label: "Bosque", primary: "#365947", secondary: "#172D23" },
+  { id: "jade", label: "Jade", primary: "#3E8068", secondary: "#193D32" },
+  { id: "copper", label: "Cobre", primary: "#A36543", secondary: "#4C2B1E" },
+  { id: "garnet", label: "Granate", primary: "#8B4652", secondary: "#3F2027" },
+  { id: "crimson", label: "Carmesí", primary: "#A64B47", secondary: "#481D1C" },
+  { id: "sand", label: "Arena", primary: "#BBA47D", secondary: "#5E4D35" },
+  { id: "olive", label: "Oliva", primary: "#858052", secondary: "#3C3A23" },
+  { id: "mist", label: "Niebla", primary: "#BBC4C7", secondary: "#626E73" },
+] as const;
+
 
 function safeColor(value?: string) {
   return value && /^#[0-9a-f]{6}$/i.test(value) ? value : DEFAULT_CARD;
@@ -1979,7 +1994,36 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
               </div>
             </section>
 
-
+            <section className="ps-community-editor-settings-section ps-community-editor-profile-theme-section">
+              <div className="ps-community-editor-settings-section-title">Tema del perfil</div>
+              <p className="ps-community-editor-theme-description">Elige los colores de tu tarjeta. La vista previa se actualiza al instante.</p>
+              <div className="ps-community-editor-theme-presets" role="group" aria-label="Temas de color del perfil">
+                {PROFILE_THEME_PRESETS.map((theme) => {
+                  const selected = cardColor.toUpperCase() === theme.primary && themeColorSecondary.toUpperCase() === theme.secondary;
+                  return (
+                    <button
+                      key={theme.id}
+                      type="button"
+                      className={"ps-community-editor-theme-preset" + (selected ? " is-active" : "")}
+                      aria-label={"Aplicar tema " + theme.label}
+                      aria-pressed={selected}
+                      onClick={() => {
+                        setCardColor(theme.primary);
+                        setThemeColorSecondary(theme.secondary);
+                        setColorPickerOpen(false);
+                      }}
+                    >
+                      <span
+                        className="ps-community-editor-theme-preset-swatch"
+                        aria-hidden="true"
+                        style={{ background: "linear-gradient(135deg, " + theme.primary + " 0%, " + theme.secondary + " 100%)" }}
+                      />
+                      <span className="ps-community-editor-theme-preset-label">{theme.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
 
             <section className="ps-community-editor-settings-section">
               <div className="ps-community-editor-settings-section-title">Firma visual</div>

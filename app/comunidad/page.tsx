@@ -1439,6 +1439,7 @@ export default function CommunityPage() {
   const composerCursorRef = useRef(0);
   const [composerEmojiOpen, setComposerEmojiOpen] = useState(false);
   const [attachmentFile, setAttachmentFile] = useState<File | null>(null);
+  const [attachmentPreviewUrl, setAttachmentPreviewUrl] = useState<string | null>(null);
   const [composerActionsOpen, setComposerActionsOpen] = useState(false);
   const [pollComposerOpen, setPollComposerOpen] = useState(false);
   const [pollQuestion, setPollQuestion] = useState("");
@@ -1463,6 +1464,7 @@ export default function CommunityPage() {
     vertical: "below" | "above";
   } | null>(null);
   const [messageToDelete, setMessageToDelete] = useState<Message | null>(null);
+  const [attachmentPreview, setAttachmentPreview] = useState<{ url: string; alt: string } | null>(null);
   const [deletingMessage, setDeletingMessage] = useState(false);
   const [deleteMessageError, setDeleteMessageError] = useState("");
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
@@ -1475,6 +1477,33 @@ export default function CommunityPage() {
       window.clearTimeout(communityProfileDeadlineTimerRef.current);
     }
   }, []);
+
+  useEffect(() => {
+    if (!attachmentFile) {
+      setAttachmentPreviewUrl(null);
+      return;
+    }
+    const previewUrl = URL.createObjectURL(attachmentFile);
+    setAttachmentPreviewUrl(previewUrl);
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [attachmentFile]);
+
+  useEffect(() => {
+    if (!attachmentPreview) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    function handleAttachmentPreviewKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setAttachmentPreview(null);
+      }
+    }
+    window.addEventListener("keydown", handleAttachmentPreviewKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleAttachmentPreviewKeyDown);
+    };
+  }, [attachmentPreview]);
 
   useEffect(() => {
     if (!messageToDelete) return;
@@ -4992,7 +5021,7 @@ export default function CommunityPage() {
       channel,
       reply_to_message_id: submittedReply?.id ?? null,
       attachment_path: null,
-      attachment_alt: submittedFile?.name.slice(0, 240) ?? null,
+      attachment_alt: submittedFile ? "Imagen adjunta" : null,
       attachment_mime_type: submittedFile?.type ?? null,
       attachment_url: null,
       reaction_count: 0,
@@ -5036,6 +5065,7 @@ export default function CommunityPage() {
       return true;
     };
 
+    let privateKeruvReason: string | null = null;
     try {
       let savedMessage: Message;
       if (submittedFile) {
@@ -5051,7 +5081,7 @@ export default function CommunityPage() {
         form.set("channel_id", channel.id);
         form.set("body", body);
         form.set("file", submittedFile);
-        form.set("attachment_alt", submittedFile.name.slice(0, 240));
+        form.set("attachment_alt", "Imagen adjunta");
         if (submittedReply) form.set("reply_to_message_id", submittedReply.id);
 
         const response = await fetch("/api/community/attachments", {
@@ -5062,6 +5092,7 @@ export default function CommunityPage() {
         const payload = await response.json().catch(() => null) as {
           error?: string;
           code?: string;
+          keruv?: { category?: string; reason?: string };
           timeout?: { expires_at?: string | null; reason?: string };
           raid_hold?: { expires_at?: string | null };
           urgent_hold?: { expires_at?: string | null; reason?: string | null };
@@ -5082,6 +5113,11 @@ export default function CommunityPage() {
           activateMiguelUrgentHoldFromResponse(payload.urgent_hold);
         }
         if (!response.ok || !payload?.message) {
+          if (payload?.code === "KERUV_ATTACHMENT_BLOCKED") {
+            privateKeruvReason = payload.keruv?.reason?.trim()
+              || payload.error
+              || "La imagen no cumple las normas de seguridad de la comunidad.";
+          }
           throw new Error(payload?.error ?? "No se pudo enviar la imagen.");
         }
 
@@ -5168,6 +5204,34 @@ export default function CommunityPage() {
         if (!draftRef.current) setComposerDraftNow(body);
         if (submittedFile && !timeoutActivatedDuringSend && !raidHoldActivatedDuringSend) setAttachmentFile((current) => current ?? submittedFile);
         if (submittedReply && !timeoutActivatedDuringSend) setReplyingTo((current) => current ?? submittedReply);
+      }
+      if (privateKeruvReason && activeChannelIdRef.current === channel.id) {
+        const privateKeruvMessage: Message = {
+          id: "keruv-private-" + crypto.randomUUID(),
+          channel_id: channel.id,
+          author_id: KERUV_BOT_ID,
+          body: "No he permitido publicar esta imagen. Motivo: " + privateKeruvReason,
+          created_at: new Date().toISOString(),
+          edited_at: null,
+          author: KERUV_BOT_MEMBER,
+          channel,
+          reply_to_message_id: null,
+          attachment_path: null,
+          attachment_alt: null,
+          attachment_mime_type: null,
+          attachment_url: null,
+          reaction_count: 0,
+          reaction_counts: {},
+          viewer_reactions: [],
+          reply_count: 0,
+          isBotMessage: true,
+          botKey: "keruv",
+          commandKey: "private_attachment_rejection",
+        };
+        // This KÉRUV explanation is intentionally client-local: only the sender sees it.
+        setMessages((current) => [...current, privateKeruvMessage]);
+        setError("");
+        return false;
       }
       setError(sendError instanceof Error
         ? sendError.message
@@ -6651,11 +6715,19 @@ export default function CommunityPage() {
                             )
                           )}
                           {message.attachment_url && (
-                            <a href={message.attachment_url} target="_blank" rel="noopener noreferrer"
-                              className="community-chat-attachment-link">
+                            <button
+                              type="button"
+                              className="community-chat-attachment-link"
+                              onClick={() => setAttachmentPreview({
+                                url: message.attachment_url!,
+                                alt: message.attachment_alt ?? "Imagen adjunta al mensaje",
+                              })}
+                              aria-label="Ampliar imagen adjunta"
+                              title="Ver imagen"
+                            >
                               <Image src={message.attachment_url} alt={message.attachment_alt ?? "Imagen adjunta al mensaje"}
                                 width={720} height={540} unoptimized className="community-chat-attachment-image"/>
-                            </a>
+                            </button>
                           )}
                           {communityPollsByMessageId[message.id] && (() => {
                             const poll = communityPollsByMessageId[message.id];
@@ -6998,10 +7070,22 @@ export default function CommunityPage() {
               </div>
             )}
             {attachmentFile && (
-              <div className="community-chat-file-pending">
-                <FileImage size={17}/>
-                <span>{attachmentFile.name}</span>
-                <button type="button" onClick={() => setAttachmentFile(null)} aria-label="Quitar imagen"><X size={15}/></button>
+              <div className="community-chat-file-pending has-image-preview">
+                <div className="community-chat-file-pending-media">
+                  {attachmentPreviewUrl && (
+                    <Image
+                      src={attachmentPreviewUrl}
+                      alt="Vista previa de la imagen adjunta"
+                      width={960}
+                      height={640}
+                      unoptimized
+                      className="community-chat-file-pending-image"
+                    />
+                  )}
+                </div>
+                <button type="button" onClick={() => setAttachmentFile(null)} aria-label="Quitar imagen adjunta">
+                  <X size={16}/>
+                </button>
               </div>
             )}
             <form onSubmit={(event) => void sendMessage(event)} className="community-chat-composer"
@@ -8082,6 +8166,40 @@ export default function CommunityPage() {
                   </div>
                 )}
               </div>
+            </section>
+          </div>
+        )}
+
+        {attachmentPreview && (
+          <div
+            className="community-image-lightbox-overlay"
+            role="presentation"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setAttachmentPreview(null);
+            }}
+          >
+            <section
+              className="community-image-lightbox-dialog"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Vista ampliada de imagen"
+            >
+              <button
+                type="button"
+                className="community-image-lightbox-close"
+                onClick={() => setAttachmentPreview(null)}
+                aria-label="Cerrar imagen"
+              >
+                <X size={22}/>
+              </button>
+              <Image
+                src={attachmentPreview.url}
+                alt={attachmentPreview.alt}
+                width={1920}
+                height={1440}
+                unoptimized
+                className="community-image-lightbox-image"
+              />
             </section>
           </div>
         )}

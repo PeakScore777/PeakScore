@@ -569,13 +569,25 @@ async function createCommunityMessage(request: Request) {
       );
     }
     const phone = /tel[eé]fono|phone verification|verify your phone/i.test(message);
+    const recursivePolicy = error?.code === "42P17";
+    if (error) {
+      // Keep server diagnostics useful without logging message text or private content.
+      console.error("[Community] Message insert failed.", {
+        databaseCode: error.code ?? null,
+        recursivePolicy,
+      });
+    }
     return fail(
       phone ? "Debes verificar tu identidad por teléfono antes de poder enviar mensajes en este servidor."
+        : recursivePolicy
+          ? "El servidor detectó un conflicto en las reglas de seguridad del chat. El equipo técnico ya recibió el código del error."
         : error?.code === "42501" || /row-level security/i.test(message)
           ? "No tienes permiso para publicar en este canal. Comprueba los requisitos de acceso del servidor."
           : error?.code === "22023" ? "El mensaje supera los límites permitidos."
           : "El servidor no pudo guardar el mensaje. Tu texto se conservará en el cuadro; vuelve a intentarlo en unos segundos.",
       error?.code === "42501" ? 403 : error?.code === "22023" ? 400 : 503,
+      recursivePolicy ? "COMMUNITY_RLS_RECURSION" : error?.code ? "COMMUNITY_MESSAGE_SAVE_FAILED" : undefined,
+      error?.code ? { database_code: error.code } : undefined,
     );
   }
   // Deterministic Rafael rules run during INSERT. Gemini is scheduled after

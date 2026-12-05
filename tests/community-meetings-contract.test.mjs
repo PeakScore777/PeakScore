@@ -889,6 +889,19 @@ testCase("meeting toolbar and fullscreen topbar expose chat with unread count", 
   assert.match(meetingRoom, /onClick=\{toggleParticipantsPanel\}/);
 });
 
+testCase("desktop fullscreen removes duplicate chat and participant shortcuts from the topbar while keeping the dock", () => {
+  const topbarStart = meetingRoom.indexOf('<header className={"ps-meetings-fullscreen-topbar"');
+  const topbarEnd = meetingRoom.indexOf("</header>", topbarStart);
+  const topbar = meetingRoom.slice(topbarStart, topbarEnd);
+  assert.ok(topbarStart >= 0 && topbarEnd > topbarStart);
+  assert.match(topbar, /onClick=\{toggleParticipantsPanel\}/);
+  assert.match(topbar, /onClick=\{toggleChatPanel\}/);
+  assert.match(topbar, /onClick=\{\(\) => void toggleFullscreen\(\)\}/);
+  assert.match(meetingsStyles, /@media \(min-width:761px\)[\s\S]*?\.ps-meetings-room\.is-fullscreen \.ps-meetings-fullscreen-actions > button:nth-child\(-n\+2\)\s*\{\s*display:none!important;\s*\}/);
+  assert.match(meetingRoom, /onClick=\{toggleChatPanel\}[\s\S]*?ps-meetings-control-count/);
+  assert.match(meetingRoom, /onClick=\{toggleParticipantsPanel\}[\s\S]*?ps-meetings-control-count/);
+});
+
 
 testCase("meeting chat subscribes by session ID and only loads that session after the panel opens", () => {
   const realtimeStart = meetingRoom.indexOf("const historyChannel = supabase.channel(\"peakscore-meeting-chat-\"");

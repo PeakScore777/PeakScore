@@ -144,8 +144,8 @@ testCase("screen sharing and stage publishing are server-signed role permissions
   assert.match(tokenRoute, /maxParticipants: settings\.max_participants/);
 });
 
-testCase("voice members can speak but only approved roles receive screen-share tracks", () => {
-  assert.match(tokenRoute, /DEFAULT_SCREEN_SHARE_ROLES = \["fundador", "administrador", "moderador", "profesor"\]/);
+testCase("voice members can speak and all standard community roles can share screens by default", () => {
+  assert.match(tokenRoute, /DEFAULT_SCREEN_SHARE_ROLES = \["fundador", "administrador", "moderador", "profesor", "docente", "estudiante", "miembro", "colaborador", "colaborador_preicfes"\]/);
   assert.match(tokenRoute, /DEFAULT_STAGE_SPEAKER_ROLES = \["fundador", "administrador", "moderador", "profesor", "docente"\]/);
   assert.match(tokenRoute, /import \{ AccessToken, LiveKitAPI, TrackSource, type VideoGrant \} from "livekit-server-sdk"/);
   assert.match(tokenRoute, /if \(canSpeak\) allowedSources\.push\(TrackSource\.MICROPHONE\)/);

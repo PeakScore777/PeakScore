@@ -585,7 +585,7 @@ function PosterCollectionVideoPreview({
 }
 
 function CommunityBiographyEditor({ value, onCommit }: { value: string; onCommit: (nextValue: string) => void }) {
-  const countRef = useRef<HTMLElement>(null);
+  const countRef = useRef<HTMLElement | null>(null);
 
   return (
     <section className="ps-community-editor-preview-about">
@@ -3958,7 +3958,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   border-radius:7px !important; background:rgb(30 31 34 / 88%) !important;
   color:#f2f3f5 !important; -webkit-text-fill-color:#f2f3f5 !important;
   caret-color:#fff !important; line-height:1.45 !important; white-space:pre-wrap !important;
-  contain:layout style !important;
 }
 .ps-community-editor-preview-about > textarea.ps-community-editor-bio-inline::-webkit-scrollbar { display:none !important; }
 .ps-community-editor-preview-about > textarea.ps-community-editor-bio-inline::placeholder { color:#b5bac1 !important; }

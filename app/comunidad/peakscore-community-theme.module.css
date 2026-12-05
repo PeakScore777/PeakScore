@@ -10818,3 +10818,211 @@
 .root :global(.community-channel-link[aria-current="page"]::before) {
   display: none !important;
 }
+
+
+/* Mobile and desktop chat geometry: fill the available column and pin the
+   composer to the bottom while the message history owns the remaining space. */
+.root :global(.community-chat-column) {
+  display: flex !important;
+  flex-direction: column !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  overflow: hidden !important;
+}
+
+.root :global(.community-chat-column > .community-chat-header) {
+  flex: 0 0 auto !important;
+}
+
+.root :global(.community-chat-column > .community-channel-body) {
+  display: flex !important;
+  flex: 1 1 auto !important;
+  flex-direction: column !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  width: 100% !important;
+  overflow: hidden !important;
+}
+
+.root :global(.community-channel-body > .community-chat-scroll) {
+  flex: 1 1 0% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  width: 100% !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+}
+
+.root :global(.community-channel-body > .community-chat-composer-wrap) {
+  position: relative !important;
+  z-index: 2 !important;
+  flex: 0 0 auto !important;
+  width: 100% !important;
+  margin-top: auto !important;
+}
+
+@media (max-width: 680px) {
+  .root :global(.community-chat-column) {
+    display: flex !important;
+    flex-direction: column !important;
+    height: 100dvh !important;
+    min-height: 0 !important;
+  }
+
+  .root :global(.community-channel-body) {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+  }
+
+  .root :global(.community-channel-body > .community-chat-composer-wrap) {
+    padding-bottom: max(8px, env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+
+/* Mobile light mode: the channel-details sheet is white throughout. Only the
+   signed-in user's own profile card remains obsidian with white text. */
+@media (max-width: 680px) {
+  .root[data-community-surface="light"] :global(.community-layout .community-member-sidebar) {
+    color-scheme: light !important;
+    border: 0 !important;
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color: #202630 !important;
+    box-shadow: none !important;
+  }
+
+  .root[data-community-surface="light"] :global(.community-layout .community-member-sheet-grabber),
+  .root[data-community-surface="light"] :global(.community-layout .community-member-sidebar-header),
+  .root[data-community-surface="light"] :global(.community-layout .community-member-channel-info),
+  .root[data-community-surface="light"] :global(.community-layout .community-member-details-tabs),
+  .root[data-community-surface="light"] :global(.community-layout .community-member-sidebar-scroll),
+  .root[data-community-surface="light"] :global(.community-layout .community-member-roster-list),
+  .root[data-community-surface="light"] :global(.community-layout .community-member-roster-heading) {
+    border-color: #e0e5ec !important;
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    background-image: none !important;
+    color: #202630 !important;
+    box-shadow: none !important;
+  }
+
+  .root[data-community-surface="light"] :global(.community-layout .community-member-sheet-grabber > span) {
+    background: #c4cbd5 !important;
+  }
+
+  .root[data-community-surface="light"] :global(.community-layout .community-member-sidebar-header) {
+    min-height: 58px !important;
+    border-bottom: 1px solid #e0e5ec !important;
+  }
+
+  .root[data-community-surface="light"] :global(.community-layout .community-member-sidebar-heading > span),
+  .root[data-community-surface="light"] :global(.community-layout .community-member-sidebar-header > strong),
+  .root[data-community-surface="light"] :global(.community-layout .community-member-channel-copy > strong),
+  .root[data-community-surface="light"] :global(.community-layout .community-member-roster-heading > span),
+  .root[data-community-surface="light"] :global(.community-layout .community-member-roster-heading > strong) {
+    color: #202630 !important;
+    -webkit-text-fill-color: #202630 !important;
+  }
+
+  .root[data-community-surface="light"] :global(.community-layout .community-member-close) {
+    border: 1px solid #d9dfe7 !important;
+    background: #ffffff !important;
+    color: #354154 !important;
+  }
+
+  .root[data-community-surface="light"] :global(.community-layout .community-member-channel-info) {
+    min-height: 76px !important;
+    border-bottom: 1px solid #e5e9ef !important;
+  }
+
+  .root[data-community-surface="light"] :global(.community-layout .community-member-channel-icon) {
+    border: 1px solid #e1e6ed !important;
+    background: #f2f4f7 !important;
+    color: #566274 !important;
+  }
+
+  .root[data-community-surface="light"] :global(.community-layout .community-member-channel-copy small),
+  .root[data-community-surface="light"] :global(.community-layout .community-member-self-label),
+  .root[data-community-surface="light"] :global(.community-layout .community-member-copy small) {
+    color: #6c7787 !important;
+  }
+
+  .root[data-community-surface="light"] :global(.community-layout .community-member-details-tabs) {
+    min-height: 48px !important;
+    border-bottom: 1px solid #e3e7ed !important;
+  }
+
+  .root[data-community-surface="light"] :global(.community-layout .community-member-details-tab) {
+    color: #697587 !important;
+  }
+
+  .root[data-community-surface="light"] :global(.community-layout .community-member-details-tab.is-active) {
+    color: var(--community-theme-accent, #5865f2) !important;
+  }
+
+  .root[data-community-surface="light"] :global(.community-layout .community-member-sidebar-scroll) {
+    scrollbar-color: #c2cad5 #ffffff !important;
+  }
+
+  .root[data-community-surface="light"] :global(.community-layout .community-member-sidebar-scroll::-webkit-scrollbar-track) {
+    background: #ffffff !important;
+  }
+
+  .root[data-community-surface="light"] :global(.community-layout .community-member-sidebar-scroll::-webkit-scrollbar-thumb) {
+    border-color: #ffffff !important;
+    background: #c2cad5 !important;
+  }
+
+  .root[data-community-surface="light"] :global(.community-layout .community-member-row:not(.community-member-self-row)) {
+    border-color: transparent !important;
+    background: transparent !important;
+    color: #202630 !important;
+  }
+
+  .root[data-community-surface="light"] :global(.community-layout .community-member-row:not(.community-member-self-row):hover),
+  .root[data-community-surface="light"] :global(.community-layout .community-member-row:not(.community-member-self-row):focus-visible) {
+    border-color: #e5e9ef !important;
+    background: #f3f5f8 !important;
+    color: #202630 !important;
+  }
+
+  .root[data-community-surface="light"] :global(.community-layout .community-member-avatar:not(.community-member-self-row .community-member-avatar)) {
+    background: #eef1f5 !important;
+  }
+
+  /* Explicit exception: only "Tu perfil" retains its black card and white label. */
+  .root[data-community-surface="light"] :global(.community-layout .community-member-self-section) {
+    border: 1px solid #171a1f !important;
+    border-bottom-color: #171a1f !important;
+    background: #050607 !important;
+    background-color: #050607 !important;
+    color: #f2f4f7 !important;
+  }
+
+  .root[data-community-surface="light"] :global(.community-layout .community-member-self-label),
+  .root[data-community-surface="light"] :global(.community-layout .community-member-self-row),
+  .root[data-community-surface="light"] :global(.community-layout .community-member-self-row .community-member-copy) {
+    color: #f2f4f7 !important;
+  }
+
+  .root[data-community-surface="light"] :global(.community-layout .community-member-self-row) {
+    border-color: #252a31 !important;
+    background: #111419 !important;
+  }
+
+  .root[data-community-surface="light"] :global(.community-layout .community-member-self-row:hover) {
+    border-color: #353b45 !important;
+    background: #171b21 !important;
+  }
+
+  .root[data-community-surface="light"] :global(.community-layout .community-member-self-row .community-member-avatar) {
+    border-color: #cbd2dc !important;
+    background: #20242b !important;
+  }
+
+  .root[data-community-surface="light"] :global(.community-layout .community-member-self-row .community-member-avatar i) {
+    border-color: #111419 !important;
+  }
+}

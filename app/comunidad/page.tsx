@@ -1576,6 +1576,7 @@ export default function CommunityPage() {
   const [reactionPickerFor, setReactionPickerFor] = useState<string | null>(null);
   const [messageMenuFor, setMessageMenuFor] = useState<string | null>(null);
   const [hoveredMessageId, setHoveredMessageId] = useState<string | null>(null);
+  const [actionsAboveMessageId, setActionsAboveMessageId] = useState<string | null>(null);
   const [copyFeedbackFor, setCopyFeedbackFor] = useState<{ messageId: string; status: "copied" | "failed" } | null>(null);
   const copyFeedbackTimeoutRef = useRef<number | null>(null);
   const [messageMenuPlacement, setMessageMenuPlacement] = useState<{
@@ -1588,6 +1589,22 @@ export default function CommunityPage() {
     left: number;
     top: number;
   } | null>(null);
+
+  // Keep the action pill inside the visible chat area when a message is near its lower edge.
+  const updateMessageActionsPlacement = (messageId: string, article: HTMLElement) => {
+    const scrollViewport = article.closest<HTMLElement>(".community-chat-scroll");
+    if (!scrollViewport) {
+      setActionsAboveMessageId(null);
+      return;
+    }
+
+    const articleTop = article.getBoundingClientRect().top;
+    const viewport = scrollViewport.getBoundingClientRect();
+    const requiredSpace = 48;
+    const needsAbove = viewport.bottom - articleTop < requiredSpace;
+    const hasSpaceAbove = articleTop - viewport.top >= requiredSpace;
+    setActionsAboveMessageId(needsAbove && hasSpaceAbove ? messageId : null);
+  };
   const [messageToDelete, setMessageToDelete] = useState<Message | null>(null);
   const [attachmentPreview, setAttachmentPreview] = useState<{ url: string; alt: string } | null>(null);
   const [deletingMessage, setDeletingMessage] = useState(false);
@@ -7049,8 +7066,9 @@ export default function CommunityPage() {
                         <div className="community-date-divider"><span>{dayLabel(message.created_at)}</span></div>
                       )}
                       <article id={"post-" + message.id}
-                        onMouseEnter={() => {
+                        onMouseEnter={(event) => {
                           setHoveredMessageId(message.id);
+                          updateMessageActionsPlacement(message.id, event.currentTarget);
                           if (messageMenuFor && messageMenuFor !== message.id) {
                             setMessageMenuFor(null);
                             setMessageMenuPlacement(null);
@@ -7060,8 +7078,14 @@ export default function CommunityPage() {
                             setReactionPickerPlacement(null);
                           }
                         }}
+                        onFocusCapture={(event) => {
+                          updateMessageActionsPlacement(message.id, event.currentTarget);
+                        }}
                         onMouseLeave={() => {
                           setHoveredMessageId((current) => current === message.id ? null : current);
+                          if (messageMenuFor !== message.id && reactionPickerFor !== message.id) {
+                            setActionsAboveMessageId((current) => current === message.id ? null : current);
+                          }
                         }}
                         className={"community-chat-message group " + (message.isBotMessage ? "community-chat-message-bot" : "") + (message.isBotMessage && (message.botKey === "rafael" || message.botKey === "keruv") ? " community-chat-message-bot-normal" : "") + (message.isBotMessage && message.botKey === "rafael" && message.commandKey?.startsWith("warning_") ? " community-chat-message-rafael-warning" : "") + (groupedWithPrevious ? " community-chat-message-grouped" : "") + (message.pending ? " community-chat-message-pending" : "") + ((userId && communityMessageMentionsUser(message.body, userId)) || /@everyone\b/i.test(message.body) ? " community-chat-message-mentioned" : "") + (editingMessageId === message.id ? " is-message-editing" : "")}>
                         <div className="community-chat-avatar-column">
@@ -7433,6 +7457,7 @@ export default function CommunityPage() {
                             "community-chat-message-actions"
                             + (hoveredMessageId === message.id || messageMenuFor === message.id || reactionPickerFor === message.id ? " is-actions-visible" : "")
                             + (messageMenuFor === message.id ? " is-menu-open" : "")
+                            + (actionsAboveMessageId === message.id ? " is-actions-above" : "")
                           }>
                             <div className="community-chat-reaction-picker-anchor community-chat-reaction-action-anchor">
                               <button

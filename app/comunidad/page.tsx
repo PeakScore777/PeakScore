@@ -7439,7 +7439,6 @@ export default function CommunityPage() {
                                     : Math.min(rect.bottom + 10, window.innerHeight - pickerHeight - 12);
                                   setMessageMenuFor(null);
                                   setMessageMenuPlacement(null);
-                                  setReactionPickerSearch("");
                                   setReactionPickerPlacement({ messageId: message.id, left, top: Math.max(12, top) });
                                   setReactionPickerFor(message.id);
                                 }}
@@ -7509,7 +7508,6 @@ export default function CommunityPage() {
                                     : Math.min(rect.bottom + 8, window.innerHeight - menuHeight - viewportPadding);
                                   setReactionPickerFor(null);
                                   setReactionPickerPlacement(null);
-                                  setReactionPickerSearch("");
                                   setMessageMenuPlacement({ messageId: message.id, left, top: Math.max(viewportPadding, top) });
                                   setMessageMenuFor(message.id);
                                 }}

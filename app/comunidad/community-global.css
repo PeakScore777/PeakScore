@@ -4704,3 +4704,46 @@ body:has(.community-page) .community-page .community-layout .community-channel-l
   color: #b5bac1;
   stroke-width: 2.4;
 }
+
+/* Sidebar private-channel glyph: keep the # visible and pin the small lock over its corner. */
+body:has(.community-page) .community-page .community-layout .community-private-channel-glyph {
+  position: relative !important;
+  display: inline-flex !important;
+  flex: 0 0 17px !important;
+  width: 17px !important;
+  height: 17px !important;
+  min-width: 17px !important;
+  align-items: center !important;
+  justify-content: center !important;
+  overflow: visible !important;
+  color: #929aa6 !important;
+  line-height: 1 !important;
+}
+body:has(.community-page) .community-page .community-layout .community-private-channel-hash {
+  display: block !important;
+  position: relative !important;
+  color: inherit !important;
+  font-family: Arial, Helvetica, sans-serif !important;
+  font-size: 19px !important;
+  font-weight: 600 !important;
+  line-height: 17px !important;
+  transform: translateY(-.5px) !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+body:has(.community-page) .community-page .community-layout .community-private-channel-lock {
+  position: absolute !important;
+  z-index: 2 !important;
+  right: -2px !important;
+  bottom: -1px !important;
+  display: block !important;
+  width: 9px !important;
+  height: 9px !important;
+  padding: 1px !important;
+  border-radius: 3px !important;
+  background: #080808 !important;
+  color: #b5bac1 !important;
+  stroke-width: 2.8 !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+}

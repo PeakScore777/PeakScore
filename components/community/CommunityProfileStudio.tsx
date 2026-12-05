@@ -2218,6 +2218,27 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                 onClose={() => setNameplateCatalogOpen(false)}
                 onEquipped={(plate) => {
                   setNameplate(plate);
+                  if (!plate) {
+                    // Removing the equipped signature restores the neutral name style.
+                    // The profile's selected background colours are intentionally untouched.
+                    setDisplayNameStyle("classic");
+                    setDraftDisplayNameStyle("classic");
+                    setDisplayNameEffect("plain");
+                    setDraftDisplayNameEffect("plain");
+                    setDisplayNameAnimation("decrypt");
+                    setDraftDisplayNameAnimation("decrypt");
+                    setDisplayNameFuzzySettings(normalizeFuzzyTextSettings(undefined));
+                    setDraftDisplayNameFuzzySettings(normalizeFuzzyTextSettings(undefined));
+                    setDisplayNameColor("default");
+                    setDraftDisplayNameColor("default");
+                    setDisplayNameGradientStart("#B86BFF");
+                    setDraftDisplayNameGradientStart("#B86BFF");
+                    setDisplayNameGradientEnd("#4E9BFF");
+                    setDraftDisplayNameGradientEnd("#4E9BFF");
+                    setDisplayNamePrismColors(safeDisplayNamePrismColors());
+                    setDraftDisplayNamePrismColors(safeDisplayNamePrismColors());
+                    setDraftDisplayNameFontCategory("core");
+                  }
                   setNameplateCatalogOpen(false);
                 }}
               />
@@ -6662,14 +6683,28 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   height:34px!important;
   place-items:center!important;
   padding:0!important;
-  border:0!important;
-  border-radius:8px!important;
-  background:transparent!important;
-  color:#a7acb6!important;
+  border:1px solid #15171b!important;
+  border-radius:7px!important;
+  background:#fff!important;
+  background-color:#fff!important;
+  color:#111318!important;
+  opacity:1!important;
+  box-shadow:none!important;
 }
-.ps-community-poster-header-actions>button:last-child:hover{
-  background:#272930!important;
-  color:#fff!important;
+.ps-community-poster-header-actions>button:last-child:hover,
+.ps-community-poster-header-actions>button:last-child:focus-visible,
+.ps-community-poster-header-actions>button:last-child:active{
+  border:1px solid #15171b!important;
+  background:#fff!important;
+  background-color:#fff!important;
+  color:#111318!important;
+  opacity:1!important;
+  box-shadow:none!important;
+}
+.ps-community-poster-header-actions>button:last-child svg{
+  color:#111318!important;
+  stroke:#111318!important;
+  opacity:1!important;
 }
 .ps-community-poster-collection-modal>.ps-community-poster-admin-panel{
   flex:0 0 auto!important;

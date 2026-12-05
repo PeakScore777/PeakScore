@@ -725,6 +725,7 @@ testCase("desktop keeps its joined voice room mounted while mobile leaves when o
   assert.ok(selectStart >= 0 && selectEnd > selectStart);
   assert.match(selectChannel, /const keepMeetingOnDesktop = !isMobileCommunityViewport[\s\S]*?meetingJoinCompleted/);
   assert.match(selectChannel, /if \(meetingJoinRequested && !keepMeetingOnDesktop\)\s*\{\s*meetingMobilePanelActionsRef\.current\?\.leave\(\)/);
+  assert.match(selectChannel, /if \(!isJoinedVoiceChannel \|\| !meetingJoinRequested\)\s*\{\s*prefetchMeetingJoinToken\(channel\.id\)/);
   assert.match(communityPage, /className="community-channel-body"/);
   assert.match(communityPage, /isBackgrounded=\{isMeetingDocked\}/);
   assert.match(communityPage, /onReturnToCall=\{\(\) => \{ void selectChannel\(joinedMeetingChannel\); \}\}/);

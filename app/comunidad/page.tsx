@@ -5266,6 +5266,7 @@ export default function CommunityPage() {
           timeout?: { expires_at?: string | null; reason?: string };
           raid_hold?: { expires_at?: string | null };
           urgent_hold?: { expires_at?: string | null; reason?: string | null };
+          moderation_feedback?: PrivateModerationFeedback;
           message?: {
             id: string; channel_id: string; author_id: string; body: string;
             created_at: string; edited_at: string | null;
@@ -5283,6 +5284,7 @@ export default function CommunityPage() {
           activateMiguelUrgentHoldFromResponse(payload.urgent_hold);
         }
         if (!response.ok || !payload?.message) {
+          privateModerationFeedback = payload?.moderation_feedback ?? null;
           if (payload?.code === "KERUV_ATTACHMENT_BLOCKED") {
             privateKeruvReason = payload.keruv?.reason?.trim()
               || payload.error

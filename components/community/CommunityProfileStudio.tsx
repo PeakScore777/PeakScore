@@ -1998,7 +1998,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                   <button
                     type="button"
                     className={"ps-community-editor-theme-stop" + (activeThemeStop === "top" ? " is-active" : "")}
-                    onClick={() => toggleThemeColorPicker("top")}
+                    onClick={() => openThemeColorPicker("top")}
                     aria-label="Editar color superior del perfil"
                     aria-pressed={colorPickerOpen && activeThemeStop === "top"}
                   >

@@ -498,6 +498,20 @@ function DisplayNameMotionPreview({ value, animation, className = "", style, tag
   return <Tag className={className} style={style}>{value}</Tag>;
 }
 
+/** Limit status by visible graphemes, so emoji and joined emoji count as one character. */
+function limitStatusText(value: string, limit = 60): string {
+  const IntlWithSegmenter = Intl as unknown as {
+    Segmenter?: new (locale?: string, options?: { granularity: "grapheme" }) => {
+      segment: (input: string) => Iterable<{ segment: string }>;
+    };
+  };
+  if (IntlWithSegmenter.Segmenter) {
+    const segmenter = new IntlWithSegmenter.Segmenter("es", { granularity: "grapheme" });
+    return Array.from(segmenter.segment(value), (part) => part.segment).slice(0, limit).join("");
+  }
+  return Array.from(value).slice(0, limit).join("");
+}
+
 function PosterCollectionVideoPreview({
   src,
   poster,
@@ -581,14 +595,14 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   const [nameplate, setNameplate] = useState<CommunityNameplateAsset | null>(initialProfile.nameplate ?? null);
   const [displayName, setDisplayName] = useState(initialProfile.displayName ?? "");
   const [pronouns, setPronouns] = useState(initialProfile.pronouns ?? "");
-  const [status, setStatus] = useState(initialProfile.statusText ?? "");
+  const [status, setStatus] = useState(limitStatusText(initialProfile.statusText ?? ""));
   const [about, setAbout] = useState(initialProfile.about ?? "");
   const [aboutEditing, setAboutEditing] = useState(false);
   const [cardColor, setCardColor] = useState(safeColor(initialProfile.cardColor));
   const [themeColorSecondary, setThemeColorSecondary] = useState(safeColor(initialProfile.themeColorSecondary ?? DEFAULT_THEME_SECONDARY));
   const [cardColorDraft, setCardColorDraft] = useState(safeColor(initialProfile.cardColor).slice(1));
   const [cardHue, setCardHue] = useState(hexToHsv(safeColor(initialProfile.cardColor)).h);
-  const [colorPickerOpen, setColorPickerOpen] = useState(false);
+  const [colorPickerOpen, setColorPickerOpen] = useState(true);
   const [activeThemeStop, setActiveThemeStop] = useState<"top" | "bottom">("top");
   const activeThemeColor = activeThemeStop === "top" ? cardColor : themeColorSecondary;
   const [plateStyle, setPlateStyle] = useState<PlateStyle>(safePlate(initialProfile.plateStyle));
@@ -616,7 +630,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   const [statusExpiresAt, setStatusExpiresAt] = useState<string | null>(initialProfile.statusExpiresAt ?? null);
   const [statusDuration, setStatusDuration] = useState<StatusDuration>("never");
   const [statusEditorOpen, setStatusEditorOpen] = useState(false);
-  const [statusDraft, setStatusDraft] = useState(initialProfile.statusText ?? "");
+  const [statusDraft, setStatusDraft] = useState(limitStatusText(initialProfile.statusText ?? ""));
   const [statusEmojiOpen, setStatusEmojiOpen] = useState(false);
   const [statusEmojiCategory, setStatusEmojiCategory] = useState<(typeof STATUS_EMOJI_CATEGORIES)[number]>("Todos");
   const [statusDurationOpen, setStatusDurationOpen] = useState(false);
@@ -682,7 +696,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   const avatarMenuAnchorRef = useRef<HTMLDivElement>(null);
   const appearanceModalRef = useRef<HTMLElement>(null);
   const statusModalRef = useRef<HTMLElement>(null);
-  const statusEmojiFieldRef = useRef<HTMLLabelElement>(null);
+  const statusEmojiFieldRef = useRef<HTMLDivElement>(null);
   const statusDurationRef = useRef<HTMLDivElement>(null);
   const statusInputRef = useRef<HTMLInputElement>(null);
   const avatarCropModalRef = useRef<HTMLElement>(null);
@@ -1004,7 +1018,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   }, [appearancePicker]);
 
   useEffect(() => {
-    if (!colorPickerOpen && !avatarMenuOpen && !statusEditorOpen && !appearancePicker && !avatarCropUrl) return;
+    if (!avatarMenuOpen && !statusEditorOpen && !appearancePicker && !avatarCropUrl) return;
 
     const handleOutsidePointerDown = (event: PointerEvent) => {
       const target = event.target;
@@ -1012,17 +1026,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 
       // Capture phase makes dismissal reliable even when a child control stops bubbling.
       const eventPath = event.composedPath();
-      const colorPickerAnchor = cardColorControlRef.current;
-      const pointerIsInsideColorPicker = Boolean(colorPickerAnchor && (colorPickerAnchor.contains(target) || eventPath.includes(colorPickerAnchor)));
-      const sidebarBounds = settingsSidebarRef.current?.getBoundingClientRect();
-      const pointerIsOnSidebarScrollbar = Boolean(
-        sidebarBounds
-        && event.clientX >= sidebarBounds.right - 16
-        && event.clientX <= sidebarBounds.right
-        && event.clientY >= sidebarBounds.top
-        && event.clientY <= sidebarBounds.bottom
-      );
-      if (colorPickerOpen && !pointerIsInsideColorPicker && !pointerIsOnSidebarScrollbar) setColorPickerOpen(false);
       if (avatarMenuOpen && !avatarMenuAnchorRef.current?.contains(target)) setAvatarMenuOpen(false);
       if (statusEditorOpen && !statusModalRef.current?.contains(target)) setStatusEditorOpen(false);
       if (statusEmojiOpen && !statusEmojiFieldRef.current?.contains(target)) setStatusEmojiOpen(false);
@@ -1032,7 +1035,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 
     document.addEventListener("pointerdown", handleOutsidePointerDown, true);
     return () => document.removeEventListener("pointerdown", handleOutsidePointerDown, true);
-  }, [colorPickerOpen, avatarMenuOpen, statusEditorOpen, statusEmojiOpen, statusDurationOpen, appearancePicker, avatarCropUrl, closeAvatarCrop]);
+  }, [avatarMenuOpen, statusEditorOpen, statusEmojiOpen, statusDurationOpen, appearancePicker, avatarCropUrl, closeAvatarCrop]);
 
   // Prefer the freshly resolved canonical handle prop over the editor's initial
   // local snapshot. This lets the @handle appear even when the profile request
@@ -1458,7 +1461,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   }
 
   function openStatusEditor() {
-    setStatusDraft(status);
+    setStatusDraft(limitStatusText(status));
     const expiration = statusExpiresAt ? new Date(statusExpiresAt).getTime() : 0;
     const remaining = expiration - Date.now();
     if (!expiration || remaining <= 0) setStatusDuration("never");
@@ -1474,14 +1477,16 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   }
 
   function applyStatusDraft() {
-    setStatus(statusDraft.trim());
+    const nextStatus = limitStatusText(statusDraft.trim(), 60);
+    setStatusDraft(nextStatus);
+    setStatus(nextStatus);
     const now = new Date();
     if (statusDuration === "30m") now.setMinutes(now.getMinutes() + 30);
     else if (statusDuration === "1h") now.setHours(now.getHours() + 1);
     else if (statusDuration === "4h") now.setHours(now.getHours() + 4);
     else if (statusDuration === "1d") now.setDate(now.getDate() + 1);
     else if (statusDuration === "1w") now.setDate(now.getDate() + 7);
-    setStatusExpiresAt(statusDuration === "never" || !statusDraft.trim() ? null : now.toISOString());
+    setStatusExpiresAt(statusDuration === "never" || !nextStatus ? null : now.toISOString());
     setStatusEmojiOpen(false);
     setStatusDurationOpen(false);
     setStatusEditorOpen(false);
@@ -1491,7 +1496,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
     const input = statusInputRef.current;
     const start = input?.selectionStart ?? statusDraft.length;
     const end = input?.selectionEnd ?? statusDraft.length;
-    const next = (statusDraft.slice(0, start) + emoji + statusDraft.slice(end)).slice(0, 128);
+    const next = limitStatusText(statusDraft.slice(0, start) + emoji + statusDraft.slice(end), 60);
     setStatusDraft(next);
     setStatusEmojiOpen(false);
     requestAnimationFrame(() => {
@@ -1531,8 +1536,8 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
     setDeleteConfirmKind(null);
     setDisplayName(savedSnapshot.displayName ?? "");
     setPronouns(savedSnapshot.pronouns ?? "");
-    setStatus(savedSnapshot.statusText ?? "");
-    setStatusDraft(savedSnapshot.statusText ?? "");
+    setStatus(limitStatusText(savedSnapshot.statusText ?? "", 60));
+    setStatusDraft(limitStatusText(savedSnapshot.statusText ?? "", 60));
     setStatusExpiresAt(savedSnapshot.statusExpiresAt ?? null);
     setAbout(savedSnapshot.about ?? "");
     setAboutEditing(false);
@@ -3305,21 +3310,21 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
               </div>
             </div>
 
-            <label ref={statusEmojiFieldRef} className="ps-community-status-field">
-              <span>Estado</span>
+            <div ref={statusEmojiFieldRef} className="ps-community-status-field">
+              <label htmlFor="ps-community-status-input">Estado</label>
               <div className="ps-community-status-input-wrap">
-                <button type="button" className="ps-community-status-emoji-trigger" aria-label="Añadir emoji" aria-expanded={statusEmojiOpen} onClick={() => setStatusEmojiOpen((value) => !value)}><Smile size={20}/></button>
-                <input ref={statusInputRef} autoFocus value={statusDraft} maxLength={128} onChange={(event) => setStatusDraft(event.target.value)} onKeyDown={(event) => {
+                <button type="button" className="ps-community-status-emoji-trigger" aria-label="Añadir emoji" aria-controls="ps-community-status-emoji-picker" aria-expanded={statusEmojiOpen} onClick={() => setStatusEmojiOpen((value) => !value)}><Smile size={20}/></button>
+                <input id="ps-community-status-input" ref={statusInputRef} autoFocus value={statusDraft} onChange={(event) => setStatusDraft(limitStatusText(event.target.value, 60))} onKeyDown={(event) => {
                   if (event.key === "Enter" && !event.shiftKey) {
                     event.preventDefault();
                     applyStatusDraft();
                   }
                   if (event.key === "Escape") setStatusEmojiOpen(false);
-                }} placeholder="¿Qué ganas de..."/>
+                }} placeholder="¿Qué ganas de..." aria-label="Estado (máximo 60 caracteres)"/>
                 {statusDraft && <button type="button" className="ps-community-status-clear-input" aria-label="Borrar texto" onClick={() => { setStatusDraft(""); statusInputRef.current?.focus(); }}><X size={15}/></button>}
               </div>
               {statusEmojiOpen && (
-                <div className="ps-community-status-emoji-picker" role="group" aria-label="Selector de emojis" onPointerDown={(event) => event.stopPropagation()}>
+                <div id="ps-community-status-emoji-picker" className="ps-community-status-emoji-picker" role="group" aria-label="Selector de emojis" onPointerDown={(event) => event.stopPropagation()}>
                   <div className="ps-community-status-emoji-categories">
                     {STATUS_EMOJI_CATEGORIES.map((category) => (
                       <button type="button" key={category} className={statusEmojiCategory === category ? "is-active" : ""} onClick={() => setStatusEmojiCategory(category)}>{category}</button>
@@ -3347,7 +3352,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
             <div ref={statusDurationRef} className="ps-community-status-expiry">
               <button type="button" className="ps-community-status-expiry-trigger" aria-expanded={statusDurationOpen} onClick={() => { setStatusDurationOpen((value) => !value); setStatusEmojiOpen(false); }}>
                 <span>{statusExpiryLabel(statusDuration)}</span>
-                <span className={"ps-community-status-chevron" + (statusDurationOpen ? " is-open" : "")}>⌄</span>
               </button>
               {statusDurationOpen && (
                 <div className="ps-community-status-expiry-menu" role="listbox" aria-label="Borrar estado después de">
@@ -3355,7 +3359,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                   {(["1d","4h","1h","30m","1w","never"] as StatusDuration[]).map((duration) => (
                     <button type="button" role="option" aria-selected={statusDuration === duration} className={statusDuration === duration ? "is-selected" : ""} key={duration} onClick={() => { setStatusDuration(duration); setStatusDurationOpen(false); }}>
                       <span>{statusExpiryLabel(duration, true)}</span>
-                      {statusDuration === duration && <Check size={16}/>}
                     </button>
                   ))}
                 </div>

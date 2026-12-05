@@ -237,8 +237,8 @@ testCase("message options and reactions open as floating, compact theme-aware dr
   assert.match(page, /<span>Responder/);
   assert.match(page, /<span>Copiar texto/);
   assert.doesNotMatch(page, /Buscar emoji|community-message-reaction-search|reactionPickerSearch/);
-  assert.doesNotMatch(page, /CHAT_REACTIONS\.slice\(0, 4\)|community-message-menu-quick-reactions|<span>Añadir reacción<\\/span>/);
-  assert.doesNotMatch(page, /community-chat-action" disabled=\{isCommunityInteractionBlocked\}>\\s*<Reply size=\{15\}\/>/);
+  assert.doesNotMatch(page, /CHAT_REACTIONS\.slice\(0, 4\)|community-message-menu-quick-reactions|<span>Añadir reacción/);
+  assert.doesNotMatch(page, /<Reply size=\{15\}\/><span>Responder/);
   assert.match(chatCoreStyles, /\.community-message-context-menu-portal/);
   assert.match(chatCoreStyles, /\.community-message-reaction-picker-portal/);
   assert.match(chatCoreStyles, /data-surface="light"/);

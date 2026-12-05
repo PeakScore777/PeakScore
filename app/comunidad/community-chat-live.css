@@ -2891,3 +2891,9 @@ body:has(.community-page[data-community-surface="light"]) {
   visibility: visible !important;
   pointer-events: auto !important;
 }
+
+
+/* Raise only the final message's reaction and more-options pill by exactly 8px. */
+.community-page.community-page .community-layout .community-chat-message-last .community-chat-message-actions {
+  top: -3px !important;
+}

@@ -31,21 +31,161 @@ function fail(message: string, status: number, code?: string, details?: Record<s
   );
 }
 
+type RafaelBlockedAttemptResult = {
+  warning_count?: number;
+  timeout_applied?: boolean;
+  duration_minutes?: number | null;
+  expires_at?: string | null;
+};
+
+type AttachmentModerationFeedback = {
+  bot_key: "rafael";
+  command_key: string;
+  body: string;
+  metadata: {
+    tone: "warning";
+    title: string;
+    description: string;
+    fields: Array<{ label: string; value: string }>;
+    footer: string;
+  };
+  warning_count: number | null;
+  warning_limit: 3;
+  timeout_applied: boolean;
+  duration_minutes: number | null;
+  expires_at: string | null;
+};
+
 async function recordKeruvBlockedAttempt(
   userId: string,
   channelId: string,
   messageId: string,
   category: string,
   label: string,
-) {
-  const { error } = await supabaseAdmin.rpc("register_keruv_blocked_attempt", {
+): Promise<RafaelBlockedAttemptResult | null> {
+  const { data, error } = await supabaseAdmin.rpc("register_keruv_blocked_attempt", {
     p_user_id: userId,
     p_channel_id: channelId,
     p_message_id: messageId,
     p_category: category,
     p_label: label,
   });
-  if (error) console.warn("[KÉRUV] Could not register shared Rafael warning.", { code: error.code ?? "unknown" });
+  if (error) {
+    console.warn("[KÉRUV] Could not register shared Rafael warning.", { code: error.code ?? "unknown" });
+    return null;
+  }
+  return data && typeof data === "object" ? data as RafaelBlockedAttemptResult : null;
+}
+
+async function buildAttachmentModerationFeedback(
+  userId: string,
+  channelId: string,
+  messageId: string,
+  reason: string,
+  moderationResult: RafaelBlockedAttemptResult | null,
+): Promise<AttachmentModerationFeedback> {
+  const [warningLookup, timeoutLookup] = await Promise.all([
+    supabaseAdmin.from("community_bot_messages")
+      .select("command_key,body,metadata")
+      .eq("channel_id", channelId)
+      .eq("bot_key", "rafael")
+      .contains("metadata", { source_message_id: messageId, target_user_id: userId })
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    supabaseAdmin.from("community_bot_messages")
+      .select("body,metadata")
+      .eq("channel_id", channelId)
+      .eq("bot_key", "rafael")
+      .eq("command_key", "automatic_timeout")
+      .contains("metadata", { target_user_id: userId })
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
+  const warningRow = warningLookup.error ? null : warningLookup.data as {
+    command_key?: string | null; body?: string | null; metadata?: unknown;
+  } | null;
+  const timeoutRow = timeoutLookup.error ? null : timeoutLookup.data as {
+    body?: string | null; metadata?: unknown;
+  } | null;
+  const warningMetadata = warningRow?.metadata && typeof warningRow.metadata === "object"
+    ? warningRow.metadata as Record<string, unknown>
+    : {};
+  const timeoutMetadata = timeoutRow?.metadata && typeof timeoutRow.metadata === "object"
+    ? timeoutRow.metadata as Record<string, unknown>
+    : {};
+  const timeoutExpiry = typeof timeoutMetadata.expires_at === "string" ? timeoutMetadata.expires_at : null;
+  const timeoutActive = Boolean(timeoutExpiry && Date.parse(timeoutExpiry) > Date.now());
+  const timeoutApplied = timeoutActive || moderationResult?.timeout_applied === true;
+  const countValue = typeof warningMetadata.warning_count === "number"
+    ? warningMetadata.warning_count
+    : moderationResult?.warning_count;
+  const warningCount = typeof countValue === "number" && Number.isFinite(countValue)
+    ? Math.max(0, Math.floor(countValue))
+    : null;
+  const durationValue = typeof timeoutMetadata.duration_minutes === "number"
+    ? timeoutMetadata.duration_minutes
+    : moderationResult?.duration_minutes;
+  const durationMinutes = typeof durationValue === "number" && Number.isFinite(durationValue)
+    ? durationValue
+    : null;
+  const expiresAt = timeoutActive
+    ? timeoutExpiry
+    : typeof moderationResult?.expires_at === "string" ? moderationResult.expires_at : null;
+  const fields = Array.isArray(warningMetadata.fields)
+    ? warningMetadata.fields.slice(0, 5).flatMap((item) => {
+        if (!item || typeof item !== "object") return [];
+        const field = item as Record<string, unknown>;
+        return typeof field.label === "string" && typeof field.value === "string"
+          ? [{ label: field.label.slice(0, 80), value: field.value.slice(0, 180) }]
+          : [];
+      })
+    : [];
+  const durationLabel = durationMinutes === 10 ? "10 minutos"
+    : durationMinutes === 60 ? "1 hora"
+      : durationMinutes === 1440 ? "24 horas"
+        : durationMinutes ? durationMinutes + " minutos" : "un periodo temporal";
+  const description = timeoutApplied
+    ? "RAFAEL registró " + (warningCount ?? 3) + " infracciones moderadas verificadas en los últimos 30 días. "
+      + "Por reincidencia, se aplicó un silencio temporal de " + durationLabel
+      + (expiresAt ? ". No podrás enviar mensajes ni adjuntos hasta que venza." : ".")
+    : typeof warningMetadata.description === "string"
+      ? warningMetadata.description.slice(0, 1_000)
+      : typeof warningRow?.body === "string" && warningRow.body.trim()
+        ? warningRow.body.trim().slice(0, 1_000)
+        : "KÉRUV detuvo la imagen porque " + reason + ". No se publicó el adjunto.";
+  const title = timeoutApplied
+    ? "RAFAEL · Silencio temporal aplicado"
+    : typeof warningMetadata.title === "string"
+      ? warningMetadata.title.slice(0, 140)
+      : warningCount
+        ? (warningCount === 1 ? "Primera" : warningCount === 2 ? "Segunda" : "Nueva") + " advertencia de convivencia"
+        : "Imagen detenida por moderación";
+  const safeFields = fields.length ? fields : [
+    { label: "Motivo", value: reason.slice(0, 160) },
+    ...(warningCount ? [{ label: "Advertencias · 30 días", value: warningCount + " de 3" }] : []),
+    { label: "Siguiente paso", value: timeoutApplied ? "Silencio temporal aplicado por RAFAEL" : "No repitas la conducta; las advertencias verificadas se acumulan durante 30 días" },
+  ];
+  return {
+    bot_key: "rafael",
+    command_key: timeoutApplied ? "automatic_timeout" : warningRow?.command_key ?? "warning_blocked_attachment",
+    body: description,
+    metadata: {
+      tone: "warning",
+      title,
+      description,
+      fields: safeFields,
+      footer: typeof warningMetadata.footer === "string"
+        ? warningMetadata.footer.slice(0, 180)
+        : "RAFAEL · Advertencias moderadas verificadas durante 30 días",
+    },
+    warning_count: warningCount,
+    warning_limit: 3,
+    timeout_applied: timeoutApplied,
+    duration_minutes: durationMinutes,
+    expires_at: expiresAt,
+  };
 }
 
 function mapKeruvWarningCategory(category: string) {
@@ -89,6 +229,28 @@ export async function POST(request: Request) {
           timeout: {
             expires_at: status.expires_at,
             reason: typeof status.reason === "string" ? status.reason : "Silencio temporal aplicado por RAFAEL.",
+          },
+          moderation_feedback: {
+            bot_key: "rafael",
+            command_key: "automatic_timeout",
+            body: "RAFAEL mantiene activo tu silencio temporal. Motivo: "
+              + (typeof status.reason === "string" ? status.reason : "reincidencia en infracciones moderadas")
+              + ". No puedes adjuntar ni publicar hasta que termine la cuenta regresiva.",
+            metadata: {
+              tone: "warning",
+              title: "Silencio temporal aplicado por RAFAEL",
+              description: "No podrás enviar mensajes ni adjuntos hasta que venza la medida. No es un baneo.",
+              fields: [
+                { label: "Motivo", value: typeof status.reason === "string" ? status.reason.slice(0, 160) : "Reincidencia en infracciones moderadas" },
+                { label: "Vence", value: status.expires_at },
+              ],
+              footer: "RAFAEL · Medida temporal; se levanta automáticamente",
+            },
+            warning_count: null,
+            warning_limit: 3,
+            timeout_applied: true,
+            duration_minutes: null,
+            expires_at: status.expires_at,
           },
         },
       );
@@ -227,18 +389,21 @@ export async function POST(request: Request) {
   });
   if (keruvReview.status === "blocked") {
     const reason = keruvReview.reason ?? "La imagen no cumple las normas de seguridad de la comunidad.";
-    await recordKeruvBlockedAttempt(
+    const moderationResult = await recordKeruvBlockedAttempt(
       user.id,
       channelId,
       attemptId,
       mapKeruvWarningCategory(keruvReview.category),
       reason,
     );
+    const moderationFeedback = await buildAttachmentModerationFeedback(
+      user.id, channelId, attemptId, reason, moderationResult,
+    );
     return fail(
       "KÉRUV no permitió publicar esta imagen.",
       422,
       "KERUV_ATTACHMENT_BLOCKED",
-      { keruv: { category: keruvReview.category, reason } },
+      { keruv: { category: keruvReview.category, reason }, moderation_feedback: moderationFeedback },
     );
   }
 
@@ -394,14 +559,18 @@ export async function POST(request: Request) {
         : keruvKey === "protection_repeated_content" ? "El texto contiene fragmentos repetidos."
         : "El canal está aplicando un límite temporal de envíos.";
 
+      let moderationResult: RafaelBlockedAttemptResult | null = null;
       if (!suppressedByKeruv) {
         const warningCategory = keruvKey === "protection_adult_content" ? "sexual_harassment"
           : keruvKey === "protection_vulgarity" ? "vulgarity"
           : keruvKey === "protection_phone_number" ? "private_information"
           : keruvKey === "protection_external_link" || keruvKey === "protection_suspicious_link" ? "link_sharing"
           : "personal_attack";
-        await recordKeruvBlockedAttempt(user.id, channelId, attemptId, warningCategory, keruvReason);
+        moderationResult = await recordKeruvBlockedAttempt(user.id, channelId, attemptId, warningCategory, keruvReason);
       }
+      const moderationFeedback = await buildAttachmentModerationFeedback(
+        user.id, channelId, attemptId, keruvReason, moderationResult,
+      );
 
       const status = rateLimited ? 429
         : ["protection_adult_content","protection_suspicious_link","protection_external_link","protection_phone_number","protection_vulgarity","protection_ai_content"].includes(keruvKey)
@@ -412,7 +581,7 @@ export async function POST(request: Request) {
         "KÉRUV no permitió publicar esta imagen.",
         status,
         "KERUV_ATTACHMENT_BLOCKED",
-        { keruv: { category: keruvKey, reason: keruvReason } },
+        { keruv: { category: keruvKey, reason: keruvReason }, moderation_feedback: moderationFeedback },
       );
     }
     return fail(

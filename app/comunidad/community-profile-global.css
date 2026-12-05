@@ -1987,7 +1987,8 @@
   font-style: italic !important;
   font-weight: 900 !important;
   letter-spacing: -.06em !important;
-  text-transform: uppercase !important;
+  text-transform: none !important;
+  font-variant-caps: normal !important;
 }
 
 .ps-community-editor-preview-name-static.is-name-style-pixel {

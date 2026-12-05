@@ -97,14 +97,16 @@
 }
 .ps-community-status-profile-preview .ps-community-status-preview-bubble-wrap > .ps-community-status-bubble::before {
   left: -9px !important;
-  bottom: 1px !important;
+  top: 1px !important;
+  bottom: auto !important;
   width: 9px !important;
   height: 9px !important;
   box-shadow: 0 0 0 2px #232428 !important;
 }
 .ps-community-status-profile-preview .ps-community-status-preview-bubble-wrap > .ps-community-status-bubble::after {
   left: -15px !important;
-  bottom: -5px !important;
+  top: -5px !important;
+  bottom: auto !important;
   width: 5px !important;
   height: 5px !important;
   box-shadow: 0 0 0 2px #232428 !important;

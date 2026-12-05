@@ -598,12 +598,14 @@ testCase("community message inserts validate reply parents without recursive mes
 });
 
 
-testCase("channel chat keeps the composer pinned while new messages scroll upward", () => {
+testCase("channel chat keeps the composer pinned to the bottom on mobile and desktop", () => {
   const feedStart = page.indexOf('<div ref={feedScrollRef}');
   const composerStart = page.indexOf('className={"community-chat-composer-wrap"', feedStart);
   assert.ok(feedStart >= 0 && composerStart > feedStart, "the feed and composer must remain separate siblings");
-  assert.match(communityThemeCss, /\.root :global\(\.community-chat-scroll\)[\s\S]{0,420}flex: 1 1 0%/);
-  assert.match(communityThemeCss, /\.root :global\(\.community-chat-composer-wrap\)[\s\S]{0,180}flex: 0 0 auto/);
+  assert.match(communityThemeCss, /\.root :global\(\.community-chat-column\)[\s\S]{0,260}display: flex !important[\s\S]*?flex-direction: column !important/);
+  assert.match(communityThemeCss, /\.root :global\(\.community-chat-column > \.community-channel-body\)[\s\S]{0,320}display: flex !important[\s\S]*?flex-direction: column !important[\s\S]*?min-height: 0 !important/);
+  assert.match(communityThemeCss, /\.root :global\(\.community-channel-body > \.community-chat-scroll\)[\s\S]{0,260}flex: 1 1 0% !important[\s\S]*?min-height: 0 !important/);
+  assert.match(communityThemeCss, /\.root :global\(\.community-channel-body > \.community-chat-composer-wrap\)[\s\S]{0,180}flex: 0 0 auto !important[\s\S]*?margin-top: auto !important/);
   assert.match(page, /new ResizeObserver\(preserveLatestMessage\)/);
   assert.match(page, /if \(!shouldStickToBottomRef\.current\) return;/);
 });

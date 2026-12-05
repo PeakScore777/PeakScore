@@ -973,6 +973,21 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
           .ps-community-nameplate-footer>.ps-community-nameplate-delete.ps-community-delete3d *{transition:none!important;}
         }
 
+        /* The signature card should fit the thumbnail; remove the empty poster-card block below it. */
+        .ps-community-nameplate-collection-modal .ps-community-nameplate-card {
+          display:block!important;
+          min-height:0!important;
+          height:auto!important;
+          padding:0!important;
+          gap:0!important;
+          align-self:start!important;
+          background:transparent!important;
+        }
+        .ps-community-nameplate-collection-modal .ps-community-nameplate-card > .ps-community-nameplate-tile {
+          display:block!important;
+          margin:0!important;
+        }
+
         /* Keep the signature gallery and its loading veil pure black. */
         .ps-community-nameplate-collection-modal,
         .ps-community-nameplate-collection-modal > .ps-community-poster-collection-header,

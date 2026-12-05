@@ -37,3 +37,14 @@ testCase("private channel navigation visibly renders a hash with a small corner 
   assert.match(styles, /\\.community-private-channel-hash[\\s\\S]*?visibility: visible/);
   assert.match(styles, /\\.community-private-channel-lock[\\s\\S]*?position: absolute[\\s\\S]*?right: -2px[\\s\\S]*?bottom: -1px/);
 });;
+
+testCase("members without channel write permission see only the notice, not composer controls", () => {
+  assert.match(page, /\{canWriteActiveChannel \? \([\s\S]*?<form onSubmit=\{\(event\) => void sendMessage\(event\)\}/);
+  assert.match(page, /community-chat-composer-unavailable[\s\S]*?No tienes permiso para enviar mensajes en este canal\./);
+  const noticeStart = page.indexOf('className="community-chat-composer community-chat-composer-unavailable"');
+  const noticeEnd = page.indexOf("</div>", noticeStart);
+  assert.ok(noticeStart >= 0 && noticeEnd > noticeStart, "A static unavailable notice should replace the form.");
+  const notice = page.slice(noticeStart, noticeEnd);
+  assert.doesNotMatch(notice, /community-chat-add|community-chat-composer-emoji-trigger|community-chat-send|<form|<textarea/);
+  assert.match(styles, /\.community-page \.community-chat-composer-unavailable[\s\S]*?display: flex[\s\S]*?cursor: not-allowed/);
+});

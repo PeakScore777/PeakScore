@@ -53,6 +53,13 @@ const [page, studio, css, profileUiCss, nameStyleBaseCss, nameStyleEditorCss, ro
 const nameStyleCss = nameStyleBaseCss + "\n" + nameStyleEditorCss;
 
 
+test("dark profile editor uses a pure-black canvas while preserving light-mode styling", () => {
+  assert.match(studio, /data-surface-mode=\{surfaceMode\}/);
+  assert.match(studio, /\.ps-community-editor-overlay\[data-surface-mode="dark"\]\s*\{\s*background:\s*#000\s*!important;/);
+  assert.match(studio, /\.ps-community-editor-settings-sidebar\s*>\s*\.ps-community-editor-settings-section\s*\{\s*background:\s*#000\s*!important;/);
+  assert.match(studio, /surfaceMode === "light"/);
+});
+
 test("status emoji picker shows the emoji grid directly without a search field", () => {
   assert.doesNotMatch(studio, /statusEmojiSearch|setStatusEmojiSearch|Encuentra el emoji perfecto|Buscar emojis/);
   assert.match(studio, /STATUS_EMOJI_CATEGORIES\.map\(\(category\) =>/);

@@ -227,19 +227,23 @@ testCase("message reaction and overflow popovers remain visible above neighbouri
 });
 
 
-testCase("message options and reactions open as floating, theme-aware dropdowns", () => {
+testCase("message options and reactions open as floating, compact theme-aware dropdowns", () => {
   assert.match(page, /community-message-context-menu-portal/);
   assert.match(page, /community-message-reaction-picker-portal/);
-  assert.match(page, /CHAT_REACTIONS\.slice\(0, 4\)/);
-  assert.match(page, /Añadir reacción/);
+  assert.match(page, /CHAT_REACTIONS\.map\(\(emoji\)/);
   assert.match(page, /messageMenuPlacement\.left/);
   assert.match(page, /reactionPickerPlacement\.left/);
   assert.match(page, /createPortal\([\s\S]*?document\.body/);
+  assert.match(page, /<span>Responder<\\/span>/);
+  assert.match(page, /<span>Copiar texto<\\/span>/);
+  assert.doesNotMatch(page, /Buscar emoji|community-message-reaction-search|reactionPickerSearch/);
+  assert.doesNotMatch(page, /CHAT_REACTIONS\.slice\(0, 4\)|community-message-menu-quick-reactions|<span>Añadir reacción<\\/span>/);
+  assert.doesNotMatch(page, /community-chat-action" disabled=\{isCommunityInteractionBlocked\}>\\s*<Reply size=\{15\}\/>/);
   assert.match(chatCoreStyles, /\.community-message-context-menu-portal/);
   assert.match(chatCoreStyles, /\.community-message-reaction-picker-portal/);
   assert.match(chatCoreStyles, /data-surface="light"/);
-  assert.match(chatCoreStyles, /community-message-menu-quick-reactions/);
   assert.match(chatCoreStyles, /community-message-context-menu-item/);
+  assert.doesNotMatch(chatCoreStyles, /community-message-menu-quick-reactions|community-message-reaction-search/);
 });
 
 

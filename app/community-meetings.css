@@ -14511,3 +14511,37 @@
   background:#fff!important;
   background-image:none!important;
 }
+
+
+/* Light theme typography for voice controls and the local participant name.
+   Keep the control buttons themselves untouched; only their captions change. */
+.community-page[data-community-surface="light"] .ps-meetings-room:not(.is-backgrounded) .ps-meetings-control-group > small,
+.community-page[data-community-surface="light"] .ps-meetings-room:not(.is-backgrounded) .ps-meetings-control-context,
+.community-page[data-community-surface="light"] .ps-meetings-room:not(.is-backgrounded) .ps-meetings-control-extra,
+.community-page[data-community-surface="light"] .ps-meetings-room:not(.is-backgrounded) .ps-meetings-control-extra > span {
+  color:#111318!important;
+  -webkit-text-fill-color:#111318!important;
+}
+
+/* The profile tile stays dark; only its identity caption gets a light label
+   so the requested black name remains legible against the preserved profile. */
+.community-page[data-community-surface="light"] .ps-meetings-room:not(.is-backgrounded) .ps-meetings-camera-tile > .ps-meetings-camera-name {
+  border:1px solid rgb(0 0 0 / 10%)!important;
+  border-radius:8px!important;
+  background:rgb(255 255 255 / 94%)!important;
+  color:#111318!important;
+  box-shadow:0 3px 12px rgb(0 0 0 / 18%)!important;
+}
+.community-page[data-community-surface="light"] .ps-meetings-room:not(.is-backgrounded) .ps-meetings-camera-name-text {
+  color:#111318!important;
+  -webkit-text-fill-color:#111318!important;
+}
+
+/* Mobile only: lift the solo profile card exactly 60px without moving the dock. */
+@media (max-width:760px) {
+  .community-page[data-community-surface="light"] .ps-meetings-room:has(.ps-meetings-mobile-topbar)
+  .ps-meetings-stage > .ps-meetings-participant-grid.is-single
+  > .ps-meetings-camera-tile:only-child {
+    transform:translate3d(0,-60px,0)!important;
+  }
+}

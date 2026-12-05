@@ -6,8 +6,6 @@ export type MeetingJoinPayload = {
   code?: string;
   url?: string;
   token?: string;
-  roomName?: string;
-  channel?: { id: string; name: string; type: "voice" | "stage" };
   permissions?: {
     canSpeak: boolean;
     canUseCamera: boolean;
@@ -17,7 +15,6 @@ export type MeetingJoinPayload = {
     canModerateParticipants: boolean;
     isStageSpeaker: boolean;
   };
-  capacity?: { maxParticipants: number };
   sessionId?: string;
 };
 

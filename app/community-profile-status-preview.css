@@ -862,29 +862,41 @@
 }
 
 
-/* Keep status bubble height stable like Discord:
-   the editable status remains intact while only its preview is clamped. */
+/* Discord-style status bubble: one line with an ellipsis.
+   The full value stays in the editor; only this avatar preview is truncated. */
+.ps-community-status-profile-preview > .ps-community-status-preview-bubble-wrap {
+  width:min(220px,calc(100% - 150px))!important;
+  max-width:calc(100% - 150px)!important;
+  min-width:0!important;
+}
 .ps-community-status-profile-preview .ps-community-status-preview-bubble-wrap > .ps-community-status-bubble {
+  display:block!important;
   width:fit-content!important;
   max-width:100%!important;
   min-width:0!important;
   overflow:visible!important;
-  white-space:normal!important;
+  white-space:nowrap!important;
 }
 .ps-community-status-profile-preview .ps-community-status-bubble-text {
-  display:-webkit-box!important;
-  width:100%!important;
-  max-width:100%!important;
+  display:block!important;
+  width:auto!important;
+  max-width:164px!important;
   min-width:0!important;
   overflow:hidden!important;
-  -webkit-box-orient:vertical!important;
-  -webkit-line-clamp:3!important;
-  line-clamp:3!important;
+  white-space:nowrap!important;
   text-overflow:ellipsis!important;
-  white-space:normal!important;
-  overflow-wrap:anywhere!important;
+  overflow-wrap:normal!important;
   word-break:normal!important;
 }
 .ps-community-status-profile-preview .ps-community-status-bubble-text .ps-community-status-placeholder {
   display:inline!important;
+}
+@media(max-width:520px) {
+  .ps-community-status-profile-preview > .ps-community-status-preview-bubble-wrap {
+    width:min(190px,calc(100% - 137px))!important;
+    max-width:calc(100% - 137px)!important;
+  }
+  .ps-community-status-profile-preview .ps-community-status-bubble-text {
+    max-width:134px!important;
+  }
 }

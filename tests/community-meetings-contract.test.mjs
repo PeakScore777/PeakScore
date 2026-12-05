@@ -2291,6 +2291,8 @@ testCase("tablet VC limits media polling, pre-indexes gallery tracks and buffers
   assert.doesNotMatch(meetingRoom, /setInterval\(reportFirstFrame, 160\)/);
   assert.match(meetingRoom, /cameraTrackByParticipant = useMemo/);
   assert.match(meetingRoom, /reactionsByParticipant = useMemo/);
+  assert.match(meetingRoom, /roomRefreshFrameRef = useRef/);
+  assert.match(meetingRoom, /if \(!mountedRef\.current \|\| roomRefreshFrameRef\.current !== null\) return;[\s\S]*?requestAnimationFrame/);
   assert.match(meetingRoom, /function defaultMeetingCameraQuality[\s\S]*?pointer: coarse[\s\S]*?\? "economy"/);
   assert.match(meetingRoom, /if \(status !== "connected"\) return;[\s\S]*?setTimeout\(preloadMeetingEventSounds, 2200\)/);
   assert.match(meetingRoom, /on\(RoomEvent\.ConnectionQualityChanged, scheduleSpeakingRefresh\)/);

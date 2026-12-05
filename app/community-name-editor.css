@@ -7684,3 +7684,34 @@ body:has(.ps-community-nameplate-collection-overlay) .ps-community-editor-previe
   color: #ffffff !important;
   -webkit-text-fill-color: #ffffff !important;
 }
+
+
+/* Final specificity pass: override legacy dark !important rules only in light mode. */
+.ps-community-picker-modal.is-name-style-modal.is-theme-light .ps-community-name-preview-stage {
+  border-color: #d8dee7 !important;
+  background: #ffffff !important;
+  color: #202630 !important;
+}
+.ps-community-picker-modal.is-name-style-modal.is-theme-light .ps-community-name-preview-profile-view,
+.ps-community-picker-modal.is-name-style-modal.is-theme-light .ps-community-name-preview-members-view,
+.ps-community-picker-modal.is-name-style-modal.is-theme-light .ps-community-name-preview-chat-view {
+  background: #ffffff !important;
+  color: #202630 !important;
+}
+.ps-community-picker-modal.is-name-style-modal.is-theme-light .ps-community-name-community-shell,
+.ps-community-picker-modal.is-name-style-modal.is-theme-light .ps-community-name-chat-message {
+  border-color: #d9dee7 !important;
+  background: #ffffff !important;
+  color: #202630 !important;
+}
+.ps-community-picker-modal.is-name-style-modal.is-theme-light .ps-community-name-context-label,
+.ps-community-picker-modal.is-name-style-modal.is-theme-light .ps-community-name-members-title,
+.ps-community-picker-modal.is-name-style-modal.is-theme-light .ps-community-name-community-channel,
+.ps-community-picker-modal.is-name-style-modal.is-theme-light .ps-community-name-chat-content > p {
+  color: #202630 !important;
+  -webkit-text-fill-color: #202630 !important;
+}
+.ps-community-picker-modal.is-name-style-modal.is-theme-light .ps-community-name-member-row {
+  border-color: #e4e8ef !important;
+  background: #f5f7fa !important;
+}

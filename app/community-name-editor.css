@@ -6663,3 +6663,23 @@ body:has(.ps-community-picker-modal.is-name-style-modal) .ps-community-editor-ov
   outline: 0 !important;
   box-shadow: none !important;
 }
+
+/* Typography specimens always show the mixed-case sample Aa; only the font changes. */
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-font-option > span {
+  text-transform: none !important;
+  font-variant: normal !important;
+  font-variant-caps: normal !important;
+  font-feature-settings: "smcp" 0, "c2sc" 0 !important;
+  font-synthesis: none !important;
+}
+
+/* Move the profile-name sample down exactly 8px without moving the avatar or banner. */
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy {
+  top: 177px !important;
+}
+
+@media (max-width: 780px) {
+  .ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy {
+    top: 192px !important;
+  }
+}

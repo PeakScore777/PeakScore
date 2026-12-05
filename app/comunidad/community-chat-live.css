@@ -2275,3 +2275,58 @@ body:has(.community-page[data-community-surface="light"]) {
   background-image: none !important;
   color: #171a1f !important;
 }
+
+
+/* Offline state deliberately reuses the voice-lobby atmosphere and CTA. */
+.community-page.community-offline-page {
+  display: flex;
+  width: 100%;
+  min-height: calc(100dvh - 72px);
+  overflow: hidden;
+  background: #07091b;
+}
+.community-page.community-offline-page .community-offline-lobby {
+  min-height: calc(100dvh - 72px);
+  flex: 1 1 auto;
+}
+.community-page.community-offline-page .community-offline-center {
+  width: min(100%, 560px);
+}
+.community-page.community-offline-page .community-offline-description {
+  max-width: 430px;
+  margin: 22px 0 0;
+  color: #c0c7ed;
+  font-family: var(--font-name-creator-sans), var(--font-geist-sans), Inter, ui-sans-serif, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.65;
+  text-shadow: 0 1px 10px rgb(0 0 0 / 35%);
+  text-wrap: balance;
+}
+.community-page.community-offline-page .community-voice-lobby-join {
+  margin-top: 26px;
+}
+@media (max-width: 760px) {
+  .community-page.community-offline-page .community-voice-lobby {
+    min-height: calc(100dvh - 72px);
+    padding: 20px 14px;
+  }
+  /* The normal VC lobby hides WebGL on mobile; this offline-only override
+     pairs with the canvas's reduced 0.65 DPR / 8-ripple budget. */
+  .community-page.community-offline-page .community-voice-lobby-liquid-canvas {
+    display: block !important;
+  }
+  .community-page.community-offline-page .community-offline-center {
+    width: min(100%, 480px);
+    padding: 22px 8px;
+  }
+  .community-page.community-offline-page .community-offline-description {
+    margin-top: 18px;
+    font-size: 12px;
+  }
+  .community-page.community-offline-page .community-voice-lobby-join {
+    width: min(100%, 280px);
+    min-height: 46px;
+    margin-top: 22px;
+  }
+}

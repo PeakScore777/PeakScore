@@ -4104,128 +4104,132 @@
 
 /* Tablet landscape — profile card scaled up by 20% from the previous tablet size.
    Keeps the editor preview untouched and stays within the available viewport. */
+
+/* Tablet landscape — profile card enlarged a further 30% from the previous tablet scale.
+   The live popout grows, while the editor preview stays unchanged and the card
+   remains constrained by the available viewport. */
 @media (min-width: 681px) and (max-width: 1180px) and (orientation: landscape) {
   .ps-community-profile-overlay {
-    padding: 19px !important;
+    padding: 25px !important;
   }
 
   .ps-community-profile-dialog.ps-community-profile-live-card:not(.ps-community-editor-preview-card) {
-    width: min(840px, calc(100vw - 56px)) !important;
-    max-width: 840px !important;
-    height: min(1032px, calc(100dvh - 32px)) !important;
+    width: min(1092px, calc(100vw - 56px)) !important;
+    max-width: 1092px !important;
+    height: min(1342px, calc(100dvh - 32px)) !important;
     max-height: calc(100dvh - 32px) !important;
     min-width: 0 !important;
-    border-radius: 22px !important;
+    border-radius: 29px !important;
   }
 
   .ps-community-profile-dialog.ps-community-profile-live-card:not(.ps-community-editor-preview-card) .ps-community-profile-live-banner {
-    flex-basis: clamp(252px, 34.8vh, 300px) !important;
-    height: clamp(252px, 34.8vh, 300px) !important;
-    min-height: clamp(252px, 34.8vh, 300px) !important;
+    flex-basis: clamp(328px, 45.2vh, 390px) !important;
+    height: clamp(328px, 45.2vh, 390px) !important;
+    min-height: clamp(328px, 45.2vh, 390px) !important;
   }
 
   .ps-community-profile-dialog.ps-community-profile-live-card:not(.ps-community-editor-preview-card) .ps-community-profile-live-body {
-    padding: 0 46px 41px !important;
+    padding: 0 60px 53px !important;
   }
 
   .ps-community-profile-dialog.ps-community-profile-live-card:not(.ps-community-editor-preview-card) .ps-community-profile-live-avatar-row {
-    min-height: 185px !important;
-    margin-top: -91px !important;
-    margin-bottom: 24px !important;
+    min-height: 241px !important;
+    margin-top: -118px !important;
+    margin-bottom: 31px !important;
   }
 
   .ps-community-profile-dialog.ps-community-profile-live-card:not(.ps-community-editor-preview-card) .ps-community-profile-live-avatar {
-    width: 185px !important;
-    height: 185px !important;
-    flex-basis: 185px !important;
-    border-width: 11px !important;
+    width: 241px !important;
+    height: 241px !important;
+    flex-basis: 241px !important;
+    border-width: 14px !important;
   }
 
   .ps-community-profile-dialog.ps-community-profile-live-card:not(.ps-community-editor-preview-card) .ps-community-profile-live-avatar > i {
-    width: 26px !important;
-    height: 26px !important;
-    border-width: 6px !important;
+    width: 34px !important;
+    height: 34px !important;
+    border-width: 8px !important;
   }
 
   .ps-community-profile-dialog.ps-community-profile-live-card:not(.ps-community-editor-preview-card) .ps-community-profile-live-status {
-    top: 29px !important;
-    left: 211px !important;
-    max-width: min(408px, calc(100% - 228px)) !important;
-    padding: 14px 19px !important;
-    font-size: 18px !important;
+    top: 38px !important;
+    left: 274px !important;
+    max-width: min(530px, calc(100% - 296px)) !important;
+    padding: 18px 25px !important;
+    font-size: 23px !important;
     line-height: 1.45 !important;
   }
 
   .ps-community-profile-dialog.ps-community-profile-live-card:not(.ps-community-editor-preview-card) .ps-community-profile-live-name {
-    font-size: clamp(38px, 3.6vw, 46px) !important;
+    font-size: clamp(49px, 4.68vw, 60px) !important;
     line-height: 1.18 !important;
   }
 
   .ps-community-profile-dialog.ps-community-profile-live-card:not(.ps-community-editor-preview-card) .ps-community-profile-live-identity {
-    gap: 12px !important;
-    margin-bottom: 31px !important;
+    gap: 16px !important;
+    margin-bottom: 40px !important;
   }
 
   .ps-community-profile-dialog.ps-community-profile-live-card:not(.ps-community-editor-preview-card) .ps-community-profile-live-identity-line {
-    gap: 12px !important;
+    gap: 16px !important;
   }
 
   .ps-community-profile-dialog.ps-community-profile-live-card:not(.ps-community-editor-preview-card) .ps-community-profile-live-identity-line > span {
-    min-height: 41px !important;
-    padding-inline: 17px !important;
-    font-size: 17px !important;
+    min-height: 53px !important;
+    padding-inline: 22px !important;
+    font-size: 22px !important;
   }
 
   .ps-community-profile-dialog.ps-community-profile-live-card:not(.ps-community-editor-preview-card) .ps-community-profile-live-identity-line > small {
-    font-size: 18px !important;
+    font-size: 23px !important;
   }
 
   .ps-community-profile-dialog.ps-community-profile-live-card:not(.ps-community-editor-preview-card) .ps-community-profile-live-roles {
-    gap: 13px !important;
-    margin-bottom: 36px !important;
+    gap: 17px !important;
+    margin-bottom: 47px !important;
   }
 
   .ps-community-profile-dialog.ps-community-profile-live-card:not(.ps-community-editor-preview-card) .ps-community-profile-live-roles > span {
-    min-height: 43px !important;
-    padding: 8px 17px !important;
-    font-size: 17px !important;
+    min-height: 56px !important;
+    padding: 10px 22px !important;
+    font-size: 22px !important;
   }
 
   .ps-community-profile-dialog.ps-community-profile-live-card:not(.ps-community-editor-preview-card) .ps-community-profile-live-about {
-    margin-bottom: 41px !important;
+    margin-bottom: 53px !important;
   }
 
   .ps-community-profile-dialog.ps-community-profile-live-card:not(.ps-community-editor-preview-card) .ps-community-profile-live-about > div > span {
-    font-size: 20px !important;
+    font-size: 26px !important;
   }
 
   .ps-community-profile-dialog.ps-community-profile-live-card:not(.ps-community-editor-preview-card) .ps-community-profile-live-about > div > small {
-    font-size: 14px !important;
+    font-size: 18px !important;
   }
 
   .ps-community-profile-dialog.ps-community-profile-live-card:not(.ps-community-editor-preview-card) .ps-community-profile-live-about > p {
-    font-size: 22px !important;
+    font-size: 29px !important;
     line-height: 1.65 !important;
   }
 
   .ps-community-profile-dialog.ps-community-profile-live-card:not(.ps-community-editor-preview-card) .ps-community-profile-live-member-since {
-    gap: 12px !important;
-    padding-top: 24px !important;
+    gap: 16px !important;
+    padding-top: 31px !important;
   }
 
   .ps-community-profile-dialog.ps-community-profile-live-card:not(.ps-community-editor-preview-card) .ps-community-profile-live-member-since > span {
-    font-size: 13px !important;
+    font-size: 17px !important;
   }
 
   .ps-community-profile-dialog.ps-community-profile-live-card:not(.ps-community-editor-preview-card) .ps-community-profile-live-member-since > strong {
-    font-size: 19px !important;
+    font-size: 25px !important;
   }
 
   .ps-community-profile-dialog.ps-community-profile-live-card:not(.ps-community-editor-preview-card) .ps-community-profile-editor-button,
   .ps-community-profile-dialog.ps-community-profile-live-card:not(.ps-community-editor-preview-card) .ps-community-profile-live-actions button,
   .ps-community-profile-dialog.ps-community-profile-live-card:not(.ps-community-editor-preview-card) .ps-community-profile-close {
-    min-height: 60px !important;
-    padding-inline: 19px !important;
-    font-size: 17px !important;
+    min-height: 78px !important;
+    padding-inline: 25px !important;
+    font-size: 22px !important;
   }
 }

@@ -93,11 +93,14 @@ test("mobile member swipe moves only the full-screen drawer and keeps chat visib
   const gestureEnd = communityPage.indexOf("function clearMobileChannelDrag", gestureStart);
   assert.ok(gestureStart >= 0 && gestureEnd > gestureStart);
   const gesture = communityPage.slice(gestureStart, gestureEnd);
-  assert.match(gesture, /width \+ deltaX/);
-  assert.match(gesture, /writeTransform\(activeLayers\.memberSidebar, activeMemberGesture\.nextX\)/);
-  assert.doesNotMatch(gesture, /writeTransform\(activeLayers\.chatColumn/);
-  assert.match(communityStyles, /community-mobile-navigating \.community-member-sidebar\s*\{\s*transition:\s*none !important;/);
-  assert.match(communityStyles, /var\(--community-mobile-member-track-y, 0px\)/);
+  assert.match(gesture, /width \\+ deltaX/);
+  const memberTrackStart = gesture.indexOf("} else if (activeMemberGesture?.dragging) {");
+  assert.ok(memberTrackStart >= 0);
+  const memberTrack = gesture.slice(memberTrackStart, gesture.indexOf("\\n        }", memberTrackStart));
+  assert.match(memberTrack, /writeTransform\\(activeLayers\\.memberSidebar, activeMemberGesture\\.nextX\\)/);
+  assert.doesNotMatch(memberTrack, /writeTransform\\(activeLayers\\.chatColumn/);
+  assert.match(communityStyles, /community-mobile-navigating \\.community-member-sidebar\\s*\\{\\s*transition:\\s*none !important;/);
+  assert.match(communityStyles, /var\\(--community-mobile-member-track-y, 0px\\)/);
 });
 
 test("member details sheet fills the mobile viewport and scrolls only its roster", () => {

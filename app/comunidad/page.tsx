@@ -493,6 +493,7 @@ type Message = {
   botKey?: string;
   commandKey?: string | null;
   botMetadata?: CommunityBotMetadata | null;
+  isLocalOnlyNotice?: boolean;
 };
 type PrivateModerationFeedback = {
   bot_key?: "rafael" | "keruv" | "miguel" | string;
@@ -3249,7 +3250,7 @@ export default function CommunityPage() {
       })).sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
       setMessages((current) => [
         ...botOnlyMessages,
-        ...current.filter((item) => item.channel_id === channelId && item.pending),
+        ...current.filter((item) => item.channel_id === channelId && (item.pending || item.isLocalOnlyNotice)),
       ]);
       hydratedMessageChannelRef.current = channelId;
       messageHydrationReadyChannelRef.current = channelId;
@@ -3333,6 +3334,7 @@ export default function CommunityPage() {
         ...initialMessages,
         ...current.filter((item) => item.channel_id === channelId && (
           item.pending
+          || item.isLocalOnlyNotice
           || (!initialMessageIds.has(item.id) && Date.parse(item.created_at) >= newestHistoryTimestamp)
         )),
       ]);
@@ -3596,9 +3598,9 @@ export default function CommunityPage() {
       setMessages((current) => {
         const otherChannels = current.filter((item) => item.channel_id !== channelId);
         const currentChannel = current.filter((item) => item.channel_id === channelId);
-        const pending = currentChannel.filter((item) => item.pending);
+        const pending = currentChannel.filter((item) => item.pending || item.isLocalOnlyNotice);
         const persistedById = new Map<string, Message>(
-          currentChannel.filter((item) => !item.pending).map((item) => [item.id, item] as const),
+          currentChannel.filter((item) => !item.pending && !item.isLocalOnlyNotice).map((item) => [item.id, item] as const),
         );
         hydratedMessages.forEach((item) => persistedById.set(item.id, item));
         const persisted = [...persistedById.values()]
@@ -3618,6 +3620,7 @@ export default function CommunityPage() {
         ...hydratedMessages,
         ...current.filter((item) => item.channel_id === channelId && (
           item.pending
+          || item.isLocalOnlyNotice
           || (!hydratedMessageIds.has(item.id) && Date.parse(item.created_at) >= newestHydratedTimestamp)
         )),
       ]);
@@ -5029,6 +5032,7 @@ export default function CommunityPage() {
       viewer_reactions: [],
       reply_count: 0,
       isBotMessage: true,
+      isLocalOnlyNotice: true,
       botKey,
       commandKey,
       botMetadata: communityBotMetadata(botKey, metadata, commandKey, body),
@@ -5411,6 +5415,7 @@ export default function CommunityPage() {
           viewer_reactions: [],
           reply_count: 0,
           isBotMessage: true,
+          isLocalOnlyNotice: true,
           botKey,
           commandKey: feedback.command_key ?? "private_moderation_feedback",
           botMetadata: communityBotMetadata(
@@ -5451,6 +5456,7 @@ export default function CommunityPage() {
           viewer_reactions: [],
           reply_count: 0,
           isBotMessage: true,
+          isLocalOnlyNotice: true,
           botKey: "keruv",
           commandKey: "private_attachment_rejection",
         };

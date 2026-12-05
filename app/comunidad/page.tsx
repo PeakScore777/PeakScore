@@ -1742,24 +1742,28 @@ export default function CommunityPage() {
   }, []);
 
   useEffect(() => {
-    const mobileQuery = window.matchMedia("(max-width: 680px)");
+    
+    const mobileQuery = window.matchMedia("(max-width: 680px), (min-width: 681px) and (max-width: 1180px) and (orientation: portrait) and (pointer: coarse)");
+    const tabletLandscapeQuery = window.matchMedia("(min-width: 681px) and (max-width: 1180px) and (orientation: landscape) and (pointer: coarse)");
     const meetingMobileQuery = window.matchMedia("(max-width: 760px)");
     const syncMemberPanelToViewport = () => {
-      setIsMobileCommunityViewport(mobileQuery.matches);
+      const mobileNavigation = mobileQuery.matches;
+      setIsMobileCommunityViewport(mobileNavigation);
       setIsMobileMeetingViewport(meetingMobileQuery.matches);
-      setMemberListOpen(!mobileQuery.matches);
-      // Desktop keeps the roster visible. Mobile warms it later during idle time,
-      // so the first swipe does not mount a large member tree mid-gesture.
-      setMobileMembersMounted(!mobileQuery.matches);
+      // The roster is a swipe destination on phones/tablet portrait, but an
+      // optional right-hand panel on tablet landscape and desktop.
+      setMemberListOpen(!mobileNavigation && !tabletLandscapeQuery.matches);
+      setMobileMembersMounted(!mobileNavigation);
     };
     syncMemberPanelToViewport();
     mobileQuery.addEventListener("change", syncMemberPanelToViewport);
     meetingMobileQuery.addEventListener("change", syncMemberPanelToViewport);
+    tabletLandscapeQuery.addEventListener("change", syncMemberPanelToViewport);
     return () => {
       mobileQuery.removeEventListener("change", syncMemberPanelToViewport);
       meetingMobileQuery.removeEventListener("change", syncMemberPanelToViewport);
+      tabletLandscapeQuery.removeEventListener("change", syncMemberPanelToViewport);
     };
-  }, []);
 
   useEffect(() => {
     if (!userId || !activeSpace?.id || !window.matchMedia("(max-width: 680px)").matches || mobileMembersMounted) return;

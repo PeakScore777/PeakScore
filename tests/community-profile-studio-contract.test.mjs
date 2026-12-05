@@ -1594,6 +1594,11 @@ test("profile color picker expands the left settings rail and pushes later secti
   assert.match(pickerRule, /position: static !important/);
   assert.match(pickerRule, /width: 100% !important/);
   assert.match(pickerRule, /margin-top: 9px !important/);
-  assert.match(editorCss, /height: 174px/);
+  assert.match(editorCss, /height: 210px/);
   assert.match(editorCss, /overflow-y: auto/);
+  assert.match(pickerRule, /border: 0 !important/);
+  assert.match(pickerRule, /padding: 0 !important/);
+  assert.match(pickerRule, /background: transparent !important/);
+  assert.match(editorCss, /min-height: 66px/);
+  assert.match(editorCss, /width: 42px/);
 });

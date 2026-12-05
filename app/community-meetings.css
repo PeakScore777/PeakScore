@@ -15703,3 +15703,78 @@ body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(
     background-image:none !important;
   }
 }
+
+
+/* Tablet reaction placement: keep the complete action sheet above the fixed
+   meeting dock. The screenshot layout needs a little more vertical clearance
+   than the phone layout without changing desktop positioning. */
+@media (min-width:561px) and (max-width:760px) {
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-reaction-panel {
+    bottom:calc(138px + env(safe-area-inset-bottom,0px)) !important;
+  }
+}
+
+@media (min-width:761px) and (max-width:1180px) {
+  .ps-meetings-room .ps-meetings-reaction-panel {
+    bottom:124px !important;
+  }
+}
+
+/* Tablet rendering budget. Touch GPUs pay a high cost for large live backdrop
+   blurs and animated decorative filters layered over a continuously updating
+   video surface. Keep the surfaces opaque and preserve the same composition. */
+@media (min-width:561px) and (max-width:1180px) and (pointer:coarse) {
+  .ps-meetings-room .ps-meetings-chat-panel,
+  .ps-meetings-room .ps-meetings-reaction-panel,
+  .ps-meetings-room .ps-meetings-sound-menu,
+  .ps-meetings-room .ps-meetings-more-menu,
+  .ps-meetings-room .ps-meetings-camera-name,
+  .ps-meetings-room .ps-meetings-stream-label,
+  .ps-meetings-room .ps-meetings-controlbar,
+  .ps-meetings-device-menu-portal,
+  .ps-meetings-mobile-sheet-backdrop {
+    -webkit-backdrop-filter:none !important;
+    backdrop-filter:none !important;
+  }
+
+  .ps-meetings-room .ps-meetings-mobile-sheet-backdrop {
+    background:rgb(0 0 0 / 44%) !important;
+  }
+
+  /* Isolate each live tile so its video and speaker-state repaint do not
+     invalidate the entire participant gallery. */
+  .ps-meetings-room .ps-meetings-camera-tile {
+    contain:layout paint;
+  }
+
+  .ps-meetings-room .ps-meetings-camera-tile.is-speaking {
+    box-shadow:inset 0 0 0 1px rgb(216 197 141 / 36%) !important;
+  }
+
+  .ps-meetings-room .ps-meetings-camera-tile.is-speaking .ps-meetings-avatar,
+  .ps-meetings-room .ps-meetings-avatar.is-speaking {
+    box-shadow:0 0 0 2px rgb(108 156 120 / 12%) !important;
+  }
+
+  /* Soundboard cards are conditional and decorative; avoid nine simultaneous
+     infinite transforms/filters while the rest of the room is live. */
+  .ps-meetings-room .ps-meetings-sound-emoji {
+    animation:none !important;
+    will-change:auto !important;
+    transform:none !important;
+    filter:none !important;
+  }
+
+  .ps-meetings-room .ps-meetings-sound-grid button,
+  .ps-meetings-room .ps-meetings-reaction-burst {
+    box-shadow:none !important;
+  }
+
+  .ps-meetings-room .ps-meetings-reaction-panel {
+    box-shadow:0 14px 32px rgb(0 0 0 / 28%) !important;
+  }
+
+  .ps-meetings-room .ps-meetings-chat-panel {
+    box-shadow:0 14px 32px rgb(0 0 0 / 22%) !important;
+  }
+}

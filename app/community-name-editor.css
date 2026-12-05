@@ -6813,3 +6813,508 @@ body:has(.ps-community-picker-modal.is-name-style-modal) .ps-community-editor-ov
     top: 192px !important;
   }
 }
+
+
+/* Name Atelier canonical typography: the Aa tile and all three previews use
+   the exact same font family. Every style keeps the entered letter casing. */
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-font-option.is-name-style-classic > .ps-community-name-font-specimen,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy > .ps-community-name-render.is-name-style-classic,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-member-copy > .community-member-nameplate.is-name-style-classic,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta > .community-chat-author.is-name-style-classic {
+  font-family: var(--font-name-classic), Inter, system-ui, sans-serif !important;
+  font-weight: 400 !important;
+  font-stretch: normal !important;
+  font-style: normal !important;
+  font-variant: normal !important;
+  font-variant-caps: normal !important;
+  font-feature-settings: "smcp" 0, "c2sc" 0, "pcap" 0, "c2pc" 0 !important;
+  font-synthesis: none !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-font-option.is-name-style-tempo > .ps-community-name-font-specimen,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy > .ps-community-name-render.is-name-style-tempo,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-member-copy > .community-member-nameplate.is-name-style-tempo,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta > .community-chat-author.is-name-style-tempo {
+  font-family: var(--font-name-tempo), Zilla Slab, Georgia, serif !important;
+  font-weight: 400 !important;
+  font-stretch: normal !important;
+  font-style: normal !important;
+  font-variant: normal !important;
+  font-variant-caps: normal !important;
+  font-feature-settings: "smcp" 0, "c2sc" 0, "pcap" 0, "c2pc" 0 !important;
+  font-synthesis: none !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-font-option.is-name-style-sakura > .ps-community-name-font-specimen,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy > .ps-community-name-render.is-name-style-sakura,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-member-copy > .community-member-nameplate.is-name-style-sakura,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta > .community-chat-author.is-name-style-sakura {
+  font-family: var(--font-name-sakura), Cherry Bomb One, cursive !important;
+  font-weight: 400 !important;
+  font-stretch: normal !important;
+  font-style: normal !important;
+  font-variant: normal !important;
+  font-variant-caps: normal !important;
+  font-feature-settings: "smcp" 0, "c2sc" 0, "pcap" 0, "c2pc" 0 !important;
+  font-synthesis: none !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-font-option.is-name-style-jellybean > .ps-community-name-font-specimen,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy > .ps-community-name-render.is-name-style-jellybean,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-member-copy > .community-member-nameplate.is-name-style-jellybean,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta > .community-chat-author.is-name-style-jellybean {
+  font-family: var(--font-name-jellybean), Chicle, cursive !important;
+  font-weight: 400 !important;
+  font-stretch: normal !important;
+  font-style: normal !important;
+  font-variant: normal !important;
+  font-variant-caps: normal !important;
+  font-feature-settings: "smcp" 0, "c2sc" 0, "pcap" 0, "c2pc" 0 !important;
+  font-synthesis: none !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-font-option.is-name-style-modern > .ps-community-name-font-specimen,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy > .ps-community-name-render.is-name-style-modern,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-member-copy > .community-member-nameplate.is-name-style-modern,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta > .community-chat-author.is-name-style-modern {
+  font-family: var(--font-name-modern), MuseoModerno, sans-serif !important;
+  font-weight: 400 !important;
+  font-stretch: normal !important;
+  font-style: normal !important;
+  font-variant: normal !important;
+  font-variant-caps: normal !important;
+  font-feature-settings: "smcp" 0, "c2sc" 0, "pcap" 0, "c2pc" 0 !important;
+  font-synthesis: none !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-font-option.is-name-style-medieval > .ps-community-name-font-specimen,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy > .ps-community-name-render.is-name-style-medieval,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-member-copy > .community-member-nameplate.is-name-style-medieval,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta > .community-chat-author.is-name-style-medieval {
+  font-family: var(--font-name-medieval), UnifrakturMaguntia, serif !important;
+  font-weight: 400 !important;
+  font-stretch: normal !important;
+  font-style: normal !important;
+  font-variant: normal !important;
+  font-variant-caps: normal !important;
+  font-feature-settings: "smcp" 0, "c2sc" 0, "pcap" 0, "c2pc" 0 !important;
+  font-synthesis: none !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-font-option.is-name-style-8bit > .ps-community-name-font-specimen,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy > .ps-community-name-render.is-name-style-8bit,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-member-copy > .community-member-nameplate.is-name-style-8bit,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta > .community-chat-author.is-name-style-8bit {
+  font-family: var(--font-name-pixel), Pixelify Sans, monospace !important;
+  font-weight: 400 !important;
+  font-stretch: normal !important;
+  font-style: normal !important;
+  font-variant: normal !important;
+  font-variant-caps: normal !important;
+  font-feature-settings: "smcp" 0, "c2sc" 0, "pcap" 0, "c2pc" 0 !important;
+  font-synthesis: none !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-font-option.is-name-style-vampyre > .ps-community-name-font-specimen,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy > .ps-community-name-render.is-name-style-vampyre,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-member-copy > .community-member-nameplate.is-name-style-vampyre,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta > .community-chat-author.is-name-style-vampyre {
+  font-family: var(--font-name-vampyre), Creepster, fantasy !important;
+  font-weight: 400 !important;
+  font-stretch: normal !important;
+  font-style: normal !important;
+  font-variant: normal !important;
+  font-variant-caps: normal !important;
+  font-feature-settings: "smcp" 0, "c2sc" 0, "pcap" 0, "c2pc" 0 !important;
+  font-synthesis: none !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-font-option.is-name-style-monkey-bars > .ps-community-name-font-specimen,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy > .ps-community-name-render.is-name-style-monkey-bars,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-member-copy > .community-member-nameplate.is-name-style-monkey-bars,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta > .community-chat-author.is-name-style-monkey-bars {
+  font-family: var(--font-name-monkey), Playpen Sans, cursive !important;
+  font-weight: 400 !important;
+  font-stretch: normal !important;
+  font-style: normal !important;
+  font-variant: normal !important;
+  font-variant-caps: normal !important;
+  font-feature-settings: "smcp" 0, "c2sc" 0, "pcap" 0, "c2pc" 0 !important;
+  font-synthesis: none !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-font-option.is-name-style-mainframe > .ps-community-name-font-specimen,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy > .ps-community-name-render.is-name-style-mainframe,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-member-copy > .community-member-nameplate.is-name-style-mainframe,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta > .community-chat-author.is-name-style-mainframe {
+  font-family: var(--font-name-mainframe), Orbitron, monospace !important;
+  font-weight: 400 !important;
+  font-stretch: normal !important;
+  font-style: normal !important;
+  font-variant: normal !important;
+  font-variant-caps: normal !important;
+  font-feature-settings: "smcp" 0, "c2sc" 0, "pcap" 0, "c2pc" 0 !important;
+  font-synthesis: none !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-font-option.is-name-style-headbang > .ps-community-name-font-specimen,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy > .ps-community-name-render.is-name-style-headbang,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-member-copy > .community-member-nameplate.is-name-style-headbang,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta > .community-chat-author.is-name-style-headbang {
+  font-family: var(--font-name-headbang), New Rocker, serif !important;
+  font-weight: 400 !important;
+  font-stretch: normal !important;
+  font-style: normal !important;
+  font-variant: normal !important;
+  font-variant-caps: normal !important;
+  font-feature-settings: "smcp" 0, "c2sc" 0, "pcap" 0, "c2pc" 0 !important;
+  font-synthesis: none !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-font-option.is-name-style-journal > .ps-community-name-font-specimen,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy > .ps-community-name-render.is-name-style-journal,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-member-copy > .community-member-nameplate.is-name-style-journal,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta > .community-chat-author.is-name-style-journal {
+  font-family: var(--font-handwriting), Kalam, cursive !important;
+  font-weight: 400 !important;
+  font-stretch: normal !important;
+  font-style: normal !important;
+  font-variant: normal !important;
+  font-variant-caps: normal !important;
+  font-feature-settings: "smcp" 0, "c2sc" 0, "pcap" 0, "c2pc" 0 !important;
+  font-synthesis: none !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-font-option.is-name-style-display > .ps-community-name-font-specimen,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy > .ps-community-name-render.is-name-style-display,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-member-copy > .community-member-nameplate.is-name-style-display,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta > .community-chat-author.is-name-style-display {
+  font-family: var(--font-name-display), Barlow Condensed, sans-serif !important;
+  font-weight: 400 !important;
+  font-stretch: normal !important;
+  font-style: normal !important;
+  font-variant: normal !important;
+  font-variant-caps: normal !important;
+  font-feature-settings: "smcp" 0, "c2sc" 0, "pcap" 0, "c2pc" 0 !important;
+  font-synthesis: none !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-font-option.is-name-style-editorial > .ps-community-name-font-specimen,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy > .ps-community-name-render.is-name-style-editorial,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-member-copy > .community-member-nameplate.is-name-style-editorial,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta > .community-chat-author.is-name-style-editorial {
+  font-family: var(--font-name-editorial), DM Serif Display, Georgia, serif !important;
+  font-weight: 400 !important;
+  font-stretch: normal !important;
+  font-style: normal !important;
+  font-variant: normal !important;
+  font-variant-caps: normal !important;
+  font-feature-settings: "smcp" 0, "c2sc" 0, "pcap" 0, "c2pc" 0 !important;
+  font-synthesis: none !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-font-option.is-name-style-elegant > .ps-community-name-font-specimen,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy > .ps-community-name-render.is-name-style-elegant,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-member-copy > .community-member-nameplate.is-name-style-elegant,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta > .community-chat-author.is-name-style-elegant {
+  font-family: var(--font-name-elegant), Bodoni Moda, Georgia, serif !important;
+  font-weight: 400 !important;
+  font-stretch: normal !important;
+  font-style: normal !important;
+  font-variant: normal !important;
+  font-variant-caps: normal !important;
+  font-feature-settings: "smcp" 0, "c2sc" 0, "pcap" 0, "c2pc" 0 !important;
+  font-synthesis: none !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-font-option.is-name-style-geometric > .ps-community-name-font-specimen,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy > .ps-community-name-render.is-name-style-geometric,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-member-copy > .community-member-nameplate.is-name-style-geometric,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta > .community-chat-author.is-name-style-geometric {
+  font-family: var(--font-name-geometric), Space Grotesk, sans-serif !important;
+  font-weight: 400 !important;
+  font-stretch: normal !important;
+  font-style: normal !important;
+  font-variant: normal !important;
+  font-variant-caps: normal !important;
+  font-feature-settings: "smcp" 0, "c2sc" 0, "pcap" 0, "c2pc" 0 !important;
+  font-synthesis: none !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-font-option.is-name-style-retro > .ps-community-name-font-specimen,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy > .ps-community-name-render.is-name-style-retro,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-member-copy > .community-member-nameplate.is-name-style-retro,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta > .community-chat-author.is-name-style-retro {
+  font-family: var(--font-name-retro), Russo One, sans-serif !important;
+  font-weight: 400 !important;
+  font-stretch: normal !important;
+  font-style: normal !important;
+  font-variant: normal !important;
+  font-variant-caps: normal !important;
+  font-feature-settings: "smcp" 0, "c2sc" 0, "pcap" 0, "c2pc" 0 !important;
+  font-synthesis: none !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-font-option.is-name-style-handwritten > .ps-community-name-font-specimen,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy > .ps-community-name-render.is-name-style-handwritten,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-member-copy > .community-member-nameplate.is-name-style-handwritten,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta > .community-chat-author.is-name-style-handwritten {
+  font-family: var(--font-name-handwritten), Permanent Marker, cursive !important;
+  font-weight: 400 !important;
+  font-stretch: normal !important;
+  font-style: normal !important;
+  font-variant: normal !important;
+  font-variant-caps: normal !important;
+  font-feature-settings: "smcp" 0, "c2sc" 0, "pcap" 0, "c2pc" 0 !important;
+  font-synthesis: none !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-font-option.is-name-style-signature > .ps-community-name-font-specimen,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy > .ps-community-name-render.is-name-style-signature,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-member-copy > .community-member-nameplate.is-name-style-signature,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta > .community-chat-author.is-name-style-signature {
+  font-family: var(--font-name-signature), Dancing Script, cursive !important;
+  font-weight: 400 !important;
+  font-stretch: normal !important;
+  font-style: normal !important;
+  font-variant: normal !important;
+  font-variant-caps: normal !important;
+  font-feature-settings: "smcp" 0, "c2sc" 0, "pcap" 0, "c2pc" 0 !important;
+  font-synthesis: none !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-font-option.is-name-style-techno > .ps-community-name-font-specimen,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy > .ps-community-name-render.is-name-style-techno,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-member-copy > .community-member-nameplate.is-name-style-techno,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta > .community-chat-author.is-name-style-techno {
+  font-family: var(--font-name-techno), Audiowide, sans-serif !important;
+  font-weight: 400 !important;
+  font-stretch: normal !important;
+  font-style: normal !important;
+  font-variant: normal !important;
+  font-variant-caps: normal !important;
+  font-feature-settings: "smcp" 0, "c2sc" 0, "pcap" 0, "c2pc" 0 !important;
+  font-synthesis: none !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-font-option.is-name-style-rounded > .ps-community-name-font-specimen,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy > .ps-community-name-render.is-name-style-rounded,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-member-copy > .community-member-nameplate.is-name-style-rounded,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta > .community-chat-author.is-name-style-rounded {
+  font-family: var(--font-name-rounded), Righteous, sans-serif !important;
+  font-weight: 400 !important;
+  font-stretch: normal !important;
+  font-style: normal !important;
+  font-variant: normal !important;
+  font-variant-caps: normal !important;
+  font-feature-settings: "smcp" 0, "c2sc" 0, "pcap" 0, "c2pc" 0 !important;
+  font-synthesis: none !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-font-option.is-name-style-stencil > .ps-community-name-font-specimen,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy > .ps-community-name-render.is-name-style-stencil,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-member-copy > .community-member-nameplate.is-name-style-stencil,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta > .community-chat-author.is-name-style-stencil {
+  font-family: var(--font-name-stencil), Black Ops One, sans-serif !important;
+  font-weight: 400 !important;
+  font-stretch: normal !important;
+  font-style: normal !important;
+  font-variant: normal !important;
+  font-variant-caps: normal !important;
+  font-feature-settings: "smcp" 0, "c2sc" 0, "pcap" 0, "c2pc" 0 !important;
+  font-synthesis: none !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-font-option.is-name-style-discord-display > .ps-community-name-font-specimen,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy > .ps-community-name-render.is-name-style-discord-display,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-member-copy > .community-member-nameplate.is-name-style-discord-display,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta > .community-chat-author.is-name-style-discord-display {
+  font-family: var(--font-name-discord-display), Archivo, sans-serif !important;
+  font-weight: 400 !important;
+  font-stretch: normal !important;
+  font-style: normal !important;
+  font-variant: normal !important;
+  font-variant-caps: normal !important;
+  font-feature-settings: "smcp" 0, "c2sc" 0, "pcap" 0, "c2pc" 0 !important;
+  font-synthesis: none !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-font-option.is-name-style-creator-sans > .ps-community-name-font-specimen,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy > .ps-community-name-render.is-name-style-creator-sans,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-member-copy > .community-member-nameplate.is-name-style-creator-sans,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta > .community-chat-author.is-name-style-creator-sans {
+  font-family: var(--font-name-creator-sans), DM Sans, sans-serif !important;
+  font-weight: 400 !important;
+  font-stretch: normal !important;
+  font-style: normal !important;
+  font-variant: normal !important;
+  font-variant-caps: normal !important;
+  font-feature-settings: "smcp" 0, "c2sc" 0, "pcap" 0, "c2pc" 0 !important;
+  font-synthesis: none !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-font-option.is-name-style-stream-mono > .ps-community-name-font-specimen,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy > .ps-community-name-render.is-name-style-stream-mono,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-member-copy > .community-member-nameplate.is-name-style-stream-mono,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta > .community-chat-author.is-name-style-stream-mono {
+  font-family: var(--font-name-stream-mono), IBM Plex Mono, monospace !important;
+  font-weight: 400 !important;
+  font-stretch: normal !important;
+  font-style: normal !important;
+  font-variant: normal !important;
+  font-variant-caps: normal !important;
+  font-feature-settings: "smcp" 0, "c2sc" 0, "pcap" 0, "c2pc" 0 !important;
+  font-synthesis: none !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-font-option.is-name-style-street-block > .ps-community-name-font-specimen,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy > .ps-community-name-render.is-name-style-street-block,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-member-copy > .community-member-nameplate.is-name-style-street-block,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta > .community-chat-author.is-name-style-street-block {
+  font-family: var(--font-name-street-block), Racing Sans One, sans-serif !important;
+  font-weight: 400 !important;
+  font-stretch: normal !important;
+  font-style: normal !important;
+  font-variant: normal !important;
+  font-variant-caps: normal !important;
+  font-feature-settings: "smcp" 0, "c2sc" 0, "pcap" 0, "c2pc" 0 !important;
+  font-synthesis: none !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-font-option.is-name-style-action-condensed > .ps-community-name-font-specimen,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy > .ps-community-name-render.is-name-style-action-condensed,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-member-copy > .community-member-nameplate.is-name-style-action-condensed,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta > .community-chat-author.is-name-style-action-condensed {
+  font-family: var(--font-name-action-condensed), Teko, sans-serif !important;
+  font-weight: 400 !important;
+  font-stretch: normal !important;
+  font-style: normal !important;
+  font-variant: normal !important;
+  font-variant-caps: normal !important;
+  font-feature-settings: "smcp" 0, "c2sc" 0, "pcap" 0, "c2pc" 0 !important;
+  font-synthesis: none !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-font-option.is-name-style-cyber-racer > .ps-community-name-font-specimen,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy > .ps-community-name-render.is-name-style-cyber-racer,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-member-copy > .community-member-nameplate.is-name-style-cyber-racer,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta > .community-chat-author.is-name-style-cyber-racer {
+  font-family: var(--font-name-cyber-racer), Oxanium, sans-serif !important;
+  font-weight: 400 !important;
+  font-stretch: normal !important;
+  font-style: normal !important;
+  font-variant: normal !important;
+  font-variant-caps: normal !important;
+  font-feature-settings: "smcp" 0, "c2sc" 0, "pcap" 0, "c2pc" 0 !important;
+  font-synthesis: none !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-font-option.is-name-style-epic-rpg > .ps-community-name-font-specimen,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy > .ps-community-name-render.is-name-style-epic-rpg,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-member-copy > .community-member-nameplate.is-name-style-epic-rpg,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta > .community-chat-author.is-name-style-epic-rpg {
+  font-family: var(--font-name-epic-rpg), Cinzel, serif !important;
+  font-weight: 400 !important;
+  font-stretch: normal !important;
+  font-style: normal !important;
+  font-variant: normal !important;
+  font-variant-caps: normal !important;
+  font-feature-settings: "smcp" 0, "c2sc" 0, "pcap" 0, "c2pc" 0 !important;
+  font-synthesis: none !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+/* Typography is the only changing property; size, weight, tracking and baseline
+   stay fixed for the profile, member row, chat row and specimen. */
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-font-option > .ps-community-name-font-specimen {
+  font-size: 24px !important;
+  font-weight: 400 !important;
+  line-height: 1.2 !important;
+  letter-spacing: 0 !important;
+  font-feature-settings: "smcp" 0, "c2sc" 0, "pcap" 0, "c2pc" 0 !important;
+  font-variant-caps: normal !important;
+  text-transform: none !important;
+}
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy > strong.ps-community-name-render {
+  font-size: 28px !important;
+  font-weight: 400 !important;
+  line-height: 1.2 !important;
+  letter-spacing: 0 !important;
+  font-feature-settings: "smcp" 0, "c2sc" 0, "pcap" 0, "c2pc" 0 !important;
+  font-variant-caps: normal !important;
+  text-transform: none !important;
+}
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-member-copy > .community-member-nameplate,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta > .community-chat-author {
+  font-size: 15px !important;
+  font-weight: 400 !important;
+  line-height: 1.25 !important;
+  letter-spacing: 0 !important;
+  font-feature-settings: "smcp" 0, "c2sc" 0, "pcap" 0, "c2pc" 0 !important;
+  font-variant-caps: normal !important;
+  text-transform: none !important;
+}
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy > strong,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-member-copy > strong,
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta > strong {
+  text-transform: none !important;
+  font-variant-caps: normal !important;
+  font-feature-settings: "smcp" 0, "c2sc" 0, "pcap" 0, "c2pc" 0 !important;
+}

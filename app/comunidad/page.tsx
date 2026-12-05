@@ -1601,15 +1601,19 @@ export default function CommunityPage() {
     }
 
     const viewportRect = scrollViewport.getBoundingClientRect();
+    const composer = scrollViewport.parentElement?.querySelector<HTMLElement>(".community-chat-composer-wrap");
+    const typingIndicator = scrollViewport.parentElement?.querySelector<HTMLElement>(".community-chat-typing-indicator");
+    const composerTop = composer?.getBoundingClientRect().top ?? window.innerHeight;
+    const typingTop = typingIndicator?.getBoundingClientRect().top ?? window.innerHeight;
     const pillRect = actionPill.getBoundingClientRect();
-    const safeBottom = Math.min(viewportRect.bottom, window.innerHeight) - 12;
+    const safeBottom = Math.min(viewportRect.bottom, composerTop, typingTop, window.innerHeight) - 12;
     const safeTop = Math.max(viewportRect.top, 0) + 8;
     const overflowBelow = Math.max(0, Math.ceil(pillRect.bottom - safeBottom));
     const availableSpaceAbove = Math.max(0, Math.floor(pillRect.top - safeTop));
     const liftPx = Math.min(overflowBelow, availableSpaceAbove);
 
     setMessageActionsPlacement((current) => {
-      if (liftPx === 0) return current?.messageId === messageId ? null : current;
+      if (liftPx === 0) return null;
       if (current?.messageId === messageId && current.liftPx === liftPx) return current;
       return { messageId, liftPx };
     });
@@ -4833,7 +4837,17 @@ export default function CommunityPage() {
     if (!element) return;
     shouldStickToBottomRef.current =
       element.scrollHeight - element.scrollTop - element.clientHeight < 120;
-  }, []);
+
+    // Re-measure the active message while scrolling so the action pill cannot
+    // slip underneath the bottom edge or the composer as the feed moves.
+    const activeMessageId = hoveredMessageId ?? messageMenuFor ?? reactionPickerFor;
+    if (activeMessageId) {
+      const activeArticle = document.getElementById("post-" + activeMessageId);
+      if (activeArticle instanceof HTMLElement) {
+        updateMessageActionsPlacement(activeMessageId, activeArticle);
+      }
+    }
+  }, [hoveredMessageId, messageMenuFor, reactionPickerFor]);
 
   useEffect(() => {
     const element = feedScrollRef.current;

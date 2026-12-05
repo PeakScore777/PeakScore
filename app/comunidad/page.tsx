@@ -1217,12 +1217,9 @@ async function preloadCommunityProfileMedia(profile: CommunityMemberProfile) {
     if (roleIcon) tasks.push(preloadCommunityProfileImage(roleIcon));
   }
 
-  // Banner media is handled by preloadCommunityProfileBanner. Repeating its
-  // MP4 download here created a second decoder and wasted bandwidth on open.
-  if (profile.nameplate?.assetUrl) {
-    tasks.push(preloadCommunityProfileVideo(profile.nameplate.assetUrl));
-  }
-
+  // Nameplate video is decorative and can take several seconds to decode.
+  // Never put it on the critical path for opening a profile; the card and its
+  // banner must be ready independently of cosmetic motion.
   await Promise.all(tasks);
 }
 
@@ -8389,7 +8386,7 @@ export default function CommunityPage() {
           </div>
         )}
 
-        {!communityProfileStudioOpen && selectedCommunityProfile && (
+        {!communityProfileStudioOpen && !communityProfileLoading && selectedCommunityProfile && (
           <div className="ps-community-profile-overlay" onMouseDown={(event) => {
             if (event.target === event.currentTarget) {
               communityProfileRequestRef.current += 1;

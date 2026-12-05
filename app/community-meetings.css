@@ -13570,3 +13570,12 @@
     height:80px;min-height:80px;max-height:80px;flex-basis:132px;
   }
 }
+
+
+/* Desktop fullscreen uses the bottom dock for chat and roster shortcuts.
+   Keep only the exit-fullscreen action in the upper-right corner. */
+@media (min-width:761px) {
+  .ps-meetings-room.is-fullscreen .ps-meetings-fullscreen-actions > button:nth-child(-n+2) {
+    display:none!important;
+  }
+}

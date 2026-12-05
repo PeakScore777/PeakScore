@@ -2192,7 +2192,9 @@ testCase("desktop floating voice dock shows only core controls, preserves the fu
   assert.match(dockHeader, /onPointerMove=\{handleBackgroundedWindowPointerMove\}/);
   assert.match(dockHeader, /onPointerUp=\{handleBackgroundedWindowPointerUp\}/);
   assert.match(dockHeader, /className="ps-meetings-backgrounded-return"/);
-  assert.match(dockHeader, /Volver a la sala/);
+  assert.match(dockHeader, /aria-label="Volver a la sala de voz"/);
+  assert.match(dockHeader, /<CornerUpLeft size=\{24\}/);
+  assert.doesNotMatch(dockHeader, /<span>Volver a la sala/);
   assert.doesNotMatch(dockHeader, /EN LLAMADA|ps-meetings-fullscreen-rec-dot/);
   assert.match(meetingRoom, /const maxLeft = Math\.max\(8, window\.innerWidth - drag\.width - 8\)/);
   assert.match(meetingRoom, /const maxTop = Math\.max\(8, window\.innerHeight - drag\.height - 8\)/);
@@ -2202,15 +2204,17 @@ testCase("desktop floating voice dock shows only core controls, preserves the fu
   assert.match(meetingsStyles, /@media \(max-width:760px\)[\s\S]*?\.ps-meetings-room\.is-backgrounded \{display:none!important\}/);
 });
 
-testCase("floating call escapes chat stacking layers and uses three small controls without grey backing plates", () => {
+testCase("floating call uses a full-bleed stage, centred 36px controls, and a live borderless return action", () => {
   assert.match(meetingRoom, /return isBackgrounded && typeof document !== "undefined"\s*\? createPortal\(meetingRoomSurface, document\.body\)/);
-  const compactDock = meetingsStyles.slice(meetingsStyles.lastIndexOf("Desktop floating call: render above every community layer"));
-  assert.match(compactDock, /\.ps-meetings-room\.is-backgrounded\s*\{[\s\S]*?position:fixed!important[\s\S]*?z-index:2147483000!important/);
-  assert.match(compactDock, /\.ps-meetings-room\.is-backgrounded \.ps-meetings-controlbar[\s\S]*?background:transparent!important[\s\S]*?box-shadow:none!important/);
-  assert.match(compactDock, /\.ps-meetings-room\.is-backgrounded \.ps-meetings-controls[\s\S]*?background:transparent!important[\s\S]*?box-shadow:none!important/);
-  assert.match(compactDock, /\.ps-meetings-control-group\[data-mobile-av-control\] \.ps-meetings-split-control[\s\S]*?background:transparent!important/);
-  assert.match(compactDock, /\.ps-meetings-split-control > \.ps-meetings-control[\s\S]*?width:28px!important[\s\S]*?height:28px!important/);
-  assert.match(compactDock, /\.ps-meetings-control-group:has\(\.ps-meetings-leave\) \.ps-meetings-leave[\s\S]*?width:28px!important[\s\S]*?height:28px!important/);
+  const compactDock = meetingsStyles.slice(meetingsStyles.lastIndexOf("Desktop floating call finish:"));
+  assert.match(compactDock, /\.ps-meetings-room\.is-backgrounded \.ps-meetings-content[\s\S]*?padding:0!important[\s\S]*?background:transparent!important/);
+  assert.match(compactDock, /\.ps-meetings-room\.is-backgrounded \.ps-meetings-controlbar[\s\S]*?left:50%!important[\s\S]*?transform:translate3d\(-50%,0,0\)!important/);
+  assert.match(compactDock, /\.ps-meetings-room\.is-backgrounded \.ps-meetings-controls[\s\S]*?gap:4px!important/);
+  assert.match(compactDock, /\.ps-meetings-controls \.ps-meetings-control[\s\S]*?width:36px!important[\s\S]*?height:36px!important/);
+  assert.match(compactDock, /\.ps-meetings-room\.is-backgrounded \.ps-meetings-device-chevron[\s\S]*?display:none!important/);
+  assert.match(compactDock, /\.ps-meetings-backgrounded-return[\s\S]*?border:0!important[\s\S]*?background:transparent!important[\s\S]*?box-shadow:none!important/);
+  assert.match(compactDock, /@keyframes psMeetingsReturnAura/);
+  assert.match(meetingRoom, /<CornerUpLeft size=\{24\}/);
 });
 
 testCase("blocked messages and images show sender-only Rafael feedback with progressive warnings", async () => {

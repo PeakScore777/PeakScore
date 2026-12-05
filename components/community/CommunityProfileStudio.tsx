@@ -7875,6 +7875,86 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
   background:#5865f2!important;
 }
 
+/* Profile editor status bubble: one-line preview, same-bubble expansion. */
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.has-status,
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.has-status:hover,
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.has-status:focus,
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.has-status:focus-visible,
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.has-status:active {
+  background:linear-gradient(180deg,#32343a 0%,#292b30 100%)!important;
+  background-color:#292b30!important;
+  border-color:#454850!important;
+  color:#f2f3f5!important;
+  box-shadow:0 7px 18px rgb(0 0 0 / 38%),inset 0 1px 0 rgb(255 255 255 / 5%)!important;
+  filter:none!important;
+  opacity:1!important;
+}
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.has-status {
+  width:fit-content!important;
+  min-width:0!important;
+  max-width:calc(100% - 154px)!important;
+  align-items:center!important;
+  justify-content:flex-start!important;
+  white-space:nowrap!important;
+  cursor:pointer!important;
+  transition:background 120ms ease,box-shadow 120ms ease!important;
+}
+.ps-community-editor-preview-card .ps-community-note-bubble.has-status > .ps-community-note-bubble-text {
+  display:block!important;
+  flex:0 1 auto!important;
+  width:auto!important;
+  min-width:0!important;
+  max-width:100%!important;
+  overflow:hidden!important;
+  white-space:nowrap!important;
+  text-overflow:ellipsis!important;
+  overflow-wrap:normal!important;
+  word-break:normal!important;
+}
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.has-status:hover,
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.has-status:focus-visible {
+  z-index:30!important;
+  align-items:flex-start!important;
+}
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.has-status:hover > .ps-community-note-bubble-text,
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.has-status:focus-visible > .ps-community-note-bubble-text {
+  display:block!important;
+  flex:1 1 auto!important;
+  width:auto!important;
+  max-width:100%!important;
+  overflow:visible!important;
+  white-space:normal!important;
+  text-overflow:clip!important;
+  overflow-wrap:anywhere!important;
+  word-break:normal!important;
+}
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.has-status::before {
+  left:-10px!important;
+  top:1px!important;
+  bottom:auto!important;
+  width:10px!important;
+  height:10px!important;
+  background:#2b2d31!important;
+  box-shadow:0 0 0 2px #232428!important;
+}
+.ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.has-status::after {
+  left:-17px!important;
+  top:-5px!important;
+  bottom:auto!important;
+  width:6px!important;
+  height:6px!important;
+  background:#2b2d31!important;
+  box-shadow:0 0 0 2px #232428!important;
+}
+@media(hover:none) {
+  .ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.has-status:hover > .ps-community-note-bubble-text {
+    overflow:hidden!important;
+    white-space:nowrap!important;
+    text-overflow:ellipsis!important;
+  }
+}
+
+
 `}
 </style>
     </div>

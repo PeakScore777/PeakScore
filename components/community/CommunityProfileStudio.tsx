@@ -3405,8 +3405,8 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
         </div>
       )}
 
-      {statusEditorOpen && (
-        <div className="ps-community-status-overlay" onPointerDown={(event) => {
+      {statusEditorOpen && createPortal((
+        <div className="ps-community-avatar-picker-overlay ps-community-poster-collection-overlay ps-community-status-overlay" onPointerDown={(event) => {
           if (event.target === event.currentTarget) setStatusEditorOpen(false);
         }}>
           <section ref={statusModalRef} className="ps-community-status-modal" role="dialog" aria-modal="true" aria-labelledby="ps-community-status-title">
@@ -3502,94 +3502,9 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
             </footer>
           </section>
         </div>
-      )}
+      ), document.body)}
 
 <style jsx global>{`
-/* Status composer: keep the page backdrop visible and blurred, while removing
-   only the oversized editor shell behind the status dialog. */
-.ps-community-editor-v2:has(> .ps-community-status-overlay) {
-  position:fixed!important;
-  inset:0!important;
-  display:block!important;
-  width:100vw!important;
-  height:100dvh!important;
-  min-width:0!important;
-  min-height:0!important;
-  max-width:none!important;
-  max-height:none!important;
-  margin:0!important;
-  padding:0!important;
-  overflow:visible!important;
-  background:transparent!important;
-  border:0!important;
-  outline:0!important;
-  box-shadow:none!important;
-  filter:none!important;
-  backdrop-filter:none!important;
-  -webkit-backdrop-filter:none!important;
-}
-.ps-community-editor-v2:has(> .ps-community-status-overlay)::before,
-.ps-community-editor-v2:has(> .ps-community-status-overlay)::after {
-  display:none!important;
-  content:none!important;
-}
-.ps-community-editor-v2:has(> .ps-community-status-overlay) > .ps-community-editor-main {
-  display:none!important;
-}
-.ps-community-editor-v2:has(> .ps-community-status-overlay) > .ps-community-status-overlay {
-  position:absolute!important;
-  inset:0!important;
-  z-index:2147483000!important;
-  display:grid!important;
-  place-items:center!important;
-  box-sizing:border-box!important;
-  width:100%!important;
-  height:100%!important;
-  min-width:0!important;
-  min-height:0!important;
-  margin:0!important;
-  padding:20px!important;
-  overflow:auto!important;
-  background:rgb(4 6 9 / 76%)!important;
-  -webkit-backdrop-filter:blur(9px)!important;
-  backdrop-filter:blur(9px)!important;
-  visibility:visible!important;
-  pointer-events:auto!important;
-}
-
-/* Keep the actual community chat visible behind the status dialog.
-   The editor becomes a transparent viewport layer; only the compact status
-   card is opaque. Do not blur or paint a full-page grey/white sheet. */
-.ps-community-editor-overlay:has(.ps-community-status-overlay) {
-  background:transparent!important;
-  background-color:transparent!important;
-  background-image:none!important;
-  -webkit-backdrop-filter:none!important;
-  backdrop-filter:none!important;
-}
-.ps-community-editor-v2:has(> .ps-community-status-overlay) {
-  background:transparent!important;
-  background-color:transparent!important;
-  border:0!important;
-  outline:0!important;
-  box-shadow:none!important;
-  pointer-events:none!important;
-}
-.ps-community-editor-v2:has(> .ps-community-status-overlay) > .ps-community-editor-main {
-  display:none!important;
-}
-.ps-community-editor-v2:has(> .ps-community-status-overlay) > .ps-community-status-overlay {
-  background:rgb(10 15 22 / 10%)!important;
-  background-color:rgb(10 15 22 / 10%)!important;
-  background-image:none!important;
-  -webkit-backdrop-filter:none!important;
-  backdrop-filter:none!important;
-  pointer-events:auto!important;
-}
-.ps-community-editor-v2:has(> .ps-community-status-overlay) > .ps-community-status-overlay > .ps-community-status-modal {
-  pointer-events:auto!important;
-}
-
 /* Emoji picker: scroll only the emoji list, never the page behind the status modal.
    Keep the scrollbar transparent until the pointer enters the scroll area. */
 .ps-community-status-emoji-scroll {

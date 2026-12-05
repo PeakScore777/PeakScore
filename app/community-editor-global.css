@@ -1591,95 +1591,172 @@ body:has(.ps-community-editor-overlay) {
   }
 }
 
-
-/* Curated profile themes: fast selection without opening a freeform color editor. */
-.ps-community-editor-profile-theme-section {
-  gap: 9px;
+/* Two independent profile color stops with one Discord-style picker below them. */
+.ps-community-editor-theme-picker-anchor {
+  position: relative;
+  z-index: 12;
+  width: 100%;
+  min-width: 0;
 }
 
-.ps-community-editor-theme-description {
-  margin: -3px 0 2px;
-  color: #858d96;
-  font-size: 10px;
-  line-height: 1.45;
-}
-
-.ps-community-editor-theme-presets {
+.ps-community-editor-theme-stop-list {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 7px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
   min-width: 0;
 }
 
-.ps-community-editor-theme-preset {
-  display: flex;
+.ps-community-editor-theme-stop {
+  display: grid;
   min-width: 0;
-  min-height: 58px;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 6px;
-  padding: 6px;
-  border: 1px solid #292e35;
+  min-height: 54px;
+  grid-template-columns: 34px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 8px;
+  padding: 7px;
+  border: 1px solid #292f37;
   border-radius: 9px;
   background: #0c0f13;
-  color: #dfe3e7;
+  color: #e5e9ed;
   text-align: left;
   cursor: pointer;
-  transition: border-color .16s ease, background .16s ease, transform .16s ease;
+  transition: border-color .15s ease, background .15s ease;
 }
 
-.ps-community-editor-theme-preset:hover {
-  border-color: #59616a;
-  background: #13171c;
+.ps-community-editor-theme-stop:hover,
+.ps-community-editor-theme-stop.is-active {
+  border-color: #626c78;
+  background: #141920;
 }
 
-.ps-community-editor-theme-preset.is-active {
-  border-color: #b9a47a;
-  background: #171713;
-  box-shadow: inset 0 0 0 1px rgb(185 164 122 / 18%);
-}
-
-.ps-community-editor-theme-preset:focus-visible {
-  outline: 2px solid #b9a47a;
+.ps-community-editor-theme-stop:focus-visible {
+  outline: 2px solid #929eae;
   outline-offset: 2px;
 }
 
-.ps-community-editor-theme-preset-swatch {
+.ps-community-editor-theme-stop > .ps-community-editor-theme-stop-swatch {
   display: block;
-  width: 100%;
-  height: 27px;
-  border: 1px solid rgb(255 255 255 / 16%);
-  border-radius: 5px;
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 12%);
+  width: 34px;
+  height: 34px;
+  grid-row: 1 / 3;
+  border: 1px solid rgb(255 255 255 / 24%);
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 14%);
 }
 
-.ps-community-editor-theme-preset-label {
-  display: block;
+.ps-community-editor-theme-stop > span:nth-child(2) {
+  min-width: 0;
+  color: #e4e8ec;
+  font-size: 10px;
+  font-weight: 750;
+}
+
+.ps-community-editor-theme-stop small {
   overflow: hidden;
-  color: #c4c9ce;
-  font-size: 9px;
-  font-weight: 700;
-  line-height: 1.2;
+  color: #858e99;
+  font: 8px var(--font-geist-mono), monospace;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.ps-community-editor-theme-preset.is-active .ps-community-editor-theme-preset-label {
-  color: #f1e7d2;
+.ps-community-editor-sidebar-color-picker {
+  position: absolute !important;
+  z-index: 1100 !important;
+  top: calc(100% + 8px) !important;
+  right: auto !important;
+  bottom: auto !important;
+  left: 0 !important;
+  display: grid !important;
+  width: min(100%, 270px) !important;
+  min-width: 0 !important;
+  max-width: calc(100vw - 36px) !important;
+  gap: 9px !important;
+  padding: 10px !important;
+  border: 1px solid #343b45 !important;
+  border-radius: 9px !important;
+  background: #171c23 !important;
+  box-shadow: 0 16px 42px #000c, 0 2px 5px #0008 !important;
+  animation: ps-community-picker-enter 130ms ease both;
+}
+
+.ps-community-color-picker-header {
+  color: #e5e9ef;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.ps-community-editor-sidebar-color-picker .ps-community-color-picker-plane {
+  height: 136px;
+  border-radius: 5px;
+  background-image: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent);
+}
+
+.ps-community-editor-sidebar-color-picker .ps-community-color-picker-hue-wrap {
+  margin: 1px 0 2px;
+}
+
+.ps-community-editor-sidebar-color-picker .ps-community-color-picker-hue {
+  height: 14px;
+  background: linear-gradient(90deg,#ff0000 0%,#ffff00 16.66%,#00ff00 33.33%,#00ffff 50%,#0000ff 66.66%,#ff00ff 83.33%,#ff0000 100%) !important;
+}
+
+.ps-community-editor-sidebar-color-picker .ps-community-color-picker-hue::-webkit-slider-runnable-track {
+  height: 14px;
+  background: transparent;
+}
+
+.ps-community-editor-sidebar-color-picker .ps-community-color-picker-hue::-moz-range-track {
+  height: 14px;
+  background: transparent;
+}
+
+.ps-community-editor-sidebar-color-picker .ps-community-color-picker-hex {
+  height: 38px;
+  gap: 8px;
+  border-color: #343c47;
+  border-radius: 6px;
+  background: #222a35;
+  padding: 0 8px;
+}
+
+.ps-community-color-picker-value-swatch {
+  display: block;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 4px;
+}
+
+.ps-community-editor-sidebar-color-picker .ps-community-color-picker-hex button {
+  width: 27px;
+  height: 27px;
+  flex: 0 0 27px;
+  color: #b5c0ce;
+}
+
+.ps-community-editor-sidebar-color-picker .ps-community-color-picker-hex button:hover {
+  background: #354254;
+  color: #fff;
 }
 
 @media (max-width: 760px) {
-  .ps-community-editor-theme-presets {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 6px;
+  .ps-community-editor-sidebar-color-picker {
+    width: 100% !important;
+    max-width: calc(100vw - 36px) !important;
   }
 
-  .ps-community-editor-theme-preset {
-    min-height: 54px;
-    padding: 5px;
+  .ps-community-editor-sidebar-color-picker .ps-community-color-picker-plane {
+    height: 128px;
   }
+}
 
-  .ps-community-editor-theme-preset-swatch {
-    height: 24px;
+@media (prefers-reduced-motion: reduce) {
+  .ps-community-editor-theme-stop,
+  .ps-community-editor-sidebar-color-picker {
+    animation: none !important;
+    transition: none !important;
   }
 }

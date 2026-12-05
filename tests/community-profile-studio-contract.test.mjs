@@ -1602,3 +1602,33 @@ test("profile color picker expands the left settings rail and pushes later secti
   assert.match(editorCss, /min-height: 66px/);
   assert.match(editorCss, /width: 42px/);
 });
+
+
+test("profile theme updates only the selected stop and has no removed recent-colors setter", () => {
+  assert.doesNotMatch(studio, /setRecentCardColors|recentCardColors/);
+  assert.match(studio, /if \(activeThemeStop === "top"\) \{[\\s\\S]*?updateCardColor\(normalized\)/);
+  assert.match(studio, /setThemeColorSecondary\(normalized\)/);
+  assert.ok(studio.includes('"--status-theme": cardColor'));
+  assert.ok(studio.includes('"--status-theme-secondary": themeColorSecondary'));
+});
+
+test("profile editor rail is wider and signature name never wraps", async () => {
+  assert.match(studio, /grid-template-columns:310px minmax\(0,1fr\)!important/);
+  assert.match(studio, /grid-template-columns:280px minmax\(0,1fr\)!important/);
+
+  const editorCss = await readFile(new URL("../app/community-editor-global.css", import.meta.url), "utf8");
+  assert.match(editorCss, /grid-template-columns: 310px minmax\(0, 1fr\) !important/);
+  assert.match(editorCss, /ps-community-editor-nameplate-copy[\\s\\S]*?white-space: nowrap !important/);
+  assert.match(editorCss, /ps-community-editor-preview-avatar[\\s\\S]*?border-color: var\(--editor-card/);
+});
+
+test("name appearance picker uses a black modal, top-right close button and separated bottom actions", () => {
+  assert.match(studio, /className="ps-community-picker-footer"[\\s\\S]*?is-name-style-footer/);
+  assert.match(nameStyleEditorCss, /ps-community-picker-modal\\.is-name-style-modal/);
+  assert.match(nameStyleEditorCss, /right: 20px !important/);
+  assert.match(nameStyleEditorCss, /top: 50% !important/);
+  assert.match(nameStyleEditorCss, /justify-content: space-between !important/);
+  assert.match(nameStyleEditorCss, /background: #050607 !important/);
+  assert.match(nameStyleEditorCss, /background: #070809 !important/);
+  assert.match(nameStyleEditorCss, /var\\(--status-theme, #08090b\\)/);
+});

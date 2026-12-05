@@ -18,7 +18,6 @@ function initializePostHog() {
 function handleOffline() {
   if (!initialized) return;
   restoreCaptureAfterReconnect = !posthog.has_opted_out_capturing();
-  posthog.disabled = true;
   if (restoreCaptureAfterReconnect) posthog.opt_out_capturing();
 }
 
@@ -27,7 +26,6 @@ function handleOnline() {
     initializePostHog();
     return;
   }
-  posthog.disabled = false;
   if (restoreCaptureAfterReconnect) {
     restoreCaptureAfterReconnect = false;
     posthog.opt_in_capturing({ captureEventName: false });

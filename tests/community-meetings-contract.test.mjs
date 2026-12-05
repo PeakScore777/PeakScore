@@ -2204,18 +2204,19 @@ testCase("desktop floating voice dock shows only core controls, preserves the fu
   assert.match(meetingsStyles, /@media \(max-width:760px\)[\s\S]*?\.ps-meetings-room\.is-backgrounded \{display:none!important\}/);
 });
 
-testCase("floating call uses a full-bleed stage, centred 36px controls, and a live borderless return action", () => {
+testCase("floating call uses a black stateful capsule and shows only the complete local profile", () => {
   assert.match(meetingRoom, /return isBackgrounded && typeof document !== "undefined"\s*\? createPortal\(meetingRoomSurface, document\.body\)/);
-  const compactDock = meetingsStyles.slice(meetingsStyles.lastIndexOf("Desktop floating call finish:"));
-  assert.match(compactDock, /\.ps-meetings-room\.is-backgrounded \.ps-meetings-content[\s\S]*?padding:0!important[\s\S]*?background:transparent!important/);
-  assert.match(compactDock, /\.ps-meetings-room\.is-backgrounded \.ps-meetings-controlbar[\s\S]*?left:50%!important[\s\S]*?transform:translate3d\(-50%,0,0\)!important/);
-  assert.match(compactDock, /\.ps-meetings-room\.is-backgrounded \.ps-meetings-controls[\s\S]*?gap:4px!important/);
-  assert.match(compactDock, /\.ps-meetings-controls \.ps-meetings-control[\s\S]*?width:36px!important[\s\S]*?height:36px!important/);
-  assert.match(compactDock, /\.ps-meetings-room\.is-backgrounded \.ps-meetings-device-chevron[\s\S]*?display:none!important/);
-  assert.match(compactDock, /\.ps-meetings-backgrounded-return[\s\S]*?border:0!important[\s\S]*?background:transparent!important[\s\S]*?box-shadow:none!important/);
-  assert.match(compactDock, /\.ps-meetings-backgrounded-return:hover,[\s\S]*?background:transparent!important[\s\S]*?box-shadow:none!important/);
-  assert.match(compactDock, /@keyframes psMeetingsReturnAura/);
-  assert.match(meetingRoom, /<CornerUpLeft size=\{24\}/);
+  assert.match(meetingRoom, /if \(isBackgrounded\) return participant\.isLocal/);
+  assert.match(meetingRoom, /: galleryParticipants\.map\(\(participant\) => \{/);
+  assert.match(meetingRoom, /!isBackgrounded && \(screenShare \|\| isScreenShareStarting\)/);
+  const dock = meetingsStyles.slice(meetingsStyles.lastIndexOf("Backgrounded desktop dock: true black card"));
+  assert.match(dock, /\.ps-meetings-room\.is-backgrounded[\s\S]*?background:#030405!important/);
+  assert.match(dock, /\.ps-meetings-room\.is-backgrounded \.ps-meetings-backgrounded-header[\s\S]*?background:#030405!important/);
+  assert.match(dock, /\.ps-meetings-room\.is-backgrounded \.ps-meetings-controls[\s\S]*?border-radius:999px!important[\s\S]*?background:#030405!important/);
+  assert.match(dock, /data-mobile-av-control="microphone"[\s\S]*?\.ps-meetings-control\.is-active[\s\S]*?background:#10281a!important/);
+  assert.match(dock, /\.ps-meetings-control\.is-muted[\s\S]*?background:#190b10!important/);
+  assert.match(dock, /\.ps-meetings-control\.is-camera-off[\s\S]*?background:#111214!important/);
+  assert.match(dock, /\.ps-meetings-camera-tile\.is-audio-only \.ps-meetings-avatar[\s\S]*?width:124px!important[\s\S]*?height:124px!important/);
 });
 
 testCase("blocked messages and images show sender-only Rafael feedback with progressive warnings", async () => {

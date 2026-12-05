@@ -2,12 +2,18 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [keruvHardening, keruvMentionGuard, keruvStatusMigration, queuePrivilegesMigration, guardianServiceRoleMigration] = await Promise.all([
+const [keruvHardening, keruvMentionGuard, keruvStatusMigration, queuePrivilegesMigration, guardianServiceRoleMigration, keruvInsultMigration, keruvContextFallbackMigration, keruvContextFallbackFix, keruvGemini, communityPage, communityGlobalCss] = await Promise.all([
   readFile(new URL("../supabase/migrations/20261201231000_guardian_moderation_hardening.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261201232000_keruv_mass_mention_and_status.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261201233000_keruv_security_status_accuracy.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261201234000_rafael_review_queue_least_privilege.sql", import.meta.url), "utf8"),
   readFile(new URL("../supabase/migrations/20261203000107_fix_guardian_service_role_claim_checks.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261205162204_keruv_common_spanish_personal_insults.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261205162302_keruv_contextual_insult_fallback.sql", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261205162323_keruv_contextual_insult_fallback_fix.sql", import.meta.url), "utf8"),
+  readFile(new URL("../lib/community/keruv-gemini.ts", import.meta.url), "utf8"),
+  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
 ]);
 
 testCase("KÉRUV normalizes common disguised URLs and blocks known redirectors and IP literals", () => {
@@ -91,4 +97,24 @@ testCase("KÉRUV and RAFAEL server RPCs accept the signed service_role JWT claim
   assert.match(guardianServiceRoleMigration, /current_setting\(''request\.jwt\.claim\.role''/);
   assert.match(guardianServiceRoleMigration, /pg_get_functiondef\(v_function\)/);
   assert.match(guardianServiceRoleMigration, /strpos\(v_definition, v_old_guard\)/);
+});
+
+
+testCase("KÉRUV routes Spanish personal-insult candidates through Gemini and keeps a local fallback", () => {
+  assert.match(keruvGemini, /idiot\[oa\]s\?/);
+  assert.match(keruvGemini, /lidiot\[oa\]s\?/);
+  assert.match(keruvGemini, /imb\[eé\]cil/);
+  assert.match(keruvGemini, /insultos? como idiota, lidiota, imbécil, estúpido/i);
+  assert.match(keruvInsultMigration, /lidiot\[ao\]s\?/);
+  assert.match(keruvContextFallbackMigration, /Contextual\/quoted mentions are left to Gemini/);
+  assert.match(keruvContextFallbackFix, /\(un \|una \)/);
+  assert.match(keruvContextFallbackFix, /te comportas como\|te crees/);
+});
+
+testCase("Community chat omits the red Rafael warning pill and keeps @mentions readable in light mode", () => {
+  assert.doesNotMatch(communityPage, /community-chat-rafael-warning-pill/);
+  assert.doesNotMatch(communityPage, /aria-label="Alerta de convivencia"/);
+  assert.match(communityGlobalCss, /data-community-surface="light"[\s\S]*?community-chat-mention/);
+  assert.match(communityGlobalCss, /-webkit-text-fill-color: #56327f !important/);
+  assert.match(communityGlobalCss, /community-chat-mention-self/);
 });

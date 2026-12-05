@@ -1665,44 +1665,28 @@ export default function CommunityPage() {
   const [isMobileMeetingViewport, setIsMobileMeetingViewport] = useState(false);
 
   useEffect(() => {
-    // Supabase's manual start/stop methods replace its default tab-visibility
-    // listener, so this handler owns both visibility and connectivity.
-    const syncAuthRefresh = () => {
-      if (navigator.onLine && document.visibilityState === "visible") {
-        supabase.auth.startAutoRefresh();
-      } else {
-        supabase.auth.stopAutoRefresh();
-      }
-    };
+    // The shared Supabase browser client owns auth refresh and realtime
+    // transport globally. This effect only coordinates the community UI.
     const handleOffline = () => {
       setIsCommunityOnline(false);
       setLoading(false);
       setError(COMMUNITY_OFFLINE_MESSAGE);
       setSending(false);
       setUploadingAttachment(false);
-      syncAuthRefresh();
-      supabase.realtime.disconnect();
     };
     const handleOnline = () => {
       setIsCommunityOnline(true);
       setLoading(true);
       setError((current) => current === COMMUNITY_OFFLINE_MESSAGE ? "" : current);
-      syncAuthRefresh();
-      supabase.realtime.connect();
-      setPresenceReconnectKey((current) => current + 1);
     };
-    const handleVisibilityChange = () => syncAuthRefresh();
 
     window.addEventListener("offline", handleOffline);
     window.addEventListener("online", handleOnline);
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-    syncAuthRefresh();
     if (!navigator.onLine) handleOffline();
 
     return () => {
       window.removeEventListener("offline", handleOffline);
       window.removeEventListener("online", handleOnline);
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, []);
 

@@ -6634,11 +6634,15 @@ export default function CommunityPage() {
 
         <aside id="community-channel-drawer" className={"community-sidebar " + (mobileChannelsOpen ? "community-sidebar-open" : "")}>
           <div className="community-server-header relative isolate flex min-h-[78px] items-center overflow-visible border-b border-[#28313d] px-3 py-2">
-            {activeSpace?.banner_url && activeSpaceBannerMediaKind === "video" && (
-              <video key={activeSpace.banner_path ?? activeSpace.banner_url} src={activeSpace.banner_url}
-                autoPlay muted loop playsInline preload="metadata" disablePictureInPicture
-                aria-hidden="true" className="community-server-banner-image community-server-banner-video"/>
-            )}
+            {activeSpace?.banner_url
+              && activeSpaceBannerMediaKind === "video"
+              && (!isMobileCommunityViewport || mobileChannelsOpen) && (
+                <video key={activeSpace.banner_path ?? activeSpace.banner_url} src={activeSpace.banner_url}
+                  autoPlay muted loop playsInline
+                  preload={isMobileCommunityViewport ? "metadata" : "none"}
+                  disablePictureInPicture aria-hidden="true"
+                  className="community-server-banner-image community-server-banner-video"/>
+              )}
             {activeSpace?.banner_url && activeSpaceBannerMediaKind === "image" && (
               <Image src={activeSpace.banner_url} alt="" fill unoptimized loading="eager"
                 sizes="360px" className="community-server-banner-image"/>

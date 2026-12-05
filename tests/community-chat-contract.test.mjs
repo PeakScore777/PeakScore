@@ -794,3 +794,14 @@ testCase("last message action pill stays fully framed and clear of the feed edge
 testCase("empty channel welcome heading uses black text in the light community theme", () => {
   assert.match(styles, /data-community-surface="light"\] \.community-layout \.community-chat-welcome h2\s*\{[\s\S]*?color:\s*#111318\s*!important[\s\S]*?-webkit-text-fill-color:\s*#111318\s*!important/);
 });
+
+
+testCase("tablet chat typography, channel title and emoji controls are enlarged without changing phone breakpoints", () => {
+  assert.match(chatCoreStyles, /@media \(min-width: 768px\) and \(max-width: 1100px\)/);
+  assert.match(chatCoreStyles, /community-chat-title h1[\s\S]*?font-size: 14px !important/);
+  assert.match(chatCoreStyles, /community-chat-message-body[\s\S]*?font-size: 16px !important/);
+  assert.match(chatCoreStyles, /community-chat-author-link[\s\S]*?font-size: 12px !important/);
+  assert.match(chatCoreStyles, /community-chat-composer-emoji-picker button[\s\S]*?font-size: 24px !important/);
+  assert.match(chatCoreStyles, /community-chat-reaction-picker button[\s\S]*?font-size: 22px !important/);
+  assert.match(chatCoreStyles, /community-chat-composer-emoji-trigger svg[\s\S]*?width: 22px !important/);
+});

@@ -102,7 +102,7 @@ export async function POST(request: Request) {
       code: spaceError.code,
       spaceId,
     });
-    return fail("No se pudo consultar la comunidad. Verifica la conexión del servidor con Supabase.", 503);
+    return fail("No se pudo cargar la comunidad. Inténtalo nuevamente más tarde.", 503);
   }
 
   const isPreIcfesCommunity = space?.space_type === "preicfes";
@@ -149,7 +149,7 @@ export async function POST(request: Request) {
         MAX_IMAGE_BYTES,
       );
     } catch (error) {
-      return fail(error instanceof Error ? error.message : "La imagen no es válida.", 400);
+      return fail("No se pudo procesar la imagen. Verifica que sea un archivo PNG, JPG o WebP válido.", 400);
     }
     uploadBuffer = sanitized.buffer;
     contentType = sanitized.contentType;
@@ -165,7 +165,7 @@ export async function POST(request: Request) {
   });
   if (uploadError) {
     console.error("[PeakScore Community] Server branding upload failed.", { code: uploadError.name, mediaKind });
-    return fail("No se pudo guardar el archivo. Comprueba el límite de almacenamiento del bucket.", 503);
+    return fail("No se pudo guardar el archivo. Inténtalo nuevamente más tarde.", 503);
   }
 
   let previousAssetPath: string | null = space.icon_path;
@@ -181,7 +181,7 @@ export async function POST(request: Request) {
         code: bannerLookupError.code,
         spaceId,
       });
-      return fail("La portada todavía no está habilitada en la base de datos remota. Primero debe aplicarse la migración de portada.", 503);
+      return fail("No se pudo actualizar la portada. Inténtalo nuevamente más tarde.", 503);
     }
     previousAssetPath = bannerRow?.banner_path ?? null;
   }

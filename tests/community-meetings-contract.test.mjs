@@ -2181,3 +2181,23 @@ testCase("local screen sharing displays its own captured video instead of a text
   assert.doesNotMatch(localPublishedHandler, /clearTimeout\(screenShareFirstFrameTimeoutRef/);
   assert.match(meetingRoom, /screenShareFirstFrameTimeoutRef\.current = window\.setTimeout/);
 });
+
+
+testCase("desktop floating voice dock shows only core controls, preserves the full avatar frame and can be dragged", () => {
+  const headerStart = meetingRoom.indexOf('className="ps-meetings-backgrounded-header"');
+  const headerEnd = meetingRoom.indexOf("</header>", headerStart);
+  const dockHeader = meetingRoom.slice(headerStart, headerEnd);
+  assert.ok(headerStart >= 0 && headerEnd > headerStart);
+  assert.match(dockHeader, /onPointerDown=\{handleBackgroundedWindowPointerDown\}/);
+  assert.match(dockHeader, /onPointerMove=\{handleBackgroundedWindowPointerMove\}/);
+  assert.match(dockHeader, /onPointerUp=\{handleBackgroundedWindowPointerUp\}/);
+  assert.match(dockHeader, /className="ps-meetings-backgrounded-return"/);
+  assert.match(dockHeader, /Volver a la sala/);
+  assert.doesNotMatch(dockHeader, /EN LLAMADA|ps-meetings-fullscreen-rec-dot/);
+  assert.match(meetingRoom, /const maxLeft = Math\.max\(8, window\.innerWidth - drag\.width - 8\)/);
+  assert.match(meetingRoom, /const maxTop = Math\.max\(8, window\.innerHeight - drag\.height - 8\)/);
+  assert.match(meetingsStyles, /\.ps-meetings-room\.is-backgrounded \.ps-meetings-control-group:not\(\[data-mobile-av-control="microphone"\]\):not\(\[data-mobile-av-control="camera"\]\):not\(:has\(\.ps-meetings-leave\)\)/);
+  assert.match(meetingsStyles, /\.ps-meetings-room\.is-backgrounded \.ps-meetings-device-chevron\s*\{\s*display:none!important/);
+  assert.match(meetingsStyles, /\.ps-meetings-room\.is-backgrounded:has\(\.ps-meetings-controlbar\.is-hidden\)[\s\S]*?padding-bottom:0!important/);
+  assert.match(meetingsStyles, /@media \(max-width:760px\)[\s\S]*?\.ps-meetings-room\.is-backgrounded \{display:none!important\}/);
+});

@@ -4837,20 +4837,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   background-color:transparent!important;
   box-shadow:none!important;
 }
-.ps-community-editor-preview-name-input.is-name-style-8bit {
-  font-size:35px!important;
-  line-height:1.25!important;
-  letter-spacing:-.015em!important;
-  min-height:42px!important;
-  height:42px!important;
-}
-.ps-community-name-style-profile-preview .ps-community-name-style-profile-copy>strong.is-name-style-8bit,
-.ps-community-status-profile-copy>strong.is-name-style-8bit,
-.ps-community-profile-live-readonly-body>.ps-community-editor-preview-name-static.is-name-style-8bit {
-  font-size:clamp(29px,2.5vw,34px)!important;
-  line-height:1.3!important;
-  letter-spacing:-.015em!important;
-}
+/* 8Bit no longer receives per-font size overrides; the common name scale applies. */
 .ps-community-name-style-profile-preview .ps-community-name-style-profile-copy>small,
 .ps-community-status-profile-preview .ps-community-status-profile-copy>small {
   color:var(--status-theme-text,#202126)!important;
@@ -4997,16 +4984,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   animation:none!important;
   transition:border-color .12s ease!important;
 }
-.ps-community-editor-preview-name-input.is-name-style-8bit {
-  font-size:35px!important;
-  line-height:1.25!important;
-  letter-spacing:0!important;
-}
-.ps-community-status-profile-preview .ps-community-status-profile-copy>strong.is-name-style-8bit {
-  font-size:clamp(29px,2.5vw,34px)!important;
-  line-height:1.3!important;
-  letter-spacing:0!important;
-}
+
 .ps-community-status-profile-preview .ps-community-status-profile-copy>small:empty {
   display:none!important;
 }
@@ -5046,14 +5024,12 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   background:none!important;text-shadow:none!important;-webkit-text-stroke:0 transparent!important;
   filter:none!important;
 }
-.ps-community-picker-modal.is-name-style-modal .ps-community-name-member-copy>.community-member-nameplate.is-name-style-8bit {
-  font-size:1.04em!important;line-height:1.28!important;letter-spacing:0!important;
+ .ps-community-picker-modal.is-name-style-modal .ps-community-name-member-copy>.community-member-nameplate.is-name-style-8bit {
   color:var(--name-solid-color,var(--status-theme-text,#202126))!important;
   -webkit-text-fill-color:var(--name-solid-color,var(--status-theme-text,#202126))!important;
   background:none!important;filter:none!important;text-shadow:none!important;-webkit-text-stroke:0 transparent!important;
 }
-.ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta>.community-chat-author.is-name-style-8bit {
-  font-size:1.04em!important;line-height:1.28!important;letter-spacing:0!important;
+ .ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta>.community-chat-author.is-name-style-8bit {
   color:var(--name-solid-color,var(--status-theme-text,#FFFFFF))!important;
   -webkit-text-fill-color:var(--name-solid-color,var(--status-theme-text,#FFFFFF))!important;
   background:none!important;filter:none!important;text-shadow:none!important;-webkit-text-stroke:0 transparent!important;

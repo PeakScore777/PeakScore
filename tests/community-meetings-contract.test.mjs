@@ -2093,7 +2093,8 @@ testCase("meeting outside-dismiss hook keeps a stable dependency tuple for Fast 
 
 testCase("screen-share video detects the first decoded frame across browsers", () => {
   assert.match(meetingRoom, /requestVideoFrameCallback/);
-  assert.match(meetingRoom, /setInterval\(reportFirstFrame, 160\)/);
+  assert.match(meetingRoom, /if \(!video\.requestVideoFrameCallback) \{[\s\S]*?setTimeout\(pollForFirstFrame, 480\)/);
+  assert.doesNotMatch(meetingRoom, /setInterval\(reportFirstFrame, 160\)/);
   assert.match(meetingRoom, /loadedmetadata/);
   assert.match(meetingRoom, /canplay/);
   assert.match(meetingRoom, /cancelVideoFrameCallback/);

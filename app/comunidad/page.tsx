@@ -5703,7 +5703,7 @@ export default function CommunityPage() {
         setError("");
         return false;
       }
-      setError(!isCommunityOnline || !navigator.onLine ? COMMUNITY_OFFLINE_MESSAGE : "No se pudo enviar el mensaje. Inténtalo de nuevo.");
+      setError(!isCommunityOnline || !navigator.onLine ? COMMUNITY_OFFLINE_MESSAGE : "");
       return false;
     } finally {
       setSending(false);

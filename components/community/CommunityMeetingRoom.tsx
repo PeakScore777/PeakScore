@@ -1452,11 +1452,7 @@ export default function CommunityMeetingRoom({
           || payload?.code === "COMMUNITY_NETWORK_UNAVAILABLE";
         connectionFailureMessage = networkIsUnavailable
           ? "No hay conexión a Internet. Comprueba tu conexión e inténtalo de nuevo."
-          : payload?.error || (
-              payload?.code === "LIVEKIT_ENV_MISSING"
-                ? "Faltan las credenciales de LiveKit en .env.local. Reinicia Next.js después de guardarlas."
-                : "No se pudo preparar el acceso a la sala. Revisa la configuración de Meetings."
-            );
+          : payload?.error || "No se pudo preparar el acceso a la sala. Inténtalo nuevamente más tarde.";
         throw new Error("MEETING_CONNECTION_UNAVAILABLE");
       }
       if (!isCurrentAttempt()) return;

@@ -8173,7 +8173,7 @@ export default function CommunityPage() {
           </div>
         )}
 
-        {attachmentPreview && (
+        {attachmentPreview && typeof document !== "undefined" && createPortal((
           <div
             className="community-image-lightbox-overlay"
             role="presentation"
@@ -8205,7 +8205,7 @@ export default function CommunityPage() {
               />
             </section>
           </div>
-        )}
+        ), document.body)}
 
         {messageToDelete && (
           <div

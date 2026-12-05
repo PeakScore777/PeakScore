@@ -575,9 +575,6 @@
 .ps-community-name-font-option.is-name-style-medieval span{
   font-family:"Old English Text MT",UnifrakturMaguntia,serif !important;font-weight:700 !important;
 }
-.ps-community-name-font-option.is-name-style-8bit span{
-  font-family:var(--font-press-start),var(--font-silkscreen),monospace !important;font-size:.82em !important;letter-spacing:-.08em;
-}
 .ps-community-name-font-option.is-name-style-vampyre span{
   font-family:UnifrakturMaguntia,"Old English Text MT",fantasy,serif !important;font-weight:700 !important;
 }
@@ -991,7 +988,6 @@
 .ps-community-name-font-option.is-name-style-jellybean span{ font-family:var(--font-name-jellybean),system-ui,sans-serif !important;font-weight:400 !important; }
 .ps-community-name-font-option.is-name-style-modern span{ font-family:var(--font-name-modern),system-ui,sans-serif !important;font-weight:650 !important; }
 .ps-community-name-font-option.is-name-style-medieval span{ font-family:var(--font-name-medieval),serif !important;font-weight:400 !important; }
-.ps-community-name-font-option.is-name-style-8bit span{ font-family:var(--font-name-pixel),monospace !important;font-weight:400 !important;letter-spacing:-.035em !important; }
 .ps-community-name-font-option.is-name-style-vampyre span{ font-family:var(--font-name-vampyre),fantasy,serif !important;font-weight:400 !important; }
 .ps-community-name-font-option.is-name-style-monkey-bars span{ font-family:var(--font-name-monkey),cursive !important;font-weight:400 !important; }
 .ps-community-name-font-option.is-name-style-mainframe span{ font-family:var(--font-name-mainframe),monospace !important;font-weight:700 !important;letter-spacing:-.045em !important; }
@@ -6124,13 +6120,6 @@ html:has(.ps-community-picker-overlay) * {
 .ps-community-picker-modal.is-name-style-modal .ps-community-name-animation-option .ps-decrypted-cell {
   flex:0 0 auto!important;white-space:pre!important;
 }
-.ps-community-name-font-option.is-name-style-8bit span {
-  font-size: 19px !important;
-  letter-spacing: -0.015em !important;
-}
-
-
-
 /* Keep the configured name pigment consistent in the typeface and status
    previews. The rest of each profile still uses its theme contrast ink. */
 .ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy>strong.color-default,
@@ -6141,17 +6130,6 @@ html:has(.ps-community-picker-overlay) * {
 
 /* 8-bit is a display face, not a condensed micro-font. Keep it at least as
    large as the neighboring type choices in every community surface. */
-.ps-community-name-font-option.is-name-style-8bit span {
-  font-size:24px!important;
-  line-height:1.2!important;
-  letter-spacing:0!important;
-}
-.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy>strong.is-name-style-8bit{
-  font-size:clamp(28px,2.45vw,34px)!important;
-  line-height:1.3!important;
-  letter-spacing:0!important;
-}
-
 /* Never render an invented account handle while Auth metadata is loading. */
 .ps-community-editor-preview-tag:empty,
 .ps-community-name-style-profile-handle:empty {

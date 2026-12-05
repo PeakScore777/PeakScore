@@ -10443,7 +10443,7 @@
   max-height: 430px !important;
   object-fit: contain !important;
 }
-.root :global(.community-image-lightbox-overlay) {
+:global(.community-image-lightbox-overlay) {
   position: fixed !important;
   z-index: 12000 !important;
   inset: 0 !important;
@@ -10456,7 +10456,7 @@
   backdrop-filter: blur(8px) !important;
   animation: community-image-lightbox-in .14s ease-out both;
 }
-.root :global(.community-image-lightbox-dialog) {
+:global(.community-image-lightbox-dialog) {
   position: relative !important;
   display: flex !important;
   width: min(96vw, 1500px) !important;
@@ -10470,7 +10470,7 @@
   background: #050607 !important;
   box-shadow: 0 24px 90px rgb(0 0 0 / 65%) !important;
 }
-.root :global(.community-image-lightbox-image) {
+:global(.community-image-lightbox-image) {
   display: block !important;
   width: auto !important;
   height: auto !important;
@@ -10478,7 +10478,7 @@
   max-height: 100% !important;
   object-fit: contain !important;
 }
-.root :global(.community-image-lightbox-close) {
+:global(.community-image-lightbox-close) {
   position: absolute !important;
   z-index: 2 !important;
   top: 10px !important;
@@ -10513,10 +10513,10 @@
   .root :global(.community-chat-file-pending-image) {
     max-height: 174px !important;
   }
-  .root :global(.community-image-lightbox-overlay) {
+  :global(.community-image-lightbox-overlay) {
     padding: 10px !important;
   }
-  .root :global(.community-image-lightbox-dialog) {
+  :global(.community-image-lightbox-dialog) {
     width: 100% !important;
     height: 92dvh !important;
     padding: 8px !important;
@@ -10524,7 +10524,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .root :global(.community-image-lightbox-overlay) {
+  :global(.community-image-lightbox-overlay) {
     animation: none !important;
   }
 }

@@ -1613,7 +1613,13 @@ export default function CommunityPage() {
     const safeTop = Math.max(viewportRect.top, 0) + 8;
     const overflowBelow = Math.max(0, Math.ceil(originalPillBottom - safeBottom));
     const availableSpaceAbove = Math.max(0, Math.floor(originalPillTop - safeTop));
-    const liftPx = Math.min(overflowBelow, availableSpaceAbove);
+    // When the toolbar enters the bottom 44px of the feed, lift the whole pill
+    // above the message instead of barely nudging it away from the viewport edge.
+    const nearBottomEdge = originalPillBottom > safeBottom - 44;
+    const preferredLift = Math.max(actionPill.offsetHeight + 8, 42);
+    const liftPx = nearBottomEdge
+      ? Math.min(Math.max(overflowBelow, preferredLift), availableSpaceAbove)
+      : 0;
 
     setMessageActionsPlacement((current) => {
       if (liftPx === 0) return null;

@@ -34,7 +34,7 @@ export async function GET(request: Request) {
     .in("slot", slots);
 
   if (equipmentError || !equipment?.length) {
-    if (equipmentError) console.error("[Community] Nameplate lookup failed.", { code: equipmentError.code });
+    if (equipmentError) discardCommunityBackendDiagnostic("[Community] Nameplate lookup failed.", { code: equipmentError.code });
     return NextResponse.json({ nameplates: [] }, { headers: { "Cache-Control": "private, no-store" } });
   }
 
@@ -46,7 +46,7 @@ export async function GET(request: Request) {
     .eq("is_active", true);
 
   if (cosmeticsError) {
-    console.error("[Community] Public nameplate metadata lookup failed.", { code: cosmeticsError.code });
+    discardCommunityBackendDiagnostic("[Community] Public nameplate metadata lookup failed.", { code: cosmeticsError.code });
     return NextResponse.json({ nameplates: [] }, { headers: { "Cache-Control": "private, no-store" } });
   }
 
@@ -69,4 +69,10 @@ export async function GET(request: Request) {
   return NextResponse.json({ nameplates, cosmetics: cosmeticsByUser }, {
     headers: { "Cache-Control": "private, max-age=30, stale-while-revalidate=60" },
   });
+}
+
+
+function discardCommunityBackendDiagnostic(..._details: unknown[]): void {
+  // Backend diagnostics are intentionally not written to terminal output.
+  void _details;
 }

@@ -12679,7 +12679,9 @@
 @media (max-width: 680px), (min-width: 681px) and (max-width: 1180px) and (orientation: portrait) {
   .root :global(.community-layout.community-mobile-gesture-arming .community-server-rail),
   .root :global(.community-layout.community-mobile-gesture-arming .community-chat-column),
-  .root :global(.community-layout.community-mobile-gesture-arming .community-user-panel-dock) {
+  .root :global(.community-layout.community-mobile-gesture-arming .community-user-panel-dock),
+  .root :global(.community-layout.community-mobile-channel-arming .community-member-sidebar),
+  .root :global(.community-layout.community-mobile-member-arming .community-sidebar) {
     will-change: auto !important;
   }
 
@@ -12722,7 +12724,9 @@
 @media (max-width: 680px), (min-width: 681px) and (max-width: 1180px) and (orientation: portrait) {
   .root :global(.community-layout.community-mobile-navigating .community-server-rail),
   .root :global(.community-layout.community-mobile-navigating .community-chat-column),
-  .root :global(.community-layout.community-mobile-navigating .community-user-panel-dock) {
+  .root :global(.community-layout.community-mobile-navigating .community-user-panel-dock),
+  .root :global(.community-layout.community-mobile-channel-gesture .community-member-sidebar),
+  .root :global(.community-layout.community-mobile-member-gesture .community-sidebar) {
     will-change: auto !important;
   }
 

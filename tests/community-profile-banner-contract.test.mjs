@@ -222,15 +222,25 @@ test("signature visual catalogue loading uses a neutral retry state instead of a
 });
 
 
-test("profile card stays hidden until its loader has prepared the complete banner", () => {
+test("profile card opens as soon as server data is ready while visual assets load progressively", () => {
   assert.match(page, /!communityProfileStudioOpen && !communityProfileLoading && selectedCommunityProfile && \(/);
   assert.match(page, /setCommunityProfileLoading\(true\)/);
   assert.match(page, /await prepareCommunityProfile\(memberId\)/);
-  const mediaStart = page.indexOf("async function preloadCommunityProfileMedia");
-  const mediaEnd = page.indexOf("async function preloadCommunityProfileBanner", mediaStart);
-  assert.ok(mediaStart >= 0 && mediaEnd > mediaStart, "profile media preloader exists");
-  const optionalMedia = page.slice(mediaStart, mediaEnd);
-  assert.doesNotMatch(optionalMedia, /tasks\.push\(preloadCommunityProfileVideo\(profile\.nameplate/);
+  assert.match(page, /setCommunityProfileLoading\(false\)/);
+  assert.match(page, /void preloadCommunityProfileBanner\(sourceProfile\)/);
+  assert.match(page, /void preloadCommunityProfileMedia\(sourceProfile\)/);
+
+  const prepareStart = page.indexOf("const prepareCommunityProfile = useCallback");
+  const prepareEnd = page.indexOf("const prefetchCommunityProfile", prepareStart);
+  assert.ok(prepareStart >= 0 && prepareEnd > prepareStart, "profile preparation callback exists");
+  const preparation = page.slice(prepareStart, prepareEnd);
+  assert.doesNotMatch(preparation, /await preloadCommunityProfileBanner/);
+  assert.doesNotMatch(preparation, /await preloadCommunityProfileMedia/);
+
+  const revealStart = page.indexOf("const finishCommunityProfileBannerReveal");
+  const revealEnd = page.indexOf("const handleCommunityProfileBannerError", revealStart);
+  assert.ok(revealStart >= 0 && revealEnd > revealStart, "banner reveal callback exists");
+  assert.doesNotMatch(page.slice(revealStart, revealEnd), /setCommunityProfileLoading\(false\)/);
 });
 
 test("community scrolling and repeated rows use isolated layout work", () => {
@@ -238,23 +248,27 @@ test("community scrolling and repeated rows use isolated layout work", () => {
   assert.match(css, /community-chat-message,[\s\S]*?contain: layout style/);
 });
 
-test("profile preparation uses bounded asset requests and a 2.8-second reveal deadline", () => {
+test("profile preparation keeps bounded asset preloads off the critical reveal path", () => {
   assert.match(page, /const prepareCommunityProfile = useCallback/);
   assert.match(page, /await preloadCommunityProfileImage\(bannerUrl, 2200\)/);
   assert.match(page, /await preloadCommunityProfileVideo\(bannerUrl, 2200\)/);
   assert.match(page, /await prepareCommunityProfile\(memberId\)/);
-  assert.match(page, /\}, 2800\)/);
+  assert.match(page, /void preloadCommunityProfileBanner\(sourceProfile\)/);
+  assert.doesNotMatch(page, /communityProfileDeadlineTimerRef/);
+  assert.doesNotMatch(page, /El perfil superó el límite de 2,8 segundos/);
 });
 
 
-test("a stalled profile or banner shows a retry state by 2.8 seconds instead of leaving the loader active", () => {
-  assert.match(page, /communityProfileDeadlineTimerRef = useRef<number \| null>\(null\)/);
-  assert.match(page, /communityProfileDeadlineTimerRef\.current = window\.setTimeout\(\(\) => \{/);
-  assert.match(page, /El perfil superó el límite de 2,8 segundos/);
-  assert.match(page, /\}, 2800\)/);
-  assert.match(page, /setCommunityProfileLoading\(false\)/);
-  assert.match(page, /clearTimeout\(communityProfileDeadlineTimerRef\.current\)/);
-  assert.match(page, /communityProfileRequestRef\.current \+= 1/);
+test("a stalled profile stays in a neutral loader and retries automatically without invalidating the request", () => {
+  assert.match(page, /communityProfileRetryTimerRef = useRef<number \| null>\(null\)/);
+  assert.match(page, /communityProfileRetryAttemptsRef = useRef\(new Map<string, number>\(\)\)/);
+  assert.match(page, /window\.setTimeout\(\(\) => controller\.abort\(\), 12_000\)/);
+  assert.match(page, /Math\.min\(1_000 \* \(2 \*\* Math\.min\(attempt - 1, 4\)\), 15_000\)/);
+  assert.match(page, /setCommunityProfileError\("Reintentando conexión"\)/);
+  assert.match(page, /dispatchCommunityProfileOpenEvent\(memberId\)/);
+  assert.doesNotMatch(page, /communityProfileDeadlineTimerRef/);
+  assert.doesNotMatch(page, /El perfil superó el límite de 2,8 segundos/);
+  assert.doesNotMatch(page, /No se pudo cargar el perfil/);
 });
 
 

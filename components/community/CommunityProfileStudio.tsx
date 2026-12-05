@@ -4467,7 +4467,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   overflow:hidden!important;
 }
 .ps-community-editor-workspace-discord {
-  display:grid!important;grid-template-columns:minmax(248px,275px) minmax(0,1fr)!important;
+  display:grid!important;grid-template-columns:minmax(310px,330px) minmax(0,1fr)!important;
   flex:1 1 auto!important;width:100%!important;min-width:0!important;min-height:0!important;
   overflow:hidden!important;
 }
@@ -5419,7 +5419,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 /* Definitive profile composition — avatar/status are anchored to the banner,
    never laid out as content inside the bio/name column. */
 .ps-community-editor-workspace-discord {
-  grid-template-columns:minmax(270px,32%) minmax(0,1fr)!important;
+  grid-template-columns:minmax(310px,34%) minmax(0,1fr)!important;
 }
 .ps-community-editor-preview-column {
   display:flex!important;
@@ -5634,7 +5634,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 }
 .ps-community-editor-preview-card .ps-community-editor-preview-meta {margin-top:auto!important;padding-top:0!important}
 @media(max-width:900px) {
-  .ps-community-editor-workspace-discord {grid-template-columns:minmax(220px,34%) minmax(0,1fr)!important}
+  .ps-community-editor-workspace-discord {grid-template-columns:minmax(280px,38%) minmax(0,1fr)!important}
   .ps-community-editor-preview-frame {padding:0 12px!important}
   .ps-community-editor-preview-frame>.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card {
     width:min(530px,calc(100% - 20px))!important;max-width:530px!important;height:min(900px,100%)!important;
@@ -5805,7 +5805,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 /* FINAL: match the compact green reference profile composition.
    Desktop proportions: 420 × 720 CSS px, 184px banner and 116px avatar. */
 .ps-community-editor-workspace-discord {
-  grid-template-columns:220px minmax(0,1fr)!important;
+  grid-template-columns:310px minmax(0,1fr)!important;
 }
 .ps-community-editor-preview-column {
   display:flex!important;
@@ -6364,7 +6364,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 }
 .ps-community-editor-workspace-discord {
   display:grid!important;
-  grid-template-columns:220px minmax(0,1fr)!important;
+  grid-template-columns:310px minmax(0,1fr)!important;
   flex:0 1 auto!important;
   align-self:stretch!important;
   width:100%!important;
@@ -6399,7 +6399,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 }
 @media(max-width:980px) and (min-width:761px) {
   .ps-community-editor-workspace-discord {
-    grid-template-columns:208px minmax(0,1fr)!important;
+    grid-template-columns:280px minmax(0,1fr)!important;
   }
 }
 @media(max-width:760px) {
@@ -6455,7 +6455,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 }
 @media(max-width:980px) and (min-width:761px) {
   .ps-community-editor-workspace-discord {
-    grid-template-columns:208px minmax(0,1fr)!important;
+    grid-template-columns:280px minmax(0,1fr)!important;
   }
   .ps-community-editor-savebar {
     left:auto!important;right:32px!important;bottom:12px!important;

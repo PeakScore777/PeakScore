@@ -3316,7 +3316,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
               <label htmlFor="ps-community-status-input">Estado</label>
               <div className="ps-community-status-input-wrap">
                 <button type="button" className="ps-community-status-emoji-trigger" aria-label="Añadir emoji" aria-controls="ps-community-status-emoji-picker" aria-expanded={statusEmojiOpen} onClick={() => setStatusEmojiOpen((value) => !value)}><Smile size={20}/></button>
-                <input id="ps-community-status-input" ref={statusInputRef} autoFocus value={statusDraft} onChange={(event) => setStatusDraft(limitStatusText(event.target.value, 60))} onKeyDown={(event) => {
+                <input id="ps-community-status-input" ref={statusInputRef} autoFocus maxLength={60} value={statusDraft} onChange={(event) => setStatusDraft(limitStatusText(event.target.value, 60))} onKeyDown={(event) => {
                   if (event.key === "Enter" && !event.shiftKey) {
                     event.preventDefault();
                     applyStatusDraft();

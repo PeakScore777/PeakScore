@@ -598,6 +598,9 @@ testCase("blocked community posts return a private Rafael notice with warning pr
   assert.match(page, /privateModerationFeedback = payload\?\.moderation_feedback \?\? null/);
   assert.match(page, /id: "private-moderation-"/);
   assert.match(page, /setMessages\(\(current\) => \[\.\.\.current, feedbackMessage\]\)/);
+  assert.match(page, /isLocalOnlyNotice\?: boolean/);
+  assert.match(page, /item\.pending \|\| item\.isLocalOnlyNotice/);
+  assert.match(page, /item\.channel_id !== channelId \|\| item\.pending \|\| item\.isLocalOnlyNotice/);
   assert.match(page, /setError\(""\);\s*return false;/);
   assert.match(page, /feedback\.timeout_applied && feedback\.expires_at/);
   assert.doesNotMatch(deleteRoute, /No se pudo enviar el mensaje\. Inténtalo de nuevo\./);

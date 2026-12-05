@@ -100,7 +100,10 @@ testCase("meeting access stays disabled until both free-tier and server credenti
   assert.match(tokenRoute, /LIVEKIT_URL_INVALID/);
   assert.doesNotMatch(tokenRoute, /NEXT_PUBLIC_LIVEKIT/);
   assert.match(tokenRoute, /ttl: "15m"/);
-  assert.match(meetingRoom, /connectionFailureMessage = payload\?\.error/);
+  const offlinePriorityStart = meetingRoom.indexOf("const browserIsOffline = typeof navigator !== \"undefined\" && navigator.onLine === false");
+  const payloadErrorFallback = meetingRoom.indexOf(": payload?.error ||", offlinePriorityStart);
+  assert.ok(offlinePriorityStart >= 0 && payloadErrorFallback > offlinePriorityStart, "offline detection must take priority over stale authentication errors");
+  assert.match(meetingRoom, /"No hay conexión a Internet\. Comprueba tu conexión e inténtalo de nuevo\."/);
   assert.match(meetingRoom, /<p>\{error\}<\/p>/);
 });
 
@@ -1024,7 +1027,10 @@ testCase("Freesound playback no longer depends on WebAudio oscillator synthesis"
 });
 
 testCase("Meeting connection errors display safe, actionable server diagnostics", () => {
-  assert.match(meetingRoom, /connectionFailureMessage = payload\?\.error/);
+  const offlinePriorityStart = meetingRoom.indexOf("const browserIsOffline = typeof navigator !== \"undefined\" && navigator.onLine === false");
+  const payloadErrorFallback = meetingRoom.indexOf(": payload?.error ||", offlinePriorityStart);
+  assert.ok(offlinePriorityStart >= 0 && payloadErrorFallback > offlinePriorityStart, "offline detection must take priority over stale authentication errors");
+  assert.match(meetingRoom, /"No hay conexión a Internet\. Comprueba tu conexión e inténtalo de nuevo\."/);
   assert.match(meetingRoom, /<p>\{error\}<\/p>/);
   assert.match(tokenRoute, /LIVEKIT_ENV_MISSING/);
   assert.match(tokenRoute, /MEETING_SESSION_ERROR/);

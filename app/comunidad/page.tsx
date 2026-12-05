@@ -5086,6 +5086,7 @@ export default function CommunityPage() {
     };
 
     let privateKeruvReason: string | null = null;
+    let attachmentAcceptedByServer = false;
     try {
       let savedMessage: Message;
       if (submittedFile) {
@@ -5142,8 +5143,9 @@ export default function CommunityPage() {
         }
 
         const row = payload.message;
-        // Remove the composer preview as soon as the server confirms the upload.
-        // The sent image remains visible as the message attachment in the timeline.
+        // The upload is now durable. Remove the composer preview immediately,
+        // even if signing its display URL takes longer or fails afterward.
+        attachmentAcceptedByServer = true;
         setAttachmentFile((current) => current === submittedFile ? null : current);
         setAttachmentPreviewUrl(null);
         let attachmentUrl: string | null = null;
@@ -5226,7 +5228,9 @@ export default function CommunityPage() {
       setMessages((current) => current.filter((item) => item.id !== pendingId));
       if (activeChannelIdRef.current === channel.id) {
         if (!draftRef.current) setComposerDraftNow(body);
-        if (submittedFile && !timeoutActivatedDuringSend && !raidHoldActivatedDuringSend) setAttachmentFile((current) => current ?? submittedFile);
+        if (submittedFile && !attachmentAcceptedByServer && !timeoutActivatedDuringSend && !raidHoldActivatedDuringSend) {
+          setAttachmentFile((current) => current ?? submittedFile);
+        }
         if (submittedReply && !timeoutActivatedDuringSend) setReplyingTo((current) => current ?? submittedReply);
       }
       if (privateKeruvReason && activeChannelIdRef.current === channel.id) {
@@ -6605,6 +6609,7 @@ export default function CommunityPage() {
                                           const card = popout.querySelector<HTMLElement>(".community-chat-role-card");
                                           if (!popout.open || !card) {
                                             popout.classList.remove("opens-up");
+                                            card?.style.removeProperty("max-height");
                                             return;
                                           }
                                           const triggerRect = popout.getBoundingClientRect();
@@ -6613,9 +6618,12 @@ export default function CommunityPage() {
                                           const upperEdge = Math.max(12, viewportRect?.top ?? 0);
                                           const lowerEdge = Math.min(window.innerHeight - 12, viewportRect?.bottom ?? window.innerHeight);
                                           const cardHeight = card.getBoundingClientRect().height;
-                                          const spaceBelow = lowerEdge - triggerRect.top - 12;
-                                          const spaceAbove = triggerRect.bottom - upperEdge - 12;
-                                          popout.classList.toggle("opens-up", spaceBelow < cardHeight && spaceAbove > spaceBelow);
+                                          const spaceBelow = Math.max(0, lowerEdge - triggerRect.top - 12);
+                                          const spaceAbove = Math.max(0, triggerRect.bottom - upperEdge - 12);
+                                          const opensUp = spaceBelow < cardHeight && spaceAbove > spaceBelow;
+                                          const availableSpace = opensUp ? spaceAbove : spaceBelow;
+                                          card.style.maxHeight = Math.max(120, availableSpace) + "px";
+                                          popout.classList.toggle("opens-up", opensUp);
                                         });
                                       }}
                                     >

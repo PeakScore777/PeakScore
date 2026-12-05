@@ -781,6 +781,8 @@ testCase("last message action pill stays fully framed and clear of the feed edge
   assert.ok(page.includes('index === visibleMessages.length - 1 ? " community-chat-message-last"'));
   assert.ok(chatCoreStyles.includes(".community-chat-message-last {"));
   assert.ok(chatCoreStyles.includes("z-index: 61 !important;"));
+  assert.ok(chatCoreStyles.includes("content-visibility: visible !important;"));
+  assert.ok(chatCoreStyles.includes("contain: none !important;"));
   assert.ok(chatCoreStyles.includes("overflow: visible !important;"));
   assert.ok(chatCoreStyles.includes("top: -11px !important;"));
   assert.ok(chatCoreStyles.includes("height: 38px !important;"));

@@ -10804,3 +10804,17 @@
     background-clip: padding-box !important;
   }
 }
+
+
+@media (hover: hover) and (pointer: fine) {
+  .root :global(.community-layout .community-channel-list),
+  .root :global(.community-layout .community-chat-scroll),
+  .root :global(.community-layout .community-member-sidebar-scroll) {
+    scrollbar-gutter: stable !important;
+  }
+}
+
+/* A channel being read does not retain an unread dot. */
+.root :global(.community-channel-link[aria-current="page"]::before) {
+  display: none !important;
+}

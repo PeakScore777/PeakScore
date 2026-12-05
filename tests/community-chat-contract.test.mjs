@@ -714,3 +714,9 @@ testCase("meeting session/channel composite foreign key is indexed for joins and
   assert.match(meetingSessionChannelIndexMigration, /create index if not exists community_meeting_messages_session_channel_idx/i);
   assert.match(meetingSessionChannelIndexMigration, /on public\.community_meeting_messages\s*\(session_id, channel_id\)/i);
 });
+
+testCase("KÉRUV blocked-link notices are private to the author and source message", () => {
+  assert.match(route, /async function publishKeruvNotice\(\s*channelId: string,\s*key: string,\s*targetUserId: string,\s*sourceMessageId: string,/);
+  assert.match(route, /await publishKeruvNotice\(channelId, noticeKey, user\.id, attemptId\)/);
+  assert.match(route, /\.contains\("metadata",\s*\{\s*source_message_id: sourceMessageId,\s*target_user_id: targetUserId,/);
+});

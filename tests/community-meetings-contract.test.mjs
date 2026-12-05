@@ -103,6 +103,30 @@ test("mobile member swipe moves only the full-screen drawer and keeps chat visib
   assert.match(communityStyles, /var\(--community-mobile-member-track-y, 0px\)/);
 });
 
+test("portrait channel drawer overlays without shifting the live chat during a swipe", () => {
+  const gestureStart = communityPage.indexOf("Reveal members from the right");
+  const channelFormula = communityPage.slice(
+    communityPage.indexOf("if (channelGesture) {", gestureStart),
+    communityPage.indexOf("} else {", communityPage.indexOf("if (channelGesture) {", gestureStart)),
+  );
+  assert.match(channelFormula, /gesture\.drawerWidth/);
+  const channelTrackStart = communityPage.indexOf("if (activeChannelGesture?.dragging)");
+  const channelTrackEnd = communityPage.indexOf("} else if (activeMemberGesture?.dragging)", channelTrackStart);
+  const channelTrack = communityPage.slice(channelTrackStart, channelTrackEnd);
+  assert.match(channelTrack, /writeTransform\(activeLayers\.channelSidebar, activeChannelGesture\.nextX\)/);
+  assert.doesNotMatch(channelTrack, /writeTransform\(activeLayers\.chatColumn/);
+  assert.doesNotMatch(channelTrack, /writeTransform\(activeLayers\.serverRail/);
+  assert.match(communityStyles, /@media \(max-width: 1180px\) and \(orientation: portrait\)/);
+  assert.match(communityStyles, /community-sidebar\.community-sidebar-open[\s\S]*?translate3d\(0, 0, 0\)/);
+});
+
+test("visited channel history is restored from a bounded in-memory cache", () => {
+  assert.match(communityPage, /messageHistoryCacheRef = useRef\(new Map<string, Message\[\]>\(\)\)/);
+  assert.match(communityPage, /const cachedTimeline = messageHistoryCacheRef\.current\.get\(channel\.id\) \?\? \[\]/);
+  assert.match(communityPage, /while \(cache\.size > 8\)/);
+  assert.match(communityPage, /messageHistoryLoading \?/);
+});
+
 test("member details sheet fills the mobile viewport and scrolls only its roster", () => {
   assert.match(communityStyles, /@media \(max-width: 900px\)[\s\S]*?community-member-sidebar\.community-member-sidebar-open[\s\S]*?translateX\(0\)/);
   assert.match(communityStyles, /community-member-sidebar-scroll[\s\S]*?overflow-y:\s*auto/);

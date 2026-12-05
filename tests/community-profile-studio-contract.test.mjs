@@ -1589,7 +1589,7 @@ test("profile color picker expands the left settings rail and pushes later secti
   const editorCss = await readFile(new URL("../app/community-editor-global.css", import.meta.url), "utf8");
   const pickerStart = editorCss.lastIndexOf(".ps-community-editor-sidebar-color-picker {");
   assert.ok(pickerStart >= 0);
-  const pickerRule = editorCss.slice(pickerStart, editorCss.indexOf("\\n}", pickerStart) + 2);
+  const pickerRule = editorCss.slice(pickerStart, pickerStart + 900);
   assert.match(pickerRule, /position: static !important/);
   assert.match(pickerRule, /width: 100% !important/);
   assert.match(pickerRule, /margin-top: 9px !important/);

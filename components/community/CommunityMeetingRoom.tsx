@@ -628,6 +628,7 @@ export default function CommunityMeetingRoom({
   const [permissionRetryBusy, setPermissionRetryBusy] = useState(false);
   const [hasLeftMeeting, setHasLeftMeeting] = useState(false);
   const [roomRevision, setRoomRevision] = useState(0);
+  const [, setSpeakingRevision] = useState(0);
   const [audioUnlocked, setAudioUnlocked] = useState(true);
   const [busyControl, setBusyControl] = useState<"mic" | "camera" | "screen" | null>(null);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
@@ -1262,6 +1263,7 @@ export default function CommunityMeetingRoom({
   }, [status, scheduleControlsHide, clearControlsHideTimer]);
 
   const mountedRef = useRef(true);
+  const speakingRefreshTimerRef = useRef<number | null>(null);
   const connectAttemptRef = useRef(0);
   const connectionInFlightRef = useRef(false);
   const participantSoundsReadyRef = useRef(false);
@@ -1275,6 +1277,10 @@ export default function CommunityMeetingRoom({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      if (speakingRefreshTimerRef.current !== null) {
+        window.clearTimeout(speakingRefreshTimerRef.current);
+        speakingRefreshTimerRef.current = null;
+      }
       connectAttemptRef.current += 1;
       connectionInFlightRef.current = false;
       participantSoundsReadyRef.current = false;
@@ -1293,6 +1299,17 @@ export default function CommunityMeetingRoom({
 
   const refreshRoom = useCallback(() => {
     if (mountedRef.current) setRoomRevision((value) => value + 1);
+  }, []);
+
+  // Active-speaker events can arrive much more often than roster/track changes.
+  // Refresh only the speaker styling at a capped cadence, leaving the expensive
+  // participant and published-track projections cached.
+  const scheduleSpeakingRefresh = useCallback(() => {
+    if (speakingRefreshTimerRef.current !== null) return;
+    speakingRefreshTimerRef.current = window.setTimeout(() => {
+      speakingRefreshTimerRef.current = null;
+      if (mountedRef.current) setSpeakingRevision((value) => value + 1);
+    }, 180);
   }, []);
 
   const setParticipantMedia = useCallback(async (
@@ -1549,7 +1566,7 @@ export default function CommunityMeetingRoom({
           setMeetingReactionBursts((current) => current.filter((reaction) => reaction.identity !== participant.identity));
           refreshRoom();
         })
-        .on(RoomEvent.ActiveSpeakersChanged, refreshRoom)
+        .on(RoomEvent.ActiveSpeakersChanged, scheduleSpeakingRefresh)
         .on(RoomEvent.ConnectionQualityChanged, refreshRoom)
         .on(RoomEvent.ParticipantNameChanged, refreshRoom)
         .on(RoomEvent.ParticipantMetadataChanged, refreshRoom)
@@ -1652,7 +1669,7 @@ export default function CommunityMeetingRoom({
         connectionInFlightRef.current = false;
       }
     }
-  }, [channelId, refreshRoom, handleMeetingInteraction, disconnectRoomSafely, releaseScreenShareReservation, onRoomConnected, onConnectionFailed]);
+  }, [channelId, refreshRoom, scheduleSpeakingRefresh, handleMeetingInteraction, disconnectRoomSafely, releaseScreenShareReservation, onRoomConnected, onConnectionFailed]);
 
   // Enter the selected voice/stage channel as soon as its room component mounts.
   // Microphone and camera remain disabled until the user explicitly enables them.

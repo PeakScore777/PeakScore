@@ -3217,7 +3217,9 @@ export default function CommunityPage() {
     if (!rows.length && !botRows.length) {
       hydratedMessageChannelRef.current = channelId;
       messageHydrationReadyChannelRef.current = channelId;
-      setMessages([]);
+      setMessages((current) => current.filter((item) =>
+        item.channel_id !== channelId || item.pending || item.isLocalOnlyNotice,
+      ));
       setMentionDisplayNames({});
       setCommunityPollsByMessageId({});
       setError("");

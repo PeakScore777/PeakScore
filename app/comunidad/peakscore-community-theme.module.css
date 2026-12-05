@@ -10566,3 +10566,73 @@
   }
 }
 
+
+
+/* Light community surface: member roster and header tools. Dark mode remains unchanged. */
+.root[data-community-surface="light"] :global(.community-member-sidebar) {
+  border-left-color: #d8dee7 !important;
+  background: #ffffff !important;
+  color: #202630 !important;
+}
+.root[data-community-surface="light"] :global(.community-member-sidebar-header) {
+  border-bottom-color: #e1e5eb !important;
+  background: #ffffff !important;
+}
+.root[data-community-surface="light"] :global(.community-member-sidebar-header)::after {
+  background: #d3dae4 !important;
+}
+.root[data-community-surface="light"] :global(.community-member-sidebar-heading),
+.root[data-community-surface="light"] :global(.community-member-sidebar-heading > span),
+.root[data-community-surface="light"] :global(.community-member-sidebar-header > strong),
+.root[data-community-surface="light"] :global(.community-member-group h2) {
+  color: #202630 !important;
+}
+.root[data-community-surface="light"] :global(.community-member-sidebar-scroll) {
+  scrollbar-color: #c8ced8 transparent !important;
+}
+.root[data-community-surface="light"] :global(.community-member-row) {
+  border-color: transparent !important;
+  background: transparent !important;
+}
+.root[data-community-surface="light"] :global(.community-member-row:hover),
+.root[data-community-surface="light"] :global(.community-member-row:focus-visible) {
+  border-color: #e5e9ef !important;
+  background: #f3f5f8 !important;
+}
+.root[data-community-surface="light"] :global(.community-member-copy .community-member-nameplate),
+.root[data-community-surface="light"] :global(.community-member-copy strong),
+.root[data-community-surface="light"] :global(.community-member-own-dock-name .community-member-nameplate) {
+  color: #171a20 !important;
+  -webkit-text-fill-color: #171a20 !important;
+}
+.root[data-community-surface="light"] :global(.community-member-presence),
+.root[data-community-surface="light"] :global(.community-member-copy small),
+.root[data-community-surface="light"] :global(.community-member-sidebar-footer) {
+  color: #687282 !important;
+}
+.root[data-community-surface="light"] :global(.community-member-avatar) {
+  border-color: #d9dfe7 !important;
+  background: #eef1f5 !important;
+}
+.root[data-community-surface="light"] :global(.community-member-avatar i) {
+  border-color: #ffffff !important;
+}
+.root[data-community-surface="light"] :global(.community-member-sidebar .community-user-panel-dock) {
+  border-top-color: #e1e5eb !important;
+  background: #ffffff !important;
+  box-shadow: 0 -4px 14px rgb(22 29 38 / 5%) !important;
+}
+
+/* The members control beside the bot command button is white in light mode. */
+.root[data-community-surface="light"] :global(.community-chat-tool.community-member-toggle),
+.root[data-community-surface="light"] :global(.community-chat-tool.community-member-toggle:hover),
+.root[data-community-surface="light"] :global(.community-chat-tool.community-member-toggle.community-chat-tool-active) {
+  border: 1px solid #d6dce5 !important;
+  background: #ffffff !important;
+  color: #202630 !important;
+  box-shadow: 0 1px 2px rgb(24 31 42 / 6%) !important;
+}
+.root[data-community-surface="light"] :global(.community-chat-tool.community-member-toggle svg) {
+  color: #202630 !important;
+  stroke: #202630 !important;
+}

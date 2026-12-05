@@ -12,7 +12,7 @@ import { normalizeFuzzyTextSettings, type FuzzyTextSettings } from "@/components
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import {
-  Camera, Check, Film, ImagePlus, Pencil, Pipette,
+  Camera, Check, Film, ImagePlus, Pencil,
   LoaderCircle, Plus, Save, Smile, Trash2, Type, Undo2, X,
 } from "lucide-react";
 
@@ -1172,24 +1172,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
     openThemeColorPicker(stop);
   }
 
-  async function sampleThemeColor() {
-    type EyeDropperResult = { sRGBHex: string };
-    type EyeDropperInstance = { open: () => Promise<EyeDropperResult> };
-    type EyeDropperConstructor = new () => EyeDropperInstance;
-    const EyeDropperApi = (window as Window & { EyeDropper?: EyeDropperConstructor }).EyeDropper;
-    if (!EyeDropperApi) {
-      setError("El cuentagotas de pantalla no está disponible en este navegador.");
-      return;
-    }
-    try {
-      const result = await new EyeDropperApi().open();
-      updateActiveThemeColor(result.sRGBHex);
-      setError("");
-    } catch (reason) {
-      if (reason instanceof Error && reason.name === "AbortError") return;
-      setError("No se pudo tomar el color de la pantalla.");
-    }
-  }
+
 
   function updateProfileHoverPreview(
     target: HTMLButtonElement,
@@ -2070,9 +2053,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                         }}
                         onBlur={() => setCardColorDraft(activeThemeColor.slice(1))}
                       />
-                      <button type="button" aria-label="Tomar color de la pantalla" title="Tomar color de la pantalla" onClick={() => void sampleThemeColor()}>
-                        <Pipette size={16}/>
-                      </button>
                     </label>
                   </div>
                 )}

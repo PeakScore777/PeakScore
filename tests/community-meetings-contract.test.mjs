@@ -713,18 +713,30 @@ testCase("full-screen meeting has its own Discord-style topbar and immersive roo
   assert.match(meetingsStyles, /\.ps-meetings-room\.is-fullscreen \{[\s\S]*?width:100vw/);
   assert.match(meetingsStyles, /\.ps-meetings-room\.is-fullscreen \.ps-meetings-controlbar/);
 });
-testCase("switching from voice to any text channel explicitly leaves the LiveKit session before navigation", () => {
+testCase("desktop keeps its joined voice room mounted while mobile leaves when opening a text channel", () => {
+  assert.match(meetingRoom, /isBackgrounded\?: boolean/);
+  assert.match(meetingRoom, /isChannelView\?: boolean/);
   assert.match(meetingRoom, /leave: leaveMeeting/);
-  assert.match(meetingRoom, /const leaveMeeting = useCallback\(\(\) => \{[\s\S]*?void disconnect\(\)/);
-  assert.match(communityPage, /leave: \(\) => void/);
+  assert.match(communityPage, /joinedMeetingChannel/);
+  assert.match(communityPage, /isMeetingDocked/);
   const selectStart = communityPage.indexOf("async function selectChannel(channel: Channel)");
   const selectEnd = communityPage.indexOf("\n  function updateCommunityTyping", selectStart);
   const selectChannel = communityPage.slice(selectStart, selectEnd);
   assert.ok(selectStart >= 0 && selectEnd > selectStart);
-  assert.match(selectChannel, /if \(!isVoiceChannel \|\| \(!isCurrentChannel && meetingJoinRequested\)\)\s*\{\s*meetingMobilePanelActionsRef\.current\?\.leave\(\);/);
-  assert.match(selectChannel, /if \(!isVoiceChannel\)\s*\{[\s\S]*?updateCommunityVoicePresence\(null\)[\s\S]*?setMeetingJoinRequested\(false\)[\s\S]*?setMeetingJoinCompleted\(false\)/);
-  assert.match(selectChannel, /activeChannelIdRef\.current = channel\.id/);
-  assert.match(selectChannel, /setActiveChannelId\(channel\.id\)/);
+  assert.match(selectChannel, /const keepMeetingOnDesktop = !isMobileCommunityViewport[\s\S]*?meetingJoinCompleted/);
+  assert.match(selectChannel, /if \(meetingJoinRequested && !keepMeetingOnDesktop\)\s*\{\s*meetingMobilePanelActionsRef\.current\?\.leave\(\)/);
+  assert.match(communityPage, /className="community-channel-body"/);
+  assert.match(communityPage, /isBackgrounded=\{isMeetingDocked\}/);
+  assert.match(communityPage, /onReturnToCall=\{\(\) => \{ void selectChannel\(joinedMeetingChannel\); \}\}/);
+  assert.match(meetingsStyles, /\.ps-meetings-room\.is-backgrounded\s*\{[\s\S]*?position:fixed!important/);
+  assert.match(meetingsStyles, /\.ps-meetings-room\.is-channel-view:not\(\.is-fullscreen\)/);
+});
+testCase("meeting token auth failures distinguish offline service errors from a missing user session", () => {
+  assert.match(tokenRoute, /COMMUNITY_NETWORK_UNAVAILABLE/);
+  assert.match(tokenRoute, /Comprueba tu conexión a Internet/);
+  assert.match(tokenRoute, /AUTH_SESSION_REQUIRED/);
+  assert.match(meetingRoom, /joinResult\.status === 0 \|\| payload\?\.code === "COMMUNITY_NETWORK_UNAVAILABLE"/);
+  assert.match(meetingRoom, /No hay conexión a Internet\. Comprueba tu conexión e inténtalo de nuevo/);
 });
 
 

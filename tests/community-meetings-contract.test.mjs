@@ -81,23 +81,28 @@ testCase("meeting tokens require a real user and an RLS-visible active voice or 
   assert.match(tokenRoute, /\.in\("channel_type", \["voice", "stage"\]\)/);
   assert.match(tokenRoute, /if \(channelError \|\| !channel\)/);
   assert.match(tokenRoute, /Cache-Control": "no-store"/);
-  assert.match(tokenRoute, /export async function POST\(request: Request\)[\s\S]*?catch \(error\)[\s\S]*?MEETING_TOKEN_UNEXPECTED_ERROR/);
+  assert.match(tokenRoute, /export async function POST\(request: Request\)[\s\S]*?catch \(error\)[\s\S]*?MEETING_SERVICE_UNAVAILABLE/);
   assert.doesNotMatch(tokenRoute, /error\.message|authError\.message|channelError\.message/);
-  assert.match(tokenRoute, /LIVEKIT_PROVIDER_ERROR/);
-  assert.match(tokenRoute, /MEETING_SESSION_ERROR/);
-  assert.match(tokenRoute, /MEETING_TOKEN_SIGNING_ERROR/);
+  const publicFailureCalls = [...tokenRoute.matchAll(/return fail\(([\s\S]*?)\);/g)]
+    .map(([, call]) => call)
+    .join("\\n");
+  assert.doesNotMatch(publicFailureCalls, /LIVEKIT_|PEAKSCORE_|SUPABASE|\\.env|migraci[oó]n/i);
+  assert.match(tokenRoute, /token: await accessToken\.toJwt\(\)/);
+  assert.doesNotMatch(tokenRoute, /roomName,|channel: \{|capacity: \{/);
 });
 
-testCase("meeting access stays disabled until both free-tier and server credentials are configured", () => {
+testCase("meeting access checks stay server-side and never disclose provider configuration", () => {
   assert.match(tokenRoute, /PEAKSCORE_MEETINGS_ENABLED !== "true"/);
   assert.match(tokenRoute, /PEAKSCORE_LIVEKIT_FREE_TIER_CONFIRMED !== "true"/);
-  assert.match(tokenRoute, /LIVEKIT_URL/);
-  assert.match(tokenRoute, /LIVEKIT_API_KEY/);
-  assert.match(tokenRoute, /LIVEKIT_API_SECRET/);
-  assert.match(tokenRoute, /LIVEKIT_ENV_MISSING/);
-  assert.match(tokenRoute, /MEETINGS_DISABLED/);
-  assert.match(tokenRoute, /LIVEKIT_FREE_TIER_NOT_CONFIRMED/);
-  assert.match(tokenRoute, /LIVEKIT_URL_INVALID/);
+  assert.match(tokenRoute, /process\.env\.LIVEKIT_URL/);
+  assert.match(tokenRoute, /process\.env\.LIVEKIT_API_KEY/);
+  assert.match(tokenRoute, /process\.env\.LIVEKIT_API_SECRET/);
+  assert.match(tokenRoute, /MEETING_SERVICE_UNAVAILABLE/);
+  assert.match(tokenRoute, /MEETINGS_UNAVAILABLE/);
+  const publicFailureCalls = [...tokenRoute.matchAll(/return fail\(([\s\S]*?)\);/g)]
+    .map(([, call]) => call)
+    .join("\\n");
+  assert.doesNotMatch(publicFailureCalls, /LIVEKIT_|PEAKSCORE_|SUPABASE|\\.env|migraci[oó]n/i);
   assert.doesNotMatch(tokenRoute, /NEXT_PUBLIC_LIVEKIT/);
   assert.match(tokenRoute, /ttl: "15m"/);
   const offlinePriorityStart = meetingRoom.indexOf("const browserIsOffline = typeof navigator !== \"undefined\" && navigator.onLine === false");
@@ -116,12 +121,11 @@ testCase("meeting token preparation overlaps auth/body parsing and independent r
   const parallelReadBlock = tokenRoute.slice(parallelReadStart, tokenRoute.indexOf("]);", parallelReadEnd));
   assert.match(parallelReadBlock, /liveKit\.room\.listRooms\(\)/);
   assert.match(parallelReadBlock, /from\("community_meeting_sessions"\)/);
-  assert.match(meetingRoom, /clickToConnectedMs/);
-  assert.match(meetingRoom, /const preparePromise = activeRoom\.prepareConnection\(payload\.url, payload\.token\)/);
-  assert.match(meetingRoom, /void preparePromise/);
+  assert.match(meetingRoom, /void activeRoom\.prepareConnection\(payload\.url, payload\.token\)/);
   assert.doesNotMatch(meetingRoom, /await activeRoom\.prepareConnection/);
-  assert.match(meetingRoom, /prepareConnectionMs/);
-  assert.match(meetingRoom, /liveKitConnectMs/);
+  assert.match(meetingRoom, /setLogLevel\("silent"\)/);
+  assert.doesNotMatch(meetingRoom, /console\.(log|info|debug|warn|error)\(/);
+  assert.doesNotMatch(meetingRoom, /clickToConnectedMs|prepareConnectionMs|liveKitConnectMs/);
 });
 
 testCase("MIGUEL missing status RPCs are reported only once per client session", () => {
@@ -548,7 +552,8 @@ testCase("voice room code and join token are prefetched in parallel with explici
   assert.match(meetingRoom, /consumeMeetingJoinToken\(channelId\)/);
   assert.match(meetingJoinPrefetch, /pendingJoinTokens/);
   assert.match(meetingJoinPrefetch, /MAX_PREFETCH_AGE_MS/);
-  assert.match(meetingRoom, /clickToConnectedMs/);
+  assert.match(meetingRoom, /setLogLevel\("silent"\)/);
+  assert.doesNotMatch(meetingRoom, /console\.(log|info|debug|warn|error)\(/);
 });
 
 testCase("participants header is text-only without the people icon or dividing border", () => {
@@ -1026,16 +1031,19 @@ testCase("Freesound playback no longer depends on WebAudio oscillator synthesis"
   assert.match(meetingRoom, /new Audio\(sound\.source\)/);
 });
 
-testCase("Meeting connection errors display safe, actionable server diagnostics", () => {
+testCase("Meeting connection errors expose only safe, actionable public messages", () => {
   const offlinePriorityStart = meetingRoom.indexOf("const browserIsOffline = typeof navigator !== \"undefined\" && navigator.onLine === false");
   const payloadErrorFallback = meetingRoom.indexOf(": payload?.error ||", offlinePriorityStart);
   assert.ok(offlinePriorityStart >= 0 && payloadErrorFallback > offlinePriorityStart, "offline detection must take priority over stale authentication errors");
   assert.match(meetingRoom, /"No hay conexión a Internet\. Comprueba tu conexión e inténtalo de nuevo\."/);
   assert.match(meetingRoom, /<p>\{error\}<\/p>/);
-  assert.match(tokenRoute, /LIVEKIT_ENV_MISSING/);
-  assert.match(tokenRoute, /MEETING_SESSION_ERROR/);
-  assert.match(tokenRoute, /LIVEKIT_PROVIDER_ERROR/);
+  assert.match(tokenRoute, /MEETING_SERVICE_UNAVAILABLE/);
   assert.doesNotMatch(tokenRoute, /error\.message/);
+  assert.doesNotMatch(meetingRoom, /LIVEKIT_API_SECRET|LIVEKIT_API_KEY|SUPABASE_SERVICE_ROLE_KEY|PEAKSCORE_MEETINGS_ENABLED|\\.env/);
+  const publicFailureCalls = [...tokenRoute.matchAll(/return fail\(([\\s\\S]*?)\\);/g)]
+    .map(([, call]) => call)
+    .join("\\n");
+  assert.doesNotMatch(publicFailureCalls, /LIVEKIT_|PEAKSCORE_|SUPABASE|\\.env|migraci[oó]n/i);
 });
 
 testCase("Meeting POST restriction checks are scoped to the actual channel space", () => {

@@ -405,6 +405,28 @@ async function createCommunityMessage(request: Request) {
             expires_at: typeof timeout?.expires_at === "string" ? timeout.expires_at : null,
             reason: typeof timeout?.reason === "string" ? timeout.reason : "Silencio temporal aplicado por RAFAEL.",
           },
+          moderation_feedback: {
+            bot_key: "rafael",
+            command_key: "automatic_timeout",
+            body: "RAFAEL mantiene activo tu silencio temporal. Motivo: "
+              + (typeof timeout?.reason === "string" ? timeout.reason : "reincidencia en infracciones moderadas")
+              + ". El chat volverá a habilitarse cuando termine la cuenta regresiva.",
+            metadata: {
+              tone: "warning",
+              title: "Silencio temporal aplicado por RAFAEL",
+              description: "No podrás enviar mensajes ni reaccionar en PeakScore Community hasta que venza la medida. No es un baneo.",
+              fields: [
+                { label: "Motivo", value: typeof timeout?.reason === "string" ? timeout.reason.slice(0, 160) : "Reincidencia en infracciones moderadas" },
+                ...(typeof timeout?.expires_at === "string" ? [{ label: "Vence", value: timeout.expires_at }] : []),
+              ],
+              footer: "RAFAEL · Medida temporal; se levanta automáticamente",
+            },
+            warning_count: null,
+            warning_limit: 3,
+            timeout_applied: true,
+            duration_minutes: null,
+            expires_at: typeof timeout?.expires_at === "string" ? timeout.expires_at : null,
+          },
         },
       );
     }

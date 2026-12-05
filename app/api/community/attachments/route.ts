@@ -39,7 +39,7 @@ type RafaelBlockedAttemptResult = {
 };
 
 type AttachmentModerationFeedback = {
-  bot_key: "rafael" | "miguel";
+  bot_key: "rafael" | "miguel" | "keruv";
   command_key: string;
   body: string;
   metadata: {
@@ -92,6 +92,31 @@ function buildMiguelAttachmentHoldFeedback(
     timeout_applied: false,
     duration_minutes: null,
     expires_at: expiresAt,
+  };
+}
+
+function buildKeruvAttachmentBlockingNotice(reason: string): AttachmentModerationFeedback {
+  const safeReason = reason.trim().slice(0, 180) || "la imagen no cumple las normas de la comunidad";
+  const body = "KÉRUV no publicó tu imagen. Motivo: " + safeReason + ". El adjunto no fue enviado.";
+  return {
+    bot_key: "keruv",
+    command_key: "private_attachment_block",
+    body,
+    metadata: {
+      tone: "warning",
+      title: "Imagen detenida por KÉRUV",
+      description: "La imagen se bloqueó antes de aparecer en el canal. Si repites la conducta, RAFAEL registrará las advertencias y aplicará las medidas progresivas de convivencia.",
+      fields: [
+        { label: "Motivo", value: safeReason },
+        { label: "Estado", value: "La imagen no se publicó" },
+      ],
+      footer: "KÉRUV · Protección de la comunidad",
+    },
+    warning_count: null,
+    warning_limit: 3,
+    timeout_applied: false,
+    duration_minutes: null,
+    expires_at: null,
   };
 }
 
@@ -450,7 +475,11 @@ export async function POST(request: Request) {
       "KÉRUV no permitió publicar esta imagen.",
       422,
       "KERUV_ATTACHMENT_BLOCKED",
-      { keruv: { category: keruvReview.category, reason }, moderation_feedback: moderationFeedback },
+      {
+        keruv: { category: keruvReview.category, reason },
+        moderation_feedback: moderationFeedback,
+        blocking_notice: buildKeruvAttachmentBlockingNotice(reason),
+      },
     );
   }
 
@@ -661,7 +690,11 @@ export async function POST(request: Request) {
         "KÉRUV no permitió publicar esta imagen.",
         status,
         "KERUV_ATTACHMENT_BLOCKED",
-        { keruv: { category: keruvKey, reason: keruvReason }, moderation_feedback: moderationFeedback },
+        {
+          keruv: { category: keruvKey, reason: keruvReason },
+          moderation_feedback: moderationFeedback,
+          blocking_notice: buildKeruvAttachmentBlockingNotice(keruvReason),
+        },
       );
     }
     return fail(

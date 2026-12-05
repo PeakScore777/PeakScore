@@ -7807,3 +7807,21 @@ body:has(.ps-community-nameplate-collection-overlay) .ps-community-editor-previe
   color: #343b49 !important;
   -webkit-text-fill-color: #343b49 !important;
 }
+
+
+/* Typography category counters: inverse monochrome contrast per theme. */
+.ps-community-picker-modal.is-name-style-modal.is-theme-light .ps-community-name-font-category small,
+.ps-community-picker-modal.is-name-style-modal.is-theme-light .ps-community-name-font-category.is-selected small {
+  border: 1px solid #d5dbe4 !important;
+  background: #ffffff !important;
+  color: #111318 !important;
+  -webkit-text-fill-color: #111318 !important;
+}
+
+.ps-community-picker-modal.is-name-style-modal:not(.is-theme-light) .ps-community-name-font-category small,
+.ps-community-picker-modal.is-name-style-modal:not(.is-theme-light) .ps-community-name-font-category.is-selected small {
+  border: 1px solid #050505 !important;
+  background: #050505 !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}

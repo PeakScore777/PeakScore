@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss, massMentionMigration, imageOnlyMigration, pollMigration, pollRealtimeMigration, api, pollFounderHelperFix, pollIrreversibleMigration, pollNoChangeMigration, pollExpirationMigration, typingRealtimeMigration, keruvPublicChatPolicy, chatCoreStyles, keruvCommandRoute, cleanChatMigration, staffAttachmentMigration, communityMeetingStyles, meetingComponent] = await Promise.all([
+const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, socialMentionSearch, socialMentionResolution, socialProfiles, socialMentionCompatibility, privateMentionResolution, profileRoute, roleBadgesView, livePage, communityStyles, profileUiStyles, legacyProjection, communityThemeCss, massMentionMigration, imageOnlyMigration, pollMigration, pollRealtimeMigration, api, pollFounderHelperFix, pollIrreversibleMigration, pollNoChangeMigration, pollExpirationMigration, typingRealtimeMigration, keruvPublicChatPolicy, chatCoreStyles, keruvCommandRoute, cleanChatMigration, staffAttachmentMigration, communityMeetingStyles, meetingComponent, meetingChannelIndexMigration] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
@@ -40,6 +40,7 @@ const [page, route, deleteRoute, migration, sanitizer, styles, editMigration, so
   readFile(new URL("../supabase/migrations/20261205150000_community_staff_only_image_attachments.sql", import.meta.url), "utf8"),
   readFile(new URL("../app/community-meetings.css", import.meta.url), "utf8"),
   readFile(new URL("../components/community/CommunityMeetingRoom.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261205193000_community_meeting_messages_channel_fk_index.sql", import.meta.url), "utf8"),
 ]);
 
 testCase("channel replies are first-class messages and target checks preserve channel isolation", () => {
@@ -697,4 +698,10 @@ testCase("meeting divider lines stay removed in both light and dark themes", () 
   assert.match(globalMeetingRules, /\.ps-meetings-reaction-panel \.ps-meetings-reaction-presets[\s\S]*?border-top:0!important/);
   assert.match(globalMeetingRules, /ps-meetings-reaction-panel > hr[\s\S]*?display:none!important/);
   assert.doesNotMatch(globalMeetingRules, /data-community-surface=/);
+});
+
+
+testCase("meeting messages have an index for the channel foreign key at community scale", () => {
+  assert.match(meetingChannelIndexMigration, /create index if not exists community_meeting_messages_channel_id_idx/i);
+  assert.match(meetingChannelIndexMigration, /on public\.community_meeting_messages\s*\(channel_id\)/i);
 });

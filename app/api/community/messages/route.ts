@@ -148,7 +148,7 @@ async function recordKeruvBlockedAttempt(
     p_label: label,
   });
   if (error) {
-    console.warn("[KÉRUV] Could not register shared Rafael warning.", { code: error.code ?? "unknown" });
+    discardCommunityBackendDiagnostic("[KÉRUV] Could not register shared Rafael warning.", { code: error.code ?? "unknown" });
     return null;
   }
   return data && typeof data === "object" ? data as RafaelBlockedAttemptResult : null;
@@ -312,7 +312,7 @@ async function publishKeruvNotice(
       target_user_id: targetUserId,
     },
   });
-  if (error) console.error("[KÉRUV] Could not publish protection notice.", { code: error.code ?? null });
+  if (error) discardCommunityBackendDiagnostic("[KÉRUV] Could not publish protection notice.", { code: error.code ?? null });
 }
 
 async function createCommunityMessage(request: Request) {
@@ -593,7 +593,7 @@ async function createCommunityMessage(request: Request) {
     const recursivePolicy = error?.code === "42P17";
     if (error) {
       // Keep server diagnostics useful without logging message text or private content.
-      console.error("[Community] Message insert failed.", {
+      discardCommunityBackendDiagnostic("[Community] Message insert failed.", {
         databaseCode: error.code ?? null,
         recursivePolicy,
       });
@@ -676,7 +676,7 @@ async function deleteCommunityMessage(request: Request) {
       .remove([attachmentPath]);
     if (cleanupError) {
       attachmentCleanup = "pending";
-      console.error("[community-message-delete] Private attachment cleanup failed.", {
+      discardCommunityBackendDiagnostic("[community-message-delete] Private attachment cleanup failed.", {
         code: cleanupError.name,
       });
     } else {
@@ -706,4 +706,10 @@ export async function DELETE(request: Request) {
   } catch {
     return fail("No se pudo eliminar el mensaje. Inténtalo de nuevo.", 503);
   }
+}
+
+
+function discardCommunityBackendDiagnostic(..._details: unknown[]): void {
+  // Backend and bot diagnostics are intentionally not written to terminal output.
+  void _details;
 }

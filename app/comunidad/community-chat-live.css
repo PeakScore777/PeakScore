@@ -1021,3 +1021,16 @@
     display:flex!important;
   }
 }
+
+/* Keep role cards inside the visible chat viewport: open upward when the
+   triggering message is too close to the bottom edge. */
+.community-chat-role-popout > .community-chat-role-card {
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.community-chat-role-popout.opens-up > .community-chat-role-card {
+  top: auto;
+  bottom: -9px;
+}
+

@@ -11318,3 +11318,135 @@
     pointer-events: auto !important;
   }
 }
+
+
+/* Message action pill: fully visible inside the row, with monochrome surfaces. */
+.root :global(.community-chat-message-actions) {
+  top: 5px !important;
+  right: 10px !important;
+  left: auto !important;
+  z-index: 60 !important;
+  display: inline-flex !important;
+  width: auto !important;
+  min-height: 34px !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  padding: 3px !important;
+  border: 1px solid #252a32 !important;
+  border-radius: 10px !important;
+  background: #000000 !important;
+  background-color: #000000 !important;
+  background-image: none !important;
+  box-shadow: 0 5px 16px rgb(0 0 0 / 34%), inset 0 1px 0 rgb(255 255 255 / 4%) !important;
+}
+
+.root :global(.community-chat-message-actions .community-chat-action),
+.root :global(.community-chat-message-actions .community-message-more-trigger) {
+  display: inline-grid !important;
+  width: 32px !important;
+  min-width: 32px !important;
+  height: 29px !important;
+  min-height: 29px !important;
+  place-items: center !important;
+  padding: 0 !important;
+  border: 1px solid transparent !important;
+  border-radius: 7px !important;
+  background: #000000 !important;
+  background-color: #000000 !important;
+  color: #f2f4f7 !important;
+  -webkit-text-fill-color: #f2f4f7 !important;
+  box-shadow: none !important;
+}
+
+.root :global(.community-chat-message-actions .community-chat-action svg),
+.root :global(.community-chat-message-actions .community-message-more-trigger svg) {
+  color: currentColor !important;
+  stroke: currentColor !important;
+}
+
+.root :global(.community-chat-message-actions .community-chat-action:hover),
+.root :global(.community-chat-message-actions .community-message-more-trigger:hover),
+.root :global(.community-chat-message-actions .community-message-more-trigger.is-open),
+.root :global(.community-chat-message-actions .community-chat-action[aria-expanded="true"]) {
+  border-color: #343b46 !important;
+  background: #1b1f26 !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+
+.root[data-community-surface="light"] :global(.community-chat-message-actions) {
+  border-color: #d7dde6 !important;
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  background-image: none !important;
+  box-shadow: 0 4px 13px rgb(31 42 62 / 10%), inset 0 1px 0 #ffffff !important;
+}
+
+.root[data-community-surface="light"] :global(.community-chat-message-actions .community-chat-action),
+.root[data-community-surface="light"] :global(.community-chat-message-actions .community-message-more-trigger) {
+  border-color: transparent !important;
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  color: #111318 !important;
+  -webkit-text-fill-color: #111318 !important;
+  box-shadow: none !important;
+}
+
+.root[data-community-surface="light"] :global(.community-chat-message-actions .community-chat-action:hover),
+.root[data-community-surface="light"] :global(.community-chat-message-actions .community-message-more-trigger:hover),
+.root[data-community-surface="light"] :global(.community-chat-message-actions .community-message-more-trigger.is-open),
+.root[data-community-surface="light"] :global(.community-chat-message-actions .community-chat-action[aria-expanded="true"]) {
+  border-color: #e1e5eb !important;
+  background: #f0f2f5 !important;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+}
+
+.root[data-community-surface="light"] :global(.community-chat-message-actions svg) {
+  color: currentColor !important;
+  stroke: currentColor !important;
+}
+
+/* Open panels get a clean edge and match the same monochrome surface. */
+.root :global(.community-message-context-menu-portal),
+.root :global(.community-message-reaction-picker-portal) {
+  border: 1px solid #2b3038 !important;
+  border-radius: 13px !important;
+  background: #050505 !important;
+  color: #f4f5f7 !important;
+}
+
+.root[data-community-surface="light"] :global(.community-message-context-menu-portal),
+.root[data-community-surface="light"] :global(.community-message-reaction-picker-portal) {
+  border: 1px solid #d9dee6 !important;
+  background: #ffffff !important;
+  color: #111318 !important;
+}
+
+.root :global(.community-message-context-menu-portal) {
+  max-height: min(260px, calc(100dvh - 28px)) !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+}
+
+.root :global(.community-message-context-menu-portal .community-message-context-menu-item) {
+  min-height: 39px !important;
+  border-radius: 8px !important;
+}
+
+.root :global(.community-message-context-menu-portal .community-message-context-menu-item:hover) {
+  background: #1b1f26 !important;
+}
+
+.root[data-community-surface="light"] :global(.community-message-context-menu-portal .community-message-context-menu-item:hover) {
+  background: #f0f2f5 !important;
+}
+
+.root :global(.community-chat-message-actions.is-menu-open),
+.root :global(.community-chat-message-actions:has(.community-chat-reaction-picker)) {
+  top: 5px !important;
+  right: 10px !important;
+  position: absolute !important;
+  z-index: 60 !important;
+}

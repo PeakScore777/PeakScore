@@ -12070,3 +12070,391 @@
     will-change: auto !important;
   }
 }
+
+
+/* ==========================================================================
+   TABLET PORTRAIT — full channel-details member sheet
+   Reuse the mobile details hierarchy (grabber, header, channel information,
+   Members tab, self card and roster) rather than rendering the desktop rail.
+   ========================================================================== */
+@media (min-width: 681px) and (max-width: 1180px) and (orientation: portrait) {
+  .root :global(.community-layout > .community-member-sidebar),
+  .root :global(.community-layout > .community-member-sidebar.community-member-sidebar-open) {
+    position: absolute !important;
+    z-index: 60 !important;
+    top: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    left: 54px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    width: calc(100% - 54px) !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: var(--community-member-sheet-bg, #ffffff) !important;
+    box-shadow: -12px 0 32px rgb(0 0 0 / 10%) !important;
+    transform: translate3d(105%, 0, 0) !important;
+    visibility: hidden !important;
+    opacity: 1 !important;
+    pointer-events: none !important;
+    transition: transform 240ms cubic-bezier(.2,.78,.25,1), visibility 240ms ease !important;
+  }
+
+  .root :global(.community-layout.community-mobile-members-open > .community-member-sidebar),
+  .root :global(.community-layout > .community-member-sidebar.community-member-sidebar-open) {
+    transform: translate3d(0, 0, 0) !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+  }
+
+  /* The chat moves off-canvas while members are open; it does not remain
+     visible under a narrow desktop-style floating drawer. */
+  .root :global(.community-layout.community-mobile-members-open .community-chat-column) {
+    transform: translate3d(-100%, 0, 0) !important;
+    pointer-events: none !important;
+  }
+
+  .root :global(.community-member-desktop-view) {
+    display: none !important;
+  }
+
+  .root :global(.community-member-mobile-view) {
+    position: relative !important;
+    display: flex !important;
+    flex: 1 1 auto !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    overflow: hidden !important;
+    background: var(--community-member-sheet-bg, #ffffff) !important;
+  }
+
+  .root :global(.community-member-sheet-grabber) {
+    display: flex !important;
+    flex: 0 0 28px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 28px !important;
+    align-items: center !important;
+    justify-content: center !important;
+    touch-action: none !important;
+    user-select: none !important;
+    cursor: grab !important;
+    background: var(--community-member-sheet-header, #ffffff) !important;
+  }
+
+  .root :global(.community-member-sheet-grabber > span) {
+    display: block !important;
+    width: 42px !important;
+    height: 4px !important;
+    border-radius: 999px !important;
+    background: #c7cdd5 !important;
+  }
+
+  .root :global(.community-member-sidebar-header) {
+    display: flex !important;
+    flex: 0 0 68px !important;
+    min-height: 68px !important;
+    width: 100% !important;
+    align-items: center !important;
+    gap: 12px !important;
+    padding: 0 18px !important;
+  }
+
+  .root :global(.community-member-close) {
+    display: grid !important;
+    flex: 0 0 42px !important;
+    width: 42px !important;
+    min-width: 42px !important;
+    height: 42px !important;
+    min-height: 42px !important;
+    place-items: center !important;
+  }
+
+  .root :global(.community-member-sidebar-heading) {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+  }
+
+  .root :global(.community-member-sidebar-heading > span) {
+    font-size: 14px !important;
+    line-height: 1.35 !important;
+  }
+
+  .root :global(.community-member-sidebar-header > strong) {
+    flex: 0 0 auto !important;
+    font-size: 13px !important;
+  }
+
+  .root :global(.community-member-channel-info) {
+    display: flex !important;
+    flex: 0 0 82px !important;
+    min-height: 82px !important;
+    width: 100% !important;
+    align-items: center !important;
+    gap: 14px !important;
+    padding: 12px 18px !important;
+  }
+
+  .root :global(.community-member-channel-icon) {
+    display: grid !important;
+    flex: 0 0 54px !important;
+    width: 54px !important;
+    height: 54px !important;
+    place-items: center !important;
+    border-radius: 13px !important;
+  }
+
+  .root :global(.community-member-channel-copy) {
+    display: flex !important;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    flex-direction: column !important;
+    gap: 3px !important;
+  }
+
+  .root :global(.community-member-channel-copy > strong) {
+    font-size: 16px !important;
+    line-height: 1.35 !important;
+  }
+
+  .root :global(.community-member-channel-copy small) {
+    font-size: 12px !important;
+    line-height: 1.4 !important;
+  }
+
+  .root :global(.community-member-details-tabs) {
+    display: flex !important;
+    flex: 0 0 56px !important;
+    min-height: 56px !important;
+    width: 100% !important;
+    align-items: stretch !important;
+    padding-inline: 18px !important;
+  }
+
+  .root :global(.community-member-details-tab) {
+    display: flex !important;
+    min-width: 100px !important;
+    min-height: 56px !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    font-size: 13px !important;
+  }
+
+  .root :global(.community-member-sidebar-scroll) {
+    display: block !important;
+    flex: 1 1 auto !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    padding: 14px 16px max(24px, env(safe-area-inset-bottom, 0px)) !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior-y: contain !important;
+    -webkit-overflow-scrolling: touch !important;
+    touch-action: pan-y !important;
+  }
+
+  .root :global(.community-member-self-section) {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+    width: 100% !important;
+    margin: 0 0 18px !important;
+    padding: 2px 0 15px !important;
+    border-bottom: 1px solid var(--community-member-sheet-divider, #e5e9ef) !important;
+    background: transparent !important;
+  }
+
+  .root :global(.community-member-self-heading) {
+    display: flex !important;
+    min-height: 24px !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    padding: 0 6px !important;
+  }
+
+  .root :global(.community-member-self-label) {
+    display: block !important;
+    font-size: 12px !important;
+    font-weight: 750 !important;
+    line-height: 1.4 !important;
+  }
+
+  .root :global(.community-member-self-row),
+  .root :global(.community-member-sidebar-scroll .community-member-row) {
+    display: flex !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    min-height: 62px !important;
+    align-items: center !important;
+    gap: 12px !important;
+    padding: 8px 12px !important;
+    border-radius: 10px !important;
+  }
+
+  .root :global(.community-member-self-row .community-member-avatar),
+  .root :global(.community-member-sidebar-scroll .community-member-avatar) {
+    flex: 0 0 42px !important;
+    width: 42px !important;
+    height: 42px !important;
+  }
+
+  .root :global(.community-member-copy) {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+  }
+
+  .root :global(.community-member-mobile-view .community-member-row .community-member-nameplate) {
+    font-size: 15px !important;
+    line-height: 1.4 !important;
+  }
+
+  .root :global(.community-member-roster-heading) {
+    display: flex !important;
+    min-height: 44px !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 12px !important;
+    padding: 6px 8px !important;
+  }
+
+  .root :global(.community-member-roster-heading > span),
+  .root :global(.community-member-roster-heading > strong) {
+    font-size: 12px !important;
+    line-height: 1.4 !important;
+  }
+
+  .root :global(.community-member-scrim) {
+    display: none !important;
+  }
+
+  .root :global(.community-chat-tool.community-member-toggle) {
+    display: none !important;
+  }
+
+  /* Light surface matches the reference: white channel details and roster,
+     black only for the signed-in member card — not the "Tu perfil" label. */
+  .root[data-community-surface="light"] {
+    --community-member-sheet-bg: #ffffff;
+    --community-member-sheet-header: #ffffff;
+    --community-member-sheet-divider: #e4e8ee;
+  }
+
+  .root[data-community-surface="light"] :global(.community-layout > .community-member-sidebar),
+  .root[data-community-surface="light"] :global(.community-member-mobile-view),
+  .root[data-community-surface="light"] :global(.community-member-sheet-grabber),
+  .root[data-community-surface="light"] :global(.community-member-sidebar-header),
+  .root[data-community-surface="light"] :global(.community-member-channel-info),
+  .root[data-community-surface="light"] :global(.community-member-details-tabs),
+  .root[data-community-surface="light"] :global(.community-member-sidebar-scroll),
+  .root[data-community-surface="light"] :global(.community-member-roster-list),
+  .root[data-community-surface="light"] :global(.community-member-roster-heading) {
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    background-image: none !important;
+    color: #202630 !important;
+  }
+
+  .root[data-community-surface="light"] :global(.community-member-sidebar-header),
+  .root[data-community-surface="light"] :global(.community-member-channel-info),
+  .root[data-community-surface="light"] :global(.community-member-details-tabs),
+  .root[data-community-surface="light"] :global(.community-member-roster-heading) {
+    border-color: #e3e7ed !important;
+    box-shadow: none !important;
+  }
+
+  .root[data-community-surface="light"] :global(.community-member-sidebar-heading > span),
+  .root[data-community-surface="light"] :global(.community-member-sidebar-header > strong),
+  .root[data-community-surface="light"] :global(.community-member-channel-copy > strong),
+  .root[data-community-surface="light"] :global(.community-member-details-tab),
+  .root[data-community-surface="light"] :global(.community-member-roster-heading > span),
+  .root[data-community-surface="light"] :global(.community-member-roster-heading > strong),
+  .root[data-community-surface="light"] :global(.community-member-self-label),
+  .root[data-community-surface="light"] :global(.community-member-copy strong) {
+    color: #202630 !important;
+    -webkit-text-fill-color: #202630 !important;
+  }
+
+  .root[data-community-surface="light"] :global(.community-member-channel-copy small),
+  .root[data-community-surface="light"] :global(.community-member-copy small) {
+    color: #6b7583 !important;
+  }
+
+  .root[data-community-surface="light"] :global(.community-member-channel-icon) {
+    border: 1px solid #e2e7ee !important;
+    background: #f3f5f8 !important;
+    color: #515d6d !important;
+  }
+
+  .root[data-community-surface="light"] :global(.community-member-details-tab.is-active) {
+    border-bottom: 3px solid #5865f2 !important;
+    color: #202630 !important;
+  }
+
+  .root[data-community-surface="light"] :global(.community-member-self-section),
+  .root[data-community-surface="light"] :global(.community-member-self-heading) {
+    border-color: #e4e8ee !important;
+    background: #ffffff !important;
+    color: #202630 !important;
+  }
+
+  .root[data-community-surface="light"] :global(.community-member-self-row) {
+    border: 1px solid #22262d !important;
+    background: #08090b !important;
+    color: #f2f4f7 !important;
+  }
+
+  .root[data-community-surface="light"] :global(.community-member-self-row .community-member-copy),
+  .root[data-community-surface="light"] :global(.community-member-self-row .community-member-copy strong) {
+    color: #f2f4f7 !important;
+    -webkit-text-fill-color: #f2f4f7 !important;
+  }
+
+  .root[data-community-surface="light"] :global(.community-member-row:not(.community-member-self-row)) {
+    border-color: transparent !important;
+    background: transparent !important;
+  }
+
+  .root[data-community-surface="light"] :global(.community-member-row:not(.community-member-self-row):hover),
+  .root[data-community-surface="light"] :global(.community-member-row:not(.community-member-self-row):focus-visible) {
+    border-color: #e4e8ee !important;
+    background: #f0f2f5 !important;
+  }
+
+  /* Keep the black self-card intact while the hover rules target roster rows. */
+  .root[data-community-surface="light"] :global(.community-member-self-row:hover) {
+    background: #08090b !important;
+  }
+
+  .root[data-community-surface="dark"] {
+    --community-member-sheet-bg: #111214;
+    --community-member-sheet-header: #111214;
+    --community-member-sheet-divider: #292d33;
+  }
+
+  .root[data-community-surface="dark"] :global(.community-member-mobile-view),
+  .root[data-community-surface="dark"] :global(.community-member-sidebar-header),
+  .root[data-community-surface="dark"] :global(.community-member-channel-info),
+  .root[data-community-surface="dark"] :global(.community-member-details-tabs),
+  .root[data-community-surface="dark"] :global(.community-member-sidebar-scroll),
+  .root[data-community-surface="dark"] :global(.community-member-roster-list),
+  .root[data-community-surface="dark"] :global(.community-member-roster-heading) {
+    background: #111214 !important;
+    color: #e8eaee !important;
+  }
+
+  .root[data-community-surface="dark"] :global(.community-member-self-section) {
+    background: #111214 !important;
+  }
+}

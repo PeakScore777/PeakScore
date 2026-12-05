@@ -4920,3 +4920,23 @@ body:has(.community-page[data-community-surface="light"]) .community-page .commu
     border-color: #111419 !important;
   }
 }
+
+
+/* Connected voice-channel members keep readable dark names in light theme. */
+.community-page[data-community-surface="light"] .community-voice-channel-participant {
+  color: #17191d !important;
+  -webkit-text-fill-color: #17191d !important;
+}
+.community-page[data-community-surface="light"] .community-voice-channel-participant-name {
+  color: #17191d !important;
+  -webkit-text-fill-color: #17191d !important;
+}
+.community-page[data-community-surface="light"] .community-voice-channel-participant:hover,
+.community-page[data-community-surface="light"] .community-voice-channel-participant:focus-visible {
+  background: #e8eaee !important;
+  color: #111318 !important;
+  -webkit-text-fill-color: #111318 !important;
+}
+.community-page[data-community-surface="light"] .community-voice-channel-overflow {
+  color: #555d68 !important;
+}

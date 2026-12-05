@@ -4821,3 +4821,15 @@ body:has(.community-page[data-community-surface="light"]) .community-page .commu
 .community-page .community-chat-message {
   overflow-anchor: auto;
 }
+
+
+/* Keep the offline notice visible without exposing transport/provider errors. */
+.community-page .community-chat-error.is-network-offline {
+  position: sticky;
+  top: 8px;
+  z-index: 5;
+  margin: 8px 12px;
+  border-color: rgb(190 160 95 / 38%);
+  background: rgb(190 160 95 / 11%);
+  color: inherit;
+}

@@ -54,6 +54,16 @@ const nameStyleCss = nameStyleBaseCss + "\n" + nameStyleEditorCss;
 
 
 
+
+
+test("dark profile editor uses a pure-black canvas while preserving light-mode styling", () => {
+  assert.match(studio, /data-surface-mode=\{surfaceMode\}/);
+  assert.match(studio, /\.ps-community-editor-overlay\[data-surface-mode="dark"\]\s*\{\s*background:\s*#000\s*!important;/);
+  assert.match(studio, /\.ps-community-editor-settings-sidebar\s*>\s*\.ps-community-editor-settings-section\s*\{\s*background:\s*#000\s*!important;/);
+  assert.match(studio, /surfaceMode === "light"/);
+});
+
+
 test("profile editor is centered and scrollable on mobile/tablet without squeezing the preview card", () => {
   const responsiveFix = studio.slice(studio.lastIndexOf("Profile studio mobile/tablet correction"));
   assert.match(responsiveFix, /@media \(max-width: 900px\)/);
@@ -61,13 +71,6 @@ test("profile editor is centered and scrollable on mobile/tablet without squeezi
   assert.match(responsiveFix, /max-width: 520px !important/);
   assert.match(responsiveFix, /overflow-y: auto !important/);
   assert.match(studio, /color: #f2f4f7 !important/);
-});
-
-test("dark profile editor uses a pure-black canvas while preserving light-mode styling", () => {
-  assert.match(studio, /data-surface-mode=\{surfaceMode\}/);
-  assert.match(studio, /\.ps-community-editor-overlay\[data-surface-mode="dark"\]\s*\{\s*background:\s*#000\s*!important;/);
-  assert.match(studio, /\.ps-community-editor-settings-sidebar\s*>\s*\.ps-community-editor-settings-section\s*\{\s*background:\s*#000\s*!important;/);
-  assert.match(studio, /surfaceMode === "light"/);
 });
 
 test("status emoji picker shows the emoji grid directly without a search field", () => {

@@ -77,3 +77,41 @@ test("community message controls use neutral/dark and white/light surfaces", asy
   assert.match(liveCss, /community-page\.community-offline-page \.community-offline-center h2/);
   assert.match(liveCss, /font-family:var\(--font-geist-sans\),Inter/);
 });
+
+
+test("community backend and bot failures never print diagnostic payloads to the terminal", async () => {
+  const serverPaths = [
+    "../app/api/community/keruv/commands/route.ts",
+    "../app/api/community/messages/route.ts",
+    "../app/api/community/attachments/route.ts",
+    "../app/api/community/polls/route.ts",
+    "../app/api/community/profile/[userId]/route.ts",
+    "../app/api/community/member-cosmetics/route.ts",
+    "../app/api/community/nameplate-collection/route.ts",
+    "../app/api/community/poster-collection/route.ts",
+    "../app/api/community/poster-collection/apply/route.ts",
+    "../app/api/community/poster-collection/thumbnail/route.ts",
+    "../app/api/community/professor-application/route.ts",
+    "../app/api/community/spaces/assets/route.ts",
+    "../app/api/admin/community/professor-applications/route.ts",
+    "../app/api/admin/community/professor-applications/[id]/review/route.ts",
+    "../app/api/community/meetings/chat/route.ts",
+    "../app/api/community/meetings/participant-media/route.ts",
+    "../app/api/community/meetings/screen-share/route.ts",
+    "../app/api/community/meetings/token/route.ts",
+    "../lib/community/keruv-gemini.ts",
+    "../lib/community/rafael-gemini.ts",
+  ];
+  const sources = await Promise.all(serverPaths.map((path) =>
+    readFile(new URL(path, import.meta.url), "utf8"),
+  ));
+
+  for (let index = 0; index < sources.length; index += 1) {
+    assert.doesNotMatch(
+      sources[index],
+      /console\.(?:error|warn|log|info|debug)\s*\(/,
+      serverPaths[index],
+    );
+    assert.match(sources[index], /discardCommunityBackendDiagnostic/);
+  }
+});

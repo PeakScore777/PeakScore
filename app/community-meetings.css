@@ -14465,3 +14465,34 @@
   width:19px!important;
   height:19px!important;
 }
+
+
+/* Final floating call polish: anchor the local identity at the lower-left and
+   remove the outer oval behind the three independent action buttons. */
+.ps-meetings-room.is-backgrounded .ps-meetings-camera-name {
+  top:auto!important;
+  right:auto!important;
+  bottom:12px!important;
+  left:12px!important;
+  width:max-content!important;
+  max-width:calc(100% - 24px)!important;
+  margin:0!important;
+  transform:none!important;
+  text-align:left!important;
+}
+.ps-meetings-room.is-backgrounded .ps-meetings-controls {
+  box-sizing:content-box!important;
+  width:max-content!important;
+  height:36px!important;
+  min-height:36px!important;
+  gap:4px!important;
+  margin:0!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  outline:0!important;
+  -webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important;
+}

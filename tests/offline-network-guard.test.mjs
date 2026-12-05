@@ -19,6 +19,7 @@ test("the global navbar skips remote profile reads until connectivity returns", 
   assert.match(navbar, /if \(!navigator\.onLine\)/);
   assert.match(navbar, /window\.addEventListener\("online", handleNetworkOnline\)/);
   assert.doesNotMatch(navbar, /console\.(warn|error)\(/);
+  assert.match(navbar, /if \(mounted && navigator\.onLine\) router\.refresh\(\)/);
 });
 
 test("community bootstrap does not call Supabase or stay on its connecting loader offline", () => {

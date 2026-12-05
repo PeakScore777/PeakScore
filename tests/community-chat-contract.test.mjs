@@ -592,3 +592,14 @@ testCase("community message inserts validate reply parents without recursive mes
   assert.ok(messageInsertRlsFix.includes("private.can_access_community_space(channel.space_id)"));
   assert.ok(!messageInsertRlsFix.includes("from public.community_messages parent"));
 });
+
+
+testCase("channel chat keeps the composer pinned while new messages scroll upward", () => {
+  const feedStart = page.indexOf('<div ref={feedScrollRef}');
+  const composerStart = page.indexOf('className={"community-chat-composer-wrap"', feedStart);
+  assert.ok(feedStart >= 0 && composerStart > feedStart, "the feed and composer must remain separate siblings");
+  assert.match(communityThemeCss, /\.root :global\(\.community-chat-scroll\)[\s\S]{0,420}flex: 1 1 0%/);
+  assert.match(communityThemeCss, /\.root :global\(\.community-chat-composer-wrap\)[\s\S]{0,180}flex: 0 0 auto/);
+  assert.match(page, /new ResizeObserver\(preserveLatestMessage\)/);
+  assert.match(page, /if \(!shouldStickToBottomRef\.current\) return;/);
+});

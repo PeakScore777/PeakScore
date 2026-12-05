@@ -57,6 +57,10 @@ type NavigationItem = {
 const THEME_STORAGE_KEY = "peakscore-theme";
 const CHARACTER_STORAGE_KEY = "peakscore-selected-character";
 
+function discardNavbarDiagnostic(_message: string, _details?: unknown) {
+  // Backend diagnostics stay out of the browser console and visible UI.
+}
+
 const CHARACTER_AVATARS: Record<string, string> = {
   "peaky-nova": "/avatars/photo_perfil/peaky-nova.png",
   "peaky-nox": "/avatars/photo_perfil/peaky-nox.png",
@@ -289,6 +293,10 @@ export default function GlobalNavbar() {
     let active = true;
 
     const loadNavbarProfile = async () => {
+      if (!navigator.onLine) {
+        setProfileLoading(false);
+        return;
+      }
       try {
         // getSession reads the persisted browser session locally. Only the
         // profile summary makes a network request, scoped to the user by id.
@@ -323,7 +331,7 @@ export default function GlobalNavbar() {
         setIsAuthenticated(true);
       } catch (error) {
         if (!active) return;
-        console.warn("[Navbar] Could not load the lightweight profile summary.", error);
+        discardNavbarDiagnostic("[Navbar] Could not load the lightweight profile summary.", error);
         setProfile(null);
         setIsAuthenticated(false);
       } finally {
@@ -342,6 +350,10 @@ export default function GlobalNavbar() {
     let refreshQueued = false;
 
     const refreshNavbarProfile = async () => {
+      if (!navigator.onLine) {
+        setProfileLoading(false);
+        return;
+      }
       setProfileLoading(true);
       try {
         const { data: { session }, error: sessionError } = await supabase.auth.getSession();
@@ -375,7 +387,7 @@ export default function GlobalNavbar() {
         setIsAuthenticated(true);
       } catch (error) {
         if (mounted) {
-          console.warn("[Navbar] Could not refresh the lightweight profile summary.", error);
+          discardNavbarDiagnostic("[Navbar] Could not refresh the lightweight profile summary.", error);
           setProfile(null);
           setIsAuthenticated(false);
         }
@@ -383,6 +395,11 @@ export default function GlobalNavbar() {
         if (mounted) setProfileLoading(false);
       }
     };
+
+    const handleNetworkOnline = () => {
+      if (mounted) void refreshNavbarProfile();
+    };
+    window.addEventListener("online", handleNetworkOnline);
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
       if (!mounted) return;
@@ -418,6 +435,7 @@ export default function GlobalNavbar() {
 
     return () => {
       mounted = false;
+      window.removeEventListener("online", handleNetworkOnline);
       subscription.unsubscribe();
     };
   }, [router]);
@@ -514,7 +532,7 @@ export default function GlobalNavbar() {
   async function handleSimulations() {
     closeMenus();
 
-    if (checkingAuth) return;
+    if (!navigator.onLine || checkingAuth) return;
 
     setCheckingAuth(true);
 
@@ -525,7 +543,7 @@ export default function GlobalNavbar() {
       } = await supabase.auth.getSession();
 
       if (error) {
-        console.error(
+        discardNavbarDiagnostic(
           "[GlobalNavbar] Error verificando sesión:",
           error,
         );
@@ -536,7 +554,7 @@ export default function GlobalNavbar() {
 
       router.push(session?.user ? "/simulacros" : "/login");
     } catch (error) {
-      console.error(
+      discardNavbarDiagnostic(
         "[GlobalNavbar] Error al abrir simulacros:",
         error,
       );
@@ -553,12 +571,13 @@ export default function GlobalNavbar() {
 
   async function handleLogout() {
     closeMenus();
+    if (!navigator.onLine) return;
 
     try {
       const { error } = await supabase.auth.signOut();
 
       if (error) {
-        console.error(
+        discardNavbarDiagnostic(
           "[GlobalNavbar] Error cerrando sesión:",
           error,
         );
@@ -569,7 +588,7 @@ export default function GlobalNavbar() {
       setProfile(null);
       router.push("/login");
     } catch (error) {
-      console.error(
+      discardNavbarDiagnostic(
         "[GlobalNavbar] Error inesperado al cerrar sesión:",
         error,
       );
@@ -1478,7 +1497,7 @@ function BugReportModal({
       setDescription("");
       setScreenshot(null);
     } catch (error) {
-      console.error("[BugReport] Error:", error);
+      discardNavbarDiagnostic("[BugReport] Error:", error);
 
       setErrorMessage(
         error instanceof Error

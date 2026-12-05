@@ -6844,12 +6844,6 @@ export default function CommunityPage() {
                                   <Check size={10}/> APP
                                 </span>
                               )}
-                              {message.isBotMessage && message.botKey === "rafael"
-                                && message.commandKey?.startsWith("warning_") && (
-                                <span className="community-chat-rafael-warning-pill" aria-label="Alerta de convivencia">
-                                  ADVERTENCIA
-                                </span>
-                              )}
                               {getPrimaryCommunityChatRoles(message.author?.roles ?? [], Boolean(message.isBotMessage)).map((role) => {
                                 const roleDescriptions: Record<string, { short: string; detail: string }> = {
                                   fundador: {

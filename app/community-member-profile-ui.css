@@ -4233,3 +4233,21 @@
     font-size: 22px !important;
   }
 }
+
+/* Tablet owner profile: keep the edit action visible without changing desktop
+   spacing. The live profile body remains vertically scrollable as a fallback. */
+@media (min-width: 681px) and (max-width: 1180px) {
+  .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card.is-own-profile
+  > .ps-community-editor-preview-body.ps-community-profile-live-readonly-body
+  > .ps-community-editor-preview-meta {
+    margin-top: 18px !important;
+    padding-bottom: 12px !important;
+  }
+
+  .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card.is-own-profile
+  .ps-community-editor-preview-body.ps-community-profile-live-readonly-body
+  .ps-community-profile-editor-button {
+    margin-top: 8px !important;
+    min-height: 44px !important;
+  }
+}

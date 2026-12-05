@@ -4251,3 +4251,60 @@
     min-height: 44px !important;
   }
 }
+
+
+/* Tablet profile layout: do not inherit the compact phone card dimensions.
+   Keep the complete owner profile and its editor action in the first view. */
+@media (min-width: 561px) and (max-width: 1180px) {
+  .ps-community-profile-overlay {
+    padding: 16px !important;
+    align-items: center !important;
+  }
+
+  .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card {
+    width: min(560px, calc(100vw - 36px)) !important;
+    max-width: 560px !important;
+    height: min(840px, calc(100dvh - 32px)) !important;
+    max-height: calc(100dvh - 32px) !important;
+    min-height: 0 !important;
+  }
+
+  .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
+  > .ps-community-editor-banner-anchor {
+    flex: 0 0 168px !important;
+    min-height: 168px !important;
+    max-height: 168px !important;
+  }
+
+  .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
+  > .ps-community-editor-banner-anchor > .ps-community-editor-preview-banner {
+    height: 168px !important;
+    min-height: 168px !important;
+    max-height: 168px !important;
+  }
+
+  .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
+  > .ps-community-editor-preview-body.ps-community-profile-live-readonly-body {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    padding: 68px 28px 22px !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain !important;
+  }
+
+  .ps-community-profile-live-readonly-body > .ps-community-profile-role-section {
+    margin-bottom: 16px !important;
+  }
+
+  .ps-community-profile-live-readonly-body > .ps-community-editor-preview-meta {
+    margin-top: 14px !important;
+    padding-bottom: 10px !important;
+  }
+
+  .ps-community-profile-live-readonly-body .ps-community-profile-editor-button {
+    min-height: 46px !important;
+    margin-top: 8px !important;
+    font-size: 14px !important;
+  }
+}

@@ -1701,6 +1701,7 @@ export default function CommunityPage() {
   const [error, setError] = useState("");
   const [isCommunityOnline, setIsCommunityOnline] = useState(true);
   const [mobileChannelsOpen, setMobileChannelsOpen] = useState(false);
+  const [mobileChannelsGestureActive, setMobileChannelsGestureActive] = useState(false);
 
   const [onlineMemberIds, setOnlineMemberIds] = useState<string[]>([]);
   const [voiceParticipantsByChannel, setVoiceParticipantsByChannel] = useState<Record<string, CommunityVoiceParticipant[]>>({});
@@ -6317,6 +6318,11 @@ export default function CommunityPage() {
       }
     }
 
+    if (mobileChannelGestureRef.current) {
+      // Mount/preload a video banner before the drawer becomes visible. This is
+      // a one-time state change at gesture start, never a per-frame update.
+      setMobileChannelsGestureActive(true);
+    }
     if (mobileChannelGestureRef.current || mobileMemberGestureRef.current) {
       // Cache the moving DOM layers before the finger moves. The hot path below
       // performs writes only: no selector queries, layout reads or React renders.
@@ -6367,6 +6373,7 @@ export default function CommunityPage() {
         mobileChannelGestureRef.current = null;
         mobileMemberGestureRef.current = null;
         mobileSwipeLayersRef.current = null;
+        setMobileChannelsGestureActive(false);
         layout.classList.remove("community-mobile-gesture-arming");
         return;
       }
@@ -6456,6 +6463,7 @@ export default function CommunityPage() {
     const gesture = channelGesture ?? memberGesture;
     mobileChannelGestureRef.current = null;
     mobileMemberGestureRef.current = null;
+    setMobileChannelsGestureActive(false);
     const touch = event.changedTouches[0];
 
     if (gesture?.dragging && touch) {
@@ -6668,6 +6676,7 @@ export default function CommunityPage() {
           memberSwipeStartRef.current = null;
           mobileChannelGestureRef.current = null;
           mobileMemberGestureRef.current = null;
+          setMobileChannelsGestureActive(false);
           clearMobileChannelDrag();
         }}
       >
@@ -6699,7 +6708,7 @@ export default function CommunityPage() {
           <div className="community-server-header relative isolate flex min-h-[78px] items-center overflow-visible border-b border-[#28313d] px-3 py-2">
             {activeSpace?.banner_url
               && activeSpaceBannerMediaKind === "video"
-              && (!isMobileCommunityViewport || mobileChannelsOpen) && (
+              && (!isMobileCommunityViewport || mobileChannelsOpen || mobileChannelsGestureActive) && (
                 <video key={activeSpace.banner_path ?? activeSpace.banner_url} src={activeSpace.banner_url}
                   autoPlay muted loop playsInline
                   preload="metadata"

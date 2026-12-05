@@ -15789,3 +15789,54 @@ body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(
     animation:none !important;
   }
 }
+
+
+/* PeakScore call mosaic: deterministic layouts by visible participant count.
+   The one-to-four layout intentionally uses 2x2, avoiding a stretched last row. */
+.ps-meetings-participant-grid.is-small-group {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  grid-template-rows: repeat(2, minmax(0, 1fr)) !important;
+  grid-auto-rows: minmax(0, 1fr) !important;
+  align-content: stretch !important;
+}
+.ps-meetings-participant-grid.is-small-group > .ps-meetings-camera-tile:last-child:nth-child(odd) {
+  grid-column: auto !important;
+  width: 100% !important;
+  justify-self: stretch !important;
+}
+.ps-meetings-participant-grid.is-gallery {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  grid-auto-rows: minmax(150px, 1fr) !important;
+}
+.ps-meetings-participant-grid.is-large-gallery {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  grid-auto-rows: minmax(140px, 1fr) !important;
+}
+@media (max-width: 760px) {
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-participant-grid.is-small-group,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-participant-grid.is-gallery,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-participant-grid.is-large-gallery {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-template-rows: none !important;
+    grid-auto-rows: minmax(170px, 1fr) !important;
+    align-content: start !important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-participant-grid.is-small-group > .ps-meetings-camera-tile:last-child:nth-child(odd) {
+    grid-column: auto !important;
+    width: 100% !important;
+  }
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-camera-tile {
+    min-height: clamp(170px, 28dvh, 260px) !important;
+    aspect-ratio: 4 / 5 !important;
+  }
+}
+@media (min-width: 761px) and (max-width: 1180px) {
+  .ps-meetings-participant-grid.is-small-group {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-template-rows: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .ps-meetings-participant-grid.is-small-group > .ps-meetings-camera-tile:last-child:nth-child(odd) {
+    grid-column: auto !important;
+    width: 100% !important;
+  }
+}

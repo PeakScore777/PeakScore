@@ -737,6 +737,16 @@ export default function CommunityMeetingRoom({
   const screenShareStartAtRef = useRef<number | null>(null);
   const screenShareFirstFrameTimeoutRef = useRef<number | null>(null);
   const meetingShellRef = useRef<HTMLElement | null>(null);
+  const backgroundedWindowDragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+    moved: boolean;
+  } | null>(null);
   const controlsHideTimerRef = useRef<number | null>(null);
   const controlsHoveringRef = useRef(false);
   const backgroundProcessorRef = useRef<BackgroundProcessorController | null>(null);
@@ -1172,6 +1182,73 @@ export default function CommunityMeetingRoom({
     chatOpen,
     participantsOpen,
   ]);
+
+  const handleBackgroundedWindowPointerDown = useCallback((event: ReactPointerEvent<HTMLElement>) => {
+    if (!isBackgrounded || isFullscreen || event.button !== 0
+      || window.matchMedia("(max-width: 760px), (pointer: coarse)").matches) return;
+    const target = event.target;
+    // The return action must remain a normal button, never a drag handle.
+    if (target instanceof Element && target.closest("button")) return;
+    const shell = meetingShellRef.current;
+    if (!shell) return;
+    const rect = shell.getBoundingClientRect();
+    backgroundedWindowDragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      left: rect.left,
+      top: rect.top,
+      width: rect.width,
+      height: rect.height,
+      moved: false,
+    };
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Pointer capture is an enhancement; the header's pointer events still work without it.
+    }
+  }, [isBackgrounded, isFullscreen]);
+
+  const handleBackgroundedWindowPointerMove = useCallback((event: ReactPointerEvent<HTMLElement>) => {
+    const drag = backgroundedWindowDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const deltaX = event.clientX - drag.startX;
+    const deltaY = event.clientY - drag.startY;
+    if (!drag.moved && Math.hypot(deltaX, deltaY) < 3) return;
+    drag.moved = true;
+    const shell = meetingShellRef.current;
+    if (!shell) return;
+    const maxLeft = Math.max(8, window.innerWidth - drag.width - 8);
+    const maxTop = Math.max(8, window.innerHeight - drag.height - 8);
+    const left = Math.min(maxLeft, Math.max(8, drag.left + deltaX));
+    const top = Math.min(maxTop, Math.max(8, drag.top + deltaY));
+    shell.style.setProperty("right", "auto", "important");
+    shell.style.setProperty("bottom", "auto", "important");
+    shell.style.setProperty("left", Math.round(left) + "px", "important");
+    shell.style.setProperty("top", Math.round(top) + "px", "important");
+    event.preventDefault();
+  }, []);
+
+  const handleBackgroundedWindowPointerUp = useCallback((event: ReactPointerEvent<HTMLElement>) => {
+    const drag = backgroundedWindowDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    backgroundedWindowDragRef.current = null;
+    try {
+      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      }
+    } catch {
+      // The pointer may already have been released by the browser.
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isBackgrounded) return;
+    backgroundedWindowDragRef.current = null;
+    const shell = meetingShellRef.current;
+    if (!shell) return;
+    ["left", "top", "right", "bottom"].forEach((property) => shell.style.removeProperty(property));
+  }, [isBackgrounded]);
 
   const handleControlbarPointerEnter = useCallback(() => {
     controlsHoveringRef.current = true;
@@ -3037,14 +3114,19 @@ export default function CommunityMeetingRoom({
       onFocusCapture={() => setControlsVisible(true)}
     >
       {isBackgrounded && (status === "connected" || status === "reconnecting") && (
-        <header className="ps-meetings-backgrounded-header">
+        <header
+          className="ps-meetings-backgrounded-header"
+          onPointerDown={handleBackgroundedWindowPointerDown}
+          onPointerMove={handleBackgroundedWindowPointerMove}
+          onPointerUp={handleBackgroundedWindowPointerUp}
+          onPointerCancel={handleBackgroundedWindowPointerUp}
+          aria-label="Ventana de llamada; arrastra para moverla"
+        >
           <div className="ps-meetings-backgrounded-title">
-            <span className="ps-meetings-fullscreen-rec-dot" aria-hidden="true"/>
-            <span>{status === "reconnecting" ? "RECONECTANDO" : "EN LLAMADA"}</span>
             <strong>{channelName}</strong>
           </div>
-          <button type="button" onClick={onReturnToCall} aria-label="Volver a la sala de voz">
-            Volver a la sala
+          <button type="button" className="ps-meetings-backgrounded-return" onClick={onReturnToCall} aria-label="Volver a la sala de voz">
+            <span>Volver a la sala</span><Maximize2 size={13} aria-hidden="true"/>
           </button>
         </header>
       )}

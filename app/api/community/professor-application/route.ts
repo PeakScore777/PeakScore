@@ -196,9 +196,15 @@ export async function POST(request: NextRequest) {
     if (insertError.code === "23505") {
       return NextResponse.json({ error: "Ya existe una solicitud activa para tu cuenta." }, { status: 409 });
     }
-    console.error("Community professor application failed.", { userId: user.id, errorCode: insertError.code });
+    discardCommunityBackendDiagnostic("Community professor application failed.", { userId: user.id, errorCode: insertError.code });
     return NextResponse.json({ error: "No se pudo enviar la solicitud. Inténtalo de nuevo." }, { status: 500 });
   }
 
   return NextResponse.json({ success: true, application }, { status: 201 });
+}
+
+
+function discardCommunityBackendDiagnostic(..._details: unknown[]): void {
+  // Backend and moderation diagnostics are intentionally not written to terminal output.
+  void _details;
 }

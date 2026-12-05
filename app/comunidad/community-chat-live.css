@@ -1679,3 +1679,373 @@ body:has(.community-page[data-community-surface="light"]) {
 :root:has(.community-page[data-community-surface="light"]) .ps-community-color-picker {
   scrollbar-color:#b6c0cc #fff!important;
 }
+
+
+/* Light theme finishing pass: member names, composer, profile controls,
+   colour spectrum and the two cosmetic collections. */
+
+/* Default identity names follow the app surface: black in day mode, white at night.
+   Explicit user-selected name colours and animated gradients are left untouched. */
+:root:has(.community-page[data-community-surface="light"]) :is(
+  .ps-community-profile-name.color-default,
+  .ps-community-member-popout__identity h3.color-default,
+  .community-member-nameplate.color-default,
+  .community-chat-author.color-default
+) {
+  color:#151b25!important;
+  -webkit-text-fill-color:#151b25!important;
+  text-shadow:none!important;
+}
+:root:has(.community-page[data-community-surface="dark"]) :is(
+  .ps-community-profile-name.color-default,
+  .ps-community-member-popout__identity h3.color-default,
+  .community-member-nameplate.color-default,
+  .community-chat-author.color-default
+) {
+  color:#fff!important;
+  -webkit-text-fill-color:#fff!important;
+  text-shadow:none!important;
+}
+
+/* Header member control: no black flash on hover, press, focus or active state. */
+:root:has(.community-page[data-community-surface="light"]) .community-page .community-chat-header-actions .community-member-toggle,
+:root:has(.community-page[data-community-surface="light"]) .community-page .community-chat-header-actions .community-member-toggle:hover,
+:root:has(.community-page[data-community-surface="light"]) .community-page .community-chat-header-actions .community-member-toggle:focus,
+:root:has(.community-page[data-community-surface="light"]) .community-page .community-chat-header-actions .community-member-toggle:focus-visible,
+:root:has(.community-page[data-community-surface="light"]) .community-page .community-chat-header-actions .community-member-toggle:active,
+:root:has(.community-page[data-community-surface="light"]) .community-page .community-chat-header-actions .community-member-toggle.community-chat-tool-active {
+  background:#fff!important;
+  background-color:#fff!important;
+  border-color:#d3dce7!important;
+  color:#3f5067!important;
+  box-shadow:0 2px 8px rgb(31 45 65 / 8%)!important;
+}
+:root:has(.community-page[data-community-surface="light"]) .community-page .community-chat-header-actions .community-member-toggle:hover,
+:root:has(.community-page[data-community-surface="light"]) .community-page .community-chat-header-actions .community-member-toggle:focus-visible,
+:root:has(.community-page[data-community-surface="light"]) .community-page .community-chat-header-actions .community-member-toggle.community-chat-tool-active {
+  background:#edf1f6!important;
+  border-color:#c8d3e0!important;
+  color:#202c40!important;
+}
+
+/* Chat composer: white writing surface and legible dark draft text. */
+:root:has(.community-page[data-community-surface="light"]) .community-page .community-layout .community-chat-composer,
+:root:has(.community-page[data-community-surface="light"]) .community-page .community-layout form.community-chat-composer {
+  background:#fff!important;
+  background-color:#fff!important;
+  background-image:none!important;
+  border:1px solid #cfd8e3!important;
+  color:#202a38!important;
+  box-shadow:0 2px 8px rgb(31 45 65 / 6%)!important;
+}
+:root:has(.community-page[data-community-surface="light"]) .community-page .community-layout .community-chat-composer .community-chat-input,
+:root:has(.community-page[data-community-surface="light"]) .community-page .community-layout .community-chat-composer textarea,
+:root:has(.community-page[data-community-surface="light"]) .community-page .community-layout .community-chat-composer input:not([type="file"]) {
+  background:transparent!important;
+  background-color:transparent!important;
+  color:#202a38!important;
+  -webkit-text-fill-color:#202a38!important;
+  caret-color:#202a38!important;
+  border-color:transparent!important;
+  box-shadow:none!important;
+}
+:root:has(.community-page[data-community-surface="light"]) .community-page .community-layout .community-chat-composer .community-chat-input::placeholder,
+:root:has(.community-page[data-community-surface="light"]) .community-page .community-layout .community-chat-composer textarea::placeholder {
+  color:#8792a1!important;
+  -webkit-text-fill-color:#8792a1!important;
+  opacity:1!important;
+}
+:root:has(.community-page[data-community-surface="light"]) .community-page .community-layout .community-chat-composer .community-chat-add,
+:root:has(.community-page[data-community-surface="light"]) .community-page .community-layout .community-chat-composer .community-chat-composer-emoji-trigger {
+  background:#fff!important;
+  border-color:#d6dee8!important;
+  color:#536174!important;
+  box-shadow:none!important;
+}
+
+/* "Arriba" and "Abajo" swatches remain white with readable black labels.
+   The swatch itself keeps the actual chosen profile colour. */
+:root:has(.community-page[data-community-surface="light"]) .ps-community-editor-theme-stop-list .ps-community-editor-theme-stop,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-editor-theme-stop-list .ps-community-editor-theme-stop:hover,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-editor-theme-stop-list .ps-community-editor-theme-stop.is-active {
+  background:#fff!important;
+  border-color:#d3dce7!important;
+  color:#182334!important;
+  box-shadow:0 1px 4px rgb(31 45 65 / 6%)!important;
+}
+:root:has(.community-page[data-community-surface="light"]) .ps-community-editor-theme-stop-list .ps-community-editor-theme-stop > span:not(.ps-community-editor-theme-stop-swatch),
+:root:has(.community-page[data-community-surface="light"]) .ps-community-editor-theme-stop-list .ps-community-editor-theme-stop > small {
+  color:#172131!important;
+  -webkit-text-fill-color:#172131!important;
+  text-shadow:none!important;
+}
+
+/* Keep the hue range visible even when generic editor input rules are active. */
+:root:has(.community-page[data-community-surface="light"]) .ps-community-editor-v2 .ps-community-color-picker-hue-wrap,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-picker-modal .ps-community-color-picker-hue-wrap {
+  display:flex!important;
+  width:100%!important;
+  min-height:22px!important;
+  align-items:center!important;
+  padding:4px 0!important;
+  overflow:visible!important;
+  background:transparent!important;
+}
+:root:has(.community-page[data-community-surface="light"]) .ps-community-editor-v2 .ps-community-color-picker-hue,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-picker-modal .ps-community-color-picker-hue {
+  display:block!important;
+  visibility:visible!important;
+  opacity:1!important;
+  appearance:none!important;
+  -webkit-appearance:none!important;
+  width:100%!important;
+  min-width:0!important;
+  height:12px!important;
+  min-height:12px!important;
+  margin:0!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:999px!important;
+  background:linear-gradient(90deg,#ff3018 0%,#ffb51b 17%,#d9ef35 31%,#21c978 47%,#13c5dc 63%,#3477ff 79%,#9c42e9 91%,#f02b87 100%)!important;
+  box-shadow:0 0 0 1px rgb(38 48 64 / 16%),inset 0 1px 2px rgb(0 0 0 / 18%)!important;
+  cursor:pointer!important;
+  touch-action:pan-y!important;
+}
+:root:has(.community-page[data-community-surface="light"]) .ps-community-color-picker-hue::-webkit-slider-runnable-track {
+  height:12px!important;
+  border:0!important;
+  border-radius:999px!important;
+  background:transparent!important;
+}
+:root:has(.community-page[data-community-surface="light"]) .ps-community-color-picker-hue::-moz-range-track {
+  height:12px!important;
+  border:0!important;
+  border-radius:999px!important;
+  background:transparent!important;
+}
+:root:has(.community-page[data-community-surface="light"]) .ps-community-color-picker-hue::-webkit-slider-thumb {
+  appearance:none!important;
+  -webkit-appearance:none!important;
+  width:15px!important;
+  height:18px!important;
+  margin-top:-3px!important;
+  border:2px solid #fff!important;
+  border-radius:5px!important;
+  background:#263448!important;
+  box-shadow:0 1px 4px rgb(0 0 0 / 28%)!important;
+}
+:root:has(.community-page[data-community-surface="light"]) .ps-community-color-picker-hue::-moz-range-thumb {
+  width:15px!important;
+  height:18px!important;
+  border:2px solid #fff!important;
+  border-radius:5px!important;
+  background:#263448!important;
+  box-shadow:0 1px 4px rgb(0 0 0 / 28%)!important;
+}
+
+/* Profile editor's "Apariencia del nombre" tile. */
+:root:has(.community-page[data-community-surface="light"]) .ps-community-editor-name-style-preview {
+  background:#fff!important;
+  background-color:#fff!important;
+  border-color:#d2dbe6!important;
+  color:#172131!important;
+  box-shadow:0 1px 4px rgb(31 45 65 / 6%)!important;
+}
+:root:has(.community-page[data-community-surface="light"]) .ps-community-editor-name-style-preview > strong,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-editor-name-style-preview > svg {
+  color:#172131!important;
+  -webkit-text-fill-color:#172131!important;
+}
+
+/* Name appearance modal: make the complete workspace white, not just its shell.
+   Font tiles become soft white cards; all colour swatches keep their inline gradients. */
+:root:has(.community-page[data-community-surface="light"]) .ps-community-picker-modal.is-name-style-modal,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-picker-modal.is-name-style-modal .ps-community-picker-header,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-picker-modal.is-name-style-modal .ps-community-picker-layout,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-picker-modal.is-name-style-modal .ps-community-picker-collection,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-picker-modal.is-name-style-modal .ps-community-picker-preview,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-picker-modal.is-name-style-modal .ps-community-name-style-controls,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-picker-modal.is-name-style-modal .ps-community-name-style-group,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-picker-modal.is-name-style-modal .ps-community-name-font-categories,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-picker-modal.is-name-style-modal .ps-community-name-font-grid,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-picker-modal.is-name-style-modal .ps-community-name-preset-grid,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-picker-modal.is-name-style-modal .ps-community-name-spectrum-presets {
+  background:#fff!important;
+  background-color:#fff!important;
+  border-color:#e0e5ec!important;
+  color:#202a38!important;
+}
+:root:has(.community-page[data-community-surface="light"]) .ps-community-picker-modal.is-name-style-modal .ps-community-name-style-heading,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-picker-modal.is-name-style-modal .ps-community-name-style-heading span,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-picker-modal.is-name-style-modal .ps-community-name-font-label,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-picker-modal.is-name-style-modal .ps-community-name-font-category,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-picker-modal.is-name-style-modal .ps-community-name-font-category small,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-picker-modal.is-name-style-modal .ps-community-name-color-auto-note {
+  color:#202a38!important;
+  -webkit-text-fill-color:#202a38!important;
+}
+:root:has(.community-page[data-community-surface="light"]) .ps-community-picker-modal.is-name-style-modal .ps-community-name-font-category,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-picker-modal.is-name-style-modal .ps-community-name-font-option {
+  background:#f6f8fa!important;
+  border-color:#dce3ec!important;
+  color:#202a38!important;
+  box-shadow:0 1px 3px rgb(31 45 65 / 5%)!important;
+}
+:root:has(.community-page[data-community-surface="light"]) .ps-community-picker-modal.is-name-style-modal .ps-community-name-font-category.is-selected,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-picker-modal.is-name-style-modal .ps-community-name-font-option.is-selected {
+  background:#eaf0f7!important;
+  border-color:#bdcbdc!important;
+  color:#18263b!important;
+}
+:root:has(.community-page[data-community-surface="light"]) .ps-community-picker-modal.is-name-style-modal .ps-community-name-font-specimen,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-picker-modal.is-name-style-modal .ps-community-name-font-label {
+  color:#202a38!important;
+  -webkit-text-fill-color:#202a38!important;
+}
+:root:has(.community-page[data-community-surface="light"]) .ps-community-picker-modal.is-name-style-modal .ps-community-name-preset-swatch,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-picker-modal.is-name-style-modal .ps-community-name-spectrum-swatch {
+  border-color:#cbd5e1!important;
+  box-shadow:0 1px 3px rgb(31 45 65 / 12%)!important;
+}
+:root:has(.community-page[data-community-surface="light"]) .ps-community-picker-modal.is-name-style-modal .ps-community-name-custom-picker,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-picker-modal.is-name-style-modal .ps-community-name-custom-color {
+  background:#fff!important;
+  border-color:#dbe2eb!important;
+  color:#202a38!important;
+}
+:root:has(.community-page[data-community-surface="light"]) .ps-community-picker-modal.is-name-style-modal .ps-community-name-custom-picker :is(label,span,strong,p) {
+  color:#263246!important;
+}
+:root:has(.community-page[data-community-surface="light"]) .ps-community-picker-modal.is-name-style-modal .ps-community-name-custom-picker .ps-community-color-picker-hex,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-picker-modal.is-name-style-modal .ps-community-name-custom-picker .ps-community-color-picker-hex input {
+  background:#fff!important;
+  border-color:#cbd5e1!important;
+  color:#202a38!important;
+  -webkit-text-fill-color:#202a38!important;
+}
+
+/* Banner and visual-signature collections mount on document.body. Give both
+   their modal, gallery, footer, and loading veil a proper daytime palette. */
+:root:has(.community-page[data-community-surface="light"]) .ps-community-avatar-picker-overlay.ps-community-poster-collection-overlay,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-avatar-picker-overlay.ps-community-nameplate-collection-overlay {
+  background:rgb(28 40 56 / 28%)!important;
+  -webkit-backdrop-filter:blur(8px)!important;
+  backdrop-filter:blur(8px)!important;
+}
+:root:has(.community-page[data-community-surface="light"]) .ps-community-poster-collection-modal:not(.ps-community-nameplate-collection-modal),
+:root:has(.community-page[data-community-surface="light"]) .ps-community-nameplate-collection-modal {
+  background:#fff!important;
+  background-color:#fff!important;
+  border-color:#d8e0e9!important;
+  color:#202a38!important;
+  box-shadow:0 22px 70px rgb(24 38 58 / 22%)!important;
+  color-scheme:light!important;
+}
+:root:has(.community-page[data-community-surface="light"]) .ps-community-poster-collection-modal:not(.ps-community-nameplate-collection-modal) > .ps-community-poster-collection-header,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-nameplate-collection-modal > .ps-community-poster-collection-header,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-nameplate-collection-modal > .ps-community-nameplate-footer,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-poster-collection-modal > footer {
+  background:#fff!important;
+  background-color:#fff!important;
+  border-color:#e0e6ee!important;
+  color:#202a38!important;
+}
+:root:has(.community-page[data-community-surface="light"]) .ps-community-poster-collection-modal :is(h1,h2,h3,strong,label),
+:root:has(.community-page[data-community-surface="light"]) .ps-community-nameplate-collection-modal :is(h1,h2,h3,strong,label) {
+  color:#202a38!important;
+}
+:root:has(.community-page[data-community-surface="light"]) .ps-community-poster-collection-modal :is(p,small,span),
+:root:has(.community-page[data-community-surface="light"]) .ps-community-nameplate-collection-modal :is(p,small,span) {
+  color:#627083!important;
+}
+:root:has(.community-page[data-community-surface="light"]) .ps-community-poster-collection-content,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-poster-collection-grid,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-nameplate-content,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-nameplate-content > .ps-community-nameplate-grid {
+  background:#fff!important;
+  background-color:#fff!important;
+}
+:root:has(.community-page[data-community-surface="light"]) .ps-community-poster-collection-modal .ps-community-poster-card,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-nameplate-collection-modal .ps-community-nameplate-card,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-nameplate-collection-modal .ps-community-nameplate-admin-panel {
+  background:#f6f8fa!important;
+  background-color:#f6f8fa!important;
+  border-color:#dce3ec!important;
+  color:#263246!important;
+}
+:root:has(.community-page[data-community-surface="light"]) .ps-community-poster-collection-modal .ps-community-poster-admin-panel {
+  background:#f6f8fa!important;
+  border-color:#dce3ec!important;
+  color:#263246!important;
+}
+:root:has(.community-page[data-community-surface="light"]) .ps-community-poster-collection-modal .ps-community-poster-admin-panel :is(input,select,textarea) {
+  background:#fff!important;
+  border-color:#cbd5e1!important;
+  color:#202a38!important;
+  -webkit-text-fill-color:#202a38!important;
+}
+:root:has(.community-page[data-community-surface="light"]) .ps-community-poster-collection-modal .ps-community-poster-collection-loading,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-nameplate-collection-modal .ps-community-poster-collection-loading,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-poster-collection-modal > .ps-community-poster-collection-loading {
+  background:#fff!important;
+  background-color:#fff!important;
+  border:0!important;
+  color:#202a38!important;
+  box-shadow:none!important;
+}
+:root:has(.community-page[data-community-surface="light"]) .ps-community-poster-collection-loading :is(strong,span),
+:root:has(.community-page[data-community-surface="light"]) .ps-community-nameplate-collection-modal .ps-community-poster-collection-loading :is(strong,span) {
+  color:#263246!important;
+  -webkit-text-fill-color:#263246!important;
+}
+:root:has(.community-page[data-community-surface="light"]) .ps-community-poster-collection-loading .ps-community-pencil-loader,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-nameplate-collection-modal .ps-community-pencil-loader {
+  color:#61738c!important;
+}
+:root:has(.community-page[data-community-surface="light"]) .ps-community-poster-collection-modal .ps-community-poster-back,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-nameplate-collection-modal .ps-community-poster-back,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-nameplate-collection-modal .ps-community-nameplate-footer button {
+  background:#fff!important;
+  border-color:#d4dce7!important;
+  color:#34445b!important;
+}
+:root:has(.community-page[data-community-surface="light"]) .ps-community-nameplate-collection-modal .ps-community-nameplate-trim-editor,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-nameplate-collection-modal .ps-community-nameplate-frame-editor {
+  background:#f6f8fa!important;
+  border-color:#dce3ec!important;
+  color:#263246!important;
+}
+
+/* Profile-card identity names default to black in light UI and white in dark UI.
+   Names with an explicit chosen colour/effect retain their own styling. */
+:root:has(.community-page[data-community-surface="light"]) .ps-community-profile-overlay .ps-community-profile-name.color-default,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-member-popout .ps-community-member-popout__identity h3.color-default,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-profile-dialog .ps-community-profile-name.color-default {
+  color:#111923!important;
+  -webkit-text-fill-color:#111923!important;
+  text-shadow:none!important;
+}
+:root:has(.community-page[data-community-surface="dark"]) .ps-community-profile-overlay .ps-community-profile-name.color-default,
+:root:has(.community-page[data-community-surface="dark"]) .ps-community-member-popout .ps-community-member-popout__identity h3.color-default,
+:root:has(.community-page[data-community-surface="dark"]) .ps-community-profile-dialog .ps-community-profile-name.color-default {
+  color:#fff!important;
+  -webkit-text-fill-color:#fff!important;
+  text-shadow:none!important;
+}
+
+/* Profile theme labels and the appearance-name launcher stay readable in light mode. */
+:root:has(.community-page[data-community-surface="light"]) .ps-community-editor-theme-stop-list .ps-community-editor-theme-stop > span:not(.ps-community-editor-theme-stop-swatch),
+:root:has(.community-page[data-community-surface="light"]) .ps-community-editor-theme-stop-list .ps-community-editor-theme-stop > small {
+  color:#111923!important;
+  -webkit-text-fill-color:#111923!important;
+}
+:root:has(.community-page[data-community-surface="light"]) .ps-community-editor-name-style-preview {
+  background:#fff!important;
+  border-color:#d5dee8!important;
+  color:#111923!important;
+  box-shadow:0 1px 4px rgb(31 45 65 / 6%)!important;
+}
+:root:has(.community-page[data-community-surface="light"]) .ps-community-editor-name-style-preview :is(strong,svg) {
+  color:#111923!important;
+  -webkit-text-fill-color:#111923!important;
+}

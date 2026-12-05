@@ -10293,3 +10293,71 @@
     max-width: 100% !important;
   }
 }
+
+/* Desktop only: reveal the scrollbar only in the panel currently under the pointer.
+   Keep the scrollbar gutter stable so the content never shifts when it appears. */
+@media (min-width: 769px) and (hover: hover) and (pointer: fine) {
+  .root :global(.community-layout .community-channel-list),
+  .root :global(.community-layout .community-chat-scroll),
+  .root :global(.community-layout .community-member-sidebar-scroll) {
+    scrollbar-width: thin !important;
+    scrollbar-color: transparent transparent !important;
+    scrollbar-gutter: stable;
+  }
+
+  .root :global(.community-layout .community-channel-list::-webkit-scrollbar),
+  .root :global(.community-layout .community-chat-scroll::-webkit-scrollbar),
+  .root :global(.community-layout .community-member-sidebar-scroll::-webkit-scrollbar) {
+    width: 8px !important;
+    height: 8px !important;
+  }
+
+  .root :global(.community-layout .community-channel-list::-webkit-scrollbar-track),
+  .root :global(.community-layout .community-chat-scroll::-webkit-scrollbar-track),
+  .root :global(.community-layout .community-member-sidebar-scroll::-webkit-scrollbar-track) {
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  .root :global(.community-layout .community-channel-list::-webkit-scrollbar-thumb),
+  .root :global(.community-layout .community-chat-scroll::-webkit-scrollbar-thumb),
+  .root :global(.community-layout .community-member-sidebar-scroll::-webkit-scrollbar-thumb) {
+    border: 2px solid transparent !important;
+    border-radius: 999px !important;
+    background: transparent !important;
+    background-clip: padding-box !important;
+    box-shadow: none !important;
+    transition: background-color .14s ease !important;
+  }
+
+  .root :global(.community-layout .community-channel-list:hover),
+  .root :global(.community-layout .community-chat-scroll:hover),
+  .root :global(.community-layout .community-member-sidebar-scroll:hover) {
+    scrollbar-color: #454b54 transparent !important;
+  }
+
+  .root :global(.community-layout .community-channel-list:hover::-webkit-scrollbar-thumb),
+  .root :global(.community-layout .community-chat-scroll:hover::-webkit-scrollbar-thumb),
+  .root :global(.community-layout .community-member-sidebar-scroll:hover::-webkit-scrollbar-thumb) {
+    background: #454b54 !important;
+    background-clip: padding-box !important;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 5%) !important;
+  }
+
+  .root :global(.community-layout .community-channel-list::-webkit-scrollbar-thumb:hover),
+  .root :global(.community-layout .community-chat-scroll::-webkit-scrollbar-thumb:hover),
+  .root :global(.community-layout .community-member-sidebar-scroll::-webkit-scrollbar-thumb:hover) {
+    background: #666e79 !important;
+    background-clip: padding-box !important;
+  }
+
+  .root :global(.community-layout .community-channel-list::-webkit-scrollbar-button),
+  .root :global(.community-layout .community-chat-scroll::-webkit-scrollbar-button),
+  .root :global(.community-layout .community-member-sidebar-scroll::-webkit-scrollbar-button) {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+    background: transparent !important;
+  }
+}
+

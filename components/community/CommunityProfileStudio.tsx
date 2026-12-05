@@ -7875,7 +7875,7 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
   background:#5865f2!important;
 }
 
-/* Profile editor status bubble: one-line preview, same-bubble expansion. */
+/* Profile editor status bubble: two-line preview, full text on hover. */
 .ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble,
 .ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble:hover,
 .ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble:focus,
@@ -7890,25 +7890,28 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
   opacity:1!important;
 }
 .ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.has-status {
-  width:fit-content!important;
+  width:max-content!important;
   min-width:0!important;
-  max-width:calc(100% - 154px)!important;
+  max-width:min(248px,calc(100% - 154px))!important;
   align-items:center!important;
   justify-content:flex-start!important;
-  white-space:nowrap!important;
+  white-space:normal!important;
   cursor:pointer!important;
   transition:background 120ms ease,box-shadow 120ms ease!important;
 }
 .ps-community-editor-preview-card .ps-community-note-bubble.has-status > .ps-community-note-bubble-text {
-  display:block!important;
-  flex:0 1 auto!important;
+  display:-webkit-box!important;
+  flex:1 1 auto!important;
   width:auto!important;
   min-width:0!important;
   max-width:100%!important;
   overflow:hidden!important;
-  white-space:nowrap!important;
+  -webkit-box-orient:vertical!important;
+  -webkit-line-clamp:2!important;
+  line-clamp:2!important;
+  white-space:normal!important;
   text-overflow:ellipsis!important;
-  overflow-wrap:normal!important;
+  overflow-wrap:anywhere!important;
   word-break:normal!important;
 }
 .ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.has-status:hover,
@@ -7922,7 +7925,10 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
   flex:1 1 auto!important;
   width:auto!important;
   max-width:100%!important;
+  max-height:none!important;
   overflow:visible!important;
+  -webkit-line-clamp:unset!important;
+  line-clamp:unset!important;
   white-space:normal!important;
   text-overflow:clip!important;
   overflow-wrap:anywhere!important;
@@ -7934,7 +7940,7 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
   bottom:auto!important;
   width:10px!important;
   height:10px!important;
-  background:#2b2d31!important;
+  background:#858b95!important;
   box-shadow:0 0 0 2px #232428!important;
 }
 .ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble::after {
@@ -7943,17 +7949,20 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
   bottom:auto!important;
   width:6px!important;
   height:6px!important;
-  background:#2b2d31!important;
+  background:#858b95!important;
   box-shadow:0 0 0 2px #232428!important;
 }
 @media(hover:none) {
   .ps-community-editor-preview-card .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.has-status:hover > .ps-community-note-bubble-text {
+    display:-webkit-box!important;
+    -webkit-line-clamp:2!important;
+    line-clamp:2!important;
+    max-height:none!important;
     overflow:hidden!important;
-    white-space:nowrap!important;
+    white-space:normal!important;
     text-overflow:ellipsis!important;
   }
 }
-
 
 `}
 </style>

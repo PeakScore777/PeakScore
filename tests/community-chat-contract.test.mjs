@@ -251,12 +251,16 @@ testCase("message options and reactions open as floating, compact theme-aware dr
 
 testCase("message popovers keep internal clicks active and close when hovering a different message", () => {
   assert.match(page, /event\.composedPath\(\)\.some/);
-  assert.match(page, /document\.addEventListener\("pointerdown", closeOnOutsidePointer, true\)/);
-  assert.match(page, /document\.removeEventListener\("pointerdown", closeOnOutsidePointer, true\)/);
+  assert.match(page, /document\.addEventListener\("pointerdown", closeOnOutsidePointer\)/);
+  assert.match(page, /document\.removeEventListener\("pointerdown", closeOnOutsidePointer\)/);
   assert.match(page, /onPointerDown=\{\(event\) => event\.stopPropagation\(\)\}/);
   assert.match(page, /onClick=\{\(event\) => event\.stopPropagation\(\)\}/);
   assert.match(page, /if \(messageMenuFor && messageMenuFor !== message\.id\)/);
   assert.match(page, /if \(reactionPickerFor && reactionPickerFor !== message\.id\)/);
+  assert.match(page, /const \[hoveredMessageId, setHoveredMessageId\] = useState<string \| null>\(null\)/);
+  assert.match(page, /hoveredMessageId === message\.id \|\| messageMenuFor === message\.id \|\| reactionPickerFor === message\.id/);
+  assert.match(communityThemeCss, /community-chat-message-actions:not\(\.is-actions-visible\):not\(\.is-menu-open\)/);
+
 });
 
 testCase("message action bar uses black surfaces in dark mode and white surfaces in light mode", () => {

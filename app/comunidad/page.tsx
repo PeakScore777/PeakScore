@@ -188,7 +188,9 @@ type CommunityMemberProfile = {
 const COMMUNITY_OFFLINE_MESSAGE = "Sin conexión a internet. Comprueba tu conexión y vuelve a intentarlo.";
 
 // Backend and provider diagnostics must never be printed in the browser console.
-function keepCommunityDiagnosticsPrivate(_message: string, _details?: unknown) {}
+function keepCommunityDiagnosticsPrivate(_message: string, _details?: unknown) {
+  // Intentionally omit provider and backend diagnostics from the browser console.
+}
 
 const miguelMissingStatusRpcWarnings = new Set<string>();
 

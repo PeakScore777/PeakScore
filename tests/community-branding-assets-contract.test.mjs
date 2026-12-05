@@ -63,7 +63,7 @@ testCase("only the Founder can upload community branding; icons stay static and 
   const publicFailureCalls = [...assetsRoute.matchAll(/return fail\(([\s\S]*?)\);/g)]
     .map(([, call]) => call)
     .join("\n");
-  assert.doesNotMatch(publicFailureCalls, /error\\.message|Supabase|bucket|migraci[oó]n/i);
+  assert.doesNotMatch(publicFailureCalls, /error\.message|Supabase|bucket|migraci[oó]n/i);
 });
 
 testCase("the branding editor exposes image, GIF, MP4 and WAV banner uploads with accurate media previews", () => {

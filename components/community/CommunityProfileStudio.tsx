@@ -3347,7 +3347,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                   </div>
                 </div>
               )}
-            </label>
+            </div>
 
             <div ref={statusDurationRef} className="ps-community-status-expiry">
               <button type="button" className="ps-community-status-expiry-trigger" aria-expanded={statusDurationOpen} onClick={() => { setStatusDurationOpen((value) => !value); setStatusEmojiOpen(false); }}>

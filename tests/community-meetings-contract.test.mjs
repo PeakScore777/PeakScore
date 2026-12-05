@@ -103,6 +103,13 @@ testCase("mobile member swipe moves only the full-screen drawer and keeps chat v
   assert.match(communityStyles, /var\(--community-mobile-member-track-y, 0px\)/);
 });
 
+testCase("mobile channel swipe preloads its banner before the drawer becomes fully open", () => {
+  assert.match(communityPage, /mobileChannelsGestureActive, setMobileChannelsGestureActive/);
+  assert.match(communityPage, /setMobileChannelsGestureActive\(true\)/);
+  assert.match(communityPage, /mobileChannelsOpen \|\| mobileChannelsGestureActive/);
+  assert.match(communityPage, /setMobileChannelsGestureActive\(false\)/);
+});
+
 testCase("portrait channel drawer overlays without shifting the live chat during a swipe", () => {
   const gestureStart = communityPage.indexOf("Reveal members from the right");
   const channelFormula = communityPage.slice(

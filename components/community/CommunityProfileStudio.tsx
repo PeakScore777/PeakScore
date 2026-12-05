@@ -8421,6 +8421,391 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
   }
 }
 
+
+
+/* Tablet portrait editor: calm, inset workspace with no edge clipping. */
+@media (min-width: 681px) and (max-width: 1180px) and (orientation: portrait) {
+  .ps-community-editor-overlay {
+    display: flex !important;
+    align-items: stretch !important;
+    justify-content: center !important;
+    padding: 12px !important;
+    overflow: hidden !important;
+    background: rgb(0 0 0 / 78%) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  .ps-community-editor-v2 {
+    display: flex !important;
+    width: min(720px, calc(100vw - 24px)) !important;
+    max-width: 720px !important;
+    height: calc(100dvh - 24px) !important;
+    min-height: 0 !important;
+    max-height: calc(100dvh - 24px) !important;
+    margin: 0 auto !important;
+    overflow: hidden !important;
+    border: 1px solid #d7dce3 !important;
+    border-radius: 14px !important;
+    box-shadow: 0 18px 54px rgb(0 0 0 / 25%) !important;
+  }
+
+  .ps-community-editor-main {
+    display: flex !important;
+    flex: 1 1 auto !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+
+  .ps-community-editor-header {
+    position: relative !important;
+    inset: auto !important;
+    display: flex !important;
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    min-height: 72px !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 16px !important;
+    margin: 0 !important;
+    padding: 12px 22px !important;
+    overflow: visible !important;
+    border-bottom: 1px solid #e0e4e9 !important;
+    background: #ffffff !important;
+  }
+
+  .ps-community-editor-header h1 {
+    margin: 0 !important;
+    padding: 0 !important;
+    color: #202630 !important;
+    font-size: 22px !important;
+    line-height: 1.25 !important;
+    letter-spacing: -.035em !important;
+    white-space: nowrap !important;
+    transform: none !important;
+  }
+
+  .ps-community-editor-close {
+    width: 42px !important;
+    height: 42px !important;
+    flex-basis: 42px !important;
+    border-color: #d7dce3 !important;
+    border-radius: 10px !important;
+    background: #ffffff !important;
+    color: #202630 !important;
+  }
+
+  .ps-community-editor-workspace,
+  .ps-community-editor-workspace-discord {
+    display: flex !important;
+    flex: 1 1 auto !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    height: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    gap: 18px !important;
+    padding: 18px clamp(16px, 3.5vw, 26px) 28px !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain !important;
+    background: #f4f6f8 !important;
+    scrollbar-gutter: stable !important;
+  }
+
+  .ps-community-editor-preview-column {
+    order: 0 !important;
+    display: flex !important;
+    flex: 0 0 auto !important;
+    align-self: center !important;
+    width: 100% !important;
+    max-width: 640px !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    padding: 0 0 6px !important;
+    overflow: visible !important;
+    background: transparent !important;
+    transform: none !important;
+  }
+
+  .ps-community-editor-preview-frame,
+  .ps-community-editor-preview-column > .ps-community-editor-preview-frame {
+    display: block !important;
+    flex: 0 0 auto !important;
+    width: min(100%, 500px) !important;
+    max-width: 500px !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    margin: 0 auto !important;
+    transform: none !important;
+  }
+
+  .ps-community-editor-preview-card,
+  .ps-community-editor-preview-frame > .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card {
+    width: 100% !important;
+    max-width: 500px !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    height: auto !important;
+    margin: 0 auto !important;
+    transform: none !important;
+    overflow: hidden !important;
+  }
+
+  .ps-community-editor-preview-banner {
+    height: clamp(136px, 17vh, 190px) !important;
+    max-height: 190px !important;
+  }
+
+  .ps-community-editor-preview-body {
+    min-width: 0 !important;
+    padding: 0 20px 22px !important;
+    overflow: visible !important;
+  }
+
+  .ps-community-editor-settings-sidebar {
+    order: 1 !important;
+    display: flex !important;
+    flex: 0 0 auto !important;
+    align-self: center !important;
+    width: 100% !important;
+    max-width: 640px !important;
+    height: auto !important;
+    max-height: none !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    gap: 14px !important;
+    margin: 0 auto !important;
+    padding: 0 0 18px !important;
+    overflow: visible !important;
+    border: 0 !important;
+    background: transparent !important;
+  }
+
+  .ps-community-editor-settings-sidebar > .ps-community-editor-settings-section {
+    display: flex !important;
+    flex: 0 0 auto !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    gap: 12px !important;
+    margin: 0 !important;
+    padding: 17px 18px !important;
+    border: 1px solid #dfe4ea !important;
+    border-radius: 12px !important;
+    background: #ffffff !important;
+    box-shadow: 0 2px 9px rgb(24 34 48 / 5%) !important;
+  }
+
+  .ps-community-editor-settings-section-title {
+    display: block !important;
+    width: 100% !important;
+    margin: 0 !important;
+    color: #596575 !important;
+    font-size: 11px !important;
+    line-height: 1.5 !important;
+    letter-spacing: .12em !important;
+    overflow-wrap: anywhere !important;
+  }
+
+  .ps-community-editor-avatar-tiles,
+  .ps-community-editor-nameplate-tile,
+  .ps-community-editor-banner-current,
+  .ps-community-editor-name-style-preview,
+  .ps-community-editor-theme-picker-anchor {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .ps-community-editor-avatar-tile {
+    min-width: 0 !important;
+    min-height: 72px !important;
+    padding: 10px 12px !important;
+  }
+
+  .ps-community-editor-theme-stop-list {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .ps-community-editor-theme-stop {
+    display: grid !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 72px !important;
+    grid-template-columns: 42px minmax(0, 1fr) !important;
+    padding: 9px !important;
+    gap: 7px !important;
+  }
+
+  .ps-community-editor-theme-stop > .ps-community-editor-theme-stop-swatch {
+    width: 40px !important;
+    height: 40px !important;
+  }
+
+  .ps-community-editor-theme-stop > span:nth-child(2),
+  .ps-community-editor-theme-stop small {
+    min-width: 0 !important;
+    overflow-wrap: anywhere !important;
+  }
+
+  .ps-community-editor-sidebar-color-picker,
+  .ps-community-editor-sidebar-color-picker.ps-community-color-picker {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    gap: 12px !important;
+    padding: 0 !important;
+  }
+
+  .ps-community-editor-sidebar-color-picker .ps-community-color-picker-plane {
+    width: 100% !important;
+    min-width: 0 !important;
+    height: clamp(150px, 18vh, 205px) !important;
+    min-height: 150px !important;
+  }
+
+  .ps-community-editor-sidebar-color-picker .ps-community-color-picker-hue-wrap,
+  .ps-community-editor-sidebar-color-picker .ps-community-color-picker-hue,
+  .ps-community-editor-sidebar-color-picker .ps-community-color-picker-hex {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+
+  .ps-community-editor-preview-name-input,
+  .ps-community-editor-preview-pronouns,
+  .ps-community-editor-preview-about,
+  .ps-community-editor-preview-about textarea,
+  .ps-community-editor-settings-sidebar input,
+  .ps-community-editor-settings-sidebar select,
+  .ps-community-editor-settings-sidebar textarea {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+
+  .ps-community-editor-nameplate-copy {
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+
+  .ps-community-editor-nameplate-copy > .community-member-nameplate,
+  .ps-community-editor-nameplate-copy > .ps-community-name-render {
+    max-width: 100% !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+
+  .ps-community-editor-savebar {
+    position: sticky !important;
+    z-index: 30 !important;
+    right: auto !important;
+    bottom: 8px !important;
+    left: auto !important;
+    align-self: center !important;
+    width: min(100%, 640px) !important;
+    max-width: 640px !important;
+    min-width: 0 !important;
+    margin: 0 auto 8px !important;
+    transform: none !important;
+  }
+
+  .ps-community-editor-v2 img,
+  .ps-community-editor-v2 video,
+  .ps-community-editor-v2 canvas {
+    max-width: 100%;
+  }
+}
+
+/* Tablet landscape: retain a two-pane editor without allowing the preview
+   column or the settings rail to force horizontal scrolling. */
+@media (min-width: 921px) and (max-width: 1180px) and (orientation: landscape) {
+  .ps-community-editor-overlay {
+    padding: 10px !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  .ps-community-editor-v2 {
+    width: min(1100px, calc(100vw - 20px)) !important;
+    height: min(920px, calc(100dvh - 20px)) !important;
+    max-height: calc(100dvh - 20px) !important;
+    min-height: 0 !important;
+  }
+
+  .ps-community-editor-header {
+    position: relative !important;
+    inset: auto !important;
+    min-height: 66px !important;
+    padding: 11px 18px !important;
+  }
+
+  .ps-community-editor-header h1 {
+    font-size: 21px !important;
+    transform: none !important;
+  }
+
+  .ps-community-editor-workspace-discord {
+    display: grid !important;
+    grid-template-columns: minmax(290px, 0.86fr) minmax(0, 1.14fr) !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+
+  .ps-community-editor-settings-sidebar {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    padding: 16px 14px 90px !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+  }
+
+  .ps-community-editor-preview-column {
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    padding: 22px 16px 86px !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    transform: none !important;
+  }
+
+  .ps-community-editor-preview-frame {
+    width: min(100%, 500px) !important;
+    transform: none !important;
+  }
+
+  .ps-community-editor-preview-card {
+    width: 100% !important;
+    max-width: 500px !important;
+    min-width: 0 !important;
+  }
+
+  .ps-community-editor-savebar {
+    left: auto !important;
+    right: 16px !important;
+    bottom: 10px !important;
+    width: min(440px, calc(100% - 32px)) !important;
+  }
+}
 `}
 </style>
     </div>

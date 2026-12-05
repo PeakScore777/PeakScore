@@ -1705,3 +1705,39 @@ test("name in the profile preview is lowered by exactly eight pixels", () => {
   assert.ok(namePositionFix.includes("top: 177px !important"));
   assert.ok(namePositionFix.includes("top: 192px !important"));
 });
+
+
+test("profile, member and chat names use one matching mixed-case family per selected style", async () => {
+  const unified = nameStyleBaseCss.slice(nameStyleBaseCss.lastIndexOf("/* Final unified name-style mapping."));
+  const modalFonts = nameStyleEditorCss.slice(nameStyleEditorCss.lastIndexOf("/* Typography tiles and the full name must share one font"));
+  for (const style of ["display", "retro", "street-block"]) {
+    assert.ok(unified.includes(`.ps-community-name-style-profile-copy > strong.is-name-style-${style}`));
+    assert.ok(unified.includes(`.ps-community-name-member-copy > .community-member-nameplate.is-name-style-${style}`));
+    assert.ok(unified.includes(`.ps-community-name-chat-meta > .community-chat-author.is-name-style-${style}`));
+    assert.ok(modalFonts.includes(`.ps-community-name-font-option.is-name-style-${style}`));
+  }
+  assert.ok(unified.includes("var(--font-name-action-condensed)"));
+  assert.ok(unified.includes("var(--font-name-rounded)"));
+  assert.ok(unified.includes("var(--font-name-stencil)"));
+  assert.ok(modalFonts.includes("var(--font-name-action-condensed)"));
+  assert.ok(modalFonts.includes("var(--font-name-rounded)"));
+  assert.ok(modalFonts.includes("var(--font-name-stencil)"));
+});
+
+test("selected typeface cannot change name size, line height or preview position", () => {
+  const unified = nameStyleBaseCss.slice(nameStyleBaseCss.lastIndexOf("/* Final unified name-style mapping."));
+  const profileRule = unified.slice(unified.indexOf(".ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy > strong.ps-community-name-render"));
+  assert.ok(profileRule.includes("font-size: 28px !important"));
+  assert.ok(profileRule.includes("line-height: 1.2 !important"));
+  assert.ok(profileRule.includes("letter-spacing: 0 !important"));
+
+  const memberAndChatRule = unified.slice(unified.indexOf(".ps-community-picker-modal.is-name-style-modal .ps-community-name-member-copy > .community-member-nameplate,"));
+  assert.ok(memberAndChatRule.includes("font-size: 15px !important"));
+  assert.ok(memberAndChatRule.includes("line-height: 1.25 !important"));
+
+  const editorFinal = nameStyleEditorCss.slice(nameStyleEditorCss.lastIndexOf("/* Typography tiles and the full name must share one font"));
+  assert.ok(editorFinal.includes("font-size: 28px !important"));
+  assert.ok(editorFinal.includes("top: 177px !important"));
+  assert.ok(editorFinal.includes("top: 192px !important"));
+  assert.ok(editorFinal.includes("font-size: 24px !important"));
+});

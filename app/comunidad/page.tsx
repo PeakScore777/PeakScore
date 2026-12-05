@@ -7166,6 +7166,7 @@ export default function CommunityPage() {
                 </button>
               </div>
             )}
+            {canWriteActiveChannel ? (
             <form onSubmit={(event) => void sendMessage(event)} className="community-chat-composer"
               onDragOver={(event) => {
                 if (!isCommunityInteractionBlocked) event.preventDefault();
@@ -7400,6 +7401,17 @@ export default function CommunityPage() {
               <button ref={composerSendButtonRef} type="submit" className="community-chat-send"
                 aria-label="Enviar mensaje">{uploadingAttachment ? <span className="community-chat-spinner"/> : <Send size={17}/>}</button>
             </form>
+            ) : (
+              <div
+                className="community-chat-composer community-chat-composer-unavailable"
+                role="status"
+                aria-live="polite"
+              >
+                {isStaffOnlyWriteChannel
+                  ? "No tienes permiso para enviar mensajes en este canal."
+                  : "Este canal es de solo lectura."}
+              </div>
+            )}
           </div>
             </>
           )}

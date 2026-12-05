@@ -2013,6 +2013,17 @@ export default function CommunityPage() {
     && meetingJoinRequested
     && meetingJoinCompleted
     && joinedMeetingChannel !== null;
+
+  useEffect(() => {
+    if (!isMobileCommunityViewport || !meetingJoinRequested || isMeetingChannel) return;
+    meetingMobilePanelActionsRef.current?.leave();
+    updateCommunityVoicePresence(null);
+    setMeetingJoinRequested(false);
+    setMeetingJoinCompleted(false);
+    setJoinedMeetingChannel(null);
+    setMeetingJoinError("");
+    handleMeetingMobilePanelActionsChange(null);
+  }, [isMobileCommunityViewport, isMeetingChannel, meetingJoinRequested, updateCommunityVoicePresence, handleMeetingMobilePanelActionsChange]);
   const messageById = useMemo(
     () => new Map(messages.map((message) => [message.id, message])),
     [messages],
@@ -4590,6 +4601,7 @@ export default function CommunityPage() {
     }
 
     if (isVoiceChannel) {
+      setMeetingJoinError("");
       // Warm the code and signed token as soon as the user focuses a voice channel.
       // Selecting the channel only opens its lobby; it never connects the room.
       void loadCommunityMeetingRoom();
@@ -6481,6 +6493,19 @@ export default function CommunityPage() {
 
 
           <div className="community-channel-body">
+          {!isMeetingChannel && meetingJoinError && /internet|conexión|conexión a la sala/i.test(meetingJoinError) && (
+            <div className="community-meeting-network-notice" role="alert" aria-live="polite">
+              <span>{meetingJoinError}</span>
+              <div>
+                {joinedMeetingChannel && (
+                  <button type="button" onClick={() => { setMeetingJoinError(""); void selectChannel(joinedMeetingChannel); }}>
+                    Volver a la sala
+                  </button>
+                )}
+                <button type="button" aria-label="Cerrar aviso de conexión" onClick={() => setMeetingJoinError("")}>×</button>
+              </div>
+            </div>
+          )}
           {isMeetingChannel ? (
             <div className="community-voice-channel-shell">
               <section
@@ -7453,7 +7478,6 @@ export default function CommunityPage() {
                 updateCommunityVoicePresence(null);
                 setMeetingJoinRequested(false);
                 setMeetingJoinCompleted(false);
-                setJoinedMeetingChannel(null);
                 setMeetingJoinError(message);
               }}
               onReturnToLobby={() => {

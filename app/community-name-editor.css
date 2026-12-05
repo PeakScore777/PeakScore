@@ -6684,40 +6684,38 @@ body:has(.ps-community-picker-modal.is-name-style-modal) .ps-community-editor-ov
   }
 }
 
-/* Aa specimen is composed glyph-by-glyph so uppercase-only display faces cannot
-   turn the lowercase a into a second capital. The actual profile name keeps its
-   complete selected font; this fallback is limited to the four specimen tiles
-   whose typefaces draw lowercase as capitals/small caps. */
+/* Joined Aa specimens. All glyphs stay inline with no artificial gap.
+   The three unicase display families borrow only the lowercase glyph from
+   Creator Sans, so both the specimen and the real profile name retain case. */
 .ps-community-picker-modal.is-name-style-modal .ps-community-name-font-option > .ps-community-name-font-specimen {
-  display: inline-flex !important;
-  align-items: baseline !important;
-  justify-content: center !important;
-  gap: 0 !important;
-  text-transform: none !important;
-  font-variant: normal !important;
-  font-variant-caps: normal !important;
-  white-space: pre !important;
-}
-
-.ps-community-picker-modal.is-name-style-modal .ps-community-name-font-option .ps-community-name-font-specimen-upper,
-.ps-community-picker-modal.is-name-style-modal .ps-community-name-font-option .ps-community-name-font-specimen-lower {
-  display: inline !important;
+  display: inline-block !important;
+  white-space: nowrap !important;
   text-transform: none !important;
   font-variant: normal !important;
   font-variant-caps: normal !important;
   font-feature-settings: "smcp" 0, "c2sc" 0 !important;
+  font-synthesis: none !important;
+  letter-spacing: inherit !important;
 }
 
-.ps-community-picker-modal.is-name-style-modal .ps-community-name-font-option.is-name-style-display .ps-community-name-font-specimen-lower,
-.ps-community-picker-modal.is-name-style-modal .ps-community-name-font-option.is-name-style-retro .ps-community-name-font-specimen-lower,
-.ps-community-picker-modal.is-name-style-modal .ps-community-name-font-option.is-name-style-street-block .ps-community-name-font-specimen-lower,
-.ps-community-picker-modal.is-name-style-modal .ps-community-name-font-option.is-name-style-epic-rpg .ps-community-name-font-specimen-lower {
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-font-option .ps-community-name-lowercase-glyph,
+.ps-community-name-render .ps-community-name-lowercase-glyph,
+.community-member-nameplate .ps-community-name-lowercase-glyph,
+.community-chat-author .ps-community-name-lowercase-glyph,
+.ps-community-profile-name .ps-community-name-lowercase-glyph {
+  display: inline !important;
+  margin: 0 !important;
+  padding: 0 !important;
   font-family: var(--font-name-creator-sans), Inter, system-ui, sans-serif !important;
-  font-size: .9em !important;
+  font-size: .88em !important;
   font-weight: 850 !important;
+  font-style: normal !important;
   font-variant: normal !important;
   font-variant-caps: normal !important;
   font-feature-settings: normal !important;
-  text-transform: none !important;
   letter-spacing: -.035em !important;
+  line-height: inherit !important;
+  text-transform: none !important;
+  vertical-align: baseline !important;
+  white-space: inherit !important;
 }

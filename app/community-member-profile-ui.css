@@ -3554,3 +3554,31 @@
     flex: 1 1 0;
   }
 }
+
+
+/* Saved/public profile status bubbles also keep a stable avatar-relative box.
+   A full 60-character status wraps inside the bubble instead of shifting it. */
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
+.ps-community-editor-preview-avatar-row > .ps-community-note-bubble.has-status {
+  width:min(248px,calc(100% - 154px))!important;
+  min-width:0!important;
+  max-width:calc(100% - 154px)!important;
+  box-sizing:border-box!important;
+}
+.ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
+.ps-community-editor-preview-avatar-row > .ps-community-note-bubble.has-status > .ps-community-note-bubble-text {
+  display:block!important;
+  width:100%!important;
+  min-width:0!important;
+  white-space:normal!important;
+  overflow-wrap:anywhere!important;
+  word-break:normal!important;
+}
+@media(max-width:760px) {
+  .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card
+  .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.has-status {
+    width:min(230px,calc(100% - 120px))!important;
+    min-width:0!important;
+    max-width:calc(100% - 120px)!important;
+  }
+}

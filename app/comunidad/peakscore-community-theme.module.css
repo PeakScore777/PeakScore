@@ -12495,3 +12495,63 @@
     max-width: 100% !important;
   }
 }
+
+
+/* Tablet portrait direct-manipulation budget.
+   These layouts use the same frame-synced swipe code as phones, but the
+   tablet-specific panel rules previously kept their 220–240ms transitions
+   active while every touch sample wrote a new transform. Disable interpolation
+   only during an active gesture and promote only the layers that are moving. */
+@media (min-width: 681px) and (max-width: 1180px) and (orientation: portrait) {
+  .root :global(.community-layout.community-mobile-gesture-arming .community-server-rail),
+  .root :global(.community-layout.community-mobile-gesture-arming .community-sidebar),
+  .root :global(.community-layout.community-mobile-gesture-arming .community-chat-column),
+  .root :global(.community-layout.community-mobile-gesture-arming .community-member-sidebar),
+  .root :global(.community-layout.community-mobile-gesture-arming .community-user-panel-dock) {
+    will-change: transform !important;
+    backface-visibility: hidden;
+  }
+
+  .root :global(.community-layout.community-mobile-navigating .community-server-rail),
+  .root :global(.community-layout.community-mobile-navigating .community-sidebar),
+  .root :global(.community-layout.community-mobile-navigating .community-chat-column),
+  .root :global(.community-layout.community-mobile-navigating .community-member-sidebar),
+  .root :global(.community-layout.community-mobile-navigating .community-user-panel-dock) {
+    transition: none !important;
+    will-change: transform !important;
+    backface-visibility: hidden;
+  }
+
+  /* The member page is normally hidden until the end of the gesture. Make it
+     visible as soon as the drag is armed so it follows the finger continuously. */
+  .root :global(.community-layout.community-mobile-navigating > .community-member-sidebar) {
+    visibility: visible !important;
+    pointer-events: none !important;
+  }
+
+  /* Retain compositing through the 200ms snap/open animation, then let the
+     browser release the layers as soon as the panel is closed again. */
+  .root :global(.community-layout.community-mobile-members-open > .community-member-sidebar),
+  .root :global(.community-layout.community-mobile-members-open .community-chat-column),
+  .root :global(.community-layout.community-mobile-channels-open .community-sidebar),
+  .root :global(.community-layout.community-mobile-channels-open .community-server-rail),
+  .root :global(.community-layout.community-mobile-channels-open .community-chat-column) {
+    will-change: transform;
+    backface-visibility: hidden;
+  }
+
+  .root :global(.community-layout > .community-member-sidebar) {
+    box-shadow: -8px 0 22px rgb(0 0 0 / 9%) !important;
+  }
+}
+
+/* Tablet landscape opens the member drawer without the phone page track.
+   Keep its transform ready for the short entry animation and trim the wide
+   shadow that otherwise forces an unnecessarily large blur raster. */
+@media (min-width: 681px) and (max-width: 1180px) and (orientation: landscape) {
+  .root :global(.community-member-sidebar.community-member-sidebar-open) {
+    will-change: transform;
+    backface-visibility: hidden;
+    box-shadow: -10px 0 24px rgb(0 0 0 / 28%) !important;
+  }
+}

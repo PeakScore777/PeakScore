@@ -6608,9 +6608,13 @@ export default function CommunityPage() {
                                             return;
                                           }
                                           const triggerRect = popout.getBoundingClientRect();
+                                          const viewport = popout.closest<HTMLElement>(".community-chat-scroll");
+                                          const viewportRect = viewport?.getBoundingClientRect();
+                                          const upperEdge = Math.max(12, viewportRect?.top ?? 0);
+                                          const lowerEdge = Math.min(window.innerHeight - 12, viewportRect?.bottom ?? window.innerHeight);
                                           const cardHeight = card.getBoundingClientRect().height;
-                                          const spaceBelow = window.innerHeight - triggerRect.top - 12;
-                                          const spaceAbove = triggerRect.bottom - 12;
+                                          const spaceBelow = lowerEdge - triggerRect.top - 12;
+                                          const spaceAbove = triggerRect.bottom - upperEdge - 12;
                                           popout.classList.toggle("opens-up", spaceBelow < cardHeight && spaceAbove > spaceBelow);
                                         });
                                       }}

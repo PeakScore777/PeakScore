@@ -5039,7 +5039,6 @@ export default function CommunityPage() {
     setMentionSuggestions([]);
     setMentionActiveIndex(0);
     stopCommunityTyping();
-    setAttachmentFile(null);
     setReplyingTo(null);
     setReactionPickerFor(null);
     setSending(true);
@@ -5197,6 +5196,9 @@ export default function CommunityPage() {
       } else {
         setMessages((current) => current.filter((item) => item.id !== pendingId));
       }
+      if (submittedFile) {
+        setAttachmentFile((current) => current === submittedFile ? null : current);
+      }
       return true;
     } catch (sendError) {
       setMessages((current) => current.filter((item) => item.id !== pendingId));
@@ -5229,6 +5231,7 @@ export default function CommunityPage() {
           commandKey: "private_attachment_rejection",
         };
         // This KÉRUV explanation is intentionally client-local: only the sender sees it.
+        shouldStickToBottomRef.current = true;
         setMessages((current) => [...current, privateKeruvMessage]);
         setError("");
         return false;

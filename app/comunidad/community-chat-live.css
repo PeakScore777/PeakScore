@@ -2049,3 +2049,99 @@ body:has(.community-page[data-community-surface="light"]) {
   color:#111923!important;
   -webkit-text-fill-color:#111923!important;
 }
+
+
+/* Final light-theme corrections requested for the members control, own dock,
+   profile colour picker surface and the actual inner banner-gallery scrollbar. */
+
+/* The member toggle remains white in every interaction state.
+   Keep the Lucide people glyph transparent and clearly outlined. */
+:root:has(.community-page[data-community-surface="light"]) .community-page .community-chat-header-actions button.community-member-toggle,
+:root:has(.community-page[data-community-surface="light"]) .community-page .community-chat-header-actions button.community-member-toggle:hover,
+:root:has(.community-page[data-community-surface="light"]) .community-page .community-chat-header-actions button.community-member-toggle:focus,
+:root:has(.community-page[data-community-surface="light"]) .community-page .community-chat-header-actions button.community-member-toggle:focus-visible,
+:root:has(.community-page[data-community-surface="light"]) .community-page .community-chat-header-actions button.community-member-toggle:active,
+:root:has(.community-page[data-community-surface="light"]) .community-page .community-chat-header-actions button.community-member-toggle.community-chat-tool-active {
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  background-image: none !important;
+  border: 1px solid #d4dce6 !important;
+  color: #263246 !important;
+  box-shadow: 0 1px 3px rgb(31 45 65 / 7%) !important;
+  filter: none !important;
+}
+:root:has(.community-page[data-community-surface="light"]) .community-page .community-chat-header-actions button.community-member-toggle > svg,
+:root:has(.community-page[data-community-surface="light"]) .community-page .community-chat-header-actions button.community-member-toggle > svg * {
+  background: transparent !important;
+  background-color: transparent !important;
+  color: #263246 !important;
+  stroke: #263246 !important;
+  fill: none !important;
+  box-shadow: none !important;
+}
+:root:has(.community-page[data-community-surface="light"]) .community-page .community-chat-header-actions button.community-member-toggle::before,
+:root:has(.community-page[data-community-surface="light"]) .community-page .community-chat-header-actions button.community-member-toggle::after {
+  content: none !important;
+  display: none !important;
+}
+
+/* The signed-in profile dock deliberately stays dark; its name must therefore
+   stay white even though ordinary member names switch to black in light mode. */
+:root:has(.community-page[data-community-surface="light"]) .community-page .community-layout .community-member-own-dock .community-member-own-dock-name,
+:root:has(.community-page[data-community-surface="light"]) .community-page .community-layout .community-member-own-dock .community-member-own-dock-name .community-member-nameplate,
+:root:has(.community-page[data-community-surface="light"]) .community-page .community-layout .community-member-own-dock .community-member-own-dock-name .ps-community-name-render {
+  color: #f2f4f7 !important;
+  -webkit-text-fill-color: #f2f4f7 !important;
+  text-shadow: none !important;
+  background: transparent !important;
+  background-image: none !important;
+}
+
+/* The colour spectrum and hex row sit directly on the editor's own background.
+   Remove the pale card behind the range bar and beneath the colour value. */
+:root:has(.community-page[data-community-surface="light"]) .ps-community-editor-sidebar-color-picker,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-editor-sidebar-color-picker::before,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-editor-sidebar-color-picker::after,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-editor-sidebar-color-picker .ps-community-color-picker-hue-wrap,
+:root:has(.community-page[data-community-surface="light"]) .ps-community-editor-sidebar-color-picker .ps-community-color-picker-hex {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+:root:has(.community-page[data-community-surface="light"]) .ps-community-editor-sidebar-color-picker .ps-community-color-picker-hex {
+  padding-right: 0 !important;
+  padding-left: 0 !important;
+}
+:root:has(.community-page[data-community-surface="light"]) .ps-community-editor-sidebar-color-picker .ps-community-color-picker-hex input {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  color: #202a38 !important;
+  -webkit-text-fill-color: #202a38 !important;
+}
+
+/* The actual scroller is the inner grid, not its overflow-hidden wrapper.
+   Keep the track white and the thumb a soft neutral gray in light mode. */
+:root:has(.community-page[data-community-surface="light"]) .ps-community-poster-collection-modal:not(.ps-community-nameplate-collection-modal) > .ps-community-poster-collection-content > .ps-community-poster-collection-grid {
+  scrollbar-color: #c7d0dc #ffffff !important;
+}
+:root:has(.community-page[data-community-surface="light"]) .ps-community-poster-collection-modal:not(.ps-community-nameplate-collection-modal) > .ps-community-poster-collection-content > .ps-community-poster-collection-grid::-webkit-scrollbar {
+  background: #ffffff !important;
+}
+:root:has(.community-page[data-community-surface="light"]) .ps-community-poster-collection-modal:not(.ps-community-nameplate-collection-modal) > .ps-community-poster-collection-content > .ps-community-poster-collection-grid::-webkit-scrollbar-track {
+  border: 0 !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+}
+:root:has(.community-page[data-community-surface="light"]) .ps-community-poster-collection-modal:not(.ps-community-nameplate-collection-modal) > .ps-community-poster-collection-content > .ps-community-poster-collection-grid::-webkit-scrollbar-thumb {
+  border: 1px solid #ffffff !important;
+  background: #c7d0dc !important;
+  box-shadow: none !important;
+}
+:root:has(.community-page[data-community-surface="light"]) .ps-community-poster-collection-modal:not(.ps-community-nameplate-collection-modal) > .ps-community-poster-collection-content > .ps-community-poster-collection-grid::-webkit-scrollbar-thumb:hover {
+  border-color: #ffffff !important;
+  background: #aebbc9 !important;
+}

@@ -83,7 +83,7 @@ export async function POST(
       : error.code === "22023" ? 400
       : 500;
     if (status === 500) {
-      console.error("Community professor review failed.", { adminId: user.id, applicationId: id, errorCode: error.code });
+      discardCommunityBackendDiagnostic("Community professor review failed.", { adminId: user.id, applicationId: id, errorCode: error.code });
     }
     return NextResponse.json(
       { error: status === 409
@@ -98,4 +98,10 @@ export async function POST(
   }
 
   return NextResponse.json({ success: true, result: data });
+}
+
+
+function discardCommunityBackendDiagnostic(..._details: unknown[]): void {
+  // Backend and moderation diagnostics are intentionally not written to terminal output.
+  void _details;
 }

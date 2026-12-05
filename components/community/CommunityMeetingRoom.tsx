@@ -34,6 +34,7 @@ import {
   Hand,
   Heart,
   ChevronDown,
+  CornerUpLeft,
   LoaderCircle,
   Maximize2,
   Minimize2,
@@ -3125,8 +3126,8 @@ export default function CommunityMeetingRoom({
           <div className="ps-meetings-backgrounded-title">
             <strong>{channelName}</strong>
           </div>
-          <button type="button" className="ps-meetings-backgrounded-return" onClick={onReturnToCall} aria-label="Volver a la sala de voz">
-            <span>Volver a la sala</span><Maximize2 size={13} aria-hidden="true"/>
+          <button type="button" className="ps-meetings-backgrounded-return" onClick={onReturnToCall} aria-label="Volver a la sala de voz" title="Volver a la sala">
+            <CornerUpLeft size={24} strokeWidth={2.2} aria-hidden="true"/>
           </button>
         </header>
       )}

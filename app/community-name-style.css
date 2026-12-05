@@ -3428,3 +3428,16 @@
   box-shadow: none !important;
   text-decoration: none !important;
 }
+
+/* Changing a typeface changes glyph design only. Preserve the stored name's
+   exact case in the profile, member list, chat, and popout identity. */
+.ps-community-name-render,
+.community-member-nameplate,
+.community-chat-author,
+.ps-community-profile-name,
+.ps-community-editor-preview-name-static,
+.ps-community-status-profile-copy > strong,
+.ps-community-member-popout__identity h3 {
+  text-transform: none !important;
+  font-variant-caps: normal !important;
+}

@@ -10,10 +10,10 @@ import { PencilLoader } from "@/components/loading-ui/pencil-loader";
 import { displayNameColorForEffect } from "@/components/community/display-name-color";
 import { normalizeFuzzyTextSettings, type FuzzyTextSettings } from "@/components/community/fuzzy-text-settings";
 import { createPortal } from "react-dom";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import {
   Camera, Check, Copy, Film, ImagePlus, Pencil,
-  LoaderCircle, Plus, Save, Settings, Smile, Trash2, Type, Undo2, X,
+  LoaderCircle, Plus, Save, Smile, Trash2, Type, Undo2, X,
 } from "lucide-react";
 
 type PlateStyle = "classic" | "grid" | "arcade" | "signal";
@@ -133,8 +133,6 @@ type Props = {
   onClose: () => void;
   onSaved: (profileUpdate?: Partial<CommunityIdentity>) => void;
   onNameplateEquipped?: (plate: CommunityNameplateAsset | null) => void;
-  onOpenCommunityAppearance: () => void;
-  communityAppearancePopover?: ReactNode;
   isOnline: boolean;
 };
 
@@ -568,7 +566,7 @@ function PosterCollectionVideoPreview({
   );
 }
 
-export default function CommunityProfileStudio({ userId, initialProfile, onClose, onSaved, onNameplateEquipped, onOpenCommunityAppearance, communityAppearancePopover, isOnline }: Props) {
+export default function CommunityProfileStudio({ userId, initialProfile, onClose, onSaved, onNameplateEquipped, isOnline }: Props) {
   const [portalReady, setPortalReady] = useState(false);
   const [closeConfirmationOpen, setCloseConfirmationOpen] = useState(false);
   const editorDialogRef = useRef<HTMLDivElement | null>(null);
@@ -1939,9 +1937,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       <main className="ps-community-editor-main">
         <header className="ps-community-editor-header">
           <div>
-            <div className="ps-community-editor-eyebrow">PEAKSCORE / COMMUNITY IDENTITY</div>
             <h1 id="ps-community-editor-title">Editar perfil</h1>
-            <p>Personaliza cómo te ve la comunidad.</p>
           </div>
           <div className="ps-community-editor-header-actions">
             <button type="button" className="ps-community-editor-close" onClick={requestEditorClose} aria-label="Cerrar editor">
@@ -2034,25 +2030,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
               />
             )}
 
-            <section className="ps-community-editor-settings-section">
-              <div className="ps-community-editor-settings-section-title">Fondo de la comunidad</div>
-              <div ref={cardColorControlRef} className="ps-community-editor-theme-picker-anchor ps-community-editor-community-theme-entry">
-                <div className="ps-community-editor-community-theme-copy">
-                  <strong>Personalizar el ambiente</strong>
-                  <small>Elige el fondo y el color de acento de PeakScore Community.</small>
-                </div>
-                <button
-                  type="button"
-                  className="ps-community-editor-community-theme-button"
-                  onClick={onOpenCommunityAppearance}
-                  aria-label="Personalizar fondo de la comunidad"
-                  title="Personalizar fondo de la comunidad"
-                >
-                  <Settings size={19}/>
-                </button>
-              </div>
-            </section>
-
             <section className="ps-community-editor-settings-section ps-community-editor-banner-decoration-section">
               <div className="ps-community-editor-settings-section-title">Decorar banner del perfil</div>
               <div className="ps-community-editor-banner-tools">
@@ -2104,11 +2081,9 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 
             <section className="ps-community-editor-settings-section ps-community-editor-name-style-section">
               <div className="ps-community-editor-settings-section-title">Apariencia del nombre</div>
-              <span className="ps-community-editor-new-label">NUEVO</span>
               <button type="button" className={"ps-community-editor-name-style-preview is-plate-" + plateStyle + " is-name-style-" + displayNameStyle + " effect-" + displayNameEffect + " color-" + displayNameColorForEffect(displayNameEffect, displayNameColor)} onClick={() => openAppearancePicker("nameStyle")} aria-label="Cambiar estilo del nombre">
                 <strong>{displayName || "Tu nombre"}</strong><Type size={15}/>
               </button>
-              <small className="ps-community-editor-settings-hint">Tipografías seleccionadas y acabados visuales en tiempo real.</small>
             </section>
 
 
@@ -7843,7 +7818,6 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
 `}
 </style>
     </div>
-    {communityAppearancePopover && createPortal(communityAppearancePopover, document.body)}
     </div>,
     document.body,
   );

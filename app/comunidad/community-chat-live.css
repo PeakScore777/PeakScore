@@ -2162,14 +2162,7 @@ body:has(.community-page[data-community-surface="light"]) {
 }
 
 
-/* Status editor stays layered over the current workspace instead of replacing it with a white sheet. */
-:root:has(.community-page[data-community-surface="light"]) .ps-community-status-overlay.ps-community-status-overlay {
-  background: rgb(25 35 49 / 22%) !important;
-  background-color: rgb(25 35 49 / 22%) !important;
-  background-image: none !important;
-  -webkit-backdrop-filter: blur(5px) !important;
-  backdrop-filter: blur(5px) !important;
-}
+/* Status overlay uses the exact shared banner-gallery backdrop treatment. */
 
 /* The inline bio editor sits on a pale field in light mode, so typed text,
    the caret and its placeholder must use dark, readable ink. */

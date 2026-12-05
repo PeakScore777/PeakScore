@@ -1443,12 +1443,8 @@ export default function CommunityMeetingRoom({
                 clickToPublishMs: Math.round(performance.now() - startedAt),
               });
             }
-            setIsScreenShareStarting(false);
-            screenShareStartAtRef.current = null;
-            if (screenShareFirstFrameTimeoutRef.current !== null) {
-              window.clearTimeout(screenShareFirstFrameTimeoutRef.current);
-              screenShareFirstFrameTimeoutRef.current = null;
-            }
+            // Keep the watchdog active until VideoSurface confirms decoded pixels.
+            setIsScreenShareStarting(true);
           }
           refreshRoom();
         })
@@ -2550,6 +2546,21 @@ export default function CommunityMeetingRoom({
     }
   }, [applyBackgroundEffect]);
 
+  const handleScreenShareFirstFrame = useCallback(() => {
+    const startedAt = screenShareStartAtRef.current;
+    if (screenShareFirstFrameTimeoutRef.current !== null) {
+      window.clearTimeout(screenShareFirstFrameTimeoutRef.current);
+      screenShareFirstFrameTimeoutRef.current = null;
+    }
+    screenShareStartAtRef.current = null;
+    setIsScreenShareStarting(false);
+    if (startedAt !== null && process.env.NODE_ENV !== "production") {
+      console.info("[PeakScore Meetings] Screen-share first frame", {
+        clickToFirstFrameMs: Math.round(performance.now() - startedAt),
+      });
+    }
+  }, []);
+
   const toggleCamera = useCallback(async () => {
     if (!room || !permissions?.canUseCamera || busyControl) return;
     const nextEnabled = !room.localParticipant.isCameraEnabled;
@@ -3165,15 +3176,13 @@ export default function CommunityMeetingRoom({
                   } : undefined}
                 >
                   {screenShare ? (
-                    screenShare.isLocal ? (
-                      <div className="ps-meetings-local-share-status" role="status">
-                        <MonitorUp size={30}/>
-                        <strong>Estás compartiendo tu pantalla</strong>
-                        <span>Los demás participantes están viendo tu transmisión en directo.</span>
-                      </div>
-                    ) : (
-                      <VideoSurface key={screenShare.id} track={screenShare.track} muted={false} showFrameLoader/>
-                    )
+                    <VideoSurface
+                      key={screenShare.id}
+                      track={screenShare.track}
+                      muted={screenShare.isLocal}
+                      onFirstFrame={screenShare.isLocal ? handleScreenShareFirstFrame : undefined}
+                      showFrameLoader
+                    />
                   ) : (
                     <ScreenShareFrameLoader label="Preparando pantalla…"/>
                   )}

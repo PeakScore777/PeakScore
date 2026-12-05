@@ -10702,3 +10702,105 @@
 .root[data-community-surface="light"] :global(.community-server-icon-active::before) {
   background: #171a1f !important;
 }
+
+
+/* Neutral active-channel state: remove palette tint from the selected row and hash. */
+.root[data-community-surface="light"] :global(.community-channel-link.community-nav-active) {
+  border-color: transparent !important;
+  background: #e9edf2 !important;
+  box-shadow: inset 3px 0 #171a1f !important;
+  color: #171a1f !important;
+}
+
+.root[data-community-surface="light"] :global(.community-channel-link[aria-current="page"] .community-channel-name),
+.root[data-community-surface="light"] :global(.community-channel-link[aria-current="page"] .community-channel-glyph),
+.root[data-community-surface="light"] :global(.community-channel-link[aria-current="page"] .community-private-channel-glyph) {
+  color: #171a1f !important;
+  -webkit-text-fill-color: #171a1f !important;
+  text-shadow: none !important;
+}
+
+.root[data-community-surface="dark"] :global(.community-channel-link.community-nav-active) {
+  border-color: transparent !important;
+  background: #202329 !important;
+  box-shadow: inset 3px 0 #f2f3f5 !important;
+  color: #f2f3f5 !important;
+}
+
+.root[data-community-surface="dark"] :global(.community-channel-link[aria-current="page"] .community-channel-name),
+.root[data-community-surface="dark"] :global(.community-channel-link[aria-current="page"] .community-channel-glyph),
+.root[data-community-surface="dark"] :global(.community-channel-link[aria-current="page"] .community-private-channel-glyph) {
+  color: #f2f3f5 !important;
+  -webkit-text-fill-color: #f2f3f5 !important;
+  text-shadow: none !important;
+}
+
+/* Unread channels are emphasized with the exact inverse of the active surface. */
+.root[data-community-surface="light"] :global(.community-channel-link.community-channel-has-unread:not([aria-current="page"]) .community-channel-name) {
+  color: #171a1f !important;
+  font-weight: 700 !important;
+  text-shadow: none !important;
+}
+
+.root[data-community-surface="dark"] :global(.community-channel-link.community-channel-has-unread:not([aria-current="page"]) .community-channel-name) {
+  color: #f2f3f5 !important;
+  font-weight: 700 !important;
+  text-shadow: none !important;
+}
+
+.root[data-community-surface="light"] :global(.community-channel-link.community-channel-has-unread:not([aria-current="page"])::before) {
+  background: #171a1f !important;
+}
+
+.root[data-community-surface="dark"] :global(.community-channel-link.community-channel-has-unread:not([aria-current="page"])::before) {
+  background: #f2f3f5 !important;
+}
+
+/* Hovered unread channels return to the same quiet label tone as other channels. */
+.root[data-community-surface="light"] :global(.community-channel-link.community-channel-has-unread:not([aria-current="page"]):hover .community-channel-name) {
+  color: #626d7b !important;
+}
+
+.root[data-community-surface="dark"] :global(.community-channel-link.community-channel-has-unread:not([aria-current="page"]):hover .community-channel-name) {
+  color: #9aa2ad !important;
+}
+
+/* On desktop, all three scrollbars stay invisible until the pointer enters that panel. */
+@media (hover: hover) and (pointer: fine) {
+  .root :global(.community-layout .community-channel-list),
+  .root :global(.community-layout .community-chat-scroll),
+  .root :global(.community-layout .community-member-sidebar-scroll) {
+    scrollbar-width: thin !important;
+    scrollbar-color: transparent transparent !important;
+  }
+
+  .root :global(.community-layout .community-channel-list::-webkit-scrollbar),
+  .root :global(.community-layout .community-chat-scroll::-webkit-scrollbar),
+  .root :global(.community-layout .community-member-sidebar-scroll::-webkit-scrollbar) {
+    width: 8px !important;
+    height: 8px !important;
+  }
+
+  .root :global(.community-layout .community-channel-list::-webkit-scrollbar-thumb),
+  .root :global(.community-layout .community-chat-scroll::-webkit-scrollbar-thumb),
+  .root :global(.community-layout .community-member-sidebar-scroll::-webkit-scrollbar-thumb) {
+    border: 2px solid transparent !important;
+    border-radius: 999px !important;
+    background: transparent !important;
+    background-clip: padding-box !important;
+    box-shadow: none !important;
+  }
+
+  .root :global(.community-layout .community-channel-list:hover),
+  .root :global(.community-layout .community-chat-scroll:hover),
+  .root :global(.community-layout .community-member-sidebar-scroll:hover) {
+    scrollbar-color: #454b54 transparent !important;
+  }
+
+  .root :global(.community-layout .community-channel-list:hover::-webkit-scrollbar-thumb),
+  .root :global(.community-layout .community-chat-scroll:hover::-webkit-scrollbar-thumb),
+  .root :global(.community-layout .community-member-sidebar-scroll:hover::-webkit-scrollbar-thumb) {
+    background: #454b54 !important;
+    background-clip: padding-box !important;
+  }
+}

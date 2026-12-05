@@ -77,7 +77,7 @@ const [
 ]);
 
 
-test("participant gallery uses an explicit 2x2 mosaic for groups of two to four", () => {
+testCase("participant gallery uses an explicit 2x2 mosaic for groups of two to four", () => {
   const layoutStart = meetingRoom.indexOf("// Explicit participant layouts keep the stage predictable");
   assert.ok(layoutStart >= 0);
   const layout = meetingRoom.slice(layoutStart, layoutStart + 900);
@@ -88,7 +88,7 @@ test("participant gallery uses an explicit 2x2 mosaic for groups of two to four"
 });
 
 
-test("mobile member swipe moves only the full-screen drawer and keeps chat visible underneath", () => {
+testCase("mobile member swipe moves only the full-screen drawer and keeps chat visible underneath", () => {
   const gestureStart = communityPage.indexOf("Reveal members from the right");
   const gestureEnd = communityPage.indexOf("function clearMobileChannelDrag", gestureStart);
   assert.ok(gestureStart >= 0 && gestureEnd > gestureStart);
@@ -103,7 +103,7 @@ test("mobile member swipe moves only the full-screen drawer and keeps chat visib
   assert.match(communityStyles, /var\(--community-mobile-member-track-y, 0px\)/);
 });
 
-test("portrait channel drawer overlays without shifting the live chat during a swipe", () => {
+testCase("portrait channel drawer overlays without shifting the live chat during a swipe", () => {
   const gestureStart = communityPage.indexOf("Reveal members from the right");
   const channelFormula = communityPage.slice(
     communityPage.indexOf("if (channelGesture) {", gestureStart),
@@ -120,14 +120,14 @@ test("portrait channel drawer overlays without shifting the live chat during a s
   assert.match(communityStyles, /community-sidebar\.community-sidebar-open[\s\S]*?translate3d\(0, 0, 0\)/);
 });
 
-test("visited channel history is restored from a bounded in-memory cache", () => {
+testCase("visited channel history is restored from a bounded in-memory cache", () => {
   assert.match(communityPage, /messageHistoryCacheRef = useRef\(new Map<string, Message\[\]>\(\)\)/);
   assert.match(communityPage, /const cachedTimeline = messageHistoryCacheRef\.current\.get\(channel\.id\) \?\? \[\]/);
   assert.match(communityPage, /while \(cache\.size > 8\)/);
   assert.match(communityPage, /messageHistoryLoading \?/);
 });
 
-test("member details sheet fills the mobile viewport and scrolls only its roster", () => {
+testCase("member details sheet fills the mobile viewport and scrolls only its roster", () => {
   assert.match(communityStyles, /@media \(max-width: 900px\)[\s\S]*?community-member-sidebar\.community-member-sidebar-open[\s\S]*?translateX\(0\)/);
   assert.match(communityStyles, /community-member-sidebar-scroll[\s\S]*?overflow-y:\s*auto/);
   assert.match(communityPage, /community-member-mobile-view/);

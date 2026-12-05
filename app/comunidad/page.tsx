@@ -1576,7 +1576,6 @@ export default function CommunityPage() {
   const [reactionPickerFor, setReactionPickerFor] = useState<string | null>(null);
   const [messageMenuFor, setMessageMenuFor] = useState<string | null>(null);
   const [hoveredMessageId, setHoveredMessageId] = useState<string | null>(null);
-  const [messageActionsPlacement, setMessageActionsPlacement] = useState<{ messageId: string; liftPx: number } | null>(null);
   const [copyFeedbackFor, setCopyFeedbackFor] = useState<{ messageId: string; status: "copied" | "failed" } | null>(null);
   const copyFeedbackTimeoutRef = useRef<number | null>(null);
   const [messageMenuPlacement, setMessageMenuPlacement] = useState<{
@@ -1590,43 +1589,6 @@ export default function CommunityPage() {
     top: number;
   } | null>(null);
 
-  // Measure the actual action pill against the scroll viewport. The pill can be
-  // clipped even when the message itself still has room, especially on grouped messages.
-  const updateMessageActionsPlacement = useCallback((messageId: string, article: HTMLElement) => {
-    const scrollViewport = article.closest<HTMLElement>(".community-chat-scroll");
-    const actionPill = article.querySelector<HTMLElement>(".community-chat-message-actions");
-    if (!scrollViewport || !actionPill) {
-      setMessageActionsPlacement(null);
-      return;
-    }
-
-    const viewportRect = scrollViewport.getBoundingClientRect();
-    const composer = scrollViewport.parentElement?.querySelector<HTMLElement>(".community-chat-composer-wrap");
-    const typingIndicator = scrollViewport.parentElement?.querySelector<HTMLElement>(".community-chat-typing-indicator");
-    const composerTop = composer?.getBoundingClientRect().top ?? window.innerHeight;
-    const typingTop = typingIndicator?.getBoundingClientRect().top ?? window.innerHeight;
-    const pillRect = actionPill.getBoundingClientRect();
-    const existingLift = messageActionsPlacement?.messageId === messageId ? messageActionsPlacement.liftPx : 0;
-    const originalPillBottom = pillRect.bottom + existingLift;
-    const originalPillTop = pillRect.top + existingLift;
-    const safeBottom = Math.min(viewportRect.bottom, composerTop, typingTop, window.innerHeight) - 12;
-    const safeTop = Math.max(viewportRect.top, 0) + 8;
-    const overflowBelow = Math.max(0, Math.ceil(originalPillBottom - safeBottom));
-    const availableSpaceAbove = Math.max(0, Math.floor(originalPillTop - safeTop));
-    // When the toolbar enters the bottom 44px of the feed, lift the whole pill
-    // above the message instead of barely nudging it away from the viewport edge.
-    const nearBottomEdge = originalPillBottom > safeBottom - 44;
-    const preferredLift = Math.max(actionPill.offsetHeight + 8, 42);
-    const liftPx = nearBottomEdge
-      ? Math.min(Math.max(overflowBelow, preferredLift), availableSpaceAbove)
-      : 0;
-
-    setMessageActionsPlacement((current) => {
-      if (liftPx === 0) return null;
-      if (current?.messageId === messageId && current.liftPx === liftPx) return current;
-      return { messageId, liftPx };
-    });
-  }, [messageActionsPlacement]);
   const [messageToDelete, setMessageToDelete] = useState<Message | null>(null);
   const [attachmentPreview, setAttachmentPreview] = useState<{ url: string; alt: string } | null>(null);
   const [deletingMessage, setDeletingMessage] = useState(false);
@@ -4846,17 +4808,7 @@ export default function CommunityPage() {
     if (!element) return;
     shouldStickToBottomRef.current =
       element.scrollHeight - element.scrollTop - element.clientHeight < 120;
-
-    // Re-measure the active message while scrolling so the action pill cannot
-    // slip underneath the bottom edge or the composer as the feed moves.
-    const activeMessageId = hoveredMessageId ?? messageMenuFor ?? reactionPickerFor;
-    if (activeMessageId) {
-      const activeArticle = document.getElementById("post-" + activeMessageId);
-      if (activeArticle instanceof HTMLElement) {
-        updateMessageActionsPlacement(activeMessageId, activeArticle);
-      }
-    }
-  }, [hoveredMessageId, messageMenuFor, reactionPickerFor, updateMessageActionsPlacement]);
+  }, []);
 
   useEffect(() => {
     const element = feedScrollRef.current;
@@ -7100,7 +7052,6 @@ export default function CommunityPage() {
                       <article id={"post-" + message.id}
                         onMouseEnter={(event) => {
                           setHoveredMessageId(message.id);
-                          updateMessageActionsPlacement(message.id, event.currentTarget);
                           if (messageMenuFor && messageMenuFor !== message.id) {
                             setMessageMenuFor(null);
                             setMessageMenuPlacement(null);
@@ -7110,16 +7061,10 @@ export default function CommunityPage() {
                             setReactionPickerPlacement(null);
                           }
                         }}
-                        onFocusCapture={(event) => {
-                          updateMessageActionsPlacement(message.id, event.currentTarget);
-                        }}
                         onMouseLeave={() => {
                           setHoveredMessageId((current) => current === message.id ? null : current);
-                          if (messageMenuFor !== message.id && reactionPickerFor !== message.id) {
-                            setMessageActionsPlacement((current) => current?.messageId === message.id ? null : current);
-                          }
                         }}
-                        className={"community-chat-message group " + (message.isBotMessage ? "community-chat-message-bot" : "") + (message.isBotMessage && (message.botKey === "rafael" || message.botKey === "keruv") ? " community-chat-message-bot-normal" : "") + (message.isBotMessage && message.botKey === "rafael" && message.commandKey?.startsWith("warning_") ? " community-chat-message-rafael-warning" : "") + (groupedWithPrevious ? " community-chat-message-grouped" : "") + (message.pending ? " community-chat-message-pending" : "") + ((userId && communityMessageMentionsUser(message.body, userId)) || /@everyone\b/i.test(message.body) ? " community-chat-message-mentioned" : "") + (editingMessageId === message.id ? " is-message-editing" : "")}>
+                        className={"community-chat-message group " + (message.isBotMessage ? "community-chat-message-bot" : "") + (message.isBotMessage && (message.botKey === "rafael" || message.botKey === "keruv") ? " community-chat-message-bot-normal" : "") + (message.isBotMessage && message.botKey === "rafael" && message.commandKey?.startsWith("warning_") ? " community-chat-message-rafael-warning" : "") + (groupedWithPrevious ? " community-chat-message-grouped" : "") + (message.pending ? " community-chat-message-pending" : "") + ((userId && communityMessageMentionsUser(message.body, userId)) || /@everyone\b/i.test(message.body) ? " community-chat-message-mentioned" : "") + (editingMessageId === message.id ? " is-message-editing" : "") + (index === visibleMessages.length - 1 ? " community-chat-message-last" : "")}>
                         <div className="community-chat-avatar-column">
                           {groupedWithPrevious ? null : (
                             <div className="community-chat-avatar-wrap">
@@ -7489,8 +7434,7 @@ export default function CommunityPage() {
                             "community-chat-message-actions"
                             + (hoveredMessageId === message.id || messageMenuFor === message.id || reactionPickerFor === message.id ? " is-actions-visible" : "")
                             + (messageMenuFor === message.id ? " is-menu-open" : "")
-                            + (messageActionsPlacement?.messageId === message.id && messageActionsPlacement.liftPx > 0 ? " is-actions-above" : "")
-                          } style={{ "--community-message-actions-lift": (messageActionsPlacement?.messageId === message.id ? messageActionsPlacement.liftPx : 0) + "px" } as CSSProperties}>
+                          }>
                             <div className="community-chat-reaction-picker-anchor community-chat-reaction-action-anchor">
                               <button
                                 type="button"

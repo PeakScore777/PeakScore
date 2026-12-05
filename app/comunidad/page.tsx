@@ -50,6 +50,7 @@ type MeetingMobilePanelActions = {
   toggleParticipants: () => void;
   chatOpen: boolean;
   participantsOpen: boolean;
+  leave: () => void;
 };
 
 type CommunitySpace = {
@@ -4561,6 +4562,21 @@ export default function CommunityPage() {
     setComposerEmojiOpen(false);
     const isCurrentChannel = channel.id === activeChannelIdRef.current || channel.id === activeChannelId;
     const isVoiceChannel = channel.channel_type === "voice" || channel.channel_type === "stage";
+
+    // Leave the actual LiveKit session before navigating away from a voice
+    // channel. Unmounting the room alone only releases its client connection;
+    // leaveMeeting also closes the server session and frees screen-share state.
+    if (!isVoiceChannel || (!isCurrentChannel && meetingJoinRequested)) {
+      meetingMobilePanelActionsRef.current?.leave();
+    }
+    if (!isVoiceChannel) {
+      updateCommunityVoicePresence(null);
+      setMeetingJoinRequested(false);
+      setMeetingJoinCompleted(false);
+      setMeetingJoinError("");
+      handleMeetingMobilePanelActionsChange(null);
+    }
+
     if (isVoiceChannel) {
       // Warm the code and signed token as soon as the user focuses a voice channel.
       // Selecting the channel only opens its lobby; it never connects the room.

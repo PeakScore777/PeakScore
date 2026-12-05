@@ -63,7 +63,7 @@ export async function POST(request: Request) {
   });
   if (error || !data?.length) {
     const code = error?.code ?? "POLL_CREATE_EMPTY_RESULT";
-    console.error("[community-polls] create RPC failed", { code });
+    discardCommunityBackendDiagnostic("[community-polls] create RPC failed", { code });
 
     if (code === "42501") {
       return fail("No tienes permisos para publicar una encuesta en este canal.", 403, code);
@@ -83,4 +83,10 @@ export async function POST(request: Request) {
     status: 201,
     headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
   });
+}
+
+
+function discardCommunityBackendDiagnostic(..._details: unknown[]): void {
+  // Backend and bot diagnostics are intentionally not written to terminal output.
+  void _details;
 }

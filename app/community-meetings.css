@@ -14826,3 +14826,127 @@ body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(
   color:#5b6069!important;
   -webkit-text-fill-color:#5b6069!important;
 }
+
+
+/* Final light-theme corrections from VC review screenshots. */
+
+/* Audio/video device menus: the entire card and scrollbar track are white;
+   retain the established grey scrollbar thumb and its normal dimensions. */
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-device-menu-portal.ps-meetings-device-menu,
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-device-menu-mobile-portal.ps-meetings-device-menu {
+  color-scheme:light!important;
+  border:1px solid #dedfe3!important;
+  border-right-color:#dedfe3!important;
+  background:#fff!important;
+  background-color:#fff!important;
+  background-image:none!important;
+  scrollbar-color:#858b94 #fff!important;
+}
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-device-menu-portal::-webkit-scrollbar-track,
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-device-menu-mobile-portal::-webkit-scrollbar-track,
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-device-menu-portal.ps-meetings-device-menu::-webkit-scrollbar-track {
+  background:#fff!important;
+  border-radius:999px!important;
+}
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-device-menu-portal::-webkit-scrollbar-thumb,
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-device-menu-mobile-portal::-webkit-scrollbar-thumb,
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-device-menu-portal.ps-meetings-device-menu::-webkit-scrollbar-thumb {
+  border-color:#fff!important;
+  background:linear-gradient(180deg,#abb1ba 0%,#69717c 100%)!important;
+  background-clip:padding-box!important;
+}
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-device-menu-portal::-webkit-scrollbar-corner,
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-device-menu-mobile-portal::-webkit-scrollbar-corner {
+  background:#fff!important;
+}
+
+/* Remove the divider rails between input devices, output devices and volume.
+   Keep the vertical spacing so the menu remains easy to scan. */
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-device-menu-portal.ps-meetings-device-menu > header,
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-device-menu-mobile-portal.ps-meetings-device-menu > header {
+  border:0!important;
+  box-shadow:none!important;
+}
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-device-menu-portal.ps-meetings-device-menu > header.is-separated,
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-device-menu-mobile-portal.ps-meetings-device-menu > header.is-separated {
+  margin-top:5px!important;
+  padding-top:5px!important;
+  border-top:0!important;
+}
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-device-menu-portal.ps-meetings-device-menu .ps-meetings-volume-control,
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-device-menu-mobile-portal.ps-meetings-device-menu .ps-meetings-volume-control {
+  margin-top:5px!important;
+  padding-top:8px!important;
+  padding-bottom:8px!important;
+  border-top:0!important;
+  border-bottom:0!important;
+  box-shadow:none!important;
+}
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-device-menu-mobile-head {
+  border:0!important;
+  border-bottom:0!important;
+  background:#fff!important;
+  background-color:#fff!important;
+  background-image:none!important;
+  color:#17191d!important;
+  box-shadow:none!important;
+  -webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important;
+}
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-device-menu-mobile-head strong {
+  color:#17191d!important;
+  -webkit-text-fill-color:#17191d!important;
+}
+
+/* Chat close X: no black square frame or dark hover fill in light mode. */
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(.is-backgrounded) .ps-meetings-chat-header > button,
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(.is-backgrounded) .ps-meetings-chat-header > button:hover,
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(.is-backgrounded) .ps-meetings-chat-header > button:focus,
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(.is-backgrounded) .ps-meetings-chat-header > button:focus-visible,
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(.is-backgrounded) .ps-meetings-chat-header > button:active {
+  border:0!important;
+  outline:0!important;
+  background:transparent!important;
+  color:#17191d!important;
+  box-shadow:none!important;
+  transform:none!important;
+  -webkit-tap-highlight-color:transparent!important;
+}
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(.is-backgrounded) .ps-meetings-chat-header > button:hover {
+  border-radius:7px!important;
+  background:#f0f1f3!important;
+}
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(.is-backgrounded) .ps-meetings-chat-header > button svg {
+  color:#17191d!important;
+  stroke:currentColor!important;
+}
+
+/* Fullscreen header changes from graphite to white in light theme, including
+   the REC/Live/channel text, icons and its separator. */
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room.is-fullscreen .ps-meetings-fullscreen-topbar {
+  border-bottom:1px solid #e2e4e8!important;
+  background:#fff!important;
+  background-color:#fff!important;
+  background-image:none!important;
+  color:#17191d!important;
+  box-shadow:0 1px 0 rgb(0 0 0 / 3%)!important;
+}
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room.is-fullscreen .ps-meetings-fullscreen-brand,
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room.is-fullscreen .ps-meetings-fullscreen-brand strong,
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room.is-fullscreen .ps-meetings-fullscreen-live-label,
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room.is-fullscreen .ps-meetings-fullscreen-actions,
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room.is-fullscreen .ps-meetings-fullscreen-actions button,
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room.is-fullscreen .ps-meetings-fullscreen-actions button span {
+  color:#17191d!important;
+  -webkit-text-fill-color:#17191d!important;
+}
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room.is-fullscreen .ps-meetings-fullscreen-divider {
+  background:#d6d9de!important;
+}
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room.is-fullscreen .ps-meetings-fullscreen-actions button:hover,
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room.is-fullscreen .ps-meetings-fullscreen-actions button.is-selected {
+  border-color:#e1e3e7!important;
+  background:#f1f2f4!important;
+  color:#17191d!important;
+  box-shadow:none!important;
+}

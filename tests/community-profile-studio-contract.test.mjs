@@ -1577,3 +1577,22 @@ test("profile theme exposes two independent color swatches and one Discord-style
   assert.match(editorCss, /ps-community-color-picker-value-swatch/);
   assert.ok(editorCss.includes("linear-gradient(90deg,#ff0000 0%,#ffff00"));
 });
+
+
+test("profile color picker expands the left settings rail and pushes later sections down", async () => {
+  assert.match(studio, /Tema del perfil/);
+  assert.match(studio, /ps-community-editor-theme-stop-list/);
+  assert.match(studio, /ps-community-editor-sidebar-color-picker/);
+  assert.doesNotMatch(studio, /ps-community-color-picker-header|>Colores</);
+  assert.match(studio, /Firma visual/);
+
+  const editorCss = await readFile(new URL("../app/community-editor-global.css", import.meta.url), "utf8");
+  const pickerStart = editorCss.lastIndexOf(".ps-community-editor-sidebar-color-picker {");
+  assert.ok(pickerStart >= 0);
+  const pickerRule = editorCss.slice(pickerStart, editorCss.indexOf("\\n}", pickerStart) + 2);
+  assert.match(pickerRule, /position: static !important/);
+  assert.match(pickerRule, /width: 100% !important/);
+  assert.match(pickerRule, /margin-top: 9px !important/);
+  assert.match(editorCss, /height: 174px/);
+  assert.match(editorCss, /overflow-y: auto/);
+});

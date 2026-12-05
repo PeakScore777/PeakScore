@@ -862,31 +862,50 @@
 }
 
 
-/* Discord-style status bubble: one line with an ellipsis.
-   The full value stays in the editor; only this avatar preview is truncated. */
+/* Discord-style status bubble interaction:
+   compact by default; hovering expands this same bubble in place. */
 .ps-community-status-profile-preview > .ps-community-status-preview-bubble-wrap {
   width:min(220px,calc(100% - 150px))!important;
   max-width:calc(100% - 150px)!important;
   min-width:0!important;
 }
 .ps-community-status-profile-preview .ps-community-status-preview-bubble-wrap > .ps-community-status-bubble {
+  position:relative!important;
   display:block!important;
   width:fit-content!important;
   max-width:100%!important;
   min-width:0!important;
   overflow:visible!important;
-  white-space:nowrap!important;
+  white-space:normal!important;
+  z-index:1!important;
 }
 .ps-community-status-profile-preview .ps-community-status-bubble-text {
-  display:block!important;
+  display:-webkit-box!important;
   width:auto!important;
   max-width:164px!important;
   min-width:0!important;
   overflow:hidden!important;
-  white-space:nowrap!important;
+  -webkit-box-orient:vertical!important;
+  -webkit-line-clamp:2!important;
+  line-clamp:2!important;
+  white-space:normal!important;
   text-overflow:ellipsis!important;
-  overflow-wrap:normal!important;
+  overflow-wrap:anywhere!important;
   word-break:normal!important;
+  transition:max-height 140ms ease!important;
+}
+.ps-community-status-profile-preview .ps-community-status-preview-bubble-wrap > .ps-community-status-bubble:hover,
+.ps-community-status-profile-preview .ps-community-status-preview-bubble-wrap > .ps-community-status-bubble:focus-visible {
+  z-index:20!important;
+}
+.ps-community-status-profile-preview .ps-community-status-preview-bubble-wrap > .ps-community-status-bubble:hover .ps-community-status-bubble-text,
+.ps-community-status-profile-preview .ps-community-status-preview-bubble-wrap > .ps-community-status-bubble:focus-visible .ps-community-status-bubble-text {
+  display:block!important;
+  -webkit-line-clamp:unset!important;
+  line-clamp:unset!important;
+  max-height:160px!important;
+  overflow:visible!important;
+  text-overflow:clip!important;
 }
 .ps-community-status-profile-preview .ps-community-status-bubble-text .ps-community-status-placeholder {
   display:inline!important;
@@ -900,44 +919,11 @@
     max-width:134px!important;
   }
 }
-
-
-/* Full status appears below the bubble on hover, while the bubble stays truncated. */
-.ps-community-status-profile-preview .ps-community-status-preview-bubble-wrap > .ps-community-status-bubble::after {
-  content:attr(data-full-status)!important;
-  position:absolute!important;
-  z-index:20!important;
-  top:calc(100% + 10px)!important;
-  left:0!important;
-  display:block!important;
-  width:max-content!important;
-  max-width:min(260px,calc(100vw - 48px))!important;
-  box-sizing:border-box!important;
-  padding:10px 12px!important;
-  border:1px solid #454850!important;
-  border-radius:10px!important;
-  background:#202126!important;
-  color:#f2f3f5!important;
-  font:500 12px/1.45 var(--font-geist-sans),sans-serif!important;
-  white-space:normal!important;
-  overflow-wrap:anywhere!important;
-  word-break:normal!important;
-  text-overflow:clip!important;
-  box-shadow:0 8px 24px rgb(0 0 0 / 48%)!important;
-  opacity:0!important;
-  visibility:hidden!important;
-  pointer-events:none!important;
-  transform:translateY(-3px)!important;
-  transition:opacity 120ms ease,transform 120ms ease,visibility 120ms ease!important;
-}
-.ps-community-status-profile-preview .ps-community-status-preview-bubble-wrap > .ps-community-status-bubble:hover::after,
-.ps-community-status-profile-preview .ps-community-status-preview-bubble-wrap > .ps-community-status-bubble:focus-visible::after {
-  opacity:1!important;
-  visibility:visible!important;
-  transform:translateY(0)!important;
-}
 @media(hover:none) {
-  .ps-community-status-profile-preview .ps-community-status-preview-bubble-wrap > .ps-community-status-bubble::after {
-    display:none!important;
+  .ps-community-status-profile-preview .ps-community-status-preview-bubble-wrap > .ps-community-status-bubble:hover .ps-community-status-bubble-text {
+    display:-webkit-box!important;
+    -webkit-line-clamp:2!important;
+    line-clamp:2!important;
+    overflow:hidden!important;
   }
 }

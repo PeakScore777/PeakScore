@@ -1575,7 +1575,7 @@ export default function CommunityPage() {
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   const [reactionPickerFor, setReactionPickerFor] = useState<string | null>(null);
   const [messageMenuFor, setMessageMenuFor] = useState<string | null>(null);
-  const [hoveredMessageId, setHoveredMessageId] = useState<string | null>(null);
+  const hoveredMessageActionsRef = useRef<HTMLElement | null>(null);
   const [copyFeedbackFor, setCopyFeedbackFor] = useState<{ messageId: string; status: "copied" | "failed" } | null>(null);
   const copyFeedbackTimeoutRef = useRef<number | null>(null);
   const [messageMenuPlacement, setMessageMenuPlacement] = useState<{
@@ -7086,7 +7086,16 @@ export default function CommunityPage() {
                       )}
                       <article id={"post-" + message.id}
                         onMouseEnter={(event) => {
-                          setHoveredMessageId(message.id);
+                          // Hover is a local visual affordance. Do not set React
+                          // state on the 8k-line community page for every message.
+                          const actions = event.currentTarget.querySelector<HTMLElement>(".community-chat-message-actions");
+                          const previousActions = hoveredMessageActionsRef.current;
+                          if (previousActions && previousActions !== actions) {
+                            previousActions.classList.remove("is-actions-visible");
+                          }
+                          hoveredMessageActionsRef.current = actions;
+                          actions?.classList.add("is-actions-visible");
+
                           if (messageMenuFor && messageMenuFor !== message.id) {
                             setMessageMenuFor(null);
                             setMessageMenuPlacement(null);
@@ -7096,8 +7105,14 @@ export default function CommunityPage() {
                             setReactionPickerPlacement(null);
                           }
                         }}
-                        onMouseLeave={() => {
-                          setHoveredMessageId((current) => current === message.id ? null : current);
+                        onMouseLeave={(event) => {
+                          const actions = event.currentTarget.querySelector<HTMLElement>(".community-chat-message-actions");
+                          if (messageMenuFor !== message.id && reactionPickerFor !== message.id) {
+                            actions?.classList.remove("is-actions-visible");
+                          }
+                          if (hoveredMessageActionsRef.current === actions) {
+                            hoveredMessageActionsRef.current = null;
+                          }
                         }}
                         className={"community-chat-message group " + (message.isBotMessage ? "community-chat-message-bot" : "") + (message.isBotMessage && (message.botKey === "rafael" || message.botKey === "keruv") ? " community-chat-message-bot-normal" : "") + (message.isBotMessage && message.botKey === "rafael" && message.commandKey?.startsWith("warning_") ? " community-chat-message-rafael-warning" : "") + (groupedWithPrevious ? " community-chat-message-grouped" : "") + (message.pending ? " community-chat-message-pending" : "") + ((userId && communityMessageMentionsUser(message.body, userId)) || /@everyone\b/i.test(message.body) ? " community-chat-message-mentioned" : "") + (editingMessageId === message.id ? " is-message-editing" : "") + (index === visibleMessages.length - 1 ? " community-chat-message-last" : "")}>
                         <div className="community-chat-avatar-column">
@@ -7467,7 +7482,7 @@ export default function CommunityPage() {
 
                           <div className={
                             "community-chat-message-actions"
-                            + (hoveredMessageId === message.id || messageMenuFor === message.id || reactionPickerFor === message.id ? " is-actions-visible" : "")
+                            + (messageMenuFor === message.id || reactionPickerFor === message.id ? " is-actions-visible" : "")
                             + (messageMenuFor === message.id ? " is-menu-open" : "")
                           }>
                             <div className="community-chat-reaction-picker-anchor community-chat-reaction-action-anchor">

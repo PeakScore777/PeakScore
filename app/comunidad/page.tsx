@@ -4178,7 +4178,12 @@ export default function CommunityPage() {
         }
       })();
     }
-    void initialize();
+    void initialize().catch(() => {
+      if (!alive) return;
+      // Network failures never expose the raw Supabase/Auth error to the UI.
+      setLoading(false);
+      setIsCommunityOnline(false);
+    });
     return () => { alive = false; };
   }, [router, markChannelRead, stopCommunityTyping, isCommunityOnline]);
 

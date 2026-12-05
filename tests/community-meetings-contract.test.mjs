@@ -2209,3 +2209,36 @@ testCase("floating call controls use a thin compact tray without shrinking the t
   assert.match(compactTray, /\.ps-meetings-room\.is-backgrounded \.ps-meetings-controls > \.ps-meetings-control-group[\s\S]*?height:auto!important[\s\S]*?min-height:0!important/);
   assert.match(compactTray, /\.ps-meetings-room\.is-backgrounded \.ps-meetings-control-group:has\(\.ps-meetings-leave\) \.ps-meetings-leave[\s\S]*?width:34px!important[\s\S]*?height:34px!important/);
 });
+
+testCase("blocked messages and images show sender-only Rafael feedback with progressive warnings", async () => {
+  const messageRoute = await readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8");
+  const attachmentRoute = await readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8");
+  const warningLedger = await readFile(new URL("../supabase/migrations/20261202143055_keruv_rafael_shared_blocked_attempts.sql", import.meta.url), "utf8");
+  const rafaelTimeoutOwner = await readFile(new URL("../supabase/migrations/20261202145505_rafael_owns_automatic_timeout_notice.sql", import.meta.url), "utf8");
+
+  assert.match(messageRoute, /function buildPrivateRafaelFeedback/);
+  assert.match(messageRoute, /moderation_feedback: moderationFeedback/);
+  assert.match(messageRoute, /warning_limit: 3/);
+  assert.match(messageRoute, /timeout_applied: timeoutApplied/);
+  assert.match(messageRoute, /contains\("metadata", \{ source_message_id: messageId, target_user_id: userId \}\)/);
+  assert.match(messageRoute, /if \(status\.restriction_type === "timeout"[\s\S]*?moderation_feedback:/);
+
+  assert.match(attachmentRoute, /function buildAttachmentModerationFeedback/);
+  assert.match(attachmentRoute, /moderation_feedback: moderationFeedback/);
+  assert.match(attachmentRoute, /warning_limit: 3/);
+  assert.match(attachmentRoute, /register_keruv_blocked_attempt/);
+
+  assert.match(communityPage, /let privateModerationFeedback: PrivateModerationFeedback \| null = null/);
+  assert.match(communityPage, /privateModerationFeedback = payload\?\.moderation_feedback \?\? null/);
+  assert.match(communityPage, /id: "private-moderation-"/);
+  assert.match(communityPage, /isLocalOnlyNotice\?: boolean/);
+  assert.match(communityPage, /isLocalOnlyNotice: true/);
+  assert.match(communityPage, /item\.pending \|\| item\.isLocalOnlyNotice/);
+  assert.match(communityPage, /feedback\.timeout_applied && feedback\.expires_at/);
+
+  assert.match(warningLedger, /if \(v_warning_count < 3\) then/);
+  assert.match(warningLedger, /when v_warning_count = 3 then 10/);
+  assert.match(warningLedger, /when v_warning_count = 4 then 60/);
+  assert.match(warningLedger, /else 1440/);
+  assert.match(rafaelTimeoutOwner, /'automated_by', 'rafael'/);
+});

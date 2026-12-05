@@ -8174,6 +8174,7 @@ export default function CommunityPage() {
             userId={selectedCommunityProfile.userId}
             initialProfile={selectedCommunityProfile}
             isOnline={onlineMemberIds.includes(selectedCommunityProfile.userId)}
+            surfaceMode={appearanceSurfaceMode}
             onClose={() => setCommunityProfileStudioOpen(false)}
             onNameplateEquipped={(plate) => {
               const memberId = selectedCommunityProfile.userId;

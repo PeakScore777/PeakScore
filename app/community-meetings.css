@@ -15778,3 +15778,14 @@ body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(
     box-shadow:0 14px 32px rgb(0 0 0 / 22%) !important;
   }
 }
+
+
+/* Speaker/camera/REC pulse ornaments are informational only. Freeze their
+   continuous animations on touch tablets; state changes remain visible. */
+@media (min-width:561px) and (max-width:1180px) and (pointer:coarse) {
+  .ps-meetings-room .ps-meetings-control.is-speaking svg,
+  .ps-meetings-room .ps-meetings-control.is-camera-on::before,
+  .ps-meetings-room .ps-meetings-fullscreen-rec-dot {
+    animation:none !important;
+  }
+}

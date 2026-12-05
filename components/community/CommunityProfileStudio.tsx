@@ -584,6 +584,39 @@ function PosterCollectionVideoPreview({
   );
 }
 
+function CommunityBiographyEditor({ value, onCommit }: { value: string; onCommit: (nextValue: string) => void }) {
+  const [draft, setDraft] = useState(value);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useLayoutEffect(() => {
+    const field = textareaRef.current;
+    if (!field) return;
+    field.style.height = "0px";
+    field.style.height = Math.max(field.scrollHeight, 36) + "px";
+  }, [draft]);
+
+  return (
+    <section className="ps-community-editor-preview-about">
+      <div className="ps-community-editor-preview-about-heading">
+        <span>Biografía</span>
+        <small>{draft.length}/256</small>
+      </div>
+      <textarea
+        ref={textareaRef}
+        className="ps-community-editor-bio-inline is-editing"
+        value={draft}
+        maxLength={256}
+        rows={1}
+        autoFocus
+        onChange={(event) => setDraft(event.currentTarget.value)}
+        onBlur={() => onCommit(draft)}
+        placeholder="Cuéntanos un poco sobre ti…"
+        aria-label="Biografía del perfil"
+      />
+    </section>
+  );
+}
+
 export default function CommunityProfileStudio({ userId, initialProfile, onClose, onSaved, onNameplateEquipped, isOnline }: Props) {
   const [portalReady, setPortalReady] = useState(false);
   const [closeConfirmationOpen, setCloseConfirmationOpen] = useState(false);
@@ -649,6 +682,8 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   const [posterCollectionCanManage, setPosterCollectionCanManage] = useState(false);
   const [posterCollectionLoading, setPosterCollectionLoading] = useState(false);
   const [posterCollectionLoaded, setPosterCollectionLoaded] = useState(false);
+  const [posterCollectionLoadUnavailable, setPosterCollectionLoadUnavailable] = useState(false);
+  const [posterCollectionRetryKey, setPosterCollectionRetryKey] = useState(0);
   const [posterCollectionBusy, setPosterCollectionBusy] = useState(false);
   const posterCollectionRequestRef = useRef(0);
   const posterPreviewReadyIdsRef = useRef<Set<string>>(new Set());
@@ -697,7 +732,6 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
   const posterCollectionFileInput = useRef<HTMLInputElement>(null);
   const bannerDeleteSuccessTimerRef = useRef<number | null>(null);
   const posterDeleteSuccessTimerRef = useRef<number | null>(null);
-  const aboutTextareaRef = useRef<HTMLTextAreaElement>(null);
   const pronounsTextareaRef = useRef<HTMLTextAreaElement>(null);
   const cardColorControlRef = useRef<HTMLDivElement>(null);
   const settingsSidebarRef = useRef<HTMLElement>(null);
@@ -902,7 +936,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
     const requestId = ++posterCollectionRequestRef.current;
     const loadStartedAt = performance.now();
     const controller = new AbortController();
-    const requestTimeout = window.setTimeout(() => controller.abort(), 2300);
+    const requestTimeout = window.setTimeout(() => controller.abort(), 12000);
 
     const loadCollection = async () => {
       try {
@@ -942,13 +976,13 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
         setPosterCollectionCanManage(payload.canManage === true);
         setActivePosterId(payload.activePosterId ?? null);
         setPosterCollectionLoaded(true);
+        setPosterCollectionLoadUnavailable(false);
         if (firstFramesReady) await firstFramesReady;
-      } catch (cause) {
+      } catch {
         if (!cancelled && requestId === posterCollectionRequestRef.current) {
-          const message = cause instanceof Error && cause.name === "AbortError"
-            ? "La colección tardó más de 2.3 segundos en responder. Vuelve a intentarlo."
-            : cause instanceof Error ? cause.message : "No se pudo cargar la colección.";
-          setPosterCollectionError(message);
+          // A catalogue read is a loading state, not a user-facing profile error.
+          setPosterCollectionError("");
+          setPosterCollectionLoadUnavailable(true);
         }
       } finally {
         window.clearTimeout(requestTimeout);
@@ -978,15 +1012,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
       posterPreviewWaitResolveRef.current = null;
       posterCollectionRequestRef.current += 1;
     };
-  }, [posterCollectionOpen]);
-
-  useLayoutEffect(() => {
-    if (!aboutEditing) return;
-    const field = aboutTextareaRef.current;
-    if (!field) return;
-    field.style.height = "0px";
-    field.style.height = Math.max(field.scrollHeight, 36) + "px";
-  }, [aboutEditing, about]);
+  }, [posterCollectionOpen, posterCollectionRetryKey]);
 
   useLayoutEffect(() => {
     const field = pronounsTextareaRef.current;
@@ -1297,6 +1323,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
     setPosterCollectionCanManage(false);
     setActivePosterId(null);
     setPosterCollectionLoaded(false);
+    setPosterCollectionLoadUnavailable(false);
     setPosterCollectionLoading(true);
     setPosterUploadOpen(false);
     setPosterCollectionOpen(true);
@@ -2396,22 +2423,19 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                       />
                     )}
                   </div>
-                  <section className="ps-community-editor-preview-about">
-                    <div className="ps-community-editor-preview-about-heading"><span>Biografía</span><small>{about.length}/256</small></div>
-                    {aboutEditing ? (
-                      <textarea
-                        ref={aboutTextareaRef}
-                        className="ps-community-editor-bio-inline is-editing"
-                        value={about}
-                        maxLength={256}
-                        rows={1}
-                        autoFocus
-                        onChange={(event) => setAbout(event.target.value)}
-                        onBlur={() => setAboutEditing(false)}
-                        placeholder="Cuéntanos un poco sobre ti…"
-                        aria-label="Biografía del perfil"
-                      />
-                    ) : (
+                  {aboutEditing ? (
+                    <CommunityBiographyEditor
+                      value={about}
+                      onCommit={(nextValue) => {
+                        setAbout(nextValue);
+                        setAboutEditing(false);
+                      }}
+                    />
+                  ) : (
+                    <section className="ps-community-editor-preview-about">
+                      <div className="ps-community-editor-preview-about-heading">
+                        <span>Biografía</span><small>{about.length}/256</small>
+                      </div>
                       <button
                         type="button"
                         className="ps-community-editor-bio-display"
@@ -2420,8 +2444,8 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                       >
                         {about || <span>Cuéntanos un poco sobre ti…</span>}
                       </button>
-                    )}
-                  </section>
+                    </section>
+                  )}
                   {profile.roles.length > 0 && (
                     <section className="ps-community-profile-role-section" aria-label="Roles de comunidad">
                       <div className="ps-community-editor-preview-about-heading"><span>Roles</span></div>
@@ -3143,7 +3167,25 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                   <span>Estamos cargando tu colección</span>
                 </div>
               )}
-              {!posterCollectionLoading && posterCollectionItems.length === 0 && (
+              {!posterCollectionLoading && posterCollectionLoadUnavailable && posterCollectionItems.length === 0 && (
+                <div className="ps-community-poster-collection-empty" role="status" aria-live="polite">
+                  <Film size={30}/>
+                  <strong>Preparando banners</strong>
+                  <span>Puedes volver a cargar la colección</span>
+                  <button
+                    type="button"
+                    className="ps-community-poster-back"
+                    onClick={() => {
+                      setPosterCollectionLoadUnavailable(false);
+                      setPosterCollectionLoading(true);
+                      setPosterCollectionRetryKey((current) => current + 1);
+                    }}
+                  >
+                    Reintentar
+                  </button>
+                </div>
+              )}
+              {!posterCollectionLoading && !posterCollectionLoadUnavailable && posterCollectionItems.length === 0 && (
                 <div className="ps-community-poster-collection-empty" role="status">
                   <Film size={30}/>
                   <strong>La colección está vacía</strong>

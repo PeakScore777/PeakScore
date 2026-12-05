@@ -2079,7 +2079,7 @@ testCase("screen share is single-owner per call with server reservation and remo
 testCase("all regular community members can share a screen in voice rooms while the one-presenter reservation remains enforced", async () => {
   const screenShareApi = await readFile(new URL("../app/api/community/meetings/screen-share/route.ts", import.meta.url), "utf8");
   const memberScreenShareMigration = await readFile(new URL("../supabase/migrations/20261205010302_meeting_member_screen_share_and_private_professor_voice.sql", import.meta.url), "utf8");
-  const voiceOnlyMigration = await readFile(new URL("../supabase/migrations/20261205011000_community_member_screen_share_voice_only.sql", import.meta.url), "utf8");
+  const voiceOnlyMigration = await readFile(new URL("../supabase/migrations/20261205010707_community_member_screen_share_voice_only.sql", import.meta.url), "utf8");
 
   for (const role of ["fundador", "administrador", "moderador", "profesor", "docente", "estudiante", "miembro", "colaborador", "colaborador_preicfes"]) {
     assert.ok(tokenRoute.includes(`"${role}"`), `Meeting token fallback is missing ${role}`);

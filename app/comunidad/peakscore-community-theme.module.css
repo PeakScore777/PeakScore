@@ -11252,3 +11252,69 @@
   font-family: var(--font-geist-sans), Inter, "Segoe UI", "Helvetica Neue", sans-serif !important;
   letter-spacing: -0.01em !important;
 }
+
+
+/* Message action popovers: keep the toolbar interactive and lift only the
+   message row that owns an open menu/picker above neighbouring rows. */
+.root :global(.community-chat-message:hover .community-chat-message-actions),
+.root :global(.community-chat-message:focus-within .community-chat-message-actions),
+.root :global(.community-chat-message-actions.is-actions-visible),
+.root :global(.community-chat-message-actions.is-menu-open),
+.root :global(.community-chat-message-actions:has(.community-chat-reaction-picker)) {
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+}
+
+.root :global(.community-chat-message:has(.community-message-context-menu)),
+.root :global(.community-chat-message:has(.community-chat-reaction-picker)) {
+  position: relative !important;
+  z-index: 1600 !important;
+  isolation: isolate !important;
+}
+
+.root :global(.community-chat-message-actions.is-menu-open),
+.root :global(.community-chat-message-actions:has(.community-chat-reaction-picker)) {
+  position: absolute !important;
+  z-index: 1610 !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+}
+
+.root :global(.community-message-more-wrap.is-menu-open) {
+  position: relative !important;
+  z-index: 1620 !important;
+}
+
+.root :global(.community-message-more-wrap.is-menu-open > .community-message-context-menu) {
+  position: absolute !important;
+  z-index: 1630 !important;
+  display: flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+}
+
+.root :global(.community-chat-reaction-action-anchor:has(.community-chat-reaction-picker)) {
+  position: relative !important;
+  z-index: 1620 !important;
+}
+
+.root :global(.community-chat-reaction-picker) {
+  position: absolute !important;
+  z-index: 1630 !important;
+  display: grid !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+}
+
+/* Touch devices have no hover state; keep message controls available. */
+@media (hover: none), (max-width: 680px) {
+  .root :global(.community-chat-message-actions) {
+    opacity: 1 !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+  }
+}

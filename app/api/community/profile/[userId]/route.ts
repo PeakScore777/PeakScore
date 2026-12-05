@@ -52,6 +52,7 @@ function publicAssetUrl(bucket: string, path: string | null) {
 }
 
 export async function GET(_request: Request, context: { params: Promise<{ userId: string }> }) {
+  const requestStartedAt = Date.now();
   const supabase = await createClient();
   const { data: { user }, error: authError } = await supabase.auth.getUser();
   if (authError || !user) return fail("Debes iniciar sesión.", 401);
@@ -62,8 +63,11 @@ export async function GET(_request: Request, context: { params: Promise<{ userId
   // Read the base profile and all independent metadata in one parallel
   // round-trip. The previous flow awaited the base row before launching five
   // more reads, adding avoidable latency to every cold profile open.
+  // All columns that belong to the member row are fetched in one indexed
+  // lookup. Previously the same row was read three times (identity, appearance
+  // and member number), adding avoidable database round-trips to every profile.
   const readBaseProfile = () => supabase.from("community_member_profiles")
-    .select("user_id,display_name,avatar_path,pronouns,status_text,about,created_at")
+    .select("user_id,display_name,avatar_path,pronouns,status_text,about,created_at,member_number,banner_path,banner_poster_id,card_color,theme_color_secondary,plate_style,display_name_style,display_name_effect,display_name_animation,display_name_fuzzy_settings,display_name_color,display_name_gradient_start,display_name_gradient_end,display_name_prism_colors,accent_color,avatar_frame,avatar_decoration_id,profile_frame_id,profile_effect_id,status_expires_at")
     .eq("user_id", userId)
     .maybeSingle();
 
@@ -71,14 +75,6 @@ export async function GET(_request: Request, context: { params: Promise<{ userId
     supabase.from("community_public_role_badges")
       .select("role_key,label,badge_color")
       .eq("user_id", userId),
-    supabase.from("community_member_profiles")
-      .select("banner_path,banner_poster_id,card_color,theme_color_secondary,plate_style,display_name_style,display_name_effect,display_name_animation,display_name_fuzzy_settings,display_name_color,display_name_gradient_start,display_name_gradient_end,display_name_prism_colors,accent_color,avatar_frame,avatar_decoration_id,profile_frame_id,profile_effect_id,status_expires_at")
-      .eq("user_id", userId)
-      .maybeSingle(),
-    supabase.from("community_member_profiles")
-      .select("member_number")
-      .eq("user_id", userId)
-      .maybeSingle(),
     supabaseAdmin.from("community_member_profiles")
       .select("account_name")
       .eq("user_id", userId)
@@ -130,18 +126,12 @@ export async function GET(_request: Request, context: { params: Promise<{ userId
 
   const [
     rolesResult,
-    appearanceResult,
-    memberNumberResult,
     accountNameResult,
     nameplateEquipmentResult,
   ] = supportingProfileData;
 
-  // Appearance is optional metadata. A missing column, policy mismatch or a
-  // partially applied studio migration must never hide the core social profile.
-  const appearanceReady = !appearanceResult.error;
-  if (appearanceResult.error) {
-    console.warn("[Community] Optional profile appearance unavailable.", { code: appearanceResult.error.code });
-  }
+  // Identity and appearance now come from the same row snapshot.
+  const appearanceReady = true;
   if (rolesResult.error) {
     console.warn("[Community] Optional public role badges unavailable.", { code: rolesResult.error.code });
   }
@@ -149,7 +139,7 @@ export async function GET(_request: Request, context: { params: Promise<{ userId
     console.warn("[Community] Public account handle unavailable.", { code: accountNameResult.error.code });
   }
 
-  const appearance = appearanceResult.data;
+  const appearance = profileResult.data;
   const bannerPath = appearanceReady ? appearance?.banner_path ?? null : null;
   const bannerPosterId = appearanceReady ? appearance?.banner_poster_id ?? null : null;
   const bannerIsLegacyOwnedCopy = Boolean(
@@ -249,7 +239,7 @@ export async function GET(_request: Request, context: { params: Promise<{ userId
   return NextResponse.json({
     profile: {
       userId: profileResult.data.user_id,
-      memberNumber: memberNumberResult.error ? null : memberNumberResult.data?.member_number ?? null,
+      memberNumber: profileResult.data.member_number ?? null,
       displayName: profileResult.data.display_name,
       // Stable public handle, fetched independently so a pending migration cannot break the card.
       accountName: accountNameResult.error ? "" : accountNameResult.data?.account_name ?? "",
@@ -293,7 +283,13 @@ export async function GET(_request: Request, context: { params: Promise<{ userId
       })),
       isOwnProfile: profileResult.data.user_id === user.id,
     },
-  }, { headers: { "Cache-Control": "private, no-store" } });
+  }, {
+    headers: {
+      "Cache-Control": "private, no-store",
+      // Lets browser performance tooling separate server time from image decode.
+      "Server-Timing": `profile;dur=${Math.max(0, Date.now() - requestStartedAt)}`,
+    },
+  });
 }
 
 export async function PATCH(request: Request, context: { params: Promise<{ userId: string }> }) {

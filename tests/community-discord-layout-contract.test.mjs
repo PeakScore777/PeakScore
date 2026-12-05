@@ -714,3 +714,14 @@ testCase("tablet portrait swipes are frame-synced, GPU-promoted only while movin
   assert.ok(tabletSwipeBudget.includes("community-mobile-members-open > .community-member-sidebar"));
   assert.ok(tabletSwipeBudget.includes("backface-visibility: hidden"));
 });
+
+
+testCase("chat message hover is a local DOM affordance and never rerenders the full community page", () => {
+  assert.ok(!page.includes("hoveredMessageId"));
+  assert.ok(!page.includes("setHoveredMessageId"));
+  assert.ok(page.includes("hoveredMessageActionsRef = useRef"));
+  assert.ok(page.includes('actions?.classList.add("is-actions-visible")'));
+  assert.ok(page.includes('actions?.classList.remove("is-actions-visible")'));
+  assert.ok(communityChatStyles.includes(".community-chat-message:hover .community-chat-message-actions"));
+  assert.ok(communityChatStyles.includes(".community-chat-message:focus-within .community-chat-message-actions"));
+});

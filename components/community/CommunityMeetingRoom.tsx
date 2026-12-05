@@ -1825,24 +1825,29 @@ export default function CommunityMeetingRoom({
   );
   const galleryParticipants = useMemo(
     () => participants.filter((participant) => {
+      // The minimized desktop dock is a personal self-view, not a second
+      // participant gallery. Keep the local profile visible regardless of
+      // personal gallery filters while the full room still honours them.
+      if (isBackgrounded) return participant.isLocal;
       if (displayPreferences.hideOwnView && participant.isLocal) return false;
       if (displayPreferences.hideParticipantsWithoutVideo && !cameraTracks.some((item) => item.participant.identity === participant.identity)) return false;
       return true;
     }),
-    [participants, displayPreferences.hideOwnView, displayPreferences.hideParticipantsWithoutVideo, cameraTracks],
+    [participants, isBackgrounded, displayPreferences.hideOwnView, displayPreferences.hideParticipantsWithoutVideo, cameraTracks],
   );
 
-  // Preserve the gallery breakpoints while accounting for the number of tiles
-  // that remain after the user applies local visibility preferences.
+  // The floating dock always uses the single-profile composition.
   const galleryLayout = useMemo(() => (
-    participants.length <= 1
-      ? (galleryParticipants.length <= 1 ? "is-single" : "is-small-group")
-      : participants.length <= 4
+    isBackgrounded
+      ? "is-single"
+      : participants.length <= 1
         ? (galleryParticipants.length <= 1 ? "is-single" : "is-small-group")
-        : participants.length <= 9
-          ? (galleryParticipants.length <= 4 ? "is-small-group" : "is-gallery")
-          : (galleryParticipants.length <= 4 ? "is-small-group" : galleryParticipants.length <= 9 ? "is-gallery" : "is-large-gallery")
-  ), [participants.length, galleryParticipants.length]);
+        : participants.length <= 4
+          ? (galleryParticipants.length <= 1 ? "is-single" : "is-small-group")
+          : participants.length <= 9
+            ? (galleryParticipants.length <= 4 ? "is-small-group" : "is-gallery")
+            : (galleryParticipants.length <= 4 ? "is-small-group" : galleryParticipants.length <= 9 ? "is-gallery" : "is-large-gallery")
+  ), [isBackgrounded, participants.length, galleryParticipants.length]);
 
 
   useEffect(() => {
@@ -3267,7 +3272,7 @@ export default function CommunityMeetingRoom({
           )}
           <div className={"ps-meetings-content" + (participantsOpen ? "" : " has-hidden-participants")}>
             <div className={"ps-meetings-stage" + (screenShareFocused ? " has-focused-screen-share" : "")}>
-              {screenShare || isScreenShareStarting ? (
+              {!isBackgrounded && (screenShare || isScreenShareStarting) ? (
                 <div
                   className={"ps-meetings-screen-share" + (screenShareFocused ? " is-focused" : "")}
                   aria-busy={isScreenShareStarting}
@@ -3306,12 +3311,12 @@ export default function CommunityMeetingRoom({
                   ) : null}
                 </div>
               ) : (
-                <div className={"ps-meetings-participant-grid " + galleryLayout} data-participant-count={participants.length} data-visible-participant-count={galleryParticipants.length}>
+                <div className={"ps-meetings-participant-grid " + galleryLayout} data-participant-count={isBackgrounded ? galleryParticipants.length : participants.length} data-visible-participant-count={galleryParticipants.length}>
                   {galleryParticipants.length === 0 ? (
                     <div className="ps-meetings-gallery-empty">No hay mosaicos visibles con los filtros actuales.</div>
-                  ) : participants.map((participant) => {
-                    if (displayPreferences.hideOwnView && participant.isLocal) return null;
-                    if (displayPreferences.hideParticipantsWithoutVideo && !cameraTracks.some((item) => item.participant.identity === participant.identity)) return null;
+                  ) : galleryParticipants.map((participant) => {
+                    if (!isBackgrounded && displayPreferences.hideOwnView && participant.isLocal) return null;
+                    if (!isBackgrounded && displayPreferences.hideParticipantsWithoutVideo && !cameraTracks.some((item) => item.participant.identity === participant.identity)) return null;
                     const cameraTrack = cameraTracks.find((item) => item.participant.identity === participant.identity);
                     const presence = meetingPresence[participant.identity];
                     const participantReactions = meetingReactionBursts.filter((reaction) => reaction.identity === participant.identity);

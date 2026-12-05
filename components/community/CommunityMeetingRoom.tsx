@@ -708,9 +708,8 @@ export default function CommunityMeetingRoom({
   const [speakerVolume, setSpeakerVolume] = useState(100);
   const [audioProcessing, setAudioProcessing] = useState<AudioProcessingSettings>(DEFAULT_AUDIO_PROCESSING);
   const audioProcessingRef = useRef<AudioProcessingSettings>(DEFAULT_AUDIO_PROCESSING);
-  const initialCameraQuality = defaultMeetingCameraQuality();
-  const [cameraQuality, setCameraQuality] = useState<CameraQualityPreset>(initialCameraQuality);
-  const cameraQualityRef = useRef<CameraQualityPreset>(initialCameraQuality);
+  const [cameraQuality, setCameraQuality] = useState<CameraQualityPreset>(() => defaultMeetingCameraQuality());
+  const cameraQualityRef = useRef<CameraQualityPreset>(cameraQuality);
   const [displayPreferences, setDisplayPreferences] = useState<MeetingDisplayPreferences>(DEFAULT_MEETING_DISPLAY_PREFERENCES);
   const [displayPreferencesLoaded, setDisplayPreferencesLoaded] = useState(false);
   const [audioInputs, setAudioInputs] = useState<MediaDeviceInfo[]>([]);

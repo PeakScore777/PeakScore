@@ -14961,3 +14961,22 @@ body:has(.community-page[data-community-surface="light"]) .ps-meetings-room.is-f
   margin-right:0!important;
   grid-template-columns:repeat(6,minmax(0,1fr))!important;
 }
+
+
+/* Light-theme reaction popup: remove both horizontal divider lines beneath
+   the Aplausos–Celebrar row; keep the rest of the panel layout unchanged. */
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(.is-backgrounded) .ps-meetings-reaction-panel .ps-meetings-reaction-quick {
+  border:0!important;
+  border-bottom:0!important;
+  box-shadow:none!important;
+}
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(.is-backgrounded) .ps-meetings-reaction-panel .ps-meetings-reaction-heading {
+  border:0!important;
+  border-bottom:0!important;
+  box-shadow:none!important;
+}
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(.is-backgrounded) .ps-meetings-reaction-panel > hr,
+body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(.is-backgrounded) .ps-meetings-reaction-panel > [role="separator"] {
+  display:none!important;
+  border:0!important;
+}

@@ -134,6 +134,7 @@ type Props = {
   onSaved: (profileUpdate?: Partial<CommunityIdentity>) => void;
   onNameplateEquipped?: (plate: CommunityNameplateAsset | null) => void;
   isOnline: boolean;
+  surfaceMode?: "light" | "dark";
 };
 
 /* From Uiverse.io by abrahamcalsin - https://uiverse.io/abrahamcalsin/serious-turkey-52
@@ -614,7 +615,7 @@ const CommunityBiographyEditor = memo(function CommunityBiographyEditor({ value,
   );
 });
 
-export default function CommunityProfileStudio({ userId, initialProfile, onClose, onSaved, onNameplateEquipped, isOnline }: Props) {
+export default function CommunityProfileStudio({ userId, initialProfile, onClose, onSaved, onNameplateEquipped, isOnline, surfaceMode = "dark" }: Props) {
   const [portalReady, setPortalReady] = useState(false);
   const [closeConfirmationOpen, setCloseConfirmationOpen] = useState(false);
   const editorDialogRef = useRef<HTMLDivElement | null>(null);
@@ -2508,7 +2509,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
 
       {appearancePicker && createPortal((
         <div className="ps-community-picker-overlay">
-          <section ref={appearanceModalRef} id={appearancePicker === "nameStyle" ? "ps-community-name-style-picker" : undefined} className={"ps-community-picker-modal" + (appearancePicker === "nameStyle" ? " is-name-style-modal" : "")} role="dialog" aria-modal="true" aria-labelledby="ps-community-picker-title">
+          <section ref={appearanceModalRef} id={appearancePicker === "nameStyle" ? "ps-community-name-style-picker" : undefined} className={"ps-community-picker-modal" + (appearancePicker === "nameStyle" ? " is-name-style-modal" + (surfaceMode === "light" ? " is-theme-light" : "") : "")} role="dialog" aria-modal="true" aria-labelledby="ps-community-picker-title">
             <header className="ps-community-picker-header">
               <div>
                 {appearancePicker !== "nameStyle" && <span>PEAKSCORE / COSMÉTICOS DE COMUNIDAD</span>}
@@ -2833,7 +2834,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
                   </article>
                 )}
                 {appearancePicker === "nameStyle" && (
-                  <div className="ps-community-name-preview-stage" style={{ "--status-theme-text": profileThemeInk, "--editor-theme-text": profileThemeInk, } as CSSProperties}>
+                  <div className={"ps-community-name-preview-stage" + (surfaceMode === "light" ? " is-theme-light" : "")} style={{ "--status-theme-text": profileThemeInk, "--editor-theme-text": profileThemeInk, } as CSSProperties}>
                     <section className="ps-community-name-preview-profile-view">
                       <div className="ps-community-name-context-label">PERFIL</div>
                       <article className="ps-community-name-style-profile-preview"

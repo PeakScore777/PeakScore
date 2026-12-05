@@ -2236,7 +2236,7 @@ testCase("blocked messages and images show sender-only Rafael feedback with prog
   assert.match(communityPage, /item\.pending \|\| item\.isLocalOnlyNotice/);
   assert.match(communityPage, /feedback\.timeout_applied && feedback\.expires_at/);
 
-  assert.match(warningLedger, /if \(v_warning_count < 3\) then/);
+  assert.match(warningLedger, /if v_warning_count < 3 then/);
   assert.match(warningLedger, /when v_warning_count = 3 then 10/);
   assert.match(warningLedger, /when v_warning_count = 4 then 60/);
   assert.match(warningLedger, /else 1440/);

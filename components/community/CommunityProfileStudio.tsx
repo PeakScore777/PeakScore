@@ -3057,7 +3057,7 @@ export default function CommunityProfileStudio({ userId, initialProfile, onClose
             <div className="ps-community-poster-collection-content">
               {posterCollectionItems.length > 0 && (
                 <div className={"ps-community-poster-grid ps-community-poster-collection-grid" + (posterCollectionLoading ? " is-preparing" : "")}>
-                  {posterCollectionItems.map((poster) => (
+                  {posterCollectionItems.map((poster, index) => (
                     <article
                       key={poster.id}
                       className={

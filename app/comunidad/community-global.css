@@ -5244,3 +5244,26 @@ body:has(.community-page[data-community-surface="light"])
 @media (prefers-reduced-motion: reduce) {
   .community-page .community-chat-history-loading-line { animation: none; }
 }
+
+/* Keep mobile navigation surfaces mutually exclusive.
+   The member sheet used to sit above the channel drawer (z-index 220 vs 180),
+   allowing avatars/content from the previous panel to peek through while
+   channel navigation was opening. Hide the inactive sheet and raise the
+   active drawer during navigation on phones and portrait tablets. */
+@media (max-width: 1180px) and (orientation: portrait), (max-width: 900px) {
+  .community-page .community-layout.community-mobile-channels-open .community-sidebar {
+    z-index: 240 !important;
+  }
+
+  .community-page .community-layout.community-mobile-channels-open .community-member-sidebar {
+    visibility: hidden !important;
+    pointer-events: none !important;
+    transition: none !important;
+  }
+
+  .community-page .community-layout.community-mobile-members-open .community-sidebar {
+    visibility: hidden !important;
+    pointer-events: none !important;
+    transition: none !important;
+  }
+}

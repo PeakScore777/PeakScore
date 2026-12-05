@@ -11549,46 +11549,111 @@
 }
 
 
-/* ==========================================================================
-   PEAKSCORE RESPONSIVE COMMUNITY — tablet, foldable and compact mobile
-   The layout follows the available viewport width rather than device names:
-   four coordinated panes on wide screens, two/three-column proportions on
-   tablets, and the existing single-view navigation on narrow phones.
-   ========================================================================== */
 
-.root {
-  width: 100%;
-  height: 100dvh !important;
-  min-height: 0 !important;
-  max-height: 100dvh;
+
+/* PEAKSCORE TABLET ORIENTATION MODEL
+   Portrait tablet: same swipe navigation as a phone.
+   Landscape tablet: channel list + chat, with members opened on demand. */
+@media (min-width: 681px) and (max-width: 1180px) and (orientation: portrait) and (pointer: coarse) {
+  .root :global(.community-layout),
+  .root :global(.community-layout:has(.community-member-sidebar)) {
+    display: block !important;
+    position: relative !important;
+    width: 100% !important;
+    height: 100% !important;
+    overflow: hidden !important;
+  }
+  .root :global(.community-server-rail) {
+    position: absolute !important;
+    z-index: 20 !important;
+    inset: 0 auto 0 0 !important;
+    width: 54px !important;
+    min-width: 54px !important;
+    height: 100% !important;
+  }
+  .root :global(.community-sidebar) {
+    position: absolute !important;
+    z-index: 30 !important;
+    top: 0 !important;
+    bottom: 0 !important;
+    left: 54px !important;
+    right: 0 !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: 100% !important;
+    transform: translateX(calc(-100% - 54px)) !important;
+    transition: transform 220ms cubic-bezier(.2,.75,.25,1) !important;
+  }
+  .root :global(.community-sidebar.community-sidebar-open) {
+    transform: translateX(0) !important;
+  }
+  .root :global(.community-chat-column) {
+    position: absolute !important;
+    z-index: 10 !important;
+    inset: 0 0 0 54px !important;
+    width: auto !important;
+    min-width: 0 !important;
+    height: 100% !important;
+    transform: none !important;
+  }
+  .root :global(.community-layout > .community-member-sidebar) {
+    position: absolute !important;
+    z-index: 32 !important;
+    inset: 0 0 0 54px !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: 100% !important;
+    transform: translateX(105%) !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+    transition: transform 220ms cubic-bezier(.2,.75,.25,1), visibility 220ms ease !important;
+  }
+  .root :global(.community-layout.community-mobile-members-open > .community-member-sidebar) {
+    transform: translateX(0) !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+  }
+  .root :global(.community-layout.community-mobile-members-open .community-chat-column) {
+    transform: translateX(-100%) !important;
+  }
+  .root :global(.community-member-desktop-view) {
+    display: none !important;
+  }
+  .root :global(.community-member-mobile-view) {
+    display: contents !important;
+  }
+  .root :global(.community-member-scrim) {
+    display: none !important;
+  }
+  .root :global(.community-chat-tool.community-member-toggle) {
+    display: none !important;
+  }
 }
 
-.root :global(.community-layout) {
-  height: 100%;
-  min-height: 0;
-}
-
-/* Tablet and larger: keep channel navigation, chat and member directory
-   visible together. The roster is a real grid column, never a floating layer
-   that dims or covers the conversation. */
-@media (min-width: 681px) {
+/* Landscape tablet: conventional desktop columns, with member list as an
+   opt-in right drawer activated by the Members button. */
+@media (min-width: 681px) and (max-width: 1180px) and (orientation: landscape) and (pointer: coarse) {
   .root :global(.community-layout),
   .root :global(.community-layout:has(.community-member-sidebar)) {
     display: grid !important;
+    grid-template-columns: 58px minmax(190px, 0.88fr) minmax(280px, 1.8fr) !important;
     grid-template-rows: minmax(0, 1fr) !important;
+    position: relative !important;
+    width: 100% !important;
+    height: 100% !important;
     min-width: 0 !important;
     min-height: 0 !important;
     overflow: hidden !important;
   }
-
   .root :global(.community-server-rail) {
+    position: relative !important;
     grid-column: 1 !important;
-    width: auto !important;
-    min-width: 0 !important;
-    max-width: none !important;
-    min-height: 0 !important;
+    width: 58px !important;
+    min-width: 58px !important;
+    height: 100% !important;
   }
-
   .root :global(.community-sidebar) {
     position: relative !important;
     grid-column: 2 !important;
@@ -11600,46 +11665,38 @@
     visibility: visible !important;
     pointer-events: auto !important;
   }
-
   .root :global(.community-chat-column) {
-    grid-column: 3 !important;
-    width: auto !important;
-    min-width: 0 !important;
-    max-width: none !important;
-    min-height: 0 !important;
-    height: 100% !important;
-  }
-
-  .root :global(.community-layout > .community-member-sidebar),
-  .root :global(.community-layout > .community-member-sidebar.community-member-sidebar-open) {
     position: relative !important;
-    z-index: 1 !important;
+    grid-column: 3 !important;
     inset: auto !important;
-    grid-column: 4 !important;
     width: auto !important;
     min-width: 0 !important;
     max-width: none !important;
     height: 100% !important;
-    min-height: 0 !important;
     transform: none !important;
-    opacity: 1 !important;
-    visibility: visible !important;
-    pointer-events: auto !important;
-    overflow: hidden !important;
-    box-shadow: none !important;
   }
-
-  .root :global(.community-member-sidebar-open) {
-    transform: none !important;
-    visibility: visible !important;
-    pointer-events: auto !important;
-  }
-
-  .root :global(.community-member-scrim) {
-    display: none !important;
+  .root :global(.community-layout > .community-member-sidebar) {
+    position: absolute !important;
+    z-index: 50 !important;
+    top: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    left: auto !important;
+    width: min(290px, 38vw) !important;
+    min-width: 230px !important;
+    max-width: 320px !important;
+    height: 100% !important;
+    transform: translateX(calc(100% + 12px)) !important;
+    visibility: hidden !important;
     pointer-events: none !important;
+    box-shadow: -18px 0 42px rgba(0,0,0,.38) !important;
+    transition: transform 190ms ease, visibility 190ms ease !important;
   }
-
+  .root :global(.community-layout > .community-member-sidebar.community-member-sidebar-open) {
+    transform: translateX(0) !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+  }
   .root :global(.community-member-desktop-view) {
     display: flex !important;
     flex: 1 1 auto !important;
@@ -11648,208 +11705,21 @@
     min-height: 0 !important;
     overflow: hidden !important;
   }
-
   .root :global(.community-member-mobile-view) {
     display: none !important;
   }
-
-  .root :global(.community-member-sidebar-scroll) {
-    flex: 1 1 auto !important;
-    min-height: 0 !important;
-    overflow-x: hidden !important;
-    overflow-y: auto !important;
-    overscroll-behavior: contain;
-  }
-
-  .root :global(.community-chat-title),
-  .root :global(.community-chat-header),
-  .root :global(.community-chat-header-actions) {
-    min-width: 0 !important;
-  }
-
-  .root :global(.community-chat-title h1) {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .root :global(.community-chat-composer-wrap) {
-    padding-bottom: max(9px, env(safe-area-inset-bottom, 0px));
-  }
-
-  /* The member directory is already visible, so its mobile toggle would
-     misleadingly suggest that the panel can be hidden. */
-  .root :global(.community-chat-tool.community-member-toggle) {
+  .root :global(.community-member-scrim) {
     display: none !important;
   }
-}
-
-/* Compact tablets and foldables opened to a wide canvas:
-   52px server rail + compact channel list + usable chat + live member pane.
-   These minimums are sized to stay legible around 744px and 820px widths. */
-@media (min-width: 681px) and (max-width: 920px) {
-  .root :global(.community-layout),
-  .root :global(.community-layout:has(.community-member-sidebar)) {
-    grid-template-columns:
-      52px
-      minmax(136px, 0.72fr)
-      minmax(240px, 1.8fr)
-      minmax(204px, 0.95fr) !important;
+  .root :global(.community-chat-tool.community-member-toggle) {
+    display: inline-grid !important;
   }
-
-  .root :global(.community-server-rail) {
-    gap: 8px !important;
-    padding: 10px 0 !important;
-  }
-
-  .root :global(.community-server-icon),
-  .root :global(.community-server-home) {
-    flex-basis: 38px !important;
-    width: 38px !important;
-    min-width: 38px !important;
-    height: 38px !important;
-  }
-
-  .root :global(.community-sidebar) {
-    padding-inline: 0 !important;
-  }
-
-  .root :global(.community-server-header) {
-    min-height: 60px !important;
-    padding-inline: 9px !important;
-  }
-
-  .root :global(.community-channel-list) {
-    padding-inline: 5px !important;
-  }
-
-  .root :global(.community-nav-heading-row) {
-    padding-inline: 5px !important;
-  }
-
-  .root :global(.community-nav-item) {
-    min-width: 0 !important;
-    gap: 5px !important;
-    padding-inline: 6px !important;
-    font-size: 11px !important;
-  }
-
-  .root :global(.community-nav-item span),
-  .root :global(.community-channel-name) {
-    min-width: 0 !important;
-    overflow: hidden !important;
-    text-overflow: ellipsis !important;
-  }
-
   .root :global(.community-chat-header) {
-    min-height: 58px !important;
-    padding-inline: 10px !important;
+    min-width: 0 !important;
+    padding-inline: 12px !important;
   }
-
+  .root :global(.community-chat-title),
   .root :global(.community-chat-header-actions) {
-    gap: 3px !important;
-  }
-
-  .root :global(.community-chat-messages) {
-    padding-inline: 10px !important;
-  }
-
-  .root :global(.community-chat-message) {
-    padding-inline: 10px !important;
-  }
-
-  .root :global(.community-chat-composer-wrap) {
-    padding: 9px 10px max(9px, env(safe-area-inset-bottom, 0px)) !important;
-  }
-
-  .root :global(.community-member-sidebar-header) {
-    min-height: 58px !important;
-    padding-inline: 9px !important;
-  }
-
-  .root :global(.community-member-sidebar-scroll) {
-    padding: 9px 6px !important;
-  }
-
-  .root :global(.community-member-row) {
     min-width: 0 !important;
-    gap: 7px !important;
-    padding-inline: 5px !important;
-  }
-}
-
-/* Standard tablet landscape and larger foldable canvases. */
-@media (min-width: 921px) and (max-width: 1180px) {
-  .root :global(.community-layout),
-  .root :global(.community-layout:has(.community-member-sidebar)) {
-    grid-template-columns:
-      60px
-      minmax(188px, 0.86fr)
-      minmax(280px, 1.85fr)
-      minmax(220px, 0.95fr) !important;
-  }
-
-  .root :global(.community-server-rail) {
-    width: 60px !important;
-    min-width: 60px !important;
-  }
-
-  .root :global(.community-sidebar),
-  .root :global(.community-chat-column),
-  .root :global(.community-member-sidebar) {
-    min-width: 0 !important;
-  }
-
-  .root :global(.community-server-header),
-  .root :global(.community-chat-header),
-  .root :global(.community-member-sidebar-header) {
-    padding-inline: clamp(10px, 1.4vw, 18px) !important;
-  }
-
-  .root :global(.community-chat-messages) {
-    padding-inline: clamp(12px, 1.5vw, 18px) !important;
-  }
-}
-
-/* Full desktop: return to comfortable sidebar proportions without fixed
-   pixel assumptions, preserving a wide conversation canvas. */
-@media (min-width: 1181px) {
-  .root :global(.community-layout),
-  .root :global(.community-layout:has(.community-member-sidebar)) {
-    grid-template-columns:
-      76px
-      minmax(248px, 300px)
-      minmax(0, 1fr)
-      clamp(248px, 20vw, 292px) !important;
-  }
-}
-
-/* Every narrow phone stays in the familiar single-pane flow. Only the
-   viewport height is normalized so browser chrome and safe areas do not leave
-   a dead strip below the composer. */
-@media (max-width: 680px) {
-  .root {
-    height: 100dvh !important;
-    min-height: 0 !important;
-    max-height: 100dvh !important;
-  }
-
-  .root :global(.community-layout) {
-    height: 100% !important;
-    min-height: 0 !important;
-  }
-
-  .root :global(.community-chat-column) {
-    min-width: 0 !important;
-    min-height: 0 !important;
-  }
-
-  .root :global(.community-chat-header) {
-    padding-top: env(safe-area-inset-top, 0px);
-  }
-
-  .root :global(.community-chat-composer-wrap) {
-    padding-bottom: max(8px, env(safe-area-inset-bottom, 0px)) !important;
   }
 }

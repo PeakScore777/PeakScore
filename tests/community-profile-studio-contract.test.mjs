@@ -1648,10 +1648,10 @@ test("name typeface changes preserve the exact entered uppercase and lowercase c
   assert.ok(caseFix.includes("font-variant-caps: normal !important"));
 
   const profileThemeCss = await readFile(new URL("../app/comunidad/community-profile-global.css", import.meta.url), "utf8");
-  const gtaStart = profileThemeCss.indexOf(".ps-community-editor-preview-name-static.is-name-style-gta {");
-  assert.ok(gtaStart >= 0);
-  const gtaRule = profileThemeCss.slice(gtaStart, profileThemeCss.indexOf("\\n}", gtaStart));
-  assert.ok(gtaRule.includes("text-transform: none !important"));
+  const gtaRule = profileThemeCss.match(/\\.ps-community-editor-preview-name-static\\.is-name-style-gta\\s*\\{([^}]*)\\}/);
+  assert.ok(gtaRule);
+  assert.match(gtaRule[1], /text-transform:\\s*none !important/);
+  assert.doesNotMatch(gtaRule[1], /text-transform:\\s*uppercase/);
 });
 
 test("name-style profile preview uses only the upper theme color and has no red top edge", () => {

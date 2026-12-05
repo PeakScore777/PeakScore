@@ -627,3 +627,33 @@ testCase("light theme applies to profile editor and name appearance portals with
   assert.match(communityChatStyles, /\.ps-community-picker-modal :is\(\.ps-community-picker-header,\.ps-community-picker-collection,\.ps-community-picker-preview,\.ps-community-picker-footer\)/);
   assert.doesNotMatch(communityChatStyles, /\.ps-community-editor-preview-card\s*\{[^}]*background:#fff!important/);
 });
+
+
+testCase("light mode keeps default profile names legible, composer white, and member control pale", () => {
+  assert.match(communityChatStyles, /\.community-chat-header-actions \.community-member-toggle:hover[\s\S]*?background:#fff!important/);
+  assert.match(communityChatStyles, /form\.community-chat-composer[\s\S]*?background:#fff!important/);
+  assert.match(communityChatStyles, /\.community-chat-composer \.community-chat-input[\s\S]*?color:#202a38!important[\s\S]*?-webkit-text-fill-color:#202a38!important/);
+  assert.match(communityChatStyles, /\.ps-community-profile-name\.color-default[\s\S]*?color:#111923!important/);
+  assert.match(communityChatStyles, /\.ps-community-profile-name\.color-default[\s\S]*?color:#fff!important/);
+});
+
+testCase("profile theme labels and hue spectrum remain visible in light-mode editor", () => {
+  assert.match(communityChatStyles, /\.ps-community-editor-theme-stop-list \.ps-community-editor-theme-stop[\s\S]*?background:#fff!important/);
+  assert.match(communityChatStyles, /\.ps-community-editor-theme-stop > span:not\(\.ps-community-editor-theme-stop-swatch\)[\s\S]*?color:#111923!important/);
+  assert.match(communityChatStyles, /\.ps-community-color-picker-hue[\s\S]*?appearance:none!important[\s\S]*?linear-gradient\(90deg,#ff3018/);
+  assert.match(communityChatStyles, /\.ps-community-editor-name-style-preview[\s\S]*?background:#fff!important/);
+});
+
+testCase("banner and visual-signature collection loaders use white surfaces in light mode", () => {
+  assert.match(communityChatStyles, /\.ps-community-poster-collection-modal:not\(\.ps-community-nameplate-collection-modal\)[\s\S]*?background:#fff!important/);
+  assert.match(communityChatStyles, /\.ps-community-nameplate-collection-modal[\s\S]*?background:#fff!important/);
+  assert.match(communityChatStyles, /\.ps-community-poster-collection-loading[\s\S]*?background:#fff!important/);
+  assert.match(communityChatStyles, /\.ps-community-pencil-loader[\s\S]*?color:#61738c!important/);
+  assert.match(communityChatStyles, /\.ps-community-nameplate-content[\s\S]*?background:#fff!important/);
+});
+
+testCase("name appearance modal uses a white workspace and dark typography in light mode", () => {
+  assert.match(communityChatStyles, /\.ps-community-picker-modal\.is-name-style-modal[\s\S]*?\.ps-community-name-style-controls[\s\S]*?background:#fff!important/);
+  assert.match(communityChatStyles, /\.ps-community-name-font-option[\s\S]*?background:#f6f8fa!important[\s\S]*?color:#202a38!important/);
+  assert.match(communityChatStyles, /\.ps-community-name-font-label[\s\S]*?color:#202a38!important/);
+});

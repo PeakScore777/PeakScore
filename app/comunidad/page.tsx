@@ -6248,8 +6248,9 @@ export default function CommunityPage() {
                         aria-current={active ? "page" : undefined}
                         className={"community-nav-item community-channel-link " + (active ? "community-nav-active" : "") + (hasUnreadMessages ? " community-channel-has-unread" : "")}>
                         {channel.is_private ? (
-                          <span className="community-private-channel-glyph" aria-label="Canal privado">
-                            <Hash size={17}/><LockKeyhole size={9}/>
+                          <span className="community-private-channel-glyph" aria-label="Canal privado" title="Canal privado">
+                            <span className="community-private-channel-hash" aria-hidden="true">#</span>
+                            <LockKeyhole className="community-private-channel-lock" size={9} aria-hidden="true"/>
                           </span>
                         ) : <Icon size={17} className="community-channel-glyph"/>}
                         <span className="community-channel-name min-w-0 flex-1 truncate">{channel.name}</span>

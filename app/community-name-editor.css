@@ -7296,3 +7296,293 @@ body:has(.ps-community-picker-modal.is-name-style-modal) .ps-community-editor-ov
   font-variant-caps: normal !important;
   font-feature-settings: "smcp" 0, "c2sc" 0, "pcap" 0, "c2pc" 0 !important;
 }
+
+
+/* Name Atelier fixed-size typography final pass.
+   A font selection changes only font-family, never size, weight, baseline,
+   tracking, italicization or capitalization. */
+#ps-community-display-name-inline.is-name-style-classic,
+.ps-community-editor-preview-name-input.is-name-style-classic {
+  font-family: var(--font-name-classic), Inter, system-ui, sans-serif !important;
+}
+#ps-community-display-name-inline.is-name-style-tempo,
+.ps-community-editor-preview-name-input.is-name-style-tempo {
+  font-family: var(--font-name-tempo), Zilla Slab, Georgia, serif !important;
+}
+#ps-community-display-name-inline.is-name-style-sakura,
+.ps-community-editor-preview-name-input.is-name-style-sakura {
+  font-family: var(--font-name-sakura), Cherry Bomb One, cursive !important;
+}
+#ps-community-display-name-inline.is-name-style-jellybean,
+.ps-community-editor-preview-name-input.is-name-style-jellybean {
+  font-family: var(--font-name-jellybean), Chicle, cursive !important;
+}
+#ps-community-display-name-inline.is-name-style-modern,
+.ps-community-editor-preview-name-input.is-name-style-modern {
+  font-family: var(--font-name-modern), MuseoModerno, sans-serif !important;
+}
+#ps-community-display-name-inline.is-name-style-medieval,
+.ps-community-editor-preview-name-input.is-name-style-medieval {
+  font-family: var(--font-name-medieval), UnifrakturMaguntia, serif !important;
+}
+#ps-community-display-name-inline.is-name-style-8bit,
+.ps-community-editor-preview-name-input.is-name-style-8bit {
+  font-family: var(--font-name-pixel), Pixelify Sans, monospace !important;
+}
+#ps-community-display-name-inline.is-name-style-vampyre,
+.ps-community-editor-preview-name-input.is-name-style-vampyre {
+  font-family: var(--font-name-vampyre), Creepster, fantasy !important;
+}
+#ps-community-display-name-inline.is-name-style-monkey-bars,
+.ps-community-editor-preview-name-input.is-name-style-monkey-bars {
+  font-family: var(--font-name-monkey), Playpen Sans, cursive !important;
+}
+#ps-community-display-name-inline.is-name-style-mainframe,
+.ps-community-editor-preview-name-input.is-name-style-mainframe {
+  font-family: var(--font-name-mainframe), Orbitron, monospace !important;
+}
+#ps-community-display-name-inline.is-name-style-headbang,
+.ps-community-editor-preview-name-input.is-name-style-headbang {
+  font-family: var(--font-name-headbang), New Rocker, serif !important;
+}
+#ps-community-display-name-inline.is-name-style-journal,
+.ps-community-editor-preview-name-input.is-name-style-journal {
+  font-family: var(--font-handwriting), Kalam, cursive !important;
+}
+#ps-community-display-name-inline.is-name-style-display,
+.ps-community-editor-preview-name-input.is-name-style-display {
+  font-family: var(--font-name-display), Barlow Condensed, sans-serif !important;
+}
+#ps-community-display-name-inline.is-name-style-editorial,
+.ps-community-editor-preview-name-input.is-name-style-editorial {
+  font-family: var(--font-name-editorial), DM Serif Display, Georgia, serif !important;
+}
+#ps-community-display-name-inline.is-name-style-elegant,
+.ps-community-editor-preview-name-input.is-name-style-elegant {
+  font-family: var(--font-name-elegant), Bodoni Moda, Georgia, serif !important;
+}
+#ps-community-display-name-inline.is-name-style-geometric,
+.ps-community-editor-preview-name-input.is-name-style-geometric {
+  font-family: var(--font-name-geometric), Space Grotesk, sans-serif !important;
+}
+#ps-community-display-name-inline.is-name-style-retro,
+.ps-community-editor-preview-name-input.is-name-style-retro {
+  font-family: var(--font-name-retro), Russo One, sans-serif !important;
+}
+#ps-community-display-name-inline.is-name-style-handwritten,
+.ps-community-editor-preview-name-input.is-name-style-handwritten {
+  font-family: var(--font-name-handwritten), Permanent Marker, cursive !important;
+}
+#ps-community-display-name-inline.is-name-style-signature,
+.ps-community-editor-preview-name-input.is-name-style-signature {
+  font-family: var(--font-name-signature), Dancing Script, cursive !important;
+}
+#ps-community-display-name-inline.is-name-style-techno,
+.ps-community-editor-preview-name-input.is-name-style-techno {
+  font-family: var(--font-name-techno), Audiowide, sans-serif !important;
+}
+#ps-community-display-name-inline.is-name-style-rounded,
+.ps-community-editor-preview-name-input.is-name-style-rounded {
+  font-family: var(--font-name-rounded), Righteous, sans-serif !important;
+}
+#ps-community-display-name-inline.is-name-style-stencil,
+.ps-community-editor-preview-name-input.is-name-style-stencil {
+  font-family: var(--font-name-stencil), Black Ops One, sans-serif !important;
+}
+#ps-community-display-name-inline.is-name-style-discord-display,
+.ps-community-editor-preview-name-input.is-name-style-discord-display {
+  font-family: var(--font-name-discord-display), Archivo, sans-serif !important;
+}
+#ps-community-display-name-inline.is-name-style-creator-sans,
+.ps-community-editor-preview-name-input.is-name-style-creator-sans {
+  font-family: var(--font-name-creator-sans), DM Sans, sans-serif !important;
+}
+#ps-community-display-name-inline.is-name-style-stream-mono,
+.ps-community-editor-preview-name-input.is-name-style-stream-mono {
+  font-family: var(--font-name-stream-mono), IBM Plex Mono, monospace !important;
+}
+#ps-community-display-name-inline.is-name-style-street-block,
+.ps-community-editor-preview-name-input.is-name-style-street-block {
+  font-family: var(--font-name-street-block), Racing Sans One, sans-serif !important;
+}
+#ps-community-display-name-inline.is-name-style-action-condensed,
+.ps-community-editor-preview-name-input.is-name-style-action-condensed {
+  font-family: var(--font-name-action-condensed), Teko, sans-serif !important;
+}
+#ps-community-display-name-inline.is-name-style-cyber-racer,
+.ps-community-editor-preview-name-input.is-name-style-cyber-racer {
+  font-family: var(--font-name-cyber-racer), Oxanium, sans-serif !important;
+}
+#ps-community-display-name-inline.is-name-style-epic-rpg,
+.ps-community-editor-preview-name-input.is-name-style-epic-rpg {
+  font-family: var(--font-name-epic-rpg), Cinzel, serif !important;
+}
+
+.ps-community-editor-preview-name-input,
+#ps-community-display-name-inline {
+  box-sizing: border-box !important;
+  font-size: 25px !important;
+  font-weight: 850 !important;
+  font-stretch: normal !important;
+  font-style: normal !important;
+  font-variant: normal !important;
+  font-variant-caps: normal !important;
+  font-feature-settings: "smcp" 0, "c2sc" 0, "pcap" 0, "c2pc" 0 !important;
+  letter-spacing: -.035em !important;
+  line-height: 1.16 !important;
+  text-transform: none !important;
+}
+
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-font-option:is(.is-name-style-classic,
+  .is-name-style-tempo,
+  .is-name-style-sakura,
+  .is-name-style-jellybean,
+  .is-name-style-modern,
+  .is-name-style-medieval,
+  .is-name-style-8bit,
+  .is-name-style-vampyre,
+  .is-name-style-monkey-bars,
+  .is-name-style-mainframe,
+  .is-name-style-headbang,
+  .is-name-style-journal,
+  .is-name-style-display,
+  .is-name-style-editorial,
+  .is-name-style-elegant,
+  .is-name-style-geometric,
+  .is-name-style-retro,
+  .is-name-style-handwritten,
+  .is-name-style-signature,
+  .is-name-style-techno,
+  .is-name-style-rounded,
+  .is-name-style-stencil,
+  .is-name-style-discord-display,
+  .is-name-style-creator-sans,
+  .is-name-style-stream-mono,
+  .is-name-style-street-block,
+  .is-name-style-action-condensed,
+  .is-name-style-cyber-racer,
+  .is-name-style-epic-rpg) > .ps-community-name-font-specimen {
+  display: inline-block !important;
+  font-size: 24px !important;
+  font-weight: 400 !important;
+  font-stretch: normal !important;
+  font-style: normal !important;
+  font-variant: normal !important;
+  font-variant-caps: normal !important;
+  font-feature-settings: "smcp" 0, "c2sc" 0, "pcap" 0, "c2pc" 0 !important;
+  letter-spacing: 0 !important;
+  line-height: 1.2 !important;
+  text-transform: none !important;
+}
+
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-style-profile-copy > strong.ps-community-name-render:is(.is-name-style-classic,
+  .is-name-style-tempo,
+  .is-name-style-sakura,
+  .is-name-style-jellybean,
+  .is-name-style-modern,
+  .is-name-style-medieval,
+  .is-name-style-8bit,
+  .is-name-style-vampyre,
+  .is-name-style-monkey-bars,
+  .is-name-style-mainframe,
+  .is-name-style-headbang,
+  .is-name-style-journal,
+  .is-name-style-display,
+  .is-name-style-editorial,
+  .is-name-style-elegant,
+  .is-name-style-geometric,
+  .is-name-style-retro,
+  .is-name-style-handwritten,
+  .is-name-style-signature,
+  .is-name-style-techno,
+  .is-name-style-rounded,
+  .is-name-style-stencil,
+  .is-name-style-discord-display,
+  .is-name-style-creator-sans,
+  .is-name-style-stream-mono,
+  .is-name-style-street-block,
+  .is-name-style-action-condensed,
+  .is-name-style-cyber-racer,
+  .is-name-style-epic-rpg) {
+  display: inline-block !important;
+  font-size: 28px !important;
+  font-weight: 800 !important;
+  font-stretch: normal !important;
+  font-style: normal !important;
+  font-variant: normal !important;
+  font-variant-caps: normal !important;
+  font-feature-settings: "smcp" 0, "c2sc" 0, "pcap" 0, "c2pc" 0 !important;
+  letter-spacing: 0 !important;
+  line-height: 1.2 !important;
+  text-transform: none !important;
+}
+
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-member-copy > strong.community-member-nameplate:is(.is-name-style-classic,
+  .is-name-style-tempo,
+  .is-name-style-sakura,
+  .is-name-style-jellybean,
+  .is-name-style-modern,
+  .is-name-style-medieval,
+  .is-name-style-8bit,
+  .is-name-style-vampyre,
+  .is-name-style-monkey-bars,
+  .is-name-style-mainframe,
+  .is-name-style-headbang,
+  .is-name-style-journal,
+  .is-name-style-display,
+  .is-name-style-editorial,
+  .is-name-style-elegant,
+  .is-name-style-geometric,
+  .is-name-style-retro,
+  .is-name-style-handwritten,
+  .is-name-style-signature,
+  .is-name-style-techno,
+  .is-name-style-rounded,
+  .is-name-style-stencil,
+  .is-name-style-discord-display,
+  .is-name-style-creator-sans,
+  .is-name-style-stream-mono,
+  .is-name-style-street-block,
+  .is-name-style-action-condensed,
+  .is-name-style-cyber-racer,
+  .is-name-style-epic-rpg),
+.ps-community-picker-modal.is-name-style-modal .ps-community-name-chat-meta > strong.community-chat-author:is(.is-name-style-classic,
+  .is-name-style-tempo,
+  .is-name-style-sakura,
+  .is-name-style-jellybean,
+  .is-name-style-modern,
+  .is-name-style-medieval,
+  .is-name-style-8bit,
+  .is-name-style-vampyre,
+  .is-name-style-monkey-bars,
+  .is-name-style-mainframe,
+  .is-name-style-headbang,
+  .is-name-style-journal,
+  .is-name-style-display,
+  .is-name-style-editorial,
+  .is-name-style-elegant,
+  .is-name-style-geometric,
+  .is-name-style-retro,
+  .is-name-style-handwritten,
+  .is-name-style-signature,
+  .is-name-style-techno,
+  .is-name-style-rounded,
+  .is-name-style-stencil,
+  .is-name-style-discord-display,
+  .is-name-style-creator-sans,
+  .is-name-style-stream-mono,
+  .is-name-style-street-block,
+  .is-name-style-action-condensed,
+  .is-name-style-cyber-racer,
+  .is-name-style-epic-rpg) {
+  font-size: 15px !important;
+  font-weight: 800 !important;
+  font-stretch: normal !important;
+  font-style: normal !important;
+  font-variant: normal !important;
+  font-variant-caps: normal !important;
+  font-feature-settings: "smcp" 0, "c2sc" 0, "pcap" 0, "c2pc" 0 !important;
+  letter-spacing: 0 !important;
+  line-height: 1.25 !important;
+  text-transform: none !important;
+}

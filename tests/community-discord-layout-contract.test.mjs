@@ -695,3 +695,19 @@ testCase("tablet community keeps chat full-width and opens members as an overlay
   assert.match(tablet, /community-member-sidebar\.community-member-sidebar-open/);
   assert.match(tablet, /visibility: visible !important/);
 });
+
+
+testCase("tablet portrait swipes are frame-synced, GPU-promoted only while moving, and mount one member directory", () => {
+  assert.match(page, /mobileMembersDragFrameRef = useRef<number \\| null>\\(null\\)/);
+  assert.match(page, /requestAnimationFrame\\(\\(\\) => \\{[\\s\\S]*?current\\.panel\\.style\\.setProperty\\("--community-mobile-member-track-y"/);
+  assert.match(page, /!isMobileCommunityViewport && <div className="community-member-desktop-view">/);
+  assert.match(page, /isMobileCommunityViewport && <div className="community-member-mobile-view">/);
+
+  const tabletSwipeBudget = communityThemeStyles.slice(
+    communityThemeStyles.lastIndexOf("Tablet portrait direct-manipulation budget."),
+  );
+  assert.match(tabletSwipeBudget, /community-mobile-navigating[\\s\\S]*?transition: none !important/);
+  assert.match(tabletSwipeBudget, /community-mobile-navigating[\\s\\S]*?will-change: transform !important/);
+  assert.match(tabletSwipeBudget, /community-mobile-navigating > \.community-member-sidebar[\\s\\S]*?visibility: visible !important/);
+  assert.match(tabletSwipeBudget, /community-mobile-members-open \.community-member-sidebar[\\s\\S]*?will-change: transform/);
+});

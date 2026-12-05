@@ -249,7 +249,7 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
 
     try {
       // One authenticated read returns catalogue, owned items, equipment and admin permission.
-      catalogRequestTimeout = window.setTimeout(() => catalogController.abort(), 10000);
+      catalogRequestTimeout = window.setTimeout(() => catalogController.abort(), 2400);
       const catalogResponse = await fetch("/api/profile/cosmetics", {
         credentials: "same-origin",
         cache: "no-store",
@@ -666,12 +666,12 @@ export default function CommunityNameplateCatalog({ displayName, accountName, in
             </div>
           )}
           {!loading && loadUnavailable && !plates.length && (
-            <div className="ps-community-poster-collection-empty" role="status" aria-live="polite">
-              <Film size={30}/>
-              <strong>Preparando firmas visuales</strong>
-              <span>Puedes volver a cargar la colección</span>
+            <div className="ps-community-poster-collection-empty ps-community-collection-connection-error" role="alert" aria-live="assertive">
+              <Film size={34} aria-hidden="true"/>
+              <strong>Error de conexión</strong>
+              <span>No se pudo cargar la colección de firmas visuales.</span>
               <button type="button" className="ps-community-poster-back" onClick={() => void refresh(false)}>
-                Reintentar
+                <RotateCcw size={15}/> Reintentar
               </button>
             </div>
           )}

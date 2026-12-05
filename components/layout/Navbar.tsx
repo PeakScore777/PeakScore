@@ -715,14 +715,6 @@ export default function Navbar({
               {openDropdown === "community" && (
                 <div className="space-y-1 px-2">
                   <MobileLink
-                    href="/comunidad/ranking"
-                    theme={theme}
-                    onClick={closeMenus}
-                  >
-                    Ranking
-                  </MobileLink>
-
-                  <MobileLink
                     href="/comunidad"
                     theme={theme}
                     onClick={closeMenus}
@@ -1029,52 +1021,6 @@ function CommunityDropdown({
         }
       `}
     >
-      <Link
-        href="/comunidad/ranking"
-        onClick={onClose}
-        className={`
-          block
-          rounded-xl
-          px-4
-          py-3.5
-          transition-colors
-          ${
-            isDark
-              ? "hover:bg-white/[0.05]"
-              : "hover:bg-slate-50"
-          }
-        `}
-      >
-        <p
-          className={`
-            text-[13px]
-            font-black
-            ${
-              isDark
-                ? "text-white"
-                : "text-slate-900"
-            }
-          `}
-        >
-          Ranking
-        </p>
-
-        <p
-          className={`
-            mt-1
-            text-[11px]
-            leading-5
-            ${
-              isDark
-                ? "text-white/40"
-                : "text-slate-500"
-            }
-          `}
-        >
-          Compite y mira tu posición.
-        </p>
-      </Link>
-
       <Link
         href="/comunidad"
         onClick={onClose}

@@ -68,30 +68,28 @@ export default function PermissionHelpPage() {
           </Link>
 
           <nav className={styles.stairNav} aria-label="Apartados de permisos">
-            <a className={styles.stairItem} href="#permisos" aria-current="page">
+            <a className={`${styles.stairItem} ${styles.stairActive}`} href="#permisos" aria-current="page">
+              <span className={styles.stairLine} aria-hidden="true" />
               <span>Permisos</span>
-              <span className={styles.stairIndex}>01</span>
             </a>
             <a className={`${styles.stairItem} ${styles.stairOne}`} href="#microfono">
-              Micrófono
+              <span className={styles.stairLine} aria-hidden="true" />
+              <span>Micrófono</span>
             </a>
             <a className={`${styles.stairItem} ${styles.stairTwo}`} href="#camara">
-              Cámara
+              <span className={styles.stairLine} aria-hidden="true" />
+              <span>Cámara</span>
             </a>
             <a className={`${styles.stairItem} ${styles.stairThree}`} href="#navegador">
-              Navegador
+              <span className={styles.stairLine} aria-hidden="true" />
+              <span>Navegador</span>
             </a>
           </nav>
         </aside>
 
         <article className={styles.contentColumn}>
           <header className={styles.articleHeader} id="permisos">
-            <span className={styles.articleKicker}>AUDIO · VÍDEO</span>
             <h1>Permisos de audio y vídeo</h1>
-            <p>
-              Configura el acceso a tus dispositivos para participar en los canales
-              de voz y las videollamadas de PeakScore.
-            </p>
           </header>
 
           <section className={styles.guideSection} id="microfono">

@@ -36,30 +36,21 @@
   object-fit: contain;
 }
 .stairNav {
-  position: relative;
-  display: grid;
-  gap: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
   margin-top: 70px;
-  padding: 0 0 0 2px;
-}
-.stairNav::before {
-  position: absolute;
-  top: 37px;
-  bottom: 33px;
-  left: 13px;
-  width: 1px;
-  background: #c8c6e3;
-  content: "";
+  padding: 0;
 }
 .stairItem {
-  position: relative;
   display: flex;
   width: max-content;
-  min-width: 154px;
-  min-height: 42px;
+  min-width: 166px;
+  min-height: 38px;
   align-items: center;
-  gap: 18px;
-  border-radius: 8px;
+  gap: 12px;
+  border-radius: 9px;
   padding: 0 12px;
   color: #77758d;
   font-size: 13px;
@@ -67,71 +58,55 @@
   text-decoration: none;
   transition: color .16s ease, background .16s ease, transform .16s ease;
 }
-.stairItem:first-child {
-  min-width: 190px;
-  margin-bottom: 5px;
+.stairLine {
+  display: block;
+  width: 34px;
+  height: 3px;
+  flex: none;
+  border-radius: 99px;
+  background: #b7b5d0;
+  transform: rotate(-4deg);
+  transition: width .16s ease, background .16s ease;
+}
+.stairActive {
+  min-width: 188px;
   background: rgba(255,255,255,.72);
   color: #34334c;
   font-weight: 800;
+  box-shadow: 0 5px 16px rgba(69,65,113,.055);
 }
-.stairItem:first-child::before {
-  display: none;
+.stairActive .stairLine {
+  width: 41px;
+  background: #716c9f;
 }
-.stairIndex {
-  margin-left: auto;
-  color: #9895b5;
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: .1em;
-}
-.stairItem:not(:first-child)::before {
-  position: absolute;
-  top: 50%;
-  left: -14px;
-  width: 12px;
-  height: 1px;
-  background: #c8c6e3;
-  content: "";
-}
-.stairOne { margin-left: 18px; }
-.stairTwo { margin-left: 38px; }
-.stairThree { margin-left: 58px; }
+.stairOne { margin-left: 17px; }
+.stairTwo { margin-left: 34px; }
+.stairThree { margin-left: 51px; }
 .stairItem:hover {
   color: #4e4b78;
-  background: rgba(255,255,255,.42);
+  background: rgba(255,255,255,.43);
   transform: translateX(2px);
 }
+.stairItem:hover .stairLine { background: #8580b0; }
+
 .contentColumn {
   width: 100%;
   min-width: 0;
   padding-top: 2px;
 }
 .articleHeader {
-  padding: 14px 0 40px;
+  padding: 14px 0 34px;
   border-bottom: 1px solid rgba(137,134,177,.25);
   scroll-margin-top: 30px;
 }
-.articleKicker {
-  color: #85819f;
-  font-size: 9px;
-  font-weight: 850;
-  letter-spacing: .17em;
-}
 .articleHeader h1 {
   max-width: 800px;
-  margin-top: 12px;
+  margin-top: 0;
   color: #29283d;
   font-size: clamp(32px, 3.2vw, 43px);
   font-weight: 850;
   letter-spacing: -.065em;
   line-height: 1.08;
-}
-.articleHeader p {
-  max-width: 690px;
-  margin-top: 13px;
-  color: #77758d;
-  font-size: 13px;
-  line-height: 1.75;
 }
 .guideSection {
   padding: 35px 0 40px;
@@ -367,27 +342,26 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 5px;
-    margin-top: 20px;
+    gap: 6px;
+    margin-top: 18px;
   }
-  .stairNav::before { display: none; }
   .stairItem,
-  .stairItem:first-child,
+  .stairActive,
   .stairOne,
   .stairTwo,
   .stairThree {
     width: auto;
     min-width: 0;
-    min-height: 35px;
+    min-height: 34px;
     margin: 0;
     border: 1px solid rgba(137,134,177,.18);
     border-radius: 99px;
     background: rgba(255,255,255,.48);
-    padding: 0 12px;
+    padding: 0 10px;
     font-size: 10px;
   }
-  .stairItem:not(:first-child)::before { display: none; }
-  .stairIndex { display: none; }
+  .stairLine { width: 12px; height: 2px; }
+  .stairActive .stairLine { width: 14px; }
   .articleHeader { padding: 6px 0 27px; }
   .articleHeader h1 { font-size: 31px; }
   .articleHeader p { font-size: 11px; }

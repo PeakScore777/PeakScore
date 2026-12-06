@@ -8780,9 +8780,11 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
   }
 
   .ps-community-editor-settings-sidebar {
+    align-self: stretch !important;
     width: 100% !important;
     min-width: 0 !important;
     max-width: none !important;
+    margin: 0 !important;
     padding: 16px 14px 90px !important;
     overflow-x: hidden !important;
     overflow-y: auto !important;

@@ -14537,9 +14537,9 @@
   -webkit-text-fill-color:#111318!important;
 }
 
-/* Mobile only: lift the solo profile card exactly 60px without moving the dock. */
+/* Keep the solo VC profile aligned identically in both global themes. */
 @media (max-width:760px) {
-  .community-page[data-community-surface="light"] .ps-meetings-room:has(.ps-meetings-mobile-topbar)
+  .community-page .ps-meetings-room:has(.ps-meetings-mobile-topbar)
   .ps-meetings-stage > .ps-meetings-participant-grid.is-single
   > .ps-meetings-camera-tile:only-child {
     transform:translate3d(0,-60px,0)!important;
@@ -16044,5 +16044,19 @@ body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(
   .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-panel {
     top:calc(env(safe-area-inset-top,0px) + 76px + 56px + 10px)!important;
     max-height:calc(100dvh - 152px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))!important;
+  }
+}
+
+
+/* Touch-device VC performance: keep opaque popovers crisp without compositor-heavy blur. */
+@media (max-width:760px) and (hover:none) {
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-panel,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-participants,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-reaction-panel,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-device-menu,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-controlbar,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-mobile-sheet-backdrop {
+    -webkit-backdrop-filter:none!important;
+    backdrop-filter:none!important;
   }
 }

@@ -5567,7 +5567,7 @@ body:has(.community-page[data-community-surface="light"])
 @media
   (min-width: 681px) and (max-width: 1180px) and (orientation: portrait),
   (min-width: 681px) and (max-width: 1440px) and (orientation: landscape) and (pointer: coarse) {
-  .community-page .community-layout.community-mobile-chat-focused > .community-server-rail {
+  .community-page .community-layout.community-mobile-viewport > .community-server-rail {
     display: none !important;
     visibility: hidden !important;
     pointer-events: none !important;
@@ -5596,7 +5596,7 @@ body:has(.community-page[data-community-surface="light"])
     transform: none !important;
   }
 
-  .community-page .community-layout.community-mobile-chat-focused > .community-sidebar {
+  .community-page .community-layout.community-mobile-viewport > .community-sidebar {
     position: fixed !important;
     z-index: 240 !important;
     top: 0 !important;
@@ -5611,21 +5611,21 @@ body:has(.community-page[data-community-surface="light"])
     transform: translate3d(-105%, 0, 0) !important;
   }
 
-  .community-page .community-layout.community-mobile-chat-focused.community-mobile-channels-open > .community-sidebar {
+  .community-page .community-layout.community-mobile-viewport.community-mobile-channels-open > .community-sidebar {
     transform: translate3d(0, 0, 0) !important;
   }
 
-  .community-page .community-layout.community-mobile-chat-focused.community-mobile-navigating.community-mobile-channel-gesture > .community-sidebar {
+  .community-page .community-layout.community-mobile-viewport.community-mobile-navigating.community-mobile-channel-gesture > .community-sidebar {
     transition: none !important;
   }
 
-  .community-page .community-layout.community-mobile-chat-focused.community-mobile-channels-open > .community-member-sidebar,
-  .community-page .community-layout.community-mobile-chat-focused.community-mobile-channels-open > .community-chat-column {
+  .community-page .community-layout.community-mobile-viewport.community-mobile-channels-open > .community-member-sidebar,
+  .community-page .community-layout.community-mobile-viewport.community-mobile-channels-open > .community-chat-column {
     visibility: hidden !important;
     pointer-events: none !important;
   }
 
-  .community-page .community-layout.community-mobile-chat-focused.community-mobile-members-open > .community-member-sidebar {
+  .community-page .community-layout.community-mobile-viewport.community-mobile-members-open > .community-member-sidebar {
     position: fixed !important;
     inset: 0 !important;
     left: 0 !important;
@@ -5639,13 +5639,13 @@ body:has(.community-page[data-community-surface="light"])
     transform: translate3d(0, var(--community-mobile-member-track-y, 0px), 0) translateX(0) !important;
   }
 
-  .community-page .community-layout.community-mobile-chat-focused.community-mobile-members-open > .community-chat-column,
-  .community-page .community-layout.community-mobile-chat-focused.community-mobile-members-open > .community-sidebar {
+  .community-page .community-layout.community-mobile-viewport.community-mobile-members-open > .community-chat-column,
+  .community-page .community-layout.community-mobile-viewport.community-mobile-members-open > .community-sidebar {
     visibility: hidden !important;
     pointer-events: none !important;
   }
 
-  .community-page .community-layout.community-mobile-chat-focused.community-mobile-channels-open::after,
+  .community-page .community-layout.community-mobile-viewport.community-mobile-channels-open::after,
   .community-page .community-layout.community-mobile-chat-focused.community-mobile-channel-gesture::after {
     left: 0 !important;
   }

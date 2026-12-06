@@ -1746,7 +1746,7 @@ export default function CommunityPage() {
   useEffect(() => {
     
     const portraitTabletQuery = "(min-width: 681px) and (max-width: 1180px) and (orientation: portrait)";
-    const landscapeTouchTabletQuery = "(min-width: 681px) and (max-width: 1440px) and (orientation: landscape) and (pointer: coarse)";
+    const landscapeTouchTabletQuery = "(min-width: 681px) and (max-width: 1440px) and (orientation: landscape) and ((pointer: coarse) or (max-aspect-ratio: 3/2))";
     const mobileQuery = window.matchMedia("(max-width: 680px), " + portraitTabletQuery + ", " + landscapeTouchTabletQuery);
     const tabletLandscapeQuery = window.matchMedia(landscapeTouchTabletQuery);
     const meetingMobileQuery = window.matchMedia("(max-width: 760px), " + portraitTabletQuery + ", " + landscapeTouchTabletQuery);

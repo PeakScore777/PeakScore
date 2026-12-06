@@ -8922,9 +8922,13 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
     border-radius: 0 !important;
     overflow: hidden !important;
   }
-  .ps-community-editor-header h1 {
+  .ps-community-editor-v2[data-surface-mode="dark"] .ps-community-editor-header h1 {
     color: #f2f4f7 !important;
     -webkit-text-fill-color: #f2f4f7 !important;
+  }
+  .ps-community-editor-v2[data-surface-mode="light"] .ps-community-editor-header h1 {
+    color: #202630 !important;
+    -webkit-text-fill-color: #202630 !important;
   }
   .ps-community-editor-workspace-discord {
     display: flex !important;

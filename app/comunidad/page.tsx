@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { Fragment, startTransition, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import Image from "next/image";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -6372,7 +6372,11 @@ export default function CommunityPage() {
           width,
           dragging: false,
         };
-        if (!mobileMembersMounted) setMobileMembersMounted(true);
+        if (!mobileMembersMounted) {
+          // Mount the member directory as non-urgent work. The finger-driven
+          // gesture stays responsive while React prepares the offscreen sheet.
+          startTransition(() => setMobileMembersMounted(true));
+        }
       } else if (mobileChannelsOpen && fromChannels) {
         mobileChannelGestureRef.current = {
           origin: "channels",
@@ -6516,17 +6520,20 @@ export default function CommunityPage() {
         const activeLayers = mobileSwipeLayersRef.current;
         if (!activeLayers) return;
 
-        const writeTransform = (layer: HTMLElement | null, translateX: number) => {
-          if (layer) layer.style.setProperty("transform", `translate3d(${translateX}px, 0, 0)`, "important");
-        };
-
-        if (activeChannelGesture?.dragging) {
-          // Move only the active drawer. The chat remains covered by the
-          // opaque navigation curtain while channels slide into place.
-          writeTransform(activeLayers.channelSidebar, activeChannelGesture.nextX);
-        } else if (activeMemberGesture?.dragging) {
-          // Members is an opaque sheet above the stable chat page.
-          writeTransform(activeLayers.memberSidebar, activeMemberGesture.nextX);
+        if (activeChannelGesture?.dragging && activeLayers.channelSidebar) {
+          // One compositor-only write per frame; no helper allocation, React
+          // state update, selector lookup or layout read in the hot path.
+          activeLayers.channelSidebar.style.setProperty(
+            "transform",
+            `translate3d(${activeChannelGesture.nextX}px, 0, 0)`,
+            "important",
+          );
+        } else if (activeMemberGesture?.dragging && activeLayers.memberSidebar) {
+          activeLayers.memberSidebar.style.setProperty(
+            "transform",
+            `translate3d(${activeMemberGesture.nextX}px, 0, 0)`,
+            "important",
+          );
         }
       });
     }

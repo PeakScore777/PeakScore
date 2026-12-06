@@ -8383,7 +8383,7 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
     max-height: none !important;
     min-width: 0 !important;
     min-height: 0 !important;
-    margin: 0 !important;
+    margin: 140px auto 0 !important;
     padding: 0 clamp(24px, 4vw, 48px) 28px !important;
     overflow: visible !important;
     background: transparent !important;

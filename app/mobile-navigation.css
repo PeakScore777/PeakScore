@@ -139,7 +139,7 @@
     color: #8da3bd;
   }
 
-  .global-navbar-mobile-drawer.is-dark .global-navbar-mobile-drawer-section > a:not(.bg-cyan-300\/10):hover,
+  .global-navbar-mobile-drawer.is-dark .global-navbar-mobile-drawer-section > a:hover,
   .global-navbar-mobile-drawer.is-dark .global-navbar-mobile-drawer-action:hover {
     background: rgb(255 255 255 / 6%);
     color: #fff;
@@ -169,7 +169,7 @@
 
   .peakscore-mobile-bottom-nav {
     position: fixed;
-    z-index: 850;
+    z-index: 90;
     inset-inline: 0;
     bottom: 0;
     display: grid;

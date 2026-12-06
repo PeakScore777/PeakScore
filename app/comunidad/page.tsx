@@ -1136,6 +1136,7 @@ function CommunityAnimatedName({ value, animation, className, style, tag = "stro
 }
 
 const COMMUNITY_PROFILE_MEDIA_PRELOADS = new Map<string, Promise<void>>();
+const COMMUNITY_PROFILE_OPEN_DEADLINE_MS = 2450;
 
 function preloadCommunityProfileImage(src: string, timeoutMs = 2200) {
   if (!src) return Promise.resolve();
@@ -1144,20 +1145,31 @@ function preloadCommunityProfileImage(src: string, timeoutMs = 2200) {
   if (cached) return cached;
   const task = new Promise<void>((resolve, reject) => {
     const image = new window.Image();
-    const timeout = window.setTimeout(() => reject(new Error("La imagen del perfil tardó demasiado en cargar.")), timeoutMs);
-    const finish = () => {
+    let settled = false;
+    const timeout = window.setTimeout(() => {
+      finish(new Error("La imagen del perfil tardó demasiado en cargar."));
+    }, timeoutMs);
+    const finish = (error?: Error) => {
+      if (settled) return;
+      settled = true;
       window.clearTimeout(timeout);
+      image.onload = null;
+      image.onerror = null;
+      if (error) reject(error);
+      else resolve();
+    };
+    const onLoad = () => {
+      // Keep the timeout active until decoding finishes, not only until load fires.
       if (typeof image.decode === "function") {
-        void image.decode().then(() => resolve()).catch(() => resolve());
-      } else resolve();
+        void image.decode().then(() => finish()).catch(() => finish());
+      } else {
+        finish();
+      }
     };
-    image.onload = finish;
-    image.onerror = () => {
-      window.clearTimeout(timeout);
-      reject(new Error("No se pudo preparar una imagen del perfil."));
-    };
+    image.onload = onLoad;
+    image.onerror = () => finish(new Error("No se pudo preparar una imagen del perfil."));
     image.src = src;
-    if (image.complete && image.naturalWidth > 0) finish();
+    if (image.complete && image.naturalWidth > 0) onLoad();
   });
   COMMUNITY_PROFILE_MEDIA_PRELOADS.set(key, task);
   void task.catch(() => COMMUNITY_PROFILE_MEDIA_PRELOADS.delete(key));
@@ -1495,7 +1507,6 @@ export default function CommunityPage() {
   const profileFromUrlRef = useRef<string | null>(null);
   const communityProfileRequestRef = useRef(0);
   const communityProfileRetryTimerRef = useRef<number | null>(null);
-  const communityProfileRetryAttemptsRef = useRef(new Map<string, number>());
   const communityProfileBannerRevealRef = useRef<string | null>(null);
   const communityPosterThumbnailRequestsRef = useRef<Set<string>>(new Set());
   const communityProfileCloseRef = useRef<HTMLButtonElement | null>(null);
@@ -2263,19 +2274,17 @@ export default function CommunityPage() {
     const inFlight = communityProfilePreparationsRef.current.get(memberId);
     if (inFlight) return inFlight;
 
-    // A roster summary is not a ready profile. Fetch the full appearance once,
-    // then warm visual assets in the background so they do not block the card.
+    // The card is not revealable until its visible banner and avatar are decoded.
+    // Role icons and nameplate motion remain optional background enhancements.
     let preparation: Promise<CommunityMemberProfile>;
     preparation = (async () => {
       const sourceProfile = cached?.isSystemBot
         ? cached
         : await loadCommunityProfileData(memberId);
 
-      // Warm media in the background. A slow banner, avatar, or role icon must
-      // never hold the complete profile data hostage.
-      void preloadCommunityProfileBanner(sourceProfile).catch((bannerError: unknown) => {
-        keepCommunityDiagnosticsPrivate("[PeakScore Community] Profile banner will load in the visible card.", bannerError);
-      });
+      const bannerAssets = await preloadCommunityProfileBanner(sourceProfile);
+      await preloadCommunityProfileImage(sourceProfile.avatarUrl || DEFAULT_COMMUNITY_AVATAR, 2200);
+
       void preloadCommunityProfileMedia(sourceProfile).catch((mediaError: unknown) => {
         keepCommunityDiagnosticsPrivate("[PeakScore Community] Optional profile media preload skipped.", mediaError);
       });
@@ -2285,6 +2294,7 @@ export default function CommunityPage() {
 
       const prepared = {
         ...sourceProfile,
+        ...bannerAssets,
         bannerReady: true,
         mediaReady: true,
         cacheTimestamp: Date.now(),
@@ -2334,8 +2344,17 @@ export default function CommunityPage() {
     // The complete card then appears while its images and decorative media load.
     setCommunityProfileLoading(true);
 
+    let profileDeadlineTimer: number | null = null;
     try {
-      let resolvedProfile = await prepareCommunityProfile(memberId);
+      let resolvedProfile = await Promise.race([
+        prepareCommunityProfile(memberId),
+        new Promise<CommunityMemberProfile>((_resolve, reject) => {
+          profileDeadlineTimer = window.setTimeout(
+            () => reject(new Error("PROFILE_OPEN_DEADLINE")),
+            COMMUNITY_PROFILE_OPEN_DEADLINE_MS,
+          );
+        }),
+      ]);
       if (requestId !== communityProfileRequestRef.current) return;
 
       const systemGuardian = getCommunityGuardianById(memberId);
@@ -2348,13 +2367,12 @@ export default function CommunityPage() {
         };
       }
 
-      // Show the complete profile as soon as its data is ready. The visible
-      // image elements finish loading progressively without blocking the card.
+      // The banner and avatar have already loaded and decoded in preparation.
+      // The visible card can now appear without a second-stage banner flash.
       resolvedProfile = { ...resolvedProfile, bannerReady: true, cacheTimestamp: Date.now() };
       communityProfileCacheRef.current.set(memberId, resolvedProfile);
       setSelectedCommunityProfile(resolvedProfile);
       setCommunityProfileError("");
-      communityProfileRetryAttemptsRef.current.delete(memberId);
       setCommunityProfileLoading(false);
       setCommunityProfileTransitioning(false);
 
@@ -2400,30 +2418,24 @@ export default function CommunityPage() {
       // controls whether the actual profile card is allowed to appear.
     } catch (cause) {
       if (requestId === communityProfileRequestRef.current) {
-        const attempt = (communityProfileRetryAttemptsRef.current.get(memberId) ?? 0) + 1;
-        communityProfileRetryAttemptsRef.current.set(memberId, attempt);
-        const retryDelay = Math.min(1_000 * (2 ** Math.min(attempt - 1, 4)), 15_000);
-
-        // Do not discard the preview, close the loader, or turn a slow response
-        // into a terminal error. Keep the request alive and retry automatically.
-        setCommunityProfileLoading(true);
+        const exceededDeadline = cause instanceof Error && cause.message === "PROFILE_OPEN_DEADLINE";
+        // Never leave the astronaut loader spinning. Do not reveal a partial
+        // profile: switch to a retry state until data + banner are ready.
+        setSelectedCommunityProfile(null);
+        setCommunityProfileLoading(false);
         setCommunityProfileTransitioning(false);
-        setCommunityProfileError("Reintentando conexión");
-
-        if (communityProfileRetryTimerRef.current !== null) {
-          window.clearTimeout(communityProfileRetryTimerRef.current);
-        }
-        communityProfileRetryTimerRef.current = window.setTimeout(() => {
-          communityProfileRetryTimerRef.current = null;
-          if (requestId !== communityProfileRequestRef.current) return;
-          dispatchCommunityProfileOpenEvent(memberId);
-        }, retryDelay);
-
-        keepCommunityDiagnosticsPrivate("[PeakScore Community] Profile request will retry automatically.", {
-          attempt,
-          retryDelayMs: retryDelay,
+        setCommunityProfileError(exceededDeadline
+          ? "El perfil y su banner no estuvieron listos en 2,5 segundos. No mostramos una tarjeta incompleta; vuelve a intentarlo."
+          : "No se pudo preparar el perfil y su banner. Comprueba tu conexión y vuelve a intentarlo.");
+        keepCommunityDiagnosticsPrivate("[PeakScore Community] Profile preparation did not finish before reveal.", {
+          exceededDeadline,
           reason: cause instanceof Error ? cause.message : "unknown",
         });
+      }
+    } finally {
+      if (profileDeadlineTimer !== null) {
+        window.clearTimeout(profileDeadlineTimer);
+        profileDeadlineTimer = null;
       }
     }
   }, [userId, setCommunityMembers, prepareCommunityProfile, communityMembers, profile]);
@@ -8817,7 +8829,71 @@ export default function CommunityPage() {
 
         {!communityProfileStudioOpen && communityProfileLoading && (
           <div className={"ps-community-profile-overlay ps-community-profile-loading-overlay" + (communityProfileTransitioning ? " is-exiting" : "")} role="presentation">
-            <CommunityProfileLoader label={communityProfileError || "Preparando perfil"}/>
+            <CommunityProfileLoader label="Preparando perfil y banner"/>
+          </div>
+        )}
+
+        {!communityProfileStudioOpen && !communityProfileLoading && communityProfileError && !selectedCommunityProfile && (
+          <div className="ps-community-profile-overlay ps-community-profile-loading-overlay" role="presentation"
+            onMouseDown={(event) => {
+              if (event.target !== event.currentTarget) return;
+              communityProfileRequestRef.current += 1;
+              setCommunityProfilePendingId(null);
+              setCommunityProfileError("");
+              clearCommunityMemberProfileUrl();
+            }}>
+            <section role="alertdialog" aria-modal="true" aria-labelledby="ps-community-profile-load-error-title"
+              style={{
+                width: "min(440px, calc(100vw - 32px))",
+                padding: "28px",
+                border: "1px solid #343b46",
+                borderRadius: "14px",
+                background: "#111419",
+                color: "#f2f4f7",
+                boxShadow: "0 24px 80px rgb(0 0 0 / 60%)",
+                textAlign: "center",
+              }}>
+              <h2 id="ps-community-profile-load-error-title" style={{ margin: "0 0 10px", fontSize: "18px", fontWeight: 800 }}>
+                No se pudo preparar el perfil
+              </h2>
+              <p style={{ margin: "0 auto 20px", maxWidth: "340px", color: "#b7c0cc", fontSize: "13px", lineHeight: 1.55 }}>
+                {communityProfileError}
+              </p>
+              <div style={{ display: "flex", justifyContent: "center", gap: "10px", flexWrap: "wrap" }}>
+                <button type="button"
+                  onClick={() => {
+                    if (communityProfilePendingId) requestOpenCommunityProfile(communityProfilePendingId);
+                  }}
+                  style={{
+                    minHeight: "42px", padding: "0 18px", border: "1px solid #5865f2",
+                    borderRadius: "8px", background: "#5865f2", color: "#fff",
+                    fontSize: "13px", fontWeight: 750, cursor: "pointer",
+                  }}>
+                  Reintentar
+                </button>
+                <button type="button"
+                  onClick={() => {
+                    communityProfileRequestRef.current += 1;
+                    if (communityProfileRetryTimerRef.current !== null) {
+                      window.clearTimeout(communityProfileRetryTimerRef.current);
+                      communityProfileRetryTimerRef.current = null;
+                    }
+                    setSelectedCommunityProfile(null);
+                    setCommunityProfileLoading(false);
+                    setCommunityProfileTransitioning(false);
+                    setCommunityProfilePendingId(null);
+                    setCommunityProfileError("");
+                    clearCommunityMemberProfileUrl();
+                  }}
+                  style={{
+                    minHeight: "42px", padding: "0 18px", border: "1px solid #3a414c",
+                    borderRadius: "8px", background: "#202630", color: "#e5e9ef",
+                    fontSize: "13px", fontWeight: 700, cursor: "pointer",
+                  }}>
+                  Cerrar
+                </button>
+              </div>
+            </section>
           </div>
         )}
 

@@ -8966,6 +8966,11 @@ export default function CommunityPage() {
                 "--editor-card": selectedCommunityProfile.cardColor ?? "#B7D7C3",
                 "--editor-theme-gradient": "linear-gradient(180deg, " + (selectedCommunityProfile.cardColor ?? "#B7D7C3") + ", " + (selectedCommunityProfile.themeColorSecondary ?? "#8FB9A6") + ")",
                 "--editor-banner-background": "#20242D",
+                "--editor-profile-background-image": selectedCommunityProfile.bannerUrl && selectedCommunityProfile.bannerType !== "video"
+                  ? "url(\"" + selectedCommunityProfile.bannerUrl + "\")"
+                  : selectedCommunityProfile.bannerPreviewUrl
+                    ? "url(\"" + selectedCommunityProfile.bannerPreviewUrl + "\")"
+                    : "linear-gradient(180deg, " + (selectedCommunityProfile.cardColor ?? "#B7D7C3") + ", " + (selectedCommunityProfile.themeColorSecondary ?? "#8FB9A6") + ")",
                 "--editor-theme-text": communityThemeText(selectedCommunityProfile.cardColor ?? "#B7D7C3", selectedCommunityProfile.themeColorSecondary ?? "#8FB9A6"),
                 "--editor-theme-body-text": communityThemeText(selectedCommunityProfile.cardColor ?? "#B7D7C3", selectedCommunityProfile.themeColorSecondary ?? "#8FB9A6"),
                 "--editor-theme-bottom-text": communityThemeText(selectedCommunityProfile.cardColor ?? "#B7D7C3", selectedCommunityProfile.themeColorSecondary ?? "#8FB9A6"),

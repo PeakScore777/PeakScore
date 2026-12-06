@@ -1197,6 +1197,7 @@ export default function GlobalNavbar() {
                   : "Abrir navegación"
               }
               aria-expanded={mobileOpen}
+              aria-controls="peakscore-mobile-navigation-drawer"
               className={`global-navbar-compact-menu-button ml-1 flex h-10 w-10 items-center justify-center rounded-xl transition ${
                 isDark
                   ? "text-white/80 hover:bg-white/[0.06]"
@@ -1245,7 +1246,7 @@ export default function GlobalNavbar() {
                 <MobileNavLink
                   href="/aprender"
                   dark={isDark}
-                  active={isActivePath(pathname, "/aprender")}
+                  active={pathname === "/aprender"}
                   onClick={closeMenus}
                 >
                   <BookOpen size={19}/> <span>Aprender</span>

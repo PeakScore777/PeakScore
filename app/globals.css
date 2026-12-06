@@ -14504,13 +14504,33 @@ html:has(.games-hub)::-webkit-scrollbar-corner {
   background: #e8ecfa !important;
 }
 
-/* PeakScore desktop navigation: keep platform options above the global navbar.
-   Coarse pointers and tablet/mobile widths retain the compact menu. */
+/* PeakScore global header — one GameCode-inspired row with PeakScore identity. */
+header[data-peakscore-global-navbar="true"] {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  isolation: isolate;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+}
+
+header[data-peakscore-global-navbar="true"]::before {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #39d6f0 0%, #7b67ff 48%, #f2d34e 100%);
+  content: "";
+  pointer-events: none;
+}
+
 .global-navbar-desktop-options {
   display: none;
-  min-height: 48px;
-  position: relative;
-  z-index: 2;
+  min-width: 0;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
   overflow: visible;
 }
 
@@ -14530,5 +14550,34 @@ html:has(.games-hub)::-webkit-scrollbar-corner {
   .global-navbar-compact-menu-button,
   .global-navbar-compact-menu-panel {
     display: none !important;
+  }
+
+  .global-navbar-desktop-options > div,
+  .global-navbar-desktop-options > div > div {
+    min-width: 0;
+    flex-wrap: nowrap;
+  }
+
+  .global-navbar-desktop-options button,
+  .global-navbar-desktop-options a {
+    white-space: nowrap;
+    padding-right: 0.65rem;
+    padding-left: 0.65rem;
+    font-size: 12px;
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1160px) and (hover: hover) and (pointer: fine) {
+  .global-navbar-desktop-options button,
+  .global-navbar-desktop-options a {
+    padding-right: 0.4rem;
+    padding-left: 0.4rem;
+    font-size: 11px;
+  }
+
+  header[data-peakscore-global-navbar="true"] > nav {
+    gap: 0.35rem;
+    padding-right: 0.9rem;
+    padding-left: 0.9rem;
   }
 }

@@ -6788,7 +6788,7 @@ export default function CommunityPage() {
     <main className={"community-page " + communityTheme.root} data-community-surface={appearanceSurfaceMode} style={communityCanvasStyle}>
       <div
         ref={communityLayoutRef}
-        className={"community-layout" + (mobileChannelsOpen ? " community-mobile-channels-open" : "") + (memberListOpen ? " community-mobile-members-open" : "") + (isMobileCommunityViewport && !mobileChannelsOpen && !memberListOpen ? " community-mobile-chat-focused" : "") + (isMeetingChannel ? " community-meeting-channel" : "")}
+        className={"community-layout" + (isMobileCommunityViewport ? " community-mobile-viewport" : "") + (mobileChannelsOpen ? " community-mobile-channels-open" : "") + (memberListOpen ? " community-mobile-members-open" : "") + (isMobileCommunityViewport && !mobileChannelsOpen && !memberListOpen ? " community-mobile-chat-focused" : "") + (isMeetingChannel ? " community-meeting-channel" : "")}
         onTouchStart={handleCommunityTouchStart}
         onTouchMove={handleCommunityTouchMove}
         onTouchEnd={handleCommunityTouchEnd}

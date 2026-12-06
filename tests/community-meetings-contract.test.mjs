@@ -2443,3 +2443,12 @@ testCase("mobile VC popovers avoid heavy backdrop blur on touch devices", () => 
   assert.match(performanceRule, /\.ps-meetings-chat-panel[\s\S]*?backdrop-filter:none!important/);
   assert.match(performanceRule, /\.ps-meetings-participants[\s\S]*?backdrop-filter:none!important/);
 });
+
+
+testCase("light theme VC participant name stays white on a dark identity pill", () => {
+  const whiteIdentityRule = meetingsStyles.slice(meetingsStyles.lastIndexOf("In the light global theme, keep the VC identity readable as white"));
+  assert.match(whiteIdentityRule, /\.ps-meetings-camera-name[\s\S]*?background:rgb\(4 5 8 \/ 82%\)!important/);
+  assert.match(whiteIdentityRule, /color:#ffffff!important/);
+  assert.match(whiteIdentityRule, /-webkit-text-fill-color:#ffffff!important/);
+  assert.match(whiteIdentityRule, /\.ps-meetings-camera-name-text/);
+});

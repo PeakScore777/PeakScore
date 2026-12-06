@@ -1,9 +1,5 @@
 /* PeakScore responsive app navigation — mobile-only layer. */
 @media (max-width: 760px) {
-  body:has(.peakscore-mobile-bottom-nav) {
-    padding-bottom: calc(70px + env(safe-area-inset-bottom, 0px));
-  }
-
   header[data-peakscore-global-navbar="true"] > nav {
     min-height: 76px;
     gap: 0.45rem;
@@ -35,6 +31,7 @@
 
   .global-navbar-mobile-drawer {
     position: absolute;
+    font-family: var(--font-name-creator-sans), Inter, system-ui, sans-serif;
     inset: 0 auto 0 0;
     display: flex !important;
     flex-direction: column;
@@ -79,14 +76,17 @@
   }
 
   .global-navbar-mobile-drawer-heading strong {
-    font-size: 17px;
+    font-family: var(--font-name-creator-sans), Inter, system-ui, sans-serif;
+    font-size: 18px;
     font-weight: 900;
     letter-spacing: -.04em;
   }
 
   .global-navbar-mobile-drawer-heading span {
     color: #8d9bad;
-    font-size: 11px;
+    font-family: var(--font-name-creator-sans), Inter, system-ui, sans-serif;
+    font-size: 12px;
+    font-weight: 500;
   }
 
   .global-navbar-mobile-drawer-heading button {
@@ -107,36 +107,35 @@
   }
 
   .global-navbar-mobile-drawer-section > p {
-    margin: 0 0 3px;
-    padding: 0 8px;
-    color: #7f91a8;
-    font: 700 8px var(--font-silkscreen), monospace;
-    letter-spacing: .12em;
+    margin: 0 0 4px;
+    padding: 0 10px;
+    color: #8290a3;
+    font-family: var(--font-name-creator-sans), Inter, system-ui, sans-serif;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .14em;
+    line-height: 1.3;
   }
 
   .global-navbar-mobile-drawer .global-navbar-mobile-drawer-section > a,
   .global-navbar-mobile-drawer-action {
     display: flex;
     width: 100%;
-    min-height: 46px;
+    min-height: 48px;
     align-items: center;
-    gap: 13px;
+    gap: 0;
     border: 0;
     border-radius: 10px;
     padding: 0 13px;
     background: transparent;
     color: inherit;
-    font-size: 13px;
-    font-weight: 750;
+    font-family: var(--font-name-creator-sans), Inter, system-ui, sans-serif;
+    font-size: 14px;
+    font-weight: 650;
+    letter-spacing: -.01em;
     text-align: left;
     text-decoration: none;
     transition: background-color 140ms ease, color 140ms ease;
-  }
-
-  .global-navbar-mobile-drawer .global-navbar-mobile-drawer-section > a svg,
-  .global-navbar-mobile-drawer-action svg {
-    flex: 0 0 19px;
-    color: #8da3bd;
   }
 
   .global-navbar-mobile-drawer.is-dark .global-navbar-mobile-drawer-section > a:hover,
@@ -167,116 +166,7 @@
     color: #8d9bad;
   }
 
-  .peakscore-mobile-bottom-nav {
-    position: fixed;
-    z-index: 90;
-    inset-inline: 0;
-    bottom: 0;
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    align-items: end;
-    height: calc(70px + env(safe-area-inset-bottom, 0px));
-    box-sizing: border-box;
-    padding: 5px 8px max(5px, env(safe-area-inset-bottom, 0px));
-    border-top: 1px solid rgb(148 163 184 / 16%);
-    background: rgb(11 15 25 / 96%);
-    -webkit-backdrop-filter: blur(18px);
-    backdrop-filter: blur(18px);
-    box-shadow: 0 -10px 28px rgb(0 0 0 / 24%);
-  }
 
-  html[data-theme="light"] .peakscore-mobile-bottom-nav {
-    border-top-color: #dbe2eb;
-    background: rgb(250 252 255 / 96%);
-    box-shadow: 0 -8px 24px rgb(15 23 42 / 9%);
-  }
-
-  .peakscore-mobile-bottom-nav__item {
-    display: flex;
-    min-width: 0;
-    min-height: 54px;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 2px;
-    border: 0;
-    border-radius: 10px;
-    padding: 3px 1px 0;
-    color: #91a0b5;
-    font-size: 10px;
-    font-weight: 650;
-    line-height: 1.15;
-    text-decoration: none;
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  .peakscore-mobile-bottom-nav__item > span:last-child {
-    overflow: hidden;
-    max-width: 100%;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-
-  .peakscore-mobile-bottom-nav__icon {
-    display: grid;
-    width: 27px;
-    height: 27px;
-    flex: 0 0 27px;
-    place-items: center;
-  }
-
-  .peakscore-mobile-bottom-nav__item.is-active:not(.is-center) {
-    color: #38d6e5;
-  }
-
-  .peakscore-mobile-bottom-nav__item.is-center {
-    gap: 0;
-    transform: translateY(-4px);
-    color: #3adce8;
-    font-weight: 800;
-  }
-
-  .peakscore-mobile-bottom-nav__item.is-center .peakscore-mobile-bottom-nav__icon {
-    width: 54px;
-    height: 54px;
-    flex-basis: 54px;
-    margin-top: -20px;
-    border: 4px solid #10131d;
-    border-radius: 50%;
-    background: #24c8d7;
-    color: #06151a;
-    box-shadow: 0 8px 22px rgb(0 209 225 / 28%);
-  }
-
-  html[data-theme="light"] .peakscore-mobile-bottom-nav__item {
-    color: #69788d;
-  }
-
-  html[data-theme="light"] .peakscore-mobile-bottom-nav__item.is-active:not(.is-center) {
-    color: #07899a;
-  }
-
-  html[data-theme="light"] .peakscore-mobile-bottom-nav__item.is-center .peakscore-mobile-bottom-nav__icon {
-    border-color: #f8fafc;
-  }
-
-  /* Reserve the bottom-tab area instead of letting the chat composer sit behind it. */
-  body:has(.community-page):has(.peakscore-mobile-bottom-nav) .community-page {
-    bottom: calc(70px + env(safe-area-inset-bottom, 0px)) !important;
-    height: calc(100dvh - 76px - 70px - env(safe-area-inset-bottom, 0px)) !important;
-  }
-
-  /* The bottom tabs tuck away while typing so the mobile composer gets the full viewport. */
-  body:has(.community-page .community-chat-input:focus) .peakscore-mobile-bottom-nav {
-    transform: translate3d(0, 110%, 0);
-    pointer-events: none;
-  }
-
-  body:has(.community-page .community-chat-input:focus) .community-page {
-    bottom: 0 !important;
-    height: calc(100dvh - 76px) !important;
-  }
-}
 
 @media (max-width: 390px) {
   header[data-peakscore-global-navbar="true"] > nav {
@@ -303,7 +193,6 @@
 }
 
 @media (min-width: 761px) {
-  .peakscore-mobile-bottom-nav,
   .global-navbar-mobile-drawer-layer {
     display: none !important;
   }
@@ -321,8 +210,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .global-navbar-mobile-drawer,
-  .global-navbar-mobile-drawer-backdrop,
-  .peakscore-mobile-bottom-nav {
+  .global-navbar-mobile-drawer-backdrop {
     animation: none !important;
     transition: none !important;
   }

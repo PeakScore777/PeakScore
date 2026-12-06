@@ -81,3 +81,18 @@ test("desktop platform options share one row with the PeakScore brand and remain
   assert.ok(communityStyles.includes("top: 76px;"));
   assert.ok(communityStyles.includes("height: calc(100dvh - 76px);"));
 });
+
+
+test("mobile app navigation uses PeakScore routes and keeps mobile community space clear", async () => {
+  const mobileStyles = await readFile(new URL("../app/mobile-navigation.css", import.meta.url), "utf8");
+  assert.match(layout, /import ["']\.\/mobile-navigation\.css["']/);
+  assert.match(navbar, /data-peakscore-mobile-bottom-nav="true"/);
+  for (const href of ["/aprender", "/simulacros", "/comunidad", "/perfil/rango", "/perfil/personaje"]) {
+    assert.ok(navbar.includes(`href="${href}"`), `Missing mobile navigation destination: ${href}`);
+  }
+  assert.match(navbar, /hideMobileBottomNav/);
+  assert.match(navbar, /global-navbar-mobile-drawer-layer/);
+  assert.match(mobileStyles, /\.peakscore-mobile-bottom-nav/);
+  assert.match(mobileStyles, /body:has\(\.community-page\):has\(\.peakscore-mobile-bottom-nav\)/);
+  assert.match(mobileStyles, /env\(safe-area-inset-bottom/);
+});

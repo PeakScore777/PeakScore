@@ -6825,6 +6825,9 @@ export default function CommunityPage() {
                         <Volume2 size={14}/>
                       </button>
                     )}
+                    <span className="community-server-name" title={activeSpace?.name ?? "PeakScore Community"}>
+                      {activeSpace?.name ?? "PeakScore Community"}
+                    </span>
                     <button type="button" className="community-server-chevron-button"
                       onClick={() => setCommunityServerMenuOpen((open) => !open)}
                       aria-haspopup="menu" aria-controls="community-server-founder-menu"

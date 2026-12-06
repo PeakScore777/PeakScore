@@ -35,7 +35,6 @@ import {
   Hand,
   Heart,
   ChevronDown,
-  ChevronRight,
   CornerUpLeft,
   LoaderCircle,
   Maximize2,
@@ -4094,27 +4093,17 @@ export default function CommunityMeetingRoom({
             >
               ×
             </button>
-            <div className="ps-meetings-permission-brand">
-              <span className="ps-meetings-permission-mark">
-                {mediaPermissionDialog === "microphone" ? <MicOff size={22} /> : <CameraOff size={22} />}
-              </span>
-              <span>AYUDA DE PEAKSCORE</span>
-            </div>
             <h2 id="ps-meetings-permission-title">
               {mediaPermissionDialog === "microphone" ? "No pudimos activar tu micrófono" : "No pudimos activar tu cámara"}
             </h2>
             <p id="ps-meetings-permission-description">
               El navegador está impidiendo el acceso a este dispositivo. En nuestra guía encontrarás cómo revisar el permiso y volver a conectarlo.
             </p>
-            <div className="ps-meetings-permission-note">
-              <span className="ps-meetings-permission-note-dot" />
-              <span>La guía se abrirá en esta misma pestaña y podrás volver a tu sala después.</span>
-            </div>
             <a
               className="ps-meetings-permission-support"
               href={mediaPermissionDialog === "microphone" ? "/ayuda/permisos#microfono" : "/ayuda/permisos#camara"}
             >
-              Ver guía de solución <ChevronRight size={17} />
+              Ver guía de solución
             </a>
           </section>
         </div>

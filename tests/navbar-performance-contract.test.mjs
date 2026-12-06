@@ -144,3 +144,14 @@ test("mobile app navigation uses PeakScore routes and keeps mobile community spa
   assert.match(mobileStyles, /font-family: var\(--font-name-creator-sans\)/);
   assert.match(mobileStyles, /env\(safe-area-inset-bottom/);
 });
+
+
+test("community follows the global navbar theme without a second header theme toggle", () => {
+  assert.match(navbar, /applyGlobalThemeImmediately\(nextTheme\)/);
+  assert.match(navbar, /ps-theme-switching/);
+  assert.match(globalStyles, /:root\.ps-theme-switching/);
+  assert.match(communityPage, /peakscore-theme-change/);
+  assert.match(communityPage, /startTransition\(\(\) => setAppearanceSurfaceMode\(mode\)\)/);
+  assert.doesNotMatch(communityPage, /community-theme-toggle/);
+  assert.doesNotMatch(communityPage, /saved\.surfaceMode/);
+});

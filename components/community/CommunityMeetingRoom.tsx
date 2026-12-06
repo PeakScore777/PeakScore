@@ -4094,10 +4094,10 @@ export default function CommunityMeetingRoom({
               ×
             </button>
             <h2 id="ps-meetings-permission-title">
-              Acceso al {mediaPermissionDialog === "microphone" ? "micrófono" : "cámara"} denegado
+              {mediaPermissionDialog === "microphone" ? "Acceso al micrófono denegado" : "Acceso a la cámara denegado"}
             </h2>
             <p id="ps-meetings-permission-description">
-              Puedes encontrar las instrucciones para habilitar el acceso al {mediaPermissionDialog === "microphone" ? "micrófono" : "la cámara"} en el Centro de ayuda de PeakScore.
+              {mediaPermissionDialog === "microphone" ? "Puedes encontrar las instrucciones para habilitar el acceso al micrófono en el Centro de ayuda de PeakScore." : "Puedes encontrar las instrucciones para habilitar el acceso a la cámara en el Centro de ayuda de PeakScore."}
             </p>
             <a
               className="ps-meetings-permission-support"

@@ -553,6 +553,22 @@ testCase("profile editor and every community identity picker use obsidian black 
   assert.doesNotMatch(obsidianStudio, /\.ps-community-editor-preview-body\s*\{[^}]*background:\s*#000!important/);
 });
 
+testCase("foldable light member sheet matches the white-band, black-own-card reference", () => {
+  const reference = communityChatStyles.slice(communityChatStyles.lastIndexOf("Foldable light roster reference: white navigation bands, black own card, soft member rows."));
+  assert.notEqual(communityChatStyles.lastIndexOf("Foldable light roster reference: white navigation bands, black own card, soft member rows."), -1);
+  assert.match(reference, /@media[\\s\\S]*?max-width: 680px[\\s\\S]*?max-width: 1180px[\\s\\S]*?pointer: coarse/);
+  assert.match(reference, /community-member-sidebar-header[\\s\\S]*?background:#fff!important/);
+  assert.match(reference, /community-member-channel-info[\\s\\S]*?background:#fff!important/);
+  assert.match(reference, /community-member-details-tabs[\\s\\S]*?background:#fff!important/);
+  assert.match(reference, /community-member-details-tab\.is-active::after[\\s\\S]*?background:#8065f3!important/);
+  assert.match(reference, /community-member-self-section[\\s\\S]*?background:#fff!important/);
+  assert.match(reference, /community-member-self-heading[\\s\\S]*?background:#fff!important/);
+  assert.match(reference, /community-member-self-label[\\s\\S]*?color:#202630!important/);
+  assert.match(reference, /community-member-self-row[\\s\\S]*?background:#050607!important/);
+  assert.match(reference, /community-member-sidebar-scroll \.community-member-row:not\(\.community-member-self-row\)[\\s\\S]*?background:#f0f2f6!important/);
+  assert.match(reference, /community-member-row:not\(\.community-member-self-row\):hover[\\s\\S]*?background:#e9edf3!important/);
+});
+
 testCase("mobile profile editor title follows the selected light or dark surface", () => {
   assert.match(profileStudio, /\.ps-community-editor-v2\[data-surface-mode="dark"\] \.ps-community-editor-header h1\s*\{[\s\S]*?color:\s*#f2f4f7 !important;[\s\S]*?-webkit-text-fill-color:\s*#f2f4f7 !important;/);
   assert.match(profileStudio, /\.ps-community-editor-v2\[data-surface-mode="light"\] \.ps-community-editor-header h1\s*\{[\s\S]*?color:\s*#202630 !important;[\s\S]*?-webkit-text-fill-color:\s*#202630 !important;/);

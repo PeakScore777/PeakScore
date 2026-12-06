@@ -286,7 +286,7 @@ testCase("mobile member directory opens from a right swipe instead of the channe
   const actionsStart = page.indexOf('<div className="community-chat-header-actions">', titleStart);
   assert.ok(titleStart >= 0 && actionsStart > titleStart);
   assert.doesNotMatch(page.slice(titleStart, actionsStart), /setMemberListOpen\(true\)/);
-  assert.match(styles, /community-member-toggle\)\s*\{\s*display: none !important;/);
+  assert.match(communityThemeStyles, /community-member-toggle\)\s*\{\s*display: inline-grid !important;/);
 });
 
 testCase("desktop roster includes the signed-in member while keeping the fixed profile dock", () => {

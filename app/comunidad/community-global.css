@@ -6140,3 +6140,16 @@ body:has(.community-page[data-community-surface="light"])
     top:76px!important;
   }
 }
+
+
+/* Touch-device overlay performance: preserve dimmed surfaces without costly backdrop blur. */
+@media (max-width:760px) and (hover:none) {
+  .community-live-detail-overlay,
+  .peakstyle-picker-overlay,
+  .ps-studio-overlay,
+  .ps-studio-picker-backdrop,
+  .ps-community-profile-overlay {
+    -webkit-backdrop-filter:none!important;
+    backdrop-filter:none!important;
+  }
+}

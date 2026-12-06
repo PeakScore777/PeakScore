@@ -2128,8 +2128,8 @@ export default function CommunityPage() {
   const pendingReadMarkersRef = useRef(new Map<string, { readerId: string; spaceId: string; readAt: string }>());
   const lastReadMarkerWriteAtRef = useRef(new Map<string, number>());
   const memberSwipeStartRef = useRef<{ x: number; y: number; fromMembers: boolean; fromChannels: boolean; fromLeftEdge: boolean; fromChannelSwipeZone: boolean } | null>(null);
-  const mobileChannelGestureRef = useRef<{ origin: "chat" | "channels"; startX: number; startY: number; lastX: number; lastAt: number; velocityX: number; nextX: number; nextChatX: number; width: number; drawerWidth: number; dragging: boolean } | null>(null);
-  const mobileMemberGestureRef = useRef<{ origin: "chat" | "members"; startX: number; startY: number; lastX: number; lastAt: number; velocityX: number; nextX: number; nextChatX: number; width: number; dragging: boolean } | null>(null);
+  const mobileChannelGestureRef = useRef<{ origin: "chat" | "channels"; startX: number; startY: number; lastX: number; lastAt: number; velocityX: number; nextX: number; width: number; drawerWidth: number; dragging: boolean } | null>(null);
+  const mobileMemberGestureRef = useRef<{ origin: "chat" | "members"; startX: number; startY: number; lastX: number; lastAt: number; velocityX: number; nextX: number; width: number; dragging: boolean } | null>(null);
   const ownPresenceTrackedRef = useRef<string | null>(null);
   const typingStopTimeoutRef = useRef<number | null>(null);
   const typingCooldownTimeoutRef = useRef<number | null>(null);
@@ -6285,12 +6285,8 @@ export default function CommunityPage() {
     const fromChat = Boolean(target.closest(".community-chat-column"));
     const isMobile = isMobileCommunityViewport;
     const isTextControl = Boolean(target.closest("input, textarea, select, [contenteditable='true']"));
-    // Cache the fixed server-rail width once; gesture coordinates and the
-    // moving page track are measured in the remaining viewport, not the rail.
-    const serverRailWidth = isMobile
-      ? Math.max(0, layout.querySelector<HTMLElement>(".community-server-rail")?.offsetWidth ?? 60)
-      : 0;
-    const width = isMobile ? Math.max(1, layout.clientWidth - serverRailWidth) : 0;
+    // clientWidth is read once per gesture, never inside touchmove / animation frames.
+    const width = isMobile ? layout.clientWidth : 0;
     const channelDrawerWidth = isMobile
       ? Math.max(1, layout.querySelector<HTMLElement>(".community-sidebar")?.offsetWidth ?? Math.min(320, width))
       : 0;
@@ -6301,7 +6297,7 @@ export default function CommunityPage() {
     layout.classList.remove("community-mobile-channel-gesture");
 
     if (isMobile && !isTextControl) {
-      if (!mobileChannelsOpen && !memberListOpen && fromChat && touch.clientX <= serverRailWidth + width * 0.42) {
+      if (!mobileChannelsOpen && !memberListOpen && fromChat && touch.clientX <= width * 0.42) {
         mobileChannelGestureRef.current = {
           origin: "chat",
           startX: touch.clientX,
@@ -6310,12 +6306,11 @@ export default function CommunityPage() {
           lastAt: performance.now(),
           velocityX: 0,
           nextX: -channelDrawerWidth,
-          nextChatX: 0,
           width,
           drawerWidth: channelDrawerWidth,
           dragging: false,
         };
-      } else if (!mobileChannelsOpen && !memberListOpen && fromChat && touch.clientX >= serverRailWidth + width * 0.58) {
+      } else if (!mobileChannelsOpen && !memberListOpen && fromChat && touch.clientX >= width * 0.58) {
         // Reveal members from the right; the chat and member page share one track.
         mobileMemberGestureRef.current = {
           origin: "chat",
@@ -6327,7 +6322,6 @@ export default function CommunityPage() {
           // The member sheet starts one viewport to the right; the gesture
           // moves it toward zero without moving the chat underneath.
           nextX: width,
-          nextChatX: 0,
           width,
           dragging: false,
         };
@@ -6340,7 +6334,6 @@ export default function CommunityPage() {
           lastAt: performance.now(),
           velocityX: 0,
           nextX: 0,
-          nextChatX: channelDrawerWidth,
           width,
           drawerWidth: channelDrawerWidth,
           dragging: false,
@@ -6354,7 +6347,6 @@ export default function CommunityPage() {
           lastAt: performance.now(),
           velocityX: 0,
           nextX: width,
-          nextChatX: -width,
           width,
           dragging: false,
         };
@@ -6444,9 +6436,6 @@ export default function CommunityPage() {
       channelGesture.nextX = channelGesture.origin === "chat"
         ? Math.max(-channelGesture.drawerWidth, Math.min(0, -channelGesture.drawerWidth + deltaX))
         : Math.max(-channelGesture.drawerWidth, Math.min(0, deltaX));
-      channelGesture.nextChatX = channelGesture.origin === "chat"
-        ? Math.max(0, Math.min(channelGesture.drawerWidth, deltaX))
-        : Math.max(0, Math.min(channelGesture.drawerWidth, channelGesture.drawerWidth + deltaX));
     } else if (memberGesture) {
       // The member drawer is a full-screen overlay. While opening, it travels
       // from +width to 0; while closing, it travels from 0 to +width.
@@ -6454,9 +6443,6 @@ export default function CommunityPage() {
       memberGesture.nextX = memberGesture.origin === "chat"
         ? Math.max(0, Math.min(memberGesture.width, memberGesture.width + deltaX))
         : Math.max(0, Math.min(memberGesture.width, deltaX));
-      memberGesture.nextChatX = memberGesture.origin === "chat"
-        ? Math.max(-memberGesture.width, Math.min(0, deltaX))
-        : Math.max(-memberGesture.width, Math.min(0, -memberGesture.width + deltaX));
     }
 
     const now = performance.now();
@@ -6480,22 +6466,19 @@ export default function CommunityPage() {
         };
 
         if (activeChannelGesture?.dragging) {
-          // Both pages share one horizontal track: channels move in from the
-          // left while the current chat leaves by the exact same finger delta.
+          // Move only the active drawer. The chat remains covered by the
+          // opaque navigation curtain while channels slide into place.
           writeTransform(activeLayers.channelSidebar, activeChannelGesture.nextX);
-          writeTransform(activeLayers.chatColumn, activeChannelGesture.nextChatX);
         } else if (activeMemberGesture?.dragging) {
-          // The member page enters from the right as the chat leaves left.
-          // Neither page is re-rendered during the gesture.
+          // Members is an opaque sheet above the stable chat page.
           writeTransform(activeLayers.memberSidebar, activeMemberGesture.nextX);
-          writeTransform(activeLayers.chatColumn, activeMemberGesture.nextChatX);
         }
       });
     }
     if (event.cancelable) event.preventDefault();
   }
 
-  function clearMobileChannelDrag(preserveMemberTrack = false, preserveChannelTrack = false, preserveChatTrack = false) {
+  function clearMobileChannelDrag(preserveMemberTrack = false, preserveChannelTrack = false) {
     if (mobileSwipeFrameRef.current !== null) {
       window.cancelAnimationFrame(mobileSwipeFrameRef.current);
       mobileSwipeFrameRef.current = null;
@@ -6504,10 +6487,10 @@ export default function CommunityPage() {
     mobileSwipeLayersRef.current = null;
     const layout = communityLayoutRef.current;
     layout?.classList.remove("community-mobile-navigating", "community-mobile-gesture-arming", "community-mobile-channel-arming", "community-mobile-member-arming", "community-mobile-channel-gesture", "community-mobile-member-gesture");
-    layers?.serverRail?.style.removeProperty("transform");
-    if (layers?.chatColumn && !preserveChatTrack) {
-      layers.chatColumn.style.removeProperty("transform");
-    }
+    const movingLayers = layers
+      ? [layers.serverRail, layers.chatColumn]
+      : [];
+    for (const layer of movingLayers) layer?.style.removeProperty("transform");
     // Keep the overlay's final finger position until React has applied its
     // open/closed class; removing it earlier would cause a snap on release.
     if (layers?.memberSidebar && !preserveMemberTrack) {
@@ -6544,25 +6527,24 @@ export default function CommunityPage() {
 
       const memberSidebar = mobileSwipeLayersRef.current?.memberSidebar ?? null;
       const channelSidebar = mobileSwipeLayersRef.current?.channelSidebar ?? null;
-      const chatColumn = mobileSwipeLayersRef.current?.chatColumn ?? null;
-      clearMobileChannelDrag(Boolean(memberGesture), Boolean(channelGesture), true);
+      clearMobileChannelDrag(Boolean(memberGesture), Boolean(channelGesture));
       if (channelGesture) {
         setMemberListOpen(false);
         setMobileChannelsOpen(shouldOpen);
-        window.requestAnimationFrame(() => {
-          channelSidebar?.style.removeProperty("transform");
-          chatColumn?.style.removeProperty("transform");
-        });
+        if (channelSidebar) {
+          window.requestAnimationFrame(() => channelSidebar.style.removeProperty("transform"));
+        }
       } else {
         setMobileChannelsOpen(false);
         setMobileMembersDismissing(false);
         setMemberListOpen(shouldOpen);
         // Let React commit the new open state first, then hand transform control
         // back to CSS so the drawer finishes smoothly at its final position.
-        window.requestAnimationFrame(() => {
-          memberSidebar?.style.removeProperty("transform");
-          chatColumn?.style.removeProperty("transform");
-        });
+        if (memberSidebar) {
+          window.requestAnimationFrame(() => {
+            memberSidebar.style.removeProperty("transform");
+          });
+        }
       }
       memberSwipeStartRef.current = null;
       return;

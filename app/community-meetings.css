@@ -16036,3 +16036,13 @@ body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(
     height: 15px !important;
   }
 }
+
+
+/* Mobile VC popovers: open below the fixed PeakScore navbar and channel header. */
+@media (max-width:760px) {
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-content > .ps-meetings-participants,
+  .ps-meetings-room:has(.ps-meetings-mobile-topbar) .ps-meetings-chat-panel {
+    top:calc(env(safe-area-inset-top,0px) + 76px + 56px + 10px)!important;
+    max-height:calc(100dvh - 152px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))!important;
+  }
+}

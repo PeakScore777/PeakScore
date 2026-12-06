@@ -6056,3 +6056,49 @@ body:has(.community-page[data-community-surface="light"])
     box-shadow: none !important;
   }
 }
+
+
+/* Unified swipe model for touch layouts:
+   both drawers use the viewport as their travel distance, the chat stays
+   mounted underneath, and no geometry-changing properties animate. */
+@media
+  (max-width: 680px),
+  (min-width: 681px) and (max-width: 1180px) and (orientation: portrait),
+  (min-width: 681px) and (max-width: 1440px) and (orientation: landscape) and (pointer: coarse),
+  (min-width: 681px) and (max-width: 1440px) and (orientation: landscape) and (max-aspect-ratio: 3/2) {
+  .community-page .community-layout.community-mobile-viewport > .community-sidebar,
+  .community-page .community-layout.community-mobile-viewport > .community-member-sidebar {
+    transition: transform 180ms cubic-bezier(.22, .75, .18, 1) !important;
+    transform-origin: 0 50% !important;
+    isolation: isolate !important;
+    backface-visibility: hidden !important;
+    -webkit-backface-visibility: hidden !important;
+  }
+
+  .community-page .community-layout.community-mobile-viewport:not(.community-mobile-channel-gesture):not(.community-mobile-channels-open) > .community-sidebar {
+    transform: translate3d(-100%, 0, 0) !important;
+  }
+
+  .community-page .community-layout.community-mobile-viewport:not(.community-mobile-member-gesture):not(.community-mobile-members-open) > .community-member-sidebar {
+    transform: translate3d(100%, 0, 0) !important;
+  }
+
+  .community-page .community-layout.community-mobile-viewport.community-mobile-navigating > .community-sidebar,
+  .community-page .community-layout.community-mobile-viewport.community-mobile-navigating > .community-member-sidebar {
+    transition: none !important;
+    box-shadow: none !important;
+  }
+
+  /* Only the page that is moving receives a compositor hint. */
+  .community-page .community-layout.community-mobile-viewport:not(.community-mobile-navigating) > .community-sidebar,
+  .community-page .community-layout.community-mobile-viewport:not(.community-mobile-navigating) > .community-member-sidebar {
+    will-change: auto !important;
+  }
+
+  .community-page .community-layout.community-mobile-viewport.community-mobile-channel-gesture > .community-sidebar,
+  .community-page .community-layout.community-mobile-viewport.community-mobile-channels-open > .community-sidebar,
+  .community-page .community-layout.community-mobile-viewport.community-mobile-member-gesture > .community-member-sidebar,
+  .community-page .community-layout.community-mobile-viewport.community-mobile-members-open > .community-member-sidebar {
+    will-change: transform !important;
+  }
+}

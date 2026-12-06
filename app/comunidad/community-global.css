@@ -6025,3 +6025,34 @@ body:has(.community-page[data-community-surface="light"])
     contain-intrinsic-size: auto 60px;
   }
 }
+
+
+/* Keep the members sheet mounted but parked offscreen on tablet landscape
+   emulation too; the swipe handler needs a real element before touchmove. */
+@media
+  (min-width: 681px) and (max-width: 1440px) and (orientation: landscape) and (max-aspect-ratio: 3/2) {
+  .community-page .community-layout.community-mobile-viewport > .community-member-sidebar {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 430 !important;
+    display: flex !important;
+    width: 100vw !important;
+    min-width: 100vw !important;
+    max-width: 100vw !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+    transform: translate3d(105%, 0, 0) !important;
+    transition: transform 170ms cubic-bezier(.2, .78, .22, 1) !important;
+  }
+
+  .community-page .community-layout.community-mobile-viewport.community-mobile-members-open > .community-member-sidebar {
+    transform: translate3d(0, 0, 0) !important;
+  }
+
+  .community-page .community-layout.community-mobile-viewport.community-mobile-navigating.community-mobile-member-gesture > .community-member-sidebar {
+    transition: none !important;
+    box-shadow: none !important;
+  }
+}

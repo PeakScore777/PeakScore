@@ -8425,12 +8425,13 @@ export default function CommunityPage() {
             <header className="community-member-sidebar-header">
               <button
                 type="button"
-                className="community-member-close"
+                className="community-chat-tool community-member-toggle community-chat-tool-active community-member-close"
                 onClick={returnToChatFromMembers}
                 aria-label="Volver al chat"
-                title="Volver al chat"
+                title="Miembros · Volver al chat"
+                aria-pressed="true"
               >
-                <ArrowLeft size={20}/>
+                <Users size={19} strokeWidth={2.2}/>
               </button>
               <span className="community-member-sidebar-heading">
                 <span>Detalles del canal</span>

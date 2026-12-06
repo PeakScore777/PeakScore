@@ -1745,15 +1745,17 @@ export default function CommunityPage() {
 
   useEffect(() => {
     
-    const mobileQuery = window.matchMedia("(max-width: 680px), (min-width: 681px) and (max-width: 1180px) and (orientation: portrait)");
-    const tabletLandscapeQuery = window.matchMedia("(min-width: 681px) and (max-width: 1180px) and (orientation: landscape)");
+    const portraitTabletQuery = "(min-width: 681px) and (max-width: 1180px) and (orientation: portrait)";
+    const landscapeTouchTabletQuery = "(min-width: 681px) and (max-width: 1440px) and (orientation: landscape) and (pointer: coarse)";
+    const mobileQuery = window.matchMedia("(max-width: 680px), " + portraitTabletQuery + ", " + landscapeTouchTabletQuery);
+    const tabletLandscapeQuery = window.matchMedia(landscapeTouchTabletQuery);
     const meetingMobileQuery = window.matchMedia("(max-width: 760px)");
     const syncMemberPanelToViewport = () => {
       const mobileNavigation = mobileQuery.matches;
       setIsMobileCommunityViewport(mobileNavigation);
       setIsMobileMeetingViewport(meetingMobileQuery.matches);
-      // The roster is a swipe destination on phones/tablet portrait, but an
-      // optional right-hand panel on tablet landscape and desktop.
+      // Touch tablets use the same swipe-first navigation in both orientations.
+      // Wide desktop layouts retain the persistent member rail.
       setMemberListOpen(!mobileNavigation && !tabletLandscapeQuery.matches);
       setMobileMembersMounted(!mobileNavigation);
     };
@@ -6272,7 +6274,7 @@ export default function CommunityPage() {
     const touch = event.touches[0];
     const target = event.target;
     const layout = event.currentTarget;
-    if (!touch || !(target instanceof Element)) {
+    if (!touch || event.touches.length !== 1 || !(target instanceof Element)) {
       memberSwipeStartRef.current = null;
       mobileChannelGestureRef.current = null;
       mobileMemberGestureRef.current = null;
@@ -6285,10 +6287,14 @@ export default function CommunityPage() {
     const fromChat = Boolean(target.closest(".community-chat-column"));
     const isMobile = isMobileCommunityViewport;
     const isTextControl = Boolean(target.closest("input, textarea, select, [contenteditable='true']"));
-    // clientWidth is read once per gesture, never inside touchmove / animation frames.
-    const width = isMobile ? layout.clientWidth : 0;
+    // Read the server rail and drawer widths once at gesture start. Every
+    // frame after this point uses cached geometry and transform-only writes.
+    const serverRailWidth = isMobile
+      ? Math.max(0, layout.querySelector<HTMLElement>(".community-server-rail")?.offsetWidth ?? 54)
+      : 0;
+    const width = isMobile ? Math.max(1, layout.clientWidth - serverRailWidth) : 0;
     const channelDrawerWidth = isMobile
-      ? Math.max(1, layout.querySelector<HTMLElement>(".community-sidebar")?.offsetWidth ?? Math.min(320, width))
+      ? Math.max(1, layout.querySelector<HTMLElement>(".community-sidebar")?.offsetWidth ?? width)
       : 0;
 
     mobileChannelGestureRef.current = null;
@@ -6297,7 +6303,7 @@ export default function CommunityPage() {
     layout.classList.remove("community-mobile-channel-gesture");
 
     if (isMobile && !isTextControl) {
-      if (!mobileChannelsOpen && !memberListOpen && fromChat && touch.clientX <= width * 0.42) {
+      if (!mobileChannelsOpen && !memberListOpen && fromChat && touch.clientX <= serverRailWidth + width * 0.42) {
         mobileChannelGestureRef.current = {
           origin: "chat",
           startX: touch.clientX,
@@ -6310,7 +6316,7 @@ export default function CommunityPage() {
           drawerWidth: channelDrawerWidth,
           dragging: false,
         };
-      } else if (!mobileChannelsOpen && !memberListOpen && fromChat && touch.clientX >= width * 0.58) {
+      } else if (!mobileChannelsOpen && !memberListOpen && fromChat && touch.clientX >= serverRailWidth + width * 0.58) {
         // Reveal members from the right; the chat and member page share one track.
         mobileMemberGestureRef.current = {
           origin: "chat",
@@ -6378,7 +6384,7 @@ export default function CommunityPage() {
     }
 
     const fromLeftEdge = touch.clientX <= 64 && !fromMembers;
-    const fromChannelSwipeZone = fromLeftEdge || (fromChat && touch.clientX <= width * 0.42);
+    const fromChannelSwipeZone = fromLeftEdge || (fromChat && touch.clientX <= serverRailWidth + width * 0.42);
     if (!fromMembers && !fromChannels && !fromChat && !fromLeftEdge) {
       memberSwipeStartRef.current = null;
       return;
@@ -6475,7 +6481,8 @@ export default function CommunityPage() {
         }
       });
     }
-    if (event.cancelable) event.preventDefault();
+    // CSS touch-action on the layout owns gesture arbitration (vertical scroll
+    // and pinch-zoom stay native); do not cancel passive touch events here.
   }
 
   function clearMobileChannelDrag(preserveMemberTrack = false, preserveChannelTrack = false) {
@@ -6512,6 +6519,21 @@ export default function CommunityPage() {
 
     if (gesture?.dragging && touch) {
       const deltaX = touch.clientX - gesture.startX;
+      // Flush the final finger sample before cancelling a queued animation frame.
+      // This prevents a one-frame snap when touchend arrives between RAF ticks.
+      if (channelGesture) {
+        channelGesture.nextX = channelGesture.origin === "chat"
+          ? Math.max(-channelGesture.drawerWidth, Math.min(0, -channelGesture.drawerWidth + deltaX))
+          : Math.max(-channelGesture.drawerWidth, Math.min(0, deltaX));
+        const panel = mobileSwipeLayersRef.current?.channelSidebar;
+        panel?.style.setProperty("transform", `translate3d(${channelGesture.nextX}px, 0, 0)`, "important");
+      } else if (memberGesture) {
+        memberGesture.nextX = memberGesture.origin === "chat"
+          ? Math.max(0, Math.min(memberGesture.width, memberGesture.width + deltaX))
+          : Math.max(0, Math.min(memberGesture.width, deltaX));
+        const panel = mobileSwipeLayersRef.current?.memberSidebar;
+        panel?.style.setProperty("transform", `translate3d(${memberGesture.nextX}px, 0, 0)`, "important");
+      }
       const now = performance.now();
       const elapsed = Math.max(1, now - gesture.lastAt);
       const finalSample = (touch.clientX - gesture.lastX) / elapsed;

@@ -467,9 +467,11 @@ export default function GlobalNavbar() {
     function handlePointerDown(event: MouseEvent) {
       const target = event.target as Node;
 
+      const mobileDrawer = document.getElementById("peakscore-mobile-navigation-drawer");
       if (
         rootRef.current &&
-        !rootRef.current.contains(target)
+        !rootRef.current.contains(target) &&
+        !mobileDrawer?.contains(target)
       ) {
         setOpenDropdown(null);
         setProfileOpen(false);
@@ -1210,7 +1212,9 @@ export default function GlobalNavbar() {
           </div>
         </nav>
 
-          {/* NAVEGACIÓN MÓVIL: panel lateral como app, manteniendo la página debajo */}
+        </header>
+
+        {/* NAVEGACIÓN MÓVIL: panel lateral como app, manteniendo la página debajo */}
         {mobileOpen && (
           <div className="global-navbar-mobile-drawer-layer">
             <button
@@ -1322,7 +1326,7 @@ export default function GlobalNavbar() {
             </aside>
           </div>
         )}
-      </header>
+
 
       {showMobileBottomNav && (
         <nav

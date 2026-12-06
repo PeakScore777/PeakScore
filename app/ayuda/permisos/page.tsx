@@ -1,6 +1,5 @@
 import Link from "next/link";
 import {
-  AudioLines,
   Camera,
   Check,
   ChevronRight,

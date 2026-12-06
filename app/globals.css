@@ -14513,18 +14513,6 @@ header[data-peakscore-global-navbar="true"] {
   box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
 }
 
-header[data-peakscore-global-navbar="true"]::before {
-  position: absolute;
-  z-index: 2;
-  top: 0;
-  right: 0;
-  left: 0;
-  height: 3px;
-  background: linear-gradient(90deg, #39d6f0 0%, #7b67ff 48%, #f2d34e 100%);
-  content: "";
-  pointer-events: none;
-}
-
 .global-navbar-desktop-options {
   display: none;
   min-width: 0;
@@ -14563,7 +14551,7 @@ header[data-peakscore-global-navbar="true"]::before {
     white-space: nowrap;
     padding-right: 0.65rem;
     padding-left: 0.65rem;
-    font-size: 12px;
+    font-size: 13px;
   }
 }
 
@@ -14572,7 +14560,7 @@ header[data-peakscore-global-navbar="true"]::before {
   .global-navbar-desktop-options a {
     padding-right: 0.4rem;
     padding-left: 0.4rem;
-    font-size: 11px;
+    font-size: 12px;
   }
 
   header[data-peakscore-global-navbar="true"] > nav {

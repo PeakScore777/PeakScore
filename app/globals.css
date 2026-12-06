@@ -14503,3 +14503,32 @@ html:has(.games-hub)::-webkit-scrollbar-corner {
   -webkit-text-fill-color: #3f4d84 !important;
   background: #e8ecfa !important;
 }
+
+/* PeakScore desktop navigation: keep platform options above the global navbar.
+   Coarse pointers and tablet/mobile widths retain the compact menu. */
+.global-navbar-desktop-options {
+  display: none;
+  min-height: 48px;
+  position: relative;
+  z-index: 2;
+  overflow: visible;
+}
+
+.global-navbar-compact-menu-button {
+  display: flex;
+}
+
+.global-navbar-compact-menu-panel {
+  display: block;
+}
+
+@media (min-width: 1100px) and (hover: hover) and (pointer: fine) {
+  .global-navbar-desktop-options {
+    display: flex !important;
+  }
+
+  .global-navbar-compact-menu-button,
+  .global-navbar-compact-menu-panel {
+    display: none !important;
+  }
+}

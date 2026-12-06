@@ -595,6 +595,12 @@ testCase("foldable light member sheet matches the white-band, black-own-card ref
   assert.match(reference, /community-member-row:not\(\.community-member-self-row\):hover[\\s\\S]*?background:#e9edf3!important/);
 });
 
+testCase("profile editor Avatar settings sit below the live profile preview on foldables", () => {
+  assert.match(profileStudio, /Foldable\/tablet portrait: keep Avatar below the complete live profile preview\./);
+  assert.match(profileStudio, /@media \(min-width: 681px\) and \(max-width: 1180px\) and \(orientation: portrait\) \{[\s\S]*?\.ps-community-editor-settings-sidebar \{\s*margin: 36px auto 0 !important;/);
+  assert.match(profileStudio, /@media \(max-width: 680px\) \{\s*\.ps-community-editor-settings-sidebar \{\s*margin-top: 28px !important;/);
+});
+
 testCase("mobile profile editor title follows the selected light or dark surface", () => {
   assert.match(profileStudio, /\.ps-community-editor-v2\[data-surface-mode="dark"\] \.ps-community-editor-header h1\s*\{[\s\S]*?color:\s*#f2f4f7 !important;[\s\S]*?-webkit-text-fill-color:\s*#f2f4f7 !important;/);
   assert.match(profileStudio, /\.ps-community-editor-v2\[data-surface-mode="light"\] \.ps-community-editor-header h1\s*\{[\s\S]*?color:\s*#202630 !important;[\s\S]*?-webkit-text-fill-color:\s*#202630 !important;/);

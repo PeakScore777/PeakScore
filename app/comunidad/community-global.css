@@ -6106,3 +6106,37 @@ body:has(.community-page[data-community-surface="light"])
     will-change: transform !important;
   }
 }
+
+
+/* Keep voice header actions and the channel drawer clear of the fixed global navbar. */
+@media (max-width:760px) {
+  .community-page .community-layout.community-meeting-channel .community-chat-header-actions.community-meeting-mobile-header-actions {
+    position:relative!important;
+    top:6px!important;
+  }
+}
+
+/* The channel sheet starts below the global navbar; its horizontal swipe remains unchanged. */
+@media
+  (max-width:680px),
+  (min-width:681px) and (max-width:1180px) and (orientation:portrait),
+  (min-width:681px) and (max-width:1440px) and (orientation:landscape) and (pointer:coarse) {
+  .community-page .community-layout.community-meeting-channel.community-mobile-channels-open > .community-sidebar,
+  .community-page .community-layout.community-meeting-channel.community-mobile-channel-gesture > .community-sidebar,
+  .community-page .community-layout.community-mobile-viewport.community-mobile-channels-open > .community-sidebar,
+  .community-page .community-layout.community-mobile-viewport.community-mobile-channel-gesture > .community-sidebar {
+    top:76px!important;
+    right:0!important;
+    bottom:0!important;
+    left:0!important;
+    height:calc(100dvh - 76px)!important;
+    max-height:calc(100dvh - 76px)!important;
+  }
+
+  .community-page .community-layout.community-meeting-channel.community-mobile-channels-open::after,
+  .community-page .community-layout.community-meeting-channel.community-mobile-channel-gesture::after,
+  .community-page .community-layout.community-mobile-viewport.community-mobile-channels-open::after,
+  .community-page .community-layout.community-mobile-viewport.community-mobile-channel-gesture::after {
+    top:76px!important;
+  }
+}

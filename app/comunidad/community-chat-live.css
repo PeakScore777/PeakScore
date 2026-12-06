@@ -3295,3 +3295,60 @@ body:has(.community-page[data-community-surface="light"]) {
     -webkit-text-fill-color:#202630!important;
   }
 }
+
+
+
+/* Light foldable member-sheet control: keep the Members icon on a white button. */
+:root:has(.community-page[data-community-surface="light"])
+.community-page.community-page.community-page[data-community-surface="light"]
+.community-layout .community-member-mobile-view .community-member-sidebar-header button.community-member-sheet-toggle,
+:root:has(.community-page[data-community-surface="light"])
+.community-page.community-page.community-page[data-community-surface="light"]
+.community-layout .community-member-mobile-view .community-member-sidebar-header button.community-member-sheet-toggle:hover,
+:root:has(.community-page[data-community-surface="light"])
+.community-page.community-page.community-page[data-community-surface="light"]
+.community-layout .community-member-mobile-view .community-member-sidebar-header button.community-member-sheet-toggle:focus,
+:root:has(.community-page[data-community-surface="light"])
+.community-page.community-page.community-page[data-community-surface="light"]
+.community-layout .community-member-mobile-view .community-member-sidebar-header button.community-member-sheet-toggle:focus-visible,
+:root:has(.community-page[data-community-surface="light"])
+.community-page.community-page.community-page[data-community-surface="light"]
+.community-layout .community-member-mobile-view .community-member-sidebar-header button.community-member-sheet-toggle:active,
+:root:has(.community-page[data-community-surface="light"])
+.community-page.community-page.community-page[data-community-surface="light"]
+.community-layout .community-member-mobile-view .community-member-sidebar-header button.community-member-sheet-toggle.community-chat-tool-active {
+  border:1px solid #d4dce6!important;
+  border-color:#d4dce6!important;
+  background:#fff!important;
+  background-color:#fff!important;
+  background-image:none!important;
+  color:#263246!important;
+  -webkit-text-fill-color:#263246!important;
+  box-shadow:0 1px 3px rgb(31 45 65 / 7%)!important;
+  filter:none!important;
+  opacity:1!important;
+}
+
+:root:has(.community-page[data-community-surface="light"])
+.community-page.community-page.community-page[data-community-surface="light"]
+.community-layout .community-member-mobile-view .community-member-sidebar-header button.community-member-sheet-toggle > svg,
+:root:has(.community-page[data-community-surface="light"])
+.community-page.community-page.community-page[data-community-surface="light"]
+.community-layout .community-member-mobile-view .community-member-sidebar-header button.community-member-sheet-toggle > svg * {
+  background:transparent!important;
+  background-color:transparent!important;
+  color:#263246!important;
+  stroke:#263246!important;
+  fill:none!important;
+  box-shadow:none!important;
+}
+
+:root:has(.community-page[data-community-surface="light"])
+.community-page.community-page.community-page[data-community-surface="light"]
+.community-layout .community-member-mobile-view .community-member-sidebar-header button.community-member-sheet-toggle::before,
+:root:has(.community-page[data-community-surface="light"])
+.community-page.community-page.community-page[data-community-surface="light"]
+.community-layout .community-member-mobile-view .community-member-sidebar-header button.community-member-sheet-toggle::after {
+  content:none!important;
+  display:none!important;
+}

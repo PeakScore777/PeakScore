@@ -16060,3 +16060,20 @@ body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(
     backdrop-filter:none!important;
   }
 }
+
+
+/* In the light global theme, keep the VC identity readable as white on its dark tile. */
+.community-page[data-community-surface="light"] .ps-meetings-room:not(.is-backgrounded) .ps-meetings-camera-tile > .ps-meetings-camera-name {
+  border:1px solid rgb(255 255 255 / 16%)!important;
+  border-radius:8px!important;
+  background:rgb(4 5 8 / 82%)!important;
+  color:#ffffff!important;
+  -webkit-text-fill-color:#ffffff!important;
+  text-shadow:0 1px 2px rgb(0 0 0 / 80%)!important;
+  box-shadow:0 3px 10px rgb(0 0 0 / 22%)!important;
+}
+.community-page[data-community-surface="light"] .ps-meetings-room:not(.is-backgrounded) .ps-meetings-camera-name-text,
+.community-page[data-community-surface="light"] .ps-meetings-room:not(.is-backgrounded) .ps-meetings-camera-muted-icon {
+  color:#ffffff!important;
+  -webkit-text-fill-color:#ffffff!important;
+}

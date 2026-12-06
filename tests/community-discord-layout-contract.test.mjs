@@ -746,8 +746,10 @@ testCase("device viewport matrix keeps phones, iPad mini, iPads and touch-tablet
     ["iPhone 18 Pro", 402, 874],
     ["iPhone 18 Plus", 430, 932],
     ["iPhone 18 Pro Max", 440, 956],
-    ["iPhone Duo folded", 466, 678],
-    ["iPhone Duo unfolded", 890, 626],
+    ["Foldable phone folded", 466, 678],
+    ["Foldable phone unfolded", 890, 626],
+    ["Android tablet portrait", 800, 1280],
+    ["Android tablet landscape", 1280, 800],
     ["iPad mini portrait", 744, 1133],
     ["iPad mini landscape", 1133, 744],
     ["iPad 11 portrait", 820, 1180],
@@ -757,14 +759,15 @@ testCase("device viewport matrix keeps phones, iPad mini, iPads and touch-tablet
     ["iPad Pro 13 portrait", 1032, 1376],
     ["iPad Pro 13 landscape", 1376, 1032],
   ];
-  const usesSwipeNavigation = (width, height) =>
+  const usesSwipeNavigation = (width, height, pointerCoarse = true) =>
     width <= 680
     || (width >= 681 && width <= 1180 && height > width)
-    || (width >= 681 && width <= 1440 && width > height);
+    || (pointerCoarse && width >= 681 && width <= 1440 && width > height);
 
   for (const [name, width, height] of devices) {
     assert.equal(usesSwipeNavigation(width, height), true, name + " must use swipe navigation");
   }
+  assert.equal(usesSwipeNavigation(1366, 768, false), false, "desktop landscape must retain desktop navigation");
 
   assert.match(page, /landscapeTouchTabletQuery = "\(min-width: 681px\) and \(max-width: 1440px\) and \(orientation: landscape\) and \(pointer: coarse\)"/);
   assert.match(communityThemeStyles, /@media \(min-width: 681px\) and \(max-width: 1440px\) and \(orientation: landscape\) and \(pointer: coarse\)/);

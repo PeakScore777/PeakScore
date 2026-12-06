@@ -7178,7 +7178,7 @@
     touch-action: pan-y;
   }
   .root :global(.community-member-toggle) {
-    display: none !important;
+    display: inline-grid !important;
   }
   .root :global(.community-member-scrim) {
     position: absolute;
@@ -11667,7 +11667,7 @@
     display: none !important;
   }
   .root :global(.community-chat-tool.community-member-toggle) {
-    display: none !important;
+    display: inline-grid !important;
   }
 
   .root :global(.community-mobile-menu) {
@@ -12379,7 +12379,7 @@
   }
 
   .root :global(.community-chat-tool.community-member-toggle) {
-    display: none !important;
+    display: inline-grid !important;
   }
 
   /* Light surface matches the reference: white channel details and roster,

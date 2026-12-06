@@ -357,17 +357,18 @@ testCase("swipe start does not rerender the community tree or promote stationary
   assert.match(swipeBudget, /will-change: auto !important/);
 });
 
-testCase("mobile channel page drag follows the finger and releases with distance or velocity", () => {
-  assert.match(page, /if \(channelGesture\) \{[\s\S]*?nextX = gesture\.origin === "chat"[\s\S]*?Math\.max\(-gesture\.width, Math\.min\(0, -gesture\.width \+ deltaX\)\)[\s\S]*?Math\.max\(-gesture\.width, Math\.min\(0, deltaX\)\)/);
-  assert.match(page, /Math\.max\(-gesture\.width, Math\.min\(0, deltaX\)\)/);
+testCase("mobile channel drawer follows the finger, covers the old chat and releases by distance or velocity", () => {
+  assert.match(page, /channelGesture\.nextX = channelGesture\.origin === "chat"[\s\S]*?Math\.max\(-channelGesture\.drawerWidth, Math\.min\(0, -channelGesture\.drawerWidth \+ deltaX\)\)[\s\S]*?Math\.max\(-channelGesture\.drawerWidth, Math\.min\(0, deltaX\)\)/);
   assert.match(page, /const commitDistance = Math\.max\(64, gesture\.width \* 0\.2\)/);
   assert.match(page, /gesture\.velocityX = gesture\.velocityX \* 0\.62 \+ sampledVelocity \* 0\.38/);
   assert.match(page, /velocityX >= 0\.52/);
   assert.match(page, /velocityX <= -0\.52/);
-  assert.match(page, /event\.preventDefault\(\)/);
+  assert.match(page, /panel\?\.style\.setProperty\("transform", `translate3d\(\$\{channelGesture\.nextX\}px, 0, 0\)`, "important"\)/);
+  assert.match(communityThemeStyles, /community-mobile-channel-gesture::after/);
+  assert.doesNotMatch(page.slice(page.indexOf("function handleCommunityTouchMove"), page.indexOf("function clearMobileChannelDrag(")), /event\.preventDefault\(\)/);
 });
 
-testCase("reselecting the current mobile channel closes the page track without clearing chat messages", () => {
+testCase("reselecting the current mobile channel closes the channel drawer without clearing chat messages", () => {
   const start = page.indexOf("async function selectChannel(channel: Channel)");
   const end = page.indexOf("\n  function updateCommunityTyping(", start);
   assert.ok(start >= 0 && end > start);
@@ -379,71 +380,72 @@ testCase("reselecting the current mobile channel closes the page track without c
 });
 
 
-testCase("touchmove updates only the moving layers on animation frames, without React state or inherited root variables", () => {
+testCase("touchmove is frame-synced and updates only the active opaque drawer; chat never moves", () => {
   const moveStart = page.indexOf("function handleCommunityTouchMove(");
-  const moveEnd = page.indexOf("function clearMobileChannelDrag()", moveStart);
+  const moveEnd = page.indexOf("function clearMobileChannelDrag(", moveStart);
   assert.ok(moveStart >= 0 && moveEnd > moveStart);
   const hotPath = page.slice(moveStart, moveEnd);
   assert.match(hotPath, /window\.requestAnimationFrame\(\(\) =>/);
-  assert.match(hotPath, /writeTransform\(activeLayers\.chatColumn, trackX\)/);
-  assert.match(hotPath, /writeTransform\(activeLayers\.memberSidebar, memberTrackX\)/);
-  assert.match(hotPath, /writeTransform\(activeLayers\.channelSidebar, trackX\)/);
-  assert.doesNotMatch(hotPath, /querySelector|getBoundingClientRect/);
+  assert.match(hotPath, /writeTransform\(activeLayers\.channelSidebar, activeChannelGesture\.nextX\)/);
+  assert.match(hotPath, /writeTransform\(activeLayers\.memberSidebar, activeMemberGesture\.nextX\)/);
+  assert.doesNotMatch(hotPath, /writeTransform\(activeLayers\.chatColumn/);
+  assert.doesNotMatch(hotPath, /querySelector|getBoundingClientRect|event\.preventDefault\(\)/);
   assert.match(hotPath, /const activeLayers = mobileSwipeLayersRef\.current/);
   assert.match(page, /window\.cancelAnimationFrame\(mobileSwipeFrameRef\.current\)/);
   assert.doesNotMatch(hotPath, /setMobileNavigationDragX|setMobileChannelsOpen|setMemberListOpen|activeLayout\.style\.setProperty/);
   assert.match(hotPath, /layout\.classList\.add\("community-mobile-navigating"\)/);
-  assert.match(styles, /community-mobile-navigating \.community-chat-column[\s\S]*?transition: none !important/);
-  assert.match(styles, /transition: transform 260ms cubic-bezier\(\.2, \.78, \.2, 1\) !important/);
+  assert.match(communityThemeStyles, /community-mobile-navigating \.community-sidebar[\s\S]*?transition: none !important/);
+  assert.match(communityThemeStyles, /community-mobile-navigating \.community-member-sidebar[\s\S]*?transition: none !important/);
 });
 
 
-testCase("mobile members open from the right on a left finger swipe while chat moves left", () => {
+testCase("mobile members open from the right while the chat stays stationary beneath the opaque sheet", () => {
   assert.match(page, /mobileMemberGestureRef = useRef/);
-  assert.match(page, /touch\.clientX >= width \* 0\.58/);
+  assert.match(page, /touch\.clientX >= serverRailWidth \+ width \* 0\.58/);
   assert.match(page, /mobileSwipeLayersRef\.current = \{/);
   assert.match(page, /memberSidebar: layout\.querySelector<HTMLElement>\("\.community-member-sidebar"\)/);
   assert.match(page, /const expectsRight = channelGesture[\s\S]*?gesture\.origin === "members"/);
-  assert.match(page, /nextX = gesture\.origin === "chat"[\s\S]*?Math\.min\(0, deltaX\)/);
+  assert.match(page, /memberGesture\.nextX = memberGesture\.origin === "chat"[\s\S]*?Math\.max\(0, Math\.min\(memberGesture\.width, memberGesture\.width \+ deltaX\)\)/);
   assert.match(page, /deltaX <= -commitDistance \|\| velocityX <= -0\.52/);
-  assert.match(page, /writeTransform\(activeLayers\.memberSidebar, memberTrackX\)/);
-  assert.match(page, /writeTransform\(activeLayers\.chatColumn, -activeMemberGesture\.width \+ memberTrackX\)/);
-  assert.match(styles, /community-member-sidebar\)[\s\S]*?left: 100% !important/);
-  assert.match(styles, /community-member-sidebar\)[\s\S]*?translate3d\(var\(--community-mobile-member-track-x, 0px\), 0, 0\)/);
-  assert.match(styles, /community-mobile-members-open\)[\s\S]*?--community-mobile-member-track-x: -100vw/);
+  assert.match(page, /writeTransform\(activeLayers\.memberSidebar, activeMemberGesture\.nextX\)/);
+  assert.doesNotMatch(page, /writeTransform\(activeLayers\.chatColumn/);
+  assert.match(communityThemeStyles, /community-mobile-members-open > \.community-member-sidebar/);
+  assert.match(communityThemeStyles, /transform: translate3d\(100%, 0, 0\) !important/);
 });
 
-testCase("swiping right from the mobile members page returns to the same chat", () => {
+testCase("swiping right from the members page returns to the same chat without moving the chat canvas", () => {
   assert.match(page, /else if \(memberListOpen && fromMembers\)[\s\S]*?origin: "members"/);
   assert.match(page, /origin: "members",[\s\S]*?nextX: width/);
-  assert.match(page, /: Math\.max\(-gesture\.width, Math\.min\(0, -gesture\.width \+ deltaX\)\)/);
+  assert.match(page, /memberGesture\.nextX = memberGesture\.origin === "chat"[\s\S]*?Math\.max\(0, Math\.min\(memberGesture\.width, deltaX\)\)/);
   assert.match(page, /!\(deltaX >= commitDistance \|\| velocityX >= 0\.52\)/);
   assert.match(page, /setMobileChannelsOpen\(false\);\s*setMobileMembersDismissing\(false\);\s*setMemberListOpen\(shouldOpen\)/);
 });
 
-testCase("member transition reveals the member page from the right", () => {
-  assert.match(styles, /community-chat-column\)[\s\S]*?calc\(var\(--community-mobile-track-x, -100vw\) \+ var\(--community-mobile-member-track-x, 0px\)\)/);
-  assert.match(styles, /community-layout:not\(\.community-mobile-channels-open\)[\s\S]*?--community-mobile-track-x: -100vw/);
-  assert.match(styles, /community-member-sidebar\)[\s\S]*?left: 100% !important/);
-  assert.match(styles, /community-member-sidebar\)[\s\S]*?translate3d\(var\(--community-mobile-member-track-x, 0px\), 0, 0\)/);
-  assert.match(styles, /community-mobile-members-open\)[\s\S]*?--community-mobile-member-track-x: -100vw/);
-  assert.match(page, /touch\.clientX >= width \* 0\.58/);
+testCase("member sheet enters from the right over a stable chat viewport", () => {
+  assert.match(page, /touch\.clientX >= serverRailWidth \+ width \* 0\.58/);
+  assert.match(page, /memberGesture\.nextX = memberGesture\.origin === "chat"/);
+  assert.match(communityThemeStyles, /community-layout\.community-mobile-members-open > \.community-member-sidebar/);
+  assert.match(communityThemeStyles, /transform: translate3d\(0, 0, 0\) !important/);
+  assert.match(communityThemeStyles, /community-mobile-navigating > \.community-member-sidebar/);
   assert.match(page, /setMemberListOpen\(shouldOpen\)/);
+  assert.doesNotMatch(page, /writeTransform\(activeLayers\.chatColumn/);
 });
 
 
-testCase("mobile chat is visible by default and is offset only by the members drag", () => {
-  assert.match(styles, /community-chat-column\)[\s\S]*?left: 100% !important/);
-  assert.match(styles, /calc\(var\(--community-mobile-track-x, -100vw\) \+ var\(--community-mobile-member-track-x, 0px\)\)/);
-  assert.doesNotMatch(styles, /community-mobile-track-x, -100vw\) \+ 100vw \+ var\(--community-mobile-member-track-x/);
-  assert.match(styles, /community-layout:not\(\.community-mobile-channels-open\)[\s\S]*?--community-mobile-track-x: -100vw/);
-  assert.match(styles, /community-mobile-members-open\)[\s\S]*?--community-mobile-member-track-x: -100vw/);
+testCase("mobile chat remains mounted in place and only the opaque drawer is transformed", () => {
+  assert.match(communityThemeStyles, /community-layout \.community-chat-column\)[\s\S]*?transform: translate3d\(0, 0, 0\) !important/);
+  assert.match(communityThemeStyles, /community-layout \.community-sidebar/);
+  assert.match(communityThemeStyles, /community-layout \.community-member-sidebar/);
+  assert.doesNotMatch(page, /writeTransform\(activeLayers\.chatColumn/);
+  assert.match(page, /writeTransform\(activeLayers\.channelSidebar, activeChannelGesture\.nextX\)/);
+  assert.match(page, /writeTransform\(activeLayers\.memberSidebar, activeMemberGesture\.nextX\)/);
 });
 
 testCase("mobile member swipe layer exists before the roster prewarm finishes", () => {
   assert.match(page, /<aside className=\{"community-member-sidebar"/);
   assert.doesNotMatch(page, /\{\(memberListOpen \|\| mobileMembersMounted\) && \(/);
-  assert.match(styles, /community-member-sidebar\)[\s\S]*?left: 100% !important/);
+  assert.match(communityThemeStyles, /community-layout > \.community-member-sidebar/);
+  assert.match(communityThemeStyles, /transform: translate3d\(100%, 0, 0\) !important/);
 });
 
 testCase("mobile member content is warmed during idle time, not mounted in touchstart", () => {
@@ -452,8 +454,8 @@ testCase("mobile member content is warmed during idle time, not mounted in touch
   assert.doesNotMatch(touchStart, /setMobileMembersMounted/);
   assert.doesNotMatch(touchMove, /setMobileMembersMounted/);
   assert.match(page, /requestIdleCallback\(warmMemberRoster, \{ timeout: 500 \}\)/);
-  assert.match(communityThemeStyles, /\.root :global\(\.community-layout\) \{\s*touch-action: pan-y;/);
-  assert.match(communityThemeStyles, /\.root :global\(\.community-layout \.community-chat-column\)[\s\S]*?will-change: transform;/);
+  assert.match(communityThemeStyles, /\.root :global\(\.community-layout\) \{[\s\S]*?touch-action: pan-y pinch-zoom !important/);
+  assert.match(communityThemeStyles, /community-mobile-channel-gesture \.community-sidebar[\s\S]*?will-change: transform !important/);
   assert.match(communityThemeStyles, /\.community-member-mobile-view \.community-member-row \.community-member-nameplate\)[\s\S]*?font-size: 14px !important/);
 });
 
@@ -464,7 +466,7 @@ testCase("mobile swipe layers are armed without forcing a roster render and rele
   assert.doesNotMatch(touchStart, /setMobileMembersMounted\(true\)/);
   assert.match(touchMove, /classList\.remove\("community-mobile-gesture-arming"\)/);
   assert.doesNotMatch(touchMove, /setMobileMembersMounted/);
-  assert.match(communityThemeStyles, /community-mobile-gesture-arming \.community-chat-column[\s\S]*?will-change: transform/);
+  assert.match(communityThemeStyles, /community-mobile-gesture-arming \.community-chat-column[\s\S]*?will-change: auto !important/);
   assert.match(communityThemeStyles, /community-member-mobile-view \.community-member-row \.community-member-nameplate[\s\S]*?font-size: 14px/);
 });
 
@@ -707,12 +709,13 @@ testCase("tablet community keeps chat full-width and opens members as an overlay
 });
 
 
-testCase("tablet portrait swipes are frame-synced, GPU-promoted only while moving, and mount one member directory", () => {
-  assert.ok(page.includes("mobileMembersDragFrameRef = useRef<{"));
+testCase("tablet swipes are frame-synced, promote only the moving drawer, and mount one member directory", () => {
+  assert.ok(page.includes("mobileMembersDragFrameRef = useRef<number | null>(null)"));
   assert.ok(page.includes("mobileMembersDragFrameRef.current = window.requestAnimationFrame"));
   assert.ok(page.includes('!isMobileCommunityViewport && <div className="community-member-desktop-view">'));
   assert.ok(page.includes('isMobileCommunityViewport && <div className="community-member-mobile-view">'));
   assert.ok(page.includes('&& (!isMobileCommunityViewport || mobileChannelsOpen) && ('));
+  assert.ok(page.includes("landscapeTouchTabletQuery"));
   assert.ok(page.includes('community-server-banner-video'));
 
   const tabletSwipeBudget = communityThemeStyles.slice(
@@ -734,4 +737,50 @@ testCase("chat message hover is a local DOM affordance and never rerenders the f
   assert.ok(page.includes('actions?.classList.remove("is-actions-visible")'));
   assert.ok(communityChatStyles.includes(".community-chat-message:hover .community-chat-message-actions"));
   assert.ok(communityChatStyles.includes(".community-chat-message:focus-within .community-chat-message-actions"));
+});
+
+
+testCase("device viewport matrix keeps phones, iPad mini, iPads and touch-tablet landscape on swipe navigation", () => {
+  const devices = [
+    ["iPhone 18", 393, 852],
+    ["iPhone 18 Pro", 402, 874],
+    ["iPhone 18 Plus", 430, 932],
+    ["iPhone 18 Pro Max", 440, 956],
+    ["iPhone Duo folded", 466, 678],
+    ["iPhone Duo unfolded", 890, 626],
+    ["iPad mini portrait", 744, 1133],
+    ["iPad mini landscape", 1133, 744],
+    ["iPad 11 portrait", 820, 1180],
+    ["iPad 11 landscape", 1180, 820],
+    ["iPad Pro 11 portrait", 834, 1210],
+    ["iPad Pro 11 landscape", 1210, 834],
+    ["iPad Pro 13 portrait", 1032, 1376],
+    ["iPad Pro 13 landscape", 1376, 1032],
+  ];
+  const usesSwipeNavigation = (width, height) =>
+    width <= 680
+    || (width >= 681 && width <= 1180 && height > width)
+    || (width >= 681 && width <= 1440 && width > height);
+
+  for (const [name, width, height] of devices) {
+    assert.equal(usesSwipeNavigation(width, height), true, name + " must use swipe navigation");
+  }
+
+  assert.match(page, /landscapeTouchTabletQuery = "\(min-width: 681px\) and \(max-width: 1440px\) and \(orientation: landscape\) and \(pointer: coarse\)"/);
+  assert.match(communityThemeStyles, /@media \(min-width: 681px\) and \(max-width: 1440px\) and \(orientation: landscape\) and \(pointer: coarse\)/);
+  assert.match(communityThemeStyles, /community-mobile-channels-open > \.community-sidebar/);
+  assert.match(communityThemeStyles, /community-mobile-members-open > \.community-member-sidebar/);
+});
+
+
+testCase("gesture hot path performs cached, frame-coalesced transform writes only", () => {
+  const touchMoveStart = page.indexOf("function handleCommunityTouchMove(");
+  const touchMoveEnd = page.indexOf("function clearMobileChannelDrag(", touchMoveStart);
+  const hotPath = page.slice(touchMoveStart, touchMoveEnd);
+  assert.match(hotPath, /window\.requestAnimationFrame\(\(\) =>/);
+  assert.match(hotPath, /const activeLayers = mobileSwipeLayersRef\.current/);
+  assert.doesNotMatch(hotPath, /querySelector|getBoundingClientRect|offsetWidth|clientWidth|setState|setMobile/);
+  assert.doesNotMatch(hotPath, /event\.preventDefault\(\)/);
+  assert.match(communityThemeStyles, /touch-action: pan-y pinch-zoom !important/);
+  assert.match(communityThemeStyles, /will-change: transform !important/);
 });

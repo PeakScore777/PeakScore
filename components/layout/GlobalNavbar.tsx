@@ -624,7 +624,7 @@ export default function GlobalNavbar() {
           aria-label="Opciones de la plataforma"
         >
           {/* NAVEGACIÓN CENTRAL */}
-          <div className="global-navbar-desktop-options w-full items-center justify-center">
+          <div className="flex items-center justify-center gap-0.5">
             <div className="flex items-center gap-0.5">
               {/* APRENDE */}
               <div

@@ -5983,3 +5983,45 @@ body:has(.community-page[data-community-surface="light"])
     transition: none !important;
   }
 }
+
+
+/* Swipe performance pass: prepare only the active channel/member sheet for
+   compositor movement, keep transforms isolated, and avoid repaint-heavy
+   shadows while the user's finger is moving. */
+@media
+  (max-width: 680px),
+  (min-width: 681px) and (max-width: 1180px) and (orientation: portrait),
+  (min-width: 681px) and (max-width: 1440px) and (orientation: landscape) and (pointer: coarse),
+  (min-width: 681px) and (max-width: 1440px) and (orientation: landscape) and (max-aspect-ratio: 3/2) {
+  .community-page .community-layout.community-mobile-viewport > .community-sidebar,
+  .community-page .community-layout.community-mobile-viewport > .community-member-sidebar {
+    -webkit-backface-visibility: hidden !important;
+    backface-visibility: hidden !important;
+    transform-style: preserve-3d !important;
+    contain: layout paint style !important;
+    transition-property: transform !important;
+    transition-duration: 170ms !important;
+    transition-timing-function: cubic-bezier(.2, .78, .22, 1) !important;
+  }
+
+  .community-page .community-layout.community-mobile-viewport.community-mobile-channel-arming > .community-sidebar,
+  .community-page .community-layout.community-mobile-viewport.community-mobile-channel-gesture > .community-sidebar,
+  .community-page .community-layout.community-mobile-viewport.community-mobile-channels-open > .community-sidebar,
+  .community-page .community-layout.community-mobile-viewport.community-mobile-member-arming > .community-member-sidebar,
+  .community-page .community-layout.community-mobile-viewport.community-mobile-member-gesture > .community-member-sidebar,
+  .community-page .community-layout.community-mobile-viewport.community-mobile-members-open > .community-member-sidebar {
+    will-change: transform;
+  }
+
+  .community-page .community-layout.community-mobile-viewport.community-mobile-navigating.community-mobile-channel-gesture > .community-sidebar,
+  .community-page .community-layout.community-mobile-viewport.community-mobile-navigating.community-mobile-member-gesture > .community-member-sidebar {
+    transition: none !important;
+    box-shadow: none !important;
+  }
+
+  /* Large member lists stay cheap to paint while the full-screen sheet slides. */
+  .community-page .community-layout.community-mobile-viewport .community-member-roster-list > .community-member-row {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 60px;
+  }
+}

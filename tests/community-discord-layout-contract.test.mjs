@@ -729,6 +729,16 @@ testCase("light theme keeps the channel list and member roster white while the o
   assert.match(mobileLightDetails, /community-member-self-row \{[\s\S]*?background: #050607 !important/);
 });
 
+testCase("light profile editor has no gray outer settings tray or black section frames", () => {
+  const cleanSettings = communityChatStyles.slice(communityChatStyles.lastIndexOf("Light profile editor: remove only the outer settings trays, preserve inner option cards."));
+  assert.notEqual(communityChatStyles.lastIndexOf("Light profile editor: remove only the outer settings trays, preserve inner option cards."), -1);
+  assert.match(cleanSettings, /\.ps-community-editor-settings-sidebar \{[\\s\\S]*?background:transparent!important[\\s\\S]*?border:0!important[\\s\\S]*?box-shadow:none!important/);
+  assert.match(cleanSettings, /\.ps-community-editor-settings-sidebar > \.ps-community-editor-settings-section \{[\\s\\S]*?border:0!important[\\s\\S]*?outline:0!important[\\s\\S]*?background:transparent!important[\\s\\S]*?box-shadow:none!important/);
+  assert.match(cleanSettings, /\.ps-community-editor-avatar-tile/);
+  assert.match(cleanSettings, /\.ps-community-editor-theme-stop/);
+  assert.match(cleanSettings, /\.ps-community-editor-choice-row/);
+});
+
 testCase("light theme applies to profile editor and name appearance portals without recoloring user profile previews", () => {
   assert.match(communityChatStyles, /:root:has\(\.community-page\[data-community-surface="light"\]\) \.ps-community-editor-v2\.ps-community-editor-v2[\s\S]*?background:#f7f8fa!important/);
   assert.match(communityChatStyles, /:root:has\(\.community-page\[data-community-surface="light"\]\) \.ps-community-editor-main\.ps-community-editor-main[\s\S]*?background:#fff!important/);

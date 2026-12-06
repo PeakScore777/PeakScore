@@ -13253,3 +13253,29 @@
     transform: none !important;
   }
 }
+
+
+
+/* The member-sheet header reuses the active Members control as its back-to-chat action. */
+@media
+  (max-width: 680px),
+  (min-width: 681px) and (max-width: 1180px) and (orientation: portrait),
+  (min-width: 681px) and (max-width: 1440px) and (orientation: landscape) and (pointer: coarse) {
+  .root :global(.community-member-mobile-view .community-member-sidebar-header .community-member-sheet-toggle) {
+    display: inline-grid !important;
+    flex: 0 0 42px !important;
+    width: 42px !important;
+    min-width: 42px !important;
+    max-width: 42px !important;
+    height: 42px !important;
+    min-height: 42px !important;
+    max-height: 42px !important;
+    place-items: center !important;
+    border-radius: 9px !important;
+  }
+
+  .root :global(.community-member-mobile-view .community-member-sidebar-header .community-member-sheet-toggle svg) {
+    width: 19px !important;
+    height: 19px !important;
+  }
+}

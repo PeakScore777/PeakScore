@@ -2276,8 +2276,7 @@ export default function CommunityPage() {
 
     // The card is not revealable until its visible banner and avatar are decoded.
     // Role icons and nameplate motion remain optional background enhancements.
-    let preparation: Promise<CommunityMemberProfile>;
-    preparation = (async () => {
+    const preparation = (async () => {
       const sourceProfile = cached?.isSystemBot
         ? cached
         : await loadCommunityProfileData(memberId);
@@ -2299,13 +2298,21 @@ export default function CommunityPage() {
       };
       communityProfileCacheRef.current.set(memberId, prepared);
       return prepared;
-    })().finally(() => {
-      if (communityProfilePreparationsRef.current.get(memberId) === preparation) {
-        communityProfilePreparationsRef.current.delete(memberId);
-      }
-    });
+    })();
 
     communityProfilePreparationsRef.current.set(memberId, preparation);
+    void preparation.then(
+      () => {
+        if (communityProfilePreparationsRef.current.get(memberId) === preparation) {
+          communityProfilePreparationsRef.current.delete(memberId);
+        }
+      },
+      () => {
+        if (communityProfilePreparationsRef.current.get(memberId) === preparation) {
+          communityProfilePreparationsRef.current.delete(memberId);
+        }
+      },
+    );
     return preparation;
   }, [loadCommunityProfileData]);
 
@@ -2340,8 +2347,7 @@ export default function CommunityPage() {
     setCommunityProfileTransitioning(false);
     setCommunityProfileError("");
     setSelectedCommunityProfile(immediateProfile);
-    // Keep the loading surface up only until the server profile data is ready.
-    // The complete card then appears while its images and decorative media load.
+    // Keep the loader visible until the full profile, banner and avatar are ready.
     setCommunityProfileLoading(true);
 
     let profileDeadlineTimer: number | null = null;

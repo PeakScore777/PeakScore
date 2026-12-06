@@ -74,6 +74,12 @@ body {
     color 200ms ease;
 }
 
+:root.ps-theme-switching *,
+:root.ps-theme-switching *::before,
+:root.ps-theme-switching *::after {
+  transition: none !important;
+}
+
 .pixel-font {
   font-family: var(--font-press-start), monospace;
 }

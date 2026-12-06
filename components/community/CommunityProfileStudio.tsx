@@ -8983,10 +8983,11 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
 }
 
 
-/* Foldable/tablet portrait: keep Avatar below the complete live profile preview. */
+/* Foldable/tablet portrait: separate the complete Avatar settings block
+   from the profile preview, whose card extends beyond its layout column. */
 @media (min-width: 681px) and (max-width: 1180px) and (orientation: portrait) {
   .ps-community-editor-settings-sidebar {
-    margin: 88px auto 0 !important;
+    margin: 140px auto 0 !important;
   }
 }
 

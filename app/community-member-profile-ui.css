@@ -4422,3 +4422,82 @@
     font-size: 16px !important;
   }
 }
+
+
+/* Portrait touch tablets: keep the public status bubble beside the avatar,
+   with a deliberate gap and a compact two-line preview. Touch devices should
+   never get stuck in the desktop hover-expanded state. */
+@media (min-width: 681px) and (max-width: 1180px) and (orientation: portrait) and (pointer: coarse) {
+  .ps-community-profile-overlay
+  .ps-community-profile-dialog.ps-community-profile-live-card
+  .ps-community-editor-preview-avatar-row {
+    overflow: visible !important;
+  }
+
+  .ps-community-profile-overlay
+  .ps-community-profile-dialog.ps-community-profile-live-card
+  .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord,
+  .ps-community-profile-overlay
+  .ps-community-profile-dialog.ps-community-profile-live-card
+  .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:hover,
+  .ps-community-profile-overlay
+  .ps-community-profile-dialog.ps-community-profile-live-card
+  .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:focus,
+  .ps-community-profile-overlay
+  .ps-community-profile-dialog.ps-community-profile-live-card
+  .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:focus-visible {
+    position: relative !important;
+    left: 190px !important;
+    top: 26px !important;
+    width: fit-content !important;
+    min-width: 146px !important;
+    max-width: min(320px, calc(100% - 210px)) !important;
+    min-height: 44px !important;
+    height: auto !important;
+    max-height: 54px !important;
+    padding: 9px 13px !important;
+    align-items: center !important;
+    overflow: hidden !important;
+    transform: none !important;
+    z-index: 16 !important;
+    box-sizing: border-box !important;
+  }
+
+  .ps-community-profile-overlay
+  .ps-community-profile-dialog.ps-community-profile-live-card
+  .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord > .ps-community-note-bubble-text,
+  .ps-community-profile-overlay
+  .ps-community-profile-dialog.ps-community-profile-live-card
+  .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:hover > .ps-community-note-bubble-text,
+  .ps-community-profile-overlay
+  .ps-community-profile-dialog.ps-community-profile-live-card
+  .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:focus > .ps-community-note-bubble-text,
+  .ps-community-profile-overlay
+  .ps-community-profile-dialog.ps-community-profile-live-card
+  .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:focus-visible > .ps-community-note-bubble-text {
+    display: -webkit-box !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    max-height: 38px !important;
+    overflow: hidden !important;
+    -webkit-box-orient: vertical !important;
+    -webkit-line-clamp: 2 !important;
+    line-clamp: 2 !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    word-break: normal !important;
+    text-overflow: ellipsis !important;
+    font-size: 14px !important;
+    line-height: 1.35 !important;
+  }
+
+  .ps-community-profile-overlay
+  .ps-community-profile-dialog.ps-community-profile-live-card
+  .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord .ps-community-note-bubble-edit {
+    width: 13px !important;
+    height: 13px !important;
+    flex: 0 0 13px !important;
+    margin-left: 4px !important;
+  }
+}

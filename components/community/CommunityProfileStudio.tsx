@@ -8986,7 +8986,7 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
 /* Foldable/tablet portrait: keep Avatar below the complete live profile preview. */
 @media (min-width: 681px) and (max-width: 1180px) and (orientation: portrait) {
   .ps-community-editor-settings-sidebar {
-    margin: 36px auto 0 !important;
+    margin: 88px auto 0 !important;
   }
 }
 

@@ -1810,7 +1810,7 @@ test("landscape tablet preview expands to its full profile content", () => {
   const responsiveStart = studio.lastIndexOf("Landscape tablet: let the complete profile card determine its own height.");
   assert.ok(responsiveStart >= 0);
   const responsive = studio.slice(responsiveStart);
-  assert.match(responsive, /@media \\(min-width: 761px\\) and \\(max-width: 1180px\\) and \\(orientation: landscape\\)/);
+  assert.ok(responsive.includes("@media (min-width: 761px) and (max-width: 1180px) and (orientation: landscape)"));
   assert.match(responsive, /overflow-y: auto !important/);
   assert.match(responsive, /height: auto !important/);
   assert.match(responsive, /min-height: 0 !important/);

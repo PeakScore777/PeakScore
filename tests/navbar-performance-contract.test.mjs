@@ -51,3 +51,21 @@ test("community-only styles are loaded by /comunidad instead of the global first
   assert.match(communityStyles, /\.ps-community-editor-v2/);
   assert.ok(communityStyles.length > 500_000, "the extracted community style bundle should retain the full visual system");
 });
+
+test("desktop platform options render above the global navbar while touch devices keep the compact menu", () => {
+  const optionsStart = navbar.indexOf('aria-label="Opciones de la plataforma"');
+  const primaryNavStart = navbar.indexOf('<nav\\n          aria-label="Navegación principal"');
+  assert.ok(optionsStart >= 0, "desktop options row must exist");
+  assert.ok(primaryNavStart > optionsStart, "desktop options must precede the global navbar");
+  const optionsRow = navbar.slice(optionsStart, primaryNavStart);
+
+  for (const label of ["APRENDE", "PROGRESO", "RETOS", "COMUNIDAD", "PRECIOS", "Reportar un bug"]) {
+    assert.ok(optionsRow.toLowerCase().includes(label.toLowerCase()), `Missing desktop option: ${label}`);
+  }
+  assert.match(optionsRow, /DropdownPanel/);
+  assert.match(navbar, /global-navbar-compact-menu-button/);
+  assert.match(navbar, /global-navbar-compact-menu-panel/);
+  assert.match(globalStyles, /@media \\(min-width: 1100px\\) and \\(hover: hover\\) and \\(pointer: fine\\)/);
+  assert.match(globalStyles, /\.global-navbar-desktop-options\\s*\\{\\s*display: flex !important/);
+  assert.match(globalStyles, /\.global-navbar-compact-menu-button,[\\s\\S]*?display: none !important/);
+});

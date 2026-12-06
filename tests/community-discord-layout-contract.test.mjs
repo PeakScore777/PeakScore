@@ -335,6 +335,11 @@ testCase("mobile members open as a full-screen channel-details view and the back
   assert.match(page, /community-member-roster-heading/);
   assert.match(page, /onClick=\{returnToChatFromMembers\}/);
   assert.match(page, /aria-label="Volver al chat"/);
+  const memberSheetHeader = page.slice(page.indexOf('className="community-member-mobile-view"'), page.indexOf("community-member-channel-info", page.indexOf('className="community-member-mobile-view"')));
+  assert.match(memberSheetHeader, /className="community-chat-tool community-member-toggle community-chat-tool-active community-member-sheet-toggle"/);
+  assert.match(memberSheetHeader, /<Users size=\{19\} strokeWidth=\{2\.2\}\\/>/);
+  assert.doesNotMatch(memberSheetHeader, /<ArrowLeft/);
+  assert.match(communityThemeStyles, /community-member-mobile-view \.community-member-sidebar-header \.community-member-sheet-toggle\)[\s\S]*?display: inline-grid !important[\s\S]*?width: 42px !important/);
   const returnToChat = page.slice(page.indexOf("function returnToChatFromMembers()"), page.indexOf("function handleMobileMembersTransitionEnd"));
   assert.match(returnToChat, /setMobileChannelsOpen\(false\)/);
   assert.match(returnToChat, /setMobileMembersDismissing\(false\)/);

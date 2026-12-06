@@ -618,39 +618,13 @@ export default function GlobalNavbar() {
         }`}
         style={{ position: "sticky", top: 0, zIndex: 1000, display: "block", visibility: "visible", opacity: 1 }}
       >
-        <nav
-          aria-label="Navegación principal"
-          className="relative flex min-h-[72px] w-full items-center gap-2 px-3 sm:px-6 lg:px-8"
+        <div
+          className={`global-navbar-desktop-options w-full items-center justify-center border-b px-6 ${isDark ? "border-white/10 bg-[#0b0c14]/95" : "border-slate-200 bg-slate-50/95"}`}
+          role="navigation"
+          aria-label="Opciones de la plataforma"
         >
-          {/* LOGO */}
-          <Link
-            href="/"
-            aria-label="PeakScore, inicio"
-            onClick={closeMenus}
-            className="group flex shrink-0 items-center gap-2"
-          >
-            <span className="relative flex h-10 w-10 shrink-0 items-center justify-center">
-              <Image
-                src="/images/branding/peakscore-logo-transparente2.png"
-                alt=""
-                fill
-                priority
-                sizes="40px"
-                className="object-contain"
-              />
-            </span>
-
-            <span
-              className={`text-[17px] font-black tracking-[-0.04em] transition-opacity group-hover:opacity-80 sm:text-[19px] ${
-                isDark ? "text-white" : "text-slate-950"
-              }`}
-            >
-              PeakScore
-            </span>
-          </Link>
-
           {/* NAVEGACIÓN CENTRAL */}
-          <div className="absolute left-1/2 hidden -translate-x-1/2 lg:block">
+          <div className="global-navbar-desktop-options w-full items-center justify-center">
             <div className="flex items-center gap-0.5">
               {/* APRENDE */}
               <div
@@ -809,6 +783,40 @@ export default function GlobalNavbar() {
               </button>
             </div>
           </div>
+
+
+        </div>
+
+        <nav
+          aria-label="Navegación principal"
+          className="relative flex min-h-[72px] w-full items-center gap-2 px-3 sm:px-6 lg:px-8"
+        >
+          {/* LOGO */}
+          <Link
+            href="/"
+            aria-label="PeakScore, inicio"
+            onClick={closeMenus}
+            className="group flex shrink-0 items-center gap-2"
+          >
+            <span className="relative flex h-10 w-10 shrink-0 items-center justify-center">
+              <Image
+                src="/images/branding/peakscore-logo-transparente2.png"
+                alt=""
+                fill
+                priority
+                sizes="40px"
+                className="object-contain"
+              />
+            </span>
+
+            <span
+              className={`text-[17px] font-black tracking-[-0.04em] transition-opacity group-hover:opacity-80 sm:text-[19px] ${
+                isDark ? "text-white" : "text-slate-950"
+              }`}
+            >
+              PeakScore
+            </span>
+          </Link>
 
           {/* CONTROLES DEL LADO DERECHO */}
           <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
@@ -1165,7 +1173,7 @@ export default function GlobalNavbar() {
                   : "Abrir navegación"
               }
               aria-expanded={mobileOpen}
-              className={`ml-1 flex h-10 w-10 items-center justify-center rounded-xl transition lg:hidden ${
+              className={`global-navbar-compact-menu-button ml-1 flex h-10 w-10 items-center justify-center rounded-xl transition ${
                 isDark
                   ? "text-white/80 hover:bg-white/[0.06]"
                   : "text-slate-600 hover:bg-slate-100"
@@ -1183,7 +1191,7 @@ export default function GlobalNavbar() {
         {/* NAVEGACIÓN MÓVIL */}
         {mobileOpen && (
           <div
-            className={`border-t px-3 pb-4 pt-3 lg:hidden ${
+            className={`global-navbar-compact-menu-panel border-t px-3 pb-4 pt-3 ${
               isDark
                 ? "border-white/10 bg-[#10101b]"
                 : "border-slate-200 bg-white"

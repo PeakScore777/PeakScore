@@ -5660,3 +5660,239 @@ body:has(.community-page[data-community-surface="light"])
     left: 0 !important;
   }
 }
+
+
+/* Tablet portrait typography and touch sizing.
+   Keep this scoped to touch/tablet portrait so desktop, landscape and phones
+   retain their own tuned density. The scale improves scanability without
+   forcing the channel list or chat into horizontal overflow. */
+@media (min-width: 681px) and (max-width: 1180px) and (orientation: portrait) {
+  /* Server identity and channel navigation */
+  .community-page .community-layout .community-server-header {
+    min-height: 82px !important;
+    padding: 12px 20px !important;
+  }
+  .community-page .community-layout .community-server-eyebrow {
+    font-size: 11px !important;
+    line-height: 1.45 !important;
+    letter-spacing: .08em !important;
+  }
+  .community-page .community-layout .community-server-name {
+    margin-top: 8px !important;
+    font-size: 14px !important;
+    line-height: 1.5 !important;
+    letter-spacing: .015em !important;
+  }
+  .community-page .community-layout .community-channel-list {
+    padding: 20px 14px 24px !important;
+  }
+  .community-page .community-layout .community-nav-section {
+    margin-bottom: 22px !important;
+  }
+  .community-page .community-layout .community-nav-heading-row {
+    min-height: 28px !important;
+    align-items: center !important;
+    padding: 0 10px 8px !important;
+  }
+  .community-page .community-layout .community-nav-heading {
+    font-size: 11px !important;
+    line-height: 1.5 !important;
+    letter-spacing: .075em !important;
+  }
+  .community-page .community-layout .community-nav-count {
+    font-size: 11px !important;
+    line-height: 1.4 !important;
+  }
+  .community-page .community-layout .community-nav-item {
+    min-height: 48px !important;
+    gap: 12px !important;
+    margin-top: 4px !important;
+    padding: 0 13px !important;
+    border-radius: 8px !important;
+    font-size: 16px !important;
+    line-height: 1.4 !important;
+    font-weight: 600 !important;
+  }
+  .community-page .community-layout .community-nav-item > svg,
+  .community-page .community-layout .community-channel-glyph {
+    width: 20px !important;
+    height: 20px !important;
+    flex: 0 0 20px !important;
+  }
+  .community-page .community-layout .community-channel-name {
+    min-width: 0 !important;
+    font-size: 16px !important;
+    line-height: 1.4 !important;
+  }
+  .community-page .community-layout .community-live-nav-pill,
+  .community-page .community-layout .community-channel-badge,
+  .community-page .community-layout .community-role-badge {
+    font-size: 10px !important;
+    line-height: 1.35 !important;
+    padding: 3px 7px !important;
+  }
+  .community-page .community-layout .community-unread-count {
+    min-width: 21px !important;
+    min-height: 21px !important;
+    font-size: 12px !important;
+    line-height: 1 !important;
+  }
+  .community-page .community-layout .community-channel-settings-button {
+    width: 38px !important;
+    min-width: 38px !important;
+    height: 42px !important;
+  }
+  .community-page .community-layout .community-channel-settings-button svg {
+    width: 18px !important;
+    height: 18px !important;
+  }
+  .community-page .community-layout .community-voice-channel-roster {
+    font-size: 13px !important;
+  }
+
+  /* Channel header, title and action buttons */
+  .community-page .community-layout .community-chat-header {
+    min-height: 72px !important;
+    padding-inline: 22px !important;
+  }
+  .community-page .community-layout .community-chat-title {
+    gap: 13px !important;
+  }
+  .community-page .community-layout .community-chat-title h1 {
+    font-size: 15px !important;
+    line-height: 1.5 !important;
+    letter-spacing: .045em !important;
+  }
+  .community-page .community-layout .community-chat-header-actions {
+    gap: 10px !important;
+  }
+  .community-page .community-layout .community-chat-tool {
+    min-width: 42px !important;
+    min-height: 42px !important;
+  }
+  .community-page .community-layout .community-chat-tool svg {
+    width: 21px !important;
+    height: 21px !important;
+  }
+  .community-page .community-layout .community-chat-member-count,
+  .community-page .community-layout .community-chat-online {
+    font-size: 13px !important;
+    line-height: 1.45 !important;
+  }
+
+  /* Messages: clear author, time and body hierarchy */
+  .community-page .community-layout .community-chat-message {
+    gap: 14px !important;
+    padding: 9px 22px 10px !important;
+  }
+  .community-page .community-layout .community-chat-avatar-column,
+  .community-page .community-layout .community-chat-avatar-trigger {
+    width: 44px !important;
+    min-width: 44px !important;
+    height: 44px !important;
+  }
+  .community-page .community-layout .community-chat-avatar {
+    width: 44px !important;
+    height: 44px !important;
+  }
+  .community-page .community-layout .community-chat-message-meta {
+    min-height: 24px !important;
+    gap: 9px !important;
+  }
+  .community-page .community-layout .community-chat-author,
+  .community-page .community-layout .community-chat-author-link {
+    font-size: 14px !important;
+    line-height: 1.45 !important;
+  }
+  .community-page .community-layout .community-chat-message-meta time,
+  .community-page .community-layout .community-chat-level,
+  .community-page .community-layout .community-chat-edited-label {
+    font-size: 11px !important;
+    line-height: 1.45 !important;
+  }
+  .community-page .community-layout .community-chat-message-body {
+    margin-top: 4px !important;
+    font-size: 17px !important;
+    line-height: 1.6 !important;
+    overflow-wrap: anywhere !important;
+  }
+  .community-page .community-layout .community-date-divider {
+    margin: 14px 20px 10px !important;
+    font-size: 10px !important;
+    line-height: 1.5 !important;
+  }
+  .community-page .community-layout .community-chat-action {
+    min-height: 32px !important;
+    padding: 5px 8px !important;
+    font-size: 12px !important;
+  }
+  .community-page .community-layout .community-chat-reaction-chip {
+    min-height: 30px !important;
+    padding: 4px 9px !important;
+    font-size: 13px !important;
+  }
+
+  /* Composer and placeholders */
+  .community-page .community-layout .community-chat-composer-wrap {
+    padding: 12px 18px max(12px, env(safe-area-inset-bottom)) !important;
+  }
+  .community-page .community-layout .community-chat-composer {
+    min-height: 56px !important;
+  }
+  .community-page .community-layout .community-chat-input,
+  .community-page .community-layout .community-chat-input::placeholder {
+    font-size: 17px !important;
+    line-height: 1.5 !important;
+  }
+  .community-page .community-layout .community-chat-add,
+  .community-page .community-layout .community-chat-send {
+    min-width: 42px !important;
+    min-height: 42px !important;
+  }
+  .community-page .community-layout .community-chat-hint,
+  .community-page .community-layout .community-chat-char-count {
+    font-size: 10px !important;
+    line-height: 1.45 !important;
+  }
+
+  /* Members screen / roster typography */
+  .community-page .community-layout .community-member-sidebar-header {
+    min-height: 72px !important;
+    padding-inline: 22px !important;
+  }
+  .community-page .community-layout .community-member-sidebar-header span,
+  .community-page .community-layout .community-member-sidebar-header strong,
+  .community-page .community-layout .community-member-group h2,
+  .community-page .community-layout .community-member-roster-heading {
+    font-size: 12px !important;
+    line-height: 1.5 !important;
+    letter-spacing: .045em !important;
+  }
+  .community-page .community-layout .community-member-sidebar-scroll {
+    padding: 16px 18px !important;
+  }
+  .community-page .community-layout .community-member-group {
+    margin-bottom: 20px !important;
+  }
+  .community-page .community-layout .community-member-row {
+    min-height: 58px !important;
+    gap: 12px !important;
+    padding: 7px 10px !important;
+  }
+  .community-page .community-layout .community-member-avatar {
+    width: 40px !important;
+    height: 40px !important;
+  }
+  .community-page .community-layout .community-member-copy strong,
+  .community-page .community-layout .community-member-nameplate {
+    font-size: 14px !important;
+    line-height: 1.45 !important;
+  }
+  .community-page .community-layout .community-member-copy small {
+    font-size: 12px !important;
+    line-height: 1.4 !important;
+  }
+  .community-page .community-layout .community-member-sidebar-footer {
+    font-size: 13px !important;
+  }
+}

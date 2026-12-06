@@ -596,7 +596,7 @@ export default function GlobalNavbar() {
   }
 
   const baseNavClass =
-    "flex h-10 items-center justify-center gap-1.5 rounded-xl px-3.5 text-[13px] font-extrabold transition-colors";
+    "flex h-11 items-center justify-center gap-2 rounded-xl px-4 text-[14px] font-extrabold transition-colors";
 
   const normalNavClass = isDark
     ? "text-white/75 hover:bg-white/[0.06] hover:text-white"
@@ -620,7 +620,7 @@ export default function GlobalNavbar() {
       >
         <nav
           aria-label="Navegación principal"
-          className="relative flex min-h-[72px] w-full items-center gap-2 px-3 sm:px-6 lg:px-8"
+          className="relative flex min-h-[84px] w-full items-center gap-3 px-3 sm:px-6 lg:px-8"
         >
           {/* LOGO */}
           <Link
@@ -629,7 +629,7 @@ export default function GlobalNavbar() {
             onClick={closeMenus}
             className="group flex shrink-0 items-center gap-2"
           >
-            <span className="relative flex h-10 w-10 shrink-0 items-center justify-center">
+            <span className="relative flex h-12 w-12 shrink-0 items-center justify-center">
               <Image
                 src="/images/branding/peakscore-logo-transparente2.png"
                 alt=""
@@ -641,7 +641,7 @@ export default function GlobalNavbar() {
             </span>
 
             <span
-              className={`text-[17px] font-black tracking-[-0.04em] transition-opacity group-hover:opacity-80 sm:text-[19px] ${
+              className={`text-[19px] font-black tracking-[-0.04em] transition-opacity group-hover:opacity-80 sm:text-[21px] ${
                 isDark ? "text-white" : "text-slate-950"
               }`}
             >
@@ -830,16 +830,16 @@ export default function GlobalNavbar() {
                   : "Cambiar a tema oscuro"
               }
               title={isDark ? "Tema claro" : "Tema oscuro"}
-              className={`flex h-10 w-10 items-center justify-center rounded-xl transition ${
+              className={`flex h-11 w-11 items-center justify-center rounded-xl transition ${
                 isDark
                   ? "text-violet-200 hover:bg-white/[0.06] hover:text-white"
                   : "text-slate-600 hover:bg-slate-100 hover:text-slate-950"
               }`}
             >
               {isDark ? (
-                <Moon className="h-[18px] w-[18px]" />
+                <Moon className="h-5 w-5" />
               ) : (
-                <Sun className="h-[18px] w-[18px]" />
+                <Sun className="h-5 w-5" />
               )}
             </button>
 
@@ -861,7 +861,7 @@ export default function GlobalNavbar() {
                 }}
                 aria-label="Abrir menú de usuario"
                 aria-expanded={profileOpen}
-                className={`relative flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border transition ${
+                className={`relative flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border transition ${
                   isDark
                     ? "border-white/15 bg-white/[0.05] hover:border-violet-300/50"
                     : "border-slate-200 bg-slate-100 hover:border-violet-400"
@@ -872,7 +872,7 @@ export default function GlobalNavbar() {
                     src={selectedCharacterAvatar}
                     alt={displayName}
                     fill
-                    sizes="40px"
+                    sizes="44px"
                     className="object-cover"
                   />
                 ) : profile?.avatarUrl ? (
@@ -901,7 +901,7 @@ export default function GlobalNavbar() {
               </button>
               ) : profileLoading ? (
                 <span
-                  className={`flex h-10 w-10 items-center justify-center rounded-full border ${isDark ? "border-white/10 bg-white/[0.04]" : "border-slate-200 bg-slate-100"}`}
+                  className={`flex h-11 w-11 items-center justify-center rounded-full border ${isDark ? "border-white/10 bg-white/[0.04]" : "border-slate-200 bg-slate-100"}`}
                   aria-label="Preparando perfil"
                   role="status"
                 >
@@ -911,7 +911,7 @@ export default function GlobalNavbar() {
                 <button
                   type="button"
                   aria-label="Menú de usuario"
-                  className={`flex h-10 w-10 items-center justify-center rounded-full border ${isDark ? "border-white/15 bg-white/[0.05] text-white/80" : "border-slate-200 bg-slate-100 text-slate-600"}`}
+                  className={`flex h-11 w-11 items-center justify-center rounded-full border ${isDark ? "border-white/15 bg-white/[0.05] text-white/80" : "border-slate-200 bg-slate-100 text-slate-600"}`}
                   onClick={() => setProfileOpen((current) => !current)}
                 >
                   <UserRound className="h-4 w-4"/>
@@ -920,7 +920,7 @@ export default function GlobalNavbar() {
                 <Link
                   href="/login"
                   onClick={closeMenus}
-                  className={`flex h-10 items-center justify-center rounded-xl px-4 text-sm font-extrabold transition ${
+                  className={`flex h-11 items-center justify-center rounded-xl px-5 text-sm font-extrabold transition ${
                     isDark
                       ? "bg-violet-500 text-white hover:bg-violet-400"
                       : "bg-violet-600 text-white hover:bg-violet-700"
@@ -1173,7 +1173,7 @@ export default function GlobalNavbar() {
                   : "Abrir navegación"
               }
               aria-expanded={mobileOpen}
-              className={`global-navbar-compact-menu-button ml-1 flex h-10 w-10 items-center justify-center rounded-xl transition ${
+              className={`global-navbar-compact-menu-button ml-1 flex h-11 w-11 items-center justify-center rounded-xl transition ${
                 isDark
                   ? "text-white/80 hover:bg-white/[0.06]"
                   : "text-slate-600 hover:bg-slate-100"

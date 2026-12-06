@@ -4513,3 +4513,18 @@
     top: 69px !important;
   }
 }
+
+
+/* Keep the read-only member profile clear of the sticky global navbar. */
+.ps-community-profile-overlay {
+  padding: 96px 24px 24px !important;
+  box-sizing: border-box !important;
+}
+@media (max-width: 620px) {
+  .ps-community-profile-overlay {
+    padding: 82px 10px 10px !important;
+  }
+  .ps-community-profile-overlay .ps-community-profile-dialog {
+    max-height: calc(100dvh - 96px) !important;
+  }
+}

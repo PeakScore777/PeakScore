@@ -2426,3 +2426,20 @@ testCase("mobile channel drawer and swipe curtain start below the fixed global n
   assert.match(finalDrawerCss, /height:calc\(100dvh - 76px\)!important/);
   assert.match(finalDrawerCss, /community-mobile-channel-gesture::after[\s\S]*?top:76px!important/);
 });
+
+
+testCase("mobile solo VC profile lift is shared by light and dark global themes", () => {
+  const liftStart = meetingsStyles.indexOf("Keep the solo VC profile aligned identically");
+  assert.ok(liftStart >= 0, "the shared mobile solo-profile alignment rule must exist");
+  const liftRule = meetingsStyles.slice(liftStart, liftStart + 460);
+  assert.match(liftRule, /\.community-page \.ps-meetings-room:has\(\.ps-meetings-mobile-topbar\)/);
+  assert.doesNotMatch(liftRule, /data-community-surface="light"/);
+  assert.match(liftRule, /translate3d\(0,-60px,0\)!important/);
+});
+
+testCase("mobile VC popovers avoid heavy backdrop blur on touch devices", () => {
+  const performanceRule = meetingsStyles.slice(meetingsStyles.lastIndexOf("Touch-device VC performance"));
+  assert.match(performanceRule, /@media \(max-width:760px\) and \(hover:none\)/);
+  assert.match(performanceRule, /\.ps-meetings-chat-panel[\s\S]*?backdrop-filter:none!important/);
+  assert.match(performanceRule, /\.ps-meetings-participants[\s\S]*?backdrop-filter:none!important/);
+});

@@ -277,7 +277,7 @@ testCase("signed-in member profile is ensured before loading the member roster",
 testCase("mobile member directory opens from a right swipe instead of the channel title", () => {
   assert.match(page, /onTouchStart=\{handleCommunityTouchStart\}/);
   assert.match(page, /onTouchEnd=\{handleCommunityTouchEnd\}/);
-  assert.match(page, /touch\.clientX >= width \* 0\.58/);
+  assert.match(page, /touch\.clientX >= serverRailWidth \+ width \* 0\.58/);
   assert.match(page, /setMemberListOpen\(shouldOpen\)/);
   assert.match(page, /setMemberListOpen\(false\)/);
   const titleStart = page.indexOf('<div className="community-chat-title">');

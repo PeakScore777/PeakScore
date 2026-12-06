@@ -13010,3 +13010,34 @@
     transform: translate3d(0, 0, 0) !important;
   }
 }
+
+/* Keep the account dock inside the channel drawer; never float it over chat. */
+@media
+  (max-width: 680px),
+  (min-width: 681px) and (max-width: 1180px) and (orientation: portrait),
+  (min-width: 681px) and (max-width: 1440px) and (orientation: landscape) and (pointer: coarse) {
+  .root :global(.community-layout .community-user-panel-dock) {
+    display: none !important;
+    will-change: auto !important;
+  }
+
+  .root :global(.community-layout.community-mobile-channels-open .community-user-panel-dock) {
+    position: fixed !important;
+    z-index: 250 !important;
+    display: flex !important;
+    left: 62px !important;
+    right: 8px !important;
+    bottom: max(8px, env(safe-area-inset-bottom)) !important;
+    width: auto !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    transform: none !important;
+  }
+}
+
+@media (min-width: 681px) and (max-width: 1440px) and (orientation: landscape) and (pointer: coarse) {
+  .root :global(.community-layout.community-mobile-channels-open .community-user-panel-dock) {
+    left: 66px !important;
+  }
+}

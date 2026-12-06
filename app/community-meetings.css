@@ -16077,3 +16077,134 @@ body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(
   color:#ffffff!important;
   -webkit-text-fill-color:#ffffff!important;
 }
+
+
+/* Compact desktop floating VC dock — the full room keeps its normal controls.
+   Mic and camera stay as split pills with a narrow device chevron, but the
+   minimized window uses small, balanced hit areas instead of oversized tiles. */
+@media (min-width:1181px) {
+  .ps-meetings-room.is-backgrounded .ps-meetings-controls {
+    align-items:center!important;
+    gap:8px!important;
+  }
+
+  .ps-meetings-room.is-backgrounded .ps-meetings-controls > .ps-meetings-control-group,
+  .ps-meetings-room.is-backgrounded .ps-meetings-controls > .ps-meetings-control-group[data-mobile-av-control] {
+    display:flex!important;
+    width:auto!important;
+    min-width:0!important;
+    max-width:none!important;
+    height:auto!important;
+    min-height:0!important;
+    flex:0 0 auto!important;
+    flex-direction:row!important;
+    align-items:center!important;
+    justify-content:center!important;
+    gap:0!important;
+  }
+
+  .ps-meetings-room.is-backgrounded .ps-meetings-controls > .ps-meetings-control-group[data-mobile-av-control="microphone"],
+  .ps-meetings-room.is-backgrounded .ps-meetings-controls > .ps-meetings-control-group[data-mobile-av-control="camera"] {
+    width:66px!important;
+    min-width:66px!important;
+    max-width:66px!important;
+    flex:0 0 66px!important;
+  }
+
+  .ps-meetings-room.is-backgrounded .ps-meetings-controls > .ps-meetings-control-group[data-mobile-av-control] > .ps-meetings-split-control,
+  .ps-meetings-room.is-backgrounded .ps-meetings-controls > .ps-meetings-control-group[data-mobile-av-control] > .ps-meetings-split-control.is-enabled,
+  .ps-meetings-room.is-backgrounded .ps-meetings-controls > .ps-meetings-control-group[data-mobile-av-control] > .ps-meetings-split-control.is-muted,
+  .ps-meetings-room.is-backgrounded .ps-meetings-controls > .ps-meetings-control-group[data-mobile-av-control] > .ps-meetings-split-control.is-camera-off {
+    display:flex!important;
+    box-sizing:border-box!important;
+    width:66px!important;
+    min-width:66px!important;
+    max-width:66px!important;
+    height:42px!important;
+    min-height:42px!important;
+    max-height:42px!important;
+    flex:0 0 66px!important;
+    align-items:stretch!important;
+    justify-content:stretch!important;
+    overflow:hidden!important;
+    border:1px solid #303136!important;
+    border-radius:12px!important;
+  }
+
+  .ps-meetings-room.is-backgrounded .ps-meetings-control-group[data-mobile-av-control] .ps-meetings-split-control > .ps-meetings-control {
+    display:inline-flex!important;
+    box-sizing:border-box!important;
+    width:44px!important;
+    min-width:44px!important;
+    max-width:44px!important;
+    height:40px!important;
+    min-height:40px!important;
+    max-height:40px!important;
+    flex:0 0 44px!important;
+    align-items:center!important;
+    justify-content:center!important;
+    padding:0!important;
+    border:0!important;
+    border-radius:11px 0 0 11px!important;
+    box-shadow:none!important;
+  }
+
+  .ps-meetings-room.is-backgrounded .ps-meetings-device-chevron,
+  .ps-meetings-room.is-backgrounded .ps-meetings-control-group[data-mobile-av-control] .ps-meetings-device-chevron,
+  .ps-meetings-room.is-backgrounded .ps-meetings-control-group[data-mobile-av-control] .ps-meetings-device-chevron[aria-expanded="true"] {
+    display:inline-flex!important;
+    box-sizing:border-box!important;
+    width:21px!important;
+    min-width:21px!important;
+    max-width:21px!important;
+    height:40px!important;
+    min-height:40px!important;
+    max-height:40px!important;
+    flex:0 0 21px!important;
+    align-items:center!important;
+    justify-content:center!important;
+    padding:0!important;
+    border:0!important;
+    border-left:1px solid rgb(255 255 255 / 8%)!important;
+    border-radius:0 11px 11px 0!important;
+    background:transparent!important;
+    box-shadow:none!important;
+  }
+
+  .ps-meetings-room.is-backgrounded .ps-meetings-controls > .ps-meetings-control-group:has(> .ps-meetings-control.ps-meetings-leave) {
+    width:42px!important;
+    min-width:42px!important;
+    max-width:42px!important;
+    flex:0 0 42px!important;
+  }
+
+  .ps-meetings-room.is-backgrounded .ps-meetings-controls > .ps-meetings-control-group:has(> .ps-meetings-control.ps-meetings-leave) > .ps-meetings-control.ps-meetings-leave {
+    display:inline-flex!important;
+    box-sizing:border-box!important;
+    width:42px!important;
+    min-width:42px!important;
+    max-width:42px!important;
+    height:42px!important;
+    min-height:42px!important;
+    max-height:42px!important;
+    flex:0 0 42px!important;
+    align-items:center!important;
+    justify-content:center!important;
+    padding:0!important;
+    border-radius:12px!important;
+  }
+
+  .ps-meetings-room.is-backgrounded .ps-meetings-control-group > small {
+    display:none!important;
+  }
+
+  .ps-meetings-room.is-backgrounded .ps-meetings-controls .ps-meetings-control > svg {
+    width:17px!important;
+    height:17px!important;
+  }
+
+  .ps-meetings-room.is-backgrounded .ps-meetings-device-chevron > svg {
+    width:12px!important;
+    height:12px!important;
+  }
+}

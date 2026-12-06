@@ -12,6 +12,7 @@ import GlobalNavbar from "@/components/layout/GlobalNavbar";
 import GlobalOrbyClassroomLauncher from "@/components/layout/GlobalOrbyClassroomLauncher";
 
 import "./globals.css";
+import "./mobile-navigation.css";
 import "react-inner-image-zoom/lib/styles.min.css";
 import "yet-another-react-lightbox/styles.css";
 

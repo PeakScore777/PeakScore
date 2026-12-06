@@ -5646,7 +5646,7 @@ body:has(.community-page[data-community-surface="light"])
   }
 
   .community-page .community-layout.community-mobile-viewport.community-mobile-channels-open::after,
-  .community-page .community-layout.community-mobile-chat-focused.community-mobile-channel-gesture::after {
+  .community-page .community-layout.community-mobile-viewport.community-mobile-channel-gesture::after {
     left: 0 !important;
   }
 }

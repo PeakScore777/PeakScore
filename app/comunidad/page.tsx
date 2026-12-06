@@ -6260,6 +6260,44 @@ export default function CommunityPage() {
     drag.panel.style.setProperty("--community-mobile-member-track-y", "0px");
   }
 
+  function returnToChatFromMembers() {
+    const layout = communityLayoutRef.current;
+    const memberSidebar = layout?.querySelector<HTMLElement>(".community-member-sidebar") ?? null;
+    const channelSidebar = layout?.querySelector<HTMLElement>(".community-sidebar") ?? null;
+
+    // Cancel any in-flight swipe/vertical dismissal before returning to chat.
+    if (mobileSwipeFrameRef.current !== null) {
+      window.cancelAnimationFrame(mobileSwipeFrameRef.current);
+      mobileSwipeFrameRef.current = null;
+    }
+    if (mobileMembersDragFrameRef.current !== null) {
+      window.cancelAnimationFrame(mobileMembersDragFrameRef.current);
+      mobileMembersDragFrameRef.current = null;
+    }
+    mobileChannelGestureRef.current = null;
+    mobileMemberGestureRef.current = null;
+    mobileSwipeLayersRef.current = null;
+    mobileMembersDragRef.current = null;
+    memberSwipeStartRef.current = null;
+
+    layout?.classList.remove(
+      "community-mobile-navigating",
+      "community-mobile-gesture-arming",
+      "community-mobile-channel-arming",
+      "community-mobile-member-arming",
+      "community-mobile-channel-gesture",
+      "community-mobile-member-gesture",
+    );
+    memberSidebar?.classList.remove("is-vertical-dragging", "is-vertical-dismissing");
+    memberSidebar?.style.removeProperty("transform");
+    memberSidebar?.style.removeProperty("--community-mobile-member-track-y");
+    channelSidebar?.style.removeProperty("transform");
+
+    setMobileChannelsOpen(false);
+    setMobileMembersDismissing(false);
+    setMemberListOpen(false);
+  }
+
   function handleMobileMembersTransitionEnd(event: React.TransitionEvent<HTMLElement>) {
     if (event.target !== event.currentTarget || event.propertyName !== "transform" || !mobileMembersDismissing) return;
     if (mobileMembersDragFrameRef.current !== null) {
@@ -8388,8 +8426,9 @@ export default function CommunityPage() {
               <button
                 type="button"
                 className="community-member-close"
-                onClick={() => setMemberListOpen(false)}
-                aria-label="Volver al canal"
+                onClick={returnToChatFromMembers}
+                aria-label="Volver al chat"
+                title="Volver al chat"
               >
                 <ArrowLeft size={20}/>
               </button>

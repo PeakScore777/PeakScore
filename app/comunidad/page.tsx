@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { Fragment, startTransition, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import Image from "next/image";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -11,7 +11,7 @@ import {
   Megaphone, Trophy, BookOpen, GraduationCap, Radio, Volume2, Podcast, MessageCircle,
   MoreHorizontal, Layers3, SmilePlus, Smile, Reply, FileImage, Pencil, Check, Copy,
   Palette, Settings2, ChevronDown, Settings, Plus, FolderPlus, Trash2, Star, Bot,
-  MicOff, CameraOff, Moon, Sun,
+  MicOff, CameraOff,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 import "./community-global.css";
@@ -3113,6 +3113,53 @@ export default function CommunityPage() {
   const appearanceStorageKey = userId && activeSpaceId
     ? "peakscore:community:appearance:" + userId + ":" + activeSpaceId
     : null;
+
+  // Community inherits the platform theme. Update DOM attributes immediately so
+  // large message/meeting trees do not wait for a full React render to recolor.
+  useEffect(() => {
+    const applyGlobalSurface = (value: unknown) => {
+      const mode = value === "light" ? "light" : "dark";
+      document.querySelectorAll<HTMLElement>(".community-page").forEach((element) => {
+        element.dataset.communitySurface = mode;
+      });
+      document.querySelectorAll<HTMLElement>(
+        ".community-message-reaction-picker-portal, .community-message-context-menu-portal",
+      ).forEach((element) => {
+        element.dataset.surface = mode;
+      });
+      startTransition(() => setAppearanceSurfaceMode(mode));
+    };
+
+    const readGlobalSurface = () => {
+      let savedTheme: string | null = null;
+      try {
+        savedTheme = window.localStorage.getItem("peakscore-theme");
+      } catch {
+        savedTheme = null;
+      }
+      applyGlobalSurface(savedTheme ?? document.documentElement.dataset.theme);
+    };
+
+    const handleGlobalThemeChange = (event: Event) => {
+      const nextTheme = (event as CustomEvent<"light" | "dark">).detail;
+      if (nextTheme === "light" || nextTheme === "dark") {
+        applyGlobalSurface(nextTheme);
+      }
+    };
+    const handleGlobalThemeStorage = (event: StorageEvent) => {
+      if (event.key === "peakscore-theme") {
+        applyGlobalSurface(event.newValue);
+      }
+    };
+
+    readGlobalSurface();
+    window.addEventListener("peakscore-theme-change", handleGlobalThemeChange);
+    window.addEventListener("storage", handleGlobalThemeStorage);
+    return () => {
+      window.removeEventListener("peakscore-theme-change", handleGlobalThemeChange);
+      window.removeEventListener("storage", handleGlobalThemeStorage);
+    };
+  }, []);
   const markChannelRead = useCallback((
     channelId: string,
     readerId: string | null,
@@ -3218,7 +3265,7 @@ export default function CommunityPage() {
     let cancelled = false;
     queueMicrotask(() => {
       if (cancelled) return;
-      let saved: { mode?: string; surfaceMode?: "dark" | "light" } = {};
+      let saved: { mode?: string } = {};
       try {
         saved = JSON.parse(window.localStorage.getItem(appearanceStorageKey) || "{}");
       } catch {
@@ -3236,7 +3283,6 @@ export default function CommunityPage() {
       setAppearanceMode(restoredMode);
       const restoredPalette = COMMUNITY_APPEARANCE_PALETTES.find((palette) => palette.id === restoredMode);
       setAppearanceSecondaryColor(restoredPalette?.accent ?? "#B7C0CB");
-      setAppearanceSurfaceMode(saved.surfaceMode === "light" ? "light" : "dark");
       setAppearanceLoadedKey(appearanceStorageKey);
     });
     return () => { cancelled = true; };
@@ -3248,7 +3294,6 @@ export default function CommunityPage() {
       window.localStorage.setItem(appearanceStorageKey, JSON.stringify({
         mode: appearanceMode,
         secondaryColor: appearanceSecondaryColor,
-        surfaceMode: appearanceSurfaceMode,
       }));
     } catch {
       // Appearance still applies in memory if local storage is unavailable.
@@ -6689,11 +6734,11 @@ export default function CommunityPage() {
               <div className="community-appearance-settings-scroll">
                 <section className="community-appearance-settings-section">
                   <div className="community-appearance-settings-heading">
-                    <div><h2>Tema</h2><p>Elige cómo quieres ver PeakScore Community.</p></div>
+                    <div><h2>Tema global</h2><p>La comunidad utiliza el mismo tema que el resto de PeakScore.</p></div>
                   </div>
-                  <div className="community-appearance-mode" role="group" aria-label="Modo de iluminación">
-                    <button type="button" className={appearanceSurfaceMode === "dark" ? "is-selected" : ""} onClick={() => setAppearanceSurfaceMode("dark")} aria-pressed={appearanceSurfaceMode === "dark"}><Moon size={15}/> Oscuro</button>
-                    <button type="button" className={appearanceSurfaceMode === "light" ? "is-selected" : ""} onClick={() => setAppearanceSurfaceMode("light")} aria-pressed={appearanceSurfaceMode === "light"}><Sun size={15}/> Claro</button>
+                  <div className="community-appearance-mode community-appearance-global-mode" role="status" aria-live="polite">
+                    <strong>{appearanceSurfaceMode === "dark" ? "Oscuro" : "Claro"}</strong>
+                    <span>Se cambia desde el botón de tema del navbar superior.</span>
                   </div>
                 </section>
 
@@ -6715,7 +6760,6 @@ export default function CommunityPage() {
                     <div><h2>Temas predeterminados</h2><p>Selecciona una combinación de fondo y color de acento.</p></div>
                     <button type="button" className="community-appearance-reset" onClick={() => {
                       setAppearanceMode("onyx");
-                      setAppearanceSurfaceMode("dark");
                       setAppearanceSecondaryColor("#B7C0CB");
                     }}>Restablecer</button>
                   </div>
@@ -7126,19 +7170,6 @@ export default function CommunityPage() {
                   <X size={16}/>
                 </button>
               </div>
-              <button
-                type="button"
-                className={"community-chat-tool community-theme-toggle " + (appearanceSurfaceMode === "dark" ? "is-sun-mode" : "is-moon-mode")}
-                onClick={() => setAppearanceSurfaceMode((current) => current === "dark" ? "light" : "dark")}
-                disabled={!appearanceStorageKey || appearanceLoadedKey !== appearanceStorageKey}
-                aria-label={appearanceSurfaceMode === "dark" ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
-                aria-pressed={appearanceSurfaceMode === "light"}
-                title={appearanceSurfaceMode === "dark" ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
-              >
-                {appearanceSurfaceMode === "dark"
-                  ? <Sun size={19} strokeWidth={2.4} aria-hidden="true"/>
-                  : <Moon size={19} strokeWidth={2.2} aria-hidden="true"/>}
-              </button>
               {isFounder && (
                 <button
                   type="button"

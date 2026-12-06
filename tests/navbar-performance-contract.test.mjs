@@ -69,11 +69,11 @@ test("desktop platform options share one row with the PeakScore brand and remain
   assert.ok(navbar.includes("global-navbar-compact-menu-button"));
   assert.ok(navbar.includes("global-navbar-compact-menu-panel"));
   assert.ok(globalStyles.includes("@media (min-width: 1024px) and (hover: hover) and (pointer: fine)"));
-  assert.ok(globalStyles.includes('header[data-peakscore-global-navbar="true"]::before'));
+  assert.ok(!globalStyles.includes('header[data-peakscore-global-navbar="true"]::before'), "the decorative top stripe is removed");
   assert.ok(globalStyles.includes(".global-navbar-desktop-options {\n    display: flex !important;"));
   assert.ok(globalStyles.includes(".global-navbar-compact-menu-button,\n  .global-navbar-compact-menu-panel {\n    display: none !important;"));
   assert.ok(!communityStyles.includes("body:has(.community-page) > header { display: none !important; }"),
     "community must not hide the global navbar");
-  assert.ok(communityStyles.includes("top: 72px;"));
-  assert.ok(communityStyles.includes("height: calc(100dvh - 72px);"));
+  assert.ok(communityStyles.includes("top: 84px;"));
+  assert.ok(communityStyles.includes("height: calc(100dvh - 84px);"));
 });

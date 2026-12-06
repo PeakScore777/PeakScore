@@ -12745,3 +12745,243 @@
     will-change: transform, opacity !important;
   }
 }
+
+
+/* Swipe performance + tablet landscape parity.
+   On touch tablets, channels and member details are full opaque pages above the
+   stable chat canvas. Only the page under the finger is composited during drag. */
+@media
+  (max-width: 680px),
+  (min-width: 681px) and (max-width: 1180px) and (orientation: portrait),
+  (min-width: 681px) and (max-width: 1440px) and (orientation: landscape) and (pointer: coarse) {
+  .root :global(.community-layout) {
+    touch-action: pan-y pinch-zoom !important;
+    overscroll-behavior-x: none !important;
+  }
+
+  .root :global(.community-layout .community-sidebar),
+  .root :global(.community-layout .community-member-sidebar) {
+    backface-visibility: hidden !important;
+    -webkit-backface-visibility: hidden !important;
+  }
+
+  .root :global(.community-layout.community-mobile-gesture-arming .community-server-rail),
+  .root :global(.community-layout.community-mobile-gesture-arming .community-chat-column),
+  .root :global(.community-layout.community-mobile-gesture-arming .community-user-panel-dock) {
+    will-change: auto !important;
+  }
+
+  .root :global(.community-layout.community-mobile-channel-arming .community-sidebar),
+  .root :global(.community-layout.community-mobile-channel-gesture .community-sidebar),
+  .root :global(.community-layout.community-mobile-member-arming .community-member-sidebar),
+  .root :global(.community-layout.community-mobile-member-gesture .community-member-sidebar) {
+    will-change: transform !important;
+    backface-visibility: hidden !important;
+    -webkit-backface-visibility: hidden !important;
+  }
+
+  .root :global(.community-layout.community-mobile-navigating .community-sidebar),
+  .root :global(.community-layout.community-mobile-navigating .community-member-sidebar) {
+    transition: none !important;
+  }
+
+  .root :global(.community-layout .community-sidebar) {
+    box-shadow: 8px 0 18px rgb(0 0 0 / 16%) !important;
+  }
+
+  .root :global(.community-layout .community-member-sidebar) {
+    box-shadow: -8px 0 18px rgb(0 0 0 / 12%) !important;
+  }
+}
+
+/* iPad and other touch-tablet landscape: swipe between full-width channel and
+   member pages just like portrait tablets. The server rail remains anchored. */
+@media (min-width: 681px) and (max-width: 1440px) and (orientation: landscape) and (pointer: coarse) {
+  .root :global(.community-layout),
+  .root :global(.community-layout:has(.community-member-sidebar)) {
+    display: block !important;
+    position: relative !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    isolation: isolate !important;
+    touch-action: pan-y pinch-zoom !important;
+  }
+
+  .root :global(.community-layout > .community-server-rail) {
+    position: absolute !important;
+    z-index: 260 !important;
+    top: 0 !important;
+    right: auto !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    width: 58px !important;
+    min-width: 58px !important;
+    max-width: 58px !important;
+    height: 100% !important;
+    transform: none !important;
+  }
+
+  .root :global(.community-layout > .community-chat-column) {
+    position: absolute !important;
+    z-index: 100 !important;
+    top: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    left: 58px !important;
+    display: flex !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+    transform: none !important;
+    visibility: visible !important;
+    transition: none !important;
+  }
+
+  .root :global(.community-layout > .community-sidebar),
+  .root :global(.community-layout > .community-sidebar:not(.community-sidebar-open)),
+  .root :global(.community-layout > .community-sidebar.community-sidebar-open) {
+    position: absolute !important;
+    z-index: 240 !important;
+    top: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    left: 58px !important;
+    display: flex !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: 100% !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+    transform: translate3d(-105%, 0, 0) !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+    transition: transform 220ms cubic-bezier(.2, .78, .2, 1) !important;
+    border-radius: 0 !important;
+    box-shadow: 8px 0 18px rgb(0 0 0 / 16%) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  .root :global(.community-layout.community-mobile-channels-open > .community-sidebar),
+  .root :global(.community-layout > .community-sidebar.community-sidebar-open) {
+    transform: translate3d(0, 0, 0) !important;
+  }
+
+  .root :global(.community-layout > .community-member-sidebar),
+  .root :global(.community-layout > .community-member-sidebar.community-member-sidebar-open) {
+    position: absolute !important;
+    z-index: 220 !important;
+    top: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    left: 58px !important;
+    display: flex !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: 100% !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+    transform: translate3d(105%, 0, 0) !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+    transition: transform 220ms cubic-bezier(.2, .78, .2, 1), visibility 220ms ease !important;
+    border-radius: 0 !important;
+    box-shadow: -8px 0 18px rgb(0 0 0 / 12%) !important;
+  }
+
+  .root :global(.community-layout.community-mobile-members-open > .community-member-sidebar),
+  .root :global(.community-layout > .community-member-sidebar.community-member-sidebar-open) {
+    transform: translate3d(0, 0, 0) !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+  }
+
+  .root :global(.community-layout.community-mobile-navigating > .community-member-sidebar) {
+    visibility: visible !important;
+    pointer-events: none !important;
+    transition: none !important;
+  }
+
+  .root :global(.community-layout.community-mobile-channels-open > .community-member-sidebar),
+  .root :global(.community-layout.community-mobile-channel-gesture > .community-member-sidebar),
+  .root :global(.community-layout.community-mobile-members-open > .community-sidebar) {
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+
+  .root :global(.community-layout.community-mobile-channel-gesture::after),
+  .root :global(.community-layout.community-mobile-channels-open::after) {
+    content: "" !important;
+    position: fixed !important;
+    z-index: 170 !important;
+    top: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    left: 58px !important;
+    display: block !important;
+    background: var(--community-theme-panel, #0d0f13) !important;
+    opacity: 1 !important;
+    pointer-events: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  .root :global(.community-layout.community-mobile-members-open .community-member-scrim),
+  .root :global(.community-layout.community-mobile-channels-open .community-member-scrim) {
+    display: none !important;
+  }
+
+  .root :global(.community-member-desktop-view) {
+    display: none !important;
+  }
+
+  .root :global(.community-member-mobile-view) {
+    display: flex !important;
+    flex: 1 1 auto !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    overflow: hidden !important;
+  }
+
+  .root :global(.community-mobile-menu) {
+    display: inline-grid !important;
+    flex: 0 0 42px !important;
+    width: 42px !important;
+    min-width: 42px !important;
+    height: 42px !important;
+    min-height: 42px !important;
+    place-items: center !important;
+  }
+
+  .root :global(.community-layout.community-mobile-navigating .community-sidebar),
+  .root :global(.community-layout.community-mobile-navigating .community-member-sidebar) {
+    transition: none !important;
+  }
+
+  .root :global(.community-layout.community-mobile-channel-arming .community-sidebar),
+  .root :global(.community-layout.community-mobile-channel-gesture .community-sidebar),
+  .root :global(.community-layout.community-mobile-member-arming .community-member-sidebar),
+  .root :global(.community-layout.community-mobile-member-gesture .community-member-sidebar) {
+    will-change: transform !important;
+    backface-visibility: hidden !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root :global(.community-layout .community-sidebar),
+  .root :global(.community-layout .community-member-sidebar) {
+    transition: none !important;
+  }
+}

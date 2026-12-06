@@ -5445,3 +5445,54 @@ body:has(.community-page[data-community-surface="light"])
     margin: 0 !important;
   }
 }
+
+
+/* On touch-first phones and tablets, the voice call fills the screen while
+   navigation is closed. Keep the channel drawer mounted and reveal it above
+   the call only while opening/dragging; otherwise display:none prevents the
+   swipe gesture from ever moving the panel. */
+@media
+  (max-width: 680px),
+  (min-width: 681px) and (max-width: 1180px) and (orientation: portrait),
+  (min-width: 681px) and (max-width: 1440px) and (orientation: landscape) and (pointer: coarse) {
+  .community-page .community-layout.community-meeting-channel:not(.community-mobile-channels-open):not(.community-mobile-channel-gesture) > .community-sidebar {
+    display: none !important;
+  }
+
+  .community-page .community-layout.community-meeting-channel.community-mobile-channels-open > .community-sidebar,
+  .community-page .community-layout.community-meeting-channel.community-mobile-channel-gesture > .community-sidebar {
+    position: fixed !important;
+    z-index: 420 !important;
+    top: 0 !important;
+    right: auto !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    display: flex !important;
+    width: min(340px, calc(100vw - 28px)) !important;
+    min-width: 0 !important;
+    max-width: 340px !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    overflow: hidden !important;
+    border-radius: 0 12px 12px 0 !important;
+    box-shadow: 18px 0 48px rgb(0 0 0 / 42%) !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+  }
+
+  .community-page .community-layout.community-meeting-channel.community-mobile-channels-open > .community-sidebar {
+    transform: translate3d(0, 0, 0) !important;
+  }
+
+  .community-page .community-layout.community-meeting-channel.community-mobile-channel-gesture > .community-sidebar {
+    transform: translate3d(-105%, 0, 0) !important;
+  }
+
+  .community-page .community-layout.community-meeting-channel.community-mobile-navigating.community-mobile-channel-gesture > .community-sidebar {
+    transition: none !important;
+  }
+
+  .community-page .community-layout.community-meeting-channel.community-mobile-channels-open > .community-server-rail {
+    display: none !important;
+  }
+}

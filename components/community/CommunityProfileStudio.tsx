@@ -9009,6 +9009,147 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
   }
 }
 
+/* Portrait-tablet profile editor typography pass.
+   Enlarge every text group that looked miniature in the 1024×1366 preview:
+   the live card, Avatar tile, theme swatches and colour controls. */
+@media (min-width: 681px) and (max-width: 1180px) and (orientation: portrait) {
+  /* Preview card: name and account identity */
+  .ps-community-editor-preview-card .ps-community-editor-preview-name-input {
+    height: 46px !important;
+    min-height: 46px !important;
+    font-size: 36px !important;
+    line-height: 1.15 !important;
+  }
+  .ps-community-editor-preview-card .ps-community-editor-preview-tag,
+  .ps-community-editor-preview-card .ps-community-editor-preview-pronouns {
+    font-size: 17px !important;
+    line-height: 1.4 !important;
+  }
+  .ps-community-editor-preview-card .ps-community-editor-preview-about-heading > span,
+  .ps-community-editor-preview-card .ps-community-profile-role-section .ps-community-editor-preview-about-heading > span {
+    font-size: 19px !important;
+    line-height: 1.4 !important;
+    font-weight: 800 !important;
+  }
+  .ps-community-editor-preview-card .ps-community-editor-preview-about-heading > small {
+    font-size: 14px !important;
+    line-height: 1.4 !important;
+  }
+  .ps-community-editor-preview-card .ps-community-editor-bio-display {
+    font-size: 21px !important;
+    line-height: 1.6 !important;
+    font-weight: 550 !important;
+  }
+  .ps-community-editor-preview-card .ps-community-profile-role-list {
+    gap: 12px !important;
+    row-gap: 10px !important;
+  }
+  .ps-community-editor-preview-card .ps-community-profile-role-item {
+    min-height: 40px !important;
+    gap: 8px !important;
+    padding: 7px 12px !important;
+    font-size: 15px !important;
+    line-height: 1.35 !important;
+    font-weight: 750 !important;
+  }
+  .ps-community-editor-preview-card .ps-community-profile-role-icon {
+    width: 22px !important;
+    height: 22px !important;
+    flex: 0 0 22px !important;
+  }
+  .ps-community-editor-preview-card .ps-community-editor-preview-meta > span {
+    font-size: 13px !important;
+    line-height: 1.5 !important;
+    letter-spacing: .12em !important;
+  }
+  .ps-community-editor-preview-card .ps-community-editor-preview-meta > strong {
+    font-size: 17px !important;
+    line-height: 1.5 !important;
+  }
+  .ps-community-editor-preview-card .ps-community-note-bubble,
+  .ps-community-editor-preview-card .ps-community-note-bubble-text {
+    font-size: 15px !important;
+    line-height: 1.45 !important;
+  }
+
+  /* Settings section headings and Avatar control */
+  .ps-community-editor-settings-sidebar > .ps-community-editor-settings-section {
+    gap: 15px !important;
+  }
+  .ps-community-editor-settings-section-title {
+    font-size: 15px !important;
+    line-height: 1.5 !important;
+    letter-spacing: .1em !important;
+    font-weight: 850 !important;
+  }
+  .ps-community-editor-avatar-tile {
+    min-height: 88px !important;
+    padding: 12px 15px !important;
+    gap: 14px !important;
+  }
+  .ps-community-editor-avatar-tile-image {
+    width: 58px !important;
+    height: 58px !important;
+    flex: 0 0 58px !important;
+  }
+  .ps-community-editor-avatar-tile > small {
+    font-size: 16px !important;
+    line-height: 1.45 !important;
+    font-weight: 700 !important;
+  }
+
+  /* Upper/lower theme cards and their hex values */
+  .ps-community-editor-theme-stop-list {
+    gap: 12px !important;
+  }
+  .ps-community-editor-theme-stop {
+    min-height: 84px !important;
+    grid-template-columns: 48px minmax(0, 1fr) !important;
+    gap: 5px 12px !important;
+    padding: 12px !important;
+  }
+  .ps-community-editor-theme-stop > .ps-community-editor-theme-stop-swatch {
+    width: 46px !important;
+    height: 46px !important;
+    min-width: 46px !important;
+    border-radius: 10px !important;
+  }
+  .ps-community-editor-theme-stop > span:nth-child(2) {
+    font-size: 16px !important;
+    line-height: 1.35 !important;
+    font-weight: 750 !important;
+  }
+  .ps-community-editor-theme-stop > small {
+    font-size: 13px !important;
+    line-height: 1.35 !important;
+    font-weight: 650 !important;
+  }
+
+  /* Keep color-picker labels, fields and any later editor options legible. */
+  .ps-community-editor-settings-sidebar .ps-community-color-picker-hue-wrap,
+  .ps-community-editor-settings-sidebar .ps-community-color-picker-hex,
+  .ps-community-editor-settings-sidebar .ps-community-color-picker-hex input,
+  .ps-community-editor-settings-sidebar .ps-community-editor-field-label,
+  .ps-community-editor-settings-sidebar .ps-community-editor-choice-row,
+  .ps-community-editor-settings-sidebar .ps-community-editor-choice-row > span {
+    font-size: 15px !important;
+    line-height: 1.5 !important;
+  }
+  .ps-community-editor-settings-sidebar input,
+  .ps-community-editor-settings-sidebar select,
+  .ps-community-editor-settings-sidebar textarea {
+    font-size: 16px !important;
+    line-height: 1.5 !important;
+  }
+  .ps-community-editor-settings-sidebar button {
+    font-size: 15px !important;
+  }
+  .ps-community-editor-settings-sidebar .ps-community-editor-settings-section-title + * {
+    margin-top: 2px !important;
+  }
+}
+
+
 `}
 </style>
     </div>

@@ -109,30 +109,40 @@ testCase("clicking a guardian mention opens the selected member's full profile",
 });
 
 
-testCase("profile loader remains visible until the complete profile banner is prepared", () => {
+testCase("profile loader waits for decoded banner and avatar but has a hard 2.5s limit", () => {
   const openStart = page.indexOf("const openCommunityProfile = useCallback");
   const openEnd = page.indexOf("const finishCommunityProfileBannerReveal", openStart);
   const openFlow = page.slice(openStart, openEnd);
   const preparationStart = page.indexOf("const prepareCommunityProfile = useCallback");
   const preparationEnd = page.indexOf("const prefetchCommunityProfile", preparationStart);
   const preparationFlow = page.slice(preparationStart, preparationEnd);
+  const imagePreloaderStart = page.indexOf("function preloadCommunityProfileImage(");
+  const imagePreloaderEnd = page.indexOf("function preloadCommunityProfileVideo(", imagePreloaderStart);
+  const imagePreloader = page.slice(imagePreloaderStart, imagePreloaderEnd);
 
   assert.match(openFlow, /createCommunityProfilePreview\(rosterMember, userId\)/);
   assert.match(openFlow, /setSelectedCommunityProfile\(immediateProfile\)/);
   assert.match(openFlow, /setCommunityProfileLoading\(true\)/);
   assert.doesNotMatch(openFlow, /setCommunityProfileLoading\(!immediateProfile\)/);
-  assert.match(openFlow, /await prepareCommunityProfile\(memberId\)/);
-  assert.match(openFlow, /Keep the loader visible until the actual banner element reports/);
+  assert.match(openFlow, /Promise\.race\(/);
+  assert.match(openFlow, /COMMUNITY_PROFILE_OPEN_DEADLINE_MS/);
+  assert.match(openFlow, /setCommunityProfileLoading\(false\)/);
+  assert.match(openFlow, /setSelectedCommunityProfile\(null\)/);
+  assert.match(openFlow, /exceededDeadline/);
+  assert.doesNotMatch(openFlow, /retryDelay|Reintentando conexión/);
   assert.match(preparationFlow, /&& cached\.bannerReady/);
-  assert.match(preparationFlow, /preloadCommunityProfileBanner\(sourceProfile\)/);
-  assert.match(preparationFlow, /loadCommunityProfileUiStyles\(\)\.catch/);
+  assert.match(preparationFlow, /const bannerAssets = await preloadCommunityProfileBanner\(sourceProfile\)/);
+  assert.match(preparationFlow, /await preloadCommunityProfileImage\(sourceProfile\.avatarUrl \|\| DEFAULT_COMMUNITY_AVATAR, 2200\)/);
+  assert.doesNotMatch(preparationFlow, /void preloadCommunityProfileBanner/);
+  assert.match(openFlow, /loadCommunityProfileUiStyles\(\)\.catch/);
+  assert.match(imagePreloader, /Keep the timeout active until decoding finishes/);
+  assert.match(page, /COMMUNITY_PROFILE_OPEN_DEADLINE_MS = 2450/);
   assert.match(page, /await preloadCommunityProfileImage\(previewUrl, 2000\)/);
   assert.match(page, /await preloadCommunityProfileImage\(bannerUrl, 2200\)/);
-  assert.match(page, /Prepared profile exceeded the 2\.5s target/);
 });
 
 
-testCase("catalogue MP4 profile banners never block first paint; the visible video hydrates later", async () => {
+testCase("catalogue MP4 profile banners preload their poster before reveal and hydrate motion later", async () => {
   const profileRoute = await readFile(new URL("../app/api/community/profile/[userId]/route.ts", import.meta.url), "utf8");
   const openStart = page.indexOf("const openCommunityProfile = useCallback");
   const openEnd = page.indexOf("const finishCommunityProfileBannerReveal", openStart);
@@ -142,7 +152,9 @@ testCase("catalogue MP4 profile banners never block first paint; the visible vid
   const selectedBanner = page.slice(selectedCardStart, selectedCardEnd);
 
   assert.match(profileRoute, /bannerType = poster\.content_type === "video\/mp4" \|\| poster\.content_type === "video\/webm" \? "video" : "image"/);
-  assert.match(openFlow, /await prepareCommunityProfile\(memberId\)/);
+  assert.match(openFlow, /prepareCommunityProfile\(memberId\)/);
+  assert.match(openFlow, /COMMUNITY_PROFILE_OPEN_DEADLINE_MS/);
+  assert.match(page, /await preloadCommunityProfileImage\(previewUrl, 2000\)/);
   assert.match(page, /await preloadCommunityProfileVideo\(bannerUrl, 2200\)/);
   assert.match(page, /void preloadCommunityProfileVideo\(bannerUrl, 2200\)\.catch/);
   assert.match(selectedBanner, /<video[\s\S]*?onLoadedData=\{\(event\) => \{[\s\S]*?finishCommunityProfileBannerReveal\(memberId\)/);
@@ -153,7 +165,7 @@ testCase("catalogue MP4 profile banners never block first paint; the visible vid
   assert.match(page, /communityProfileBannerRevealRef\.current === memberId/);
   assert.match(openFlow, /setCommunityProfileLoading\(true\)/);
   assert.match(openFlow, /communityProfileRequestRef\.current \+= 1/);
-  assert.match(openFlow, /Keep the loader visible until the actual banner element reports/);
+  assert.match(openFlow, /communityProfileError/);
   assert.match(page, /communityProfileCacheRef\.current\.set\(memberId, fallbackProfile\)/);
 });
 

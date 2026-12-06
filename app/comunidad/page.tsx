@@ -1749,7 +1749,7 @@ export default function CommunityPage() {
     const landscapeTouchTabletQuery = "(min-width: 681px) and (max-width: 1440px) and (orientation: landscape) and (pointer: coarse)";
     const mobileQuery = window.matchMedia("(max-width: 680px), " + portraitTabletQuery + ", " + landscapeTouchTabletQuery);
     const tabletLandscapeQuery = window.matchMedia(landscapeTouchTabletQuery);
-    const meetingMobileQuery = window.matchMedia("(max-width: 760px)");
+    const meetingMobileQuery = window.matchMedia("(max-width: 760px), " + portraitTabletQuery + ", " + landscapeTouchTabletQuery);
     const syncMemberPanelToViewport = () => {
       const mobileNavigation = mobileQuery.matches;
       setIsMobileCommunityViewport(mobileNavigation);
@@ -6372,6 +6372,7 @@ export default function CommunityPage() {
           width,
           dragging: false,
         };
+        if (!mobileMembersMounted) setMobileMembersMounted(true);
       } else if (mobileChannelsOpen && fromChannels) {
         mobileChannelGestureRef.current = {
           origin: "channels",

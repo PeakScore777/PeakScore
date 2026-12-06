@@ -8983,11 +8983,14 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
 }
 
 
-/* Foldable/tablet portrait: separate the complete Avatar settings block
-   from the profile preview, whose card extends beyond its layout column. */
+/* Portrait tablet: place Avatar and all following settings immediately
+   after the preview card; remove the oversized spacer from the old foldable pass. */
 @media (min-width: 681px) and (max-width: 1180px) and (orientation: portrait) {
+  .ps-community-editor-workspace-discord {
+    gap: 14px !important;
+  }
   .ps-community-editor-settings-sidebar {
-    margin: 140px auto 0 !important;
+    margin: 0 auto !important;
   }
 }
 

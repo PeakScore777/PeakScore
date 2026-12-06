@@ -543,6 +543,12 @@ testCase("profile editor and every community identity picker use obsidian black 
   assert.doesNotMatch(obsidianStudio, /\.ps-community-editor-preview-body\s*\{[^}]*background:\s*#000!important/);
 });
 
+testCase("mobile profile editor title follows the selected light or dark surface", () => {
+  assert.match(profileStudio, /\.ps-community-editor-v2\[data-surface-mode="dark"\] \.ps-community-editor-header h1\s*\{[\s\S]*?color:\s*#f2f4f7 !important;[\s\S]*?-webkit-text-fill-color:\s*#f2f4f7 !important;/);
+  assert.match(profileStudio, /\.ps-community-editor-v2\[data-surface-mode="light"\] \.ps-community-editor-header h1\s*\{[\s\S]*?color:\s*#202630 !important;[\s\S]*?-webkit-text-fill-color:\s*#202630 !important;/);
+  assert.doesNotMatch(profileStudio, /\.ps-community-editor-header h1\s*\{\s*color:\s*#f2f4f7 !important;/);
+});
+
 testCase("banner collection grid has no horizontal scrollbar and a premium vertical scrollbar", () => {
   const bannerGridRuleStart = profileStudio.lastIndexOf(".ps-community-poster-collection-modal > .ps-community-poster-collection-content > .ps-community-poster-collection-grid {");
   assert.ok(bannerGridRuleStart >= 0, "Could not locate the current poster collection scroll surface.");

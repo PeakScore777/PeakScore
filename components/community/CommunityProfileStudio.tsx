@@ -8991,11 +8991,11 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
   }
 }
 
-/* Foldable/tablet landscape: the preview is stacked above settings at this
-   breakpoint, so reserve clear space after the full card before showing Avatar. */
+/* Foldable/tablet landscape: add real space after the complete profile card
+   before the Avatar settings heading and its upload tile. */
 @media (min-width: 681px) and (max-width: 900px) and (orientation: landscape) {
   .ps-community-editor-settings-sidebar {
-    margin: 64px auto 0 !important;
+    margin: 120px auto 0 !important;
   }
 }
 

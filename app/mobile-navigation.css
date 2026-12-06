@@ -165,8 +165,7 @@
     border-radius: 0;
     color: #8d9bad;
   }
-
-
+}
 
 @media (max-width: 390px) {
   header[data-peakscore-global-navbar="true"] > nav {

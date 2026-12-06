@@ -667,6 +667,14 @@ const COMMUNITY_ROLE_ICON_PATHS: Record<string, string> = {
   bot: "/images/bots/keruv-avatar.webp",
 };
 
+const COMMUNITY_ARCANGEL_ROLE_ICON_PATH = "/images/community/roles/arcangel.png";
+const COMMUNITY_ARCANGEL_BOT_IDS = new Set<string>([RAFAEL_BOT_ID, MIGUEL_BOT_ID]);
+
+function getCommunityBotRoleIcon(botId: string | null | undefined, avatarUrl?: string | null): string {
+  if (botId && COMMUNITY_ARCANGEL_BOT_IDS.has(botId)) return COMMUNITY_ARCANGEL_ROLE_ICON_PATH;
+  return avatarUrl ?? COMMUNITY_ROLE_ICON_PATHS.bot;
+}
+
 const COMMUNITY_ROLE_PRESENTATION: Record<string, { label: string; badgeColor: string; position: number }> = {
   bot: { label: "Ofanim", badgeColor: "#D6B56C", position: -1 },
   fundador: { label: "Founder", badgeColor: "#8B5CF6", position: 0 },
@@ -1231,7 +1239,7 @@ async function preloadCommunityProfileMedia(profile: CommunityMemberProfile) {
 
   for (const role of profile.roles ?? []) {
     const roleIcon = role.roleKey === "bot" && profile.isSystemBot
-      ? (profile.avatarUrl ?? COMMUNITY_ROLE_ICON_PATHS.bot)
+      ? getCommunityBotRoleIcon(profile.userId, profile.avatarUrl)
       : COMMUNITY_ROLE_ICON_PATHS[role.roleKey] ?? COMMUNITY_ROLE_ICON_PATHS.miembro;
     if (roleIcon) tasks.push(preloadCommunityProfileImage(roleIcon));
   }
@@ -7461,7 +7469,7 @@ export default function CommunityPage() {
                                     >
                                       <Image
                                         src={message.isBotMessage && role.role_key === "bot"
-                                          ? (message.author?.avatar_url ?? COMMUNITY_ROLE_ICON_PATHS.bot)
+                                          ? getCommunityBotRoleIcon(message.author?.id, message.author?.avatar_url)
                                           : COMMUNITY_ROLE_ICON_PATHS[role.role_key] ?? COMMUNITY_ROLE_ICON_PATHS.miembro}
                                         alt=""
                                         aria-hidden="true"
@@ -7476,7 +7484,7 @@ export default function CommunityPage() {
                                       <div className="community-chat-role-card-heading">
                                         <Image
                                           src={message.isBotMessage && role.role_key === "bot"
-                                          ? (message.author?.avatar_url ?? COMMUNITY_ROLE_ICON_PATHS.bot)
+                                          ? getCommunityBotRoleIcon(message.author?.id, message.author?.avatar_url)
                                           : COMMUNITY_ROLE_ICON_PATHS[role.role_key] ?? COMMUNITY_ROLE_ICON_PATHS.miembro}
                                           alt=""
                                           aria-hidden="true"
@@ -9181,7 +9189,7 @@ export default function CommunityPage() {
                           "--role-color": /^#[0-9a-f]{6}$/i.test(role.badgeColor) ? role.badgeColor : (selectedCommunityProfile.accentColor ?? "#929AA6"),
                         } as CSSProperties}>
                           <Image src={selectedCommunityProfile.isSystemBot && role.roleKey === "bot"
-                            ? (selectedCommunityProfile.avatarUrl ?? COMMUNITY_ROLE_ICON_PATHS.bot)
+                            ? getCommunityBotRoleIcon(selectedCommunityProfile.userId, selectedCommunityProfile.avatarUrl)
                             : COMMUNITY_ROLE_ICON_PATHS[role.roleKey] ?? COMMUNITY_ROLE_ICON_PATHS.miembro} alt="" aria-hidden="true" width={18} height={18} className="ps-community-profile-role-icon"/>
                           <span>{role.label}</span>
                         </span>

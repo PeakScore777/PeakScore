@@ -6822,7 +6822,7 @@ export default function CommunityPage() {
 
         </nav>
 
-        <aside id="community-channel-drawer" className={"community-sidebar " + (mobileChannelsOpen ? "community-sidebar-open" : "")} style={isMeetingChannel && isMobileCommunityViewport ? { display: "none" } : undefined}>
+        <aside id="community-channel-drawer" className={"community-sidebar " + (mobileChannelsOpen ? "community-sidebar-open" : "")}>
           <div className="community-server-header relative isolate flex min-h-[78px] items-center overflow-visible border-b border-[#28313d] px-3 py-2">
             {activeSpace?.banner_url
               && activeSpaceBannerMediaKind === "video"

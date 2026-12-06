@@ -1771,7 +1771,9 @@ export default function CommunityPage() {
   }, []);
 
   useEffect(() => {
-    if (!userId || !activeSpace?.id || !window.matchMedia("(max-width: 680px), (min-width: 681px) and (max-width: 1180px) and (orientation: portrait)").matches || mobileMembersMounted) return;
+    const touchTabletLandscape = "(min-width: 681px) and (max-width: 1440px) and (orientation: landscape) and (pointer: coarse)";
+    const touchTabletPortrait = "(min-width: 681px) and (max-width: 1180px) and (orientation: portrait)";
+    if (!userId || !activeSpace?.id || !window.matchMedia("(max-width: 680px), " + touchTabletPortrait + ", " + touchTabletLandscape).matches || mobileMembersMounted) return;
     let cancelled = false;
     let idleToken: number | null = null;
     let fallbackTimer: number | null = null;
@@ -6278,7 +6280,7 @@ export default function CommunityPage() {
       memberSwipeStartRef.current = null;
       mobileChannelGestureRef.current = null;
       mobileMemberGestureRef.current = null;
-      mobileSwipeLayersRef.current = null;
+      clearMobileChannelDrag();
       return;
     }
 
@@ -6404,6 +6406,13 @@ export default function CommunityPage() {
   }
 
   function handleCommunityTouchMove(event: React.TouchEvent<HTMLDivElement>) {
+    if (event.touches.length !== 1) {
+      mobileChannelGestureRef.current = null;
+      mobileMemberGestureRef.current = null;
+      memberSwipeStartRef.current = null;
+      clearMobileChannelDrag();
+      return;
+    }
     const channelGesture = mobileChannelGestureRef.current;
     const memberGesture = mobileMemberGestureRef.current;
     const gesture = channelGesture ?? memberGesture;

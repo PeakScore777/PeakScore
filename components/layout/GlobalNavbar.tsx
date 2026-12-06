@@ -259,23 +259,6 @@ export default function GlobalNavbar() {
   const [checkingAuth, setCheckingAuth] = useState(false);
 
   const isDark = theme === "dark";
-  const hideMobileBottomNav =
-    pathname === "/login" ||
-    pathname.startsWith("/register") ||
-    pathname === "/forgot-password" ||
-    pathname === "/update-password" ||
-    pathname === "/orby" ||
-    pathname.startsWith("/dashboard") ||
-    pathname.startsWith("/simulacros/") ||
-    pathname.startsWith("/aprender/juegos/") ||
-    pathname === "/aprender/archivo-de-los-enigmas" ||
-    pathname.includes("/leccion/") ||
-    pathname === "/comunidad/en-vivo" ||
-    pathname === "/character-test" ||
-    pathname === "/cinematic-test" ||
-    pathname.startsWith("/intro");
-  const showMobileBottomNav = !hideMobileBottomNav;
-
   const displayName =
     profile?.fullName?.trim() || "Estudiante";
 
@@ -1249,7 +1232,7 @@ export default function GlobalNavbar() {
                   active={pathname === "/aprender"}
                   onClick={closeMenus}
                 >
-                  <BookOpen size={19}/> <span>Aprender</span>
+                  <span>Aprender</span>
                 </MobileNavLink>
                 <MobileNavLink
                   href="/aprender/juegos"
@@ -1257,7 +1240,7 @@ export default function GlobalNavbar() {
                   active={isActivePath(pathname, "/aprender/juegos")}
                   onClick={closeMenus}
                 >
-                  <Trophy size={19}/> <span>Juegos</span>
+                  <span>Juegos</span>
                 </MobileNavLink>
               </section>
 
@@ -1269,7 +1252,7 @@ export default function GlobalNavbar() {
                   disabled={checkingAuth}
                   className="global-navbar-mobile-drawer-action"
                 >
-                  <ClipboardCheck size={19}/> <span>Simulacros</span>
+                  <span>Práctica</span>
                 </button>
               </section>
 
@@ -1281,7 +1264,7 @@ export default function GlobalNavbar() {
                   active={isActivePath(pathname, "/comunidad")}
                   onClick={closeMenus}
                 >
-                  <Users size={19}/> <span>Comunidad</span>
+                  <span>Comunidad</span>
                 </MobileNavLink>
               </section>
 
@@ -1293,7 +1276,7 @@ export default function GlobalNavbar() {
                   active={isActivePath(pathname, "/perfil/rango")}
                   onClick={closeMenus}
                 >
-                  <Trophy size={19}/> <span>Rango</span>
+                  <span>Rango</span>
                 </MobileNavLink>
                 <MobileNavLink
                   href="/perfil/personaje"
@@ -1301,7 +1284,7 @@ export default function GlobalNavbar() {
                   active={isActivePath(pathname, "/perfil") && !isActivePath(pathname, "/perfil/rango")}
                   onClick={closeMenus}
                 >
-                  <UserRound size={19}/> <span>Perfil</span>
+                  <span>Perfil</span>
                 </MobileNavLink>
                 <MobileNavLink
                   href="/precios"
@@ -1310,7 +1293,7 @@ export default function GlobalNavbar() {
                   onClick={closeMenus}
                   premium
                 >
-                  <ShieldCheck size={19}/> <span>Precios</span>
+                  <span>Precios</span>
                 </MobileNavLink>
               </section>
 
@@ -1328,55 +1311,6 @@ export default function GlobalNavbar() {
           </div>
         )}
 
-
-      {showMobileBottomNav && (
-        <nav
-          className="peakscore-mobile-bottom-nav"
-          aria-label="Navegación rápida"
-          data-peakscore-mobile-bottom-nav="true"
-        >
-          <Link
-            href="/aprender"
-            className={"peakscore-mobile-bottom-nav__item" + (isActivePath(pathname, "/aprender") ? " is-active" : "")}
-            aria-current={isActivePath(pathname, "/aprender") ? "page" : undefined}
-          >
-            <span className="peakscore-mobile-bottom-nav__icon"><BookOpen size={21}/></span>
-            <span>Aprende</span>
-          </Link>
-          <Link
-            href="/simulacros"
-            className={"peakscore-mobile-bottom-nav__item" + (isActivePath(pathname, "/simulacros") ? " is-active" : "")}
-            aria-current={isActivePath(pathname, "/simulacros") ? "page" : undefined}
-          >
-            <span className="peakscore-mobile-bottom-nav__icon"><ClipboardCheck size={21}/></span>
-            <span>Práctica</span>
-          </Link>
-          <Link
-            href="/comunidad"
-            className={"peakscore-mobile-bottom-nav__item is-center" + (isActivePath(pathname, "/comunidad") ? " is-active" : "")}
-            aria-current={isActivePath(pathname, "/comunidad") ? "page" : undefined}
-          >
-            <span className="peakscore-mobile-bottom-nav__icon"><Users size={23}/></span>
-            <span>Comunidad</span>
-          </Link>
-          <Link
-            href="/perfil/rango"
-            className={"peakscore-mobile-bottom-nav__item" + (isActivePath(pathname, "/perfil/rango") ? " is-active" : "")}
-            aria-current={isActivePath(pathname, "/perfil/rango") ? "page" : undefined}
-          >
-            <span className="peakscore-mobile-bottom-nav__icon"><Trophy size={21}/></span>
-            <span>Rango</span>
-          </Link>
-          <Link
-            href="/perfil/personaje"
-            className={"peakscore-mobile-bottom-nav__item" + (isActivePath(pathname, "/perfil") && !isActivePath(pathname, "/perfil/rango") ? " is-active" : "")}
-            aria-current={isActivePath(pathname, "/perfil") && !isActivePath(pathname, "/perfil/rango") ? "page" : undefined}
-          >
-            <span className="peakscore-mobile-bottom-nav__icon"><UserRound size={21}/></span>
-            <span>Perfil</span>
-          </Link>
-        </nav>
-      )}
 
       {bugOpen && (
         <BugReportModal

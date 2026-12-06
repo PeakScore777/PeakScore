@@ -7136,14 +7136,14 @@ export default function CommunityPage() {
                 </button>
               )}
               <button type="button"
-                className={"community-chat-tool community-member-toggle " + (memberListOpen ? "community-chat-tool-active" : "")}
+                className={"community-chat-tool community-member-toggle community-mobile-member-shortcut " + (memberListOpen ? "community-chat-tool-active" : "")}
                 onClick={() => {
                   void playMeetingEventSound("interface-click");
                   if (!memberListOpen) setMobileMembersMounted(true);
                   setMemberListOpen((value) => !value);
                 }}
                 aria-label={memberListOpen ? "Ocultar lista de miembros" : "Mostrar lista de miembros"}
-                aria-pressed={memberListOpen} title="Miembros">
+                aria-controls="community-member-sidebar" aria-pressed={memberListOpen} title="Miembros">
                 <Users size={19} strokeWidth={2.2}/>
               </button>
             </div>}
@@ -8269,7 +8269,7 @@ export default function CommunityPage() {
           />
         )}
         {!loading && (!isMeetingChannel || isMobileCommunityViewport) && (
-        <aside className={"community-member-sidebar" + (memberListOpen ? " community-member-sidebar-open" : "") + (mobileMembersDismissing ? " is-vertical-dismissing" : "") + (isMeetingChannel ? " is-meeting-community-roster" : "")} aria-label="Directorio de miembros de PeakScore" onTransitionEnd={handleMobileMembersTransitionEnd}>
+        <aside id="community-member-sidebar" className={"community-member-sidebar" + (memberListOpen ? " community-member-sidebar-open" : "") + (mobileMembersDismissing ? " is-vertical-dismissing" : "") + (isMeetingChannel ? " is-meeting-community-roster" : "")} aria-label="Directorio de miembros de PeakScore" onTransitionEnd={handleMobileMembersTransitionEnd}>
             {!isMobileCommunityViewport && <div className="community-member-desktop-view">
               <header className="community-member-sidebar-header">
                 <span className="community-member-sidebar-heading">

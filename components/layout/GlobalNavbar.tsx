@@ -5,14 +5,17 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  BookOpen,
   Bug,
   ChevronDown,
+  ClipboardCheck,
   LogOut,
   Menu,
   Moon,
   NotebookPen,
   ShieldCheck,
   Sun,
+  Trophy,
   Upload,
   Users,
   UserRound,
@@ -256,6 +259,22 @@ export default function GlobalNavbar() {
   const [checkingAuth, setCheckingAuth] = useState(false);
 
   const isDark = theme === "dark";
+  const hideMobileBottomNav =
+    pathname === "/login" ||
+    pathname.startsWith("/register") ||
+    pathname === "/forgot-password" ||
+    pathname === "/update-password" ||
+    pathname === "/orby" ||
+    pathname.startsWith("/dashboard") ||
+    pathname.startsWith("/simulacros/") ||
+    pathname.startsWith("/aprender/juegos/") ||
+    pathname === "/aprender/archivo-de-los-enigmas" ||
+    pathname.includes("/leccion/") ||
+    pathname === "/comunidad/en-vivo" ||
+    pathname === "/character-test" ||
+    pathname === "/cinematic-test" ||
+    pathname.startsWith("/intro");
+  const showMobileBottomNav = !hideMobileBottomNav;
 
   const displayName =
     profile?.fullName?.trim() || "Estudiante";
@@ -819,7 +838,10 @@ export default function GlobalNavbar() {
         </div>
 
           {/* CONTROLES DEL LADO DERECHO */}
-          <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
+          <div
+            data-peakscore-global-navbar-actions="true"
+            className="global-navbar-actions ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1"
+          >
             {/* TEMA */}
             <button
               type="button"
@@ -1188,95 +1210,104 @@ export default function GlobalNavbar() {
           </div>
         </nav>
 
-        {/* NAVEGACIÓN MÓVIL */}
+          {/* NAVEGACIÓN MÓVIL: panel lateral como app, manteniendo la página debajo */}
         {mobileOpen && (
-          <div
-            className={`global-navbar-compact-menu-panel border-t px-3 pb-4 pt-3 ${
-              isDark
-                ? "border-white/10 bg-[#10101b]"
-                : "border-slate-200 bg-white"
-            }`}
-          >
-            <div className="space-y-1">
-              <MobileNavLink
-                href="/aprender"
-                dark={isDark}
-                active={pathname === "/aprender"}
-                onClick={closeMenus}
-              >
-                Aprende · Niveles
-              </MobileNavLink>
+          <div className="global-navbar-mobile-drawer-layer">
+            <button
+              type="button"
+              className="global-navbar-mobile-drawer-backdrop"
+              aria-label="Cerrar navegación"
+              onClick={closeMenus}
+            />
+            <aside
+              id="peakscore-mobile-navigation-drawer"
+              className={`global-navbar-compact-menu-panel global-navbar-mobile-drawer ${isDark ? "is-dark" : "is-light"}`}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Navegación de PeakScore"
+            >
+              <div className="global-navbar-mobile-drawer-heading">
+                <div>
+                  <strong>PeakScore</strong>
+                  <span>Explora la plataforma</span>
+                </div>
+                <button type="button" onClick={closeMenus} aria-label="Cerrar menú">
+                  <X size={19}/>
+                </button>
+              </div>
 
-              <MobileNavLink
-                href="/aprender/juegos"
-                dark={isDark}
-                active={isActivePath(pathname, "/aprender/juegos")}
-                onClick={closeMenus}
-              >
-                Juegos
-              </MobileNavLink>
+              <section className="global-navbar-mobile-drawer-section" aria-label="Aprende">
+                <p>APRENDE</p>
+                <MobileNavLink
+                  href="/aprender"
+                  dark={isDark}
+                  active={isActivePath(pathname, "/aprender")}
+                  onClick={closeMenus}
+                >
+                  <BookOpen size={19}/> <span>Aprender</span>
+                </MobileNavLink>
+                <MobileNavLink
+                  href="/aprender/juegos"
+                  dark={isDark}
+                  active={isActivePath(pathname, "/aprender/juegos")}
+                  onClick={closeMenus}
+                >
+                  <Trophy size={19}/> <span>Juegos</span>
+                </MobileNavLink>
+              </section>
 
-              <button
-                type="button"
-                onClick={() => void handleSimulations()}
-                disabled={checkingAuth}
-                className={`flex h-12 w-full items-center rounded-xl px-4 text-left text-sm font-extrabold transition ${
-                  isDark
-                    ? "text-white/85 hover:bg-white/[0.05]"
-                    : "text-slate-800 hover:bg-slate-100"
-                }`}
-              >
-                Simulacros
-              </button>
+              <section className="global-navbar-mobile-drawer-section" aria-label="Práctica">
+                <p>PRÁCTICA</p>
+                <button
+                  type="button"
+                  onClick={() => void handleSimulations()}
+                  disabled={checkingAuth}
+                  className="global-navbar-mobile-drawer-action"
+                >
+                  <ClipboardCheck size={19}/> <span>Simulacros</span>
+                </button>
+              </section>
 
-              <MobileNavLink
-                href="/progreso"
-                dark={isDark}
-                active={isActivePath(pathname, "/progreso")}
-                onClick={closeMenus}
-              >
-                Progreso
-              </MobileNavLink>
+              <section className="global-navbar-mobile-drawer-section" aria-label="Comunidad">
+                <p>COMUNIDAD</p>
+                <MobileNavLink
+                  href="/comunidad"
+                  dark={isDark}
+                  active={isActivePath(pathname, "/comunidad")}
+                  onClick={closeMenus}
+                >
+                  <Users size={19}/> <span>Comunidad</span>
+                </MobileNavLink>
+              </section>
 
-              <MobileNavLink
-                href="/retos"
-                dark={isDark}
-                active={isActivePath(pathname, "/retos")}
-                onClick={closeMenus}
-              >
-                Retos
-              </MobileNavLink>
-
-              <MobileNavLink
-                href="/comunidad/ranking"
-                dark={isDark}
-                active={isActivePath(
-                  pathname,
-                  "/comunidad/ranking",
-                )}
-                onClick={closeMenus}
-              >
-                Comunidad · Ranking
-              </MobileNavLink>
-
-              <MobileNavLink
-                href="/comunidad"
-                dark={isDark}
-                active={pathname === "/comunidad"}
-                onClick={closeMenus}
-              >
-                Comunidad
-              </MobileNavLink>
-
-              <MobileNavLink
-                href="/precios"
-                dark={isDark}
-                active={isActivePath(pathname, "/precios")}
-                onClick={closeMenus}
-                premium
-              >
-                Precios
-              </MobileNavLink>
+              <section className="global-navbar-mobile-drawer-section" aria-label="Tu cuenta">
+                <p>TU CUENTA</p>
+                <MobileNavLink
+                  href="/perfil/rango"
+                  dark={isDark}
+                  active={isActivePath(pathname, "/perfil/rango")}
+                  onClick={closeMenus}
+                >
+                  <Trophy size={19}/> <span>Rango</span>
+                </MobileNavLink>
+                <MobileNavLink
+                  href="/perfil/personaje"
+                  dark={isDark}
+                  active={isActivePath(pathname, "/perfil") && !isActivePath(pathname, "/perfil/rango")}
+                  onClick={closeMenus}
+                >
+                  <UserRound size={19}/> <span>Perfil</span>
+                </MobileNavLink>
+                <MobileNavLink
+                  href="/precios"
+                  dark={isDark}
+                  active={isActivePath(pathname, "/precios")}
+                  onClick={closeMenus}
+                  premium
+                >
+                  <ShieldCheck size={19}/> <span>Precios</span>
+                </MobileNavLink>
+              </section>
 
               <button
                 type="button"
@@ -1284,19 +1315,63 @@ export default function GlobalNavbar() {
                   closeMenus();
                   setBugOpen(true);
                 }}
-                className={`flex h-12 w-full items-center gap-3 rounded-xl px-4 text-sm font-extrabold transition ${
-                  isDark
-                    ? "text-white/70 hover:bg-white/[0.05]"
-                    : "text-slate-700 hover:bg-slate-100"
-                }`}
+                className="global-navbar-mobile-drawer-action is-muted"
               >
-                <Bug className="h-4 w-4" />
-                Reportar un bug
+                <Bug size={18}/> <span>Reportar un bug</span>
               </button>
-            </div>
+            </aside>
           </div>
         )}
       </header>
+
+      {showMobileBottomNav && (
+        <nav
+          className="peakscore-mobile-bottom-nav"
+          aria-label="Navegación rápida"
+          data-peakscore-mobile-bottom-nav="true"
+        >
+          <Link
+            href="/aprender"
+            className={"peakscore-mobile-bottom-nav__item" + (isActivePath(pathname, "/aprender") ? " is-active" : "")}
+            aria-current={isActivePath(pathname, "/aprender") ? "page" : undefined}
+          >
+            <span className="peakscore-mobile-bottom-nav__icon"><BookOpen size={21}/></span>
+            <span>Aprende</span>
+          </Link>
+          <Link
+            href="/simulacros"
+            className={"peakscore-mobile-bottom-nav__item" + (isActivePath(pathname, "/simulacros") ? " is-active" : "")}
+            aria-current={isActivePath(pathname, "/simulacros") ? "page" : undefined}
+          >
+            <span className="peakscore-mobile-bottom-nav__icon"><ClipboardCheck size={21}/></span>
+            <span>Práctica</span>
+          </Link>
+          <Link
+            href="/comunidad"
+            className={"peakscore-mobile-bottom-nav__item is-center" + (isActivePath(pathname, "/comunidad") ? " is-active" : "")}
+            aria-current={isActivePath(pathname, "/comunidad") ? "page" : undefined}
+          >
+            <span className="peakscore-mobile-bottom-nav__icon"><Users size={23}/></span>
+            <span>Comunidad</span>
+          </Link>
+          <Link
+            href="/perfil/rango"
+            className={"peakscore-mobile-bottom-nav__item" + (isActivePath(pathname, "/perfil/rango") ? " is-active" : "")}
+            aria-current={isActivePath(pathname, "/perfil/rango") ? "page" : undefined}
+          >
+            <span className="peakscore-mobile-bottom-nav__icon"><Trophy size={21}/></span>
+            <span>Rango</span>
+          </Link>
+          <Link
+            href="/perfil/personaje"
+            className={"peakscore-mobile-bottom-nav__item" + (isActivePath(pathname, "/perfil") && !isActivePath(pathname, "/perfil/rango") ? " is-active" : "")}
+            aria-current={isActivePath(pathname, "/perfil") && !isActivePath(pathname, "/perfil/rango") ? "page" : undefined}
+          >
+            <span className="peakscore-mobile-bottom-nav__icon"><UserRound size={21}/></span>
+            <span>Perfil</span>
+          </Link>
+        </nav>
+      )}
 
       {bugOpen && (
         <BugReportModal
@@ -1407,12 +1482,12 @@ function MobileNavLink({
 }) {
   const classes = premium
     ? dark
-      ? "bg-gradient-to-r from-cyan-300 via-violet-300 to-fuchsia-300 bg-clip-text text-transparent"
-      : "bg-gradient-to-r from-emerald-600 via-cyan-600 to-violet-600 bg-clip-text text-transparent"
+      ? "text-amber-300"
+      : "text-amber-700"
     : active
       ? dark
-        ? "bg-violet-500/15 text-white"
-        : "bg-violet-50 text-violet-800"
+        ? "bg-cyan-300/10 text-cyan-100 ring-1 ring-inset ring-cyan-300/20"
+        : "bg-cyan-50 text-cyan-800"
       : dark
         ? "text-white/85 hover:bg-white/[0.05]"
         : "text-slate-800 hover:bg-slate-100";
@@ -1421,7 +1496,8 @@ function MobileNavLink({
     <Link
       href={href}
       onClick={onClick}
-      className={`flex h-12 items-center rounded-xl px-4 text-sm font-extrabold transition ${classes}`}
+      aria-current={active ? "page" : undefined}
+      className={`flex h-12 items-center gap-3 rounded-xl px-4 text-sm font-extrabold transition ${classes}`}
     >
       {children}
     </Link>

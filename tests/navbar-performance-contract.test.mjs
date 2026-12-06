@@ -52,20 +52,28 @@ test("community-only styles are loaded by /comunidad instead of the global first
   assert.ok(communityStyles.length > 500_000, "the extracted community style bundle should retain the full visual system");
 });
 
-test("desktop platform options render above the global navbar while touch devices keep the compact menu", () => {
+test("desktop platform options share one row with the PeakScore brand and remain above community content", () => {
   const optionsStart = navbar.indexOf('aria-label="Opciones de la plataforma"');
   const primaryNavStart = navbar.indexOf('aria-label="Navegación principal"');
+  const primaryNavEnd = navbar.indexOf("</nav>", primaryNavStart);
   assert.ok(optionsStart >= 0, "desktop options row must exist");
-  assert.ok(primaryNavStart > optionsStart, "desktop options must precede the global navbar");
-  const optionsRow = navbar.slice(optionsStart, primaryNavStart);
+  assert.ok(primaryNavStart >= 0 && optionsStart > primaryNavStart && optionsStart < primaryNavEnd,
+    "desktop options must be inside the primary one-row navbar");
+  const optionsRow = navbar.slice(optionsStart, primaryNavEnd);
 
-  for (const label of ["APRENDE", "PROGRESO", "RETOS", "COMUNIDAD", "PRECIOS", "Reportar un bug"]) {
+  for (const label of ["Aprende", "Progreso", "Retos", "Comunidad", "Precios", "Reportar un bug"]) {
     assert.ok(optionsRow.toLowerCase().includes(label.toLowerCase()), `Missing desktop option: ${label}`);
   }
+  assert.ok(navbar.indexOf('aria-label="PeakScore, inicio"') < optionsStart, "PeakScore brand appears before desktop options");
   assert.ok(optionsRow.includes("DropdownPanel"));
   assert.ok(navbar.includes("global-navbar-compact-menu-button"));
   assert.ok(navbar.includes("global-navbar-compact-menu-panel"));
   assert.ok(globalStyles.includes("@media (min-width: 1024px) and (hover: hover) and (pointer: fine)"));
-  assert.ok(globalStyles.includes(".global-navbar-desktop-options {\n  display: flex !important;"));
+  assert.ok(globalStyles.includes("header[data-peakscore-global-navbar=\\"true\\"]::before"));
+  assert.ok(globalStyles.includes(".global-navbar-desktop-options {\n    display: flex !important;"));
   assert.ok(globalStyles.includes(".global-navbar-compact-menu-button,\n  .global-navbar-compact-menu-panel {\n    display: none !important;"));
+  assert.ok(!communityStyles.includes("body:has(.community-page) > header { display: none !important; }"),
+    "community must not hide the global navbar");
+  assert.ok(communityStyles.includes("top: 72px;"));
+  assert.ok(communityStyles.includes("height: calc(100dvh - 72px);"));
 });

@@ -10932,9 +10932,19 @@
     color: #354154 !important;
   }
 
-  .root[data-community-surface="light"] :global(.community-layout .community-member-channel-info) {
+  .root[data-community-surface="light"] :global(.community-layout .community-member-sidebar .community-member-channel-info) {
     min-height: 76px !important;
     border-bottom: 1px solid #e5e9ef !important;
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    background-image: none !important;
+    color: #202630 !important;
+    box-shadow: none !important;
+  }
+
+  .root[data-community-surface="light"] :global(.community-layout .community-member-sidebar .community-member-channel-copy > strong) {
+    color: #202630 !important;
+    -webkit-text-fill-color: #202630 !important;
   }
 
   .root[data-community-surface="light"] :global(.community-layout .community-member-channel-icon) {
@@ -10992,19 +11002,48 @@
     background: #eef1f5 !important;
   }
 
-  /* Explicit exception: only "Tu perfil" retains its black card and white label. */
-  .root[data-community-surface="light"] :global(.community-layout .community-member-self-section) {
-    border: 1px solid #171a1f !important;
-    border-bottom-color: #171a1f !important;
-    background: #050607 !important;
-    background-color: #050607 !important;
-    color: #f2f4f7 !important;
+  /* Only the signed-in user's clickable card is black. The entire
+     "Tu perfil" heading strip and its surrounding section stay white. */
+  .root[data-community-surface="light"] :global(.community-layout .community-member-sidebar .community-member-self-section) {
+    padding: 0 0 13px !important;
+    border: 0 !important;
+    border-bottom: 1px solid #e0e5ec !important;
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color: #202630 !important;
+    box-shadow: none !important;
   }
 
-  .root[data-community-surface="light"] :global(.community-layout .community-member-self-label),
-  .root[data-community-surface="light"] :global(.community-layout .community-member-self-row),
-  .root[data-community-surface="light"] :global(.community-layout .community-member-self-row .community-member-copy) {
+  .root[data-community-surface="light"] :global(.community-layout .community-member-sidebar .community-member-self-heading) {
+    display: flex !important;
+    width: 100% !important;
+    min-height: 30px !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    margin: 0 !important;
+    padding: 0 8px !important;
+    border: 0 !important;
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color: #202630 !important;
+    box-shadow: none !important;
+  }
+
+  .root[data-community-surface="light"] :global(.community-layout .community-member-sidebar .community-member-self-label) {
+    display: block !important;
+    width: 100% !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    background-color: transparent !important;
+    color: #202630 !important;
+    -webkit-text-fill-color: #202630 !important;
+  }
+
+  .root[data-community-surface="light"] :global(.community-layout .community-member-sidebar .community-member-self-row),
+  .root[data-community-surface="light"] :global(.community-layout .community-member-sidebar .community-member-self-row .community-member-copy) {
     color: #f2f4f7 !important;
+    -webkit-text-fill-color: #f2f4f7 !important;
   }
 
   .root[data-community-surface="light"] :global(.community-layout .community-member-self-row) {

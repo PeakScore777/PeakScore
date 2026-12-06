@@ -655,7 +655,7 @@ export default function GlobalNavbar() {
           >
             <span className="relative flex h-11 w-11 shrink-0 items-center justify-center">
               <Image
-                src="/images/branding/peakscore-logo-transparente2.png"
+                src="/images/branding/peakscore-navbar-logo.png"
                 alt=""
                 fill
                 priority

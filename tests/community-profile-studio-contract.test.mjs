@@ -1795,3 +1795,12 @@ test("mobile profile editor title receives a 7px offset without moving the close
   assert.match(mobileTitle, /translateX\(7px\)/);
   assert.doesNotMatch(mobileTitle, /\.ps-community-editor-close/);
 });
+
+test("landscape tablet profile editor keeps the settings rail aligned with the preview top", () => {
+  const landscapeStart = studio.indexOf("@media (min-width: 921px) and (max-width: 1180px) and (orientation: landscape)");
+  assert.ok(landscapeStart >= 0);
+  const landscapeEnd = studio.indexOf("\\n}", landscapeStart);
+  const landscape = studio.slice(landscapeStart, landscapeEnd >= 0 ? landscapeEnd + 2 : undefined);
+  assert.match(landscape, /grid-template-columns: minmax\\(290px, 0\\.86fr\\) minmax\\(0, 1\\.14fr\\)/);
+  assert.match(landscape, /\\.ps-community-editor-settings-sidebar \\{[\\s\\S]*?align-self: stretch !important[\\s\\S]*?margin: 0 !important/);
+});

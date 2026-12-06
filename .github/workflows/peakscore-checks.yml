@@ -110,6 +110,9 @@ jobs:
       - name: Orby regression tests
         run: npm run test:orby
 
+      - name: Global navbar and mobile navigation contract tests
+        run: npm run test:navbar-performance
+
       - name: PeakScore Meetings contract tests
         run: npm run test:community-meetings
 

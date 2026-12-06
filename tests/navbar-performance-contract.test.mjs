@@ -65,7 +65,7 @@ test("desktop platform options render above the global navbar while touch device
   assert.ok(optionsRow.includes("DropdownPanel"));
   assert.ok(navbar.includes("global-navbar-compact-menu-button"));
   assert.ok(navbar.includes("global-navbar-compact-menu-panel"));
-  assert.ok(globalStyles.includes("@media (min-width: 1100px) and (hover: hover) and (pointer: fine)"));
+  assert.ok(globalStyles.includes("@media (min-width: 1024px) and (hover: hover) and (pointer: fine)"));
   assert.ok(globalStyles.includes(".global-navbar-desktop-options {\n  display: flex !important;"));
   assert.ok(globalStyles.includes(".global-navbar-compact-menu-button,\n  .global-navbar-compact-menu-panel {\n    display: none !important;"));
 });

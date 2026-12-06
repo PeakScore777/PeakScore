@@ -3352,3 +3352,36 @@ body:has(.community-page[data-community-surface="light"]) {
   content:none!important;
   display:none!important;
 }
+
+
+
+/* Light profile editor: remove only the outer settings trays, preserve inner option cards. */
+:root:has(.community-page[data-community-surface="light"]) .ps-community-editor-v2 .ps-community-editor-settings-sidebar {
+  background:transparent!important;
+  background-color:transparent!important;
+  border:0!important;
+  box-shadow:none!important;
+}
+
+:root:has(.community-page[data-community-surface="light"]) .ps-community-editor-v2 .ps-community-editor-settings-sidebar > .ps-community-editor-settings-section {
+  border:0!important;
+  outline:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  background-color:transparent!important;
+  background-image:none!important;
+  box-shadow:none!important;
+}
+
+/* Keep the actual controls/cards distinct; only their large parent frames vanish. */
+:root:has(.community-page[data-community-surface="light"]) .ps-community-editor-v2 .ps-community-editor-settings-sidebar :is(
+  .ps-community-editor-avatar-tile,
+  .ps-community-editor-theme-stop,
+  .ps-community-editor-choice-row,
+  .ps-community-editor-choice-frame,
+  .ps-community-editor-nameplate-tile,
+  .ps-community-editor-banner-current,
+  .ps-community-editor-plate-current
+) {
+  border-radius:10px!important;
+}

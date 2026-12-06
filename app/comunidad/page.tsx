@@ -2282,8 +2282,10 @@ export default function CommunityPage() {
         ? cached
         : await loadCommunityProfileData(memberId);
 
-      const bannerAssets = await preloadCommunityProfileBanner(sourceProfile);
-      await preloadCommunityProfileImage(sourceProfile.avatarUrl || DEFAULT_COMMUNITY_AVATAR, 2200);
+      const [bannerAssets] = await Promise.all([
+        preloadCommunityProfileBanner(sourceProfile),
+        preloadCommunityProfileImage(sourceProfile.avatarUrl || DEFAULT_COMMUNITY_AVATAR, 2200),
+      ]);
 
       void preloadCommunityProfileMedia(sourceProfile).catch((mediaError: unknown) => {
         keepCommunityDiagnosticsPrivate("[PeakScore Community] Optional profile media preload skipped.", mediaError);

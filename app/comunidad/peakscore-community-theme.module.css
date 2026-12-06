@@ -13041,3 +13041,176 @@
     left: 66px !important;
   }
 }
+
+
+ 
+/* Phone navigation: chat, channels and members each own the full viewport. */
+/* Phones are a single-page surface: hide the server rail and let the active
+   chat, channel browser, or member directory occupy the complete viewport.
+   The swipe handler still owns the same drawers and writes only transforms. */
+@media (max-width: 680px) {
+  .root:global(.community-page) :global(.community-layout) {
+    position: relative !important;
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    isolation: isolate !important;
+  }
+
+  .root:global(.community-page) :global(.community-layout > .community-server-rail) {
+    display: none !important;
+    position: absolute !important;
+    width: 0 !important;
+    min-width: 0 !important;
+    max-width: 0 !important;
+    height: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+
+  .root:global(.community-page) :global(.community-layout > .community-chat-column) {
+    position: absolute !important;
+    inset: 0 !important;
+    top: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    display: flex !important;
+    width: 100% !important;
+    min-width: 100% !important;
+    max-width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: 100% !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+    transform: none !important;
+    z-index: 20 !important;
+    visibility: visible !important;
+    transition: none !important;
+  }
+
+  .root:global(.community-page) :global(.community-layout > .community-sidebar) {
+    position: absolute !important;
+    inset: 0 !important;
+    top: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    display: flex !important;
+    width: 100% !important;
+    min-width: 100% !important;
+    max-width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: 100% !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+    transform: translate3d(-100%, 0, 0) !important;
+    z-index: 240 !important;
+    visibility: visible !important;
+    pointer-events: none !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    transition: transform 220ms cubic-bezier(.2, .78, .2, 1) !important;
+  }
+
+  .root:global(.community-page) :global(.community-layout.community-mobile-channels-open > .community-sidebar),
+  .root:global(.community-page) :global(.community-layout > .community-sidebar.community-sidebar-open) {
+    transform: translate3d(0, 0, 0) !important;
+    pointer-events: auto !important;
+  }
+
+  .root:global(.community-page) :global(.community-layout.community-mobile-navigating > .community-sidebar),
+  .root:global(.community-page) :global(.community-layout.community-mobile-channel-gesture > .community-sidebar) {
+    visibility: visible !important;
+    pointer-events: none !important;
+    transition: none !important;
+  }
+
+  .root:global(.community-page) :global(.community-layout > .community-member-sidebar) {
+    position: absolute !important;
+    inset: 0 !important;
+    top: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    display: flex !important;
+    width: 100% !important;
+    min-width: 100% !important;
+    max-width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: 100% !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+    transform: translate3d(100%, 0, 0) !important;
+    z-index: 260 !important;
+    visibility: visible !important;
+    pointer-events: none !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    transition: transform 220ms cubic-bezier(.2, .78, .2, 1) !important;
+  }
+
+  .root:global(.community-page) :global(.community-layout.community-mobile-members-open > .community-member-sidebar),
+  .root:global(.community-page) :global(.community-layout > .community-member-sidebar.community-member-sidebar-open) {
+    transform: translate3d(0, 0, 0) !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+  }
+
+  .root:global(.community-page) :global(.community-layout.community-mobile-navigating > .community-member-sidebar),
+  .root:global(.community-page) :global(.community-layout.community-mobile-member-gesture > .community-member-sidebar) {
+    visibility: visible !important;
+    pointer-events: none !important;
+    transition: none !important;
+  }
+
+  .root:global(.community-page) :global(.community-layout.community-mobile-channels-open > .community-member-sidebar),
+  .root:global(.community-page) :global(.community-layout.community-mobile-channel-gesture > .community-member-sidebar),
+  .root:global(.community-page) :global(.community-layout.community-mobile-members-open > .community-sidebar) {
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+
+  .root:global(.community-page) :global(.community-layout.community-mobile-channel-gesture::after),
+  .root:global(.community-page) :global(.community-layout.community-mobile-channels-open::after) {
+    content: "" !important;
+    position: fixed !important;
+    z-index: 170 !important;
+    inset: 0 !important;
+    display: block !important;
+    background: var(--community-theme-panel, #0d0f13) !important;
+    opacity: 1 !important;
+    pointer-events: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  .root:global(.community-page) :global(.community-layout .community-member-scrim) {
+    display: none !important;
+  }
+
+  .root:global(.community-page) :global(.community-layout .community-user-panel-dock) {
+    display: none !important;
+  }
+
+  .root:global(.community-page) :global(.community-layout.community-mobile-channels-open .community-user-panel-dock) {
+    position: fixed !important;
+    z-index: 250 !important;
+    display: flex !important;
+    left: 8px !important;
+    right: 8px !important;
+    bottom: max(8px, env(safe-area-inset-bottom)) !important;
+    width: auto !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    transform: none !important;
+  }
+}

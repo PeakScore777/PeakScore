@@ -8991,6 +8991,14 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
   }
 }
 
+/* Foldable/tablet landscape: the preview is stacked above settings at this
+   breakpoint, so reserve clear space after the full card before showing Avatar. */
+@media (min-width: 681px) and (max-width: 900px) and (orientation: landscape) {
+  .ps-community-editor-settings-sidebar {
+    margin: 64px auto 0 !important;
+  }
+}
+
 /* Narrow phone editor uses the same stacked preview/settings flow. */
 @media (max-width: 680px) {
   .ps-community-editor-settings-sidebar {

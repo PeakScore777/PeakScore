@@ -128,13 +128,19 @@ test("desktop platform options share one row with the PeakScore brand and remain
 test("mobile app navigation uses PeakScore routes and keeps mobile community space clear", async () => {
   const mobileStyles = await readFile(new URL("../app/mobile-navigation.css", import.meta.url), "utf8");
   assert.match(layout, /import ["']\.\/mobile-navigation\.css["']/);
-  assert.match(navbar, /data-peakscore-mobile-bottom-nav="true"/);
-  for (const href of ["/aprender", "/simulacros", "/comunidad", "/perfil/rango", "/perfil/personaje"]) {
-    assert.ok(navbar.includes(`href="${href}"`), `Missing mobile navigation destination: ${href}`);
+  assert.doesNotMatch(navbar, /peakscore-mobile-bottom-nav/);
+  for (const href of ["/aprender", "/aprender\/juegos", "/comunidad", "/perfil/rango", "/perfil/personaje", "/precios"]) {
+    assert.ok(navbar.includes(`href="${href}"`), `Missing mobile drawer destination: ${href}`);
   }
-  assert.match(navbar, /hideMobileBottomNav/);
+  const drawerStart = navbar.indexOf("NAVEGACIÓN MÓVIL: panel lateral");
+  const drawerEnd = navbar.indexOf("</aside>", drawerStart);
+  const drawer = navbar.slice(drawerStart, drawerEnd);
+  assert.ok(drawerStart >= 0 && drawerEnd > drawerStart, "Mobile drawer must be present");
+  assert.doesNotMatch(drawer, /<(BookOpen|Trophy|ClipboardCheck|Users|UserRound|ShieldCheck)\b/);
+  assert.match(drawer, /Bug size=\{18\}/, "Bug reporting keeps its only menu icon");
+  assert.match(drawer, /Práctica/);
   assert.match(navbar, /global-navbar-mobile-drawer-layer/);
-  assert.match(mobileStyles, /\.peakscore-mobile-bottom-nav/);
-  assert.match(mobileStyles, /body:has\(\.community-page\):has\(\.peakscore-mobile-bottom-nav\)/);
+  assert.doesNotMatch(mobileStyles, /peakscore-mobile-bottom-nav/);
+  assert.match(mobileStyles, /font-family: var\(--font-name-creator-sans\)/);
   assert.match(mobileStyles, /env\(safe-area-inset-bottom/);
 });

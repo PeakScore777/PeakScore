@@ -313,9 +313,18 @@ testCase("desktop roster includes the signed-in member while keeping the fixed p
 });
 
 
-testCase("mobile channel browser fills the space beside the server rail", () => {
-  assert.match(styles, /\.community-sidebar\)[\s\S]*?left: 54px !important;[\s\S]*?right: 0 !important;[\s\S]*?width: auto !important;/);
-  assert.match(styles, /community-layout:has\(\.community-sidebar-open\) \.community-user-panel-dock[\s\S]*?width: auto !important;/);
+testCase("mobile navigation gives chat, channels and members the full viewport", () => {
+  const phoneNavigation = communityThemeStyles.slice(
+    communityThemeStyles.lastIndexOf("Phone navigation: chat, channels and members each own the full viewport."),
+  );
+  assert.notEqual(communityThemeStyles.lastIndexOf("Phone navigation: chat, channels and members each own the full viewport."), -1);
+  assert.match(phoneNavigation, /@media \(max-width: 680px\)/);
+  assert.match(phoneNavigation, /community-layout > \.community-server-rail\)[\s\S]*?display: none !important/);
+  assert.match(phoneNavigation, /community-layout > \.community-chat-column\)[\s\S]*?inset: 0 !important[\s\S]*?width: 100% !important[\s\S]*?left: 0 !important/);
+  assert.match(phoneNavigation, /community-layout > \.community-sidebar\)[\s\S]*?inset: 0 !important[\s\S]*?width: 100% !important[\s\S]*?translate3d\(-100%, 0, 0\)/);
+  assert.match(phoneNavigation, /community-mobile-channels-open > \.community-sidebar[\s\S]*?translate3d\(0, 0, 0\)/);
+  assert.match(phoneNavigation, /community-layout > \.community-member-sidebar\)[\s\S]*?inset: 0 !important[\s\S]*?width: 100% !important[\s\S]*?translate3d\(100%, 0, 0\)/);
+  assert.match(phoneNavigation, /community-mobile-members-open > \.community-member-sidebar[\s\S]*?translate3d\(0, 0, 0\)/);
   assert.match(page, /community-sidebar-open/);
   assert.match(page, /setMobileChannelsOpen\(false\)/);
 });

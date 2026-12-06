@@ -26,6 +26,7 @@ function isExcludedPath(pathname: string): boolean {
   const path = pathname.replace(/\/+$/, "") || "/";
   if (path === "/" || path === "/orby" || path === "/aprender/juegos") return true;
   return [
+    "/ayuda",
     "/landing",
     "/login",
     "/register",

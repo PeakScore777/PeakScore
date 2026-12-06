@@ -630,6 +630,8 @@ export default function GlobalNavbar() {
     ? "bg-violet-500/15 text-white"
     : "bg-violet-50 text-violet-800";
 
+  if (pathname === "/ayuda" || pathname.startsWith("/ayuda/")) return null;
+
   return (
     <>
       <header

@@ -15868,3 +15868,171 @@ body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(
     background: linear-gradient(180deg, #24272d 0%, #090a0c 100%) !important;
   }
 }
+
+
+/* Desktop floating VC controls: match the reference layout with two wide
+   split AV pills, independent square actions, and visible captions. */
+@media (min-width: 1181px) {
+  .ps-meetings-room.is-backgrounded .ps-meetings-controlbar {
+    bottom: 12px !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+
+  .ps-meetings-room.is-backgrounded .ps-meetings-controls {
+    display: flex !important;
+    width: max-content !important;
+    height: auto !important;
+    min-height: 0 !important;
+    align-items: flex-start !important;
+    justify-content: center !important;
+    gap: 12px !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  .ps-meetings-room.is-backgrounded .ps-meetings-controls > .ps-meetings-control-group {
+    display: flex !important;
+    width: 56px !important;
+    min-width: 56px !important;
+    max-width: 56px !important;
+    height: auto !important;
+    min-height: 0 !important;
+    flex: 0 0 56px !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 7px !important;
+    overflow: visible !important;
+    background: transparent !important;
+  }
+
+  .ps-meetings-room.is-backgrounded .ps-meetings-controls > .ps-meetings-control-group[data-mobile-av-control="microphone"],
+  .ps-meetings-room.is-backgrounded .ps-meetings-controls > .ps-meetings-control-group[data-mobile-av-control="camera"] {
+    width: 106px !important;
+    min-width: 106px !important;
+    max-width: 106px !important;
+    flex: 0 0 106px !important;
+    gap: 7px !important;
+  }
+
+  .ps-meetings-room.is-backgrounded .ps-meetings-control-group[data-mobile-av-control] > .ps-meetings-split-control,
+  .ps-meetings-room.is-backgrounded .ps-meetings-control-group[data-mobile-av-control] > .ps-meetings-split-control.is-enabled,
+  .ps-meetings-room.is-backgrounded .ps-meetings-control-group[data-mobile-av-control] > .ps-meetings-split-control.is-muted,
+  .ps-meetings-room.is-backgrounded .ps-meetings-control-group[data-mobile-av-control] > .ps-meetings-split-control.is-camera-off {
+    display: flex !important;
+    width: 106px !important;
+    min-width: 106px !important;
+    max-width: 106px !important;
+    height: 58px !important;
+    min-height: 58px !important;
+    flex: 0 0 58px !important;
+    align-items: stretch !important;
+    justify-content: stretch !important;
+    gap: 0 !important;
+    overflow: hidden !important;
+    border: 1px solid #303136 !important;
+    border-radius: 17px !important;
+    background: linear-gradient(180deg, #17181c 0%, #050506 100%) !important;
+    box-shadow: 0 5px 15px rgb(0 0 0 / 28%), inset 0 1px 0 rgb(255 255 255 / 7%) !important;
+  }
+
+  .ps-meetings-room.is-backgrounded .ps-meetings-control-group[data-mobile-av-control] .ps-meetings-split-control > .ps-meetings-control {
+    display: inline-flex !important;
+    width: 74px !important;
+    min-width: 74px !important;
+    max-width: 74px !important;
+    height: 56px !important;
+    min-height: 56px !important;
+    max-height: 56px !important;
+    flex: 1 1 74px !important;
+    align-items: center !important;
+    justify-content: center !important;
+    border: 0 !important;
+    border-radius: 15px 0 0 15px !important;
+    background: transparent !important;
+    color: #f16d87 !important;
+    box-shadow: none !important;
+  }
+
+  .ps-meetings-room.is-backgrounded .ps-meetings-control-group[data-mobile-av-control="camera"] .ps-meetings-split-control > .ps-meetings-control {
+    color: #f16d87 !important;
+  }
+
+  .ps-meetings-room.is-backgrounded .ps-meetings-device-chevron,
+  .ps-meetings-room.is-backgrounded .ps-meetings-control-group[data-mobile-av-control] .ps-meetings-device-chevron,
+  .ps-meetings-room.is-backgrounded .ps-meetings-control-group[data-mobile-av-control] .ps-meetings-device-chevron[aria-expanded="true"] {
+    display: inline-flex !important;
+    width: 31px !important;
+    min-width: 31px !important;
+    max-width: 31px !important;
+    height: 56px !important;
+    min-height: 56px !important;
+    flex: 0 0 31px !important;
+    align-items: center !important;
+    justify-content: center !important;
+    border: 0 !important;
+    border-left: 1px solid rgb(255 255 255 / 8%) !important;
+    border-radius: 0 15px 15px 0 !important;
+    background: transparent !important;
+    color: #f16d87 !important;
+    box-shadow: none !important;
+  }
+
+  .ps-meetings-room.is-backgrounded .ps-meetings-control-group[data-mobile-av-control="camera"] .ps-meetings-device-chevron {
+    color: #f16d87 !important;
+  }
+
+  .ps-meetings-room.is-backgrounded .ps-meetings-controls > .ps-meetings-control-group:not([data-mobile-av-control]) > .ps-meetings-control,
+  .ps-meetings-room.is-backgrounded .ps-meetings-controls > .ps-meetings-control-group:has(> .ps-meetings-control.ps-meetings-leave) > .ps-meetings-control.ps-meetings-leave {
+    display: inline-flex !important;
+    width: 56px !important;
+    min-width: 56px !important;
+    max-width: 56px !important;
+    height: 58px !important;
+    min-height: 58px !important;
+    max-height: 58px !important;
+    flex: 0 0 58px !important;
+    align-items: center !important;
+    justify-content: center !important;
+    border: 1px solid #303136 !important;
+    border-radius: 15px !important;
+    background: linear-gradient(180deg, #17181c 0%, #050506 100%) !important;
+    color: #f4f5f7 !important;
+    box-shadow: 0 5px 15px rgb(0 0 0 / 28%), inset 0 1px 0 rgb(255 255 255 / 7%) !important;
+  }
+
+  .ps-meetings-room.is-backgrounded .ps-meetings-controls > .ps-meetings-control-group:has(> .ps-meetings-control.ps-meetings-leave) > .ps-meetings-control.ps-meetings-leave {
+    border-color: rgb(235 73 99 / 62%) !important;
+    background: linear-gradient(180deg, #bd4055 0%, #a72d43 100%) !important;
+    color: #fff !important;
+  }
+
+  .ps-meetings-room.is-backgrounded .ps-meetings-control-group > small {
+    display: block !important;
+    width: max-content !important;
+    max-width: 112px !important;
+    margin: 0 !important;
+    color: #f4f5f7 !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    line-height: 15px !important;
+    text-align: center !important;
+    white-space: nowrap !important;
+  }
+
+  .ps-meetings-room.is-backgrounded .ps-meetings-controls .ps-meetings-control > svg {
+    width: 21px !important;
+    height: 21px !important;
+  }
+
+  .ps-meetings-room.is-backgrounded .ps-meetings-device-chevron > svg {
+    width: 15px !important;
+    height: 15px !important;
+  }
+}

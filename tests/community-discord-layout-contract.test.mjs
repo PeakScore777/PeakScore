@@ -750,6 +750,8 @@ testCase("device viewport matrix keeps phones, iPad mini, iPads and touch-tablet
     ["Foldable phone unfolded", 890, 626],
     ["Android tablet portrait", 800, 1280],
     ["Android tablet landscape", 1280, 800],
+    ["Large Android tablet portrait", 900, 1440],
+    ["Large Android tablet landscape", 1440, 900],
     ["iPad mini portrait", 744, 1133],
     ["iPad mini landscape", 1133, 744],
     ["iPad 11 portrait", 820, 1180],

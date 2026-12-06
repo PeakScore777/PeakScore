@@ -1,13 +1,15 @@
 /* Community: Discord-style full-screen shell and independent social member profiles */
 body:has(.community-page) { overflow: hidden; }
-body:has(.community-page) > header { display: none !important; }
 body:has(.community-page) .community-page {
   position: fixed;
   z-index: 80;
-  inset: 0;
+  top: 72px;
+  right: 0;
+  bottom: 0;
+  left: 0;
   width: 100vw;
-  height: 100dvh;
-  min-height: 100dvh;
+  height: calc(100dvh - 72px);
+  min-height: 0;
   overflow: hidden;
   padding: 0;
   background: #0b1020;
@@ -108,10 +110,13 @@ body:has(.community-page) .community-page {
   --community-discord-text: var(--ps-text);
   position: fixed;
   z-index: 80;
-  inset: 0;
+  top: 72px;
+  right: 0;
+  bottom: 0;
+  left: 0;
   width: 100vw;
-  height: 100dvh;
-  min-height: 100dvh;
+  height: calc(100dvh - 72px);
+  min-height: 0;
   overflow: hidden;
   padding: 0;
   background:
@@ -122,7 +127,6 @@ body:has(.community-page) .community-page {
   font-family: var(--font-geist-sans), Inter, ui-sans-serif, system-ui, sans-serif;
 }
 body:has(.community-page) { overflow: hidden; background: var(--ps-ink); }
-body:has(.community-page) > header { display: none !important; }
 .community-page *,
 .community-page *::before,
 .community-page *::after { box-sizing: border-box; }

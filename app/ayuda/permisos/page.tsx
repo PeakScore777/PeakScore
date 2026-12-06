@@ -134,8 +134,8 @@ export default function PermissionHelpPage() {
               </a>
             </div>
             <div className={styles.heroArt} aria-hidden="true">
-              <div className={styles.heroOrb heroOrbOne} />
-              <div className={styles.heroOrb heroOrbTwo} />
+              <div className={`${styles.heroOrb} ${styles.heroOrbOne}`} />
+              <div className={`${styles.heroOrb} ${styles.heroOrbTwo}`} />
               <div className={styles.deviceTile}><Mic size={25} /></div>
               <div className={styles.deviceTileSmall}><Camera size={21} /></div>
               <div className={styles.heroCheck}><Check size={17} /></div>

@@ -6112,7 +6112,7 @@ body:has(.community-page[data-community-surface="light"])
 @media (max-width:760px) {
   .community-page .community-layout.community-meeting-channel .community-chat-header-actions.community-meeting-mobile-header-actions {
     position:relative!important;
-    top:6px!important;
+    top:1px!important;
   }
 }
 
@@ -6125,12 +6125,12 @@ body:has(.community-page[data-community-surface="light"])
   .community-page .community-layout.community-meeting-channel.community-mobile-channel-gesture > .community-sidebar,
   .community-page .community-layout.community-mobile-viewport.community-mobile-channels-open > .community-sidebar,
   .community-page .community-layout.community-mobile-viewport.community-mobile-channel-gesture > .community-sidebar {
-    top:76px!important;
+    top:0!important;
     right:0!important;
     bottom:0!important;
     left:0!important;
-    height:calc(100dvh - 76px)!important;
-    max-height:calc(100dvh - 76px)!important;
+    height:100%!important;
+    max-height:100%!important;
   }
 
   .community-page .community-layout.community-meeting-channel.community-mobile-channels-open::after,

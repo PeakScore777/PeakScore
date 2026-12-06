@@ -6335,7 +6335,7 @@ export default function CommunityPage() {
     const width = isMobile ? Math.max(1, layout.clientWidth - serverRailWidth) : 0;
     const measuredChannelDrawerWidth = layout.querySelector<HTMLElement>(".community-sidebar")?.offsetWidth ?? 0;
     const channelDrawerWidth = isMobile
-      ? Math.max(1, measuredChannelDrawerWidth || Math.min(340, width))
+      ? Math.max(1, measuredChannelDrawerWidth || Math.min(layout.clientWidth, width))
       : 0;
 
     mobileChannelGestureRef.current = null;

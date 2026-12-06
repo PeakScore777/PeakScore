@@ -131,8 +131,9 @@ testCase("profile loader waits for decoded banner and avatar but has a hard 2.5s
   assert.match(openFlow, /exceededDeadline/);
   assert.doesNotMatch(openFlow, /retryDelay|Reintentando conexión/);
   assert.match(preparationFlow, /&& cached\.bannerReady/);
-  assert.match(preparationFlow, /const bannerAssets = await preloadCommunityProfileBanner\(sourceProfile\)/);
-  assert.match(preparationFlow, /await preloadCommunityProfileImage\(sourceProfile\.avatarUrl \|\| DEFAULT_COMMUNITY_AVATAR, 2200\)/);
+  assert.match(preparationFlow, /const \[bannerAssets\] = await Promise\.all\(\[/);
+  assert.match(preparationFlow, /preloadCommunityProfileBanner\(sourceProfile\)/);
+  assert.match(preparationFlow, /preloadCommunityProfileImage\(sourceProfile\.avatarUrl \|\| DEFAULT_COMMUNITY_AVATAR, 2200\)/);
   assert.doesNotMatch(preparationFlow, /void preloadCommunityProfileBanner/);
   assert.match(openFlow, /loadCommunityProfileUiStyles\(\)\.catch/);
   assert.match(imagePreloader, /Keep the timeout active until decoding finishes/);

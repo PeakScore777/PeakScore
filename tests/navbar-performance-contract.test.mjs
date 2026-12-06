@@ -155,3 +155,13 @@ test("community follows the global navbar theme without a second header theme to
   assert.doesNotMatch(communityPage, /community-theme-toggle/);
   assert.doesNotMatch(communityPage, /saved\.surfaceMode/);
 });
+
+
+test("touch community overlays avoid compositor-heavy backdrop blur", () => {
+  const touchOverlayPerformance = communityStyles.slice(communityStyles.lastIndexOf("Touch-device overlay performance"));
+  assert.match(touchOverlayPerformance, /@media \(max-width:760px\) and \(hover:none\)/);
+  for (const selector of [".community-live-detail-overlay", ".peakstyle-picker-overlay", ".ps-studio-overlay", ".ps-studio-picker-backdrop", ".ps-community-profile-overlay"]) {
+    assert.ok(touchOverlayPerformance.includes(selector), `Missing touch performance rule for ${selector}`);
+  }
+  assert.match(touchOverlayPerformance, /backdrop-filter:none!important/);
+});

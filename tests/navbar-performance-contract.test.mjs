@@ -165,3 +165,17 @@ test("touch community overlays avoid compositor-heavy backdrop blur", () => {
   }
   assert.match(touchOverlayPerformance, /backdrop-filter:none!important/);
 });
+
+
+test("mobile channel drawer starts at the community viewport origin without exposing the chat header", () => {
+  const drawerRule = communityStyles.slice(communityStyles.lastIndexOf("The channel sheet starts below the global navbar"));
+  const sidebarRule = drawerRule.slice(0, drawerRule.indexOf("  .community-page .community-layout.community-meeting-channel.community-mobile-channels-open::after"));
+  assert.match(sidebarRule, /\.community-sidebar[\s\S]*?top:0!important[\s\S]*?height:100%!important[\s\S]*?max-height:100%!important/);
+  assert.doesNotMatch(sidebarRule, /top:76px!important|100dvh - 76px/);
+  assert.match(drawerRule, /community-mobile-channel-gesture::after[\s\S]*?top:76px!important/);
+});
+
+test("mobile VC header actions sit five pixels higher than their previous offset", () => {
+  const actionsRule = communityStyles.slice(communityStyles.lastIndexOf("Keep voice header actions"));
+  assert.match(actionsRule, /community-meeting-mobile-header-actions[\s\S]*?top:1px!important/);
+});

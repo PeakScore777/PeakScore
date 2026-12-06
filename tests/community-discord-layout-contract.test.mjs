@@ -329,11 +329,20 @@ testCase("mobile navigation gives chat, channels and members the full viewport",
   assert.match(page, /setMobileChannelsOpen\(false\)/);
 });
 
-testCase("mobile members open as a full-screen channel-details view", () => {
+testCase("mobile members open as a full-screen channel-details view and the back button returns to chat", () => {
   assert.match(page, /community-member-channel-info/);
   assert.match(page, /community-member-details-tabs/);
   assert.match(page, /community-member-roster-heading/);
-  assert.match(page, /onClick=\{\(\) => setMemberListOpen\(false\)\}/);
+  assert.match(page, /onClick=\{returnToChatFromMembers\}/);
+  assert.match(page, /aria-label="Volver al chat"/);
+  const returnToChat = page.slice(page.indexOf("function returnToChatFromMembers()"), page.indexOf("function handleMobileMembersTransitionEnd"));
+  assert.match(returnToChat, /setMobileChannelsOpen\(false\)/);
+  assert.match(returnToChat, /setMobileMembersDismissing\(false\)/);
+  assert.match(returnToChat, /setMemberListOpen\(false\)/);
+  assert.match(returnToChat, /mobileChannelGestureRef\.current = null/);
+  assert.match(returnToChat, /mobileMemberGestureRef\.current = null/);
+  assert.match(returnToChat, /mobileSwipeFrameRef\.current/);
+  assert.match(returnToChat, /style\.removeProperty\("transform"\)/);
   assert.match(styles, /community-member-sidebar\.community-member-sidebar-open\)[\s\S]*?inset: 0 !important;[\s\S]*?width: 100% !important;/);
   assert.match(page, /communityRoster\.map\(\(member\) =>/);
 });

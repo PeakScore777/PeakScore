@@ -631,7 +631,6 @@ export default function CommunityMeetingRoom({
   const [connectionConfirmed, setConnectionConfirmed] = useState(false);
   const [error, setError] = useState("");
   const [mediaPermissionDialog, setMediaPermissionDialog] = useState<MediaPermissionTarget | null>(null);
-  const [mediaPermissionHint, setMediaPermissionHint] = useState("");
   const [permissionRetryBusy, setPermissionRetryBusy] = useState(false);
   const [hasLeftMeeting, setHasLeftMeeting] = useState(false);
   const [roomRevision, setRoomRevision] = useState(0);
@@ -1376,13 +1375,9 @@ export default function CommunityMeetingRoom({
     const permissionState = await getBrowserMediaPermissionState(target);
     if (permissionState === "denied" || permissionState === "prompt") {
       setError("");
-      setMediaPermissionHint(permissionState === "denied"
-        ? "Chrome o Windows rechazó la apertura del dispositivo. Como el permiso de localhost puede aparecer como permitido, no lo cambies a permanente: comprueba que Windows permita el acceso al " + (target === "microphone" ? "micrófono" : "cámara") + " y que ninguna otra aplicación esté ocupándolo. Después pulsa «Solicitar una vez»."
-        : "Pulsa «Reintentar». PeakScore solicitará el acceso directamente a Chrome y podrás aceptar el permiso desde el aviso del navegador.");
       setMediaPermissionDialog(target);
     } else {
       setMediaPermissionDialog(null);
-      setMediaPermissionHint("");
       setError(mediaDeviceFailureMessage(target, cause, permissionState));
     }
     return true;
@@ -2344,9 +2339,6 @@ export default function CommunityMeetingRoom({
       if (!room.localParticipant.isMicrophoneEnabled && isBrowserMediaPermissionDenied(captureFailure)) {
         const permissionState = await getBrowserMediaPermissionState("microphone");
         if (permissionState === "denied" || permissionState === "prompt") {
-          setMediaPermissionHint(permissionState === "denied"
-            ? "Chrome o Windows rechazó la apertura del micrófono. Como localhost puede aparecer como permitido en Chrome, no cambies el permiso a permanente: comprueba el acceso al micrófono en Privacidad de Windows y cierra otras aplicaciones que puedan estar usando la entrada. Después pulsa «Solicitar una vez»."
-            : "Pulsa «Solicitar una vez». Chrome te mostrará su propio aviso y podrás permitir el micrófono solo esta vez.");
           setMediaPermissionDialog("microphone");
           return;
         }
@@ -2796,7 +2788,6 @@ export default function CommunityMeetingRoom({
     if (!room || permissionRetryBusy || busyControl !== null) return;
     primeMeetingEventSoundsForUserGesture();
     setPermissionRetryBusy(true);
-    setMediaPermissionHint("");
     setError("");
     try {
       setMediaPermissionDialog(null);
@@ -4084,7 +4075,7 @@ export default function CommunityMeetingRoom({
           className="ps-meetings-permission-backdrop"
           role="presentation"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) { setMediaPermissionDialog(null); setMediaPermissionHint(""); }
+            if (event.target === event.currentTarget) setMediaPermissionDialog(null);
           }}
         >
           <section
@@ -4097,55 +4088,23 @@ export default function CommunityMeetingRoom({
             <button
               type="button"
               className="ps-meetings-permission-close"
-              onClick={() => { setMediaPermissionDialog(null); setMediaPermissionHint(""); }}
+              onClick={() => setMediaPermissionDialog(null)}
               aria-label="Cerrar aviso"
             >
               ×
             </button>
-            <p className="ps-meetings-permission-eyebrow">PERMISOS DEL DISPOSITIVO</p>
             <h2 id="ps-meetings-permission-title">
-              Solicitar acceso al {mediaPermissionDialog === "microphone" ? "micrófono" : "cámara"}
+              Acceso al {mediaPermissionDialog === "microphone" ? "micrófono" : "cámara"} denegado
             </h2>
-            <p id="ps-meetings-permission-description" aria-live="polite">
-              {mediaPermissionHint || ("PeakScore solicitará acceso a " + (mediaPermissionDialog === "microphone" ? "tu micrófono" : "tu cámara") + " solo cuando pulses «Solicitar una vez».")}
+            <p id="ps-meetings-permission-description">
+              Puedes encontrar las instrucciones para habilitar el acceso al {mediaPermissionDialog === "microphone" ? "micrófono" : "la cámara"} en el Centro de ayuda de PeakScore.
             </p>
-            <div className="ps-meetings-permission-steps">
-              <strong>Cómo habilitarlo</strong>
-              <ol>
-                <li>La captura se solicita directamente a LiveKit; PeakScore no abre una segunda captura de prueba ni mantiene un permiso permanente.</li>
-                <li>Si Chrome muestra «Se permite {mediaPermissionDialog === "microphone" ? "micrófono" : "cámara"}», deja ese permiso como está. Si muestra «Bloquear», cámbialo a «Preguntar».</li>
-                <li>Revisa Windows → Configuración → Privacidad y seguridad → {mediaPermissionDialog === "microphone" ? "Micrófono" : "Cámara"} y permite el acceso a aplicaciones de escritorio. Cierra otras apps que puedan ocupar el dispositivo.</li>
-                <li>Vuelve a PeakScore y pulsa «Solicitar una vez». Si Chrome pregunta, puedes elegir «Permitir esta vez» cuando esté disponible.</li>
-              </ol>
-            </div>
-            <div className="ps-meetings-permission-actions">
-              <button
-                type="button"
-                className="ps-meetings-permission-secondary"
-                onClick={() => {
-                  const target = mediaPermissionDialog;
-                  setMediaPermissionDialog(null);
-                  setMediaPermissionHint("");
-                  void openDeviceMenu(target);
-                }}
-              >
-                Elegir dispositivo
-              </button>
-              <button
-                type="button"
-                className="ps-meetings-permission-primary"
-                onClick={() => {
-                  const target = mediaPermissionDialog;
-                  if (target) void retryMediaPermission(target);
-                }}
-                disabled={permissionRetryBusy || busyControl !== null}
-              >
-                {permissionRetryBusy ? "Comprobando…" : "Reintentar"}
-              </button>
-            </div>
-            <p className="ps-meetings-permission-footnote">
-              PeakScore nunca activa el micrófono ni la cámara sin una acción tuya.
-            </p>
+            <a
+              className="ps-meetings-permission-support"
+              href={mediaPermissionDialog === "microphone" ? "/ayuda/permisos#microfono" : "/ayuda/permisos#camara"}
+            >
+              Soporte técnico
+            </a>
           </section>
         </div>
       )}

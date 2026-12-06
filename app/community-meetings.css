@@ -16330,3 +16330,86 @@ body:has(.community-page[data-community-surface="light"]) .ps-meetings-room:not(
     display:none!important;
   }
 }
+
+
+/* Compact, Discord-inspired device permission dialog with PeakScore help routing. */
+.ps-meetings-permission-backdrop {
+  background: rgb(28 29 38 / 58%);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+.ps-meetings-permission-dialog {
+  width: min(100%, 438px);
+  max-height: min(82svh, 420px);
+  padding: 27px 26px 25px;
+  border: 1px solid #e6e7ed;
+  border-radius: 13px;
+  background: #fff;
+  color: #252735;
+  box-shadow: 0 22px 68px rgb(20 22 36 / 24%);
+}
+.ps-meetings-permission-close {
+  top: 12px;
+  right: 12px;
+  width: 30px;
+  height: 30px;
+  color: #737786;
+  font-size: 24px;
+}
+.ps-meetings-permission-close:hover {
+  background: #f0f1f5;
+  color: #292b38;
+}
+.ps-meetings-permission-dialog h2 {
+  margin: 0 32px 10px 0;
+  color: #292b38;
+  font-size: 19px;
+  font-weight: 760;
+  letter-spacing: -.025em;
+  line-height: 1.3;
+}
+.ps-meetings-permission-dialog > p:not(.ps-meetings-permission-eyebrow):not(.ps-meetings-permission-footnote) {
+  margin: 0 0 22px;
+  color: #656a78;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.ps-meetings-permission-support {
+  display: flex;
+  width: 100%;
+  min-height: 43px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 8px;
+  background: #6266e8;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  transition: background .15s ease, transform .15s ease;
+}
+.ps-meetings-permission-support:hover {
+  background: #5257d7;
+  color: #fff;
+  transform: translateY(-1px);
+}
+.ps-meetings-permission-support:focus-visible,
+.ps-meetings-permission-close:focus-visible {
+  outline: 3px solid rgb(98 102 232 / 32%);
+  outline-offset: 3px;
+}
+@media (max-width: 560px) {
+  .ps-meetings-permission-backdrop { padding: 16px; }
+  .ps-meetings-permission-dialog {
+    width: min(100%, 420px);
+    max-height: min(84svh, 390px);
+    padding: 24px 20px 20px;
+    border-radius: 12px;
+  }
+  .ps-meetings-permission-dialog h2 { font-size: 18px; }
+  .ps-meetings-permission-dialog > p:not(.ps-meetings-permission-eyebrow):not(.ps-meetings-permission-footnote) {
+    font-size: 13px;
+  }
+}

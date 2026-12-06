@@ -9150,6 +9150,61 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
     margin-top: 2px !important;
   }
 }
+/* Landscape tablet: let the complete profile card determine its own height.
+   The preview column, not the card body, owns vertical scrolling. */
+@media (min-width: 761px) and (max-width: 1180px) and (orientation: landscape) {
+  .ps-community-editor-workspace-discord > .ps-community-editor-preview-column {
+    display: flex !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    padding: 18px 16px 28px !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain !important;
+  }
+
+  .ps-community-editor-workspace-discord > .ps-community-editor-preview-column > .ps-community-editor-preview-frame {
+    display: flex !important;
+    flex: 0 0 auto !important;
+    align-self: center !important;
+    width: min(100%, 420px) !important;
+    max-width: 420px !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    transform: none !important;
+  }
+
+  .ps-community-editor-workspace-discord > .ps-community-editor-preview-column > .ps-community-editor-preview-frame > .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card {
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 420px !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 auto !important;
+    transform: none !important;
+    overflow: hidden !important;
+  }
+
+  .ps-community-editor-workspace-discord > .ps-community-editor-preview-column > .ps-community-editor-preview-frame > .ps-community-profile-dialog.ps-community-profile-live-card.ps-community-editor-preview-card > .ps-community-editor-preview-body {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  .ps-community-editor-preview-card .ps-community-editor-preview-meta {
+    margin-top: 28px !important;
+  }
+}
+
 
 
 `}

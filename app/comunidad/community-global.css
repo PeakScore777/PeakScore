@@ -5398,3 +5398,137 @@ body:has(.community-page[data-community-surface="light"])
     opacity: 1 !important;
   }
 }
+
+
+/* Paired sliding pages for touch navigation.
+   The channel rail, chat and members panel share one horizontal track, so
+   the outgoing page moves with the incoming page instead of sitting behind it. */
+@media (max-width: 1180px) and (orientation: portrait), (max-width: 900px) {
+  .community-page {
+    --community-mobile-channel-drawer-width: min(320px, calc(100vw - var(--community-mobile-rail-width, 60px)));
+  }
+
+  .community-page .community-layout {
+    touch-action: pan-y;
+  }
+
+  /* Keep the server rail anchored and let the channel panel start exactly
+     beside it on both phones and portrait tablets. */
+  .community-page .community-layout .community-sidebar {
+    left: var(--community-mobile-rail-width, 60px) !important;
+    width: var(--community-mobile-channel-drawer-width) !important;
+    min-width: 0 !important;
+    max-width: var(--community-mobile-channel-drawer-width) !important;
+    transform: translate3d(-100%, 0, 0) !important;
+    transition: transform 240ms cubic-bezier(.22, .72, .18, 1) !important;
+    will-change: transform;
+  }
+
+  .community-page .community-layout .community-sidebar.community-sidebar-open {
+    transform: translate3d(0, 0, 0) !important;
+  }
+
+  /* Chat is the second page in the track. When channels are open it rests
+     immediately to their right, outside the visible viewport. */
+  .community-page .community-layout .community-chat-column {
+    transition: transform 240ms cubic-bezier(.22, .72, .18, 1) !important;
+    will-change: transform;
+    backface-visibility: hidden;
+  }
+
+  .community-page .community-layout.community-mobile-channels-open .community-chat-column {
+    transform: translate3d(var(--community-mobile-channel-drawer-width), 0, 0) !important;
+  }
+
+  /* Members use the same track in the opposite direction: chat leaves left,
+     the member page enters from the right, while the server rail stays fixed. */
+  .community-page .community-layout.community-mobile-members-open .community-chat-column {
+    position: fixed !important;
+    top: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    left: var(--community-mobile-rail-width, 60px) !important;
+    z-index: 100 !important;
+    display: flex !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: 100dvh !important;
+    min-height: 0 !important;
+    max-height: 100dvh !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+    visibility: visible !important;
+    transform: translate3d(-100%, 0, 0) !important;
+  }
+
+  .community-page .community-layout .community-member-sidebar {
+    top: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    left: var(--community-mobile-rail-width, 60px) !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    transform: translate3d(0, var(--community-mobile-member-track-y, 0px), 0)
+      translate3d(calc(100vw - var(--community-mobile-rail-width, 60px)), 0, 0) !important;
+    transition: transform 240ms cubic-bezier(.22, .72, .18, 1) !important;
+    will-change: transform;
+    backface-visibility: hidden;
+  }
+
+  .community-page .community-layout .community-member-sidebar.community-member-sidebar-open {
+    transform: translate3d(0, var(--community-mobile-member-track-y, 0px), 0) !important;
+  }
+
+  /* The finger owns the transforms while dragging; CSS takes over only after
+     release, using the same timing curve for both pages. */
+  .community-page .community-layout.community-mobile-navigating .community-chat-column,
+  .community-page .community-layout.community-mobile-navigating .community-sidebar,
+  .community-page .community-layout.community-mobile-navigating .community-member-sidebar {
+    transition: none !important;
+  }
+
+  .community-page .community-layout.community-mobile-members-open .community-server-rail {
+    visibility: visible !important;
+    pointer-events: auto !important;
+    z-index: 260 !important;
+  }
+
+  .community-page .community-layout.community-mobile-members-open .community-sidebar,
+  .community-page .community-layout.community-mobile-members-open .community-member-scrim {
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+
+  .community-page .community-layout.community-mobile-members-open .community-member-sidebar {
+    visibility: visible !important;
+    pointer-events: auto !important;
+    z-index: 220 !important;
+  }
+
+  .community-page .community-layout.community-mobile-channels-open .community-sidebar {
+    z-index: 240 !important;
+  }
+
+  .community-page .community-layout.community-mobile-channels-open .community-member-sidebar {
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+
+  /* The old opaque curtain is no longer needed: the chat moves out of the
+     channel page instead of showing through underneath the drawer. */
+  .community-page .community-layout.community-mobile-channel-gesture::after,
+  .community-page .community-layout.community-mobile-channels-open::after {
+    display: none !important;
+    content: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .community-page .community-layout .community-chat-column,
+  .community-page .community-layout .community-sidebar,
+  .community-page .community-layout .community-member-sidebar {
+    transition: none !important;
+  }
+}

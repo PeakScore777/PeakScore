@@ -2288,10 +2288,6 @@ export default function CommunityPage() {
       void preloadCommunityProfileMedia(sourceProfile).catch((mediaError: unknown) => {
         keepCommunityDiagnosticsPrivate("[PeakScore Community] Optional profile media preload skipped.", mediaError);
       });
-      void loadCommunityProfileUiStyles().catch((styleError: unknown) => {
-        keepCommunityDiagnosticsPrivate("[PeakScore Community] Profile styles preload skipped.", styleError);
-      });
-
       const prepared = {
         ...sourceProfile,
         ...bannerAssets,
@@ -2320,6 +2316,8 @@ export default function CommunityPage() {
 
   const openCommunityProfile = useCallback(async (memberId: string) => {
     const profileOpenStartedAt = performance.now();
+    // Load the modal styles in parallel with the profile/banner preparation.
+    void loadCommunityProfileUiStyles().catch(() => undefined);
     if (memberId === userId) void loadCommunityProfileStudio();
 
     const requestId = ++communityProfileRequestRef.current;
@@ -8828,13 +8826,15 @@ export default function CommunityPage() {
         )}
 
         {!communityProfileStudioOpen && communityProfileLoading && (
-          <div className={"ps-community-profile-overlay ps-community-profile-loading-overlay" + (communityProfileTransitioning ? " is-exiting" : "")} role="presentation">
+          <div className={"ps-community-profile-overlay ps-community-profile-loading-overlay" + (communityProfileTransitioning ? " is-exiting" : "")} role="presentation"
+            style={{ position: "fixed", inset: 0, zIndex: 10020, display: "flex", alignItems: "center", justifyContent: "center", padding: "16px", background: "rgb(0 0 0 / 72%)" }}>
             <CommunityProfileLoader label="Preparando perfil y banner"/>
           </div>
         )}
 
         {!communityProfileStudioOpen && !communityProfileLoading && communityProfileError && !selectedCommunityProfile && (
           <div className="ps-community-profile-overlay ps-community-profile-loading-overlay" role="presentation"
+            style={{ position: "fixed", inset: 0, zIndex: 10020, display: "flex", alignItems: "center", justifyContent: "center", padding: "16px", background: "rgb(0 0 0 / 72%)" }}
             onMouseDown={(event) => {
               if (event.target !== event.currentTarget) return;
               communityProfileRequestRef.current += 1;

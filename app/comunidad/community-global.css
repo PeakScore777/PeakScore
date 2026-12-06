@@ -5896,3 +5896,90 @@ body:has(.community-page[data-community-surface="light"])
     font-size: 13px !important;
   }
 }
+
+
+/* Landscape tablets in responsive emulation can report a fine pointer.
+   Treat tablet-like 4:3 and 3:2 viewports as swipe-first layouts as well:
+   channel view has no persistent server rail; channel/member pages slide in
+   full-screen over it just like on a portrait tablet. */
+@media
+  (min-width: 681px) and (max-width: 1440px) and (orientation: landscape) and (max-aspect-ratio: 3/2) {
+  .community-page .community-layout.community-mobile-viewport > .community-server-rail {
+    display: none !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+    flex: 0 0 0 !important;
+    width: 0 !important;
+    min-width: 0 !important;
+    max-width: 0 !important;
+    border: 0 !important;
+  }
+
+  .community-page .community-layout.community-mobile-chat-focused > .community-chat-column {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 100 !important;
+    display: flex !important;
+    width: 100vw !important;
+    min-width: 100vw !important;
+    max-width: 100vw !important;
+    height: 100dvh !important;
+    min-height: 0 !important;
+    max-height: 100dvh !important;
+    margin: 0 !important;
+    transform: none !important;
+  }
+
+  .community-page .community-layout.community-mobile-viewport:not(.community-mobile-channels-open):not(.community-mobile-members-open) > .community-sidebar {
+    display: none !important;
+  }
+
+  .community-page .community-layout.community-mobile-viewport.community-mobile-channels-open > .community-sidebar {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 420 !important;
+    display: flex !important;
+    width: 100vw !important;
+    min-width: 100vw !important;
+    max-width: 100vw !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    transform: translate3d(0, 0, 0) !important;
+  }
+
+  .community-page .community-layout.community-mobile-viewport.community-mobile-channels-open > .community-chat-column,
+  .community-page .community-layout.community-mobile-viewport.community-mobile-channels-open > .community-member-sidebar {
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+
+  .community-page .community-layout.community-mobile-viewport.community-mobile-members-open > .community-member-sidebar {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 430 !important;
+    display: flex !important;
+    width: 100vw !important;
+    min-width: 100vw !important;
+    max-width: 100vw !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+    transform: translate3d(0, var(--community-mobile-member-track-y, 0px), 0) translateX(0) !important;
+  }
+
+  .community-page .community-layout.community-mobile-viewport.community-mobile-members-open > .community-chat-column,
+  .community-page .community-layout.community-mobile-viewport.community-mobile-members-open > .community-sidebar {
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+
+  .community-page .community-layout.community-mobile-viewport.community-mobile-navigating.community-mobile-channel-gesture > .community-sidebar {
+    transition: none !important;
+  }
+}

@@ -2411,3 +2411,18 @@ testCase("tablet VC limits media polling, pre-indexes gallery tracks and buffers
   assert.match(tabletReactionPlacement, /bottom:calc\(138px \+ env\(safe-area-inset-bottom,0px\)\)/);
   assert.match(tabletReactionPlacement, /bottom:124px/);
 });
+
+
+testCase("mobile meeting roster and chat popovers open below the global navbar and channel header", () => {
+  const finalPopoverCss = meetingsStyles.slice(meetingsStyles.lastIndexOf("Mobile VC popovers: open below the fixed PeakScore navbar"));
+  assert.match(finalPopoverCss, /ps-meetings-content > \.ps-meetings-participants[\s\S]*?top:calc\(env\(safe-area-inset-top,0px\) \+ 76px \+ 56px \+ 10px\)!important/);
+  assert.match(finalPopoverCss, /ps-meetings-chat-panel[\s\S]*?top:calc\(env\(safe-area-inset-top,0px\) \+ 76px \+ 56px \+ 10px\)!important/);
+  assert.match(communityStyles, /community-chat-header-actions\.community-meeting-mobile-header-actions[\s\S]*?top:6px!important/);
+});
+
+testCase("mobile channel drawer and swipe curtain start below the fixed global navbar", () => {
+  const finalDrawerCss = communityStyles.slice(communityStyles.lastIndexOf("The channel sheet starts below the global navbar"));
+  assert.match(finalDrawerCss, /community-mobile-channels-open > \.community-sidebar[\s\S]*?top:76px!important/);
+  assert.match(finalDrawerCss, /height:calc\(100dvh - 76px\)!important/);
+  assert.match(finalDrawerCss, /community-mobile-channel-gesture::after[\s\S]*?top:76px!important/);
+});

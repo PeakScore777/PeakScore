@@ -491,7 +491,7 @@ testCase("mobile member roster warms up during idle time before the first swipe"
   assert.match(communityThemeStyles, /overscroll-behavior-y: contain !important/);
 });
 
-testCase("dark member roster stays obsidian while the mobile light sheet turns white except Tu perfil", () => {
+testCase("dark member roster stays obsidian while light mode keeps only the own profile card black", () => {
   const rosterBlack = communityThemeStyles.slice(communityThemeStyles.lastIndexOf("Member roster: hard black surfaces"));
   assert.notEqual(communityThemeStyles.lastIndexOf("Member roster: hard black surfaces"), -1);
   assert.match(rosterBlack, /community-member-sidebar\)[\s\S]*?background:#050607!important/);
@@ -513,9 +513,19 @@ testCase("dark member roster stays obsidian while the mobile light sheet turns w
     "community-member-sidebar-scroll",
     "community-member-roster-list",
   ]) assert.ok(lightMobile.includes(selector), "missing white mobile member surface: " + selector);
-  assert.match(lightMobile, /community-member-self-section[\s\S]*?background: #050607 !important/);
+  assert.match(lightMobile, /community-member-self-section[\s\S]*?background: #ffffff !important/);
+  assert.match(lightMobile, /community-member-self-heading[\s\S]*?background: #ffffff !important/);
+  assert.match(lightMobile, /community-member-self-label[\s\S]*?color: #202630 !important/);
   assert.match(lightMobile, /community-member-self-row[\s\S]*?background: #111419 !important/);
-  assert.match(lightMobile, /community-member-self-label[\s\S]*?color: #f2f4f7 !important/);
+
+  const finalLightOverrides = communityChatStyles.slice(communityChatStyles.lastIndexOf("Foldable/phone light mode: the channel identity block and the complete"));
+  assert.notEqual(communityChatStyles.lastIndexOf("Foldable/phone light mode: the channel identity block and the complete"), -1);
+  assert.match(finalLightOverrides, /community-member-channel-info[\s\S]*?background:#fff!important/);
+  assert.match(finalLightOverrides, /community-member-self-section[\s\S]*?background:#fff!important/);
+  assert.match(finalLightOverrides, /community-member-self-heading[\s\S]*?background:#fff!important/);
+  assert.match(finalLightOverrides, /community-member-self-label[\s\S]*?color:#202630!important/);
+  assert.match(finalLightOverrides, /community-member-self-row[\s\S]*?background:#050607!important/);
+  assert.match(finalLightOverrides, /community-member-self-row \.community-member-copy[\s\S]*?color:#f2f4f7!important/);
 });
 
 testCase("profile editor and every community identity picker use obsidian black surfaces", () => {

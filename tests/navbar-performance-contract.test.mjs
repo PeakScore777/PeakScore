@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const [layout, navbar, globalStyles, communityPage, communityStyles] = await Promise.all([
+const [layout, navbar, globalStyles, communityPage, communityStyles, profileUiStyles] = await Promise.all([
   readFile(new URL("../app/layout.tsx", import.meta.url), "utf8"),
   readFile(new URL("../components/layout/GlobalNavbar.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/community-global.css", import.meta.url), "utf8"),
+  readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8"),
 ]);
 
 test("root layout has no remote auth or profile lookup in the first-render path", () => {
@@ -66,6 +67,9 @@ test("desktop platform options share one row with the PeakScore brand and remain
   }
   assert.ok(navbar.indexOf('aria-label="PeakScore, inicio"') < optionsStart, "PeakScore brand appears before desktop options");
   assert.ok(optionsRow.includes("DropdownPanel"));
+  assert.ok(navbar.includes("min-h-[76px]"));
+  assert.ok(profileUiStyles.includes("padding: 96px 24px 24px !important;"));
+  assert.ok(profileUiStyles.includes("padding: 82px 10px 10px !important;"));
   assert.ok(navbar.includes("global-navbar-compact-menu-button"));
   assert.ok(navbar.includes("global-navbar-compact-menu-panel"));
   assert.ok(globalStyles.includes("@media (min-width: 1024px) and (hover: hover) and (pointer: fine)"));
@@ -74,6 +78,6 @@ test("desktop platform options share one row with the PeakScore brand and remain
   assert.ok(globalStyles.includes(".global-navbar-compact-menu-button,\n  .global-navbar-compact-menu-panel {\n    display: none !important;"));
   assert.ok(!communityStyles.includes("body:has(.community-page) > header { display: none !important; }"),
     "community must not hide the global navbar");
-  assert.ok(communityStyles.includes("top: 84px;"));
-  assert.ok(communityStyles.includes("height: calc(100dvh - 84px);"));
+  assert.ok(communityStyles.includes("top: 76px;"));
+  assert.ok(communityStyles.includes("height: calc(100dvh - 76px);"));
 });

@@ -567,6 +567,18 @@ testCase("profile editor and every community identity picker use obsidian black 
   assert.doesNotMatch(obsidianStudio, /\.ps-community-editor-preview-body\s*\{[^}]*background:\s*#000!important/);
 });
 
+testCase("light member-sheet Members button stays white with a dark people icon", () => {
+  const memberButton = communityChatStyles.slice(communityChatStyles.lastIndexOf("Light foldable member-sheet control: keep the Members icon on a white button."));
+  assert.notEqual(communityChatStyles.lastIndexOf("Light foldable member-sheet control: keep the Members icon on a white button."), -1);
+  assert.match(memberButton, /community-member-sheet-toggle,[\\s\\S]*?background:#fff!important/);
+  assert.match(memberButton, /community-member-sheet-toggle:hover,[\\s\\S]*?background:#fff!important/);
+  assert.match(memberButton, /community-member-sheet-toggle:active,[\\s\\S]*?background:#fff!important/);
+  assert.match(memberButton, /community-member-sheet-toggle > svg[\\s\\S]*?stroke:#263246!important/);
+  assert.match(memberButton, /community-member-sheet-toggle::before[\\s\\S]*?display:none!important/);
+  assert.match(page, /community-member-sheet-toggle/);
+  assert.match(page, /<Users size=\\{19\\} strokeWidth=\\{2\\.2\\}\\/>/);
+});
+
 testCase("foldable light member sheet matches the white-band, black-own-card reference", () => {
   const reference = communityChatStyles.slice(communityChatStyles.lastIndexOf("Foldable light roster reference: white navigation bands, black own card, soft member rows."));
   assert.notEqual(communityChatStyles.lastIndexOf("Foldable light roster reference: white navigation bands, black own card, soft member rows."), -1);

@@ -8991,7 +8991,7 @@ ty-delete-confirm-modal>footer{grid-template-columns:1fr!important}
 }
 
 /* Narrow phone editor uses the same stacked preview/settings flow. */
-@media (max-width: 900px) {
+@media (max-width: 680px) {
   .ps-community-editor-settings-sidebar {
     margin-top: 28px !important;
   }

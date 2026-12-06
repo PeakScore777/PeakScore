@@ -4448,7 +4448,7 @@
   .ps-community-editor-preview-avatar-row > .ps-community-note-bubble.status-note-discord:focus-visible {
     position: relative !important;
     left: 190px !important;
-    top: 46px !important;
+    top: 106px !important;
     width: fit-content !important;
     min-width: 146px !important;
     max-width: min(320px, calc(100% - 210px)) !important;

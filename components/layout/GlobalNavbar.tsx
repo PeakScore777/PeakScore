@@ -660,6 +660,7 @@ export default function GlobalNavbar() {
                 fill
                 priority
                 sizes="40px"
+                unoptimized
                 className="object-contain"
               />
             </span>

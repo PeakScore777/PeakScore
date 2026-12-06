@@ -37,11 +37,12 @@ export default function PeakScoreLogo({
         } ${className}`}
       >
         <Image
-          src="/images/branding/peakscore-logo-transparente2.png"
+          src="/images/branding/peakscore-navbar-logo.png"
           alt="PeakScore"
           fill
           priority
           sizes={compact ? "28px" : "56px"}
+          unoptimized
           className="object-contain"
         />
       </div>
@@ -74,11 +75,12 @@ export default function PeakScoreLogo({
         }`}
       >
         <Image
-          src="/images/branding/peakscore-logo-transparente2.png"
+          src="/images/branding/peakscore-navbar-logo.png"
           alt="PeakScore"
           fill
           priority
           sizes={compact ? "28px" : "56px"}
+          unoptimized
           className="object-contain"
         />
       </div>

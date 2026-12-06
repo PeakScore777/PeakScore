@@ -8425,7 +8425,7 @@ export default function CommunityPage() {
             <header className="community-member-sidebar-header">
               <button
                 type="button"
-                className="community-chat-tool community-member-toggle community-chat-tool-active community-member-close"
+                className="community-chat-tool community-member-toggle community-chat-tool-active community-member-sheet-toggle"
                 onClick={returnToChatFromMembers}
                 aria-label="Volver al chat"
                 title="Miembros · Volver al chat"

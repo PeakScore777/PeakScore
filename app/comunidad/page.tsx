@@ -1713,7 +1713,9 @@ export default function CommunityPage() {
   const [mobileMembersDismissing, setMobileMembersDismissing] = useState(false);
   const mobileMembersDragRef = useRef<{ pointerId: number; startY: number; lastY: number; lastAt: number; velocityY: number; nextY: number; panel: HTMLElement; dragging: boolean } | null>(null);
   const mobileMembersDragFrameRef = useRef<number | null>(null);
-  const [mobileMembersMounted, setMobileMembersMounted] = useState(false);
+  // Keep the lightweight mobile roster shell mounted so channel→members
+  // navigation never waits for a React commit during an active finger gesture.
+  const [mobileMembersMounted, setMobileMembersMounted] = useState(true);
   const [isMobileCommunityViewport, setIsMobileCommunityViewport] = useState(false);
   const [isMobileMeetingViewport, setIsMobileMeetingViewport] = useState(false);
 
@@ -1757,7 +1759,9 @@ export default function CommunityPage() {
       // Touch tablets use the same swipe-first navigation in both orientations.
       // Wide desktop layouts retain the persistent member rail.
       setMemberListOpen(!mobileNavigation && !tabletLandscapeQuery.matches);
-      setMobileMembersMounted(!mobileNavigation);
+      // The member sheet shell stays warm on touch layouts; expensive roster
+      // data is loaded separately and can finish while the chat remains usable.
+      setMobileMembersMounted(true);
     };
     syncMemberPanelToViewport();
     mobileQuery.addEventListener("change", syncMemberPanelToViewport);
@@ -1770,31 +1774,6 @@ export default function CommunityPage() {
     };
   }, []);
 
-  useEffect(() => {
-    const touchTabletLandscape = "(min-width: 681px) and (max-width: 1440px) and (orientation: landscape) and ((pointer: coarse) or (max-aspect-ratio: 3/2))";
-    const touchTabletPortrait = "(min-width: 681px) and (max-width: 1180px) and (orientation: portrait)";
-    if (!userId || !activeSpace?.id || !window.matchMedia("(max-width: 680px), " + touchTabletPortrait + ", " + touchTabletLandscape).matches || mobileMembersMounted) return;
-    let cancelled = false;
-    let idleToken: number | null = null;
-    let fallbackTimer: number | null = null;
-    const warmMemberRoster = () => {
-      if (!cancelled) setMobileMembersMounted(true);
-    };
-    const idleWindow = window as typeof window & {
-      requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
-      cancelIdleCallback?: (handle: number) => void;
-    };
-    if (idleWindow.requestIdleCallback) {
-      idleToken = idleWindow.requestIdleCallback(warmMemberRoster, { timeout: 500 });
-    } else {
-      fallbackTimer = window.setTimeout(warmMemberRoster, 500);
-    }
-    return () => {
-      cancelled = true;
-      if (idleToken !== null) idleWindow.cancelIdleCallback?.(idleToken);
-      if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
-    };
-  }, [userId, activeSpace?.id, mobileMembersMounted]);
   const refreshMiguelUrgentHold = useCallback(async () => {
     if (!userId || activeSpace?.space_type === "preicfes") {
       setCommunityMiguelUrgentHoldExpiresAt(null);
@@ -6332,10 +6311,9 @@ export default function CommunityPage() {
     const serverRailWidth = isMobile
       ? Math.max(0, layout.querySelector<HTMLElement>(".community-server-rail")?.offsetWidth ?? 54)
       : 0;
-    const width = isMobile ? Math.max(1, layout.clientWidth - serverRailWidth) : 0;
-    const measuredChannelDrawerWidth = layout.querySelector<HTMLElement>(".community-sidebar")?.offsetWidth ?? 0;
+    const width = isMobile ? Math.max(1, layout.clientWidth) : 0;
     const channelDrawerWidth = isMobile
-      ? Math.max(1, measuredChannelDrawerWidth || Math.min(layout.clientWidth, width))
+      ? Math.max(1, layout.clientWidth)
       : 0;
 
     mobileChannelGestureRef.current = null;
@@ -6372,11 +6350,6 @@ export default function CommunityPage() {
           width,
           dragging: false,
         };
-        if (!mobileMembersMounted) {
-          // The member sheet is already mounted offscreen. Start its roster
-          // data load immediately so the gesture never waits for a React mount.
-          setMobileMembersMounted(true);
-        }
       } else if (mobileChannelsOpen && fromChannels) {
         mobileChannelGestureRef.current = {
           origin: "channels",

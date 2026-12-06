@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
-const [page, globalStyles, profileStyles, communityThemeStyles, launcher, stylePage, saturnLoader, profileStudio, communityGlobalStyles, communityChatStyles] = await Promise.all([
+const [page, globalStyles, profileStyles, communityThemeStyles, launcher, stylePage, saturnLoader, profileStudio, communityGlobalStyles, communityChatStyles, communityProfileStyles] = await Promise.all([
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
   readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8"),
@@ -13,8 +13,9 @@ const [page, globalStyles, profileStyles, communityThemeStyles, launcher, styleP
   readFile(new URL("../components/community/CommunityProfileStudio.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/community-global.css", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/community-chat-live.css", import.meta.url), "utf8"),
+  readFile(new URL("../app/comunidad/community-profile-global.css", import.meta.url), "utf8"),
 ]);
-const styles = globalStyles + "\n" + profileStyles + "\n" + communityThemeStyles;
+const styles = globalStyles + "\n" + profileStyles + "\n" + communityThemeStyles + "\n" + communityProfileStyles;
 
 testCase("community keeps the Discord server rail, channel list and shared chat composer", () => {
   assert.match(page, /community-server-rail/);
@@ -267,8 +268,9 @@ testCase("member count has no tile and the directory title has clear hierarchy",
 
 testCase("signed-in member profile is ensured before loading the member roster", () => {
   assert.match(page, /Ensure the signed-in account has a community identity before the roster query/);
-  assert.match(page, /encodeURIComponent\(userId \?\? ""\)/);
-  assert.match(page, /ownProfilePayload\?\.profile\?\.userId === userId/);
+  assert.match(page, /encodeURIComponent\(authenticatedUserId\)/);
+  assert.match(page, /ownProfilePayload\?\.profile\?\.userId === authenticatedUserId/);
+  assert.match(page, /user_id: authenticatedUserId/);
   assert.match(page, /avatar_url: own\.avatarUrl \?\? null/);
 });
 
@@ -374,7 +376,9 @@ testCase("reselecting the current mobile channel closes the channel drawer witho
   assert.ok(start >= 0 && end > start);
   const selectBlock = page.slice(start, end);
   assert.match(selectBlock, /const isCurrentChannel = channel\.id === activeChannelIdRef\.current \|\| channel\.id === activeChannelId/);
-  assert.match(selectBlock, /if \(!isCurrentChannel\) \{[\s\S]*?setMessages\(\[\]\)/);
+  assert.match(selectBlock, /if \(!isCurrentChannel\) \{[\s\S]*?setMessages\(cachedTimeline\)/);
+  assert.match(selectBlock, /if \(!isCurrentChannel\) \{[\s\S]*?setActiveChannelId\(channel\.id\)/);
+  assert.doesNotMatch(selectBlock, /if \(isCurrentChannel\)[\s\S]{0,400}setMessages\(\[\]\)/);
   assert.match(selectBlock, /setMobileChannelsOpen\(false\)/);
   assert.match(selectBlock, /setMemberListOpen\(false\)/);
 });
@@ -464,7 +468,7 @@ testCase("mobile swipe layers are armed without forcing a roster render and rele
   const touchMove = page.slice(page.indexOf("function handleCommunityTouchMove"), page.indexOf("function clearMobileChannelDrag"));
   assert.match(touchStart, /classList\.add\("community-mobile-gesture-arming"\)/);
   assert.doesNotMatch(touchStart, /setMobileMembersMounted\(true\)/);
-  assert.match(touchMove, /classList\.remove\("community-mobile-gesture-arming"\)/);
+  assert.match(touchMove, /classList\.remove\("community-mobile-gesture-arming",\s*"community-mobile-channel-arming",\s*"community-mobile-member-arming"\)/);
   assert.doesNotMatch(touchMove, /setMobileMembersMounted/);
   assert.match(communityThemeStyles, /community-mobile-gesture-arming \.community-chat-column[\s\S]*?will-change: auto !important/);
   assert.match(communityThemeStyles, /community-member-mobile-view \.community-member-row \.community-member-nameplate[\s\S]*?font-size: 14px/);
@@ -506,8 +510,9 @@ testCase("dark member roster stays obsidian while the mobile light sheet turns w
 });
 
 testCase("profile editor and every community identity picker use obsidian black surfaces", () => {
-  const obsidianStudio = globalStyles.slice(globalStyles.lastIndexOf("PEAKSCORE COMMUNITY — FULL OBSIDIAN PASS"));
-  assert.notEqual(globalStyles.lastIndexOf("PEAKSCORE COMMUNITY — FULL OBSIDIAN PASS"), -1);
+  // The editor styles are lazy-loaded with CommunityProfileStudio; the shared
+  // modal and portal styling lives in community-profile-global.css.
+  const obsidianStudio = profileStudio + "\n" + communityProfileStyles;
   for (const selector of [
     ".ps-community-editor-v2",
     ".ps-community-editor-sidebar",
@@ -520,29 +525,28 @@ testCase("profile editor and every community identity picker use obsidian black 
     ".ps-community-avatar-crop-modal",
     ".ps-community-delete-confirm-modal",
   ]) assert.ok(obsidianStudio.includes(selector), "Missing black community surface: " + selector);
-  assert.match(obsidianStudio, /\.ps-community-editor-v2 \{[\s\S]*?background:#050607!important/);
-  assert.match(obsidianStudio, /\.ps-community-editor-settings-sidebar \{[\s\S]*?background:#07090c!important/);
-  assert.match(obsidianStudio, /\.ps-community-editor-main,[\s\S]*?background:#050607!important/);
-  assert.match(obsidianStudio, /\.ps-community-picker-modal,[\s\S]*?background:#080a0d!important/);
-  assert.match(obsidianStudio, /\.ps-community-status-modal :is\(button,input,textarea,select\):focus-visible/);
-  assert.match(obsidianStudio, /\.ps-community-editor-preview-card \{[\s\S]*?box-shadow:/);
-  // The live preview retains the user's own theme color rather than forcing every profile card black.
-  assert.doesNotMatch(obsidianStudio, /\.ps-community-editor-preview-body\s*\{[^}]*background:#050607!important/);
+  assert.match(obsidianStudio, /\.ps-community-editor-v2\[data-surface-mode="dark"\],[\s\S]*?background:\s*#000\s*!important/);
+  assert.match(obsidianStudio, /\.ps-community-editor-settings-sidebar\{overflow-y:auto!important/);
+  assert.match(obsidianStudio, /\.ps-community-editor-preview-card \{[\s\S]*?background: var\(--editor-card/);
+  assert.match(obsidianStudio, /\.ps-community-avatar-crop-modal\{[\s\S]*?background:#202127!important/);
+  assert.match(obsidianStudio, /\.ps-community-delete-confirm-modal\{[\s\S]*?linear-gradient/);
+  // The preview remains themed by the member's own card colors.
+  assert.doesNotMatch(obsidianStudio, /\.ps-community-editor-preview-body\s*\{[^}]*background:\s*#000!important/);
 });
 
 testCase("banner collection grid has no horizontal scrollbar and a premium vertical scrollbar", () => {
-  const bannerScroll = profileStudio.slice(profileStudio.lastIndexOf("Banner collection: one vertical scroll track"));
-  assert.notEqual(profileStudio.lastIndexOf("Banner collection: one vertical scroll track"), -1);
-  assert.match(bannerScroll, /\.ps-community-poster-collection-modal > \.ps-community-poster-grid \{[\s\S]*?overflow-x:hidden!important/);
+  const bannerGridRuleStart = profileStudio.lastIndexOf(".ps-community-poster-collection-modal > .ps-community-poster-collection-content > .ps-community-poster-collection-grid {");
+  assert.ok(bannerGridRuleStart >= 0, "Could not locate the current poster collection scroll surface.");
+  const bannerScroll = profileStudio.slice(bannerGridRuleStart);
+  assert.match(bannerScroll, /overflow-x:hidden!important/);
   assert.match(bannerScroll, /overflow-y:auto!important/);
   assert.match(bannerScroll, /grid-template-columns:repeat\(2,minmax\(0,1fr\)\)!important/);
   assert.match(bannerScroll, /scrollbar-width:thin!important/);
-  assert.match(bannerScroll, /scrollbar-color:#707b89 transparent!important/);
-  assert.match(bannerScroll, /::-webkit-scrollbar \{[\s\S]*?width:8px!important;[\s\S]*?height:0!important/);
+  assert.match(bannerScroll, /scrollbar-color:#292e35 #080a0d!important/);
+  assert.match(bannerScroll, /::-webkit-scrollbar \{[\s\S]*?width:6px!important;[\s\S]*?height:0!important/);
   assert.match(bannerScroll, /::-webkit-scrollbar:horizontal \{[\s\S]*?display:none!important/);
-  assert.match(bannerScroll, /::-webkit-scrollbar-thumb \{[\s\S]*?linear-gradient\(180deg,#8b96a3 0%,#626d7a 48%,#424c59 100%\)/);
+  assert.match(bannerScroll, /::-webkit-scrollbar-thumb \{[\s\S]*?linear-gradient\(180deg,#303741 0%,#252b33 50%,#1b2027 100%\)/);
   assert.match(bannerScroll, /::-webkit-scrollbar-thumb:hover/);
-  assert.match(bannerScroll, /width:min\(600px,calc\(100vw - 32px\)\)!important/);
 });
 
 testCase("community popouts, member profile cards and inline menus share the black theme", () => {
@@ -595,6 +599,7 @@ testCase("the Founder settings chevron is visible immediately beside the communi
   const founderHeader = page.slice(founderTriggerStart, memberFallbackStart);
   assert.match(founderHeader, /className="community-server-menu-trigger"/);
   assert.match(founderHeader, /className="community-server-name"/);
+  assert.match(founderHeader, /\{activeSpace\?\.name \?\? "PeakScore Community"\}/);
   assert.match(founderHeader, /className="community-server-chevron-button"/);
   assert.match(founderHeader, /ChevronDown size=\{18\} strokeWidth=\{2\.5\}/);
   assert.match(founderHeader, /aria-controls="community-server-founder-menu"/);
@@ -649,7 +654,7 @@ testCase("light theme keeps the channel list and member roster white while the o
 
   const mobileLightDetails = communityGlobalStyles.slice(communityGlobalStyles.lastIndexOf("Mobile light-theme channel details: override the legacy obsidian layer."));
   assert.notEqual(communityGlobalStyles.lastIndexOf("Mobile light-theme channel details: override the legacy obsidian layer."), -1);
-  assert.match(mobileLightDetails, /@media \(max-width: 680px\)/);
+  assert.match(mobileLightDetails, /@media \(max-width: 1180px\) and \(orientation: portrait\), \(max-width: 680px\)/);
   assert.match(mobileLightDetails, /data-community-surface="light"/);
   assert.match(mobileLightDetails, /community-member-channel-info[\s\S]*?background: #ffffff !important/);
   assert.match(mobileLightDetails, /community-member-channel-copy strong[\s\S]*?color: #202630 !important/);

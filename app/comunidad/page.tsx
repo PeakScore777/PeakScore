@@ -6798,7 +6798,7 @@ export default function CommunityPage() {
           clearMobileChannelDrag();
         }}
       >
-        <nav className="community-server-rail" aria-label="Servidores" style={isMeetingChannel ? { display: "none" } : undefined}>
+        <nav className="community-server-rail" aria-label="Servidores" style={isMeetingChannel && isMobileCommunityViewport ? { display: "none" } : undefined}>
 
           <button type="button"
             className={"community-server-icon " + (activeSpace?.space_type === "global" ? "community-server-icon-active" : "")}
@@ -6822,7 +6822,7 @@ export default function CommunityPage() {
 
         </nav>
 
-        <aside id="community-channel-drawer" className={"community-sidebar " + (mobileChannelsOpen ? "community-sidebar-open" : "")} style={isMeetingChannel ? { display: "none" } : undefined}>
+        <aside id="community-channel-drawer" className={"community-sidebar " + (mobileChannelsOpen ? "community-sidebar-open" : "")} style={isMeetingChannel && isMobileCommunityViewport ? { display: "none" } : undefined}>
           <div className="community-server-header relative isolate flex min-h-[78px] items-center overflow-visible border-b border-[#28313d] px-3 py-2">
             {activeSpace?.banner_url
               && activeSpaceBannerMediaKind === "video"
@@ -7045,7 +7045,7 @@ export default function CommunityPage() {
 
         <section
           className="community-chat-column"
-          style={isMeetingChannel ? {
+          style={isMeetingChannel && isMobileCommunityViewport ? {
             position: "fixed",
             inset: 0,
             top: 0,

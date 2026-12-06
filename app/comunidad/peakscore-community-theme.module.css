@@ -12860,7 +12860,7 @@
     height: 100% !important;
     margin: 0 !important;
     overflow: hidden !important;
-    transform: translate3d(-105%, 0, 0) !important;
+    transform: translate3d(-100%, 0, 0) !important;
     visibility: visible !important;
     pointer-events: auto !important;
     transition: transform 220ms cubic-bezier(.2, .78, .2, 1) !important;
@@ -12890,7 +12890,7 @@
     height: 100% !important;
     margin: 0 !important;
     overflow: hidden !important;
-    transform: translate3d(105%, 0, 0) !important;
+    transform: translate3d(100%, 0, 0) !important;
     visibility: hidden !important;
     pointer-events: none !important;
     transition: transform 220ms cubic-bezier(.2, .78, .2, 1), visibility 220ms ease !important;
@@ -12983,5 +12983,30 @@
   .root :global(.community-layout .community-sidebar),
   .root :global(.community-layout .community-member-sidebar) {
     transition: none !important;
+  }
+}
+
+
+/* Align portrait-tablet resting positions with the cached drawer width used
+   by the touch handler, avoiding a 54px jump on the first pointer sample. */
+@media (min-width: 681px) and (max-width: 1180px) and (orientation: portrait) {
+  .root :global(.community-layout .community-sidebar),
+  .root :global(.community-layout .community-sidebar:not(.community-sidebar-open)) {
+    transform: translate3d(-100%, 0, 0) !important;
+  }
+
+  .root :global(.community-layout .community-sidebar.community-sidebar-open),
+  .root :global(.community-layout.community-mobile-channels-open .community-sidebar) {
+    transform: translate3d(0, 0, 0) !important;
+  }
+
+  .root :global(.community-layout > .community-member-sidebar),
+  .root :global(.community-layout > .community-member-sidebar.community-member-sidebar-open) {
+    transform: translate3d(100%, 0, 0) !important;
+  }
+
+  .root :global(.community-layout.community-mobile-members-open > .community-member-sidebar),
+  .root :global(.community-layout > .community-member-sidebar.community-member-sidebar-open) {
+    transform: translate3d(0, 0, 0) !important;
   }
 }

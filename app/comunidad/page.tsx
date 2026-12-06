@@ -6798,7 +6798,7 @@ export default function CommunityPage() {
           clearMobileChannelDrag();
         }}
       >
-        <nav className="community-server-rail" aria-label="Servidores">
+        <nav className="community-server-rail" aria-label="Servidores" style={isMeetingChannel ? { display: "none" } : undefined}>
 
           <button type="button"
             className={"community-server-icon " + (activeSpace?.space_type === "global" ? "community-server-icon-active" : "")}
@@ -6822,7 +6822,7 @@ export default function CommunityPage() {
 
         </nav>
 
-        <aside id="community-channel-drawer" className={"community-sidebar " + (mobileChannelsOpen ? "community-sidebar-open" : "")}>
+        <aside id="community-channel-drawer" className={"community-sidebar " + (mobileChannelsOpen ? "community-sidebar-open" : "")} style={isMeetingChannel ? { display: "none" } : undefined}>
           <div className="community-server-header relative isolate flex min-h-[78px] items-center overflow-visible border-b border-[#28313d] px-3 py-2">
             {activeSpace?.banner_url
               && activeSpaceBannerMediaKind === "video"
@@ -7043,7 +7043,24 @@ export default function CommunityPage() {
           
         </aside>
 
-        <section className="community-chat-column">
+        <section
+          className="community-chat-column"
+          style={isMeetingChannel ? {
+            position: "fixed",
+            inset: 0,
+            top: 0,
+            right: 0,
+            bottom: 0,
+            left: 0,
+            width: "100vw",
+            minWidth: 0,
+            maxWidth: "100vw",
+            height: "100dvh",
+            minHeight: 0,
+            maxHeight: "100dvh",
+            margin: 0,
+          } : undefined}
+        >
           <header className="community-chat-header">
             <div className="community-chat-title">
               <button type="button"

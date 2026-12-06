@@ -3385,3 +3385,85 @@ body:has(.community-page[data-community-surface="light"]) {
 ) {
   border-radius:10px!important;
 }
+
+
+/* Responsive members shortcut: keep one dedicated, reachable button directly
+   after Bots in the chat header on phones and touch/tablet layouts. */
+@media
+  (max-width: 680px),
+  (min-width: 681px) and (max-width: 1180px) and (orientation: portrait),
+  (min-width: 681px) and (max-width: 1440px) and (orientation: landscape) and (pointer: coarse),
+  (min-width: 681px) and (max-width: 1440px) and (orientation: landscape) and (max-aspect-ratio: 3/2) {
+  .community-page .community-chat-header-actions {
+    display: flex !important;
+    flex: 0 0 auto !important;
+    align-items: center !important;
+    gap: 7px !important;
+    min-width: max-content !important;
+    overflow: visible !important;
+  }
+
+  .community-page .community-chat-header-actions > .community-mobile-member-shortcut {
+    display: grid !important;
+    flex: 0 0 42px !important;
+    width: 42px !important;
+    min-width: 42px !important;
+    max-width: 42px !important;
+    height: 42px !important;
+    min-height: 42px !important;
+    max-height: 42px !important;
+    place-items: center !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 1px solid #d4dce6 !important;
+    border-radius: 12px !important;
+    background: #fff !important;
+    background-color: #fff !important;
+    color: #263246 !important;
+    box-shadow: 0 1px 3px rgb(31 45 65 / 7%) !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+    touch-action: manipulation !important;
+    -webkit-tap-highlight-color: transparent !important;
+  }
+
+  .community-page .community-chat-header-actions > .community-mobile-member-shortcut > svg {
+    display: block !important;
+    width: 20px !important;
+    height: 20px !important;
+    color: currentColor !important;
+    stroke: currentColor !important;
+    fill: none !important;
+    flex: 0 0 auto !important;
+  }
+
+  .community-page .community-chat-header-actions > .community-mobile-member-shortcut:hover,
+  .community-page .community-chat-header-actions > .community-mobile-member-shortcut:focus-visible {
+    border-color: #b8c5d6 !important;
+    background: #f5f7fa !important;
+    color: #172336 !important;
+  }
+
+  .community-page .community-chat-header-actions > .community-mobile-member-shortcut:active {
+    transform: scale(.94) !important;
+    background: #edf1f6 !important;
+  }
+
+  .community-page[data-community-surface="dark"] .community-chat-header-actions > .community-mobile-member-shortcut {
+    border-color: #3b414b !important;
+    background: #20242b !important;
+    color: #eef2f7 !important;
+    box-shadow: 0 2px 6px rgb(0 0 0 / 22%) !important;
+  }
+
+  .community-page[data-community-surface="dark"] .community-chat-header-actions > .community-mobile-member-shortcut:hover,
+  .community-page[data-community-surface="dark"] .community-chat-header-actions > .community-mobile-member-shortcut:focus-visible {
+    border-color: #596576 !important;
+    background: #2a3039 !important;
+  }
+
+  .community-page[data-community-surface="dark"] .community-chat-header-actions > .community-mobile-member-shortcut:active {
+    background: #343d49 !important;
+  }
+}

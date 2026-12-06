@@ -2,13 +2,36 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const [layout, navbar, globalStyles, communityPage, communityStyles, profileUiStyles] = await Promise.all([
+const [
+  layout,
+  navbar,
+  globalStyles,
+  communityPage,
+  communityStyles,
+  communityChatStyles,
+  communityNameStyles,
+  communityEditorStyles,
+  communityNameEditorStyles,
+  communityStatusPreviewStyles,
+  communityProfileStyles,
+  profileUiStyles,
+  profileStudio,
+  profileUiComponent,
+] = await Promise.all([
   readFile(new URL("../app/layout.tsx", import.meta.url), "utf8"),
   readFile(new URL("../components/layout/GlobalNavbar.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/comunidad/community-global.css", import.meta.url), "utf8"),
+  readFile(new URL("../app/comunidad/community-chat-live.css", import.meta.url), "utf8"),
+  readFile(new URL("../app/community-name-style.css", import.meta.url), "utf8"),
+  readFile(new URL("../app/community-editor-global.css", import.meta.url), "utf8"),
+  readFile(new URL("../app/community-name-editor.css", import.meta.url), "utf8"),
+  readFile(new URL("../app/community-profile-status-preview.css", import.meta.url), "utf8"),
+  readFile(new URL("../app/comunidad/community-profile-global.css", import.meta.url), "utf8"),
   readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8"),
+  readFile(new URL("../components/community/CommunityProfileStudio.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../components/community/CommunityProfileUiStyles.tsx", import.meta.url), "utf8"),
 ]);
 
 test("root layout has no remote auth or profile lookup in the first-render path", () => {
@@ -44,13 +67,32 @@ test("OmegaX auth visibility is client-side and the heavy tutor loads only after
 });
 
 
-test("community-only styles are loaded by /comunidad instead of the global first-paint stylesheet", () => {
+test("community styles are split into route-level and on-demand profile bundles", () => {
   assert.doesNotMatch(layout, /community-global\.css/);
   assert.doesNotMatch(globalStyles, /Community: Discord-style full-screen shell and independent social member profiles/);
   assert.match(communityPage, /import ["']\.\/community-global\.css["']/);
+  assert.match(communityPage, /import ["']\.\/community-chat-live\.css["']/);
+  assert.match(communityPage, /import ["']\.\.\/community-name-style\.css["']/);
+  assert.match(communityPage, /const loadCommunityProfileStudio = \(\) => import\(["']@\/components\/community\/CommunityProfileStudio["']\)/);
+  assert.match(communityPage, /const loadCommunityProfileUiStyles = \(\) => import\(["']@\/components\/community\/CommunityProfileUiStyles["']\)/);
   assert.match(communityStyles, /body:has\(\.community-page\)/);
-  assert.match(communityStyles, /\.ps-community-editor-v2/);
-  assert.ok(communityStyles.length > 500_000, "the extracted community style bundle should retain the full visual system");
+  assert.match(communityEditorStyles, /\.ps-community-editor-v2/);
+  assert.match(profileStudio, /import ["']@\/app\/community-editor-global\.css["']/);
+  assert.match(profileStudio, /import ["']@\/app\/community-name-editor\.css["']/);
+  assert.match(profileStudio, /import ["']@\/app\/community-profile-status-preview\.css["']/);
+  assert.match(profileUiComponent, /import ["']@\/app\/comunidad\/community-profile-global\.css["']/);
+  assert.match(profileUiComponent, /import ["']@\/app\/community-member-profile-ui\.css["']/);
+  const communityStyleBundleSize = [
+    communityStyles,
+    communityChatStyles,
+    communityNameStyles,
+    communityEditorStyles,
+    communityNameEditorStyles,
+    communityStatusPreviewStyles,
+    communityProfileStyles,
+    profileUiStyles,
+  ].reduce((total, stylesheet) => total + stylesheet.length, 0);
+  assert.ok(communityStyleBundleSize > 500_000, "the split community style bundles should retain the full visual system");
 });
 
 test("desktop platform options share one row with the PeakScore brand and remain above community content", () => {

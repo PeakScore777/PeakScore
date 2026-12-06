@@ -101,6 +101,23 @@ function isGlobalTheme(value: unknown): value is GlobalTheme {
   return value === "light" || value === "dark";
 }
 
+let themeTransitionTimer: number | null = null;
+
+function applyGlobalThemeImmediately(nextTheme: GlobalTheme) {
+  const root = document.documentElement;
+  root.dataset.theme = nextTheme;
+  root.classList.toggle("dark", nextTheme === "dark");
+  root.classList.add("ps-theme-switching");
+
+  if (themeTransitionTimer !== null) {
+    window.clearTimeout(themeTransitionTimer);
+  }
+  themeTransitionTimer = window.setTimeout(() => {
+    root.classList.remove("ps-theme-switching");
+    themeTransitionTimer = null;
+  }, 180);
+}
+
 /* ============================================================
    TEMA GLOBAL
    ============================================================ */
@@ -108,6 +125,7 @@ function isGlobalTheme(value: unknown): value is GlobalTheme {
 function subscribeTheme(callback: () => void) {
   const handleStorage = (event: StorageEvent) => {
     if (event.key === THEME_STORAGE_KEY) {
+      applyGlobalThemeImmediately(getThemeSnapshot());
       callback();
     }
   };
@@ -123,6 +141,7 @@ function subscribeTheme(callback: () => void) {
       // El tema también funciona durante esta sesión.
     }
 
+    applyGlobalThemeImmediately(nextTheme);
     callback();
   };
 
@@ -167,6 +186,7 @@ function publishThemeChange(nextTheme: GlobalTheme) {
     // El tema también funciona durante esta sesión.
   }
 
+  applyGlobalThemeImmediately(nextTheme);
   window.dispatchEvent(
     new CustomEvent<GlobalTheme>("peakscore-theme-change", {
       detail: nextTheme,

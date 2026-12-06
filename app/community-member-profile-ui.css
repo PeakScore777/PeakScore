@@ -4501,3 +4501,15 @@
     margin-left: 4px !important;
   }
 }
+
+
+/* Place the portrait-tablet avatar at the banner/body seam.
+   The public card uses an absolutely positioned avatar anchor inside the row;
+   move that anchor down without altering the status bubble or body content. */
+@media (min-width: 681px) and (max-width: 1180px) and (orientation: portrait) and (pointer: coarse) {
+  .ps-community-profile-overlay
+  .ps-community-profile-dialog.ps-community-profile-live-card
+  .ps-community-editor-preview-avatar-anchor {
+    top: 69px !important;
+  }
+}

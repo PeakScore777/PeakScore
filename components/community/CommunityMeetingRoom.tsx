@@ -35,6 +35,7 @@ import {
   Hand,
   Heart,
   ChevronDown,
+  ChevronRight,
   CornerUpLeft,
   LoaderCircle,
   Maximize2,

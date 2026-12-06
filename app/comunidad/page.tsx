@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, startTransition, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import Image from "next/image";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -1771,7 +1771,7 @@ export default function CommunityPage() {
   }, []);
 
   useEffect(() => {
-    const touchTabletLandscape = "(min-width: 681px) and (max-width: 1440px) and (orientation: landscape) and (pointer: coarse)";
+    const touchTabletLandscape = "(min-width: 681px) and (max-width: 1440px) and (orientation: landscape) and ((pointer: coarse) or (max-aspect-ratio: 3/2))";
     const touchTabletPortrait = "(min-width: 681px) and (max-width: 1180px) and (orientation: portrait)";
     if (!userId || !activeSpace?.id || !window.matchMedia("(max-width: 680px), " + touchTabletPortrait + ", " + touchTabletLandscape).matches || mobileMembersMounted) return;
     let cancelled = false;
@@ -6373,9 +6373,9 @@ export default function CommunityPage() {
           dragging: false,
         };
         if (!mobileMembersMounted) {
-          // Mount the member directory as non-urgent work. The finger-driven
-          // gesture stays responsive while React prepares the offscreen sheet.
-          startTransition(() => setMobileMembersMounted(true));
+          // The member sheet is already mounted offscreen. Start its roster
+          // data load immediately so the gesture never waits for a React mount.
+          setMobileMembersMounted(true);
         }
       } else if (mobileChannelsOpen && fromChannels) {
         mobileChannelGestureRef.current = {
@@ -8287,7 +8287,7 @@ export default function CommunityPage() {
           </div>
         </section>
 
-        {memberListOpen && !loading && (!isMeetingChannel || (isMobileCommunityViewport && mobileMembersMounted)) && (
+        {memberListOpen && !loading && (!isMeetingChannel || isMobileCommunityViewport) && (
           <button
             type="button"
             className="community-member-scrim"
@@ -8295,7 +8295,7 @@ export default function CommunityPage() {
             onClick={() => setMemberListOpen(false)}
           />
         )}
-        {!loading && (!isMeetingChannel || (isMobileCommunityViewport && mobileMembersMounted)) && (
+        {!loading && (!isMeetingChannel || isMobileCommunityViewport) && (
         <aside className={"community-member-sidebar" + (memberListOpen ? " community-member-sidebar-open" : "") + (mobileMembersDismissing ? " is-vertical-dismissing" : "") + (isMeetingChannel ? " is-meeting-community-roster" : "")} aria-label="Directorio de miembros de PeakScore" onTransitionEnd={handleMobileMembersTransitionEnd}>
             {!isMobileCommunityViewport && <div className="community-member-desktop-view">
               <header className="community-member-sidebar-header">

@@ -210,7 +210,9 @@ test("class voice: natural voice prefetched per line, instant filler on interrup
   assert.match(engine, /if \(action\.a === "say" \|\| action\.a === "ask"\) prefetchVoice\(action, action\.text\);/);
   assert.match(engine, /persona: "omegax-class"/);
   assert.match(engine, /lastSpeechRef\.current = speak\(filler\.text, filler\.audio, false, true\);/);
-  assert.match(engine, /window\.setTimeout\(\(\) => done\(null\), 3_500\)/);
+  assert.match(engine, /window\.setTimeout\(\(\) => done\(null\), 6_000\)/);
+  // Gemini Live is the first voice; TTS and the browser are fallbacks.
+  assert.match(engine, /const blob = await live\.read\(toSpokenSpanish\(text\)\);/);
   const voice = await readFile(new URL("../lib/ai/orby-voice-config.ts", import.meta.url), "utf8");
   // Same modern female voice as Gemini Live unless pinned.
   assert.match(voice, /OMEGAX_CLASS_VOICE_NAME: string = [^\n]*: ORBY_VOICE_NAME;/);
@@ -250,12 +252,15 @@ test("spoken Spanish: ICFES is said as a word, not spelled; one key circle per b
   const fn = engine.slice(engine.indexOf("export function toSpokenSpanish"), engine.indexOf("function wait("));
   const toSpoken = new Function(ts.transpileModule(fn.replace("export ", ""), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText + "\nreturn toSpokenSpanish;")();
   assert.equal(toSpoken("Esto sale en el ICFES y en Saber 11"), "Esto sale en el Ícfes y en Saber once");
-  assert.match(engine, /circlesInBlockRef\.current >= 1/);
+  assert.match(engine, /circlesInBlockRef\.current >= 2/);
+  assert.match(engine, /circleWords: \{ words, color: action\.color \}/);
   assert.match(engine, /Date\.now\(\) - lastTypedAtRef\.current < TYPING_GRACE_MS/);
   const image = await readFile(new URL("../app/api/orby/generate-image/route.ts", import.meta.url), "utf8");
   assert.match(image, /body\.source === "omegax-class" \? null : classifyOutOfScopeRequest/);
   const proto = await import(await compile("../lib/ai/omegax-stream-protocol.ts"));
-  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /MÁXIMO UN "circle" por bloque/);
+  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /ENCIERRAS SOLO las palabras clave dentro de esa frase/);
+  const circle = proto.sanitizeOmegaXAction({ a: "circle", target: "t1", words: "división celular" });
+  assert.equal(circle.words, "división celular");
   assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /PROHIBIDO repetir muletillas/);
   assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /Si el estudiante te llama con otro nombre/);
 });

@@ -14732,6 +14732,7 @@ html:has(.peakscore-help-permissions)::-webkit-scrollbar-corner {
 .omx-item.omx-image { align-self: center; width: 78%; max-width: 420px; }
 /* A circled key point gets room above/below so the loop never touches the title or the next note. */
 .omx-item.omx-circled { margin: 22px 0 22px 18px; }
+.omx-circle-word { position: relative; display: inline-block; white-space: nowrap; }
 .omx-board { scrollbar-width: none; }
 .omx-board::-webkit-scrollbar { display: none; }
 .omx-circle { position: absolute; pointer-events: none; overflow: visible; }

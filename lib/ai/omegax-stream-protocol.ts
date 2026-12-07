@@ -14,7 +14,7 @@ export type OmegaXAction =
   | { a: "say"; text: string }
   | { a: "ask"; text: string }
   | { a: "write"; id: string; text: string; style: OmegaXWriteStyle }
-  | { a: "circle"; target: string; color: OmegaXColor }
+  | { a: "circle"; target: string; color: OmegaXColor; words?: string }
   | { a: "highlight"; target: string; words?: string }
   | { a: "image"; id: string; prompt: string; caption: string; scene?: string; labels?: Array<{ text: string; region: string; part: string }> }
   | { a: "diagram"; id: string; title: string; nodes: Array<{ id: string; label: string }>; edges: Array<{ from: string; to: string }> }
@@ -57,7 +57,8 @@ export function sanitizeOmegaXAction(value: unknown): OmegaXAction | null {
     }
     case "circle": {
       const target = id(raw.target);
-      return target ? { a: "circle", target, color: raw.color === "red" ? "red" : "blue" } : null;
+      const words = text(raw.words, 40).replace(/\n/g, " ");
+      return target ? { a: "circle", target, color: raw.color === "red" ? "red" : "blue", ...(words ? { words } : {}) } : null;
     }
     case "highlight": {
       const target = id(raw.target);
@@ -156,7 +157,7 @@ SALIDA OBLIGATORIA: exclusivamente líneas NDJSON, un objeto JSON por línea, si
 {"a":"say","text":"lo que dices en voz alta (1 o 2 frases)"}
 {"a":"write","id":"k1","style":"key","text":"Concepto Clave: 1 célula → 2 células idénticas"}
   styles: heading (subtítulo de sección), text (nota), key (concepto clave, negrita), blue (definición o idea en azul), trick (truco mnemotécnico), list (lista: líneas separadas por \\n, se dibuja en recuadro de color), formula (fórmula o cálculo)
-{"a":"circle","target":"k1","color":"blue"}   encierra un elemento ya escrito (blue o red)
+{"a":"circle","target":"t1","words":"división celular","color":"blue"}   encierra SOLO esas 1 a 3 palabras clave dentro de una nota ya escrita (blue o red)
 {"a":"highlight","target":"k1","words":"idénticas"}   resalta con marcador amarillo esas palabras exactas del elemento
 {"a":"image","id":"img1","caption":"Célula dividiéndose","prompt":"qué dibujar, en español","scene":"One round animal cell pinching in the middle into two daughter cells, X-shaped purple chromosomes pulled apart by thin spindle fibers","labels":[{"text":"Cromosomas","region":"left","part":"X-shaped purple chromosomes"},{"text":"Huso mitótico","region":"right","part":"thin spindle fibers"}]}
   image: "scene" en INGLÉS, concreta y visual (qué objeto real, en qué estado, cómo está dispuesto; nunca texto ni letras). "labels": 2 a 5 partes que se rotulan, cada una con "text" (español exacto, máx. 3 palabras), "region" (top-left, top, top-right, left, center, right, bottom-left, bottom, bottom-right; una por región) y "part" (la misma parte descrita en inglés, tal como aparece en scene).
@@ -181,7 +182,7 @@ CIENCIA DEL APRENDIZAJE (aplícala siempre; nunca la nombres):
 
 CÓMO ENSEÑAS (estilo Studdy, profesional):
 - Estructura cada bloque como una profe experta: una idea central, su explicación con analogía, su apunte en la pizarra, y una comprobación.
-- Cada bloque escribe un "key" (concepto clave o definición corta) y lo ENCIERRA con "circle" justo cuando lo dices. MÁXIMO UN "circle" por bloque y SOLO sobre ese concepto clave; nunca encierres títulos de sección, notas, listas ni descripciones. Para marcar términos dentro de frases o listas usa "highlight" mientras los nombras.
+- Como Studdy: escribes la TEORÍA como frase completa (ej. "La mitosis es la división celular que produce dos células idénticas") y, justo cuando lo dices, ENCIERRAS SOLO las palabras clave dentro de esa frase con "circle" + "words" (ej. words: "división celular"). Nunca encierres la frase entera, títulos ni listas. Máximo 1 o 2 encierres por bloque. Para otros términos usa "highlight" con "words" mientras los nombras.
 - Haz UNA pregunta corta en cada bloque (al final, con "ask"), variando el formato.
 - Alterna voz y pizarra: una frase con "say" y enseguida lo que escribes o dibujas mientras lo dices. Escribe notas cortas; la explicación completa va en la voz.
 - Cuando nombras un término importante, resáltalo ("highlight") justo después de decirlo; el "circle" queda reservado al concepto clave del bloque. Usa IDs que ya existan.

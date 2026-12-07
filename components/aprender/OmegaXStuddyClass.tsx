@@ -17,6 +17,7 @@ import { createPortal } from "react-dom";
 import { Keyboard, LogOut, Mic, MicOff, Pause, Play, Send, Volume2, VolumeX } from "lucide-react";
 import { IllustrationImage } from "@/components/aprender/OrbyBoard";
 import { createOrbyTeachingIllustration } from "@/components/aprender/orby-illustration-client";
+import { OmegaXLiveVoice } from "@/components/aprender/omegax-live-voice";
 import { createOmegaXLineParser, type OmegaXAction, type OmegaXClassEvent, type OmegaXWriteStyle } from "@/lib/ai/omegax-stream-protocol";
 import type { OrbyIllustrationLabel } from "@/lib/ai/orby-illustration";
 
@@ -29,6 +30,7 @@ type BoardElement = {
   marks: string[];
   markAll?: boolean;
   circle?: "blue" | "red";
+  circleWords?: { words: string; color: "blue" | "red" };
   image?: { status: "loading" | "ready" | "failed"; caption: string; src?: string; labels?: OrbyIllustrationLabel[] };
   diagram?: Extract<OmegaXAction, { a: "diagram" }>;
   bornAt: number;
@@ -149,6 +151,10 @@ export default function OmegaXStuddyClass({
   const currentAudioRef = useRef<HTMLAudioElement | null>(null);
   const lastSpeechRef = useRef<Promise<void>>(Promise.resolve());
   const fillersRef = useRef<Array<{ text: string; audio: Promise<Blob | null> }>>([]);
+  // Gemini Live reads the lesson (the voice the student knows from Live).
+  const liveVoiceRef = useRef<OmegaXLiveVoice | null>(null);
+  const liveVoiceReadyRef = useRef<Promise<OmegaXLiveVoice | null> | null>(null);
+  const liveReconnectAtRef = useRef(0);
   const [portalReady, setPortalReady] = useState(false);
   useEffect(() => { setPortalReady(true); }, []);
 
@@ -217,6 +223,18 @@ export default function OmegaXStuddyClass({
   }, []);
 
   const fetchVoice = useCallback(async (text: string): Promise<Blob | null> => {
+    // 1) Gemini Live voice (reconnects if the session dropped).
+    let live = liveVoiceRef.current ?? await liveVoiceReadyRef.current;
+    if ((!live || !live.alive) && Date.now() >= liveReconnectAtRef.current) {
+      liveReconnectAtRef.current = Date.now() + 20_000;
+      liveVoiceReadyRef.current = OmegaXLiveVoice.connect().then((voice) => { liveVoiceRef.current = voice; return voice; });
+      live = await liveVoiceReadyRef.current;
+    }
+    if (live?.alive) {
+      const blob = await live.read(toSpokenSpanish(text));
+      if (blob) return blob;
+    }
+    // 2) Gemini TTS, 3) browser voice (in speak()).
     if (naturalVoiceRef.current === "off" || Date.now() < naturalVoiceCooldownRef.current) return null;
     if (ttsActiveRef.current >= 2) await new Promise<void>((resolve) => ttsWaitersRef.current.push(resolve));
     ttsActiveRef.current += 1;
@@ -303,7 +321,7 @@ export default function OmegaXStuddyClass({
     speechEndRef.current = finish;
     // Prefer the natural voice: lines are pre-generated, so waiting is rare;
     // after 3.5 s the browser voice speaks instead of leaving silence.
-    const timeout = new Promise<null>((done) => window.setTimeout(() => done(null), 3_500));
+    const timeout = new Promise<null>((done) => window.setTimeout(() => done(null), 6_000));
     void Promise.race([audio ?? Promise.resolve(null), naturalOnly ? new Promise<null>((done) => window.setTimeout(() => done(null), 150)) : timeout]).then((blob) => {
       if (settled) return;
       if (!blob) {
@@ -479,8 +497,12 @@ export default function OmegaXStuddyClass({
     const alive = () => !stoppedRef.current && runIdRef.current === runId;
     void requestBlock("start");
     lastSpeechRef.current = Promise.resolve();
-    fillersRef.current = ["¡Uy, buena esa! A ver…", "¡Ajá! Mira…", "¡Me encanta! Escucha esto…", "Ok, ok, va…", "¡Uf, qué pregunta! Mira…", "Dale, te cuento…"]
-      .map((text) => ({ text, audio: fetchVoice(text) }));
+    liveVoiceReadyRef.current = OmegaXLiveVoice.connect().then((voice) => { liveVoiceRef.current = voice; return voice; });
+    // Quick reactions are read after the opening lines so they never delay the start.
+    const fillerTimer = window.setTimeout(() => {
+      fillersRef.current = ["¡Uy, buena esa! A ver…", "¡Ajá! Mira…", "Ok, ok, va…", "Dale, te cuento…"]
+        .map((text) => ({ text, audio: fetchVoice(text) }));
+    }, 15_000);
     // Board animations stop waiting the moment the student interrupts.
     const waitForBoard = (ms: number, generation: number) => new Promise<void>((resolve) => {
       const started = Date.now();
@@ -550,13 +572,19 @@ export default function OmegaXStuddyClass({
             await waitForBoard(writeDuration(action.text) + 120, generation);
             break;
           case "circle": {
-            // Circles mark THE key point, not everything: one per block, only on
-            // a key/heading/definition or a short note; otherwise a highlight.
             const target = elementsRef.current.find((element) => element.id === action.target);
-            const circleable = target?.kind === "write"
-              && (target.style === "key" || target.style === "heading" || target.style === "blue" || (target.text ?? "").length <= 48);
-            if (!target || !circleable || circlesInBlockRef.current >= 1) {
-              if (target?.kind === "write") updateElement(action.target, (element) => ({ ...element, markAll: element.markAll || (element.text ?? "").length <= 60 }));
+            if (!target || target.kind !== "write" || circlesInBlockRef.current >= 2) break;
+            // Studdy circles the key WORDS inside the written theory, not the whole note.
+            const words = action.words && (target.text ?? "").toLocaleLowerCase("es").includes(action.words.toLocaleLowerCase("es")) ? action.words : "";
+            if (words) {
+              circlesInBlockRef.current += 1;
+              updateElement(action.target, (element) => ({ ...element, circleWords: { words, color: action.color } }));
+              await waitForBoard(650, generation);
+              break;
+            }
+            const circleable = (target.text ?? "").length <= 32;
+            if (!circleable) {
+              updateElement(action.target, (element) => ({ ...element, markAll: element.markAll || (element.text ?? "").length <= 60 }));
               break;
             }
             circlesInBlockRef.current += 1;
@@ -573,7 +601,7 @@ export default function OmegaXStuddyClass({
           case "image": {
             addElement({ id: action.id, kind: "image", image: { status: "loading", caption: action.caption } });
             const elementId = action.id;
-            void createOrbyTeachingIllustration({
+            const generateImage = () => createOrbyTeachingIllustration({
               assistantName: "OmegaX",
               subject,
               topic,
@@ -585,13 +613,21 @@ export default function OmegaXStuddyClass({
               fast: true,
               persist: false,
               boardColor: [255, 253, 248],
-            }).then(({ imagePath, labels }) => updateElement(elementId, (element) => ({
-              ...element,
-              image: { status: "ready", caption: element.image?.caption ?? "", src: imagePath, labels },
-            }))).catch(() => updateElement(elementId, (element) => ({
-              ...element,
-              image: { status: "failed", caption: element.image?.caption ?? "" },
-            })));
+            });
+            // One retry: transient provider errors should not leave a caption with no drawing.
+            void generateImage()
+              .catch((first) => {
+                console.warn("[OmegaX Image] First attempt failed, retrying:", first instanceof Error ? first.message : first);
+                return new Promise((resolve) => window.setTimeout(resolve, 1_200)).then(generateImage);
+              })
+              .then(({ imagePath, labels }) => updateElement(elementId, (element) => ({
+                ...element,
+                image: { status: "ready", caption: element.image?.caption ?? "", src: imagePath, labels },
+              })))
+              .catch((failure) => {
+                console.error("[OmegaX Image] Could not generate the drawing:", failure instanceof Error ? failure.message : failure);
+                updateElement(elementId, (element) => ({ ...element, image: { status: "failed", caption: element.image?.caption ?? "" } }));
+              });
             await waitForBoard(400, generation);
             break;
           }
@@ -607,6 +643,8 @@ export default function OmegaXStuddyClass({
     };
     void run();
     return () => {
+      window.clearTimeout(fillerTimer);
+      liveVoiceRef.current?.close();
       stoppedRef.current = true;
       requestRef.current?.abort();
       wake();
@@ -787,7 +825,7 @@ export default function OmegaXStuddyClass({
  * stroke keeps an even width and the loop fully closes (with a small
  * overshoot, like a teacher's marker).
  */
-function CircleMark({ color }: { color: "blue" | "red" }) {
+function CircleMark({ color, tight = false }: { color: "blue" | "red"; tight?: boolean }) {
   const ref = useRef<SVGSVGElement | null>(null);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   useLayoutEffect(() => {
@@ -801,8 +839,9 @@ function CircleMark({ color }: { color: "blue" | "red" }) {
   }, []);
   // An ellipse that encloses a rectangle needs radii larger than half its sides,
   // otherwise the corners of the text poke through the loop.
-  const rx = (size?.w ?? 0) / 2 * 1.13 + 16;
-  const ry = (size?.h ?? 0) / 2 * 1.45 + 10;
+  // Words inside a line get a snug loop so it does not cross the lines above/below.
+  const rx = (size?.w ?? 0) / 2 * (tight ? 1.06 : 1.13) + (tight ? 9 : 16);
+  const ry = (size?.h ?? 0) / 2 * (tight ? 1.12 : 1.45) + (tight ? 4 : 10);
   const w = rx * 2 + 6;
   const h = ry * 2 + 6;
   const padX = (w - (size?.w ?? 0)) / 2;
@@ -826,21 +865,27 @@ function CircleMark({ color }: { color: "blue" | "red" }) {
   );
 }
 
-function renderMarked(text: string, marks: string[], perChar: number, startDelay: number) {
+function renderMarked(text: string, marks: string[], perChar: number, startDelay: number, circled?: { words: string; color: "blue" | "red" }) {
   // Split into marked / unmarked segments, then reveal character by character.
   const lowered = text.toLocaleLowerCase("es");
   const ranges: Array<[number, number]> = [];
+  const rangeKinds = new Map<number, "mark" | "circle">();
   for (const mark of marks) {
     const index = lowered.indexOf(mark.toLocaleLowerCase("es"));
-    if (index >= 0) ranges.push([index, index + mark.length]);
+    if (index >= 0) { ranges.push([index, index + mark.length]); rangeKinds.set(index, "mark"); }
+  }
+  if (circled) {
+    const index = lowered.indexOf(circled.words.toLocaleLowerCase("es"));
+    if (index >= 0) { ranges.push([index, index + circled.words.length]); rangeKinds.set(index, "circle"); }
   }
   ranges.sort((a, b) => a[0] - b[0]);
-  const segments: Array<{ text: string; marked: boolean; start: number }> = [];
+  const segments: Array<{ text: string; marked: boolean; circle?: boolean; start: number }> = [];
   let cursor = 0;
   for (const [start, end] of ranges) {
     if (start < cursor) continue;
     if (start > cursor) segments.push({ text: text.slice(cursor, start), marked: false, start: cursor });
-    segments.push({ text: text.slice(start, end), marked: true, start });
+    const kind = rangeKinds.get(start);
+    segments.push({ text: text.slice(start, end), marked: kind === "mark", circle: kind === "circle", start });
     cursor = end;
   }
   if (cursor < text.length) segments.push({ text: text.slice(cursor), marked: false, start: cursor });
@@ -850,6 +895,7 @@ function renderMarked(text: string, marks: string[], perChar: number, startDelay
         ? <br key={index} />
         : <span key={index} className="omx-char" style={{ animationDelay: `${startDelay + (segment.start + index) * perChar}ms` }}>{char}</span>
     ));
+    if (segment.circle && circled) return <span key={segmentIndex} className="omx-circle-word">{chars}<CircleMark color={circled.color} tight /></span>;
     return segment.marked ? <mark key={segmentIndex} className="omx-mark">{chars}</mark> : <span key={segmentIndex}>{chars}</span>;
   });
 }
@@ -870,8 +916,8 @@ function BoardItem({ element }: { element: BoardElement }) {
 
   if (element.kind === "write") {
     return (
-      <div data-omx-el={element.id} className={"omx-item relative omx-style-" + (element.style ?? "text") + (element.markAll ? " omx-mark-all" : "") + (element.circle ? " omx-circled" : "")}>
-        <p className="omx-write">{renderMarked(element.text ?? "", element.marks, CHAR_MS, 0)}</p>
+      <div data-omx-el={element.id} className={"omx-item relative omx-style-" + (element.style ?? "text") + (element.markAll ? " omx-mark-all" : "") + (element.circle || element.circleWords ? " omx-circled" : "")}>
+        <p className="omx-write">{renderMarked(element.text ?? "", element.marks, CHAR_MS, 0, element.circleWords)}</p>
         {circle}
       </div>
     );

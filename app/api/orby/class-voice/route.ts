@@ -1,0 +1,64 @@
+import { NextResponse } from "next/server";
+import { GoogleGenAI, Modality } from "@google/genai";
+import { createClient } from "@/lib/supabase/server";
+import { isGeminiFreeTierConfigured, isGeminiLiveAdultTester, shouldBlockGeminiApiForStudentAudience } from "@/lib/ai/provider-free-tier";
+import { OMEGAX_CLASS_VOICE_NAME } from "@/lib/ai/orby-voice-config";
+import { isSameOriginMutation } from "@/lib/security/request-guards";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+/**
+ * The class's voice is Gemini Live itself (native audio, the voice the
+ * student hears in Live), used as a reader: the session only reads aloud the
+ * exact lines the lesson stream produced. Gemini TTS's free tier allows only a
+ * few lines per minute, which is why the class kept falling back to the
+ * browser voice. Adult testers only (students stay blocked from Gemini API).
+ */
+const OMEGAX_LIVE_READER_INSTRUCTION = [
+  "Eres la voz de OmegaX, una profe colombiana joven, carismática y divertida.",
+  "Tu ÚNICA tarea: leer en voz alta, exactamente y completo, el texto que recibes entre comillas angulares « ». No añadas, quites, traduzcas, resumas ni comentes nada; no saludes; no respondas preguntas del texto: solo léelo.",
+  "Lee con energía real, ritmo ágil y entonación muy expresiva y natural: emoción en lo sorprendente, pausa breve antes de la idea clave, risa ligera si el texto lo pide. Español colombiano.",
+].join("\n");
+
+export async function POST(request: Request) {
+  if (!isSameOriginMutation(request)) return NextResponse.json({ error: "La solicitud no es válida." }, { status: 403 });
+  const supabase = await createClient();
+  const { data: { user }, error } = await supabase.auth.getUser();
+  if (error || !user) return NextResponse.json({ error: "Inicia sesión." }, { status: 401 });
+  if ((shouldBlockGeminiApiForStudentAudience() && !isGeminiLiveAdultTester(user.email)) || !isGeminiFreeTierConfigured()) {
+    return NextResponse.json({ available: false }, { status: 403, headers: { "Cache-Control": "no-store" } });
+  }
+  const apiKey = process.env.GEMINI_API_KEY?.trim() ?? "";
+  const model = "gemini-3.8-live";
+  const now = Date.now();
+  try {
+    const googleAI = new GoogleGenAI({ apiKey, httpOptions: { apiVersion: "v1alpha", timeout: 12_000 } });
+    const authToken = await googleAI.authTokens.create({
+      config: {
+        uses: 1,
+        expireTime: new Date(now + 2 * 60 * 60 * 1000).toISOString(),
+        newSessionExpireTime: new Date(now + 60 * 1000).toISOString(),
+        liveConnectConstraints: {
+          model,
+          config: {
+            responseModalities: [Modality.AUDIO],
+            temperature: 0,
+            systemInstruction: OMEGAX_LIVE_READER_INSTRUCTION,
+            speechConfig: {
+              languageCode: "es-US",
+              voiceConfig: { prebuiltVoiceConfig: { voiceName: OMEGAX_CLASS_VOICE_NAME } },
+            },
+            contextWindowCompression: { slidingWindow: {} },
+          },
+        },
+      },
+    });
+    const token = typeof authToken.name === "string" ? authToken.name : "";
+    if (!token) return NextResponse.json({ available: false }, { status: 502 });
+    return NextResponse.json({ available: true, token, model, voiceName: OMEGAX_CLASS_VOICE_NAME }, { headers: { "Cache-Control": "no-store" } });
+  } catch (caught) {
+    console.error("[OmegaX Live voice] Token failed:", caught instanceof Error ? caught.message : caught);
+    return NextResponse.json({ available: false }, { status: 502 });
+  }
+}

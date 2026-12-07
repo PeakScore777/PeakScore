@@ -188,7 +188,8 @@ test("class engine: continuous blocks, interruptions, 2.5 s start, subtitles wit
   assert.match(engine, /const START_SPEECH_AFTER_MS = 2_500;/);
   assert.match(engine, /void requestBlock\("continue"\)/);
   assert.match(engine, /void requestBlock\("no-answer"\)/);
-  assert.match(engine, /void requestBlock\("student", clean\)/);
+  assert.match(engine, /void requestBlock\("student", full\)/);
+  assert.match(engine, /const REPLY_AFTER_QUIET_MS = 3_200;/);
   assert.match(engine, /requestRef\.current\?\.abort\(\);\n\s+queueRef\.current = \[\];/);
   const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
   assert.match(css, /\.omx-subtitle p \{ margin: 0; background: none; box-shadow: none; \}/);
@@ -209,7 +210,8 @@ test("class voice: natural voice prefetched per line, instant filler on interrup
   const engine = await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8");
   assert.match(engine, /if \(action\.a === "say" \|\| action\.a === "ask"\) prefetchVoice\(action, action\.text\);/);
   assert.match(engine, /persona: "omegax-class"/);
-  assert.match(engine, /lastSpeechRef\.current = speak\(filler\.text, filler\.audio, false, true\);/);
+  assert.doesNotMatch(engine, /buena esa|buena pregunta/i);
+  assert.match(engine, /await speechStartedRef\.current;/);
   // No premature browser fallback: the player waits for Live (which has its own timeout + reconnect).
   assert.match(engine, /window\.setTimeout\(\(\) => done\(null\), 25_000\)/);
   const live = await readFile(new URL("../components/aprender/omegax-live-voice.ts", import.meta.url), "utf8");

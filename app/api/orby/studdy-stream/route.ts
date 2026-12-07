@@ -108,7 +108,7 @@ export async function POST(request: Request) {
     title: clean(body?.title, 80) || topic,
     event,
     message,
-    transcript: clean(body?.transcript, 4_000),
+    transcript: clean(body?.transcript, 6_000),
     board: clean(body?.board, 3_000),
     lastQuestion: clean(body?.lastQuestion, 300),
     openingVariant: Math.floor(Math.random() * 4),

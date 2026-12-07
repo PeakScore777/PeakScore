@@ -41,6 +41,8 @@ const TITLE_CHAR_MS = 55;
 const ANSWER_WAIT_MS = 10_000;
 const TYPING_GRACE_MS = 4_000;
 const START_SPEECH_AFTER_MS = 2_500;
+/** Quiet time after the student's last keystroke/word before the teacher replies. */
+const REPLY_AFTER_QUIET_MS = 3_200;
 
 /** How a Colombian teacher says it out loud (TTS spells "ICFES" letter by letter). */
 export function toSpokenSpanish(text: string): string {
@@ -126,6 +128,8 @@ export default function OmegaXStuddyClass({
   const mutedRef = useRef(false);
   const generationRef = useRef(0);
   const transcriptRef = useRef("");
+  /** Resolves when the current line actually starts sounding; board writing waits for it. */
+  const speechStartedRef = useRef<Promise<void>>(Promise.resolve());
   const elementsRef = useRef(elements);
   const currentColRef = useRef(0);
   const awaitingAnswerRef = useRef<string | null>(null);
@@ -151,7 +155,6 @@ export default function OmegaXStuddyClass({
   const naturalVoiceCooldownRef = useRef(0);
   const currentAudioRef = useRef<HTMLAudioElement | null>(null);
   const lastSpeechRef = useRef<Promise<void>>(Promise.resolve());
-  const fillersRef = useRef<Array<{ text: string; audio: Promise<Blob | null> }>>([]);
   // Gemini Live reads the lesson (the voice the student knows from Live).
   const liveVoiceRef = useRef<OmegaXLiveVoice | null>(null);
   const liveVoiceReadyRef = useRef<Promise<OmegaXLiveVoice | null> | null>(null);
@@ -318,12 +321,16 @@ export default function OmegaXStuddyClass({
   /** Speaks one line: natural voice when its audio is ready, browser voice otherwise. */
   const speak = useCallback((text: string, audio?: Promise<Blob | null>, record = true, naturalOnly = false) => new Promise<void>((resolve) => {
     speakingTextRef.current = text;
+    let markStarted: () => void = () => undefined;
+    speechStartedRef.current = new Promise<void>((done) => { markStarted = done; });
+    window.setTimeout(() => markStarted(), 30_000);
     setSubtitle({ text, spoken: 0 });
-    if (record) transcriptRef.current = (transcriptRef.current + "\nProfe: " + text).slice(-4_000);
+    if (record) transcriptRef.current = (transcriptRef.current + "\nProfe: " + text).slice(-6_000);
     let settled = false;
     const finish = () => {
       if (settled) return;
       settled = true;
+      markStarted();
       speechEndRef.current = null;
       currentAudioRef.current = null;
       setSubtitle((current) => current.text === text ? { text, spoken: text.length } : current);
@@ -331,6 +338,7 @@ export default function OmegaXStuddyClass({
     };
     if (mutedRef.current) {
       // Muted: keep the class moving at reading speed.
+      markStarted();
       const timer = window.setTimeout(finish, Math.max(1_200, text.length * 55));
       speechEndRef.current = () => { window.clearTimeout(timer); finish(); };
       return;
@@ -349,6 +357,7 @@ export default function OmegaXStuddyClass({
         // Never switch to the generic browser voice mid-class: show the line
         // as subtitles at speaking pace; Live reconnects for the next line.
         console.warn("[OmegaX Voice] No Gemini audio for this line; subtitles only (browser voice disabled).");
+        markStarted();
         const started = Date.now();
         const total = Math.max(1_500, text.length * 62);
         const tick = window.setInterval(() => setSubtitle((current) => current.text === text ? { text, spoken: Math.min(text.length, Math.round(text.length * (Date.now() - started) / total)) } : current), 120);
@@ -364,6 +373,7 @@ export default function OmegaXStuddyClass({
       player.ontimeupdate = () => {
         if (player.duration > 0) setSubtitle((current) => current.text === text ? { text, spoken: Math.round(text.length * Math.min(1, player.currentTime / player.duration)) } : current);
       };
+      player.onplaying = () => markStarted();
       player.onended = cleanup;
       player.onerror = () => {
         console.error("[OmegaX Voice] Audio decode/playback error.", { code: player.error?.code, size: blob.size, type: blob.type });
@@ -498,7 +508,12 @@ export default function OmegaXStuddyClass({
     answerTimerRef.current = null;
   }, []);
 
-  /** The student spoke or typed: stop everything and let the teacher answer now. */
+  /**
+   * The student spoke or typed: the teacher stops at once, then takes ~3 s to
+   * take in the WHOLE message (more typing or speech extends it) before replying.
+   */
+  const pendingMessageRef = useRef("");
+  const replyTimerRef = useRef<number | null>(null);
   const interrupt = useCallback((message: string) => {
     const clean = message.trim().slice(0, 600);
     if (!clean) return;
@@ -507,20 +522,29 @@ export default function OmegaXStuddyClass({
     queueRef.current = [];
     clearAnswerTimer();
     stopSpeech();
-    transcriptRef.current = (transcriptRef.current + "\nEstudiante: " + clean).slice(-4_000);
     setSubtitle({ text: "", spoken: 0 });
-    setStatus("Te escuché: «" + clean.slice(0, 80) + "»");
-    awaitingAnswerRef.current = null;
+    pendingMessageRef.current = (pendingMessageRef.current ? pendingMessageRef.current + " " : "") + clean;
+    setStatus("Te escuché: «" + pendingMessageRef.current.slice(-80) + "»");
     if (pausedRef.current) { pausedRef.current = false; setPaused(false); }
-    void requestBlock("student", clean);
-    // Instant, human reaction (< 0.5 s) while the real answer streams in.
-    const fillers = fillersRef.current;
-    if (fillers.length) {
-      const filler = fillers[Math.floor(Math.random() * fillers.length)];
-      lastSpeechRef.current = speak(filler.text, filler.audio, false, true);
-    }
+    lastTypedAtRef.current = Date.now();
+    const reply = () => {
+      // Still typing or talking: keep listening.
+      if (Date.now() - lastTypedAtRef.current < REPLY_AFTER_QUIET_MS) {
+        replyTimerRef.current = window.setTimeout(reply, 400);
+        return;
+      }
+      replyTimerRef.current = null;
+      const full = pendingMessageRef.current.slice(0, 600);
+      pendingMessageRef.current = "";
+      transcriptRef.current = (transcriptRef.current + "\nEstudiante: " + full).slice(-6_000);
+      awaitingAnswerRef.current = null;
+      void requestBlock("student", full);
+      wake();
+    };
+    if (replyTimerRef.current !== null) window.clearTimeout(replyTimerRef.current);
+    replyTimerRef.current = window.setTimeout(reply, REPLY_AFTER_QUIET_MS);
     wake();
-  }, [clearAnswerTimer, requestBlock, speak, stopSpeech, wake]);
+  }, [clearAnswerTimer, requestBlock, stopSpeech, wake]);
 
   // ── Sequencer: executes actions in order, speech and drawing together ──
   useEffect(() => {
@@ -532,11 +556,6 @@ export default function OmegaXStuddyClass({
     void requestBlock("start");
     lastSpeechRef.current = Promise.resolve();
     liveVoiceReadyRef.current = OmegaXLiveVoice.connect().then((voice) => { liveVoiceRef.current = voice; return voice; });
-    // Quick reactions are read after the opening lines so they never delay the start.
-    const fillerTimer = window.setTimeout(() => {
-      fillersRef.current = ["¡Uy, buena esa! A ver…", "¡Ajá! Mira…", "Ok, ok, va…", "Dale, te cuento…"]
-        .map((text) => ({ text, audio: fetchVoice(text) }));
-    }, 15_000);
     // Board animations stop waiting the moment the student interrupts.
     const waitForBoard = (ms: number, generation: number) => new Promise<void>((resolve) => {
       const started = Date.now();
@@ -546,7 +565,7 @@ export default function OmegaXStuddyClass({
 
     const run = async () => {
       // Title writes and gets highlighted; the explanation starts ~2.5 s after.
-      await wait(START_SPEECH_AFTER_MS);
+      await wait(Array.from(title).length * TITLE_CHAR_MS + START_SPEECH_AFTER_MS);
       while (alive()) {
         if (pausedRef.current) {
           await new Promise<void>((resolve) => { wakeRef.current = resolve; });
@@ -602,6 +621,8 @@ export default function OmegaXStuddyClass({
             break;
           }
           case "write":
+            await speechStartedRef.current;
+            if (generation !== generationRef.current) break;
             addElement({ id: action.id, kind: "write", style: action.style, text: action.text });
             await waitForBoard(writeDuration(action.text) + 120, generation);
             break;
@@ -635,6 +656,10 @@ export default function OmegaXStuddyClass({
           case "image": {
             // Daily free image quota gone: keep teaching with notes and diagrams.
             if (imagesExhaustedRef.current) break;
+            // The drawing appears once the teacher has introduced it, not before she speaks.
+            await speechStartedRef.current;
+            await waitForBoard(1_500, generation);
+            if (generation !== generationRef.current) break;
             addElement({ id: action.id, kind: "image", image: { status: "loading", caption: action.caption } });
             const elementId = action.id;
             const generateImage = () => createOrbyTeachingIllustration({
@@ -672,6 +697,8 @@ export default function OmegaXStuddyClass({
             break;
           }
           case "diagram":
+            await speechStartedRef.current;
+            if (generation !== generationRef.current) break;
             addElement({ id: action.id, kind: "diagram", diagram: action });
             await waitForBoard(900 + action.nodes.length * 180, generation);
             break;
@@ -683,7 +710,7 @@ export default function OmegaXStuddyClass({
     };
     void run();
     return () => {
-      window.clearTimeout(fillerTimer);
+      if (replyTimerRef.current !== null) window.clearTimeout(replyTimerRef.current);
       liveVoiceRef.current?.close();
       stoppedRef.current = true;
       requestRef.current?.abort();
@@ -743,6 +770,7 @@ export default function OmegaXStuddyClass({
       const teacher = normalizeForEcho(speakingTextRef.current);
       // Ignore the microphone hearing the teacher's own voice.
       const isEcho = heard.length > 0 && teacher.includes(heard.slice(0, Math.min(40, heard.length)));
+      if (!isEcho && heard.trim()) lastTypedAtRef.current = Date.now();
       if (!isEcho && heard.split(" ").length >= 2 && speechEndRef.current) stopSpeech();
       const finalText = pendingFinal.trim();
       if (finalText && !normalizeForEcho(speakingTextRef.current).includes(normalizeForEcho(finalText))) {
@@ -810,7 +838,6 @@ export default function OmegaXStuddyClass({
   }, [elements, columnCount]);
 
   const spokenPart = subtitle.text.slice(0, subtitle.spoken);
-  const pendingPart = subtitle.text.slice(subtitle.spoken);
 
   // Full screen above the site navbar (z 1000), like Studdy. Portaled to <body>
   // so no parent stacking context can put the board under the header.
@@ -833,7 +860,7 @@ export default function OmegaXStuddyClass({
       </div>
 
       <div className="omx-subtitle pointer-events-none" aria-live="polite">
-        {subtitle.text ? <p><span className="omx-spoken">{spokenPart}</span><span className="omx-pending">{pendingPart}</span></p> : null}
+        {spokenPart ? <p><span className="omx-spoken">{spokenPart}</span></p> : null}
         {status ? <p className="omx-status">{status}</p> : null}
         {error ? <p className="omx-error">{error}</p> : null}
       </div>
@@ -905,7 +932,9 @@ function CircleMark({ color, tight = false }: { color: "blue" | "red"; tight?: b
   );
 }
 
-function renderMarked(text: string, marks: string[], perChar: number, startDelay: number, circled?: { words: string; color: "blue" | "red" }) {
+function renderMarked(text: string, marks: string[], perChar: number, startDelay: number, circled?: { words: string; color: "blue" | "red" }, bornAt = Date.now()) {
+  // Re-renders (a circle or highlight added later) must not re-type shown text.
+  const elapsed = Date.now() - bornAt;
   // Split into marked / unmarked segments, then reveal character by character.
   const lowered = text.toLocaleLowerCase("es");
   const ranges: Array<[number, number]> = [];
@@ -933,7 +962,9 @@ function renderMarked(text: string, marks: string[], perChar: number, startDelay
     const chars = Array.from(segment.text).map((char, index) => (
       char === "\n"
         ? <br key={index} />
-        : <span key={index} className="omx-char" style={{ animationDelay: `${startDelay + (segment.start + index) * perChar}ms` }}>{char}</span>
+        : startDelay + (segment.start + index) * perChar <= elapsed
+          ? <span key={index}>{char}</span>
+          : <span key={index} className="omx-char" style={{ animationDelay: `${startDelay + (segment.start + index) * perChar - elapsed}ms` }}>{char}</span>
     ));
     if (segment.circle && circled) return <span key={segmentIndex} className="omx-circle-word">{chars}<CircleMark color={circled.color} tight /></span>;
     return segment.marked ? <mark key={segmentIndex} className="omx-mark">{chars}</mark> : <span key={segmentIndex}>{chars}</span>;
@@ -948,7 +979,7 @@ function BoardItem({ element }: { element: BoardElement }) {
     return (
       <div data-omx-el={element.id} className="omx-item relative">
         <h1 className="omx-title" style={{ ["--omx-marker-delay"]: `${duration + 80}ms` } as CSSProperties}>
-          {renderMarked(element.text ?? "", [], TITLE_CHAR_MS, 0)}
+          {renderMarked(element.text ?? "", [], TITLE_CHAR_MS, 0, undefined, element.bornAt)}
         </h1>
       </div>
     );
@@ -957,7 +988,7 @@ function BoardItem({ element }: { element: BoardElement }) {
   if (element.kind === "write") {
     return (
       <div data-omx-el={element.id} className={"omx-item relative omx-style-" + (element.style ?? "text") + (element.markAll ? " omx-mark-all" : "") + (element.circle || element.circleWords ? " omx-circled" : "")}>
-        <p className="omx-write">{renderMarked(element.text ?? "", element.marks, CHAR_MS, 0, element.circleWords)}</p>
+        <p className="omx-write">{renderMarked(element.text ?? "", element.marks, CHAR_MS, 0, element.circleWords, element.bornAt)}</p>
         {circle}
       </div>
     );

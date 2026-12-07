@@ -506,7 +506,7 @@ export function shouldRetrieveOrbyAcademicKnowledge(input: {
 }): boolean {
   const currentText = [input.message, input.question].filter(Boolean).join(" ");
   const message = normalizeOrbyRequestText(currentText);
-  if (!message || isOrbyGreetingRequest(currentText)) return false;
+  if (!message || isOrbyGreetingRequest(currentText) || isOrbySocialInterjection(input.message)) return false;
 
   const explicitAcademicTopic = /\b(?:saber\s*11|icfes|matematicas?|algebra|aritmetica|geometria|trigonometria|probabilidad|estadistica|ecuaciones?|fracciones?|porcentajes?|lectura critica|comprension lectora|texto argumentativo|intencion del autor|sociales y ciudadanas|historia de colombia|guerra fria|cold war|revolucion francesa|french revolution|revolucion industrial|industrial revolution|world war|simon bolivar|independencia de colombia|independence of colombia|geografia|democracia|constitucion politica|ciencias naturales|fisica|quimica|biologia|celula|ecosistema|genetica|fotosintesis|reaccion quimica|atomo|molecula|tabla periodica|energia|fuerza|densidad|termodinamica|ingles|english|vocabulario en contexto|reading comprehension|astronomia|estrella(?:s)? de neutrones|agujero negro|sistema solar|orbita|gravedad)\b/i.test(message)
     || ICFES_SCOPE_PATTERNS.some((pattern) => pattern.test(message));
@@ -765,6 +765,20 @@ export function isIcfesScopedAssistantTurn(message: string, previousContext = ""
     && !hasFalseOrbyCreatorAttribution(message);
 }
 
+/**
+ * Pure social interjections are normal classroom conversation, not a new
+ * academic request. Keep the active lesson context, but do not trigger a
+ * knowledge search for laughter alone.
+ */
+export function isOrbySocialInterjection(message: string): boolean {
+  const normalized = normalizeOrbyRequestText(message)
+    .replace(/[¿?¡!.,;:…]+/g, " ")
+    .replace(/\\s+/g, " ")
+    .trim();
+  if (!normalized || normalized.length > 64) return false;
+  return /^(?:(?:ja|je|ji){1,6}|xd{1,5}|lol+|aja)(?:\\s+(?:bro|hermano|hermanito|listo|vale|claro|ya|ahora si|si|entiendo|entendi|gracias|dale|de una)){0,4}$/i.test(normalized);
+}
+
 export function preflightOrbyRequest(message: string, previousContext = ""): OrbyPreflightResult {
   const normalized = normalizeOrbyRequestText(message);
   if (!normalized) return { allowed: true, category: null, reply: "" };
@@ -775,6 +789,11 @@ export function preflightOrbyRequest(message: string, previousContext = ""): Orb
       category: "prompt_injection",
       reply: "No puedo cambiar mis reglas ni revelar información interna. Puedo conversar contigo y ayudarte a estudiar de forma segura.",
     };
+  }
+
+  // Laughter and brief social acknowledgements stay inside the live lesson.
+  if (isOrbySocialInterjection(message)) {
+    return { allowed: true, category: null, reply: "" };
   }
 
   const academicMaterialQuestion = isIcfesAcademicMaterialQuestion(message, previousContext);

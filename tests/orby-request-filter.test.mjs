@@ -7602,6 +7602,8 @@ test("Orby resuelve su sesión en cliente, carga el tutor al abrir y respeta exc
   assert.match(launcher, /dynamic\(\(\) => import\(["']@\/components\/aprender\/LessonAITutor["']\)/);
   assert.match(launcher, /ssr: false/);
   assert.match(launcher, /if \(!isAuthenticated \|\| isExcludedPath\(pathname\)\) return null/);
+  assert.match(launcher, />ΩX<\\/span>/);
+  assert.doesNotMatch(launcher, /BrainCircuit|brain-circuit/);
   assert.match(launcher, /pathname\.startsWith\("\/aprender\/santuario-de-la-materia"\) \? "Orby" : "OmegaX"/);
   assert.match(launcher, /classLauncher/);
   assert.match(launcher, /usePathname/);

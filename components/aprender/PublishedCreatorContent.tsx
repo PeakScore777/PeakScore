@@ -9,7 +9,6 @@ import {
   FileText,
   Play,
   ShieldCheck,
-  Users,
 } from "lucide-react";
 
 type Chapter = {

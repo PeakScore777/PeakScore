@@ -9,6 +9,7 @@ import {
   Bug,
   ChevronDown,
   ClipboardCheck,
+  GraduationCap,
   LogOut,
   Menu,
   Moon,
@@ -811,6 +812,16 @@ export default function GlobalNavbar() {
                 )}
               </div>
 
+              {/* CREATOR STUDIO */}
+              <Link
+                href="/profesor"
+                onClick={closeMenus}
+                className={`${baseNavClass} ${isActivePath(pathname, "/profesor") ? activeNavClass : normalNavClass}`}
+              >
+                <GraduationCap className="h-4 w-4" />
+                Creator
+              </Link>
+
               {/* PRECIOS */}
               <Link
                 href="/precios"
@@ -1286,6 +1297,19 @@ export default function GlobalNavbar() {
                   onClick={closeMenus}
                 >
                   <span>Comunidad</span>
+                </MobileNavLink>
+              </section>
+
+              <section className="global-navbar-mobile-drawer-section" aria-label="Creadores">
+                <p>CREADORES</p>
+                <MobileNavLink
+                  href="/profesor"
+                  dark={isDark}
+                  active={isActivePath(pathname, "/profesor")}
+                  onClick={closeMenus}
+                >
+                  <GraduationCap size={18} />
+                  <span>Creator Studio</span>
                 </MobileNavLink>
               </section>
 

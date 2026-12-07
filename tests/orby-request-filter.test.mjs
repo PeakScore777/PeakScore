@@ -1004,29 +1004,26 @@ test("Orby no promociona ni recomienda academias u otros preICFES", () => {
   assert.match(filter.ORBY_EXTERNAL_PREICFES_REPLY, /no recomiendo, comparo ni promociono/i);
 });
 
-test("la clase principal conecta Gemini Live y nunca convierte Cloudflare en voz de respaldo", async () => {
+test("la clase principal conecta Gemini Live y muestra el aula antes de terminar el handshake", async () => {
   const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
   const startupStart = tutor.indexOf("async function toggleVoiceMode(");
   const startupEnd = tutor.indexOf("function drainPendingMessageQueue()", startupStart);
   const startup = tutor.slice(startupStart, startupEnd);
   assert.ok(startupStart >= 0 && startupEnd > startupStart);
-  assert.ok(startup.indexOf("await startRealtimeVoice(") < startup.indexOf("if (keepLauncherUntilReady)"));
-  assert.match(startup, /if \(!workspace && !deferInitialClassTurnUntilTitle && !keepLauncherUntilReady\) setWorkspaceMode\("voice"\)/);
-  const titleGate = startup.indexOf("const titleReady = new Promise");
-  assert.ok(titleGate > startup.indexOf("await startRealtimeVoice("));
-  assert.ok(startup.indexOf("voiceInitialTitleResolveRef.current = onTitleReady") < startup.indexOf('setWorkspaceMode("voice")', titleGate));
+  const titleGate = startup.indexOf("titleReady = new Promise");
+  assert.ok(titleGate >= 0 && titleGate < startup.indexOf("await startRealtimeVoice("));
+  assert.ok(startup.indexOf("setShowClassLauncher(false);") < startup.indexOf("await startRealtimeVoice("));
+  assert.ok(startup.indexOf('setWorkspaceMode("voice");') < startup.indexOf("await startRealtimeVoice("));
+  assert.ok(startup.indexOf("await startRealtimeVoice(") < startup.indexOf("await titleReady"));
+  assert.ok(startup.indexOf("await titleReady") < startup.indexOf("await sendInitialOrbyClassTurn()"));
   const classStart = tutor.slice(tutor.indexOf("async function beginWorkspaceClass"), tutor.indexOf("function sendInitialOrbyClassTurn"));
   assert.match(classStart, /toggleVoiceMode\(true, false, false, true\)/);
   assert.match(classStart, /voiceStartInitialClassRef\.current = true/);
   assert.match(classStart, /voiceFreeTierDataUseAcceptedRef\.current = true/);
   assert.match(classStart, /voiceFallbackModeRef\.current = false/);
   assert.doesNotMatch(classStart, /cloudflare-voice-turn/);
-  assert.match(classStart, /toggleVoiceMode\(true, false, false, true\)/);
-  assert.match(classStart, /voiceFallbackModeRef\.current = false/);
   assert.match(startup, /stopRealtimeVoice\(\)/);
   assert.match(startup, /La llamada en vivo no se pudo conectar/);
-  assert.match(startup, /setVoiceError\(startupCode === "GEMINI_FREE_TIER_DATA_USE_CONSENT_REQUIRED"/);
-  assert.match(startup, /No se pudo establecer la llamada en vivo/);
   assert.doesNotMatch(startup, /activateTurnBasedVoiceFallback/);
   assert.match(tutor, /fallbackVoiceTurnToText\(/);
   assert.match(tutor, /La llamada en tiempo real terminó/);

@@ -5897,9 +5897,11 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
       // de texto y respeta la reserva de cuota gratuita existente.
       await sendMessageRef.current(initialClassRequest, false, true, undefined, true);
 
-      if (lastTutorRequestErrorRef.current || !voiceAssistantTextRef.current.trim()) {
+      if (lastTutorRequestErrorRef.current || !voiceAssistantTextRef.current.trim() || !voiceClassFirstResponseReadyRef.current) {
         const message = lastTutorRequestErrorRef.current
-          || "OmegaX no pudo preparar la primera explicación. Tu clase no se abrió para evitar dejarte una pizarra vacía.";
+          || (!voiceAssistantTextRef.current.trim()
+            ? "OmegaX no pudo preparar la primera explicación. Tu clase no se abrió para evitar dejarte una pizarra vacía."
+            : "OmegaX no generó una pizarra didáctica válida para esta explicación. La clase no se abrirá todavía; vuelve a intentarlo.");
         setVoiceError(message);
         setVoiceStatus("No se pudo preparar la clase");
         setClassPreparing(false);
@@ -6558,6 +6560,7 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
           attachmentKind: attachmentMeta?.kind ?? (selectedFile ? "image" : null),
           attachmentLabel: attachmentMeta?.label ?? (selectedFile ? "Imagen adjunta" : null),
           voiceMode: isVoiceInteraction,
+          initialClassStart: isVoiceInteraction && voiceStartInitialClassRef.current && assistantName === "OmegaX",
           englishPracticeMode: isVoiceInteraction && assistantName === "OmegaX" && voiceEnglishPracticeRef.current,
           learningSkill: assistantName === "OmegaX" ? learningSkill ?? null : null,
           workspace,
@@ -6626,14 +6629,23 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
       if (isVoiceInteraction && voiceFallbackModeRef.current) {
         voiceAssistantTextRef.current = data.reply;
         voiceAssistantMessageIdRef.current = fallbackAssistantId ?? ("voice-fallback-assistant-" + Date.now());
-        voiceResponseDoneRef.current = true;
-        voiceTurnPersistedRef.current = false;
-        waitingForVoiceReplyRef.current = true;
         voiceInputPolicyRef.current = null;
         voicePreflightReplyRef.current = null;
-        setVoiceError("");
-        setVoiceStatus(`${assistantLabel} está preparando la respuesta hablada…`);
-        void speakText(data.reply, nextMessages.length, typeof data.checkQuestion === "string" ? data.checkQuestion : "");
+        if (voiceStartInitialClassRef.current && !voiceClassFirstResponseReadyRef.current) {
+          // Never start a class with a heading and narration but no usable board.
+          voiceResponseDoneRef.current = false;
+          voiceTurnPersistedRef.current = false;
+          waitingForVoiceReplyRef.current = false;
+          setVoiceStatus("La pizarra inicial no está disponible");
+          setVoiceError("OmegaX generó una explicación, pero no una pizarra didáctica válida. La clase no se abrirá todavía; vuelve a intentarlo.");
+        } else {
+          voiceResponseDoneRef.current = true;
+          voiceTurnPersistedRef.current = false;
+          waitingForVoiceReplyRef.current = true;
+          setVoiceError("");
+          setVoiceStatus(`${assistantLabel} está preparando la respuesta hablada…`);
+          void speakText(data.reply, nextMessages.length, typeof data.checkQuestion === "string" ? data.checkQuestion : "");
+        }
       } else if (isVoiceInteraction) {
         setVoiceError("La voz en tiempo real se interrumpió. La respuesta quedó disponible por escrito.");
       }

@@ -5,8 +5,8 @@ export function normalizeOrbyStudyTopic(value: unknown): string {
   if (typeof value !== "string") return "";
   return value
     .normalize("NFKC")
-    .replace(/[\\u0000-\\u001f\\u007f]/g, " ")
-    .replace(/\\s+/g, " ")
+    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .replace(/\s+/g, " ")
     .trim()
     .slice(0, MAX_STUDY_TOPIC_LENGTH)
     .trim();
@@ -34,5 +34,5 @@ export function buildOrbyInitialClassPrompt(value: unknown, intent: OrbyInitialC
     "APLICACIÓN SABER 11: conecta el concepto con la competencia evaluada cuando sea pertinente. Presenta preguntas originales y de dificultad gradual; antes de revelar una respuesta, deja que el alumno elija y justifique. Después explica la evidencia que sostiene la respuesta y el error de razonamiento de los distractores. En tareas, guía el siguiente paso en lugar de completar todo de inmediato.",
     "RITMO DE VOZ Y DIBUJO: habla en español colombiano natural, con frases completas y pausas que permitan pensar. Sin monólogos interminables: explica una etapa con sustancia y detente en una pregunta concreta. La primera idea oral debe llegar después del título, y cada llamada a la pizarra debe corresponder a lo que estás explicando en ese momento. Usa spokenCue solo cuando sea una frase exacta de tu propio audio; nunca inventes el texto de sincronización.",
     "PRECISIÓN: no inventes anatomía, etapas, datos, fórmulas, evidencias ni fuentes. Revisa tildes, concordancia, unidades y secuencias científicas antes de hablar o dibujar. Si no conoces un detalle, dilo y reduce la ilustración a lo que sí puedes representar correctamente."
-  ].join("\\n\\n");
+  ].join("\n\n");
 }

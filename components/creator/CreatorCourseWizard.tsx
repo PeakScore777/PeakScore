@@ -13,7 +13,6 @@ import {
   FileVideo,
   ImagePlus,
   LoaderCircle,
-  LockKeyhole,
   Upload,
 } from "lucide-react";
 

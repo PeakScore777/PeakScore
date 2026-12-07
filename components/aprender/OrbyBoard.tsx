@@ -674,19 +674,31 @@ function CellDivision({ visual }: { visual: Extract<OrbyBoardVisual, { type: "ce
         viewBox="0 0 180 112"
         role="img"
         aria-label={name + ": " + detail}
-        className="h-[112px] w-full max-w-[210px] shrink-0 overflow-visible"
+        className="h-auto max-h-[220px] w-full max-w-[360px] shrink-0 overflow-visible"
       >
         {index === 0 ? (
           <g>
             <ellipse cx="90" cy="56" rx="65" ry="43" fill="#fffaf0" stroke="#64748b" strokeWidth="2.2" />
             <ellipse cx="90" cy="56" rx="32" ry="29" fill="#f1f5f9" stroke="#94a3b8" strokeWidth="1.7" strokeDasharray="4 3" />
+            <g fill="none" stroke="#a8b4c2" strokeWidth="1.15" strokeLinecap="round" opacity=".82">
+              <path d="M43 55 Q56 43 66 45 M43 55 Q56 67 66 67 M137 55 Q124 43 114 45 M137 55 Q124 67 114 67" />
+              <path d="M48 38 Q60 33 70 39 M132 38 Q120 33 110 39" strokeDasharray="2.2 2.2" />
+            </g>
+            <g fill="#eab308" stroke="#a16207" strokeWidth="1">
+              <circle cx="39" cy="56" r="4.2" />
+              <circle cx="141" cy="56" r="4.2" />
+            </g>
+            <g stroke="#a16207" strokeWidth="1.7" strokeLinecap="round">
+              <path d="M35 51 L43 61 M43 51 L35 61 M137 51 L145 61 M145 51 L137 61" />
+            </g>
             {chromosomeColors.map((color, chromosome) => {
               const x = 76 + chromosome * 14;
-              return <g key={chromosome} stroke={color} strokeWidth="4" strokeLinecap="round">
+              return <g key={chromosome} stroke={color} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
                 <path d={`M${x - 6} 43 L${x + 6} 69 M${x + 6} 43 L${x - 6} 69`} />
+                <circle cx={x} cy="56" r="2.2" fill="#fff" stroke={color} strokeWidth="1.1" />
               </g>;
             })}
-            <text x="90" y="105" textAnchor="middle" fontSize="9" fill="#64748b">Cromosomas condensados</text>
+            <text x="90" y="105" textAnchor="middle" fontSize="9" fill="#64748b">Cromosomas duplicados y condensados</text>
           </g>
         ) : null}
         {index === 1 ? (
@@ -1213,7 +1225,7 @@ function Visual({ visual, board, drawingActive, startDelayMs = 0, elementId }: {
     let timer: number | null = null;
     let objectUrl: string | null = null;
     const shapeCount = visual.shapes.length;
-    const revealDuration = Math.max(900, startDelayMs + Math.max(0, shapeCount - 1) * 560 + 1_500 + visual.labels.length * 90);
+    const revealDuration = Math.max(650, startDelayMs + Math.max(0, shapeCount - 1) * 150 + 900 + visual.labels.length * 55);
 
     timer = window.setTimeout(() => {
       const source = vectorSvgRef.current;
@@ -1335,10 +1347,10 @@ function Visual({ visual, board, drawingActive, startDelayMs = 0, elementId }: {
         };
         // One continuous teacher-pen sequence: each contour begins after the
         // previous one has become readable, instead of all paths racing together.
-        const delay = startDelayMs + index * 560;
+        const delay = startDelayMs + index * 150;
         const reveal = {
           animationDelay: `${delay}ms`,
-          animationDuration: "520ms",
+          animationDuration: "360ms",
           animationPlayState: drawingActive ? "running" as const : "paused" as const,
         };
         const shapeClass = "orby-board-stroke";
@@ -1346,25 +1358,25 @@ function Visual({ visual, board, drawingActive, startDelayMs = 0, elementId }: {
         let renderedShape: React.ReactNode;
         if (shape.kind === "path") {
           motionPath = pathData(shape.commands as unknown as Array<Record<string, unknown>>);
-          renderedShape = <path d={motionPath} {...common} pathLength={1} fillOpacity={0} className={shapeClass} style={reveal}><animate attributeName="fill-opacity" from="0" to="1" begin={`${delay + 520}ms`} dur="260ms" fill="freeze"/></path>;
+          renderedShape = <path d={motionPath} {...common} pathLength={1} fillOpacity={0} className={shapeClass} style={reveal}><animate attributeName="fill-opacity" from="0" to="1" begin={`${delay + 360}ms`} dur="220ms" fill="freeze"/></path>;
         } else if (shape.kind === "circle") {
           motionPath = `M ${shape.cx - shape.r} ${shape.cy} a ${shape.r} ${shape.r} 0 1 0 ${shape.r * 2} 0 a ${shape.r} ${shape.r} 0 1 0 ${-shape.r * 2} 0`;
-          renderedShape = <circle cx={shape.cx} cy={shape.cy} r={shape.r} {...common} pathLength={1} fillOpacity={0} className={shapeClass} style={reveal}><animate attributeName="fill-opacity" from="0" to="1" begin={`${delay + 520}ms`} dur="260ms" fill="freeze"/></circle>;
+          renderedShape = <circle cx={shape.cx} cy={shape.cy} r={shape.r} {...common} pathLength={1} fillOpacity={0} className={shapeClass} style={reveal}><animate attributeName="fill-opacity" from="0" to="1" begin={`${delay + 360}ms`} dur="220ms" fill="freeze"/></circle>;
         } else if (shape.kind === "ellipse") {
           motionPath = `M ${shape.cx - shape.rx} ${shape.cy} a ${shape.rx} ${shape.ry} 0 1 0 ${shape.rx * 2} 0 a ${shape.rx} ${shape.ry} 0 1 0 ${-shape.rx * 2} 0`;
-          renderedShape = <ellipse cx={shape.cx} cy={shape.cy} rx={shape.rx} ry={shape.ry} {...common} pathLength={1} fillOpacity={0} className={shapeClass} style={reveal}><animate attributeName="fill-opacity" from="0" to="1" begin={`${delay + 520}ms`} dur="260ms" fill="freeze"/></ellipse>;
+          renderedShape = <ellipse cx={shape.cx} cy={shape.cy} rx={shape.rx} ry={shape.ry} {...common} pathLength={1} fillOpacity={0} className={shapeClass} style={reveal}><animate attributeName="fill-opacity" from="0" to="1" begin={`${delay + 360}ms`} dur="220ms" fill="freeze"/></ellipse>;
         } else if (shape.kind === "line") {
           motionPath = `M ${shape.x1} ${shape.y1} L ${shape.x2} ${shape.y2}`;
           renderedShape = <line x1={shape.x1} y1={shape.y1} x2={shape.x2} y2={shape.y2} {...common} className={shapeClass} pathLength={1} style={reveal}/>;
         } else {
           motionPath = shape.points.map((point, pointIndex) => `${pointIndex ? "L" : "M"} ${point.x} ${point.y}`).join(" ") + " Z";
-          renderedShape = <polygon points={shape.points.map((point) => `${point.x},${point.y}`).join(" ")} {...common} pathLength={1} fillOpacity={0} className={shapeClass} style={reveal}><animate attributeName="fill-opacity" from="0" to="1" begin={`${delay + 520}ms`} dur="260ms" fill="freeze"/></polygon>;
+          renderedShape = <polygon points={shape.points.map((point) => `${point.x},${point.y}`).join(" ")} {...common} pathLength={1} fillOpacity={0} className={shapeClass} style={reveal}><animate attributeName="fill-opacity" from="0" to="1" begin={`${delay + 360}ms`} dur="220ms" fill="freeze"/></polygon>;
         }
         return <g key={shape.id}>
           {renderedShape}
           <circle r="0.72" fill={palette.ink} className="orby-board-vector-pen">
-            <animateMotion path={motionPath} begin={`${delay}ms`} dur="520ms" rotate="auto" fill="freeze"/>
-            <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.04;0.88;1" begin={`${delay}ms`} dur="520ms" fill="freeze"/>
+            <animateMotion path={motionPath} begin={`${delay}ms`} dur="360ms" rotate="auto" fill="freeze"/>
+            <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.04;0.88;1" begin={`${delay}ms`} dur="360ms" fill="freeze"/>
           </circle>
         </g>;
       })}

@@ -4147,7 +4147,7 @@ test("Gemini Live dibuja a mano sin bloquear la primera respuesta oral", async (
   assert.match(lesson, /flushSpokenCueBoardSnapshots/);
   assert.match(lesson, /status: snapshot\.spokenCue \? "queued_for_spoken_cue" : "queued_for_turn_end"/);
   assert.match(tools, /spokenCue: \{ type: Type\.STRING/);
-  assert.match(tools, /The client queues that cumulative snapshot until the audio-clock subtitle index reaches the cue/);
+  assert.match(tools, /exact 3–12-word phrase copied verbatim from assistant audio/);
 });
 
 
@@ -6554,7 +6554,7 @@ test("el inicio de clase normaliza el tema y prepara una clase adaptativa con pr
   assert.match(prompt, /METODOLOGÍA ADAPTATIVA, NO GUION REPETIDO/);
   assert.match(prompt, /no repitas automáticamente la clase anterior/);
   assert.match(prompt, /CICLO DE ENSEÑANZA/);
-  assert.match(prompt, /Si responde parcialmente/);
+  assert.match(prompt, /Si responde a medias/);
   assert.match(prompt, /PIZARRA VISUAL DE CALIDAD/);
   assert.match(prompt, /vector-illustration/);
   assert.match(prompt, /PROFUNDIDAD Y CONTINUIDAD/);
@@ -7066,7 +7066,7 @@ test("la primera llamada de pizarra Live sigue a una frase hablada breve", async
   assert.match(tools, /FIRST speak one complete natural sentence/);
   assert.match(tools, /Never make a board tool call the first model output/);
   assert.match(tools, /AFTER that first spoken sentence, make the first board call immediately/);
-  assert.match(tools, /Do not leave the opening sheet empty or text-only/);
+  assert.match(tools, /Never leave the opening sheet empty or text-only/);
 });
 
 test("la pizarra Live no cierra un turno vacío antes de recibir la continuación hablada WHEN_IDLE", async () => {
@@ -7803,7 +7803,7 @@ test("Gemini Live permite clases largas con compresión de contexto y reanudaci�
 test("el prompt Live exige apertura visual progresiva y enseñanza adaptativa", () => {
   assert.match(realtimeSessionSource, /APERTURA Y DIAGNÓSTICO DE OMEGAX/);
   assert.match(realtimeSessionSource, /Inmediatamente después llama a render_orby_teaching_board/);
-  assert.match(realtimeSessionSource, /no dejes la pizarra vacía mientras hablas/);
+  assert.match(realtimeSessionSource, /No dejes la pizarra vacía mientras hablas/i);
   assert.match(realtimeSessionSource, /CICLO DIDÁCTICO OBLIGATORIO/);
   assert.match(realtimeSessionSource, /Encierra o subraya en azul el término clave/);
   assert.match(realtimeSessionSource, /CALIDAD PROFESIONAL DE PIZARRA/);

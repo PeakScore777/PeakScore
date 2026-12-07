@@ -14644,3 +14644,55 @@ html:has(.peakscore-help-permissions)::-webkit-scrollbar-button {
 html:has(.peakscore-help-permissions)::-webkit-scrollbar-corner {
   background: transparent;
 }
+
+/* ── Studdy title marker (final authority) ────────────────────────────────
+   The highlighter covers the WHOLE title — full width and full height of the
+   letters — and is drawn left to right right after the handwriting finishes.
+   Earlier underline-style rules (::after bands at 46% height) are disabled. */
+#orby-tutor-panel .orby-board-title-writing.orby-board-title-highlight.orby-board-title-highlight.orby-board-title-highlight[data-orby-title-writing] {
+  position: relative !important;
+  isolation: isolate;
+  /* Older rules painted a half-height band on the heading itself. */
+  background: none !important;
+  background-image: none !important;
+}
+#orby-tutor-panel .orby-board-title-writing.orby-board-title-highlight.orby-board-title-highlight.orby-board-title-highlight[data-orby-title-writing]::after {
+  content: none !important;
+  display: none !important;
+  animation: none !important;
+}
+#orby-tutor-panel .orby-board-title-writing.orby-board-title-highlight.orby-board-title-highlight.orby-board-title-highlight[data-orby-title-writing]::before {
+  content: "" !important;
+  display: block !important;
+  position: absolute !important;
+  z-index: -1 !important;
+  top: 6% !important;
+  bottom: 4% !important;
+  left: -0.18em !important;
+  right: -0.18em !important;
+  width: auto !important;
+  height: auto !important;
+  inset: 6% -0.18em 4% -0.18em !important;
+  background: linear-gradient(180deg, #fff3b4 0%, #ffec8f 55%, #ffe680 100%) !important;
+  opacity: .92 !important;
+  border-radius: 6px 12px 7px 10px / 10px 7px 12px 6px !important;
+  transform: none !important;
+  clip-path: inset(0 100% 0 0);
+  animation: none !important;
+}
+#orby-tutor-panel .orby-board-title-writing.orby-board-title-highlight.orby-board-title-highlight.orby-board-title-highlight[data-orby-title-writing="highlighting"]::before {
+  animation: orby-studdy-title-marker 620ms cubic-bezier(.3,.7,.2,1) forwards !important;
+}
+#orby-tutor-panel .orby-board-title-writing.orby-board-title-highlight.orby-board-title-highlight.orby-board-title-highlight[data-orby-title-writing="complete"]::before {
+  clip-path: inset(0 0 0 0) !important;
+}
+@keyframes orby-studdy-title-marker {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #orby-tutor-panel .orby-board-title-writing.orby-board-title-highlight.orby-board-title-highlight.orby-board-title-highlight[data-orby-title-writing]::before {
+    animation: none !important;
+    clip-path: inset(0 0 0 0) !important;
+  }
+}

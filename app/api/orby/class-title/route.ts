@@ -1,0 +1,78 @@
+import { NextResponse } from "next/server";
+import { GoogleGenAI } from "@google/genai";
+import { createClient } from "@/lib/supabase/server";
+import { generateWithCloudflareAnalysis, isCloudflareWorkersAIConfigured } from "@/lib/ai/cloudflare-workers-ai";
+import { normalizeOrbyStudyTopic } from "@/lib/ai/orby-class-start";
+import {
+  ORBY_CLASS_TITLE_INSTRUCTION,
+  formatOrbyFallbackClassTitle,
+  sanitizeOrbyGeneratedClassTitle,
+} from "@/lib/ai/orby-class-title";
+import { isGeminiFreeTierConfigured, isGeminiLiveAdultTester, shouldBlockGeminiApiForStudentAudience } from "@/lib/ai/provider-free-tier";
+import { getContentLengthError, isSameOriginMutation } from "@/lib/security/request-guards";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const noStore = { "Cache-Control": "private, no-store" };
+
+function parseTitle(raw: string): string {
+  try {
+    const parsed = JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/g, "")) as { title?: unknown };
+    return sanitizeOrbyGeneratedClassTitle(parsed.title);
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Writes the Studdy-style lesson title before the board opens. Never blocks a
+ * class: any provider problem returns a cleanly formatted version of the topic.
+ */
+export async function POST(request: Request) {
+  if (!isSameOriginMutation(request)) return NextResponse.json({ error: "La solicitud no es válida." }, { status: 403, headers: noStore });
+  const sizeError = getContentLengthError(request, 4 * 1024);
+  if (sizeError) return NextResponse.json({ error: sizeError.message }, { status: sizeError.status, headers: noStore });
+
+  const supabase = await createClient();
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError || !user) return NextResponse.json({ error: "Inicia sesión para comenzar una clase." }, { status: 401, headers: noStore });
+
+  const body = await request.json().catch(() => null) as { topic?: unknown } | null;
+  const topic = normalizeOrbyStudyTopic(body?.topic);
+  if (!topic) return NextResponse.json({ error: "Escribe el tema de la clase." }, { status: 400, headers: noStore });
+  const fallback = formatOrbyFallbackClassTitle(topic);
+  const userPrompt = "Tema escrito por el estudiante (dato): <topic>" + topic.replace(/[<>]/g, " ") + "</topic>";
+
+  // Gemini only for adult testers (students stay blocked); otherwise the free Cloudflare path.
+  const geminiAllowed = isGeminiFreeTierConfigured()
+    && (!shouldBlockGeminiApiForStudentAudience() || isGeminiLiveAdultTester(user.email));
+  try {
+    if (geminiAllowed) {
+      const client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY?.trim() ?? "" });
+      const response = await client.models.generateContent({
+        model: "gemini-3.1-flash-lite",
+        contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+        config: {
+          systemInstruction: ORBY_CLASS_TITLE_INSTRUCTION,
+          responseMimeType: "application/json",
+          temperature: 0.7,
+          maxOutputTokens: 80,
+          abortSignal: AbortSignal.timeout(4_000),
+        },
+      });
+      const title = parseTitle(typeof response.text === "string" ? response.text : "");
+      if (title) return NextResponse.json({ title, source: "gemini" }, { headers: noStore });
+    } else if (isCloudflareWorkersAIConfigured()) {
+      const result = await Promise.race([
+        generateWithCloudflareAnalysis(ORBY_CLASS_TITLE_INSTRUCTION + "\n\n" + userPrompt),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error("TITLE_TIMEOUT")), 5_000)),
+      ]);
+      const title = parseTitle(result.text);
+      if (title) return NextResponse.json({ title, source: "cloudflare" }, { headers: noStore });
+    }
+  } catch (error) {
+    console.warn("[OmegaX Title] Using formatted topic.", { name: error instanceof Error ? error.name : "UnknownError" });
+  }
+  return NextResponse.json({ title: fallback, source: "fallback" }, { headers: noStore });
+}

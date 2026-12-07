@@ -402,14 +402,37 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
 
   // Follow the teacher's active writing area as cumulative board snapshots grow.
   // Respect an intentional student scroll-up so they can review earlier notes.
+  // Studdy-style camera: follow the lowest piece of content actually written,
+  // never the empty bottom of the sheet, so the title stays visible until the
+  // board genuinely grows past it.
   useEffect(() => {
     if (!workspace || !voiceMode) return;
-    const frame = window.requestAnimationFrame(() => {
-      const paper = document.querySelector<HTMLElement>(".orby-class-paper");
-      if (!paper || !voiceClassPaperFollowRef.current) return;
-      paper.scrollTo({ top: paper.scrollHeight, behavior: "smooth" });
-    });
-    return () => window.cancelAnimationFrame(frame);
+    const paper = document.querySelector<HTMLElement>(".orby-class-paper");
+    if (!paper) return;
+    let frame = 0;
+    const follow = () => {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => {
+        if (!voiceClassPaperFollowRef.current) return;
+        const written = Array.from(paper.querySelectorAll<HTMLElement>("[data-orby-layout-element], .orby-board-layout-heading, figure, svg[role='img']"));
+        if (!written.length) return;
+        const paperTop = paper.getBoundingClientRect().top;
+        const lowest = Math.max(...written.map((element) => element.getBoundingClientRect().bottom - paperTop + paper.scrollTop));
+        // Keep the newest line around 70% of the viewport, like a teacher's camera.
+        const target = Math.max(0, lowest - paper.clientHeight * 0.7);
+        if (target > paper.scrollTop + 8) {
+          const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+          paper.scrollTo({ top: target, behavior: reducedMotion ? "auto" : "smooth" });
+        }
+      });
+    };
+    follow();
+    const observer = new MutationObserver(follow);
+    observer.observe(paper, { childList: true, subtree: true });
+    return () => {
+      observer.disconnect();
+      window.cancelAnimationFrame(frame);
+    };
   }, [messages, workspace, voiceMode]);
 
   useEffect(() => {
@@ -488,6 +511,10 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
   const [voiceBoardDrawingActive, setVoiceBoardDrawingActive] = useState(true);
   const [voiceTeachingPaused, setVoiceTeachingPaused] = useState(false);
   const voiceTeachingPausedRef = useRef(false);
+  // Live class autopilot: a real teacher keeps the lesson moving on its own.
+  const liveClassAutopilotRef = useRef(false);
+  const liveClassContinuationTimerRef = useRef<number | null>(null);
+  const liveClassContinuationCountRef = useRef(0);
   const voicePauseTransitionRef = useRef(false);
   const [voiceCaptionsCollapsed, setVoiceCaptionsCollapsed] = useState(false);
   const [classActionsOpen, setClassActionsOpen] = useState(false);
@@ -2259,6 +2286,7 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
   }
 
   function stopRealtimeVoice(updateState = true, preserveAudioContext = false) {
+    stopLiveClassAutopilot();
     setVoiceLiveReady(false);
     cancelPendingOrbyKnowledgeRequests();
     voiceKnowledgeToolTurnRef.current = resetOrbyVoiceToolTurn();
@@ -2711,6 +2739,89 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
     setIsListening(true);
     void persistRealtimeTurnIfReady();
     drainPendingMessageQueue();
+    scheduleLiveClassContinuation();
+  }
+
+  function stopLiveClassAutopilot() {
+    liveClassAutopilotRef.current = false;
+    if (liveClassContinuationTimerRef.current !== null) window.clearTimeout(liveClassContinuationTimerRef.current);
+    liveClassContinuationTimerRef.current = null;
+  }
+
+  /**
+   * After each teacher turn has finished playing: continue on its own after a
+   * short breath, or — when the turn ended in a question — give the student
+   * time to answer by voice or text, then answer it as a teacher and go on.
+   * Any student activity (mic, typing, pause) defers the continuation.
+   */
+  function scheduleLiveClassContinuation(previousTeacherText?: string) {
+    if (liveClassContinuationTimerRef.current !== null) window.clearTimeout(liveClassContinuationTimerRef.current);
+    liveClassContinuationTimerRef.current = null;
+    if (!liveClassAutopilotRef.current || voiceFallbackModeRef.current || voiceEnglishPracticeRef.current) return;
+    const channel = voiceChannelRef.current;
+    if (!channel) return;
+    const teacherText = (previousTeacherText ?? voiceAssistantTextRef.current).trim();
+    if (!teacherText) return;
+    const askedQuestion = /\?[\s"'»”)\]]*$/.test(teacherText) || /\?[^?.!]{0,30}$/.test(teacherText);
+    const sessionGeneration = voiceSessionGenerationRef.current;
+    liveClassContinuationTimerRef.current = window.setTimeout(() => {
+      liveClassContinuationTimerRef.current = null;
+      if (!liveClassAutopilotRef.current || voiceChannelRef.current !== channel
+        || voiceSessionGenerationRef.current !== sessionGeneration) return;
+      // A new teacher or student turn already started; its own end reschedules.
+      if (waitingForVoiceReplyRef.current || voicePendingStudentTurnRef.current
+        || voiceAudioSourcesRef.current.size > 0 || voiceAwaitingInputTranscriptionRef.current) return;
+      if (voiceTeachingPausedRef.current || inputRef.current?.value.trim()) {
+        scheduleLiveClassContinuation(teacherText);
+        return;
+      }
+      if (liveClassContinuationCountRef.current >= 400) return;
+      liveClassContinuationCountRef.current += 1;
+      const boardStillEmpty = voiceBoardUpdateCountRef.current === 0;
+      sendLiveClassContinuation((boardStillEmpty
+        ? "[PIZARRA VACÍA] Todavía no has escrito nada debajo del título. En esta intervención llama primero a render_orby_teaching_board con la nota 'Concepto clave: …' y el primer visual del tema, y explícalos mientras aparecen. "
+        : "") + (askedQuestion
+        ? "[EL ESTUDIANTE NO RESPONDIÓ] No hubo respuesta a tu pregunta. Sin leer ni mencionar esta señal: dile con naturalidad que no pasa nada, responde tú la pregunta en una o dos frases, márcalo en la pizarra y continúa con la siguiente etapa de " + activeTopicRef.current + "."
+        : "[CONTINÚA LA CLASE] Sin leer ni mencionar esta señal: sigue con la siguiente etapa de " + activeTopicRef.current + " justo donde quedaste, sin saludar ni resumir. Explica con una analogía, añade lo nuevo a la pizarra debajo o a la derecha (nota breve + dibujo), encierra en azul el término clave cuando lo nombres y, si ya van dos o tres etapas sin preguntar, termina con una pregunta corta al estudiante."));
+    }, askedQuestion ? 12_000 : 1_100);
+  }
+
+  function sendLiveClassContinuation(instruction: string) {
+    const channel = voiceChannelRef.current;
+    if (!channel) return;
+    voiceBoardToolFollowupPendingRef.current = false;
+    voiceAssistantTextRef.current = "";
+    voiceAssistantMessageIdRef.current = null;
+    voiceUserTextRef.current = "";
+    voiceUserMessageIdRef.current = null;
+    voiceUserMessageVisibleRef.current = false;
+    voiceInputPreflightAcceptedRef.current = true;
+    voiceInputPolicyRef.current = null;
+    voicePreflightReplyRef.current = null;
+    voiceResponseDoneRef.current = false;
+    voicePendingStudentTurnRef.current = true;
+    waitingForVoiceReplyRef.current = true;
+    voiceLocalReplyInFlightRef.current = false;
+    voiceTurnAcceptedAtRef.current = performance.now();
+    voiceRealtimeAudioChunkCountRef.current = 0;
+    voiceOutputTranscriptValidatedRef.current = false;
+    voiceOutputAudioBlockedRef.current = false;
+    clearPendingGeminiAudioQueue();
+    setIsListening(false);
+    setVoiceStatus(`${assistantLabel} continúa la clase…`);
+    armVoiceResponseWatchdog();
+    try {
+      channel.sendClientContent({ turns: [{ role: "user", parts: [{ text: instruction }] }], turnComplete: true });
+    } catch (error) {
+      voicePendingStudentTurnRef.current = false;
+      waitingForVoiceReplyRef.current = false;
+      clearVoiceResponseWatchdog();
+      setIsListening(true);
+      setVoiceStatus("Te escucho…");
+      console.warn("[OmegaX Live] Class continuation could not be sent.", {
+        name: error instanceof Error ? error.name : "UnknownError",
+      });
+    }
   }
 
   function clearPendingGeminiAudioQueue() {
@@ -5726,6 +5837,25 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
     });
   }
 
+  /** Studdy-style lesson title ("El ADN: El Manual de Instrucciones de la Vida"); never blocks the class. */
+  async function fetchStuddyClassTitle(selectedTopic: string): Promise<string> {
+    try {
+      const response = await fetch("/api/orby/class-title", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ topic: selectedTopic }),
+        signal: AbortSignal.timeout(6_000),
+      });
+      const payload = await response.json().catch(() => ({})) as { title?: unknown };
+      const title = typeof payload.title === "string" ? payload.title.trim() : "";
+      if (response.ok && title) return title.slice(0, 64);
+    } catch {
+      // Fall through to the student's own words.
+    }
+    return selectedTopic.length <= 4 && /^[a-záéíóúñ]+$/i.test(selectedTopic) ? selectedTopic.toUpperCase() : selectedTopic.charAt(0).toUpperCase() + selectedTopic.slice(1);
+  }
+
   /** Server-side gate: true only for Preview/local adult testers with Gemini configured. */
   async function canUseGeminiLiveClass(): Promise<boolean> {
     try {
@@ -5743,7 +5873,9 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
   }
 
   /** Live class for Preview/local adult testers. The microphone is not requested here. */
-  async function openGeminiLiveTesterClass(selectedTopic: string, selectedSourceUrl: string) {
+  async function openGeminiLiveTesterClass(selectedTopic: string, selectedSourceUrl: string, lessonTitle: string) {
+    liveClassContinuationCountRef.current = 0;
+    liveClassAutopilotRef.current = true;
     voiceEnglishPracticeRef.current = false;
     voiceModeRef.current = false;
     voiceFallbackModeRef.current = false;
@@ -5755,6 +5887,7 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
     voiceStartInitialClassRef.current = true;
     voiceInitialClassPromptRef.current = [
       buildOrbyInitialClassPrompt(selectedTopic, activeStudyIntentRef.current),
+      lessonTitle && lessonTitle !== selectedTopic ? "Título ya escrito y resaltado en la pizarra: «" + lessonTitle + "». No lo repitas en voz; usa su metáfora como hilo de la clase." : "",
       selectedSourceUrl ? "El estudiante compartió este enlace como material de referencia: " + selectedSourceUrl + ". Úsalo solo si puedes acceder a su contenido mediante una fuente disponible; si no puedes consultarlo, dilo con transparencia y enseña el tema sin fingir que lo leíste." : "",
     ].filter(Boolean).join("\n\n");
     voiceUserTextRef.current = "";
@@ -5831,7 +5964,8 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
     activeSubjectRef.current = selectedSubject;
     activeTopicRef.current = selectedTopic;
     setActiveStudyTopic(selectedTopic);
-    setVoiceClassTitle(selectedTopic);
+    const lessonTitle = await fetchStuddyClassTitle(selectedTopic);
+    setVoiceClassTitle(lessonTitle);
     setVoiceClassSessionKey((current) => current + 1);
     setStudyTopicDraft(selectedTopic);
     setInput("");
@@ -5866,7 +6000,7 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
     // by spokenCue. Students and any blocked/misconfigured case fall through
     // to the turn-based Cloudflare class below.
     if (await canUseGeminiLiveClass()) {
-      await openGeminiLiveTesterClass(selectedTopic, selectedSourceUrl);
+      await openGeminiLiveTesterClass(selectedTopic, selectedSourceUrl, lessonTitle);
       return;
     }
 
@@ -7980,7 +8114,7 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
           </section>
         </div>}
         <div className="orby-class-paper-shell relative flex min-h-0 flex-1 flex-col overflow-hidden border-x border-transparent bg-white">
-          <div className="orby-class-paper relative min-h-0 flex-1 overflow-y-auto p-2 sm:p-3" onScroll={(event) => { const paper = event.currentTarget; voiceClassPaperFollowRef.current = paper.scrollHeight - paper.scrollTop - paper.clientHeight < 220; }}>
+          <div className="orby-class-paper relative min-h-0 flex-1 overflow-y-auto p-2 sm:p-3" onWheel={(event) => { if (event.deltaY < 0) voiceClassPaperFollowRef.current = false; }} onTouchMove={() => { voiceClassPaperFollowRef.current = false; }} onScroll={(event) => { const paper = event.currentTarget; if (paper.scrollHeight - paper.scrollTop - paper.clientHeight < 220) voiceClassPaperFollowRef.current = true; }}>
             {initialClassTitleVisible && <div className="orby-live-board-heading mx-auto mb-2 flex w-full max-w-none items-start justify-between gap-4 px-3 pt-3 sm:px-12 sm:pt-4">
               <OrbyBoardTitle
                 key={String(voiceClassSessionKey) + ":" + (activeStudyTopic || activeTopicRef.current || "Tu clase")}

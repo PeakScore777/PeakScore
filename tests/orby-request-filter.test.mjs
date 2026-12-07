@@ -6552,7 +6552,11 @@ test("el inicio de clase normaliza el tema y prepara una clase adaptativa con pr
   const prompt = classStart.buildOrbyInitialClassPrompt("La mitosis y meiosis");
   assert.match(prompt, /Quiero estudiar: La mitosis y meiosis\./);
   assert.match(prompt, /APERTURA INTERACTIVA/);
-  assert.match(prompt, /llama de inmediato a render_orby_teaching_board/);
+  assert.match(prompt, /llama de inmediato a render_orby_teaching_board/i);
+  // Studdy opening: teach first, never open with a question while the mic is closed.
+  assert.match(prompt, /En tu primer turno ENSEÑA/);
+  assert.match(prompt, /MOTOR DE CLASE CONTINUA/);
+  assert.match(prompt, /la clase puede durar horas/);
   assert.match(prompt, /pregunta diagnóstica natural/);
   assert.match(prompt, /METODOLOGÍA ADAPTATIVA, NO GUION REPETIDO/);
   assert.match(prompt, /no repitas automáticamente la clase anterior/);
@@ -7089,7 +7093,8 @@ test("los controles del aula tienen respuesta táctil y respetan movimiento redu
 test("el título de clase es estable y usa escritura manuscrita rápida", async () => {
   const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
   const title = await readFile(new URL("../components/aprender/OrbyBoardTitle.tsx", import.meta.url), "utf8");
-  assert.match(tutor, /setVoiceClassTitle\(selectedTopic\)/);
+  // Studdy-style generated title ("Tema: metáfora"), fetched before the board opens.
+  assert.match(tutor, /const lessonTitle = await fetchStuddyClassTitle\(selectedTopic\);\n\s+setVoiceClassTitle\(lessonTitle\)/);
   assert.match(tutor, /setVoiceClassSessionKey\(\(current\) => current \+ 1\)/);
   assert.match(tutor, /key=\{String\(voiceClassSessionKey\)/);
   assert.match(tutor, /text=\{voiceClassTitle \|\| activeStudyTopic/);
@@ -7764,7 +7769,9 @@ test("OmegaX live class has one exit action and one mute control", () => {
 
 test("OmegaX live whiteboard follows teacher updates and explicit draw requests trigger a board action", async () => {
   assert.match(lessonTutorSource, /voiceClassPaperFollowRef\.current/);
-  assert.match(lessonTutorSource, /paper\.scrollTo\(\{ top: paper\.scrollHeight, behavior: "smooth" \}\)/);
+  // The camera follows the lowest written content, not the empty bottom of the sheet.
+  assert.match(lessonTutorSource, /const target = Math\.max\(0, lowest - paper\.clientHeight \* 0\.7\)/);
+  assert.doesNotMatch(lessonTutorSource, /paper\.scrollTo\(\{ top: paper\.scrollHeight/);
   const classStartSource = await readFile(new URL("../lib/ai/orby-class-start.ts", import.meta.url), "utf8");
   assert.match(classStartSource, /PETICIONES EXPLÍCITAS DE DIBUJO/);
   assert.match(classStartSource, /render_orby_teaching_board/);

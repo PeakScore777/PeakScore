@@ -4316,7 +4316,7 @@ test("la hoja replica una superficie blanca continua con escritura manuscrita", 
 test("el titulo de Orby escribe con pausas naturales en espacios y puntuacion y respeta la pausa", async () => {
   const title = await readFile(new URL("../components/aprender/OrbyBoardTitle.tsx", import.meta.url), "utf8");
   assert.match(title, /getNextGlyphDelay/);
-  assert.match(title, /characters\\.length \\* 78/);
+  assert.match(title, /characters\.length \* 78/);
   assert.match(title, /--orby-title-marker-duration": "360ms"/);
   assert.match(title, /78/);
   assert.match(title, /42/);

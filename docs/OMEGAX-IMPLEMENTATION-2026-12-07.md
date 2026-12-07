@@ -144,7 +144,7 @@ El proyecto debe seguir reservando presupuesto antes de cada inferencia y detene
 - La estimación de Whisper ahora convierte segundos a minutos: `durationSeconds / 60 * 46.63`, manteniendo el margen conservador de 1,5.
 - `GEMINI_API_STUDENT_AUDIENCE_BLOCK` y `shouldBlockGeminiApiForStudentAudience()` cierran las rutas de sesión Live y TTS. La restricción no se puede sobreescribir con variables de entorno.
 - El matcher de `spokenCue` se extrajo a `orby-subtitle-timing.ts` para probar coincidencia de frase, normalización de tildes/puntuación y ausencia de coincidencia.
-- La escritura del título se ajustó de 112 ms a 78 ms por carácter, con tope de 1.500 ms y resaltado de 360 ms. Es un ajuste de velocidad; requiere QA visual para comprobar que no parezca un efecto de tipeo.
+- La escritura del título se ajustó de 112 ms a 78 ms por carácter, con presupuesto base de 520–1.500 ms y resaltado de 360 ms; se conservan pausas extra por espacios y puntuación. Es un ajuste de velocidad; requiere QA visual para comprobar que no parezca un efecto de tipeo.
 - Se añadieron regresiones para risas, estimación de Neurons, rutas Gemini y búsqueda de spokenCue.
 
 ### Pruebas

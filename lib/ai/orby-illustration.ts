@@ -50,7 +50,7 @@ export const ORBY_ILLUSTRATION_STYLE = [
   "gentle shading, a few small sparkle and motion accent lines",
   "textbook-accurate shapes and proportions",
   "single clear subject centered with generous empty margins on the left and right",
-  "plain warm off-white paper background",
+  "isolated on a plain pure white background with no backdrop, no color wash, no shadow area and no frame behind the subject",
   "wordless, unlabeled artwork",
 ].join(", ");
 

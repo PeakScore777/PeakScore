@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, type GenerateContentConfig } from "@google/genai";
 import { createClient } from "@/lib/supabase/server";
 import { CloudflareWorkersAIError, generateCloudflareText, isCloudflareWorkersAIConfigured } from "@/lib/ai/cloudflare-workers-ai";
 import { normalizeOrbyStudyTopic } from "@/lib/ai/orby-class-start";
@@ -125,19 +125,25 @@ export async function POST(request: Request) {
         let lastDetail = "";
         if (provider === "gemini" && Date.now() >= geminiUnavailableUntil) {
           const client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY?.trim() ?? "" });
-          for (const model of classModels()) {
+          // Thinking adds seconds before the first line: turn it off (2.5: budget 0,
+          // 3.x: minimal level). If a model rejects that, retry it with defaults.
+          const attempts = classModels().flatMap((model) => [{ model, fast: true }, { model, fast: false }]);
+          let lastStatus = 0;
+          for (const { model, fast } of attempts) {
             if (request.signal.aborted || emitted) break;
+            if (!fast && lastStatus !== 400) continue;
             try {
+              const config = {
+                systemInstruction: OMEGAX_STREAM_SYSTEM_PROMPT,
+                temperature: 0.75,
+                maxOutputTokens: 2_400,
+                abortSignal: request.signal,
+                ...(fast ? { thinkingConfig: model.startsWith("gemini-2.5") ? { thinkingBudget: 0 } : { thinkingLevel: "MINIMAL" } } : {}),
+              } as GenerateContentConfig;
               const response = await client.models.generateContentStream({
                 model,
                 contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-                config: {
-                  systemInstruction: OMEGAX_STREAM_SYSTEM_PROMPT,
-                  temperature: 0.75,
-                  maxOutputTokens: 2_400,
-                  ...(model.startsWith("gemini-2.5") ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
-                  abortSignal: request.signal,
-                },
+                config,
               });
               for await (const chunk of response) {
                 if (request.signal.aborted) break;
@@ -146,9 +152,9 @@ export async function POST(request: Request) {
               geminiDone = true;
               break;
             } catch (modelError) {
-              // Mid-stream failures keep what was already taught; before that, try the next model.
+              lastStatus = Number((modelError as { status?: unknown }).status) || 0;
               lastDetail = errorDetail(modelError);
-              console.warn("[OmegaX Class] Gemini model failed:", model, lastDetail);
+              console.warn("[OmegaX Class] Gemini model failed:", model, fast ? "(fast)" : "(default)", lastDetail);
               if (emitted) { geminiDone = true; break; }
             }
           }

@@ -152,12 +152,15 @@ if (!geminiKey) {
     // The Studdy-style class streams text from these models (first available wins).
     const textModels = models.body.models.map((model) => String(model.name).replace("models/", ""));
     const classModel = [env.OMEGAX_CLASS_MODEL, "gemini-3.5-flash-lite", "gemini-3.5-flash"].find((name) => name && textModels.includes(name));
+    const ttsModels = textModels.filter((name) => /tts/i.test(name));
+    if (ttsModels.length) ok("Voces Gemini (TTS) disponibles: " + ttsModels.slice(0, 4).join(", ") + (env.OMEGAX_CLASS_TTS_MODEL ? " · fijada: " + env.OMEGAX_CLASS_TTS_MODEL : " · la clase elige la mejor automáticamente"));
+    else warn("Tu clave no lista modelos TTS; la clase usará la voz del navegador.");
     if (classModel) {
       // A real tiny generation: proves the key can actually produce text (quota, region, terms).
       const probe = await getJson(`https://generativelanguage.googleapis.com/v1beta/models/${classModel}:generateContent`, {
         method: "POST",
         headers: { "x-goog-api-key": geminiKey, "Content-Type": "application/json" },
-        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "Responde solo: hola" }] }], generationConfig: { maxOutputTokens: 16 } }),
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "Responde solo: hola" }] }], generationConfig: { maxOutputTokens: 64, thinkingConfig: { thinkingLevel: "MINIMAL" } } }),
       });
       if (probe.status === 200) ok("Modelo de texto para la clase: " + classModel + " (generó texto de prueba).");
       else bad(`${classModel} no pudo generar texto (HTTP ${probe.status}): ${probe.body?.error?.message ?? "sin detalle"}`,

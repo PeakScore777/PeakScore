@@ -77,8 +77,20 @@ export async function POST(request: Request) {
     // Two stages: a text model writes a concrete English scene + Spanish
     // callout labels; the diffusion model receives only a short English
     // scene in the house style. Labels are drawn by the board, never painted.
-    let brief: OrbyIllustrationBrief | null = null;
-    try {
+    // The live class already writes an English scene and Spanish labels in its
+    // own stream: use them directly and skip the extra brief call (~2-4 s).
+    let brief: OrbyIllustrationBrief | null = body.scene === undefined ? null : sanitizeOrbyIllustrationBrief({
+      scene: body.scene,
+      elements: Array.isArray(body.labels)
+        // Each label carries its own English "part" so Spanish never reaches the pixels.
+        ? body.labels.slice(0, 6).map((label: { text?: unknown; region?: unknown; part?: unknown }) => ({
+          label: label?.text,
+          region: label?.region,
+          description: label?.part,
+        }))
+        : [],
+    });
+    if (!brief) try {
       const briefText = await generateCloudflareIllustrationBrief(
         ORBY_ILLUSTRATION_BRIEF_SYSTEM_PROMPT,
         buildOrbyIllustrationBriefUserPrompt({ subject, topic, request: studentPrompt, context }),
@@ -99,7 +111,8 @@ export async function POST(request: Request) {
     const prompt = buildOrbyIllustrationPrompt(brief);
     const labels = getOrbyIllustrationLabels(brief);
 
-    const generated = await generateWithCloudflareImage(prompt, 4);
+    const fast = body.fast === true;
+    const generated = await generateWithCloudflareImage(prompt, 4, fast ? { width: 768, height: 576 } : undefined);
     const imageData = generated.image;
     // Workers AI TextToImage responses are PNG base64, including FLUX.2 Klein 4B.
     const mimeType = "image/png";

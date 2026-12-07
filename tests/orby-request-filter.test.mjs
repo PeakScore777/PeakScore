@@ -624,7 +624,7 @@ test("todas las rutas de Orby se mantienen en proveedores gratuitos sin fallback
   assert.ok(cloudflareVoiceSource.includes('"@cf/black-forest-labs/flux-1-schnell"') || cloudflareVoiceSource.includes('@cf/black-forest-labs/flux-1-schnell'));
   assert.ok(cloudflareVoiceSource.includes("generateWithCloudflareImage"));
   assert.ok(cloudflareVoiceSource.includes("generateWithCloudflareAnalysis"));
-  assert.ok(cloudflareImageRouteSource.includes("generateWithCloudflareImage(prompt, 4)"));
+  assert.ok(cloudflareImageRouteSource.includes("generateWithCloudflareImage(prompt, 4, fast ? { width: 768, height: 576 } : undefined)"));
   assert.ok(!cloudflareImageRouteSource.includes("GoogleGenAI"));
   assert.ok(!cloudflareImageRouteSource.includes("GEMINI_API_KEY"));
   assert.ok(!cloudflareImageRouteSource.includes("gemini-nano-banana"));
@@ -7703,8 +7703,9 @@ test("Cloudflare image generation supports a guarded FLUX.2 Klein 4B visual comp
   assert.match(cloudflareVoiceSource, /modelKey === "klein4b"/);
   assert.ok(cloudflareVoiceSource.includes('process.env.CLOUDFLARE_IMAGE_MODEL?.trim() || "klein4b"'));
   assert.match(cloudflareVoiceSource, /new FormData\(\)/);
-  assert.match(cloudflareVoiceSource, /form\.set\("width", "1024"\)/);
-  assert.match(cloudflareVoiceSource, /form\.set\("height", "768"\)/);
+  // Default 1024×768; the live class requests a faster 768×576 image.
+  assert.match(cloudflareVoiceSource, /size: \{ width: number; height: number \} = \{ width: 1024, height: 768 \}/);
+  assert.match(cloudflareVoiceSource, /form\.set\("width", String\(/);
   assert.match(cloudflareVoiceSource, /schnell:\s*"@cf\/black-forest-labs\/flux-1-schnell"/);
   assert.match(cloudflareImageRouteSource, /model: generated\.model/);
   assert.ok(cloudflareImageRouteSource.includes('const mimeType = "image/png"'));

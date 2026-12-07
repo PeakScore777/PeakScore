@@ -200,7 +200,7 @@ test("the streamed class renders before the study-home early return", async () =
   const home = tutor.indexOf("if (workspace && classLauncher && learningView === \"chat\"");
   assert.ok(overlay > 0 && overlay < home, "the class must not be hidden behind the home screen");
   const route = await readFile(new URL("../app/api/orby/studdy-stream/route.ts", import.meta.url), "utf8");
-  assert.match(route, /for \(const model of classModels\(\)\)/);
+  assert.match(route, /classModels\(\)\.flatMap/);
   assert.match(route, /generateCloudflareText\(OMEGAX_STREAM_SYSTEM_PROMPT/);
 });
 
@@ -209,7 +209,36 @@ test("class voice: natural voice prefetched per line, instant filler on interrup
   assert.match(engine, /if \(action\.a === "say" \|\| action\.a === "ask"\) prefetchVoice\(action, action\.text\);/);
   assert.match(engine, /persona: "omegax-class"/);
   assert.match(engine, /lastSpeechRef\.current = speak\(filler\.text, filler\.audio, false\);/);
-  assert.match(engine, /window\.setTimeout\(\(\) => done\(null\), 2_200\)/);
+  assert.match(engine, /window\.setTimeout\(\(\) => done\(null\), 3_500\)/);
   const voice = await readFile(new URL("../lib/ai/orby-voice-config.ts", import.meta.url), "utf8");
   assert.match(voice, /OMEGAX_CLASS_VOICE_NAME[^\n]*"Puck"/);
+});
+
+test("faster class: no thinking delay, one-step images in memory on the board colour", async () => {
+  const route = await readFile(new URL("../app/api/orby/studdy-stream/route.ts", import.meta.url), "utf8");
+  assert.match(route, /thinkingLevel: "MINIMAL"/);
+  const title = await readFile(new URL("../app/api/orby/class-title/route.ts", import.meta.url), "utf8");
+  assert.match(title, /maxOutputTokens: 300/);
+  const image = await readFile(new URL("../app/api/orby/generate-image/route.ts", import.meta.url), "utf8");
+  assert.match(image, /body\.scene === undefined \? null : sanitizeOrbyIllustrationBrief/);
+  assert.match(image, /fast \? \{ width: 768, height: 576 \}/);
+  const engine = await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8");
+  assert.match(engine, /persist: false,\n\s+boardColor: \[255, 253, 248\]/);
+  const proto = await import(await compile("../lib/ai/omegax-stream-protocol.ts"));
+  const action = proto.sanitizeOmegaXAction({ a: "image", id: "i1", prompt: "planta haciendo fotosíntesis", caption: "Planta", scene: "A green leafy plant in sunlight with roots in soil", labels: [{ text: "Raíces", region: "bottom", part: "roots in soil" }, { text: "Hojas", region: "bottom", part: "leaves" }] });
+  assert.equal(action.labels.length, 1, "one label per region");
+  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /Tutea siempre/);
+});
+
+test("backdrop removal repaints only edge-connected light pixels", async () => {
+  const mod = await import(await compile("../lib/ai/orby-image-backdrop.ts"));
+  const width = 5, height = 5;
+  const data = new Uint8ClampedArray(width * height * 4).fill(250);
+  // a dark subject pixel in the middle with a white highlight next to it, enclosed
+  for (const p of [6, 7, 8, 11, 13, 16, 17, 18]) { data[p * 4] = 20; data[p * 4 + 1] = 120; data[p * 4 + 2] = 20; }
+  const image = { data };
+  const context = { getImageData: () => image, putImageData: () => {} };
+  mod.removeBackdrop(context, width, height, [255, 253, 248]);
+  assert.deepEqual([...data.slice(0, 3)], [255, 253, 248], "corner backdrop repainted");
+  assert.deepEqual([...data.slice(12 * 4, 12 * 4 + 3)], [250, 250, 250], "enclosed highlight kept");
 });

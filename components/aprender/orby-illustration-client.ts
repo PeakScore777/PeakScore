@@ -2,6 +2,7 @@
 
 import type { OrbyBoard, OrbyBoardVisual } from "@/lib/ai/orby-board";
 import { isOrbyIllustrationRegion, type OrbyIllustrationLabel } from "@/lib/ai/orby-illustration";
+import { removeBackdrop } from "@/lib/ai/orby-image-backdrop";
 
 export type OrbyGeneratedIllustration = {
   imagePath: string;
@@ -20,6 +21,15 @@ export async function createOrbyTeachingIllustration(input: {
   prompt: string;
   context?: string;
   signal: AbortSignal;
+  /** English scene + labels already written by the class model (skips the server brief). */
+  scene?: string;
+  labels?: Array<{ text: string; region: string; part: string }>;
+  /** Smaller, faster image for the live class. */
+  fast?: boolean;
+  /** false = keep it in memory for this class only (no upload round-trip). */
+  persist?: boolean;
+  /** Paint the image's backdrop in this board colour so it looks drawn on the board. */
+  boardColor?: [number, number, number];
 }): Promise<OrbyGeneratedIllustration> {
   const generatedResponse = await fetch("/api/orby/generate-image", {
     method: "POST",
@@ -32,6 +42,8 @@ export async function createOrbyTeachingIllustration(input: {
       topic: input.topic,
       prompt: input.prompt,
       context: input.context ?? "",
+      ...(input.scene ? { scene: input.scene, labels: input.labels ?? [] } : {}),
+      ...(input.fast ? { fast: true } : {}),
     }),
   });
   const generated = await generatedResponse.json().catch(() => ({})) as {
@@ -72,6 +84,24 @@ export async function createOrbyTeachingIllustration(input: {
       quality,
     ));
   };
+  if (input.persist === false) {
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      if (!context) throw new Error("No se pudo preparar la ilustración.");
+      context.drawImage(bitmap, 0, 0);
+      if (input.boardColor) removeBackdrop(context, canvas.width, canvas.height, input.boardColor);
+      const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(
+        (result) => result ? resolve(result) : reject(new Error("No se pudo preparar la ilustración.")),
+        "image/png",
+      ));
+      return { imagePath: URL.createObjectURL(blob), labels };
+    } finally {
+      bitmap.close();
+    }
+  }
   let compressedImage: Blob;
   try {
     compressedImage = await renderCompressed(1280, 0.8);
@@ -109,3 +139,4 @@ export function replaceOrbyBoardVisual(board: OrbyBoard, index: number, visual: 
   visuals[index] = visual;
   return { ...board, visuals };
 }
+

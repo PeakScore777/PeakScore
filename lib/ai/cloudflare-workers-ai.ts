@@ -189,6 +189,7 @@ export type CloudflareImageModelKey = keyof typeof CLOUDFLARE_IMAGE_MODELS;
 export async function generateWithCloudflareImage(
   prompt: string,
   steps = 4,
+  size: { width: number; height: number } = { width: 1024, height: 768 },
 ): Promise<{ image: string; model: string }> {
   const normalized = prompt.trim().slice(0, 1800);
   if (!normalized) throw new CloudflareWorkersAIError("EMPTY_IMAGE_PROMPT");
@@ -206,8 +207,8 @@ export async function generateWithCloudflareImage(
     await reserveCloudflareNeurons(180);
     const form = new FormData();
     form.set("prompt", normalized);
-    form.set("width", "1024");
-    form.set("height", "768");
+    form.set("width", String(Math.min(1024, Math.max(512, Math.round(size.width / 16) * 16))));
+    form.set("height", String(Math.min(1024, Math.max(384, Math.round(size.height / 16) * 16))));
     try {
       response = await fetch(
         `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${model}`,

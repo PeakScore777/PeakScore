@@ -36,7 +36,7 @@ type BoardElement = {
 
 const CHAR_MS = 26;
 const TITLE_CHAR_MS = 55;
-const ANSWER_WAIT_MS = 12_000;
+const ANSWER_WAIT_MS = 9_000;
 const START_SPEECH_AFTER_MS = 2_500;
 
 function wait(ms: number) {
@@ -265,8 +265,9 @@ export default function OmegaXStuddyClass({
       return;
     }
     speechEndRef.current = finish;
-    // Never wait long for the natural voice: after 2.2 s the browser voice speaks instead.
-    const timeout = new Promise<null>((done) => window.setTimeout(() => done(null), 2_200));
+    // Prefer the natural voice: lines are pre-generated, so waiting is rare;
+    // after 3.5 s the browser voice speaks instead of leaving silence.
+    const timeout = new Promise<null>((done) => window.setTimeout(() => done(null), 3_500));
     void Promise.race([audio ?? Promise.resolve(null), timeout]).then((blob) => {
       if (settled) return;
       if (!blob) {
@@ -524,6 +525,11 @@ export default function OmegaXStuddyClass({
               prompt: action.prompt,
               context: action.caption,
               signal: new AbortController().signal,
+              scene: action.scene,
+              labels: action.labels,
+              fast: true,
+              persist: false,
+              boardColor: [255, 253, 248],
             }).then(({ imagePath, labels }) => updateElement(elementId, (element) => ({
               ...element,
               image: { status: "ready", caption: element.image?.caption ?? "", src: imagePath, labels },

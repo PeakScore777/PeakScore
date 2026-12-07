@@ -1,7 +1,6 @@
 "use client";
 
 import React from "react";
-import Image from "next/image";
 import OrbyBoardTitle from "@/components/aprender/OrbyBoardTitle";
 
 import { useEffect, useId, useRef, useState } from "react";
@@ -1512,7 +1511,9 @@ export function IllustrationImage({ visual, startDelayMs = 0 }: { visual: Extrac
     return (
       <figure className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-transparent">
         <div className="orby-board-illustration-reveal relative min-h-0 flex-1" style={{ animationDelay: `${startDelayMs}ms` }}>
-          <Image src={visual.src} alt={visual.alt} fill unoptimized sizes="(max-width: 768px) 90vw, 42vw" className="object-contain mix-blend-multiply" />
+          {/* Plain img: also accepts in-memory blob: URLs from the live class. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={visual.src} alt={visual.alt} className="absolute inset-0 h-full w-full object-contain mix-blend-multiply" />
         </div>
         {visual.title || visual.caption ? <figcaption className="orby-board-handwriting shrink-0 pt-1 text-center text-[clamp(10px,1.2vw,15px)] leading-tight text-slate-700">{visual.title || visual.caption}</figcaption> : null}
       </figure>

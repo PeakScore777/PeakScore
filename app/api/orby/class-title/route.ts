@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, type GenerateContentConfig } from "@google/genai";
 import { createClient } from "@/lib/supabase/server";
 import { generateWithCloudflareAnalysis, isCloudflareWorkersAIConfigured } from "@/lib/ai/cloudflare-workers-ai";
 import { normalizeOrbyStudyTopic } from "@/lib/ai/orby-class-start";
@@ -54,13 +54,16 @@ export async function POST(request: Request) {
         const response = await client.models.generateContent({
           model,
           contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+          // Gemini 3 thinks by default and that ate the whole 80-token budget
+          // (empty title). Minimal thinking and room for the JSON.
           config: {
             systemInstruction: ORBY_CLASS_TITLE_INSTRUCTION,
             responseMimeType: "application/json",
             temperature: 0.7,
-            maxOutputTokens: 80,
+            maxOutputTokens: 300,
+            thinkingConfig: { thinkingLevel: "MINIMAL" },
             abortSignal: AbortSignal.timeout(3_500),
-          },
+          } as GenerateContentConfig,
         });
         const title = parseTitle(typeof response.text === "string" ? response.text : "");
         if (title) return NextResponse.json({ title, source: "gemini" }, { headers: noStore });

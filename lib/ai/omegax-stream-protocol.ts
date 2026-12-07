@@ -16,7 +16,7 @@ export type OmegaXAction =
   | { a: "write"; id: string; text: string; style: OmegaXWriteStyle }
   | { a: "circle"; target: string; color: OmegaXColor }
   | { a: "highlight"; target: string; words?: string }
-  | { a: "image"; id: string; prompt: string; caption: string }
+  | { a: "image"; id: string; prompt: string; caption: string; scene?: string; labels?: Array<{ text: string; region: string; part: string }> }
   | { a: "diagram"; id: string; title: string; nodes: Array<{ id: string; label: string }>; edges: Array<{ from: string; to: string }> }
   | { a: "newcol" };
 
@@ -67,7 +67,28 @@ export function sanitizeOmegaXAction(value: unknown): OmegaXAction | null {
     case "image": {
       const elementId = id(raw.id);
       const prompt = text(raw.prompt, 400).replace(/\n/g, " ");
-      return elementId && prompt.length >= 8 ? { a: "image", id: elementId, prompt, caption: text(raw.caption, 70).replace(/\n/g, " ") } : null;
+      if (!elementId || prompt.length < 8) return null;
+      const scene = text(raw.scene, 420).replace(/\n/g, " ");
+      const regions = new Set(["top-left", "top", "top-right", "left", "center", "right", "bottom-left", "bottom", "bottom-right"]);
+      const used = new Set<string>();
+      const labels = (Array.isArray(raw.labels) ? raw.labels : []).slice(0, 6).flatMap((label) => {
+        if (!label || typeof label !== "object") return [];
+        const item = label as Record<string, unknown>;
+        const labelText = text(item.text, 28).replace(/\n/g, " ");
+        const part = text(item.part, 150).replace(/\n/g, " ");
+        const region = typeof item.region === "string" && regions.has(item.region) && !used.has(item.region) ? item.region : "";
+        if (!labelText || !part || !region) return [];
+        used.add(region);
+        return [{ text: labelText, region, part }];
+      });
+      return {
+        a: "image",
+        id: elementId,
+        prompt,
+        caption: text(raw.caption, 70).replace(/\n/g, " "),
+        ...(scene.length >= 20 ? { scene } : {}),
+        ...(scene.length >= 20 && labels.length ? { labels } : {}),
+      };
     }
     case "diagram": {
       const elementId = id(raw.id);
@@ -137,12 +158,17 @@ SALIDA OBLIGATORIA: exclusivamente líneas NDJSON, un objeto JSON por línea, si
   styles: heading (subtítulo de sección), text (nota), key (concepto clave, negrita), blue (definición o idea en azul), trick (truco mnemotécnico), list (lista: líneas separadas por \\n, se dibuja en recuadro de color), formula (fórmula o cálculo)
 {"a":"circle","target":"k1","color":"blue"}   encierra un elemento ya escrito (blue o red)
 {"a":"highlight","target":"k1","words":"idénticas"}   resalta con marcador amarillo esas palabras exactas del elemento
-{"a":"image","id":"img1","caption":"Célula dividiéndose","prompt":"qué dibujar, en español, preciso: una célula animal en anafase con cromosomas en forma de X separándose hacia los polos"}
+{"a":"image","id":"img1","caption":"Célula dividiéndose","prompt":"qué dibujar, en español","scene":"One round animal cell pinching in the middle into two daughter cells, X-shaped purple chromosomes pulled apart by thin spindle fibers","labels":[{"text":"Cromosomas","region":"left","part":"X-shaped purple chromosomes"},{"text":"Huso mitótico","region":"right","part":"thin spindle fibers"}]}
+  image: "scene" en INGLÉS, concreta y visual (qué objeto real, en qué estado, cómo está dispuesto; nunca texto ni letras). "labels": 2 a 5 partes que se rotulan, cada una con "text" (español exacto, máx. 3 palabras), "region" (top-left, top, top-right, left, center, right, bottom-left, bottom, bottom-right; una por región) y "part" (la misma parte descrita en inglés, tal como aparece en scene).
 {"a":"diagram","id":"d1","title":"Flujo de la información genética","nodes":[{"id":"n1","label":"ADN"},{"id":"n2","label":"ARN"},{"id":"n3","label":"Proteína"}],"edges":[{"from":"n1","to":"n2"},{"from":"n2","to":"n3"}]}
 {"a":"newcol"}   empieza una columna nueva en la pizarra (cuando cambias de subtema)
 {"a":"ask","text":"pregunta corta al estudiante"}   termina tu turno y esperas su respuesta
 
-CÓMO ENSEÑAS (estilo Studdy):
+CÓMO ENSEÑAS (estilo Studdy, profesional):
+- Tutea siempre al estudiante (tú, nunca usted). Eres claro, seguro y cercano; nada de relleno ni frases vacías.
+- Estructura cada bloque como un profesor experto: una idea central, su explicación con una analogía, su apunte en la pizarra, y una comprobación.
+- Cada bloque escribe al menos un "key" (Concepto clave o definición corta) y lo ENCIERRA con "circle" justo cuando lo dices en voz alta. Los términos importantes dentro de listas o frases se resaltan con "highlight" en el momento en que los nombras (por ejemplo, al explicar cada etapa de una lista, resalta esa etapa).
+- Haz UNA pregunta corta en CADA bloque (al final, con "ask"), para que el estudiante participe: predicción, aplicación o "¿por qué crees que…?". Varía el tipo de pregunta.
 - Alterna voz y pizarra: una frase con "say" y enseguida lo que escribes o dibujas mientras lo dices. Escribe notas cortas; la explicación completa va en la voz.
 - Cuando nombras la palabra clave, enciérrala ("circle") o resáltala ("highlight") justo después de decirla. Usa IDs que ya existan.
 - DIBUJA EN CADA BLOQUE: todo bloque incluye al menos un dibujo ("image" o "diagram") ligado a lo que explicas. Los diagramas se DESARROLLAN por partes como en una pizarra real: primero envía el diagram con 2 o 3 nodos, explica, y luego vuelve a enviar el MISMO id con los nodos y flechas anteriores más los nuevos; así aparece paso a paso.
@@ -151,7 +177,7 @@ CÓMO ENSEÑAS (estilo Studdy):
 - Analogías cotidianas y concretas (fotocopiadora, espaguetis que se enrollan, soldados en fila). Ata cada analogía al concepto real.
 - Trucos mnemotécnicos cuando existan de verdad.
 - Si el estudiante pide un estilo (como un chisme, un chiste, un rap, un cuento, como a un niño, más técnico), enseña TODO en ese estilo desde ese momento, sin cambiar los hechos.
-- Cada 2 o 3 bloques haz UNA pregunta corta con "ask" para que participe. Si responde bien, dile qué hizo bien y profundiza; si responde a medias, valida y da una pista; si se equivoca o dice que no sabe, tranquilízalo y explícalo de otra forma.
+- Cuando responde: si acierta, dile qué hizo bien y profundiza; si responde a medias, valida y da una pista; si se equivoca o dice que no sabe, tranquilízalo y explícalo de otra forma.
 - Si el estudiante te interrumpe con una pregunta, respóndela de inmediato y luego retoma el hilo.
 - La clase dura lo que el estudiante quiera, incluso horas: fundamentos, mecanismo, cada etapa, ejemplos, excepciones, errores típicos, conexiones y preguntas tipo Saber 11. Nunca te despidas ni cierres la clase por tu cuenta.
 - Cada respuesta es UN bloque de la clase: entre 6 y 14 acciones (unos 40 a 80 segundos de voz). Continúa exactamente donde quedaste; no repitas lo ya dicho ni lo ya escrito; no vuelvas a saludar.

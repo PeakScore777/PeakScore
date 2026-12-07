@@ -6,7 +6,6 @@ import { useMemo, useState, type ChangeEvent } from "react";
 import { supabase } from "@/lib/supabase/browser";
 import {
   ArrowLeft,
-  ArrowRight,
   Check,
   CheckCircle2,
   FileText,
@@ -774,14 +773,13 @@ export default function CreatorCourseWizard({
           <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[#e7ece7] pt-5">
             {step > 0 && !publishedStatus ? (
               <button type="button" onClick={() => setStep((current) => Math.max(0, current - 1))} disabled={isSubmitting} className={quietButton}>
-                <ArrowLeft className="mr-2 h-4 w-4" /> Anterior
+                Anterior
               </button>
             ) : <span />}
             {step < steps.length - 1 ? (
               <button type="button" onClick={nextStep} disabled={!canContinue || isSubmitting || Boolean(publishedStatus)} className={primaryButton}>
                 <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 -skew-x-[-20deg] bg-white/20 transition-transform duration-700 group-hover:translate-x-[420%]" />
                 <span className="relative z-10">Continuar</span>
-                <ArrowRight className="relative z-10 h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
               </button>
             ) : (
               <button type="button" onClick={() => void submitContent()} disabled={!rightsConfirmed || isSubmitting || Boolean(publishedStatus)} className={primaryButton}>

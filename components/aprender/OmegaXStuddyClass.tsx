@@ -37,7 +37,8 @@ type BoardElement = {
   bornAt: number;
 };
 
-const CHAR_MS = 26;
+// Handwriting pace: a teacher writing on a board, not a printer.
+const CHAR_MS = 42;
 const TITLE_CHAR_MS = 40;
 const ANSWER_WAIT_MS = 10_000;
 const TYPING_GRACE_MS = 4_000;
@@ -321,13 +322,23 @@ export default function OmegaXStuddyClass({
         return null;
       }
       const blob = await response.blob();
-      return blob.size > 1_000 ? blob : null;
+      if (blob.size > 1_000) return blob;
     } catch {
-      return null;
+      // Falls through to the last Live attempt below.
     } finally {
       ttsActiveRef.current -= 1;
       ttsWaitersRef.current.shift()?.();
     }
+    // Both voices failed for this line. Rather than leaving the class mute with
+    // subtitles running, give Live one last try on a brand-new session.
+    const lastChance = await OmegaXLiveVoice.connect();
+    if (lastChance) {
+      const blob = await lastChance.read(toSpokenSpanish(text));
+      lastChance.close();
+      if (blob) { voiceEngineRef.current = "live"; return blob; }
+    }
+    console.warn("[OmegaX Voice] No audio for this line from any voice.");
+    return null;
   }, []);
 
   const prefetchVoice = useCallback((action: object, text: string) => {

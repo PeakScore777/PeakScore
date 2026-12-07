@@ -99,9 +99,9 @@ export default function ExplorerVideoPreview() {
               />
               <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
                 <p className="text-[11px] text-[#879187]">Máximo 1.000 caracteres · Una reseña por estudiante y curso</p>
-                <button type="button" disabled={!rating || !comment.trim()} className="min-h-10 rounded-lg bg-[#218f4b] px-4 text-xs font-extrabold text-white opacity-50 disabled:cursor-not-allowed">Enviar reseña</button>
+                <button type="button" disabled className="min-h-10 rounded-lg bg-[#218f4b] px-4 text-xs font-extrabold text-white opacity-50 disabled:cursor-not-allowed">Enviar reseña (próximamente)</button>
               </div>
-              <p className="mt-3 text-[11px] leading-5 text-[#8b938b]">Vista previa: las estrellas y comentarios se guardarán cuando conectemos el sistema de reseñas y la verificación de compras o visualizaciones.</p>
+              <p className="mt-3 text-[11px] leading-5 text-[#8b938b]">Vista previa: las estrellas y comentarios se guardarán cuando conectemos el sistema de reseñas y la verificación de compras o visualizaciones. Así evitaremos reseñas falsas.</p>
             </section>
 
             <section className="mt-6 rounded-2xl border border-[#e1e8e1] bg-white p-5 sm:p-6">

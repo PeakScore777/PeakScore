@@ -4147,7 +4147,7 @@ test("Gemini Live dibuja a mano sin bloquear la primera respuesta oral", async (
   assert.match(lesson, /flushSpokenCueBoardSnapshots/);
   assert.match(lesson, /status: snapshot\.spokenCue \? "queued_for_spoken_cue" : "queued_for_turn_end"/);
   assert.match(tools, /spokenCue: \{ type: Type\.STRING/);
-  assert.match(tools, /exact 3–12-word phrase copied verbatim from assistant audio/);
+  assert.match(tools, /exact 3–12-word phrase copied verbatim from the assistant audio/);
 });
 
 
@@ -7803,7 +7803,7 @@ test("Gemini Live permite clases largas con compresión de contexto y reanudaci�
 test("el prompt Live exige apertura visual progresiva y enseñanza adaptativa", () => {
   assert.match(realtimeSessionSource, /APERTURA Y DIAGNÓSTICO DE OMEGAX/);
   assert.match(realtimeSessionSource, /Inmediatamente después llama a render_orby_teaching_board/);
-  assert.match(realtimeSessionSource, /No dejes la pizarra vacía mientras hablas/i);
+  assert.match(realtimeSessionSource, /ni dejes la pizarra vacía mientras hablas/i);
   assert.match(realtimeSessionSource, /CICLO DIDÁCTICO OBLIGATORIO/);
   assert.match(realtimeSessionSource, /Encierra o subraya en azul el término clave/);
   assert.match(realtimeSessionSource, /CALIDAD PROFESIONAL DE PIZARRA/);

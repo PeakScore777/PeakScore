@@ -1,4 +1,5 @@
 import Image from "next/image";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import {
   Camera,
@@ -9,7 +10,6 @@ import {
   Play,
   ShieldCheck,
   Smartphone,
-  Trash2,
   Video,
 } from "lucide-react";
 import styles from "./page.module.css";
@@ -84,7 +84,7 @@ function InstructionStep({
 }: {
   number: number;
   title: string;
-  children: React.ReactNode;
+  children: ReactNode;
   childrenVisual: React.ReactNode;
 }) {
   return (

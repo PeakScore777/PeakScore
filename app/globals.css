@@ -14700,7 +14700,7 @@ html:has(.peakscore-help-permissions)::-webkit-scrollbar-corner {
 /* ── OmegaX Studdy class engine ─────────────────────────────────────────── */
 .omx-class { font-family: var(--font-handwriting), "Kalam", "Segoe Print", cursive; color: #1d1d1b; }
 .omx-board { background: #fffdf8; }
-.omx-strip { transition: transform 900ms cubic-bezier(.22,.7,.2,1); will-change: transform; }
+.omx-column { transition: left 400ms ease; }
 .omx-item { break-inside: avoid; }
 .omx-char { opacity: 0; animation: omx-char-in 1ms linear forwards; }
 @keyframes omx-char-in { to { opacity: 1; } }
@@ -14729,7 +14729,11 @@ html:has(.peakscore-help-permissions)::-webkit-scrollbar-corner {
 
 /* Items hug their own text so a circle wraps the words, not the whole column. */
 .omx-item { position: relative; align-self: flex-start; width: fit-content; max-width: 100%; }
-.omx-item.omx-image { align-self: stretch; width: 100%; }
+.omx-item.omx-image { align-self: center; width: 78%; max-width: 420px; }
+/* A circled key point gets room above/below so the loop never touches the title or the next note. */
+.omx-item.omx-circled { margin: 22px 0 22px 18px; }
+.omx-board { scrollbar-width: none; }
+.omx-board::-webkit-scrollbar { display: none; }
 .omx-circle { position: absolute; pointer-events: none; overflow: visible; }
 .omx-circle path { fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: omx-draw 620ms cubic-bezier(.3,.7,.2,1) forwards; }
 .omx-circle-blue path { stroke: #23a6dd; }
@@ -14770,7 +14774,7 @@ html:has(.peakscore-help-permissions)::-webkit-scrollbar-corner {
   .omx-char, .omx-diagram-node { animation: none; opacity: 1; }
   .omx-title, .omx-mark, .omx-mark-all .omx-write { animation: none; background-size: 100% 100%; }
   .omx-circle path, .omx-draw { animation: none; stroke-dashoffset: 0; }
-  .omx-strip { transition: none; }
+  .omx-column { transition: none; }
 }
 
 /* Legacy live-class subtitles: 40px lower and nothing behind the text. */

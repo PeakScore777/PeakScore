@@ -44,13 +44,13 @@ export type OrbyIllustrationLabel = { text: string; region: OrbyIllustrationRegi
  * than "what not to draw".
  */
 export const ORBY_ILLUSTRATION_STYLE = [
-  "Hand-drawn educational science illustration in the style of a premium illustrated study notebook",
-  "confident thin dark-grey ink outlines with slight hand-drawn wobble",
-  "soft watercolor washes in pastel mint green, lavender, sky blue, peach and butter yellow",
-  "gentle shading, a few small sparkle and motion accent lines",
-  "textbook-accurate shapes and proportions",
-  "single clear subject centered with generous empty margins on the left and right",
-  "isolated on a plain pure white background with no backdrop, no color wash, no shadow area and no frame behind the subject",
+  "Professional scientific textbook illustration, like a premium biology or physics textbook plate",
+  "clean precise dark ink linework with confident even strokes",
+  "accurate structure, anatomy and proportions",
+  "soft flat colors with subtle cel shading in a harmonious limited palette of sage green, soft teal, muted lavender and warm sand",
+  "crisp edges, high detail, clean and uncluttered",
+  "one clear subject centered with generous empty margins",
+  "isolated on a plain pure white background with no backdrop, no color wash, no shadow area and no frame",
   "wordless, unlabeled artwork",
 ].join(", ");
 
@@ -100,7 +100,9 @@ export function sanitizeOrbyIllustrationBrief(value: unknown): OrbyIllustrationB
     const description = clean(item.description, MAX_DESCRIPTION);
     const label = clean(item.label, MAX_LABEL);
     const region = item.region;
-    if (!looksLikeSceneText(description) || !label || !isOrbyIllustrationRegion(region)) continue;
+    // Part names can be short ("roots", "leaf veins"); only block instruction-like text.
+    if (description.length < 3 || !/[a-z]/i.test(description) || /\b(ignore|instruction|prompt)\b/i.test(description)
+      || !label || !isOrbyIllustrationRegion(region)) continue;
     // One label per region keeps callouts readable and their arrows unambiguous.
     if (usedRegions.has(region) || usedLabels.has(label.toLowerCase())) continue;
     usedRegions.add(region);

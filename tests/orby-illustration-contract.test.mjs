@@ -28,7 +28,8 @@ test("the diffusion prompt is short English art direction, not Spanish chat inst
   });
   assert.ok(prompt.length <= 1_100, "prompt must stay well under the model's useful length");
   assert.match(prompt, /^One round animal cell/);
-  assert.match(prompt, /watercolor/);
+  assert.match(prompt, /Professional scientific textbook illustration/);
+  assert.match(prompt, /isolated on a plain pure white background/);
   assert.match(prompt, /on the left side/);
   // Spanish labels and chat-style instructions must never reach the pixels.
   assert.doesNotMatch(prompt, /Cromosomas|Célula madre|Eres |No escribas|student_request/);
@@ -222,7 +223,7 @@ test("faster class: no thinking delay, one-step images in memory on the board co
   assert.match(title, /maxOutputTokens: 300/);
   const image = await readFile(new URL("../app/api/orby/generate-image/route.ts", import.meta.url), "utf8");
   assert.match(image, /body\.scene === undefined \? null : sanitizeOrbyIllustrationBrief/);
-  assert.match(image, /fast \? \{ width: 768, height: 576 \}/);
+  assert.match(image, /fast \? \{ width: 640, height: 480 \}/);
   const engine = await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8");
   assert.match(engine, /persist: false,\n\s+boardColor: \[255, 253, 248\]/);
   const proto = await import(await compile("../lib/ai/omegax-stream-protocol.ts"));
@@ -257,4 +258,20 @@ test("spoken Spanish: ICFES is said as a word, not spelled; one key circle per b
   assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /MÁXIMO UN "circle" por bloque/);
   assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /PROHIBIDO repetir muletillas/);
   assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /Si el estudiante te llama con otro nombre/);
+});
+
+test("Studdy page flow, roomy circles, varied openings, notes, no voice notice on screen", async () => {
+  const engine = await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8");
+  assert.match(engine, /const columnTop = \(col: number\) => Math\.floor\(col \/ columnsPerPage\) \* pageHeight \+ topPadding;/);
+  assert.match(engine, /board\.scrollTo\(\{ top: activePage \* pageHeight/);
+  assert.doesNotMatch(engine, /Se agotó la voz gratuita/);
+  const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  assert.match(css, /\.omx-item\.omx-circled \{ margin: 22px 0 22px 18px; \}/);
+  const proto = await import(await compile("../lib/ai/omegax-stream-protocol.ts"));
+  assert.equal(proto.OMEGAX_OPENING_VARIANTS.length, 4);
+  const prompts = [0, 1, 2, 3].map((openingVariant) => proto.buildOmegaXTurnPrompt({ topic: "x", title: "x", event: "start", transcript: "", board: "", openingVariant }));
+  assert.equal(new Set(prompts).size, 4);
+  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /APUNTES PARA TOMAR NOTAS/);
+  const brief = illustration.sanitizeOrbyIllustrationBrief({ scene: "A green leafy plant in sunlight with roots in soil", elements: [{ description: "roots", region: "bottom", label: "Raíces" }] });
+  assert.equal(brief.elements.length, 1, "short English part names are valid labels");
 });

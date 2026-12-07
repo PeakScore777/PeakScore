@@ -132,7 +132,7 @@ export async function POST(request: Request) {
     const labels = getOrbyIllustrationLabels(brief);
 
     const fast = body.fast === true;
-    const generated = await generateWithCloudflareImage(prompt, 4, fast ? { width: 768, height: 576 } : undefined);
+    const generated = await generateWithCloudflareImage(prompt, 4, fast ? { width: 640, height: 480 } : undefined);
     const imageData = generated.image;
     // Workers AI TextToImage responses are PNG base64, including FLUX.2 Klein 4B.
     const mimeType = "image/png";

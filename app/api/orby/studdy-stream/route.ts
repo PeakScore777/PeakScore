@@ -111,6 +111,7 @@ export async function POST(request: Request) {
     transcript: clean(body?.transcript, 4_000),
     board: clean(body?.board, 3_000),
     lastQuestion: clean(body?.lastQuestion, 300),
+    openingVariant: Math.floor(Math.random() * 4),
   });
 
   const stream = new ReadableStream<Uint8Array>({

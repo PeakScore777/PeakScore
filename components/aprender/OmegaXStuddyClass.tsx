@@ -112,7 +112,6 @@ export default function OmegaXStuddyClass({
   const [typing, setTyping] = useState(false);
   const [draft, setDraft] = useState("");
   const [status, setStatus] = useState("");
-  const [voiceNote, setVoiceNote] = useState("");
   const [error, setError] = useState("");
   const [viewport, setViewport] = useState({ width: 1200, height: 700 });
 
@@ -162,21 +161,32 @@ export default function OmegaXStuddyClass({
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
   }, []);
-  const columnWidth = Math.round(Math.min(560, Math.max(320, viewport.width * (viewport.width < 768 ? 0.86 : 0.34))));
-  const columnGap = viewport.width < 768 ? 28 : 56;
+  // Studdy page flow: columns fill top-to-bottom; when the screen's columns
+  // are full, a new "page" starts below at the left and the camera scrolls
+  // down to it (left ↓, right ↓, right ↓, then left again further down…).
+  const columnWidth = Math.round(Math.min(540, Math.max(300, viewport.width * (viewport.width < 768 ? 0.86 : 0.3))));
+  const columnGap = viewport.width < 768 ? 28 : 52;
   const sidePadding = viewport.width < 768 ? 18 : 48;
+  const topPadding = viewport.width < 768 ? 64 : 72;
+  const columnsPerPage = Math.max(1, Math.floor((viewport.width - sidePadding * 2 + columnGap) / (columnWidth + columnGap)));
+  const [pageHeight, setPageHeight] = useState(600);
   const columnCount = Math.max(1, ...elements.map((element) => element.col + 1));
-  const cameraX = Math.max(0, sidePadding + columnCount * columnWidth + (columnCount - 1) * columnGap + sidePadding - viewport.width);
+  const pageCount = Math.ceil(columnCount / columnsPerPage);
+  const columnLeft = (col: number) => sidePadding + (col % columnsPerPage) * (columnWidth + columnGap);
+  const columnTop = (col: number) => Math.floor(col / columnsPerPage) * pageHeight + topPadding;
 
-  // When the newest element overflows its column, move it to a new column.
+  useLayoutEffect(() => {
+    const board = boardRef.current;
+    if (board) setPageHeight(board.clientHeight);
+  }, [viewport]);
+
+  // When the newest element overflows its column, move it to the next column.
   useLayoutEffect(() => {
     const board = boardRef.current;
     if (!board) return;
     const column = board.querySelector<HTMLElement>(`[data-omx-col="${currentColRef.current}"]`);
     if (!column) return;
-    const strip = board.querySelector<HTMLElement>(".omx-strip");
-    const topPadding = strip ? parseFloat(getComputedStyle(strip).paddingTop) || 0 : 0;
-    const available = board.clientHeight - topPadding - 24;
+    const available = pageHeight - topPadding - 28;
     const items = Array.from(column.querySelectorAll<HTMLElement>("[data-omx-el]"));
     if (items.length < 2) return;
     const last = items[items.length - 1];
@@ -186,7 +196,16 @@ export default function OmegaXStuddyClass({
       const nextCol = currentColRef.current;
       setElements((current) => current.map((element) => element.id === movedId ? { ...element, col: nextCol } : element));
     }
-  }, [elements, viewport]);
+  }, [elements, pageHeight, topPadding]);
+
+  // Camera: when writing starts on a new page, scroll down to it.
+  const activePage = Math.floor((columnCount - 1) / columnsPerPage);
+  useEffect(() => {
+    const board = boardRef.current;
+    if (!board) return;
+    const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    board.scrollTo({ top: activePage * pageHeight, behavior: reducedMotion ? "auto" : "smooth" });
+  }, [activePage, pageHeight]);
 
   // ── Speech ──
   useEffect(() => {
@@ -218,7 +237,6 @@ export default function OmegaXStuddyClass({
           if (payload.code === "FREE_TIER_TTS_QUOTA_EXCEEDED") naturalVoiceRef.current = "off";
           else naturalVoiceCooldownRef.current = Date.now() + 20_000;
         }
-        if (naturalVoiceRef.current === "off") setVoiceNote(response.status === 429 ? "Se agotó la voz gratuita de Gemini por hoy; uso la voz del navegador." : "La voz de Gemini no está disponible; uso la voz del navegador.");
         return null;
       }
       const blob = await response.blob();
@@ -721,13 +739,15 @@ export default function OmegaXStuddyClass({
   if (!portalReady) return null;
   return createPortal(
     <div className="omx-class fixed inset-0 z-[2000] flex flex-col bg-[#fffdf8]" role="dialog" aria-label={"Clase: " + title}>
-      <div ref={boardRef} className="omx-board relative min-h-0 flex-1 overflow-hidden">
-        <div
-          className="omx-strip absolute inset-y-0 left-0 flex"
-          style={{ transform: `translateX(${-cameraX}px)`, paddingLeft: sidePadding, paddingRight: sidePadding, gap: columnGap, paddingTop: viewport.width < 768 ? 64 : 72 }}
-        >
+      <div ref={boardRef} className="omx-board relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+        <div className="omx-pages relative" style={{ height: pageCount * pageHeight }}>
           {columns.map((column, columnIndex) => (
-            <div key={columnIndex} data-omx-col={columnIndex} className="omx-column relative flex shrink-0 flex-col gap-5" style={{ width: columnWidth }}>
+            <div
+              key={columnIndex}
+              data-omx-col={columnIndex}
+              className="omx-column absolute flex flex-col gap-5"
+              style={{ width: columnWidth, left: columnLeft(columnIndex), top: columnTop(columnIndex) }}
+            >
               {column.map((element) => <BoardItem key={element.id} element={element} />)}
             </div>
           ))}
@@ -738,7 +758,6 @@ export default function OmegaXStuddyClass({
         {subtitle.text ? <p><span className="omx-spoken">{spokenPart}</span><span className="omx-pending">{pendingPart}</span></p> : null}
         {status ? <p className="omx-status">{status}</p> : null}
         {error ? <p className="omx-error">{error}</p> : null}
-        {voiceNote ? <p className="omx-status">{voiceNote}</p> : null}
       </div>
 
       <div className="omx-controls">
@@ -782,8 +801,8 @@ function CircleMark({ color }: { color: "blue" | "red" }) {
   }, []);
   // An ellipse that encloses a rectangle needs radii larger than half its sides,
   // otherwise the corners of the text poke through the loop.
-  const rx = (size?.w ?? 0) / 2 * 1.1 + 12;
-  const ry = (size?.h ?? 0) / 2 * 1.32 + 8;
+  const rx = (size?.w ?? 0) / 2 * 1.13 + 16;
+  const ry = (size?.h ?? 0) / 2 * 1.45 + 10;
   const w = rx * 2 + 6;
   const h = ry * 2 + 6;
   const padX = (w - (size?.w ?? 0)) / 2;
@@ -851,7 +870,7 @@ function BoardItem({ element }: { element: BoardElement }) {
 
   if (element.kind === "write") {
     return (
-      <div data-omx-el={element.id} className={"omx-item relative omx-style-" + (element.style ?? "text") + (element.markAll ? " omx-mark-all" : "")}>
+      <div data-omx-el={element.id} className={"omx-item relative omx-style-" + (element.style ?? "text") + (element.markAll ? " omx-mark-all" : "") + (element.circle ? " omx-circled" : "")}>
         <p className="omx-write">{renderMarked(element.text ?? "", element.marks, CHAR_MS, 0)}</p>
         {circle}
       </div>

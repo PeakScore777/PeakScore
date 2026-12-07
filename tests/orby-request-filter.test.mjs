@@ -524,21 +524,20 @@ test("la materia de voz se actualiza antes de persistir el turno para evitar éx
   assert.doesNotMatch(realtimeTurnSource, /\.from\("orby_conversations"\)\.update/);
 });
 
-test("Orby inicia el aula Gemini Live con salida de audio y sin permiso de micrófono automático", () => {
-  assert.ok(realtimeSessionSource.includes('const model = "gemini-3.8-live"'));
-  assert.ok(realtimeSessionSource.includes("getGeminiFreeTierConfigurationError()"));
-  assert.ok(realtimeSessionSource.includes("isGeminiFreeTierDataUseAccepted(body?.freeTierDataUseAccepted)"));
-  assert.doesNotMatch(realtimeSessionSource, /ORBY_GEMINI_LIVE_ENABLED|GEMINI_INTERNAL_QA_ADMIN_BLOCK/);
-  assert.match(lessonTutorSource.slice(lessonTutorSource.indexOf("async function beginWorkspaceClass"), lessonTutorSource.indexOf("function sendInitialOrbyClassTurn")), /toggleVoiceMode\(true, false, false, true\)/);
-  assert.ok(lessonTutorSource.includes("voiceFreeTierDataUseAcceptedRef.current = true"));
-  assert.match(lessonTutorSource, /Gemini Live is the only live-class engine/);
-  assert.match(lessonTutorSource, /Gemini Live agotó su cuota gratuita/);
-  assert.doesNotMatch(lessonTutorSource, /omegax-mic-consent-backdrop|omegax-mic-consent-dialog/);
-  assert.ok(lessonTutorSource.includes("Gemini Live agotó su cuota gratuita"));
-  const classStart = lessonTutorSource.slice(lessonTutorSource.indexOf("async function beginWorkspaceClass"), lessonTutorSource.indexOf("function sendInitialOrbyClassTurn"));
-  assert.doesNotMatch(classStart, /cloudflare-voice-turn/);
-  assert.match(classStart, /toggleVoiceMode\(true, false, false, true\)/);
-  assert.match(classStart, /voiceFallbackModeRef\.current = false/);
+test("Gemini Live permanece bloqueado para estudiantes y Start usa la clase gratuita por turnos", () => {
+  assert.equal(providerFreeTier.shouldBlockGeminiApiForStudentAudience(), true);
+  assert.match(realtimeSessionSource, /shouldBlockGeminiApiForStudentAudience\(\)/);
+  assert.match(realtimeSessionSource, /GEMINI_API_STUDENT_AUDIENCE_BLOCK/);
+  const classStart = lessonTutorSource.slice(
+    lessonTutorSource.indexOf("async function beginWorkspaceClass"),
+    lessonTutorSource.indexOf("function sendInitialOrbyClassTurn"),
+  );
+  assert.match(classStart, /await sendMessageRef\.current\(initialClassRequest, false, true/);
+  assert.match(classStart, /voiceFallbackModeRef\.current = true/);
+  assert.match(classStart, /setVoiceFallbackMode\(true\)/);
+  assert.doesNotMatch(classStart, /toggleVoiceMode\(/);
+  assert.match(classStart, /freeTextClassStartRef\.current = true/);
+  assert.match(classStart, /Preparando la explicación y la pizarra/);
   assert.ok(cloudflareVoiceSource.includes('import "server-only"'));
   assert.ok(cloudflareVoiceSource.includes("CLOUDFLARE_ACCOUNT_ID"));
   assert.ok(cloudflareVoiceSource.includes("CLOUDFLARE_API_TOKEN"));
@@ -547,7 +546,6 @@ test("Orby inicia el aula Gemini Live con salida de audio y sin permiso de micr�
   assert.doesNotMatch(cloudflareVoiceSource, /@cf\/deepgram\/aura-(?:1|2)-es|synthesizeWithCloudflareSpeech/);
   assert.ok(cloudflareVoiceTurnRoute.includes("transcribeWithCloudflare(audio, english ? \"en\" : \"es\", Math.ceil(duration))"));
   assert.ok(cloudflareTutorRoute.includes("generateWithCloudflareTutor(activePrompt)"));
-  assert.ok(lessonTutorSource.includes("La llamada en tiempo real terminó"));
 });
 
 test("la creación y conexión de tokens efímeros Live usan v1alpha y rechazan ASR débil durante la voz", () => {
@@ -1017,10 +1015,11 @@ test("la clase principal conecta Gemini Live y muestra el aula antes de terminar
   assert.ok(startup.indexOf("await startRealtimeVoice(") < startup.indexOf("await titleReady"));
   assert.ok(startup.indexOf("await titleReady") < startup.indexOf("await sendInitialOrbyClassTurn()"));
   const classStart = tutor.slice(tutor.indexOf("async function beginWorkspaceClass"), tutor.indexOf("function sendInitialOrbyClassTurn"));
-  assert.match(classStart, /toggleVoiceMode\(true, false, false, true\)/);
+  assert.match(classStart, /await sendMessageRef\.current\(initialClassRequest, false, true/);
   assert.match(classStart, /voiceStartInitialClassRef\.current = true/);
-  assert.match(classStart, /voiceFreeTierDataUseAcceptedRef\.current = true/);
-  assert.match(classStart, /voiceFallbackModeRef\.current = false/);
+  assert.match(classStart, /voiceFallbackModeRef\.current = true/);
+  assert.match(classStart, /freeTextClassStartRef\.current = true/);
+  assert.doesNotMatch(classStart, /toggleVoiceMode\(/);
   assert.doesNotMatch(classStart, /cloudflare-voice-turn/);
   assert.match(startup, /stopRealtimeVoice\(\)/);
   assert.match(startup, /La llamada en vivo no se pudo conectar/);
@@ -4316,8 +4315,8 @@ test("la hoja replica una superficie blanca continua con escritura manuscrita", 
 test("el titulo de Orby escribe con pausas naturales en espacios y puntuacion y respeta la pausa", async () => {
   const title = await readFile(new URL("../components/aprender/OrbyBoardTitle.tsx", import.meta.url), "utf8");
   assert.match(title, /getNextGlyphDelay/);
-  assert.match(title, /characters\.length \* 78/);
-  assert.match(title, /--orby-title-marker-duration": "360ms"/);
+  assert.match(title, /characters\.length \* 100/);
+  assert.match(title, /--orby-title-marker-duration": "520ms"/);
   assert.match(title, /78/);
   assert.match(title, /42/);
   assert.match(title, /baseInterval \+ 14/);
@@ -6596,38 +6595,27 @@ test("el composer Live tiene foco discreto, animación de envío y pizarra sin b
   assert.match(styles, /scrollbar-width: none/);
 });
 
-test("Orby ICFES inicia Gemini Live dentro del aula y solicita el micrófono tras el preflight", async () => {
+test("OmegaX prepara la explicación gratuita y solo solicita el micrófono al intervenir", async () => {
   const tutorSource = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
   const routeSource = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8");
   const start = tutorSource.indexOf("async function beginWorkspaceClass");
   const end = tutorSource.indexOf("function sendInitialOrbyClassTurn", start);
   const classStart = tutorSource.slice(start, end);
   assert.match(tutorSource, /id="omegax-study-topic"/);
-  assert.match(tutorSource, /role="tablist" aria-label="Tipo de estudio"/);
+  assert.match(tutorSource, /role="tablist" aria-label="Tipo de aprendizaje"/);
   assert.match(classStart, /const selectedTopic = normalizeOrbyStudyTopic\(studyTopicDraft\)/);
   assert.match(classStart, /activeTopicRef\.current = selectedTopic/);
   assert.match(classStart, /activeSubjectRef\.current = selectedSubject/);
-  assert.match(classStart, /voiceFallbackModeRef\.current = false/);
+  assert.match(classStart, /voiceFallbackModeRef\.current = true/);
   assert.match(classStart, /setVoiceMuted\(true\)/);
-  assert.match(classStart, /voiceFreeTierDataUseAcceptedRef\.current = true/);
-  assert.match(classStart, /toggleVoiceMode\(true, false, false, true\)/);
-  assert.match(classStart, /setVoiceStatus\("Conectando con Gemini Live…"/);
-  assert.doesNotMatch(classStart, /if \(!voiceChannelRef\.current\)/);
-  assert.doesNotMatch(classStart, /navigator\.mediaDevices\.getUserMedia|sendMessageRef\.current\(initialPrompt/);
+  assert.match(classStart, /await sendMessageRef\.current\(initialClassRequest, false, true/);
+  assert.match(classStart, /setVoiceStatus\("Preparando la explicación y la pizarra…"/);
+  assert.doesNotMatch(classStart, /toggleVoiceMode\(|navigator\.mediaDevices\.getUserMedia/);
   assert.match(classStart, /voiceInitialTitleReadyRef\.current = true/);
   assert.match(tutorSource, /onComplete=\{handleInitialClassTitleComplete\}/);
   assert.match(tutorSource, /async function requestMicrophonePermission\(\)/);
   assert.match(tutorSource, /await startAudioRecording\(\)/);
-  assert.match(tutorSource, /else void requestMicrophonePermission\(\)/);
-  assert.match(classStart, /toggleVoiceMode\(true, false, false, true/);
-  assert.match(routeSource, /inputAudioTranscription:\s*\{\s*languageCodes:\s*\[\]\s*\}/);
-  assert.match(routeSource, /outputAudioTranscription:\s*\{\}/);
-  assert.match(routeSource, /languageCode: englishPracticeMode \? "en-US" : "es-US"/);
-  assert.match(tutorSource, /const voiceFreeTierDataUseAcceptedRef = useRef\(true\)/);
-  assert.match(tutorSource, /GEMINI_FREE_TIER_DATA_USE_CONSENT_REQUIRED/);
-  assert.match(routeSource, /GEMINI_FREE_TIER_DATA_USE_NOT_ACCEPTED/);
-  assert.match(routeSource, /getGeminiFreeTierConfigurationError\(\)/);
-  assert.match(providerFreeTierSource, /no se intentará una ruta facturable/i);
+  assert.match(routeSource, /shouldBlockGeminiApiForStudentAudience\(\)/);
 });
  
  
@@ -6993,15 +6981,15 @@ test("la pantalla de inicio sigue el flujo por etapas de Studdy sin texto decora
   assert.doesNotMatch(lessonTutorSource, /omegax-studdy-suggestions|Nueva clase/);
 });
 
-test("Orby conecta Gemini Live al iniciar la clase y Chrome solicita permiso dentro del aula", () => {
+test("OmegaX conecta el aula después de preparar contenido y pide el micrófono por separado", () => {
   const start = lessonTutorSource.indexOf("async function beginWorkspaceClass()");
   const end = lessonTutorSource.indexOf("function sendInitialOrbyClassTurn()", start);
   assert.ok(start >= 0 && end > start);
   const flow = lessonTutorSource.slice(start, end);
-  assert.match(flow, /toggleVoiceMode\(true, false, false, true\)/);
-  assert.match(flow, /voiceFallbackModeRef\.current = false/);
-  assert.match(flow, /voiceFreeTierDataUseAcceptedRef\.current = true/);
-  assert.doesNotMatch(flow, /cloudflare-voice-turn|sendMessageRef\.current\(initialPrompt/);
+  assert.match(flow, /await sendMessageRef\.current\(initialClassRequest, false, true/);
+  assert.match(flow, /voiceFallbackModeRef\.current = true/);
+  assert.match(flow, /freeTextClassStartRef\.current = true/);
+  assert.doesNotMatch(flow, /toggleVoiceMode\(|startRealtimeVoice\(|navigator\.mediaDevices\.getUserMedia/);
   assert.match(lessonTutorSource, /async function requestMicrophonePermission\(\)/);
   assert.match(lessonTutorSource, /await startAudioRecording\(\)/);
   assert.match(lessonTutorSource, /navigator\.mediaDevices\.getUserMedia/);
@@ -7107,8 +7095,8 @@ test("el título de clase es estable y usa escritura manuscrita rápida", async 
   assert.match(title, /data-orby-title-pencil=\{phase === "writing" \? "moving" : "hidden"\}/);
   assert.match(title, /orby-board-title-pencil/);
   assert.match(title, /characters.length \* 78/);
-  assert.match(title, /Math.min\(1_500, Math.max\(520/);
-  assert.match(title, /"--orby-title-marker-duration": "360ms"/);
+  assert.match(title, /Math.min\(2_100, Math.max\(720/);
+  assert.match(title, /"--orby-title-marker-duration": "520ms"/);
   assert.match(title, /phase === "highlighting"/);
   assert.match(title, /orby-board-title-marker-runner/);
   assert.match(title, /onAnimationEnd=\{markerEnd\}/);
@@ -7116,12 +7104,16 @@ test("el título de clase es estable y usa escritura manuscrita rápida", async 
   assert.doesNotMatch(title, /key=/);
 });
 
-test("Orby inicia la clase con Gemini Live como motor de explicación y voz", () => {
-  const start = lessonTutorSource.slice(lessonTutorSource.indexOf("async function beginWorkspaceClass"), lessonTutorSource.indexOf("function sendInitialOrbyClassTurn"));
-  assert.match(start, /toggleVoiceMode\(true, false, false, true\)/);
-  assert.match(start, /voiceFallbackModeRef\.current = false/);
-  assert.match(start, /voiceFreeTierDataUseAcceptedRef\.current = true/);
-  assert.match(start, /setVoiceStatus\("Conectando con Gemini Live…"/);
+test("OmegaX inicia la clase con Cloudflare y lee la explicación con voz local", () => {
+  const start = lessonTutorSource.slice(
+    lessonTutorSource.indexOf("async function beginWorkspaceClass"),
+    lessonTutorSource.indexOf("function sendInitialOrbyClassTurn"),
+  );
+  assert.match(start, /await sendMessageRef\.current\(initialClassRequest, false, true/);
+  assert.match(start, /voiceFallbackModeRef\.current = true/);
+  assert.match(start, /freeTextClassStartRef\.current = true/);
+  assert.doesNotMatch(start, /toggleVoiceMode\(|startRealtimeVoice\(/);
+  assert.match(lessonTutorSource, /window\.speechSynthesis\.speak\(utterance\)/);
   assert.match(lessonTutorSource, /onComplete=\{handleInitialClassTitleComplete\}/);
   assert.doesNotMatch(lessonTutorSource, /orby-mini-voice fixed/);
   assert.match(lessonTutorSource, /omegax-studdy-send-arrow/);
@@ -7272,7 +7264,7 @@ test("el reflujo respeta los límites de página y no altera posiciones cuando e
 
 
 
-test("la clase prepara Gemini Live sin solicitar el micrófono hasta el clic explícito", async () => {
+test("la clase prepara la primera respuesta sin pedir el micrófono automáticamente", async () => {
   const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
   const styles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
   const start = tutor.slice(tutor.indexOf("function startWorkspaceClass"), tutor.indexOf("async function beginWorkspaceClass"));
@@ -7280,10 +7272,10 @@ test("la clase prepara Gemini Live sin solicitar el micrófono hasta el clic exp
   assert.doesNotMatch(start, /voiceFreeTierConsentChecked|omegax-mic-consent/);
   assert.match(start, /void beginWorkspaceClass\(\)/);
   assert.doesNotMatch(tutor, /omegax-mic-consent-backdrop|grantWorkspaceMicrophoneConsent|denyWorkspaceMicrophoneConsent/);
-  assert.match(begin, /voiceFallbackModeRef\.current = false/);
+  assert.match(begin, /voiceFallbackModeRef\.current = true/);
   assert.match(begin, /setVoiceMuted\(true\)/);
-  assert.match(begin, /toggleVoiceMode\(true, false, false, true\)/);
-  assert.doesNotMatch(begin, /navigator\.mediaDevices\.getUserMedia/);
+  assert.match(begin, /await sendMessageRef\.current\(initialClassRequest, false, true/);
+  assert.doesNotMatch(begin, /toggleVoiceMode\(|navigator\.mediaDevices\.getUserMedia/);
   assert.match(tutor, /async function startRealtimeVoice\(startupSignal: AbortSignal, freeTierDataUseAccepted = false, captureMicrophone = true\)/);
   assert.match(tutor, /if \(captureMicrophone\) \{/);
   assert.match(tutor, /await startRealtimeVoice\(startupController\.signal, freeTierDataUseAccepted, captureMicrophone\)/);
@@ -7296,10 +7288,6 @@ test("la clase prepara Gemini Live sin solicitar el micrófono hasta el clic exp
   assert.match(attachMic, /activeSession\.sendRealtimeInput\(/);
   assert.doesNotMatch(attachMic, /stopRealtimeVoice\(|finishVoiceCall\(/);
   assert.match(tutor, /navigator\.mediaDevices\.getUserMedia/);
-  assert.match(tutor, /Gemini Live is the only live-class engine/);
-  assert.match(tutor, /Gemini Live agotó su cuota gratuita/);
-  assert.match(tutor, /La llamada en tiempo real terminó/);
-  assert.match(tutor, /if \(!voiceStreamRef\.current && captureMicrophone\)/);
   assert.match(styles, /bottom: 8px !important/);
   assert.doesNotMatch(styles, /omegax-mic-consent-backdrop|omegax-mic-consent-dialog|omegax-mic-consent-actions/);
   assert.match(styles, /padding-bottom: 66px !important/);
@@ -7502,21 +7490,23 @@ test("mitosis se dibuja como una secuencia legible en dos filas conectadas", asy
   assert.match(mitosis, /sm:flex/);
 });
 
-test("la clase no solicita el micrófono hasta pulsar el control de voz", async () => {
+test("la clase prepara contenido antes de pedir permiso al micrófono", async () => {
   const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
   const start = tutor.indexOf("function startWorkspaceClass()");
   const end = tutor.indexOf("\n  async function beginWorkspaceClass()", start);
   const prepareClass = tutor.slice(start, end);
   assert.doesNotMatch(prepareClass, /getUserMedia|toggleVoiceMode|startRealtimeVoice/);
-  const micClick = tutor.indexOf("className={\"orby-live-mic-button ");
+  const micClick = tutor.indexOf('className={"orby-live-mic-button ');
   assert.ok(micClick > 0);
   const micArea = tutor.slice(micClick - 900, micClick + 300);
-  assert.match(micArea, /!voiceMode[\s\S]*?toggleVoiceMode/);
+  assert.match(micArea, /voiceFallbackMode[\s\S]*?requestMicrophonePermission/);
   const beginStart = tutor.indexOf("async function beginWorkspaceClass()");
   const beginEnd = tutor.indexOf("\n  function sendInitialOrbyClassTurn()", beginStart);
   const beginBody = tutor.slice(beginStart, beginEnd);
-  assert.match(beginBody, /toggleVoiceMode\(true, false, false, true/);
-  assert.match(tutor, /if \(!voiceStreamRef\.current && captureMicrophone\)/);
+  assert.match(beginBody, /await sendMessageRef\.current\(initialClassRequest, false, true/);
+  assert.match(beginBody, /voiceFallbackModeRef\.current = true/);
+  assert.doesNotMatch(beginBody, /toggleVoiceMode\(|startRealtimeVoice\(|getUserMedia/);
+  assert.match(tutor, /await startAudioRecording\(\)/);
 });
 
 test("el título se escribe progresivamente con tinta, resaltado y un lápiz que sigue el trazo", async () => {
@@ -7666,7 +7656,7 @@ test("el aula Studdy nunca envía preguntas al chat antiguo cuando Live no está
 });
 
 
-test("la preparación de clase permanece en la home y muestra el progreso dentro del botón Inicio", async () => {
+test("la preparación de clase permanece en la home hasta recibir explicación y pizarra", async () => {
   const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
   const styles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
   const start = tutor.indexOf("function startWorkspaceClass()");
@@ -7677,10 +7667,12 @@ test("la preparación de clase permanece en la home y muestra el progreso dentro
   assert.match(startBody, /void beginWorkspaceClass\(\)/);
   assert.doesNotMatch(startBody, /router\.push|window\.location|setShowClassLauncher\(false\)/);
   assert.match(beginBody, /setClassPreparing\(true\)/);
-  assert.match(beginBody, /toggleVoiceMode\(true, false, false, true\)/);
-  assert.match(tutor, /keepLauncherUntilReady/);
-  assert.match(tutor, /await startRealtimeVoice\([\s\S]*?if \(keepLauncherUntilReady\)/);
-  assert.match(tutor, /setShowClassLauncher\(false\)/);
+  assert.match(beginBody, /setShowClassLauncher\(true\)/);
+  assert.match(beginBody, /await sendMessageRef\.current\(initialClassRequest, false, true/);
+  assert.ok(beginBody.indexOf("await sendMessageRef.current") < beginBody.indexOf('setShowClassLauncher(false)'));
+  assert.ok(beginBody.indexOf("await sendMessageRef.current") < beginBody.indexOf('setWorkspaceMode("voice")'));
+  assert.match(beginBody, /freeTextClassStartRef\.current = true/);
+  assert.doesNotMatch(beginBody, /toggleVoiceMode\(|startRealtimeVoice\(/);
   assert.match(tutor, /className="omegax-studdy-send-arrow"/);
   assert.match(tutor, /classPreparing \? <LoaderCircle/);
   assert.match(tutor, /Preparando tu lección…/);

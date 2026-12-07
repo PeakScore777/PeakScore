@@ -79,6 +79,7 @@ function uploadWithTus(
   file: File,
   path: string,
   token: string,
+  contentType: string,
   onProgress: (progress: number) => void,
 ): Promise<void> {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -108,7 +109,7 @@ function uploadWithTus(
       metadata: {
         bucketName: "creator-content",
         objectName: path,
-        contentType: file.type || mimeForFile(file, "material_file"),
+        contentType,
         cacheControl: "3600",
       },
       chunkSize: 6 * 1024 * 1024,
@@ -274,7 +275,7 @@ export default function CreatorCourseWizard({
       throw signedError ?? new Error("No se pudo generar el permiso temporal de subida.");
     }
 
-    await uploadWithTus(file, path, signedData.token, (progress) => {
+    await uploadWithTus(file, path, signedData.token, mimeType, (progress) => {
       onProgress(Math.min(99, Math.round(progressBase + progressWeight * progress / 100)));
     });
 
@@ -445,7 +446,7 @@ export default function CreatorCourseWizard({
                 </button>
               </div>
 
-              <label className="group flex min-h-[230px] cursor-pointer flex-col items-center justify-center rounded-[26px] border border-[#e5eee5] bg-[#f8fbf8] px-5 py-9 text-center shadow-[inset_0_1px_2px_rgba(35,75,44,.025)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#c8dfcc] hover:bg-[#f2f8f2] hover:shadow-[0_12px_26px_rgba(38,87,49,.07]">
+              <label className="group flex min-h-[230px] cursor-pointer flex-col items-center justify-center rounded-[26px] border border-[#e5eee5] bg-[#f8fbf8] px-5 py-9 text-center shadow-[inset_0_1px_2px_rgba(35,75,44,.025)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#c8dfcc] hover:bg-[#f2f8f2] hover:shadow-[0_12px_26px_rgba(38,87,49,.07)]">
                 <span className="flex size-14 items-center justify-center rounded-2xl bg-[#e5f4e7] text-[#33804a] transition-transform duration-200 group-hover:-translate-y-1 group-hover:scale-105">
                   <Upload className="h-7 w-7" />
                 </span>

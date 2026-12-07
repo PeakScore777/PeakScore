@@ -1,9 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import {
-  ArrowRight,
-} from "lucide-react";
 
 export default function LearningCatalog() {
   return (
@@ -51,9 +48,8 @@ export default function LearningCatalog() {
                   <span className="rounded-lg border border-white/70 bg-white/70 px-2.5 py-1.5 text-[10px] font-bold text-[#39734a]">Pizarra y apuntes</span>
                 </div>
               </div>
-              <span className="relative mt-6 inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-xl bg-[#249b50] px-5 text-sm font-extrabold text-white shadow-[0_3px_0_#18763b] transition group-hover:bg-[#1d8c46]">
+              <span className="relative mt-6 inline-flex min-h-11 items-center justify-center self-start rounded-xl bg-[#249b50] px-5 text-sm font-extrabold text-white shadow-[0_3px_0_#18763b] transition group-hover:bg-[#1d8c46]">
                 Abrir tutor OmegaX
-                <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
               </span>
             </Link>
 
@@ -75,9 +71,8 @@ export default function LearningCatalog() {
                   <span className="rounded-lg border border-white/80 bg-white/75 px-2.5 py-1.5 text-[10px] font-bold text-[#286e95]">Ruta Saber 11</span>
                 </div>
               </div>
-              <span className="relative mt-6 inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-xl bg-[#1598d0] px-5 text-sm font-extrabold text-white shadow-[0_3px_0_#0e70a0] transition group-hover:bg-[#087fb7]">
+              <span className="relative mt-6 inline-flex min-h-11 items-center justify-center self-start rounded-xl bg-[#1598d0] px-5 text-sm font-extrabold text-white shadow-[0_3px_0_#0e70a0] transition group-hover:bg-[#087fb7]">
                 Entrar a English Studio
-                <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
               </span>
             </Link>
           </div>

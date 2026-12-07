@@ -7833,8 +7833,8 @@ test("Whisper neuron reservation converts input seconds to the published per-min
 test("Gemini API Live and TTS routes hard-block the PeakScore student audience", () => {
   assert.equal(providerFreeTier.shouldBlockGeminiApiForStudentAudience(), true);
   assert.match(providerFreeTierSource, /GEMINI_API_STUDENT_AUDIENCE_RESTRICTED/);
-  assert.match(realtimeSessionSource, /shouldBlockGeminiApiForStudentAudience\\(\\)/);
+  assert.match(realtimeSessionSource, /shouldBlockGeminiApiForStudentAudience\(\)/);
   assert.match(realtimeSessionSource, /GEMINI_API_STUDENT_AUDIENCE_BLOCK/);
-  assert.match(voiceSpeechRouteSource, /shouldBlockGeminiApiForStudentAudience\\(\\)/);
+  assert.match(voiceSpeechRouteSource, /shouldBlockGeminiApiForStudentAudience\(\)/);
   assert.match(voiceSpeechRouteSource, /GEMINI_API_STUDENT_AUDIENCE_BLOCK/);
 });

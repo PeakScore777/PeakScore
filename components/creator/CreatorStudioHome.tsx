@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { FileText, Plus, RefreshCw } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 
@@ -32,7 +32,7 @@ export default function CreatorStudioHome() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
 
-  async function loadContents() {
+  const loadContents = useCallback(async () => {
     setLoading(true);
     setLoadError("");
     const { data: userData, error: userError } = await supabase.auth.getUser();
@@ -57,11 +57,11 @@ export default function CreatorStudioHome() {
 
     setContents((data ?? []) as unknown as CreatorContentRow[]);
     setLoading(false);
-  }
+  }, []);
 
   useEffect(() => {
     void loadContents();
-  }, []);
+  }, [loadContents]);
 
   const counts = useMemo(() => ({
     published: contents.filter((item) => item.publication_status === "published").length,

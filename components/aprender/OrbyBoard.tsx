@@ -698,7 +698,7 @@ function CellDivision({ visual }: { visual: Extract<OrbyBoardVisual, { type: "ce
                 <circle cx={x} cy="56" r="2.2" fill="#fff" stroke={color} strokeWidth="1.1" />
               </g>;
             })}
-            <text x="90" y="105" textAnchor="middle" fontSize="9" fill="#64748b">Cromosomas duplicados y condensados</text>
+            <text x="90" y="105" textAnchor="middle" fontSize="9" fill="#64748b">Cromosomas condensados y duplicados</text>
           </g>
         ) : null}
         {index === 1 ? (

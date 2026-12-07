@@ -140,6 +140,7 @@ function getIcfesTopicTokens(value: unknown): Set<string> {
   const normalized = value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("es-CO");
   return new Set(
     (normalized.match(/[a-z0-9]{4,}/g) ?? [])
+      .map((token) => token.endsWith("es") && token.length > 6 ? token.slice(0, -2) : token.endsWith("s") && token.length > 5 ? token.slice(0, -1) : token)
       .filter((token) => !ICFES_TOPIC_STOP_WORDS.has(token)),
   );
 }

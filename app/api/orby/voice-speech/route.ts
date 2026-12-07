@@ -5,7 +5,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { ORBY_VOICE_NAME, ORBY_VOICE_STYLE } from "@/lib/ai/orby-voice-config";
 import { normalizeGeminiTtsAudio } from "@/lib/ai/orby-tts-audio";
 import { classifyGeminiTtsFailure } from "@/lib/ai/orby-tts-errors";
-import { GEMINI_API_STUDENT_AUDIENCE_BLOCK, isGeminiFreeTierConfigured, shouldBlockGeminiApiForStudentAudience } from "@/lib/ai/provider-free-tier";
+import { GEMINI_API_STUDENT_AUDIENCE_BLOCK, isGeminiFreeTierConfigured, isGeminiLiveAdultTester, shouldBlockGeminiApiForStudentAudience } from "@/lib/ai/provider-free-tier";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,7 +34,7 @@ export async function POST(request: Request) {
 
     // Gemini API is not eligible for PeakScore's student-facing audience.
     // Do not send speech text to the provider, even when API keys are configured.
-    if (shouldBlockGeminiApiForStudentAudience()) {
+    if (shouldBlockGeminiApiForStudentAudience() && !isGeminiLiveAdultTester(user.email)) {
       return jsonError(
         GEMINI_API_STUDENT_AUDIENCE_BLOCK.error,
         GEMINI_API_STUDENT_AUDIENCE_BLOCK.code,

@@ -18,7 +18,7 @@ import { ORBY_LIVE_KNOWLEDGE_TOOLS } from "@/lib/ai/orby-live-tools";
 import { ORBY_VOICE_NAME, ORBY_VOICE_STYLE } from "@/lib/ai/orby-voice-config";
 import { buildTutorSocialPersonalityInstruction } from "@/lib/ai/orby-personality";
 import { classifyGeminiProviderFailure } from "@/lib/ai/orby-tts-errors";
-import { GEMINI_API_STUDENT_AUDIENCE_BLOCK, getGeminiFreeTierConfigurationError, isGeminiFreeTierDataUseAccepted, shouldBlockGeminiApiForStudentAudience } from "@/lib/ai/provider-free-tier";
+import { GEMINI_API_STUDENT_AUDIENCE_BLOCK, getGeminiFreeTierConfigurationError, isGeminiFreeTierDataUseAccepted, isGeminiLiveAdultTester, shouldBlockGeminiApiForStudentAudience } from "@/lib/ai/provider-free-tier";
 import { buildIcfesAdaptiveTeachingDirective, buildIcfesPedagogyInstruction, isIcfesLearningSignalRelevantToTopic, normalizeIcfesSubject, summarizeIcfesLearningSignals } from "@/lib/ai/orby-scope";
 
 export const runtime = "nodejs";
@@ -28,10 +28,10 @@ export const dynamic = "force-dynamic";
 const ORBY_LIVE_VOICE_NAME = ORBY_VOICE_NAME;
 const ORBY_LIVE_HISTORY_MESSAGE_CHARS = 8_000;
 
-async function geminiVoiceAccessError() {
+async function geminiVoiceAccessError(email: string | null | undefined) {
   // Never issue Gemini API sessions or ephemeral tokens to PeakScore's
   // student-facing audience. An environment flag must not bypass this gate.
-  if (shouldBlockGeminiApiForStudentAudience()) {
+  if (shouldBlockGeminiApiForStudentAudience() && !isGeminiLiveAdultTester(email)) {
     return NextResponse.json(GEMINI_API_STUDENT_AUDIENCE_BLOCK, {
       status: 403,
       headers: { "Cache-Control": "no-store" },
@@ -55,7 +55,7 @@ export async function GET() {
   if (error || !user) {
     return NextResponse.json({ error: "Inicia sesión para iniciar una clase de estudio.", available: false }, { status: 401 });
   }
-  const blocked = await geminiVoiceAccessError();
+  const blocked = await geminiVoiceAccessError(user.email);
   if (blocked) return blocked;
   return NextResponse.json({ available: true, requiresFreeTierDataUseConsent: true }, {
     headers: { "Cache-Control": "no-store" },
@@ -80,7 +80,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Inicia sesión para iniciar una clase de estudio." }, { status: 401 });
     }
 
-    const accessError = await geminiVoiceAccessError();
+    const accessError = await geminiVoiceAccessError(user.email);
     if (accessError) return accessError;
 
     const body = await request.json().catch(() => ({}));

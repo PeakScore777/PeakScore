@@ -95,3 +95,20 @@ test("image route sends the two-stage prompt and returns board labels", async ()
   assert.match(route, /labels,/);
   assert.doesNotMatch(route, /Eres el generador visual educativo/);
 });
+
+test("Gemini Live stays blocked for students; only named adult testers on Preview/local qualify", async () => {
+  let source = (await readFile(new URL("../lib/ai/provider-free-tier.ts", import.meta.url), "utf8")).replace(/^import\s+["']server-only["'];?\s*/m, "");
+  const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const tier = await import("data:text/javascript;base64," + Buffer.from(output).toString("base64"));
+  const preview = { VERCEL_ENV: "preview", NODE_ENV: "production", PEAKSCORE_GEMINI_LIVE_ADULT_TESTERS: "Founder@PeakScore.co, staff@peakscore.co" };
+  assert.equal(tier.shouldBlockGeminiApiForStudentAudience(), true);
+  assert.equal(tier.isGeminiLiveAdultTester("founder@peakscore.co", preview), true);
+  assert.equal(tier.isGeminiLiveAdultTester("estudiante@gmail.com", preview), false);
+  assert.equal(tier.isGeminiLiveAdultTester("founder@peakscore.co", { ...preview, VERCEL_ENV: "production" }), false);
+  assert.equal(tier.isGeminiLiveAdultTester("founder@peakscore.co", { VERCEL_ENV: "preview", NODE_ENV: "production" }), false);
+  assert.equal(tier.isGeminiLiveAdultTester(null, preview), false);
+  for (const route of ["../app/api/orby/realtime-session/route.ts", "../app/api/orby/voice-speech/route.ts"]) {
+    const text = await readFile(new URL(route, import.meta.url), "utf8");
+    assert.match(text, /shouldBlockGeminiApiForStudentAudience\(\) && !isGeminiLiveAdultTester\(/);
+  }
+});

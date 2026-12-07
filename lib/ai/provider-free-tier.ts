@@ -25,6 +25,28 @@ export function shouldBlockGeminiApiForStudentAudience(): boolean {
   return true;
 }
 
+/**
+ * Controlled prototype exception: named ADULT testers (the founder and
+ * adult staff) may try Gemini Live on Preview/local builds only. Students
+ * never qualify, Production never qualifies, and an empty or missing list
+ * keeps the block. Every tester must be 18+ under the Gemini API terms.
+ */
+export function isGeminiLiveAdultTester(
+  email: string | null | undefined,
+  env: ProviderEnvironment = process.env,
+): boolean {
+  if (env.VERCEL_ENV === "production") return false;
+  if (env.VERCEL_ENV !== "preview" && env.NODE_ENV !== "development") return false;
+  const normalized = email?.trim().toLowerCase();
+  if (!normalized || !/^[^\s@]+@[^\s@]+$/.test(normalized)) return false;
+  const testers = (env.PEAKSCORE_GEMINI_LIVE_ADULT_TESTERS ?? "")
+    .split(",")
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean)
+    .slice(0, 10);
+  return testers.includes(normalized);
+}
+
 /** Google AI Studio Free Tier data use is separate from account billing. */
 export function isGeminiDataUseApproved(env: ProviderEnvironment = process.env): boolean {
   return env.PEAKSCORE_GEMINI_DATA_USE_APPROVED === "true";

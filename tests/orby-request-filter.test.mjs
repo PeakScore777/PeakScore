@@ -3766,17 +3766,19 @@ test("la llamada no pide permiso de micrófono antes de comprobar que el proveed
   assert.match(tutor, /fetch\("\/api\/orby\/realtime-session"/);
 });
 
-test("Gemini Live permite estudiantes autenticados con configuración gratuita y consentimiento", async () => {
+test("Gemini Live exige tester adulto en Preview, cuota gratuita y consentimiento", async () => {
   const route = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8");
-  assert.match(route, /async function geminiVoiceAccessError\(\)/);
+  assert.match(route, /async function geminiVoiceAccessError\(email: string \| null \| undefined\)/);
   assert.match(route, /getGeminiFreeTierConfigurationError\(\)/);
   assert.match(route, /isGeminiFreeTierDataUseAccepted\(body\?\.freeTierDataUseAccepted\)/);
   assert.match(route, /status: 428/);
   assert.doesNotMatch(route, /GEMINI_INTERNAL_QA_ADMIN_REQUIRED|GEMINI_INTERNAL_QA_ADMIN_BLOCK|profile\?\.role === "admin"/);
-  const access = route.indexOf("const accessError = await geminiVoiceAccessError()");
+  const access = route.indexOf("const accessError = await geminiVoiceAccessError(user.email)");
   const tokenCreation = route.indexOf("authTokens.create");
   assert.ok(access >= 0 && access < tokenCreation);
-  assert.doesNotMatch(route, /PEAKSCORE_GEMINI_ADULT_TESTER_EMAILS|isVerifiedAdultGeminiTester|user\.email/);
+  assert.doesNotMatch(route, /PEAKSCORE_GEMINI_ADULT_TESTER_EMAILS|isVerifiedAdultGeminiTester/);
+  // Students stay blocked; only the Preview-only adult tester allowlist can open a session.
+  assert.match(route, /shouldBlockGeminiApiForStudentAudience\(\) && !isGeminiLiveAdultTester\(email\)/);
 });
 
 test("OmegaX Live, pizarra y feedback eliminan emojis de la salida del modelo", async () => {
@@ -6086,7 +6088,7 @@ test("direct inference and router fallback paths fail closed without free-tier a
   assert.ok(knowledge.includes('model: "gemini-3.1-flash-lite"'));
   assert.doesNotMatch(knowledge, /ORBY_KNOWLEDGE_PROFILE_MODEL/);
   assert.ok(vision.includes("if (!isGeminiFreeTierConfigured())"));
-  assert.ok(live.includes("async function geminiVoiceAccessError()"));
+  assert.ok(live.includes("async function geminiVoiceAccessError(email: string | null | undefined)"));
   assert.ok(live.includes("getGeminiFreeTierConfigurationError()"));
   assert.ok(live.includes("GEMINI_FREE_TIER_DATA_USE_NOT_ACCEPTED"));
   assert.doesNotMatch(live, /GEMINI_INTERNAL_QA_ADMIN_REQUIRED|GEMINI_INTERNAL_QA_ADMIN_BLOCK|profile\?\.role === "admin"/);

@@ -165,8 +165,8 @@ test("la búsqueda de Orby Lab no bloquea la conversación Live mientras recuper
   assert.ok(lessonTutorSource.includes("sendToolResponse({ functionResponses: responses })"));
   assert.ok(lessonTutorSource.includes("voiceSdkRef.current!.FunctionResponseScheduling.WHEN_IDLE"));
   assert.ok(lessonTutorSource.includes("scheduling: voiceSdkRef.current!.FunctionResponseScheduling.WHEN_IDLE"));
-   assert.equal((lessonTutorSource.match(/scheduling: voiceSdkRef\.current!\.FunctionResponseScheduling\.WHEN_IDLE/g) ?? []).length, 6,
-     "seis respuestas del Lab y las dos rutas de pizarra pueden reanudar Live solo cuando todavía no hay narración");
+   assert.equal((lessonTutorSource.match(/scheduling: voiceSdkRef\.current!\.FunctionResponseScheduling\.WHEN_IDLE/g) ?? []).length, 9,
+     "las respuestas de herramientas registradas respetan la política de reanudación según el estado real del audio");
    const boardSnapshotStart = lessonTutorSource.indexOf("function handleOrbyLiveTeachingBoardTool");
    const boardHandlerStart = lessonTutorSource.indexOf("function handleOrbyLiveBoardActionTool");
    const boardHandlerEnd = lessonTutorSource.indexOf("async function handleOrbyLiveKnowledgeTool", boardHandlerStart);
@@ -4319,8 +4319,8 @@ test("la hoja replica una superficie blanca continua con escritura manuscrita", 
 test("el titulo de Orby escribe con pausas naturales en espacios y puntuacion y respeta la pausa", async () => {
   const title = await readFile(new URL("../components/aprender/OrbyBoardTitle.tsx", import.meta.url), "utf8");
   assert.match(title, /getNextGlyphDelay/);
-  assert.match(title, /190/);
-  assert.match(title, /115/);
+  assert.match(title, /78/);
+  assert.match(title, /42/);
   assert.match(title, /baseInterval \+ 34/);
   assert.match(title, /window\.setTimeout\(writeNextGlyph/);
   assert.match(title, /if \(paused\) return/);

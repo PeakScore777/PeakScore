@@ -156,9 +156,16 @@ export default function OmegaXStuddyClass({
   const currentAudioRef = useRef<HTMLAudioElement | null>(null);
   const lastSpeechRef = useRef<Promise<void>>(Promise.resolve());
   // Gemini Live reads the lesson (the voice the student knows from Live).
-  const liveVoiceRef = useRef<OmegaXLiveVoice | null>(null);
-  const liveVoiceReadyRef = useRef<Promise<OmegaXLiveVoice | null> | null>(null);
-  const liveReconnectAtRef = useRef(0);
+  /**
+   * One fresh Live session per line (pre-connected, one waiting in reserve).
+   * A shared session leaked the tail of one line's audio into the next line and
+   * built up context that made the reader repeat earlier sentences; an isolated
+   * session per line cannot do either.
+   */
+  const livePoolRef = useRef<Array<Promise<OmegaXLiveVoice | null>>>([]);
+  const liveAllRef = useRef<Set<Promise<OmegaXLiveVoice | null>>>(new Set());
+  const liveBusyRef = useRef(false);
+  const liveWaitersRef = useRef<Array<() => void>>([]);
   const voiceEngineRef = useRef<"live" | "tts" | "browser" | "">("");
   const [portalReady, setPortalReady] = useState(false);
   useEffect(() => { setPortalReady(true); }, []);
@@ -231,24 +238,43 @@ export default function OmegaXStuddyClass({
     // 1) Gemini Live voice. A dead, stuck or GoAway'd session is replaced and the
     //    line is read again on the fresh session (up to two attempts).
     const started = performance.now();
-    for (let attempt = 0; attempt < 3 && !stoppedRef.current; attempt += 1) {
-      let live = liveVoiceRef.current ?? await liveVoiceReadyRef.current;
-      if (!live || !live.alive || live.draining) {
-        if (attempt === 0 && Date.now() < liveReconnectAtRef.current && liveVoiceReadyRef.current) live = await liveVoiceReadyRef.current;
-        else {
-          liveReconnectAtRef.current = Date.now() + 5_000;
-          console.info("[OmegaX Voice] GEMINI_LIVE reconnecting.");
-          liveVoiceReadyRef.current = OmegaXLiveVoice.connect().then((voice) => { liveVoiceRef.current = voice; return voice; });
-          live = await liveVoiceReadyRef.current;
+    const openLive = () => {
+      const pending = OmegaXLiveVoice.connect();
+      liveAllRef.current.add(pending);
+      return pending;
+    };
+    const takeLive = () => {
+      const pool = livePoolRef.current;
+      const next = pool.shift() ?? openLive();
+      pool.push(openLive());
+      return next;
+    };
+    // Lines are read strictly one at a time, in the order they were requested.
+    const requestedIn = generationRef.current;
+    if (liveBusyRef.current) await new Promise<void>((resolve) => liveWaitersRef.current.push(resolve));
+    liveBusyRef.current = true;
+    try {
+      // The student interrupted after this line was requested: it will never be
+      // played, so do not spend a voice session (and delay the answer) on it.
+      if (requestedIn !== generationRef.current) return null;
+      for (let attempt = 0; attempt < 3 && !stoppedRef.current; attempt += 1) {
+        const pending = takeLive();
+        const live = await pending;
+        liveAllRef.current.delete(pending);
+        if (!live?.alive) { live?.close(); continue; }
+        const blob = await live.read(toSpokenSpanish(text));
+        live.close();
+        if (blob) {
+          console.info("[OmegaX Voice] GEMINI_LIVE line ready.", { generationMs: Math.round(performance.now() - started), attempt });
+          voiceEngineRef.current = "live";
+          return blob;
         }
       }
-      if (!live?.alive) break;
-      const blob = await live.read(toSpokenSpanish(text));
-      if (blob) {
-        console.info("[OmegaX Voice] GEMINI_LIVE line ready.", { generationMs: Math.round(performance.now() - started), attempt });
-        voiceEngineRef.current = "live";
-        return blob;
-      }
+    } finally {
+      liveBusyRef.current = false;
+      const waiter = liveWaitersRef.current.shift();
+      if (waiter) liveBusyRef.current = true;
+      waiter?.();
     }
     // Live never connected in this class: Gemini TTS, then the browser.
     if (voiceEngineRef.current === "live") {
@@ -514,7 +540,7 @@ export default function OmegaXStuddyClass({
    */
   const pendingMessageRef = useRef("");
   const replyTimerRef = useRef<number | null>(null);
-  const interrupt = useCallback((message: string) => {
+  const interrupt = useCallback((message: string, quietMs = REPLY_AFTER_QUIET_MS) => {
     const clean = message.trim().slice(0, 600);
     if (!clean) return;
     generationRef.current += 1;
@@ -529,7 +555,7 @@ export default function OmegaXStuddyClass({
     lastTypedAtRef.current = Date.now();
     const reply = () => {
       // Still typing or talking: keep listening.
-      if (Date.now() - lastTypedAtRef.current < REPLY_AFTER_QUIET_MS) {
+      if (Date.now() - lastTypedAtRef.current < quietMs) {
         replyTimerRef.current = window.setTimeout(reply, 400);
         return;
       }
@@ -542,7 +568,7 @@ export default function OmegaXStuddyClass({
       wake();
     };
     if (replyTimerRef.current !== null) window.clearTimeout(replyTimerRef.current);
-    replyTimerRef.current = window.setTimeout(reply, REPLY_AFTER_QUIET_MS);
+    replyTimerRef.current = window.setTimeout(reply, quietMs);
     wake();
   }, [clearAnswerTimer, requestBlock, stopSpeech, wake]);
 
@@ -555,7 +581,12 @@ export default function OmegaXStuddyClass({
     const alive = () => !stoppedRef.current && runIdRef.current === runId;
     void requestBlock("start");
     lastSpeechRef.current = Promise.resolve();
-    liveVoiceReadyRef.current = OmegaXLiveVoice.connect().then((voice) => { liveVoiceRef.current = voice; return voice; });
+    // Warm the first voice session while the title is being written.
+    {
+      const first = OmegaXLiveVoice.connect();
+      liveAllRef.current.add(first);
+      livePoolRef.current.push(first);
+    }
     // Board animations stop waiting the moment the student interrupts.
     const waitForBoard = (ms: number, generation: number) => new Promise<void>((resolve) => {
       const started = Date.now();
@@ -711,7 +742,9 @@ export default function OmegaXStuddyClass({
     void run();
     return () => {
       if (replyTimerRef.current !== null) window.clearTimeout(replyTimerRef.current);
-      liveVoiceRef.current?.close();
+      for (const pending of liveAllRef.current) void pending.then((voice) => voice?.close());
+      liveAllRef.current.clear();
+      livePoolRef.current = [];
       stoppedRef.current = true;
       requestRef.current?.abort();
       wake();
@@ -819,7 +852,8 @@ export default function OmegaXStuddyClass({
     const message = draft.trim();
     if (!message) return;
     setDraft("");
-    interrupt(message);
+    // Enter means the message is complete: a short beat, then the answer.
+    interrupt(message, 1_200);
   }
 
   function exitClass() {

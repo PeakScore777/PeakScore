@@ -212,6 +212,7 @@ test("class voice: natural voice prefetched per line, instant filler on interrup
   assert.match(engine, /persona: "omegax-class"/);
   assert.doesNotMatch(engine, /buena esa|buena pregunta/i);
   assert.match(engine, /await speechStartedRef\.current;/);
+  assert.match(engine, /const blob = await live\.read\(toSpokenSpanish\(text\)\);\n\s+live\.close\(\);/, "one isolated Live session per line: no audio leaks into the next line");
   // No premature browser fallback: the player waits for Live (which has its own timeout + reconnect).
   assert.match(engine, /window\.setTimeout\(\(\) => done\(null\), 25_000\)/);
   const live = await readFile(new URL("../components/aprender/omegax-live-voice.ts", import.meta.url), "utf8");

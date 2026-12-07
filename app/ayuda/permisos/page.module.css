@@ -186,7 +186,7 @@
 }
 .imageSlot,
 .videoSlot {
-  width: min(100% - 38px, 790px);
+  width: min(calc(100% - 38px), 790px);
   margin: 0 0 0 38px;
 }
 .imageSlotInner {
@@ -424,4 +424,10 @@
   .imageSlotInner { min-height: 150px; }
   .videoSlotVisual { min-height: 165px; }
   .pageFooter { flex-direction: column; gap: 6px; }
+}
+
+.inlineIcon {
+  display: inline-block;
+  vertical-align: -2px;
+  color: #77719e;
 }

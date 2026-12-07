@@ -7378,6 +7378,19 @@ test("Orby Live combina metodología visual, adaptación y memoria de aprendizaj
   assert.match(prompt, /Saber 11/);
 });
 
+test("el launcher global precarga OmegaX y muestra una pantalla de aula mientras el módulo carga", async () => {
+  const launcher = await readFile(new URL("../components/layout/GlobalOrbyClassroomLauncher.tsx", import.meta.url), "utf8");
+  const skeleton = await readFile(new URL("../components/aprender/OmegaXWorkspaceSkeleton.tsx", import.meta.url), "utf8");
+  assert.match(launcher, /const preloadLessonAITutor = \(\) => import\("@\/components\/aprender\/LessonAITutor"\)/);
+  assert.match(launcher, /onPointerEnter=\{\(\) => \{ void preloadLessonAITutor\(\); \}\}/);
+  assert.match(launcher, /onPointerDown=\{\(\) => \{ void preloadLessonAITutor\(\); \}\}/);
+  assert.match(launcher, /onFocus=\{\(\) => \{ void preloadLessonAITutor\(\); \}\}/);
+  assert.match(launcher, /loading: \(\) => <OmegaXWorkspaceSkeleton \/>/);
+  assert.match(skeleton, /role="status"/);
+  assert.match(skeleton, /aria-busy="true"/);
+  assert.match(skeleton, /Preparando tu espacio de estudio/);
+});
+
 test("el tutor de voz enseña con la composición Studdy y la metodología de dibujo Studley", async () => {
   const route = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8");
   assert.match(route, /EXPERIENCIA VISUAL DE CLASE — STUDDY/);

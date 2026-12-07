@@ -22,7 +22,7 @@ type PageContext = {
 
 function isExcludedPath(pathname: string): boolean {
   const path = pathname.replace(/\/+$/, "") || "/";
-  if (path === "/" || path === "/orby" || path === "/aprender" || path === "/aprender/juegos") return true;
+  if (path === "/" || path === "/orby" || path === "/aprender" || path === "/aprender/juegos" || path === "/profesor") return true;
   return [
     "/ayuda",
     "/landing",

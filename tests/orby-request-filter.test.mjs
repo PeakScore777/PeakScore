@@ -7319,13 +7319,17 @@ test("las ilustraciones orgánicas complejas usan Cloudflare Workers AI y se gua
   const liveTools = await readFile(new URL("../lib/ai/orby-live-tools.ts", import.meta.url), "utf8");
   const imageRoute = await readFile(new URL("../app/api/orby/generate-image/route.ts", import.meta.url), "utf8");
   const storageRoute = await readFile(new URL("../app/api/orby/images/route.ts", import.meta.url), "utf8");
+  // Generation, compression and private upload live in one helper shared by
+  // the Live tool and the turn-based board illustration slot.
+  const illustrationClient = await readFile(new URL("../components/aprender/orby-illustration-client.ts", import.meta.url), "utf8");
   assert.match(tutor, /handleOrbyLiveImageTool/);
-  assert.match(tutor, /fetch\("\/api\/orby\/generate-image"/);
-  assert.match(tutor, /fetch\("\/api\/orby\/images"/);
+  assert.match(tutor, /createOrbyTeachingIllustration\(/);
   assert.match(tutor, /imagePath/);
-  assert.match(tutor, /createImageBitmap/);
-  assert.match(tutor, /renderCompressed\(1280, 0\.76\)/);
-  assert.match(tutor, /compressedImage\.size > 1_000_000/);
+  assert.match(illustrationClient, /fetch\("\/api\/orby\/generate-image"/);
+  assert.match(illustrationClient, /fetch\("\/api\/orby\/images"/);
+  assert.match(illustrationClient, /createImageBitmap/);
+  assert.match(illustrationClient, /renderCompressed\(1280, 0\.8\)/);
+  assert.match(illustrationClient, /compressedImage\.size > 1_000_000/);
   assert.match(liveTools, /generate_orby_teaching_image/);
   assert.match(liveTools, /Cloudflare Workers AI image model/);
   assert.match(imageRoute, /generateWithCloudflareImage/);

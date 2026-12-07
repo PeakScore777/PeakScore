@@ -1,3 +1,5 @@
+import { isOrbyIllustrationRegion, type OrbyIllustrationLabel } from "@/lib/ai/orby-illustration";
+
 export type OrbyBoardBlock =
   | { type: "heading" | "text"; text: string }
   | { type: "formula"; text: string }
@@ -46,7 +48,13 @@ export type OrbyBoardVisual =
       events: Array<{ label: string; detail?: string; position: number }>;
     }
   | { type: "sketch"; title: string; strokes: OrbySketchStroke[] }
-  | { type: "image"; title: string; src: string; alt: string; caption?: string }
+  | { type: "image"; title: string; src: string; alt: string; caption?: string; labels?: OrbyIllustrationLabel[] }
+  /**
+   * Reserved slot for one generated teaching illustration. The client fills it
+   * with an `image` visual at the same index (layout stays intact); if the
+   * free image provider is unavailable it renders as a handwritten note.
+   */
+  | { type: "illustration-request"; title: string; alt: string; request: string; status?: "pending" | "failed" }
   | {
       type: "vector-illustration";
       title: string;
@@ -345,12 +353,39 @@ function sanitizeVisual(value: unknown): OrbyBoardVisual | null {
     if (!/^\/api\/orby\/images\?path=[A-Za-z0-9%._~-]+$/.test(src)) return null;
     const alt = safeText(raw.alt, 160);
     if (!alt) return null;
+    const labels: OrbyIllustrationLabel[] = [];
+    if (raw.labels !== undefined) {
+      if (!Array.isArray(raw.labels) || raw.labels.length > 6) return null;
+      const regions = new Set<string>();
+      for (const candidate of raw.labels) {
+        if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) return null;
+        const item = candidate as Record<string, unknown>;
+        const text = safeText(item.text, 28);
+        if (!text || !isOrbyIllustrationRegion(item.region) || regions.has(item.region)) return null;
+        regions.add(item.region);
+        labels.push({ text, region: item.region });
+      }
+    }
     return {
       type: "image",
       title: safeText(raw.title, 80),
       src,
       alt,
       ...(raw.caption === undefined ? {} : { caption: safeText(raw.caption, 180) }),
+      ...(labels.length ? { labels } : {}),
+    };
+  }
+  if (raw.type === "illustration-request") {
+    const alt = safeText(raw.alt, 160);
+    const request = safeText(raw.request, 400);
+    if (!alt || !request || request.length < 8) return null;
+    const status = raw.status === "failed" ? "failed" : raw.status === "pending" ? "pending" : undefined;
+    return {
+      type: "illustration-request",
+      title: safeText(raw.title, 80),
+      alt,
+      request,
+      ...(status ? { status } : {}),
     };
   }
 

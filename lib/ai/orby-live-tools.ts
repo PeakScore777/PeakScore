@@ -111,11 +111,12 @@ export const ORBY_LIVE_KNOWLEDGE_TOOLS: Tool[] = [
                     stroke: { type: Type.STRING, enum: ["ink", "blue", "red", "orange", "green", "yellow", "teal", "purple", "muted", "white"] },
                     strokeWidth: { type: Type.NUMBER }, opacity: { type: Type.NUMBER },
                   }, required: ["id", "kind"] } },
-                  labels: { type: Type.ARRAY, maxItems: "18", description: "Optional short Spanish labels outside the illustration geometry; PeakScore renders them as real SVG text.", items: { type: Type.OBJECT, properties: {
+                  labels: { type: Type.ARRAY, maxItems: "18", description: "Optional short Spanish labels; PeakScore renders them as real SVG text. vector-illustration: x, y, text, tone, anchor. image: copy exactly the labels (text + region) returned by generate_orby_teaching_image; never invent regions.", items: { type: Type.OBJECT, properties: {
                     x: { type: Type.NUMBER }, y: { type: Type.NUMBER }, text: { type: Type.STRING },
                     tone: { type: Type.STRING, enum: ["ink", "blue", "red", "orange", "green", "yellow", "teal", "purple", "muted", "white"] },
                     anchor: { type: Type.STRING, enum: ["start", "middle", "end"] },
-                  }, required: ["x", "y", "text"] } },
+                    region: { type: Type.STRING, enum: ["top-left", "top", "top-right", "left", "center", "right", "bottom-left", "bottom", "bottom-right"], description: "image only: region returned by the illustration tool." },
+                  }, required: ["text"] } },
                   strokes: { type: Type.ARRAY, description: "Freehand sketch strokes. Use a short progressive subset per update and include the complete cumulative set that should remain visible.", items: { type: Type.OBJECT, properties: {
                     id: { type: Type.STRING, description: "Stable unique stroke ID, reused when this stroke remains unchanged." },
                     points: { type: Type.ARRAY, description: "2–40 points in order on the 0–100 canvas, each coordinate between 4 and 96; keep curves simple and natural.", items: { type: Type.OBJECT, properties: {

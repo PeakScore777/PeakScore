@@ -265,6 +265,42 @@ export async function generateWithCloudflareImage(
   return { image, model };
 }
 
+/**
+ * Writes the art-direction brief for one teaching illustration (English scene,
+ * Spanish callout labels). Same Workers Free model and shared neuron budget as
+ * the tutor; returns raw JSON text for the caller to validate.
+ */
+export async function generateCloudflareIllustrationBrief(
+  systemPrompt: string,
+  userPrompt: string,
+): Promise<string> {
+  const result = await runModel<{ response?: unknown; text?: unknown }>(
+    TUTOR_MODEL,
+    {
+      messages: [
+        { role: "system", content: systemPrompt.slice(0, 4_000) },
+        { role: "user", content: userPrompt.slice(0, 3_000) },
+      ],
+      temperature: 0.2,
+      max_tokens: 600,
+      response_format: { type: "json_object" },
+      chat_template_kwargs: { enable_thinking: false },
+      stream: false,
+    },
+    15_000,
+    120,
+  );
+  const text = typeof result.response === "string"
+    ? result.response.trim()
+    : typeof result.text === "string"
+      ? result.text.trim()
+      : result.response && typeof result.response === "object"
+        ? JSON.stringify(result.response)
+        : "";
+  if (!text) throw new CloudflareWorkersAIError("EMPTY_RESPONSE");
+  return text;
+}
+
 // No TTS function is exported from this module: current Cloudflare speech
 // synthesis endpoints are metered, and Orby must never invoke them silently.
 

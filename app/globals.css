@@ -1347,6 +1347,35 @@ body {
 }
 
 
+/* Generated illustrations "paint in" left to right, like Studdy's sheet. */
+.orby-board .orby-board-illustration-reveal {
+  clip-path: inset(0 100% 0 0);
+  opacity: 0;
+  animation: orby-board-illustration-paint 1.1s cubic-bezier(.3,.7,.2,1) forwards;
+}
+@keyframes orby-board-illustration-paint {
+  0% { clip-path: inset(0 100% 0 0); opacity: .2; }
+  100% { clip-path: inset(0 0 0 0); opacity: 1; }
+}
+.orby-board .orby-board-illustration-sketching {
+  stroke-dasharray: 90;
+  stroke-dashoffset: 90;
+  animation: orby-board-illustration-sketch 1.6s ease-in-out infinite;
+}
+@keyframes orby-board-illustration-sketch {
+  50% { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: -90; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .orby-board .orby-board-illustration-reveal,
+  .orby-board .orby-board-illustration-sketching {
+    animation: none !important;
+    clip-path: none !important;
+    opacity: 1 !important;
+    stroke-dashoffset: 0 !important;
+  }
+}
+
 /* Orby live teacher board: the page itself is the canvas, never a student worksheet. */
 .orby-board-handwriting {
   font-family: "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive;
@@ -1376,7 +1405,8 @@ body {
 .orby-board[data-orby-drawing-active="false"] .orby-board-write-text,
 .orby-board[data-orby-drawing-active="false"] .orby-board-stroke,
 .orby-board[data-orby-drawing-active="false"] .orby-board-sketch-stroke,
-.orby-board[data-orby-drawing-active="false"] .orby-board-sketch-label {
+.orby-board[data-orby-drawing-active="false"] .orby-board-sketch-label,
+.orby-board[data-orby-drawing-active="false"] .orby-board-illustration-reveal {
   animation-play-state: paused !important;
 }
 

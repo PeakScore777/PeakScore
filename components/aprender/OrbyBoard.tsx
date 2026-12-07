@@ -5,6 +5,7 @@ import Image from "next/image";
 import OrbyBoardTitle from "@/components/aprender/OrbyBoardTitle";
 
 import { useEffect, useId, useRef, useState } from "react";
+import type { OrbyIllustrationRegion } from "@/lib/ai/orby-illustration";
 import { getOrbyBoardProgressiveDelay, getOrbySketchMotionProfile, getOrbySketchStrokeTiming, type OrbyBoard as OrbyBoardData, type OrbyBoardVisual, type OrbySketchStroke, type OrbySvgColor } from "@/lib/ai/orby-board";
 
 const colors = {
@@ -1404,21 +1405,8 @@ function Visual({ visual, board, drawingActive, startDelayMs = 0, elementId }: {
       {visual.label ? <text x={Math.min(88, last.x + 2)} y={Math.max(7, last.y - 2)} fontSize="3.8" fontWeight="700" fill={palette} className="orby-board-appear" style={{ animationDelay: `${startDelayMs}ms` }}>{visual.label}</text> : null}
     </svg>;
   }
-  if (visual.type === "image") return (
-    <figure className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-white">
-      <div className="relative min-h-0 flex-1">
-        <Image
-          src={visual.src}
-          alt={visual.alt}
-          fill
-          unoptimized
-          sizes="(max-width: 768px) 90vw, 42vw"
-          className="object-contain"
-        />
-      </div>
-      {visual.caption ? <figcaption className="orby-board-handwriting shrink-0 pt-1 text-center text-[clamp(9px,1.1vw,14px)] leading-tight text-slate-600">{visual.caption}</figcaption> : null}
-    </figure>
-  );
+  if (visual.type === "image") return <IllustrationImage visual={visual} startDelayMs={startDelayMs}/>;
+  if (visual.type === "illustration-request") return <IllustrationSlot visual={visual}/>;
   if (visual.type === "diagram") return <Diagram visual={visual} startDelayMs={startDelayMs} focus={visualFocus}/>;
   if (visual.type === "sketch") return <Sketch visual={visual} focus={sketchFocus} drawingActive={drawingActive} startDelayMs={startDelayMs}/>;
   if (visual.type === "graph") return <Graph visual={visual} startDelayMs={startDelayMs}/>;
@@ -1487,6 +1475,144 @@ function renderBoardBlock(block: OrbyBoardData["blocks"][number], index: number,
   if (block.type === "step") return <p data-board-stage={stage} style={style} className="orby-board-write-text orby-board-handwriting orby-board-layout-text text-slate-800">{renderBoardWritingInk(<><span className="font-semibold text-slate-900">{block.label}: </span>{block.text}</>)}</p>;
   if (block.type === "callout") return <p data-board-stage={stage} style={style} className="orby-board-write-text orby-board-handwriting orby-board-layout-callout text-red-700">{renderBoardWritingInk(block.text)}</p>;
   return <p data-board-stage={stage} style={style} className="orby-board-write-text orby-board-handwriting orby-board-layout-text text-slate-800">{renderBoardWritingInk(block.text)}</p>;
+}
+
+/**
+ * Studdy-style illustration: the painted artwork sits in the middle of the
+ * sheet and Spanish labels are handwritten beside it with ink arrows pointing
+ * at the region they name. Labels are never baked into the generated pixels.
+ */
+// 4:3 box (the image model renders 1024×768) so region anchors land on the artwork.
+const ILLUSTRATION_BOX = { x: 28, y: 9, width: 44, height: 33 } as const;
+const ILLUSTRATION_LABEL_LINE = 3;
+
+/** Two short lines at most, split on a word boundary, so side columns never overflow. */
+function wrapIllustrationLabel(text: string): string[] {
+  if (text.length <= 15) return [text];
+  const words = text.split(" ");
+  let best = [text];
+  let bestWidth = Infinity;
+  for (let split = 1; split < words.length; split += 1) {
+    const lines = [words.slice(0, split).join(" "), words.slice(split).join(" ")];
+    const width = Math.max(...lines.map((line) => line.length));
+    if (width < bestWidth) { best = lines; bestWidth = width; }
+  }
+  return best;
+}
+const ILLUSTRATION_ANCHORS: Record<OrbyIllustrationRegion, { x: number; y: number }> = {
+  "top-left": { x: 0.24, y: 0.22 }, top: { x: 0.5, y: 0.16 }, "top-right": { x: 0.76, y: 0.22 },
+  left: { x: 0.2, y: 0.5 }, center: { x: 0.5, y: 0.5 }, right: { x: 0.8, y: 0.5 },
+  "bottom-left": { x: 0.24, y: 0.78 }, bottom: { x: 0.5, y: 0.84 }, "bottom-right": { x: 0.76, y: 0.78 },
+};
+
+function IllustrationImage({ visual, startDelayMs = 0 }: { visual: Extract<OrbyBoardVisual, { type: "image" }>; startDelayMs?: number }) {
+  const markerId = useId().replace(/:/g, "") + "-illustration-arrow";
+  const labels = visual.labels ?? [];
+  if (!labels.length) {
+    return (
+      <figure className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-transparent">
+        <div className="orby-board-illustration-reveal relative min-h-0 flex-1" style={{ animationDelay: `${startDelayMs}ms` }}>
+          <Image src={visual.src} alt={visual.alt} fill unoptimized sizes="(max-width: 768px) 90vw, 42vw" className="object-contain mix-blend-multiply" />
+        </div>
+        {visual.title || visual.caption ? <figcaption className="orby-board-handwriting shrink-0 pt-1 text-center text-[clamp(10px,1.2vw,15px)] leading-tight text-slate-700">{visual.title || visual.caption}</figcaption> : null}
+      </figure>
+    );
+  }
+  const box = ILLUSTRATION_BOX;
+  // Label columns live outside the artwork: left regions write on the left
+  // margin, right regions on the right, top/center/bottom above or below.
+  const usedRegions = new Set(labels.map((label) => label.region));
+  const placed = labels.map((label, index) => {
+    const anchor = ILLUSTRATION_ANCHORS[label.region];
+    const target = { x: box.x + anchor.x * box.width, y: box.y + anchor.y * box.height };
+    const side = label.region === "center"
+      ? (!usedRegions.has("right") ? "right" : !usedRegions.has("left") ? "left" : "top")
+      : label.region.endsWith("left")
+        ? "left"
+        : label.region.endsWith("right")
+          ? "right"
+          : label.region === "bottom" ? "bottom" : "top";
+    const lines = wrapIllustrationLabel(label.text);
+    const textPoint = side === "left"
+      ? { x: box.x - 2, y: target.y }
+      : side === "right"
+        ? { x: box.x + box.width + 2, y: target.y }
+        : side === "top"
+          ? { x: target.x, y: box.y - 1.2 - (lines.length - 1) * ILLUSTRATION_LABEL_LINE }
+          : { x: target.x, y: box.y + box.height + 4.2 };
+    const lineStart = side === "left"
+      ? { x: textPoint.x + 0.8, y: textPoint.y - 0.9 }
+      : side === "right"
+        ? { x: textPoint.x - 0.8, y: textPoint.y - 0.9 }
+        : side === "top"
+          ? { x: textPoint.x, y: textPoint.y + 0.8 + (lines.length - 1) * ILLUSTRATION_LABEL_LINE }
+          : { x: textPoint.x, y: textPoint.y - 3 };
+    const mid = { x: (lineStart.x + target.x) / 2, y: (lineStart.y + target.y) / 2 - 2 };
+    return {
+      key: label.region + index,
+      lines,
+      anchor: side === "left" ? "end" as const : side === "right" ? "start" as const : "middle" as const,
+      textPoint,
+      path: `M ${lineStart.x.toFixed(2)} ${lineStart.y.toFixed(2)} Q ${mid.x.toFixed(2)} ${mid.y.toFixed(2)} ${target.x.toFixed(2)} ${target.y.toFixed(2)}`,
+      delay: startDelayMs + 1_250 + index * 520,
+    };
+  });
+  return (
+    <figure className="h-full w-full">
+      <svg viewBox="0 0 100 52" role="img" aria-label={visual.alt} className="h-auto max-h-full w-full overflow-visible">
+        <defs>
+          <marker id={markerId} markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto">
+            <path d="M0,0 L5,2.5 L0,5 z" fill={colors.ink} />
+          </marker>
+          <clipPath id={markerId + "-clip"}>
+            <rect x={box.x} y={box.y} width={box.width} height={box.height} rx="1.5" />
+          </clipPath>
+        </defs>
+        {visual.title ? (
+          <text x="50" y="3.4" textAnchor="middle" fontSize="3" fontWeight="700" fill={colors.ink} className="orby-board-appear" style={{ animationDelay: `${startDelayMs}ms` }}>{visual.title}</text>
+        ) : null}
+        <g clipPath={`url(#${markerId}-clip)`}>
+          <image
+            href={visual.src}
+            x={box.x}
+            y={box.y}
+            width={box.width}
+            height={box.height}
+            preserveAspectRatio="xMidYMid meet"
+            className="orby-board-illustration-reveal"
+            style={{ animationDelay: `${startDelayMs + 150}ms`, mixBlendMode: "multiply" }}
+          />
+        </g>
+        {placed.map((label) => (
+          <g key={label.key}>
+            <path className="orby-board-stroke" pathLength={1} d={label.path} fill="none" stroke={colors.ink} strokeWidth="0.32" strokeLinecap="round" markerEnd={`url(#${markerId})`} style={{ animationDelay: `${label.delay}ms` }} />
+            <text x={label.textPoint.x} y={label.textPoint.y} textAnchor={label.anchor} fontSize="2.5" fill={colors.ink} className="orby-board-appear" style={{ animationDelay: `${label.delay + 260}ms` }}>
+              {label.lines.map((line, lineIndex) => <tspan key={lineIndex} x={label.textPoint.x} dy={lineIndex === 0 ? 0 : ILLUSTRATION_LABEL_LINE}>{line}</tspan>)}
+            </text>
+          </g>
+        ))}
+      </svg>
+      {visual.caption ? <figcaption className="sr-only">{visual.caption}</figcaption> : null}
+    </figure>
+  );
+}
+
+function IllustrationSlot({ visual }: { visual: Extract<OrbyBoardVisual, { type: "illustration-request" }> }) {
+  if (visual.status === "failed") {
+    return (
+      <div className="orby-board-handwriting flex h-full w-full items-center justify-center p-2 text-center text-[clamp(10px,1.2vw,15px)] leading-snug text-slate-600">
+        {visual.title ? <span><strong className="text-slate-800">{visual.title}:</strong> {visual.alt}</span> : visual.alt}
+      </div>
+    );
+  }
+  return (
+    <div role="status" aria-label={"Dibujando: " + visual.alt} className="flex h-full w-full flex-col items-center justify-center gap-2 p-2">
+      <svg viewBox="0 0 60 40" className="h-auto w-2/5 max-w-[160px] text-slate-400" aria-hidden="true">
+        <path className="orby-board-illustration-sketching" d="M8 30 C 14 10, 26 6, 32 18 S 48 34, 54 12" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+      </svg>
+      <span className="orby-board-handwriting text-[clamp(10px,1.1vw,14px)] text-slate-500">Dibujando {visual.title ? visual.title.toLowerCase() : "la ilustración"}…</span>
+    </div>
+  );
 }
 
 export default function OrbyBoard({ board, drawingActive = true, showTitle = true }: { board: OrbyBoardData; drawingActive?: boolean; showTitle?: boolean }) {

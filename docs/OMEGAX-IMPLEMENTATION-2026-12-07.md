@@ -203,3 +203,16 @@ El proyecto debe seguir reservando presupuesto antes de cada inferencia y detene
 - [ ] El ESLint global informó errores en archivos de Comunidad y en el contrato `tests/community-discord-layout-contract.test.mjs`. En `LessonAITutor.tsx` solo encontró el import sin uso `splitOrbySubtitleSegments`; se retiró en este commit de limpieza. No se cambió el código de las áreas ajenas para no ampliar el alcance.
 - [ ] Sigue pendiente QA manual en Vercel Preview: F5, clase completa, micrófono y pruebas en PC/tablet/móvil. No se ha medido aún el objetivo de 2,5 segundos ni se afirma que la locución del navegador sea equivalente a voz Live.
 - [ ] No se ejecutó deploy ni se modificó `main`; los cambios permanecen en `feat/founder-intro`.
+
+## 10. Ilustraciones estilo Studdy (tanda 2)
+
+**Diagnóstico.** El prompt de imagen era un bloque de ~2.000 caracteres en español con estilo de instrucción de chat ("Eres el generador…", listas de prohibiciones) y se truncaba a 1.800. FLUX no es un modelo de chat: diluía el sujeto real, ignoraba las negaciones y tendía a pintar pseudo-texto. Además, la ruta por turnos (la única activa para estudiantes mientras Gemini Live está bloqueado) no podía pedir imágenes: dependía de que Gemma dibujara `vector-illustration` a mano con círculos y paths.
+
+**Cambios.**
+- `lib/ai/orby-illustration.ts`: pipeline en dos etapas. Gemma (Workers Free, mismo presupuesto de Neurons) escribe un brief JSON con escena concreta en inglés y hasta 6 partes con región y etiqueta en español. El modelo de imagen recibe solo un prompt corto en inglés con estilo fijo de cuaderno ilustrado (tinta + acuarela pastel, fondo blanco cálido, márgenes laterales libres). Fallback determinista sin etiquetas si el brief falla; la cuota agotada sigue cortando sin proveedor de pago.
+- Visual `image` acepta `labels: [{text, region}]`; `OrbyBoard` pinta la imagen de izquierda a derecha y escribe las etiquetas a mano con flechas hacia su región, como Studdy. El texto nunca se hornea en los píxeles.
+- Nuevo visual `illustration-request` para la ruta por turnos: el modelo reserva un hueco en el layout, el cliente genera la imagen en paralelo a la voz y la sustituye en el mismo índice. En el historial, un hueco sin rellenar se muestra como nota manuscrita.
+- Método de pizarra viva en el prompt por turnos: título-metáfora, "Concepto clave", ilustración real, etapas numeradas, "Truco" mnemotécnico, pregunta tipo Saber 11.
+- La lógica de generar → comprimir → subir se extrajo a `components/aprender/orby-illustration-client.ts` y la comparten Live y la ruta por turnos.
+
+**Pendiente de validar con credenciales reales:** calidad visual de FLUX.2 Klein 4B con el nuevo prompt, precisión de las regiones de las etiquetas (el brief fija la composición, pero el modelo de imagen puede desplazar partes) y consumo real de Neurons por imagen (brief ~120 + imagen ~180).

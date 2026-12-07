@@ -1,5 +1,6 @@
 "use client";
 
+import { createOrbyTeachingIllustration, findOrbyIllustrationSlot, replaceOrbyBoardVisual } from "@/components/aprender/orby-illustration-client";
 import Image from "next/image";
 import OrbyBoard from "@/components/aprender/OrbyBoard";
 import OrbyBoardTitle from "@/components/aprender/OrbyBoardTitle";
@@ -3533,67 +3534,15 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
     voiceImageGenerationAbortRef.current = imageController;
     setVoiceStatus("Preparando una ilustración para la explicación…");
     try {
-      const generatedResponse = await fetch("/api/orby/generate-image", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        signal: AbortSignal.any([imageController.signal, AbortSignal.timeout(45_000)]),
-        body: JSON.stringify({
-          assistantName,
-          subject: activeSubjectRef.current,
-          topic: imageTopic,
-          prompt,
-          context: imageContext,
-        }),
+      const { imagePath, labels: imageLabels } = await createOrbyTeachingIllustration({
+        assistantName,
+        subject: activeSubjectRef.current,
+        topic: imageTopic,
+        prompt,
+        context: imageContext,
+        signal: imageController.signal,
       });
-      const generated = await generatedResponse.json().catch(() => ({})) as {
-        imageDataUrl?: unknown; mimeType?: unknown; error?: unknown;
-      };
-      if (!generatedResponse.ok || typeof generated.imageDataUrl !== "string") {
-        throw new Error(typeof generated.error === "string" ? generated.error : "No se pudo generar la ilustración.");
-      }
-      if (!isCurrentToolTurn()) return;
-      const match = generated.imageDataUrl.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
-      if (!match) throw new Error("La ilustración generada no tiene un formato válido.");
-      const binary = atob(match[2]);
-      const bytes = new Uint8Array(binary.length);
-      for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
-      const bitmap = await createImageBitmap(new Blob([bytes], { type: match[1] }));
-      const renderCompressed = async (maxDimension: number, quality: number) => {
-        const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-        const context = canvas.getContext("2d");
-        if (!context) throw new Error("No se pudo optimizar la ilustración.");
-        context.fillStyle = "#fff";
-        context.fillRect(0, 0, canvas.width, canvas.height);
-        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-        return await new Promise<Blob>((resolve, reject) => canvas.toBlob(
-          (blob) => blob ? resolve(blob) : reject(new Error("No se pudo comprimir la ilustración.")),
-          "image/jpeg",
-          quality,
-        ));
-      };
-      let compressedImage = await renderCompressed(1280, 0.76);
-      if (compressedImage.size > 1_000_000) compressedImage = await renderCompressed(1024, 0.62);
-      bitmap.close();
-      if (compressedImage.size > 1_000_000) throw new Error("La ilustración sigue siendo demasiado pesada para el almacenamiento gratuito.");
       if (!isCurrentToolTurn() || imageController.signal.aborted) return;
-      const form = new FormData();
-      form.append("image", new File([compressedImage], "orby-clase-" + crypto.randomUUID() + ".jpg", { type: "image/jpeg" }));
-      const uploadResponse = await fetch("/api/orby/images", {
-        method: "POST",
-        credentials: "same-origin",
-        body: form,
-        signal: AbortSignal.any([imageController.signal, AbortSignal.timeout(20_000)]),
-      });
-      const uploaded = await uploadResponse.json().catch(() => ({})) as { saved?: unknown; path?: unknown; error?: unknown };
-      if (!uploadResponse.ok || uploaded.saved !== true || typeof uploaded.path !== "string") {
-        throw new Error(typeof uploaded.error === "string" ? uploaded.error : "No se pudo guardar la ilustración en tu espacio privado.");
-      }
-      if (!isCurrentToolTurn()) return;
-      const imagePath = "/api/orby/images?path=" + encodeURIComponent(uploaded.path);
       responses.push({
         id: call.id,
         name: "generate_orby_teaching_image",
@@ -3601,7 +3550,8 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
           saved: true,
           imagePath,
           mimeType: "image/jpeg",
-          guidance: "La ilustración ya está generada y guardada en el espacio privado del estudiante. Añade ahora un visual type=image a la pizarra acumulativa usando exactamente imagePath como src, con alt y caption breves en español. Colócala junto a la teoría relacionada. Continúa explicando sin repetir el título ni rehacer etapas anteriores.",
+          labels: imageLabels,
+          guidance: "La ilustración ya está generada y guardada en el espacio privado del estudiante. Añade ahora un visual type=image a la pizarra acumulativa usando exactamente imagePath como src, con title y alt breves en español" + (imageLabels.length ? " y copia exactamente labels (text y region) para que la pizarra escriba las etiquetas con flechas" : "") + ". Colócala junto a la teoría relacionada y nombra en voz cada parte etiquetada mientras aparece. Continúa explicando sin repetir el título ni rehacer etapas anteriores.",
         },
         scheduling,
       });
@@ -6284,6 +6234,46 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
     }, 0);
   }
 
+  /**
+   * Turn-route boards reserve one `illustration-request` slot. Paint it in
+   * after the board is visible (voice keeps going) and swap it for a labeled
+   * image at the same index so the layout never jumps.
+   */
+  async function fillTurnIllustrationSlot(messageId: string, board: OrbyBoardData, slotIndex: number) {
+    const slot = board.visuals?.[slotIndex];
+    if (!slot || slot.type !== "illustration-request") return;
+    const chatGeneration = chatViewGenerationRef.current;
+    const updateSlot = (visual: NonNullable<OrbyBoardData["visuals"]>[number]) => {
+      if (chatViewGenerationRef.current !== chatGeneration) return;
+      setMessages((current) => current.map((message) => message.id === messageId && message.board
+        ? { ...message, board: replaceOrbyBoardVisual(message.board, slotIndex, visual) }
+        : message));
+    };
+    const controller = new AbortController();
+    try {
+      const { imagePath, labels } = await createOrbyTeachingIllustration({
+        assistantName,
+        subject: activeSubjectRef.current,
+        topic: activeTopicRef.current || board.title,
+        prompt: slot.request,
+        context: [board.title, ...board.blocks.map((block) => "text" in block ? block.text : "")].join(". ").slice(0, 1_500),
+        signal: controller.signal,
+      });
+      updateSlot({
+        type: "image",
+        title: slot.title,
+        src: imagePath,
+        alt: slot.alt,
+        ...(labels.length ? { labels } : {}),
+      });
+    } catch (error) {
+      console.warn("[OmegaX Illustration] Slot left as a note.", {
+        name: error instanceof Error ? error.name : "UnknownError",
+      });
+      updateSlot({ ...slot, status: "failed" });
+    }
+  }
+
   async function sendMessage(text: string, includeAttachment = false, voiceInteraction = false, attachmentMeta?: { kind: "image" | "audio"; label: string }, appendUserMessage = true, learningSkill?: "speaking" | "pronunciation" | "listening" | "reading" | "writing") {
     const message = text.trim();
     const previousActiveSubject = activeSubjectRef.current;
@@ -6596,6 +6586,10 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
         }).slice(0, 4) : [],
       };
       setMessages((current) => dedupeAdjacentAssistantMessages([...current, assistantMessage]));
+      const illustrationSlot = findOrbyIllustrationSlot(assistantMessage.board);
+      if (assistantMessage.board && illustrationSlot >= 0) {
+        void fillTurnIllustrationSlot(assistantMessageId, assistantMessage.board, illustrationSlot);
+      }
       if (isVoiceInteraction && voiceFallbackModeRef.current && voiceStartInitialClassRef.current) {
         voiceClassFirstResponseReadyRef.current = Boolean(data.board && typeof data.board === "object");
       }

@@ -63,5 +63,21 @@ export async function GET(_request: Request, context: RouteContext) {
     console.error("[Orby Messages] History load failed.", { code: error.code });
     return NextResponse.json({ error: "No se pudo cargar el historial de mensajes." }, { status: 503 });
   }
+  // A turn-route illustration slot is filled only in the live session that
+  // created it. In history it must read as a handwritten note, never spin.
+  messages = (messages ?? []).map((item) => {
+    const board = item.teaching_board as { visuals?: unknown } | null | undefined;
+    if (!board || typeof board !== "object" || !Array.isArray(board.visuals)) return item;
+    if (!board.visuals.some((visual) => visual && typeof visual === "object" && (visual as { type?: unknown }).type === "illustration-request")) return item;
+    return {
+      ...item,
+      teaching_board: {
+        ...board,
+        visuals: board.visuals.map((visual) => visual && typeof visual === "object" && (visual as { type?: unknown }).type === "illustration-request"
+          ? { ...(visual as Record<string, unknown>), status: "failed" }
+          : visual),
+      },
+    };
+  });
   return NextResponse.json({ messages }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
 }

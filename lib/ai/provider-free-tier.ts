@@ -10,6 +10,21 @@ import "server-only";
  */
 type ProviderEnvironment = Readonly<Record<string, string | undefined>>;
 
+/**
+ * PeakScore's student-facing product is directed to, and likely to be used by,
+ * people under 18. Gemini API Additional Terms prohibit this API-client use.
+ * This is intentionally not controlled by an environment flag.
+ */
+export const GEMINI_API_STUDENT_AUDIENCE_BLOCK = {
+  code: "GEMINI_API_STUDENT_AUDIENCE_RESTRICTED",
+  error: "La voz de Gemini está deshabilitada para estudiantes de PeakScore por las condiciones de uso del proveedor. Puedes continuar por escrito mientras se prepara una alternativa compatible.",
+  available: false,
+} as const;
+
+export function shouldBlockGeminiApiForStudentAudience(): boolean {
+  return true;
+}
+
 /** Google AI Studio Free Tier data use is separate from account billing. */
 export function isGeminiDataUseApproved(env: ProviderEnvironment = process.env): boolean {
   return env.PEAKSCORE_GEMINI_DATA_USE_APPROVED === "true";

@@ -7700,7 +7700,7 @@ test("Cloudflare image generation supports a guarded FLUX.2 Klein 4B visual comp
   assert.match(cloudflareVoiceSource, /form\.set\("height", "768"\)/);
   assert.match(cloudflareVoiceSource, /schnell:\s*"@cf\/black-forest-labs\/flux-1-schnell"/);
   assert.match(cloudflareImageRouteSource, /model: generated\.model/);
-  assert.match(cloudflareImageRouteSource, /const mimeType = "image\\/png"/);
+  assert.ok(cloudflareImageRouteSource.includes('const mimeType = "image/png"'));
   assert.doesNotMatch(cloudflareImageRouteSource, /CLOUDFLARE_IMAGE_MODEL/);
 });
 

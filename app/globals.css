@@ -14575,3 +14575,41 @@ header[data-peakscore-global-navbar="true"] {
     padding-left: 0.9rem;
   }
 }
+
+
+/* PeakScore Help Center — slim navy scrollbar, scoped only to permissions help. */
+html:has(.peakscore-help-permissions) {
+  scrollbar-width: thin;
+  scrollbar-color: #263d68 transparent;
+  scrollbar-gutter: auto;
+}
+html:has(.peakscore-help-permissions)::-webkit-scrollbar {
+  width: 9px;
+  height: 0;
+}
+html:has(.peakscore-help-permissions)::-webkit-scrollbar-track {
+  background: transparent;
+}
+html:has(.peakscore-help-permissions)::-webkit-scrollbar-thumb {
+  min-height: 44px;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #334d7d 0%, #1c3158 52%, #142443 100%);
+  background-clip: padding-box;
+}
+html:has(.peakscore-help-permissions)::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #4b689c 0%, #2d4775 100%);
+  background-clip: padding-box;
+}
+html:has(.peakscore-help-permissions)::-webkit-scrollbar-thumb:active {
+  background: linear-gradient(180deg, #5877ad 0%, #385587 100%);
+  background-clip: padding-box;
+}
+html:has(.peakscore-help-permissions)::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+html:has(.peakscore-help-permissions)::-webkit-scrollbar-corner {
+  background: transparent;
+}

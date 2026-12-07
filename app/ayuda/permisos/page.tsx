@@ -278,7 +278,7 @@ function CameraGuide() {
 
 export default function PermissionHelpPage() {
   return (
-    <main className={styles.helpPage}>
+    <main className={`${styles.helpPage} peakscore-help-permissions`}>
       <div className={styles.pageShell}>
         <aside className={styles.sidebar}>
 

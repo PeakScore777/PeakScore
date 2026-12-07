@@ -1,9 +1,75 @@
 "use client";
 
 import Link from "next/link";
-import { FileText, Plus } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { FileText, Plus, RefreshCw } from "lucide-react";
+import { supabase } from "@/lib/supabase/browser";
+
+type CreatorContentRow = {
+  id: string;
+  title: string;
+  content_type: "course" | "material";
+  subject: string;
+  access_type: "free" | "premium";
+  publication_status: "draft" | "published" | "pending_review" | "rejected";
+  created_at: string;
+  published_at: string | null;
+  material_type: string | null;
+  course_name: string | null;
+};
+
+function statusLabel(status: CreatorContentRow["publication_status"]) {
+  switch (status) {
+    case "published": return "Publicado";
+    case "pending_review": return "En revisión comercial";
+    case "rejected": return "Requiere cambios";
+    default: return "Borrador";
+  }
+}
 
 export default function CreatorStudioHome() {
+  const [contents, setContents] = useState<CreatorContentRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+
+  async function loadContents() {
+    setLoading(true);
+    setLoadError("");
+    const { data: userData, error: userError } = await supabase.auth.getUser();
+    if (userError || !userData.user) {
+      setLoadError("Inicia sesión nuevamente para consultar tus publicaciones.");
+      setLoading(false);
+      return;
+    }
+
+    const { data, error } = await supabase
+      .from("creator_contents")
+      .select("id,title,content_type,subject,access_type,publication_status,created_at,published_at,material_type,course_name")
+      .eq("owner_id", userData.user.id)
+      .order("created_at", { ascending: false })
+      .limit(100);
+
+    if (error) {
+      setLoadError("No se pudieron cargar tus publicaciones. Inténtalo de nuevo.");
+      setLoading(false);
+      return;
+    }
+
+    setContents((data ?? []) as unknown as CreatorContentRow[]);
+    setLoading(false);
+  }
+
+  useEffect(() => {
+    void loadContents();
+  }, []);
+
+  const counts = useMemo(() => ({
+    published: contents.filter((item) => item.publication_status === "published").length,
+    pending: contents.filter((item) => item.publication_status === "pending_review").length,
+    drafts: contents.filter((item) => item.publication_status === "draft").length,
+    materials: contents.filter((item) => item.content_type === "material").length,
+  }), [contents]);
+
   return (
     <main className="min-h-[calc(100dvh-76px)] bg-[#f7faf7] px-4 py-7 text-[#202a23] sm:px-7 sm:py-10">
       <div className="mx-auto max-w-7xl">
@@ -32,17 +98,14 @@ export default function CreatorStudioHome() {
 
         <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {[
-            { label: "Cursos publicados", value: "—" },
-            { label: "Estudiantes", value: "—" },
-            { label: "Visualizaciones", value: "—" },
-            { label: "Ingresos", value: "—" },
+            { label: "Publicados", value: counts.published },
+            { label: "En revisión", value: counts.pending },
+            { label: "Borradores", value: counts.drafts },
+            { label: "Materiales", value: counts.materials },
           ].map((metric) => (
             <div key={metric.label} className="rounded-2xl border border-[#e0e8e0] bg-white p-5 shadow-sm">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-[#6e7b70]">{metric.label}</span>
-              </div>
-              <p className="mt-4 text-3xl font-black text-[#29382d]">{metric.value}</p>
-              <p className="mt-1 text-[11px] text-[#8a968c]">Se mostrará cuando conectemos tus publicaciones</p>
+              <span className="text-xs font-semibold text-[#6e7b70]">{metric.label}</span>
+              <p className="mt-4 text-3xl font-black text-[#29382d]">{loading ? "—" : metric.value}</p>
             </div>
           ))}
         </div>
@@ -50,13 +113,55 @@ export default function CreatorStudioHome() {
         <div className="mt-7 grid gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(280px,.85fr)]">
           <section className="rounded-3xl border border-[#dfe8df] bg-white p-6 shadow-sm sm:p-8">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="text-xl font-black">Mis cursos</h2>
+              <h2 className="text-xl font-black">Mis publicaciones</h2>
+              <button
+                type="button"
+                onClick={() => void loadContents()}
+                disabled={loading}
+                className="inline-flex min-h-9 items-center gap-2 rounded-lg px-3 text-xs font-bold text-[#647468] transition hover:bg-[#f1f6f1] disabled:opacity-40"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} /> Actualizar
+              </button>
+            </div>
+
+            {loadError && <p role="alert" className="mt-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{loadError}</p>}
+
+            {loading ? (
+              <div className="mt-6 space-y-3" aria-live="polite">
+                {[0, 1, 2].map((item) => <div key={item} className="h-[76px] animate-pulse rounded-xl bg-[#f0f5f0]" />)}
               </div>
-            </div>
-            <div className="mt-7 flex min-h-[250px] flex-col items-center justify-center px-5 py-8 text-center">
-              <h3 className="text-lg font-extrabold">Todavía no has publicado contenido</h3>
-            </div>
+            ) : contents.length === 0 ? (
+              <div className="flex min-h-[250px] flex-col items-center justify-center px-5 py-8 text-center">
+                <h3 className="text-lg font-extrabold">Todavía no has publicado contenido</h3>
+                <p className="mt-2 max-w-sm text-sm leading-6 text-[#78837a]">Tus cursos y materiales aparecerán aquí después de subirlos.</p>
+              </div>
+            ) : (
+              <div className="mt-5 divide-y divide-[#edf1ed]">
+                {contents.map((item) => (
+                  <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-4 first:pt-1">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className={`rounded-full px-2.5 py-1 text-[10px] font-extrabold ${item.content_type === "course" ? "bg-[#edf5ff] text-[#365b88]" : "bg-[#eef6ed] text-[#3c7045]"}`}>
+                          {item.content_type === "course" ? "Curso" : "Material ICFES"}
+                        </span>
+                        <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${item.publication_status === "published" ? "bg-[#eaf7ec] text-[#367146]" : item.publication_status === "pending_review" ? "bg-[#fff4e3] text-[#946529]" : "bg-[#f0f2f0] text-[#677168]"}`}>
+                          {statusLabel(item.publication_status)}
+                        </span>
+                      </div>
+                      <p className="mt-2 truncate text-sm font-extrabold text-[#29362d]">{item.title}</p>
+                      <p className="mt-1 text-[11px] text-[#758176]">{item.subject} · {item.access_type === "premium" ? "Premium" : "Gratis"}</p>
+                    </div>
+                    {item.publication_status === "published" ? (
+                      <Link href={`/explorador/${item.id}`} className="inline-flex min-h-9 items-center rounded-lg border border-[#d6e5d7] bg-white px-3 text-xs font-bold text-[#356b42] transition hover:-translate-y-0.5 hover:bg-[#f2f8f2]">
+                        Ver publicación
+                      </Link>
+                    ) : (
+                      <span className="text-[10px] font-semibold text-[#8a958b]">{item.publication_status === "pending_review" ? "Esperando revisión" : "Sin publicar"}</span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
           </section>
 
           <aside className="rounded-3xl border border-[#f0dcc3] bg-[#fff5e9] p-6 sm:p-7">
@@ -66,10 +171,10 @@ export default function CreatorStudioHome() {
             </p>
             <div className="mt-5 space-y-3 border-t border-[#efddc8] pt-5 text-sm font-semibold text-[#51483e]">
               <div>Tu contenido debe ser propio o contar con permisos.</div>
-              <div className="flex gap-2">Los precios se elegirán dentro de bandas autorizadas.</div>
+              <div>Los precios se elegirán dentro de bandas autorizadas.</div>
             </div>
             <p className="mt-5 text-[11px] leading-5 text-[#887867]">
-              La autorización comercial y los cobros todavía no están conectados.
+              Las ventas y membresías se habilitarán después de conectar la revisión comercial y los pagos.
             </p>
           </aside>
         </div>

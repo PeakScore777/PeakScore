@@ -7751,6 +7751,20 @@ test("los subtítulos Live separan palabras reales y resaltan la palabra activa"
   assert.match(lessonTutorSource, /voiceSubtitlePlaybackActive/);
 });
 
+test("la memoria adaptativa reconoce estados guardados tanto por voz como por texto", () => {
+  const diagnostic = scope.summarizeIcfesLearningSignals([
+    { concept: "Mitosis", learning_state: "understands", confidence: 0.92 },
+    { concept: "Meiosis", learning_state: "misconception", misconception: "Confunde meiosis I con mitosis", confidence: 0.91 },
+    { concept: "ADN", learning_state: "struggling", confidence: 0.88 },
+    { concept: "Fotosíntesis", learning_state: "mastered", confidence: 0.95 },
+  ]);
+  assert.ok(diagnostic.strengths.includes("Mitosis"));
+  assert.ok(diagnostic.strengths.includes("Fotosíntesis"));
+  assert.ok(diagnostic.priorityConcepts.includes("Meiosis"));
+  assert.ok(diagnostic.priorityConcepts.includes("ADN"));
+  assert.equal(diagnostic.recommendedApproach, "reteach");
+});
+
 test("OmegaX Live guarda señales de aprendizaje solo con evidencia y límite atómico", async () => {
   const tools = await readFile(new URL("../lib/ai/orby-live-tools.ts", import.meta.url), "utf8");
   const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");

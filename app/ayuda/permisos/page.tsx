@@ -2,12 +2,10 @@ import Image from "next/image";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import {
-  Camera,
   Check,
   ImageIcon,
   Monitor,
   Play,
-  ShieldCheck,
   Trash2,
   Smartphone,
   Video,

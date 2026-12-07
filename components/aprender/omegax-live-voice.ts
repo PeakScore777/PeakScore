@@ -31,7 +31,7 @@ function base64ToBytes(data: string): Uint8Array {
 }
 
 export class OmegaXLiveVoice {
-  private session: { sendClientContent: (payload: unknown) => void; close: () => void } | null = null;
+  private session: { sendClientContent: (payload: unknown) => void; sendRealtimeInput?: (payload: unknown) => void; close: () => void } | null = null;
   private queue: Pending[] = [];
   private current: (Pending & { chunks: Uint8Array[]; rate: number; timer: number }) | null = null;
   alive = false;
@@ -55,8 +55,12 @@ export class OmegaXLiveVoice {
           callbacks: {
             onopen: () => { window.clearTimeout(timer); resolve(); },
             onmessage: (message) => voice.onMessage(message as unknown as Record<string, unknown>),
-            onerror: () => voice.die(),
-            onclose: () => voice.die(),
+            onerror: () => { console.warn("[OmegaX Voice] GEMINI_LIVE socket error."); voice.die(); },
+            onclose: (event) => {
+              const closeEvent = event as unknown as { code?: number; reason?: string } | undefined;
+              if (voice.alive) console.warn("[OmegaX Voice] GEMINI_LIVE closed.", { code: closeEvent?.code, reason: String(closeEvent?.reason ?? "").slice(0, 160), sessionAgeMs: Date.now() - voice.connectedAt });
+              voice.die();
+            },
           },
         }).then((session) => { voice.session = session as unknown as OmegaXLiveVoice["session"]; }).catch(reject);
       });
@@ -90,18 +94,31 @@ export class OmegaXLiveVoice {
     if (this.current || !this.alive || !this.session) return;
     const next = this.queue.shift();
     if (!next) return;
-    // A line that produces no audio in 10 s means a stuck session: invalidate it
-    // so the engine reconnects instead of trusting it again.
-    const timer = window.setTimeout(() => {
-      console.warn("[OmegaX Voice] GEMINI_LIVE line timeout; session invalidated.", { sessionAgeMs: Date.now() - this.connectedAt });
-      this.close();
-    }, 10_000);
-    this.current = { ...next, chunks: [], rate: 24_000, timer };
+    this.current = { ...next, chunks: [], rate: 24_000, timer: 0 };
+    // Audio streams at about real time, so a long line can take >10 s in total.
+    // Only silence counts as stuck: 12 s before the first chunk, 5 s between chunks.
+    this.armTimer(12_000);
     try {
-      this.session.sendClientContent({ turns: [{ role: "user", parts: [{ text: "«" + next.text + "»" }] }], turnComplete: true });
+      const text = "«" + next.text + "»";
+      // Current Live models take text turns through realtime input;
+      // sendClientContent is only for seeding history and can go unanswered.
+      if (typeof this.session.sendRealtimeInput === "function") this.session.sendRealtimeInput({ text });
+      else this.session.sendClientContent({ turns: [{ role: "user", parts: [{ text }] }], turnComplete: true });
     } catch {
       this.die();
     }
+  }
+
+  private armTimer(ms: number) {
+    const current = this.current;
+    if (!current) return;
+    window.clearTimeout(current.timer);
+    current.timer = window.setTimeout(() => {
+      if (this.current !== current) return;
+      if (current.chunks.length) { this.finish(); return; }
+      console.warn("[OmegaX Voice] GEMINI_LIVE line timeout; session invalidated.", { sessionAgeMs: Date.now() - this.connectedAt });
+      this.close();
+    }, ms);
   }
 
   private onMessage(message: Record<string, unknown>) {
@@ -111,7 +128,7 @@ export class OmegaXLiveVoice {
       for (const pending of this.queue.splice(0)) pending.resolve(null);
       if (!this.current) this.close();
     }
-    const content = message.serverContent as { modelTurn?: { parts?: Array<{ inlineData?: { data?: string; mimeType?: string } }> }; turnComplete?: boolean } | undefined;
+    const content = message.serverContent as { modelTurn?: { parts?: Array<{ inlineData?: { data?: string; mimeType?: string } }> }; turnComplete?: boolean; interrupted?: boolean } | undefined;
     if (!content || !this.current) return;
     for (const part of content.modelTurn?.parts ?? []) {
       const data = part.inlineData?.data;
@@ -119,8 +136,9 @@ export class OmegaXLiveVoice {
       const rate = Number(part.inlineData?.mimeType?.match(/rate=(\d+)/)?.[1]);
       if (rate) this.current.rate = rate;
       this.current.chunks.push(base64ToBytes(data));
+      this.armTimer(5_000);
     }
-    if (content.turnComplete) this.finish();
+    if (content.turnComplete || (content.interrupted && this.current?.chunks.length)) this.finish();
   }
 
   private finish() {

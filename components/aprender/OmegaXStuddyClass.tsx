@@ -228,7 +228,7 @@ export default function OmegaXStuddyClass({
     // 1) Gemini Live voice. A dead, stuck or GoAway'd session is replaced and the
     //    line is read again on the fresh session (up to two attempts).
     const started = performance.now();
-    for (let attempt = 0; attempt < 2 && !stoppedRef.current; attempt += 1) {
+    for (let attempt = 0; attempt < 3 && !stoppedRef.current; attempt += 1) {
       let live = liveVoiceRef.current ?? await liveVoiceReadyRef.current;
       if (!live || !live.alive || live.draining) {
         if (attempt === 0 && Date.now() < liveReconnectAtRef.current && liveVoiceReadyRef.current) live = await liveVoiceReadyRef.current;
@@ -346,8 +346,14 @@ export default function OmegaXStuddyClass({
       if (!blob) {
         // A quick reaction is only worth it in the natural voice; skip it otherwise.
         if (naturalOnly) { setSubtitle({ text: "", spoken: 0 }); finish(); return; }
-        console.warn("[OmegaX Voice] BROWSER_TTS used for a line (no Gemini audio).");
-        speakWithBrowser(text, finish);
+        // Never switch to the generic browser voice mid-class: show the line
+        // as subtitles at speaking pace; Live reconnects for the next line.
+        console.warn("[OmegaX Voice] No Gemini audio for this line; subtitles only (browser voice disabled).");
+        const started = Date.now();
+        const total = Math.max(1_500, text.length * 62);
+        const tick = window.setInterval(() => setSubtitle((current) => current.text === text ? { text, spoken: Math.min(text.length, Math.round(text.length * (Date.now() - started) / total)) } : current), 120);
+        const timer = window.setTimeout(() => { window.clearInterval(tick); finish(); }, total);
+        speechEndRef.current = () => { window.clearInterval(tick); window.clearTimeout(timer); finish(); };
         return;
       }
       const url = URL.createObjectURL(blob);
@@ -362,13 +368,13 @@ export default function OmegaXStuddyClass({
       player.onerror = () => {
         console.error("[OmegaX Voice] Audio decode/playback error.", { code: player.error?.code, size: blob.size, type: blob.type });
         URL.revokeObjectURL(url);
-        speakWithBrowser(text, finish);
+        finish();
       };
       speechEndRef.current = () => { player.pause(); cleanup(); };
       void player.play().catch((reason) => {
         console.error("[OmegaX Voice] play() rejected.", { name: reason instanceof Error ? reason.name : String(reason) });
         // Autoplay restriction: retry once shortly instead of switching voices.
-        window.setTimeout(() => { void player.play().catch(() => { URL.revokeObjectURL(url); speakWithBrowser(text, finish); }); }, 300);
+        window.setTimeout(() => { void player.play().catch(() => { URL.revokeObjectURL(url); finish(); }); }, 300);
       });
     });
   }), [speakWithBrowser]);

@@ -29,13 +29,18 @@ export class CloudflareWorkersAIError extends Error {
 }
 
 const PEAKSCORE_DAILY_NEURON_LIMIT = 8_000;
+/**
+ * Text/transcription calls may only use the budget up to this mark, so the last
+ * 2,000 neurons (~11 drawings) stay reserved for class images. Same free cap.
+ */
+const PEAKSCORE_TEXT_NEURON_CEILING = 6_000;
 
 /** Reserve before inference. Missing SQL state or exhausted budget fails closed. */
-async function reserveCloudflareNeurons(estimatedNeurons: number) {
+async function reserveCloudflareNeurons(estimatedNeurons: number, dailyLimit = PEAKSCORE_TEXT_NEURON_CEILING) {
   const bounded = Math.max(1, Math.min(8_000, Math.ceil(estimatedNeurons)));
   const { data, error } = await supabaseAdmin.rpc("orby_reserve_cloudflare_neuron_budget", {
     p_neurons: bounded,
-    p_daily_limit: PEAKSCORE_DAILY_NEURON_LIMIT,
+    p_daily_limit: Math.min(PEAKSCORE_DAILY_NEURON_LIMIT, dailyLimit),
   });
   if (error || !data || typeof data !== "object") {
     // Keep credentials and user content out of logs; retain the Postgres
@@ -204,7 +209,7 @@ export async function generateWithCloudflareImage(
   let response: Response;
   if (modelKey === "klein4b") {
     // Cloudflare requires multipart even for text-only Klein 4B requests.
-    await reserveCloudflareNeurons(180);
+    await reserveCloudflareNeurons(180, PEAKSCORE_DAILY_NEURON_LIMIT);
     const form = new FormData();
     form.set("prompt", normalized);
     form.set("width", String(Math.min(1024, Math.max(512, Math.round(size.width / 16) * 16))));
@@ -227,7 +232,7 @@ export async function generateWithCloudflareImage(
     if (!Number.isInteger(steps) || steps < 4 || steps > 8) {
       throw new CloudflareWorkersAIError("INVALID_IMAGE_STEPS");
     }
-    await reserveCloudflareNeurons(300 + steps * 180);
+    await reserveCloudflareNeurons(300 + steps * 180, PEAKSCORE_DAILY_NEURON_LIMIT);
     try {
       response = await fetch(
         `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${model}`,

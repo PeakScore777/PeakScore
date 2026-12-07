@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { FileText, Plus } from "lucide-react";
 
 export default function CreatorStudioHome() {
   return (
@@ -11,13 +11,23 @@ export default function CreatorStudioHome() {
           <div>
             <h1 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">Creator Studio</h1>
           </div>
-          <Link
-            href="/profesor/crear"
-            className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#218f4b] px-5 text-sm font-extrabold text-white shadow-[0_3px_0_#176f39] transition hover:bg-[#197d40]"
-          >
-            <Plus className="h-4 w-4" />
-            Crear curso
-          </Link>
+          <div className="flex flex-wrap gap-3">
+            <Link
+              href="/profesor/crear"
+              className="group relative inline-flex min-h-12 items-center justify-center gap-2 overflow-hidden rounded-xl border border-[#1e8d49] bg-gradient-to-b from-[#2fb96b] to-[#198447] px-6 text-sm font-extrabold text-white shadow-[0_4px_0_#116b37,0_9px_22px_rgba(29,145,72,.20)] transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_6px_0_#116b37,0_14px_26px_rgba(29,145,72,.25)] active:translate-y-[2px] active:shadow-[0_1px_0_#116b37] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#39a965]/25"
+            >
+              <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 -skew-x-[-20deg] bg-white/20 transition-transform duration-700 group-hover:translate-x-[420%]" />
+              <Plus className="relative z-10 h-4 w-4 transition-transform duration-200 group-hover:rotate-90" />
+              <span className="relative z-10">Crear curso</span>
+            </Link>
+            <Link
+              href="/profesor/material"
+              className="group relative inline-flex min-h-12 items-center justify-center gap-2 overflow-hidden rounded-xl border border-[#bfd9c3] bg-gradient-to-b from-white to-[#edf7ee] px-5 text-sm font-extrabold text-[#326b40] shadow-[0_3px_0_#d6e7d8,0_8px_18px_rgba(35,85,47,.06)] transition-all duration-200 hover:-translate-y-1 hover:border-[#9bc6a3] hover:shadow-[0_5px_0_#c5dfc9,0_13px_24px_rgba(35,85,47,.10)] active:translate-y-[2px] active:shadow-none focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#39a965]/20"
+            >
+              <FileText className="h-4 w-4 transition-transform duration-200 group-hover:-translate-y-0.5" />
+              Subir material ICFES
+            </Link>
+          </div>
         </div>
 
         <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -45,15 +55,7 @@ export default function CreatorStudioHome() {
               </div>
             </div>
             <div className="mt-7 flex min-h-[250px] flex-col items-center justify-center px-5 py-8 text-center">
-              <h3 className="text-lg font-extrabold">Todavía no tienes cursos</h3>
-              <Link
-                href="/profesor/crear"
-                className="group relative mt-6 inline-flex min-h-12 items-center justify-center gap-2 overflow-hidden rounded-xl border border-[#1e8d49] bg-gradient-to-b from-[#2fb96b] to-[#198447] px-6 text-sm font-extrabold text-white shadow-[0_4px_0_#116b37,0_9px_22px_rgba(29,145,72,.20)] transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_6px_0_#116b37,0_14px_26px_rgba(29,145,72,.25)] active:translate-y-[2px] active:shadow-[0_1px_0_#116b37,0_3px_9px_rgba(29,145,72,.18)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#39a965]/25"
-              >
-                <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 -skew-x-[-20deg] bg-white/20 transition-transform duration-700 group-hover:translate-x-[420%]" />
-                <Plus className="relative z-10 h-4 w-4 transition-transform duration-200 group-hover:rotate-90" />
-                <span className="relative z-10">Preparar mi primer curso</span>
-              </Link>
+              <h3 className="text-lg font-extrabold">Todavía no has publicado contenido</h3>
             </div>
           </section>
 

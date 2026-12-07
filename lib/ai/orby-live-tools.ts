@@ -260,6 +260,24 @@ export const ORBY_LIVE_KNOWLEDGE_TOOLS: Tool[] = [
           required: ["query"],
         },
       },
+      {
+        name: "record_orby_learning_signal",
+        behavior: Behavior.NON_BLOCKING,
+        description: "Persist one evidence-based learning observation from the student's OWN spoken or written answer. Call only after the student has attempted an explanation, prediction or exercise and the evidence is strong; never infer mastery from the tutor's own explanation, a greeting, silence, yes/no without context, or an unattempted question. Use understands only when the student correctly explains or applies the concept with clear reasoning; use needs_review for partial understanding, misconception for a specific incorrect idea, struggling when the student cannot proceed despite a concrete attempt. Set confidence at 0.8–1 only when the actual answer supports the classification; otherwise do not call the tool. Keep misconception and teachingHint short, concrete and respectful. Record at most one signal for a concept in a student turn. This is a revisable learning observation, not a grade or permanent diagnosis. The student may revisit the same topic later, so record what was demonstrated and what teaching approach may help next time.",
+        parameters: {
+          type: Type.OBJECT,
+          properties: {
+            subject: { type: Type.STRING, description: "One current Saber 11 subject: Matemáticas, Lectura Crítica, Sociales y Ciudadanas, Ciencias Naturales or Inglés." },
+            topic: { type: Type.STRING, description: "The active lesson topic, maximum 160 characters." },
+            concept: { type: Type.STRING, description: "One specific concept demonstrated in the student's answer, maximum 160 characters." },
+            learningState: { type: Type.STRING, format: "enum", enum: ["understands", "needs_review", "misconception", "struggling"], description: "Evidence-based interpretation of the student's actual answer." },
+            misconception: { type: Type.STRING, description: "Optional precise misconception, maximum 400 characters. Empty when none was observed." },
+            teachingHint: { type: Type.STRING, description: "Optional next teaching approach or useful hint, maximum 400 characters." },
+            confidence: { type: Type.NUMBER, minimum: 0.8, maximum: 1, description: "Confidence based only on the student's demonstrated reasoning, never the tutor's own explanation." },
+          },
+          required: ["subject", "topic", "concept", "learningState", "confidence"],
+        },
+      },
     ],
   },
 ];

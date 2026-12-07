@@ -1,16 +1,18 @@
 "use client";
 
 import Link from "next/link";
+import * as tus from "tus-js-client";
 import { useMemo, useState, type ChangeEvent } from "react";
+import { supabase } from "@/lib/supabase/browser";
 import {
   ArrowLeft,
   ArrowRight,
-  BookOpen,
   Check,
   CheckCircle2,
   FileText,
   FileVideo,
   ImagePlus,
+  LoaderCircle,
   LockKeyhole,
   Upload,
 } from "lucide-react";
@@ -23,12 +25,114 @@ const MATERIAL_STEPS = ["Archivo", "Detalles", "Material", "Acceso", "Revisión"
 
 type ContentType = "course" | "material";
 type AccessType = "free" | "premium";
+type AssetKind = "course_video" | "material_file" | "thumbnail";
 
 const primaryButton =
   "group relative inline-flex min-h-12 items-center justify-center gap-2 overflow-hidden rounded-xl border border-[#1e8d49] bg-gradient-to-b from-[#2fb96b] to-[#198447] px-6 text-sm font-extrabold text-white shadow-[0_4px_0_#116b37,0_9px_22px_rgba(29,145,72,.20)] transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_6px_0_#116b37,0_14px_26px_rgba(29,145,72,.25)] active:translate-y-[2px] active:shadow-[0_1px_0_#116b37,0_3px_9px_rgba(29,145,72,.18)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#39a965]/25 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0";
 
 const quietButton =
   "inline-flex min-h-11 items-center justify-center rounded-xl border border-[#dfe8df] bg-white px-5 text-sm font-bold text-[#526456] shadow-[0_2px_0_#e6ece6] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#c4d8c7] hover:bg-[#f6faf6] hover:shadow-[0_4px_12px_rgba(35,77,45,.08)] active:translate-y-[1px] active:shadow-none focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#39a965]/20";
+
+function mimeForFile(file: File, kind: AssetKind): string {
+  if (file.type) return file.type;
+  const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+  const map: Record<string, string> = {
+    mp4: "video/mp4",
+    webm: "video/webm",
+    pdf: "application/pdf",
+    doc: "application/msword",
+    docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ppt: "application/vnd.ms-powerpoint",
+    pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    xls: "application/vnd.ms-excel",
+    xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    png: "image/png",
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    webp: "image/webp",
+  };
+  const resolved = map[ext];
+  if (!resolved) return "";
+  if (kind === "course_video" && !resolved.startsWith("video/")) return "";
+  if (kind === "thumbnail" && !resolved.startsWith("image/")) return "";
+  if (kind === "material_file" && resolved.startsWith("image/")) return "";
+  return resolved;
+}
+
+function safeFilename(filename: string): string {
+  const cleaned = filename
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-zA-Z0-9._-]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^[.-]+|[.-]+$/g, "")
+    .slice(-120);
+  return cleaned || "archivo";
+}
+
+function formatBytes(bytes: number): string {
+  const mb = bytes / (1024 * 1024);
+  return mb >= 1024 ? (mb / 1024).toFixed(2) + " GB" : mb.toFixed(1) + " MB";
+}
+
+function uploadWithTus(
+  file: File,
+  path: string,
+  token: string,
+  onProgress: (progress: number) => void,
+): Promise<void> {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const apiKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!supabaseUrl || !apiKey) {
+    return Promise.reject(new Error("Falta la configuración pública de Supabase."));
+  }
+
+  let storageOrigin: string;
+  try {
+    const parsed = new URL(supabaseUrl);
+    if (!parsed.hostname.endsWith(".supabase.co")) {
+      throw new Error("El host de Storage no tiene el formato esperado.");
+    }
+    storageOrigin = "https://" + parsed.hostname.replace(/\.supabase\.co$/, ".storage.supabase.co");
+  } catch {
+    return Promise.reject(new Error("No se pudo preparar la conexión segura de Storage."));
+  }
+
+  return new Promise((resolve, reject) => {
+    const upload = new tus.Upload(file, {
+      endpoint: storageOrigin + "/storage/v1/upload/resumable",
+      headers: {
+        apikey: apiKey,
+        "x-signature": token,
+      },
+      metadata: {
+        bucketName: "creator-content",
+        objectName: path,
+        contentType: file.type || mimeForFile(file, "material_file"),
+        cacheControl: "3600",
+      },
+      chunkSize: 6 * 1024 * 1024,
+      retryDelays: [0, 3000, 5000, 10000, 20000],
+      uploadDataDuringCreation: true,
+      removeFingerprintOnSuccess: true,
+      onError(error) {
+        reject(error);
+      },
+      onProgress(bytesUploaded, bytesTotal) {
+        if (bytesTotal > 0) onProgress(Math.min(100, Math.round((bytesUploaded / bytesTotal) * 100)));
+      },
+      onSuccess() {
+        onProgress(100);
+        resolve();
+      },
+    });
+
+    void upload.findPreviousUploads().then((previousUploads) => {
+      if (previousUploads.length > 0) upload.resumeFromPreviousUpload(previousUploads[0]);
+      upload.start();
+    }).catch(reject);
+  });
+}
 
 export default function CreatorCourseWizard({
   initialType = "course",
@@ -50,34 +154,42 @@ export default function CreatorCourseWizard({
   const [materialFocus, setMaterialFocus] = useState("");
   const [access, setAccess] = useState<AccessType>("free");
   const [priceBand, setPriceBand] = useState(PRICE_BANDS[1]);
-  const [captionsIncluded, setCaptionsIncluded] = useState(false);
   const [rightsConfirmed, setRightsConfirmed] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+  const [submitMessage, setSubmitMessage] = useState("");
+  const [publishedStatus, setPublishedStatus] = useState<"published" | "pending_review" | null>(null);
 
   const steps = contentType === "course" ? COURSE_STEPS : MATERIAL_STEPS;
   const selectedFile = contentType === "course" ? videoFile : materialFile;
+
   const formattedSize = useMemo(() => {
     if (!selectedFile) return "";
-    const mb = selectedFile.size / (1024 * 1024);
-    return mb >= 1024 ? (mb / 1024).toFixed(2) + " GB" : mb.toFixed(1) + " MB";
+    return formatBytes(selectedFile.size);
   }, [selectedFile]);
 
   function changeContentType(nextType: ContentType) {
+    if (isSubmitting) return;
     setContentType(nextType);
     setFileError("");
+    setSubmitError("");
+    setVideoFile(null);
+    setMaterialFile(null);
+    setThumbnailFile(null);
   }
 
   function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0] ?? null;
     if (!file) return;
 
-    if (contentType === "course" && !file.type.startsWith("video/")) {
-      setFileError("Selecciona un archivo de video.");
-      event.target.value = "";
-      return;
-    }
-
-    if (contentType === "material" && !/\.(pdf|doc|docx|ppt|pptx|xls|xlsx)$/i.test(file.name)) {
-      setFileError("Selecciona un documento válido para tu material ICFES.");
+    const kind: AssetKind = contentType === "course" ? "course_video" : "material_file";
+    const mime = mimeForFile(file, kind);
+    const maxBytes = kind === "course_video" ? 45 * 1024 * 1024 : 15 * 1024 * 1024;
+    if (!mime || file.size <= 0 || file.size > maxBytes) {
+      setFileError(kind === "course_video"
+        ? "Usa un video MP4 o WebM de máximo 45 MB."
+        : "Usa PDF, DOC, DOCX, PPT, PPTX, XLS o XLSX de máximo 15 MB.");
       event.target.value = "";
       return;
     }
@@ -89,7 +201,15 @@ export default function CreatorCourseWizard({
 
   function handleThumbnailChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0] ?? null;
-    if (file?.type.startsWith("image/")) setThumbnailFile(file);
+    if (!file) return;
+    const mime = mimeForFile(file, "thumbnail");
+    if (!mime || file.size <= 0 || file.size > 2 * 1024 * 1024) {
+      setFileError("La portada debe ser PNG, JPG o WebP y pesar máximo 2 MB.");
+      event.target.value = "";
+      return;
+    }
+    setFileError("");
+    setThumbnailFile(file);
   }
 
   const canContinue = [
@@ -102,6 +222,157 @@ export default function CreatorCourseWizard({
 
   function nextStep() {
     if (canContinue && step < steps.length - 1) setStep((current) => current + 1);
+  }
+
+  async function uploadAsset(args: {
+    userId: string;
+    contentId: string;
+    file: File;
+    kind: AssetKind;
+    progressBase: number;
+    progressWeight: number;
+    onProgress: (value: number) => void;
+  }): Promise<string> {
+    const { userId, contentId, file, kind, progressBase, progressWeight, onProgress } = args;
+    const assetId = crypto.randomUUID();
+    const mimeType = mimeForFile(file, kind);
+    if (!mimeType) throw new Error("El formato del archivo no está permitido.");
+    const path = [
+      userId,
+      contentId,
+      kind,
+      assetId + "-" + safeFilename(file.name),
+    ].join("/");
+
+    const { error: assetError } = await supabase.from("creator_content_assets").insert({
+      id: assetId,
+      content_id: contentId,
+      owner_id: userId,
+      asset_type: kind,
+      bucket_id: "creator-content",
+      object_path: path,
+      original_filename: file.name.slice(0, 180),
+      mime_type: mimeType,
+      file_size_bytes: file.size,
+    });
+    if (assetError) throw assetError;
+
+    const { error: reserveError } = await supabase.rpc("reserve_creator_content_upload", {
+      p_asset_id: assetId,
+    });
+    if (reserveError) {
+      if (reserveError.message.includes("creator_storage_budget_exceeded")) {
+        throw new Error("Se alcanzó el espacio reservado para Creator. PeakScore mantiene un límite de almacenamiento para proteger el plan gratuito.");
+      }
+      throw reserveError;
+    }
+
+    const { data: signedData, error: signedError } = await supabase.storage
+      .from("creator-content")
+      .createSignedUploadUrl(path);
+    if (signedError || !signedData?.token) {
+      throw signedError ?? new Error("No se pudo generar el permiso temporal de subida.");
+    }
+
+    await uploadWithTus(file, path, signedData.token, (progress) => {
+      onProgress(Math.min(99, Math.round(progressBase + progressWeight * progress / 100)));
+    });
+
+    const { error: completeError } = await supabase.rpc("complete_creator_content_upload", {
+      p_asset_id: assetId,
+    });
+    if (completeError) throw completeError;
+    return assetId;
+  }
+
+  async function submitContent() {
+    if (!selectedFile || !rightsConfirmed || isSubmitting || publishedStatus) return;
+
+    setIsSubmitting(true);
+    setSubmitError("");
+    setSubmitMessage("");
+    setUploadProgress(0);
+
+    let contentId = "";
+    try {
+      const { data: userData, error: userError } = await supabase.auth.getUser();
+      if (userError || !userData.user) throw new Error("Tu sesión terminó. Vuelve a iniciar sesión para publicar.");
+
+      const userId = userData.user.id;
+      contentId = crypto.randomUUID();
+
+      const { error: contentError } = await supabase.from("creator_contents").insert({
+        id: contentId,
+        owner_id: userId,
+        content_type: contentType,
+        title: title.trim(),
+        description: description.trim(),
+        subject,
+        course_name: contentType === "course" ? courseName.trim() : null,
+        material_type: contentType === "material" ? materialType : null,
+        material_topic: contentType === "material" ? materialFocus.trim() : null,
+        access_type: access,
+        price_band: access === "premium" ? priceBand : null,
+      });
+      if (contentError) throw contentError;
+
+      const mainAssetId = await uploadAsset({
+        userId,
+        contentId,
+        file: selectedFile,
+        kind: contentType === "course" ? "course_video" : "material_file",
+        progressBase: 0,
+        progressWeight: thumbnailFile ? 85 : 100,
+        onProgress: setUploadProgress,
+      });
+
+      if (contentType === "course") {
+        const { error: chapterError } = await supabase.from("creator_content_chapters").insert({
+          id: crypto.randomUUID(),
+          content_id: contentId,
+          owner_id: userId,
+          asset_id: mainAssetId,
+          title: chapterName.trim(),
+          sort_order: 1,
+        });
+        if (chapterError) throw chapterError;
+      }
+
+      if (thumbnailFile) {
+        await uploadAsset({
+          userId,
+          contentId,
+          file: thumbnailFile,
+          kind: "thumbnail",
+          progressBase: 85,
+          progressWeight: 15,
+          onProgress: setUploadProgress,
+        });
+      }
+
+      const { data: submitted, error: submitError } = await supabase.rpc("submit_creator_content", {
+        p_content_id: contentId,
+      });
+      if (submitError) throw submitError;
+
+      const status = (submitted as { publication_status?: string } | null)?.publication_status;
+      if (status === "published") {
+        setPublishedStatus("published");
+        setSubmitMessage("Tu contenido gratuito ya está publicado en el Explorador.");
+      } else {
+        setPublishedStatus("pending_review");
+        setSubmitMessage("Tu contenido premium se guardó y quedó pendiente de revisión comercial. Todavía no se vende ni se desbloquea para estudiantes.");
+      }
+      setUploadProgress(100);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "No se pudo completar la publicación.";
+      setSubmitError(message);
+      if (contentId) {
+        setSubmitMessage("Se conservó el borrador cuando fue posible. Puedes revisar los datos y volver a intentarlo desde Creator Studio.");
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -122,9 +393,10 @@ export default function CreatorCourseWizard({
             <button
               key={label}
               type="button"
-              onClick={() => index < step && setStep(index)}
+              onClick={() => index < step && !isSubmitting && setStep(index)}
               className="min-w-0 text-left"
               aria-current={index === step ? "step" : undefined}
+              disabled={isSubmitting}
             >
               <span className={`mb-2 block h-1.5 rounded-full transition-colors duration-300 ${index <= step ? "bg-[#25894b]" : "bg-[#dce5dc]"}`} />
               <span className={`hidden text-[11px] font-bold sm:block ${index === step ? "text-[#236a3a]" : "text-[#879187]"}`}>{label}</span>
@@ -145,7 +417,8 @@ export default function CreatorCourseWizard({
                   type="button"
                   onClick={() => changeContentType("course")}
                   aria-pressed={contentType === "course"}
-                  className={`rounded-2xl border p-4 text-left transition-all duration-200 hover:-translate-y-0.5 ${contentType === "course" ? "border-[#4a9a60] bg-[#f0f8f0] shadow-[0_4px_14px_rgba(37,137,75,.10)] ring-2 ring-[#4a9a60]/10" : "border-[#e1e9e1] bg-white hover:bg-[#f8fbf8]"}`}
+                  disabled={isSubmitting || Boolean(publishedStatus)}
+                  className={`rounded-2xl border p-4 text-left transition-all duration-200 hover:-translate-y-0.5 disabled:cursor-not-allowed ${contentType === "course" ? "border-[#4a9a60] bg-[#f0f8f0] shadow-[0_4px_14px_rgba(37,137,75,.10)] ring-2 ring-[#4a9a60]/10" : "border-[#e1e9e1] bg-white hover:bg-[#f8fbf8]"}`}
                 >
                   <span className="flex items-center gap-3">
                     <span className="flex size-11 items-center justify-center rounded-xl bg-[#e5f4e7] text-[#39804d]"><FileVideo className="h-5 w-5" /></span>
@@ -159,7 +432,8 @@ export default function CreatorCourseWizard({
                   type="button"
                   onClick={() => changeContentType("material")}
                   aria-pressed={contentType === "material"}
-                  className={`rounded-2xl border p-4 text-left transition-all duration-200 hover:-translate-y-0.5 ${contentType === "material" ? "border-[#4a9a60] bg-[#f0f8f0] shadow-[0_4px_14px_rgba(37,137,75,.10)] ring-2 ring-[#4a9a60]/10" : "border-[#e1e9e1] bg-white hover:bg-[#f8fbf8]"}`}
+                  disabled={isSubmitting || Boolean(publishedStatus)}
+                  className={`rounded-2xl border p-4 text-left transition-all duration-200 hover:-translate-y-0.5 disabled:cursor-not-allowed ${contentType === "material" ? "border-[#4a9a60] bg-[#f0f8f0] shadow-[0_4px_14px_rgba(37,137,75,.10)] ring-2 ring-[#4a9a60]/10" : "border-[#e1e9e1] bg-white hover:bg-[#f8fbf8]"}`}
                 >
                   <span className="flex items-center gap-3">
                     <span className="flex size-11 items-center justify-center rounded-xl bg-[#e5f4e7] text-[#39804d]"><FileText className="h-5 w-5" /></span>
@@ -171,20 +445,21 @@ export default function CreatorCourseWizard({
                 </button>
               </div>
 
-              <label className="group flex min-h-[230px] cursor-pointer flex-col items-center justify-center rounded-[26px] border border-[#e5eee5] bg-[#f8fbf8] px-5 py-9 text-center shadow-[inset_0_1px_2px_rgba(35,75,44,.025)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#c8dfcc] hover:bg-[#f2f8f2] hover:shadow-[0_12px_26px_rgba(38,87,49,.07)]">
+              <label className="group flex min-h-[230px] cursor-pointer flex-col items-center justify-center rounded-[26px] border border-[#e5eee5] bg-[#f8fbf8] px-5 py-9 text-center shadow-[inset_0_1px_2px_rgba(35,75,44,.025)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#c8dfcc] hover:bg-[#f2f8f2] hover:shadow-[0_12px_26px_rgba(38,87,49,.07]">
                 <span className="flex size-14 items-center justify-center rounded-2xl bg-[#e5f4e7] text-[#33804a] transition-transform duration-200 group-hover:-translate-y-1 group-hover:scale-105">
                   <Upload className="h-7 w-7" />
                 </span>
                 <span className="mt-4 text-base font-extrabold">
                   {selectedFile ? "Cambiar archivo" : contentType === "course" ? "Selecciona tu video" : "Selecciona tu material"}
                 </span>
-                <span className="mt-1 text-xs text-[#79867b]">
+                <span className="mt-1 max-w-full truncate text-xs text-[#79867b]">
                   {selectedFile ? selectedFile.name : "Haz clic para elegir un archivo de tu dispositivo"}
                 </span>
                 <input
                   type="file"
-                  accept={contentType === "course" ? "video/*" : ".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx"}
+                  accept={contentType === "course" ? "video/mp4,video/webm,.mp4,.webm" : ".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx"}
                   onChange={handleFileChange}
+                  disabled={isSubmitting || Boolean(publishedStatus)}
                   className="sr-only"
                 />
               </label>
@@ -201,6 +476,17 @@ export default function CreatorCourseWizard({
                   <CheckCircle2 className="h-5 w-5 text-[#25894b]" />
                 </div>
               )}
+
+              {contentType === "course" && (
+                <label className="flex min-h-16 cursor-pointer items-center gap-3 rounded-xl border border-[#e2eae2] bg-white p-3 transition hover:bg-[#f8fbf8]">
+                  <ImagePlus className="h-5 w-5 shrink-0 text-[#54815d]" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-xs font-bold text-[#566459]">Portada del curso (opcional)</span>
+                    <span className="block truncate text-[11px] text-[#829084]">{thumbnailFile?.name ?? "Seleccionar imagen"}</span>
+                  </span>
+                  <input type="file" accept="image/png,image/jpeg,image/webp" onChange={handleThumbnailChange} disabled={isSubmitting} className="sr-only" />
+                </label>
+              )}
             </div>
           )}
 
@@ -208,43 +494,38 @@ export default function CreatorCourseWizard({
             <div className="mt-6 grid gap-5 sm:grid-cols-2">
               <div className="sm:col-span-2">
                 <label htmlFor="creator-content-title" className="text-xs font-bold text-[#566459]">{contentType === "course" ? "Título del curso" : "Título del material"}</label>
-                <input id="creator-content-title" value={title} onChange={(event) => setTitle(event.target.value.slice(0, 100))} maxLength={100} placeholder={contentType === "course" ? "Ej. Álgebra para Saber 11" : "Ej. Guía de funciones y ecuaciones"} className="mt-2 h-12 w-full rounded-xl border border-[#d8e1d8] bg-white px-4 text-sm outline-none transition focus:border-[#4d9561] focus:ring-4 focus:ring-[#4d9561]/10" />
+                <input id="creator-content-title" value={title} onChange={(event) => setTitle(event.target.value.slice(0, 100))} maxLength={100} placeholder={contentType === "course" ? "Ej. Álgebra para Saber 11" : "Ej. Guía de funciones y ecuaciones"} disabled={isSubmitting} className="mt-2 h-12 w-full rounded-xl border border-[#d8e1d8] bg-white px-4 text-sm outline-none transition focus:border-[#4d9561] focus:ring-4 focus:ring-[#4d9561]/10" />
                 <p className="mt-1 text-right text-[10px] text-[#8b958c]">{title.length}/100</p>
               </div>
               <div className="sm:col-span-2">
                 <label htmlFor="creator-content-description" className="text-xs font-bold text-[#566459]">Descripción</label>
-                <textarea id="creator-content-description" value={description} onChange={(event) => setDescription(event.target.value.slice(0, 5000))} maxLength={5000} rows={4} placeholder="Explica qué aprenderá el estudiante..." className="mt-2 w-full resize-y rounded-xl border border-[#d8e1d8] bg-white px-4 py-3 text-sm outline-none transition focus:border-[#4d9561] focus:ring-4 focus:ring-[#4d9561]/10" />
+                <textarea id="creator-content-description" value={description} onChange={(event) => setDescription(event.target.value.slice(0, 5000))} maxLength={5000} rows={4} placeholder="Explica qué aprenderá el estudiante..." disabled={isSubmitting} className="mt-2 w-full resize-y rounded-xl border border-[#d8e1d8] bg-white px-4 py-3 text-sm outline-none transition focus:border-[#4d9561] focus:ring-4 focus:ring-[#4d9561]/10" />
               </div>
               <div>
                 <label htmlFor="creator-subject" className="text-xs font-bold text-[#566459]">Materia</label>
-                <select id="creator-subject" value={subject} onChange={(event) => setSubject(event.target.value)} className="mt-2 h-12 w-full rounded-xl border border-[#d8e1d8] bg-white px-3 text-sm outline-none focus:border-[#4d9561]">
+                <select id="creator-subject" value={subject} onChange={(event) => setSubject(event.target.value)} disabled={isSubmitting} className="mt-2 h-12 w-full rounded-xl border border-[#d8e1d8] bg-white px-3 text-sm outline-none focus:border-[#4d9561]">
                   {SUBJECTS.map((item) => <option key={item}>{item}</option>)}
                 </select>
               </div>
               {contentType === "course" ? (
                 <div>
                   <label htmlFor="creator-course-name" className="text-xs font-bold text-[#566459]">Nombre del curso</label>
-                  <input id="creator-course-name" value={courseName} onChange={(event) => setCourseName(event.target.value)} placeholder="Ej. Preparación de Álgebra" className="mt-2 h-12 w-full rounded-xl border border-[#d8e1d8] bg-white px-4 text-sm outline-none focus:border-[#4d9561]" />
+                  <input id="creator-course-name" value={courseName} onChange={(event) => setCourseName(event.target.value)} placeholder="Ej. Preparación de Álgebra" disabled={isSubmitting} className="mt-2 h-12 w-full rounded-xl border border-[#d8e1d8] bg-white px-4 text-sm outline-none focus:border-[#4d9561]" />
                 </div>
               ) : (
                 <div>
                   <label htmlFor="creator-material-type" className="text-xs font-bold text-[#566459]">Tipo de material</label>
-                  <select id="creator-material-type" value={materialType} onChange={(event) => setMaterialType(event.target.value)} className="mt-2 h-12 w-full rounded-xl border border-[#d8e1d8] bg-white px-3 text-sm outline-none focus:border-[#4d9561]">
+                  <select id="creator-material-type" value={materialType} onChange={(event) => setMaterialType(event.target.value)} disabled={isSubmitting} className="mt-2 h-12 w-full rounded-xl border border-[#d8e1d8] bg-white px-3 text-sm outline-none focus:border-[#4d9561]">
                     {MATERIAL_TYPES.map((item) => <option key={item}>{item}</option>)}
                   </select>
                 </div>
               )}
-              <div className="sm:col-span-2">
-                <label htmlFor="creator-thumb" className="text-xs font-bold text-[#566459]">Portada o miniatura (opcional)</label>
-                <label className="mt-2 flex min-h-20 cursor-pointer items-center gap-3 rounded-xl border border-[#d8e1d8] bg-[#fbfdfb] p-4 transition hover:bg-[#f3f8f3]">
-                  <ImagePlus className="h-6 w-6 text-[#54815d]" />
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-bold">{thumbnailFile?.name ?? "Seleccionar imagen de portada"}</span>
-                    <span className="block text-xs text-[#829084]">Imagen que identificará tu publicación</span>
-                  </span>
-                  <input id="creator-thumb" type="file" accept="image/*" onChange={handleThumbnailChange} className="sr-only" />
-                </label>
-              </div>
+              {contentType === "material" && (
+                <div className="sm:col-span-2">
+                  <label htmlFor="creator-material-focus" className="text-xs font-bold text-[#566459]">Tema o competencia ICFES</label>
+                  <input id="creator-material-focus" value={materialFocus} onChange={(event) => setMaterialFocus(event.target.value)} placeholder="Ej. Interpretación de gráficas y datos" disabled={isSubmitting} className="mt-2 h-12 w-full rounded-xl border border-[#d8e1d8] bg-white px-4 text-sm outline-none focus:border-[#4d9561]" />
+                </div>
+              )}
             </div>
           )}
 
@@ -253,7 +534,7 @@ export default function CreatorCourseWizard({
               <div className="mt-6 space-y-5">
                 <div>
                   <label htmlFor="creator-chapter-name" className="text-xs font-bold text-[#566459]">Nombre del primer capítulo</label>
-                  <input id="creator-chapter-name" value={chapterName} onChange={(event) => setChapterName(event.target.value)} placeholder="Ej. Introducción y conceptos clave" className="mt-2 h-12 w-full rounded-xl border border-[#d8e1d8] bg-white px-4 text-sm outline-none focus:border-[#4d9561]" />
+                  <input id="creator-chapter-name" value={chapterName} onChange={(event) => setChapterName(event.target.value)} placeholder="Ej. Introducción y conceptos clave" disabled={isSubmitting} className="mt-2 h-12 w-full rounded-xl border border-[#d8e1d8] bg-white px-4 text-sm outline-none focus:border-[#4d9561]" />
                 </div>
                 <div className="rounded-2xl bg-[#f6faf6] p-5">
                   <h3 className="text-sm font-extrabold">Estructura del curso</h3>
@@ -265,20 +546,9 @@ export default function CreatorCourseWizard({
                     </div>
                   </div>
                 </div>
-                <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[#e1e9e1] p-4">
-                  <input type="checkbox" checked={captionsIncluded} onChange={(event) => setCaptionsIncluded(event.target.checked)} className="mt-0.5 size-4 accent-[#25894b]" />
-                  <span>
-                    <span className="block text-sm font-bold">Tengo subtítulos o transcripción</span>
-                    <span className="mt-1 block text-xs leading-5 text-[#7d897f]">Podrás adjuntarlos como recurso del capítulo.</span>
-                  </span>
-                </label>
               </div>
             ) : (
               <div className="mt-6 space-y-5">
-                <div>
-                  <label htmlFor="creator-material-focus" className="text-xs font-bold text-[#566459]">Tema o competencia ICFES</label>
-                  <input id="creator-material-focus" value={materialFocus} onChange={(event) => setMaterialFocus(event.target.value)} placeholder="Ej. Interpretación de gráficas y datos" className="mt-2 h-12 w-full rounded-xl border border-[#d8e1d8] bg-white px-4 text-sm outline-none focus:border-[#4d9561]" />
-                </div>
                 <div className="rounded-2xl bg-[#f6faf6] p-5">
                   <h3 className="text-sm font-extrabold">Ficha del material</h3>
                   <div className="mt-3 flex flex-wrap gap-2">
@@ -286,6 +556,7 @@ export default function CreatorCourseWizard({
                     <span className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-[#49644e]">{subject}</span>
                   </div>
                   <p className="mt-3 text-xs text-[#758176]">{materialFile?.name || "Tu archivo aparecerá aquí"}</p>
+                  <p className="mt-2 text-xs text-[#758176]">{materialFocus}</p>
                 </div>
               </div>
             )
@@ -293,14 +564,14 @@ export default function CreatorCourseWizard({
 
           {step === 3 && (
             <div className="mt-6 space-y-4">
-              <button type="button" onClick={() => setAccess("free")} className={`w-full rounded-2xl border p-5 text-left transition-all duration-200 hover:-translate-y-0.5 ${access === "free" ? "border-[#4a9a60] bg-[#f0f8f0] shadow-[0_5px_16px_rgba(37,137,75,.08)] ring-2 ring-[#4a9a60]/10" : "border-[#dfe7df] hover:bg-[#fafcfa]"}`}>
+              <button type="button" onClick={() => setAccess("free")} disabled={isSubmitting} className={`w-full rounded-2xl border p-5 text-left transition-all duration-200 hover:-translate-y-0.5 disabled:cursor-not-allowed ${access === "free" ? "border-[#4a9a60] bg-[#f0f8f0] shadow-[0_5px_16px_rgba(37,137,75,.08)] ring-2 ring-[#4a9a60]/10" : "border-[#dfe7df] hover:bg-[#fafcfa]"}`}>
                 <span className="flex items-center justify-between gap-3">
                   <span className="text-base font-extrabold">Gratis</span>
                   {access === "free" && <CheckCircle2 className="h-5 w-5 text-[#25894b]" />}
                 </span>
                 <span className="mt-1 block text-sm text-[#758176]">Los estudiantes podrán acceder sin realizar una compra.</span>
               </button>
-              <button type="button" onClick={() => setAccess("premium")} className={`w-full rounded-2xl border p-5 text-left transition-all duration-200 hover:-translate-y-0.5 ${access === "premium" ? "border-[#d38a3d] bg-[#fff7ec] shadow-[0_5px_16px_rgba(211,138,61,.10)] ring-2 ring-[#d38a3d]/10" : "border-[#dfe7df] hover:bg-[#fafcfa]"}`}>
+              <button type="button" onClick={() => setAccess("premium")} disabled={isSubmitting} className={`w-full rounded-2xl border p-5 text-left transition-all duration-200 hover:-translate-y-0.5 disabled:cursor-not-allowed ${access === "premium" ? "border-[#d38a3d] bg-[#fff7ec] shadow-[0_5px_16px_rgba(211,138,61,.10)] ring-2 ring-[#d38a3d]/10" : "border-[#dfe7df] hover:bg-[#fafcfa]"}`}>
                 <span className="flex items-center justify-between gap-3">
                   <span className="text-base font-extrabold">Premium</span>
                   {access === "premium" && <CheckCircle2 className="h-5 w-5 text-[#c27b2e]" />}
@@ -310,10 +581,9 @@ export default function CreatorCourseWizard({
               {access === "premium" && (
                 <div className="rounded-xl border border-[#efdfcb] bg-[#fffaf3] p-4">
                   <label htmlFor="creator-price-band" className="text-xs font-bold text-[#69543d]">Banda de precio</label>
-                  <select id="creator-price-band" value={priceBand} onChange={(event) => setPriceBand(event.target.value)} className="mt-2 h-11 w-full rounded-lg border border-[#e3d2bd] bg-white px-3 text-sm">
+                  <select id="creator-price-band" value={priceBand} onChange={(event) => setPriceBand(event.target.value)} disabled={isSubmitting} className="mt-2 h-11 w-full rounded-lg border border-[#e3d2bd] bg-white px-3 text-sm">
                     {PRICE_BANDS.map((band) => <option key={band}>{band}</option>)}
                   </select>
-                  <p className="mt-2 text-[11px] leading-5 text-[#8c7962]">PeakScore definirá los importes de cada banda. Los cursos y materiales podrán incluirse en una membresía si cumplen sus condiciones.</p>
                 </div>
               )}
             </div>
@@ -325,8 +595,8 @@ export default function CreatorCourseWizard({
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p className="text-[10px] font-extrabold uppercase tracking-[.12em] text-[#7a887d]">Vista previa de publicación</p>
-                    <h3 className="mt-2 text-lg font-black">{title || "Tu título aparecerá aquí"}</h3>
-                    <p className="mt-1 text-sm text-[#748076]">{subject}{contentType === "course" ? " · " + (courseName || "Nombre del curso") : " · " + materialType}</p>
+                    <h3 className="mt-2 text-lg font-black">{title}</h3>
+                    <p className="mt-1 text-sm text-[#748076]">{subject}{contentType === "course" ? " · " + courseName : " · " + materialType}</p>
                   </div>
                   <span className={`rounded-full px-3 py-1 text-[11px] font-extrabold ${access === "free" ? "bg-[#e7f5e8] text-[#347047]" : "bg-[#fff0dc] text-[#956020]"}`}>{access === "free" ? "Gratis" : "Premium · " + priceBand}</span>
                 </div>
@@ -334,39 +604,61 @@ export default function CreatorCourseWizard({
                 <div className="mt-4 border-t border-[#e5ece5] pt-4 text-xs text-[#647166]">
                   <p className="font-bold">{contentType === "course" ? "Capítulo 1 · " + chapterName : "Tema ICFES · " + materialFocus}</p>
                   <p className="mt-1">{selectedFile?.name}</p>
-                  {contentType === "course" && captionsIncluded && <p className="mt-1">Subtítulos / transcripción preparados</p>}
+                  {thumbnailFile && <p className="mt-1">Portada: {thumbnailFile.name}</p>}
                 </div>
               </div>
 
               <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[#e0e8e0] p-4">
-                <input type="checkbox" checked={rightsConfirmed} onChange={(event) => setRightsConfirmed(event.target.checked)} className="mt-0.5 size-4 accent-[#25894b]" />
+                <input type="checkbox" checked={rightsConfirmed} onChange={(event) => setRightsConfirmed(event.target.checked)} disabled={isSubmitting || Boolean(publishedStatus)} className="mt-0.5 size-4 accent-[#25894b]" />
                 <span className="text-xs leading-5 text-[#68756b]">
                   Confirmo que tengo los derechos o permisos necesarios para publicar este contenido y los documentos o imágenes que contiene.
                 </span>
               </label>
+              {access === "premium" && (
+                <div className="rounded-xl bg-[#fff7e9] p-4 text-xs leading-5 text-[#806447]">
+                  El contenido premium quedará pendiente de aprobación comercial. Las ventas y membresías se activarán en una fase posterior.
+                </div>
+              )}
+            </div>
+          )}
 
-              <div className="rounded-xl bg-[#fff7e9] p-4 text-xs leading-5 text-[#806447]">
-                <LockKeyhole className="mr-1 inline h-4 w-4" />
-                La selección local está preparada. La carga segura, el procesamiento, el guardado y la publicación se habilitarán al conectar el almacenamiento y el catálogo de PeakScore.
+          {isSubmitting && (
+            <div className="mt-6 rounded-2xl border border-[#dce8dc] bg-[#f7fbf7] p-4" aria-live="polite">
+              <div className="flex items-center justify-between gap-3 text-xs font-bold text-[#426c4b]">
+                <span className="flex items-center gap-2"><LoaderCircle className="h-4 w-4 animate-spin" /> Subiendo y verificando tu contenido</span>
+                <span>{uploadProgress}%</span>
+              </div>
+              <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#e0eae0]">
+                <div className="h-full rounded-full bg-gradient-to-r from-[#3bb76b] to-[#198447] transition-all duration-200" style={{ width: uploadProgress + "%" }} />
               </div>
             </div>
           )}
 
+          {submitError && <p role="alert" className="mt-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">{submitError}</p>}
+          {submitMessage && (
+            <div className={`mt-5 rounded-xl border p-4 text-sm font-semibold ${publishedStatus === "published" ? "border-[#bfe3c7] bg-[#eff9f0] text-[#28623a]" : "border-[#ecd8b9] bg-[#fff8ed] text-[#7d592e]"}`}>
+              {submitMessage}
+              {publishedStatus === "published" && <Link href="/aprender" className="ml-2 underline underline-offset-2">Ver Explorador</Link>}
+              {publishedStatus === "pending_review" && <Link href="/profesor" className="ml-2 underline underline-offset-2">Volver al panel</Link>}
+            </div>
+          )}
+
           <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[#e7ece7] pt-5">
-            {step > 0 ? (
-              <button type="button" onClick={() => setStep((current) => Math.max(0, current - 1))} className={quietButton}>
+            {step > 0 && !publishedStatus ? (
+              <button type="button" onClick={() => setStep((current) => Math.max(0, current - 1))} disabled={isSubmitting} className={quietButton}>
                 <ArrowLeft className="mr-2 h-4 w-4" /> Anterior
               </button>
             ) : <span />}
             {step < steps.length - 1 ? (
-              <button type="button" onClick={nextStep} disabled={!canContinue} className={primaryButton}>
+              <button type="button" onClick={nextStep} disabled={!canContinue || isSubmitting || Boolean(publishedStatus)} className={primaryButton}>
                 <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 -skew-x-[-20deg] bg-white/20 transition-transform duration-700 group-hover:translate-x-[420%]" />
                 <span className="relative z-10">Continuar</span>
                 <ArrowRight className="relative z-10 h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
               </button>
             ) : (
-              <button type="button" disabled className={primaryButton}>
-                <Check className="h-4 w-4" /> Enviar a revisión
+              <button type="button" onClick={() => void submitContent()} disabled={!rightsConfirmed || isSubmitting || Boolean(publishedStatus)} className={primaryButton}>
+                {isSubmitting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+                <span className="relative z-10">{isSubmitting ? "Publicando..." : "Publicar contenido"}</span>
               </button>
             )}
           </div>

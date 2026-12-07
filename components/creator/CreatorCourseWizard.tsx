@@ -123,6 +123,9 @@ function uploadWithTus(
         cacheControl: "3600",
       },
       chunkSize: 6 * 1024 * 1024,
+      // Tie a resumable session to this exact private object path. Re-selecting
+      // the same file for another course must never resume into another object.
+      fingerprint: () => Promise.resolve(`peakscore:${path}:${file.size}:${file.lastModified}`),
       retryDelays: [0, 3000, 5000, 10000, 20000],
       uploadDataDuringCreation: true,
       removeFingerprintOnSuccess: true,

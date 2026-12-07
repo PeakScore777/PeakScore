@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 
 export default function LearningCatalog() {
@@ -15,7 +16,7 @@ export default function LearningCatalog() {
             </h1>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-[#4d6d50] sm:text-base sm:leading-7">
               Escoge cómo quieres estudiar. Puedes tomar una clase con OmegaX,
-              practicar inglés o explorar una ruta interactiva.
+              practicar inglés o descubrir videos por materia.
             </p>
           </div>
         </header>
@@ -78,7 +79,91 @@ export default function LearningCatalog() {
           </div>
         </section>
 
+        <LearningExplorerSection />
+
       </div>
     </main>
   );
 }
+
+const EXPLORER_SUBJECTS = [
+  "Todos",
+  "Matemáticas",
+  "Lectura Crítica",
+  "Ciencias Naturales",
+  "Sociales y Ciudadanas",
+  "Inglés",
+] as const;
+
+function LearningExplorerSection() {
+  const [activeSubject, setActiveSubject] = useState<(typeof EXPLORER_SUBJECTS)[number]>("Todos");
+
+  return (
+    <section
+      className="mt-10 overflow-hidden rounded-[26px] border border-[#292c33] bg-[#101114] p-5 text-white shadow-[0_14px_36px_rgba(15,23,42,.14)] sm:mt-12 sm:p-7 lg:p-8"
+      aria-labelledby="learning-explorer-title"
+    >
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-[10px] font-extrabold uppercase tracking-[.17em] text-[#9ca3af]">
+            Biblioteca de videos
+          </p>
+          <h2
+            id="learning-explorer-title"
+            className="mt-2 text-2xl font-black tracking-tight text-white sm:text-3xl"
+          >
+            Explorador
+          </h2>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-[#a6a8af]">
+            Encuentra contenido para estudiar y profundizar en cada materia.
+          </p>
+        </div>
+        <span className="rounded-full border border-[#30333b] bg-[#181a1f] px-3 py-1.5 text-[10px] font-bold text-[#b9bdc7]">
+          Por materias
+        </span>
+      </div>
+
+      <div
+        className="mt-6 flex gap-2 overflow-x-auto pb-2 [scrollbar-color:#3b465b_transparent] [scrollbar-width:thin]"
+        aria-label="Filtrar videos por materia"
+      >
+        {EXPLORER_SUBJECTS.map((subject) => {
+          const selected = activeSubject === subject;
+          return (
+            <button
+              key={subject}
+              type="button"
+              aria-pressed={selected}
+              onClick={() => setActiveSubject(subject)}
+              className={`shrink-0 rounded-full border px-4 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6d87b4] focus-visible:ring-offset-2 focus-visible:ring-offset-[#101114] ${
+                selected
+                  ? "border-[#5b6473] bg-[#292d35] text-white"
+                  : "border-[#2b2e35] bg-[#17191e] text-[#a8abb4] hover:border-[#48505d] hover:bg-[#20232a] hover:text-white"
+              }`}
+            >
+              {subject}
+            </button>
+          );
+        })}
+      </div>
+
+      <div
+        className="mt-4 flex min-h-[190px] flex-col items-center justify-center rounded-2xl border border-dashed border-[#343740] bg-[#15171b] px-5 py-8 text-center sm:min-h-[220px]"
+        aria-live="polite"
+      >
+        <p className="text-[10px] font-extrabold uppercase tracking-[.18em] text-[#8f96a4]">
+          {activeSubject === "Todos" ? "Catálogo en preparación" : activeSubject}
+        </p>
+        <h3 className="mt-3 text-lg font-extrabold tracking-tight text-[#f3f4f6] sm:text-xl">
+          Los videos aparecerán aquí
+        </h3>
+        <p className="mt-2 max-w-lg text-sm leading-6 text-[#9da3ad]">
+          {activeSubject === "Todos"
+            ? "Este espacio reunirá clases y videos organizados por materia cuando el catálogo esté disponible."
+            : `Aquí se mostrarán los videos de ${activeSubject} cuando haya contenido publicado.`}
+        </p>
+      </div>
+    </section>
+  );
+}
+

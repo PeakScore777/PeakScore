@@ -157,44 +157,35 @@
   width: min(100%, 790px);
   margin: 0;
 }
-.imageSlotInner {
-  display: flex;
-  min-height: 236px;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  border: 1px dashed #b9b7d5;
+.imageFrame {
+  overflow: hidden;
+  width: 100%;
+  border: 1px solid rgba(137,134,177,.2);
   border-radius: 14px;
-  background: linear-gradient(135deg, rgba(255,255,255,.72), rgba(247,247,255,.68));
-  padding: 26px;
-  text-align: center;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(61,58,103,.06);
 }
-.imageSlotIcon {
-  display: grid;
-  width: 48px;
-  height: 48px;
-  place-items: center;
-  border: 1px solid #dfdeef;
-  border-radius: 13px;
-  background: #f6f5ff;
-  color: #77719e;
-}
-.imageSlotInner strong {
-  color: #45435f;
-  font-size: 14px;
-  font-weight: 800;
-}
-.imageSlotInner > span:last-child {
-  max-width: 540px;
-  color: #6e6b84;
-  font-size: 12px;
-  line-height: 1.7;
+.realGuideImage {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
 }
 .imageSlot figcaption {
-  margin: 8px 2px 0;
-  color: #79768f;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 9px 2px 0;
+}
+.imageSlot figcaption strong {
+  color: #45435f;
+  font-size: 13px;
+  font-weight: 800;
+}
+.imageSlot figcaption span {
+  color: #737087;
   font-size: 11px;
+  line-height: 1.65;
 }
 .videoSlot {
   overflow: hidden;
@@ -384,9 +375,6 @@
   .stepText p { font-size: 12px; }
   .imageSlot,
   .videoSlot { width: 100%; margin-left: 0; }
-  .imageSlotInner { min-height: 175px; padding: 19px; }
-  .imageSlotInner strong { font-size: 13px; }
-  .imageSlotInner > span:last-child { font-size: 11px; }
   .videoSlotVisual { min-height: 190px; }
   .videoSlot figcaption strong { font-size: 13px; }
   .videoSlot figcaption span { font-size: 11px; }
@@ -398,7 +386,11 @@
   .guideHeader h2 { font-size: 21px; }
   .stepText h3 { font-size: 14px; }
   .stepText p { font-size: 11px; }
-  .imageSlotInner { min-height: 150px; }
   .videoSlotVisual { min-height: 165px; }
   .pageFooter { flex-direction: column; gap: 6px; }
+}
+
+@media (max-width: 700px) {
+  .imageSlot figcaption strong { font-size: 12px; }
+  .imageSlot figcaption span { font-size: 10px; }
 }

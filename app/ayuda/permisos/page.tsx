@@ -1,7 +1,7 @@
+import Image from "next/image";
 import type { ReactNode } from "react";
 import {
   Check,
-  ImageIcon,
   Monitor,
   Play,
   Trash2,
@@ -31,14 +31,21 @@ function ImageSlot({
     <figure
       className={styles.imageSlot}
       data-asset-path={assetPath}
-      aria-label={label}
     >
-      <div className={styles.imageSlotInner}>
-        <span className={styles.imageSlotIcon}><ImageIcon size={24} /></span>
+      <div className={styles.imageFrame}>
+        <Image
+          src={assetPath}
+          alt={label}
+          width={1600}
+          height={900}
+          sizes="(max-width: 700px) calc(100vw - 48px), 790px"
+          className={styles.realGuideImage}
+        />
+      </div>
+      <figcaption>
         <strong>{label}</strong>
         <span>{detail}</span>
-      </div>
-      <figcaption>Imagen pendiente de subir</figcaption>
+      </figcaption>
     </figure>
   );
 }
@@ -204,67 +211,81 @@ function CameraGuide() {
       <header className={styles.guideHeader}>
         <h2>¿Cómo habilitar la cámara en Chrome?</h2>
         <p>
-          El permiso de cámara se administra por separado. Sigue el mismo
-          recorrido de Chrome, pero selecciona Cámara en lugar de Micrófono.
+          El permiso de cámara se administra por separado. Sigue estos pasos
+          para permitir que PeakScore utilice tu cámara.
         </p>
       </header>
 
       <div className={styles.instructionSequence}>
         <InstructionStep
           number={1}
-          title="Abre la configuración del sitio"
-          children="En Chrome, entra en Configuración, selecciona Privacidad y seguridad y después Configuración de sitios."
+          title="Abre el menú de Chrome"
+          children="En la esquina superior derecha del navegador, pulsa los tres puntos y selecciona Configuración."
           childrenVisual={
             <ImageSlot
-              assetPath="/images/help/permissions/chrome-camara-01-configuracion.webp"
-              label="Configuración de sitios para la cámara"
-              detail="Captura de cámara pendiente de subir."
+              assetPath="/images/help/permissions/chrome-microfono-01-menu.webp"
+              label="Menú principal de Chrome"
+              detail="La misma pantalla inicial de Chrome que se utiliza en la guía del micrófono."
             />
           }
         />
 
         <InstructionStep
           number={2}
-          title="Selecciona Cámara"
-          children="En la lista de permisos, abre Cámara. Revisa que los sitios puedan solicitar permiso para utilizarla."
+          title="Entra en Privacidad y seguridad"
+          children="En la barra lateral, selecciona Privacidad y seguridad. Después, abre Configuración de sitios."
           childrenVisual={
             <ImageSlot
-              assetPath="/images/help/permissions/chrome-camara-02-permiso.webp"
-              label="Permiso de cámara en Chrome"
-              detail="Captura de cámara pendiente de subir."
+              assetPath="/images/help/permissions/chrome-microfono-02-privacidad.webp"
+              label="Privacidad y seguridad de Chrome"
+              detail="Este recorrido es igual al del micrófono hasta llegar a los permisos del sitio."
             />
           }
         />
 
         <InstructionStep
           number={3}
-          title="Revisa si PeakScore está bloqueado"
-          children={
-            <>
-              Si PeakScore aparece en la lista de sitios que no pueden usar la
-              cámara, elimina esa excepción con el icono de papelera. Si no
-              aparece ningún bloqueo, conserva el permiso para que Chrome pueda
-              preguntarte cuando abras la cámara desde PeakScore.
-            </>
-          }
+          title="Selecciona Cámara"
+          children="En la lista de permisos, pulsa Cámara. Revisa que Chrome permita a los sitios solicitar acceso a este dispositivo."
           childrenVisual={
             <ImageSlot
-              assetPath="/images/help/permissions/chrome-camara-03-eliminar-excepcion.webp"
-              label="Excepción de cámara de PeakScore"
-              detail="Captura de cámara pendiente de subir."
+              assetPath="/images/help/permissions/chrome-camara-03-permiso.webp"
+              label="Permiso de cámara en Chrome"
+              detail="Captura 3 · Selecciona Cámara en la lista de permisos."
             />
           }
         />
 
         <InstructionStep
           number={4}
+          title="Revisa las excepciones de PeakScore"
+          children={
+            <>
+              Busca la sección <strong>«Comportamientos personalizados»</strong>.
+              Si PeakScore aparece debajo de <strong>«No puede usar la cámara»</strong>,
+              elimina esa excepción desde el control que aparece a su derecha.
+              Si no hay ningún bloqueo guardado, deja que Chrome vuelva a
+              solicitar el permiso al entrar en PeakScore.
+            </>
+          }
+          childrenVisual={
+            <ImageSlot
+              assetPath="/images/help/permissions/chrome-camara-04-eliminar-excepcion.webp"
+              label="Excepciones de cámara en Chrome"
+              detail="Captura 4 · Revisa la lista de sitios que no pueden utilizar la cámara."
+            />
+          }
+        />
+
+        <InstructionStep
+          number={5}
           title="Vuelve a PeakScore y activa la cámara"
-          children="Regresa a la sala, recarga si es necesario y pulsa el control de cámara. Cuando Chrome pregunte, selecciona Permitir y verifica la imagen antes de continuar."
+          children="Regresa a la sala, recarga si es necesario y pulsa el control de cámara. Cuando Chrome pregunte, selecciona Permitir y comprueba que tu imagen se vea correctamente."
           childrenVisual={
             <VideoSlot
               assetPath="/videos/help/permissions/peakscore-activar-camara.mp4"
               title="Volver a la sala y activar la cámara"
-              detail="Vídeo de cámara pendiente: regreso a la sala, solicitud del permiso y comprobación de imagen."
+              detail="Vídeo pendiente: regreso a PeakScore, solicitud del permiso y comprobación de imagen."
             />
           }
         />

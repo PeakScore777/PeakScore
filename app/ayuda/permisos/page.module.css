@@ -26,11 +26,11 @@
   flex-direction: column;
   align-items: stretch;
   gap: 4px;
-  margin-top: 12px;
+  margin-top: 23px;
 }
 .navSectionLabel {
   margin: 0 0 9px 10px;
-  color: #77758f;
+  color: #39384d;
   font-size: 10px;
   font-weight: 850;
   letter-spacing: .16em;

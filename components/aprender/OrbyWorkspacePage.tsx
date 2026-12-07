@@ -1,8 +1,18 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
-import EnglishStudioPage from "@/components/aprender/EnglishStudioPage";
-import LessonAITutor from "@/components/aprender/LessonAITutor";
+import OmegaXWorkspaceSkeleton from "@/components/aprender/OmegaXWorkspaceSkeleton";
+
+const EnglishStudioPage = dynamic(() => import("@/components/aprender/EnglishStudioPage"), {
+  ssr: false,
+  loading: () => <OmegaXWorkspaceSkeleton />,
+});
+
+const LessonAITutor = dynamic(() => import("@/components/aprender/LessonAITutor"), {
+  ssr: false,
+  loading: () => <OmegaXWorkspaceSkeleton />,
+});
 
 export default function OrbyWorkspacePage() {
   const router = useRouter();

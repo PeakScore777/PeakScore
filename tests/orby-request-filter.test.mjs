@@ -7573,7 +7573,7 @@ test("la clase Studdy usa Gemini Live con voz nativa, pizarra acumulativa e inte
   assert.match(styles, /@keyframes orby-title-pencil-tap/);
   assert.match(styles, /\.orby-class-controls/);
   assert.match(styles, /\.orby-live-caption-line/);
-  assert.ok(liveRoute.includes("METODOLOGÍA DE CLASE CONTINUA"));
+  assert.ok(liveRoute.includes("METODOLOGÍA ADAPTATIVA DE CLASE CONTINUA"));
   assert.ok(liveRoute.includes("Dibujo-primero"));
   assert.ok(liveRoute.includes("Teoría-primero"));
   assert.ok(liveRoute.includes("nunca limites la enseñanza a una o dos frases") === false);

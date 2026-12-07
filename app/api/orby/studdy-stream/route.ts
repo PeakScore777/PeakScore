@@ -24,7 +24,8 @@ const EVENTS: readonly OmegaXClassEvent[] = ["start", "continue", "student", "no
 /** Models tried in order; an unavailable model falls through to the next, then to Cloudflare. */
 function classModels(): string[] {
   const configured = process.env.OMEGAX_CLASS_MODEL?.trim() ?? "";
-  const chain = ["gemini-2.5-flash", "gemini-2.5-flash-lite"];
+  // Google retired 2.5 Flash for new API users; 3.5 Flash-Lite is the recommended free model.
+  const chain = ["gemini-3.5-flash-lite", "gemini-3.5-flash"];
   return /^gemini-[a-z0-9.-]{3,40}$/i.test(configured) ? [configured, ...chain.filter((model) => model !== configured)] : chain;
 }
 
@@ -134,7 +135,7 @@ export async function POST(request: Request) {
                   systemInstruction: OMEGAX_STREAM_SYSTEM_PROMPT,
                   temperature: 0.75,
                   maxOutputTokens: 2_400,
-                  thinkingConfig: { thinkingBudget: 0 },
+                  ...(model.startsWith("gemini-2.5") ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
                   abortSignal: request.signal,
                 },
               });

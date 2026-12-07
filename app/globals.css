@@ -14727,8 +14727,11 @@ html:has(.peakscore-help-permissions)::-webkit-scrollbar-corner {
 .omx-mark { color: inherit; padding: 0 2px; border-radius: 3px; background-image: linear-gradient(180deg, #fff3b4, #ffe680); background-repeat: no-repeat; background-size: 0% 100%; animation: omx-marker 600ms cubic-bezier(.3,.7,.2,1) forwards; }
 .omx-mark-all .omx-write { background-image: linear-gradient(180deg, #fff3b4, #ffe680); background-repeat: no-repeat; background-size: 0% 100%; animation: omx-marker 650ms cubic-bezier(.3,.7,.2,1) forwards; -webkit-box-decoration-break: clone; box-decoration-break: clone; display: inline; }
 
-.omx-circle { position: absolute; inset: -12px -16px; width: calc(100% + 32px); height: calc(100% + 24px); pointer-events: none; overflow: visible; }
-.omx-circle path { fill: none; stroke-width: 2.4; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: omx-draw 620ms cubic-bezier(.3,.7,.2,1) forwards; }
+/* Items hug their own text so a circle wraps the words, not the whole column. */
+.omx-item { position: relative; align-self: flex-start; width: fit-content; max-width: 100%; }
+.omx-item.omx-image { align-self: stretch; width: 100%; }
+.omx-circle { position: absolute; pointer-events: none; overflow: visible; }
+.omx-circle path { fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: omx-draw 620ms cubic-bezier(.3,.7,.2,1) forwards; }
 .omx-circle-blue path { stroke: #23a6dd; }
 .omx-circle-red path { stroke: #e0485a; }
 .omx-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: omx-draw 520ms ease-out forwards; }

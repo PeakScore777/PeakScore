@@ -49,7 +49,7 @@ export async function POST(request: Request) {
     && (!shouldBlockGeminiApiForStudentAudience() || isGeminiLiveAdultTester(user.email));
   if (geminiAllowed) {
     const client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY?.trim() ?? "" });
-    for (const model of ["gemini-2.5-flash-lite", "gemini-2.5-flash"]) {
+    for (const model of ["gemini-3.5-flash-lite", "gemini-3.5-flash"]) {
       try {
         const response = await client.models.generateContent({
           model,
@@ -59,8 +59,7 @@ export async function POST(request: Request) {
             responseMimeType: "application/json",
             temperature: 0.7,
             maxOutputTokens: 80,
-            thinkingConfig: { thinkingBudget: 0 },
-            abortSignal: AbortSignal.timeout(3_000),
+            abortSignal: AbortSignal.timeout(3_500),
           },
         });
         const title = parseTitle(typeof response.text === "string" ? response.text : "");

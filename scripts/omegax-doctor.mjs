@@ -151,19 +151,19 @@ if (!geminiKey) {
     else warn("La clave no lista modelos Live (bidiGenerateContent); la llamada podría fallar.");
     // The Studdy-style class streams text from these models (first available wins).
     const textModels = models.body.models.map((model) => String(model.name).replace("models/", ""));
-    const classModel = [env.OMEGAX_CLASS_MODEL, "gemini-2.5-flash", "gemini-2.5-flash-lite"].find((name) => name && textModels.includes(name));
+    const classModel = [env.OMEGAX_CLASS_MODEL, "gemini-3.5-flash-lite", "gemini-3.5-flash"].find((name) => name && textModels.includes(name));
     if (classModel) {
       // A real tiny generation: proves the key can actually produce text (quota, region, terms).
       const probe = await getJson(`https://generativelanguage.googleapis.com/v1beta/models/${classModel}:generateContent`, {
         method: "POST",
         headers: { "x-goog-api-key": geminiKey, "Content-Type": "application/json" },
-        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "Responde solo: hola" }] }], generationConfig: { maxOutputTokens: 8, thinkingConfig: { thinkingBudget: 0 } } }),
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "Responde solo: hola" }] }], generationConfig: { maxOutputTokens: 16 } }),
       });
       if (probe.status === 200) ok("Modelo de texto para la clase: " + classModel + " (generó texto de prueba).");
       else bad(`${classModel} no pudo generar texto (HTTP ${probe.status}): ${probe.body?.error?.message ?? "sin detalle"}`,
         probe.status === 429 ? "Cuota gratuita agotada por ahora; la clase usará Cloudflare." : "La clase usará Cloudflare mientras tanto.");
     }
-    else warn("Tu clave no lista gemini-2.5-flash; la clase usará Cloudflare. Puedes fijar otro con OMEGAX_CLASS_MODEL.");
+    else warn("Tu clave no lista gemini-3.5-flash-lite; la clase usará Cloudflare. Puedes fijar otro con OMEGAX_CLASS_MODEL.");
   } else {
     bad(`Google rechazó GEMINI_API_KEY (HTTP ${models.status}).`, models.body?.error?.message ?? "Revisa que la clave esté completa y activa.");
   }

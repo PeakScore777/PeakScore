@@ -213,8 +213,11 @@ export default function OmegaXStuddyClass({
   // ── Board operations ──
   const addElement = useCallback((element: Omit<BoardElement, "col" | "marks" | "bornAt"> & { marks?: string[] }) => {
     setElements((current) => {
-      const withoutDuplicate = current.filter((item) => item.id !== element.id);
-      return [...withoutDuplicate, { marks: [], ...element, col: currentColRef.current, bornAt: Date.now() }];
+      const existing = current.find((item) => item.id === element.id);
+      // Same id again = the teacher keeps developing that drawing in place
+      // (new diagram nodes animate in; earlier ones stay).
+      if (existing) return current.map((item) => item.id === element.id ? { ...existing, ...element, marks: existing.marks, col: existing.col } : item);
+      return [...current, { marks: [], ...element, col: currentColRef.current, bornAt: Date.now() }];
     });
   }, []);
 
@@ -610,6 +613,50 @@ export default function OmegaXStuddyClass({
   );
 }
 
+/**
+ * Hand-drawn closed loop around the element, computed in real pixels so the
+ * stroke keeps an even width and the loop fully closes (with a small
+ * overshoot, like a teacher's marker).
+ */
+function CircleMark({ color }: { color: "blue" | "red" }) {
+  const ref = useRef<SVGSVGElement | null>(null);
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
+  useLayoutEffect(() => {
+    const parent = ref.current?.parentElement;
+    if (!parent) return;
+    const measure = () => setSize({ w: parent.offsetWidth, h: parent.offsetHeight });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(parent);
+    return () => observer.disconnect();
+  }, []);
+  // An ellipse that encloses a rectangle needs radii larger than half its sides,
+  // otherwise the corners of the text poke through the loop.
+  const rx = (size?.w ?? 0) / 2 * 1.1 + 12;
+  const ry = (size?.h ?? 0) / 2 * 1.32 + 8;
+  const w = rx * 2 + 6;
+  const h = ry * 2 + 6;
+  const padX = (w - (size?.w ?? 0)) / 2;
+  const padY = (h - (size?.h ?? 0)) / 2;
+  const cx = w / 2;
+  const cy = h / 2;
+  // Start at the top a bit right of centre, go around, overshoot past the start.
+  const k = 0.5523;
+  const d = size ? [
+    `M ${cx + rx * 0.15} ${cy - ry}`,
+    `C ${cx + rx * 0.7} ${cy - ry}, ${cx + rx} ${cy - ry * k}, ${cx + rx} ${cy}`,
+    `C ${cx + rx} ${cy + ry * k}, ${cx + rx * k} ${cy + ry}, ${cx} ${cy + ry * 0.98}`,
+    `C ${cx - rx * k} ${cy + ry * 0.96}, ${cx - rx * 1.01} ${cy + ry * k}, ${cx - rx * 1.01} ${cy + 1}`,
+    `C ${cx - rx} ${cy - ry * k}, ${cx - rx * k} ${cy - ry * 1.03}, ${cx - rx * 0.02} ${cy - ry * 1.02}`,
+    `C ${cx + rx * 0.2} ${cy - ry * 1.01}, ${cx + rx * 0.45} ${cy - ry * 0.95}, ${cx + rx * 0.62} ${cy - ry * 0.8}`,
+  ].join(" ") : "";
+  return (
+    <svg ref={ref} className={"omx-circle omx-circle-" + color} width={w} height={h} style={{ left: -padX, top: -padY }} aria-hidden="true">
+      {d ? <path d={d} pathLength={1} /> : null}
+    </svg>
+  );
+}
+
 function renderMarked(text: string, marks: string[], perChar: number, startDelay: number) {
   // Split into marked / unmarked segments, then reveal character by character.
   const lowered = text.toLocaleLowerCase("es");
@@ -639,11 +686,7 @@ function renderMarked(text: string, marks: string[], perChar: number, startDelay
 }
 
 function BoardItem({ element }: { element: BoardElement }) {
-  const circle = element.circle ? (
-    <svg className={"omx-circle omx-circle-" + element.circle} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M 50 3 C 82 2, 99 22, 98 50 C 97 80, 76 98, 48 97 C 20 96, 2 78, 3 49 C 4 22, 22 5, 56 4" pathLength={1} />
-    </svg>
-  ) : null;
+  const circle = element.circle ? <CircleMark color={element.circle} /> : null;
 
   if (element.kind === "title") {
     const duration = writeDuration(element.text ?? "", TITLE_CHAR_MS);
@@ -679,7 +722,8 @@ function BoardItem({ element }: { element: BoardElement }) {
             {Array.from({ length: 42 }, (_, index) => <span key={index} style={{ animationDelay: `${(index % 7) * 90 + Math.floor(index / 7) * 60}ms` }} />)}
           </div>
         ) : (
-          <div className="orby-board omx-image-ready">
+          // A definite box: the illustration renderer fills its parent's height.
+          <div className="orby-board omx-image-ready" style={{ aspectRatio: image.labels?.length ? "100 / 52" : "4 / 3" }}>
             <IllustrationImage visual={{ type: "image", title: image.caption, src: image.src ?? "", alt: image.caption || "Ilustración de la clase", ...(image.labels?.length ? { labels: image.labels } : {}) }} />
           </div>
         )}

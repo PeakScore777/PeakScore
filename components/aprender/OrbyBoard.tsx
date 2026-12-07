@@ -1557,32 +1557,32 @@ export function IllustrationImage({ visual, startDelayMs = 0 }: { visual: Extrac
       delay: startDelayMs + 1_250 + index * 520,
     };
   });
+  // The artwork is an HTML <img> (SVG <image> fails to paint some private,
+  // cookie-authenticated responses); labels and arrows are an SVG overlay.
   return (
-    <figure className="h-full w-full">
-      <svg viewBox="0 0 100 52" role="img" aria-label={visual.alt} className="h-auto max-h-full w-full overflow-visible">
+    <figure className="relative h-full w-full" style={{ aspectRatio: "100 / 52" }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={visual.src}
+        alt={visual.alt}
+        className="orby-board-illustration-reveal absolute object-contain mix-blend-multiply"
+        style={{
+          left: `${box.x}%`,
+          top: `${(box.y / 52) * 100}%`,
+          width: `${box.width}%`,
+          height: `${(box.height / 52) * 100}%`,
+          animationDelay: `${startDelayMs + 150}ms`,
+        }}
+      />
+      <svg viewBox="0 0 100 52" aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full overflow-visible">
         <defs>
           <marker id={markerId} markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto">
             <path d="M0,0 L5,2.5 L0,5 z" fill={colors.ink} />
           </marker>
-          <clipPath id={markerId + "-clip"}>
-            <rect x={box.x} y={box.y} width={box.width} height={box.height} rx="1.5" />
-          </clipPath>
         </defs>
         {visual.title ? (
           <text x="50" y="3.4" textAnchor="middle" fontSize="3" fontWeight="700" fill={colors.ink} className="orby-board-appear" style={{ animationDelay: `${startDelayMs}ms` }}>{visual.title}</text>
         ) : null}
-        <g clipPath={`url(#${markerId}-clip)`}>
-          <image
-            href={visual.src}
-            x={box.x}
-            y={box.y}
-            width={box.width}
-            height={box.height}
-            preserveAspectRatio="xMidYMid meet"
-            className="orby-board-illustration-reveal"
-            style={{ animationDelay: `${startDelayMs + 150}ms`, mixBlendMode: "multiply" }}
-          />
-        </g>
         {placed.map((label) => (
           <g key={label.key}>
             <path className="orby-board-stroke" pathLength={1} d={label.path} fill="none" stroke={colors.ink} strokeWidth="0.32" strokeLinecap="round" markerEnd={`url(#${markerId})`} style={{ animationDelay: `${label.delay}ms` }} />

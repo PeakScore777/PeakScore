@@ -6545,12 +6545,12 @@ test("el inicio de clase normaliza el tema y prepara una clase adaptativa con pr
   const classStart = await import(moduleUrl);
   assert.equal(classStart.normalizeOrbyStudyTopic("  La   fotosíntesis  "), "La fotosíntesis");
   assert.equal(classStart.normalizeOrbyStudyTopic(null), "");
-  assert.equal(classStart.normalizeOrbyStudyTopic("Tema\\u0000 de\\nprueba"), "Tema de prueba");
+  assert.equal(classStart.normalizeOrbyStudyTopic("Tema\u0000 de\nprueba"), "Tema de prueba");
   assert.equal(classStart.normalizeOrbyStudyTopic("x".repeat(200)).length, 160);
   assert.equal(classStart.buildOrbyInitialClassPrompt("  "), "");
 
   const prompt = classStart.buildOrbyInitialClassPrompt("La mitosis y meiosis");
-  assert.match(prompt, /Quiero estudiar: La mitosis y meiosis\\./);
+  assert.match(prompt, /Quiero estudiar: La mitosis y meiosis\./);
   assert.match(prompt, /APERTURA INTERACTIVA/);
   assert.match(prompt, /llama de inmediato a render_orby_teaching_board/);
   assert.match(prompt, /pregunta diagnóstica natural/);
@@ -7099,21 +7099,21 @@ test("los controles del aula tienen respuesta táctil y respetan movimiento redu
 test("el título de clase es estable y usa escritura manuscrita rápida", async () => {
   const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
   const title = await readFile(new URL("../components/aprender/OrbyBoardTitle.tsx", import.meta.url), "utf8");
-  assert.match(tutor, /setVoiceClassTitle\\(selectedTopic\\)/);
-  assert.match(tutor, /setVoiceClassSessionKey\\(\\(current\\) => current \\+ 1\\)/);
-  assert.match(tutor, /key=\\{String\\(voiceClassSessionKey\\)/);
-  assert.match(tutor, /text=\\{voiceClassTitle \\|\\| activeStudyTopic/);
-  assert.doesNotMatch(tutor, /key=\\{activeVoiceAssistantMessage\\?\\.board\\?\\.title/);
-  assert.match(title, /onCompleteRef\\.current = onComplete/);
-  assert.match(title, /data-orby-title-pencil=\\{phase === "writing" \\? "moving" : "hidden"\\}/);
+  assert.match(tutor, /setVoiceClassTitle\(selectedTopic\)/);
+  assert.match(tutor, /setVoiceClassSessionKey\(\(current\) => current \+ 1\)/);
+  assert.match(tutor, /key=\{String\(voiceClassSessionKey\)/);
+  assert.match(tutor, /text=\{voiceClassTitle \|\| activeStudyTopic/);
+  assert.doesNotMatch(tutor, /key=\{activeVoiceAssistantMessage\?\.board\?\.title/);
+  assert.match(title, /onCompleteRef\.current = onComplete/);
+  assert.match(title, /data-orby-title-pencil=\{phase === "writing" \? "moving" : "hidden"\}/);
   assert.match(title, /orby-board-title-pencil/);
-  assert.match(title, /characters.length \\* 112/);
-  assert.match(title, /Math.min\\(1_850, Math.max\\(650/);
+  assert.match(title, /characters.length \* 112/);
+  assert.match(title, /Math.min\(1_850, Math.max\(650/);
   assert.match(title, /"--orby-title-marker-duration": "420ms"/);
   assert.match(title, /phase === "highlighting"/);
   assert.match(title, /orby-board-title-marker-runner/);
-  assert.match(title, /onAnimationEnd=\\{markerEnd\\}/);
-  assert.match(title, /onCompleteRef\\.current/);
+  assert.match(title, /onAnimationEnd=\{markerEnd\}/);
+  assert.match(title, /onCompleteRef\.current/);
   assert.doesNotMatch(title, /key=/);
 });
 
@@ -7375,9 +7375,9 @@ test("Orby Live combina metodología visual, adaptación y memoria de aprendizaj
   assert.match(tools, /AI-FIRST detailed scientific SVG scene graph/);
   const { buildOrbyInitialClassPrompt } = await loadTypeScriptModule("../lib/ai/orby-class-start.ts");
   const prompt = buildOrbyInitialClassPrompt("La fotosíntesis", "exam");
-  assert.match(prompt, /\\nEXPERIENCIA DE CLASE/);
-  assert.match(prompt, /\\nMETODOLOGÍA DIDÁCTICA/);
-  assert.ok(prompt.split("\\n").length >= 7);
+  assert.match(prompt, /\nEXPERIENCIA DE CLASE/);
+  assert.match(prompt, /\nMETODOLOGÍA DIDÁCTICA/);
+  assert.ok(prompt.split("\n").length >= 7);
   assert.match(prompt, /Saber 11/);
 });
 
@@ -7450,7 +7450,7 @@ test("la teoría compleja de biología exige ilustración interna estructurada y
 test("la primera hoja de mitosis revela solo la primera fase y no adelanta la lección", async () => {
   const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
   const start = tutor.indexOf("function buildOrbyOpeningBoard(");
-  const end = tutor.indexOf("\\n  function buildOrbyContinuationBoard(", start);
+  const end = tutor.indexOf("\n  function buildOrbyContinuationBoard(", start);
   assert.ok(start >= 0 && end > start, "el constructor de la primera hoja debe existir");
   const opening = tutor.slice(start, end);
   assert.doesNotMatch(opening, /visualBankKeys|expandOrbyVisualBankSnapshot|getOrbyVisualBankKeysForTopic/);
@@ -7459,14 +7459,14 @@ test("la primera hoja de mitosis revela solo la primera fase y no adelanta la le
   assert.match(opening, /name: "Profase"/);
   assert.doesNotMatch(opening, /name: "Metafase"|name: "Anafase"|name: "Telofase y citocinesis"/);
   const continuationStart = tutor.indexOf("function buildOrbyContinuationBoard(");
-  const continuationEnd = tutor.indexOf("\\n  function publishOrbyTranscriptBoardFallback(", continuationStart);
+  const continuationEnd = tutor.indexOf("\n  function publishOrbyTranscriptBoardFallback(", continuationStart);
   const continuation = tutor.slice(continuationStart, continuationEnd);
   assert.match(continuation, /type: "text" as const, text: explanation/);
   assert.doesNotMatch(continuation, /Nueva explicación/);
   const handlerStart = tutor.indexOf("function handleOrbyLiveTeachingBoardTool(");
-  const handlerEnd = tutor.indexOf("\\n  function ", handlerStart + 12);
+  const handlerEnd = tutor.indexOf("\n  function ", handlerStart + 12);
   const handler = tutor.slice(handlerStart, handlerEnd);
-  assert.match(handler, /delete snapshotArgs\\.visualBankKeys/);
+  assert.match(handler, /delete snapshotArgs\.visualBankKeys/);
   assert.doesNotMatch(handler, /automaticVisualKeys|fallbackArgs/);
 });
 
@@ -7713,7 +7713,7 @@ test("OmegaX muestra el aula y escribe el título mientras Gemini Live conecta",
   assert.ok(startup.indexOf("await titleReady") < startup.indexOf("await sendInitialOrbyClassTurn()"));
   assert.match(startup, /La pizarra no terminó de escribir el título/);
   assert.match(titleSource, /"--orby-title-marker-duration": "420ms"/);
-  assert.match(titleSource, /Math.min\\(1_850, Math.max\\(650, characters.length \\* 112\\)\\)/);
+  assert.match(titleSource, /Math.min\(1_850, Math.max\(650, characters.length \* 112\)\)/);
 });
 
 test("OmegaX live class has one exit action and one mute control", () => {
@@ -7762,12 +7762,5 @@ test("el prompt Live exige apertura visual progresiva y enseñanza adaptativa", 
   assert.match(realtimeSessionSource, /Encierra o subraya en azul el término clave/);
   assert.match(realtimeSessionSource, /CALIDAD PROFESIONAL DE PIZARRA/);
   assert.match(realtimeSessionSource, /MEMORIA PEDAGÓGICA ENTRE CLASES/);
-  assert.match(realtimeSessionSource, /espera la respuesta real y adapta el siguiente paso/);
-});
-
-, () => {
-  assert.match(realtimeSessionSource, /escribe en el tablero el primer punto clave de la teoría/);
-  assert.match(realtimeSessionSource, /explica esa nota antes de añadir el dibujo correspondiente/);
-  assert.match(realtimeSessionSource, /no envíes la clase completa como tablero inicial/);
   assert.match(realtimeSessionSource, /espera la respuesta real y adapta el siguiente paso/);
 });

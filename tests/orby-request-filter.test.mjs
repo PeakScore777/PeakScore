@@ -7388,7 +7388,7 @@ test("el launcher global precarga OmegaX y muestra una pantalla de aula mientras
   assert.match(launcher, /loading: \(\) => <OmegaXWorkspaceSkeleton \/>/);
   assert.match(skeleton, /role="status"/);
   assert.match(skeleton, /aria-busy="true"/);
-  assert.match(skeleton, /Preparando tu espacio de estudio/);
+  assert.match(skeleton, /Tu espacio de estudio se está preparando/);
 });
 
 test("el tutor de voz enseña con la composición Studdy y la metodología de dibujo Studley", async () => {

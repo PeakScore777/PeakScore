@@ -6,6 +6,7 @@ import { normalizeOrbyStudyTopic } from "@/lib/ai/orby-class-start";
 import {
   ORBY_CLASS_TITLE_INSTRUCTION,
   formatOrbyFallbackClassTitle,
+  isBareTopicTitle,
   sanitizeOrbyGeneratedClassTitle,
 } from "@/lib/ai/orby-class-title";
 import { isGeminiFreeTierConfigured, isGeminiLiveAdultTester, shouldBlockGeminiApiForStudentAudience } from "@/lib/ai/provider-free-tier";
@@ -72,7 +73,8 @@ export async function POST(request: Request) {
           } as GenerateContentConfig,
         });
         const title = parseTitle(typeof response.text === "string" ? response.text : "");
-        if (title) return NextResponse.json({ title, source: "gemini" }, { headers: noStore });
+        // A title that is just the typed topic is no better than the fallback.
+        if (title && !isBareTopicTitle(title, topic)) return NextResponse.json({ title, source: "gemini" }, { headers: noStore });
       } catch (error) {
         console.warn("[OmegaX Title] Gemini model failed.", { model, name: error instanceof Error ? error.name : "UnknownError" });
       }
@@ -85,7 +87,7 @@ export async function POST(request: Request) {
         new Promise<never>((_, reject) => setTimeout(() => reject(new Error("TITLE_TIMEOUT")), 4_000)),
       ]);
       const title = parseTitle(result.text);
-      if (title) return NextResponse.json({ title, source: "cloudflare" }, { headers: noStore });
+      if (title && !isBareTopicTitle(title, topic)) return NextResponse.json({ title, source: "cloudflare" }, { headers: noStore });
     } catch (error) {
       console.warn("[OmegaX Title] Using formatted topic.", { name: error instanceof Error ? error.name : "UnknownError" });
     }

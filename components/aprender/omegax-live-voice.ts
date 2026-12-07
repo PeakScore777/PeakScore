@@ -30,10 +30,14 @@ function base64ToBytes(data: string): Uint8Array {
   return bytes;
 }
 
-/** Generous upper bound for reading a line aloud (about 2.2 words/s, plus margin). */
+/**
+ * Only a reader stuck in a loop is cut off. The bound is deliberately far above
+ * any real reading pace (slow, very expressive speech is ~1 word/s), because
+ * trimming a line that was still being read would cut a sentence mid-word.
+ */
 function maxLineSeconds(text: string): number {
   const words = text.trim().split(/\s+/).filter(Boolean).length;
-  return 2.5 + words / 2.2;
+  return 12 + words * 1.6;
 }
 
 function trimPcm(chunks: Uint8Array[], maxBytes: number): Uint8Array[] {
@@ -134,7 +138,14 @@ export class OmegaXLiveVoice {
     window.clearTimeout(current.timer);
     current.timer = window.setTimeout(() => {
       if (this.current !== current) return;
-      if (current.chunks.length) { this.finish(); return; }
+      if (current.chunks.length) {
+        // Audio stopped mid-sentence: playing it would cut the teacher off, so
+        // the line fails here and is read again on a fresh session.
+        console.warn("[OmegaX Voice] GEMINI_LIVE audio stopped mid-line; retrying on a new session.", { sessionAgeMs: Date.now() - this.connectedAt });
+        this.draining = true;
+        this.finish(true);
+        return;
+      }
       console.warn("[OmegaX Voice] GEMINI_LIVE line timeout; session invalidated.", { sessionAgeMs: Date.now() - this.connectedAt });
       this.close();
     }, ms);
@@ -155,7 +166,7 @@ export class OmegaXLiveVoice {
       const rate = Number(part.inlineData?.mimeType?.match(/rate=(\d+)/)?.[1]);
       if (rate) this.current.rate = rate;
       this.current.chunks.push(base64ToBytes(data));
-      this.armTimer(6_000);
+      this.armTimer(8_000);
       // A reader that loops (re-reading the same sentence) never sends
       // turnComplete. Cap the audio at what this line can take to say, keep
       // just that, and start a clean session so the loop cannot continue.
@@ -171,12 +182,12 @@ export class OmegaXLiveVoice {
     if (content.turnComplete || (content.interrupted && this.current?.chunks.length)) this.finish();
   }
 
-  private finish() {
+  private finish(truncated = false) {
     const current = this.current;
     if (!current) return;
     this.current = null;
     window.clearTimeout(current.timer);
-    current.resolve(current.chunks.length ? pcmToWav(current.chunks, current.rate) : null);
+    current.resolve(!truncated && current.chunks.length ? pcmToWav(current.chunks, current.rate) : null);
     if (this.draining) { this.close(); return; }
     this.pump();
   }

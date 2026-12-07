@@ -14721,9 +14721,15 @@ html:has(.peakscore-help-permissions)::-webkit-scrollbar-corner {
 .omx-style-blue .omx-write { color: #1f8fd0; }
 .omx-style-trick .omx-write { color: #1f8fd0; font-weight: 700; font-size: clamp(19px, 1.6vw, 25px); }
 .omx-style-formula .omx-write { font-size: clamp(19px, 1.7vw, 26px); letter-spacing: .01em; }
+.omx-style-green .omx-write { color: #1a8f6a; }
+.omx-style-warn .omx-write { color: #d4425a; font-weight: 600; }
+.omx-style-quote .omx-write { font-style: italic; color: #6a5a46; }
 .omx-style-list { align-self: flex-start; padding: 12px 22px 14px 16px; border-radius: 18px 22px 20px 6px; background: #c9f0e9; }
 .omx-style-list .omx-write { font-weight: 600; }
 
+.omx-mark-green { background-image: linear-gradient(180deg, #c7f2cf, #a7e8b6) !important; }
+.omx-mark-pink { background-image: linear-gradient(180deg, #ffd3e2, #ffbcd3) !important; }
+.omx-mark-blue { background-image: linear-gradient(180deg, #cfe9ff, #aed8ff) !important; }
 .omx-mark { color: inherit; padding: 0 2px; border-radius: 3px; background-image: linear-gradient(180deg, #fff3b4, #ffe680); background-repeat: no-repeat; background-size: 0% 100%; animation: omx-marker 600ms cubic-bezier(.3,.7,.2,1) forwards; }
 .omx-mark-all .omx-write { background-image: linear-gradient(180deg, #fff3b4, #ffe680); background-repeat: no-repeat; background-size: 0% 100%; animation: omx-marker 650ms cubic-bezier(.3,.7,.2,1) forwards; -webkit-box-decoration-break: clone; box-decoration-break: clone; display: inline; }
 
@@ -14739,6 +14745,9 @@ html:has(.peakscore-help-permissions)::-webkit-scrollbar-corner {
 .omx-circle path { fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: omx-draw 620ms cubic-bezier(.3,.7,.2,1) forwards; }
 .omx-circle-blue path { stroke: #23a6dd; }
 .omx-circle-red path { stroke: #e0485a; }
+.omx-circle-green path { stroke: #1aa06f; }
+.omx-circle-orange path { stroke: #e8862a; }
+.omx-circle-purple path { stroke: #8a5cd6; }
 .omx-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: omx-draw 520ms ease-out forwards; }
 @keyframes omx-draw { to { stroke-dashoffset: 0; } }
 

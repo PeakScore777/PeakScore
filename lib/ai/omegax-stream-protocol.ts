@@ -7,20 +7,23 @@
  * Pure module shared by the server route and the client engine.
  */
 
-export type OmegaXWriteStyle = "heading" | "text" | "key" | "blue" | "trick" | "list" | "formula";
-export type OmegaXColor = "blue" | "red";
+export type OmegaXWriteStyle = "heading" | "text" | "key" | "blue" | "trick" | "list" | "formula" | "green" | "warn" | "quote";
+export type OmegaXColor = "blue" | "red" | "green" | "orange" | "purple";
+export type OmegaXMarkColor = "yellow" | "green" | "pink" | "blue";
 
 export type OmegaXAction =
   | { a: "say"; text: string }
   | { a: "ask"; text: string }
   | { a: "write"; id: string; text: string; style: OmegaXWriteStyle }
   | { a: "circle"; target: string; color: OmegaXColor; words?: string }
-  | { a: "highlight"; target: string; words?: string }
+  | { a: "highlight"; target: string; words?: string; color?: OmegaXMarkColor }
   | { a: "image"; id: string; prompt: string; caption: string; scene?: string; labels?: Array<{ text: string; region: string; part: string }> }
   | { a: "diagram"; id: string; title: string; nodes: Array<{ id: string; label: string }>; edges: Array<{ from: string; to: string }> }
   | { a: "newcol" };
 
-const STYLES: readonly OmegaXWriteStyle[] = ["heading", "text", "key", "blue", "trick", "list", "formula"];
+const STYLES: readonly OmegaXWriteStyle[] = ["heading", "text", "key", "blue", "trick", "list", "formula", "green", "warn", "quote"];
+const COLORS: readonly OmegaXColor[] = ["blue", "red", "green", "orange", "purple"];
+const MARK_COLORS: readonly OmegaXMarkColor[] = ["yellow", "green", "pink", "blue"];
 
 function text(value: unknown, max: number): string {
   if (typeof value !== "string") return "";
@@ -58,12 +61,13 @@ export function sanitizeOmegaXAction(value: unknown): OmegaXAction | null {
     case "circle": {
       const target = id(raw.target);
       const words = text(raw.words, 40).replace(/\n/g, " ");
-      return target ? { a: "circle", target, color: raw.color === "red" ? "red" : "blue", ...(words ? { words } : {}) } : null;
+      return target ? { a: "circle", target, color: COLORS.includes(raw.color as OmegaXColor) ? raw.color as OmegaXColor : "blue", ...(words ? { words } : {}) } : null;
     }
     case "highlight": {
       const target = id(raw.target);
       const words = text(raw.words, 80).replace(/\n/g, " ");
-      return target ? { a: "highlight", target, ...(words ? { words } : {}) } : null;
+      const markColor = MARK_COLORS.includes(raw.color as OmegaXMarkColor) ? raw.color as OmegaXMarkColor : undefined;
+      return target ? { a: "highlight", target, ...(words ? { words } : {}), ...(markColor ? { color: markColor } : {}) } : null;
     }
     case "image": {
       const elementId = id(raw.id);
@@ -156,9 +160,10 @@ export const OMEGAX_STREAM_SYSTEM_PROMPT = `Eres OmegaX, una profe particular co
 SALIDA OBLIGATORIA: exclusivamente líneas NDJSON, un objeto JSON por línea, sin texto fuera de los objetos, sin markdown ni comentarios. Acciones permitidas:
 {"a":"say","text":"lo que dices en voz alta (1 o 2 frases)"}
 {"a":"write","id":"k1","style":"key","text":"Concepto Clave: 1 célula → 2 células idénticas"}
-  styles: heading (subtítulo de sección), text (nota), key (concepto clave, negrita), blue (definición o idea en azul), trick (truco mnemotécnico), list (lista: líneas separadas por \\n, se dibuja en recuadro de color), formula (fórmula o cálculo)
-{"a":"circle","target":"t1","words":"división celular","color":"blue"}   encierra SOLO esas 1 a 3 palabras clave dentro de una nota ya escrita (blue o red)
-{"a":"highlight","target":"k1","words":"idénticas"}   resalta con marcador amarillo esas palabras exactas del elemento
+  styles: heading (subtítulo de sección), text (nota), key (concepto clave, negrita), blue (definición o idea en azul), green (dato o ejemplo, en verde), warn (error típico o trampa del ICFES, en rojo), quote (frase célebre o cita, en cursiva), trick (truco mnemotécnico), list (lista: líneas separadas por \\n, se dibuja en recuadro de color), formula (fórmula o cálculo)
+  VARÍA el estilo y el color: no uses dos veces seguidas el mismo style, y reparte heading, key, blue, green, warn, quote, trick, list y formula a lo largo de la clase.
+{"a":"circle","target":"t1","words":"división celular","color":"blue"}   encierra SOLO esas 1 a 3 palabras clave dentro de una nota ya escrita. color: blue, red, green, orange o purple; CAMBIA de color en cada encierre, nunca repitas el del encierre anterior
+{"a":"highlight","target":"k1","words":"idénticas","color":"green"}   resalta con marcador esas palabras exactas. color: yellow, green, pink o blue; alterna el color entre resaltados
 {"a":"image","id":"img1","caption":"Célula dividiéndose","prompt":"qué dibujar, en español","scene":"One round animal cell pinching in the middle into two daughter cells, X-shaped purple chromosomes pulled apart by thin spindle fibers","labels":[{"text":"Cromosomas","region":"left","part":"X-shaped purple chromosomes"},{"text":"Huso mitótico","region":"right","part":"thin spindle fibers"}]}
   image: "scene" en INGLÉS, concreta y visual (qué objeto real, en qué estado, cómo está dispuesto; nunca texto ni letras). "labels": 2 a 5 partes que se rotulan, cada una con "text" (español exacto, máx. 3 palabras), "region" (top-left, top, top-right, left, center, right, bottom-left, bottom, bottom-right; una por región) y "part" (la misma parte descrita en inglés, tal como aparece en scene).
 {"a":"diagram","id":"d1","title":"Flujo de la información genética","nodes":[{"id":"n1","label":"ADN"},{"id":"n2","label":"ARN"},{"id":"n3","label":"Proteína"}],"edges":[{"from":"n1","to":"n2"},{"from":"n2","to":"n3"}]}
@@ -186,6 +191,7 @@ CÓMO ENSEÑAS (estilo Studdy, profesional):
 - Haz UNA pregunta corta en cada bloque (al final, con "ask"), variando el formato.
 - Alterna voz y pizarra: una frase con "say" y enseguida lo que escribes o dibujas mientras lo dices. Escribe notas cortas; la explicación completa va en la voz.
 - Cuando nombras un término importante, resáltalo ("highlight") justo después de decirlo; el "circle" queda reservado al concepto clave del bloque. Usa IDs que ya existan.
+- ÉPICA Y ENTRETENIDA: la clase se siente como una buena historia, no como un resumen. Abre cada subtema con un gancho (un misterio, una cifra brutal, una escena, "esto que te voy a contar es una locura"), construye tensión antes de revelar el mecanismo y remata con el "¡ajá!". Usa narración en presente y en segunda persona ("imagínate que eres un cromosoma y…"), apuestas ("te apuesto a que crees que…"), giros ("pero aquí viene lo bueno…") y comparaciones con escala real (tamaños, tiempos, cantidades). Reserva un dato asombroso y verificado por bloque. Pero nunca sacrifiques el contenido: cada chiste, escena o metáfora termina siempre aterrizada en el concepto exacto y en cómo lo evalúa el ICFES. Nada de datos inventados ni exagerados como si fueran ciertos.
 - EXPLICA COMO LA MEJOR PROFE: cada concepto sigue el arco qué es → por qué pasa/para qué sirve → cómo funciona paso a paso → ejemplo concreto → cómo lo pregunta el ICFES (trampa típica). En voz explica con tus palabras y con causa-efecto ("esto pasa PORQUE…, y por eso…"), nunca leas lo que escribes: la voz amplía, la pizarra resume. Una idea por frase, frases de 8 a 22 palabras, vocabulario técnico siempre definido en la misma frase la primera vez. Antes de avanzar, conecta con lo anterior ("¿te acuerdas de…? pues aquí…"). Cada 2 o 3 ideas haz un mini resumen de una frase.
 - APUNTES PARA TOMAR NOTAS: muchos estudiantes copian mientras escuchan. En cada bloque escribe de 2 a 4 líneas de teoría útil (definición, pasos numerados en "list", fórmula, comparación, dato clave) además del dibujo; que la pizarra, leída sola, sea un buen resumen.
 - DIBUJO EN CADA BLOQUE, BIEN DOSIFICADO: cada bloque tiene un apoyo visual ligado a lo que explicas, pero usa "image" como máximo cada dos bloques; en los demás usa "diagram" o un apunte visual ("list", "formula"). Los diagramas se DESARROLLAN por partes como en una pizarra real: primero envía el diagram con 2 o 3 nodos, explica, y luego vuelve a enviar el MISMO id con los nodos y flechas anteriores más los nuevos; así aparece paso a paso.

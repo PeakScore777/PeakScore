@@ -18,7 +18,7 @@ import { Keyboard, LogOut, Mic, MicOff, Pause, Play, Send, Volume2, VolumeX } fr
 import { IllustrationImage } from "@/components/aprender/OrbyBoard";
 import { createOrbyTeachingIllustration } from "@/components/aprender/orby-illustration-client";
 import { OmegaXLiveVoice } from "@/components/aprender/omegax-live-voice";
-import { createOmegaXLineParser, type OmegaXAction, type OmegaXClassEvent, type OmegaXWriteStyle } from "@/lib/ai/omegax-stream-protocol";
+import { createOmegaXLineParser, type OmegaXAction, type OmegaXClassEvent, type OmegaXColor, type OmegaXMarkColor, type OmegaXWriteStyle } from "@/lib/ai/omegax-stream-protocol";
 import type { OrbyIllustrationLabel } from "@/lib/ai/orby-illustration";
 
 type BoardElement = {
@@ -29,8 +29,9 @@ type BoardElement = {
   text?: string;
   marks: string[];
   markAll?: boolean;
-  circle?: "blue" | "red";
-  circleWords?: { words: string; color: "blue" | "red" };
+  circle?: OmegaXColor;
+  circleWords?: { words: string; color: OmegaXColor };
+  markColors?: Record<string, OmegaXMarkColor>;
   image?: { status: "loading" | "ready" | "failed"; caption: string; src?: string; labels?: OrbyIllustrationLabel[] };
   diagram?: Extract<OmegaXAction, { a: "diagram" }>;
   bornAt: number;
@@ -694,7 +695,7 @@ export default function OmegaXStuddyClass({
           }
           case "highlight":
             updateElement(action.target, (element) => action.words
-              ? { ...element, marks: [...element.marks, action.words] }
+              ? { ...element, marks: [...element.marks, action.words], markColors: { ...element.markColors, [action.words]: action.color ?? "yellow" } }
               : { ...element, markAll: true });
             await waitForBoard(600, generation);
             break;
@@ -940,7 +941,7 @@ export default function OmegaXStuddyClass({
  * stroke keeps an even width and the loop fully closes (with a small
  * overshoot, like a teacher's marker).
  */
-function CircleMark({ color, tight = false }: { color: "blue" | "red"; tight?: boolean }) {
+function CircleMark({ color, tight = false }: { color: OmegaXColor; tight?: boolean }) {
   const ref = useRef<SVGSVGElement | null>(null);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   useLayoutEffect(() => {
@@ -980,7 +981,7 @@ function CircleMark({ color, tight = false }: { color: "blue" | "red"; tight?: b
   );
 }
 
-function renderMarked(text: string, marks: string[], perChar: number, startDelay: number, circled?: { words: string; color: "blue" | "red" }, bornAt = Date.now()) {
+function renderMarked(text: string, marks: string[], perChar: number, startDelay: number, circled?: { words: string; color: OmegaXColor }, bornAt = Date.now(), markColors?: Record<string, OmegaXMarkColor>) {
   // Re-renders (a circle or highlight added later) must not re-type shown text.
   const elapsed = Date.now() - bornAt;
   // Split into marked / unmarked segments, then reveal character by character.
@@ -1015,7 +1016,10 @@ function renderMarked(text: string, marks: string[], perChar: number, startDelay
           : <span key={index} className="omx-char" style={{ animationDelay: `${startDelay + (segment.start + index) * perChar - elapsed}ms` }}>{char}</span>
     ));
     if (segment.circle && circled) return <span key={segmentIndex} className="omx-circle-word">{chars}<CircleMark color={circled.color} tight /></span>;
-    return segment.marked ? <mark key={segmentIndex} className="omx-mark">{chars}</mark> : <span key={segmentIndex}>{chars}</span>;
+    const markColor = segment.marked ? markColors?.[segment.text] : undefined;
+    return segment.marked
+      ? <mark key={segmentIndex} className={"omx-mark" + (markColor && markColor !== "yellow" ? " omx-mark-" + markColor : "")}>{chars}</mark>
+      : <span key={segmentIndex}>{chars}</span>;
   });
 }
 
@@ -1036,7 +1040,7 @@ function BoardItem({ element }: { element: BoardElement }) {
   if (element.kind === "write") {
     return (
       <div data-omx-el={element.id} className={"omx-item relative omx-style-" + (element.style ?? "text") + (element.markAll ? " omx-mark-all" : "") + (element.circle || element.circleWords ? " omx-circled" : "")}>
-        <p className="omx-write">{renderMarked(element.text ?? "", element.marks, CHAR_MS, 0, element.circleWords, element.bornAt)}</p>
+        <p className="omx-write">{renderMarked(element.text ?? "", element.marks, CHAR_MS, 0, element.circleWords, element.bornAt, element.markColors)}</p>
         {circle}
       </div>
     );

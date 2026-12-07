@@ -45,8 +45,8 @@
 }
 .navSectionLabel {
   margin: 0 0 9px 10px;
-  color: #85839c;
-  font-size: 9px;
+  color: #77758f;
+  font-size: 10px;
   font-weight: 850;
   letter-spacing: .16em;
 }
@@ -54,27 +54,27 @@
 .navSubItem {
   display: flex;
   width: 100%;
-  min-height: 39px;
+  min-height: 40px;
   align-items: center;
   border-radius: 8px;
   padding: 0 12px;
-  color: #77758d;
-  font-size: 12px;
+  color: #646278;
+  font-size: 13px;
   font-weight: 600;
   text-decoration: none;
   transition: color .15s ease, background .15s ease;
 }
 .navItemActive {
-  background: rgba(255,255,255,.72);
+  background: rgba(255,255,255,.76);
   color: #34334c;
   font-weight: 800;
   box-shadow: 0 2px 8px rgba(69,65,113,.045);
 }
 .navSubItem {
-  min-height: 35px;
+  min-height: 37px;
   padding-left: 23px;
-  color: #77758d;
-  font-size: 11px;
+  color: #68667d;
+  font-size: 12px;
 }
 .navItem:hover,
 .navSubItem:hover {
@@ -93,101 +93,84 @@
 .articleHeader h1 {
   margin: 0;
   color: #29283d;
-  font-size: clamp(30px, 3.1vw, 41px);
+  font-size: clamp(32px, 3.2vw, 43px);
   font-weight: 850;
   letter-spacing: -.065em;
   line-height: 1.08;
 }
 .articleHeader p {
   max-width: 700px;
-  margin-top: 11px;
-  color: #77758d;
-  font-size: 12px;
-  line-height: 1.7;
+  margin-top: 12px;
+  color: #68667e;
+  font-size: 14px;
+  line-height: 1.75;
 }
 .guideSection {
-  padding: 36px 0 42px;
+  padding: 38px 0 44px;
   border-bottom: 1px solid rgba(137,134,177,.25);
   scroll-margin-top: 28px;
 }
 .guideHeader {
-  display: flex;
-  align-items: flex-start;
-  gap: 13px;
-  margin-bottom: 25px;
-}
-.guideDeviceIcon {
-  display: grid;
-  width: 38px;
-  height: 38px;
-  flex: none;
-  place-items: center;
-  border: 1px solid rgba(137,134,177,.22);
-  border-radius: 11px;
-  background: rgba(255,255,255,.62);
-  color: #716c9f;
+  display: block;
+  margin-bottom: 27px;
 }
 .guideHeader h2 {
   margin: 0;
   color: #302f45;
-  font-size: 24px;
+  font-size: 27px;
   font-weight: 850;
   letter-spacing: -.05em;
+  line-height: 1.22;
 }
 .guideHeader p {
-  max-width: 720px;
-  margin-top: 7px;
-  color: #77758d;
-  font-size: 11px;
+  max-width: 760px;
+  margin-top: 9px;
+  color: #66647c;
+  font-size: 14px;
   line-height: 1.75;
 }
 .instructionSequence {
   display: flex;
   flex-direction: column;
-  gap: 34px;
+  gap: 36px;
 }
 .instructionStep {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 13px;
+  gap: 15px;
 }
 .stepCopy {
-  display: flex;
-  align-items: flex-start;
-  gap: 13px;
+  display: block;
+  width: 100%;
 }
-.stepNumber {
-  display: grid;
-  width: 25px;
-  height: 25px;
-  flex: none;
-  place-items: center;
-  border: 1px solid rgba(137,134,177,.19);
-  border-radius: 8px;
-  background: rgba(255,255,255,.64);
-  color: #6e699e;
-  font-size: 10px;
+.stepText {
+  min-width: 0;
+  width: 100%;
+}
+.stepText h3 {
+  margin: 0;
+  color: #36344d;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -.018em;
+  line-height: 1.4;
+}
+.stepText h3 strong {
+  color: #5e5a8d;
   font-weight: 850;
 }
-.stepText { min-width: 0; }
-.stepText h3 {
-  padding-top: 2px;
-  color: #3f3d55;
-  font-size: 14px;
-  font-weight: 820;
-}
 .stepText p {
-  max-width: 790px;
-  margin-top: 6px;
-  color: #77758d;
-  font-size: 12px;
-  line-height: 1.75;
+  max-width: 820px;
+  margin-top: 7px;
+  color: #646278;
+  font-size: 14px;
+  line-height: 1.8;
 }
 .imageSlot,
 .videoSlot {
-  width: min(calc(100% - 38px), 790px);
-  margin: 0 0 0 38px;
+  width: min(100%, 790px);
+  margin: 0;
 }
 .imageSlotInner {
   display: flex;
@@ -195,11 +178,10 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 9px;
+  gap: 10px;
   border: 1px dashed #b9b7d5;
   border-radius: 14px;
-  background:
-    linear-gradient(135deg, rgba(255,255,255,.65), rgba(247,247,255,.6));
+  background: linear-gradient(135deg, rgba(255,255,255,.72), rgba(247,247,255,.68));
   padding: 26px;
   text-align: center;
 }
@@ -214,35 +196,34 @@
   color: #77719e;
 }
 .imageSlotInner strong {
-  color: #4b4963;
-  font-size: 12px;
+  color: #45435f;
+  font-size: 14px;
   font-weight: 800;
 }
 .imageSlotInner > span:last-child {
-  max-width: 490px;
-  color: #85829b;
-  font-size: 10px;
-  line-height: 1.65;
+  max-width: 540px;
+  color: #6e6b84;
+  font-size: 12px;
+  line-height: 1.7;
 }
 .imageSlot figcaption {
-  margin: 7px 2px 0;
-  color: #9290a7;
-  font-size: 9px;
+  margin: 8px 2px 0;
+  color: #79768f;
+  font-size: 11px;
 }
 .videoSlot {
   overflow: hidden;
   border: 1px solid rgba(137,134,177,.2);
   border-radius: 14px;
-  background: rgba(255,255,255,.65);
+  background: rgba(255,255,255,.68);
 }
 .videoSlotVisual {
   position: relative;
   display: grid;
-  min-height: 260px;
+  min-height: 270px;
   place-items: center;
   overflow: hidden;
-  background:
-    radial-gradient(ellipse at center, #66618f 0%, #45425f 47%, #302f46 100%);
+  background: radial-gradient(ellipse at center, #66618f 0%, #45425f 47%, #302f46 100%);
 }
 .videoHalo {
   position: absolute;
@@ -271,35 +252,35 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: rgba(255,255,255,.76);
-  font-size: 8px;
+  color: rgba(255,255,255,.82);
+  font-size: 10px;
   font-weight: 850;
   letter-spacing: .13em;
 }
 .videoSlot figcaption {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 15px 17px 17px;
+  gap: 7px;
+  padding: 17px 18px 18px;
 }
 .videoSlot figcaption strong {
   color: #45435e;
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 850;
 }
 .videoSlot figcaption span {
-  color: #858298;
-  font-size: 10px;
-  line-height: 1.6;
+  color: #6e6b84;
+  font-size: 13px;
+  line-height: 1.7;
 }
 .videoSlot figcaption small {
   align-self: flex-start;
-  margin-top: 2px;
+  margin-top: 3px;
   border-radius: 99px;
   background: #f0effb;
-  padding: 5px 8px;
-  color: #7772a5;
-  font-size: 8px;
+  padding: 6px 9px;
+  color: #68638e;
+  font-size: 10px;
   font-weight: 750;
 }
 .completionNote {
@@ -310,70 +291,75 @@
   border: 1px solid rgba(137,134,177,.16);
   border-radius: 11px;
   background: rgba(255,255,255,.48);
-  padding: 12px 14px;
+  padding: 14px 16px;
   color: #77719e;
 }
-.completionNote svg { flex: none; }
+.completionNote svg { flex: none; width: 20px; height: 20px; }
 .completionNote p {
-  color: #77758d;
-  font-size: 10px;
-  line-height: 1.6;
+  color: #646278;
+  font-size: 13px;
+  line-height: 1.65;
 }
 .browserSection {
-  padding: 34px 0 40px;
+  padding: 36px 0 42px;
   scroll-margin-top: 28px;
 }
 .articleKicker {
-  color: #85819f;
-  font-size: 9px;
+  color: #777393;
+  font-size: 10px;
   font-weight: 850;
   letter-spacing: .15em;
 }
 .browserSection h2 {
-  margin-top: 8px;
+  margin-top: 9px;
   color: #302f45;
-  font-size: 21px;
+  font-size: 23px;
   font-weight: 850;
   letter-spacing: -.04em;
 }
 .browserList {
   display: grid;
   grid-template-columns: repeat(2, minmax(0,1fr));
-  gap: 12px;
-  margin-top: 17px;
+  gap: 13px;
+  margin-top: 18px;
 }
 .browserItem {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
+  gap: 11px;
   border: 1px solid rgba(137,134,177,.14);
   border-radius: 12px;
-  background: rgba(255,255,255,.55);
-  padding: 15px 13px;
+  background: rgba(255,255,255,.58);
+  padding: 16px 15px;
   color: #77719e;
 }
-.browserItem svg { flex: none; margin-top: 1px; }
+.browserItem svg { flex: none; width: 20px; height: 20px; margin-top: 2px; }
 .browserItem h3 {
   color: #45435b;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 850;
 }
 .browserItem p {
-  margin-top: 5px;
-  color: #858298;
-  font-size: 9px;
-  line-height: 1.6;
+  margin-top: 6px;
+  color: #6d6a83;
+  font-size: 12px;
+  line-height: 1.7;
 }
 .pageFooter {
   display: flex;
   justify-content: space-between;
   gap: 16px;
   border-top: 1px solid rgba(137,134,177,.22);
-  padding-top: 15px;
-  color: #9290aa;
-  font-size: 9px;
+  padding-top: 16px;
+  color: #7e7b95;
+  font-size: 11px;
 }
 .pageFooter span:first-child { color: #66627f; font-weight: 850; }
+.inlineIcon {
+  display: inline-block;
+  vertical-align: -2px;
+  color: #77719e;
+}
 @media (max-width: 1000px) {
   .pageShell { grid-template-columns: 205px minmax(0,1fr); gap: 38px; }
   .browserList { grid-template-columns: 1fr; }
@@ -396,38 +382,40 @@
   .navItem,
   .navSubItem {
     width: auto;
-    min-height: 33px;
+    min-height: 34px;
     border: 1px solid rgba(137,134,177,.16);
     border-radius: 8px;
     background: rgba(255,255,255,.48);
-    padding: 0 10px;
-    font-size: 10px;
+    padding: 0 11px;
+    font-size: 11px;
   }
   .articleHeader { padding: 6px 0 24px; }
-  .articleHeader h1 { font-size: 30px; }
-  .articleHeader p { font-size: 11px; }
-  .guideSection { padding: 27px 0 31px; }
-  .guideHeader h2 { font-size: 21px; }
-  .guideHeader p { font-size: 11px; }
-  .instructionSequence { gap: 27px; }
+  .articleHeader h1 { font-size: 31px; }
+  .articleHeader p { font-size: 12px; }
+  .guideSection { padding: 28px 0 32px; }
+  .guideHeader { margin-bottom: 22px; }
+  .guideHeader h2 { font-size: 23px; }
+  .guideHeader p { font-size: 12px; }
+  .instructionSequence { gap: 29px; }
+  .stepText h3 { font-size: 15px; }
+  .stepText p { font-size: 12px; }
   .imageSlot,
-  .videoSlot { width: calc(100% - 28px); margin-left: 28px; }
-  .imageSlotInner { min-height: 175px; padding: 18px; }
+  .videoSlot { width: 100%; margin-left: 0; }
+  .imageSlotInner { min-height: 175px; padding: 19px; }
+  .imageSlotInner strong { font-size: 13px; }
+  .imageSlotInner > span:last-child { font-size: 11px; }
   .videoSlotVisual { min-height: 190px; }
+  .videoSlot figcaption strong { font-size: 13px; }
+  .videoSlot figcaption span { font-size: 11px; }
   .browserList { grid-template-columns: 1fr; }
 }
 @media (max-width: 420px) {
   .helpPage { padding-right: 14px; padding-left: 14px; }
+  .articleHeader h1 { font-size: 28px; }
+  .guideHeader h2 { font-size: 21px; }
+  .stepText h3 { font-size: 14px; }
   .stepText p { font-size: 11px; }
-  .imageSlot,
-  .videoSlot { width: calc(100% - 25px); margin-left: 25px; }
   .imageSlotInner { min-height: 150px; }
   .videoSlotVisual { min-height: 165px; }
   .pageFooter { flex-direction: column; gap: 6px; }
-}
-
-.inlineIcon {
-  display: inline-block;
-  vertical-align: -2px;
-  color: #77719e;
 }

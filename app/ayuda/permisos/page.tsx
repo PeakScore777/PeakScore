@@ -5,7 +5,6 @@ import {
   Camera,
   Check,
   ImageIcon,
-  Mic,
   Monitor,
   Play,
   ShieldCheck,
@@ -86,14 +85,13 @@ function InstructionStep({
   number: number;
   title: string;
   children: ReactNode;
-  childrenVisual: React.ReactNode;
+  childrenVisual: ReactNode;
 }) {
   return (
     <section className={styles.instructionStep}>
       <div className={styles.stepCopy}>
-        <span className={styles.stepNumber}>{number}</span>
         <div className={styles.stepText}>
-          <h3>{title}</h3>
+          <h3><strong>Paso {number}:</strong> {title}</h3>
           <p>{children}</p>
         </div>
       </div>
@@ -106,14 +104,11 @@ function MicrophoneGuide() {
   return (
     <section className={styles.guideSection} id="microfono">
       <header className={styles.guideHeader}>
-        <span className={styles.guideDeviceIcon}><Mic size={20} /></span>
-        <div>
-          <h2>¿Cómo habilitar el micrófono en Chrome?</h2>
-          <p>
-            Si Chrome recuerda que bloqueaste el micrófono, sigue este recorrido
-            para quitar la restricción y volver a hablar en tu sala de PeakScore.
-          </p>
-        </div>
+        <h2>¿Cómo habilitar el micrófono en Chrome?</h2>
+        <p>
+          Si Chrome recuerda que bloqueaste el micrófono, sigue este recorrido
+          para quitar la restricción y volver a hablar en tu sala de PeakScore.
+        </p>
       </header>
 
       <div className={styles.instructionSequence}>
@@ -211,14 +206,11 @@ function CameraGuide() {
   return (
     <section className={styles.guideSection} id="camara">
       <header className={styles.guideHeader}>
-        <span className={styles.guideDeviceIcon}><Camera size={20} /></span>
-        <div>
-          <h2>¿Cómo habilitar la cámara en Chrome?</h2>
-          <p>
-            El permiso de cámara se administra por separado. Sigue el mismo
-            recorrido de Chrome, pero selecciona Cámara en lugar de Micrófono.
-          </p>
-        </div>
+        <h2>¿Cómo habilitar la cámara en Chrome?</h2>
+        <p>
+          El permiso de cámara se administra por separado. Sigue el mismo
+          recorrido de Chrome, pero selecciona Cámara en lugar de Micrófono.
+        </p>
       </header>
 
       <div className={styles.instructionSequence}>

@@ -182,3 +182,9 @@ El proyecto debe seguir reservando presupuesto antes de cada inferencia y detene
 - La voz entrante por micrófono depende de la ruta Whisper gratuita y de su presupuesto; el estudiante también puede continuar por escrito.
 - Aún falta probar en navegador real el tiempo de generación, el comportamiento de las voces disponibles, la animación de la pizarra y el recorrido de una clase completa en PC/tablet/móvil.
 - No declarar como cumplida la meta de 2,5 segundos sin mediciones de Preview y una muestra real de clases.
+
+
+### Refuerzo de la primera pizarra
+- [x] La petición de apertura se identifica explícitamente y el servidor exige un `board` estructurado y válido; no acepta `board: null`.
+- [x] El prompt de apertura exige bloques breves, un visual tipado pertinente y layout 16:9. Las peticiones de seguimiento conservan la opción de omitir visuales si no aportan valor.
+- [x] El cliente comprueba además que el primer turno contenga tablero antes de abrir el aula o iniciar la locución. Si falta, permanece en la pantalla de preparación y muestra un error específico; no vuelve a mostrar el título solitario.

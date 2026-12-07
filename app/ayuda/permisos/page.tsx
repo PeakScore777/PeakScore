@@ -67,23 +67,14 @@ export default function PermissionHelpPage() {
             <span>PeakScore</span>
           </Link>
 
-          <nav className={styles.stairNav} aria-label="Apartados de permisos">
-            <a className={`${styles.stairItem} ${styles.stairActive}`} href="#permisos" aria-current="page">
-              <span className={styles.stairLine} aria-hidden="true" />
-              <span>Permisos</span>
+          <nav className={styles.helpNav} aria-label="Apartados de permisos">
+            <div className={styles.navSectionLabel}>GUÍAS</div>
+            <a className={`${styles.navItem} ${styles.navItemActive}`} href="#permisos" aria-current="page">
+              Permisos
             </a>
-            <a className={`${styles.stairItem} ${styles.stairOne}`} href="#microfono">
-              <span className={styles.stairLine} aria-hidden="true" />
-              <span>Micrófono</span>
-            </a>
-            <a className={`${styles.stairItem} ${styles.stairTwo}`} href="#camara">
-              <span className={styles.stairLine} aria-hidden="true" />
-              <span>Cámara</span>
-            </a>
-            <a className={`${styles.stairItem} ${styles.stairThree}`} href="#navegador">
-              <span className={styles.stairLine} aria-hidden="true" />
-              <span>Navegador</span>
-            </a>
+            <a className={styles.navSubItem} href="#microfono">Micrófono</a>
+            <a className={styles.navSubItem} href="#camara">Cámara</a>
+            <a className={styles.navSubItem} href="#navegador">Ajustes del navegador</a>
           </nav>
         </aside>
 

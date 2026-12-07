@@ -9,6 +9,7 @@ import {
   Monitor,
   Play,
   ShieldCheck,
+  Trash2,
   Smartphone,
   Video,
 } from "lucide-react";
@@ -162,9 +163,9 @@ function MicrophoneGuide() {
             <>
               Busca la sección <strong>«Comportamientos personalizados»</strong>.
               Si PeakScore aparece debajo de <strong>«No puede usar el micrófono»</strong>,
-              pulsa el icono de papelera que está a su derecha para eliminar esa
-              excepción. Esto permite que Chrome vuelva a preguntarte cuando
-              PeakScore solicite el micrófono.
+              pulsa el icono <Trash2 className={styles.inlineIcon} size={14} /> que aparece
+              a su derecha para eliminar esa excepción. Esto permite que Chrome
+              vuelva a preguntarte cuando PeakScore solicite el micrófono.
             </>
           }
           childrenVisual={

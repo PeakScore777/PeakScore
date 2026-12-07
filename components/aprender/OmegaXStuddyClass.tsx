@@ -43,6 +43,8 @@ const TYPING_GRACE_MS = 4_000;
 const START_SPEECH_AFTER_MS = 700;
 /** Quiet time after the student's last keystroke/word before the teacher replies. */
 const REPLY_AFTER_QUIET_MS = 3_200;
+/** Google closes an idle Live session at ~2 min; never hand out one near that age. */
+const LIVE_RESERVE_MAX_AGE_MS = 55_000;
 
 /** How a Colombian teacher says it out loud (TTS spells "ICFES" letter by letter). */
 export function toSpokenSpanish(text: string): string {
@@ -162,7 +164,7 @@ export default function OmegaXStuddyClass({
    * built up context that made the reader repeat earlier sentences; an isolated
    * session per line cannot do either.
    */
-  const livePoolRef = useRef<Array<Promise<OmegaXLiveVoice | null>>>([]);
+  const livePoolRef = useRef<Array<{ pending: Promise<OmegaXLiveVoice | null>; createdAt: number }>>([]);
   const liveAllRef = useRef<Set<Promise<OmegaXLiveVoice | null>>>(new Set());
   const liveBusyRef = useRef(false);
   const liveWaitersRef = useRef<Array<() => void>>([]);
@@ -241,13 +243,25 @@ export default function OmegaXStuddyClass({
     const openLive = () => {
       const pending = OmegaXLiveVoice.connect();
       liveAllRef.current.add(pending);
-      return pending;
+      return { pending, createdAt: Date.now() };
     };
+    /**
+     * A session kept open with nothing to read is closed by Google after about
+     * two minutes ("client inactivity"), which happens whenever the class waits
+     * for the student. Anything near that age is dropped for a fresh session.
+     */
     const takeLive = () => {
       const pool = livePoolRef.current;
-      const next = pool.shift() ?? openLive();
-      pool.push(openLive());
-      return next;
+      let entry = pool.shift();
+      while (entry && Date.now() - entry.createdAt > LIVE_RESERVE_MAX_AGE_MS) {
+        const stale = entry.pending;
+        liveAllRef.current.delete(stale);
+        void stale.then((voice) => voice?.close());
+        entry = pool.shift();
+      }
+      const next = entry ?? openLive();
+      if (!pool.length) pool.push(openLive());
+      return next.pending;
     };
     // Lines are read strictly one at a time, in the order they were requested.
     const requestedIn = generationRef.current;
@@ -585,7 +599,7 @@ export default function OmegaXStuddyClass({
     {
       const first = OmegaXLiveVoice.connect();
       liveAllRef.current.add(first);
-      livePoolRef.current.push(first);
+      livePoolRef.current.push({ pending: first, createdAt: Date.now() });
     }
     // Board animations stop waiting the moment the student interrupts.
     const waitForBoard = (ms: number, generation: number) => new Promise<void>((resolve) => {

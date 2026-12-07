@@ -2,50 +2,184 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   Camera,
-  ChevronRight,
+  ChevronDown,
+  LockKeyhole,
   Mic,
   Monitor,
-  Play,
+  ShieldCheck,
   Smartphone,
 } from "lucide-react";
 import styles from "./page.module.css";
 
 export const metadata = {
   title: "Permisos de audio y vídeo | PeakScore",
-  description:
-    "Guía para habilitar el micrófono y la cámara en PeakScore.",
+  description: "Guía para habilitar el micrófono y la cámara en PeakScore.",
 };
 
-function VideoGuideCard({
-  title,
-  description,
-  tag,
-  camera = false,
+type DeviceType = "microphone" | "camera";
+type VisualType = "site-menu" | "permission-setting";
+
+function PermissionVisual({
+  device,
+  visual,
 }: {
-  title: string;
-  description: string;
-  tag: string;
-  camera?: boolean;
+  device: DeviceType;
+  visual: VisualType;
 }) {
+  const isMic = device === "microphone";
+  const deviceLabel = isMic ? "Micrófono" : "Cámara";
+  const DeviceIcon = isMic ? Mic : Camera;
+
   return (
-    <article className={styles.videoCard}>
-      <div className={styles.videoPreview} role="img" aria-label={`Vista previa del tutorial: ${title}`}>
-        <div className={styles.videoGlow} />
-        <div className={styles.videoDeviceIcon}>
-          {camera ? <Camera size={31} strokeWidth={1.55} /> : <Mic size={31} strokeWidth={1.55} />}
+    <div
+      className={styles.instructionVisual}
+      role="img"
+      aria-label={
+        visual === "site-menu"
+          ? "Representación de la barra del navegador y el menú de información del sitio"
+          : `Representación del permiso de ${deviceLabel.toLowerCase()} configurado como Permitir`
+      }
+    >
+      <div className={styles.browserFrame}>
+        <div className={styles.browserToolbar}>
+          <div className={styles.browserDots}>
+            <span />
+            <span />
+            <span />
+          </div>
+          <div className={styles.browserAddress}>
+            <LockKeyhole size={12} />
+            <span>peakscore.app</span>
+          </div>
+          <div className={styles.browserToolbarAction}>
+            <span className={styles.siteControlIcon}><SlidersIcon /></span>
+          </div>
         </div>
-        <div className={styles.playMark}>
-          <Play size={19} fill="currentColor" />
-        </div>
-        <span className={styles.videoFlag}>TUTORIAL</span>
-        <span className={styles.videoSoon}>Vídeo próximamente</span>
+
+        {visual === "site-menu" ? (
+          <div className={styles.sitePopover}>
+            <div className={styles.sitePopoverTitle}>
+              <LockKeyhole size={15} />
+              <strong>Información del sitio</strong>
+            </div>
+            <p>peakscore.app</p>
+            <div className={styles.sitePopoverDivider} />
+            <div className={styles.sitePopoverAction}>
+              <span>Configuración del sitio</span>
+              <span className={styles.openArrow}>↗</span>
+            </div>
+          </div>
+        ) : (
+          <div className={styles.permissionPanel}>
+            <div className={styles.permissionPanelHeading}>
+              <span className={styles.permissionPanelIcon}><DeviceIcon size={17} /></span>
+              <div>
+                <strong>{deviceLabel}</strong>
+                <small>Permisos de este sitio</small>
+              </div>
+            </div>
+            <div className={styles.permissionChoice}>
+              <span>Acceso a {isMic ? "tu micrófono" : "tu cámara"}</span>
+              <span className={styles.allowChoice}>Permitir <ChevronDown size={13} /></span>
+            </div>
+            <div className={styles.permissionState}>
+              <span />
+              El acceso está habilitado para PeakScore
+            </div>
+          </div>
+        )}
       </div>
-      <div className={styles.videoInfo}>
-        <span className={styles.videoTag}>{tag}</span>
-        <h3>{title}</h3>
-        <p>{description}</p>
+      <span className={styles.visualCaption}>
+        {visual === "site-menu"
+          ? "Ubica los ajustes del sitio junto a la dirección web"
+          : `Selecciona «Permitir» para ${deviceLabel.toLowerCase()}`}
+      </span>
+    </div>
+  );
+}
+
+function SlidersIcon() {
+  return (
+    <svg viewBox="0 0 20 20" width="15" height="15" fill="none" aria-hidden="true">
+      <path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      <circle cx="7" cy="5" r="2" fill="#F8F8FF" stroke="currentColor" strokeWidth="1.3" />
+      <circle cx="13" cy="10" r="2" fill="#F8F8FF" stroke="currentColor" strokeWidth="1.3" />
+      <circle cx="8" cy="15" r="2" fill="#F8F8FF" stroke="currentColor" strokeWidth="1.3" />
+    </svg>
+  );
+}
+
+function PermissionGuide({
+  device,
+}: {
+  device: DeviceType;
+}) {
+  const isMic = device === "microphone";
+  const deviceLabel = isMic ? "micrófono" : "cámara";
+
+  return (
+    <section className={styles.guideSection} id={isMic ? "microfono" : "camara"}>
+      <div className={styles.sectionHeading}>
+        <h2>{isMic ? "Habilitar el micrófono" : "Habilitar la cámara"}</h2>
+        <p>
+          {isMic
+            ? "Si bloqueaste el acceso, puedes cambiar el permiso desde la configuración del sitio."
+            : "La cámara tiene un permiso independiente. Sigue estos pasos para habilitarla."}
+        </p>
       </div>
-    </article>
+
+      <div className={styles.instructionSequence}>
+        <section className={styles.instructionStep}>
+          <div className={styles.stepCopy}>
+            <span className={styles.stepNumber}>1</span>
+            <div>
+              <h3>Abre los ajustes del sitio</h3>
+              <p>
+                En la barra de direcciones de tu navegador, selecciona el icono
+                situado a la izquierda de la dirección de PeakScore.
+              </p>
+            </div>
+          </div>
+          <PermissionVisual device={device} visual="site-menu" />
+        </section>
+
+        <section className={styles.instructionStep}>
+          <div className={styles.stepCopy}>
+            <span className={styles.stepNumber}>2</span>
+            <div>
+              <h3>Permite el acceso al {deviceLabel}</h3>
+              <p>
+                Busca la opción «{isMic ? "Micrófono" : "Cámara"}» y cambia el
+                permiso a «Permitir». Si aparecen varios dispositivos, elige
+                el que utilizas.
+              </p>
+            </div>
+          </div>
+          <PermissionVisual device={device} visual="permission-setting" />
+        </section>
+
+        <section className={styles.instructionStep}>
+          <div className={styles.stepCopy}>
+            <span className={styles.stepNumber}>3</span>
+            <div>
+              <h3>Vuelve a PeakScore</h3>
+              <p>
+                Regresa a la sala y pulsa «Reintentar». Si el navegador te lo
+                solicita, confirma el permiso para continuar.
+              </p>
+            </div>
+          </div>
+          <div className={styles.finishNote}>
+            <ShieldCheck size={18} />
+            <p>
+              {isMic
+                ? "Comprueba que Windows también permita al navegador utilizar el micrófono."
+                : "Puedes participar en el canal de voz aunque decidas mantener la cámara apagada."}
+            </p>
+          </div>
+        </section>
+      </div>
+    </section>
   );
 }
 
@@ -81,107 +215,52 @@ export default function PermissionHelpPage() {
         <article className={styles.contentColumn}>
           <header className={styles.articleHeader} id="permisos">
             <h1>Permisos de audio y vídeo</h1>
+            <p>
+              Aprende a recuperar el acceso a tus dispositivos cuando el
+              navegador lo haya bloqueado.
+            </p>
           </header>
 
-          <section className={styles.guideSection} id="microfono">
-            <div className={styles.sectionHeading}>
-              <span className={styles.sectionNumber}>01</span>
-              <div>
-                <h2>Micrófono</h2>
-                <p>Recupera el acceso cuando el navegador no permite que PeakScore utilice tu micrófono.</p>
-              </div>
-            </div>
-            <div className={styles.guideGrid}>
-              <div className={styles.stepsList}>
-                <div className={styles.stepRow}>
-                  <span className={styles.stepNumber}>1</span>
-                  <div>
-                    <h3>Abre los permisos del sitio</h3>
-                    <p>En la barra de direcciones, pulsa el icono que aparece junto a la dirección de PeakScore.</p>
-                  </div>
-                </div>
-                <div className={styles.stepRow}>
-                  <span className={styles.stepNumber}>2</span>
-                  <div>
-                    <h3>Permite el micrófono</h3>
-                    <p>Busca «Micrófono» en los permisos y cambia la opción a «Permitir».</p>
-                  </div>
-                </div>
-                <div className={styles.stepRow}>
-                  <span className={styles.stepNumber}>3</span>
-                  <div>
-                    <h3>Vuelve a la sala</h3>
-                    <p>Recarga PeakScore y activa de nuevo el micrófono desde los controles de voz.</p>
-                  </div>
-                </div>
-                <p className={styles.guideTip}>Comprueba también que Windows permita al navegador acceder al micrófono.</p>
-              </div>
-              <VideoGuideCard
-                title="Habilitar el micrófono"
-                description="Aprende a cambiar el permiso del navegador paso a paso."
-                tag="GUÍA DE AUDIO"
-              />
-            </div>
-          </section>
-
-          <section className={styles.guideSection} id="camara">
-            <div className={styles.sectionHeading}>
-              <span className={styles.sectionNumber}>02</span>
-              <div>
-                <h2>Cámara</h2>
-                <p>El permiso de cámara es independiente del micrófono. Puedes habilitar uno sin activar el otro.</p>
-              </div>
-            </div>
-            <div className={styles.guideGrid}>
-              <div className={styles.stepsList}>
-                <div className={styles.stepRow}>
-                  <span className={styles.stepNumber}>1</span>
-                  <div>
-                    <h3>Abre los permisos del sitio</h3>
-                    <p>Pulsa el icono situado junto a la dirección de PeakScore.</p>
-                  </div>
-                </div>
-                <div className={styles.stepRow}>
-                  <span className={styles.stepNumber}>2</span>
-                  <div>
-                    <h3>Permite la cámara</h3>
-                    <p>Localiza «Cámara» y selecciona «Permitir». Si hay varias, elige la que utilizas.</p>
-                  </div>
-                </div>
-                <div className={styles.stepRow}>
-                  <span className={styles.stepNumber}>3</span>
-                  <div>
-                    <h3>Vuelve a la llamada</h3>
-                    <p>Recarga la página y activa la cámara desde los controles de vídeo.</p>
-                  </div>
-                </div>
-                <p className={styles.guideTip}>Puedes mantener la cámara apagada y participar solamente con audio.</p>
-              </div>
-              <VideoGuideCard
-                title="Habilitar la cámara"
-                description="Comprueba los permisos del sitio y selecciona el dispositivo correcto."
-                tag="GUÍA DE VÍDEO"
-                camera
-              />
-            </div>
-          </section>
+          <PermissionGuide device="microphone" />
+          <PermissionGuide device="camera" />
 
           <section className={styles.browserSection} id="navegador">
             <span className={styles.articleKicker}>OTRAS CONFIGURACIONES</span>
             <h2>Ajustes del navegador</h2>
-            <p className={styles.browserIntro}>Si el permiso sigue bloqueado, revisa también los ajustes de privacidad de tu navegador y del sistema operativo.</p>
+            <p className={styles.browserIntro}>
+              Si el permiso sigue bloqueado, revisa también los ajustes de
+              privacidad del navegador y del sistema operativo.
+            </p>
             <div className={styles.browserList}>
               <div className={styles.browserItem}>
                 <Monitor size={19} />
-                <div><h3>Chrome y Edge</h3><p>Abre los permisos del sitio desde el icono junto a la barra de direcciones.</p></div>
+                <div>
+                  <h3>Chrome y Edge</h3>
+                  <p>
+                    Abre los permisos del sitio desde el icono junto a la
+                    barra de direcciones.
+                  </p>
+                </div>
               </div>
               <div className={styles.browserItem}>
                 <Monitor size={19} />
-                <div><h3>Firefox</h3><p>Abre los permisos del sitio y elimina el bloqueo para volver a solicitar acceso.</p></div>
+                <div>
+                  <h3>Firefox</h3>
+                  <p>
+                    Abre los permisos del sitio y elimina el bloqueo para
+                    volver a solicitar acceso.
+                  </p>
+                </div>
               </div>
               <div className={styles.browserItem}>
                 <Smartphone size={19} />
-                <div><h3>Safari y móviles</h3><p>Revisa los permisos del sitio y los permisos de cámara y micrófono en los ajustes del dispositivo.</p></div>
+                <div>
+                  <h3>Safari y móviles</h3>
+                  <p>
+                    Revisa los permisos del sitio y los permisos de cámara y
+                    micrófono en los ajustes del dispositivo.
+                  </p>
+                </div>
               </div>
             </div>
           </section>

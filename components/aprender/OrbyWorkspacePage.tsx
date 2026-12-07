@@ -23,7 +23,7 @@ export default function OrbyWorkspacePage() {
       <LessonAITutor
         subject="Preparación Saber 11"
         topic="Clase en vivo"
-        context="Aula visual de PeakScore para enseñar las cinco áreas de Saber 11. Imparte una clase conversada, explica el razonamiento, construye y corrige la pizarra en tiempo real, pregunta al estudiante y espera su intervención. Mantén la experiencia como una clase con Gemini Live, no como un chatbot. Usa exclusivamente el motor nativo Gemini Live y sus herramientas de pizarra."
+        context="Aula visual de PeakScore para enseñar las cinco áreas de Saber 11. Imparte una clase guiada por etapas: explica el razonamiento con voz del dispositivo, construye y corrige la pizarra de forma acumulativa, pregunta al estudiante y espera su siguiente intervención por texto o micrófono. Mantén el lienzo como protagonista y adapta la explicación según las respuestas; no finjas sincronización fonética ni una conexión de voz dúplex."
         open
         onOpenChange={(nextOpen) => { if (!nextOpen) router.push("/dashboard"); }}
         accent="orby"

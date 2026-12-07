@@ -773,7 +773,7 @@ export function isIcfesScopedAssistantTurn(message: string, previousContext = ""
 export function isOrbySocialInterjection(message: string): boolean {
   const normalized = normalizeOrbyRequestText(message)
     .replace(/[¿?¡!.,;:…]+/g, " ")
-    .replace(/\\s+/g, " ")
+    .replace(/\s+/g, " ")
     .trim();
   if (!normalized || normalized.length > 64) return false;
   return /^(?:(?:ja|je|ji){1,6}|xd{1,5}|lol+|aja)(?:\\s+(?:bro|hermano|hermanito|listo|vale|claro|ya|ahora si|si|entiendo|entendi|gracias|dale|de una)){0,4}$/i.test(normalized);

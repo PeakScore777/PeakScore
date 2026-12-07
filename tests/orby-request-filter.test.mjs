@@ -7736,7 +7736,7 @@ test("el arranque inicial de OmegaX exige una pizarra estructurada antes de abri
   assert.match(tutor, /voiceStartInitialClassRef\.current && !voiceClassFirstResponseReadyRef\.current/);
   assert.match(tutor, /OMEGAX_INITIAL_BOARD_REQUIRED|una pizarra didáctica válida/i);
   assert.match(route, /initialClassStartRequest = body\.initialClassStart === true && voiceModeRequest && assistantName === "OmegaX"/);
-  assert.match(route, /ARRANQUE INICIAL OMEGAX — TABLERO OBLIGATORIO/);
+  assert.match(route, /OBLIGATORIO PARA ESTA APERTURA/);
   assert.match(route, /if \(initialClassStartRequest && !board\)/);
   assert.match(route, /OMEGAX_INITIAL_BOARD_REQUIRED/);
 });

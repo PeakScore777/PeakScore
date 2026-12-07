@@ -46,6 +46,10 @@ const TYPING_GRACE_MS = 4_000;
 const START_SPEECH_AFTER_MS = 700;
 /** Quiet time after the student's last keystroke/word before the teacher replies. */
 const REPLY_AFTER_QUIET_MS = 3_200;
+/** Mic: silence after live speech that counts as the end of the student's phrase. */
+const MIC_SILENCE_COMMIT_MS = 1_100;
+/** Mic: once the phrase is in, a short beat in case the student keeps talking. */
+const MIC_COMMIT_AFTER_FINAL_MS = 700;
 /** Subtitle lines kept on screen: the active one plus two fading above it. */
 const SUBTITLE_LINES = 3;
 
@@ -159,6 +163,9 @@ export default function OmegaXStuddyClass({
   const circlesInBlockRef = useRef(0);
   /** Last sentences queued (normalized): an exact repeat is dropped before it is voiced. */
   const recentLinesRef = useRef<string[]>([]);
+  /** The student is talking right now: the class is held until their phrase is in. */
+  const studentHoldRef = useRef(false);
+  const lastSpeechEndedAtRef = useRef(0);
   /** Normalized concepts already circled in this class (one circle per concept). */
   const circledConceptsRef = useRef(new Set<string>());
   /** Writing of the latest note; later notes and marks wait for it, speech does not. */
@@ -407,6 +414,7 @@ export default function OmegaXStuddyClass({
     const finish = () => {
       if (settled) return;
       settled = true;
+      lastSpeechEndedAtRef.current = Date.now();
       // Released here too so an interrupted line never blocks the board's queue.
       markStarted();
       speechEndRef.current = null;
@@ -648,6 +656,7 @@ export default function OmegaXStuddyClass({
         return;
       }
       replyTimerRef.current = null;
+      studentHoldRef.current = false;
       const full = pendingMessageRef.current.slice(0, 600);
       pendingMessageRef.current = "";
       transcriptRef.current = (transcriptRef.current + "\nEstudiante: " + full).slice(-6_000);
@@ -659,6 +668,25 @@ export default function OmegaXStuddyClass({
     replyTimerRef.current = window.setTimeout(reply, quietMs);
     wake();
   }, [clearAnswerTimer, requestBlock, stopSpeech, wake]);
+
+  /**
+   * The student started talking (live, before the recognizer finalizes the
+   * phrase): the teacher stops right away and the queued lines are dropped, so
+   * she does not keep explaining over the student. The words are committed a
+   * moment later by interrupt().
+   */
+  const holdForStudent = useCallback(() => {
+    if (studentHoldRef.current) return;
+    studentHoldRef.current = true;
+    generationRef.current += 1;
+    requestRef.current?.abort();
+    queueRef.current = [];
+    clearAnswerTimer();
+    stopSpeech();
+    setStatus("Te escucho…");
+    timing("student:speaking", {});
+    wake();
+  }, [clearAnswerTimer, stopSpeech, wake]);
 
   // ── Sequencer: executes actions in order, speech and drawing together ──
   useEffect(() => {
@@ -904,6 +932,19 @@ export default function OmegaXStuddyClass({
     }
   }
 
+  /** True when what the mic heard is mostly words from what the teacher is saying or just said. */
+  function isTeacherEcho(heard: string) {
+    // Only while she is audible (plus a short tail): when she is quiet, words
+    // that happen to match the lesson are the student's own answer.
+    const speaking = speechEndRef.current !== null || Date.now() - lastSpeechEndedAtRef.current < 800;
+    if (!speaking) return false;
+    const words = normalizeForEcho(heard).split(" ").filter((word) => word.length > 2);
+    if (!words.length) return true;
+    const teacher = new Set(normalizeForEcho([speakingTextRef.current, ...recentLinesRef.current.slice(-3)].join(" ")).split(" "));
+    const shared = words.filter((word) => teacher.has(word)).length;
+    return shared / words.length >= 0.7;
+  }
+
   function startMic() {
     const recognition = createRecognition();
     if (!recognition) {
@@ -914,6 +955,19 @@ export default function OmegaXStuddyClass({
     recognition.continuous = true;
     recognition.interimResults = true;
     let pendingFinal = "";
+    let latestHeard = "";
+    let silenceTimer = 0;
+    // Chrome may keep a phrase "interim" for many seconds when the teacher's
+    // voice is coming out of the speakers. The class no longer waits for it to
+    // be finalized: it reacts to live speech and commits after a short silence.
+    const commit = (text: string, quietMs: number) => {
+      window.clearTimeout(silenceTimer);
+      pendingFinal = "";
+      latestHeard = "";
+      const clean = text.trim();
+      if (clean) interrupt(clean, quietMs);
+      else studentHoldRef.current = false;
+    };
     recognition.onresult = (event) => {
       let interim = "";
       for (let index = event.resultIndex; index < event.results.length; index += 1) {
@@ -921,19 +975,23 @@ export default function OmegaXStuddyClass({
         if (result.isFinal) pendingFinal += " " + result[0].transcript;
         else interim += result[0].transcript;
       }
-      const heard = normalizeForEcho(pendingFinal + " " + interim);
-      const teacher = normalizeForEcho(speakingTextRef.current);
-      // Ignore the microphone hearing the teacher's own voice.
-      const isEcho = heard.length > 0 && teacher.includes(heard.slice(0, Math.min(40, heard.length)));
-      if (!isEcho && heard.trim()) lastTypedAtRef.current = Date.now();
-      if (!isEcho && heard.split(" ").length >= 2 && speechEndRef.current) stopSpeech();
-      const finalText = pendingFinal.trim();
-      if (finalText && !normalizeForEcho(speakingTextRef.current).includes(normalizeForEcho(finalText))) {
-        pendingFinal = "";
-        interrupt(finalText);
-      } else if (finalText) {
-        pendingFinal = "";
+      const raw = (pendingFinal + " " + interim).trim();
+      if (!raw || isTeacherEcho(raw)) {
+        // The microphone heard the teacher herself: ignore it.
+        if (pendingFinal.trim()) pendingFinal = "";
+        return;
       }
+      lastTypedAtRef.current = Date.now();
+      latestHeard = raw;
+      const words = normalizeForEcho(raw).split(" ").filter(Boolean);
+      // One clear word ("profe", "espera", a name) or two short ones is enough to stop her.
+      if (words.length >= 2 || (words[0]?.length ?? 0) >= 4) holdForStudent();
+      if (pendingFinal.trim()) {
+        commit(pendingFinal, MIC_COMMIT_AFTER_FINAL_MS);
+        return;
+      }
+      window.clearTimeout(silenceTimer);
+      silenceTimer = window.setTimeout(() => commit(latestHeard, MIC_COMMIT_AFTER_FINAL_MS), MIC_SILENCE_COMMIT_MS);
     };
     recognition.onerror = (event) => {
       if (event.error === "not-allowed" || event.error === "service-not-allowed") {

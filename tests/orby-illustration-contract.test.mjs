@@ -319,3 +319,19 @@ test("no repeated sentences: no filler line, no re-teaching, queued lines sent, 
   // The same sentence is never voiced twice in a row of recent lines.
   assert.match(engine, /if \(recentLinesRef\.current\.includes\(spoken\)\) return;/);
 });
+
+test("mic interruptions are live: the teacher stops on speech, commits on a short silence", async () => {
+  const engine = (await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
+  const proto = (await readFile(new URL("../lib/ai/omegax-stream-protocol.ts", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
+  // Live (interim) speech holds the class; it does not wait for a "final" result.
+  assert.match(engine, /if \(words\.length >= 2 \|\| \(words\[0\]\?\.length \?\? 0\) >= 4\) holdForStudent\(\);/);
+  assert.match(engine, /silenceTimer = window\.setTimeout\(\(\) => commit\(latestHeard, MIC_COMMIT_AFTER_FINAL_MS\), MIC_SILENCE_COMMIT_MS\);/);
+  assert.match(engine, /const MIC_SILENCE_COMMIT_MS = 1_100;/);
+  // Holding drops the queued explanation so she does not keep talking over the student.
+  assert.match(engine, /studentHoldRef\.current = true;\n\s+generationRef\.current \+= 1;\n\s+requestRef\.current\?\.abort\(\);\n\s+queueRef\.current = \[\];/);
+  // Echo is only the teacher's own audible voice.
+  assert.match(engine, /if \(!speaking\) return false;/);
+  // Personality for wrong names and jokes.
+  assert.match(proto, /si te llama con OTRO NOMBRE \(Alfredo, Gemini/);
+  assert.match(proto, /Si te cuenta un CHISTE/);
+});

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { BadgeCheck, BookOpen, GraduationCap, Users, Video, Wallet } from "lucide-react";
 
 export default function LearningCatalog() {
   return (
@@ -30,7 +31,7 @@ export default function LearningCatalog() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_290px]">
             <Link
               href="/orby"
               className="group relative flex min-h-[250px] min-w-0 flex-col justify-between overflow-hidden rounded-[24px] border border-[#b8e4c3] bg-[#dff6e6] p-5 shadow-[0_5px_0_#c9ead2] transition duration-200 hover:-translate-y-1 hover:shadow-[0_8px_0_#b9e3c5] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#38a95a]/25 sm:p-7"
@@ -76,6 +77,32 @@ export default function LearningCatalog() {
                 Entrar a English Studio
               </span>
             </Link>
+
+            <aside className="relative flex min-w-0 flex-col overflow-hidden rounded-[24px] border border-[#f1d9bd] bg-[#fff3e5] p-5 shadow-[0_5px_0_#f5e3d0] sm:p-6">
+              <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-[#ffe0b8]/70" />
+              <div className="relative flex items-center gap-3">
+                <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-[#ffe1ad] text-[#875218]">
+                  <GraduationCap className="h-6 w-6" />
+                </span>
+                <div>
+                  <h3 className="text-xl font-black tracking-tight text-[#282b31]">¿Eres profesor?</h3>
+                  <p className="mt-0.5 text-xs text-[#66616a]">Enseña en PeakScore</p>
+                </div>
+              </div>
+              <p className="relative mt-4 text-sm leading-6 text-[#56515a]">
+                Comparte lo que sabes, crea cursos y construye una comunidad de estudiantes.
+              </p>
+              <Link href="/profesor" className="relative mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-[#f45b16] px-4 text-sm font-extrabold text-white shadow-[0_3px_0_#c7440d] transition hover:bg-[#e64d0c] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#f59b64]/40">
+                Ir a Creator Studio
+              </Link>
+              <div className="relative mt-5 space-y-3 border-t border-[#f1d8bd] pt-4">
+                <div className="flex items-center gap-2.5 text-sm font-semibold text-[#383840]"><Video className="h-4 w-4 text-[#b65a1b]" />Publica videos y cursos</div>
+                <div className="flex items-center gap-2.5 text-sm font-semibold text-[#383840]"><BookOpen className="h-4 w-4 text-[#b65a1b]" />Contenido gratuito o premium</div>
+                <div className="flex items-center gap-2.5 text-sm font-semibold text-[#383840]"><Users className="h-4 w-4 text-[#b65a1b]" />Construye tu comunidad</div>
+                <div className="flex items-center gap-2.5 text-sm font-semibold text-[#383840]"><Wallet className="h-4 w-4 text-[#b65a1b]" />Monetiza tu conocimiento</div>
+              </div>
+              <div className="relative mt-auto flex items-center gap-2 pt-5 text-[11px] font-semibold text-[#806345]"><BadgeCheck className="h-4 w-4" />Herramientas para enseñar y crecer</div>
+            </aside>
           </div>
         </section>
 

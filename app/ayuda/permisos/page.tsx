@@ -1,6 +1,4 @@
-import Image from "next/image";
 import type { ReactNode } from "react";
-import Link from "next/link";
 import {
   Check,
   ImageIcon,
@@ -280,18 +278,6 @@ export default function PermissionHelpPage() {
     <main className={styles.helpPage}>
       <div className={styles.pageShell}>
         <aside className={styles.sidebar}>
-          <Link href="/" className={styles.sidebarBrand} aria-label="Volver a PeakScore">
-            <Image
-              src="/images/branding/peakscore-navbar-logo.png"
-              alt="PeakScore"
-              width={54}
-              height={54}
-              priority
-              unoptimized
-              className={styles.brandImage}
-            />
-            <span>PeakScore</span>
-          </Link>
 
           <nav className={styles.helpNav} aria-label="Guías de permisos">
             <div className={styles.navSectionLabel}>GUÍAS</div>

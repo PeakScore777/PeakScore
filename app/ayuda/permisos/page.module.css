@@ -20,28 +20,13 @@
   min-height: calc(100svh - 90px);
   padding-top: 1px;
 }
-.sidebarBrand {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  color: #171725;
-  font-size: 20px;
-  font-weight: 850;
-  letter-spacing: -.055em;
-  text-decoration: none;
-}
-.brandImage {
-  width: 54px;
-  height: 54px;
-  object-fit: contain;
-}
 .helpNav {
   display: flex;
   width: 100%;
   flex-direction: column;
   align-items: stretch;
   gap: 4px;
-  margin-top: 64px;
+  margin-top: 12px;
 }
 .navSectionLabel {
   margin: 0 0 9px 10px;
@@ -72,7 +57,7 @@
 }
 .navSubItem {
   min-height: 37px;
-  padding-left: 23px;
+  padding-left: 12px;
   color: #68667d;
   font-size: 12px;
 }
@@ -368,8 +353,6 @@
   .helpPage { padding: 22px 18px 48px; }
   .pageShell { display: flex; flex-direction: column; gap: 25px; }
   .sidebar { position: static; width: 100%; min-height: 0; }
-  .sidebarBrand { gap: 7px; font-size: 18px; }
-  .brandImage { width: 44px; height: 44px; }
   .helpNav {
     display: flex;
     flex-direction: row;

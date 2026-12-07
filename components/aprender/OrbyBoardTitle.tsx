@@ -5,10 +5,10 @@ import { createElement, type AnimationEvent, type CSSProperties, useEffect, useM
 type TitlePhase = "writing" | "highlighting" | "complete";
 
 function getNextGlyphDelay(glyph: string, nextGlyph: string | undefined, baseInterval: number) {
-  if (/[.!?…]/u.test(glyph)) return baseInterval + 190;
-  if (/[,;:]/u.test(glyph)) return baseInterval + 115;
-  if (/\s/u.test(glyph)) return baseInterval + 34;
-  if (nextGlyph && /[.!?,;:]/u.test(nextGlyph)) return baseInterval + 20;
+  if (/[.!?…]/u.test(glyph)) return baseInterval + 78;
+  if (/[,;:]/u.test(glyph)) return baseInterval + 42;
+  if (/\s/u.test(glyph)) return baseInterval + 14;
+  if (nextGlyph && /[.!?,;:]/u.test(nextGlyph)) return baseInterval + 8;
   return baseInterval;
 }
 
@@ -31,14 +31,14 @@ export default function OrbyBoardTitle({
   const activeTextRef = useRef(text);
   const characters = useMemo(() => Array.from(text), [text]);
   // Match the brisk, deliberate handwriting pace in the Studdy reference: the title should feel written, not typed, without making the student wait several seconds for short headings.
-  const duration = Math.min(4_200, Math.max(1_800, characters.length * 360));
+  const duration = Math.min(1_850, Math.max(650, characters.length * 112));
   const [visibleCharacters, setVisibleCharacters] = useState(animate ? 0 : characters.length);
   const [phase, setPhase] = useState<TitlePhase>(animate ? "writing" : "complete");
   const progress = characters.length ? visibleCharacters / characters.length : 1;
   const style = {
     "--orby-title-write-duration": duration + "ms",
     "--orby-title-progress": progress * 100 + "%",
-    "--orby-title-marker-duration": "760ms",
+    "--orby-title-marker-duration": "420ms",
     "--orby-title-animation-state": paused ? "paused" : "running",
   } as CSSProperties;
   const inkStyle = { clipPath: `inset(0 ${100 - progress * 100}% 0 0)` } as CSSProperties;

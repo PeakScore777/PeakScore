@@ -153,6 +153,21 @@ if (!geminiKey) {
     const textModels = models.body.models.map((model) => String(model.name).replace("models/", ""));
     const classModel = [env.OMEGAX_CLASS_MODEL, "gemini-3.5-flash-lite", "gemini-3.5-flash"].find((name) => name && textModels.includes(name));
     const ttsModels = textModels.filter((name) => /tts/i.test(name));
+    // Real voice probe: the class voice must generate audio, or the browser voice takes over.
+    const ttsModel = env.OMEGAX_CLASS_TTS_MODEL || "gemini-3.8-flash-lite-tts";
+    const voice = env.OMEGAX_CLASS_VOICE || env.ORBY_LIVE_VOICE_NAME || "Despina";
+    const tts = await getJson(`https://generativelanguage.googleapis.com/v1beta/models/${ttsModel}:generateContent`, {
+      method: "POST",
+      headers: { "x-goog-api-key": geminiKey, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text: "Hola, vamos con todo." }] }],
+        generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } },
+      }),
+    });
+    const hasAudio = Boolean(tts.body?.candidates?.[0]?.content?.parts?.some((part) => part.inlineData?.data));
+    if (tts.status === 200 && hasAudio) ok(`Voz de la clase lista: ${voice} con ${ttsModel}.`);
+    else bad(`La voz ${voice} (${ttsModel}) no generó audio (HTTP ${tts.status}): ${tts.body?.error?.message ?? "sin audio"}`,
+      tts.status === 429 ? "Se agotó la cuota gratuita de voz por hoy: la clase usará la voz del navegador hasta que se reinicie." : "Revisa OMEGAX_CLASS_TTS_MODEL u OMEGAX_CLASS_VOICE; mientras tanto la clase usa la voz del navegador.");
     if (ttsModels.length) ok("Voces Gemini (TTS) disponibles: " + ttsModels.slice(0, 4).join(", ") + (env.OMEGAX_CLASS_TTS_MODEL ? " · fijada: " + env.OMEGAX_CLASS_TTS_MODEL : " · la clase elige la mejor automáticamente"));
     else warn("Tu clave no lista modelos TTS; la clase usará la voz del navegador.");
     if (classModel) {

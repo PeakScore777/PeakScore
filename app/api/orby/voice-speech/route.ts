@@ -12,34 +12,10 @@ export const dynamic = "force-dynamic";
 
 const MODEL = "gemini-3.8-flash-lite-tts";
 
-// The live class uses the best TTS model this key can reach (full Flash TTS
-// sounds closer to Gemini Live than Flash-Lite). Cached for 10 minutes.
-let classTtsModelCache: { model: string; at: number } | null = null;
-async function pickClassTtsModel(apiKey: string): Promise<string> {
+// The live class can pin another TTS model; otherwise the known-good model.
+function classTtsModel(): string {
   const configured = process.env.OMEGAX_CLASS_TTS_MODEL?.trim() ?? "";
-  if (/^gemini-[a-z0-9.-]+-tts$/i.test(configured)) return configured;
-  if (classTtsModelCache && Date.now() - classTtsModelCache.at < 600_000) return classTtsModelCache.model;
-  let chosen = MODEL;
-  try {
-    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", {
-      headers: { "x-goog-api-key": apiKey },
-      signal: AbortSignal.timeout(3_000),
-      cache: "no-store",
-    });
-    const payload = await response.json().catch(() => null) as { models?: Array<{ name?: string }> } | null;
-    const names = (payload?.models ?? []).map((model) => String(model.name ?? "").replace("models/", "")).filter((name) => /tts/i.test(name));
-    const score = (name: string) => {
-      const version = Number(name.match(/gemini-(\d+(?:\.\d+)?)/)?.[1] ?? 0);
-      const tier = /lite/i.test(name) ? 1 : /flash/i.test(name) ? 3 : /pro/i.test(name) ? 2 : 0;
-      return tier * 100 + version - (/preview/i.test(name) ? 0.01 : 0);
-    };
-    const best = names.sort((a, b) => score(b) - score(a))[0];
-    if (best) chosen = best;
-  } catch {
-    // Keep the default model.
-  }
-  classTtsModelCache = { model: chosen, at: Date.now() };
-  return chosen;
+  return /^gemini-[a-z0-9.-]+-tts$/i.test(configured) ? configured : MODEL;
 }
 const MAX_TEXT_LENGTH = 900;
 const MAX_AUDIO_BYTES = 4 * 1024 * 1024;
@@ -142,7 +118,7 @@ export async function POST(request: Request) {
     // Gemini 3.8 Flash TTS supports GenerateContent, not the Interactions API.
     // Calling interactions.create here returned provider errors for every
     // fallback utterance, leaving the student with text and no spoken answer.
-    const ttsModel = classPersona ? await pickClassTtsModel(apiKey) : MODEL;
+    const ttsModel = classPersona ? classTtsModel() : MODEL;
     const generation = await ai.models.generateContent({
       model: ttsModel,
       contents: [{

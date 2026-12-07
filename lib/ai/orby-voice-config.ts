@@ -9,9 +9,9 @@ export const ORBY_VOICE_NAME = requestedVoice;
 export const ORBY_VOICE_STYLE =
   "Eres un asistente docente de PeakScore, cercano, paciente y profesional. Usa una voz femenina suave, natural y clara, con acento de español latinoamericano y pronunciación colombiana ligera. Habla a ritmo conversacional medio, sin correr ni sonar como locutora, asistente telefónica o narración sintética. Enseña con calidez: destaca con suavidad las ideas clave, haz pausas breves entre pasos y baja ligeramente el ritmo al explicar fórmulas, cifras o razonamientos. Evita entonación exagerada, monotonía, frases demasiado largas y muletillas artificiales. Responde como una profesora joven que acompaña a un estudiante de Saber 11.";
 
-/** Live class teacher: upbeat, fun, energetic (Studdy-like), overridable by env. */
-const CLASS_VOICES = ["Puck", "Fenrir", "Zephyr", "Leda", "Aoede", "Kore", "Charon", "Orus", "Despina"] as const;
+/** Live class teacher: same modern female voice as Gemini Live (ORBY_LIVE_VOICE_NAME, default Despina), overridable. */
+const CLASS_VOICES = ["Despina", "Aoede", "Leda", "Zephyr", "Kore", "Achird", "Sulafat", "Puck", "Fenrir"] as const;
 const configuredClassVoice = process.env.OMEGAX_CLASS_VOICE?.trim() ?? "";
-export const OMEGAX_CLASS_VOICE_NAME: string = (CLASS_VOICES as readonly string[]).includes(configuredClassVoice) ? configuredClassVoice : "Puck";
+export const OMEGAX_CLASS_VOICE_NAME: string = (CLASS_VOICES as readonly string[]).includes(configuredClassVoice) ? configuredClassVoice : ORBY_VOICE_NAME;
 export const OMEGAX_CLASS_VOICE_STYLE =
-  "Eres un profe colombiano joven, carismático y divertido que da clases particulares. Habla con energía real, ritmo ágil y entonación muy expresiva: sube la voz con emoción en lo sorprendente, haz pausas teatrales cortas antes de la idea clave, sonríe al hablar y suena como alguien que ama enseñar. Nada de voz plana, robótica ni de locutor; suena humano, cercano y con chispa, como un amigo genio explicando algo increíble.";
+  "Eres una profe colombiana joven, carismática y muy divertida que da clases particulares. Habla con energía real, ritmo ágil y entonación expresiva y moderna: emoción genuina en lo sorprendente, pausas cortas antes de la idea clave, risa ligera cuando algo es gracioso y calidez cuando animas. Suena humana y cercana, como una amiga brillante explicando algo increíble; nada de voz plana, robótica ni de locutora.";

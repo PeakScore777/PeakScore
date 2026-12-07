@@ -12,6 +12,20 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import { classifyOutOfScopeRequest, getOutOfScopeReply, normalizeIcfesSubject } from "@/lib/ai/orby-scope";
 import { consumeUserRateLimit, getContentLengthError, isSameOriginMutation } from "@/lib/security/request-guards";
+import { isGeminiLiveAdultTester } from "@/lib/ai/provider-free-tier";
+
+// Live-class images for adult testers (local/Preview): one per lesson block
+// would exhaust the 8/hour student bucket in minutes. Per-process window;
+// the shared Cloudflare neuron budget still caps total cost.
+const classImageWindows = new Map<string, number[]>();
+function allowClassImage(userId: string, limit = 40, windowMs = 3_600_000): boolean {
+  const now = Date.now();
+  const recent = (classImageWindows.get(userId) ?? []).filter((time) => now - time < windowMs);
+  if (recent.length >= limit) return false;
+  recent.push(now);
+  classImageWindows.set(userId, recent);
+  return true;
+}
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -38,7 +52,11 @@ export async function POST(request: Request) {
     const { data: { user }, error: authError } = await supabase.auth.getUser();
     if (authError || !user) return jsonError("Inicia sesión para generar un apoyo visual de estudio.", 401);
 
-    const limit = await consumeUserRateLimit(supabase, "orby-generate-image");
+    const peekedBody = await request.clone().json().catch(() => null) as { source?: unknown } | null;
+    const liveClassTester = peekedBody?.source === "omegax-class" && isGeminiLiveAdultTester(user.email);
+    const limit = liveClassTester
+      ? { allowed: allowClassImage(user.id), unavailable: false }
+      : await consumeUserRateLimit(supabase, "orby-generate-image");
     if (limit.unavailable) return jsonError("La protección de generación de imágenes no está disponible.", 503);
     if (!limit.allowed) {
       return NextResponse.json(
@@ -59,7 +77,9 @@ export async function POST(request: Request) {
     const context = cleanText(body.context, 1800);
     if (studentPrompt.length < 5) return jsonError("Escribe qué concepto del ICFES quieres visualizar.", 400);
 
-    const outOfScope = classifyOutOfScopeRequest(studentPrompt);
+    // The class's own descriptions use metaphors ("la planta como cocina solar")
+    // that the student-intent filter misreads; it only screens student text.
+    const outOfScope = body.source === "omegax-class" ? null : classifyOutOfScopeRequest(studentPrompt);
     if (outOfScope) return jsonError(getOutOfScopeReply(outOfScope), 400);
 
     const subject = normalizeIcfesSubject(subjectInput, [topic, studentPrompt, context].join(" "));

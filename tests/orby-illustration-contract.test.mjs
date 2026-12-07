@@ -208,10 +208,11 @@ test("class voice: natural voice prefetched per line, instant filler on interrup
   const engine = await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8");
   assert.match(engine, /if \(action\.a === "say" \|\| action\.a === "ask"\) prefetchVoice\(action, action\.text\);/);
   assert.match(engine, /persona: "omegax-class"/);
-  assert.match(engine, /lastSpeechRef\.current = speak\(filler\.text, filler\.audio, false\);/);
+  assert.match(engine, /lastSpeechRef\.current = speak\(filler\.text, filler\.audio, false, true\);/);
   assert.match(engine, /window\.setTimeout\(\(\) => done\(null\), 3_500\)/);
   const voice = await readFile(new URL("../lib/ai/orby-voice-config.ts", import.meta.url), "utf8");
-  assert.match(voice, /OMEGAX_CLASS_VOICE_NAME[^\n]*"Puck"/);
+  // Same modern female voice as Gemini Live unless pinned.
+  assert.match(voice, /OMEGAX_CLASS_VOICE_NAME: string = [^\n]*: ORBY_VOICE_NAME;/);
 });
 
 test("faster class: no thinking delay, one-step images in memory on the board colour", async () => {
@@ -241,4 +242,19 @@ test("backdrop removal repaints only edge-connected light pixels", async () => {
   mod.removeBackdrop(context, width, height, [255, 253, 248]);
   assert.deepEqual([...data.slice(0, 3)], [255, 253, 248], "corner backdrop repainted");
   assert.deepEqual([...data.slice(12 * 4, 12 * 4 + 3)], [250, 250, 250], "enclosed highlight kept");
+});
+
+test("spoken Spanish: ICFES is said as a word, not spelled; one key circle per block; typing grace", async () => {
+  const engine = await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8");
+  const fn = engine.slice(engine.indexOf("export function toSpokenSpanish"), engine.indexOf("function wait("));
+  const toSpoken = new Function(ts.transpileModule(fn.replace("export ", ""), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText + "\nreturn toSpokenSpanish;")();
+  assert.equal(toSpoken("Esto sale en el ICFES y en Saber 11"), "Esto sale en el Ícfes y en Saber once");
+  assert.match(engine, /circlesInBlockRef\.current >= 1/);
+  assert.match(engine, /Date\.now\(\) - lastTypedAtRef\.current < TYPING_GRACE_MS/);
+  const image = await readFile(new URL("../app/api/orby/generate-image/route.ts", import.meta.url), "utf8");
+  assert.match(image, /body\.source === "omegax-class" \? null : classifyOutOfScopeRequest/);
+  const proto = await import(await compile("../lib/ai/omegax-stream-protocol.ts"));
+  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /MÁXIMO UN "circle" por bloque/);
+  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /PROHIBIDO repetir muletillas/);
+  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /Si el estudiante te llama con otro nombre/);
 });

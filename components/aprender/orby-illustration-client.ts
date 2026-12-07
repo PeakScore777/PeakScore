@@ -43,7 +43,7 @@ export async function createOrbyTeachingIllustration(input: {
       prompt: input.prompt,
       context: input.context ?? "",
       ...(input.scene ? { scene: input.scene, labels: input.labels ?? [] } : {}),
-      ...(input.fast ? { fast: true } : {}),
+      ...(input.fast ? { fast: true, source: "omegax-class" } : {}),
     }),
   });
   const generated = await generatedResponse.json().catch(() => ({})) as {

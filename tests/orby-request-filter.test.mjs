@@ -7810,3 +7810,31 @@ test("el prompt Live exige apertura visual progresiva y enseñanza adaptativa", 
   assert.match(realtimeSessionSource, /MEMORIA PEDAGÓGICA ENTRE CLASES/);
   assert.match(realtimeSessionSource, /espera la respuesta real y adapta el siguiente paso/);
 });
+
+test("OmegaX treats laughter and brief social interjections as normal classroom conversation", () => {
+  const phrases = ["jaja", "jajaja", "jajaja bro", "jeje", "xd", "xddd", "lol", "jajaja ahora sí entendí"];
+  for (const phrase of phrases) {
+    assert.equal(filter.isOrbySocialInterjection(phrase), true, phrase);
+    assert.equal(filter.preflightOrbyRequest(phrase, "assistant: Estamos trabajando fotosíntesis.").allowed, true, phrase);
+    assert.equal(filter.shouldRetrieveOrbyAcademicKnowledge({
+      message: phrase,
+      subject: "Ciencias Naturales",
+      topic: "Fotosíntesis",
+    }), false, phrase);
+  }
+  assert.equal(filter.isOrbySocialInterjection("Explícame la fotosíntesis"), false);
+});
+
+test("Whisper neuron reservation converts input seconds to the published per-minute unit", () => {
+  assert.match(cloudflareVoiceSource, /durationSeconds\\s*\\/\\s*60\\s*\\)\\s*\\*\\s*46\\.63/);
+  assert.doesNotMatch(cloudflareVoiceSource, /durationSeconds\\s*\\*\\s*46\\.63\\s*\\/\\s*60/);
+});
+
+test("Gemini API Live and TTS routes hard-block the PeakScore student audience", () => {
+  assert.equal(providerFreeTier.shouldBlockGeminiApiForStudentAudience(), true);
+  assert.match(providerFreeTierSource, /GEMINI_API_STUDENT_AUDIENCE_RESTRICTED/);
+  assert.match(realtimeSessionSource, /shouldBlockGeminiApiForStudentAudience\\(\\)/);
+  assert.match(realtimeSessionSource, /GEMINI_API_STUDENT_AUDIENCE_BLOCK/);
+  assert.match(voiceSpeechRouteSource, /shouldBlockGeminiApiForStudentAudience\\(\\)/);
+  assert.match(voiceSpeechRouteSource, /GEMINI_API_STUDENT_AUDIENCE_BLOCK/);
+});

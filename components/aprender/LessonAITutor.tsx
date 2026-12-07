@@ -5865,7 +5865,7 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ topic: selectedTopic, avoid: recentClassTitles() }),
-        signal: AbortSignal.timeout(6_000),
+        signal: AbortSignal.timeout(4_000),
       });
       const payload = await response.json().catch(() => ({})) as { title?: unknown };
       const title = typeof payload.title === "string" ? payload.title.trim() : "";
@@ -5950,7 +5950,12 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
     activeSubjectRef.current = selectedSubject;
     activeTopicRef.current = selectedTopic;
     setActiveStudyTopic(selectedTopic);
-    const lessonTitle = await fetchStuddyClassTitle(selectedTopic);
+    // The title and the engine probe run together: the class used to wait for
+    // one and then the other before the board could even appear.
+    const [lessonTitle, studdyAvailable] = await Promise.all([
+      fetchStuddyClassTitle(selectedTopic),
+      canUseStuddyStreamClass(),
+    ]);
     setVoiceClassTitle(lessonTitle);
     setVoiceClassSessionKey((current) => current + 1);
     setStudyTopicDraft(selectedTopic);
@@ -5986,7 +5991,7 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
     // by spokenCue. Students and any blocked/misconfigured case fall through
     // to the turn-based Cloudflare class below.
     // Studdy architecture: streamed NDJSON actions drive voice and board together.
-    if (await canUseStuddyStreamClass()) {
+    if (studdyAvailable) {
       setStuddyClass({ key: Date.now(), topic: selectedTopic, title: lessonTitle, subject: selectedSubject });
       setClassPreparing(false);
       classStartInFlightRef.current = false;

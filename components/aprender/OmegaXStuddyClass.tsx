@@ -130,6 +130,8 @@ export default function OmegaXStuddyClass({
   const pausedRef = useRef(false);
   const mutedRef = useRef(false);
   const generationRef = useRef(0);
+  /** Teaching blocks delivered so far: picks the section of the lesson arc. */
+  const blockIndexRef = useRef(0);
   const transcriptRef = useRef("");
   /** Resolves when the current line actually starts sounding; board writing waits for it. */
   const speechStartedRef = useRef<Promise<void>>(Promise.resolve());
@@ -272,7 +274,7 @@ export default function OmegaXStuddyClass({
       // The student interrupted after this line was requested: it will never be
       // played, so do not spend a voice session (and delay the answer) on it.
       if (requestedIn !== generationRef.current) return null;
-      for (let attempt = 0; attempt < 3 && !stoppedRef.current; attempt += 1) {
+      for (let attempt = 0; attempt < 2 && !stoppedRef.current; attempt += 1) {
         const pending = takeLive();
         const live = await pending;
         liveAllRef.current.delete(pending);
@@ -385,11 +387,10 @@ export default function OmegaXStuddyClass({
       return;
     }
     speechEndRef.current = finish;
-    // Prefer the natural voice: lines are pre-generated, so waiting is rare;
-    // after 3.5 s the browser voice speaks instead of leaving silence.
-    // Live resolves every line by itself (audio, or null after its own timeout and
-    // reconnect), so the player waits for it instead of racing a short timer.
-    const timeout = new Promise<null>((done) => window.setTimeout(() => done(null), 25_000));
+    // Live resolves each line by itself (audio, or null after its own short
+    // timeout and one retry), so the player waits for it rather than racing a
+    // timer; the cap only covers a provider that never answers at all.
+    const timeout = new Promise<null>((done) => window.setTimeout(() => done(null), 15_000));
     void Promise.race([audio ?? Promise.resolve(null), naturalOnly ? new Promise<null>((done) => window.setTimeout(() => done(null), 150)) : timeout]).then((blob) => {
       if (settled) return;
       if (!blob) {
@@ -484,12 +485,14 @@ export default function OmegaXStuddyClass({
           transcript: transcriptRef.current,
           board: boardSummary(),
           lastQuestion: awaitingAnswerRef.current ?? undefined,
+          blockIndex: blockIndexRef.current,
         }),
       });
       if (!response.ok || !response.body) {
         const payload = await response.json().catch(() => ({})) as { error?: unknown };
         throw new Error(typeof payload.error === "string" ? payload.error : "No pude continuar la clase.");
       }
+      if (event === "start" || event === "continue") blockIndexRef.current += 1;
       let providerError = "";
       const parser = createOmegaXLineParser((action) => {
         if (generation !== generationRef.current) return;
@@ -610,7 +613,8 @@ export default function OmegaXStuddyClass({
     });
 
     const run = async () => {
-      // Title writes and gets highlighted; the explanation starts ~2.5 s after.
+      // The title writes itself while the first block and the voice are already
+      // being prepared, so the class starts speaking right after it lands.
       await wait(Array.from(title).length * TITLE_CHAR_MS + START_SPEECH_AFTER_MS);
       while (alive()) {
         if (pausedRef.current) {
@@ -1072,7 +1076,7 @@ function BoardItem({ element }: { element: BoardElement }) {
 
   if (element.kind === "diagram" && element.diagram) {
     return (
-      <div data-omx-el={element.id} className="omx-item relative">
+      <div data-omx-el={element.id} className="omx-item omx-diagram-item relative">
         <Diagram diagram={element.diagram} />
         {circle}
       </div>
@@ -1102,40 +1106,76 @@ function Diagram({ diagram }: { diagram: Extract<OmegaXAction, { a: "diagram" }>
     const level = levels.get(node.id) ?? 0;
     rows.set(level, [...(rows.get(level) ?? []), node.id]);
   }
-  const rowHeight = 26;
-  const boxHeight = 13;
-  const titleOffset = diagram.title ? 9 : 2;
-  const positions = new Map<string, { x: number; y: number; w: number }>();
+
+  // Boxes are sized from their own label and the canvas grows to fit, so a
+  // long label is never squeezed into an unreadable box.
+  const FONT = 4.4;
+  const CHAR = FONT * 0.52;
+  const label = (id: string) => diagram.nodes.find((node) => node.id === id)?.label ?? "";
+  const wrap = (text: string): string[] => {
+    if (text.length <= 16) return [text];
+    const words = text.split(" ");
+    const lines: string[] = [];
+    let line = "";
+    for (const word of words) {
+      if ((line + " " + word).trim().length > Math.ceil(text.length / 2) && line) { lines.push(line); line = word; }
+      else line = (line ? line + " " : "") + word;
+    }
+    if (line) lines.push(line);
+    return lines.slice(0, 2);
+  };
+  const boxes = new Map(diagram.nodes.map((node) => {
+    const lines = wrap(node.label);
+    const width = Math.max(26, Math.max(...lines.map((line) => line.length)) * CHAR + 9);
+    return [node.id, { lines, width, height: lines.length > 1 ? 17 : 12.5 }];
+  }));
+
+  const GAP = 6;
+  const rowHeights = new Map<number, number>();
+  const rowWidths = new Map<number, number>();
   for (const [level, ids] of rows) {
-    ids.forEach((id, index) => {
-      const label = diagram.nodes.find((node) => node.id === id)?.label ?? "";
-      const w = Math.min(96 / ids.length - 4, Math.max(26, label.length * 2.1 + 8));
-      const x = (100 / (ids.length + 1)) * (index + 1);
-      positions.set(id, { x, y: titleOffset + level * rowHeight, w });
-    });
+    rowHeights.set(level, Math.max(...ids.map((id) => boxes.get(id)!.height)));
+    rowWidths.set(level, ids.reduce((sum, id) => sum + boxes.get(id)!.width, 0) + GAP * (ids.length - 1));
   }
-  const height = titleOffset + (Math.max(...rows.keys()) + 1) * rowHeight;
+  const canvas = Math.max(104, ...rowWidths.values()) + 4;
+  const titleOffset = diagram.title ? 11 : 2;
+  const positions = new Map<string, { x: number; y: number; w: number; h: number; lines: string[] }>();
+  let y = titleOffset;
+  for (const level of [...rows.keys()].sort((first, second) => first - second)) {
+    const ids = rows.get(level)!;
+    let x = (canvas - rowWidths.get(level)!) / 2;
+    for (const id of ids) {
+      const box = boxes.get(id)!;
+      positions.set(id, { x: x + box.width / 2, y, w: box.width, h: box.height, lines: box.lines });
+      x += box.width + GAP;
+    }
+    y += rowHeights.get(level)! + 15;
+  }
+  const height = y - 15 + 3;
   const markerId = "omx-arrow-" + diagram.id;
   return (
-    <svg viewBox={`0 0 100 ${height}`} className="omx-diagram w-full" role="img" aria-label={diagram.title || "Diagrama"}>
+    <svg viewBox={`0 0 ${canvas} ${height}`} className="omx-diagram w-full" role="img" aria-label={diagram.title || "Diagrama"}>
       <defs>
         <marker id={markerId} markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto"><path d="M0,0 L5,2.5 L0,5 z" fill="#555" /></marker>
       </defs>
-      {diagram.title ? <text x="0" y="5" fontSize="4.2" fontWeight="700" className="omx-diagram-title">{diagram.title}</text> : null}
+      {diagram.title ? <text x="2" y="6" fontSize="5" fontWeight="700" className="omx-diagram-title">{diagram.title}</text> : null}
       {diagram.edges.map((edge, index) => {
         const from = positions.get(edge.from);
         const to = positions.get(edge.to);
         if (!from || !to) return null;
-        return <path key={index} className="omx-draw" style={{ animationDelay: `${400 + index * 180}ms` }} pathLength={1} d={`M ${from.x} ${from.y + boxHeight} L ${to.x} ${to.y - 0.6}`} stroke="#555" strokeWidth="0.45" fill="none" markerEnd={`url(#${markerId})`} />;
+        return <path key={index} className="omx-draw" style={{ animationDelay: `${400 + index * 180}ms` }} pathLength={1} d={`M ${from.x} ${from.y + from.h} L ${to.x} ${to.y - 0.8}`} stroke="#555" strokeWidth="0.5" fill="none" markerEnd={`url(#${markerId})`} />;
       })}
       {diagram.nodes.map((node, index) => {
         const position = positions.get(node.id);
         if (!position) return null;
         const color = DIAGRAM_COLORS[index % DIAGRAM_COLORS.length];
+        const first = position.y + (position.lines.length > 1 ? 7 : position.h / 2 + 1.7);
         return (
           <g key={node.id} className="omx-diagram-node" style={{ animationDelay: `${index * 180}ms` }}>
-            <rect x={position.x - position.w / 2} y={position.y} width={position.w} height={boxHeight} rx="1.6" fill="#fff" stroke={color} strokeWidth="0.55" />
-            <text x={position.x} y={position.y + boxHeight / 2 + 1.4} textAnchor="middle" fontSize="3.6" fill="#333" {...(node.label.length * 1.9 > position.w - 3 ? { textLength: position.w - 3, lengthAdjust: "spacingAndGlyphs" as const } : {})}>{node.label}</text>
+            <rect x={position.x - position.w / 2} y={position.y} width={position.w} height={position.h} rx="1.8" fill="#fff" stroke={color} strokeWidth="0.6" />
+            {position.lines.map((line, lineIndex) => (
+              <text key={lineIndex} x={position.x} y={first + lineIndex * (FONT + 1)} textAnchor="middle" fontSize={FONT} fill="#333">{line}</text>
+            ))}
           </g>
         );
       })}

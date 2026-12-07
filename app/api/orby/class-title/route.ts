@@ -56,7 +56,8 @@ export async function POST(request: Request) {
     && (!shouldBlockGeminiApiForStudentAudience() || isGeminiLiveAdultTester(user.email));
   if (geminiAllowed) {
     const client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY?.trim() ?? "" });
-    for (const model of ["gemini-3.5-flash-lite", "gemini-3.5-flash"]) {
+    // One fast model only: the board cannot wait for a chain of retries.
+    for (const model of ["gemini-3.5-flash-lite"]) {
       try {
         const response = await client.models.generateContent({
           model,
@@ -69,7 +70,7 @@ export async function POST(request: Request) {
             temperature: 1,
             maxOutputTokens: 300,
             thinkingConfig: { thinkingLevel: "MINIMAL" },
-            abortSignal: AbortSignal.timeout(3_500),
+            abortSignal: AbortSignal.timeout(2_200),
           } as GenerateContentConfig,
         });
         const title = parseTitle(typeof response.text === "string" ? response.text : "");
@@ -84,7 +85,7 @@ export async function POST(request: Request) {
     try {
       const result = await Promise.race([
         generateWithCloudflareAnalysis(ORBY_CLASS_TITLE_INSTRUCTION + "\n\n" + userPrompt),
-        new Promise<never>((_, reject) => setTimeout(() => reject(new Error("TITLE_TIMEOUT")), 4_000)),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error("TITLE_TIMEOUT")), 2_500)),
       ]);
       const title = parseTitle(result.text);
       if (title && !isBareTopicTitle(title, topic)) return NextResponse.json({ title, source: "cloudflare" }, { headers: noStore });

@@ -14759,6 +14759,7 @@ html:has(.peakscore-help-permissions)::-webkit-scrollbar-corner {
 .omx-image-loading span:nth-child(4n) { background: #b9e3c4; }
 @keyframes omx-dot { 50% { opacity: .95; transform: scale(1.15); } }
 
+.omx-item.omx-diagram-item { width: 100%; max-width: 440px; align-self: flex-start; margin: 6px 0 10px; }
 .omx-diagram text { font-family: var(--font-handwriting), "Kalam", cursive; }
 .omx-diagram-title { fill: #1d1d1b; }
 .omx-diagram-node { opacity: 0; animation: omx-char-in 1ms linear forwards; }

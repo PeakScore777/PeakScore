@@ -7095,7 +7095,7 @@ test("el título de clase es estable y usa escritura manuscrita rápida", async 
   const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
   const title = await readFile(new URL("../components/aprender/OrbyBoardTitle.tsx", import.meta.url), "utf8");
   // Studdy-style generated title ("Tema: metáfora"), fetched before the board opens.
-  assert.match(tutor, /const lessonTitle = await fetchStuddyClassTitle\(selectedTopic\);\n\s+setVoiceClassTitle\(lessonTitle\)/);
+  assert.match(tutor, /fetchStuddyClassTitle\(selectedTopic\),\n\s+canUseStuddyStreamClass\(\),\n\s+\]\);\n\s+setVoiceClassTitle\(lessonTitle\)/);
   assert.match(tutor, /setVoiceClassSessionKey\(\(current\) => current \+ 1\)/);
   assert.match(tutor, /key=\{String\(voiceClassSessionKey\)/);
   assert.match(tutor, /text=\{voiceClassTitle \|\| activeStudyTopic/);

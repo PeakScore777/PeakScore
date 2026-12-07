@@ -58,6 +58,15 @@ export class OmegaXLiveVoice {
   private queue: Pending[] = [];
   private current: (Pending & { chunks: Uint8Array[]; rate: number; timer: number }) | null = null;
   alive = false;
+  /** The server's setup ack. Sending a line before it arrives is discarded. */
+  private ready = false;
+  private readyWaiters: Array<() => void> = [];
+  /**
+   * Which way of sending a line this build found to work. Live models differ:
+   * one takes a text turn through client content, another through realtime
+   * input. The first session that gets audio fixes the choice for the class.
+   */
+  private static sendMode: "content" | "realtime" | null = null;
   /** Google sent GoAway (the ~10 min WebSocket limit): finish this line, then reconnect. */
   draining = false;
   readonly connectedAt = Date.now();
@@ -92,6 +101,9 @@ export class OmegaXLiveVoice {
       for (let i = 0; i < 40 && !voice.session; i += 1) await new Promise((resolve) => window.setTimeout(resolve, 25));
       if (!voice.session) return null;
       voice.alive = true;
+      // Lines sent before the server's setup ack are silently dropped, which
+      // showed up as a line that never produced audio.
+      await voice.waitUntilReady(4_000);
       return voice;
     } catch (error) {
       console.warn("[OmegaX Live voice] Could not connect:", error instanceof Error ? error.message : error);
@@ -99,10 +111,16 @@ export class OmegaXLiveVoice {
     }
   }
 
+  /** How the current line was sent, so a success can fix the mode for the class. */
+  private usedMode: "content" | "realtime" = "content";
+  /** Lines tried on this session; alternates the send mode until one works. */
+  private attempts = 0;
+
   /** Audio for one line, generated in order. Resolves null if Live could not read it. */
   read(text: string): Promise<Blob | null> {
     if (!this.alive || this.draining) return Promise.resolve(null);
     return new Promise((resolve) => {
+      this.attempts += 1;
       this.queue.push({ text, resolve });
       this.pump();
     });
@@ -114,22 +132,37 @@ export class OmegaXLiveVoice {
   }
 
   private pump() {
-    if (this.current || !this.alive || !this.session) return;
+    if (this.current || !this.alive || !this.session || !this.ready) return;
     const next = this.queue.shift();
     if (!next) return;
+    const attempt = this.attempts;
     this.current = { ...next, chunks: [], rate: 24_000, timer: 0 };
-    // Audio streams at about real time, so a long line can take >10 s in total.
-    // Only silence counts as stuck: 12 s before the first chunk, 5 s between chunks.
-    this.armTimer(12_000);
+    // The class cannot stand waiting: a line that has sent nothing back in
+    // 6 s is treated as lost and read again elsewhere.
+    this.armTimer(6_000);
     try {
       const text = "«" + next.text + "»";
-      // Current Live models take text turns through realtime input;
-      // sendClientContent is only for seeding history and can go unanswered.
-      if (typeof this.session.sendRealtimeInput === "function") this.session.sendRealtimeInput({ text });
-      else this.session.sendClientContent({ turns: [{ role: "user", parts: [{ text }] }], turnComplete: true });
+      const mode = OmegaXLiveVoice.sendMode ?? (attempt % 2 === 0 ? "content" : "realtime");
+      this.usedMode = mode;
+      if (mode === "realtime" && typeof this.session.sendRealtimeInput === "function") {
+        this.session.sendRealtimeInput({ text });
+      } else {
+        this.usedMode = "content";
+        this.session.sendClientContent({ turns: [{ role: "user", parts: [{ text }] }], turnComplete: true });
+      }
     } catch {
       this.die();
     }
+  }
+
+  /** Resolves once the server acknowledged setup, so the first line is not lost. */
+  async waitUntilReady(timeoutMs = 4_000): Promise<boolean> {
+    if (this.ready) return true;
+    await Promise.race([
+      new Promise<void>((resolve) => this.readyWaiters.push(resolve)),
+      new Promise<void>((resolve) => window.setTimeout(resolve, timeoutMs)),
+    ]);
+    return this.ready;
   }
 
   private armTimer(ms: number) {
@@ -152,6 +185,11 @@ export class OmegaXLiveVoice {
   }
 
   private onMessage(message: Record<string, unknown>) {
+    if (message.setupComplete) {
+      this.ready = true;
+      for (const waiter of this.readyWaiters.splice(0)) waiter();
+      this.pump();
+    }
     if (message.goAway) {
       console.info("[OmegaX Voice] GEMINI_LIVE GoAway received; reconnecting after this line.", { sessionAgeMs: Date.now() - this.connectedAt });
       this.draining = true;
@@ -187,6 +225,10 @@ export class OmegaXLiveVoice {
     if (!current) return;
     this.current = null;
     window.clearTimeout(current.timer);
+    if (!truncated && current.chunks.length && !OmegaXLiveVoice.sendMode) {
+      OmegaXLiveVoice.sendMode = this.usedMode;
+      console.info("[OmegaX Voice] GEMINI_LIVE send mode:", this.usedMode);
+    }
     current.resolve(!truncated && current.chunks.length ? pcmToWav(current.chunks, current.rate) : null);
     if (this.draining) { this.close(); return; }
     this.pump();
@@ -194,6 +236,8 @@ export class OmegaXLiveVoice {
 
   private die() {
     this.alive = false;
+    this.ready = false;
+    for (const waiter of this.readyWaiters.splice(0)) waiter();
     if (this.current) { window.clearTimeout(this.current.timer); this.current.resolve(null); this.current = null; }
     for (const pending of this.queue.splice(0)) pending.resolve(null);
   }

@@ -112,6 +112,7 @@ export async function POST(request: Request) {
     board: clean(body?.board, 3_000),
     lastQuestion: clean(body?.lastQuestion, 300),
     openingVariant: Math.floor(Math.random() * 4),
+    blockIndex: typeof body?.blockIndex === "number" && Number.isFinite(body.blockIndex) ? Math.min(400, Math.max(0, Math.floor(body.blockIndex))) : 0,
   });
 
   const stream = new ReadableStream<Uint8Array>({

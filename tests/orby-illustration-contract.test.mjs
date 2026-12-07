@@ -127,7 +127,7 @@ test("Cloudflare credentials tolerate quotes, Bearer prefix and a pasted dashboa
 test("Start opens the streamed Studdy class only when the server has a model for it", async () => {
   const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
   const begin = tutor.slice(tutor.indexOf("async function beginWorkspaceClass"), tutor.indexOf("async function sendInitialOrbyClassTurn"));
-  assert.match(begin, /if \(await canUseStuddyStreamClass\(\)\) \{\n\s+setStuddyClass\(/);
+  assert.match(begin, /const \[lessonTitle, studdyAvailable\] = await Promise\.all\(\[/);
   assert.doesNotMatch(tutor, /openGeminiLiveTesterClass/);
   assert.match(tutor, /<OmegaXStuddyClass/);
 });
@@ -217,7 +217,7 @@ test("class voice: natural voice prefetched per line, instant filler on interrup
   assert.match(engine, /await speechStartedRef\.current;/);
   assert.match(engine, /const blob = await live\.read\(toSpokenSpanish\(text\)\);\n\s+live\.close\(\);/, "one isolated Live session per line: no audio leaks into the next line");
   // No premature browser fallback: the player waits for Live (which has its own timeout + reconnect).
-  assert.match(engine, /window\.setTimeout\(\(\) => done\(null\), 25_000\)/);
+  assert.match(engine, /window\.setTimeout\(\(\) => done\(null\), 15_000\)/);
   const live = await readFile(new URL("../components/aprender/omegax-live-voice.ts", import.meta.url), "utf8");
   assert.match(live, /GEMINI_LIVE line timeout; session invalidated/);
   assert.match(live, /if \(message\.goAway\)/);

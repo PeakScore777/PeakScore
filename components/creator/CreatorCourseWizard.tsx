@@ -12,6 +12,7 @@ import {
   Info,
   LockKeyhole,
   Upload,
+  Eye,
 } from "lucide-react";
 
 const STEPS = ["Archivo", "Detalles", "Capítulos", "Acceso", "Revisión"] as const;
@@ -253,6 +254,9 @@ export default function CreatorCourseWizard() {
                 </span>
               </label>
 
+              <Link href="/explorador/vista-previa" className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#d8e4d8] bg-white px-4 text-xs font-bold text-[#3b7047] hover:bg-[#f3f8f3]">
+                <Eye className="h-4 w-4" /> Ver reproductor como estudiante
+              </Link>
               <div className="rounded-xl bg-[#fff7e9] p-4 text-xs leading-5 text-[#806447]">
                 <LockKeyhole className="mr-1 inline h-4 w-4" />
                 La selección del archivo y este flujo visual ya están preparados. La transferencia, el procesamiento, el guardado del borrador y la publicación real necesitan conectar el almacenamiento y las tablas del marketplace.
@@ -269,8 +273,8 @@ export default function CreatorCourseWizard() {
                 Continuar <ArrowRight className="h-4 w-4" />
               </button>
             ) : (
-              <button type="button" disabled={!rightsConfirmed} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#218f4b] px-5 text-sm font-extrabold text-white opacity-50 shadow-[0_3px_0_#176f39] disabled:cursor-not-allowed">
-                <Check className="h-4 w-4" /> Publicar (integración pendiente)
+              <button type="button" disabled className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#218f4b] px-5 text-sm font-extrabold text-white opacity-50 shadow-[0_3px_0_#176f39] disabled:cursor-not-allowed">
+                <Check className="h-4 w-4" /> Publicación pendiente de integración
               </button>
             )}
           </div>

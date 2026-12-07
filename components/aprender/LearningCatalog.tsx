@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { supabase } from "@/lib/supabase/browser";
 import { BadgeCheck, BookOpen, GraduationCap, Users, Video, Wallet } from "lucide-react";
 
 export default function LearningCatalog() {
@@ -122,24 +123,84 @@ const EXPLORER_SUBJECTS = [
   "Inglés",
 ] as const;
 
+type ExplorerContent = {
+  id: string;
+  title: string;
+  description: string;
+  subject: string;
+  content_type: "course" | "material";
+  creator_name: string | null;
+  course_name: string | null;
+  material_type: string | null;
+  published_at: string | null;
+  creator_content_assets?: Array<{ asset_type: string; object_path: string }>;
+};
+
 function LearningExplorerSection() {
   const [activeSubject, setActiveSubject] = useState<(typeof EXPLORER_SUBJECTS)[number]>("Todos");
+  const [items, setItems] = useState<Array<ExplorerContent & { thumbnailUrl: string | null }>>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadContents() {
+      setLoading(true);
+      setLoadError("");
+
+      let query = supabase
+        .from("creator_contents")
+        .select("id,title,description,subject,content_type,creator_name,course_name,material_type,published_at,creator_content_assets(asset_type,object_path)")
+        .eq("publication_status", "published")
+        .eq("access_type", "free")
+        .order("published_at", { ascending: false })
+        .limit(24);
+
+      if (activeSubject !== "Todos") query = query.eq("subject", activeSubject);
+
+      const { data, error } = await query;
+      if (cancelled) return;
+      if (error) {
+        setLoadError("No se pudo cargar el Explorador. Inténtalo de nuevo.");
+        setItems([]);
+        setLoading(false);
+        return;
+      }
+
+      const rows = (data ?? []) as unknown as ExplorerContent[];
+      const cards = await Promise.all(rows.map(async (item) => {
+        const thumbnail = item.creator_content_assets?.find((asset) => asset.asset_type === "thumbnail");
+        let thumbnailUrl: string | null = null;
+        if (thumbnail?.object_path) {
+          const { data: signed, error: signedError } = await supabase
+            .storage
+            .from("creator-content")
+            .createSignedUrl(thumbnail.object_path, 60 * 60);
+          if (!signedError) thumbnailUrl = signed?.signedUrl ?? null;
+        }
+        return { ...item, thumbnailUrl };
+      }));
+
+      if (!cancelled) {
+        setItems(cards);
+        setLoading(false);
+      }
+    }
+
+    void loadContents();
+    return () => { cancelled = true; };
+  }, [activeSubject]);
 
   return (
-    <section
-      className="mt-10 sm:mt-12"
-      aria-labelledby="learning-explorer-title"
-    >
-      <h2
-        id="learning-explorer-title"
-        className="text-2xl font-black tracking-tight text-[#263329] sm:text-3xl"
-      >
+    <section className="mt-10 sm:mt-12" aria-labelledby="learning-explorer-title">
+      <h2 id="learning-explorer-title" className="text-2xl font-black tracking-tight text-[#263329] sm:text-3xl">
         Explorador
       </h2>
 
       <div
         className="mt-5 flex gap-2 overflow-x-auto pb-2 [scrollbar-color:#263d68_transparent] [scrollbar-width:thin]"
-        aria-label="Filtrar videos por materia"
+        aria-label="Filtrar publicaciones por materia"
       >
         {EXPLORER_SUBJECTS.map((subject) => {
           const selected = activeSubject === subject;
@@ -160,6 +221,59 @@ function LearningExplorerSection() {
           );
         })}
       </div>
+
+      {loading ? (
+        <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-live="polite">
+          {[0, 1, 2].map((item) => (
+            <div key={item} className="overflow-hidden rounded-2xl border border-[#e0e8df] bg-white">
+              <div className="aspect-video animate-pulse bg-[#e9efe8]" />
+              <div className="space-y-2 p-4">
+                <div className="h-3 w-1/3 animate-pulse rounded bg-[#e9efe8]" />
+                <div className="h-5 w-3/4 animate-pulse rounded bg-[#e9efe8]" />
+                <div className="h-3 w-full animate-pulse rounded bg-[#e9efe8]" />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : loadError ? (
+        <p role="alert" className="mt-5 rounded-xl border border-[#f0d8d3] bg-white p-5 text-sm text-[#8b4138]">{loadError}</p>
+      ) : items.length === 0 ? (
+        <p className="mt-5 rounded-xl border border-[#e0e8df] bg-white p-5 text-sm text-[#6f7c70]">
+          {activeSubject === "Todos"
+            ? "Todavía no hay cursos ni materiales gratuitos publicados."
+            : "Todavía no hay publicaciones gratuitas para esta materia."}
+        </p>
+      ) : (
+        <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {items.map((item) => (
+            <Link
+              key={item.id}
+              href={`/explorador/${item.id}`}
+              className="group overflow-hidden rounded-2xl border border-[#e0e8df] bg-white shadow-[0_3px_12px_rgba(27,55,31,.04)] transition-all duration-200 hover:-translate-y-1 hover:border-[#b9d4bd] hover:shadow-[0_12px_24px_rgba(27,55,31,.10)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#39a965]/20"
+            >
+              <div className="relative aspect-video overflow-hidden bg-gradient-to-br from-[#e5f4e7] to-[#eef3ed]">
+                {item.thumbnailUrl ? (
+                  <img src={item.thumbnailUrl} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" loading="lazy" />
+                ) : (
+                  <div className="flex h-full flex-col justify-end p-4">
+                    <span className="text-[10px] font-extrabold uppercase tracking-[.14em] text-[#63806a]">{item.subject}</span>
+                    <span className="mt-2 line-clamp-2 text-lg font-black leading-tight text-[#294c31]">{item.title}</span>
+                  </div>
+                )}
+                <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-extrabold text-[#326b40] shadow-sm">
+                  {item.content_type === "course" ? "Curso gratuito" : "Material gratuito"}
+                </span>
+              </div>
+              <div className="p-4">
+                <p className="text-[10px] font-bold uppercase tracking-[.12em] text-[#69816d]">{item.subject}</p>
+                <h3 className="mt-1 line-clamp-2 text-base font-extrabold leading-snug text-[#29362d]">{item.title}</h3>
+                <p className="mt-2 line-clamp-2 text-xs leading-5 text-[#758176]">{item.description}</p>
+                <p className="mt-3 text-[11px] font-semibold text-[#607267]">{item.creator_name || "Profesor PeakScore"}</p>
+              </div>
+            </Link>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

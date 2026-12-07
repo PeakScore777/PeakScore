@@ -2,7 +2,7 @@ import { GoogleGenAI } from "@google/genai";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { ORBY_VOICE_NAME, ORBY_VOICE_STYLE } from "@/lib/ai/orby-voice-config";
+import { OMEGAX_CLASS_VOICE_NAME, OMEGAX_CLASS_VOICE_STYLE, ORBY_VOICE_NAME, ORBY_VOICE_STYLE } from "@/lib/ai/orby-voice-config";
 import { normalizeGeminiTtsAudio } from "@/lib/ai/orby-tts-audio";
 import { classifyGeminiTtsFailure } from "@/lib/ai/orby-tts-errors";
 import { GEMINI_API_STUDENT_AUDIENCE_BLOCK, isGeminiFreeTierConfigured, isGeminiLiveAdultTester, shouldBlockGeminiApiForStudentAudience } from "@/lib/ai/provider-free-tier";
@@ -69,7 +69,11 @@ export async function POST(request: Request) {
       return jsonError("La voz gratuita de Orby no está configurada.", "TTS_NOT_CONFIGURED", 503);
     }
 
-    const body = await request.json().catch(() => null) as { text?: unknown } | null;
+    const body = await request.json().catch(() => null) as { text?: unknown; persona?: unknown } | null;
+    // The live class uses an upbeat teacher voice; every other caller keeps Orby's voice.
+    const classPersona = body?.persona === "omegax-class";
+    const voiceName = classPersona ? OMEGAX_CLASS_VOICE_NAME : ORBY_VOICE_NAME;
+    const voiceStyle = classPersona ? OMEGAX_CLASS_VOICE_STYLE : ORBY_VOICE_STYLE;
     const text = typeof body?.text === "string"
       ? body.text.replace(/\s+/g, " ").trim()
       : "";
@@ -84,7 +88,7 @@ export async function POST(request: Request) {
     const { data: limitData, error: limitError } = await supabaseAdmin.rpc("orby_take_rate_limit", {
       p_user_id: user.id,
       p_bucket: "orby_voice_speech",
-      p_max_requests: 20,
+      p_max_requests: classPersona ? 40 : 20,
       p_window_seconds: 60,
     });
     if (limitError || !limitData || typeof limitData !== "object") {
@@ -115,13 +119,13 @@ export async function POST(request: Request) {
         parts: [{
           text,
           // speechMetadata is request metadata, not text to be read aloud.
-          speechMetadata: { style: ORBY_VOICE_STYLE },
+          speechMetadata: { style: voiceStyle },
         } as never],
       }],
       config: {
         responseModalities: ["AUDIO"],
         speechConfig: {
-          voiceConfig: { prebuiltVoiceConfig: { voiceName: ORBY_VOICE_NAME } },
+          voiceConfig: { prebuiltVoiceConfig: { voiceName } },
         },
       },
     });

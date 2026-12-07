@@ -125,6 +125,16 @@ export default function OmegaXStuddyClass({
   const boardRef = useRef<HTMLDivElement | null>(null);
   const failuresRef = useRef(0);
   const runIdRef = useRef(0);
+  // Natural voice pipeline: each sentence's audio is generated as soon as its
+  // line arrives, two at a time, so it is ready when the teacher reaches it.
+  const audioCacheRef = useRef(new WeakMap<object, Promise<Blob | null>>());
+  const ttsActiveRef = useRef(0);
+  const ttsWaitersRef = useRef<Array<() => void>>([]);
+  const naturalVoiceRef = useRef<"on" | "off">("on");
+  const naturalVoiceCooldownRef = useRef(0);
+  const currentAudioRef = useRef<HTMLAudioElement | null>(null);
+  const lastSpeechRef = useRef<Promise<void>>(Promise.resolve());
+  const fillersRef = useRef<Array<{ text: string; audio: Promise<Blob | null> }>>([]);
   const [portalReady, setPortalReady] = useState(false);
   useEffect(() => { setPortalReady(true); }, []);
 
@@ -172,21 +182,52 @@ export default function OmegaXStuddyClass({
     return () => window.speechSynthesis.removeEventListener("voiceschanged", choose);
   }, []);
 
-  const speak = useCallback((text: string) => new Promise<void>((resolve) => {
-    speakingTextRef.current = text;
-    setSubtitle({ text, spoken: 0 });
-    transcriptRef.current = (transcriptRef.current + "\nProfe: " + text).slice(-4_000);
-    if (!("speechSynthesis" in window) || mutedRef.current) {
-      // Muted: keep the class moving at reading speed.
-      const timer = window.setTimeout(() => { speechEndRef.current = null; resolve(); }, Math.max(1_200, text.length * 55));
+  const fetchVoice = useCallback(async (text: string): Promise<Blob | null> => {
+    if (naturalVoiceRef.current === "off" || Date.now() < naturalVoiceCooldownRef.current) return null;
+    if (ttsActiveRef.current >= 2) await new Promise<void>((resolve) => ttsWaitersRef.current.push(resolve));
+    ttsActiveRef.current += 1;
+    try {
+      const response = await fetch("/api/orby/voice-speech", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, persona: "omegax-class" }),
+        signal: AbortSignal.timeout(9_000),
+      });
+      if (response.status === 403 || response.status === 503) {
+        naturalVoiceRef.current = "off";
+        return null;
+      }
+      if (response.status === 429) {
+        naturalVoiceCooldownRef.current = Date.now() + 30_000;
+        return null;
+      }
+      if (!response.ok) return null;
+      const blob = await response.blob();
+      return blob.size > 1_000 ? blob : null;
+    } catch {
+      return null;
+    } finally {
+      ttsActiveRef.current -= 1;
+      ttsWaitersRef.current.shift()?.();
+    }
+  }, []);
+
+  const prefetchVoice = useCallback((action: object, text: string) => {
+    if (!audioCacheRef.current.has(action)) audioCacheRef.current.set(action, fetchVoice(text));
+  }, [fetchVoice]);
+
+  const speakWithBrowser = useCallback((text: string, resolve: () => void) => {
+    if (!("speechSynthesis" in window)) {
+      const timer = window.setTimeout(resolve, Math.max(1_200, text.length * 55));
       speechEndRef.current = () => { window.clearTimeout(timer); resolve(); };
       return;
     }
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = voiceRef.current?.lang ?? "es-CO";
     if (voiceRef.current) utterance.voice = voiceRef.current;
-    utterance.rate = 1.04;
-    utterance.pitch = 1;
+    utterance.rate = 1.08;
+    utterance.pitch = 1.05;
     let settled = false;
     // Some browsers occasionally never fire onend; never let that freeze the class.
     const safety = window.setTimeout(() => done(), Math.max(8_000, text.length * 140));
@@ -194,8 +235,6 @@ export default function OmegaXStuddyClass({
       if (settled) return;
       settled = true;
       window.clearTimeout(safety);
-      speechEndRef.current = null;
-      setSubtitle((current) => current.text === text ? { text, spoken: text.length } : current);
       resolve();
     };
     utterance.onboundary = (event) => setSubtitle((current) => current.text === text ? { text, spoken: event.charIndex + (event.charLength || 0) } : current);
@@ -203,9 +242,54 @@ export default function OmegaXStuddyClass({
     utterance.onerror = done;
     speechEndRef.current = () => { window.speechSynthesis.cancel(); done(); };
     window.speechSynthesis.speak(utterance);
-  }), []);
+  }, []);
+
+  /** Speaks one line: natural voice when its audio is ready, browser voice otherwise. */
+  const speak = useCallback((text: string, audio?: Promise<Blob | null>, record = true) => new Promise<void>((resolve) => {
+    speakingTextRef.current = text;
+    setSubtitle({ text, spoken: 0 });
+    if (record) transcriptRef.current = (transcriptRef.current + "\nProfe: " + text).slice(-4_000);
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      speechEndRef.current = null;
+      currentAudioRef.current = null;
+      setSubtitle((current) => current.text === text ? { text, spoken: text.length } : current);
+      resolve();
+    };
+    if (mutedRef.current) {
+      // Muted: keep the class moving at reading speed.
+      const timer = window.setTimeout(finish, Math.max(1_200, text.length * 55));
+      speechEndRef.current = () => { window.clearTimeout(timer); finish(); };
+      return;
+    }
+    speechEndRef.current = finish;
+    // Never wait long for the natural voice: after 2.2 s the browser voice speaks instead.
+    const timeout = new Promise<null>((done) => window.setTimeout(() => done(null), 2_200));
+    void Promise.race([audio ?? Promise.resolve(null), timeout]).then((blob) => {
+      if (settled) return;
+      if (!blob) {
+        speakWithBrowser(text, finish);
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const player = new Audio(url);
+      currentAudioRef.current = player;
+      player.playbackRate = 1.05;
+      const cleanup = () => { URL.revokeObjectURL(url); finish(); };
+      player.ontimeupdate = () => {
+        if (player.duration > 0) setSubtitle((current) => current.text === text ? { text, spoken: Math.round(text.length * Math.min(1, player.currentTime / player.duration)) } : current);
+      };
+      player.onended = cleanup;
+      player.onerror = () => { URL.revokeObjectURL(url); speakWithBrowser(text, finish); };
+      speechEndRef.current = () => { player.pause(); cleanup(); };
+      void player.play().catch(() => { URL.revokeObjectURL(url); speakWithBrowser(text, finish); });
+    });
+  }), [speakWithBrowser]);
 
   const stopSpeech = useCallback(() => {
+    currentAudioRef.current?.pause();
     speechEndRef.current?.();
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   }, []);
@@ -266,6 +350,7 @@ export default function OmegaXStuddyClass({
       let providerError = "";
       const parser = createOmegaXLineParser((action) => {
         if (generation !== generationRef.current) return;
+        if (action.a === "say" || action.a === "ask") prefetchVoice(action, action.text);
         queueRef.current.push(action);
         wake();
       });
@@ -314,7 +399,7 @@ export default function OmegaXStuddyClass({
         wake();
       }
     }
-  }, [boardSummary, title, topic, wake]);
+  }, [boardSummary, prefetchVoice, title, topic, wake]);
 
   const clearAnswerTimer = useCallback(() => {
     if (answerTimerRef.current !== null) window.clearTimeout(answerTimerRef.current);
@@ -336,7 +421,14 @@ export default function OmegaXStuddyClass({
     awaitingAnswerRef.current = null;
     if (pausedRef.current) { pausedRef.current = false; setPaused(false); }
     void requestBlock("student", clean);
-  }, [clearAnswerTimer, requestBlock, stopSpeech]);
+    // Instant, human reaction (< 0.5 s) while the real answer streams in.
+    const fillers = fillersRef.current;
+    if (fillers.length) {
+      const filler = fillers[Math.floor(Math.random() * fillers.length)];
+      lastSpeechRef.current = speak(filler.text, filler.audio, false);
+    }
+    wake();
+  }, [clearAnswerTimer, requestBlock, speak, stopSpeech, wake]);
 
   // ── Sequencer: executes actions in order, speech and drawing together ──
   useEffect(() => {
@@ -346,7 +438,15 @@ export default function OmegaXStuddyClass({
     const runId = ++runIdRef.current;
     const alive = () => !stoppedRef.current && runIdRef.current === runId;
     void requestBlock("start");
-    let lastSpeech: Promise<void> = Promise.resolve();
+    lastSpeechRef.current = Promise.resolve();
+    fillersRef.current = ["¡Uy, buena pregunta! A ver…", "¡Me encanta que preguntes eso! Mira…", "¡Claro! Te cuento…", "¡Buena esa! Fíjate…"]
+      .map((text) => ({ text, audio: fetchVoice(text) }));
+    // Board animations stop waiting the moment the student interrupts.
+    const waitForBoard = (ms: number, generation: number) => new Promise<void>((resolve) => {
+      const started = Date.now();
+      const tick = () => (generation !== generationRef.current || Date.now() - started >= ms ? resolve() : window.setTimeout(tick, 60));
+      tick();
+    });
 
     const run = async () => {
       // Title writes and gets highlighted; the explanation starts ~2.5 s after.
@@ -358,7 +458,7 @@ export default function OmegaXStuddyClass({
         }
         const action = queueRef.current.shift();
         if (!action) {
-          await lastSpeech;
+          await lastSpeechRef.current;
           if (!alive()) break;
           if (queueRef.current.length) continue;
           if (!streamOpenRef.current && !awaitingAnswerRef.current && failuresRef.current === 0) {
@@ -371,9 +471,9 @@ export default function OmegaXStuddyClass({
         const generation = generationRef.current;
         switch (action.a) {
           case "say": {
-            await lastSpeech;
+            await lastSpeechRef.current;
             if (generation !== generationRef.current) break;
-            lastSpeech = speak(action.text);
+            lastSpeechRef.current = speak(action.text, audioCacheRef.current.get(action));
             // Ask for the next block early so there is no silence between blocks.
             const remainingSpeech = queueRef.current.filter((item) => item.a === "say" || item.a === "ask").length;
             if (remainingSpeech <= 1 && !streamOpenRef.current && !awaitingAnswerRef.current && !queueRef.current.some((item) => item.a === "ask")) {
@@ -382,11 +482,11 @@ export default function OmegaXStuddyClass({
             break;
           }
           case "ask": {
-            await lastSpeech;
+            await lastSpeechRef.current;
             if (generation !== generationRef.current) break;
             awaitingAnswerRef.current = action.text;
-            lastSpeech = speak(action.text);
-            await lastSpeech;
+            lastSpeechRef.current = speak(action.text, audioCacheRef.current.get(action));
+            await lastSpeechRef.current;
             if (generation !== generationRef.current) break;
             setStatus("Te toca: responde con el micrófono o escribiendo");
             clearAnswerTimer();
@@ -402,17 +502,17 @@ export default function OmegaXStuddyClass({
           }
           case "write":
             addElement({ id: action.id, kind: "write", style: action.style, text: action.text });
-            await wait(writeDuration(action.text) + 120);
+            await waitForBoard(writeDuration(action.text) + 120, generation);
             break;
           case "circle":
             updateElement(action.target, (element) => ({ ...element, circle: action.color }));
-            await wait(650);
+            await waitForBoard(650, generation);
             break;
           case "highlight":
             updateElement(action.target, (element) => action.words
               ? { ...element, marks: [...element.marks, action.words] }
               : { ...element, markAll: true });
-            await wait(600);
+            await waitForBoard(600, generation);
             break;
           case "image": {
             addElement({ id: action.id, kind: "image", image: { status: "loading", caption: action.caption } });
@@ -431,12 +531,12 @@ export default function OmegaXStuddyClass({
               ...element,
               image: { status: "failed", caption: element.image?.caption ?? "" },
             })));
-            await wait(400);
+            await waitForBoard(400, generation);
             break;
           }
           case "diagram":
             addElement({ id: action.id, kind: "diagram", diagram: action });
-            await wait(900 + action.nodes.length * 180);
+            await waitForBoard(900 + action.nodes.length * 180, generation);
             break;
           case "newcol":
             if (elementsRef.current.some((element) => element.col === currentColRef.current)) currentColRef.current += 1;
@@ -463,8 +563,10 @@ export default function OmegaXStuddyClass({
     pausedRef.current = next;
     setPaused(next);
     if (next) {
+      currentAudioRef.current?.pause();
       if ("speechSynthesis" in window) window.speechSynthesis.pause();
     } else {
+      void currentAudioRef.current?.play().catch(() => undefined);
       if ("speechSynthesis" in window) window.speechSynthesis.resume();
       wake();
     }
@@ -474,7 +576,11 @@ export default function OmegaXStuddyClass({
     const next = !mutedRef.current;
     mutedRef.current = next;
     setMuted(next);
-    if (next && "speechSynthesis" in window) window.speechSynthesis.cancel();
+    if (next) {
+      currentAudioRef.current?.pause();
+      speechEndRef.current?.();
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    }
   }
 
   function startMic() {

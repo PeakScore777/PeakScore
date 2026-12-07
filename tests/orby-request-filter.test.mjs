@@ -2447,7 +2447,8 @@ test("Orby distingue cuota diaria de Gemini, rate limit temporal y error general
 test("Orby minimiza llamadas TTS y evita esperas largas por rate limit", () => {
   assert.match(voiceSpeechRouteSource, /const MAX_TEXT_LENGTH = 900/);
   assert.match(lessonTutorSource, /splitOrbySpeechIntoChunks\(clean, 880\)/);
-  assert.match(voiceSpeechRouteSource, /p_max_requests: 20/);
+  // Orby keeps 20/min; the live class (one line per sentence) gets 40/min.
+  assert.match(voiceSpeechRouteSource, /p_max_requests: classPersona \? 40 : 20/);
   assert.match(lessonTutorSource, /retryAfter <= 2 && rateLimitWaitCount < 1/);
   assert.doesNotMatch(lessonTutorSource, /rateLimitWaitCount < 12/);
   assert.match(lessonTutorSource, /La explicación completa sigue escrita y puedes continuar preguntando/);

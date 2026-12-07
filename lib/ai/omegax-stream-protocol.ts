@@ -170,7 +170,7 @@ export function buildOmegaXTurnPrompt(input: {
   const instruction = input.event === "start"
     ? "Empieza la clase AHORA. El título ya está escrito y resaltado en la pizarra; no lo repitas. Saluda en una frase corta y entra con energía al tema con un gancho cotidiano; en este primer bloque escribe un concepto clave, enciérralo o resáltalo, y dibuja (image o diagram) lo principal."
     : input.event === "student"
-      ? "El estudiante acaba de decir (por voz o por escrito): «" + (input.message ?? "") + "». Respóndele de inmediato y con naturalidad, como un profesor real. Si pidió un estilo o un cambio, aplícalo desde ya. Luego retoma la clase donde iba."
+      ? "El estudiante acaba de decir (por voz o por escrito): «" + (input.message ?? "") + "». Ya reaccionaste con una muletilla corta (por ejemplo «¡Buena pregunta!»); NO la repitas. Tu PRIMERA línea es un say corto (máximo 15 palabras) que va directo a la respuesta; después explica, escribe o dibuja lo necesario. Si pidió un estilo o un cambio, aplícalo desde ya. Luego retoma la clase donde iba."
       : input.event === "no-answer"
         ? "El estudiante no respondió tu pregunta" + (input.lastQuestion ? " («" + input.lastQuestion + "»)" : "") + ". Dile con naturalidad que no pasa nada, respóndela tú en una o dos frases, márcalo en la pizarra y sigue con la clase."
         : "Continúa la clase con el siguiente bloque, exactamente donde quedaste.";

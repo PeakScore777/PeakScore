@@ -203,3 +203,13 @@ test("the streamed class renders before the study-home early return", async () =
   assert.match(route, /for \(const model of classModels\(\)\)/);
   assert.match(route, /generateCloudflareText\(OMEGAX_STREAM_SYSTEM_PROMPT/);
 });
+
+test("class voice: natural voice prefetched per line, instant filler on interruption", async () => {
+  const engine = await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8");
+  assert.match(engine, /if \(action\.a === "say" \|\| action\.a === "ask"\) prefetchVoice\(action, action\.text\);/);
+  assert.match(engine, /persona: "omegax-class"/);
+  assert.match(engine, /lastSpeechRef\.current = speak\(filler\.text, filler\.audio, false\);/);
+  assert.match(engine, /window\.setTimeout\(\(\) => done\(null\), 2_200\)/);
+  const voice = await readFile(new URL("../lib/ai/orby-voice-config.ts", import.meta.url), "utf8");
+  assert.match(voice, /OMEGAX_CLASS_VOICE_NAME[^\n]*"Puck"/);
+});

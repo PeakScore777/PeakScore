@@ -493,7 +493,7 @@ export default function OmegaXStuddyClass({
           try {
             const parsed = JSON.parse(line ?? "{}") as { error?: unknown; detail?: unknown };
             if (typeof parsed.error === "string") providerError = parsed.error;
-            if (typeof parsed.detail === "string") console.error("[OmegaX Class] Model error:", parsed.detail);
+            if (typeof parsed.detail === "string") console.warn("[OmegaX Class] Model error (retrying):", parsed.detail);
           } catch { providerError = "provider"; }
         }
         parser.push(chunk);

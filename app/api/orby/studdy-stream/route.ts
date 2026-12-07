@@ -159,7 +159,12 @@ export async function POST(request: Request) {
               if (emitted) { geminiDone = true; break; }
             }
           }
-          if (!geminiDone && !emitted) geminiUnavailableUntil = Date.now() + 5 * 60_000;
+          // Only a real provider outage pauses Gemini, and briefly. A request the
+          // student cancelled (interrupting the teacher) aborts Gemini too; that
+          // used to switch the whole class to Cloudflare for 5 minutes.
+          if (!geminiDone && !emitted && !request.signal.aborted && (lastStatus === 429 || lastStatus >= 500)) {
+            geminiUnavailableUntil = Date.now() + 30_000;
+          }
         }
         if (!geminiDone && !emitted && !request.signal.aborted) {
           if (!isCloudflareWorkersAIConfigured()) throw new Error("Gemini falló (" + lastDetail + ") y Cloudflare no está configurado.");

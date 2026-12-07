@@ -48,6 +48,8 @@ const START_SPEECH_AFTER_MS = 700;
 const REPLY_AFTER_QUIET_MS = 3_200;
 /** Mic: silence after live speech that counts as the end of the student's phrase. */
 const MIC_SILENCE_COMMIT_MS = 1_100;
+/** Time to copy a finished note before the teacher moves on (asked: 3–3.5 s). */
+const COPY_PAUSE_MS = 3_250;
 /** Mic: once the phrase is in, a short beat in case the student keeps talking. */
 const MIC_COMMIT_AFTER_FINAL_MS = 700;
 /** Subtitle lines kept on screen: the active one plus two fading above it. */
@@ -171,6 +173,8 @@ export default function OmegaXStuddyClass({
   /** Writing of the latest note; later notes and marks wait for it, speech does not. */
   const lastWriteRef = useRef<Promise<void>>(Promise.resolve());
   const firstTheoryLoggedRef = useRef(false);
+  /** A note was written since the last sentence: pause for copying before the next idea. */
+  const copyPauseDueRef = useRef(false);
   const imagesExhaustedRef = useRef(false);
   const runIdRef = useRef(0);
   // Natural voice pipeline: each sentence's audio is generated as soon as its
@@ -456,7 +460,7 @@ export default function OmegaXStuddyClass({
       const url = URL.createObjectURL(source.blob);
       const player = new Audio(url);
       currentAudioRef.current = player;
-      player.playbackRate = 1.05;
+      player.playbackRate = 0.95;
       const cleanup = () => { URL.revokeObjectURL(url); currentAudioRef.current = null; finish(); };
       player.ontimeupdate = () => {
         if (player.duration > 0 && subtitleId) setSubtitleProgress(subtitleId, Math.round(text.length * Math.min(1, player.currentTime / player.duration)));
@@ -678,6 +682,7 @@ export default function OmegaXStuddyClass({
   const holdForStudent = useCallback(() => {
     if (studentHoldRef.current) return;
     studentHoldRef.current = true;
+    copyPauseDueRef.current = false;
     generationRef.current += 1;
     requestRef.current?.abort();
     queueRef.current = [];
@@ -740,6 +745,15 @@ export default function OmegaXStuddyClass({
           case "say": {
             await lastSpeechRef.current;
             if (generation !== generationRef.current) break;
+            // Copy time: after an idea was written on the board, wait for the
+            // note to finish and give the student ~3.25 s to copy it before
+            // moving on to the next idea.
+            if (copyPauseDueRef.current) {
+              copyPauseDueRef.current = false;
+              await lastWriteRef.current;
+              await waitForBoard(COPY_PAUSE_MS, generation);
+              if (generation !== generationRef.current) break;
+            }
             lastSpeechRef.current = speak(action.text, audioCacheRef.current.get(action));
             // Ask for the next block early so there is no silence between blocks.
             const remainingSpeech = queueRef.current.filter((item) => item.a === "say" || item.a === "ask").length;
@@ -783,6 +797,7 @@ export default function OmegaXStuddyClass({
             if (!firstTheoryLoggedRef.current) { firstTheoryLoggedRef.current = true; timing("board:first-theory", {}); }
             addElement({ id: action.id, kind: "write", style: action.style, text: action.text });
             lastWriteRef.current = waitForBoard(writeDuration(action.text) + 120, generation);
+            copyPauseDueRef.current = true;
             break;
           }
           case "circle": {

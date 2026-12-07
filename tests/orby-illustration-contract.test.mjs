@@ -335,3 +335,11 @@ test("mic interruptions are live: the teacher stops on speech, commits on a shor
   assert.match(proto, /si te llama con OTRO NOMBRE \(Alfredo, Gemini/);
   assert.match(proto, /Si te cuenta un CHISTE/);
 });
+
+test("pace: calmer reading and ~3.25 s to copy a note before the next idea", async () => {
+  const engine = (await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
+  const voice = (await readFile(new URL("../app/api/orby/class-voice/route.ts", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
+  assert.match(engine, /const COPY_PAUSE_MS = 3_250;/);
+  assert.match(engine, /await waitForBoard\(COPY_PAUSE_MS, generation\);/);
+  assert.match(voice, /ritmo PAUSADO de profesora/);
+});

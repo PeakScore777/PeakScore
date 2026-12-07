@@ -7826,7 +7826,7 @@ test("OmegaX treats laughter and brief social interjections as normal classroom 
 });
 
 test("Whisper neuron reservation converts input seconds to the published per-minute unit", () => {
-  assert.match(cloudflareVoiceSource, /durationSeconds\\s*\\/\\s*60\\s*\\)\\s*\\*\\s*46\\.63/);
+  assert.match(cloudflareVoiceSource, /durationSeconds\s*\/\s*60\s*\)\s*\*\s*46\.63/);
   assert.doesNotMatch(cloudflareVoiceSource, /durationSeconds\\s*\\*\\s*46\\.63\\s*\\/\\s*60/);
 });
 

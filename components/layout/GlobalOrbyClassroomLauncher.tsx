@@ -8,6 +8,8 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase/browser";
 import OmegaXWorkspaceSkeleton from "@/components/aprender/OmegaXWorkspaceSkeleton";
 
+const preloadLessonAITutor = () => import("@/components/aprender/LessonAITutor");
+
 const LessonAITutor = dynamic(() => import("@/components/aprender/LessonAITutor"), {
   ssr: false,
   loading: () => <OmegaXWorkspaceSkeleton />,
@@ -138,6 +140,9 @@ export default function GlobalOrbyClassroomLauncher() {
       {!open ? (
         <button
           type="button"
+          onPointerEnter={() => { void preloadLessonAITutor(); }}
+          onFocus={() => { void preloadLessonAITutor(); }}
+          onPointerDown={() => { void preloadLessonAITutor(); }}
           onClick={() => setOpen(true)}
           aria-label="Abrir clase con OmegaX"
           title="Aprende con OmegaX"

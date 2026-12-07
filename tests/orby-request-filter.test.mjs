@@ -7782,6 +7782,17 @@ test("OmegaX Live guarda señales de aprendizaje solo con evidencia y límite at
   assert.match(route, /orby_student_learning_signals/);
 });
 
+test("Gemini Live permite clases largas con compresión de contexto y reanudación continua", () => {
+  assert.match(lessonTutorSource, /contextWindowCompression: \{ slidingWindow: \{\} \}/);
+  assert.match(lessonTutorSource, /sessionResumption: resumeHandle \? \{ handle: resumeHandle \} : \{\}/);
+  assert.match(lessonTutorSource, /voiceSessionResumeHandleRef\.current = update\.newHandle/);
+  assert.match(lessonTutorSource, /if \(payload\.goAway && typeof payload\.goAway === "object"\)/);
+  assert.match(lessonTutorSource, /Gemini closes an individual Live WebSocket after roughly ten minutes/);
+  assert.match(lessonTutorSource, /reconnectLiveSession = async \(\) =>/);
+  assert.match(lessonTutorSource, /if \(voiceModeRef\.current\) \{\s*console\.info\("\[Orby Voice\] Resuming the existing conversation/);
+  assert.match(lessonTutorSource, /if \(voiceModeRef\.current && !startupSignal\.aborted\) void reconnectLiveSession\?\.\(\)/);
+});
+
 test("el prompt Live exige apertura visual progresiva y enseñanza adaptativa", () => {
   assert.match(realtimeSessionSource, /APERTURA Y DIAGNÓSTICO DE OMEGAX/);
   assert.match(realtimeSessionSource, /Inmediatamente después llama a render_orby_teaching_board/);

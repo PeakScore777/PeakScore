@@ -13,6 +13,7 @@
  */
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 import { Keyboard, LogOut, Mic, MicOff, Pause, Play, Send, Volume2, VolumeX } from "lucide-react";
 import { IllustrationImage } from "@/components/aprender/OrbyBoard";
 import { createOrbyTeachingIllustration } from "@/components/aprender/orby-illustration-client";
@@ -123,6 +124,9 @@ export default function OmegaXStuddyClass({
   const startedAtRef = useRef(Date.now());
   const boardRef = useRef<HTMLDivElement | null>(null);
   const failuresRef = useRef(0);
+  const runIdRef = useRef(0);
+  const [portalReady, setPortalReady] = useState(false);
+  useEffect(() => { setPortalReady(true); }, []);
 
   useEffect(() => { elementsRef.current = elements; }, [elements]);
 
@@ -269,21 +273,37 @@ export default function OmegaXStuddyClass({
         if (done) break;
         const chunk = decoder.decode(value, { stream: true });
         if (chunk.includes("\"error\"")) {
-          const match = chunk.match(/\{"error":"(\w+)"\}/);
-          if (match) providerError = match[1];
+          const line = chunk.split("\n").find((item) => item.includes("\"error\""));
+          try {
+            const parsed = JSON.parse(line ?? "{}") as { error?: unknown; detail?: unknown };
+            if (typeof parsed.error === "string") providerError = parsed.error;
+            if (typeof parsed.detail === "string") console.error("[OmegaX Class] Model error:", parsed.detail);
+          } catch { providerError = "provider"; }
         }
         parser.push(chunk);
       }
       parser.end();
       if (providerError) throw new Error(providerError === "quota"
-        ? "Se agotó la cuota gratuita del modelo por ahora. Espera un momento y escríbeme para seguir."
-        : "El modelo no respondió. Sigo en cuanto me escribas o actives el micrófono.");
+        ? "Se agotó la cuota gratuita del modelo. Reintentando…"
+        : "Conectando con el profe…");
       failuresRef.current = 0;
       setError("");
     } catch (caught) {
       if (controller.signal.aborted) return;
       failuresRef.current += 1;
-      setError(caught instanceof Error ? caught.message : "No pude continuar la clase.");
+      const attempt = failuresRef.current;
+      setError(caught instanceof Error ? caught.message : "Conectando con el profe…");
+      // The class starts and continues on its own: retry with backoff, never
+      // wait for the student to type just because the model hiccuped.
+      if (attempt <= 6 && !stoppedRef.current) {
+        const retryGeneration = generationRef.current;
+        window.setTimeout(() => {
+          if (stoppedRef.current || retryGeneration !== generationRef.current || streamOpenRef.current) return;
+          void requestBlock(event === "student" ? "student" : event === "start" && !transcriptRef.current ? "start" : "continue", message);
+        }, Math.min(15_000, 1_500 * 2 ** (attempt - 1)));
+      } else if (attempt > 6) {
+        setError("No pude conectar con el modelo. Revisa la terminal (npm run dev) para ver el motivo.");
+      }
     } finally {
       if (requestRef.current === controller) {
         requestRef.current = null;
@@ -319,13 +339,16 @@ export default function OmegaXStuddyClass({
   useEffect(() => {
     stoppedRef.current = false;
     startedAtRef.current = Date.now();
+    // Dev StrictMode mounts effects twice: only the newest run loop may act.
+    const runId = ++runIdRef.current;
+    const alive = () => !stoppedRef.current && runIdRef.current === runId;
     void requestBlock("start");
     let lastSpeech: Promise<void> = Promise.resolve();
 
     const run = async () => {
       // Title writes and gets highlighted; the explanation starts ~2.5 s after.
       await wait(START_SPEECH_AFTER_MS);
-      while (!stoppedRef.current) {
+      while (alive()) {
         if (pausedRef.current) {
           await new Promise<void>((resolve) => { wakeRef.current = resolve; });
           continue;
@@ -333,9 +356,9 @@ export default function OmegaXStuddyClass({
         const action = queueRef.current.shift();
         if (!action) {
           await lastSpeech;
-          if (stoppedRef.current) break;
+          if (!alive()) break;
           if (queueRef.current.length) continue;
-          if (!streamOpenRef.current && !awaitingAnswerRef.current && failuresRef.current < 3) {
+          if (!streamOpenRef.current && !awaitingAnswerRef.current && failuresRef.current === 0) {
             setStatus("");
             void requestBlock("continue");
           }
@@ -541,8 +564,11 @@ export default function OmegaXStuddyClass({
   const spokenPart = subtitle.text.slice(0, subtitle.spoken);
   const pendingPart = subtitle.text.slice(subtitle.spoken);
 
-  return (
-    <div className="omx-class fixed inset-0 z-[95] flex flex-col bg-[#fffdf8]" role="dialog" aria-label={"Clase: " + title}>
+  // Full screen above the site navbar (z 1000), like Studdy. Portaled to <body>
+  // so no parent stacking context can put the board under the header.
+  if (!portalReady) return null;
+  return createPortal(
+    <div className="omx-class fixed inset-0 z-[2000] flex flex-col bg-[#fffdf8]" role="dialog" aria-label={"Clase: " + title}>
       <div ref={boardRef} className="omx-board relative min-h-0 flex-1 overflow-hidden">
         <div
           className="omx-strip absolute inset-y-0 left-0 flex"
@@ -579,7 +605,8 @@ export default function OmegaXStuddyClass({
           <button type="button" onClick={toggleMic} aria-label={micOn ? "Apagar micrófono" : "Hablar con el profe"} className={"omx-mic" + (micOn ? " is-on" : "")}>{micOn ? <Mic size={22} /> : <MicOff size={22} />}</button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

@@ -320,7 +320,12 @@ export async function generateCloudflareText(systemPrompt: string, userPrompt: s
     30_000,
     Math.ceil(60 + boundedTokens * 0.0273 * 1.5 + ((systemPrompt.length + userPrompt.length) / 4) * 0.0091 * 1.5),
   );
-  const text = typeof result.response === "string" ? result.response : typeof result.text === "string" ? result.text : "";
+  const choice = (result as { choices?: Array<{ message?: { content?: unknown } }> }).choices?.[0]?.message?.content;
+  const text = typeof result.response === "string"
+    ? result.response
+    : typeof result.text === "string"
+      ? result.text
+      : typeof choice === "string" ? choice : "";
   if (!text.trim()) throw new CloudflareWorkersAIError("EMPTY_RESPONSE");
   return text;
 }

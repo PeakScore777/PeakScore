@@ -34,6 +34,16 @@ function clean(value: unknown, max: number): string {
 
 type Provider = "gemini" | "cloudflare" | null;
 
+// After every Gemini model fails, go straight to Cloudflare for a while so
+// each block does not pay for the failed attempts again.
+let geminiUnavailableUntil = 0;
+
+function errorDetail(error: unknown): string {
+  const status = (error as { status?: unknown })?.status;
+  const message = error instanceof Error ? error.message : String(error);
+  return ((typeof status === "number" ? status + " " : "") + message).replace(/AIza[0-9A-Za-z_-]+/g, "[key]").replace(/\s+/g, " ").slice(0, 220);
+}
+
 async function resolveProvider(email: string | null | undefined): Promise<Provider> {
   // Gemini API stays blocked for students; adult testers on local/Preview may use it.
   if (isGeminiFreeTierConfigured() && (!shouldBlockGeminiApiForStudentAudience() || isGeminiLiveAdultTester(email))) return "gemini";
@@ -111,7 +121,8 @@ export async function POST(request: Request) {
       });
       try {
         let geminiDone = false;
-        if (provider === "gemini") {
+        let lastDetail = "";
+        if (provider === "gemini" && Date.now() >= geminiUnavailableUntil) {
           const client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY?.trim() ?? "" });
           for (const model of classModels()) {
             if (request.signal.aborted || emitted) break;
@@ -135,31 +146,30 @@ export async function POST(request: Request) {
               break;
             } catch (modelError) {
               // Mid-stream failures keep what was already taught; before that, try the next model.
-              console.warn("[OmegaX Class] Gemini model unavailable, trying fallback.", {
-                model,
-                name: modelError instanceof Error ? modelError.name : "UnknownError",
-                status: (modelError as { status?: unknown }).status,
-              });
+              lastDetail = errorDetail(modelError);
+              console.warn("[OmegaX Class] Gemini model failed:", model, lastDetail);
               if (emitted) { geminiDone = true; break; }
             }
           }
+          if (!geminiDone && !emitted) geminiUnavailableUntil = Date.now() + 5 * 60_000;
         }
         if (!geminiDone && !emitted && !request.signal.aborted) {
-          if (!isCloudflareWorkersAIConfigured()) throw new Error("NO_PROVIDER_AVAILABLE");
-          parser.push(await generateCloudflareText(OMEGAX_STREAM_SYSTEM_PROMPT, userPrompt, 1_800));
+          if (!isCloudflareWorkersAIConfigured()) throw new Error("Gemini falló (" + lastDetail + ") y Cloudflare no está configurado.");
+          try {
+            parser.push(await generateCloudflareText(OMEGAX_STREAM_SYSTEM_PROMPT, userPrompt, 1_800));
+          } catch (cloudflareError) {
+            throw new Error("Gemini: " + (lastDetail || "omitido") + " | Cloudflare: " + (cloudflareError instanceof CloudflareWorkersAIError ? cloudflareError.code + " " + (cloudflareError.providerCode ?? "") : errorDetail(cloudflareError)));
+          }
         }
         parser.end();
         if (!emitted) emit(controller, { a: "say", text: "Dame un segundo, sigo con la explicación." });
       } catch (error) {
         const quota = (error instanceof CloudflareWorkersAIError && (error.code === "QUOTA_EXCEEDED" || error.code === "DAILY_BUDGET_EXCEEDED"))
           || /429|quota|RESOURCE_EXHAUSTED/i.test(error instanceof Error ? error.message : "");
-        console.error("[OmegaX Class] Stream failed.", {
-          provider,
-          name: error instanceof Error ? error.name : "UnknownError",
-          code: error instanceof CloudflareWorkersAIError ? error.code : undefined,
-        });
+        const detail = errorDetail(error);
+        console.error("[OmegaX Class] Stream failed:", provider, detail);
         if (!request.signal.aborted) {
-          controller.enqueue(encoder.encode(JSON.stringify({ error: quota ? "quota" : "provider" }) + "\n"));
+          controller.enqueue(encoder.encode(JSON.stringify({ error: quota ? "quota" : "provider", detail }) + "\n"));
         }
       } finally {
         try { controller.close(); } catch { /* already closed */ }

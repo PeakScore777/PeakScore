@@ -7094,7 +7094,7 @@ test("el título de clase es estable y usa escritura manuscrita rápida", async 
   assert.match(title, /onCompleteRef\.current = onComplete/);
   assert.match(title, /data-orby-title-pencil=\{phase === "writing" \? "moving" : "hidden"\}/);
   assert.match(title, /orby-board-title-pencil/);
-  assert.match(title, /characters.length \* 78/);
+  assert.match(title, /characters.length \* 100/);
   assert.match(title, /Math.min\(2_100, Math.max\(720/);
   assert.match(title, /"--orby-title-marker-duration": "520ms"/);
   assert.match(title, /phase === "highlighting"/);
@@ -7501,7 +7501,7 @@ test("la clase prepara contenido antes de pedir permiso al micrófono", async ()
   const micArea = tutor.slice(micClick - 900, micClick + 300);
   assert.match(micArea, /voiceFallbackMode[\s\S]*?requestMicrophonePermission/);
   const beginStart = tutor.indexOf("async function beginWorkspaceClass()");
-  const beginEnd = tutor.indexOf("\n  function sendInitialOrbyClassTurn()", beginStart);
+  const beginEnd = tutor.indexOf("\n  async function sendInitialOrbyClassTurn()", beginStart);
   const beginBody = tutor.slice(beginStart, beginEnd);
   assert.match(beginBody, /await sendMessageRef\.current\(initialClassRequest, false, true/);
   assert.match(beginBody, /voiceFallbackModeRef\.current = true/);

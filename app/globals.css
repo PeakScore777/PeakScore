@@ -14715,7 +14715,14 @@ html:has(.peakscore-help-permissions)::-webkit-scrollbar-corner {
 }
 @keyframes omx-marker { to { background-size: 100% 100%; } }
 
-.omx-write { margin: 0; font-size: clamp(17px, 1.45vw, 23px); line-height: 1.38; white-space: pre-wrap; }
+.omx-write { margin: 0; font-size: clamp(17px, 1.45vw, 23px); line-height: 1.5; white-space: pre-wrap; }
+/* Spacing follows hierarchy: a heading opens a group, theory lines inside a
+   group stay close, drawings sit right next to the text they illustrate. */
+.omx-column > .omx-style-heading { margin-top: 10px; }
+.omx-column > .omx-item + .omx-style-text,
+.omx-column > .omx-item + .omx-style-key,
+.omx-column > .omx-item + .omx-style-blue,
+.omx-column > .omx-item + .omx-style-green { margin-top: -6px; }
 .omx-style-heading .omx-write { font-size: clamp(21px, 1.85vw, 28px); font-weight: 700; }
 .omx-style-key .omx-write { font-weight: 700; }
 .omx-style-blue .omx-write { color: #1f8fd0; }
@@ -14737,7 +14744,10 @@ html:has(.peakscore-help-permissions)::-webkit-scrollbar-corner {
 .omx-item { position: relative; align-self: flex-start; width: fit-content; max-width: 100%; }
 .omx-item.omx-image { align-self: center; width: 78%; max-width: 420px; }
 /* A circled key point gets room above/below so the loop never touches the title or the next note. */
-.omx-item.omx-circled { margin: 22px 0 22px 18px; }
+/* A circle only needs room for its own loop: words circled inside a sentence get
+   a little vertical air; a whole short note circled gets a bit more. */
+.omx-item.omx-circled { margin: 6px 0 6px 10px; }
+.omx-item.omx-circled-whole { margin: 14px 0 14px 14px; }
 .omx-circle-word { position: relative; display: inline-block; white-space: nowrap; }
 .omx-board { scrollbar-width: none; }
 .omx-board::-webkit-scrollbar { display: none; }
@@ -14767,6 +14777,16 @@ html:has(.peakscore-help-permissions)::-webkit-scrollbar-corner {
 /* Subtitles: no box behind, close to the bottom like Studdy. */
 .omx-subtitle { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); width: min(640px, 56vw); text-align: center; font-family: Inter, system-ui, sans-serif; font-size: 15px; line-height: 1.45; z-index: 2; }
 .omx-subtitle p { margin: 0; background: none; box-shadow: none; }
+/* Rolling subtitles: the active line at the bottom, older lines above it fading.
+   Lines keep their DOM node (keyed by id), so a new line slides the others up
+   instead of replacing the text in place. Plain text, easy to select and copy. */
+.omx-subtitle-lines { display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; user-select: text; }
+.omx-subtitle-line { transition: opacity 420ms ease, transform 420ms ease; animation: omx-subtitle-in 260ms ease-out; }
+.omx-subtitle-age-0 { opacity: 1; }
+.omx-subtitle-age-1 { opacity: .55; font-size: .93em; }
+.omx-subtitle-age-2 { opacity: .28; font-size: .88em; }
+@keyframes omx-subtitle-in { from { opacity: 0; transform: translateY(6px); } to { transform: none; } }
+.omx-voice-missing { margin-top: 4px !important; font-size: 12px; color: #9a6b1e; }
 .omx-spoken { color: #1f1f1f; }
 .omx-pending { color: #9a968e; }
 .omx-status { margin-top: 4px !important; font-size: 13px; color: #c2185b; }
@@ -14780,7 +14800,7 @@ html:has(.peakscore-help-permissions)::-webkit-scrollbar-corner {
 .omx-input { display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 14px; border-radius: 999px; background: #fff; box-shadow: 0 2px 12px rgba(0,0,0,.1); }
 .omx-input input { width: min(46vw, 320px); border: 0; outline: 0; background: transparent; font-size: 14px; }
 .omx-input button { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 999px; background: #1fb0e8; color: #fff; }
-@media (max-width: 767px) { .omx-subtitle { width: 90vw; bottom: 16px; font-size: 14px; } }
+@media (max-width: 767px) { .omx-subtitle { width: 90vw; bottom: 16px; font-size: 14px; } .omx-write { font-size: 17px; line-height: 1.45; } }
 @media (prefers-reduced-motion: reduce) {
   .omx-char, .omx-diagram-node { animation: none; opacity: 1; }
   .omx-title, .omx-mark, .omx-mark-all .omx-write { animation: none; background-size: 100% 100%; }

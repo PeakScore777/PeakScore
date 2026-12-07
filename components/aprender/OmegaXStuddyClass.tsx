@@ -17,7 +17,8 @@ import { createPortal } from "react-dom";
 import { Keyboard, LogOut, Mic, MicOff, Pause, Play, Send, Volume2, VolumeX } from "lucide-react";
 import { IllustrationImage } from "@/components/aprender/OrbyBoard";
 import { createOrbyTeachingIllustration } from "@/components/aprender/orby-illustration-client";
-import { OmegaXLiveVoice } from "@/components/aprender/omegax-live-voice";
+import { OmegaXLiveVoice, type OmegaXLiveLine } from "@/components/aprender/omegax-live-voice";
+import { pauseOmegaXAudio, playPcmStream, resumeOmegaXAudio, unlockOmegaXAudio } from "@/components/aprender/omegax-pcm-player";
 import { createOmegaXLineParser, type OmegaXAction, type OmegaXClassEvent, type OmegaXColor, type OmegaXMarkColor, type OmegaXWriteStyle } from "@/lib/ai/omegax-stream-protocol";
 import type { OrbyIllustrationLabel } from "@/lib/ai/orby-illustration";
 
@@ -45,6 +46,22 @@ const TYPING_GRACE_MS = 4_000;
 const START_SPEECH_AFTER_MS = 700;
 /** Quiet time after the student's last keystroke/word before the teacher replies. */
 const REPLY_AFTER_QUIET_MS = 3_200;
+/** Subtitle lines kept on screen: the active one plus two fading above it. */
+const SUBTITLE_LINES = 3;
+
+type SubtitleLine = { id: number; text: string; spoken: number };
+/** Audio for a line: streamed from Gemini Live, or a complete Gemini TTS file. */
+type VoiceSource = { kind: "stream"; line: OmegaXLiveLine } | { kind: "blob"; blob: Blob };
+
+/**
+ * Structured timing marks (performance.now, ms since the class mounted). No
+ * text of the student or the lesson is logged, only event names and numbers.
+ */
+let classT0 = 0;
+function timing(event: string, data: Record<string, string | number | boolean>) {
+  if (!classT0) classT0 = performance.now();
+  console.info("[OmegaX Timing]", event, { t: Math.round(performance.now() - classT0), ...data });
+}
 /** Google closes an idle Live session at ~2 min; never hand out one near that age. */
 const LIVE_RESERVE_MAX_AGE_MS = 55_000;
 
@@ -67,17 +84,6 @@ function writeDuration(text: string, perChar = CHAR_MS) {
   return Math.min(4_200, Math.max(500, text.length * perChar));
 }
 
-/** Best natural Spanish voice available in this browser (Edge "Online (Natural)" voices are excellent). */
-function pickSpanishVoice(): SpeechSynthesisVoice | null {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return null;
-  const voices = window.speechSynthesis.getVoices().filter((voice) => /^es(-|_|$)/i.test(voice.lang));
-  const score = (voice: SpeechSynthesisVoice) =>
-    (/natural|online|neural/i.test(voice.name) ? 40 : 0)
-    + (/es-CO/i.test(voice.lang) ? 20 : /es-(MX|US|419)/i.test(voice.lang) ? 12 : 0)
-    + (/salome|dalia|paloma|elvira|google/i.test(voice.name) ? 8 : 0)
-    + (/female|mujer|salome|dalia|paloma|elvira|helena|sabina/i.test(voice.name) ? 3 : 0);
-  return voices.sort((a, b) => score(b) - score(a))[0] ?? null;
-}
 
 type RecognitionLike = {
   lang: string;
@@ -113,7 +119,9 @@ export default function OmegaXStuddyClass({
   onExit: () => void;
 }) {
   const [elements, setElements] = useState<BoardElement[]>(() => [{ id: "title", kind: "title", col: 0, text: title, marks: [], bornAt: Date.now() }]);
-  const [subtitle, setSubtitle] = useState({ text: "", spoken: 0 });
+  const [subtitles, setSubtitles] = useState<SubtitleLine[]>([]);
+  /** The last line had no audio from any Gemini voice (shown, never hidden). */
+  const [voiceMissing, setVoiceMissing] = useState(false);
   const [paused, setPaused] = useState(false);
   const [muted, setMuted] = useState(false);
   const [micOn, setMicOn] = useState(false);
@@ -144,17 +152,21 @@ export default function OmegaXStuddyClass({
   const speechEndRef = useRef<(() => void) | null>(null);
   const recognitionRef = useRef<RecognitionLike | null>(null);
   const micWantedRef = useRef(false);
-  const voiceRef = useRef<SpeechSynthesisVoice | null>(null);
   const startedAtRef = useRef(Date.now());
   const boardRef = useRef<HTMLDivElement | null>(null);
   const failuresRef = useRef(0);
   const lastTypedAtRef = useRef(0);
   const circlesInBlockRef = useRef(0);
+  /** Normalized concepts already circled in this class (one circle per concept). */
+  const circledConceptsRef = useRef(new Set<string>());
+  /** Writing of the latest note; later notes and marks wait for it, speech does not. */
+  const lastWriteRef = useRef<Promise<void>>(Promise.resolve());
+  const firstTheoryLoggedRef = useRef(false);
   const imagesExhaustedRef = useRef(false);
   const runIdRef = useRef(0);
   // Natural voice pipeline: each sentence's audio is generated as soon as its
   // line arrives, two at a time, so it is ready when the teacher reaches it.
-  const audioCacheRef = useRef(new WeakMap<object, Promise<Blob | null>>());
+  const audioCacheRef = useRef(new WeakMap<object, Promise<VoiceSource | null>>());
   const ttsActiveRef = useRef(0);
   const ttsWaitersRef = useRef<Array<() => void>>([]);
   const naturalVoiceRef = useRef<"on" | "off">("on");
@@ -232,28 +244,56 @@ export default function OmegaXStuddyClass({
   }, [activePage, pageHeight]);
 
   // ── Speech ──
-  useEffect(() => {
-    if (!("speechSynthesis" in window)) return;
-    const choose = () => { voiceRef.current = pickSpanishVoice(); };
-    choose();
-    window.speechSynthesis.addEventListener("voiceschanged", choose);
-    return () => window.speechSynthesis.removeEventListener("voiceschanged", choose);
+
+  /** Gemini TTS for one line (complete audio). Null when unavailable or on cooldown. */
+  const fetchTts = useCallback(async (text: string): Promise<Blob | null> => {
+    if (naturalVoiceRef.current === "off" || Date.now() < naturalVoiceCooldownRef.current) return null;
+    if (ttsActiveRef.current >= 2) await new Promise<void>((resolve) => ttsWaitersRef.current.push(resolve));
+    ttsActiveRef.current += 1;
+    try {
+      const response = await fetch("/api/orby/voice-speech", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: toSpokenSpanish(text), persona: "omegax-class" }),
+        signal: AbortSignal.timeout(9_000),
+      });
+      if (!response.ok) {
+        const payload = await response.clone().json().catch(() => ({})) as { code?: unknown };
+        console.warn("[OmegaX Voice] Gemini TTS unavailable.", { status: response.status, code: payload.code });
+        if (response.status === 403 || response.status === 503) naturalVoiceRef.current = "off";
+        else if (response.status === 429) {
+          // Quota errors are never retried: daily quota → off for this class, per-minute → short pause.
+          if (payload.code === "FREE_TIER_TTS_QUOTA_EXCEEDED") naturalVoiceRef.current = "off";
+          else naturalVoiceCooldownRef.current = Date.now() + 20_000;
+        }
+        return null;
+      }
+      const blob = await response.blob();
+      return blob.size > 1_000 ? blob : null;
+    } catch {
+      return null;
+    } finally {
+      ttsActiveRef.current -= 1;
+      ttsWaitersRef.current.shift()?.();
+    }
   }, []);
 
-  const fetchVoice = useCallback(async (text: string): Promise<Blob | null> => {
-    // 1) Gemini Live voice. A dead, stuck or GoAway'd session is replaced and the
-    //    line is read again on the fresh session (up to two attempts).
-    const started = performance.now();
+  /**
+   * Voice for one line. Gemini Live streams it (playback starts on the first
+   * chunk); if Live sends nothing within its 4 s window, one more Live session
+   * and Gemini TTS race in parallel and the first to produce audio wins, so a
+   * failure costs one window, never a chain of sequential retries.
+   * Lines are generated strictly in order, one at a time, while earlier lines play.
+   */
+  const fetchVoice = useCallback(async (text: string): Promise<VoiceSource | null> => {
+    const requested = performance.now();
     const openLive = () => {
       const pending = OmegaXLiveVoice.connect();
       liveAllRef.current.add(pending);
       return { pending, createdAt: Date.now() };
     };
-    /**
-     * A session kept open with nothing to read is closed by Google after about
-     * two minutes ("client inactivity"), which happens whenever the class waits
-     * for the student. Anything near that age is dropped for a fresh session.
-     */
+    // Google closes an idle Live session at ~2 min, so an old reserve is dropped.
     const takeLive = () => {
       const pool = livePoolRef.current;
       let entry = pool.shift();
@@ -267,180 +307,164 @@ export default function OmegaXStuddyClass({
       if (!pool.length) pool.push(openLive());
       return next.pending;
     };
-    // Lines are read strictly one at a time, in the order they were requested.
+    const tryLive = async (): Promise<VoiceSource | null> => {
+      const pending = takeLive();
+      const live = await pending;
+      liveAllRef.current.delete(pending);
+      if (!live?.alive) { live?.close(); return null; }
+      const line = live.stream(toSpokenSpanish(text));
+      void line.finished.then(() => live.close());
+      if (!(await line.firstChunk)) return null;
+      return { kind: "stream", line };
+    };
+
     const requestedIn = generationRef.current;
     if (liveBusyRef.current) await new Promise<void>((resolve) => liveWaitersRef.current.push(resolve));
     liveBusyRef.current = true;
-    try {
-      // The student interrupted after this line was requested: it will never be
-      // played, so do not spend a voice session (and delay the answer) on it.
-      if (requestedIn !== generationRef.current) return null;
-      for (let attempt = 0; attempt < 2 && !stoppedRef.current; attempt += 1) {
-        const pending = takeLive();
-        const live = await pending;
-        liveAllRef.current.delete(pending);
-        if (!live?.alive) { live?.close(); continue; }
-        const blob = await live.read(toSpokenSpanish(text));
-        live.close();
-        if (blob) {
-          console.info("[OmegaX Voice] GEMINI_LIVE line ready.", { generationMs: Math.round(performance.now() - started), attempt });
-          voiceEngineRef.current = "live";
-          return blob;
-        }
-      }
-    } finally {
+    let release = () => {
+      release = () => undefined;
       liveBusyRef.current = false;
       const waiter = liveWaitersRef.current.shift();
       if (waiter) liveBusyRef.current = true;
       waiter?.();
-    }
-    // Live never connected in this class: Gemini TTS, then the browser.
-    if (voiceEngineRef.current === "live") {
-      console.warn("[OmegaX Voice] GEMINI_LIVE could not read this line after reconnecting.");
-    }
-    // 2) Gemini TTS, 3) browser voice (in speak()).
-    if (naturalVoiceRef.current === "off" || Date.now() < naturalVoiceCooldownRef.current) return null;
-    if (ttsActiveRef.current >= 2) await new Promise<void>((resolve) => ttsWaitersRef.current.push(resolve));
-    ttsActiveRef.current += 1;
+    };
+    // A streamed line keeps the lock until its audio has fully arrived.
+    let holdLock = false;
     try {
-      const response = await fetch("/api/orby/voice-speech", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: toSpokenSpanish(text), persona: "omegax-class" }),
-        signal: AbortSignal.timeout(9_000),
-      });
-      if (!response.ok) {
-        const payload = await response.clone().json().catch(() => ({})) as { code?: unknown; error?: unknown };
-        console.warn("[OmegaX Voice] Natural voice unavailable:", response.status, payload.code, payload.error);
-        if (response.status === 403 || response.status === 503) naturalVoiceRef.current = "off";
-        else if (response.status === 429) {
-          // Daily free quota gone: stop trying for this class; per-minute limit: short pause.
-          if (payload.code === "FREE_TIER_TTS_QUOTA_EXCEEDED") naturalVoiceRef.current = "off";
-          else naturalVoiceCooldownRef.current = Date.now() + 20_000;
-        }
-        return null;
+      // The student interrupted after this line was requested: it will never be
+      // played, so do not spend a voice session (and delay the answer) on it.
+      if (requestedIn !== generationRef.current || stoppedRef.current) return null;
+      let source = await tryLive();
+      if (!source && !stoppedRef.current) {
+        // Second chance: another Live session and Gemini TTS at the same time.
+        const tts = fetchTts(text).then((blob): VoiceSource | null => blob ? { kind: "blob", blob } : null);
+        const live = tryLive();
+        source = await Promise.race([
+          live.then((value) => value ?? tts),
+          tts.then((value) => value ?? live),
+        ]);
       }
-      const blob = await response.blob();
-      if (blob.size > 1_000) return blob;
-    } catch {
-      // Falls through to the last Live attempt below.
+      if (source) {
+        voiceEngineRef.current = source.kind === "stream" ? "live" : "tts";
+        timing("voice:first-audio", { engine: voiceEngineRef.current, waitMs: Math.round(performance.now() - requested) });
+        // The next line starts generating once this one has finished arriving,
+        // which happens well before it finishes playing.
+        if (source.kind === "stream") {
+          holdLock = true;
+          // Interrupted while this line streams: stop waiting for it.
+          const interrupted = new Promise<void>((resolve) => {
+            const check = () => (requestedIn !== generationRef.current || stoppedRef.current ? resolve() : window.setTimeout(check, 200));
+            check();
+          });
+          void Promise.race([source.line.finished, interrupted]).then(() => release());
+          return source;
+        }
+      } else {
+        console.warn("[OmegaX Voice] No audio for this line from Gemini Live or Gemini TTS.");
+      }
+      return source;
     } finally {
-      ttsActiveRef.current -= 1;
-      ttsWaitersRef.current.shift()?.();
+      if (!holdLock) release();
     }
-    // Both voices failed for this line. Rather than leaving the class mute with
-    // subtitles running, give Live one last try on a brand-new session.
-    const lastChance = await OmegaXLiveVoice.connect();
-    if (lastChance) {
-      const blob = await lastChance.read(toSpokenSpanish(text));
-      lastChance.close();
-      if (blob) { voiceEngineRef.current = "live"; return blob; }
-    }
-    console.warn("[OmegaX Voice] No audio for this line from any voice.");
-    return null;
-  }, []);
+  }, [fetchTts]);
 
   const prefetchVoice = useCallback((action: object, text: string) => {
     if (!audioCacheRef.current.has(action)) audioCacheRef.current.set(action, fetchVoice(text));
   }, [fetchVoice]);
 
-  const speakWithBrowser = useCallback((text: string, resolve: () => void) => {
-    if (!("speechSynthesis" in window)) {
-      const timer = window.setTimeout(resolve, Math.max(1_200, text.length * 55));
-      speechEndRef.current = () => { window.clearTimeout(timer); resolve(); };
-      return;
-    }
-    const utterance = new SpeechSynthesisUtterance(toSpokenSpanish(text));
-    utterance.lang = voiceRef.current?.lang ?? "es-CO";
-    if (voiceRef.current) utterance.voice = voiceRef.current;
-    utterance.rate = 1.08;
-    utterance.pitch = 1.05;
-    let settled = false;
-    // Some browsers occasionally never fire onend; never let that freeze the class.
-    const safety = window.setTimeout(() => done(), Math.max(8_000, text.length * 140));
-    const done = () => {
-      if (settled) return;
-      settled = true;
-      window.clearTimeout(safety);
-      resolve();
-    };
-    utterance.onboundary = (event) => setSubtitle((current) => current.text === text ? { text, spoken: Math.min(text.length, event.charIndex + (event.charLength || 0)) } : current);
-    utterance.onend = done;
-    utterance.onerror = done;
-    speechEndRef.current = () => { window.speechSynthesis.cancel(); done(); };
-    window.speechSynthesis.speak(utterance);
+  // ── Subtitles: the active line grows with the audio; the previous ones stay
+  // above it, fading, so a pause or an error never leaves the area empty. ──
+  const subtitleIdRef = useRef(0);
+  const showSubtitleLine = useCallback((text: string) => {
+    subtitleIdRef.current += 1;
+    const id = subtitleIdRef.current;
+    setSubtitles((current) => [...current.map((line) => ({ ...line, spoken: line.text.length })), { id, text, spoken: 0 }].slice(-SUBTITLE_LINES));
+    return id;
+  }, []);
+  const setSubtitleProgress = useCallback((id: number, spoken: number) => {
+    setSubtitles((current) => current.map((line) => line.id === id ? { ...line, spoken: Math.max(line.spoken, Math.min(line.text.length, spoken)) } : line));
   }, []);
 
-  /** Speaks one line: natural voice when its audio is ready, browser voice otherwise. */
-  const speak = useCallback((text: string, audio?: Promise<Blob | null>, record = true, naturalOnly = false) => new Promise<void>((resolve) => {
+  /**
+   * Speaks one line. States are kept apart: audio requested → audio available →
+   * first sample audible (board may write) → line finished; or audio
+   * unavailable (explicit subtitle-only line) or cancelled by an interruption.
+   */
+  const speak = useCallback((text: string, audio?: Promise<VoiceSource | null>, record = true) => new Promise<void>((resolve) => {
     speakingTextRef.current = text;
     let markStarted: () => void = () => undefined;
     speechStartedRef.current = new Promise<void>((done) => { markStarted = done; });
-    window.setTimeout(() => markStarted(), 30_000);
-    setSubtitle({ text, spoken: 0 });
     if (record) transcriptRef.current = (transcriptRef.current + "\nProfe: " + text).slice(-6_000);
     let settled = false;
+    let subtitleId = 0;
+    const begin = (how: string) => {
+      if (!subtitleId) subtitleId = showSubtitleLine(text);
+      markStarted();
+      timing("line:start", { how });
+    };
     const finish = () => {
       if (settled) return;
       settled = true;
+      // Released here too so an interrupted line never blocks the board's queue.
       markStarted();
       speechEndRef.current = null;
-      currentAudioRef.current = null;
-      setSubtitle((current) => current.text === text ? { text, spoken: text.length } : current);
+      if (subtitleId) setSubtitleProgress(subtitleId, text.length);
+      timing("line:end", {});
       resolve();
     };
-    if (mutedRef.current) {
-      // Muted: keep the class moving at reading speed.
-      markStarted();
-      const timer = window.setTimeout(finish, Math.max(1_200, text.length * 55));
-      speechEndRef.current = () => { window.clearTimeout(timer); finish(); };
-      return;
-    }
+    // Degradation path, explicit: the line is shown and read at speaking pace,
+    // marked as having no voice. Never a generic browser voice.
+    const subtitlesOnly = () => {
+      begin("subtitles-only");
+      setVoiceMissing(true);
+      const started = Date.now();
+      const total = Math.max(1_500, text.length * 62);
+      const tick = window.setInterval(() => setSubtitleProgress(subtitleId, Math.round(text.length * (Date.now() - started) / total)), 120);
+      const timer = window.setTimeout(() => { window.clearInterval(tick); finish(); }, total);
+      speechEndRef.current = () => { window.clearInterval(tick); window.clearTimeout(timer); finish(); };
+    };
+    if (mutedRef.current) { subtitlesOnly(); setVoiceMissing(false); return; }
     speechEndRef.current = finish;
-    // Live resolves each line by itself (audio, or null after its own short
-    // timeout and one retry), so the player waits for it rather than racing a
-    // timer; the cap only covers a provider that never answers at all.
+    // Only a provider that never answers at all hits this cap.
     const timeout = new Promise<null>((done) => window.setTimeout(() => done(null), 15_000));
-    void Promise.race([audio ?? Promise.resolve(null), naturalOnly ? new Promise<null>((done) => window.setTimeout(() => done(null), 150)) : timeout]).then((blob) => {
+    void Promise.race([audio ?? Promise.resolve(null), timeout]).then((source) => {
       if (settled) return;
-      if (!blob) {
-        // A quick reaction is only worth it in the natural voice; skip it otherwise.
-        if (naturalOnly) { setSubtitle({ text: "", spoken: 0 }); finish(); return; }
-        // Never switch to the generic browser voice mid-class: show the line
-        // as subtitles at speaking pace; Live reconnects for the next line.
-        console.warn("[OmegaX Voice] No Gemini audio for this line; subtitles only (browser voice disabled).");
-        markStarted();
-        const started = Date.now();
-        const total = Math.max(1_500, text.length * 62);
-        const tick = window.setInterval(() => setSubtitle((current) => current.text === text ? { text, spoken: Math.min(text.length, Math.round(text.length * (Date.now() - started) / total)) } : current), 120);
-        const timer = window.setTimeout(() => { window.clearInterval(tick); finish(); }, total);
-        speechEndRef.current = () => { window.clearInterval(tick); window.clearTimeout(timer); finish(); };
+      if (!source) { subtitlesOnly(); return; }
+      setVoiceMissing(false);
+      if (source.kind === "stream") {
+        const words = text.split(/\s+/).length;
+        const handle = playPcmStream(source.line, {
+          estimateSeconds: words / 2.6,
+          onStart: () => begin("live-stream"),
+          onProgress: (fraction) => { if (subtitleId) setSubtitleProgress(subtitleId, Math.round(text.length * fraction)); },
+          onEnd: (heard) => { if (!heard) { subtitlesOnly(); return; } finish(); },
+        });
+        if (!handle) { subtitlesOnly(); return; }
+        speechEndRef.current = () => { handle.stop(); finish(); };
         return;
       }
-      const url = URL.createObjectURL(blob);
+      const url = URL.createObjectURL(source.blob);
       const player = new Audio(url);
       currentAudioRef.current = player;
       player.playbackRate = 1.05;
-      const cleanup = () => { URL.revokeObjectURL(url); finish(); };
+      const cleanup = () => { URL.revokeObjectURL(url); currentAudioRef.current = null; finish(); };
       player.ontimeupdate = () => {
-        if (player.duration > 0) setSubtitle((current) => current.text === text ? { text, spoken: Math.round(text.length * Math.min(1, player.currentTime / player.duration)) } : current);
+        if (player.duration > 0 && subtitleId) setSubtitleProgress(subtitleId, Math.round(text.length * Math.min(1, player.currentTime / player.duration)));
       };
-      player.onplaying = () => markStarted();
+      player.onplaying = () => begin("tts-blob");
       player.onended = cleanup;
       player.onerror = () => {
-        console.error("[OmegaX Voice] Audio decode/playback error.", { code: player.error?.code, size: blob.size, type: blob.type });
+        console.warn("[OmegaX Voice] TTS audio could not be decoded.", { code: player.error?.code });
         URL.revokeObjectURL(url);
-        finish();
+        subtitlesOnly();
       };
       speechEndRef.current = () => { player.pause(); cleanup(); };
-      void player.play().catch((reason) => {
-        console.error("[OmegaX Voice] play() rejected.", { name: reason instanceof Error ? reason.name : String(reason) });
-        // Autoplay restriction: retry once shortly instead of switching voices.
-        window.setTimeout(() => { void player.play().catch(() => { URL.revokeObjectURL(url); finish(); }); }, 300);
+      void player.play().catch(() => {
+        // Autoplay restriction: one short retry, then the explicit subtitle path.
+        window.setTimeout(() => { void player.play().catch(() => { URL.revokeObjectURL(url); subtitlesOnly(); }); }, 300);
       });
     });
-  }), [speakWithBrowser]);
+  }), [setSubtitleProgress, showSubtitleLine]);
 
   const stopSpeech = useCallback(() => {
     currentAudioRef.current?.pause();
@@ -482,6 +506,7 @@ export default function OmegaXStuddyClass({
     streamOpenRef.current = true;
     const generation = generationRef.current;
     circlesInBlockRef.current = 0;
+    const requestStarted = performance.now();
     try {
       const response = await fetch("/api/orby/studdy-stream", {
         method: "POST",
@@ -505,8 +530,21 @@ export default function OmegaXStuddyClass({
       }
       if (event === "start" || event === "continue") blockIndexRef.current += 1;
       let providerError = "";
+      let firstAction = true;
+      let firstSay = true;
+      // A model sometimes emits the same mark or note twice in a row; the board
+      // applies each distinct action once.
+      const seen = new Set<string>();
+      timing("block:response", { event, blockIndex: blockIndexRef.current, ms: Math.round(performance.now() - requestStarted) });
       const parser = createOmegaXLineParser((action) => {
         if (generation !== generationRef.current) return;
+        if (action.a !== "say" && action.a !== "ask") {
+          const key = JSON.stringify(action);
+          if (seen.has(key)) return;
+          seen.add(key);
+        }
+        if (firstAction) { firstAction = false; timing("block:first-action", { event, kind: action.a, ms: Math.round(performance.now() - requestStarted) }); }
+        if ((action.a === "say" || action.a === "ask") && firstSay) { firstSay = false; timing("block:first-say", { event, ms: Math.round(performance.now() - requestStarted) }); }
         if (action.a === "say" || action.a === "ask") prefetchVoice(action, action.text);
         queueRef.current.push(action);
         wake();
@@ -577,7 +615,6 @@ export default function OmegaXStuddyClass({
     queueRef.current = [];
     clearAnswerTimer();
     stopSpeech();
-    setSubtitle({ text: "", spoken: 0 });
     pendingMessageRef.current = (pendingMessageRef.current ? pendingMessageRef.current + " " : "") + clean;
     setStatus("Te escuché: «" + pendingMessageRef.current.slice(-80) + "»");
     if (pausedRef.current) { pausedRef.current = false; setPaused(false); }
@@ -605,6 +642,9 @@ export default function OmegaXStuddyClass({
   useEffect(() => {
     stoppedRef.current = false;
     startedAtRef.current = Date.now();
+    classT0 = performance.now();
+    timing("class:mount", {});
+    unlockOmegaXAudio();
     // Dev StrictMode mounts effects twice: only the newest run loop may act.
     const runId = ++runIdRef.current;
     const alive = () => !stoppedRef.current && runIdRef.current === runId;
@@ -627,6 +667,7 @@ export default function OmegaXStuddyClass({
       // The title writes itself while the first block and the voice are already
       // being prepared, so the class starts speaking right after it lands.
       await wait(Array.from(title).length * TITLE_CHAR_MS + START_SPEECH_AFTER_MS);
+      timing("title:done", {});
       while (alive()) {
         if (pausedRef.current) {
           await new Promise<void>((resolve) => { wakeRef.current = resolve; });
@@ -681,19 +722,35 @@ export default function OmegaXStuddyClass({
             armAnswerTimer(ANSWER_WAIT_MS);
             break;
           }
-          case "write":
+          case "write": {
+            // Theory appears once the teacher is audibly speaking (or the line
+            // is explicitly shown without voice) and is written WHILE she keeps
+            // talking: writing never holds back the next sentence. Notes are
+            // still written one after another, in order.
             await speechStartedRef.current;
+            await lastWriteRef.current;
             if (generation !== generationRef.current) break;
+            if (!firstTheoryLoggedRef.current) { firstTheoryLoggedRef.current = true; timing("board:first-theory", {}); }
             addElement({ id: action.id, kind: "write", style: action.style, text: action.text });
-            await waitForBoard(writeDuration(action.text) + 120, generation);
+            lastWriteRef.current = waitForBoard(writeDuration(action.text) + 120, generation);
             break;
+          }
           case "circle": {
+            // Marks go on finished text, never on a note still being written.
+            await lastWriteRef.current;
+            if (generation !== generationRef.current) break;
             const target = elementsRef.current.find((element) => element.id === action.target);
             if (!target || target.kind !== "write" || circlesInBlockRef.current >= 2) break;
+            // One circle per element, and one per concept in the whole class:
+            // a repeated or overlapping circle action is dropped.
+            if (target.circle || target.circleWords) break;
+            const conceptKey = normalizeForEcho(action.words || target.text || "");
+            if (conceptKey && circledConceptsRef.current.has(conceptKey)) break;
             // Studdy circles the key WORDS inside the written theory, not the whole note.
             const words = action.words && (target.text ?? "").toLocaleLowerCase("es").includes(action.words.toLocaleLowerCase("es")) ? action.words : "";
             if (words) {
               circlesInBlockRef.current += 1;
+              circledConceptsRef.current.add(conceptKey);
               updateElement(action.target, (element) => ({ ...element, circleWords: { words, color: action.color } }));
               await waitForBoard(650, generation);
               break;
@@ -704,22 +761,32 @@ export default function OmegaXStuddyClass({
               break;
             }
             circlesInBlockRef.current += 1;
+            circledConceptsRef.current.add(conceptKey);
             updateElement(action.target, (element) => ({ ...element, circle: action.color }));
             await waitForBoard(650, generation);
             break;
           }
-          case "highlight":
-            updateElement(action.target, (element) => action.words
-              ? { ...element, marks: [...element.marks, action.words], markColors: { ...element.markColors, [action.words]: action.color ?? "yellow" } }
+          case "highlight": {
+            await lastWriteRef.current;
+            if (generation !== generationRef.current) break;
+            const words = action.words;
+            const target = elementsRef.current.find((element) => element.id === action.target);
+            if (!target) break;
+            // The same words are never marked twice, nor marked inside a circle.
+            if (words && (target.marks.some((mark) => normalizeForEcho(mark) === normalizeForEcho(words))
+              || (target.circleWords && normalizeForEcho(target.circleWords.words) === normalizeForEcho(words)))) break;
+            updateElement(action.target, (element) => words
+              ? { ...element, marks: [...element.marks, words], markColors: { ...element.markColors, [words]: markerColorFor(element, action.color) } }
               : { ...element, markAll: true });
             await waitForBoard(600, generation);
             break;
+          }
           case "image": {
             // Daily free image quota gone: keep teaching with notes and diagrams.
             if (imagesExhaustedRef.current) break;
             // The drawing appears once the teacher has introduced it, not before she speaks.
             await speechStartedRef.current;
-            await waitForBoard(1_500, generation);
+            await lastWriteRef.current;
             if (generation !== generationRef.current) break;
             addElement({ id: action.id, kind: "image", image: { status: "loading", caption: action.caption } });
             const elementId = action.id;
@@ -759,6 +826,7 @@ export default function OmegaXStuddyClass({
           }
           case "diagram":
             await speechStartedRef.current;
+            await lastWriteRef.current;
             if (generation !== generationRef.current) break;
             addElement({ id: action.id, kind: "diagram", diagram: action });
             await waitForBoard(900 + action.nodes.length * 180, generation);
@@ -792,9 +860,11 @@ export default function OmegaXStuddyClass({
     pausedRef.current = next;
     setPaused(next);
     if (next) {
+      pauseOmegaXAudio();
       currentAudioRef.current?.pause();
       if ("speechSynthesis" in window) window.speechSynthesis.pause();
     } else {
+      resumeOmegaXAudio();
       void currentAudioRef.current?.play().catch(() => undefined);
       if ("speechSynthesis" in window) window.speechSynthesis.resume();
       wake();
@@ -878,6 +948,7 @@ export default function OmegaXStuddyClass({
   }
 
   function submitDraft(event: FormEvent) {
+    unlockOmegaXAudio();
     event.preventDefault();
     const message = draft.trim();
     if (!message) return;
@@ -901,7 +972,6 @@ export default function OmegaXStuddyClass({
     return grouped;
   }, [elements, columnCount]);
 
-  const spokenPart = subtitle.text.slice(0, subtitle.spoken);
 
   // Full screen above the site navbar (z 1000), like Studdy. Portaled to <body>
   // so no parent stacking context can put the board under the header.
@@ -914,7 +984,7 @@ export default function OmegaXStuddyClass({
             <div
               key={columnIndex}
               data-omx-col={columnIndex}
-              className="omx-column absolute flex flex-col gap-5"
+              className="omx-column absolute flex flex-col gap-4"
               style={{ width: columnWidth, left: columnLeft(columnIndex), top: columnTop(columnIndex) }}
             >
               {column.map((element) => <BoardItem key={element.id} element={element} />)}
@@ -924,7 +994,18 @@ export default function OmegaXStuddyClass({
       </div>
 
       <div className="omx-subtitle pointer-events-none" aria-live="polite">
-        {spokenPart ? <p><span className="omx-spoken">{spokenPart}</span></p> : null}
+        <div className="omx-subtitle-lines">
+          {subtitles.map((line, index) => {
+            const age = subtitles.length - 1 - index;
+            const shown = line.text.slice(0, line.spoken);
+            return shown ? (
+              <p key={line.id} className={"omx-subtitle-line omx-subtitle-age-" + Math.min(age, 2)}>
+                <span className="omx-spoken">{shown}</span>
+              </p>
+            ) : null;
+          })}
+        </div>
+        {voiceMissing ? <p className="omx-voice-missing">Sin voz en esta frase: sigue el texto.</p> : null}
         {status ? <p className="omx-status">{status}</p> : null}
         {error ? <p className="omx-error">{error}</p> : null}
       </div>
@@ -1054,7 +1135,7 @@ function BoardItem({ element }: { element: BoardElement }) {
 
   if (element.kind === "write") {
     return (
-      <div data-omx-el={element.id} className={"omx-item relative omx-style-" + (element.style ?? "text") + (element.markAll ? " omx-mark-all" : "") + (element.circle || element.circleWords ? " omx-circled" : "")}>
+      <div data-omx-el={element.id} className={"omx-item relative omx-style-" + (element.style ?? "text") + (element.markAll ? " omx-mark-all" : "") + (element.circleWords ? " omx-circled" : element.circle ? " omx-circled omx-circled-whole" : "")}>
         <p className="omx-write">{renderMarked(element.text ?? "", element.marks, CHAR_MS, 0, element.circleWords, element.bornAt, element.markColors)}</p>
         {circle}
       </div>
@@ -1096,6 +1177,28 @@ function BoardItem({ element }: { element: BoardElement }) {
   return null;
 }
 
+/**
+ * Marker colors that read well on each surface. Yellow is the title's marker
+ * and is never used on mint list cards (it turns muddy on #c9f0e9); green is
+ * not used on green text. With no requested color, the element's id picks one
+ * deterministically, so marks vary across the board without random flicker.
+ */
+const MARKER_SURFACES: Record<string, OmegaXMarkColor[]> = {
+  list: ["pink", "blue"],
+  green: ["yellow", "pink", "blue"],
+  blue: ["yellow", "pink", "green"],
+  trick: ["yellow", "pink", "green"],
+  default: ["yellow", "pink", "blue", "green"],
+};
+
+function markerColorFor(element: BoardElement, requested?: OmegaXMarkColor): OmegaXMarkColor {
+  const allowed = MARKER_SURFACES[element.style ?? ""] ?? MARKER_SURFACES.default;
+  if (requested && allowed.includes(requested)) return requested;
+  let hash = element.marks.length;
+  for (const char of element.id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return allowed[hash % allowed.length];
+}
+
 const DIAGRAM_COLORS = ["#4b9fd8", "#5f8fd0", "#e2a03f", "#3db6a6", "#9b7fd6", "#e07a8b"];
 
 /** Studdy-style hand-drawn flow: layered top-down boxes with arrows. */
@@ -1122,7 +1225,6 @@ function Diagram({ diagram }: { diagram: Extract<OmegaXAction, { a: "diagram" }>
   // long label is never squeezed into an unreadable box.
   const FONT = 4.4;
   const CHAR = FONT * 0.52;
-  const label = (id: string) => diagram.nodes.find((node) => node.id === id)?.label ?? "";
   const wrap = (text: string): string[] => {
     if (text.length <= 16) return [text];
     const words = text.split(" ");

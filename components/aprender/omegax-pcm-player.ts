@@ -1,0 +1,183 @@
+"use client";
+
+/**
+ * Progressive playback of Gemini Live audio (16-bit PCM, mono, 24 kHz by
+ * default). Each chunk is scheduled on the Web Audio clock as soon as it
+ * arrives, so the teacher starts speaking after the first ~250 ms of audio
+ * instead of after the whole sentence was generated.
+ *
+ * Ordering: chunks are scheduled back to back on one timeline (`nextTime`),
+ * in the order received; nothing is dropped or played twice. A short gain
+ * ramp at the very start and end avoids clicks.
+ */
+
+/** A line being read by Gemini Live; chunks keep arriving while it plays. */
+export interface OmegaXAudioStream {
+  /** PCM chunks received so far, in order. */
+  readonly chunks: Uint8Array[];
+  readonly sampleRate: number;
+  /** True once the provider finished the line (or gave up on it). */
+  readonly done: boolean;
+  /** Subscribe to new chunks and to completion. Returns an unsubscribe. */
+  subscribe(listener: () => void): () => void;
+}
+
+export interface PcmPlaybackHandle {
+  stop(): void;
+}
+
+const PREBUFFER_SECONDS = 0.25;
+const SAFETY_LEAD_SECONDS = 0.04;
+
+let sharedContext: AudioContext | null = null;
+
+function context(): AudioContext | null {
+  if (typeof window === "undefined") return null;
+  if (!sharedContext) {
+    const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctor) return null;
+    sharedContext = new Ctor({ latencyHint: "interactive" });
+  }
+  return sharedContext;
+}
+
+/** Pause / resume the class voice exactly where it is (the audio clock stops). */
+export function pauseOmegaXAudio() {
+  const ctx = sharedContext;
+  if (ctx && ctx.state === "running") void ctx.suspend().catch(() => undefined);
+}
+
+export function resumeOmegaXAudio() {
+  const ctx = context();
+  if (ctx && ctx.state === "suspended") void ctx.resume().catch(() => undefined);
+}
+
+/** Call from a user gesture (Start, mic, send) so the browser lets audio play. */
+export function unlockOmegaXAudio() {
+  const ctx = context();
+  if (ctx && ctx.state === "suspended") void ctx.resume().catch(() => undefined);
+}
+
+function toFloat32(bytes: Uint8Array): Float32Array<ArrayBuffer> {
+  const samples = Math.floor(bytes.byteLength / 2);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, samples * 2);
+  const out = new Float32Array(new ArrayBuffer(samples * 4));
+  for (let i = 0; i < samples; i += 1) out[i] = view.getInt16(i * 2, true) / 32768;
+  return out;
+}
+
+/**
+ * Plays a stream progressively.
+ * - onStart: the first sample is actually audible (not when it was requested).
+ * - onProgress: fraction (0..1) of the line already heard, for subtitles.
+ * - onEnd: every scheduled sample finished, or the stream ended with no audio.
+ */
+export function playPcmStream(
+  stream: OmegaXAudioStream,
+  callbacks: { onStart: () => void; onProgress: (fraction: number) => void; onEnd: (heardAnything: boolean) => void; estimateSeconds: number },
+): PcmPlaybackHandle | null {
+  const ctx = context();
+  if (!ctx) return null;
+  if (ctx.state === "suspended") void ctx.resume().catch(() => undefined);
+
+  const gain = ctx.createGain();
+  gain.connect(ctx.destination);
+  const sources: AudioBufferSourceNode[] = [];
+  const spans: Array<{ start: number; end: number }> = [];
+  let consumed = 0;
+  let nextTime = 0;
+  let started = false;
+  let stopped = false;
+  let ended = false;
+  let startTimer = 0;
+  let progressTimer = 0;
+
+  const totalScheduled = () => spans.reduce((sum, span) => sum + (span.end - span.start), 0);
+  const heard = () => spans.reduce((sum, span) => sum + Math.max(0, Math.min(ctx.currentTime, span.end) - span.start), 0);
+
+  const finish = () => {
+    if (ended) return;
+    ended = true;
+    window.clearTimeout(startTimer);
+    window.clearTimeout(endWatch);
+    window.clearInterval(progressTimer);
+    unsubscribe();
+    callbacks.onProgress(1);
+    callbacks.onEnd(spans.length > 0);
+    try { gain.disconnect(); } catch { /* already disconnected */ }
+  };
+
+  // Ends on the audio clock, not on wall time: while the class is paused the
+  // context is suspended, the clock stops, and the line does not "finish"
+  // early (which would let the next sentence overlap it on resume).
+  let endWatch = 0;
+  const maybeEnd = () => {
+    if (!stream.done || ended || stopped || endWatch) return;
+    if (!spans.length) { finish(); return; }
+    const watch = () => {
+      if (stopped || ended) return;
+      if (ctx.currentTime >= spans[spans.length - 1].end) { finish(); return; }
+      endWatch = window.setTimeout(watch, Math.min(200, Math.max(20, (spans[spans.length - 1].end - ctx.currentTime) * 1000)));
+    };
+    watch();
+  };
+
+  const schedule = () => {
+    if (stopped) return;
+    const pending = stream.chunks.slice(consumed);
+    if (!pending.length) { maybeEnd(); return; }
+    // Prebuffer once, so the first words do not stutter.
+    if (!started) {
+      const bufferedSeconds = pending.reduce((sum, chunk) => sum + chunk.byteLength / 2, 0) / stream.sampleRate;
+      if (bufferedSeconds < PREBUFFER_SECONDS && !stream.done) return;
+    }
+    for (const chunk of pending) {
+      consumed += 1;
+      const samples = toFloat32(chunk);
+      if (!samples.length) continue;
+      const buffer = ctx.createBuffer(1, samples.length, stream.sampleRate);
+      buffer.copyToChannel(samples, 0);
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(gain);
+      // Back to back on one clock; after an underrun, resume just ahead of now.
+      const at = Math.max(nextTime, ctx.currentTime + SAFETY_LEAD_SECONDS);
+      if (!started) {
+        started = true;
+        gain.gain.setValueAtTime(0, at);
+        gain.gain.linearRampToValueAtTime(1, at + 0.012);
+        startTimer = window.setTimeout(() => { if (!stopped) callbacks.onStart(); }, Math.max(0, (at - ctx.currentTime) * 1000));
+        progressTimer = window.setInterval(() => {
+          const total = stream.done ? totalScheduled() : Math.max(totalScheduled(), callbacks.estimateSeconds);
+          if (total > 0) callbacks.onProgress(Math.min(1, heard() / total));
+        }, 90);
+      }
+      source.start(at);
+      sources.push(source);
+      spans.push({ start: at, end: at + buffer.duration });
+      nextTime = at + buffer.duration;
+    }
+    maybeEnd();
+  };
+
+  const unsubscribe = stream.subscribe(schedule);
+  schedule();
+
+  return {
+    stop() {
+      if (stopped) return;
+      stopped = true;
+      const now = ctx.currentTime;
+      // Fast fade so an interruption does not click, then drop everything queued.
+      try {
+        gain.gain.cancelScheduledValues(now);
+        gain.gain.setValueAtTime(gain.gain.value, now);
+        gain.gain.linearRampToValueAtTime(0, now + 0.03);
+      } catch { /* context closing */ }
+      for (const source of sources) {
+        try { source.stop(now + 0.035); } catch { /* not started or already stopped */ }
+      }
+      finish();
+    },
+  };
+}

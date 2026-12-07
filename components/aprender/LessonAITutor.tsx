@@ -6,6 +6,7 @@ import OrbyBoard from "@/components/aprender/OrbyBoard";
 import OrbyBoardTitle from "@/components/aprender/OrbyBoardTitle";
 import OmegaXEnglishStudio from "@/components/aprender/OmegaXEnglishStudio";
 import OmegaXFreeVoiceTurn from "@/components/aprender/OmegaXFreeVoiceTurn";
+import { unlockOmegaXAudio } from "@/components/aprender/omegax-pcm-player";
 import OmegaXStuddyClass from "@/components/aprender/OmegaXStuddyClass";
 import { sanitizeOrbyBoard, type OrbyBoard as OrbyBoardData } from "@/lib/ai/orby-board";
 import { applyOrbyBoardAction, createOrbyBoardActionSequenceState, evaluateOrbyBoardActionSequence, sanitizeOrbyBoardAction } from "@/lib/ai/orby-board-actions";
@@ -5918,6 +5919,9 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
   }
 
   async function beginWorkspaceClass() {
+    // Inside the Start click: lets the class play streamed voice without an
+    // autoplay block (Web Audio needs a user gesture to start).
+    unlockOmegaXAudio();
     const selectedTopic = normalizeOrbyStudyTopic(studyTopicDraft);
     if (!selectedTopic) {
       setVoiceError("Escribe el tema que quieres estudiar antes de comenzar.");

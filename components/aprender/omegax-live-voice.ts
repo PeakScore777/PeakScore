@@ -1,26 +1,56 @@
 "use client";
 
 /**
- * Gemini Live as the class's voice: one Live session reads each lesson line
- * aloud, in order. Lines are sent as soon as the previous one finished
- * generating (generation is faster than playback), so audio is ready ahead.
- * Each line resolves to a WAV blob the engine plays like any other audio.
+ * Gemini Live as the class's voice. Each lesson line is read on its own
+ * session and exposed as a stream of PCM chunks (OmegaXLiveLine) that the
+ * page plays progressively while the rest of the sentence is still arriving.
  */
 
-type Pending = { text: string; resolve: (blob: Blob | null) => void };
+import type { OmegaXAudioStream } from "@/components/aprender/omegax-pcm-player";
 
-function pcmToWav(chunks: Uint8Array[], sampleRate: number): Blob {
-  const length = chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0);
-  const buffer = new ArrayBuffer(44 + length);
-  const view = new DataView(buffer);
-  const write = (offset: number, value: string) => { for (let i = 0; i < value.length; i += 1) view.setUint8(offset + i, value.charCodeAt(i)); };
-  write(0, "RIFF"); view.setUint32(4, 36 + length, true); write(8, "WAVE");
-  write(12, "fmt "); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
-  view.setUint32(24, sampleRate, true); view.setUint32(28, sampleRate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
-  write(36, "data"); view.setUint32(40, length, true);
-  let offset = 44;
-  for (const chunk of chunks) { new Uint8Array(buffer, offset, chunk.byteLength).set(chunk); offset += chunk.byteLength; }
-  return new Blob([buffer], { type: "audio/wav" });
+/**
+ * One line being read. Audio is exposed chunk by chunk while it arrives, so
+ * playback starts long before the provider finishes the sentence.
+ */
+export class OmegaXLiveLine implements OmegaXAudioStream {
+  readonly chunks: Uint8Array[] = [];
+  sampleRate = 24_000;
+  done = false;
+  /** Resolves true on the first audio chunk, false if the line failed before any. */
+  readonly firstChunk: Promise<boolean>;
+  /** Resolves when the provider finished (true) or abandoned (false) the line. */
+  readonly finished: Promise<boolean>;
+  private listeners = new Set<() => void>();
+  private resolveFirst!: (value: boolean) => void;
+  private resolveFinished!: (value: boolean) => void;
+  private firstSettled = false;
+
+  constructor(readonly text: string) {
+    this.firstChunk = new Promise((resolve) => { this.resolveFirst = resolve; });
+    this.finished = new Promise((resolve) => { this.resolveFinished = resolve; });
+  }
+
+  subscribe(listener: () => void) {
+    this.listeners.add(listener);
+    return () => { this.listeners.delete(listener); };
+  }
+
+  get bytes() { return this.chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0); }
+
+  push(chunk: Uint8Array) {
+    if (this.done) return;
+    this.chunks.push(chunk);
+    if (!this.firstSettled) { this.firstSettled = true; this.resolveFirst(true); }
+    for (const listener of this.listeners) listener();
+  }
+
+  end(ok: boolean) {
+    if (this.done) return;
+    this.done = true;
+    if (!this.firstSettled) { this.firstSettled = true; this.resolveFirst(false); }
+    this.resolveFinished(ok && this.chunks.length > 0);
+    for (const listener of this.listeners) listener();
+  }
 }
 
 function base64ToBytes(data: string): Uint8Array {
@@ -40,23 +70,16 @@ function maxLineSeconds(text: string): number {
   return 12 + words * 1.6;
 }
 
-function trimPcm(chunks: Uint8Array[], maxBytes: number): Uint8Array[] {
-  const kept: Uint8Array[] = [];
-  let total = 0;
-  for (const chunk of chunks) {
-    if (total >= maxBytes) break;
-    const room = maxBytes - total;
-    const slice = chunk.byteLength > room ? chunk.subarray(0, room - (room % 2)) : chunk;
-    kept.push(slice);
-    total += slice.byteLength;
-  }
-  return kept;
-}
+/** No audio at all for this long after sending a line: the session is not answering. */
+const FIRST_CHUNK_TIMEOUT_MS = 4_000;
+/** Audio started but then stopped arriving for this long. */
+const STALL_TIMEOUT_MS = 5_000;
 
 export class OmegaXLiveVoice {
   private session: { sendClientContent: (payload: unknown) => void; sendRealtimeInput?: (payload: unknown) => void; close: () => void } | null = null;
-  private queue: Pending[] = [];
-  private current: (Pending & { chunks: Uint8Array[]; rate: number; timer: number }) | null = null;
+  private queue: OmegaXLiveLine[] = [];
+  private current: OmegaXLiveLine | null = null;
+  private timer = 0;
   alive = false;
   /** The server's setup ack. Sending a line before it arrives is discarded. */
   private ready = false;
@@ -113,17 +136,19 @@ export class OmegaXLiveVoice {
 
   /** How the current line was sent, so a success can fix the mode for the class. */
   private usedMode: "content" | "realtime" = "content";
-  /** Lines tried on this session; alternates the send mode until one works. */
-  private attempts = 0;
+  /** Lines tried before a send mode was confirmed; alternates the mode. */
+  private static modeTrials = 0;
 
-  /** Audio for one line, generated in order. Resolves null if Live could not read it. */
-  read(text: string): Promise<Blob | null> {
-    if (!this.alive || this.draining) return Promise.resolve(null);
-    return new Promise((resolve) => {
-      this.attempts += 1;
-      this.queue.push({ text, resolve });
-      this.pump();
-    });
+  /**
+   * Starts reading a line and returns it immediately; its audio streams in.
+   * A dead session returns a line that is already ended with no audio.
+   */
+  stream(text: string): OmegaXLiveLine {
+    const line = new OmegaXLiveLine(text);
+    if (!this.alive || this.draining) { line.end(false); return line; }
+    this.queue.push(line);
+    this.pump();
+    return line;
   }
 
   close() {
@@ -135,14 +160,14 @@ export class OmegaXLiveVoice {
     if (this.current || !this.alive || !this.session || !this.ready) return;
     const next = this.queue.shift();
     if (!next) return;
-    const attempt = this.attempts;
-    this.current = { ...next, chunks: [], rate: 24_000, timer: 0 };
+    this.current = next;
     // The class cannot stand waiting: a line that has sent nothing back in
-    // 6 s is treated as lost and read again elsewhere.
-    this.armTimer(6_000);
+    // 4 s is treated as lost and read elsewhere.
+    this.armTimer(FIRST_CHUNK_TIMEOUT_MS);
     try {
       const text = "«" + next.text + "»";
-      const mode = OmegaXLiveVoice.sendMode ?? (attempt % 2 === 0 ? "content" : "realtime");
+      // Sessions are per line, so the alternation is counted across the class.
+      const mode = OmegaXLiveVoice.sendMode ?? (OmegaXLiveVoice.modeTrials++ % 2 === 0 ? "content" : "realtime");
       this.usedMode = mode;
       if (mode === "realtime" && typeof this.session.sendRealtimeInput === "function") {
         this.session.sendRealtimeInput({ text });
@@ -168,18 +193,18 @@ export class OmegaXLiveVoice {
   private armTimer(ms: number) {
     const current = this.current;
     if (!current) return;
-    window.clearTimeout(current.timer);
-    current.timer = window.setTimeout(() => {
+    window.clearTimeout(this.timer);
+    this.timer = window.setTimeout(() => {
       if (this.current !== current) return;
       if (current.chunks.length) {
-        // Audio stopped mid-sentence: playing it would cut the teacher off, so
-        // the line fails here and is read again on a fresh session.
-        console.warn("[OmegaX Voice] GEMINI_LIVE audio stopped mid-line; retrying on a new session.", { sessionAgeMs: Date.now() - this.connectedAt });
+        // Audio stalled mid-line. Whatever already played stays (a line that
+        // started is never read twice); the line ends and the session closes.
+        console.warn("[OmegaX Voice] GEMINI_LIVE audio stalled mid-line; ending the line.", { sessionAgeMs: Date.now() - this.connectedAt });
         this.draining = true;
         this.finish(true);
         return;
       }
-      console.warn("[OmegaX Voice] GEMINI_LIVE line timeout; session invalidated.", { sessionAgeMs: Date.now() - this.connectedAt });
+      console.warn("[OmegaX Voice] GEMINI_LIVE no audio in time; session invalidated.", { sessionAgeMs: Date.now() - this.connectedAt });
       this.close();
     }, ms);
   }
@@ -193,43 +218,41 @@ export class OmegaXLiveVoice {
     if (message.goAway) {
       console.info("[OmegaX Voice] GEMINI_LIVE GoAway received; reconnecting after this line.", { sessionAgeMs: Date.now() - this.connectedAt });
       this.draining = true;
-      for (const pending of this.queue.splice(0)) pending.resolve(null);
+      for (const line of this.queue.splice(0)) line.end(false);
       if (!this.current) this.close();
     }
     const content = message.serverContent as { modelTurn?: { parts?: Array<{ inlineData?: { data?: string; mimeType?: string } }> }; turnComplete?: boolean; interrupted?: boolean } | undefined;
     if (!content || !this.current) return;
+    const line = this.current;
     for (const part of content.modelTurn?.parts ?? []) {
       const data = part.inlineData?.data;
       if (!data) continue;
       const rate = Number(part.inlineData?.mimeType?.match(/rate=(\d+)/)?.[1]);
-      if (rate) this.current.rate = rate;
-      this.current.chunks.push(base64ToBytes(data));
-      this.armTimer(8_000);
-      // A reader that loops (re-reading the same sentence) never sends
-      // turnComplete. Cap the audio at what this line can take to say, keep
-      // just that, and start a clean session so the loop cannot continue.
-      const bytes = this.current.chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0);
-      if (bytes > maxLineSeconds(this.current.text) * this.current.rate * 2) {
-        console.warn("[OmegaX Voice] GEMINI_LIVE runaway audio (repeating); trimmed and session renewed.", { sessionAgeMs: Date.now() - this.connectedAt });
-        this.current.chunks = trimPcm(this.current.chunks, Math.round(maxLineSeconds(this.current.text) * this.current.rate * 2));
+      if (rate && !line.chunks.length) line.sampleRate = rate;
+      line.push(base64ToBytes(data));
+      this.armTimer(STALL_TIMEOUT_MS);
+      // A reader stuck in a loop never sends turnComplete: stop at a bound far
+      // above any real reading pace and renew the session.
+      if (line.bytes > maxLineSeconds(line.text) * line.sampleRate * 2) {
+        console.warn("[OmegaX Voice] GEMINI_LIVE runaway audio (repeating); line ended and session renewed.", { sessionAgeMs: Date.now() - this.connectedAt });
         this.draining = true;
         this.finish();
         return;
       }
     }
-    if (content.turnComplete || (content.interrupted && this.current?.chunks.length)) this.finish();
+    if (content.turnComplete || (content.interrupted && line.chunks.length)) this.finish();
   }
 
-  private finish(truncated = false) {
-    const current = this.current;
-    if (!current) return;
+  private finish(stalled = false) {
+    const line = this.current;
+    if (!line) return;
     this.current = null;
-    window.clearTimeout(current.timer);
-    if (!truncated && current.chunks.length && !OmegaXLiveVoice.sendMode) {
+    window.clearTimeout(this.timer);
+    if (line.chunks.length && !OmegaXLiveVoice.sendMode) {
       OmegaXLiveVoice.sendMode = this.usedMode;
       console.info("[OmegaX Voice] GEMINI_LIVE send mode:", this.usedMode);
     }
-    current.resolve(!truncated && current.chunks.length ? pcmToWav(current.chunks, current.rate) : null);
+    line.end(!stalled);
     if (this.draining) { this.close(); return; }
     this.pump();
   }
@@ -238,7 +261,8 @@ export class OmegaXLiveVoice {
     this.alive = false;
     this.ready = false;
     for (const waiter of this.readyWaiters.splice(0)) waiter();
-    if (this.current) { window.clearTimeout(this.current.timer); this.current.resolve(null); this.current = null; }
-    for (const pending of this.queue.splice(0)) pending.resolve(null);
+    window.clearTimeout(this.timer);
+    if (this.current) { this.current.end(false); this.current = null; }
+    for (const line of this.queue.splice(0)) line.end(false);
   }
 }

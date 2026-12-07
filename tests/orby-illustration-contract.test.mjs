@@ -215,14 +215,23 @@ test("class voice: natural voice prefetched per line, instant filler on interrup
   assert.match(engine, /persona: "omegax-class"/);
   assert.doesNotMatch(engine, /buena esa|buena pregunta/i);
   assert.match(engine, /await speechStartedRef\.current;/);
-  assert.match(engine, /const blob = await live\.read\(toSpokenSpanish\(text\)\);\n\s+live\.close\(\);/, "one isolated Live session per line: no audio leaks into the next line");
+  // Live audio is streamed: playback starts on the first chunk, one isolated session per line.
+  assert.match(engine, /const line = live\.stream\(toSpokenSpanish\(text\)\);\n\s+void line\.finished\.then\(\(\) => live\.close\(\)\);/, "one isolated Live session per line: no audio leaks into the next line");
+  assert.match(engine, /playPcmStream\(source\.line, \{/);
+  // No fake "speech started": the board waits for real playback or the explicit no-voice path.
+  assert.doesNotMatch(engine, /setTimeout\(\(\) => markStarted\(\), 30_000\)/);
+  assert.match(engine, /onStart: \(\) => begin\("live-stream"\)/);
+  // A failed first window races one more Live session against TTS instead of chaining retries.
+  assert.match(engine, /source = await Promise\.race\(\[/);
+  assert.doesNotMatch(engine, /lastChance/);
   // No premature browser fallback: the player waits for Live (which has its own timeout + reconnect).
   assert.match(engine, /window\.setTimeout\(\(\) => done\(null\), 15_000\)/);
   const live = await readFile(new URL("../components/aprender/omegax-live-voice.ts", import.meta.url), "utf8");
-  assert.match(live, /GEMINI_LIVE line timeout; session invalidated/);
+  assert.match(live, /GEMINI_LIVE no audio in time; session invalidated/);
+  assert.match(live, /const FIRST_CHUNK_TIMEOUT_MS = 4_000;/);
+  assert.match(live, /if \(message\.setupComplete\)/);
   assert.match(live, /if \(message\.goAway\)/);
   // Gemini Live is the first voice; TTS and the browser are fallbacks.
-  assert.match(engine, /const blob = await live\.read\(toSpokenSpanish\(text\)\);/);
   const voice = await readFile(new URL("../lib/ai/orby-voice-config.ts", import.meta.url), "utf8");
   // Same modern female voice as Gemini Live unless pinned.
   assert.match(voice, /OMEGAX_CLASS_VOICE_NAME: string = [^\n]*: ORBY_VOICE_NAME;/);
@@ -268,7 +277,7 @@ test("spoken Spanish: ICFES is said as a word, not spelled; one key circle per b
   const image = await readFile(new URL("../app/api/orby/generate-image/route.ts", import.meta.url), "utf8");
   assert.match(image, /body\.source === "omegax-class" \? null : classifyOutOfScopeRequest/);
   const proto = await import(await compile("../lib/ai/omegax-stream-protocol.ts"));
-  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /ENCIERRAS SOLO las palabras clave dentro de esa frase/);
+  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /el concepto clave se encierra DENTRO de la oración donde se define/);
   const circle = proto.sanitizeOmegaXAction({ a: "circle", target: "t1", words: "división celular" });
   assert.equal(circle.words, "división celular");
   assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /PROHIBIDO repetir muletillas/);
@@ -281,12 +290,15 @@ test("Studdy page flow, roomy circles, varied openings, notes, no voice notice o
   assert.match(engine, /board\.scrollTo\(\{ top: activePage \* pageHeight/);
   assert.doesNotMatch(engine, /Se agotó la voz gratuita/);
   const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
-  assert.match(css, /\.omx-item\.omx-circled \{ margin: 22px 0 22px 18px; \}/);
+  // A circle on a few words no longer adds big margins around the whole note.
+  assert.match(css, /\.omx-item\.omx-circled \{ margin: 6px 0 6px 10px; \}/);
+  assert.match(css, /\.omx-subtitle-age-2 \{ opacity: \.28;/);
   const proto = await import(await compile("../lib/ai/omegax-stream-protocol.ts"));
   assert.equal(proto.OMEGAX_OPENING_VARIANTS.length, 4);
   const prompts = [0, 1, 2, 3].map((openingVariant) => proto.buildOmegaXTurnPrompt({ topic: "x", title: "x", event: "start", transcript: "", board: "", openingVariant }));
   assert.equal(new Set(prompts).size, 4);
-  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /APUNTES PARA TOMAR NOTAS/);
+  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /TEORÍA PARA ESTUDIAR, NO PUNTOS SUELTOS/);
+  assert.doesNotMatch(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /notas cortas|DIBUJO EN CADA BLOQUE|entre 6 y 14/i, "no contradictory rules left");
   const brief = illustration.sanitizeOrbyIllustrationBrief({ scene: "A green leafy plant in sunlight with roots in soil", elements: [{ description: "roots", region: "bottom", label: "Raíces" }] });
   assert.equal(brief.elements.length, 1, "short English part names are valid labels");
 });

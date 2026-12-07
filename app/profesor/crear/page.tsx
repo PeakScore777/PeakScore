@@ -3,8 +3,8 @@ import { createClient } from "@/lib/supabase/server";
 import CreatorCourseWizard from "@/components/creator/CreatorCourseWizard";
 
 export const metadata = {
-  title: "Crear curso | Creator Studio",
-  description: "Prepara videos y capítulos para un curso de PeakScore.",
+  title: "Crear curso | PeakScore",
+  description: "Prepara un curso en video para PeakScore.",
 };
 
 export default async function CreateCreatorCoursePage() {

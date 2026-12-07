@@ -81,7 +81,8 @@ export async function POST(request: Request) {
 
     const generated = await generateWithCloudflareImage(prompt, 4);
     const imageData = generated.image;
-    const mimeType = "image/jpeg";
+    // Workers AI TextToImage responses are PNG base64, including FLUX.2 Klein 4B.
+    const mimeType = "image/png";
     if (!imageData || imageData.length > 12_000_000) {
       console.error("[Orby Image Generation] Model returned no usable image.");
       return jsonError(`${assistantName} no pudo preparar la imagen esta vez. Inténtalo con una petición visual más concreta.`, 502);

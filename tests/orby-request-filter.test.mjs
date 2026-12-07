@@ -4316,6 +4316,8 @@ test("la hoja replica una superficie blanca continua con escritura manuscrita", 
 test("el titulo de Orby escribe con pausas naturales en espacios y puntuacion y respeta la pausa", async () => {
   const title = await readFile(new URL("../components/aprender/OrbyBoardTitle.tsx", import.meta.url), "utf8");
   assert.match(title, /getNextGlyphDelay/);
+  assert.match(title, /characters\\.length \\* 78/);
+  assert.match(title, /--orby-title-marker-duration": "360ms"/);
   assert.match(title, /78/);
   assert.match(title, /42/);
   assert.match(title, /baseInterval \+ 14/);
@@ -7837,4 +7839,14 @@ test("Gemini API Live and TTS routes hard-block the PeakScore student audience",
   assert.match(realtimeSessionSource, /GEMINI_API_STUDENT_AUDIENCE_BLOCK/);
   assert.match(voiceSpeechRouteSource, /shouldBlockGeminiApiForStudentAudience\(\)/);
   assert.match(voiceSpeechRouteSource, /GEMINI_API_STUDENT_AUDIENCE_BLOCK/);
+});
+
+test("spokenCue resolves the final word of a matching transcript phrase without inventing a match", () => {
+  const findEnd = subtitleTiming.findOrbySpokenCueEndWordIndex;
+  assert.equal(
+    findEnd("La fotosíntesis transforma la energía luminosa.", "transforma la energia luminosa"),
+    5,
+  );
+  assert.equal(findEnd("La fotosíntesis transforma la energía.", "la luz solar"), null);
+  assert.equal(findEnd("", "una frase"), null);
 });

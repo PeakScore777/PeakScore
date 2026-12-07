@@ -21,6 +21,7 @@
 - `LessonAITutor.tsx` concentra sesión, audio, mensajes, transcripciones, herramientas, pizarra y persistencia.
 - `OrbyBoard.tsx` ya representa SVG progresivo, diagramas tipados, anotaciones y layouts espaciales.
 - `orby-board-actions.ts` ya aplica secuencias, generaciones, IDs idempotentes y dependencias para acciones del tablero.
+- La ruta Live ya usa `spokenCue` y el reloj de reproducción para revelar snapshots cuando se alcanza una frase; es coordinación aproximada por texto y ritmo de audio, no alineación fonética palabra-a-palabra.
 - `realtime-session/route.ts` crea sesiones Gemini Live y tokens efímeros.
 - `voice-speech/route.ts` tiene una ruta TTS de Gemini.
 - `OmegaXFreeVoiceTurn.tsx` y `cloudflare-voice-turn/route.ts` implementan voz segmentada: grabación, STT, generación y reproducción mediante voz del navegador. Esto no equivale a una llamada de voz continua.
@@ -30,19 +31,19 @@
 ## 3. Cambios de esta tanda
 
 ### 3.1 Conversación natural
-- [ ] Añadir un reconocimiento explícito y acotado de risas/interjecciones (por ejemplo, `jaja`, `jajaja bro`, `jeje`, `xd`, `lol`).
-- [ ] Evitar búsquedas de conocimiento académico para una interjección pura; conservar el contexto de clase y permitir la respuesta conversacional.
-- [ ] Añadir regresiones para interjecciones, confirmaciones, dudas académicas y solicitudes claramente fuera de alcance.
+- [x] Añadir un reconocimiento explícito y acotado de risas/interjecciones (por ejemplo, `jaja`, `jajaja bro`, `jeje`, `xd`, `lol`).
+- [x] Evitar búsquedas de conocimiento académico para una interjección pura; conservar el contexto de clase y permitir la respuesta conversacional.
+- [x] Añadir regresiones para interjecciones y mantener las pruebas existentes de confirmaciones/alcance.
 
 ### 3.2 Reserva de cuota
-- [ ] Corregir la estimación Whisper de segundos a minutos.
-- [ ] Añadir una prueba que impida reintroducir la conversión incorrecta.
+- [x] Corregir la estimación Whisper de segundos a minutos.
+- [x] Añadir una prueba que impida reintroducir la conversión incorrecta.
 - [ ] Mantener la reserva conservadora y el rechazo cerrado si la reserva Supabase no está disponible.
 
 ### 3.3 Elegibilidad de proveedor
-- [ ] Bloquear las rutas de Gemini Live y Gemini TTS usadas por la experiencia estudiantil.
-- [ ] Devolver un error explícito y accionable; no solicitar micrófono ni enviar audio/texto a Google desde esas rutas.
-- [ ] Mantener Cloudflare como candidato de voz alternativo sujeto a verificación de modelos, cuota, calidad de español y streaming real.
+- [x] Bloquear las rutas de Gemini Live y Gemini TTS usadas por la experiencia estudiantil.
+- [x] Devolver un error explícito y accionable; esas rutas se cierran antes de solicitar micrófono o enviar contenido a Google.
+- [x] Mantener Cloudflare como candidato de voz alternativo sin habilitarlo como sustituto hasta verificar modelos, cuota, calidad de español y streaming real.
 
 ## 4. Arquitectura objetivo de voz + pizarra
 
@@ -138,10 +139,21 @@ El proyecto debe seguir reservando presupuesto antes de cada inferencia y detene
 
 ## 9. Validación y cambios realizados
 
-Esta sección se actualizará con cada commit. No marcar pruebas como aprobadas hasta ejecutarlas realmente.
+### Código implementado en esta tanda
+- `isOrbySocialInterjection()` reconoce risas/interjecciones cortas y permite el turno sin activar recuperación académica.
+- La estimación de Whisper ahora convierte segundos a minutos: `durationSeconds / 60 * 46.63`, manteniendo el margen conservador de 1,5.
+- `GEMINI_API_STUDENT_AUDIENCE_BLOCK` y `shouldBlockGeminiApiForStudentAudience()` cierran las rutas de sesión Live y TTS. La restricción no se puede sobreescribir con variables de entorno.
+- El matcher de `spokenCue` se extrajo a `orby-subtitle-timing.ts` para probar coincidencia de frase, normalización de tildes/puntuación y ausencia de coincidencia.
+- La escritura del título se ajustó de 112 ms a 78 ms por carácter, con tope de 1.500 ms y resaltado de 360 ms. Es un ajuste de velocidad; requiere QA visual para comprobar que no parezca un efecto de tipeo.
+- Se añadieron regresiones para risas, estimación de Neurons, rutas Gemini y búsqueda de spokenCue.
+
+### Pruebas
+- Las pruebas se añadieron al conjunto `npm run test:orby`.
+- No se ejecutó localmente `npm test`, TypeScript, ESLint ni build desde este entorno.
+- GitHub Actions se dispara automáticamente por los commits de esta rama. El resultado final debe asociarse al último SHA, no a ejecuciones canceladas de commits anteriores.
 
 - Fecha de inicio: 2026-12-07.
 - Rama objetivo: `feat/founder-intro`.
 - `main`: sin cambios.
 - Deploy: no ejecutado.
-- Estado inicial: revisión estática de GitHub; aún no se había ejecutado el conjunto de pruebas en este entorno.
+- Estado actual: cambios aplicados en la rama; validación automatizada pendiente de confirmar sobre el SHA final.

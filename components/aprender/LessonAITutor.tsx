@@ -16,7 +16,7 @@ import { ORBY_LIVE_KNOWLEDGE_TOOLS } from "@/lib/ai/orby-live-tools";
 import { buildOrbyInitialClassPrompt, normalizeOrbyStudyTopic } from "@/lib/ai/orby-class-start";
 import { isLikelyVoicePlaybackEcho as detectVoicePlaybackEcho, isStrongVoiceBargeIn, isDuplicateVoiceTranscriptInActivity } from "@/lib/ai/orby-voice-echo";
 import { splitOrbySpeechIntoChunks } from "@/lib/ai/orby-speech-chunks";
-import { getOrbyKaraokeWordIndexForText, getOrbySubtitleWindow, splitOrbySubtitleSegments } from "@/lib/ai/orby-subtitle-timing";
+import { findOrbySpokenCueEndWordIndex, getOrbyKaraokeWordIndexForText, getOrbySubtitleWindow, splitOrbySubtitleSegments } from "@/lib/ai/orby-subtitle-timing";
 import { reconcileOrbyPublicCitations } from "@/lib/ai/orby-web-research";
 import { classifyGeminiProviderFailure } from "@/lib/ai/orby-tts-errors";
 import { beginOrbyVoiceToolTurn, completeOrbyVoiceToolGeneration, createOrbyVoiceToolTurnState, markOrbyVoiceToolFollowupOutput, markOrbyVoiceToolResponseSent, MAX_ORBY_VOICE_TOOL_CALLS_PER_TURN, resetOrbyVoiceToolTurn } from "@/lib/ai/orby-voice-tool-turn";
@@ -2835,22 +2835,7 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
   }
 
   function findOrbySpokenCueEndSegmentIndex(transcript: string, cue: string): number | null {
-    const normalize = (value: string) => value.normalize("NFD")
-      .replace(/\p{M}/gu, "")
-      .replace(/[^\p{L}\p{N}]+/gu, "")
-      .toLocaleLowerCase("es-CO");
-    const transcriptWords = splitOrbySubtitleSegments(transcript)
-      .filter((segment) => segment.trim().length > 0)
-      .map(normalize)
-      .filter(Boolean);
-    const cueWords = cue.split(/\s+/u).map(normalize).filter(Boolean);
-    if (!cueWords.length) return null;
-    for (let start = 0; start <= transcriptWords.length - cueWords.length; start += 1) {
-      if (cueWords.every((word, offset) => transcriptWords[start + offset] === word)) {
-        return start + cueWords.length - 1;
-      }
-    }
-    return null;
+    return findOrbySpokenCueEndWordIndex(transcript, cue);
   }
 
   function flushSpokenCueBoardSnapshots(forceRevealAtTurnEnd = false) {

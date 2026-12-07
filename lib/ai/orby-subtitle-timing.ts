@@ -167,3 +167,27 @@ export function splitOrbySubtitleSegments(value: string): string[] {
   const text = typeof value === "string" ? value.trim() : "";
   return text ? (text.match(/\S+|\s+/gu) ?? []) : [];
 }
+
+/**
+ * Finds the final transcript word covered by an exact spokenCue phrase.
+ * This is text-to-transcript matching only; playback timing remains an
+ * approximation because the provider does not expose word-level audio marks.
+ */
+export function findOrbySpokenCueEndWordIndex(transcript: string, cue: string): number | null {
+  const normalize = (value: string) => value.normalize("NFD")
+    .replace(/\\p{M}/gu, "")
+    .replace(/[^\\p{L}\\p{N}]+/gu, "")
+    .toLocaleLowerCase("es-CO");
+  const transcriptWords = splitOrbySubtitleSegments(transcript)
+    .filter((segment) => segment.trim().length > 0)
+    .map(normalize)
+    .filter(Boolean);
+  const cueWords = cue.split(/\\s+/u).map(normalize).filter(Boolean);
+  if (!cueWords.length) return null;
+  for (let start = 0; start <= transcriptWords.length - cueWords.length; start += 1) {
+    if (cueWords.every((word, offset) => transcriptWords[start + offset] === word)) {
+      return start + cueWords.length - 1;
+    }
+  }
+  return null;
+}

@@ -6609,6 +6609,7 @@ test("OmegaX prepara la explicación gratuita y solo solicita el micrófono al i
   assert.match(classStart, /voiceFallbackModeRef\.current = true/);
   assert.match(classStart, /setVoiceMuted\(true\)/);
   assert.match(classStart, /await sendMessageRef\.current\(initialClassRequest, false, true/);
+  assert.match(classStart, /!voiceClassFirstResponseReadyRef\.current/);
   assert.match(classStart, /setVoiceStatus\("Preparando la explicación y la pizarra…"/);
   assert.doesNotMatch(classStart, /toggleVoiceMode\(|navigator\.mediaDevices\.getUserMedia/);
   assert.match(classStart, /voiceInitialTitleReadyRef\.current = true/);
@@ -7726,6 +7727,19 @@ test("OmegaX prepara explicación y pizarra antes de abrir el aula y leer la cla
   assert.match(titleSource, /Math\.min\(2_100, Math\.max\(720, characters\.length \* 100\)\)/);
 });
 
+
+
+test("el arranque inicial de OmegaX exige una pizarra estructurada antes de abrir el aula", async () => {
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const route = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8");
+  assert.match(tutor, /initialClassStart: isVoiceInteraction && voiceStartInitialClassRef\.current && assistantName === "OmegaX"/);
+  assert.match(tutor, /voiceStartInitialClassRef\.current && !voiceClassFirstResponseReadyRef\.current/);
+  assert.match(tutor, /OMEGAX_INITIAL_BOARD_REQUIRED|una pizarra didáctica válida/i);
+  assert.match(route, /initialClassStartRequest = body\.initialClassStart === true && voiceModeRequest && assistantName === "OmegaX"/);
+  assert.match(route, /ARRANQUE INICIAL OMEGAX — TABLERO OBLIGATORIO/);
+  assert.match(route, /if \(initialClassStartRequest && !board\)/);
+  assert.match(route, /OMEGAX_INITIAL_BOARD_REQUIRED/);
+});
 
 test("el resaltador cruza el cuerpo del título y mantiene la tinta por encima", async () => {
   const styles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");

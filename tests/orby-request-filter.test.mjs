@@ -4318,7 +4318,7 @@ test("el titulo de Orby escribe con pausas naturales en espacios y puntuacion y 
   assert.match(title, /getNextGlyphDelay/);
   assert.match(title, /78/);
   assert.match(title, /42/);
-  assert.match(title, /baseInterval \+ 34/);
+  assert.match(title, /baseInterval \+ 14/);
   assert.match(title, /window\.setTimeout\(writeNextGlyph/);
   assert.match(title, /if \(paused\) return/);
   assert.match(title, /window\.clearTimeout\(glyphTimer\)/);

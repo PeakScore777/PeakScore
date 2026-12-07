@@ -1348,7 +1348,7 @@ No uses bloques Markdown ni texto fuera del JSON.
           ? configurationMessage
           : authenticationFailure
             ? error.providerCode === 10000
-              ? "El token de Cloudflare no tiene acceso a Workers AI en esta cuenta (error 10000). Crea un API Token con permiso Account → Workers AI → Read, limitado a la misma cuenta cuyo ID está en CLOUDFLARE_ACCOUNT_ID, y reemplaza CLOUDFLARE_API_TOKEN en el entorno del servidor. No necesitas un token global ni permisos administrativos."
+              ? "El token de Cloudflare no tiene acceso a Workers AI en la cuenta configurada (error 10000). Casi siempre es porque el token es de otra cuenta o le falta el permiso Workers AI. En local ejecuta npm run doctor:omegax: te dice cuál de las dos es y qué ID de cuenta usar. Si hace falta, crea un token nuevo con la plantilla \"Workers AI\" en la misma cuenta de CLOUDFLARE_ACCOUNT_ID y reinicia npm run dev."
               : "Cloudflare rechazó el token o el permiso de Workers AI para la cuenta configurada. Comprueba que el token siga activo, que incluya Account → Workers AI → Read y que CLOUDFLARE_ACCOUNT_ID pertenezca a esa misma cuenta."
             : connectionFailure
               ? `No se pudo conectar con el motor académico gratuito de ${assistantName}. Conservé tu pregunta; vuelve a intentarlo.`

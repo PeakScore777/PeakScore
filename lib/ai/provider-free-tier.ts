@@ -105,9 +105,32 @@ export function isLLM7FreeTierConfigured(env: ProviderEnvironment = process.env)
     && Boolean(env.LLM7_MODEL?.trim());
 }
 
+function stripEnvDecorations(value: string | undefined): string {
+  let text = (value ?? "").trim();
+  // Common .env.local paste mistakes: wrapping quotes, a trailing comment,
+  // or the whole "Authorization: Bearer …" header instead of the token.
+  if ((text.startsWith('"') && text.endsWith('"')) || (text.startsWith("'") && text.endsWith("'"))) {
+    text = text.slice(1, -1).trim();
+  }
+  text = text.replace(/\s+#.*$/, "").replace(/^(?:authorization:\s*)?bearer\s+/i, "").trim();
+  return text;
+}
+
+/**
+ * Reads Cloudflare credentials tolerating paste mistakes. The account ID may
+ * also be pasted as a dashboard URL (dash.cloudflare.com/<id>/…).
+ */
+export function readCloudflareCredentials(env: ProviderEnvironment = process.env): { accountId: string; apiToken: string } {
+  const rawAccount = stripEnvDecorations(env.CLOUDFLARE_ACCOUNT_ID);
+  const accountId = (rawAccount.match(/(?:^|[^a-f0-9])([a-f0-9]{32})(?:[^a-f0-9]|$)/i)?.[1] ?? rawAccount).toLowerCase();
+  const apiToken = stripEnvDecorations(env.CLOUDFLARE_API_TOKEN);
+  return { accountId, apiToken };
+}
+
 export function isCloudflareWorkersAIFreeTierConfigured(env: ProviderEnvironment = process.env): boolean {
+  const { accountId, apiToken } = readCloudflareCredentials(env);
   return env.PEAKSCORE_CLOUDFLARE_FREE_TIER_CONFIRMED === "true"
-    && /^[a-f0-9]{32}$/i.test(env.CLOUDFLARE_ACCOUNT_ID?.trim() ?? "")
-    && Boolean(env.CLOUDFLARE_API_TOKEN?.trim());
+    && /^[a-f0-9]{32}$/i.test(accountId)
+    && Boolean(apiToken);
 }
 

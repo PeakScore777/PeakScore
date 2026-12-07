@@ -112,3 +112,24 @@ test("Gemini Live stays blocked for students; only named adult testers on Previe
     assert.match(text, /shouldBlockGeminiApiForStudentAudience\(\) && !isGeminiLiveAdultTester\(/);
   }
 });
+
+test("Cloudflare credentials tolerate quotes, Bearer prefix and a pasted dashboard URL", async () => {
+  const source = (await readFile(new URL("../lib/ai/provider-free-tier.ts", import.meta.url), "utf8")).replace(/^import\s+["']server-only["'];?\s*/m, "");
+  const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const tier = await import("data:text/javascript;base64," + Buffer.from(output).toString("base64"));
+  const id = "0123456789abcdef0123456789ABCDEF";
+  assert.deepEqual(tier.readCloudflareCredentials({ CLOUDFLARE_ACCOUNT_ID: ` "${id}" `, CLOUDFLARE_API_TOKEN: "'Bearer abc123'" }), { accountId: id.toLowerCase(), apiToken: "abc123" });
+  assert.equal(tier.readCloudflareCredentials({ CLOUDFLARE_ACCOUNT_ID: `https://dash.cloudflare.com/${id}/ai/workers-ai` }).accountId, id.toLowerCase());
+  assert.equal(tier.isCloudflareWorkersAIFreeTierConfigured({ PEAKSCORE_CLOUDFLARE_FREE_TIER_CONFIRMED: "true", CLOUDFLARE_ACCOUNT_ID: id, CLOUDFLARE_API_TOKEN: "Bearer x" }), true);
+});
+
+test("Start opens Gemini Live only when the server says so, without asking for the microphone", async () => {
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const begin = tutor.slice(tutor.indexOf("async function beginWorkspaceClass"), tutor.indexOf("async function sendInitialOrbyClassTurn"));
+  assert.match(begin, /if \(await canUseGeminiLiveClass\(\)\) \{\n\s+await openGeminiLiveTesterClass\(/);
+  const live = tutor.slice(tutor.indexOf("async function openGeminiLiveTesterClass"), tutor.indexOf("function startWorkspaceClass"));
+  assert.match(live, /toggleVoiceMode\(true, false, false, true\)/, "captureMicrophone must stay false at class start");
+  assert.doesNotMatch(live, /getUserMedia/);
+  const gate = tutor.slice(tutor.indexOf("async function canUseGeminiLiveClass"), tutor.indexOf("async function openGeminiLiveTesterClass"));
+  assert.match(gate, /payload\.available === true/);
+});

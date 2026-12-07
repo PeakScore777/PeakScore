@@ -5,6 +5,7 @@
   "scripts": {
     "build": "npm test && npm run lint && next build",
     "dev": "next dev",
+    "doctor:omegax": "node scripts/omegax-doctor.mjs",
     "dev:clean": "node -e \"require('node:fs').rmSync('.next', { recursive: true, force: true })\" && next dev",
     "lint": "eslint --max-warnings=0",
     "prepare": "husky",

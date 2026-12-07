@@ -6579,7 +6579,7 @@ test("Cloudflare distingue el presupuesto gratuito no disponible sin habilitar p
   const route = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8");
   assert.match(provider, /orby_reserve_cloudflare_neuron_budget/);
   assert.match(provider, /DAILY_BUDGET_NOT_READY/);
-  assert.match(provider, /import \{ isCloudflareWorkersAIFreeTierConfigured \} from "@\/lib\/ai\/provider-free-tier"/);
+  assert.match(provider, /import \{ isCloudflareWorkersAIFreeTierConfigured, readCloudflareCredentials \} from "@\/lib\/ai\/provider-free-tier"/);
   assert.match(provider, /if \(!isCloudflareWorkersAIFreeTierConfigured\(\)\)/);
   assert.match(provider, /throw new CloudflareWorkersAIError\("FREE_TIER_NOT_CONFIRMED"\)/);
   assert.match(route, /const budgetNotReady = error\.code === "DAILY_BUDGET_NOT_READY"/);

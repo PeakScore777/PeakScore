@@ -5726,6 +5726,56 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
     });
   }
 
+  /** Server-side gate: true only for Preview/local adult testers with Gemini configured. */
+  async function canUseGeminiLiveClass(): Promise<boolean> {
+    try {
+      const response = await fetch("/api/orby/realtime-session", {
+        method: "GET",
+        credentials: "same-origin",
+        cache: "no-store",
+        signal: AbortSignal.timeout(5_000),
+      });
+      const payload = await response.json().catch(() => ({})) as { available?: unknown };
+      return response.ok && payload.available === true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Live class for Preview/local adult testers. The microphone is not requested here. */
+  async function openGeminiLiveTesterClass(selectedTopic: string, selectedSourceUrl: string) {
+    voiceEnglishPracticeRef.current = false;
+    voiceModeRef.current = false;
+    voiceFallbackModeRef.current = false;
+    setVoiceMode(false);
+    setVoiceFallbackMode(false);
+    setVoiceLiveReady(false);
+    setVoiceMuted(true);
+    voiceFreeTierDataUseAcceptedRef.current = true;
+    voiceStartInitialClassRef.current = true;
+    voiceInitialClassPromptRef.current = [
+      buildOrbyInitialClassPrompt(selectedTopic, activeStudyIntentRef.current),
+      selectedSourceUrl ? "El estudiante compartió este enlace como material de referencia: " + selectedSourceUrl + ". Úsalo solo si puedes acceder a su contenido mediante una fuente disponible; si no puedes consultarlo, dilo con transparencia y enseña el tema sin fingir que lo leíste." : "",
+    ].filter(Boolean).join("\n\n");
+    voiceUserTextRef.current = "";
+    voiceUserMessageVisibleRef.current = false;
+    voiceResponseDoneRef.current = false;
+    voiceTurnPersistedRef.current = false;
+    waitingForVoiceReplyRef.current = false;
+    voiceAssistantTextRef.current = "";
+    voiceAssistantMessageIdRef.current = null;
+    voiceUserMessageIdRef.current = null;
+    lastSubmittedMessageRef.current = null;
+    lastTutorRequestErrorRef.current = "";
+    setVoiceStatus("Conectando con Gemini Live…");
+    try {
+      // Output channel first; the microphone opens when the student presses it.
+      await toggleVoiceMode(true, false, false, true);
+    } finally {
+      classStartInFlightRef.current = false;
+    }
+  }
+
   function startWorkspaceClass() {
     const selectedTopic = normalizeOrbyStudyTopic(studyTopicDraft);
     if (!selectedTopic) {
@@ -5810,6 +5860,15 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
     voiceInitialClassRecoveryAttemptRef.current = 0;
     freeTextClassStartRef.current = false;
     setCloudflareVoiceMode(false);
+
+    // Gemini Live (only adult testers on Preview/local; the server decides):
+    // the real Studdy-style class with native voice and a board synchronized
+    // by spokenCue. Students and any blocked/misconfigured case fall through
+    // to the turn-based Cloudflare class below.
+    if (await canUseGeminiLiveClass()) {
+      await openGeminiLiveTesterClass(selectedTopic, selectedSourceUrl);
+      return;
+    }
 
     // Clase por turnos: Cloudflare prepara explicación + pizarra; el navegador
     // lee el contenido localmente. No se solicita una sesión Gemini ni TTS pagado.

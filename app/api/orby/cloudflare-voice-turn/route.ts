@@ -18,6 +18,7 @@ import {
   isCloudflareWorkersAIConfigured,
   transcribeWithCloudflare,
 } from "@/lib/ai/cloudflare-workers-ai";
+import { readCloudflareCredentials } from "@/lib/ai/provider-free-tier";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -123,14 +124,14 @@ async function getAccessError() {
       503,
     );
   }
-  if (!/^[a-f0-9]{32}$/i.test(process.env.CLOUDFLARE_ACCOUNT_ID?.trim() ?? "")) {
+  if (!/^[a-f0-9]{32}$/i.test(readCloudflareCredentials().accountId)) {
     return fail(
       "Falta configurar CLOUDFLARE_ACCOUNT_ID con el ID de cuenta de 32 caracteres. No se ha pedido acceso al micrófono ni se ha enviado audio.",
       "CLOUDFLARE_ACCOUNT_ID_MISSING",
       503,
     );
   }
-  if (!process.env.CLOUDFLARE_API_TOKEN?.trim()) {
+  if (!readCloudflareCredentials().apiToken) {
     return fail(
       "Falta configurar CLOUDFLARE_API_TOKEN con un token de API que tenga los permisos de Workers AI necesarios. No se ha pedido acceso al micrófono ni se ha enviado audio.",
       "CLOUDFLARE_API_TOKEN_MISSING",

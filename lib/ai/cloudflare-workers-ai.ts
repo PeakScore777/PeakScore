@@ -1,6 +1,6 @@
 import "server-only";
 
-import { isCloudflareWorkersAIFreeTierConfigured } from "@/lib/ai/provider-free-tier";
+import { isCloudflareWorkersAIFreeTierConfigured, readCloudflareCredentials } from "@/lib/ai/provider-free-tier";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 const WHISPER_MODEL = "@cf/openai/whisper-large-v3-turbo";
@@ -57,8 +57,9 @@ function getConfig() {
   // Validate credentials first so malformed configuration is not reported
   // as a plan issue. The shared gate then enforces the explicit free-tier
   // attestation for every direct Cloudflare inference path.
-  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim() ?? "";
-  const apiToken = process.env.CLOUDFLARE_API_TOKEN?.trim() ?? "";
+  // CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN, cleaned of common .env.local
+  // paste mistakes (quotes, "Bearer ", dashboard URL instead of the bare ID).
+  const { accountId, apiToken } = readCloudflareCredentials();
   if (!/^[a-f0-9]{32}$/i.test(accountId)) {
     throw new CloudflareWorkersAIError("ACCOUNT_ID_INVALID");
   }

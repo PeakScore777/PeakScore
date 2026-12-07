@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getOrbyOwner } from "@/lib/auth/orby-owner";
+import { readCloudflareCredentials } from "@/lib/ai/provider-free-tier";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,8 +34,7 @@ export async function GET() {
     });
   }
 
-  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim() ?? "";
-  const apiToken = process.env.CLOUDFLARE_API_TOKEN?.trim() ?? "";
+  const { accountId, apiToken } = readCloudflareCredentials();
   const attestationSet = process.env.PEAKSCORE_CLOUDFLARE_FREE_TIER_CONFIRMED === "true";
 
   const configuration = {

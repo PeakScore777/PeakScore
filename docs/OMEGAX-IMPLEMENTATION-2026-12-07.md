@@ -150,6 +150,7 @@ El proyecto debe seguir reservando presupuesto antes de cada inferencia y detene
 ### Pruebas
 - Las pruebas se añadieron al conjunto `npm run test:orby`.
 - No se ejecutó localmente `npm test`, TypeScript, ESLint ni build desde este entorno.
+- La primera ejecución de CI detectó que dos contratos estáticos todavía esperaban la velocidad anterior del título (112 ms/1.850 ms/420 ms); se actualizaron para validar el nuevo presupuesto (78 ms/1.500 ms/360 ms) sin quitar las comprobaciones de pausa ni del lápiz.
 - GitHub Actions se dispara automáticamente por los commits de esta rama. El resultado final debe asociarse al último SHA, no a ejecuciones canceladas de commits anteriores.
 
 - Fecha de inicio: 2026-12-07.

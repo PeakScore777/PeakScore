@@ -7106,9 +7106,9 @@ test("el título de clase es estable y usa escritura manuscrita rápida", async 
   assert.match(title, /onCompleteRef\.current = onComplete/);
   assert.match(title, /data-orby-title-pencil=\{phase === "writing" \? "moving" : "hidden"\}/);
   assert.match(title, /orby-board-title-pencil/);
-  assert.match(title, /characters.length \* 112/);
-  assert.match(title, /Math.min\(1_850, Math.max\(650/);
-  assert.match(title, /"--orby-title-marker-duration": "420ms"/);
+  assert.match(title, /characters.length \* 78/);
+  assert.match(title, /Math.min\(1_500, Math.max\(520/);
+  assert.match(title, /"--orby-title-marker-duration": "360ms"/);
   assert.match(title, /phase === "highlighting"/);
   assert.match(title, /orby-board-title-marker-runner/);
   assert.match(title, /onAnimationEnd=\{markerEnd\}/);
@@ -7728,8 +7728,8 @@ test("OmegaX muestra el aula y escribe el título mientras Gemini Live conecta",
   assert.ok(startup.indexOf("await startRealtimeVoice(") < startup.indexOf("await titleReady"));
   assert.ok(startup.indexOf("await titleReady") < startup.indexOf("await sendInitialOrbyClassTurn()"));
   assert.match(startup, /La pizarra no terminó de escribir el título/);
-  assert.match(titleSource, /"--orby-title-marker-duration": "420ms"/);
-  assert.match(titleSource, /Math.min\(1_850, Math.max\(650, characters.length \* 112\)\)/);
+  assert.match(titleSource, /"--orby-title-marker-duration": "360ms"/);
+  assert.match(titleSource, /Math.min\(1_500, Math.max\(520, characters.length \* 78\)\)/);
 });
 
 test("OmegaX live class has one exit action and one mute control", () => {

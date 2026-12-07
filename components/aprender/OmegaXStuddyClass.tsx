@@ -157,6 +157,8 @@ export default function OmegaXStuddyClass({
   const failuresRef = useRef(0);
   const lastTypedAtRef = useRef(0);
   const circlesInBlockRef = useRef(0);
+  /** Last sentences queued (normalized): an exact repeat is dropped before it is voiced. */
+  const recentLinesRef = useRef<string[]>([]);
   /** Normalized concepts already circled in this class (one circle per concept). */
   const circledConceptsRef = useRef(new Set<string>());
   /** Writing of the latest note; later notes and marks wait for it, speech does not. */
@@ -520,6 +522,14 @@ export default function OmegaXStuddyClass({
           message,
           transcript: transcriptRef.current,
           board: boardSummary(),
+          // The next block is requested while this one is still being taught;
+          // without these lines the model did not know they were coming and
+          // generated the same sentence or question again.
+          queued: queueRef.current
+            .map((item) => item.a === "say" || item.a === "ask" ? "Profe: " + item.text : item.a === "write" ? "Pizarra: " + item.text : "")
+            .filter(Boolean)
+            .join("\n")
+            .slice(0, 1_500),
           lastQuestion: awaitingAnswerRef.current ?? undefined,
           blockIndex: blockIndexRef.current,
         }),
@@ -535,6 +545,7 @@ export default function OmegaXStuddyClass({
       // A model sometimes emits the same mark or note twice in a row; the board
       // applies each distinct action once.
       const seen = new Set<string>();
+      let delivered = 0;
       timing("block:response", { event, blockIndex: blockIndexRef.current, ms: Math.round(performance.now() - requestStarted) });
       const parser = createOmegaXLineParser((action) => {
         if (generation !== generationRef.current) return;
@@ -545,6 +556,14 @@ export default function OmegaXStuddyClass({
         }
         if (firstAction) { firstAction = false; timing("block:first-action", { event, kind: action.a, ms: Math.round(performance.now() - requestStarted) }); }
         if ((action.a === "say" || action.a === "ask") && firstSay) { firstSay = false; timing("block:first-say", { event, ms: Math.round(performance.now() - requestStarted) }); }
+        if (action.a === "say" || action.a === "ask") {
+          // The same sentence twice in one block (or right after the previous
+          // one) is never spoken twice.
+          const spoken = normalizeForEcho(action.text);
+          if (recentLinesRef.current.includes(spoken)) return;
+          recentLinesRef.current = [...recentLinesRef.current, spoken].slice(-12);
+        }
+        delivered += 1;
         if (action.a === "say" || action.a === "ask") prefetchVoice(action, action.text);
         queueRef.current.push(action);
         wake();
@@ -566,6 +585,9 @@ export default function OmegaXStuddyClass({
         parser.push(chunk);
       }
       parser.end();
+      // Actions already reached the board: asking again would teach the same
+      // part twice (and answer the student twice). Only an empty block retries.
+      if (providerError && delivered > 0) providerError = "";
       if (providerError) throw new Error(providerError === "quota"
         ? "Se agotó la cuota gratuita del modelo. Reintentando…"
         : "Conectando con el profe…");

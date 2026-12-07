@@ -110,6 +110,7 @@ export async function POST(request: Request) {
     message,
     transcript: clean(body?.transcript, 6_000),
     board: clean(body?.board, 3_000),
+    queued: clean(body?.queued, 1_500),
     lastQuestion: clean(body?.lastQuestion, 300),
     openingVariant: Math.floor(Math.random() * 4),
     blockIndex: typeof body?.blockIndex === "number" && Number.isFinite(body.blockIndex) ? Math.min(400, Math.max(0, Math.floor(body.blockIndex))) : 0,
@@ -176,7 +177,10 @@ export async function POST(request: Request) {
           }
         }
         parser.end();
-        if (!emitted) emit(controller, { a: "say", text: "Dame un segundo, sigo con la explicación." });
+        // An empty block used to be filled with a fixed "Dame un segundo…" line;
+        // when the model kept returning nothing usable, the teacher said that same
+        // sentence again and again. Now it is a silent, retryable error instead.
+        if (!emitted && !request.signal.aborted) throw new Error("EMPTY_BLOCK");
       } catch (error) {
         const quota = (error instanceof CloudflareWorkersAIError && (error.code === "QUOTA_EXCEEDED" || error.code === "DAILY_BUDGET_EXCEEDED"))
           || /429|quota|RESOURCE_EXHAUSTED/i.test(error instanceof Error ? error.message : "");

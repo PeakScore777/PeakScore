@@ -302,3 +302,20 @@ test("Studdy page flow, roomy circles, varied openings, notes, no voice notice o
   const brief = illustration.sanitizeOrbyIllustrationBrief({ scene: "A green leafy plant in sunlight with roots in soil", elements: [{ description: "roots", region: "bottom", label: "Raíces" }] });
   assert.equal(brief.elements.length, 1, "short English part names are valid labels");
 });
+
+test("no repeated sentences: no filler line, no re-teaching, queued lines sent, exact repeats dropped", async () => {
+  const engine = (await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
+  const route = (await readFile(new URL("../app/api/orby/studdy-stream/route.ts", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
+  const proto = (await readFile(new URL("../lib/ai/omegax-stream-protocol.ts", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
+  // An empty block is a silent retry, never the same fixed sentence again.
+  assert.doesNotMatch(route, /Dame un segundo, sigo con la explicación/);
+  assert.match(route, /throw new Error\("EMPTY_BLOCK"\)/);
+  // A block that already reached the board is never requested again.
+  assert.match(engine, /if \(providerError && delivered > 0\) providerError = "";/);
+  // The model sees what is queued but not yet said.
+  assert.match(engine, /queued: queueRef\.current/);
+  assert.match(route, /queued: clean\(body\?\.queued, 1_500\)/);
+  assert.match(proto, /Lo que YA tienes preparado/);
+  // The same sentence is never voiced twice in a row of recent lines.
+  assert.match(engine, /if \(recentLinesRef\.current\.includes\(spoken\)\) return;/);
+});

@@ -242,6 +242,8 @@ export function buildOmegaXTurnPrompt(input: {
   message?: string;
   transcript: string;
   board: string;
+  /** Lines already generated and queued but not said yet (the next block must continue after them). */
+  queued?: string;
   lastQuestion?: string;
   openingVariant?: number;
   blockIndex?: number;
@@ -252,12 +254,13 @@ export function buildOmegaXTurnPrompt(input: {
     : input.event === "student"
       ? "El estudiante acaba de decir (por voz o por escrito): «" + (input.message ?? "") + "». PRIMERO analiza QUÉ ES ese mensaje antes de reaccionar: ¿una pregunta real, una respuesta a tu última pregunta, un saludo, un chiste, un apodo o una grosería (p. ej. «sapa», «boba»), una queja, una petición de cambio, o algo sin sentido? Reacciona SOLO a lo que realmente es: NUNCA digas «buena pregunta» ni similares si no hizo una pregunta. Ante un insulto o apodo, responde con humor ligero y seguro de sí, sin ofenderte ni sermonear, y vuelve al tema. Ante una respuesta, evalúala (acierto, parcialmente, error) y explica por qué. Tu PRIMERA línea es un say corto (máximo 15 palabras) acorde a eso; después explica, escribe o dibuja solo si hace falta. Si pidió un estilo o un cambio, aplícalo desde ya. Si pregunta por OTRO tema del ICFES aunque no sea el de la clase (p. ej. «¿qué fue el Bogotazo?», «explícame seno y coseno»), explícalo de verdad y completo como profe: idea clave en voz, apuntes en la pizarra y, si ayuda, un dibujo o diagrama; luego pregúntale si quiere seguir con eso o volver al tema de la clase. Si no, retoma la clase donde iba, sin repetir lo ya explicado."
       : input.event === "no-answer"
-        ? "El estudiante no respondió tu pregunta" + (input.lastQuestion ? " («" + input.lastQuestion + "»)" : "") + ". Dile con naturalidad que no pasa nada, respóndela tú en una o dos frases, márcalo en la pizarra y sigue con la clase."
+        ? "El estudiante no respondió tu pregunta" + (input.lastQuestion ? " («" + input.lastQuestion + "»)" : "") + ". Dile con naturalidad que no pasa nada, respóndela tú en una o dos frases, márcalo en la pizarra y sigue con la clase. No vuelvas a hacer esa misma pregunta ni la repitas con otras palabras."
         : "Continúa la clase con el siguiente bloque, exactamente donde quedaste.";
   return [
     "Tema de la clase (dato del estudiante): " + input.topic,
     "Título en la pizarra: " + input.title,
     "Lo que ya dijiste recientemente (no lo repitas):\n" + (input.transcript || "(nada todavía)"),
+    "Lo que YA tienes preparado y vas a decir o escribir justo ahora, antes de este bloque (tampoco lo repitas; continúa DESPUÉS de esto):\n" + (input.queued || "(nada)"),
     "Elementos que ya están en la pizarra (id: texto). Puedes encerrarlos o resaltarlos por su id; no los reescribas:\n" + (input.board || "(solo el título)"),
     "SECCIÓN DE LA CLASE EN LA QUE VAS AHORA (síguela; no te adelantes a secciones posteriores ni vuelvas a las anteriores): " + omegaXLessonSection(Math.max(0, input.blockIndex ?? 0)),
     "INSTRUCCIÓN: " + instruction,

@@ -19,7 +19,7 @@ import { ORBY_VOICE_NAME, ORBY_VOICE_STYLE } from "@/lib/ai/orby-voice-config";
 import { buildTutorSocialPersonalityInstruction } from "@/lib/ai/orby-personality";
 import { classifyGeminiProviderFailure } from "@/lib/ai/orby-tts-errors";
 import { getGeminiFreeTierConfigurationError, isGeminiFreeTierDataUseAccepted } from "@/lib/ai/provider-free-tier";
-import { buildIcfesAdaptiveTeachingDirective, buildIcfesPedagogyInstruction, normalizeIcfesSubject, summarizeIcfesLearningSignals } from "@/lib/ai/orby-scope";
+import { buildIcfesAdaptiveTeachingDirective, buildIcfesPedagogyInstruction, isIcfesLearningSignalRelevantToTopic, normalizeIcfesSubject, summarizeIcfesLearningSignals } from "@/lib/ai/orby-scope";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -192,7 +192,11 @@ export async function POST(request: Request) {
         if (learningSignalsError) {
           console.warn("[Orby Voice] Student learning profile unavailable.", { code: learningSignalsError.code });
         } else if (Array.isArray(learningSignals) && learningSignals.length) {
-          const verifiedLearningSignals = learningSignals.map((signal) => {
+          // Only signals connected to this exact topic family may steer the
+          // next lesson; subject-level history from unrelated topics is omitted.
+          const topicRelevantSignals = learningSignals.filter((signal) =>
+            isIcfesLearningSignalRelevantToTopic(signal.topic, topic));
+          const verifiedLearningSignals = topicRelevantSignals.map((signal) => {
             const state = typeof signal.learning_state === "string" ? signal.learning_state : "needs_review";
             const concept = typeof signal.concept === "string" ? signal.concept.slice(0, 140) : "";
             const misconception = typeof signal.misconception === "string" ? signal.misconception.slice(0, 240) : "";
@@ -201,7 +205,7 @@ export async function POST(request: Request) {
             return { concept, state, misconception, hint, confidence };
           }).filter((signal) => signal.concept && signal.confidence >= 0.8)
             .slice(0, 8);
-          const diagnostic = summarizeIcfesLearningSignals(learningSignals);
+          const diagnostic = summarizeIcfesLearningSignals(topicRelevantSignals);
           studentLearningContext = JSON.stringify({
             diagnostic,
             recentSignals: verifiedLearningSignals.map((signal) => ({

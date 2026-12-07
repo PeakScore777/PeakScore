@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { supabase } from "@/lib/supabase/browser";
 import { BadgeCheck, BookOpen, GraduationCap, Users, Video, Wallet } from "lucide-react";
 
@@ -253,7 +254,7 @@ function LearningExplorerSection() {
             >
               <div className="relative aspect-video overflow-hidden bg-gradient-to-br from-[#e5f4e7] to-[#eef3ed]">
                 {item.thumbnailUrl ? (
-                  <img src={item.thumbnailUrl} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" loading="lazy" />
+                  <Image src={item.thumbnailUrl} alt="" width={640} height={360} unoptimized className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
                 ) : (
                   <div className="flex h-full flex-col justify-end p-4">
                     <span className="text-[10px] font-extrabold uppercase tracking-[.14em] text-[#63806a]">{item.subject}</span>

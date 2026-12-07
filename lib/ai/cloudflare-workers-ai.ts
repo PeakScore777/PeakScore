@@ -292,7 +292,7 @@ export async function transcribeWithCloudflare(
       condition_on_previous_text: false,
     },
     45_000,
-    Math.ceil(60 + durationSeconds * 46.63 / 60 * 1.5),
+    Math.ceil(60 + (durationSeconds / 60) * 46.63 * 1.5),
   );
 
   const transcript = typeof result.text === "string" ? result.text.trim().slice(0, 1200) : "";

@@ -129,6 +129,31 @@ export function summarizeIcfesLearningSignals(rawSignals: unknown, minimumConfid
 }
 
 
+const ICFES_TOPIC_STOP_WORDS = new Set([
+  "para", "sobre", "desde", "hasta", "como", "cuando", "donde", "porque",
+  "este", "esta", "estos", "estas", "aquel", "aquella", "tema", "concepto",
+  "aprender", "estudiar", "explicar", "explicacion", "saber", "once", "icfes",
+]);
+
+function getIcfesTopicTokens(value: unknown): Set<string> {
+  if (typeof value !== "string") return new Set();
+  const normalized = value.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLocaleLowerCase("es-CO");
+  return new Set(
+    (normalized.match(/[a-z0-9]{4,}/g) ?? [])
+      .filter((token) => !ICFES_TOPIC_STOP_WORDS.has(token)),
+  );
+}
+
+/** Prevent a strong signal from an unrelated lesson from steering the next class. */
+export function isIcfesLearningSignalRelevantToTopic(signalTopic: unknown, currentTopic: unknown): boolean {
+  const currentTokens = getIcfesTopicTokens(currentTopic);
+  const signalTokens = getIcfesTopicTokens(signalTopic);
+  if (!currentTokens.size || !signalTokens.size) return false;
+  let overlap = 0;
+  for (const token of currentTokens) if (signalTokens.has(token)) overlap += 1;
+  return overlap > 0 && overlap / currentTokens.size >= 0.34;
+}
+
 export function buildIcfesAdaptiveTeachingDirective(diagnostic: IcfesLearningDiagnostic): string {
   const priority = diagnostic.priorityConcepts.slice(0, 3);
   const strengths = diagnostic.strengths.slice(0, 3);

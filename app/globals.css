@@ -14798,3 +14798,40 @@ html:has(.peakscore-help-permissions)::-webkit-scrollbar-corner {
   backdrop-filter: none !important;
 }
 #orby-tutor-panel .orby-live-captions { translate: 0 40px; }
+
+/* Aprende — slim navy page scrollbar */
+html:has(.learning-catalog-page) {
+  scrollbar-width: thin;
+  scrollbar-color: #263d68 transparent;
+  scrollbar-gutter: auto;
+}
+html:has(.learning-catalog-page)::-webkit-scrollbar {
+  width: 7px;
+  height: 0;
+}
+html:has(.learning-catalog-page)::-webkit-scrollbar-track {
+  background: transparent;
+}
+html:has(.learning-catalog-page)::-webkit-scrollbar-thumb {
+  min-height: 42px;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #334d7d 0%, #1c3158 52%, #142443 100%);
+  background-clip: padding-box;
+}
+html:has(.learning-catalog-page)::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #4b689c 0%, #2d4775 100%);
+  background-clip: padding-box;
+}
+html:has(.learning-catalog-page)::-webkit-scrollbar-thumb:active {
+  background: linear-gradient(180deg, #5877ad 0%, #385587 100%);
+  background-clip: padding-box;
+}
+html:has(.learning-catalog-page)::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+html:has(.learning-catalog-page)::-webkit-scrollbar-corner {
+  background: transparent;
+}

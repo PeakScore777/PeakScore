@@ -137,7 +137,7 @@ const ICFES_TOPIC_STOP_WORDS = new Set([
 
 function getIcfesTopicTokens(value: unknown): Set<string> {
   if (typeof value !== "string") return new Set();
-  const normalized = value.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLocaleLowerCase("es-CO");
+  const normalized = value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("es-CO");
   return new Set(
     (normalized.match(/[a-z0-9]{4,}/g) ?? [])
       .filter((token) => !ICFES_TOPIC_STOP_WORDS.has(token)),

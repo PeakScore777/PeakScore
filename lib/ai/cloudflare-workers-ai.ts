@@ -181,8 +181,9 @@ export type CloudflareImageModelKey = keyof typeof CLOUDFLARE_IMAGE_MODELS;
 
 /**
  * Image model is selected only by server environment, never by request input.
- * Klein 4B requires multipart/form-data and has a fixed four-step pipeline.
- * Keep Schnell available as a controlled baseline for visual A/B comparisons.
+ * Klein 4B is the quality-first Workers Free default and requires multipart/form-data
+ * with a fixed four-step pipeline. Schnell remains available only as an explicit
+ * lower-cost configuration; no paid model or billing fallback is permitted.
  */
 export async function generateWithCloudflareImage(
   prompt: string,
@@ -191,7 +192,7 @@ export async function generateWithCloudflareImage(
   const normalized = prompt.trim().slice(0, 1800);
   if (!normalized) throw new CloudflareWorkersAIError("EMPTY_IMAGE_PROMPT");
 
-  const modelKey = (process.env.CLOUDFLARE_IMAGE_MODEL?.trim() || "schnell") as CloudflareImageModelKey;
+  const modelKey = (process.env.CLOUDFLARE_IMAGE_MODEL?.trim() || "klein4b") as CloudflareImageModelKey;
   if (!(modelKey in CLOUDFLARE_IMAGE_MODELS)) {
     throw new CloudflareWorkersAIError("IMAGE_MODEL_NOT_ALLOWED");
   }

@@ -3676,7 +3676,7 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
     // inside the sequential loop leaves later siblings invisible to cancellation.
     const requestControllersById = new Map<string, AbortController>();
     for (const call of validCalls.slice(0, acceptedToolCalls)) {
-      if (call.name !== "search_orby_learning_knowledge") continue;
+      if (call.name !== "search_orby_learning_knowledge" && call.name !== "record_orby_learning_signal") continue;
       const controller = new AbortController();
       cancelPendingOrbyKnowledgeRequests([call.id]);
       requestControllersById.set(call.id, controller);
@@ -3709,7 +3709,7 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
         continue;
       }
 
-      if (name !== "search_orby_learning_knowledge") {
+      if (name !== "search_orby_learning_knowledge" && name !== "record_orby_learning_signal") {
         responses.push({ id, name, response: { error: "Herramienta no disponible." }, scheduling: voiceSdkRef.current!.FunctionResponseScheduling.WHEN_IDLE });
         continue;
       }
@@ -3724,6 +3724,67 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
         } catch {
           args = {};
         }
+      }
+
+      if (name === "record_orby_learning_signal") {
+        const signalController = requestControllersById.get(id);
+        if (!signalController) continue;
+        if (assistantLabel !== "OmegaX") {
+          responses.push({
+            id, name,
+            response: { saved: false, reason: "not_general_tutor" },
+            scheduling: voiceSdkRef.current!.FunctionResponseScheduling.WHEN_IDLE,
+          });
+          continue;
+        }
+        const signalBody = {
+          subject: typeof args.subject === "string" ? args.subject.slice(0, 80) : activeSubjectRef.current,
+          topic: typeof args.topic === "string" ? args.topic.slice(0, 160) : activeTopicRef.current,
+          concept: typeof args.concept === "string" ? args.concept.slice(0, 160) : "",
+          learningState: typeof args.learningState === "string" ? args.learningState : "",
+          misconception: typeof args.misconception === "string" ? args.misconception.slice(0, 400) : "",
+          teachingHint: typeof args.teachingHint === "string" ? args.teachingHint.slice(0, 400) : "",
+          confidence: typeof args.confidence === "number" ? args.confidence : 0,
+          conversationId: activeConversationRef.current,
+        };
+        try {
+          if (!isCurrentToolTurn()) {
+            cleanupToolRequestControllers();
+            return;
+          }
+          const response = await fetch("/api/orby/live-learning-signal", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            signal: AbortSignal.any([signalController.signal, AbortSignal.timeout(7_000)]),
+            body: JSON.stringify(signalBody),
+          });
+          const result = await response.json().catch(() => ({})) as { saved?: unknown; reason?: unknown };
+          if (!isCurrentToolTurn()) {
+            cleanupToolRequestControllers();
+            return;
+          }
+          responses.push({
+            id, name,
+            response: response.ok
+              ? { saved: result.saved === true, reason: typeof result.reason === "string" ? result.reason : undefined }
+              : { saved: false, reason: "temporarily_unavailable" },
+            scheduling: voiceSdkRef.current!.FunctionResponseScheduling.WHEN_IDLE,
+          });
+        } catch {
+          if (!signalController.signal.aborted && isCurrentToolTurn()) {
+            responses.push({
+              id, name,
+              response: { saved: false, reason: "temporarily_unavailable" },
+              scheduling: voiceSdkRef.current!.FunctionResponseScheduling.WHEN_IDLE,
+            });
+          }
+        } finally {
+          if (voiceKnowledgeRequestsRef.current.get(id) === signalController) {
+            voiceKnowledgeRequestsRef.current.delete(id);
+          }
+        }
+        continue;
       }
 
       const toolQuery = typeof args.query === "string" ? args.query.trim().slice(0, 1600) : "";

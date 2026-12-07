@@ -7755,6 +7755,13 @@ test("los subtítulos Live separan palabras reales y resaltan la palabra activa"
   assert.match(lessonTutorSource, /voiceSubtitlePlaybackActive/);
 });
 
+test("la memoria adaptativa ignora señales históricas de temas no relacionados", () => {
+  assert.equal(scope.isIcfesLearningSignalRelevantToTopic("Mitosis y división celular", "La mitosis"), true);
+  assert.equal(scope.isIcfesLearningSignalRelevantToTopic("Función cuadrática", "Ecuaciones cuadráticas"), true);
+  assert.equal(scope.isIcfesLearningSignalRelevantToTopic("Sistema circulatorio", "Mitosis"), false);
+  assert.equal(scope.isIcfesLearningSignalRelevantToTopic("Ciencias Naturales", ""), false);
+});
+
 test("la memoria adaptativa reconoce estados guardados tanto por voz como por texto", () => {
   const diagnostic = scope.summarizeIcfesLearningSignals([
     { concept: "Mitosis", learning_state: "understands", confidence: 0.92 },

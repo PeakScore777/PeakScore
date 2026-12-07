@@ -1505,7 +1505,7 @@ const ILLUSTRATION_ANCHORS: Record<OrbyIllustrationRegion, { x: number; y: numbe
   "bottom-left": { x: 0.24, y: 0.78 }, bottom: { x: 0.5, y: 0.84 }, "bottom-right": { x: 0.76, y: 0.78 },
 };
 
-function IllustrationImage({ visual, startDelayMs = 0 }: { visual: Extract<OrbyBoardVisual, { type: "image" }>; startDelayMs?: number }) {
+export function IllustrationImage({ visual, startDelayMs = 0 }: { visual: Extract<OrbyBoardVisual, { type: "image" }>; startDelayMs?: number }) {
   const markerId = useId().replace(/:/g, "") + "-illustration-arrow";
   const labels = visual.labels ?? [];
   if (!labels.length) {

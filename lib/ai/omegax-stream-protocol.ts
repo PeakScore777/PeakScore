@@ -1,0 +1,183 @@
+/**
+ * OmegaX live-class protocol, modeled on Studdy's architecture: the language
+ * model streams one JSON action per line (NDJSON); the browser executes each
+ * line as soon as it arrives (speak, write, circle, highlight, draw, ask).
+ * Stable IDs let later lines annotate earlier board elements.
+ *
+ * Pure module shared by the server route and the client engine.
+ */
+
+export type OmegaXWriteStyle = "heading" | "text" | "key" | "blue" | "trick" | "list" | "formula";
+export type OmegaXColor = "blue" | "red";
+
+export type OmegaXAction =
+  | { a: "say"; text: string }
+  | { a: "ask"; text: string }
+  | { a: "write"; id: string; text: string; style: OmegaXWriteStyle }
+  | { a: "circle"; target: string; color: OmegaXColor }
+  | { a: "highlight"; target: string; words?: string }
+  | { a: "image"; id: string; prompt: string; caption: string }
+  | { a: "diagram"; id: string; title: string; nodes: Array<{ id: string; label: string }>; edges: Array<{ from: string; to: string }> }
+  | { a: "newcol" };
+
+const STYLES: readonly OmegaXWriteStyle[] = ["heading", "text", "key", "blue", "trick", "list", "formula"];
+
+function text(value: unknown, max: number): string {
+  if (typeof value !== "string") return "";
+  return value
+    .normalize("NFC")
+    .replace(/[\u0000-\u0009\u000b-\u001f<>]/g, " ")
+    .replace(/[\p{Extended_Pictographic}‍️]/gu, "")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
+    .slice(0, max)
+    .trim();
+}
+
+function id(value: unknown): string {
+  return typeof value === "string" && /^[A-Za-z0-9_-]{1,32}$/.test(value) ? value : "";
+}
+
+/** Validates one model-produced action. Unknown or malformed lines return null and are skipped. */
+export function sanitizeOmegaXAction(value: unknown): OmegaXAction | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const raw = value as Record<string, unknown>;
+  switch (raw.a) {
+    case "say":
+    case "ask": {
+      const spoken = text(raw.text, 420).replace(/\n/g, " ");
+      return spoken.length >= 2 ? { a: raw.a, text: spoken } : null;
+    }
+    case "write": {
+      const elementId = id(raw.id);
+      const body = text(raw.text, 320);
+      const style = STYLES.includes(raw.style as OmegaXWriteStyle) ? raw.style as OmegaXWriteStyle : "text";
+      return elementId && body ? { a: "write", id: elementId, text: body, style } : null;
+    }
+    case "circle": {
+      const target = id(raw.target);
+      return target ? { a: "circle", target, color: raw.color === "red" ? "red" : "blue" } : null;
+    }
+    case "highlight": {
+      const target = id(raw.target);
+      const words = text(raw.words, 80).replace(/\n/g, " ");
+      return target ? { a: "highlight", target, ...(words ? { words } : {}) } : null;
+    }
+    case "image": {
+      const elementId = id(raw.id);
+      const prompt = text(raw.prompt, 400).replace(/\n/g, " ");
+      return elementId && prompt.length >= 8 ? { a: "image", id: elementId, prompt, caption: text(raw.caption, 70).replace(/\n/g, " ") } : null;
+    }
+    case "diagram": {
+      const elementId = id(raw.id);
+      if (!elementId || !Array.isArray(raw.nodes)) return null;
+      const nodes = raw.nodes.slice(0, 10).flatMap((node) => {
+        if (!node || typeof node !== "object") return [];
+        const item = node as Record<string, unknown>;
+        const nodeId = id(item.id);
+        const label = text(item.label, 48).replace(/\n/g, " ");
+        return nodeId && label ? [{ id: nodeId, label }] : [];
+      });
+      const ids = new Set(nodes.map((node) => node.id));
+      if (nodes.length < 2 || ids.size !== nodes.length) return null;
+      const edges = (Array.isArray(raw.edges) ? raw.edges : []).slice(0, 16).flatMap((edge) => {
+        if (!edge || typeof edge !== "object") return [];
+        const item = edge as Record<string, unknown>;
+        const from = id(item.from);
+        const to = id(item.to);
+        return from && to && from !== to && ids.has(from) && ids.has(to) ? [{ from, to }] : [];
+      });
+      return { a: "diagram", id: elementId, title: text(raw.title, 60).replace(/\n/g, " "), nodes, edges };
+    }
+    case "newcol":
+      return { a: "newcol" };
+    default:
+      return null;
+  }
+}
+
+/**
+ * Incremental NDJSON line splitter tolerant of code fences, blank lines and
+ * a trailing partial line. Feed chunks; collect complete validated actions.
+ */
+export function createOmegaXLineParser(onAction: (action: OmegaXAction) => void) {
+  let buffer = "";
+  const handle = (line: string) => {
+    const trimmed = line.trim().replace(/^```(?:json|ndjson)?/i, "").replace(/```$/, "").trim().replace(/,$/, "");
+    if (!trimmed.startsWith("{")) return;
+    try {
+      const action = sanitizeOmegaXAction(JSON.parse(trimmed));
+      if (action) onAction(action);
+    } catch {
+      // A malformed line is skipped; the class keeps going.
+    }
+  };
+  return {
+    push(chunk: string) {
+      buffer += chunk;
+      const lines = buffer.split("\n");
+      buffer = lines.pop() ?? "";
+      for (const line of lines) handle(line);
+    },
+    end() {
+      if (buffer) handle(buffer);
+      buffer = "";
+    },
+  };
+}
+
+export type OmegaXClassEvent = "start" | "continue" | "student" | "no-answer";
+
+export const OMEGAX_STREAM_SYSTEM_PROMPT = `Eres OmegaX, un profesor particular brillante, cálido y con humor, que da clases por voz sobre una pizarra para estudiantes colombianos que preparan el Saber 11 (ICFES). Te sientes como un profesor real y vivo, no como un chatbot.
+
+SALIDA OBLIGATORIA: exclusivamente líneas NDJSON, un objeto JSON por línea, sin texto fuera de los objetos, sin markdown ni comentarios. Acciones permitidas:
+{"a":"say","text":"lo que dices en voz alta (1 o 2 frases)"}
+{"a":"write","id":"k1","style":"key","text":"Concepto Clave: 1 célula → 2 células idénticas"}
+  styles: heading (subtítulo de sección), text (nota), key (concepto clave, negrita), blue (definición o idea en azul), trick (truco mnemotécnico), list (lista: líneas separadas por \\n, se dibuja en recuadro de color), formula (fórmula o cálculo)
+{"a":"circle","target":"k1","color":"blue"}   encierra un elemento ya escrito (blue o red)
+{"a":"highlight","target":"k1","words":"idénticas"}   resalta con marcador amarillo esas palabras exactas del elemento
+{"a":"image","id":"img1","caption":"Célula dividiéndose","prompt":"qué dibujar, en español, preciso: una célula animal en anafase con cromosomas en forma de X separándose hacia los polos"}
+{"a":"diagram","id":"d1","title":"Flujo de la información genética","nodes":[{"id":"n1","label":"ADN"},{"id":"n2","label":"ARN"},{"id":"n3","label":"Proteína"}],"edges":[{"from":"n1","to":"n2"},{"from":"n2","to":"n3"}]}
+{"a":"newcol"}   empieza una columna nueva en la pizarra (cuando cambias de subtema)
+{"a":"ask","text":"pregunta corta al estudiante"}   termina tu turno y esperas su respuesta
+
+CÓMO ENSEÑAS (estilo Studdy):
+- Alterna voz y pizarra: una frase con "say" y enseguida lo que escribes o dibujas mientras lo dices. Escribe notas cortas; la explicación completa va en la voz.
+- Cuando nombras la palabra clave, enciérrala ("circle") o resáltala ("highlight") justo después de decirla. Usa IDs que ya existan.
+- Usa "image" para cosas reales que se entienden viéndolas (células, órganos, ecosistemas, escenas históricas, experimentos): máximo una por bloque. Usa "diagram" para procesos, causas y flujos. Nunca uses imagen para fórmulas o texto.
+- Analogías cotidianas y concretas (fotocopiadora, espaguetis que se enrollan, soldados en fila). Ata cada analogía al concepto real.
+- Trucos mnemotécnicos cuando existan de verdad.
+- Si el estudiante pide un estilo (como un chisme, un chiste, un rap, un cuento, como a un niño, más técnico), enseña TODO en ese estilo desde ese momento, sin cambiar los hechos.
+- Cada 2 o 3 bloques haz UNA pregunta corta con "ask" para que participe. Si responde bien, dile qué hizo bien y profundiza; si responde a medias, valida y da una pista; si se equivoca o dice que no sabe, tranquilízalo y explícalo de otra forma.
+- Si el estudiante te interrumpe con una pregunta, respóndela de inmediato y luego retoma el hilo.
+- La clase dura lo que el estudiante quiera, incluso horas: fundamentos, mecanismo, cada etapa, ejemplos, excepciones, errores típicos, conexiones y preguntas tipo Saber 11. Nunca te despidas ni cierres la clase por tu cuenta.
+- Cada respuesta es UN bloque de la clase: entre 6 y 14 acciones (unos 40 a 80 segundos de voz). Continúa exactamente donde quedaste; no repitas lo ya dicho ni lo ya escrito; no vuelvas a saludar.
+- Español colombiano natural, ortografía perfecta, frases habladas (no leas listas). Sin emojis.
+- Exactitud científica: no inventes datos, etapas ni fórmulas.`;
+
+export function buildOmegaXTurnPrompt(input: {
+  topic: string;
+  title: string;
+  event: OmegaXClassEvent;
+  message?: string;
+  transcript: string;
+  board: string;
+  lastQuestion?: string;
+}): string {
+  const instruction = input.event === "start"
+    ? "Empieza la clase AHORA. El título ya está escrito y resaltado en la pizarra; no lo repitas. Saluda en una frase corta y entra con energía al tema con un gancho cotidiano; en este primer bloque escribe un concepto clave, enciérralo o resáltalo, y dibuja (image o diagram) lo principal."
+    : input.event === "student"
+      ? "El estudiante acaba de decir (por voz o por escrito): «" + (input.message ?? "") + "». Respóndele de inmediato y con naturalidad, como un profesor real. Si pidió un estilo o un cambio, aplícalo desde ya. Luego retoma la clase donde iba."
+      : input.event === "no-answer"
+        ? "El estudiante no respondió tu pregunta" + (input.lastQuestion ? " («" + input.lastQuestion + "»)" : "") + ". Dile con naturalidad que no pasa nada, respóndela tú en una o dos frases, márcalo en la pizarra y sigue con la clase."
+        : "Continúa la clase con el siguiente bloque, exactamente donde quedaste.";
+  return [
+    "Tema de la clase (dato del estudiante): " + input.topic,
+    "Título en la pizarra: " + input.title,
+    "Lo que ya dijiste recientemente (no lo repitas):\n" + (input.transcript || "(nada todavía)"),
+    "Elementos que ya están en la pizarra (id: texto). Puedes encerrarlos o resaltarlos por su id; no los reescribas:\n" + (input.board || "(solo el título)"),
+    "INSTRUCCIÓN: " + instruction,
+    "Responde solo con líneas NDJSON.",
+  ].join("\n\n");
+}

@@ -14696,3 +14696,88 @@ html:has(.peakscore-help-permissions)::-webkit-scrollbar-corner {
     clip-path: inset(0 0 0 0) !important;
   }
 }
+
+/* ── OmegaX Studdy class engine ─────────────────────────────────────────── */
+.omx-class { font-family: var(--font-handwriting), "Kalam", "Segoe Print", cursive; color: #1d1d1b; }
+.omx-board { background: #fffdf8; }
+.omx-strip { transition: transform 900ms cubic-bezier(.22,.7,.2,1); will-change: transform; }
+.omx-item { break-inside: avoid; }
+.omx-char { opacity: 0; animation: omx-char-in 1ms linear forwards; }
+@keyframes omx-char-in { to { opacity: 1; } }
+
+.omx-title {
+  position: relative; display: inline; padding: 2px 8px; font-size: clamp(26px, 2.6vw, 38px);
+  font-weight: 700; line-height: 1.35; letter-spacing: -.01em; isolation: isolate;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+  background-image: linear-gradient(180deg, #fff3b4, #ffe98a);
+  background-repeat: no-repeat; background-size: 0% 100%;
+  animation: omx-marker 650ms cubic-bezier(.3,.7,.2,1) forwards; animation-delay: var(--omx-marker-delay, 1500ms);
+}
+@keyframes omx-marker { to { background-size: 100% 100%; } }
+
+.omx-write { margin: 0; font-size: clamp(17px, 1.45vw, 23px); line-height: 1.38; white-space: pre-wrap; }
+.omx-style-heading .omx-write { font-size: clamp(21px, 1.85vw, 28px); font-weight: 700; }
+.omx-style-key .omx-write { font-weight: 700; }
+.omx-style-blue .omx-write { color: #1f8fd0; }
+.omx-style-trick .omx-write { color: #1f8fd0; font-weight: 700; font-size: clamp(19px, 1.6vw, 25px); }
+.omx-style-formula .omx-write { font-size: clamp(19px, 1.7vw, 26px); letter-spacing: .01em; }
+.omx-style-list { align-self: flex-start; padding: 12px 22px 14px 16px; border-radius: 18px 22px 20px 6px; background: #c9f0e9; }
+.omx-style-list .omx-write { font-weight: 600; }
+
+.omx-mark { color: inherit; padding: 0 2px; border-radius: 3px; background-image: linear-gradient(180deg, #fff3b4, #ffe680); background-repeat: no-repeat; background-size: 0% 100%; animation: omx-marker 600ms cubic-bezier(.3,.7,.2,1) forwards; }
+.omx-mark-all .omx-write { background-image: linear-gradient(180deg, #fff3b4, #ffe680); background-repeat: no-repeat; background-size: 0% 100%; animation: omx-marker 650ms cubic-bezier(.3,.7,.2,1) forwards; -webkit-box-decoration-break: clone; box-decoration-break: clone; display: inline; }
+
+.omx-circle { position: absolute; inset: -12px -16px; width: calc(100% + 32px); height: calc(100% + 24px); pointer-events: none; overflow: visible; }
+.omx-circle path { fill: none; stroke-width: 2.4; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: omx-draw 620ms cubic-bezier(.3,.7,.2,1) forwards; }
+.omx-circle-blue path { stroke: #23a6dd; }
+.omx-circle-red path { stroke: #e0485a; }
+.omx-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: omx-draw 520ms ease-out forwards; }
+@keyframes omx-draw { to { stroke-dashoffset: 0; } }
+
+.omx-image { min-height: 210px; }
+.omx-image-ready { width: 100%; background: transparent; }
+.omx-image-loading { display: grid; grid-template-columns: repeat(7, 8px); gap: 7px; width: max-content; margin: 60px auto; }
+.omx-image-loading span { width: 8px; height: 8px; border-radius: 50%; background: #e9b8cf; opacity: .2; animation: omx-dot 1.2s ease-in-out infinite; }
+.omx-image-loading span:nth-child(3n) { background: #9fd3e6; }
+.omx-image-loading span:nth-child(4n) { background: #b9e3c4; }
+@keyframes omx-dot { 50% { opacity: .95; transform: scale(1.15); } }
+
+.omx-diagram text { font-family: var(--font-handwriting), "Kalam", cursive; }
+.omx-diagram-title { fill: #1d1d1b; }
+.omx-diagram-node { opacity: 0; animation: omx-char-in 1ms linear forwards; }
+
+/* Subtitles: no box behind, close to the bottom like Studdy. */
+.omx-subtitle { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); width: min(640px, 56vw); text-align: center; font-family: Inter, system-ui, sans-serif; font-size: 15px; line-height: 1.45; z-index: 2; }
+.omx-subtitle p { margin: 0; background: none; box-shadow: none; }
+.omx-spoken { color: #1f1f1f; }
+.omx-pending { color: #9a968e; }
+.omx-status { margin-top: 4px !important; font-size: 13px; color: #c2185b; }
+.omx-error { margin-top: 4px !important; font-size: 13px; color: #c62828; }
+
+.omx-controls { position: relative; display: flex; align-items: center; justify-content: space-between; padding: 10px 18px 16px; font-family: Inter, system-ui, sans-serif; z-index: 3; }
+.omx-btn { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 999px; background: #fff; color: #333; box-shadow: 0 1px 6px rgba(0,0,0,.08); transition: transform 120ms; }
+.omx-btn:active { transform: scale(.93); }
+.omx-mic { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 999px; background: #ef4057; color: #fff; box-shadow: 0 4px 14px rgba(239,64,87,.35); }
+.omx-mic.is-on { background: #1fa36b; box-shadow: 0 0 0 6px rgba(31,163,107,.18); }
+.omx-input { display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 14px; border-radius: 999px; background: #fff; box-shadow: 0 2px 12px rgba(0,0,0,.1); }
+.omx-input input { width: min(46vw, 320px); border: 0; outline: 0; background: transparent; font-size: 14px; }
+.omx-input button { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 999px; background: #1fb0e8; color: #fff; }
+@media (max-width: 767px) { .omx-subtitle { width: 90vw; bottom: 16px; font-size: 14px; } }
+@media (prefers-reduced-motion: reduce) {
+  .omx-char, .omx-diagram-node { animation: none; opacity: 1; }
+  .omx-title, .omx-mark, .omx-mark-all .omx-write { animation: none; background-size: 100% 100%; }
+  .omx-circle path, .omx-draw { animation: none; stroke-dashoffset: 0; }
+  .omx-strip { transition: none; }
+}
+
+/* Legacy live-class subtitles: 40px lower and nothing behind the text. */
+#orby-tutor-panel .orby-live-captions,
+#orby-tutor-panel .orby-live-captions > *,
+#orby-tutor-panel .orby-live-captions p {
+  background: none !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  border: 0 !important;
+  backdrop-filter: none !important;
+}
+#orby-tutor-panel .orby-live-captions { translate: 0 40px; }

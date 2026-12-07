@@ -123,15 +123,12 @@ test("Cloudflare credentials tolerate quotes, Bearer prefix and a pasted dashboa
   assert.equal(tier.isCloudflareWorkersAIFreeTierConfigured({ PEAKSCORE_CLOUDFLARE_FREE_TIER_CONFIRMED: "true", CLOUDFLARE_ACCOUNT_ID: id, CLOUDFLARE_API_TOKEN: "Bearer x" }), true);
 });
 
-test("Start opens Gemini Live only when the server says so, without asking for the microphone", async () => {
+test("Start opens the streamed Studdy class only when the server has a model for it", async () => {
   const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
   const begin = tutor.slice(tutor.indexOf("async function beginWorkspaceClass"), tutor.indexOf("async function sendInitialOrbyClassTurn"));
-  assert.match(begin, /if \(await canUseGeminiLiveClass\(\)\) \{\n\s+await openGeminiLiveTesterClass\(/);
-  const live = tutor.slice(tutor.indexOf("async function openGeminiLiveTesterClass"), tutor.indexOf("function startWorkspaceClass"));
-  assert.match(live, /toggleVoiceMode\(true, false, false, true\)/, "captureMicrophone must stay false at class start");
-  assert.doesNotMatch(live, /getUserMedia/);
-  const gate = tutor.slice(tutor.indexOf("async function canUseGeminiLiveClass"), tutor.indexOf("async function openGeminiLiveTesterClass"));
-  assert.match(gate, /payload\.available === true/);
+  assert.match(begin, /if \(await canUseStuddyStreamClass\(\)\) \{\n\s+setStuddyClass\(/);
+  assert.doesNotMatch(tutor, /openGeminiLiveTesterClass/);
+  assert.match(tutor, /<OmegaXStuddyClass/);
 });
 
 test("Studdy titles: generated title is validated, short acronyms stay uppercase", async () => {
@@ -164,4 +161,35 @@ test("the title highlighter covers the whole title, not an underline band", asyn
   assert.match(block, /inset: 6% -0\.18em 4% -0\.18em !important/);
   assert.match(block, /::after \{\n\s+content: none !important;/);
   assert.match(block, /data-orby-title-writing="highlighting"\]::before \{\n\s+animation: orby-studdy-title-marker/);
+});
+
+test("NDJSON protocol: validates actions and survives fences, partial lines and junk", async () => {
+  const proto = await import(await compile("../lib/ai/omegax-stream-protocol.ts"));
+  const got = [];
+  const parser = proto.createOmegaXLineParser((action) => got.push(action));
+  parser.push('```ndjson\n{"a":"say","text":"Hola, vamos con todo."}\n{"a":"write","id":"k1","style":"key","text":"Concepto Clave: 1 célula');
+  parser.push(' → 2 idénticas"}\nbasura\n{"a":"circle","target":"k1","color":"red"}\n{"a":"image","id":"img1","prompt":"célula en anafase con cromosomas","caption":"Anafase"}\n');
+  parser.push('{"a":"diagram","id":"d1","title":"Flujo","nodes":[{"id":"a","label":"ADN"},{"id":"b","label":"ARN"}],"edges":[{"from":"a","to":"b"},{"from":"a","to":"zz"}]}\n{"a":"hack","x":1}\n{"a":"ask","text":"¿Qué se duplica?"}');
+  parser.end();
+  assert.deepEqual(got.map((action) => action.a), ["say", "write", "circle", "image", "diagram", "ask"]);
+  assert.equal(got[1].text, "Concepto Clave: 1 célula → 2 idénticas");
+  assert.equal(got[2].color, "red");
+  assert.equal(got[4].edges.length, 1, "edges to unknown nodes are dropped");
+  assert.equal(proto.sanitizeOmegaXAction({ a: "write", id: "bad id!", text: "x" }), null);
+  const prompt = proto.buildOmegaXTurnPrompt({ topic: "Mitosis", title: "La Mitosis", event: "student", message: "explícalo como un chisme", transcript: "", board: "" });
+  assert.match(prompt, /explícalo como un chisme/);
+  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /como un chisme, un chiste/);
+  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /Nunca te despidas/);
+});
+
+test("class engine: continuous blocks, interruptions, 2.5 s start, subtitles without a box", async () => {
+  const engine = await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8");
+  assert.match(engine, /const START_SPEECH_AFTER_MS = 2_500;/);
+  assert.match(engine, /void requestBlock\("continue"\)/);
+  assert.match(engine, /void requestBlock\("no-answer"\)/);
+  assert.match(engine, /void requestBlock\("student", clean\)/);
+  assert.match(engine, /requestRef\.current\?\.abort\(\);\n\s+queueRef\.current = \[\];/);
+  const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  assert.match(css, /\.omx-subtitle p \{ margin: 0; background: none; box-shadow: none; \}/);
+  assert.match(css, /#orby-tutor-panel \.orby-live-captions \{ translate: 0 40px; \}/);
 });

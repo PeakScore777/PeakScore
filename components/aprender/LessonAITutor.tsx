@@ -6,6 +6,7 @@ import OrbyBoard from "@/components/aprender/OrbyBoard";
 import OrbyBoardTitle from "@/components/aprender/OrbyBoardTitle";
 import OmegaXEnglishStudio from "@/components/aprender/OmegaXEnglishStudio";
 import OmegaXFreeVoiceTurn from "@/components/aprender/OmegaXFreeVoiceTurn";
+import OmegaXStuddyClass from "@/components/aprender/OmegaXStuddyClass";
 import { sanitizeOrbyBoard, type OrbyBoard as OrbyBoardData } from "@/lib/ai/orby-board";
 import { applyOrbyBoardAction, createOrbyBoardActionSequenceState, evaluateOrbyBoardActionSequence, sanitizeOrbyBoardAction } from "@/lib/ai/orby-board-actions";
 
@@ -294,6 +295,7 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
   const [studyIntent, setStudyIntent] = useState<"topic" | "exam" | "task" | null>(null);
   const activeStudyIntentRef = useRef<"topic" | "exam" | "task">("topic");
   const [classPreparing, setClassPreparing] = useState(false);
+  const [studdyClass, setStuddyClass] = useState<{ key: number; topic: string; title: string; subject: string } | null>(null);
   const freeTextClassStartRef = useRef(false);
   const initialClassBoardReadyResolverRef = useRef<(() => void) | null>(null);
   const [initialClassTitleCompleted, setInitialClassTitleCompleted] = useState(false);
@@ -5856,10 +5858,10 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
     return selectedTopic.length <= 4 && /^[a-záéíóúñ]+$/i.test(selectedTopic) ? selectedTopic.toUpperCase() : selectedTopic.charAt(0).toUpperCase() + selectedTopic.slice(1);
   }
 
-  /** Server-side gate: true only for Preview/local adult testers with Gemini configured. */
-  async function canUseGeminiLiveClass(): Promise<boolean> {
+  /** True when the streamed Studdy-style class has a model available (Gemini for adult testers, Cloudflare otherwise). */
+  async function canUseStuddyStreamClass(): Promise<boolean> {
     try {
-      const response = await fetch("/api/orby/realtime-session", {
+      const response = await fetch("/api/orby/studdy-stream", {
         method: "GET",
         credentials: "same-origin",
         cache: "no-store",
@@ -5869,43 +5871,6 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
       return response.ok && payload.available === true;
     } catch {
       return false;
-    }
-  }
-
-  /** Live class for Preview/local adult testers. The microphone is not requested here. */
-  async function openGeminiLiveTesterClass(selectedTopic: string, selectedSourceUrl: string, lessonTitle: string) {
-    liveClassContinuationCountRef.current = 0;
-    liveClassAutopilotRef.current = true;
-    voiceEnglishPracticeRef.current = false;
-    voiceModeRef.current = false;
-    voiceFallbackModeRef.current = false;
-    setVoiceMode(false);
-    setVoiceFallbackMode(false);
-    setVoiceLiveReady(false);
-    setVoiceMuted(true);
-    voiceFreeTierDataUseAcceptedRef.current = true;
-    voiceStartInitialClassRef.current = true;
-    voiceInitialClassPromptRef.current = [
-      buildOrbyInitialClassPrompt(selectedTopic, activeStudyIntentRef.current),
-      lessonTitle && lessonTitle !== selectedTopic ? "Título ya escrito y resaltado en la pizarra: «" + lessonTitle + "». No lo repitas en voz; usa su metáfora como hilo de la clase." : "",
-      selectedSourceUrl ? "El estudiante compartió este enlace como material de referencia: " + selectedSourceUrl + ". Úsalo solo si puedes acceder a su contenido mediante una fuente disponible; si no puedes consultarlo, dilo con transparencia y enseña el tema sin fingir que lo leíste." : "",
-    ].filter(Boolean).join("\n\n");
-    voiceUserTextRef.current = "";
-    voiceUserMessageVisibleRef.current = false;
-    voiceResponseDoneRef.current = false;
-    voiceTurnPersistedRef.current = false;
-    waitingForVoiceReplyRef.current = false;
-    voiceAssistantTextRef.current = "";
-    voiceAssistantMessageIdRef.current = null;
-    voiceUserMessageIdRef.current = null;
-    lastSubmittedMessageRef.current = null;
-    lastTutorRequestErrorRef.current = "";
-    setVoiceStatus("Conectando con Gemini Live…");
-    try {
-      // Output channel first; the microphone opens when the student presses it.
-      await toggleVoiceMode(true, false, false, true);
-    } finally {
-      classStartInFlightRef.current = false;
     }
   }
 
@@ -5999,8 +5964,11 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
     // the real Studdy-style class with native voice and a board synchronized
     // by spokenCue. Students and any blocked/misconfigured case fall through
     // to the turn-based Cloudflare class below.
-    if (await canUseGeminiLiveClass()) {
-      await openGeminiLiveTesterClass(selectedTopic, selectedSourceUrl, lessonTitle);
+    // Studdy architecture: streamed NDJSON actions drive voice and board together.
+    if (await canUseStuddyStreamClass()) {
+      setStuddyClass({ key: Date.now(), topic: selectedTopic, title: lessonTitle, subject: selectedSubject });
+      setClassPreparing(false);
+      classStartInFlightRef.current = false;
       return;
     }
 
@@ -7469,6 +7437,15 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
 
   return (
     <>
+    {studdyClass ? (
+      <OmegaXStuddyClass
+        key={studdyClass.key}
+        topic={studdyClass.topic}
+        title={studdyClass.title}
+        subject={studdyClass.subject}
+        onExit={() => { setStuddyClass(null); setClassPreparing(false); setShowClassLauncher(true); }}
+      />
+    ) : null}
     <aside id="orby-tutor-panel" data-orby-theme={workspace ? "light" : globalTheme} data-orby-workspace={workspace ? "true" : "false"} aria-label={"Asistente de estudio " + assistantLabel} className={workspace && workspaceMode === "voice"
       ? "fixed inset-x-0 top-[72px] bottom-0 z-[80] flex h-[calc(100dvh-72px)] min-h-0 w-screen flex-col overflow-hidden rounded-none border-0 bg-white text-slate-900 shadow-none"
       : workspace

@@ -1,0 +1,149 @@
+import { NextResponse } from "next/server";
+import { GoogleGenAI } from "@google/genai";
+import { createClient } from "@/lib/supabase/server";
+import { CloudflareWorkersAIError, generateCloudflareText, isCloudflareWorkersAIConfigured } from "@/lib/ai/cloudflare-workers-ai";
+import { normalizeOrbyStudyTopic } from "@/lib/ai/orby-class-start";
+import { classifyOutOfScopeRequest, getOutOfScopeReply } from "@/lib/ai/orby-scope";
+import {
+  OMEGAX_STREAM_SYSTEM_PROMPT,
+  buildOmegaXTurnPrompt,
+  createOmegaXLineParser,
+  type OmegaXAction,
+  type OmegaXClassEvent,
+} from "@/lib/ai/omegax-stream-protocol";
+import { isGeminiFreeTierConfigured, isGeminiLiveAdultTester, shouldBlockGeminiApiForStudentAudience } from "@/lib/ai/provider-free-tier";
+import { getContentLengthError, isSameOriginMutation } from "@/lib/security/request-guards";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+const noStore = { "Cache-Control": "private, no-store" };
+const EVENTS: readonly OmegaXClassEvent[] = ["start", "continue", "student", "no-answer"];
+
+function classModel(): string {
+  const configured = process.env.OMEGAX_CLASS_MODEL?.trim() ?? "";
+  return /^gemini-[a-z0-9.-]{3,40}$/i.test(configured) ? configured : "gemini-3.1-flash-lite";
+}
+
+function clean(value: unknown, max: number): string {
+  return typeof value === "string" ? value.normalize("NFC").replace(/[\u0000-\u0008\u000b-\u001f]/g, " ").trim().slice(-max) : "";
+}
+
+type Provider = "gemini" | "cloudflare" | null;
+
+async function resolveProvider(email: string | null | undefined): Promise<Provider> {
+  // Gemini API stays blocked for students; adult testers on local/Preview may use it.
+  if (isGeminiFreeTierConfigured() && (!shouldBlockGeminiApiForStudentAudience() || isGeminiLiveAdultTester(email))) return "gemini";
+  if (isCloudflareWorkersAIConfigured()) return "cloudflare";
+  return null;
+}
+
+/** Availability probe for the Start button and the voice choice. */
+export async function GET() {
+  const supabase = await createClient();
+  const { data: { user }, error } = await supabase.auth.getUser();
+  if (error || !user) return NextResponse.json({ available: false }, { status: 401, headers: noStore });
+  const provider = await resolveProvider(user.email);
+  return NextResponse.json({ available: Boolean(provider), provider, geminiVoice: provider === "gemini" }, { headers: noStore });
+}
+
+/**
+ * Streams one block of the class as NDJSON actions. The browser starts
+ * speaking and drawing from the first line, and asks for the next block
+ * while the current one is still being taught.
+ */
+export async function POST(request: Request) {
+  if (!isSameOriginMutation(request)) return NextResponse.json({ error: "La solicitud no es válida." }, { status: 403, headers: noStore });
+  const sizeError = getContentLengthError(request, 32 * 1024);
+  if (sizeError) return NextResponse.json({ error: sizeError.message }, { status: sizeError.status, headers: noStore });
+
+  const supabase = await createClient();
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError || !user) return NextResponse.json({ error: "Inicia sesión para continuar la clase." }, { status: 401, headers: noStore });
+
+  const body = await request.json().catch(() => null) as Record<string, unknown> | null;
+  const topic = normalizeOrbyStudyTopic(body?.topic);
+  const event = EVENTS.includes(body?.event as OmegaXClassEvent) ? body?.event as OmegaXClassEvent : null;
+  if (!topic || !event) return NextResponse.json({ error: "La clase no es válida." }, { status: 400, headers: noStore });
+  const message = clean(body?.message, 600);
+  if (event === "student" && !message) return NextResponse.json({ error: "Falta el mensaje del estudiante." }, { status: 400, headers: noStore });
+
+  const provider = await resolveProvider(user.email);
+  if (!provider) {
+    return NextResponse.json({ error: "El motor de la clase no está configurado. Ejecuta npm run doctor:omegax para ver qué falta." }, { status: 503, headers: noStore });
+  }
+
+  const encoder = new TextEncoder();
+  const emit = (controller: ReadableStreamDefaultController<Uint8Array>, action: OmegaXAction) =>
+    controller.enqueue(encoder.encode(JSON.stringify(action) + "\n"));
+
+  // Off-topic interruptions get a local, deterministic redirect.
+  const outOfScope = event === "student" ? classifyOutOfScopeRequest(message) : null;
+  if (outOfScope) {
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        emit(controller, { a: "say", text: getOutOfScopeReply(outOfScope, message) });
+        controller.close();
+      },
+    });
+    return new Response(stream, { headers: { ...noStore, "Content-Type": "application/x-ndjson; charset=utf-8" } });
+  }
+
+  const userPrompt = buildOmegaXTurnPrompt({
+    topic,
+    title: clean(body?.title, 80) || topic,
+    event,
+    message,
+    transcript: clean(body?.transcript, 4_000),
+    board: clean(body?.board, 3_000),
+    lastQuestion: clean(body?.lastQuestion, 300),
+  });
+
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      let emitted = 0;
+      const parser = createOmegaXLineParser((action) => {
+        emitted += 1;
+        emit(controller, action);
+      });
+      try {
+        if (provider === "gemini") {
+          const client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY?.trim() ?? "" });
+          const response = await client.models.generateContentStream({
+            model: classModel(),
+            contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+            config: {
+              systemInstruction: OMEGAX_STREAM_SYSTEM_PROMPT,
+              temperature: 0.75,
+              maxOutputTokens: 2_400,
+              abortSignal: request.signal,
+            },
+          });
+          for await (const chunk of response) {
+            if (request.signal.aborted) break;
+            if (typeof chunk.text === "string" && chunk.text) parser.push(chunk.text);
+          }
+        } else {
+          parser.push(await generateCloudflareText(OMEGAX_STREAM_SYSTEM_PROMPT, userPrompt, 1_800));
+        }
+        parser.end();
+        if (!emitted) emit(controller, { a: "say", text: "Dame un segundo, sigo con la explicación." });
+      } catch (error) {
+        const quota = (error instanceof CloudflareWorkersAIError && (error.code === "QUOTA_EXCEEDED" || error.code === "DAILY_BUDGET_EXCEEDED"))
+          || /429|quota|RESOURCE_EXHAUSTED/i.test(error instanceof Error ? error.message : "");
+        console.error("[OmegaX Class] Stream failed.", {
+          provider,
+          name: error instanceof Error ? error.name : "UnknownError",
+          code: error instanceof CloudflareWorkersAIError ? error.code : undefined,
+        });
+        if (!request.signal.aborted) {
+          controller.enqueue(encoder.encode(JSON.stringify({ error: quota ? "quota" : "provider" }) + "\n"));
+        }
+      } finally {
+        try { controller.close(); } catch { /* already closed */ }
+      }
+    },
+  });
+  return new Response(stream, { headers: { ...noStore, "Content-Type": "application/x-ndjson; charset=utf-8", "X-Accel-Buffering": "no" } });
+}

@@ -1,0 +1,735 @@
+"use client";
+
+/**
+ * OmegaX live class — Studdy architecture.
+ *
+ * A text model streams NDJSON actions (say / write / circle / highlight /
+ * image / diagram / ask). This engine executes each line as soon as it
+ * arrives: speech and drawing happen together, the board grows in columns
+ * and the camera pans to the newest column. When a block ends without a
+ * question, the next block is requested while the teacher is still talking,
+ * so the class never stops on its own. The student can interrupt at any time
+ * by voice or text, and the teacher answers immediately and continues.
+ */
+
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { Keyboard, LogOut, Mic, MicOff, Pause, Play, Send, Volume2, VolumeX } from "lucide-react";
+import { IllustrationImage } from "@/components/aprender/OrbyBoard";
+import { createOrbyTeachingIllustration } from "@/components/aprender/orby-illustration-client";
+import { createOmegaXLineParser, type OmegaXAction, type OmegaXClassEvent, type OmegaXWriteStyle } from "@/lib/ai/omegax-stream-protocol";
+import type { OrbyIllustrationLabel } from "@/lib/ai/orby-illustration";
+
+type BoardElement = {
+  id: string;
+  kind: "title" | "write" | "image" | "diagram";
+  col: number;
+  style?: OmegaXWriteStyle;
+  text?: string;
+  marks: string[];
+  markAll?: boolean;
+  circle?: "blue" | "red";
+  image?: { status: "loading" | "ready" | "failed"; caption: string; src?: string; labels?: OrbyIllustrationLabel[] };
+  diagram?: Extract<OmegaXAction, { a: "diagram" }>;
+  bornAt: number;
+};
+
+const CHAR_MS = 26;
+const TITLE_CHAR_MS = 55;
+const ANSWER_WAIT_MS = 12_000;
+const START_SPEECH_AFTER_MS = 2_500;
+
+function wait(ms: number) {
+  return new Promise<void>((resolve) => window.setTimeout(resolve, ms));
+}
+
+function writeDuration(text: string, perChar = CHAR_MS) {
+  return Math.min(4_200, Math.max(500, text.length * perChar));
+}
+
+/** Best natural Spanish voice available in this browser (Edge "Online (Natural)" voices are excellent). */
+function pickSpanishVoice(): SpeechSynthesisVoice | null {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return null;
+  const voices = window.speechSynthesis.getVoices().filter((voice) => /^es(-|_|$)/i.test(voice.lang));
+  const score = (voice: SpeechSynthesisVoice) =>
+    (/natural|online|neural/i.test(voice.name) ? 40 : 0)
+    + (/es-CO/i.test(voice.lang) ? 20 : /es-(MX|US|419)/i.test(voice.lang) ? 12 : 0)
+    + (/salome|dalia|paloma|elvira|google/i.test(voice.name) ? 8 : 0)
+    + (/female|mujer|salome|dalia|paloma|elvira|helena|sabina/i.test(voice.name) ? 3 : 0);
+  return voices.sort((a, b) => score(b) - score(a))[0] ?? null;
+}
+
+type RecognitionLike = {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+  onresult: ((event: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null;
+  onend: (() => void) | null;
+  onerror: ((event: { error?: string }) => void) | null;
+};
+
+function createRecognition(): RecognitionLike | null {
+  const ctor = (window as unknown as { SpeechRecognition?: new () => RecognitionLike; webkitSpeechRecognition?: new () => RecognitionLike }).SpeechRecognition
+    ?? (window as unknown as { webkitSpeechRecognition?: new () => RecognitionLike }).webkitSpeechRecognition;
+  return ctor ? new ctor() : null;
+}
+
+function normalizeForEcho(value: string) {
+  return value.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9ñ ]/g, " ").replace(/\s+/g, " ").trim();
+}
+
+export default function OmegaXStuddyClass({
+  topic,
+  title,
+  subject,
+  onExit,
+}: {
+  topic: string;
+  title: string;
+  subject: string;
+  onExit: () => void;
+}) {
+  const [elements, setElements] = useState<BoardElement[]>(() => [{ id: "title", kind: "title", col: 0, text: title, marks: [], bornAt: Date.now() }]);
+  const [subtitle, setSubtitle] = useState({ text: "", spoken: 0 });
+  const [paused, setPaused] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [micOn, setMicOn] = useState(false);
+  const [typing, setTyping] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [status, setStatus] = useState("");
+  const [error, setError] = useState("");
+  const [viewport, setViewport] = useState({ width: 1200, height: 700 });
+
+  const queueRef = useRef<OmegaXAction[]>([]);
+  const wakeRef = useRef<(() => void) | null>(null);
+  const requestRef = useRef<AbortController | null>(null);
+  const streamOpenRef = useRef(false);
+  const stoppedRef = useRef(false);
+  const pausedRef = useRef(false);
+  const mutedRef = useRef(false);
+  const generationRef = useRef(0);
+  const transcriptRef = useRef("");
+  const elementsRef = useRef(elements);
+  const currentColRef = useRef(0);
+  const awaitingAnswerRef = useRef<string | null>(null);
+  const answerTimerRef = useRef<number | null>(null);
+  const speakingTextRef = useRef("");
+  const speechEndRef = useRef<(() => void) | null>(null);
+  const recognitionRef = useRef<RecognitionLike | null>(null);
+  const micWantedRef = useRef(false);
+  const voiceRef = useRef<SpeechSynthesisVoice | null>(null);
+  const startedAtRef = useRef(Date.now());
+  const boardRef = useRef<HTMLDivElement | null>(null);
+  const failuresRef = useRef(0);
+
+  useEffect(() => { elementsRef.current = elements; }, [elements]);
+
+  // ── Layout: columns sized to the screen, camera pans to the newest one ──
+  useEffect(() => {
+    const measure = () => setViewport({ width: window.innerWidth, height: window.innerHeight });
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, []);
+  const columnWidth = Math.round(Math.min(560, Math.max(320, viewport.width * (viewport.width < 768 ? 0.86 : 0.34))));
+  const columnGap = viewport.width < 768 ? 28 : 56;
+  const sidePadding = viewport.width < 768 ? 18 : 48;
+  const columnCount = Math.max(1, ...elements.map((element) => element.col + 1));
+  const cameraX = Math.max(0, sidePadding + columnCount * columnWidth + (columnCount - 1) * columnGap + sidePadding - viewport.width);
+
+  // When the newest element overflows its column, move it to a new column.
+  useLayoutEffect(() => {
+    const board = boardRef.current;
+    if (!board) return;
+    const column = board.querySelector<HTMLElement>(`[data-omx-col="${currentColRef.current}"]`);
+    if (!column) return;
+    const strip = board.querySelector<HTMLElement>(".omx-strip");
+    const topPadding = strip ? parseFloat(getComputedStyle(strip).paddingTop) || 0 : 0;
+    const available = board.clientHeight - topPadding - 24;
+    const items = Array.from(column.querySelectorAll<HTMLElement>("[data-omx-el]"));
+    if (items.length < 2) return;
+    const last = items[items.length - 1];
+    if (last.offsetTop + last.offsetHeight > available) {
+      const movedId = last.dataset.omxEl;
+      currentColRef.current += 1;
+      const nextCol = currentColRef.current;
+      setElements((current) => current.map((element) => element.id === movedId ? { ...element, col: nextCol } : element));
+    }
+  }, [elements, viewport]);
+
+  // ── Speech ──
+  useEffect(() => {
+    if (!("speechSynthesis" in window)) return;
+    const choose = () => { voiceRef.current = pickSpanishVoice(); };
+    choose();
+    window.speechSynthesis.addEventListener("voiceschanged", choose);
+    return () => window.speechSynthesis.removeEventListener("voiceschanged", choose);
+  }, []);
+
+  const speak = useCallback((text: string) => new Promise<void>((resolve) => {
+    speakingTextRef.current = text;
+    setSubtitle({ text, spoken: 0 });
+    transcriptRef.current = (transcriptRef.current + "\nProfe: " + text).slice(-4_000);
+    if (!("speechSynthesis" in window) || mutedRef.current) {
+      // Muted: keep the class moving at reading speed.
+      const timer = window.setTimeout(() => { speechEndRef.current = null; resolve(); }, Math.max(1_200, text.length * 55));
+      speechEndRef.current = () => { window.clearTimeout(timer); resolve(); };
+      return;
+    }
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = voiceRef.current?.lang ?? "es-CO";
+    if (voiceRef.current) utterance.voice = voiceRef.current;
+    utterance.rate = 1.04;
+    utterance.pitch = 1;
+    let settled = false;
+    // Some browsers occasionally never fire onend; never let that freeze the class.
+    const safety = window.setTimeout(() => done(), Math.max(8_000, text.length * 140));
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(safety);
+      speechEndRef.current = null;
+      setSubtitle((current) => current.text === text ? { text, spoken: text.length } : current);
+      resolve();
+    };
+    utterance.onboundary = (event) => setSubtitle((current) => current.text === text ? { text, spoken: event.charIndex + (event.charLength || 0) } : current);
+    utterance.onend = done;
+    utterance.onerror = done;
+    speechEndRef.current = () => { window.speechSynthesis.cancel(); done(); };
+    window.speechSynthesis.speak(utterance);
+  }), []);
+
+  const stopSpeech = useCallback(() => {
+    speechEndRef.current?.();
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  }, []);
+
+  // ── Board operations ──
+  const addElement = useCallback((element: Omit<BoardElement, "col" | "marks" | "bornAt"> & { marks?: string[] }) => {
+    setElements((current) => {
+      const withoutDuplicate = current.filter((item) => item.id !== element.id);
+      return [...withoutDuplicate, { marks: [], ...element, col: currentColRef.current, bornAt: Date.now() }];
+    });
+  }, []);
+
+  const updateElement = useCallback((id: string, patch: (element: BoardElement) => BoardElement) => {
+    setElements((current) => current.map((element) => element.id === id ? patch(element) : element));
+  }, []);
+
+  const boardSummary = useCallback(() => elementsRef.current
+    .slice(-40)
+    .map((element) => element.id + ": " + (element.text ?? element.image?.caption ?? element.diagram?.title ?? "").replace(/\s+/g, " ").slice(0, 90))
+    .join("\n"), []);
+
+  // ── Streaming blocks ──
+  const wake = useCallback(() => {
+    const resolve = wakeRef.current;
+    wakeRef.current = null;
+    resolve?.();
+  }, []);
+
+  const requestBlock = useCallback(async (event: OmegaXClassEvent, message?: string) => {
+    requestRef.current?.abort();
+    const controller = new AbortController();
+    requestRef.current = controller;
+    streamOpenRef.current = true;
+    const generation = generationRef.current;
+    try {
+      const response = await fetch("/api/orby/studdy-stream", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({
+          topic,
+          title,
+          event,
+          message,
+          transcript: transcriptRef.current,
+          board: boardSummary(),
+          lastQuestion: awaitingAnswerRef.current ?? undefined,
+        }),
+      });
+      if (!response.ok || !response.body) {
+        const payload = await response.json().catch(() => ({})) as { error?: unknown };
+        throw new Error(typeof payload.error === "string" ? payload.error : "No pude continuar la clase.");
+      }
+      let providerError = "";
+      const parser = createOmegaXLineParser((action) => {
+        if (generation !== generationRef.current) return;
+        queueRef.current.push(action);
+        wake();
+      });
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const chunk = decoder.decode(value, { stream: true });
+        if (chunk.includes("\"error\"")) {
+          const match = chunk.match(/\{"error":"(\w+)"\}/);
+          if (match) providerError = match[1];
+        }
+        parser.push(chunk);
+      }
+      parser.end();
+      if (providerError) throw new Error(providerError === "quota"
+        ? "Se agotó la cuota gratuita del modelo por ahora. Espera un momento y escríbeme para seguir."
+        : "El modelo no respondió. Sigo en cuanto me escribas o actives el micrófono.");
+      failuresRef.current = 0;
+      setError("");
+    } catch (caught) {
+      if (controller.signal.aborted) return;
+      failuresRef.current += 1;
+      setError(caught instanceof Error ? caught.message : "No pude continuar la clase.");
+    } finally {
+      if (requestRef.current === controller) {
+        requestRef.current = null;
+        streamOpenRef.current = false;
+        wake();
+      }
+    }
+  }, [boardSummary, title, topic, wake]);
+
+  const clearAnswerTimer = useCallback(() => {
+    if (answerTimerRef.current !== null) window.clearTimeout(answerTimerRef.current);
+    answerTimerRef.current = null;
+  }, []);
+
+  /** The student spoke or typed: stop everything and let the teacher answer now. */
+  const interrupt = useCallback((message: string) => {
+    const clean = message.trim().slice(0, 600);
+    if (!clean) return;
+    generationRef.current += 1;
+    requestRef.current?.abort();
+    queueRef.current = [];
+    clearAnswerTimer();
+    stopSpeech();
+    transcriptRef.current = (transcriptRef.current + "\nEstudiante: " + clean).slice(-4_000);
+    setSubtitle({ text: "", spoken: 0 });
+    setStatus("Te escuché: «" + clean.slice(0, 80) + "»");
+    awaitingAnswerRef.current = null;
+    if (pausedRef.current) { pausedRef.current = false; setPaused(false); }
+    void requestBlock("student", clean);
+  }, [clearAnswerTimer, requestBlock, stopSpeech]);
+
+  // ── Sequencer: executes actions in order, speech and drawing together ──
+  useEffect(() => {
+    stoppedRef.current = false;
+    startedAtRef.current = Date.now();
+    void requestBlock("start");
+    let lastSpeech: Promise<void> = Promise.resolve();
+
+    const run = async () => {
+      // Title writes and gets highlighted; the explanation starts ~2.5 s after.
+      await wait(START_SPEECH_AFTER_MS);
+      while (!stoppedRef.current) {
+        if (pausedRef.current) {
+          await new Promise<void>((resolve) => { wakeRef.current = resolve; });
+          continue;
+        }
+        const action = queueRef.current.shift();
+        if (!action) {
+          await lastSpeech;
+          if (stoppedRef.current) break;
+          if (queueRef.current.length) continue;
+          if (!streamOpenRef.current && !awaitingAnswerRef.current && failuresRef.current < 3) {
+            setStatus("");
+            void requestBlock("continue");
+          }
+          await new Promise<void>((resolve) => { wakeRef.current = resolve; });
+          continue;
+        }
+        const generation = generationRef.current;
+        switch (action.a) {
+          case "say": {
+            await lastSpeech;
+            if (generation !== generationRef.current) break;
+            lastSpeech = speak(action.text);
+            // Ask for the next block early so there is no silence between blocks.
+            const remainingSpeech = queueRef.current.filter((item) => item.a === "say" || item.a === "ask").length;
+            if (remainingSpeech <= 1 && !streamOpenRef.current && !awaitingAnswerRef.current && !queueRef.current.some((item) => item.a === "ask")) {
+              void requestBlock("continue");
+            }
+            break;
+          }
+          case "ask": {
+            await lastSpeech;
+            if (generation !== generationRef.current) break;
+            awaitingAnswerRef.current = action.text;
+            lastSpeech = speak(action.text);
+            await lastSpeech;
+            if (generation !== generationRef.current) break;
+            setStatus("Te toca: responde con el micrófono o escribiendo");
+            clearAnswerTimer();
+            answerTimerRef.current = window.setTimeout(() => {
+              answerTimerRef.current = null;
+              if (awaitingAnswerRef.current !== action.text || pausedRef.current) return;
+              setStatus("");
+              // The request body captures lastQuestion synchronously before this reset.
+              void requestBlock("no-answer");
+              awaitingAnswerRef.current = null;
+            }, ANSWER_WAIT_MS);
+            break;
+          }
+          case "write":
+            addElement({ id: action.id, kind: "write", style: action.style, text: action.text });
+            await wait(writeDuration(action.text) + 120);
+            break;
+          case "circle":
+            updateElement(action.target, (element) => ({ ...element, circle: action.color }));
+            await wait(650);
+            break;
+          case "highlight":
+            updateElement(action.target, (element) => action.words
+              ? { ...element, marks: [...element.marks, action.words] }
+              : { ...element, markAll: true });
+            await wait(600);
+            break;
+          case "image": {
+            addElement({ id: action.id, kind: "image", image: { status: "loading", caption: action.caption } });
+            const elementId = action.id;
+            void createOrbyTeachingIllustration({
+              assistantName: "OmegaX",
+              subject,
+              topic,
+              prompt: action.prompt,
+              context: action.caption,
+              signal: new AbortController().signal,
+            }).then(({ imagePath, labels }) => updateElement(elementId, (element) => ({
+              ...element,
+              image: { status: "ready", caption: element.image?.caption ?? "", src: imagePath, labels },
+            }))).catch(() => updateElement(elementId, (element) => ({
+              ...element,
+              image: { status: "failed", caption: element.image?.caption ?? "" },
+            })));
+            await wait(400);
+            break;
+          }
+          case "diagram":
+            addElement({ id: action.id, kind: "diagram", diagram: action });
+            await wait(900 + action.nodes.length * 180);
+            break;
+          case "newcol":
+            if (elementsRef.current.some((element) => element.col === currentColRef.current)) currentColRef.current += 1;
+            break;
+        }
+      }
+    };
+    void run();
+    return () => {
+      stoppedRef.current = true;
+      requestRef.current?.abort();
+      wake();
+      stopSpeech();
+      recognitionRef.current?.abort();
+      clearAnswerTimer();
+    };
+    // The class engine mounts once per class.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // ── Controls ──
+  function togglePause() {
+    const next = !pausedRef.current;
+    pausedRef.current = next;
+    setPaused(next);
+    if (next) {
+      if ("speechSynthesis" in window) window.speechSynthesis.pause();
+    } else {
+      if ("speechSynthesis" in window) window.speechSynthesis.resume();
+      wake();
+    }
+  }
+
+  function toggleMute() {
+    const next = !mutedRef.current;
+    mutedRef.current = next;
+    setMuted(next);
+    if (next && "speechSynthesis" in window) window.speechSynthesis.cancel();
+  }
+
+  function startMic() {
+    const recognition = createRecognition();
+    if (!recognition) {
+      setError("Este navegador no reconoce voz. Usa Chrome o Edge, o escribe tu pregunta.");
+      return;
+    }
+    recognition.lang = "es-CO";
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    let pendingFinal = "";
+    recognition.onresult = (event) => {
+      let interim = "";
+      for (let index = event.resultIndex; index < event.results.length; index += 1) {
+        const result = event.results[index];
+        if (result.isFinal) pendingFinal += " " + result[0].transcript;
+        else interim += result[0].transcript;
+      }
+      const heard = normalizeForEcho(pendingFinal + " " + interim);
+      const teacher = normalizeForEcho(speakingTextRef.current);
+      // Ignore the microphone hearing the teacher's own voice.
+      const isEcho = heard.length > 0 && teacher.includes(heard.slice(0, Math.min(40, heard.length)));
+      if (!isEcho && heard.split(" ").length >= 2 && speechEndRef.current) stopSpeech();
+      const finalText = pendingFinal.trim();
+      if (finalText && !normalizeForEcho(speakingTextRef.current).includes(normalizeForEcho(finalText))) {
+        pendingFinal = "";
+        interrupt(finalText);
+      } else if (finalText) {
+        pendingFinal = "";
+      }
+    };
+    recognition.onerror = (event) => {
+      if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+        micWantedRef.current = false;
+        setMicOn(false);
+        setError("No tengo permiso para usar el micrófono. Actívalo en el navegador o escribe tu pregunta.");
+      }
+    };
+    recognition.onend = () => {
+      // Chrome stops continuous recognition after silence; keep listening while on.
+      if (micWantedRef.current && !stoppedRef.current) {
+        try { recognition.start(); } catch { /* already started */ }
+      }
+    };
+    recognitionRef.current = recognition;
+    micWantedRef.current = true;
+    try {
+      recognition.start();
+      setMicOn(true);
+    } catch {
+      setError("No se pudo abrir el micrófono.");
+    }
+  }
+
+  function toggleMic() {
+    if (micOn) {
+      micWantedRef.current = false;
+      recognitionRef.current?.stop();
+      recognitionRef.current = null;
+      setMicOn(false);
+      return;
+    }
+    startMic();
+  }
+
+  function submitDraft(event: FormEvent) {
+    event.preventDefault();
+    const message = draft.trim();
+    if (!message) return;
+    setDraft("");
+    interrupt(message);
+  }
+
+  function exitClass() {
+    stoppedRef.current = true;
+    micWantedRef.current = false;
+    recognitionRef.current?.abort();
+    requestRef.current?.abort();
+    stopSpeech();
+    onExit();
+  }
+
+  const columns = useMemo(() => {
+    const grouped: BoardElement[][] = Array.from({ length: columnCount }, () => []);
+    for (const element of elements) grouped[Math.min(element.col, columnCount - 1)].push(element);
+    return grouped;
+  }, [elements, columnCount]);
+
+  const spokenPart = subtitle.text.slice(0, subtitle.spoken);
+  const pendingPart = subtitle.text.slice(subtitle.spoken);
+
+  return (
+    <div className="omx-class fixed inset-0 z-[95] flex flex-col bg-[#fffdf8]" role="dialog" aria-label={"Clase: " + title}>
+      <div ref={boardRef} className="omx-board relative min-h-0 flex-1 overflow-hidden">
+        <div
+          className="omx-strip absolute inset-y-0 left-0 flex"
+          style={{ transform: `translateX(${-cameraX}px)`, paddingLeft: sidePadding, paddingRight: sidePadding, gap: columnGap, paddingTop: viewport.width < 768 ? 64 : 72 }}
+        >
+          {columns.map((column, columnIndex) => (
+            <div key={columnIndex} data-omx-col={columnIndex} className="omx-column relative flex shrink-0 flex-col gap-5" style={{ width: columnWidth }}>
+              {column.map((element) => <BoardItem key={element.id} element={element} />)}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="omx-subtitle pointer-events-none" aria-live="polite">
+        {subtitle.text ? <p><span className="omx-spoken">{spokenPart}</span><span className="omx-pending">{pendingPart}</span></p> : null}
+        {status ? <p className="omx-status">{status}</p> : null}
+        {error ? <p className="omx-error">{error}</p> : null}
+      </div>
+
+      <div className="omx-controls">
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={exitClass} aria-label="Salir de la clase" className="omx-btn"><LogOut size={18} /></button>
+          <button type="button" onClick={togglePause} aria-label={paused ? "Continuar la clase" : "Pausar la clase"} className="omx-btn">{paused ? <Play size={18} /> : <Pause size={18} />}</button>
+          <button type="button" onClick={toggleMute} aria-label={muted ? "Activar voz" : "Silenciar voz"} className="omx-btn">{muted ? <VolumeX size={18} /> : <Volume2 size={18} />}</button>
+        </div>
+        <div className="flex items-center gap-2">
+          {typing ? (
+            <form onSubmit={submitDraft} className="omx-input">
+              <input autoFocus value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Pregúntale algo al profe…" maxLength={600} />
+              <button type="submit" aria-label="Enviar"><Send size={16} /></button>
+            </form>
+          ) : null}
+          <button type="button" onClick={() => setTyping((current) => !current)} aria-label="Escribir al profe" className="omx-btn"><Keyboard size={18} /></button>
+          <button type="button" onClick={toggleMic} aria-label={micOn ? "Apagar micrófono" : "Hablar con el profe"} className={"omx-mic" + (micOn ? " is-on" : "")}>{micOn ? <Mic size={22} /> : <MicOff size={22} />}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function renderMarked(text: string, marks: string[], perChar: number, startDelay: number) {
+  // Split into marked / unmarked segments, then reveal character by character.
+  const lowered = text.toLocaleLowerCase("es");
+  const ranges: Array<[number, number]> = [];
+  for (const mark of marks) {
+    const index = lowered.indexOf(mark.toLocaleLowerCase("es"));
+    if (index >= 0) ranges.push([index, index + mark.length]);
+  }
+  ranges.sort((a, b) => a[0] - b[0]);
+  const segments: Array<{ text: string; marked: boolean; start: number }> = [];
+  let cursor = 0;
+  for (const [start, end] of ranges) {
+    if (start < cursor) continue;
+    if (start > cursor) segments.push({ text: text.slice(cursor, start), marked: false, start: cursor });
+    segments.push({ text: text.slice(start, end), marked: true, start });
+    cursor = end;
+  }
+  if (cursor < text.length) segments.push({ text: text.slice(cursor), marked: false, start: cursor });
+  return segments.map((segment, segmentIndex) => {
+    const chars = Array.from(segment.text).map((char, index) => (
+      char === "\n"
+        ? <br key={index} />
+        : <span key={index} className="omx-char" style={{ animationDelay: `${startDelay + (segment.start + index) * perChar}ms` }}>{char}</span>
+    ));
+    return segment.marked ? <mark key={segmentIndex} className="omx-mark">{chars}</mark> : <span key={segmentIndex}>{chars}</span>;
+  });
+}
+
+function BoardItem({ element }: { element: BoardElement }) {
+  const circle = element.circle ? (
+    <svg className={"omx-circle omx-circle-" + element.circle} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M 50 3 C 82 2, 99 22, 98 50 C 97 80, 76 98, 48 97 C 20 96, 2 78, 3 49 C 4 22, 22 5, 56 4" pathLength={1} />
+    </svg>
+  ) : null;
+
+  if (element.kind === "title") {
+    const duration = writeDuration(element.text ?? "", TITLE_CHAR_MS);
+    return (
+      <div data-omx-el={element.id} className="omx-item relative">
+        <h1 className="omx-title" style={{ ["--omx-marker-delay"]: `${duration + 80}ms` } as CSSProperties}>
+          {renderMarked(element.text ?? "", [], TITLE_CHAR_MS, 0)}
+        </h1>
+      </div>
+    );
+  }
+
+  if (element.kind === "write") {
+    return (
+      <div data-omx-el={element.id} className={"omx-item relative omx-style-" + (element.style ?? "text") + (element.markAll ? " omx-mark-all" : "")}>
+        <p className="omx-write">{renderMarked(element.text ?? "", element.marks, CHAR_MS, 0)}</p>
+        {circle}
+      </div>
+    );
+  }
+
+  if (element.kind === "image") {
+    const image = element.image;
+    if (!image || image.status === "failed") {
+      return image?.caption ? (
+        <div data-omx-el={element.id} className="omx-item relative omx-style-text"><p className="omx-write">{image.caption}</p>{circle}</div>
+      ) : <div data-omx-el={element.id} className="hidden" />;
+    }
+    return (
+      <div data-omx-el={element.id} className="omx-item relative omx-image">
+        {image.status === "loading" ? (
+          <div className="omx-image-loading" aria-label={"Dibujando: " + image.caption}>
+            {Array.from({ length: 42 }, (_, index) => <span key={index} style={{ animationDelay: `${(index % 7) * 90 + Math.floor(index / 7) * 60}ms` }} />)}
+          </div>
+        ) : (
+          <div className="orby-board omx-image-ready">
+            <IllustrationImage visual={{ type: "image", title: image.caption, src: image.src ?? "", alt: image.caption || "Ilustración de la clase", ...(image.labels?.length ? { labels: image.labels } : {}) }} />
+          </div>
+        )}
+        {circle}
+      </div>
+    );
+  }
+
+  if (element.kind === "diagram" && element.diagram) {
+    return (
+      <div data-omx-el={element.id} className="omx-item relative">
+        <Diagram diagram={element.diagram} />
+        {circle}
+      </div>
+    );
+  }
+  return null;
+}
+
+const DIAGRAM_COLORS = ["#4b9fd8", "#5f8fd0", "#e2a03f", "#3db6a6", "#9b7fd6", "#e07a8b"];
+
+/** Studdy-style hand-drawn flow: layered top-down boxes with arrows. */
+function Diagram({ diagram }: { diagram: Extract<OmegaXAction, { a: "diagram" }> }) {
+  const levels = new Map<string, number>();
+  const incoming = new Map(diagram.nodes.map((node) => [node.id, 0]));
+  for (const edge of diagram.edges) incoming.set(edge.to, (incoming.get(edge.to) ?? 0) + 1);
+  const roots = diagram.nodes.filter((node) => !incoming.get(node.id)).map((node) => node.id);
+  const queue = (roots.length ? roots : [diagram.nodes[0].id]).map((id) => ({ id, level: 0 }));
+  for (let guard = 0; queue.length && guard < 200; guard += 1) {
+    const { id, level } = queue.shift()!;
+    if ((levels.get(id) ?? -1) >= level) continue;
+    levels.set(id, level);
+    for (const edge of diagram.edges) if (edge.from === id && level < 8) queue.push({ id: edge.to, level: level + 1 });
+  }
+  for (const node of diagram.nodes) if (!levels.has(node.id)) levels.set(node.id, Math.max(0, ...levels.values()) + 1);
+  const rows = new Map<number, string[]>();
+  for (const node of diagram.nodes) {
+    const level = levels.get(node.id) ?? 0;
+    rows.set(level, [...(rows.get(level) ?? []), node.id]);
+  }
+  const rowHeight = 26;
+  const boxHeight = 13;
+  const titleOffset = diagram.title ? 9 : 2;
+  const positions = new Map<string, { x: number; y: number; w: number }>();
+  for (const [level, ids] of rows) {
+    ids.forEach((id, index) => {
+      const label = diagram.nodes.find((node) => node.id === id)?.label ?? "";
+      const w = Math.min(96 / ids.length - 4, Math.max(26, label.length * 2.1 + 8));
+      const x = (100 / (ids.length + 1)) * (index + 1);
+      positions.set(id, { x, y: titleOffset + level * rowHeight, w });
+    });
+  }
+  const height = titleOffset + (Math.max(...rows.keys()) + 1) * rowHeight;
+  const markerId = "omx-arrow-" + diagram.id;
+  return (
+    <svg viewBox={`0 0 100 ${height}`} className="omx-diagram w-full" role="img" aria-label={diagram.title || "Diagrama"}>
+      <defs>
+        <marker id={markerId} markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto"><path d="M0,0 L5,2.5 L0,5 z" fill="#555" /></marker>
+      </defs>
+      {diagram.title ? <text x="0" y="5" fontSize="4.2" fontWeight="700" className="omx-diagram-title">{diagram.title}</text> : null}
+      {diagram.edges.map((edge, index) => {
+        const from = positions.get(edge.from);
+        const to = positions.get(edge.to);
+        if (!from || !to) return null;
+        return <path key={index} className="omx-draw" style={{ animationDelay: `${400 + index * 180}ms` }} pathLength={1} d={`M ${from.x} ${from.y + boxHeight} L ${to.x} ${to.y - 0.6}`} stroke="#555" strokeWidth="0.45" fill="none" markerEnd={`url(#${markerId})`} />;
+      })}
+      {diagram.nodes.map((node, index) => {
+        const position = positions.get(node.id);
+        if (!position) return null;
+        const color = DIAGRAM_COLORS[index % DIAGRAM_COLORS.length];
+        return (
+          <g key={node.id} className="omx-diagram-node" style={{ animationDelay: `${index * 180}ms` }}>
+            <rect x={position.x - position.w / 2} y={position.y} width={position.w} height={boxHeight} rx="1.6" fill="#fff" stroke={color} strokeWidth="0.55" />
+            <text x={position.x} y={position.y + boxHeight / 2 + 1.4} textAnchor="middle" fontSize="3.6" fill="#333" {...(node.label.length * 1.9 > position.w - 3 ? { textLength: position.w - 3, lengthAdjust: "spacingAndGlyphs" as const } : {})}>{node.label}</text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}

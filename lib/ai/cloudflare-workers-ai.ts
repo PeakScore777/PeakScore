@@ -302,6 +302,29 @@ export async function generateCloudflareIllustrationBrief(
   return text;
 }
 
+/** Free-form text generation (used by the OmegaX NDJSON class); same free budget guard. */
+export async function generateCloudflareText(systemPrompt: string, userPrompt: string, maxTokens = 1_800): Promise<string> {
+  const boundedTokens = Math.min(2_400, Math.max(128, Math.trunc(maxTokens)));
+  const result = await runModel<{ response?: unknown; text?: unknown }>(
+    TUTOR_MODEL,
+    {
+      messages: [
+        { role: "system", content: systemPrompt.slice(0, 8_000) },
+        { role: "user", content: userPrompt.slice(0, 12_000) },
+      ],
+      temperature: 0.6,
+      max_tokens: boundedTokens,
+      chat_template_kwargs: { enable_thinking: false },
+      stream: false,
+    },
+    30_000,
+    Math.ceil(60 + boundedTokens * 0.0273 * 1.5 + ((systemPrompt.length + userPrompt.length) / 4) * 0.0091 * 1.5),
+  );
+  const text = typeof result.response === "string" ? result.response : typeof result.text === "string" ? result.text : "";
+  if (!text.trim()) throw new CloudflareWorkersAIError("EMPTY_RESPONSE");
+  return text;
+}
+
 // No TTS function is exported from this module: current Cloudflare speech
 // synthesis endpoints are metered, and Orby must never invoke them silently.
 

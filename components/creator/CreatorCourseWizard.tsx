@@ -26,6 +26,7 @@ const MATERIAL_STEPS = ["Archivo", "Detalles", "Material", "Acceso", "Revisión"
 type ContentType = "course" | "material";
 type AccessType = "free" | "premium";
 type AssetKind = "course_video" | "material_file" | "thumbnail";
+type ChapterDraft = { id: string; title: string; file: File };
 
 const primaryButton =
   "group relative inline-flex min-h-12 items-center justify-center gap-2 overflow-hidden rounded-xl border border-[#1e8d49] bg-gradient-to-b from-[#2fb96b] to-[#198447] px-6 text-sm font-extrabold text-white shadow-[0_4px_0_#116b37,0_9px_22px_rgba(29,145,72,.20)] transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_6px_0_#116b37,0_14px_26px_rgba(29,145,72,.25)] active:translate-y-[2px] active:shadow-[0_1px_0_#116b37,0_3px_9px_rgba(29,145,72,.18)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#39a965]/25 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0";
@@ -160,6 +161,8 @@ export default function CreatorCourseWizard({
   const [subject, setSubject] = useState(SUBJECTS[0]);
   const [courseName, setCourseName] = useState("");
   const [chapterName, setChapterName] = useState("");
+  const [additionalChapters, setAdditionalChapters] = useState<ChapterDraft[]>([]);
+  const [chapterError, setChapterError] = useState("");
   const [materialType, setMaterialType] = useState(MATERIAL_TYPES[0]);
   const [materialFocus, setMaterialFocus] = useState("");
   const [access, setAccess] = useState<AccessType>("free");
@@ -187,6 +190,8 @@ export default function CreatorCourseWizard({
     setVideoFile(null);
     setMaterialFile(null);
     setThumbnailFile(null);
+    setAdditionalChapters([]);
+    setChapterError("");
   }
 
   function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
@@ -209,6 +214,31 @@ export default function CreatorCourseWizard({
     else setMaterialFile(file);
   }
 
+  function handleAdditionalChaptersChange(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.target.files ?? []);
+    const valid: ChapterDraft[] = [];
+    const maxBytes = 45 * 1024 * 1024;
+
+    for (const file of files) {
+      if (mimeForFile(file, "course_video") !== "video/mp4" && mimeForFile(file, "course_video") !== "video/webm") {
+        setChapterError("Cada capítulo adicional debe ser un video MP4 o WebM.");
+        event.target.value = "";
+        return;
+      }
+      if (file.size <= 0 || file.size > maxBytes) {
+        setChapterError("Cada video de capítulo puede pesar máximo 45 MB.");
+        event.target.value = "";
+        return;
+      }
+      const baseTitle = file.name.replace(/\.[^.]+$/, "").slice(0, 160);
+      valid.push({ id: crypto.randomUUID(), title: baseTitle, file });
+    }
+
+    setChapterError("");
+    setAdditionalChapters((current) => [...current, ...valid]);
+    event.target.value = "";
+  }
+
   function handleThumbnailChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0] ?? null;
     if (!file) return;
@@ -225,7 +255,9 @@ export default function CreatorCourseWizard({
   const canContinue = [
     Boolean(selectedFile),
     Boolean(title.trim() && description.trim() && (contentType === "course" ? courseName.trim() : materialFocus.trim())),
-    contentType === "course" ? Boolean(chapterName.trim()) : Boolean(materialType),
+    contentType === "course"
+      ? Boolean(chapterName.trim() && additionalChapters.every((chapter) => chapter.title.trim()))
+      : Boolean(materialType),
     access === "free" || Boolean(priceBand),
     rightsConfirmed,
   ][step];
@@ -326,26 +358,56 @@ export default function CreatorCourseWizard({
       });
       if (contentError) throw contentError;
 
-      const mainAssetId = await uploadAsset({
-        userId,
-        contentId,
-        file: selectedFile,
-        kind: contentType === "course" ? "course_video" : "material_file",
-        progressBase: 0,
-        progressWeight: thumbnailFile ? 85 : 100,
-        onProgress: setUploadProgress,
-      });
+      const chapterUploads = contentType === "course"
+        ? [
+            { title: chapterName.trim(), file: selectedFile },
+            ...additionalChapters.map((chapter) => ({ title: chapter.title.trim(), file: chapter.file })),
+          ]
+        : [];
+      const uploadBytes = selectedFile.size
+        + additionalChapters.reduce((total, chapter) => total + chapter.file.size, 0)
+        + (thumbnailFile?.size ?? 0);
+      let completedBytes = 0;
+
+      const reportFileProgress = (file: File, progress: number) => {
+        const currentBytes = completedBytes + file.size * progress / 100;
+        setUploadProgress(Math.min(99, Math.round(currentBytes / uploadBytes * 100)));
+      };
 
       if (contentType === "course") {
-        const { error: chapterError } = await supabase.from("creator_content_chapters").insert({
-          id: crypto.randomUUID(),
-          content_id: contentId,
-          owner_id: userId,
-          asset_id: mainAssetId,
-          title: chapterName.trim(),
-          sort_order: 1,
+        for (let index = 0; index < chapterUploads.length; index += 1) {
+          const chapter = chapterUploads[index];
+          const assetId = await uploadAsset({
+            userId,
+            contentId,
+            file: chapter.file,
+            kind: "course_video",
+            progressBase: completedBytes / uploadBytes * 100,
+            progressWeight: chapter.file.size / uploadBytes * 100,
+            onProgress: (progress) => reportFileProgress(chapter.file, progress),
+          });
+          const { error: chapterError } = await supabase.from("creator_content_chapters").insert({
+            id: crypto.randomUUID(),
+            content_id: contentId,
+            owner_id: userId,
+            asset_id: assetId,
+            title: chapter.title,
+            sort_order: index + 1,
+          });
+          if (chapterError) throw chapterError;
+          completedBytes += chapter.file.size;
+        }
+      } else {
+        await uploadAsset({
+          userId,
+          contentId,
+          file: selectedFile,
+          kind: "material_file",
+          progressBase: 0,
+          progressWeight: selectedFile.size / uploadBytes * 100,
+          onProgress: (progress) => reportFileProgress(selectedFile, progress),
         });
-        if (chapterError) throw chapterError;
+        completedBytes += selectedFile.size;
       }
 
       if (thumbnailFile) {
@@ -354,10 +416,11 @@ export default function CreatorCourseWizard({
           contentId,
           file: thumbnailFile,
           kind: "thumbnail",
-          progressBase: 85,
-          progressWeight: 15,
-          onProgress: setUploadProgress,
+          progressBase: completedBytes / uploadBytes * 100,
+          progressWeight: thumbnailFile.size / uploadBytes * 100,
+          onProgress: (progress) => reportFileProgress(thumbnailFile, progress),
         });
+        completedBytes += thumbnailFile.size;
       }
 
       const { data: submitted, error: submitError } = await supabase.rpc("submit_creator_content", {
@@ -378,7 +441,7 @@ export default function CreatorCourseWizard({
       const message = error instanceof Error ? error.message : "No se pudo completar la publicación.";
       setSubmitError(message);
       if (contentId) {
-        setSubmitMessage("Se conservó el borrador cuando fue posible. Puedes revisar los datos y volver a intentarlo desde Creator Studio.");
+        setSubmitMessage("El borrador quedó guardado si se alcanzó a crear. Revisa el estado antes de volver a publicar para evitar duplicados.");
       }
     } finally {
       setIsSubmitting(false);
@@ -542,19 +605,60 @@ export default function CreatorCourseWizard({
           {step === 2 && (
             contentType === "course" ? (
               <div className="mt-6 space-y-5">
-                <div>
-                  <label htmlFor="creator-chapter-name" className="text-xs font-bold text-[#566459]">Nombre del primer capítulo</label>
-                  <input id="creator-chapter-name" value={chapterName} onChange={(event) => setChapterName(event.target.value)} placeholder="Ej. Introducción y conceptos clave" disabled={isSubmitting} className="mt-2 h-12 w-full rounded-xl border border-[#d8e1d8] bg-white px-4 text-sm outline-none focus:border-[#4d9561]" />
-                </div>
-                <div className="rounded-2xl bg-[#f6faf6] p-5">
-                  <h3 className="text-sm font-extrabold">Estructura del curso</h3>
-                  <div className="mt-4 flex items-center gap-3 rounded-xl bg-white p-3">
-                    <span className="flex size-9 items-center justify-center rounded-lg bg-[#e8f3e8] text-[#438152]"><FileVideo className="h-4 w-4" /></span>
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-bold">{chapterName || "Nuevo capítulo"}</p>
-                      <p className="truncate text-[11px] text-[#879187]">{videoFile?.name || "Sin archivo seleccionado"}</p>
+                <div className="rounded-2xl border border-[#e2eae2] bg-[#fbfdfb] p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-sm font-extrabold">Capítulos del curso</h3>
+                      <p className="mt-1 text-xs text-[#78857a]">Organiza tus clases en el orden en que las estudiará el alumno.</p>
                     </div>
+                    <span className="rounded-full bg-[#e9f5ea] px-3 py-1 text-[11px] font-extrabold text-[#3b7449]">
+                      {1 + additionalChapters.length} {1 + additionalChapters.length === 1 ? "capítulo" : "capítulos"}
+                    </span>
                   </div>
+
+                  <div className="mt-4 rounded-xl border border-[#dce8dc] bg-white p-3">
+                    <div className="flex items-center gap-2">
+                      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#e8f3e8] text-[#438152]">
+                        <FileVideo className="h-4 w-4" />
+                      </span>
+                      <span className="text-[10px] font-extrabold uppercase tracking-[.12em] text-[#708074]">Capítulo 1</span>
+                    </div>
+                    <label htmlFor="creator-chapter-name" className="mt-3 block text-xs font-bold text-[#566459]">Nombre de la primera clase</label>
+                    <input id="creator-chapter-name" value={chapterName} onChange={(event) => setChapterName(event.target.value.slice(0,160))} maxLength={160} placeholder="Ej. Introducción y conceptos clave" disabled={isSubmitting} className="mt-2 h-11 w-full rounded-xl border border-[#d8e1d8] bg-white px-4 text-sm outline-none focus:border-[#4d9561]" />
+                    <p className="mt-2 truncate text-[11px] text-[#879187]">{videoFile?.name || "Video principal"}</p>
+                  </div>
+
+                  {additionalChapters.map((chapter, index) => (
+                    <div key={chapter.id} className="mt-3 rounded-xl border border-[#e5ebe5] bg-white p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] font-extrabold uppercase tracking-[.12em] text-[#708074]">Capítulo {index + 2}</span>
+                        <button
+                          type="button"
+                          onClick={() => setAdditionalChapters((current) => current.filter((item) => item.id !== chapter.id))}
+                          disabled={isSubmitting}
+                          className="rounded-lg px-2 py-1 text-[10px] font-bold text-[#9a5146] transition hover:bg-[#fff1ef] disabled:opacity-40"
+                        >
+                          Quitar
+                        </button>
+                      </div>
+                      <input
+                        value={chapter.title}
+                        onChange={(event) => setAdditionalChapters((current) => current.map((item) => item.id === chapter.id ? { ...item, title: event.target.value.slice(0,160) } : item))}
+                        maxLength={160}
+                        aria-label={`Nombre del capítulo ${index + 2}`}
+                        disabled={isSubmitting}
+                        className="mt-2 h-11 w-full rounded-xl border border-[#d8e1d8] bg-white px-4 text-sm outline-none focus:border-[#4d9561]"
+                      />
+                      <p className="mt-2 truncate text-[11px] text-[#879187]">{chapter.file.name} · {formatBytes(chapter.file.size)}</p>
+                    </div>
+                  ))}
+
+                  <label className="group mt-4 flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#cfe0d0] bg-[#f5faf5] px-4 text-xs font-extrabold text-[#397348] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#a8c9ad] hover:bg-[#edf7ee] hover:shadow-[0_6px_16px_rgba(43,111,59,.08)] active:translate-y-[1px]">
+                    <Upload className="h-4 w-4 transition-transform group-hover:-translate-y-0.5" />
+                    Agregar más videos al curso
+                    <input type="file" accept="video/mp4,video/webm,.mp4,.webm" multiple onChange={handleAdditionalChaptersChange} disabled={isSubmitting} className="sr-only" />
+                  </label>
+                  {chapterError && <p role="alert" className="mt-2 text-xs font-semibold text-red-600">{chapterError}</p>}
                 </div>
               </div>
             ) : (
@@ -612,8 +716,20 @@ export default function CreatorCourseWizard({
                 </div>
                 <p className="mt-4 text-sm leading-6 text-[#68756b]">{description}</p>
                 <div className="mt-4 border-t border-[#e5ece5] pt-4 text-xs text-[#647166]">
-                  <p className="font-bold">{contentType === "course" ? "Capítulo 1 · " + chapterName : "Tema ICFES · " + materialFocus}</p>
-                  <p className="mt-1">{selectedFile?.name}</p>
+                  {contentType === "course" ? (
+                    <div className="space-y-2">
+                      {[{ title: chapterName, file: selectedFile }, ...additionalChapters].map((chapter, index) => (
+                        <p key={index} className="font-semibold">
+                          Capítulo {index + 1} · {chapter.title} <span className="font-normal text-[#879187]">— {chapter.file.name}</span>
+                        </p>
+                      ))}
+                    </div>
+                  ) : (
+                    <>
+                      <p className="font-bold">Tema ICFES · {materialFocus}</p>
+                      <p className="mt-1">{selectedFile?.name}</p>
+                    </>
+                  )}
                   {thumbnailFile && <p className="mt-1">Portada: {thumbnailFile.name}</p>}
                 </div>
               </div>

@@ -188,3 +188,18 @@ El proyecto debe seguir reservando presupuesto antes de cada inferencia y detene
 - [x] La petición de apertura se identifica explícitamente y el servidor exige un `board` estructurado y válido; no acepta `board: null`.
 - [x] El prompt de apertura exige bloques breves, un visual tipado pertinente y layout 16:9. Las peticiones de seguimiento conservan la opción de omitir visuales si no aportan valor.
 - [x] El cliente comprueba además que el primer turno contenga tablero antes de abrir el aula o iniciar la locución. Si falta, permanece en la pantalla de preparación y muestra un error específico; no vuelve a mostrar el título solitario.
+
+
+## 11. Resultado de validación automatizada — 2026-12-07
+
+**SHA validado:** `7646201f5adebff185277c9abd5c425bd86b7175`
+
+- [x] `npm run test:orby`: 386 pruebas aprobadas, 0 fallidas.
+- [x] TypeScript (`npx tsc --noEmit`): aprobado.
+- [x] ESLint específico de Meetings: aprobado.
+- [x] Build de producción de Next.js: compiló correctamente, terminó TypeScript, generó las 85 páginas estáticas y finalizó la optimización.
+- [x] Escaneos de seguridad y CodeQL: aprobados.
+- [ ] El workflow general de GitHub Actions no quedó verde. Fallaron contratos fuera de OmegaX en Meetings, Miguel, Archivo Oculto, Comunidad y Rafael/KÉRUV, además del ESLint global del repositorio.
+- [ ] El ESLint global informó errores en archivos de Comunidad y en el contrato `tests/community-discord-layout-contract.test.mjs`. En `LessonAITutor.tsx` solo encontró el import sin uso `splitOrbySubtitleSegments`; se retiró en este commit de limpieza. No se cambió el código de las áreas ajenas para no ampliar el alcance.
+- [ ] Sigue pendiente QA manual en Vercel Preview: F5, clase completa, micrófono y pruebas en PC/tablet/móvil. No se ha medido aún el objetivo de 2,5 segundos ni se afirma que la locución del navegador sea equivalente a voz Live.
+- [ ] No se ejecutó deploy ni se modificó `main`; los cambios permanecen en `feat/founder-intro`.

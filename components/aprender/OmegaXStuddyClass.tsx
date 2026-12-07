@@ -37,10 +37,10 @@ type BoardElement = {
 };
 
 const CHAR_MS = 26;
-const TITLE_CHAR_MS = 55;
+const TITLE_CHAR_MS = 40;
 const ANSWER_WAIT_MS = 10_000;
 const TYPING_GRACE_MS = 4_000;
-const START_SPEECH_AFTER_MS = 2_500;
+const START_SPEECH_AFTER_MS = 700;
 /** Quiet time after the student's last keystroke/word before the teacher replies. */
 const REPLY_AFTER_QUIET_MS = 3_200;
 

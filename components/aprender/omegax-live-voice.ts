@@ -30,6 +30,25 @@ function base64ToBytes(data: string): Uint8Array {
   return bytes;
 }
 
+/** Generous upper bound for reading a line aloud (about 2.2 words/s, plus margin). */
+function maxLineSeconds(text: string): number {
+  const words = text.trim().split(/\s+/).filter(Boolean).length;
+  return 2.5 + words / 2.2;
+}
+
+function trimPcm(chunks: Uint8Array[], maxBytes: number): Uint8Array[] {
+  const kept: Uint8Array[] = [];
+  let total = 0;
+  for (const chunk of chunks) {
+    if (total >= maxBytes) break;
+    const room = maxBytes - total;
+    const slice = chunk.byteLength > room ? chunk.subarray(0, room - (room % 2)) : chunk;
+    kept.push(slice);
+    total += slice.byteLength;
+  }
+  return kept;
+}
+
 export class OmegaXLiveVoice {
   private session: { sendClientContent: (payload: unknown) => void; sendRealtimeInput?: (payload: unknown) => void; close: () => void } | null = null;
   private queue: Pending[] = [];
@@ -136,7 +155,18 @@ export class OmegaXLiveVoice {
       const rate = Number(part.inlineData?.mimeType?.match(/rate=(\d+)/)?.[1]);
       if (rate) this.current.rate = rate;
       this.current.chunks.push(base64ToBytes(data));
-      this.armTimer(5_000);
+      this.armTimer(6_000);
+      // A reader that loops (re-reading the same sentence) never sends
+      // turnComplete. Cap the audio at what this line can take to say, keep
+      // just that, and start a clean session so the loop cannot continue.
+      const bytes = this.current.chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0);
+      if (bytes > maxLineSeconds(this.current.text) * this.current.rate * 2) {
+        console.warn("[OmegaX Voice] GEMINI_LIVE runaway audio (repeating); trimmed and session renewed.", { sessionAgeMs: Date.now() - this.connectedAt });
+        this.current.chunks = trimPcm(this.current.chunks, Math.round(maxLineSeconds(this.current.text) * this.current.rate * 2));
+        this.draining = true;
+        this.finish();
+        return;
+      }
     }
     if (content.turnComplete || (content.interrupted && this.current?.chunks.length)) this.finish();
   }

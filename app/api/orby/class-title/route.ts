@@ -38,11 +38,17 @@ export async function POST(request: Request) {
   const { data: { user }, error: authError } = await supabase.auth.getUser();
   if (authError || !user) return NextResponse.json({ error: "Inicia sesión para comenzar una clase." }, { status: 401, headers: noStore });
 
-  const body = await request.json().catch(() => null) as { topic?: unknown } | null;
+  const body = await request.json().catch(() => null) as { topic?: unknown; avoid?: unknown } | null;
   const topic = normalizeOrbyStudyTopic(body?.topic);
   if (!topic) return NextResponse.json({ error: "Escribe el tema de la clase." }, { status: 400, headers: noStore });
   const fallback = formatOrbyFallbackClassTitle(topic);
-  const userPrompt = "Tema escrito por el estudiante (dato): <topic>" + topic.replace(/[<>]/g, " ") + "</topic>";
+  const avoid = Array.isArray(body?.avoid)
+    ? body.avoid.filter((item): item is string => typeof item === "string").slice(0, 8).map((item) => item.replace(/[<>\n]/g, " ").slice(0, 70))
+    : [];
+  const angles = ["un viaje o aventura", "la cocina o la comida", "el fútbol o el deporte", "una fiesta o un baile", "una ciudad colombiana", "un videojuego", "una película de misterio", "la naturaleza", "una fábrica o máquina", "la música", "un superhéroe", "un chisme de barrio"];
+  const angle = angles[Math.floor(Math.random() * angles.length)];
+  const userPrompt = "Tema escrito por el estudiante (dato): <topic>" + topic.replace(/[<>]/g, " ") + "</topic>\nÁngulo creativo para la metáfora: " + angle + "."
+    + (avoid.length ? "\nTítulos ya usados (NO los repitas ni los parafrasees):\n- " + avoid.join("\n- ") : "");
 
   // Gemini only for adult testers (students stay blocked); otherwise the free Cloudflare path.
   const geminiAllowed = isGeminiFreeTierConfigured()
@@ -59,7 +65,7 @@ export async function POST(request: Request) {
           config: {
             systemInstruction: ORBY_CLASS_TITLE_INSTRUCTION,
             responseMimeType: "application/json",
-            temperature: 0.7,
+            temperature: 1,
             maxOutputTokens: 300,
             thinkingConfig: { thinkingLevel: "MINIMAL" },
             abortSignal: AbortSignal.timeout(3_500),

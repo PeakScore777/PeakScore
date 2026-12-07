@@ -5840,18 +5840,39 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
   }
 
   /** Studdy-style lesson title ("El ADN: El Manual de Instrucciones de la Vida"); never blocks the class. */
+  /** Titles of recent classes, so the next one gets a new metaphor. Per-browser convenience only. */
+  function recentClassTitles(): string[] {
+    try {
+      const stored = JSON.parse(window.localStorage.getItem("omegax-recent-titles") ?? "[]") as unknown;
+      return Array.isArray(stored) ? stored.filter((item): item is string => typeof item === "string").slice(0, 8) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function rememberClassTitle(title: string) {
+    try {
+      window.localStorage.setItem("omegax-recent-titles", JSON.stringify([title, ...recentClassTitles().filter((item) => item !== title)].slice(0, 8)));
+    } catch {
+      // Storage unavailable: titles still vary through the creative angle.
+    }
+  }
+
   async function fetchStuddyClassTitle(selectedTopic: string): Promise<string> {
     try {
       const response = await fetch("/api/orby/class-title", {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ topic: selectedTopic }),
+        body: JSON.stringify({ topic: selectedTopic, avoid: recentClassTitles() }),
         signal: AbortSignal.timeout(6_000),
       });
       const payload = await response.json().catch(() => ({})) as { title?: unknown };
       const title = typeof payload.title === "string" ? payload.title.trim() : "";
-      if (response.ok && title) return title.slice(0, 64);
+      if (response.ok && title) {
+        rememberClassTitle(title.slice(0, 64));
+        return title.slice(0, 64);
+      }
     } catch {
       // Fall through to the student's own words.
     }

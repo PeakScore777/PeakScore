@@ -185,7 +185,7 @@ test("NDJSON protocol: validates actions and survives fences, partial lines and 
 
 test("class engine: continuous blocks, interruptions, 2.5 s start, subtitles without a box", async () => {
   const engine = await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8");
-  assert.match(engine, /const START_SPEECH_AFTER_MS = 2_500;/);
+  assert.match(engine, /const START_SPEECH_AFTER_MS = 700;/);
   assert.match(engine, /void requestBlock\("continue"\)/);
   assert.match(engine, /void requestBlock\("no-answer"\)/);
   assert.match(engine, /void requestBlock\("student", full\)/);

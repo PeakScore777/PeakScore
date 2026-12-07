@@ -1,0 +1,147 @@
+# OmegaX — implementación y endurecimiento técnico
+
+**Fecha:** 2026-12-07  
+**Rama de trabajo:** `feat/founder-intro`  
+**Repositorio:** `PeakScore777/PeakScore`  
+**Alcance:** primera tanda de correcciones derivadas de la auditoría técnica y de la investigación pública de Studdy, Knowunity y Studocu.
+
+> Este documento es la bitácora de implementación. Diferencia código modificado, decisiones pendientes y validaciones realmente ejecutadas. No declara funcionalidad como terminada por el hecho de haber escrito su contrato.
+
+## 1. Decisiones técnicas
+
+1. **No reconstruir la pizarra.** Mantener `OrbyBoard.tsx`, `orby-board.ts` y los visuales SVG tipados existentes. La brecha principal es temporal y de orquestación de voz, no la falta de un renderer.
+2. **No habilitar Gemini API para el alumnado de PeakScore.** Las condiciones adicionales de Gemini API efectivas desde el 2026-03-23 exigen que el desarrollador tenga 18 años o más y prohíben integrar el servicio en aplicaciones dirigidas a menores o que probablemente sean usadas por menores. PeakScore está dirigido a estudiantes de décimo y undécimo. No se intenta sortear esta restricción con una casilla de edad, un alias de proveedor o una variable de entorno.
+3. **No cambiar silenciosamente a servicios facturables.** Mantener los guards de cuota gratuita, el cierre ante cuota agotada y los límites por usuario. Ninguna caída debe activar una API de pago como fallback.
+4. **Separar conversación natural de clasificación académica.** Risas, saludos, confirmaciones y respuestas breves son parte de una clase. La clasificación de alcance no debe interpretarlos como solicitudes ajenas al ICFES.
+5. **Corregir el cálculo de reserva de Whisper.** La duración llega en segundos, mientras que la tarifa publicada está expresada por minuto; convertir unidades antes de reservar.
+6. **No inventar sincronía fonética.** Las transcripciones parciales y los snapshots de pizarra no son timestamps palabra-a-palabra. Usar eventos reales de audio/segmento si el proveedor los expone; en otro caso etiquetar la coordinación como aproximada.
+
+## 2. Estado inicial observado
+
+- `LessonAITutor.tsx` concentra sesión, audio, mensajes, transcripciones, herramientas, pizarra y persistencia.
+- `OrbyBoard.tsx` ya representa SVG progresivo, diagramas tipados, anotaciones y layouts espaciales.
+- `orby-board-actions.ts` ya aplica secuencias, generaciones, IDs idempotentes y dependencias para acciones del tablero.
+- `realtime-session/route.ts` crea sesiones Gemini Live y tokens efímeros.
+- `voice-speech/route.ts` tiene una ruta TTS de Gemini.
+- `OmegaXFreeVoiceTurn.tsx` y `cloudflare-voice-turn/route.ts` implementan voz segmentada: grabación, STT, generación y reproducción mediante voz del navegador. Esto no equivale a una llamada de voz continua.
+- `cloudflare-workers-ai.ts` reserva un máximo interno diario de 8.000 Neurons, pero el estimador Whisper divide por 60 una duración que ya está en segundos.
+- `orby-request-filter.ts` ya permite saludos y confirmaciones, pero requiere pruebas explícitas de expresiones sociales/coloquiales y separación de intención.
+
+## 3. Cambios de esta tanda
+
+### 3.1 Conversación natural
+- [ ] Añadir un reconocimiento explícito y acotado de risas/interjecciones (por ejemplo, `jaja`, `jajaja bro`, `jeje`, `xd`, `lol`).
+- [ ] Evitar búsquedas de conocimiento académico para una interjección pura; conservar el contexto de clase y permitir la respuesta conversacional.
+- [ ] Añadir regresiones para interjecciones, confirmaciones, dudas académicas y solicitudes claramente fuera de alcance.
+
+### 3.2 Reserva de cuota
+- [ ] Corregir la estimación Whisper de segundos a minutos.
+- [ ] Añadir una prueba que impida reintroducir la conversión incorrecta.
+- [ ] Mantener la reserva conservadora y el rechazo cerrado si la reserva Supabase no está disponible.
+
+### 3.3 Elegibilidad de proveedor
+- [ ] Bloquear las rutas de Gemini Live y Gemini TTS usadas por la experiencia estudiantil.
+- [ ] Devolver un error explícito y accionable; no solicitar micrófono ni enviar audio/texto a Google desde esas rutas.
+- [ ] Mantener Cloudflare como candidato de voz alternativo sujeto a verificación de modelos, cuota, calidad de español y streaming real.
+
+## 4. Arquitectura objetivo de voz + pizarra
+
+La implementación objetivo se entrega en fases compatibles con el código existente:
+
+1. **Plan pedagógico:** detectar área, tema, objetivo, nivel aproximado y estado de comprensión.
+2. **Guion segmentado:** producir segmentos con texto hablado, subtítulo y acciones de tablero relacionadas.
+3. **Validación:** sanitizar acciones, verificar IDs, orden, generación y coherencia entre texto y visuales.
+4. **Audio:** emitir fragmentos reproducibles y mantener un reloj de reproducción monotónico en el cliente.
+5. **Pizarra:** ejecutar acciones SVG en el orden validado; sincronizar con timestamps/segmentos reales cuando existan.
+6. **Interrupción:** cancelar audio y acciones pendientes de la generación anterior, conservar el tablero confirmado y atender la nueva intervención.
+7. **Persistencia:** guardar el turno y el checkpoint visual idempotentemente en Supabase.
+
+Contrato de evento propuesto (aún no implementado en esta tanda):
+
+```ts
+type LessonSegment = {
+  id: string;
+  order: number;
+  spokenText: string;
+  captionText: string;
+  boardActions: BoardAction[];
+  turnGeneration: number;
+};
+
+type BoardAction = {
+  id: string;
+  sequence: number;
+  generation: number;
+  operation: "write" | "draw" | "highlight" | "circle" | "underline" | "focus" | "clear-focus";
+  targetId?: string;
+  payload: Record<string, unknown>;
+  audioSegmentId?: string;
+  audioOffsetMs?: number; // Solo si el proveedor entrega alineación fiable.
+};
+```
+
+No inferir `audioOffsetMs` a partir de una transcripción sin metadatos de audio. En ausencia de alineación, coordinar por eventos/segmentos confirmados y describir la experiencia como sincronización aproximada.
+
+## 5. Proveedor alternativo y presupuesto gratuito
+
+Cloudflare Workers AI publica una asignación de 10.000 Neurons por día en Free. La tabla de precios consultada publica, entre otros, Whisper Large v3 Turbo a 46,63 Neurons/minuto, Deepgram Flux STT por WebSocket a 700 Neurons/minuto y Deepgram Aura-1 TTS a 1.363,64 Neurons/1.000 caracteres. La cuota compartida debe cubrir STT, LLM, TTS, embeddings e imágenes; no se puede asumir que una clase larga cabe gratuitamente sin medir.
+
+El proyecto debe seguir reservando presupuesto antes de cada inferencia y detener la sesión antes de superar su tope interno. Se debe verificar en la cuenta Cloudflare que el modelo y la ruta concreta están disponibles bajo Workers Free antes de habilitarlos.
+
+## 6. Investigación pública de referencia
+
+- [Studdy — AI Whiteboard Tutor](https://studdyai.com/): producto público de tutoría con pizarra y explicaciones paso a paso. Su web no acredita de forma suficiente qué proveedor TTS ni qué motor interno de animación utiliza.
+- [Google Cloud — Knowunity case study](https://cloud.google.com/customers/knowunity): describe el uso de RAG y la experimentación/prototipado con Gemini Live y visualizaciones sobre una pizarra virtual. No debe interpretarse como prueba de que esa experiencia esté desplegada para todos sus usuarios.
+- [Studocu](https://www.studocu.com/): su oferta pública de IA se centra en transformar materiales de estudio en recursos como resúmenes y cuestionarios; no se encontró evidencia verificable de sincronización de pizarra hablada equivalente a Studdy.
+- [Gemini API Additional Terms](https://aistudio.google.com/docs/terms): condiciones vigentes desde 2026-03-23, incluida la restricción de edad y el uso en aplicaciones probablemente accesibles por menores.
+- [Gemini Live API](https://ai.google.dev/gemini-api/docs/live): documentación de audio en tiempo real, interrupciones, transcripciones y llamadas a herramientas.
+- [Cloudflare Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/): tarifa y asignación gratuita de Neurons.
+- [Cloudflare Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/): límites de Free y facturación por uso.
+
+## 7. Plan de ejecución
+
+### P0 — seguridad y acceso
+- Cerrar rutas Gemini expuestas a estudiantes.
+- Verificar que la UI degrade con honestidad y no pida permiso de micrófono antes de confirmar que el proveedor está disponible.
+
+### P1 — filtros y consumo
+- Distinguir interjecciones sociales de preguntas académicas.
+- Preservar el tema activo en confirmaciones y seguimientos.
+- Corregir el presupuesto Whisper y añadir tests de regresión.
+
+### P1 — voz y sincronización
+- Comparar Cloudflare Whisper por turnos, Flux STT streaming y Aura TTS con mediciones reales de español colombiano.
+- Confirmar disponibilidad gratuita de streaming y restricciones de infraestructura antes de seleccionar arquitectura.
+- Diseñar la capa de segmentos/eventos sobre el renderer SVG existente.
+
+### P2 — calidad pedagógica
+- Seleccionar método de enseñanza según el estado de aprendizaje y las estrategias ya utilizadas.
+- Alternar analogías, explicación paso a paso, dibujo, método socrático y práctica tipo ICFES.
+- Mantener una sola fuente de verdad para narración, subtítulos y contenido escrito de la pizarra.
+
+### P2 — validación de salida
+- Node tests, TypeScript, ESLint y build.
+- Pruebas manuales de micrófono, interrupciones, continuidad, cuota agotada y persistencia.
+- Pruebas de las cinco áreas Saber 11 y de pantallas móviles/tablets.
+
+## 8. Criterios de aceptación
+
+- [ ] Un estudiante puede saludar, reírse, confirmar, responder brevemente y pedir otra explicación sin recibir un rechazo de alcance.
+- [ ] Las solicitudes explícitamente ajenas al ICFES siguen bloqueadas.
+- [ ] Las rutas Gemini no emiten sesiones, TTS ni tokens al alumnado de PeakScore.
+- [ ] La reserva Whisper usa segundos/minutos correctamente.
+- [ ] El audio y el tablero nunca mezclan generaciones al interrumpir.
+- [ ] El tablero conserva el contenido ya confirmado y añade etapas progresivas.
+- [ ] Ningún timestamp de voz se inventa a partir de texto.
+- [ ] La cuota gratuita no activa facturación o fallback pagado.
+- [ ] La clase se valida con el micrófono real y se guarda sin turnos duplicados.
+
+## 9. Validación y cambios realizados
+
+Esta sección se actualizará con cada commit. No marcar pruebas como aprobadas hasta ejecutarlas realmente.
+
+- Fecha de inicio: 2026-12-07.
+- Rama objetivo: `feat/founder-intro`.
+- `main`: sin cambios.
+- Deploy: no ejecutado.
+- Estado inicial: revisión estática de GitHub; aún no se había ejecutado el conjunto de pruebas en este entorno.

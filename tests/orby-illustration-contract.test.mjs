@@ -193,3 +193,13 @@ test("class engine: continuous blocks, interruptions, 2.5 s start, subtitles wit
   assert.match(css, /\.omx-subtitle p \{ margin: 0; background: none; box-shadow: none; \}/);
   assert.match(css, /#orby-tutor-panel \.orby-live-captions \{ translate: 0 40px; \}/);
 });
+
+test("the streamed class renders before the study-home early return", async () => {
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const overlay = tutor.indexOf("if (studdyClass) {");
+  const home = tutor.indexOf("if (workspace && classLauncher && learningView === \"chat\"");
+  assert.ok(overlay > 0 && overlay < home, "the class must not be hidden behind the home screen");
+  const route = await readFile(new URL("../app/api/orby/studdy-stream/route.ts", import.meta.url), "utf8");
+  assert.match(route, /for \(const model of classModels\(\)\)/);
+  assert.match(route, /generateCloudflareText\(OMEGAX_STREAM_SYSTEM_PROMPT/);
+});

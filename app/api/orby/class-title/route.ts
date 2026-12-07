@@ -47,32 +47,40 @@ export async function POST(request: Request) {
   // Gemini only for adult testers (students stay blocked); otherwise the free Cloudflare path.
   const geminiAllowed = isGeminiFreeTierConfigured()
     && (!shouldBlockGeminiApiForStudentAudience() || isGeminiLiveAdultTester(user.email));
-  try {
-    if (geminiAllowed) {
-      const client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY?.trim() ?? "" });
-      const response = await client.models.generateContent({
-        model: "gemini-3.1-flash-lite",
-        contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-        config: {
-          systemInstruction: ORBY_CLASS_TITLE_INSTRUCTION,
-          responseMimeType: "application/json",
-          temperature: 0.7,
-          maxOutputTokens: 80,
-          abortSignal: AbortSignal.timeout(4_000),
-        },
-      });
-      const title = parseTitle(typeof response.text === "string" ? response.text : "");
-      if (title) return NextResponse.json({ title, source: "gemini" }, { headers: noStore });
-    } else if (isCloudflareWorkersAIConfigured()) {
+  if (geminiAllowed) {
+    const client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY?.trim() ?? "" });
+    for (const model of ["gemini-2.5-flash-lite", "gemini-2.5-flash"]) {
+      try {
+        const response = await client.models.generateContent({
+          model,
+          contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+          config: {
+            systemInstruction: ORBY_CLASS_TITLE_INSTRUCTION,
+            responseMimeType: "application/json",
+            temperature: 0.7,
+            maxOutputTokens: 80,
+            thinkingConfig: { thinkingBudget: 0 },
+            abortSignal: AbortSignal.timeout(3_000),
+          },
+        });
+        const title = parseTitle(typeof response.text === "string" ? response.text : "");
+        if (title) return NextResponse.json({ title, source: "gemini" }, { headers: noStore });
+      } catch (error) {
+        console.warn("[OmegaX Title] Gemini model failed.", { model, name: error instanceof Error ? error.name : "UnknownError" });
+      }
+    }
+  }
+  if (isCloudflareWorkersAIConfigured()) {
+    try {
       const result = await Promise.race([
         generateWithCloudflareAnalysis(ORBY_CLASS_TITLE_INSTRUCTION + "\n\n" + userPrompt),
-        new Promise<never>((_, reject) => setTimeout(() => reject(new Error("TITLE_TIMEOUT")), 5_000)),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error("TITLE_TIMEOUT")), 4_000)),
       ]);
       const title = parseTitle(result.text);
       if (title) return NextResponse.json({ title, source: "cloudflare" }, { headers: noStore });
+    } catch (error) {
+      console.warn("[OmegaX Title] Using formatted topic.", { name: error instanceof Error ? error.name : "UnknownError" });
     }
-  } catch (error) {
-    console.warn("[OmegaX Title] Using formatted topic.", { name: error instanceof Error ? error.name : "UnknownError" });
   }
   return NextResponse.json({ title: fallback, source: "fallback" }, { headers: noStore });
 }

@@ -149,6 +149,11 @@ if (!geminiKey) {
     const live = models.body.models.filter((model) => Array.isArray(model.supportedGenerationMethods) && model.supportedGenerationMethods.includes("bidiGenerateContent"));
     if (live.length) ok("Modelos Live disponibles: " + live.slice(0, 3).map((model) => model.name.replace("models/", "")).join(", "));
     else warn("La clave no lista modelos Live (bidiGenerateContent); la llamada podría fallar.");
+    // The Studdy-style class streams text from these models (first available wins).
+    const textModels = models.body.models.map((model) => String(model.name).replace("models/", ""));
+    const classModel = [env.OMEGAX_CLASS_MODEL, "gemini-2.5-flash", "gemini-2.5-flash-lite"].find((name) => name && textModels.includes(name));
+    if (classModel) ok("Modelo de texto para la clase: " + classModel);
+    else warn("Tu clave no lista gemini-2.5-flash; la clase usará Cloudflare. Puedes fijar otro con OMEGAX_CLASS_MODEL.");
   } else {
     bad(`Google rechazó GEMINI_API_KEY (HTTP ${models.status}).`, models.body?.error?.message ?? "Revisa que la clave esté completa y activa.");
   }

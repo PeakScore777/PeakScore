@@ -21,9 +21,11 @@ export const maxDuration = 60;
 const noStore = { "Cache-Control": "private, no-store" };
 const EVENTS: readonly OmegaXClassEvent[] = ["start", "continue", "student", "no-answer"];
 
-function classModel(): string {
+/** Models tried in order; an unavailable model falls through to the next, then to Cloudflare. */
+function classModels(): string[] {
   const configured = process.env.OMEGAX_CLASS_MODEL?.trim() ?? "";
-  return /^gemini-[a-z0-9.-]{3,40}$/i.test(configured) ? configured : "gemini-3.1-flash-lite";
+  const chain = ["gemini-2.5-flash", "gemini-2.5-flash-lite"];
+  return /^gemini-[a-z0-9.-]{3,40}$/i.test(configured) ? [configured, ...chain.filter((model) => model !== configured)] : chain;
 }
 
 function clean(value: unknown, max: number): string {
@@ -108,23 +110,42 @@ export async function POST(request: Request) {
         emit(controller, action);
       });
       try {
+        let geminiDone = false;
         if (provider === "gemini") {
           const client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY?.trim() ?? "" });
-          const response = await client.models.generateContentStream({
-            model: classModel(),
-            contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-            config: {
-              systemInstruction: OMEGAX_STREAM_SYSTEM_PROMPT,
-              temperature: 0.75,
-              maxOutputTokens: 2_400,
-              abortSignal: request.signal,
-            },
-          });
-          for await (const chunk of response) {
-            if (request.signal.aborted) break;
-            if (typeof chunk.text === "string" && chunk.text) parser.push(chunk.text);
+          for (const model of classModels()) {
+            if (request.signal.aborted || emitted) break;
+            try {
+              const response = await client.models.generateContentStream({
+                model,
+                contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+                config: {
+                  systemInstruction: OMEGAX_STREAM_SYSTEM_PROMPT,
+                  temperature: 0.75,
+                  maxOutputTokens: 2_400,
+                  thinkingConfig: { thinkingBudget: 0 },
+                  abortSignal: request.signal,
+                },
+              });
+              for await (const chunk of response) {
+                if (request.signal.aborted) break;
+                if (typeof chunk.text === "string" && chunk.text) parser.push(chunk.text);
+              }
+              geminiDone = true;
+              break;
+            } catch (modelError) {
+              // Mid-stream failures keep what was already taught; before that, try the next model.
+              console.warn("[OmegaX Class] Gemini model unavailable, trying fallback.", {
+                model,
+                name: modelError instanceof Error ? modelError.name : "UnknownError",
+                status: (modelError as { status?: unknown }).status,
+              });
+              if (emitted) { geminiDone = true; break; }
+            }
           }
-        } else {
+        }
+        if (!geminiDone && !emitted && !request.signal.aborted) {
+          if (!isCloudflareWorkersAIConfigured()) throw new Error("NO_PROVIDER_AVAILABLE");
           parser.push(await generateCloudflareText(OMEGAX_STREAM_SYSTEM_PROMPT, userPrompt, 1_800));
         }
         parser.end();

@@ -7309,6 +7309,19 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
     void saveLearningItem("note", board.title || "Apuntes de clase", content);
   }
 
+  // The streamed class replaces every other view (including the study home) while it runs.
+  if (studdyClass) {
+    return (
+      <OmegaXStuddyClass
+        key={studdyClass.key}
+        topic={studdyClass.topic}
+        title={studdyClass.title}
+        subject={studdyClass.subject}
+        onExit={() => { setStuddyClass(null); setClassPreparing(false); setShowClassLauncher(true); }}
+      />
+    );
+  }
+
   if (workspace && classLauncher && learningView === "chat" && (showClassLauncher || workspaceMode !== "voice")) {
     const selectedIntent = studyIntent;
     return (
@@ -7437,15 +7450,6 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
 
   return (
     <>
-    {studdyClass ? (
-      <OmegaXStuddyClass
-        key={studdyClass.key}
-        topic={studdyClass.topic}
-        title={studdyClass.title}
-        subject={studdyClass.subject}
-        onExit={() => { setStuddyClass(null); setClassPreparing(false); setShowClassLauncher(true); }}
-      />
-    ) : null}
     <aside id="orby-tutor-panel" data-orby-theme={workspace ? "light" : globalTheme} data-orby-workspace={workspace ? "true" : "false"} aria-label={"Asistente de estudio " + assistantLabel} className={workspace && workspaceMode === "voice"
       ? "fixed inset-x-0 top-[72px] bottom-0 z-[80] flex h-[calc(100dvh-72px)] min-h-0 w-screen flex-col overflow-hidden rounded-none border-0 bg-white text-slate-900 shadow-none"
       : workspace

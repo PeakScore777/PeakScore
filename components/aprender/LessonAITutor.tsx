@@ -5642,6 +5642,12 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
     }, 320);
   }
 
+  function resolvePendingInitialClassTitle() {
+    const resolve = voiceInitialTitleResolveRef.current as (() => void) | null;
+    voiceInitialTitleResolveRef.current = null;
+    resolve?.();
+  }
+
   function finishVoiceCall() {
     voiceImageGenerationAbortRef.current?.abort();
     voiceImageGenerationAbortRef.current = null;
@@ -5898,8 +5904,7 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
         setVoiceStatus("No se pudo preparar la clase");
         setClassPreparing(false);
         voiceInitialTitleReadyRef.current = false;
-        voiceInitialTitleResolveRef.current?.();
-        voiceInitialTitleResolveRef.current = null;
+        resolvePendingInitialClassTitle();
         voiceStartInitialClassRef.current = false;
         voiceModeRef.current = false;
         voiceFallbackModeRef.current = false;
@@ -5923,8 +5928,7 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
       setClassPreparing(false);
       freeTextClassStartRef.current = false;
       voiceInitialTitleReadyRef.current = false;
-      voiceInitialTitleResolveRef.current?.();
-      voiceInitialTitleResolveRef.current = null;
+      resolvePendingInitialClassTitle();
       voiceStartInitialClassRef.current = false;
       voiceModeRef.current = false;
       voiceFallbackModeRef.current = false;

@@ -7694,6 +7694,7 @@ test("Cloudflare image generation supports a guarded FLUX.2 Klein 4B visual comp
   assert.match(cloudflareVoiceSource, /klein4b:\s*"@cf\/black-forest-labs\/flux-2-klein-4b"/);
   assert.match(cloudflareVoiceSource, /CLOUDFLARE_IMAGE_MODEL/);
   assert.match(cloudflareVoiceSource, /modelKey === "klein4b"/);
+  assert.match(cloudflareVoiceSource, /CLOUDFLARE_IMAGE_MODEL\\?\\.trim\\(\\) \\|\\| "klein4b"/);
   assert.match(cloudflareVoiceSource, /new FormData\(\)/);
   assert.match(cloudflareVoiceSource, /form\.set\("width", "1024"\)/);
   assert.match(cloudflareVoiceSource, /form\.set\("height", "768"\)/);

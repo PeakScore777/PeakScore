@@ -2,16 +2,15 @@
 
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
-import OmegaXWorkspaceSkeleton from "@/components/aprender/OmegaXWorkspaceSkeleton";
 
 const EnglishStudioPage = dynamic(() => import("@/components/aprender/EnglishStudioPage"), {
   ssr: false,
-  loading: () => <OmegaXWorkspaceSkeleton />,
+  loading: () => null,
 });
 
 const LessonAITutor = dynamic(() => import("@/components/aprender/LessonAITutor"), {
   ssr: false,
-  loading: () => <OmegaXWorkspaceSkeleton />,
+  loading: () => null,
 });
 
 export default function OrbyWorkspacePage() {

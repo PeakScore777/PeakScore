@@ -158,3 +158,27 @@ El proyecto debe seguir reservando presupuesto antes de cada inferencia y detene
 - `main`: sin cambios.
 - Deploy: no ejecutado.
 - Estado actual: cambios aplicados en la rama; validación automatizada pendiente de confirmar sobre el SHA final.
+
+
+## 10. Corrección del arranque de clase y recarga — 2026-12-07
+
+### Diagnóstico confirmado en el código
+- El fallback de importación dinámica y `app/orby/loading.tsx` renderizaban `OmegaXWorkspaceSkeleton`, una pantalla de reserva diferente de la interfaz de OmegaX.
+- `beginWorkspaceClass()` iniciaba `toggleVoiceMode()`; ese flujo cambiaba del inicio al aula antes de que `/api/orby/realtime-session` confirmara el proveedor. La ruta devuelve 403 para el público estudiantil por la restricción documentada de Gemini API; el aula quedaba montada con el título, pero sin explicación ni tablero.
+- El título tenía un resaltado en la zona inferior del renglón, de modo que parecía un subrayado y no una pasada de marcador sobre el cuerpo de las letras.
+
+### Cambios de esta tanda
+- [x] Eliminar el skeleton genérico del render provisional durante F5; los fallbacks de ruta e importación dinámica no sustituyen la pantalla por otra interfaz.
+- [x] Mantener el inicio visible y mostrar el estado de preparación mientras `/api/lesson-tutor` genera la primera explicación y la pizarra.
+- [x] Abrir el aula solo después de recibir contenido del tutor. Si falla la generación Cloudflare o su reserva de cuota gratuita, permanecer en el inicio con un error explícito; no dejar una clase vacía.
+- [x] Usar la voz integrada del navegador para leer localmente la explicación de Cloudflare. El micrófono de seguimiento usa la ruta existente de transcripción Cloudflare cuando está configurada y dentro del presupuesto gratuito.
+- [x] Mantener clara la diferencia: es una clase por turnos con voz local del dispositivo, no una llamada dúplex de baja latencia como Gemini Live. No se reactivó Gemini ni se añadió un proveedor pagado.
+- [x] Retrasar un poco la escritura del título (100 ms por carácter, máximo base de 2.100 ms) y mover la pasada amarilla al centro del texto, con la tinta por encima del resaltado.
+- [x] Añadir contratos de regresión para el fallback de recarga, el orden de preparación y la posición del marcador.
+
+### Limitaciones y validación pendiente
+- La ruta de texto sigue dependiendo de que Cloudflare Workers AI esté configurado y de que la reserva de Neurons en Supabase esté disponible. Si no lo está, el inicio conserva la pantalla y muestra el fallo, sin cambiar a facturación.
+- La síntesis de voz es la voz que el navegador/sistema operativo tenga instalada. No equivale a una voz de tutor Live con interrupción dúplex.
+- La voz entrante por micrófono depende de la ruta Whisper gratuita y de su presupuesto; el estudiante también puede continuar por escrito.
+- Aún falta probar en navegador real el tiempo de generación, el comportamiento de las voces disponibles, la animación de la pizarra y el recorrido de una clase completa en PC/tablet/móvil.
+- No declarar como cumplida la meta de 2,5 segundos sin mediciones de Preview y una muestra real de clases.

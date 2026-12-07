@@ -7707,29 +7707,39 @@ test("Cloudflare image generation supports a guarded FLUX.2 Klein 4B visual comp
 });
 
 
-test("OmegaX muestra el aula y escribe el título mientras Gemini Live conecta", async () => {
+test("OmegaX prepara explicación y pizarra antes de abrir el aula y leer la clase", async () => {
   const titleSource = await readFile(new URL("../components/aprender/OrbyBoardTitle.tsx", import.meta.url), "utf8");
-  const start = lessonTutorSource.indexOf("async function toggleVoiceMode(");
-  const end = lessonTutorSource.indexOf("function enableLiveMicrophone(", start);
-  const startup = lessonTutorSource.slice(start, end);
-  assert.ok(startup.indexOf("await titleReady") >= 0);
-  assert.ok(startup.indexOf("await titleReady") < startup.indexOf("await sendInitialOrbyClassTurn()"));
+  const workspaceSource = await readFile(new URL("../components/aprender/OrbyWorkspacePage.tsx", import.meta.url), "utf8");
+  const loadingSource = await readFile(new URL("../app/orby/loading.tsx", import.meta.url), "utf8");
+  const classStart = lessonTutorSource.indexOf("async function beginWorkspaceClass()");
+  const classStartEnd = lessonTutorSource.indexOf("\n  async function sendInitialOrbyClassTurn()", classStart);
+  const startup = lessonTutorSource.slice(classStart, classStartEnd);
+
+  assert.match(startup, /setClassPreparing\(true\)/);
+  assert.match(startup, /setVoiceFallbackMode\(true\)/);
+  assert.match(startup, /await sendMessageRef\.current\(initialClassRequest, false, true/);
+  assert.ok(startup.indexOf("await sendMessageRef.current") < startup.indexOf('setShowClassLauncher(false)'));
+  assert.ok(startup.indexOf("await sendMessageRef.current") < startup.indexOf('setWorkspaceMode("voice")'));
+  assert.doesNotMatch(startup, /toggleVoiceMode\(/);
+  assert.match(startup, /Cloudflare/);
+  assert.match(lessonTutorSource, /freeTextClassStartRef\.current/);
+
+  assert.match(workspaceSource, /loading:\s*\(\)\s*=>\s*null/);
+  assert.match(loadingSource, /return null/);
+  assert.doesNotMatch(loadingSource, /OmegaXWorkspaceSkeleton/);
+
   assert.match(lessonTutorSource, /<OrbyBoardTitle/);
   assert.match(titleSource, /data-orby-title-writing/);
-  const titleRevealStart = lessonTutorSource.indexOf("Two animation frames ensure the blank classroom");
-  const titleRevealEnd = lessonTutorSource.indexOf("const [voiceChatOpen", titleRevealStart);
-  const titleRevealEffect = lessonTutorSource.slice(titleRevealStart, titleRevealEnd);
-  assert.ok(titleRevealEffect.includes('workspaceMode !== "voice" || !classPreparing'));
-  assert.doesNotMatch(titleRevealEffect, /voiceLiveReady/);
-  const titleGate = startup.indexOf("titleReady = new Promise");
-  assert.ok(titleGate >= 0 && titleGate < startup.indexOf("await startRealtimeVoice("));
-  assert.ok(startup.indexOf('setShowClassLauncher(false);') < startup.indexOf("await startRealtimeVoice("));
-  assert.ok(startup.indexOf('setWorkspaceMode("voice");') < startup.indexOf("await startRealtimeVoice("));
-  assert.ok(startup.indexOf("await startRealtimeVoice(") < startup.indexOf("await titleReady"));
-  assert.ok(startup.indexOf("await titleReady") < startup.indexOf("await sendInitialOrbyClassTurn()"));
-  assert.match(startup, /La pizarra no terminó de escribir el título/);
-  assert.match(titleSource, /"--orby-title-marker-duration": "360ms"/);
-  assert.match(titleSource, /Math.min\(1_500, Math.max\(520, characters.length \* 78\)\)/);
+  assert.match(titleSource, /"--orby-title-marker-duration": "520ms"/);
+  assert.match(titleSource, /Math\.min\(2_100, Math\.max\(720, characters\.length \* 100\)\)/);
+});
+
+
+test("el resaltador cruza el cuerpo del título y mantiene la tinta por encima", async () => {
+  const styles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  assert.match(styles, /\.orby-live-board-heading \.orby-board-title-ink\s*\{[^}]*z-index:1!important/s);
+  assert.match(styles, /\.orby-board-title-marker-runner\s*\{[^}]*top:50%!important/s);
+  assert.match(styles, /data-orby-title-writing="complete"\]\s*\{[^}]*39%[^}]*78%/s);
 });
 
 test("OmegaX live class has one exit action and one mute control", () => {

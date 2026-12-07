@@ -31,14 +31,14 @@ export default function OrbyBoardTitle({
   const activeTextRef = useRef(text);
   const characters = useMemo(() => Array.from(text), [text]);
   // Match the brisk, deliberate handwriting pace in the Studdy reference: the title should feel written, not typed, without making the student wait several seconds for short headings.
-  const duration = Math.min(1_500, Math.max(520, characters.length * 78));
+  const duration = Math.min(2_100, Math.max(720, characters.length * 100));
   const [visibleCharacters, setVisibleCharacters] = useState(animate ? 0 : characters.length);
   const [phase, setPhase] = useState<TitlePhase>(animate ? "writing" : "complete");
   const progress = characters.length ? visibleCharacters / characters.length : 1;
   const style = {
     "--orby-title-write-duration": duration + "ms",
     "--orby-title-progress": progress * 100 + "%",
-    "--orby-title-marker-duration": "360ms",
+    "--orby-title-marker-duration": "520ms",
     "--orby-title-animation-state": paused ? "paused" : "running",
   } as CSSProperties;
   const inkStyle = { clipPath: `inset(0 ${100 - progress * 100}% 0 0)` } as CSSProperties;

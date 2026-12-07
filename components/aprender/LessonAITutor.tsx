@@ -293,6 +293,7 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
   const [studyIntent, setStudyIntent] = useState<"topic" | "exam" | "task" | null>(null);
   const activeStudyIntentRef = useRef<"topic" | "exam" | "task">("topic");
   const [classPreparing, setClassPreparing] = useState(false);
+  const freeTextClassStartRef = useRef(false);
   const initialClassBoardReadyResolverRef = useRef<(() => void) | null>(null);
   const [initialClassTitleCompleted, setInitialClassTitleCompleted] = useState(false);
   const [initialClassTitleVisible, setInitialClassTitleVisible] = useState(false);
@@ -1554,11 +1555,15 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
     if (!voiceInitialTitleReadyRef.current) return;
     voiceInitialTitleReadyRef.current = false;
     setInitialClassTitleCompleted(true);
+    if (freeTextClassStartRef.current) {
+      freeTextClassStartRef.current = false;
+      setClassPreparing(false);
+    }
     const resolve = voiceInitialTitleResolveRef.current;
     voiceInitialTitleResolveRef.current = null;
     resolve?.();
-    // The first Gemini Live audio chunks wait until the handwritten title is
-    // complete, then resume through the normal transcript-validation gate.
+    // The first spoken explanation is released only after the title and marker
+    // have completed. Live audio uses the same gate when that provider is enabled.
     flushPendingGeminiAudio();
   }
 
@@ -5791,27 +5796,32 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
     const selectedTopic = normalizeOrbyStudyTopic(studyTopicDraft);
     if (!selectedTopic) {
       setVoiceError("Escribe el tema que quieres estudiar antes de comenzar.");
+      classStartInFlightRef.current = false;
       return;
     }
     if (classStartInFlightRef.current) return;
     classStartInFlightRef.current = true;
     setVoiceError("");
+    setError("");
+
     const selectedStudyAttachment = attachment;
     const selectedSourceUrl = studySourceUrl.trim();
-    initialClassAttachmentRef.current = selectedStudyAttachment;
-    initialClassReferenceUrlRef.current = selectedSourceUrl;
+    if (selectedStudyAttachment) {
+      setVoiceError("El análisis de imágenes de la clase todavía no está habilitado para estudiantes. Inicia la clase sin adjuntar una imagen; podrás usar el escáner de material dentro del aula.");
+      classStartInFlightRef.current = false;
+      return;
+    }
 
-    // Keep the Studdy-style home mounted while Gemini Live negotiates the session.
-    // Progress is shown inside the existing Start button, not as a second screen.
-    setClassPreparing(true);
     const detectedSubject = getOrbySubjectSelectionLabel(selectedTopic);
     const selectedSubject = detectedSubject || studySubjectDraft || subject;
     activeStudyIntentRef.current = studyIntent ?? activeStudyIntentRef.current;
+
+    // Mantener el inicio visible mientras el motor gratuito prepara contenido.
+    setClassPreparing(true);
+    setShowClassLauncher(true);
+    setWorkspaceMode("chat");
     startNewConversation();
-    if (selectedStudyAttachment) {
-      setAttachment(selectedStudyAttachment);
-      setAttachmentPreview(URL.createObjectURL(selectedStudyAttachment));
-    }
+
     activeSubjectRef.current = selectedSubject;
     activeTopicRef.current = selectedTopic;
     setActiveStudyTopic(selectedTopic);
@@ -5819,13 +5829,13 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
     setVoiceClassSessionKey((current) => current + 1);
     setStudyTopicDraft(selectedTopic);
     setInput("");
-    setLearningView("chat");
     setVoiceError("");
     setError("");
+    setStudyPanelOpen(false);
+    setStudySourceUrl(selectedSourceUrl);
+    initialClassReferenceUrlRef.current = selectedSourceUrl;
+    initialClassAttachmentRef.current = null;
 
-    voiceEnglishPracticeRef.current = false;
-    setVoiceChatOpen(false);
-    
     setVoiceCaptionsCollapsed(false);
     voiceTeachingPausedRef.current = false;
     setVoiceTeachingPaused(false);
@@ -5839,24 +5849,21 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
     voiceInitialTitleReadyRef.current = true;
     setInitialClassTitleCompleted(false);
     setInitialClassTitleVisible(false);
+    voiceInitialTitleResolveRef.current?.();
     voiceInitialTitleResolveRef.current = null;
     voiceInitialClassRecoveryAttemptRef.current = 0;
+    freeTextClassStartRef.current = false;
     setCloudflareVoiceMode(false);
 
-    // Gemini Live is the only live-class engine. Establish its output channel
-    // immediately, but defer microphone capture until the student presses mic.
-    voiceModeRef.current = false;
-    voiceFallbackModeRef.current = false;
-    setVoiceMode(false);
-    setVoiceFallbackMode(false);
+    // Clase por turnos: Cloudflare prepara explicación + pizarra; el navegador
+    // lee el contenido localmente. No se solicita una sesión Gemini ni TTS pagado.
+    voiceModeRef.current = true;
+    voiceFallbackModeRef.current = true;
+    setVoiceMode(true);
+    setVoiceFallbackMode(true);
     setVoiceLiveReady(false);
     setVoiceMuted(true);
-    voiceFreeTierDataUseAcceptedRef.current = true;
-    voiceStartInitialClassRef.current = true;
-    voiceInitialClassPromptRef.current = [
-      buildOrbyInitialClassPrompt(selectedTopic, activeStudyIntentRef.current),
-      selectedSourceUrl ? "El estudiante compartió este enlace como material de referencia: " + selectedSourceUrl + ". Úsalo solo si puedes acceder a su contenido mediante una fuente disponible; si no puedes consultarlo, dilo con transparencia y enseña el tema sin fingir que lo leíste." : "",
-    ].filter(Boolean).join("\n\n");
+    setVoiceBoardDrawingActive(true);
     voiceUserTextRef.current = "";
     voiceUserMessageVisibleRef.current = false;
     voiceResponseDoneRef.current = false;
@@ -5867,13 +5874,65 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
     voiceUserMessageIdRef.current = null;
     lastSubmittedMessageRef.current = null;
     lastTutorRequestErrorRef.current = "";
-    setStudyPanelOpen(false);
-    setVoiceStatus("Conectando con Gemini Live…");
-    setVoiceError("");
-    // Keep duplicate submissions locked until the Live handshake succeeds or fails.
-    // The original button gesture already unlocked the output AudioContext.
-    await toggleVoiceMode(true, false, false, true);
-    classStartInFlightRef.current = false;
+    setVoiceStatus("Preparando la explicación y la pizarra…");
+
+    const initialClassRequest = [
+      "Quiero estudiar: " + selectedTopic + ".",
+      "Esta es la apertura de una clase guiada completa, no una respuesta breve de chat. Presenta el objetivo de aprendizaje y explica la primera idea fundamental con profundidad suficiente para comprenderla.",
+      "Alterna teoría y apoyo visual: construye una pizarra espacial con bloques breves, al menos un visual tipado pertinente cuando el concepto lo permita y un ejemplo original relacionado con Saber 11. Mantén las notas claras y progresivas; no devuelvas solamente el título.",
+      "Cierra esta primera etapa con una pregunta diagnóstica concreta para que el estudiante pueda participar después de escuchar la explicación. No finjas que ya respondió ni reveles una respuesta que todavía no ha dado.",
+      selectedSourceUrl
+        ? "El estudiante compartió este enlace como referencia: " + selectedSourceUrl + ". No afirmes haberlo consultado si no puedes recuperar su contenido; enseña el tema con la evidencia realmente disponible."
+        : "",
+    ].filter(Boolean).join("\n\n");
+
+    try {
+      // sendMessage utiliza /api/lesson-tutor: Cloudflare es el único motor
+      // de texto y respeta la reserva de cuota gratuita existente.
+      await sendMessageRef.current(initialClassRequest, false, true, undefined, true);
+
+      if (lastTutorRequestErrorRef.current || !voiceAssistantTextRef.current.trim()) {
+        const message = lastTutorRequestErrorRef.current
+          || "OmegaX no pudo preparar la primera explicación. Tu clase no se abrió para evitar dejarte una pizarra vacía.";
+        setVoiceError(message);
+        setVoiceStatus("No se pudo preparar la clase");
+        setClassPreparing(false);
+        voiceInitialTitleReadyRef.current = false;
+        voiceInitialTitleResolveRef.current?.();
+        voiceInitialTitleResolveRef.current = null;
+        voiceStartInitialClassRef.current = false;
+        voiceModeRef.current = false;
+        voiceFallbackModeRef.current = false;
+        setVoiceMode(false);
+        setVoiceFallbackMode(false);
+        return;
+      }
+
+      voiceStartInitialClassRef.current = false;
+      freeTextClassStartRef.current = true;
+      setShowClassLauncher(false);
+      setWorkspaceMode("voice");
+      setVoiceStatus("Clase preparada · voz del dispositivo");
+    } catch (caught) {
+      const message = caught instanceof Error
+        ? caught.message
+        : "No se pudo preparar la primera explicación. Vuelve a intentarlo.";
+      lastTutorRequestErrorRef.current = message;
+      setVoiceError(message);
+      setVoiceStatus("No se pudo preparar la clase");
+      setClassPreparing(false);
+      freeTextClassStartRef.current = false;
+      voiceInitialTitleReadyRef.current = false;
+      voiceInitialTitleResolveRef.current?.();
+      voiceInitialTitleResolveRef.current = null;
+      voiceStartInitialClassRef.current = false;
+      voiceModeRef.current = false;
+      voiceFallbackModeRef.current = false;
+      setVoiceMode(false);
+      setVoiceFallbackMode(false);
+    } finally {
+      classStartInFlightRef.current = false;
+    }
   }
 
   async function sendInitialOrbyClassTurn() {

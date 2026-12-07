@@ -1,7 +1,6 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { BrainCircuit } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
@@ -149,7 +148,7 @@ export default function GlobalOrbyClassroomLauncher() {
           className="fixed bottom-5 right-5 z-[110] flex items-center gap-2 rounded-full border border-orange-200 bg-white py-2 pl-2 pr-4 text-slate-900 shadow-[0_12px_40px_rgba(15,23,42,.22)] transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_16px_48px_rgba(15,23,42,.28)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-300 sm:bottom-7 sm:right-7"
         >
           <span className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border border-orange-100 bg-orange-50">
-            <BrainCircuit className="h-5 w-5 text-orange-600" aria-hidden="true" />
+            <span className="font-mono text-sm font-black tracking-[-.08em] text-[#a84e25]" aria-hidden="true">ΩX</span>
           </span>
           <span className="text-left">
             <span className="block text-sm font-black">OmegaX</span>

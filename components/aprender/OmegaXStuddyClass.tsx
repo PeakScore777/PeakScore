@@ -140,6 +140,7 @@ export default function OmegaXStuddyClass({
   const failuresRef = useRef(0);
   const lastTypedAtRef = useRef(0);
   const circlesInBlockRef = useRef(0);
+  const imagesExhaustedRef = useRef(false);
   const runIdRef = useRef(0);
   // Natural voice pipeline: each sentence's audio is generated as soon as its
   // line arrives, two at a time, so it is ready when the teacher reaches it.
@@ -155,6 +156,7 @@ export default function OmegaXStuddyClass({
   const liveVoiceRef = useRef<OmegaXLiveVoice | null>(null);
   const liveVoiceReadyRef = useRef<Promise<OmegaXLiveVoice | null> | null>(null);
   const liveReconnectAtRef = useRef(0);
+  const voiceEngineRef = useRef<"live" | "tts" | "browser" | "">("");
   const [portalReady, setPortalReady] = useState(false);
   useEffect(() => { setPortalReady(true); }, []);
 
@@ -223,16 +225,31 @@ export default function OmegaXStuddyClass({
   }, []);
 
   const fetchVoice = useCallback(async (text: string): Promise<Blob | null> => {
-    // 1) Gemini Live voice (reconnects if the session dropped).
-    let live = liveVoiceRef.current ?? await liveVoiceReadyRef.current;
-    if ((!live || !live.alive) && Date.now() >= liveReconnectAtRef.current) {
-      liveReconnectAtRef.current = Date.now() + 20_000;
-      liveVoiceReadyRef.current = OmegaXLiveVoice.connect().then((voice) => { liveVoiceRef.current = voice; return voice; });
-      live = await liveVoiceReadyRef.current;
-    }
-    if (live?.alive) {
+    // 1) Gemini Live voice. A dead, stuck or GoAway'd session is replaced and the
+    //    line is read again on the fresh session (up to two attempts).
+    const started = performance.now();
+    for (let attempt = 0; attempt < 2 && !stoppedRef.current; attempt += 1) {
+      let live = liveVoiceRef.current ?? await liveVoiceReadyRef.current;
+      if (!live || !live.alive || live.draining) {
+        if (attempt === 0 && Date.now() < liveReconnectAtRef.current && liveVoiceReadyRef.current) live = await liveVoiceReadyRef.current;
+        else {
+          liveReconnectAtRef.current = Date.now() + 5_000;
+          console.info("[OmegaX Voice] GEMINI_LIVE reconnecting.");
+          liveVoiceReadyRef.current = OmegaXLiveVoice.connect().then((voice) => { liveVoiceRef.current = voice; return voice; });
+          live = await liveVoiceReadyRef.current;
+        }
+      }
+      if (!live?.alive) break;
       const blob = await live.read(toSpokenSpanish(text));
-      if (blob) return blob;
+      if (blob) {
+        console.info("[OmegaX Voice] GEMINI_LIVE line ready.", { generationMs: Math.round(performance.now() - started), attempt });
+        voiceEngineRef.current = "live";
+        return blob;
+      }
+    }
+    // Live never connected in this class: Gemini TTS, then the browser.
+    if (voiceEngineRef.current === "live") {
+      console.warn("[OmegaX Voice] GEMINI_LIVE could not read this line after reconnecting.");
     }
     // 2) Gemini TTS, 3) browser voice (in speak()).
     if (naturalVoiceRef.current === "off" || Date.now() < naturalVoiceCooldownRef.current) return null;
@@ -321,12 +338,15 @@ export default function OmegaXStuddyClass({
     speechEndRef.current = finish;
     // Prefer the natural voice: lines are pre-generated, so waiting is rare;
     // after 3.5 s the browser voice speaks instead of leaving silence.
-    const timeout = new Promise<null>((done) => window.setTimeout(() => done(null), 6_000));
+    // Live resolves every line by itself (audio, or null after its own timeout and
+    // reconnect), so the player waits for it instead of racing a short timer.
+    const timeout = new Promise<null>((done) => window.setTimeout(() => done(null), 25_000));
     void Promise.race([audio ?? Promise.resolve(null), naturalOnly ? new Promise<null>((done) => window.setTimeout(() => done(null), 150)) : timeout]).then((blob) => {
       if (settled) return;
       if (!blob) {
         // A quick reaction is only worth it in the natural voice; skip it otherwise.
         if (naturalOnly) { setSubtitle({ text: "", spoken: 0 }); finish(); return; }
+        console.warn("[OmegaX Voice] BROWSER_TTS used for a line (no Gemini audio).");
         speakWithBrowser(text, finish);
         return;
       }
@@ -339,9 +359,17 @@ export default function OmegaXStuddyClass({
         if (player.duration > 0) setSubtitle((current) => current.text === text ? { text, spoken: Math.round(text.length * Math.min(1, player.currentTime / player.duration)) } : current);
       };
       player.onended = cleanup;
-      player.onerror = () => { URL.revokeObjectURL(url); speakWithBrowser(text, finish); };
+      player.onerror = () => {
+        console.error("[OmegaX Voice] Audio decode/playback error.", { code: player.error?.code, size: blob.size, type: blob.type });
+        URL.revokeObjectURL(url);
+        speakWithBrowser(text, finish);
+      };
       speechEndRef.current = () => { player.pause(); cleanup(); };
-      void player.play().catch(() => { URL.revokeObjectURL(url); speakWithBrowser(text, finish); });
+      void player.play().catch((reason) => {
+        console.error("[OmegaX Voice] play() rejected.", { name: reason instanceof Error ? reason.name : String(reason) });
+        // Autoplay restriction: retry once shortly instead of switching voices.
+        window.setTimeout(() => { void player.play().catch(() => { URL.revokeObjectURL(url); speakWithBrowser(text, finish); }); }, 300);
+      });
     });
   }), [speakWithBrowser]);
 
@@ -599,6 +627,8 @@ export default function OmegaXStuddyClass({
             await waitForBoard(600, generation);
             break;
           case "image": {
+            // Daily free image quota gone: keep teaching with notes and diagrams.
+            if (imagesExhaustedRef.current) break;
             addElement({ id: action.id, kind: "image", image: { status: "loading", caption: action.caption } });
             const elementId = action.id;
             const generateImage = () => createOrbyTeachingIllustration({
@@ -617,7 +647,9 @@ export default function OmegaXStuddyClass({
             // One retry: transient provider errors should not leave a caption with no drawing.
             void generateImage()
               .catch((first) => {
-                console.warn("[OmegaX Image] First attempt failed, retrying:", first instanceof Error ? first.message : first);
+                const message = first instanceof Error ? first.message : String(first);
+                if (/cuota|quota/i.test(message)) throw first;
+                console.warn("[OmegaX Image] First attempt failed, retrying:", message);
                 return new Promise((resolve) => window.setTimeout(resolve, 1_200)).then(generateImage);
               })
               .then(({ imagePath, labels }) => updateElement(elementId, (element) => ({
@@ -625,7 +657,9 @@ export default function OmegaXStuddyClass({
                 image: { status: "ready", caption: element.image?.caption ?? "", src: imagePath, labels },
               })))
               .catch((failure) => {
-                console.error("[OmegaX Image] Could not generate the drawing:", failure instanceof Error ? failure.message : failure);
+                const message = failure instanceof Error ? failure.message : String(failure);
+                if (/cuota|quota/i.test(message)) imagesExhaustedRef.current = true;
+                console.warn("[OmegaX Image] Could not generate the drawing:", message);
                 updateElement(elementId, (element) => ({ ...element, image: { status: "failed", caption: element.image?.caption ?? "" } }));
               });
             await waitForBoard(400, generation);

@@ -210,7 +210,11 @@ test("class voice: natural voice prefetched per line, instant filler on interrup
   assert.match(engine, /if \(action\.a === "say" \|\| action\.a === "ask"\) prefetchVoice\(action, action\.text\);/);
   assert.match(engine, /persona: "omegax-class"/);
   assert.match(engine, /lastSpeechRef\.current = speak\(filler\.text, filler\.audio, false, true\);/);
-  assert.match(engine, /window\.setTimeout\(\(\) => done\(null\), 6_000\)/);
+  // No premature browser fallback: the player waits for Live (which has its own timeout + reconnect).
+  assert.match(engine, /window\.setTimeout\(\(\) => done\(null\), 25_000\)/);
+  const live = await readFile(new URL("../components/aprender/omegax-live-voice.ts", import.meta.url), "utf8");
+  assert.match(live, /GEMINI_LIVE line timeout; session invalidated/);
+  assert.match(live, /if \(message\.goAway\)/);
   // Gemini Live is the first voice; TTS and the browser are fallbacks.
   assert.match(engine, /const blob = await live\.read\(toSpokenSpanish\(text\)\);/);
   const voice = await readFile(new URL("../lib/ai/orby-voice-config.ts", import.meta.url), "utf8");

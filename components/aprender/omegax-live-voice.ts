@@ -35,6 +35,9 @@ export class OmegaXLiveVoice {
   private queue: Pending[] = [];
   private current: (Pending & { chunks: Uint8Array[]; rate: number; timer: number }) | null = null;
   alive = false;
+  /** Google sent GoAway (the ~10 min WebSocket limit): finish this line, then reconnect. */
+  draining = false;
+  readonly connectedAt = Date.now();
 
   static async connect(): Promise<OmegaXLiveVoice | null> {
     try {
@@ -71,7 +74,7 @@ export class OmegaXLiveVoice {
 
   /** Audio for one line, generated in order. Resolves null if Live could not read it. */
   read(text: string): Promise<Blob | null> {
-    if (!this.alive) return Promise.resolve(null);
+    if (!this.alive || this.draining) return Promise.resolve(null);
     return new Promise((resolve) => {
       this.queue.push({ text, resolve });
       this.pump();
@@ -87,7 +90,12 @@ export class OmegaXLiveVoice {
     if (this.current || !this.alive || !this.session) return;
     const next = this.queue.shift();
     if (!next) return;
-    const timer = window.setTimeout(() => this.finish(), 15_000);
+    // A line that produces no audio in 10 s means a stuck session: invalidate it
+    // so the engine reconnects instead of trusting it again.
+    const timer = window.setTimeout(() => {
+      console.warn("[OmegaX Voice] GEMINI_LIVE line timeout; session invalidated.", { sessionAgeMs: Date.now() - this.connectedAt });
+      this.close();
+    }, 10_000);
     this.current = { ...next, chunks: [], rate: 24_000, timer };
     try {
       this.session.sendClientContent({ turns: [{ role: "user", parts: [{ text: "«" + next.text + "»" }] }], turnComplete: true });
@@ -97,6 +105,12 @@ export class OmegaXLiveVoice {
   }
 
   private onMessage(message: Record<string, unknown>) {
+    if (message.goAway) {
+      console.info("[OmegaX Voice] GEMINI_LIVE GoAway received; reconnecting after this line.", { sessionAgeMs: Date.now() - this.connectedAt });
+      this.draining = true;
+      for (const pending of this.queue.splice(0)) pending.resolve(null);
+      if (!this.current) this.close();
+    }
     const content = message.serverContent as { modelTurn?: { parts?: Array<{ inlineData?: { data?: string; mimeType?: string } }> }; turnComplete?: boolean } | undefined;
     if (!content || !this.current) return;
     for (const part of content.modelTurn?.parts ?? []) {
@@ -115,6 +129,7 @@ export class OmegaXLiveVoice {
     this.current = null;
     window.clearTimeout(current.timer);
     current.resolve(current.chunks.length ? pcmToWav(current.chunks, current.rate) : null);
+    if (this.draining) { this.close(); return; }
     this.pump();
   }
 

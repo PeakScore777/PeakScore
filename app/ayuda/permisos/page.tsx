@@ -19,11 +19,9 @@ export const metadata = {
 function ImageSlot({
   assetPath,
   label,
-  detail,
 }: {
   assetPath: string;
   label: string;
-  detail: string;
 }) {
   return (
     <figure
@@ -42,7 +40,6 @@ function ImageSlot({
       </div>
       <figcaption>
         <strong>{label}</strong>
-        <span>{detail}</span>
       </figcaption>
     </figure>
   );
@@ -51,11 +48,9 @@ function ImageSlot({
 function VideoSlot({
   assetPath,
   title,
-  detail,
 }: {
   assetPath: string;
   title: string;
-  detail: string;
 }) {
   return (
     <figure
@@ -70,7 +65,6 @@ function VideoSlot({
       </div>
       <figcaption>
         <strong>{title}</strong>
-        <span>{detail}</span>
         <small>Grabación pendiente de subir</small>
       </figcaption>
     </figure>
@@ -121,7 +115,6 @@ function MicrophoneGuide() {
             <ImageSlot
               assetPath="/images/help/permissions/chrome-microfono-01-menu.webp"
               label="Menú principal de Chrome"
-              detail="Captura 1 · Se debe ver el menú de los tres puntos y la opción Configuración."
             />
           }
         />
@@ -134,7 +127,6 @@ function MicrophoneGuide() {
             <ImageSlot
               assetPath="/images/help/permissions/chrome-microfono-02-privacidad.webp"
               label="Privacidad y seguridad de Chrome"
-              detail="Captura 2 · Se debe distinguir Configuración de sitios."
             />
           }
         />
@@ -147,7 +139,6 @@ function MicrophoneGuide() {
             <ImageSlot
               assetPath="/images/help/permissions/chrome-microfono-03-permisos.webp"
               label="Lista de permisos de los sitios"
-              detail="Captura 3 · Se deben ver las opciones Cámara y Micrófono."
             />
           }
         />
@@ -168,7 +159,6 @@ function MicrophoneGuide() {
             <ImageSlot
               assetPath="/images/help/permissions/chrome-microfono-04-eliminar-excepcion.webp"
               label="Eliminar la excepción de PeakScore"
-              detail="Captura pendiente · Mostrar PeakScore en «No puede usar el micrófono» y la papelera a su derecha."
             />
           }
         />
@@ -189,7 +179,6 @@ function MicrophoneGuide() {
             <VideoSlot
               assetPath="/videos/help/permissions/peakscore-activar-microfono.mp4"
               title="Volver a la sala y activar el micrófono"
-              detail="La grabación mostrará cómo regresar a PeakScore, solicitar el permiso y comprobar que el micrófono funciona."
             />
           }
         />
@@ -223,7 +212,6 @@ function CameraGuide() {
             <ImageSlot
               assetPath="/images/help/permissions/chrome-microfono-01-menu.webp"
               label="Menú principal de Chrome"
-              detail="La misma pantalla inicial de Chrome que se utiliza en la guía del micrófono."
             />
           }
         />
@@ -236,7 +224,6 @@ function CameraGuide() {
             <ImageSlot
               assetPath="/images/help/permissions/chrome-microfono-02-privacidad.webp"
               label="Privacidad y seguridad de Chrome"
-              detail="Este recorrido es igual al del micrófono hasta llegar a los permisos del sitio."
             />
           }
         />
@@ -249,7 +236,6 @@ function CameraGuide() {
             <ImageSlot
               assetPath="/images/help/permissions/chrome-camara-03-permiso.webp"
               label="Permiso de cámara en Chrome"
-              detail="Captura 3 · Selecciona Cámara en la lista de permisos."
             />
           }
         />
@@ -270,7 +256,6 @@ function CameraGuide() {
             <ImageSlot
               assetPath="/images/help/permissions/chrome-camara-04-eliminar-excepcion.webp"
               label="Excepciones de cámara en Chrome"
-              detail="Captura 4 · Revisa la lista de sitios que no pueden utilizar la cámara."
             />
           }
         />
@@ -283,7 +268,6 @@ function CameraGuide() {
             <VideoSlot
               assetPath="/videos/help/permissions/peakscore-activar-camara.mp4"
               title="Volver a la sala y activar la cámara"
-              detail="Vídeo pendiente: regreso a PeakScore, solicitud del permiso y comprobación de imagen."
             />
           }
         />

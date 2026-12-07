@@ -16,8 +16,6 @@ export const metadata = {
     "Guías paso a paso para recuperar el acceso al micrófono y a la cámara en PeakScore.",
 };
 
-type Device = "microphone" | "camera";
-
 function ImageSlot({
   assetPath,
   label,

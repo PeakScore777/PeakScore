@@ -2904,13 +2904,12 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
     // whether to emit an optional drawing tool call.
     const openingVisuals: OrbyBoardData["visuals"] = isMitosisLesson ? [{
       type: "cell-division",
-      title: "Las cuatro fases de la mitosis",
+      title: "Profase · primera etapa",
       mode: "mitosis",
+      // The fallback reveals only the first phase. Later phases are appended
+      // when they are actually taught, never shown as a completed sequence.
       phases: [
-        { name: "Profase", detail: "La cromatina se condensa y aparecen cromosomas duplicados." },
-        { name: "Metafase", detail: "Los cromosomas se alinean en el centro de la célula." },
-        { name: "Anafase", detail: "Las cromátidas hermanas se separan hacia polos opuestos." },
-        { name: "Telofase y citocinesis", detail: "Se forman dos núcleos y el citoplasma se divide." },
+        { name: "Profase", detail: "La cromatina se condensa en cromosomas duplicados y comienza a organizarse el huso mitótico." },
       ],
     }] : [];
     const openingSnapshot = {
@@ -2921,15 +2920,15 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
       layout: {
         aspectRatio: "16:9" as const,
         elements: [
-          { id: "opening-explanation", sequence: 1, kind: "block" as const, index: 0, x: 5, y: 8, width: openingVisuals.length ? 43 : 90, height: 84 },
+          { id: "opening-explanation", sequence: 1, kind: "block" as const, index: 0, x: 8, y: 6, width: 84, height: openingVisuals.length ? 17 : 84 },
           ...(openingVisuals.length ? [
-            { id: "opening-mitosis-visual", sequence: 2, kind: "visual" as const, index: 0, x: 53, y: 8, width: 42, height: 84 },
+            { id: "opening-mitosis-visual", sequence: 2, kind: "visual" as const, index: 0, x: 8, y: 26, width: 84, height: 68 },
           ] : []),
         ],
       },
     };
-    // Transcript fallback writes only the spoken idea. Live must draw the
-    // corresponding scene in a later, spoken-cue-aligned teaching stage.
+    // If Live has not emitted its own board call yet, this first spoken clause
+    // gives the student an immediate, topic-specific visual checkpoint.
     return sanitizeOrbyBoard(openingSnapshot);
   }
 
@@ -3044,7 +3043,25 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
     const unseenText = normalizedTranscript.slice(committed.length).trim();
     if (!unseenText) return;
     const sentenceParts = unseenText.match(/[^.!?]+[.!?]+(?:["'”’)}\]]*)/g) ?? [];
-    const completedText = sentenceParts.join(" ").trim();
+    let completedText = sentenceParts.join(" ").trim();
+    // Do not leave the sheet empty until a long spoken sentence reaches its
+    // final period. A complete clause or a readable spoken phrase is enough.
+    if (!completedText) {
+      const clauseParts = unseenText.match(/[^,;:]+[,;:]+/g) ?? [];
+      completedText = clauseParts.join(" ").trim();
+    }
+    if (!completedText && unseenText.length >= 64) {
+      const words = unseenText.split(/\s+/u);
+      const phrase: string[] = [];
+      let length = 0;
+      for (const word of words) {
+        if (!word) continue;
+        if (length + word.length + (phrase.length ? 1 : 0) > 112) break;
+        phrase.push(word);
+        length += word.length + (phrase.length > 1 ? 1 : 0);
+      }
+      completedText = phrase.join(" ").trim();
+    }
     if (completedText.length < 18) return;
 
     // The board sanitizer caps every text block at 240 characters. Chunk below

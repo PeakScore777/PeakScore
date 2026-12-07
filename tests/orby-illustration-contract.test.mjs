@@ -328,7 +328,7 @@ test("mic interruptions are live: the teacher stops on speech, commits on a shor
   assert.match(engine, /silenceTimer = window\.setTimeout\(\(\) => commit\(latestHeard, MIC_COMMIT_AFTER_FINAL_MS\), MIC_SILENCE_COMMIT_MS\);/);
   assert.match(engine, /const MIC_SILENCE_COMMIT_MS = 1_100;/);
   // Holding drops the queued explanation so she does not keep talking over the student.
-  assert.match(engine, /studentHoldRef\.current = true;\n\s+generationRef\.current \+= 1;\n\s+requestRef\.current\?\.abort\(\);\n\s+queueRef\.current = \[\];/);
+  assert.match(engine, /studentHoldRef\.current = true;\n\s+copyPauseDueRef\.current = false;\n\s+generationRef\.current \+= 1;\n\s+requestRef\.current\?\.abort\(\);\n\s+queueRef\.current = \[\];/);
   // Echo is only the teacher's own audible voice.
   assert.match(engine, /if \(!speaking\) return false;/);
   // Personality for wrong names and jokes.

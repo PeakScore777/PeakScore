@@ -3,13 +3,11 @@
 import Link from "next/link";
 import {
   ArrowRight,
-  AudioLines,
-  MessageCircle,
 } from "lucide-react";
 
 export default function LearningCatalog() {
   return (
-    <main className="min-h-[calc(100dvh-72px)] overflow-x-clip bg-[#f7fbf5] text-[#263329]">
+    <main className="learning-catalog-page min-h-[calc(100dvh-72px)] overflow-x-clip bg-[#f7fbf5] text-[#263329]">
       <div className="mx-auto w-full max-w-6xl px-4 pb-16 pt-7 sm:px-7 sm:pt-10 lg:px-8">
         <header className="relative overflow-hidden rounded-[28px] border border-[#dcebd8] bg-[#e8f8df] px-5 py-7 sm:px-8 sm:py-9 lg:px-10">
           <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-20 h-64 w-64 rounded-full border-[26px] border-white/35 sm:-right-4 sm:-top-28 sm:h-80 sm:w-80" />
@@ -41,12 +39,7 @@ export default function LearningCatalog() {
             >
               <div aria-hidden="true" className="pointer-events-none absolute -right-9 -top-10 h-48 w-48 rounded-full bg-[#b9e9c7]/75 transition duration-300 group-hover:scale-110 sm:h-56 sm:w-56" />
               <div className="relative">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex size-12 items-center justify-center rounded-2xl border border-white/80 bg-white text-[#21934b] shadow-sm">
-                    <MessageCircle className="h-6 w-6" />
-                  </span>
-                </div>
-                <h3 className="mt-5 max-w-lg text-[1.55rem] font-black leading-tight tracking-[-.035em] text-[#1f5833] sm:text-3xl">
+                <h3 className="mt-0 max-w-lg text-[1.55rem] font-black leading-tight tracking-[-.035em] text-[#1f5833] sm:text-3xl">
                   Entiende los temas, no te quedes memorizando.
                 </h3>
                 <p className="mt-2 max-w-lg text-sm leading-6 text-[#416b4c]">
@@ -70,12 +63,7 @@ export default function LearningCatalog() {
             >
               <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-12 h-52 w-52 rounded-full bg-[#c8eaff]/90 transition duration-300 group-hover:scale-110 sm:h-60 sm:w-60" />
               <div className="relative">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex size-12 items-center justify-center rounded-2xl border border-white/90 bg-white text-[#138ac6] shadow-sm">
-                    <AudioLines className="h-6 w-6" />
-                  </span>
-                </div>
-                <h3 className="mt-5 max-w-lg text-[1.55rem] font-black leading-tight tracking-[-.035em] text-[#174e70] sm:text-3xl">
+                <h3 className="mt-0 max-w-lg text-[1.55rem] font-black leading-tight tracking-[-.035em] text-[#174e70] sm:text-3xl">
                   Habla, escucha, lee y escribe en inglés.
                 </h3>
                 <p className="mt-2 max-w-lg text-sm leading-6 text-[#466c83]">

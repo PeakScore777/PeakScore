@@ -6085,6 +6085,7 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
     try {
       await startRealtimeVoice(startupController.signal, freeTierDataUseAccepted, captureMicrophone);
       if (keepLauncherUntilReady) {
+        if (!titleReady) throw new Error("No se pudo iniciar la escritura del título.");
         await titleReady;
         if (voiceStartInitialClassRef.current) {
           voiceStartInitialClassRef.current = false;
@@ -6096,7 +6097,7 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
         await new Promise<void>((resolve) => window.setTimeout(resolve, 180));
         setClassPreparing(false);
         setShowClassLauncher(false);
-      }      } else if (voiceStartInitialClassRef.current && !deferInitialClassTurnUntilTitle) {
+      } else if (voiceStartInitialClassRef.current && !deferInitialClassTurnUntilTitle) {
         voiceStartInitialClassRef.current = false;
         void sendInitialOrbyClassTurn();
       }

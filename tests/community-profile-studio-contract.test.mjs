@@ -3,52 +3,52 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 const [page, studio, css, profileUiCss, nameStyleBaseCss, nameStyleEditorCss, route, migration, memberNumberMigration, cosmeticsMigration, orbitRemovalMigration, expandedNameCatalogueMigration, discordVideoEffectsMigration, discordVideoEffectsRepeatMigration, decryptedName, decryptedAnimationMigration, fuzzyText, fuzzySettings, threeAnimationCatalogueMigration, fuzzyAnimationMigration, fuzzySettingsMigration, music, peakstyleManifest, nextConfig, shuffleAnimationMigration, shuffleName, shuffleVariantsMigration, mistfallName, haloSignalName, dominoFlowName, inklineName, gradientFlowMigration, layout, displayNameAnimationMigration, platformFontMigration, streetBlockLicense, actionCondensedLicense, cyberRacerLicense, epicRpgLicense, nameColorHelper, nameMotionVisibility, nameEffectsCss, communityThemeCss, memberProfileUiCss] = await Promise.all([
-  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../components/community/CommunityProfileStudio.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
-  readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8"),
-  readFile(new URL("../app/community-name-style.css", import.meta.url), "utf8"),
-  readFile(new URL("../app/community-name-editor.css", import.meta.url), "utf8"),
-  readFile(new URL("../app/api/community/profile/[userId]/route.ts", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261121223000_community_profile_studio_appearance.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261121225000_community_profile_member_number.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261121235000_community_profile_cosmetics_and_status.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261122140000_remove_orbit_avatar_decoration.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261122235200_community_display_name_expanded_catalogue.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261123010106_community_display_name_discord_video_effects.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261123010203_community_display_name_discord_video_effects.sql", import.meta.url), "utf8"),
+  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../components/community/CommunityProfileStudio.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/globals.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/community-name-style.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/community-name-editor.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/api/community/profile/[userId]/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261121223000_community_profile_studio_appearance.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261121225000_community_profile_member_number.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261121235000_community_profile_cosmetics_and_status.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261122140000_remove_orbit_avatar_decoration.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261122235200_community_display_name_expanded_catalogue.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261123010106_community_display_name_discord_video_effects.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261123010203_community_display_name_discord_video_effects.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
 
 
-  readFile(new URL("../components/community/DecryptedDisplayName.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261123010800_community_display_name_decrypted_text_animation.sql", import.meta.url), "utf8"),
-  readFile(new URL("../components/community/FuzzyText.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../components/community/fuzzy-text-settings.ts", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261123011200_community_display_name_three_animation_catalogue.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261123011300_community_display_name_fuzzy_text_animation.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261123011400_community_display_name_fuzzy_settings.sql", import.meta.url), "utf8"),
-  readFile(new URL("../components/layout/PeakScoreMusicPlayer.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../public/community/peakstyle/manifest.json", import.meta.url), "utf8"),
-  readFile(new URL("../next.config.ts", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261123011500_community_display_name_shuffle_animation.sql", import.meta.url), "utf8"),
-  readFile(new URL("../components/community/ShuffleDisplayName.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261123011600_community_display_name_shuffle_variants.sql", import.meta.url), "utf8"),
-  readFile(new URL("../components/community/MistfallDisplayName.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../components/community/HaloSignalDisplayName.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../components/community/DominoFlowDisplayName.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../components/community/InklineDisplayName.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261124150000_community_display_name_gradient_flow.sql", import.meta.url), "utf8"),
-  readFile(new URL("../app/layout.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261123010300_community_display_name_entrance_animation.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261124150100_community_name_platform_fonts_and_chromaflow.sql", import.meta.url), "utf8"),
-  readFile(new URL("../public/licenses/fonts/Bungee-OFL.txt", import.meta.url), "utf8"),
-  readFile(new URL("../public/licenses/fonts/Teko-OFL.txt", import.meta.url), "utf8"),
-  readFile(new URL("../public/licenses/fonts/Oxanium-OFL.txt", import.meta.url), "utf8"),
-  readFile(new URL("../public/licenses/fonts/Cinzel-OFL.txt", import.meta.url), "utf8"),
-  readFile(new URL("../components/community/display-name-color.ts", import.meta.url), "utf8"),
-  readFile(new URL("../components/community/name-motion-visibility.ts", import.meta.url), "utf8"),
-  readFile(new URL("../app/community-name-effects.css", import.meta.url), "utf8"),
-  readFile(new URL("../app/comunidad/peakscore-community-theme.module.css", import.meta.url), "utf8"),
-  readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8"),
+  readFile(new URL("../components/community/DecryptedDisplayName.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261123010800_community_display_name_decrypted_text_animation.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../components/community/FuzzyText.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../components/community/fuzzy-text-settings.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261123011200_community_display_name_three_animation_catalogue.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261123011300_community_display_name_fuzzy_text_animation.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261123011400_community_display_name_fuzzy_settings.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../components/layout/PeakScoreMusicPlayer.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../public/community/peakstyle/manifest.json", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../next.config.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261123011500_community_display_name_shuffle_animation.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../components/community/ShuffleDisplayName.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261123011600_community_display_name_shuffle_variants.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../components/community/MistfallDisplayName.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../components/community/HaloSignalDisplayName.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../components/community/DominoFlowDisplayName.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../components/community/InklineDisplayName.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261124150000_community_display_name_gradient_flow.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/layout.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261123010300_community_display_name_entrance_animation.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261124150100_community_name_platform_fonts_and_chromaflow.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../public/licenses/fonts/Bungee-OFL.txt", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../public/licenses/fonts/Teko-OFL.txt", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../public/licenses/fonts/Oxanium-OFL.txt", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../public/licenses/fonts/Cinzel-OFL.txt", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../components/community/display-name-color.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../components/community/name-motion-visibility.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/community-name-effects.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/comunidad/peakscore-community-theme.module.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
 ]);
 const nameStyleCss = nameStyleBaseCss + "\n" + nameStyleEditorCss;
 
@@ -1573,7 +1573,7 @@ test("profile editor removes the community identity eyebrow, helper copy and new
 });
 
 test("profile editor preview is positioned lower and centered in the available workspace", async () => {
-  const editorCss = await readFile(new URL("../app/comunidad/community-editor-global.css", import.meta.url), "utf8");
+  const editorCss = await readFile(new URL("../app/comunidad/community-editor-global.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const finalPreviewLayout = editorCss.slice(editorCss.lastIndexOf("Profile editor: center the live card vertically"));
   assert.match(finalPreviewLayout, /align-items: center !important/);
   assert.match(finalPreviewLayout, /padding: 40px 24px 60px !important/);
@@ -1582,7 +1582,7 @@ test("profile editor preview is positioned lower and centered in the available w
 });
 
 test("community profile loading uses the rotating astronaut inside a portrait profile card", async () => {
-  const loader = await readFile(new URL("../components/community/CommunityProfileLoader.tsx", import.meta.url), "utf8");
+  const loader = await readFile(new URL("../components/community/CommunityProfileLoader.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.doesNotMatch(loader, /if \(!isMeetingLoader\)|ps-community-profile-loading-mark|ps-community-profile-loading-track/);
   assert.match(loader, /ps-community-profile-loader-card/);
   assert.match(loader, /ps-community-astro-astronaut/);
@@ -1607,7 +1607,7 @@ test("profile theme exposes two independent color swatches and one Discord-style
   assert.match(studio, /"--editor-theme-gradient"/);
   assert.ok(studio.includes("themeColorSecondary: payload.profile.themeColorSecondary"));
 
-  const editorCss = await readFile(new URL("../app/community-editor-global.css", import.meta.url), "utf8");
+  const editorCss = await readFile(new URL("../app/community-editor-global.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(editorCss, /ps-community-editor-theme-stop-list/);
   assert.match(editorCss, /ps-community-editor-sidebar-color-picker/);
   assert.match(editorCss, /ps-community-color-picker-value-swatch/);
@@ -1622,7 +1622,7 @@ test("profile color picker expands the left settings rail and pushes later secti
   assert.doesNotMatch(studio, /ps-community-color-picker-header|>Colores</);
   assert.match(studio, /Firma visual/);
 
-  const editorCss = await readFile(new URL("../app/community-editor-global.css", import.meta.url), "utf8");
+  const editorCss = await readFile(new URL("../app/community-editor-global.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const themeStylesStart = editorCss.lastIndexOf("/* Two independent profile color stops with one Discord-style picker below them. */");
   const pickerStart = editorCss.indexOf(".ps-community-editor-sidebar-color-picker {", themeStylesStart);
   assert.ok(themeStylesStart >= 0 && pickerStart > themeStylesStart);
@@ -1653,7 +1653,7 @@ test("profile editor rail is wider and signature name never wraps", async () => 
   assert.match(studio, /grid-template-columns:310px minmax\\(0,1fr\\)!important/);
   assert.match(studio, /grid-template-columns:280px minmax\\(0,1fr\\)!important/);
 
-  const editorCss = await readFile(new URL("../app/community-editor-global.css", import.meta.url), "utf8");
+  const editorCss = await readFile(new URL("../app/community-editor-global.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.ok(editorCss.includes("grid-template-columns: 310px minmax(0, 1fr) !important"));
   assert.ok(editorCss.includes(".ps-community-editor-nameplate-copy"));
   assert.ok(editorCss.includes("white-space: nowrap !important"));
@@ -1683,7 +1683,7 @@ test("name typeface changes preserve the exact entered uppercase and lowercase c
   assert.ok(caseFix.includes("text-transform: none !important"));
   assert.ok(caseFix.includes("font-variant-caps: normal !important"));
 
-  const profileThemeCss = await readFile(new URL("../app/comunidad/community-profile-global.css", import.meta.url), "utf8");
+  const profileThemeCss = await readFile(new URL("../app/comunidad/community-profile-global.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const gtaRule = profileThemeCss.match(/\\.ps-community-editor-preview-name-static\\.is-name-style-gta\\s*\\{([^}]*)\\}/);
   assert.ok(gtaRule);
   assert.match(gtaRule[1], /text-transform:\\s*none !important/);

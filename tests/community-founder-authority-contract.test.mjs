@@ -3,13 +3,13 @@ import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
 const [migration, platformAuthorityMigration, roleRoute, moderationRoute, lifecycleRoute, page, theme] = await Promise.all([
-  readFile(new URL("../supabase/migrations/20261124230000_peakscore_community_authority_consolidated.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261201175616_community_platform_admin_separation.sql", import.meta.url), "utf8"),
-  readFile(new URL("../app/api/community/roles/route.ts", import.meta.url), "utf8"),
-  readFile(new URL("../app/api/community/moderation/route.ts", import.meta.url), "utf8"),
-  readFile(new URL("../app/api/community/lifecycle/route.ts", import.meta.url), "utf8"),
-  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../app/comunidad/peakscore-community-theme.module.css", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261124230000_peakscore_community_authority_consolidated.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261201175616_community_platform_admin_separation.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/api/community/roles/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/api/community/moderation/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/api/community/lifecycle/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/comunidad/peakscore-community-theme.module.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
 ]);
 
 testCase("founder identity is immutable and bootstrapped only by the unique platform admin", () => {
@@ -71,7 +71,7 @@ testCase("kick, timeout and lifecycle state are enforced by restrictive RLS, not
 });
 
 testCase("message-editing hardening already exists in the current community implementation", async () => {
-  const messageEdit = await readFile(new URL("../supabase/migrations/20261121017000_community_message_editing_and_mentions.sql", import.meta.url), "utf8");
+  const messageEdit = await readFile(new URL("../supabase/migrations/20261121017000_community_message_editing_and_mentions.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(messageEdit, /create or replace function public\.edit_community_message/i);
   assert.match(messageEdit, /security definer[\s\S]*?auth\.uid\(\)/i);
   assert.match(moderationRoute, /reason\.length < 3/);
@@ -87,8 +87,8 @@ testCase("community disable is a founder-only reversible soft disable, never a p
 
 testCase("founder control uses a scoped, non-generic dialog and the new community theme", async () => {
   const [studio, theme] = await Promise.all([
-    readFile(new URL("../components/community/CommunityFounderStudio.tsx", import.meta.url), "utf8"),
-    readFile(new URL("../app/comunidad/peakscore-community-theme.module.css", import.meta.url), "utf8"),
+    readFile(new URL("../components/community/CommunityFounderStudio.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+    readFile(new URL("../app/comunidad/peakscore-community-theme.module.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   ]);
   assert.match(page, /communityTheme\.root/);
   assert.match(page, /aria-label=\{isFounder \? "Abrir control central de founder" : "Abrir ajustes de la comunidad"\}/);

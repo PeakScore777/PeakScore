@@ -11,13 +11,13 @@ const [
   brandingRoute,
   migration,
 ] = await Promise.all([
-  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../app/comunidad/peakscore-community-theme.module.css", import.meta.url), "utf8"),
-  readFile(new URL("../components/community/CommunityFounderStudio.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../app/api/community/channels/route.ts", import.meta.url), "utf8"),
-  readFile(new URL("../app/api/community/categories/route.ts", import.meta.url), "utf8"),
-  readFile(new URL("../app/api/community/branding/route.ts", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261125191455_community_server_menu_categories_and_appearance.sql", import.meta.url), "utf8"),
+  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/comunidad/peakscore-community-theme.module.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../components/community/CommunityFounderStudio.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/api/community/channels/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/api/community/categories/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/api/community/branding/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261125191455_community_server_menu_categories_and_appearance.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
 ]);
 
 testCase("server header uses a compact Discord-style name row and purple verified check", () => {

@@ -3,9 +3,9 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 const [page, route, packageJson] = await Promise.all([
-  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../app/api/community/miguel/commands/route.ts", import.meta.url), "utf8"),
-  readFile(new URL("../package.json", import.meta.url), "utf8"),
+  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/api/community/miguel/commands/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../package.json", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
 ]);
 
 test("The Founder shortcut starts the chat command console, not a security panel", () => {

@@ -3,15 +3,15 @@ import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
 const [migration, spaceApi, memberApi, moderationApi, channelApi, studio, founderStudio, mainPage, attachmentApi] = await Promise.all([
-  readFile(new URL("../supabase/migrations/20261124230200_community_spaces_and_preicfes_isolation.sql", import.meta.url), "utf8"),
-  readFile(new URL("../app/api/community/spaces/route.ts", import.meta.url), "utf8"),
-  readFile(new URL("../app/api/community/spaces/members/route.ts", import.meta.url), "utf8"),
-  readFile(new URL("../app/api/community/spaces/moderation/route.ts", import.meta.url), "utf8"),
-  readFile(new URL("../app/api/community/channels/route.ts", import.meta.url), "utf8"),
-  readFile(new URL("../components/community/CommunitySpacesStudio.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../components/community/CommunityFounderStudio.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261124230200_community_spaces_and_preicfes_isolation.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/api/community/spaces/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/api/community/spaces/members/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/api/community/spaces/moderation/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/api/community/channels/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../components/community/CommunitySpacesStudio.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../components/community/CommunityFounderStudio.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
 ]);
 
 testCase("PreICFES spaces are first-class isolated spaces and the existing global community is preserved", () => {

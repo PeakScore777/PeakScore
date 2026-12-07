@@ -3,16 +3,16 @@ import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
 const [adapter, messagesRoute, attachmentsRoute, migration, envExample, deleteAndKeruvMigration, immediateGuardMigration, confidenceMigration, rafaelCategoriesMigration, rafaelNoticeMetadataMigration] = await Promise.all([
-  readFile(new URL("../lib/community/rafael-gemini.ts", import.meta.url), "utf8"),
-  readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
-  readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261202001222_rafael_gemini_contextual_moderation.sql", import.meta.url), "utf8"),
-  readFile(new URL("../.env.example", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261202033000_rafael_gemini_deletion_keruv_categories.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261202035009_rafael_immediate_vulgarity_guard.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261202035017_rafael_gemini_confidence_alignment.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261202144237_rafael_preserve_moderation_categories.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261202144351_rafael_gemini_notice_source_metadata.sql", import.meta.url), "utf8"),
+  readFile(new URL("../lib/community/rafael-gemini.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261202001222_rafael_gemini_contextual_moderation.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../.env.example", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261202033000_rafael_gemini_deletion_keruv_categories.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261202035009_rafael_immediate_vulgarity_guard.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261202035017_rafael_gemini_confidence_alignment.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261202144237_rafael_preserve_moderation_categories.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261202144351_rafael_gemini_notice_source_metadata.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
 ]);
 
 testCase("Rafael uses Gemini Flash-Lite as a classifier, never as a conversational bot", () => {
@@ -89,7 +89,7 @@ testCase("Rafael publishes ordinary warnings and keeps access sanctions under hu
 });
 
 testCase("Gemini contextual warnings use the same KÉRUV three-strike escalation pipeline", async () => {
-  const escalationMigration = await readFile(new URL("../supabase/migrations/20261202004500_rafael_keruv_escalation.sql", import.meta.url), "utf8");
+  const escalationMigration = await readFile(new URL("../supabase/migrations/20261202004500_rafael_keruv_escalation.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(escalationMigration, /private\.keruv_apply_rafael_escalation/);
   assert.match(escalationMigration, /v_message\.author_id, v_message\.channel_id, v_message\.id, v_category/);
   assert.match(escalationMigration, /RAFAEL confirmó la reincidencia y entregó el caso a KÉRUV/);

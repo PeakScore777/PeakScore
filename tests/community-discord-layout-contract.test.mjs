@@ -3,17 +3,17 @@ import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
 const [page, globalStyles, profileStyles, communityThemeStyles, launcher, stylePage, saturnLoader, profileStudio, communityGlobalStyles, communityChatStyles, communityProfileStyles] = await Promise.all([
-  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
-  readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8"),
-  readFile(new URL("../app/comunidad/peakscore-community-theme.module.css", import.meta.url), "utf8"),
-  readFile(new URL("../components/layout/GlobalOrbyClassroomLauncher.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../app/perfil/estilo/page.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../components/community/CommunitySaturnLoader.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../components/community/CommunityProfileStudio.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../app/comunidad/community-global.css", import.meta.url), "utf8"),
-  readFile(new URL("../app/comunidad/community-chat-live.css", import.meta.url), "utf8"),
-  readFile(new URL("../app/comunidad/community-profile-global.css", import.meta.url), "utf8"),
+  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/globals.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/comunidad/peakscore-community-theme.module.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../components/layout/GlobalOrbyClassroomLauncher.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/perfil/estilo/page.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../components/community/CommunitySaturnLoader.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../components/community/CommunityProfileStudio.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/comunidad/community-global.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/comunidad/community-chat-live.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/comunidad/community-profile-global.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
 ]);
 const styles = globalStyles + "\n" + profileStyles + "\n" + communityThemeStyles + "\n" + communityProfileStyles;
 

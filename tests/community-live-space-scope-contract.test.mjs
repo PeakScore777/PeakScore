@@ -3,8 +3,8 @@ import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
 const [migration, page] = await Promise.all([
-  readFile(new URL("../supabase/migrations/20261124230300_community_live_sessions_space_scope.sql", import.meta.url), "utf8"),
-  readFile(new URL("../app/comunidad/en-vivo/page.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261124230300_community_live_sessions_space_scope.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/comunidad/en-vivo/page.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
 ]);
 
 testCase("existing live sessions remain in the global space and new rows require an owning space", () => {

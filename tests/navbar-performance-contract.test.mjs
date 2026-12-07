@@ -18,20 +18,20 @@ const [
   profileStudio,
   profileUiComponent,
 ] = await Promise.all([
-  readFile(new URL("../app/layout.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../components/layout/GlobalNavbar.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
-  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../app/comunidad/community-global.css", import.meta.url), "utf8"),
-  readFile(new URL("../app/comunidad/community-chat-live.css", import.meta.url), "utf8"),
-  readFile(new URL("../app/community-name-style.css", import.meta.url), "utf8"),
-  readFile(new URL("../app/community-editor-global.css", import.meta.url), "utf8"),
-  readFile(new URL("../app/community-name-editor.css", import.meta.url), "utf8"),
-  readFile(new URL("../app/community-profile-status-preview.css", import.meta.url), "utf8"),
-  readFile(new URL("../app/comunidad/community-profile-global.css", import.meta.url), "utf8"),
-  readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8"),
-  readFile(new URL("../components/community/CommunityProfileStudio.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../components/community/CommunityProfileUiStyles.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../app/layout.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../components/layout/GlobalNavbar.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/globals.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/comunidad/community-global.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/comunidad/community-chat-live.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/community-name-style.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/community-editor-global.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/community-name-editor.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/community-profile-status-preview.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/comunidad/community-profile-global.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../components/community/CommunityProfileStudio.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../components/community/CommunityProfileUiStyles.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
 ]);
 
 test("root layout has no remote auth or profile lookup in the first-render path", () => {
@@ -57,7 +57,7 @@ test("navbar defers the profile summary until after the first render", () => {
 
 
 test("OmegaX auth visibility is client-side and the heavy tutor loads only after opening", async () => {
-  const launcher = await readFile(new URL("../components/layout/GlobalOrbyClassroomLauncher.tsx", import.meta.url), "utf8");
+  const launcher = await readFile(new URL("../components/layout/GlobalOrbyClassroomLauncher.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(launcher, /dynamic\(\(\) => import\(["']@\/components\/aprender\/LessonAITutor["']\)/);
   assert.match(launcher, /ssr: false/);
   assert.match(launcher, /supabase\.auth\.getSession\(\)/);
@@ -126,7 +126,7 @@ test("desktop platform options share one row with the PeakScore brand and remain
 
 
 test("mobile app navigation uses PeakScore routes and keeps mobile community space clear", async () => {
-  const mobileStyles = await readFile(new URL("../app/mobile-navigation.css", import.meta.url), "utf8");
+  const mobileStyles = await readFile(new URL("../app/mobile-navigation.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(layout, /import ["']\.\/mobile-navigation\.css["']/);
   assert.doesNotMatch(navbar, /peakscore-mobile-bottom-nav/);
   for (const href of ["/aprender", "/aprender\/juegos", "/comunidad", "/perfil/rango", "/perfil/personaje", "/precios"]) {

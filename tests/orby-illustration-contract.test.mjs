@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import ts from "typescript";
 
 async function compile(relativePath, replacements = {}) {
-  let source = (await readFile(new URL(relativePath, import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
+  let source = (await readFile(new URL(relativePath, import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"))).replace(/\r\n?/g, "\n");
   for (const [specifier, url] of Object.entries(replacements)) {
     source = source.split(JSON.stringify(specifier)).join(JSON.stringify(url));
   }
@@ -90,7 +90,7 @@ test("board accepts labeled images and illustration slots, rejects unsafe ones",
 });
 
 test("image route sends the two-stage prompt and returns board labels", async () => {
-  const route = await readFile(new URL("../app/api/orby/generate-image/route.ts", import.meta.url), "utf8");
+  const route = await readFile(new URL("../app/api/orby/generate-image/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(route, /generateCloudflareIllustrationBrief\(/);
   assert.match(route, /buildOrbyIllustrationPrompt\(brief\)/);
   assert.match(route, /labels,/);
@@ -98,7 +98,7 @@ test("image route sends the two-stage prompt and returns board labels", async ()
 });
 
 test("Gemini Live stays blocked for students; only named adult testers on Preview/local qualify", async () => {
-  let source = (await readFile(new URL("../lib/ai/provider-free-tier.ts", import.meta.url), "utf8")).replace(/^import\s+["']server-only["'];?\s*/m, "");
+  let source = (await readFile(new URL("../lib/ai/provider-free-tier.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"))).replace(/^import\s+["']server-only["'];?\s*/m, "");
   const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
   const tier = await import("data:text/javascript;base64," + Buffer.from(output).toString("base64"));
   const preview = { VERCEL_ENV: "preview", NODE_ENV: "production", PEAKSCORE_GEMINI_LIVE_ADULT_TESTERS: "Founder@PeakScore.co, staff@peakscore.co" };
@@ -109,13 +109,13 @@ test("Gemini Live stays blocked for students; only named adult testers on Previe
   assert.equal(tier.isGeminiLiveAdultTester("founder@peakscore.co", { VERCEL_ENV: "preview", NODE_ENV: "production" }), false);
   assert.equal(tier.isGeminiLiveAdultTester(null, preview), false);
   for (const route of ["../app/api/orby/realtime-session/route.ts", "../app/api/orby/voice-speech/route.ts"]) {
-    const text = await readFile(new URL(route, import.meta.url), "utf8");
+    const text = await readFile(new URL(route, import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
     assert.match(text, /shouldBlockGeminiApiForStudentAudience\(\) && !isGeminiLiveAdultTester\(/);
   }
 });
 
 test("Cloudflare credentials tolerate quotes, Bearer prefix and a pasted dashboard URL", async () => {
-  const source = (await readFile(new URL("../lib/ai/provider-free-tier.ts", import.meta.url), "utf8")).replace(/^import\s+["']server-only["'];?\s*/m, "");
+  const source = (await readFile(new URL("../lib/ai/provider-free-tier.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"))).replace(/^import\s+["']server-only["'];?\s*/m, "");
   const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
   const tier = await import("data:text/javascript;base64," + Buffer.from(output).toString("base64"));
   const id = "0123456789abcdef0123456789ABCDEF";
@@ -125,7 +125,7 @@ test("Cloudflare credentials tolerate quotes, Bearer prefix and a pasted dashboa
 });
 
 test("Start opens the streamed Studdy class only when the server has a model for it", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const begin = tutor.slice(tutor.indexOf("async function beginWorkspaceClass"), tutor.indexOf("async function sendInitialOrbyClassTurn"));
   assert.match(begin, /const \[lessonTitle, studdyAvailable\] = await Promise\.all\(\[/);
   assert.doesNotMatch(tutor, /openGeminiLiveTesterClass/);
@@ -145,7 +145,7 @@ test("Studdy titles: generated title is validated, short acronyms stay uppercase
 });
 
 test("Live class keeps teaching on its own and waits for answers to questions", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const finish = tutor.slice(tutor.indexOf("function finishRealtimeVoicePlayback"), tutor.indexOf("function stopLiveClassAutopilot"));
   assert.match(finish, /scheduleLiveClassContinuation\(\);/);
   const driver = tutor.slice(tutor.indexOf("function scheduleLiveClassContinuation"), tutor.indexOf("function sendLiveClassContinuation"));
@@ -154,13 +154,13 @@ test("Live class keeps teaching on its own and waits for answers to questions", 
   assert.match(driver, /\[CONTINÚA LA CLASE\]/);
   assert.match(driver, /voiceTeachingPausedRef\.current \|\| inputRef\.current\?\.value\.trim\(\)/);
   assert.match(tutor, /function stopRealtimeVoice\(updateState = true, preserveAudioContext = false\) \{\n\s+stopLiveClassAutopilot\(\);/);
-  const live = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8");
+  const live = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(live, /MOTOR DE CLASE CONTINUA — PRIORIDAD MÁXIMA/);
   assert.doesNotMatch(live, /abre con un diagnóstico breve/);
 });
 
 test("the title highlighter covers the whole title, not an underline band", async () => {
-  const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const block = css.slice(css.indexOf("── Studdy title marker (final authority)"));
   assert.match(block, /inset: 6% -0\.18em 4% -0\.18em !important/);
   assert.match(block, /::after \{\n\s+content: none !important;/);
@@ -187,30 +187,30 @@ test("NDJSON protocol: validates actions and survives fences, partial lines and 
 });
 
 test("class engine: continuous blocks, interruptions, 2.5 s start, subtitles without a box", async () => {
-  const engine = await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8");
+  const engine = await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(engine, /const START_SPEECH_AFTER_MS = 700;/);
   assert.match(engine, /void requestBlock\("continue"\)/);
   assert.match(engine, /void requestBlock\("no-answer"\)/);
   assert.match(engine, /void requestBlock\("student", full\)/);
   assert.match(engine, /const REPLY_AFTER_QUIET_MS = 3_200;/);
   assert.match(engine, /requestRef\.current\?\.abort\(\);\n\s+queueRef\.current = \[\];/);
-  const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(css, /\.omx-subtitle p \{ margin: 0; background: none; box-shadow: none; \}/);
   assert.match(css, /#orby-tutor-panel \.orby-live-captions \{ translate: 0 40px; \}/);
 });
 
 test("the streamed class renders before the study-home early return", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const overlay = tutor.indexOf("if (studdyClass) {");
   const home = tutor.indexOf("if (workspace && classLauncher && learningView === \"chat\"");
   assert.ok(overlay > 0 && overlay < home, "the class must not be hidden behind the home screen");
-  const route = await readFile(new URL("../app/api/orby/studdy-stream/route.ts", import.meta.url), "utf8");
+  const route = await readFile(new URL("../app/api/orby/studdy-stream/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(route, /classModels\(\)\.flatMap/);
   assert.match(route, /generateCloudflareText\(OMEGAX_STREAM_SYSTEM_PROMPT/);
 });
 
 test("class voice: natural voice prefetched per line, instant filler on interruption", async () => {
-  const engine = await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8");
+  const engine = await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(engine, /if \(action\.a === "say" \|\| action\.a === "ask"\) prefetchVoice\(action, action\.text\);/);
   assert.match(engine, /persona: "omegax-class"/);
   assert.doesNotMatch(engine, /buena esa|buena pregunta/i);
@@ -226,26 +226,26 @@ test("class voice: natural voice prefetched per line, instant filler on interrup
   assert.doesNotMatch(engine, /lastChance/);
   // No premature browser fallback: the player waits for Live (which has its own timeout + reconnect).
   assert.match(engine, /window\.setTimeout\(\(\) => done\(null\), 15_000\)/);
-  const live = await readFile(new URL("../components/aprender/omegax-live-voice.ts", import.meta.url), "utf8");
+  const live = await readFile(new URL("../components/aprender/omegax-live-voice.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(live, /GEMINI_LIVE no audio in time; session invalidated/);
   assert.match(live, /const FIRST_CHUNK_TIMEOUT_MS = 4_000;/);
   assert.match(live, /if \(message\.setupComplete\)/);
   assert.match(live, /if \(message\.goAway\)/);
   // Gemini Live is the first voice; TTS and the browser are fallbacks.
-  const voice = await readFile(new URL("../lib/ai/orby-voice-config.ts", import.meta.url), "utf8");
+  const voice = await readFile(new URL("../lib/ai/orby-voice-config.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   // Same modern female voice as Gemini Live unless pinned.
   assert.match(voice, /OMEGAX_CLASS_VOICE_NAME: string = [^\n]*: ORBY_VOICE_NAME;/);
 });
 
 test("faster class: no thinking delay, one-step images in memory on the board colour", async () => {
-  const route = await readFile(new URL("../app/api/orby/studdy-stream/route.ts", import.meta.url), "utf8");
+  const route = await readFile(new URL("../app/api/orby/studdy-stream/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(route, /thinkingLevel: "MINIMAL"/);
-  const title = await readFile(new URL("../app/api/orby/class-title/route.ts", import.meta.url), "utf8");
+  const title = await readFile(new URL("../app/api/orby/class-title/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(title, /maxOutputTokens: 300/);
-  const image = await readFile(new URL("../app/api/orby/generate-image/route.ts", import.meta.url), "utf8");
+  const image = await readFile(new URL("../app/api/orby/generate-image/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(image, /body\.scene === undefined \? null : sanitizeOrbyIllustrationBrief/);
   assert.match(image, /fast \? \{ width: 640, height: 480 \}/);
-  const engine = await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8");
+  const engine = await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(engine, /persist: false,\n\s+boardColor: \[255, 253, 248\]/);
   const proto = await import(await compile("../lib/ai/omegax-stream-protocol.ts"));
   const action = proto.sanitizeOmegaXAction({ a: "image", id: "i1", prompt: "planta haciendo fotosíntesis", caption: "Planta", scene: "A green leafy plant in sunlight with roots in soil", labels: [{ text: "Raíces", region: "bottom", part: "roots in soil" }, { text: "Hojas", region: "bottom", part: "leaves" }] });
@@ -267,14 +267,14 @@ test("backdrop removal repaints only edge-connected light pixels", async () => {
 });
 
 test("spoken Spanish: ICFES is said as a word, not spelled; one key circle per block; typing grace", async () => {
-  const engine = await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8");
+  const engine = await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const fn = engine.slice(engine.indexOf("export function toSpokenSpanish"), engine.indexOf("function wait("));
   const toSpoken = new Function(ts.transpileModule(fn.replace("export ", ""), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText + "\nreturn toSpokenSpanish;")();
   assert.equal(toSpoken("Esto sale en el ICFES y en Saber 11"), "Esto sale en el Ícfes y en Saber once");
   assert.match(engine, /circlesInBlockRef\.current >= 2/);
   assert.match(engine, /circleWords: \{ words, color: action\.color \}/);
   assert.match(engine, /Date\.now\(\) - lastTypedAtRef\.current < TYPING_GRACE_MS/);
-  const image = await readFile(new URL("../app/api/orby/generate-image/route.ts", import.meta.url), "utf8");
+  const image = await readFile(new URL("../app/api/orby/generate-image/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(image, /body\.source === "omegax-class" \? null : classifyOutOfScopeRequest/);
   const proto = await import(await compile("../lib/ai/omegax-stream-protocol.ts"));
   assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /el concepto clave se encierra DENTRO de la oración donde se define/);
@@ -285,11 +285,11 @@ test("spoken Spanish: ICFES is said as a word, not spelled; one key circle per b
 });
 
 test("Studdy page flow, roomy circles, varied openings, notes, no voice notice on screen", async () => {
-  const engine = await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8");
+  const engine = await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(engine, /const columnTop = \(col: number\) => Math\.floor\(col \/ columnsPerPage\) \* pageHeight \+ topPadding;/);
   assert.match(engine, /board\.scrollTo\(\{ top: activePage \* pageHeight/);
   assert.doesNotMatch(engine, /Se agotó la voz gratuita/);
-  const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   // A circle on a few words no longer adds big margins around the whole note.
   assert.match(css, /\.omx-item\.omx-circled \{ margin: 6px 0 6px 10px; \}/);
   assert.match(css, /\.omx-subtitle-age-2 \{ opacity: \.28;/);

@@ -3,15 +3,15 @@ import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
 const [migration, escalationMigration, page, styles, rafaelTimeoutMigration, timeoutGuardMigration, rafaelVisibilityMigration, messageRoute, attachmentRoute] = await Promise.all([
-  readFile(new URL("../supabase/migrations/20261202011616_keruv_timeout_notice_visibility_and_vote_guard.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261202004500_rafael_keruv_escalation.sql", import.meta.url), "utf8"),
-  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261202145505_rafael_owns_automatic_timeout_notice.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261202145525_community_timeout_insert_guard.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261202145624_rafael_timeout_notice_visibility.sql", import.meta.url), "utf8"),
-  readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
-  readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261202011616_keruv_timeout_notice_visibility_and_vote_guard.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261202004500_rafael_keruv_escalation.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261202145505_rafael_owns_automatic_timeout_notice.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261202145525_community_timeout_insert_guard.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261202145624_rafael_timeout_notice_visibility.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
 ]);
 
 testCase("Only the target member and platform admin can read their own Rafael timeout notice", () => {

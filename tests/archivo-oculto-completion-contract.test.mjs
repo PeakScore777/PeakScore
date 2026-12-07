@@ -244,8 +244,8 @@ test("suspect inspection camera frames the complete folder and settles with a sh
 });
 
 test("control guides and PEAK OS scrolling stay browser-local and use a modern slim scrollbar", () => {
-  const controls = readFileSync(new URL("../components/games/ArchivoOcultoControls.tsx", import.meta.url), "utf8");
-  const desktop = readFileSync(new URL("../components/games/PeakOSDesktop.tsx", import.meta.url), "utf8");
+  const controls = readFileSync(new URL("../components/games/ArchivoOcultoControls.tsx", import.meta.url), "utf8").replace(/\r\n?/g, "\n");
+  const desktop = readFileSync(new URL("../components/games/PeakOSDesktop.tsx", import.meta.url), "utf8").replace(/\r\n?/g, "\n");
   assert.doesNotMatch(controls, /const PEAK_OS|Atajos de PEAK OS|ControlLeft|AltLeft/);
   assert.doesNotMatch(desktop, /event\.ctrlKey|event\.metaKey|event\.altKey/);
   assert.match(desktop, /\.peak-os-scroll::-webkit-scrollbar \{ width: 6px; height: 6px; \}/);
@@ -274,7 +274,7 @@ test("the 3D library no longer shows the unwanted compatibility or fallback cata
 });
 
 test("evidence magnifier follows the pointer without React state renders and evidence images preload eagerly", () => {
-  const game = readFileSync(new URL("../components/games/ArchivoOcultoGame.tsx", import.meta.url), "utf8");
+  const game = readFileSync(new URL("../components/games/ArchivoOcultoGame.tsx", import.meta.url), "utf8").replace(/\r\n?/g, "\n");
   const photoStart = game.indexOf("function InteractiveEvidencePhoto(");
   const photoEnd = game.indexOf("\nfunction ", photoStart + 10);
   const photo = game.slice(photoStart, photoEnd);

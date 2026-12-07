@@ -3,21 +3,21 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 const [page, route, migration, cosmeticsMigration, bannerGifMigration, sanitizer, studio, globalCss, profileCss, posterApplyRoute, posterCollectionMigration, posterCollectionRoute, thumbnailRoute] = await Promise.all([
-  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../app/api/community/profile/[userId]/route.ts", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261121223000_community_profile_studio_appearance.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261121235000_community_profile_cosmetics_and_status.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261125234523_community_profile_banner_gif_uploads.sql", import.meta.url), "utf8"),
-  readFile(new URL("../lib/security/sanitize-raster-image.ts", import.meta.url), "utf8"),
-  readFile(new URL("../components/community/CommunityProfileStudio.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
-  readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8"),
-  readFile(new URL("../app/api/community/poster-collection/apply/route.ts", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261128215132_community_poster_collection.sql", import.meta.url), "utf8"),
-  readFile(new URL("../app/api/community/poster-collection/route.ts", import.meta.url), "utf8"),
-  readFile(new URL("../app/api/community/poster-collection/thumbnail/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/api/community/profile/[userId]/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261121223000_community_profile_studio_appearance.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261121235000_community_profile_cosmetics_and_status.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261125234523_community_profile_banner_gif_uploads.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../lib/security/sanitize-raster-image.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../components/community/CommunityProfileStudio.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/globals.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/api/community/poster-collection/apply/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261128215132_community_poster_collection.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/api/community/poster-collection/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/api/community/poster-collection/thumbnail/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
 ]);
-const communityCss = await readFile(new URL("../app/comunidad/community-global.css", import.meta.url), "utf8");
+const communityCss = await readFile(new URL("../app/comunidad/community-global.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
 const css = globalCss + "\n" + profileCss + "\n" + communityCss;
 
 test("community member summaries keep the banner dark and apply the selected two-color theme to the profile body", () => {
@@ -213,7 +213,7 @@ test("profile identity and optional metadata reads start concurrently on a cold 
 });
 
 test("signature visual catalogue loading uses a neutral retry state instead of a red error", async () => {
-  const catalog = await readFile(new URL("../components/community/CommunityNameplateCatalog.tsx", import.meta.url), "utf8");
+  const catalog = await readFile(new URL("../components/community/CommunityNameplateCatalog.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(catalog, /const \[loadUnavailable, setLoadUnavailable\] = useState\(false\)/);
   assert.match(catalog, /setLoadUnavailable\(true\)/);
   assert.match(catalog, /onClick=\{\(\) => void refresh\(false\)\}/);
@@ -276,7 +276,7 @@ test("community pauses backend connections offline and shows only a neutral conn
   assert.match(page, /const COMMUNITY_OFFLINE_MESSAGE = "Sin conexión a internet/);
   assert.match(page, /window\.addEventListener\("offline", handleOffline\)/);
   assert.match(page, /window\.addEventListener\("online", handleOnline\)/);
-  const supabaseBrowser = await readFile(new URL("../lib/supabase/browser.ts", import.meta.url), "utf8");
+  const supabaseBrowser = await readFile(new URL("../lib/supabase/browser.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(supabaseBrowser, /supabase\.auth\.stopAutoRefresh\(\)/);
   assert.match(supabaseBrowser, /document\.addEventListener\("visibilitychange", syncAuthRefresh\)/);
   assert.match(supabaseBrowser, /supabase\.auth\.startAutoRefresh\(\)/);

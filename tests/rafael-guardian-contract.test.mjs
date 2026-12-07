@@ -3,14 +3,14 @@ import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
 const [page, guardMigration, queueMigration, reviewRoute, chatStyles, plainChatMigration, directInsultMigration, currentMessageContextMigration] = await Promise.all([
-  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261201210000_rafael_community_conduct_guard.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261201211000_rafael_review_queue_access.sql", import.meta.url), "utf8"),
-  readFile(new URL("../app/api/admin/community/rafael-review-queue/route.ts", import.meta.url), "utf8"),
-  readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261201214000_rafael_warning_mentions.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261201215000_rafael_direct_insult_patterns.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261202035000_rafael_current_message_context_guard.sql", import.meta.url), "utf8"),
+  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261201210000_rafael_community_conduct_guard.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261201211000_rafael_review_queue_access.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/api/admin/community/rafael-review-queue/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261201214000_rafael_warning_mentions.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261201215000_rafael_direct_insult_patterns.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261202035000_rafael_current_message_context_guard.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
 ]);
 
 testCase("Rafael is a read-only archangel guardian with the uploaded PNG artwork", () => {
@@ -161,7 +161,7 @@ testCase("Rafael catches standalone direct insults from the community regression
 
 
 testCase("Rafael escalates three moderate violations to KÉRUV with progressive temporary timeouts", async () => {
-  const escalationMigration = await readFile(new URL("../supabase/migrations/20261202004500_rafael_keruv_escalation.sql", import.meta.url), "utf8");
+  const escalationMigration = await readFile(new URL("../supabase/migrations/20261202004500_rafael_keruv_escalation.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(escalationMigration, /private\.keruv_apply_rafael_escalation/);
   assert.match(escalationMigration, /v_warning_count = 3 then 10/);
   assert.match(escalationMigration, /v_warning_count = 4 then 60/);

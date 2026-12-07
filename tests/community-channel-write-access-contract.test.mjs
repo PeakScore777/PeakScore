@@ -3,9 +3,9 @@ import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
 const [page, migration, styles] = await Promise.all([
-  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261205004100_community_staff_channel_write_and_private_teacher_room.sql", import.meta.url), "utf8"),
-  readFile(new URL("../app/comunidad/community-global.css", import.meta.url), "utf8"),
+  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261205004100_community_staff_channel_write_and_private_teacher_room.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/comunidad/community-global.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
 ]);
 
 testCase("announcements, memes and events allow publishing only for Founder, Admin and Moderator", () => {

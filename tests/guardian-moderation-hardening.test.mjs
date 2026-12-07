@@ -3,17 +3,17 @@ import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
 const [keruvHardening, keruvMentionGuard, keruvStatusMigration, queuePrivilegesMigration, guardianServiceRoleMigration, keruvInsultMigration, keruvContextFallbackMigration, keruvContextFallbackFix, keruvGemini, communityPage, communityGlobalCss] = await Promise.all([
-  readFile(new URL("../supabase/migrations/20261201231000_guardian_moderation_hardening.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261201232000_keruv_mass_mention_and_status.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261201233000_keruv_security_status_accuracy.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261201234000_rafael_review_queue_least_privilege.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261203000107_fix_guardian_service_role_claim_checks.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261205162204_keruv_common_spanish_personal_insults.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261205162302_keruv_contextual_insult_fallback.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261205162323_keruv_contextual_insult_fallback_fix.sql", import.meta.url), "utf8"),
-  readFile(new URL("../lib/community/keruv-gemini.ts", import.meta.url), "utf8"),
-  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261201231000_guardian_moderation_hardening.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261201232000_keruv_mass_mention_and_status.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261201233000_keruv_security_status_accuracy.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261201234000_rafael_review_queue_least_privilege.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261203000107_fix_guardian_service_role_claim_checks.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261205162204_keruv_common_spanish_personal_insults.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261205162302_keruv_contextual_insult_fallback.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261205162323_keruv_contextual_insult_fallback_fix.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../lib/community/keruv-gemini.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/globals.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
 ]);
 
 testCase("KÉRUV normalizes common disguised URLs and blocks known redirectors and IP literals", () => {

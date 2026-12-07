@@ -3,8 +3,8 @@ import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
 const [migration, page] = await Promise.all([
-  readFile(new URL("../supabase/migrations/20261121016000_community_channel_chat_messages.sql", import.meta.url), "utf8"),
-  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261121016000_community_channel_chat_messages.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
 ]);
 
 testCase("community metrics RPC is invoker-scoped, batch bounded and returns aggregate-only fields", () => {

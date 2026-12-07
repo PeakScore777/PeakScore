@@ -7,7 +7,7 @@ const [migration, communityPageRaw, privateChannelMigration] = await Promise.all
     new URL("../supabase/migrations/20261121013500_community_role_privacy_projection.sql", import.meta.url),
     "utf8",
   ),
-  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   readFile(
     new URL("../supabase/migrations/20261120235500_community_creator_roles_and_private_channel_access.sql", import.meta.url),
     "utf8",

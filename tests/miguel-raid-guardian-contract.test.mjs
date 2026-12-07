@@ -15,17 +15,17 @@ const [
   miguelCommandsRoute,
   chatCoreStyles,
 ] = await Promise.all([
-  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261203004058_miguel_raid_guardian.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261203004104_miguel_raid_concurrency_and_edit_guard.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261203004106_miguel_new_account_hold_status.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261203004108_miguel_resolution_audit.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261203004110_miguel_incident_detection_audit.sql", import.meta.url), "utf8"),
-  readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8"),
-  readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8"),
-  readFile(new URL("../app/api/community/miguel/security/route.ts", import.meta.url), "utf8"),
-  readFile(new URL("../app/api/community/miguel/commands/route.ts", import.meta.url), "utf8"),
-  readFile(new URL("../app/comunidad/community-chat-live.css", import.meta.url), "utf8"),
+  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261203004058_miguel_raid_guardian.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261203004104_miguel_raid_concurrency_and_edit_guard.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261203004106_miguel_new_account_hold_status.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261203004108_miguel_resolution_audit.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261203004110_miguel_incident_detection_audit.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/api/community/miguel/security/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/api/community/miguel/commands/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/comunidad/community-chat-live.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
 ]);
 
 test("Miguel remains a system guardian with the uploaded archangel artwork", () => {

@@ -39,41 +39,41 @@ const [
   communityChatLiveStyles,
   communityStyles
 ] = await Promise.all([
-  readFile(new URL("../app/api/community/meetings/token/route.ts", import.meta.url), "utf8"),
-  readFile(new URL("../components/community/CommunityMeetingRoom.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../lib/community/meeting-sounds.ts", import.meta.url), "utf8"),
-  readFile(new URL("../components/community/MeetingMediaSettingsModal.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../app/layout.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../components/layout/GlobalNavbar.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../app/api/community/channels/route.ts", import.meta.url), "utf8"),
-  readFile(new URL("../components/community/CommunityFounderStudio.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../components/community/CommunityProfileStudio.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8"),
-  readFile(new URL("../app/community-editor-global.css", import.meta.url), "utf8"),
-  readFile(new URL("../app/community-name-editor.css", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261202134507_community_meetings_channel_types.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261202134513_community_meetings_channel_settings.sql", import.meta.url), "utf8"),
-  readFile(new URL("../app/community-meetings.css", import.meta.url), "utf8"),
-  readFile(new URL("../next.config.ts", import.meta.url), "utf8"),
-  readFile(new URL("../app/comunidad/peakscore-community-theme.module.css", import.meta.url), "utf8"),
-  readFile(new URL("../package.json", import.meta.url), "utf8").then((value) => JSON.parse(value)),
-  readFile(new URL("../app/api/community/meetings/chat/route.ts", import.meta.url), "utf8"),
-  readFile(new URL("../app/api/community/meetings/participant-media/route.ts", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261202221607_community_meeting_private_chat_sessions.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261202223605_community_meeting_chat_send_permission.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261202222718_meeting_chat_rafael_strike_feedback.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261202222723_rafael_meeting_automatic_timeout_owner.sql", import.meta.url), "utf8"),
-  readFile(new URL("../lib/community/keruv-gemini.ts", import.meta.url), "utf8"),
-  readFile(new URL("../lib/community/rafael-gemini.ts", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261203000934_meeting_chat_channel_moderation_parity.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261203001308_meeting_chat_permission_and_rate_guards.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261203202512_meeting_chat_atomic_insert.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261203001452_meeting_chat_all_rooms_social_guard.sql", import.meta.url), "utf8"),
-  readFile(new URL("../components/community/CommunitySpaceJourneyLoader.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../lib/community/meeting-join-prefetch.ts", import.meta.url), "utf8"),
-  readFile(new URL("../app/comunidad/community-chat-live.css", import.meta.url), "utf8"),
-  readFile(new URL("../app/comunidad/community-global.css", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/meetings/token/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../components/community/CommunityMeetingRoom.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../lib/community/meeting-sounds.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../components/community/MeetingMediaSettingsModal.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/layout.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../components/layout/GlobalNavbar.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/api/community/channels/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../components/community/CommunityFounderStudio.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../components/community/CommunityProfileStudio.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/community-editor-global.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/community-name-editor.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261202134507_community_meetings_channel_types.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261202134513_community_meetings_channel_settings.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/community-meetings.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../next.config.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/comunidad/peakscore-community-theme.module.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../package.json", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")).then((value) => JSON.parse(value)),
+  readFile(new URL("../app/api/community/meetings/chat/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/api/community/meetings/participant-media/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261202221607_community_meeting_private_chat_sessions.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261202223605_community_meeting_chat_send_permission.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261202222718_meeting_chat_rafael_strike_feedback.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261202222723_rafael_meeting_automatic_timeout_owner.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../lib/community/keruv-gemini.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../lib/community/rafael-gemini.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261203000934_meeting_chat_channel_moderation_parity.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261203001308_meeting_chat_permission_and_rate_guards.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261203202512_meeting_chat_atomic_insert.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261203001452_meeting_chat_all_rooms_social_guard.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../components/community/CommunitySpaceJourneyLoader.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../lib/community/meeting-join-prefetch.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/comunidad/community-chat-live.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/comunidad/community-global.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
 ]);
 
 
@@ -2224,8 +2224,8 @@ testCase("meeting error card uses two columns so diagnostic text is not squeezed
 
 
 testCase("screen share is single-owner per call with server reservation and remote focus mode", async () => {
-  const screenShareApi = await readFile(new URL("../app/api/community/meetings/screen-share/route.ts", import.meta.url), "utf8");
-  const lockMigration = await readFile(new URL("../supabase/migrations/20261204232121_community_meeting_screen_share_lock.sql", import.meta.url), "utf8");
+  const screenShareApi = await readFile(new URL("../app/api/community/meetings/screen-share/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const lockMigration = await readFile(new URL("../supabase/migrations/20261204232121_community_meeting_screen_share_lock.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(screenShareApi, /supabase\.auth\.getUser\(\)/);
   assert.match(screenShareApi, /\.is\("screen_share_user_id", null\)/);
   assert.match(screenShareApi, /TrackSource\.SCREEN_SHARE/);
@@ -2243,9 +2243,9 @@ testCase("screen share is single-owner per call with server reservation and remo
 
 
 testCase("all regular community members can share a screen in voice rooms while the one-presenter reservation remains enforced", async () => {
-  const screenShareApi = await readFile(new URL("../app/api/community/meetings/screen-share/route.ts", import.meta.url), "utf8");
-  const memberScreenShareMigration = await readFile(new URL("../supabase/migrations/20261205010302_meeting_member_screen_share_and_private_professor_voice.sql", import.meta.url), "utf8");
-  const voiceOnlyMigration = await readFile(new URL("../supabase/migrations/20261205010707_community_member_screen_share_voice_only.sql", import.meta.url), "utf8");
+  const screenShareApi = await readFile(new URL("../app/api/community/meetings/screen-share/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const memberScreenShareMigration = await readFile(new URL("../supabase/migrations/20261205010302_meeting_member_screen_share_and_private_professor_voice.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const voiceOnlyMigration = await readFile(new URL("../supabase/migrations/20261205010707_community_member_screen_share_voice_only.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
 
   for (const role of ["fundador", "administrador", "moderador", "profesor", "docente", "estudiante", "miembro", "colaborador", "colaborador_preicfes"]) {
     assert.ok(tokenRoute.includes(`"${role}"`), `Meeting token fallback is missing ${role}`);
@@ -2267,8 +2267,8 @@ testCase("all regular community members can share a screen in voice rooms while 
 });
 
 testCase("private professors voice room is seeded under PROFESORES and is filtered by private-channel RLS", async () => {
-  const memberScreenShareMigration = await readFile(new URL("../supabase/migrations/20261205010302_meeting_member_screen_share_and_private_professor_voice.sql", import.meta.url), "utf8");
-  const privateChannelMigration = await readFile(new URL("../supabase/migrations/20261124230200_community_spaces_and_preicfes_isolation.sql", import.meta.url), "utf8");
+  const memberScreenShareMigration = await readFile(new URL("../supabase/migrations/20261205010302_meeting_member_screen_share_and_private_professor_voice.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const privateChannelMigration = await readFile(new URL("../supabase/migrations/20261124230200_community_spaces_and_preicfes_isolation.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
 
   assert.match(memberScreenShareMigration, /'voz-de-profesores'[\s\S]*?'Voz de profesores'[\s\S]*?'PROFESORES'[\s\S]*?true[\s\S]*?'voice'/);
   assert.match(memberScreenShareMigration, /private\.can_view_private_community_channel/);
@@ -2336,10 +2336,10 @@ testCase("floating call uses a black stateful capsule and shows only the complet
 });
 
 testCase("blocked messages and images show sender-only Rafael feedback with progressive warnings", async () => {
-  const messageRoute = await readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8");
-  const attachmentRoute = await readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8");
-  const warningLedger = await readFile(new URL("../supabase/migrations/20261202143055_keruv_rafael_shared_blocked_attempts.sql", import.meta.url), "utf8");
-  const rafaelTimeoutOwner = await readFile(new URL("../supabase/migrations/20261202145505_rafael_owns_automatic_timeout_notice.sql", import.meta.url), "utf8");
+  const messageRoute = await readFile(new URL("../app/api/community/messages/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const attachmentRoute = await readFile(new URL("../app/api/community/attachments/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const warningLedger = await readFile(new URL("../supabase/migrations/20261202143055_keruv_rafael_shared_blocked_attempts.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const rafaelTimeoutOwner = await readFile(new URL("../supabase/migrations/20261202145505_rafael_owns_automatic_timeout_notice.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
 
   assert.match(messageRoute, /function buildPrivateRafaelFeedback/);
   assert.match(messageRoute, /moderation_feedback: moderationFeedback/);

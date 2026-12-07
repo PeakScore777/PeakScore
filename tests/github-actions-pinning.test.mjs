@@ -11,7 +11,7 @@ testCase("all external GitHub Actions are pinned to immutable commit SHAs", asyn
   const violations = [];
 
   for (const file of workflowFiles) {
-    const content = await readFile(new URL(file, workflowDirectory), "utf8");
+    const content = await readFile(new URL(file, workflowDirectory), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
     for (const [index, line] of content.split("\n").entries()) {
       const match = line.match(/^\s*uses:\s*([^\s#]+)/);
       if (!match) continue;

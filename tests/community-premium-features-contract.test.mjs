@@ -3,15 +3,15 @@ import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
 const [page, theme, spacesStudio, verificationMigration, readMigration, founderStudio, globalBrandingRoute, globalBrandingMigration, assetRoute] = await Promise.all([
-  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../app/comunidad/peakscore-community-theme.module.css", import.meta.url), "utf8"),
-  readFile(new URL("../components/community/CommunitySpacesStudio.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261125120000_community_space_verification.sql", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261125121000_community_channel_reads.sql", import.meta.url), "utf8"),
-  readFile(new URL("../components/community/CommunityFounderStudio.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../app/api/community/branding/route.ts", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261125122000_community_global_branding.sql", import.meta.url), "utf8"),
-  readFile(new URL("../app/api/community/spaces/assets/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/comunidad/peakscore-community-theme.module.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../components/community/CommunitySpacesStudio.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261125120000_community_space_verification.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261125121000_community_channel_reads.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../components/community/CommunityFounderStudio.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/api/community/branding/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261125122000_community_global_branding.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/api/community/spaces/assets/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
 ]);
 
 testCase("unread channel markers restore per-user reads and count messages from other members", () => {

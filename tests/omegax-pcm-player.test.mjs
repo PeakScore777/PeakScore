@@ -8,7 +8,7 @@ import ts from "typescript";
 // before the line is complete; an interruption stops everything queued.
 
 async function load() {
-  const source = (await readFile(new URL("../components/aprender/omegax-pcm-player.ts", import.meta.url), "utf8")).replace(/^"use client";/, "");
+  const source = (await readFile(new URL("../components/aprender/omegax-pcm-player.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"))).replace(/^"use client";/, "");
   const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
   return import("data:text/javascript;base64," + Buffer.from(output).toString("base64") + "#" + Math.random());
 }

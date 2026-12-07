@@ -19,7 +19,7 @@ async function compileTypeScriptModuleUrl(relativePath, { stripServerOnly = fals
   const cached = compiledTestModuleUrls.get(cacheKey);
   if (cached) return cached;
 
-  let source = await readFile(absoluteUrl, "utf8");
+  let source = await readFile(absoluteUrl, "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   if (stripServerOnly) source = source.replace(/^import\s+["']server-only["'];?\s*/m, "");
 
   // Resolve the app's @/ aliases before putting a module in a data: URL.
@@ -53,10 +53,10 @@ const boardModule = await loadTypeScriptModule("../lib/ai/orby-board.ts");
 const boardActions = await loadTypeScriptModule("../lib/ai/orby-board-actions.ts");
 const visualBank = await loadTypeScriptModule("../lib/ai/orby-visual-bank.ts");
 const providerFreeTier = await loadTypeScriptModule("../lib/ai/provider-free-tier.ts", { stripServerOnly: true });
-const providerFreeTierSource = await readFile(new URL("../lib/ai/provider-free-tier.ts", import.meta.url), "utf8");
-const rootLayoutSource = await readFile(new URL("../app/layout.tsx", import.meta.url), "utf8");
+const providerFreeTierSource = await readFile(new URL("../lib/ai/provider-free-tier.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+const rootLayoutSource = await readFile(new URL("../app/layout.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
 // Única carga compartida de las definiciones de herramientas Live para toda la suite.
-const liveToolsSource = await readFile(new URL("../lib/ai/orby-live-tools.ts", import.meta.url), "utf8");
+const liveToolsSource = await readFile(new URL("../lib/ai/orby-live-tools.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
 const filter = await loadTypeScriptModule("../lib/ai/orby-request-filter.ts");
 const scope = await loadTypeScriptModule("../lib/ai/orby-scope.ts", { stripServerOnly: true });
 const publication = await loadTypeScriptModule("../lib/ai/orby-publication.ts");
@@ -72,44 +72,44 @@ const ttsAudio = await loadTypeScriptModule("../lib/ai/orby-tts-audio.ts");
 const ttsErrors = await loadTypeScriptModule("../lib/ai/orby-tts-errors.ts");
 const voiceToolTurn = await loadTypeScriptModule("../lib/ai/orby-voice-tool-turn.ts");
 const saber11Level = await loadTypeScriptModule("../lib/ai/orby-saber11-level.ts");
-const parallelWorkersMigration = await readFile(new URL("../supabase/migrations/20261102202137_orby_parallel_manual_autopilot_workers.sql", import.meta.url), "utf8");
-const manualPriorityMigration = await readFile(new URL("../supabase/migrations/20261102202309_orby_manual_priority_shared_queue_handoff.sql", import.meta.url), "utf8");
-const chunkCapacityMigration = await readFile(new URL("../supabase/migrations/20261106021730_orby_knowledge_chunk_capacity.sql", import.meta.url), "utf8");
-const knowledgeWorkerSource = await readFile(new URL("../lib/ai/orby-knowledge-worker.ts", import.meta.url), "utf8");
-const knowledgeQueueSource = await readFile(new URL("../lib/ai/orby-knowledge-queue.ts", import.meta.url), "utf8");
-const manualWorkerRoute = await readFile(new URL("../app/api/admin/orby/knowledge/automation/run/route.ts", import.meta.url), "utf8");
-const automaticWorkerRoute = await readFile(new URL("../app/api/cron/orby-knowledge/route.ts", import.meta.url), "utf8");
-const realtimeSessionSource = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8");
-const lessonTutorSource = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
-const boardComponentSource = await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8");
-const globalStylesSource = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
-const voiceWorkletSource = await readFile(new URL("../public/audio/orby-audio-capture.worklet.js", import.meta.url), "utf8");
-const cloudflareTutorRoute = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8");
+const parallelWorkersMigration = await readFile(new URL("../supabase/migrations/20261102202137_orby_parallel_manual_autopilot_workers.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+const manualPriorityMigration = await readFile(new URL("../supabase/migrations/20261102202309_orby_manual_priority_shared_queue_handoff.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+const chunkCapacityMigration = await readFile(new URL("../supabase/migrations/20261106021730_orby_knowledge_chunk_capacity.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+const knowledgeWorkerSource = await readFile(new URL("../lib/ai/orby-knowledge-worker.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+const knowledgeQueueSource = await readFile(new URL("../lib/ai/orby-knowledge-queue.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+const manualWorkerRoute = await readFile(new URL("../app/api/admin/orby/knowledge/automation/run/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+const automaticWorkerRoute = await readFile(new URL("../app/api/cron/orby-knowledge/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+const realtimeSessionSource = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+const lessonTutorSource = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+const boardComponentSource = await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+const globalStylesSource = await readFile(new URL("../app/globals.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+const voiceWorkletSource = await readFile(new URL("../public/audio/orby-audio-capture.worklet.js", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+const cloudflareTutorRoute = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
 
-const cloudflareVoiceSource = await readFile(new URL("../lib/ai/cloudflare-workers-ai.ts", import.meta.url), "utf8");
-const orbyKnowledgeSource = await readFile(new URL("../lib/ai/orby-knowledge.ts", import.meta.url), "utf8");
-const orbyVoiceConfigSource = await readFile(new URL("../lib/ai/orby-voice-config.ts", import.meta.url), "utf8");
+const cloudflareVoiceSource = await readFile(new URL("../lib/ai/cloudflare-workers-ai.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+const orbyKnowledgeSource = await readFile(new URL("../lib/ai/orby-knowledge.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+const orbyVoiceConfigSource = await readFile(new URL("../lib/ai/orby-voice-config.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
 
-const cloudflareVoiceTurnRoute = await readFile(new URL("../app/api/orby/cloudflare-voice-turn/route.ts", import.meta.url), "utf8");
-const cloudflareImageRouteSource = await readFile(new URL("../app/api/orby/generate-image/route.ts", import.meta.url), "utf8");
-const voiceSpeechRouteSource = await readFile(new URL("../app/api/orby/voice-speech/route.ts", import.meta.url), "utf8");
-const nextConfigSource = await readFile(new URL("../next.config.ts", import.meta.url), "utf8");
-const tutorQualitySource = await readFile(new URL("../lib/ai/tutor-quality.ts", import.meta.url), "utf8");
-const adminOrbyChatSource = await readFile(new URL("../app/api/admin/orby/chat/route.ts", import.meta.url), "utf8");
-const adminAutomationRouteSource = await readFile(new URL("../app/api/admin/orby/knowledge/automation/route.ts", import.meta.url), "utf8");
-const adminStudioSource = await readFile(new URL("../components/admin/OrbyKnowledgeStudio.tsx", import.meta.url), "utf8");
-const realtimeTurnSource = await readFile(new URL("../app/api/orby/realtime-turn/route.ts", import.meta.url), "utf8");
-const conversationMessagesRouteSource = await readFile(new URL("../app/api/orby/conversations/[conversationId]/messages/route.ts", import.meta.url), "utf8");
-const voiceTurnIdempotencyMigration = await readFile(new URL("../supabase/migrations/20261107044656_orby_voice_turn_idempotency.sql", import.meta.url), "utf8");
-const knowledgeSearchRouteSource = await readFile(new URL("../app/api/orby/knowledge-search/route.ts", import.meta.url), "utf8");
+const cloudflareVoiceTurnRoute = await readFile(new URL("../app/api/orby/cloudflare-voice-turn/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+const cloudflareImageRouteSource = await readFile(new URL("../app/api/orby/generate-image/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+const voiceSpeechRouteSource = await readFile(new URL("../app/api/orby/voice-speech/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+const nextConfigSource = await readFile(new URL("../next.config.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+const tutorQualitySource = await readFile(new URL("../lib/ai/tutor-quality.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+const adminOrbyChatSource = await readFile(new URL("../app/api/admin/orby/chat/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+const adminAutomationRouteSource = await readFile(new URL("../app/api/admin/orby/knowledge/automation/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+const adminStudioSource = await readFile(new URL("../components/admin/OrbyKnowledgeStudio.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+const realtimeTurnSource = await readFile(new URL("../app/api/orby/realtime-turn/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+const conversationMessagesRouteSource = await readFile(new URL("../app/api/orby/conversations/[conversationId]/messages/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+const voiceTurnIdempotencyMigration = await readFile(new URL("../supabase/migrations/20261107044656_orby_voice_turn_idempotency.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+const knowledgeSearchRouteSource = await readFile(new URL("../app/api/orby/knowledge-search/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
 
-const modelAwareEmbeddingMigration = await readFile(new URL("../supabase/migrations/20261106021746_orby_model_aware_embedding_search.sql", import.meta.url), "utf8");
-const conceptGraphMigration = await readFile(new URL("../supabase/migrations/20261101161804_orby_concept_graph_search.sql", import.meta.url), "utf8");
+const modelAwareEmbeddingMigration = await readFile(new URL("../supabase/migrations/20261106021746_orby_model_aware_embedding_search.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+const conceptGraphMigration = await readFile(new URL("../supabase/migrations/20261101161804_orby_concept_graph_search.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
 
 test("OmegaX y Orby reaccionan con naturalidad a nombres equivocados y recuerdan apodos", async () => {
   const personality = await loadTypeScriptModule("../lib/ai/orby-personality.ts");
-  const liveRoute = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8");
-  const textRoute = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8");
+  const liveRoute = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const textRoute = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
 
   assert.equal(personality.getDirectTutorNameGreeting("Hola, ChatGPT"), "chatgpt");
   assert.equal(personality.getDirectTutorNameGreeting("Buenos días, Gemini"), "gemini");
@@ -1003,7 +1003,7 @@ test("Orby no promociona ni recomienda academias u otros preICFES", () => {
 });
 
 test("la clase principal conecta Gemini Live y muestra el aula antes de terminar el handshake", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const startupStart = tutor.indexOf("async function toggleVoiceMode(");
   const startupEnd = tutor.indexOf("function drainPendingMessageQueue()", startupStart);
   const startup = tutor.slice(startupStart, startupEnd);
@@ -1233,7 +1233,7 @@ test("Orby bloquea la autopromoción genérica sin bloquear consejos de estudio"
 });
 
 test("Orby no promociona su propia plataforma cuando le preguntan si es recomendable", async () => {
-  const tutor = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(tutor, /containsPlatformMarketingClaim\(modelReply\)/);
   assert.match(tutor, /ORBY_PLATFORM_NEUTRALITY_REPLY/);
   assert.match(tutor, /hasRecentPeakScoreIdentityExchange/);
@@ -1809,7 +1809,7 @@ test("Gemini Live cancela búsquedas de conocimiento obsoletas y restaura el tem
 });
 
 test("el token efímero autoriza en servidor la reanudación y compresión solicitadas por el navegador", async () => {
-  const route = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8");
+  const route = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(route, /liveConnectConstraints:[\s\S]*?config:[\s\S]*?sessionResumption:\s*\{\}/);
   assert.match(route, /contextWindowCompression:\s*\{\s*slidingWindow:\s*\{\}\s*\}/);
 });
@@ -2736,7 +2736,7 @@ test("Orby reconoce temas habituales de gramática inglesa como Inglés aunque l
 });
 
 test("Orby solapa la persistencia de materia con la recuperación y espera antes de responder", async () => {
-  const source = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8");
+  const source = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const detection = source.indexOf("const currentTurnSubject = normalizeIcfesSubject");
   const persistenceStart = source.indexOf("subjectPersistencePromise = (async () =>", detection);
   const retrieval = source.indexOf("if (shouldRetrieveAcademicKnowledge)", detection);
@@ -2799,8 +2799,8 @@ test("La voz recupera memoria pedagógica del estudiante sin mezclar materias ni
 });
 
 test("Orby preserves conversation context and does not cap requested teaching depth", async () => {
-  const tutor = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8");
-  const voice = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const voice = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
 
   assert.match(tutor, /AJUSTA LA PROFUNDIDAD A LA INTENCIÓN, NO A UN LÍMITE FIJO DE PALABRAS/);
   assert.doesNotMatch(tutor, /pregunta simple, 35–70 palabras/);
@@ -2823,7 +2823,7 @@ test("la desconexión física del micrófono termina Live y conserva la pregunta
 });
 
 test("AudioWorklet conserva la tasa PCM y los paquetes de 40 ms entre bloques de captura", async () => {
-  const workletSource = await readFile(new URL("../public/audio/orby-audio-capture.worklet.js", import.meta.url), "utf8");
+  const workletSource = await readFile(new URL("../public/audio/orby-audio-capture.worklet.js", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
 
   for (const sampleRate of [44_100, 48_000]) {
     const postedPackets = [];
@@ -2924,7 +2924,7 @@ test("AudioWorklet conserva muestras con bloques variables y mezcla estéreo sin
 
 
 test("Orby descarta texto y audio tardíos antes del evento interrupted tras un barge-in escrito", async () => {
-  const source = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const source = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(source, /let discardInterruptedGenerationOutput = voiceDiscardStaleLiveOutputRef\.current\s*\|\| Boolean\(voiceBargeInPendingRef\.current && voicePendingStudentTurnRef\.current\)/);
   const guardStart = source.indexOf("let discardInterruptedGenerationOutput = voiceDiscardStaleLiveOutputRef.current");
   const outputStart = source.indexOf("const outputTranscript =", guardStart);
@@ -2955,7 +2955,7 @@ test("una nueva actividad de micrófono conserva y guarda la burbuja parcial de 
 });
 
 test("interrumpir una respuesta Live limpia la transcripción anterior antes del nuevo turno", async () => {
-  const lessonTutorSource = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const lessonTutorSource = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const interruptStart = lessonTutorSource.indexOf("function interruptCurrentVoiceOutput()");
   const interruptEnd = lessonTutorSource.indexOf("\n  function ", interruptStart + 1);
   assert.notEqual(interruptStart, -1, "debe existir el manejador de interrupciones Live");
@@ -2969,7 +2969,7 @@ test("interrumpir una respuesta Live limpia la transcripción anterior antes del
 
 
 test("una interrupción del estudiante descarta el final de audio anterior sin cerrar ni guardar el nuevo turno", async () => {
-  const lessonTutorSource = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const lessonTutorSource = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const interruptMethod = lessonTutorSource.slice(
     lessonTutorSource.indexOf("function interruptCurrentVoiceOutput()"),
     lessonTutorSource.indexOf("\n  function ", lessonTutorSource.indexOf("function interruptCurrentVoiceOutput()") + 1),
@@ -3049,7 +3049,7 @@ test("Orby ignora eventos tardíos de tracks reemplazados y desconecta handlers 
 });
 
 test("Orby mide por turno la latencia hasta la primera transcripción y el primer audio Live", async () => {
-  const source = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const source = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(source, /voiceTurnAcceptedAtRef = useRef\(0\)/);
   assert.match(source, /voiceFirstOutputTextLoggedRef = useRef\(false\)/);
   assert.match(source, /voiceFirstAudioLoggedRef = useRef\(false\)/);
@@ -3061,7 +3061,7 @@ test("Orby mide por turno la latencia hasta la primera transcripción y el prime
 });
 
 test("Orby mide las etapas del arranque Live sin registrar contenido de conversación", async () => {
-  const source = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const source = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   for (const stage of [
     "microphonePermissionMs",
     "conversationAndTokenMs",
@@ -3086,8 +3086,8 @@ test("la emisión del token efímero de Gemini Live usa la versión compatible y
 });
 
 test("Gemini Live conserva pausas naturales de 850 ms en cliente y token efímero", async () => {
-  const lessonTutorSource = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
-  const sessionRouteSource = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8");
+  const lessonTutorSource = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const sessionRouteSource = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   for (const source of [lessonTutorSource, sessionRouteSource]) {
     assert.match(source, /realtimeInputConfig:\s*\{/);
     assert.match(source, /automaticActivityDetection:\s*\{/);
@@ -3139,9 +3139,9 @@ test("la pizarra de Orby valida escenas acotadas y nunca acepta marcado o códig
 });
 
 test("la pizarra se guarda de forma atómica y se recupera en el historial", async () => {
-  const route = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8");
-  const history = await readFile(new URL("../app/api/orby/conversations/[conversationId]/messages/route.ts", import.meta.url), "utf8");
-  const migration = await readFile(new URL("../supabase/migrations/20261107050000_orby_teaching_board_persistence.sql", import.meta.url), "utf8");
+  const route = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const history = await readFile(new URL("../app/api/orby/conversations/[conversationId]/messages/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const migration = await readFile(new URL("../supabase/migrations/20261107050000_orby_teaching_board_persistence.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(route, /orby_save_turn_with_board/);
   assert.match(route, /p_teaching_board: board/);
   assert.match(history, /teaching_board/);
@@ -3152,10 +3152,10 @@ test("la pizarra se guarda de forma atómica y se recupera en el historial", asy
 
 
 test("Gemini Live separa la herramienta de pizarra, valida el payload y lo conserva en reintentos de voz", async () => {
-  const lesson = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
-  const tools = await readFile(new URL("../lib/ai/orby-live-tools.ts", import.meta.url), "utf8");
-  const route = await readFile(new URL("../app/api/orby/realtime-turn/route.ts", import.meta.url), "utf8");
-  const migration = await readFile(new URL("../supabase/migrations/20261107060000_orby_voice_board_idempotency.sql", import.meta.url), "utf8");
+  const lesson = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const tools = await readFile(new URL("../lib/ai/orby-live-tools.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const route = await readFile(new URL("../app/api/orby/realtime-turn/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const migration = await readFile(new URL("../supabase/migrations/20261107060000_orby_voice_board_idempotency.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(tools, /name: "render_orby_teaching_board"/);
   assert.match(tools, /name: "render_orby_teaching_board"[\s\S]{0,180}behavior: Behavior\.NON_BLOCKING/,
     "las actualizaciones de pizarra no deben bloquear ni forzar una generación de voz por cada dibujo");
@@ -3164,7 +3164,7 @@ test("Gemini Live separa la herramienta de pizarra, valida el payload y lo conse
    assert.match(lesson, /sameEventHasLiveOutput/);
   assert.match(lesson, /sanitizeOrbyBoard\(snapshotArgs\)/);
   assert.doesNotMatch(lesson, /expandOrbyVisualBankSnapshot|getOrbyVisualBankKeysForTopic/);
-  const visualBank = await readFile(new URL("../lib/ai/orby-visual-bank.ts", import.meta.url), "utf8");
+  const visualBank = await readFile(new URL("../lib/ai/orby-visual-bank.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(visualBank, /export function listOrbyVisualBankEntries\(/);
   assert.match(visualBank, /export function getOrbyVisualBankEntry\(/);
   assert.doesNotMatch(tools, /visualBankKeys: \{/);
@@ -3287,11 +3287,11 @@ test("La pizarra Orby rechaza enlaces moleculares y conexiones eléctricas invá
 });
 
 test("El renderizador y la herramienta Live ofrecen primitivas de química y circuitos sin ejecutar markup", async () => {
-  const renderer = await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8");
-  const tools = await readFile(new URL("../lib/ai/orby-live-tools.ts", import.meta.url), "utf8");
-  const lesson = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8");
-  const voice = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8");
-  const lessonTutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const renderer = await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const tools = await readFile(new URL("../lib/ai/orby-live-tools.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const lesson = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const voice = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const lessonTutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(lessonTutor, /const queuedCueSnapshot = voiceSpokenCueBoardSnapshotsRef\.current\.at\(-1\)/);
   assert.match(lessonTutor, /updated_queued_for_spoken_cue/);
   assert.match(lessonTutor, /No la reveles todavía; se mostrará cuando su spokenCue llegue al audio/);
@@ -3450,10 +3450,10 @@ test("La pizarra Orby rechaza organelos incompatibles y pares de ADN incorrectos
 });
 
 test("Los renderizadores y herramientas Live incluyen célula y ADN con límites pedagógicos", async () => {
-  const renderer = await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8");
-  const tools = await readFile(new URL("../lib/ai/orby-live-tools.ts", import.meta.url), "utf8");
-  const lesson = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8");
-  const voice = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8");
+  const renderer = await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const tools = await readFile(new URL("../lib/ai/orby-live-tools.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const lesson = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const voice = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(renderer, /function Cell/);
   assert.match(renderer, /function Dna/);
   assert.match(renderer, /visual\.type === "cell"/);
@@ -3528,10 +3528,10 @@ test("La pizarra rechaza alelos inválidos y secuencias de división celular fue
 });
 
 test("Los renderizadores, esquema Live y prompts incluyen genética y división celular", async () => {
-  const renderer = await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8");
-  const tools = await readFile(new URL("../lib/ai/orby-live-tools.ts", import.meta.url), "utf8");
-  const lesson = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8");
-  const voice = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8");
+  const renderer = await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const tools = await readFile(new URL("../lib/ai/orby-live-tools.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const lesson = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const voice = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(renderer, /function Punnett/);
   assert.match(renderer, /function CellDivision/);
   assert.match(renderer, /visual\.type === "punnett"/);
@@ -3590,10 +3590,10 @@ test("La pizarra rechaza sistemas anatómicos con estructuras inválidas", () =>
 });
 
 test("La pizarra anatómica se expone a voz y tutor escrito sin markup ejecutable", async () => {
-  const renderer = await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8");
-  const tools = await readFile(new URL("../lib/ai/orby-live-tools.ts", import.meta.url), "utf8");
-  const lesson = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8");
-  const voice = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8");
+  const renderer = await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const tools = await readFile(new URL("../lib/ai/orby-live-tools.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const lesson = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const voice = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(renderer, /function OrganSystem/);
   assert.match(renderer, /visual\.type === "organ-system"/);
   assert.match(tools, /system:/);
@@ -3643,10 +3643,10 @@ test("La pizarra rechaza neuronas sin partes fundamentales o con etiquetas repet
 });
 
 test("La anatomía neuronal está conectada a renderer, Live y prompts", async () => {
-  const renderer = await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8");
-  const tools = await readFile(new URL("../lib/ai/orby-live-tools.ts", import.meta.url), "utf8");
-  const lesson = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8");
-  const voice = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8");
+  const renderer = await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const tools = await readFile(new URL("../lib/ai/orby-live-tools.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const lesson = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const voice = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(renderer, /function Neuron/);
   assert.match(renderer, /visual\.type === "neuron"/);
   assert.match(tools, /parts:/);
@@ -3708,10 +3708,10 @@ test("La pizarra rechaza procesos fisiológicos con etapas omitidas o fuera de o
 });
 
 test("Los procesos fisiológicos están conectados al renderizador, Live y tutor", async () => {
-  const renderer = await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8");
-  const tools = await readFile(new URL("../lib/ai/orby-live-tools.ts", import.meta.url), "utf8");
-  const lesson = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8");
-  const voice = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8");
+  const renderer = await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const tools = await readFile(new URL("../lib/ai/orby-live-tools.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const lesson = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const voice = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(renderer, /function PhysiologyProcess/);
   assert.match(renderer, /visual\.type === "physiology-process"/);
   assert.match(tools, /process:/);
@@ -3736,8 +3736,8 @@ test("el fallback de voz puede devolver la misma pizarra visual tipada que el tu
 
 
 test("La pizarra revela trazos SVG progresivamente y respeta movimiento reducido", async () => {
-  const renderer = await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8");
-  const styles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  const renderer = await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const styles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(renderer, /className="orby-board /);
   assert.match(renderer, /orby-board-stroke/);
   assert.match(renderer, /pathLength={1}/);
@@ -3748,7 +3748,7 @@ test("La pizarra revela trazos SVG progresivamente y respeta movimiento reducido
 
 
 test("Los bloques y visuales nuevos de la pizarra se revelan sin cambiar las claves de los elementos existentes", async () => {
-  const renderer = await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8");
+  const renderer = await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(renderer, /const blockKey =/);
   assert.match(renderer, /orby-board-appear/);
   assert.match(renderer, /visual\.type}:/);
@@ -3759,7 +3759,7 @@ test("Los bloques y visuales nuevos de la pizarra se revelan sin cambiar las cla
 
 
 test("la llamada no pide permiso de micrófono antes de comprobar que el proveedor está permitido", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const start = tutor.indexOf("async function startRealtimeVoice");
   const mic = tutor.indexOf("navigator.mediaDevices.getUserMedia", start);
   const preflight = tutor.indexOf('fetch("/api/orby/realtime-session"', start);
@@ -3768,7 +3768,7 @@ test("la llamada no pide permiso de micrófono antes de comprobar que el proveed
 });
 
 test("Gemini Live exige tester adulto en Preview, cuota gratuita y consentimiento", async () => {
-  const route = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8");
+  const route = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(route, /async function geminiVoiceAccessError\(email: string \| null \| undefined\)/);
   assert.match(route, /getGeminiFreeTierConfigurationError\(\)/);
   assert.match(route, /isGeminiFreeTierDataUseAccepted\(body\?\.freeTierDataUseAccepted\)/);
@@ -3783,16 +3783,16 @@ test("Gemini Live exige tester adulto en Preview, cuota gratuita y consentimient
 });
 
 test("OmegaX Live, pizarra y feedback eliminan emojis de la salida del modelo", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
-  const filterSource = await readFile(new URL("../lib/ai/orby-request-filter.ts", import.meta.url), "utf8");
-  const boardSource = await readFile(new URL("../lib/ai/orby-board.ts", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const filterSource = await readFile(new URL("../lib/ai/orby-request-filter.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const boardSource = await readFile(new URL("../lib/ai/orby-board.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(tutor, /normalizeOrbySpanishOutput\(mergeLiveTranscript\(voiceAssistantTextRef\.current, outputTranscript\.text\)\)/);
   assert.match(filterSource, /\\p\{Extended_Pictographic\}/);
   assert.match(boardSource, /\\p\{Extended_Pictographic\}/);
 });
 
 test("La llamada de Orby muestra la pizarra activa y subtítulos de su transcripción de salida", async () => {
-  const source = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const source = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.doesNotMatch(source, /showAssistantSubtitles|setShowAssistantSubtitles/);
   assert.match(source, /Subtítulos de la conversación/);
   assert.doesNotMatch(source, /Tu voz/);
@@ -3805,7 +3805,7 @@ test("La llamada de Orby muestra la pizarra activa y subtítulos de su transcrip
 
 
 test("El chat identifica la respuesta de voz activa y anuncia su texto incremental", async () => {
-  const source = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const source = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(source, /voiceAssistantMessageIdRef\.current/);
   assert.match(source, /EN VIVO/);
   assert.match(source, /aria-live=\{message\.role === "assistant" && voiceMode/);
@@ -3814,7 +3814,7 @@ test("El chat identifica la respuesta de voz activa y anuncia su texto increment
 });
 
 test("La llamada reserva una superficie de pizarra durante el turno y la sustituye al llegar el tablero validado", async () => {
-  const source = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const source = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(source, /workspace && workspaceMode === "voice"/);
   assert.match(source, /Clase de estudio/);
   assert.match(source, /activeVoiceAssistantMessage\?\.board/);
@@ -3823,8 +3823,8 @@ test("La llamada reserva una superficie de pizarra durante el turno y la sustitu
 
 
 test("La voz reduce la espera de cierre de turno y prioriza respuestas directas sin omitir seguridad", async () => {
-  const client = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
-  const server = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8");
+  const client = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const server = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(client, /silenceDurationMs: 850/);
   assert.match(server, /silenceDurationMs: 850/);
   assert.match(server, /RESPUESTA ÁGIL Y CONTINUA/);
@@ -3833,7 +3833,7 @@ test("La voz reduce la espera de cierre de turno y prioriza respuestas directas 
 
 
 test("La voz registra la llegada del primer chunk de audio para medir latencia real", async () => {
-  const source = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const source = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(source, /voiceFirstAudioChunkReceivedRef/);
   assert.match(source, /firstAudioChunkReceivedMs/);
   assert.match(source, /First audio chunk received timing/);
@@ -3842,7 +3842,7 @@ test("La voz registra la llegada del primer chunk de audio para medir latencia r
 
 
 test("La escucha continua solo se rearma tras terminar todos los fragmentos de voz", async () => {
-  const source = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const source = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const start = source.indexOf("function finishRealtimeVoicePlayback()");
   const end = source.indexOf("function clearPendingGeminiAudioQueue()", start);
   const finish = source.slice(start, end);
@@ -3885,10 +3885,10 @@ test("la pizarra Live acepta la última instantánea completa como estado autori
 });
 
 test("Gemini Live sincroniza las etapas de pizarra con spokenCue y procesa primero la entrada", async () => {
-  const lesson = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
-  const tools = await readFile(new URL("../lib/ai/orby-live-tools.ts", import.meta.url), "utf8");
-  const route = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8");
-  const renderer = await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8");
+  const lesson = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const tools = await readFile(new URL("../lib/ai/orby-live-tools.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const route = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const renderer = await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(lesson, /voicePendingBoardSnapshotsRef/);
   assert.match(lesson, /voiceAwaitingInputTranscriptionRef/);
   assert.match(lesson, /voiceInputPreflightAcceptedRef/);
@@ -3944,7 +3944,7 @@ test("la pizarra de la clase activa se persiste sin depender del historial", () 
 });
 
 test("las RPC atómicas permiten persistir pizarras visuales version 2 sin perder idempotencia", async () => {
-  const migration = await readFile(new URL("../supabase/migrations/20261107070000_orby_board_visual_persistence.sql", import.meta.url), "utf8");
+  const migration = await readFile(new URL("../supabase/migrations/20261107070000_orby_board_visual_persistence.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.equal((migration.match(/create or replace function public\.orby_save_(?:turn|voice_turn)_with_board/gi) ?? []).length, 2);
   assert.equal((migration.match(/coalesce\(p_teaching_board->>'version', ''\) not in \('1', '2'\)/g) ?? []).length, 2);
   assert.equal((migration.match(/jsonb_array_length\(p_teaching_board->'visuals'\) > 4/g) ?? []).length, 2);
@@ -3954,7 +3954,7 @@ test("las RPC atómicas permiten persistir pizarras visuales version 2 sin perde
 
 
 test("la migración conserva la RPC de voz actual con materia e idempotencia", async () => {
-  const migration = await readFile(new URL("../supabase/migrations/20261113180000_orby_continuous_board_expansion.sql", import.meta.url), "utf8");
+  const migration = await readFile(new URL("../supabase/migrations/20261113180000_orby_continuous_board_expansion.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.equal((migration.match(/create or replace function public\.orby_save_voice_turn_with_board\(/g) ?? []).length, 1);
   assert.match(migration, /p_subject text default null/);
   assert.match(migration, /voice_turn_id/);
@@ -3963,7 +3963,7 @@ test("la migración conserva la RPC de voz actual con materia e idempotencia", a
 });
 
 test("la persistencia acepta doce regiones y valida el índice contra pageCount", async () => {
-  const migration = await readFile(new URL("../supabase/migrations/20261113180000_orby_continuous_board_expansion.sql", import.meta.url), "utf8");
+  const migration = await readFile(new URL("../supabase/migrations/20261113180000_orby_continuous_board_expansion.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.equal((migration.match(/not in \('2'::jsonb, '3'::jsonb, '4'::jsonb, '5'::jsonb, '6'::jsonb, '7'::jsonb, '8'::jsonb, '9'::jsonb, '10'::jsonb, '11'::jsonb, '12'::jsonb\)/g) ?? []).length, 2);
   assert.equal((migration.match(/'10'::jsonb, '11'::jsonb/g) ?? []).length >= 2, true);
   assert.equal((migration.match(/then \(board_element\.value->>'page'\)::integer/g) ?? []).length, 2);
@@ -3971,7 +3971,7 @@ test("la persistencia acepta doce regiones y valida el índice contra pageCount"
 });
 
 test("las RPC escritas y de voz persisten el tablero multipágina v3 sin perder idempotencia", async () => {
-  const migration = await readFile(new URL("../supabase/migrations/20261109030000_orby_multipage_board_v3_persistence.sql", import.meta.url), "utf8");
+  const migration = await readFile(new URL("../supabase/migrations/20261109030000_orby_multipage_board_v3_persistence.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.equal((migration.match(/create or replace function public\.orby_save_(?:turn|voice_turn)_with_board/gi) ?? []).length, 2);
   assert.equal((migration.match(/coalesce\(p_teaching_board->>'version', ''\) not in \('1', '2', '3'\)/g) ?? []).length, 2);
   assert.equal((migration.match(/jsonb_array_length\(p_teaching_board->'blocks'\) > 24/g) ?? []).length, 2);
@@ -4078,7 +4078,7 @@ test("las etapas acumulativas conservan su identidad y no reinician animaciones 
 });
 
 test("la pizarra respeta reduce motion y conserva el contenido dibujado completo", async () => {
-  const renderer = await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8");
+  const renderer = await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(renderer, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?orby-board-sketch-stroke[\s\S]*?stroke-dasharray: none !important/);
   assert.match(renderer, /data-orby-sketch-endpoint="true"/);
   assert.match(renderer, /data-orby-sketch-label/);
@@ -4087,7 +4087,7 @@ test("la pizarra respeta reduce motion y conserva el contenido dibujado completo
 });
 
 test("Live solicita derivaciones matemáticas y científicas línea por línea", async () => {
-  const route = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8");
+  const route = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(route, /DERIVACIONES VISIBLES/);
   assert.match(route, /UNA sola línea o transformación por cada evento append-block/);
   assert.match(route, /alineando los signos igual/);
@@ -4096,9 +4096,9 @@ test("Live solicita derivaciones matemáticas y científicas línea por línea",
 });
 
 test("el renderizador dibuja trazos en SVG y respeta movimiento reducido", async () => {
-  const renderer = await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8");
-  const styles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
-  const sanitizer = await readFile(new URL("../lib/ai/orby-board.ts", import.meta.url), "utf8");
+  const renderer = await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const styles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const sanitizer = await readFile(new URL("../lib/ai/orby-board.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(renderer, /function smoothSketchPath/);
   assert.match(renderer, /type OrbySketchStroke/);
   assert.match(renderer, /accent: "#dc2626"/);
@@ -4125,9 +4125,9 @@ test("el renderizador dibuja trazos en SVG y respeta movimiento reducido", async
 });
 
 test("Gemini Live dibuja a mano sin bloquear la primera respuesta oral", async () => {
-  const route = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8");
-  const tools = await readFile(new URL("../lib/ai/orby-live-tools.ts", import.meta.url), "utf8");
-  const lesson = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const route = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const tools = await readFile(new URL("../lib/ai/orby-live-tools.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const lesson = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(route, /La primera respuesta oral nunca espera una herramienta NON_BLOCKING/);
   assert.match(route, /la biblioteca publicada apoya la enseñanza profunda/);
   assert.match(route, /No consultes herramientas antes de esa primera explicación/);
@@ -4200,8 +4200,8 @@ test("el modo por turnos usa síntesis local del navegador y no llama a un prove
 });
 
 test("Orby Admin no muestra una alerta de secretos faltantes mientras el estado aún carga", async () => {
-  const studio = await readFile(new URL("../components/admin/OrbyKnowledgeStudio.tsx", import.meta.url), "utf8");
-  const automationRoute = await readFile(new URL("../app/api/admin/orby/knowledge/automation/route.ts", import.meta.url), "utf8");
+  const studio = await readFile(new URL("../components/admin/OrbyKnowledgeStudio.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const automationRoute = await readFile(new URL("../app/api/admin/orby/knowledge/automation/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(studio, /automation && !automation\.configured/);
   assert.match(studio, /AbortSignal\.timeout\(12_000\)/);
   assert.match(automationRoute, /if \(workerConfiguration\.error\)/);
@@ -4209,7 +4209,7 @@ test("Orby Admin no muestra una alerta de secretos faltantes mientras el estado 
 });
 
 test("el tutor escrito exige devolver la pizarra y revisar ortografía en el contrato JSON", async () => {
-  const route = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8");
+  const route = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(route, /"learningSignal":null,"board":null/);
   assert.match(route, /Control de calidad lingüística obligatorio/);
   assert.match(route, /Para preguntas académicas sustantivas, devuelve/);
@@ -4316,7 +4316,7 @@ test("la hoja replica una superficie blanca continua con escritura manuscrita", 
 });
 
 test("el titulo de Orby escribe con pausas naturales en espacios y puntuacion y respeta la pausa", async () => {
-  const title = await readFile(new URL("../components/aprender/OrbyBoardTitle.tsx", import.meta.url), "utf8");
+  const title = await readFile(new URL("../components/aprender/OrbyBoardTitle.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(title, /getNextGlyphDelay/);
   assert.match(title, /characters\.length \* 100/);
   assert.match(title, /--orby-title-marker-duration": "520ms"/);
@@ -5084,7 +5084,7 @@ test("Gemini Live conoce las operaciones teacher-only y las enruta fuera de la b
 });
 
 test("el señalador contextual puede enfocar un trazo o una etapa espacial sin crear tinta", async () => {
-  const boardStyles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  const boardStyles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(boardComponentSource, /data-orby-teacher-focus=\{stroke\.id\}/);
   assert.match(boardComponentSource, /focus\?\.strokeId === stroke\.id/);
 
@@ -5585,7 +5585,7 @@ test("el lienzo de clase admite desplazamiento horizontal y gestos táctiles de 
 });
 
 test("el renderer y Gemini comparten el contrato del lienzo espacial", async () => {
-  const boardStyles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  const boardStyles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(boardComponentSource, /orby-board-canvas/);
   assert.match(boardComponentSource, /spatialLayout\.elements\.filter[\s\S]*?\.map/);
   assert.match(boardComponentSource, /function renderBoardBlock/);
@@ -5766,10 +5766,10 @@ test("los subtítulos Live siguen el reloj real de Web Audio y no generan llamad
 
 
 test("Orby usa Gemini Live con la pizarra Studdy y English Studio queda separado", async () => {
-  const workspace = await readFile(new URL("../components/aprender/OrbyWorkspacePage.tsx", import.meta.url), "utf8");
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
-  const liveRoute = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8");
-  const english = await readFile(new URL("../components/aprender/EnglishStudioPage.tsx", import.meta.url), "utf8");
+  const workspace = await readFile(new URL("../components/aprender/OrbyWorkspacePage.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const liveRoute = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const english = await readFile(new URL("../components/aprender/EnglishStudioPage.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
 
   assert.ok(workspace.includes("searchParams.get(\"view\") === \"english\""));
   assert.ok(workspace.includes("<LessonAITutor"));
@@ -5787,15 +5787,15 @@ test("Orby usa Gemini Live con la pizarra Studdy y English Studio queda separado
 });
 
 test("la clase en vivo no usa el endpoint de voz por turnos de Cloudflare", async () => {
-  const workspace = await readFile(new URL("../components/aprender/OrbyWorkspacePage.tsx", import.meta.url), "utf8");
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const workspace = await readFile(new URL("../components/aprender/OrbyWorkspacePage.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.doesNotMatch(workspace, /StuddyClassroom|studdy-class/);
   assert.doesNotMatch(tutor, /studdy-class|cloudflare-voice-turn/);
 });
 
 test("study library accepts owner-scoped flashcards, summaries, recordings and quizzes", async () => {
-  const learningRoute = await readFile(new URL("../app/api/orby/learning/route.ts", import.meta.url), "utf8");
-  const resourceMigration = await readFile(new URL("../supabase/migrations/20261108160000_expand_omegax_study_resource_types.sql", import.meta.url), "utf8");
+  const learningRoute = await readFile(new URL("../app/api/orby/learning/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const resourceMigration = await readFile(new URL("../supabase/migrations/20261108160000_expand_omegax_study_resource_types.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
 
   assert.match(learningRoute, /allowedKinds/);
   assert.match(learningRoute, /"flashcard", "summary", "recording", "quiz"/);
@@ -5805,9 +5805,9 @@ test("study library accepts owner-scoped flashcards, summaries, recordings and q
 });
 
 test("OmegaX English Studio keeps a direct Live route and persists reviewed ICFES practice as a learning note", async () => {
-  const englishStudio = await readFile(new URL("../components/aprender/OmegaXEnglishStudio.tsx", import.meta.url), "utf8");
-  const tutorComponent = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
-  const learningRoute = await readFile(new URL("../app/api/orby/learning/route.ts", import.meta.url), "utf8");
+  const englishStudio = await readFile(new URL("../components/aprender/OmegaXEnglishStudio.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const tutorComponent = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const learningRoute = await readFile(new URL("../app/api/orby/learning/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(tutorComponent, /learningView === "english"/);
   assert.match(tutorComponent, /<OmegaXEnglishStudio/);
   assert.match(englishStudio, /onStartRoleplay\(buildLivePracticePrompt/);
@@ -5818,8 +5818,8 @@ test("OmegaX English Studio keeps a direct Live route and persists reviewed ICFE
 
 
 test("live subtitles render as clean centered board captions without a dark chat bubble", async () => {
-  const tutorComponent = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
-  const styles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  const tutorComponent = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const styles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(tutorComponent, /background:transparent/);
   assert.ok(styles.includes(".orby-live-caption-line") && styles.includes("background:transparent!important"));
   assert.match(tutorComponent, /aria-live="off"/);
@@ -5828,7 +5828,7 @@ test("live subtitles render as clean centered board captions without a dark chat
 });
 
 test("OmegaX workspace copy and Live resumption timeout use the selected assistant identity", async () => {
-  const tutorComponent = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const tutorComponent = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(tutorComponent, /new Error\(`\$\{assistantLabel\} tardó demasiado en restaurar el contexto de voz\.`\)/);
   assert.match(tutorComponent, /\{assistantLabel\} los mantendrá organizados en tu cuenta/);
   assert.doesNotMatch(tutorComponent, /Orby los mantendrá organizados en tu cuenta/);
@@ -5836,17 +5836,17 @@ test("OmegaX workspace copy and Live resumption timeout use the selected assista
 });
 
 test("las acciones incrementales recolocan colisiones sin descartar la etapa del profesor", async () => {
-  const boardSource = await readFile(new URL("../lib/ai/orby-board.ts", import.meta.url), "utf8");
+  const boardSource = await readFile(new URL("../lib/ai/orby-board.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(boardSource, /function boardLayoutElementsOverlap\(/);
   assert.match(boardSource, /earlierOnSamePage\.some\(\(other\) => boardLayoutElementsOverlap\(element, other\)\)/);
   assert.match(boardSource, /function findAvailableBoardLayoutPosition\(/);
 });
 
 test("English Studio inicia Gemini Live solo para OmegaX y mantiene filtros y locale inglés", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
-  const liveRoute = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8");
-  const fallbackRoute = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8");
-  const studio = await readFile(new URL("../components/aprender/OmegaXEnglishStudio.tsx", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const liveRoute = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const fallbackRoute = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const studio = await readFile(new URL("../components/aprender/OmegaXEnglishStudio.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(tutor, /async function startOmegaXEnglishRoleplay\(/);
   assert.match(tutor, /onStartRoleplay=\{startOmegaXEnglishRoleplay\}/);
   assert.match(tutor, /englishPracticeMode: assistantName === "OmegaX" && voiceEnglishPracticeRef\.current/);
@@ -5864,8 +5864,8 @@ test("English Studio inicia Gemini Live solo para OmegaX y mantiene filtros y lo
 
 
 test("el tutor de respaldo conserva derivaciones paso a paso en voz y pizarra", async () => {
-  const fallbackRoute = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8");
-  const liveRoute = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8");
+  const fallbackRoute = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const liveRoute = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(fallbackRoute, /DERIVACIONES VISIBLES/);
   assert.match(fallbackRoute, /block independiente de tipo formula o step/);
   assert.match(fallbackRoute, /DERIVACIONES EN VOZ Y PIZARRA/);
@@ -5878,7 +5878,7 @@ test("el tutor de respaldo conserva derivaciones paso a paso en voz y pizarra", 
 });
 
 test("OmegaX English Studio ofrece metas CEFR A1-C2 sin presentarlas como niveles oficiales de Saber 11", async () => {
-  const englishStudio = await readFile(new URL("../components/aprender/OmegaXEnglishStudio.tsx", import.meta.url), "utf8");
+  const englishStudio = await readFile(new URL("../components/aprender/OmegaXEnglishStudio.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(englishStudio, /type CefrLevel = "A1" \| "A2" \| "B1" \| "B2" \| "C1" \| "C2"/);
   for (const level of ["A1", "A2", "B1", "B2", "C1", "C2"]) {
     assert.match(englishStudio, new RegExp("^  " + level + ": \\{", "m"));
@@ -5891,7 +5891,7 @@ test("OmegaX English Studio ofrece metas CEFR A1-C2 sin presentarlas como nivele
 
 
 test("OmegaX English feedback cierra el ciclo hablar-feedback-reintento con evidencia", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(tutor, /máximo dos mejoras prioritarias citando la frase original/);
   assert.match(tutor, /mini-reto de reintento de 30–60 segundos/);
   assert.match(tutor, /No asignes puntuación fonética/);
@@ -5899,8 +5899,8 @@ test("OmegaX English feedback cierra el ciclo hablar-feedback-reintento con evid
 });
 
 test("Live y fallback enseñan inglés CEFR en pizarra y diferencian las cinco áreas ICFES", async () => {
-  const live = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8");
-  const fallback = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8");
+  const live = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const fallback = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(live, /OMEGAX — DOCENCIA VISUAL PARA LAS CINCO ÁREAS SABER 11/);
   assert.match(live, /OMEGAX ENGLISH STUDIO — RUTA MCER A1–C2/);
   assert.match(live, /frase original → parte señalada → versión natural/);
@@ -5914,7 +5914,7 @@ test("Live y fallback enseñan inglés CEFR en pizarra y diferencian las cinco �
 });
 
 test("English Studio ofrece 24 temas de speaking y 22 roleplays por situaciones", async () => {
-  const studio = await readFile(new URL("../components/aprender/OmegaXEnglishStudio.tsx", import.meta.url), "utf8");
+  const studio = await readFile(new URL("../components/aprender/OmegaXEnglishStudio.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const topicsStart = studio.indexOf("const SPEAKING_TOPICS");
   const topicsEnd = studio.indexOf("const ROLEPLAYS", topicsStart);
   const roleplaysStart = topicsEnd;
@@ -5933,7 +5933,7 @@ test("English Studio ofrece 24 temas de speaking y 22 roleplays por situaciones"
 
 
 test("English Studio ofrece un mapa progresivo de gramática, vocabulario, pronunciación y habilidades", async () => {
-  const studio = await readFile(new URL("../components/aprender/OmegaXEnglishStudio.tsx", import.meta.url), "utf8");
+  const studio = await readFile(new URL("../components/aprender/OmegaXEnglishStudio.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(studio, /const CURRICULUM = \[/);
   for (const topic of ["Bases del idioma", "Tiempos verbales", "Verbos y estructuras", "Oraciones complejas", "Conectores y cohesión", "Vocabulario y comunicación", "Pronunciación y fluidez", "Habilidades"]) {
     assert.ok(studio.includes(topic), "missing curriculum area: " + topic);
@@ -5945,7 +5945,7 @@ test("English Studio ofrece un mapa progresivo de gramática, vocabulario, pronu
 
 
 test("OmegaX distingue feedback de Listening, Reading y Writing y guarda resultados como notas", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(tutor, /Actividad de comprensión auditiva/);
   assert.match(tutor, /Actividad de comprensión lectora/);
   assert.match(tutor, /Actividad de producción escrita/);
@@ -5957,8 +5957,8 @@ test("OmegaX distingue feedback de Listening, Reading y Writing y guarda resulta
 
 
 test("OmegaX guarda y recupera memoria de aprendizaje separada por destreza de English Studio", async () => {
-  const fallback = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8");
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const fallback = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
 
   assert.match(fallback, /normalizeEnglishStudioSkill\(body\.learningSkill\)/);
   assert.match(fallback, /cleanText\(body\.message, voiceModeRequest \|\| learningSkill \? 7000 : 1200\)/);
@@ -5987,8 +5987,8 @@ test("OmegaX guarda y recupera memoria de aprendizaje separada por destreza de E
 });
 
 test("Learning signals de English Studio se recuperan solo para su propia destreza y usuario", async () => {
-  const fallback = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8");
-  const learningApi = await readFile(new URL("../app/api/orby/learning/route.ts", import.meta.url), "utf8");
+  const fallback = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const learningApi = await readFile(new URL("../app/api/orby/learning/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
 
   assert.match(fallback, /\.eq\("user_id", user\.id\)/);
   assert.match(fallback, /\.eq\("subject", signalSubject\)/);
@@ -6060,21 +6060,21 @@ test("provider gates require an explicit no-charge account confirmation", () => 
 });
 
 test("direct inference and router fallback paths fail closed without free-tier approval", async () => {
-  const router = await readFile(new URL("../lib/ai/router.ts", import.meta.url), "utf8");
-  const cloudflare = await readFile(new URL("../lib/ai/cloudflare-workers-ai.ts", import.meta.url), "utf8");
-  const knowledge = await readFile(new URL("../lib/ai/orby-knowledge.ts", import.meta.url), "utf8");
-  const vision = await readFile(new URL("../lib/ai/tutor-vision.ts", import.meta.url), "utf8");
-  const live = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8");
-  const tts = await readFile(new URL("../app/api/orby/voice-speech/route.ts", import.meta.url), "utf8");
-  const envExample = await readFile(new URL("../.env.example", import.meta.url), "utf8");
-  const geminiFiles = await readFile(new URL("../lib/ai/orby-gemini-file.ts", import.meta.url), "utf8");
-  const neuralSpeech = await readFile(new URL("../lib/ai/orby-neural-speech.ts", import.meta.url), "utf8");
-  const worker = await readFile(new URL("../lib/ai/orby-knowledge-queue.ts", import.meta.url), "utf8");
-  const cron = await readFile(new URL("../app/api/cron/orby-knowledge/route.ts", import.meta.url), "utf8");
-  const manualWorker = await readFile(new URL("../app/api/admin/orby/knowledge/automation/run/route.ts", import.meta.url), "utf8");
-  const adminAutomation = await readFile(new URL("../app/api/admin/orby/knowledge/automation/route.ts", import.meta.url), "utf8");
-  const openaiClient = await readFile(new URL("../lib/ai/openai.ts", import.meta.url), "utf8");
-  const pdfImportRoute = await readFile(new URL("../app/api/import.pdf/route.ts", import.meta.url), "utf8");
+  const router = await readFile(new URL("../lib/ai/router.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const cloudflare = await readFile(new URL("../lib/ai/cloudflare-workers-ai.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const knowledge = await readFile(new URL("../lib/ai/orby-knowledge.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const vision = await readFile(new URL("../lib/ai/tutor-vision.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const live = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const tts = await readFile(new URL("../app/api/orby/voice-speech/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const envExample = await readFile(new URL("../.env.example", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const geminiFiles = await readFile(new URL("../lib/ai/orby-gemini-file.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const neuralSpeech = await readFile(new URL("../lib/ai/orby-neural-speech.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const worker = await readFile(new URL("../lib/ai/orby-knowledge-queue.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const cron = await readFile(new URL("../app/api/cron/orby-knowledge/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const manualWorker = await readFile(new URL("../app/api/admin/orby/knowledge/automation/run/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const adminAutomation = await readFile(new URL("../app/api/admin/orby/knowledge/automation/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const openaiClient = await readFile(new URL("../lib/ai/openai.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const pdfImportRoute = await readFile(new URL("../app/api/import.pdf/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
 
   assert.ok(router.includes("isGeminiFreeTierConfigured()"));
   assert.ok(router.includes("isGroqFreeTierConfigured()"));
@@ -6121,7 +6121,7 @@ test("direct inference and router fallback paths fail closed without free-tier a
 
 
 test("English Studio inicia speaking y pronunciation mediante una llamada Live, sin grabación obligatoria", async () => {
-  const studio = await readFile(new URL("../components/aprender/OmegaXEnglishStudio.tsx", import.meta.url), "utf8");
+  const studio = await readFile(new URL("../components/aprender/OmegaXEnglishStudio.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(studio, /onStartRoleplay\(buildLivePracticePrompt\(level, skill, task\), \{ skill, level, task \}\)/);
   assert.match(studio, /Iniciar reto de 60 segundos/);
   assert.match(studio, /Practicar con OmegaX/);
@@ -6135,7 +6135,7 @@ test("English Studio inicia speaking y pronunciation mediante una llamada Live, 
 
 
 test("English Live no se presenta como conectado hasta recibir setupComplete", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(tutor, /const \[voiceLiveReady, setVoiceLiveReady\] = useState\(false\)/);
   const liveEventStart = tutor.indexOf("function handleGeminiLiveEvent(event:");
   const liveEventEnd = tutor.indexOf("\n  function ", liveEventStart + 1);
@@ -6150,8 +6150,8 @@ test("English Live no se presenta como conectado hasta recibir setupComplete", a
 });
 
 test("Gemini Live respeta pausas naturales del estudiante y mantiene barge-in inmediato", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
-  const route = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const route = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(tutor, /silenceDurationMs: 850/);
   assert.match(route, /silenceDurationMs: 850/);
   assert.match(tutor, /START_OF_ACTIVITY_INTERRUPTS/);
@@ -6159,7 +6159,7 @@ test("Gemini Live respeta pausas naturales del estudiante y mantiene barge-in in
 });
 
 test("el micrófono se solicita después de comprobar la disponibilidad de Live", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const start = tutor.indexOf("async function startRealtimeVoice");
   const preflight = tutor.indexOf('fetch("/api/orby/realtime-session"', start);
   const microphone = tutor.indexOf("navigator.mediaDevices.getUserMedia", start);
@@ -6169,9 +6169,9 @@ test("el micrófono se solicita después de comprobar la disponibilidad de Live"
 
 
 test("Cloudflare voice reserves a global daily neuron budget before any provider inference", async () => {
-  const route = await readFile(new URL("../app/api/orby/cloudflare-voice-turn/route.ts", import.meta.url), "utf8");
-  const provider = await readFile(new URL("../lib/ai/cloudflare-workers-ai.ts", import.meta.url), "utf8");
-  const migration = await readFile(new URL("../supabase/migrations/20261109040000_cloudflare_ai_daily_neuron_budget.sql", import.meta.url), "utf8");
+  const route = await readFile(new URL("../app/api/orby/cloudflare-voice-turn/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const provider = await readFile(new URL("../lib/ai/cloudflare-workers-ai.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const migration = await readFile(new URL("../supabase/migrations/20261109040000_cloudflare_ai_daily_neuron_budget.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const reserve = provider.indexOf("await reserveCloudflareNeurons(estimatedNeurons)");
   const providerFetch = provider.indexOf("https://api.cloudflare.com/client/v4/accounts/");
   assert.match(route, /isCloudflareWorkersAIConfigured\(\)/);
@@ -6187,8 +6187,8 @@ test("Cloudflare voice reserves a global daily neuron budget before any provider
 });
 
 test("Cloudflare Voice fails closed if daily budget is not installed or the free quota is exhausted", async () => {
-  const route = await readFile(new URL("../app/api/orby/cloudflare-voice-turn/route.ts", import.meta.url), "utf8");
-  const provider = await readFile(new URL("../lib/ai/cloudflare-workers-ai.ts", import.meta.url), "utf8");
+  const route = await readFile(new URL("../app/api/orby/cloudflare-voice-turn/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const provider = await readFile(new URL("../lib/ai/cloudflare-workers-ai.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(route, /DAILY_BUDGET_NOT_READY/);
   assert.match(route, /CLOUDFLARE_FREE_QUOTA_STOP/);
   assert.match(route, /no se cambiará a un plan de pago/);
@@ -6198,9 +6198,9 @@ test("Cloudflare Voice fails closed if daily budget is not installed or the free
 });
 
 test("Cloudflare Voice turns use a bounded global Neuron budget and do not persist raw audio", async () => {
-  const route = await readFile(new URL("../app/api/orby/cloudflare-voice-turn/route.ts", import.meta.url), "utf8");
-  const provider = await readFile(new URL("../lib/ai/cloudflare-workers-ai.ts", import.meta.url), "utf8");
-  const migration = await readFile(new URL("../supabase/migrations/20261109040000_cloudflare_ai_daily_neuron_budget.sql", import.meta.url), "utf8");
+  const route = await readFile(new URL("../app/api/orby/cloudflare-voice-turn/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const provider = await readFile(new URL("../lib/ai/cloudflare-workers-ai.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const migration = await readFile(new URL("../supabase/migrations/20261109040000_cloudflare_ai_daily_neuron_budget.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(route, /MAX_AUDIO_SECONDS = 60/);
   assert.match(route, /audioStored: false/);
   assert.match(route, /transcribeWithCloudflare\(audio, english \? "en" : "es", Math\.ceil\(duration\)\)/);
@@ -6217,8 +6217,8 @@ test("Cloudflare Voice turns use a bounded global Neuron budget and do not persi
 });
 
 test("Cloudflare voice stops without fallback when account budget, free tier or SQL guard is unavailable", async () => {
-  const route = await readFile(new URL("../app/api/orby/cloudflare-voice-turn/route.ts", import.meta.url), "utf8");
-  const provider = await readFile(new URL("../lib/ai/cloudflare-workers-ai.ts", import.meta.url), "utf8");
+  const route = await readFile(new URL("../app/api/orby/cloudflare-voice-turn/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const provider = await readFile(new URL("../lib/ai/cloudflare-workers-ai.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(route, /CLOUDFLARE_FREE_TIER_NOT_CONFIRMED/);
   assert.match(route, /DAILY_BUDGET_NOT_READY/);
   assert.match(route, /CLOUDFLARE_FREE_QUOTA_STOP/);
@@ -6229,16 +6229,16 @@ test("Cloudflare voice stops without fallback when account budget, free tier or 
 });
 
 test("la salida Live y la pizarra eliminan emojis del contenido visible", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
-  const filterSource = await readFile(new URL("../lib/ai/orby-request-filter.ts", import.meta.url), "utf8");
-  const boardSource = await readFile(new URL("../lib/ai/orby-board.ts", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const filterSource = await readFile(new URL("../lib/ai/orby-request-filter.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const boardSource = await readFile(new URL("../lib/ai/orby-board.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(tutor, /normalizeOrbySpanishOutput\(mergeLiveTranscript\(voiceAssistantTextRef\.current, outputTranscript\.text\)\)/);
   assert.match(filterSource, /\\p\{Extended_Pictographic\}/);
   assert.match(boardSource, /\\p\{Extended_Pictographic\}/);
 });
 
 test("Orby classroom uses native Gemini Live audio and captions that cannot be disabled", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.doesNotMatch(tutor, /showAssistantSubtitles|setShowAssistantSubtitles/);
   assert.doesNotMatch(tutor, /Tú · transcribiendo/);
   assert.match(tutor, /inputAudioTranscription/);
@@ -6258,9 +6258,9 @@ test("Orby classroom uses native Gemini Live audio and captions that cannot be d
 
 
 test("English Studio graba hasta 60 segundos por Cloudflare y entrega feedback textual sin inventar métricas fonéticas", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
-  const voiceTurn = await readFile(new URL("../components/aprender/OmegaXFreeVoiceTurn.tsx", import.meta.url), "utf8");
-  const studio = await readFile(new URL("../components/aprender/OmegaXEnglishStudio.tsx", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const voiceTurn = await readFile(new URL("../components/aprender/OmegaXFreeVoiceTurn.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const studio = await readFile(new URL("../components/aprender/OmegaXEnglishStudio.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const roleplayStart = tutor.indexOf("async function startOmegaXEnglishRoleplay");
   const roleplayEnd = tutor.indexOf("function completeEnglishSpeakingChallenge", roleplayStart);
   const roleplay = tutor.slice(roleplayStart, roleplayEnd);
@@ -6287,7 +6287,7 @@ test("English Studio graba hasta 60 segundos por Cloudflare y entrega feedback t
 });
 
 test("el cierre del reto oral envía la transcripción observada a feedback sin inventar métricas acústicas", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const start = tutor.indexOf("function completeEnglishSpeakingChallenge");
   const end = tutor.indexOf("completeEnglishSpeakingChallengeRef.current = completeEnglishSpeakingChallenge", start);
   const completion = tutor.slice(start, end);
@@ -6489,7 +6489,7 @@ test("las acciones incrementales pueden abrir la siguiente hoja sin mover las an
 
 
 test("la clase en vivo presenta hojas consecutivas como un lienzo continuo sin chrome de paginación", async () => {
-  const styles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  const styles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(styles, /\.orby-class-board \.orby-board-page-nav,[\s\S]*?display: none !important/);
   assert.match(styles, /\.orby-class-board \.orby-board-page-heading/);
   assert.match(styles, /\.orby-class-board \.orby-board-pages[\s\S]*?gap: 0 !important/);
@@ -6499,7 +6499,7 @@ test("la clase en vivo presenta hojas consecutivas como un lienzo continuo sin c
 });
 
 test("la clase mantiene hojas consecutivas como un lienzo continuo sin controles de paginación", async () => {
-  const boardStyles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  const boardStyles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.doesNotMatch(boardComponentSource, /aria-label="Navegación de hojas de la clase"/);
   assert.doesNotMatch(boardComponentSource, /aria-label=\{\`Ir a la hoja/);
   assert.match(boardComponentSource, /IntersectionObserver/);
@@ -6512,7 +6512,7 @@ test("la clase mantiene hojas consecutivas como un lienzo continuo sin controles
 
 
 test("OmegaX whiteboard zooms at the pointer and pans directly without a toolbar", async () => {
-  const boardComponentSource = await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8");
+  const boardComponentSource = await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
 
   assert.match(boardComponentSource, /Math\.min\(2, Math\.max\(0\.6/);
   assert.match(boardComponentSource, /setZoom\(boundedZoom\)/);
@@ -6569,19 +6569,19 @@ test("el inicio de clase normaliza el tema y prepara una clase adaptativa con pr
   assert.match(prompt, /No comprimas el tema en una explicación de diez segundos/);
   assert.match(prompt, /spokenCue/);
   assert.match(prompt, /PETICIONES EXPLÍCITAS DE DIBUJO/);
-  const liveRoute = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8");
+  const liveRoute = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(liveRoute, /CICLO INTERACTIVO OBLIGATORIO/);
   assert.match(liveRoute, /MEMORIA PEDAGÓGICA ENTRE CLASES/);
   assert.match(liveRoute, /espera la respuesta real del estudiante/);
-  const boardTool = await readFile(new URL("../lib/ai/orby-live-tools.ts", import.meta.url), "utf8");
+  const boardTool = await readFile(new URL("../lib/ai/orby-live-tools.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(boardTool, /blue circle/i);
   assert.match(boardTool, /first board call immediately/i);
   assert.match(boardTool, /AI-FIRST detailed scientific SVG scene graph/);
 });
 
 test("Cloudflare distingue el presupuesto gratuito no disponible sin habilitar proveedores de pago", async () => {
-  const provider = await readFile(new URL("../lib/ai/cloudflare-workers-ai.ts", import.meta.url), "utf8");
-  const route = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8");
+  const provider = await readFile(new URL("../lib/ai/cloudflare-workers-ai.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const route = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(provider, /orby_reserve_cloudflare_neuron_budget/);
   assert.match(provider, /DAILY_BUDGET_NOT_READY/);
   assert.match(provider, /import \{ isCloudflareWorkersAIFreeTierConfigured, readCloudflareCredentials \} from "@\/lib\/ai\/provider-free-tier"/);
@@ -6594,7 +6594,7 @@ test("Cloudflare distingue el presupuesto gratuito no disponible sin habilitar p
 });
 
 test("el composer Live tiene foco discreto, animación de envío y pizarra sin barras nativas visibles", async () => {
-  const styles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  const styles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(styles, /\.orby-live-bottom-composer:focus-within/);
   assert.match(styles, /\.orby-live-composer-send:not\(:disabled\):hover/);
   assert.match(styles, /\.orby-live-composer-send:not\(:disabled\):active/);
@@ -6603,8 +6603,8 @@ test("el composer Live tiene foco discreto, animación de envío y pizarra sin b
 });
 
 test("OmegaX prepara la explicación gratuita y solo solicita el micrófono al intervenir", async () => {
-  const tutorSource = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
-  const routeSource = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8");
+  const tutorSource = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const routeSource = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const start = tutorSource.indexOf("async function beginWorkspaceClass");
   const end = tutorSource.indexOf("function sendInitialOrbyClassTurn", start);
   const classStart = tutorSource.slice(start, end);
@@ -6629,7 +6629,7 @@ test("OmegaX prepara la explicación gratuita y solo solicita el micrófono al i
  
  
 test("la home Studdy no muestra Área ICFES y la materia de respaldo se infiere o conserva explícitamente", async () => {
-  const tutorSource = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const tutorSource = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(tutorSource, /const OMEGAX_STUDY_SUBJECTS = \[/);
   for (const subject of ["Ciencias Naturales", "Matemáticas", "Lectura Crítica", "Sociales y Ciudadanas", "Inglés"]) {
     assert.ok(tutorSource.includes(subject), "Debe existir la materia " + subject + " para la vista alternativa.");
@@ -6645,7 +6645,7 @@ test("la home Studdy no muestra Área ICFES y la materia de respaldo se infiere 
 });
 
 test("la entrada del espacio de estudio es independiente de sesiones anteriores", async () => {
-  const tutorSource = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const tutorSource = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.doesNotMatch(tutorSource, /loadHistory|refreshConversations|selectConversation/);
   assert.match(tutorSource, /function startNewConversation\(\)/);
   assert.match(tutorSource, /session_type: "live"/);
@@ -6653,7 +6653,7 @@ test("la entrada del espacio de estudio es independiente de sesiones anteriores"
 });
 
 test("English Studio enruta speaking y pronunciación por Cloudflare para transcripción y feedback", async () => {
-  const tutorSource = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const tutorSource = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const start = tutorSource.indexOf("async function startOmegaXEnglishRoleplay");
   const end = tutorSource.indexOf("function completeEnglishSpeakingChallenge", start);
   const roleplay = tutorSource.slice(start, end);
@@ -6676,7 +6676,7 @@ test("English Studio enruta speaking y pronunciación por Cloudflare para transc
 
 
 test("el modo gratuito lee respuestas localmente sin llamar a un proveedor TTS", async () => {
-  const tutorSource = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const tutorSource = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const start = tutorSource.indexOf("function speakWithVerifiedFreeTts");
   const end = tutorSource.indexOf("function ", start + 12);
   const speech = tutorSource.slice(start, end > start ? end : start + 18000);
@@ -6688,7 +6688,7 @@ test("el modo gratuito lee respuestas localmente sin llamar a un proveedor TTS",
 });
 
 test("Gemini Live uses English recognition and speech only during English Studio", async () => {
-  const tutorSource = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const tutorSource = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(tutorSource, /outputAudioTranscription: \{\}/);
   assert.match(tutorSource, /languageCode: voiceEnglishPracticeRef\.current \? "en-US" : "es-US"/);
   assert.match(tutorSource, /languageCodes: \[\]/);
@@ -6696,10 +6696,10 @@ test("Gemini Live uses English recognition and speech only during English Studio
 
 
 test("English Studio mantiene el MCER separado de la ruta ICFES y ofrece entrada directa", async () => {
-  const englishSource = await readFile(new URL("../components/aprender/OmegaXEnglishStudio.tsx", import.meta.url), "utf8");
-  const catalog = await readFile(new URL("../components/aprender/LearningCatalog.tsx", import.meta.url), "utf8");
-  const workspace = await readFile(new URL("../components/aprender/OrbyWorkspacePage.tsx", import.meta.url), "utf8");
-  const englishPage = await readFile(new URL("../components/aprender/EnglishStudioPage.tsx", import.meta.url), "utf8");
+  const englishSource = await readFile(new URL("../components/aprender/OmegaXEnglishStudio.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const catalog = await readFile(new URL("../components/aprender/LearningCatalog.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const workspace = await readFile(new URL("../components/aprender/OrbyWorkspacePage.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const englishPage = await readFile(new URL("../components/aprender/EnglishStudioPage.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(englishSource, /Pre A1 · A1 · A2 · B1/);
   assert.match(englishSource, /no es la misma ruta didáctica MCER A1–C2/);
   assert.match(englishSource, /type CefrLevel = "A1" \| "A2" \| "B1" \| "B2" \| "C1" \| "C2"/);
@@ -6712,8 +6712,8 @@ test("English Studio mantiene el MCER separado de la ruta ICFES y ofrece entrada
 });
 
 test("el panel lateral de Orby atrapa el foco y se cierra con Escape", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
-  const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(tutor, /studyPanelTriggerRef = useRef/);
   assert.match(tutor, /studyPanelRef = useRef/);
   assert.match(tutor, /event\.key === "Escape"/);
@@ -6726,9 +6726,9 @@ test("el panel lateral de Orby atrapa el foco y se cierra con Escape", async () 
 });
 
 test("la pantalla de English Studio conserva su panel y diseño limpio", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
-  const englishPage = await readFile(new URL("../components/aprender/EnglishStudioPage.tsx", import.meta.url), "utf8");
-  const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const englishPage = await readFile(new URL("../components/aprender/EnglishStudioPage.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(tutor, /studyIntent !== null && <div className="omegax-studdy-form-reveal"/);
   assert.ok(tutor.includes("¿Qué quieres aprender?"));
   assert.match(tutor, /role="tablist" aria-label="Tipo de aprendizaje"/);
@@ -6747,7 +6747,7 @@ test("la pantalla de English Studio conserva su panel y diseño limpio", async (
 });
 
 test("el espacio de estudio no reintroduce superficies crema del diseño anterior", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   for (const oldCreamToken of [
     "#fffdfa", "#fffefa", "#fffaf4", "#fff7ed", "#fff4e8",
     "#eee6dc", "#eee9e2", "#eee8df", "#e7ded3", "#fed7aa", "#fdba74",
@@ -6760,7 +6760,7 @@ test("el espacio de estudio no reintroduce superficies crema del diseño anterio
 });
 
 test("una clase Live solo se guarda tras setupComplete y nunca reutiliza un ID anterior", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const ensureStart = tutor.indexOf("async function ensureVoiceConversation(");
   const ensureEnd = tutor.indexOf("function stopVoicePlayback(", ensureStart);
   const ensure = tutor.slice(ensureStart, ensureEnd);
@@ -6779,8 +6779,8 @@ test("una clase Live solo se guarda tras setupComplete y nunca reutiliza un ID a
 });
 
 test("la clase mantiene controles de chat, pausa, audio, subtítulos, teclado y micrófono", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
-  const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(tutor, /aria-label=\{voiceTeachingPaused \? "Reanudar clase" : "Pausar clase"\}/);
   assert.match(tutor, /aria-label=\{voiceTeachingPaused \? "Reanudar clase" : "Pausar clase"\}/);
   assert.match(css, /\.orby-live-caption-line/);
@@ -6796,7 +6796,7 @@ test("la clase mantiene controles de chat, pausa, audio, subtítulos, teclado y 
 });
 
 test("la pausa manual congela el reloj de audio compartido y deja reanudar la clase", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const pause = tutor.slice(tutor.indexOf("async function toggleVoiceTeachingPause"), tutor.indexOf("function toggleVoiceMute", tutor.indexOf("async function toggleVoiceTeachingPause")));
   assert.match(pause, /audioContext\.suspend\(\)/);
   assert.match(pause, /ensureVoiceAudioContextRunning\(audioContext\)/);
@@ -6807,8 +6807,8 @@ test("la pausa manual congela el reloj de audio compartido y deja reanudar la cl
 });
 
 test("la pausa del aula detiene y reanuda también el título, subtítulos y snapshots pendientes", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
-  const title = await readFile(new URL("../components/aprender/OrbyBoardTitle.tsx", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const title = await readFile(new URL("../components/aprender/OrbyBoardTitle.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const pauseStart = tutor.indexOf("async function toggleVoiceTeachingPause");
   const pauseEnd = tutor.indexOf("function toggleVoiceMute", pauseStart);
   const pause = tutor.slice(pauseStart, pauseEnd);
@@ -6831,9 +6831,9 @@ test("la pausa del aula detiene y reanuda también el título, subtítulos y sna
 });
 
 test("el aula principal identifica al tutor como OmegaX y no expone la identidad Orby", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
-  const board = await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8");
-  const launcher = await readFile(new URL("../components/layout/GlobalOrbyClassroomLauncher.tsx", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const board = await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const launcher = await readFile(new URL("../components/layout/GlobalOrbyClassroomLauncher.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(launcher, /pathname\.startsWith\("\/aprender\/santuario-de-la-materia"\) \? "Orby" : "OmegaX"/);
   assert.match(tutor, /assistantName = "OmegaX"/);
   assert.match(tutor, /const assistantLabel = assistantName/);
@@ -6845,7 +6845,7 @@ test("el aula principal identifica al tutor como OmegaX y no expone la identidad
 });
 
 test("el foco visual espera a que termine el trazo y la cámara sigue solo etapas ya reveladas", async () => {
-  const board = await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8");
+  const board = await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const sketchStart = board.indexOf("function Sketch(");
   const sketchEnd = board.indexOf("function Graph(", sketchStart);
   const sketch = board.slice(sketchStart, sketchEnd);
@@ -6863,8 +6863,8 @@ test("el foco visual espera a que termine el trazo y la cámara sigue solo etapa
   assert.match(board, /\[board, drawingActive, focusElementId, focusRevision, focusStrokeId\]/);
 });
 test("la pausa de la pizarra congela todos los relojes SVG y animaciones CSS, incluso en visuales añadidos", async () => {
-  const board = await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8");
-  const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  const board = await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const pauseEffectStart = board.indexOf("const syncSvgClocks = (scope: ParentNode)");
   const pauseEffectEnd = board.indexOf("function navigateToBoardPage", pauseEffectStart);
   const pauseEffect = board.slice(pauseEffectStart, pauseEffectEnd);
@@ -6879,7 +6879,7 @@ test("la pausa de la pizarra congela todos los relojes SVG y animaciones CSS, in
 });
 
 test("el chat derecho de la clase envía preguntas por el turno conversacional existente", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const start = tutor.indexOf('aria-label={"Chat con " + assistantLabel}');
   assert.ok(start > 0);
   const chat = tutor.slice(start, start + 4200);
@@ -6913,7 +6913,7 @@ test("las tres modalidades de inicio cambian el enfoque didáctico y mantienen e
 });
 
 test("la home Studdy muestra primero las tres pestañas y solo despliega el formulario tras elegir una", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const homeStart = tutor.indexOf('if (workspace && classLauncher && learningView === "chat"');
   const homeEnd = tutor.indexOf("\n  return (", homeStart);
   const home = tutor.slice(homeStart, homeEnd);
@@ -6931,9 +6931,9 @@ test("la home Studdy muestra primero las tres pestañas y solo despliega el form
 
 
 test("el workspace no expone historial de clases y conserva la sesión Live activa", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
-  const route = await readFile(new URL("../app/api/orby/conversations/route.ts", import.meta.url), "utf8");
-  const migration = await readFile(new URL("../supabase/migrations/20261110222914_orby_live_class_sessions.sql", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const route = await readFile(new URL("../app/api/orby/conversations/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const migration = await readFile(new URL("../supabase/migrations/20261110222914_orby_live_class_sessions.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
 
   assert.match(migration, /add column if not exists session_type text not null default 'chat'/);
   assert.match(migration, /check \(session_type in \('chat', 'live'\)\)/);
@@ -6953,8 +6953,8 @@ test("el workspace no expone historial de clases y conserva la sesión Live acti
 });
 
 test("el panel de estudio se abre como drawer superpuesto con controles accesibles", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
-  const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
 
   assert.ok(tutor.includes("aria-expanded={studyPanelOpen}"));
   assert.ok(tutor.includes("function startNewConversation() {\n    setStudyPanelOpen(false);"));
@@ -6968,8 +6968,8 @@ test("el panel de estudio se abre como drawer superpuesto con controles accesibl
 });
 
 test("el panel de estudio y el chat Live tienen microinteracciones y respetan movimiento reducido", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
-  const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
 
   assert.ok(tutor.includes("aria-expanded={studyPanelOpen}"));
   assert.ok(css.includes("@keyframes omegax-study-drawer-in"));
@@ -7028,11 +7028,11 @@ test("una clase Live fallida no deja conversaciones provisionales en el historia
 
 
 test("la pizarra Live conserva el layout del profesor, añade visuales y mueve la cámara", async () => {
-  const board = await readFile(new URL("../lib/ai/orby-board.ts", import.meta.url), "utf8");
-  const bank = await readFile(new URL("../lib/ai/orby-visual-bank.ts", import.meta.url), "utf8");
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
-  const renderer = await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8");
-  const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  const board = await readFile(new URL("../lib/ai/orby-board.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const bank = await readFile(new URL("../lib/ai/orby-visual-bank.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const renderer = await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(board, /export function arrangeOrbyBoardForTeaching/);
   assert.match(board, /function boardLayoutElementsOverlap/);
   assert.match(board, /isIntentionalBoardOverlay/);
@@ -7047,7 +7047,7 @@ test("la pizarra Live conserva el layout del profesor, añade visuales y mueve l
 });
 
 test("la pizarra Live conserva los dibujos cuando spokenCue no coincide literalmente con la transcripción", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const flushStart = tutor.indexOf("function flushSpokenCueBoardSnapshots(");
   const flushEnd = tutor.indexOf("useEffect(() => {\n    flushSpokenCueBoardSnapshotsRef", flushStart);
   assert.ok(flushStart >= 0 && flushEnd > flushStart);
@@ -7060,7 +7060,7 @@ test("la pizarra Live conserva los dibujos cuando spokenCue no coincide literalm
 });
 
 test("la primera llamada de pizarra Live sigue a una frase hablada breve", async () => {
-  const tools = await readFile(new URL("../lib/ai/orby-live-tools.ts", import.meta.url), "utf8");
+  const tools = await readFile(new URL("../lib/ai/orby-live-tools.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(tools, /FIRST speak one complete natural sentence/);
   assert.match(tools, /Never make a board tool call the first model output/);
   assert.match(tools, /AFTER that first spoken sentence, make the first board call immediately/);
@@ -7068,7 +7068,7 @@ test("la primera llamada de pizarra Live sigue a una frase hablada breve", async
 });
 
 test("la pizarra Live no cierra un turno vacío antes de recibir la continuación hablada WHEN_IDLE", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const snapshotStart = tutor.indexOf("function handleOrbyLiveTeachingBoardTool");
   const snapshotEnd = tutor.indexOf("function handleOrbyLiveBoardActionTool", snapshotStart);
   const completionStart = tutor.indexOf("function handleGeminiLiveEvent");
@@ -7083,7 +7083,7 @@ test("la pizarra Live no cierra un turno vacío antes de recibir la continuació
 });
 
 test("los controles del aula tienen respuesta táctil y respetan movimiento reducido", async () => {
-  const styles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  const styles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(styles, /orby-class-controls \.orby-call-control[\s\S]*?transition:/);
   assert.match(styles, /button:active:not\(:disabled\)[\s\S]*?scale\(\.93\)/);
   assert.match(styles, /orby-live-mic-button-active[\s\S]*?orby-live-mic-breathe/);
@@ -7092,8 +7092,8 @@ test("los controles del aula tienen respuesta táctil y respetan movimiento redu
 });
 
 test("el título de clase es estable y usa escritura manuscrita rápida", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
-  const title = await readFile(new URL("../components/aprender/OrbyBoardTitle.tsx", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const title = await readFile(new URL("../components/aprender/OrbyBoardTitle.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   // Studdy-style generated title ("Tema: metáfora"), fetched before the board opens.
   assert.match(tutor, /fetchStuddyClassTitle\(selectedTopic\),\n\s+canUseStuddyStreamClass\(\),\n\s+\]\);\n\s+setVoiceClassTitle\(lessonTitle\)/);
   assert.match(tutor, /setVoiceClassSessionKey\(\(current\) => current \+ 1\)/);
@@ -7129,8 +7129,8 @@ test("OmegaX inicia la clase con Cloudflare y lee la explicación con voz local"
 });
 
 test("Orby ya no ofrece el antiguo chat de análisis de imágenes y conserva el chat animado de clase", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
-  const title = await readFile(new URL("../components/aprender/OrbyBoardTitle.tsx", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const title = await readFile(new URL("../components/aprender/OrbyBoardTitle.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(tutor, /async function handleAttachment\(file\?: File\)/);
   assert.match(tutor, /cameraInputRef\.current\?\.click\(\)/);
   assert.match(tutor, /aria-label="Escanear material con la cámara"/);
@@ -7274,8 +7274,8 @@ test("el reflujo respeta los límites de página y no altera posiciones cuando e
 
 
 test("la clase prepara la primera respuesta sin pedir el micrófono automáticamente", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
-  const styles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const styles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const start = tutor.slice(tutor.indexOf("function startWorkspaceClass"), tutor.indexOf("async function beginWorkspaceClass"));
   const begin = tutor.slice(tutor.indexOf("async function beginWorkspaceClass"), tutor.indexOf("function sendInitialOrbyClassTurn"));
   assert.doesNotMatch(start, /voiceFreeTierConsentChecked|omegax-mic-consent/);
@@ -7303,8 +7303,8 @@ test("la clase prepara la primera respuesta sin pedir el micrófono automáticam
 });
 
 test("la pizarra Live conserva la hoja y los controles flotantes, sin barra de edición", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
-  const styles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const styles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(tutor, /orby-live-controls-left/);
   assert.match(tutor, /orby-live-controls-right/);
   assert.match(tutor, /orby-live-continue-button/);
@@ -7314,7 +7314,7 @@ test("la pizarra Live conserva la hoja y los controles flotantes, sin barra de e
 
 
 test("La cámara de Orby acompaña primero en horizontal y después en vertical", async () => {
-  const renderer = await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8");
+  const renderer = await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(renderer, /viewport\.scrollTo\(\{ left, top: viewport\.scrollTop, behavior: "smooth" \}\)/);
   assert.match(renderer, /verticalPanTimer = window\.setTimeout/);
   assert.match(renderer, /horizontalDistance > 24 \? 420 : 80/);
@@ -7323,13 +7323,13 @@ test("La cámara de Orby acompaña primero en horizontal y después en vertical"
 });
 
 test("las ilustraciones orgánicas complejas usan Cloudflare Workers AI y se guardan en el espacio privado", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
-  const liveTools = await readFile(new URL("../lib/ai/orby-live-tools.ts", import.meta.url), "utf8");
-  const imageRoute = await readFile(new URL("../app/api/orby/generate-image/route.ts", import.meta.url), "utf8");
-  const storageRoute = await readFile(new URL("../app/api/orby/images/route.ts", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const liveTools = await readFile(new URL("../lib/ai/orby-live-tools.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const imageRoute = await readFile(new URL("../app/api/orby/generate-image/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const storageRoute = await readFile(new URL("../app/api/orby/images/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   // Generation, compression and private upload live in one helper shared by
   // the Live tool and the turn-based board illustration slot.
-  const illustrationClient = await readFile(new URL("../components/aprender/orby-illustration-client.ts", import.meta.url), "utf8");
+  const illustrationClient = await readFile(new URL("../components/aprender/orby-illustration-client.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(tutor, /handleOrbyLiveImageTool/);
   assert.match(tutor, /createOrbyTeachingIllustration\(/);
   assert.match(tutor, /imagePath/);
@@ -7345,8 +7345,8 @@ test("las ilustraciones orgánicas complejas usan Cloudflare Workers AI y se gua
 });
 
 test("Orby prioriza SVG científico generado por IA y no sustituye escenas por miniaturas", async () => {
-  const lesson = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
-  const tools = await readFile(new URL("../lib/ai/orby-live-tools.ts", import.meta.url), "utf8");
+  const lesson = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const tools = await readFile(new URL("../lib/ai/orby-live-tools.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const handlerStart = lesson.indexOf("function handleOrbyLiveTeachingBoardTool");
   const handlerEnd = lesson.indexOf("\n  function ", handlerStart + 20);
   const handler = lesson.slice(handlerStart, handlerEnd > handlerStart ? handlerEnd : handlerStart + 16000);
@@ -7360,8 +7360,8 @@ test("Orby prioriza SVG científico generado por IA y no sustituye escenas por m
 });
 
 test("Orby Live combina metodología visual, adaptación y memoria de aprendizaje", async () => {
-  const promptModule = await readFile(new URL("../lib/ai/orby-class-start.ts", import.meta.url), "utf8");
-  const tools = await readFile(new URL("../lib/ai/orby-live-tools.ts", import.meta.url), "utf8");
+  const promptModule = await readFile(new URL("../lib/ai/orby-class-start.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const tools = await readFile(new URL("../lib/ai/orby-live-tools.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(promptModule, /EXPERIENCIA DE CLASE — REFERENCIA VISUAL STUDDY/);
   assert.match(promptModule, /METODOLOGÍA DIDÁCTICA ADAPTATIVA — REFERENCIA STUDDY/);
   assert.match(promptModule, /No existe un orden universal dibujo-primero o teoría-primero/);
@@ -7382,8 +7382,8 @@ test("Orby Live combina metodología visual, adaptación y memoria de aprendizaj
 });
 
 test("el launcher global precarga OmegaX y muestra una pantalla de aula mientras el módulo carga", async () => {
-  const launcher = await readFile(new URL("../components/layout/GlobalOrbyClassroomLauncher.tsx", import.meta.url), "utf8");
-  const skeleton = await readFile(new URL("../components/aprender/OmegaXWorkspaceSkeleton.tsx", import.meta.url), "utf8");
+  const launcher = await readFile(new URL("../components/layout/GlobalOrbyClassroomLauncher.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const skeleton = await readFile(new URL("../components/aprender/OmegaXWorkspaceSkeleton.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(launcher, /const preloadLessonAITutor = \(\) => import\("@\/components\/aprender\/LessonAITutor"\)/);
   assert.match(launcher, /onPointerEnter=\{\(\) => \{ void preloadLessonAITutor\(\); \}\}/);
   assert.match(launcher, /onPointerDown=\{\(\) => \{ void preloadLessonAITutor\(\); \}\}/);
@@ -7395,7 +7395,7 @@ test("el launcher global precarga OmegaX y muestra una pantalla de aula mientras
 });
 
 test("el tutor de voz enseña con la composición Studdy y la metodología de dibujo Studley", async () => {
-  const route = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8");
+  const route = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(route, /EXPERIENCIA VISUAL DE CLASE — STUDDY/);
   assert.match(route, /DOCENCIA CON DIBUJO — STUDLEY/);
   assert.match(route, /El dibujo debe aclarar la teoría/);
@@ -7425,8 +7425,8 @@ test("el título manuscrito de la clase aparece arriba a la izquierda como en St
 });
 
 test("el aula es fullscreen por encima del navbar y conserva controles Studdy visibles", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
-  const styles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const styles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(tutor, /workspace && workspaceMode === "voice"[\s\S]{0,180}fixed inset-x-0 top-\[72px\] bottom-0 z-\[80\]/);
   assert.match(styles, /#orby-tutor-panel\[data-orby-workspace="true"\]:has\(\.orby-live-class-layout\)[\s\S]*?position:fixed!important; inset:72px 0 0!important; z-index:80!important/);
   assert.match(styles, /\.orby-class-controls[\s\S]*?flex:0 0 78px!important/);
@@ -7438,7 +7438,7 @@ test("el aula es fullscreen por encima del navbar y conserva controles Studdy vi
   assert.match(styles, /\.orby-live-bottom-composer[\s\S]*?display:flex!important/);
 });
 test("el aula ofrece un único chat conversacional sin panel de teoría separado", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.ok(tutor.includes('aria-label={"Chat con " + assistantLabel}'));
   assert.ok(tutor.includes("messages.map((message, index)"), "el chat debe renderizar los mensajes en orden");
   assert.doesNotMatch(tutor, /La teoría aparecerá aquí/);
@@ -7454,14 +7454,14 @@ test("el aula ofrece un único chat conversacional sin panel de teoría separado
 });
 
 test("la teoría compleja de biología exige ilustración interna estructurada y explicada por partes", async () => {
-  const live = await readFile(new URL("../lib/ai/orby-live-tools.ts", import.meta.url), "utf8");
-  const start = await readFile(new URL("../lib/ai/orby-class-start.ts", import.meta.url), "utf8");
+  const live = await readFile(new URL("../lib/ai/orby-live-tools.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const start = await readFile(new URL("../lib/ai/orby-class-start.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(live, /Nunca reduzcas una célula u organelo a círculos o manchas genéricas/);
   assert.match(start, /componentes internos diferenciados/);
 });
 
 test("la primera hoja de mitosis revela solo la primera fase y no adelanta la lección", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const start = tutor.indexOf("function buildOrbyOpeningBoard(");
   const end = tutor.indexOf("\n  function buildOrbyContinuationBoard(", start);
   assert.ok(start >= 0 && end > start, "el constructor de la primera hoja debe existir");
@@ -7484,7 +7484,7 @@ test("la primera hoja de mitosis revela solo la primera fase y no adelanta la le
 });
 
 test("mitosis se dibuja como una secuencia legible en dos filas conectadas", async () => {
-  const board = await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8");
+  const board = await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const start = board.indexOf("function CellDivision(");
   const end = board.indexOf("\nfunction OrganSystem(", start);
   const renderer = board.slice(start, end);
@@ -7504,7 +7504,7 @@ test("mitosis se dibuja como una secuencia legible en dos filas conectadas", asy
 });
 
 test("la clase prepara contenido antes de pedir permiso al micrófono", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const start = tutor.indexOf("function startWorkspaceClass()");
   const end = tutor.indexOf("\n  async function beginWorkspaceClass()", start);
   const prepareClass = tutor.slice(start, end);
@@ -7523,8 +7523,8 @@ test("la clase prepara contenido antes de pedir permiso al micrófono", async ()
 });
 
 test("el título se escribe progresivamente con tinta, resaltado y un lápiz que sigue el trazo", async () => {
-  const title = await readFile(new URL("../components/aprender/OrbyBoardTitle.tsx", import.meta.url), "utf8");
-  const styles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  const title = await readFile(new URL("../components/aprender/OrbyBoardTitle.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const styles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(title, /visibleCharacters/);
   assert.match(title, /orby-board-title-pencil/);
   assert.match(title, /data-orby-title-pencil/);
@@ -7534,14 +7534,14 @@ test("el título se escribe progresivamente con tinta, resaltado y un lápiz que
 });
 
 test("las etapas espaciales se revelan en secuencia, no con un retraso casi simultáneo", async () => {
-  const board = await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8");
+  const board = await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(board, /const stageDelay = 0/);
 });
 
 
 test("la ruta principal de Orby abre el aula Gemini Live y no el chat genérico", async () => {
-  const workspace = await readFile(new URL("../components/aprender/OrbyWorkspacePage.tsx", import.meta.url), "utf8");
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const workspace = await readFile(new URL("../components/aprender/OrbyWorkspacePage.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
 
   assert.match(workspace, /<LessonAITutor/);
   assert.match(workspace, /assistantName="OmegaX"/);
@@ -7556,11 +7556,11 @@ test("la ruta principal de Orby abre el aula Gemini Live y no el chat genérico"
 });
 
 test("la clase Studdy usa Gemini Live con voz nativa, pizarra acumulativa e interrupciones", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
-  const liveRoute = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8");
-  const boardTools = await readFile(new URL("../lib/ai/orby-live-tools.ts", import.meta.url), "utf8");
-  const classPrompt = await readFile(new URL("../lib/ai/orby-class-start.ts", import.meta.url), "utf8");
-  const styles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const liveRoute = await readFile(new URL("../app/api/orby/realtime-session/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const boardTools = await readFile(new URL("../lib/ai/orby-live-tools.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const classPrompt = await readFile(new URL("../lib/ai/orby-class-start.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const styles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
 
   assert.ok(tutor.includes('fetch("/api/orby/realtime-session"'));
   assert.match(tutor, /startRealtimeVoice/);
@@ -7587,17 +7587,17 @@ test("la clase Studdy usa Gemini Live con voz nativa, pizarra acumulativa e inte
 });
 
 test("Orby no monta un aula paralela de Cloudflare para la clase Live", async () => {
-  const workspace = await readFile(new URL("../components/aprender/OrbyWorkspacePage.tsx", import.meta.url), "utf8");
+  const workspace = await readFile(new URL("../components/aprender/OrbyWorkspacePage.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const routePath = new URL("../app/api/orby/studdy-class/route.ts", import.meta.url);
   const componentPath = new URL("../components/aprender/StuddyClassroom.tsx", import.meta.url);
-  await assert.rejects(readFile(routePath, "utf8"), { code: "ENOENT" });
-  await assert.rejects(readFile(componentPath, "utf8"), { code: "ENOENT" });
+  await assert.rejects(readFile(routePath, "utf8").then((text) => text.replace(/\r\n?/g, "\n")), { code: "ENOENT" });
+  await assert.rejects(readFile(componentPath, "utf8").then((text) => text.replace(/\r\n?/g, "\n")), { code: "ENOENT" });
   assert.doesNotMatch(workspace, /StuddyClassroom|studdy-class/);
 });
 
 test("Orby resuelve su sesión en cliente, carga el tutor al abrir y respeta exclusiones", async () => {
-  const layout = await readFile(new URL("../app/layout.tsx", import.meta.url), "utf8");
-  const launcher = await readFile(new URL("../components/layout/GlobalOrbyClassroomLauncher.tsx", import.meta.url), "utf8");
+  const layout = await readFile(new URL("../app/layout.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const launcher = await readFile(new URL("../components/layout/GlobalOrbyClassroomLauncher.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
 
   assert.match(layout, /import GlobalOrbyClassroomLauncher from/);
   assert.match(layout, /<GlobalOrbyClassroomLauncher\s*\/>/);
@@ -7619,7 +7619,7 @@ test("Orby resuelve su sesión en cliente, carga el tutor al abrir y respeta exc
 });
 
 test("Orby conserva el panel lateral y permite escanear fotos directamente en Gemini Live", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
 
   assert.match(tutor, /function openLearningView\(view: typeof learningView\)/);
   assert.match(tutor, /Escanear material/);
@@ -7670,8 +7670,8 @@ test("el aula Studdy nunca envía preguntas al chat antiguo cuando Live no está
 
 
 test("la preparación de clase permanece en la home hasta recibir explicación y pizarra", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
-  const styles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const styles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const start = tutor.indexOf("function startWorkspaceClass()");
   const begin = tutor.indexOf("async function beginWorkspaceClass()", start);
   const beginEnd = tutor.indexOf("\n  async function sendInitialOrbyClassTurn()", begin);
@@ -7714,9 +7714,9 @@ test("Cloudflare image generation supports a guarded FLUX.2 Klein 4B visual comp
 
 
 test("OmegaX prepara explicación y pizarra antes de abrir el aula y leer la clase", async () => {
-  const titleSource = await readFile(new URL("../components/aprender/OrbyBoardTitle.tsx", import.meta.url), "utf8");
-  const workspaceSource = await readFile(new URL("../components/aprender/OrbyWorkspacePage.tsx", import.meta.url), "utf8");
-  const loadingSource = await readFile(new URL("../app/orby/loading.tsx", import.meta.url), "utf8");
+  const titleSource = await readFile(new URL("../components/aprender/OrbyBoardTitle.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const workspaceSource = await readFile(new URL("../components/aprender/OrbyWorkspacePage.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const loadingSource = await readFile(new URL("../app/orby/loading.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const classStart = lessonTutorSource.indexOf("async function beginWorkspaceClass()");
   const classStartEnd = lessonTutorSource.indexOf("\n  async function sendInitialOrbyClassTurn()", classStart);
   const startup = lessonTutorSource.slice(classStart, classStartEnd);
@@ -7743,8 +7743,8 @@ test("OmegaX prepara explicación y pizarra antes de abrir el aula y leer la cla
 
 
 test("el arranque inicial de OmegaX exige una pizarra estructurada antes de abrir el aula", async () => {
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
-  const route = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8");
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const route = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(tutor, /initialClassStart: isVoiceInteraction && voiceStartInitialClassRef\.current && assistantName === "OmegaX"/);
   assert.match(tutor, /voiceStartInitialClassRef\.current && !voiceClassFirstResponseReadyRef\.current/);
   assert.match(tutor, /OMEGAX_INITIAL_BOARD_REQUIRED|una pizarra didáctica válida/i);
@@ -7755,7 +7755,7 @@ test("el arranque inicial de OmegaX exige una pizarra estructurada antes de abri
 });
 
 test("el resaltador cruza el cuerpo del título y mantiene la tinta por encima", async () => {
-  const styles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  const styles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(styles, /\.orby-live-board-heading \.orby-board-title-ink\s*\{[^}]*z-index:1!important/s);
   assert.match(styles, /\.orby-board-title-marker-runner\s*\{[^}]*top:50%!important/s);
   assert.match(styles, /data-orby-title-writing="complete"\]\s*\{[^}]*39%[^}]*78%/s);
@@ -7774,7 +7774,7 @@ test("OmegaX live whiteboard follows teacher updates and explicit draw requests 
   // The camera follows the lowest written content, not the empty bottom of the sheet.
   assert.match(lessonTutorSource, /const target = Math\.max\(0, lowest - paper\.clientHeight \* 0\.7\)/);
   assert.doesNotMatch(lessonTutorSource, /paper\.scrollTo\(\{ top: paper\.scrollHeight/);
-  const classStartSource = await readFile(new URL("../lib/ai/orby-class-start.ts", import.meta.url), "utf8");
+  const classStartSource = await readFile(new URL("../lib/ai/orby-class-start.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(classStartSource, /PETICIONES EXPLÍCITAS DE DIBUJO/);
   assert.match(classStartSource, /render_orby_teaching_board/);
 });
@@ -7810,9 +7810,9 @@ test("la memoria adaptativa reconoce estados guardados tanto por voz como por te
 });
 
 test("OmegaX Live guarda señales de aprendizaje solo con evidencia y límite atómico", async () => {
-  const tools = await readFile(new URL("../lib/ai/orby-live-tools.ts", import.meta.url), "utf8");
-  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8");
-  const route = await readFile(new URL("../app/api/orby/live-learning-signal/route.ts", import.meta.url), "utf8");
+  const tools = await readFile(new URL("../lib/ai/orby-live-tools.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const tutor = await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const route = await readFile(new URL("../app/api/orby/live-learning-signal/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(tools, /name: "record_orby_learning_signal"/);
   assert.match(tools, /only after the student has attempted an explanation/);
   assert.match(tutor, /if \(name === "record_orby_learning_signal"\)/);

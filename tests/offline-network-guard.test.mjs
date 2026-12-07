@@ -3,10 +3,10 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 const [supabaseBrowser, navbar, community, instrumentation] = await Promise.all([
-  readFile(new URL("../lib/supabase/browser.ts", import.meta.url), "utf8"),
-  readFile(new URL("../components/layout/GlobalNavbar.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../instrumentation-client.ts", import.meta.url), "utf8"),
+  readFile(new URL("../lib/supabase/browser.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../components/layout/GlobalNavbar.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../instrumentation-client.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
 ]);
 
 test("Supabase HTTP requests are rejected locally while the browser is offline", () => {
@@ -39,9 +39,9 @@ test("analytics does not initialize offline and pauses when connectivity is lost
 
 
 test("offline screen reuses the VC water background and join-button design", async () => {
-  const background = await readFile(new URL("../components/community/CommunityVoiceLiquidBackground.tsx", import.meta.url), "utf8");
-  const voiceCss = await readFile(new URL("../app/comunidad/community-chat-live.css", import.meta.url), "utf8");
-  const communityCss = await readFile(new URL("../app/comunidad/community-global.css", import.meta.url), "utf8");
+  const background = await readFile(new URL("../components/community/CommunityVoiceLiquidBackground.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const voiceCss = await readFile(new URL("../app/comunidad/community-chat-live.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
+  const communityCss = await readFile(new URL("../app/comunidad/community-global.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const offlineStart = community.indexOf('if (!isCommunityOnline)');
   const offlineEnd = community.indexOf('if (loading)', offlineStart);
   assert.ok(offlineStart >= 0 && offlineEnd > offlineStart, "offline screen branch exists");
@@ -66,7 +66,7 @@ test("offline screen reuses the VC water background and join-button design", asy
 
 
 test("community message controls use neutral/dark and white/light surfaces", async () => {
-  const liveCss = await readFile(new URL("../app/comunidad/community-chat-live.css", import.meta.url), "utf8");
+  const liveCss = await readFile(new URL("../app/comunidad/community-chat-live.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(liveCss, /community-chat-action:hover,[\s\S]*?background:#252a31/);
   assert.match(liveCss, /community-chat-reply-reference \{\s*border-left:2px solid #f5f6f7/);
   assert.match(liveCss, /community-chat-composer-replying \{\s*border:1px solid #353b44/);
@@ -105,9 +105,9 @@ test("community backend and bot failures never print diagnostic payloads to the 
     "../lib/community/rafael-gemini.ts",
   ];
   const [sources, communityPage, meetingRoom] = await Promise.all([
-    Promise.all(serverPaths.map((path) => readFile(new URL(path, import.meta.url), "utf8"))),
-    readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
-    readFile(new URL("../components/community/CommunityMeetingRoom.tsx", import.meta.url), "utf8"),
+    Promise.all(serverPaths.map((path) => readFile(new URL(path, import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")))),
+    readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+    readFile(new URL("../components/community/CommunityMeetingRoom.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   ]);
 
   assert.doesNotMatch(communityPage, /console\.(?:error|warn|log|info|debug)\s*\(/);

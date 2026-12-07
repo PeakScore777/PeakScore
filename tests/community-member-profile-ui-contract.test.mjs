@@ -3,11 +3,11 @@ import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
 const [page, styles, studio, profileStylesLoader, communityGlobalStyles] = await Promise.all([
-  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8"),
-  readFile(new URL("../components/community/CommunityProfileStudio.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../components/community/CommunityProfileUiStyles.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../app/comunidad/community-global.css", import.meta.url), "utf8"),
+  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../components/community/CommunityProfileStudio.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../components/community/CommunityProfileUiStyles.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/comunidad/community-global.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
 ]);
 
 testCase("clicking a member or chat author opens the read-only profile dialog without a hover popout", () => {
@@ -67,12 +67,12 @@ testCase("the profile dialog is responsive, accessible and respects reduced moti
 
 testCase("every community member handle is loaded before profile opening", async () => {
   const [communityPage, profileRoute, handleMigration, backfillMigration, profileStyles, profileStudio] = await Promise.all([
-    readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
-    readFile(new URL("../app/api/community/profile/[userId]/route.ts", import.meta.url), "utf8"),
-    readFile(new URL("../supabase/migrations/20261127133000_community_member_account_handles.sql", import.meta.url), "utf8"),
-    readFile(new URL("../supabase/migrations/20261127134000_backfill_missing_community_member_handles.sql", import.meta.url), "utf8"),
-    readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8"),
-    readFile(new URL("../components/community/CommunityProfileStudio.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+    readFile(new URL("../app/api/community/profile/[userId]/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+    readFile(new URL("../supabase/migrations/20261127133000_community_member_account_handles.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+    readFile(new URL("../supabase/migrations/20261127134000_backfill_missing_community_member_handles.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+    readFile(new URL("../app/community-member-profile-ui.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+    readFile(new URL("../components/community/CommunityProfileStudio.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   ]);
 
   assert.doesNotMatch(communityPage, /\.select\("user_id,account_name"\)/);
@@ -144,7 +144,7 @@ testCase("profile loader waits for decoded banner and avatar but has a hard 2.5s
 
 
 testCase("catalogue MP4 profile banners preload their poster before reveal and hydrate motion later", async () => {
-  const profileRoute = await readFile(new URL("../app/api/community/profile/[userId]/route.ts", import.meta.url), "utf8");
+  const profileRoute = await readFile(new URL("../app/api/community/profile/[userId]/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   const openStart = page.indexOf("const openCommunityProfile = useCallback");
   const openEnd = page.indexOf("const finishCommunityProfileBannerReveal", openStart);
   const openFlow = page.slice(openStart, openEnd);
@@ -238,7 +238,7 @@ testCase("community bootstrap validates auth alongside space and access reads", 
 
 
 testCase("profile API consolidates member identity and appearance into one row query", () => {
-  return readFile(new URL("../app/api/community/profile/[userId]/route.ts", import.meta.url), "utf8").then((route) => {
+  return readFile(new URL("../app/api/community/profile/[userId]/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")).then((route) => {
     assert.match(route, /user_id,display_name,avatar_path,pronouns,status_text,about,created_at,member_number,banner_path,banner_poster_id,card_color/);
     assert.doesNotMatch(route, /appearanceResult|memberNumberResult/);
     assert.match(route, /Server-Timing/);

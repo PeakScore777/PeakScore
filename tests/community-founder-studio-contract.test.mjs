@@ -3,15 +3,15 @@ import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
 const [studio, roleApi, channelApi, founderHelper, migration, communityPage, communityThemeStyles, profileLoader, communityGlobalStyles] = await Promise.all([
-  readFile(new URL("../components/community/CommunityFounderStudio.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../app/api/community/roles/catalog/route.ts", import.meta.url), "utf8"),
-  readFile(new URL("../app/api/community/channels/route.ts", import.meta.url), "utf8"),
-  readFile(new URL("../lib/community/verify-founder.ts", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261124230100_community_role_and_channel_control.sql", import.meta.url), "utf8"),
-  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../app/comunidad/peakscore-community-theme.module.css", import.meta.url), "utf8"),
-  readFile(new URL("../components/community/CommunityProfileLoader.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../app/comunidad/community-global.css", import.meta.url), "utf8"),
+  readFile(new URL("../components/community/CommunityFounderStudio.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/api/community/roles/catalog/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/api/community/channels/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../lib/community/verify-founder.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261124230100_community_role_and_channel_control.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/comunidad/page.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/comunidad/peakscore-community-theme.module.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../components/community/CommunityProfileLoader.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/comunidad/community-global.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
 ]);
 
 testCase("founder studio contains working member, role and channel sections", () => {
@@ -72,8 +72,8 @@ testCase("founder verification is anchored to the unique platform admin, never c
 
 
 const [moderationApi, moderationSnapshotMigration] = await Promise.all([
-  readFile(new URL("../app/api/community/moderation/route.ts", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261204110500_community_founder_settings_snapshot.sql", import.meta.url), "utf8"),
+  readFile(new URL("../app/api/community/moderation/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261204110500_community_founder_settings_snapshot.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
 ]);
 
 testCase("founder settings use the Discord-style server, member and security navigation", () => {

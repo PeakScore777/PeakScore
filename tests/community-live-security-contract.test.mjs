@@ -3,13 +3,13 @@ import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
 const [migration, livePage, socialProfiles, supabaseAdminClient, supabaseBrowserClient, packageJson, packageLock] = await Promise.all([
-  readFile(new URL("../supabase/migrations/20261121014000_harden_community_live_session_ownership_and_definer_paths.sql", import.meta.url), "utf8"),
-  readFile(new URL("../app/comunidad/en-vivo/page.tsx", import.meta.url), "utf8"),
-  readFile(new URL("../supabase/migrations/20261121020000_community_independent_member_profiles.sql", import.meta.url), "utf8"),
-  readFile(new URL("../lib/supabase/admin.ts", import.meta.url), "utf8"),
-  readFile(new URL("../lib/supabase/browser.ts", import.meta.url), "utf8"),
-  readFile(new URL("../package.json", import.meta.url), "utf8"),
-  readFile(new URL("../package-lock.json", import.meta.url), "utf8"),
+  readFile(new URL("../supabase/migrations/20261121014000_harden_community_live_session_ownership_and_definer_paths.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/comunidad/en-vivo/page.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../supabase/migrations/20261121020000_community_independent_member_profiles.sql", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../lib/supabase/admin.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../lib/supabase/browser.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../package.json", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../package-lock.json", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
 ]);
 
 testCase("live-session updates retain host ownership after the update", () => {

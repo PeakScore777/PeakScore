@@ -3,12 +3,12 @@ import { readFile } from "node:fs/promises";
 import testCase from "node:test";
 
 const [guards, importRoute, uploadUrlRoute, knowledgeRoute, pdfExtractor, imageSanitizer] = await Promise.all([
-  readFile(new URL("../lib/security/request-guards.ts", import.meta.url), "utf8"),
-  readFile(new URL("../app/api/import.pdf/route.ts", import.meta.url), "utf8"),
-  readFile(new URL("../app/api/admin/orby/knowledge/upload-url/route.ts", import.meta.url), "utf8"),
-  readFile(new URL("../app/api/admin/orby/knowledge/route.ts", import.meta.url), "utf8"),
-  readFile(new URL("../lib/pdf/extractPdfPages.ts", import.meta.url), "utf8"),
-  readFile(new URL("../lib/security/sanitize-raster-image.ts", import.meta.url), "utf8"),
+  readFile(new URL("../lib/security/request-guards.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/api/import.pdf/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/api/admin/orby/knowledge/upload-url/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../app/api/admin/orby/knowledge/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../lib/pdf/extractPdfPages.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+  readFile(new URL("../lib/security/sanitize-raster-image.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
 ]);
 
 testCase("request body byte ceiling is enforced while streaming", () => {
@@ -48,8 +48,8 @@ testCase("PDF.js extraction disables XFA and fails closed on malformed input", (
 
 testCase("admin image uploads bound multipart bodies before parsing", async () => {
   const [englishImage, gameImage] = await Promise.all([
-    readFile(new URL("../app/api/admin/english-question-image/upload/route.ts", import.meta.url), "utf8"),
-    readFile(new URL("../app/api/admin/game-content/upload/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/api/admin/english-question-image/upload/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
+    readFile(new URL("../app/api/admin/game-content/upload/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n")),
   ]);
   assert.match(englishImage, /readFormDataWithinLimit\(request, MAX_REQUEST_BYTES\)/);
   assert.match(gameImage, /readFormDataWithinLimit\(request, MAX_REQUEST_BYTES\)/);

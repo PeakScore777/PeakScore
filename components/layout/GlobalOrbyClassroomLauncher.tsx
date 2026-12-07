@@ -6,14 +6,11 @@ import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { supabase } from "@/lib/supabase/browser";
+import OmegaXWorkspaceSkeleton from "@/components/aprender/OmegaXWorkspaceSkeleton";
 
 const LessonAITutor = dynamic(() => import("@/components/aprender/LessonAITutor"), {
   ssr: false,
-  loading: () => (
-    <div className="flex min-h-0 flex-1 items-center justify-center bg-white text-sm font-semibold text-slate-600">
-      Preparando OmegaX…
-    </div>
-  ),
+  loading: () => <OmegaXWorkspaceSkeleton />,
 });
 
 type PageContext = {

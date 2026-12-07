@@ -6051,51 +6051,52 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
     voiceAssistantTextRef.current = "";
     voiceResponseDoneRef.current = false;
     voiceTurnPersistedRef.current = false;
+    let titleReady: Promise<void> | null = null;
+    if (keepLauncherUntilReady) {
+      // Mount the whiteboard and start writing the title immediately. Gemini
+      // Live connects in parallel, so network negotiation is never a blank-screen
+      // delay before the student can see their classroom.
+      titleReady = new Promise<void>((resolve, reject) => {
+        const timeoutId = window.setTimeout(() => {
+          if (voiceInitialTitleResolveRef.current === onTitleReady) voiceInitialTitleResolveRef.current = null;
+          startupController.signal.removeEventListener("abort", onAbort);
+          reject(new Error("La pizarra no terminó de escribir el título. Vuelve a intentarlo."));
+        }, 8_000);
+        const onAbort = () => {
+          window.clearTimeout(timeoutId);
+          if (voiceInitialTitleResolveRef.current === onTitleReady) voiceInitialTitleResolveRef.current = null;
+          reject(new DOMException("Inicio de clase cancelado", "AbortError"));
+        };
+        const onTitleReady = () => {
+          window.clearTimeout(timeoutId);
+          startupController.signal.removeEventListener("abort", onAbort);
+          resolve();
+        };
+        startupController.signal.addEventListener("abort", onAbort, { once: true });
+        voiceInitialTitleResolveRef.current = onTitleReady;
+      });
+      // Attach a rejection handler immediately because the provider handshake
+      // can fail before we reach the await below.
+      void titleReady.catch(() => undefined);
+      setShowClassLauncher(false);
+      setWorkspaceMode("voice");
+    }
+
     try {
-      // Mount the classroom before requesting getUserMedia so Chrome's native
-      // permission prompt appears over the live lesson, like the reference flow.
-      if ((workspace || deferInitialClassTurnUntilTitle) && !keepLauncherUntilReady) setWorkspaceMode("voice");
       await startRealtimeVoice(startupController.signal, freeTierDataUseAccepted, captureMicrophone);
       if (keepLauncherUntilReady) {
-        // Mount the actual classroom and finish the handwritten, highlighted
-        // title BEFORE sending the first teaching turn to Gemini Live. This
-        // prevents the model from speaking over the title or losing buffered
-        // opening audio while the board is still mounting.
-        const titleReady = new Promise<void>((resolve, reject) => {
-          const timeoutId = window.setTimeout(() => {
-            if (voiceInitialTitleResolveRef.current === onTitleReady) voiceInitialTitleResolveRef.current = null;
-            startupController.signal.removeEventListener("abort", onAbort);
-            reject(new Error("La pizarra no terminó de escribir el título. Vuelve a intentarlo."));
-          }, 15_000);
-          const onAbort = () => {
-            window.clearTimeout(timeoutId);
-            if (voiceInitialTitleResolveRef.current === onTitleReady) voiceInitialTitleResolveRef.current = null;
-            reject(new DOMException("Inicio de clase cancelado", "AbortError"));
-          };
-          const onTitleReady = () => {
-            window.clearTimeout(timeoutId);
-            startupController.signal.removeEventListener("abort", onAbort);
-            resolve();
-          };
-          startupController.signal.addEventListener("abort", onAbort, { once: true });
-          voiceInitialTitleResolveRef.current = onTitleReady;
-        });
-        // Release the launcher before waiting for the title: otherwise its
-        // render branch keeps the classroom unmounted, so onComplete can never fire.
-        setShowClassLauncher(false);
-        setWorkspaceMode("voice");
         await titleReady;
         if (voiceStartInitialClassRef.current) {
           voiceStartInitialClassRef.current = false;
           await sendInitialOrbyClassTurn();
         }
-        // Do not dismiss the launcher/preparing state until Gemini has supplied
-        // the first validated, renderable board snapshot.
+        // The title and first board are both visible while this readiness check
+        // completes; it no longer gates entry into the classroom.
         await waitForInitialClassBoard(startupController.signal);
-        await new Promise<void>((resolve) => window.setTimeout(resolve, 240));
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 180));
         setClassPreparing(false);
         setShowClassLauncher(false);
-      } else if (voiceStartInitialClassRef.current && !deferInitialClassTurnUntilTitle) {
+      }      } else if (voiceStartInitialClassRef.current && !deferInitialClassTurnUntilTitle) {
         voiceStartInitialClassRef.current = false;
         void sendInitialOrbyClassTurn();
       }
@@ -6121,10 +6122,11 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
         initialClassBoardReadyResolverRef.current = null;
         setClassPreparing(false);
         if (keepLauncherUntilReady) {
-          setShowClassLauncher(true);
-          setWorkspaceMode("chat");
-          setVoiceMode(false);
-          voiceModeRef.current = false;
+          // Keep the student in the classroom and show the retry action beside
+          // the title. A failed provider handshake must not send them backwards.
+          setShowClassLauncher(false);
+          setWorkspaceMode("voice");
+          setInitialClassTitleVisible(true);
         }
         if (deferInitialClassTurnUntilTitle) voiceStartInitialClassRef.current = false;
         stopRealtimeVoice();

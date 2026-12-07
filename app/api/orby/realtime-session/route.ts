@@ -18,7 +18,7 @@ import { ORBY_LIVE_KNOWLEDGE_TOOLS } from "@/lib/ai/orby-live-tools";
 import { ORBY_VOICE_NAME, ORBY_VOICE_STYLE } from "@/lib/ai/orby-voice-config";
 import { buildTutorSocialPersonalityInstruction } from "@/lib/ai/orby-personality";
 import { classifyGeminiProviderFailure } from "@/lib/ai/orby-tts-errors";
-import { getGeminiFreeTierConfigurationError, isGeminiFreeTierDataUseAccepted } from "@/lib/ai/provider-free-tier";
+import { GEMINI_API_STUDENT_AUDIENCE_BLOCK, getGeminiFreeTierConfigurationError, isGeminiFreeTierDataUseAccepted, shouldBlockGeminiApiForStudentAudience } from "@/lib/ai/provider-free-tier";
 import { buildIcfesAdaptiveTeachingDirective, buildIcfesPedagogyInstruction, isIcfesLearningSignalRelevantToTopic, normalizeIcfesSubject, summarizeIcfesLearningSignals } from "@/lib/ai/orby-scope";
 
 export const runtime = "nodejs";
@@ -29,9 +29,16 @@ const ORBY_LIVE_VOICE_NAME = ORBY_VOICE_NAME;
 const ORBY_LIVE_HISTORY_MESSAGE_CHARS = 8_000;
 
 async function geminiVoiceAccessError() {
-  // Gemini Live is available to authenticated students only when the operator
-  // has explicitly confirmed the no-charge tier and configured the API key.
-  // The per-session Google data-use disclosure remains a separate hard gate.
+  // Never issue Gemini API sessions or ephemeral tokens to PeakScore's
+  // student-facing audience. An environment flag must not bypass this gate.
+  if (shouldBlockGeminiApiForStudentAudience()) {
+    return NextResponse.json(GEMINI_API_STUDENT_AUDIENCE_BLOCK, {
+      status: 403,
+      headers: { "Cache-Control": "no-store" },
+    });
+  }
+  // Adult-only internal validation, if separately exposed in a future tool,
+  // must still pass the no-charge and data-use gates below.
   const configurationError = getGeminiFreeTierConfigurationError();
   if (configurationError) {
     return NextResponse.json({ ...configurationError, available: false }, {

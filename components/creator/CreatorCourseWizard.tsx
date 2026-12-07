@@ -34,7 +34,6 @@ const quietButton =
   "inline-flex min-h-11 items-center justify-center rounded-xl border border-[#dfe8df] bg-white px-5 text-sm font-bold text-[#526456] shadow-[0_2px_0_#e6ece6] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#c4d8c7] hover:bg-[#f6faf6] hover:shadow-[0_4px_12px_rgba(35,77,45,.08)] active:translate-y-[1px] active:shadow-none focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#39a965]/20";
 
 function mimeForFile(file: File, kind: AssetKind): string {
-  if (file.type) return file.type;
   const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
   const map: Record<string, string> = {
     mp4: "video/mp4",
@@ -51,12 +50,22 @@ function mimeForFile(file: File, kind: AssetKind): string {
     jpeg: "image/jpeg",
     webp: "image/webp",
   };
-  const resolved = map[ext];
-  if (!resolved) return "";
-  if (kind === "course_video" && !resolved.startsWith("video/")) return "";
-  if (kind === "thumbnail" && !resolved.startsWith("image/")) return "";
-  if (kind === "material_file" && resolved.startsWith("image/")) return "";
-  return resolved;
+  const extensionMime = map[ext] ?? "";
+  const detected = !file.type || file.type === "application/octet-stream" ? extensionMime : file.type;
+  const allowed = kind === "course_video"
+    ? ["video/mp4", "video/webm"]
+    : kind === "thumbnail"
+      ? ["image/png", "image/jpeg", "image/webp"]
+      : [
+          "application/pdf",
+          "application/msword",
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+          "application/vnd.ms-powerpoint",
+          "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+          "application/vnd.ms-excel",
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        ];
+  return allowed.includes(detected) && extensionMime === detected ? detected : "";
 }
 
 function safeFilename(filename: string): string {

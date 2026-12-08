@@ -27,7 +27,7 @@ testCase("visibility and student access are independent selections", () => {
 });
 
 testCase("the upload persists visibility and an optional scheduled timestamp", () => {
-  assert.match(wizard, /visibility,\s*scheduled_at: access === "free" && publicationTiming === "scheduled" \? scheduledAtIso : null/);
+  assert.match(wizard, /visibility: submissionVisibility,\s*scheduled_at: access === "free" && publicationTiming === "scheduled" \? scheduledAtIso : null/);
   assert.match(migration, /add column if not exists visibility text not null default 'public'/);
   assert.match(migration, /add column if not exists scheduled_at timestamptz/);
   assert.match(migration, /set visibility = 'private'\s*where publication_status = 'draft'/);
@@ -50,8 +50,8 @@ testCase("only public free content is discoverable in the Explorer", () => {
 
 testCase("Premium is pending commercial review and does not activate payments", () => {
   assert.match(migration, /v_status := case[\s\S]*when v_content\.access_type = 'premium' then 'pending_review'/);
-  assert.match(wizard, /Tu contenido premium se guardó y quedó pendiente de revisión comercial/);
-  assert.match(wizard, /Las ventas, cobros y desbloqueos Premium se activarán en una fase posterior/);
+  assert.match(wizard, /Tu contenido Premium fue enviado correctamente y quedó pendiente de revisión comercial/);
+  assert.match(wizard, /Tu contenido no aparecerá en el Explorador ni estará disponible para estudiantes cuando lo envíes/);
   assert.doesNotMatch(wizard, /Banda de precio propuesta|priceBand|PRICE_BANDS|price_band/);
   assert.match(priceBandMigration, /drop constraint if exists creator_contents_price_band/);
   assert.match(priceBandMigration, /price_band is null/);
@@ -66,6 +66,28 @@ testCase("student access options use the visibility-row pattern with a visible P
   assert.match(wizard, /backgroundImage: "linear-gradient\(#fbfbfa, #fbfbfa\) padding-box/);
   assert.match(wizard, /creator-premium-word/);
   assert.match(wizard, /peakscore-premium-border-shift/);
+});
+
+testCase("Premium hides public visibility and scheduling choices behind a commercial-review flow", () => {
+  assert.match(wizard, /\{access === "free" \? \([\s\S]*?Guardar o publicar[\s\S]*?Visibilidad del contenido/);
+  assert.match(wizard, /access === "free" \? \([\s\S]*?Programar[\s\S]*?\) : \(/);
+  assert.match(wizard, /Revisión comercial/);
+  assert.match(wizard, /Pendiente de aprobación/);
+  assert.match(wizard, /submitContent\("premium_draft"\)/);
+  assert.match(wizard, /submitContent\("premium_review"\)/);
+  assert.match(wizard, /const submissionVisibility: ContentVisibility = access === "premium"[\s\S]*isPremiumReview \? "public" : "private"/);
+});
+
+testCase("Premium private saving leaves the content editable as a draft", () => {
+  assert.match(wizard, /if \(isPremiumDraft\) \{[\s\S]*Leave the row as "draft"/);
+  assert.match(wizard, /setPublishedStatus\("draft"\)/);
+  assert.match(wizard, /Tu contenido Premium quedó guardado como borrador privado/);
+  assert.match(creatorHome, /"draft", label: "Borradores"/);
+  assert.match(home.result?.content ?? "", /./);
+});
+
+testCase("Premium pending review is not labelled as public in Creator Studio", () => {
+  assert.match(creatorHome, /item\.access_type === "premium" && item\.publication_status === "pending_review" \? "Revisión comercial"/);
 });
 
 testCase("scheduled content is released by the Supabase database scheduler", () => {

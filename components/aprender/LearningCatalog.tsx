@@ -288,7 +288,7 @@ function ExplorerCardThumbnail({
       // The visible idle cover is a captured still frame, never the live preview element.
       if (Number.isFinite(video.duration) && video.duration > 0) {
         try {
-          video.currentTime = 0;
+          video.currentTime = Math.min(1, Math.max(0, video.duration - 0.1));
         } catch {
           // The live element is hidden as soon as hover ends regardless of seek support.
         }
@@ -410,7 +410,6 @@ function ExplorerCardThumbnail({
         <video
           ref={videoRef}
           src={previewVideoUrl}
-          crossOrigin="anonymous"
           muted
           playsInline
           preload={isHovered ? "auto" : "metadata"}
@@ -446,7 +445,7 @@ function ExplorerCardThumbnail({
             if (Number.isFinite(event.currentTarget.duration)) setDuration(event.currentTarget.duration);
           }}
           onError={() => setFrameFailed(true)}
-          className={"absolute inset-0 h-full w-full object-cover " + (frameReady && isHovered ? "opacity-100" : "opacity-0")}
+          className={"absolute inset-0 h-full w-full object-cover " + (frameReady && (isHovered || !thumbnailUrl) ? "opacity-100" : "opacity-0")}
         />
       )}
 

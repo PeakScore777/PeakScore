@@ -7,14 +7,11 @@ import { supabase } from "@/lib/supabase/browser";
 import { compressCreatorVideo, CREATOR_VIDEO_LIMIT_BYTES, CREATOR_VIDEO_SOURCE_LIMIT_BYTES } from "@/lib/creator/compress-video";
 import {
   ArrowLeft,
-  CalendarDays,
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Clock3,
   Link2,
-  ShieldCheck,
   FileText,
   FileVideo,
   ImagePlus,

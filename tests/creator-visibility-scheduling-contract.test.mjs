@@ -7,8 +7,8 @@ const read = (path) => readFile(new URL(path, root), "utf8");
 
 const [wizard, migration, cronMigration, explorer, detailPage, detailView, creatorHome, priceBandMigration] = await Promise.all([
   read("components/creator/CreatorCourseWizard.tsx"),
-  read("supabase/migrations/20261208110000_creator_visibility_and_scheduling.sql"),
-  read("supabase/migrations/20261208120000_creator_supabase_cron.sql"),
+  read("supabase/migrations/20261208153334_creator_visibility_and_scheduling.sql"),
+  read("supabase/migrations/20261208154236_creator_supabase_cron.sql"),
   read("components/aprender/LearningCatalog.tsx"),
   read("app/explorador/[id]/page.tsx"),
   read("components/aprender/PublishedCreatorContent.tsx"),

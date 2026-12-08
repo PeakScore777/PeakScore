@@ -14801,7 +14801,7 @@ html:has(.peakscore-help-permissions)::-webkit-scrollbar-corner {
 .omx-subtitle-age-1 { opacity: .55; font-size: .93em; }
 .omx-subtitle-age-2 { opacity: .28; font-size: .88em; }
 @keyframes omx-subtitle-in { from { opacity: 0; transform: translateY(6px); } to { transform: none; } }
-.omx-countdown { display: inline-block; margin: 6px auto 0 !important; padding: 4px 14px !important; border-radius: 999px; background: #1f2937 !important; color: #fff; font: 700 18px/1.2 Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.omx-countdown { display: inline-flex; align-items: center; height: 40px; margin: 0; padding: 0 16px; border-radius: 999px; background: #1f2937; color: #fff; font: 700 18px/1 Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: .02em; box-shadow: 0 2px 10px rgba(0,0,0,.12); }
 .omx-countdown.is-low { background: #d4425a !important; animation: omx-pulse 1s ease-in-out infinite; }
 @keyframes omx-pulse { 50% { transform: scale(1.06); } }
 .omx-voice-missing { margin-top: 4px !important; font-size: 12px; color: #9a6b1e; }
@@ -14810,6 +14810,46 @@ html:has(.peakscore-help-permissions)::-webkit-scrollbar-corner {
 .omx-status { margin-top: 4px !important; font-size: 13px; color: #c2185b; }
 .omx-error { margin-top: 4px !important; font-size: 13px; color: #c62828; }
 
+/* Top-right corner: clock · [exit | options]. */
+.omx-topbar { position: fixed; top: 18px; right: 22px; z-index: 6; display: flex; align-items: center; gap: 10px; font-family: Inter, system-ui, sans-serif; }
+.omx-topbar-pill { display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 999px; background: #fff; box-shadow: 0 2px 12px rgba(0,0,0,.08); }
+.omx-icon-btn { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 999px; color: #333; transition: background 120ms; }
+.omx-icon-btn:hover { background: #f3f4f6; }
+.omx-menu { position: absolute; top: 58px; right: 0; width: 320px; padding: 10px; border-radius: 22px; background: #fff; box-shadow: 0 10px 40px rgba(0,0,0,.14); color: #222; }
+.omx-menu-row { display: flex; width: 100%; align-items: center; gap: 16px; padding: 14px 16px; border-radius: 14px; font-size: 17px; text-align: left; color: #222; }
+button.omx-menu-row:hover { background: #f6f7f9; }
+.omx-menu-speed { align-items: flex-start; }
+.omx-menu-speed input[type="range"] { width: 100%; margin-top: 12px; accent-color: #1fb0e8; }
+.omx-menu-value { color: #8a8f98; font-size: 16px; }
+.omx-menu-scale { display: flex; justify-content: space-between; margin-top: 4px; font-size: 12px; color: #8a8f98; }
+.omx-menu-divider { height: 1px; margin: 6px 16px; background: #eceef1; }
+.omx-menu-rate { padding: 12px 16px 8px; font-size: 15px; color: #444; }
+.omx-faces { display: flex; justify-content: space-between; margin-top: 10px; }
+.omx-face { width: 46px; height: 46px; border-radius: 999px; font-size: 26px; line-height: 1; transition: transform 120ms, background 120ms; filter: grayscale(.4); }
+.omx-face:hover { transform: scale(1.12); filter: none; background: #f6f7f9; }
+.omx-face.is-picked { filter: none; background: #e6f6fd; transform: scale(1.15); }
+/* Conversation panel (left), opened from the chat button next to pause. */
+.omx-chat { position: fixed; left: 24px; top: 24px; bottom: 92px; z-index: 6; width: min(420px, calc(100vw - 48px)); padding: 28px 32px; border-radius: 26px; background: #fff; box-shadow: 0 10px 40px rgba(0,0,0,.12); font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; }
+.omx-chat-close { position: absolute; top: 16px; right: 16px; color: #8a8f98; }
+.omx-chat-list { overflow-y: auto; display: flex; flex-direction: column; gap: 22px; padding-right: 6px; user-select: text; }
+.omx-chat-who { margin: 0 0 6px; font-size: 12px; font-weight: 700; letter-spacing: .08em; color: #9ca3af; }
+.omx-chat-text { margin: 0; font-size: 17px; line-height: 1.55; color: #1f2937; white-space: pre-wrap; }
+.omx-chat-entry.is-student .omx-chat-text { color: #9ca3af; }
+.omx-chat-empty { color: #9ca3af; font-size: 15px; }
+.omx-btn.is-active { background: #e6f6fd; color: #0b8ec4; }
+/* "End lesson?" confirmation. */
+.omx-modal-backdrop { position: fixed; inset: 0; z-index: 8; display: grid; place-items: center; background: rgba(255,253,248,.55); }
+.omx-modal { position: relative; width: min(560px, calc(100vw - 32px)); padding: 36px 40px 34px; border-radius: 22px; background: #fff; box-shadow: 0 16px 50px rgba(0,0,0,.16); font-family: Inter, system-ui, sans-serif; }
+.omx-modal h2 { margin: 0 24px 14px 0; font-size: 28px; line-height: 1.25; font-weight: 800; color: #1f2024; }
+.omx-modal p { margin: 0; font-size: 17px; line-height: 1.6; color: #6b6f76; }
+.omx-modal-close { position: absolute; top: 18px; right: 18px; color: #8a8f98; }
+.omx-modal-actions { display: flex; justify-content: flex-end; gap: 18px; margin-top: 28px; }
+.omx-modal-actions button { height: 58px; padding: 0 30px; border-radius: 999px; font-size: 18px; font-weight: 800; color: #fff; box-shadow: 0 8px 18px rgba(0,0,0,.12); transition: transform 120ms; }
+.omx-modal-actions button:active { transform: scale(.97); }
+.omx-modal-end { background: #ff5a5f; }
+.omx-modal-continue { background: #06b0f0; }
+.omx-subtitle-lines.is-hidden { visibility: hidden; }
+@media (max-width: 767px) { .omx-topbar { top: 10px; right: 10px; } .omx-menu { width: min(320px, calc(100vw - 20px)); } .omx-modal h2 { font-size: 22px; } .omx-modal-actions button { height: 50px; padding: 0 20px; font-size: 16px; } .omx-chat { left: 10px; top: 10px; width: calc(100vw - 20px); } }
 .omx-controls { position: relative; display: flex; align-items: center; justify-content: space-between; padding: 10px 18px 16px; font-family: Inter, system-ui, sans-serif; z-index: 3; }
 .omx-btn { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 999px; background: #fff; color: #333; box-shadow: 0 1px 6px rgba(0,0,0,.08); transition: transform 120ms; }
 .omx-btn:active { transform: scale(.93); }

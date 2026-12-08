@@ -14,7 +14,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { createPortal } from "react-dom";
-import { Keyboard, LogOut, Mic, MicOff, Pause, Play, Send, Volume2, VolumeX } from "lucide-react";
+import { Keyboard, LogOut, MessageSquareText, Mic, MicOff, MoreHorizontal, Pause, Play, RotateCcw, Send, Volume2, VolumeX, X } from "lucide-react";
 import { IllustrationImage } from "@/components/aprender/OrbyBoard";
 import { createOrbyTeachingIllustration } from "@/components/aprender/orby-illustration-client";
 import { OmegaXSketch } from "@/components/aprender/OmegaXSketch";
@@ -62,6 +62,15 @@ const MIC_COMMIT_AFTER_FINAL_MS = 700;
 const SUBTITLE_LINES = 3;
 
 type SubtitleLine = { id: number; text: string; spoken: number };
+type ChatEntry = { id: number; who: "student" | "tutor"; text: string };
+
+const RATING_FACES = [
+  { value: 1, face: "😞", label: "Muy mala" },
+  { value: 2, face: "🙁", label: "Mala" },
+  { value: 3, face: "😐", label: "Regular" },
+  { value: 4, face: "🙂", label: "Buena" },
+  { value: 5, face: "🤩", label: "Excelente" },
+] as const;
 /** Audio for a line: streamed from Gemini Live, or a complete Gemini TTS file. */
 type VoiceSource = { kind: "stream"; line: OmegaXLiveLine } | { kind: "blob"; blob: Blob };
 
@@ -152,6 +161,17 @@ export default function OmegaXStuddyClass({
   const [muted, setMuted] = useState(false);
   const [micOn, setMicOn] = useState(false);
   const [typing, setTyping] = useState(false);
+  /** Side panel with the conversation (student messages and the tutor's replies). */
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatLog, setChatLog] = useState<ChatEntry[]>([]);
+  /** Top-right options menu and the "end lesson?" confirmation. */
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [confirmExit, setConfirmExit] = useState(false);
+  const [hideSubtitles, setHideSubtitles] = useState(false);
+  /** Reading pace of the voice (0.7 slow … 1.5 fast). */
+  const [voiceRate, setVoiceRate] = useState(1);
+  const voiceRateRef = useRef(1);
+  const [rating, setRating] = useState<number | null>(null);
   const [draft, setDraft] = useState("");
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
@@ -418,6 +438,17 @@ export default function OmegaXStuddyClass({
     if (!audioCacheRef.current.has(action)) audioCacheRef.current.set(action, fetchVoice(text));
   }, [fetchVoice]);
 
+  // ── Conversation log for the chat panel: consecutive tutor lines join one bubble. ──
+  const chatIdRef = useRef(0);
+  const appendChat = useCallback((who: ChatEntry["who"], text: string) => {
+    setChatLog((current) => {
+      const last = current[current.length - 1];
+      if (who === "tutor" && last?.who === "tutor") return [...current.slice(0, -1), { ...last, text: last.text + " " + text }];
+      chatIdRef.current += 1;
+      return [...current, { id: chatIdRef.current, who, text }].slice(-200);
+    });
+  }, []);
+
   // ── Subtitles: the active line grows with the audio; the previous ones stay
   // above it, fading, so a pause or an error never leaves the area empty. ──
   const subtitleIdRef = useRef(0);
@@ -444,7 +475,10 @@ export default function OmegaXStuddyClass({
     let settled = false;
     let subtitleId = 0;
     const begin = (how: string) => {
-      if (!subtitleId) subtitleId = showSubtitleLine(text);
+      if (!subtitleId) {
+        subtitleId = showSubtitleLine(text);
+        if (record) appendChat("tutor", text);
+      }
       markStarted();
       timing("line:start", { how });
     };
@@ -465,7 +499,7 @@ export default function OmegaXStuddyClass({
       begin("subtitles-only");
       setVoiceMissing(true);
       const started = Date.now();
-      const total = Math.max(1_500, text.length * 62);
+      const total = Math.max(1_500, (text.length * 62) / voiceRateRef.current);
       const tick = window.setInterval(() => setSubtitleProgress(subtitleId, Math.round(text.length * (Date.now() - started) / total)), 120);
       const timer = window.setTimeout(() => { window.clearInterval(tick); finish(); }, total);
       speechEndRef.current = () => { window.clearInterval(tick); window.clearTimeout(timer); finish(); };
@@ -493,7 +527,7 @@ export default function OmegaXStuddyClass({
       const url = URL.createObjectURL(source.blob);
       const player = new Audio(url);
       currentAudioRef.current = player;
-      player.playbackRate = 0.95;
+      player.playbackRate = 0.95 * voiceRateRef.current;
       const cleanup = () => { URL.revokeObjectURL(url); currentAudioRef.current = null; finish(); };
       player.ontimeupdate = () => {
         if (player.duration > 0 && subtitleId) setSubtitleProgress(subtitleId, Math.round(text.length * Math.min(1, player.currentTime / player.duration)));
@@ -511,7 +545,7 @@ export default function OmegaXStuddyClass({
         window.setTimeout(() => { void player.play().catch(() => { URL.revokeObjectURL(url); subtitlesOnly(); }); }, 300);
       });
     });
-  }), [setSubtitleProgress, showSubtitleLine]);
+  }), [appendChat, setSubtitleProgress, showSubtitleLine]);
 
   const stopSpeech = useCallback(() => {
     currentAudioRef.current?.pause();
@@ -709,6 +743,7 @@ export default function OmegaXStuddyClass({
       studentHoldRef.current = false;
       const full = pendingMessageRef.current.slice(0, 600);
       pendingMessageRef.current = "";
+      appendChat("student", full);
       transcriptRef.current = (transcriptRef.current + "\nEstudiante: " + full).slice(-6_000);
       awaitingAnswerRef.current = null;
       void requestBlock("student", full);
@@ -717,7 +752,7 @@ export default function OmegaXStuddyClass({
     if (replyTimerRef.current !== null) window.clearTimeout(replyTimerRef.current);
     replyTimerRef.current = window.setTimeout(reply, quietMs);
     wake();
-  }, [clearAnswerTimer, requestBlock, stopSpeech, wake]);
+  }, [appendChat, clearAnswerTimer, requestBlock, stopSpeech, wake]);
 
   /**
    * The student started talking (live, before the recognizer finalizes the
@@ -1149,6 +1184,70 @@ export default function OmegaXStuddyClass({
     interrupt(message, 1_200);
   }
 
+  /** Voice pace from the menu. The reserve session was opened with the old pace, so it is dropped. */
+  function changeVoiceRate(value: number) {
+    const rate = Math.min(1.5, Math.max(0.7, Math.round(value * 10) / 10));
+    setVoiceRate(rate);
+    voiceRateRef.current = rate;
+    OmegaXLiveVoice.pace = rate;
+    for (const entry of livePoolRef.current.splice(0)) {
+      liveAllRef.current.delete(entry.pending);
+      void entry.pending.then((voice) => voice?.close());
+    }
+  }
+
+  /** Starts the same lesson again from the title: clean board, memory and chat. */
+  function restartClass() {
+    setMenuOpen(false);
+    generationRef.current += 1;
+    requestRef.current?.abort();
+    queueRef.current = [];
+    clearAnswerTimer();
+    stopSpeech();
+    awaitingAnswerRef.current = null;
+    pendingMessageRef.current = "";
+    if (replyTimerRef.current !== null) window.clearTimeout(replyTimerRef.current);
+    replyTimerRef.current = null;
+    studentHoldRef.current = false;
+    transcriptRef.current = "";
+    recentLinesRef.current = [];
+    circledConceptsRef.current.clear();
+    questionGroupRef.current = null;
+    copyPauseDueRef.current = false;
+    blockIndexRef.current = 0;
+    failuresRef.current = 0;
+    lastWriteRef.current = Promise.resolve();
+    lastSpeechRef.current = Promise.resolve();
+    currentColRef.current = 0;
+    const fresh: BoardElement[] = [{ id: "title", kind: "title", col: 0, text: title, marks: [], bornAt: Date.now() }];
+    elementsRef.current = fresh;
+    setElements(fresh);
+    setSubtitles([]);
+    setChatLog([]);
+    setStatus("");
+    setError("");
+    setRating(null);
+    if (pausedRef.current) { pausedRef.current = false; setPaused(false); resumeOmegaXAudio(); }
+    boardRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+    timing("class:restart", {});
+    void requestBlock("start");
+    wake();
+  }
+
+  /** Lesson rating (1–5 faces). Kept on this device until a ratings table exists. */
+  function rateLesson(value: number) {
+    setRating(value);
+    try {
+      const key = "omegax-lesson-ratings";
+      const stored = JSON.parse(window.localStorage.getItem(key) ?? "[]") as unknown[];
+      const list = Array.isArray(stored) ? stored : [];
+      window.localStorage.setItem(key, JSON.stringify([...list, { topic, title, rating: value, at: new Date().toISOString() }].slice(-50)));
+    } catch {
+      // Storage unavailable: the rating still shows for this session.
+    }
+    timing("class:rated", { rating: value });
+  }
+
   function exitClass() {
     stoppedRef.current = true;
     micWantedRef.current = false;
@@ -1186,7 +1285,7 @@ export default function OmegaXStuddyClass({
       </div>
 
       <div className="omx-subtitle pointer-events-none" aria-live="polite">
-        <div className="omx-subtitle-lines">
+        <div className={"omx-subtitle-lines" + (hideSubtitles ? " is-hidden" : "")}>
           {subtitles.map((line, index) => {
             const age = subtitles.length - 1 - index;
             const shown = line.text.slice(0, line.spoken);
@@ -1197,19 +1296,75 @@ export default function OmegaXStuddyClass({
             ) : null;
           })}
         </div>
-        {countdown !== null ? (
-          <p className={"omx-countdown" + (countdown <= 15 ? " is-low" : "")} role="timer" aria-label={"Tiempo para responder: " + countdown + " segundos"}>
-            {Math.floor(countdown / 60)}:{String(countdown % 60).padStart(2, "0")}
-          </p>
-        ) : null}
         {voiceMissing ? <p className="omx-voice-missing">Sin voz en esta frase: sigue el texto.</p> : null}
         {status ? <p className="omx-status">{status}</p> : null}
         {error ? <p className="omx-error">{error}</p> : null}
       </div>
 
+      {/* Top-right corner: answer clock, exit, options. */}
+      <div className="omx-topbar">
+        {countdown !== null ? (
+          <p className={"omx-countdown" + (countdown <= 15 ? " is-low" : "")} role="timer" aria-label={"Tiempo para responder: " + countdown + " segundos"}>
+            {Math.floor(countdown / 60)}:{String(countdown % 60).padStart(2, "0")}
+          </p>
+        ) : null}
+        <div className="omx-topbar-pill">
+          <button type="button" onClick={() => { setMenuOpen(false); setConfirmExit(true); }} aria-label="Terminar la lección" className="omx-icon-btn"><LogOut size={19} /></button>
+          <button type="button" onClick={() => setMenuOpen((current) => !current)} aria-label="Opciones de la clase" aria-expanded={menuOpen} className="omx-icon-btn"><MoreHorizontal size={20} /></button>
+        </div>
+        {menuOpen ? (
+          <div className="omx-menu" role="menu">
+            <div className="omx-menu-row omx-menu-speed">
+              <SpeedIcon />
+              <div className="flex-1">
+                <div className="flex items-center justify-between"><span>Velocidad de la voz</span><span className="omx-menu-value">{voiceRate.toFixed(1)}</span></div>
+                <input type="range" min={0.7} max={1.5} step={0.1} value={voiceRate} onChange={(event) => changeVoiceRate(Number(event.target.value))} aria-label="Velocidad de la voz" />
+                <div className="omx-menu-scale"><span>Más lento</span><span>Más rápido</span></div>
+              </div>
+            </div>
+            <button type="button" role="menuitem" className="omx-menu-row" onClick={() => setHideSubtitles((current) => !current)}>
+              <CaptionsIcon off={!hideSubtitles} /> <span>{hideSubtitles ? "Mostrar subtítulos" : "Ocultar subtítulos"}</span>
+            </button>
+            <button type="button" role="menuitem" className="omx-menu-row" onClick={restartClass}>
+              <RotateCcw size={20} /> <span>Reiniciar lección</span>
+            </button>
+            <button type="button" role="menuitem" className="omx-menu-row" onClick={() => { setMenuOpen(false); setConfirmExit(true); }}>
+              <LogOut size={20} /> <span>Fin de la lección</span>
+            </button>
+            <div className="omx-menu-divider" />
+            <div className="omx-menu-rate">
+              <span>{rating ? "¡Gracias por calificar!" : "Califica esta lección"}</span>
+              <div className="omx-faces" role="radiogroup" aria-label="Calificar lección">
+                {RATING_FACES.map((item) => (
+                  <button key={item.value} type="button" role="radio" aria-checked={rating === item.value} aria-label={item.label} title={item.label}
+                    className={"omx-face" + (rating === item.value ? " is-picked" : "")} onClick={() => rateLesson(item.value)}>
+                    {item.face}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        ) : null}
+      </div>
+
+      {/* Conversation panel: what the student sent and what the tutor answered. */}
+      {chatOpen ? (
+        <aside className="omx-chat" aria-label="Conversación con el tutor">
+          <button type="button" onClick={() => setChatOpen(false)} aria-label="Cerrar conversación" className="omx-chat-close"><X size={20} /></button>
+          <div className="omx-chat-list">
+            {chatLog.length ? chatLog.map((entry) => (
+              <div key={entry.id} className={"omx-chat-entry is-" + entry.who}>
+                <p className="omx-chat-who">{entry.who === "student" ? "TÚ" : "TUTOR"}</p>
+                <p className="omx-chat-text">{entry.text}</p>
+              </div>
+            )) : <p className="omx-chat-empty">Aquí aparecerá lo que le digas al tutor y lo que te responda.</p>}
+          </div>
+        </aside>
+      ) : null}
+
       <div className="omx-controls">
         <div className="flex items-center gap-2">
-          <button type="button" onClick={exitClass} aria-label="Salir de la clase" className="omx-btn"><LogOut size={18} /></button>
+          <button type="button" onClick={() => setChatOpen((current) => !current)} aria-label="Ver la conversación" aria-pressed={chatOpen} className={"omx-btn" + (chatOpen ? " is-active" : "")}><MessageSquareText size={18} /></button>
           <button type="button" onClick={togglePause} aria-label={paused ? "Continuar la clase" : "Pausar la clase"} className="omx-btn">{paused ? <Play size={18} /> : <Pause size={18} />}</button>
           <button type="button" onClick={toggleMute} aria-label={muted ? "Activar voz" : "Silenciar voz"} className="omx-btn">{muted ? <VolumeX size={18} /> : <Volume2 size={18} />}</button>
         </div>
@@ -1224,8 +1379,39 @@ export default function OmegaXStuddyClass({
           <button type="button" onClick={toggleMic} aria-label={micOn ? "Apagar micrófono" : "Hablar con el profe"} className={"omx-mic" + (micOn ? " is-on" : "")}>{micOn ? <Mic size={22} /> : <MicOff size={22} />}</button>
         </div>
       </div>
+
+      {confirmExit ? (
+        <div className="omx-modal-backdrop" role="presentation" onClick={() => setConfirmExit(false)}>
+          <div className="omx-modal" role="alertdialog" aria-modal="true" aria-labelledby="omx-exit-title" aria-describedby="omx-exit-text" onClick={(event) => event.stopPropagation()}>
+            <button type="button" onClick={() => setConfirmExit(false)} aria-label="Cerrar" className="omx-modal-close"><X size={20} /></button>
+            <h2 id="omx-exit-title">¿De verdad quieres terminar la lección?</h2>
+            <p id="omx-exit-text">Esto finalizará la lección. No podrás continuarla después de esto.</p>
+            <div className="omx-modal-actions">
+              <button type="button" className="omx-modal-end" onClick={exitClass}>Fin de la lección</button>
+              <button type="button" className="omx-modal-continue" autoFocus onClick={() => setConfirmExit(false)}>Continuar</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>,
     document.body,
+  );
+}
+
+function SpeedIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="13" r="8" /><path d="M12 13l4-4" /><path d="M8 3h8" />
+    </svg>
+  );
+}
+
+function CaptionsIcon({ off }: { off: boolean }) {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="5" width="18" height="14" rx="2" /><path d="M7 15h4M15 15h2M7 11h2M13 11h4" />
+      {off ? <path d="M3 3l18 18" /> : null}
+    </svg>
   );
 }
 

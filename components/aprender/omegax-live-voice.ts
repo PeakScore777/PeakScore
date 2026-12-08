@@ -128,9 +128,18 @@ export class OmegaXLiveVoice {
   draining = false;
   readonly connectedAt = Date.now();
 
+  /** Reading pace chosen in the class menu; applies to every session opened after the change. */
+  static pace = 1;
+
   static async connect(): Promise<OmegaXLiveVoice | null> {
     try {
-      const response = await fetch("/api/orby/class-voice", { method: "POST", credentials: "same-origin", signal: AbortSignal.timeout(8_000) });
+      const response = await fetch("/api/orby/class-voice", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pace: OmegaXLiveVoice.pace }),
+        signal: AbortSignal.timeout(8_000),
+      });
       const payload = await response.json().catch(() => ({})) as { available?: unknown; token?: unknown; model?: unknown };
       if (!response.ok || payload.available !== true || typeof payload.token !== "string" || typeof payload.model !== "string") return null;
       const { GoogleGenAI, Modality } = await import("@google/genai");

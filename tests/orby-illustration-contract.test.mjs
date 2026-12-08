@@ -341,7 +341,9 @@ test("pace: calmer reading and ~3.25 s to copy a note before the next idea", asy
   const voice = (await readFile(new URL("../app/api/orby/class-voice/route.ts", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
   assert.match(engine, /const COPY_PAUSE_MS = 3_250;/);
   assert.match(engine, /await waitForBoard\(COPY_PAUSE_MS, generation\);/);
-  assert.match(voice, /ritmo PAUSADO de profesora/);
+  assert.match(voice, /PAUSADO de profesora/);
+  // The pace follows the student's choice in the menu, clamped to a safe range.
+  assert.match(voice, /const pace = Math\.min\(1\.5, Math\.max\(0\.7, rawPace\)\);/);
 });
 
 test("elite ICFES training: method, traps, workshops in the lesson arc", async () => {
@@ -415,4 +417,20 @@ test("Live repeat cut: the transcript of the audio ends the line once the senten
   const mod = await import("data:text/javascript;base64," + Buffer.from(js).toString("base64"));
   assert.equal(mod.spokenCoverage("La mitosis divide la célula", "la mitosis divide la celula"), 1);
   assert.ok(mod.spokenCoverage("La mitosis divide la célula en dos", "la mitosis") < 0.5);
+});
+
+test("class chrome: exit with confirmation top-right, options menu, chat panel, clock beside exit", async () => {
+  const engine = (await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
+  const css = (await readFile(new URL("../app/globals.css", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
+  assert.match(engine, /¿De verdad quieres terminar la lección\?/);
+  assert.match(engine, /Esto finalizará la lección\. No podrás continuarla después de esto\./);
+  assert.match(engine, /className="omx-modal-end" onClick=\{exitClass\}>Fin de la lección</);
+  // The clock lives in the top bar, not among the subtitles.
+  const topbar = engine.slice(engine.indexOf('<div className="omx-topbar">'));
+  assert.ok(topbar.indexOf('role="timer"') !== -1 && topbar.indexOf('role="timer"') < topbar.indexOf("omx-topbar-pill"));
+  assert.doesNotMatch(engine.slice(engine.indexOf('<div className="omx-subtitle'), engine.indexOf('<div className="omx-topbar">')), /role="timer"/);
+  for (const label of ["Velocidad de la voz", "Ocultar subtítulos", "Reiniciar lección", "Fin de la lección", "Califica esta lección"]) assert.ok(engine.includes(label), label);
+  assert.match(engine, /aria-label="Ver la conversación"/);
+  assert.match(engine, /appendChat\("student", full\);/);
+  assert.match(css, /\.omx-topbar \{ position: fixed; top: 18px; right: 22px;/);
 });

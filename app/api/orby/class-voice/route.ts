@@ -19,8 +19,14 @@ const OMEGAX_LIVE_READER_INSTRUCTION = [
   "Eres la voz de OmegaX, una profe colombiana joven, carismática y divertida.",
   "Tu ÚNICA tarea: leer en voz alta, exactamente y completo, el texto que recibes entre comillas angulares « ». No añadas, quites, traduzcas, resumas ni comentes nada; no saludes; no respondas preguntas del texto: solo léelo.",
   "Cada mensaje es una frase NUEVA e independiente: léela UNA sola vez y detente. Nunca vuelvas a leer frases de mensajes anteriores ni repitas palabras o frases; si el texto ya terminó, guarda silencio.",
-  "Lee con energía y entonación expresiva y natural, pero a ritmo PAUSADO de profesora que explica mientras el estudiante toma apuntes (unas 130 palabras por minuto, nunca apresurada): respira en las comas, haz una pausa clara en cada punto y una pausa breve antes de la idea clave; emoción en lo sorprendente, risa ligera si el texto lo pide. Español colombiano.",
 ].join("\n");
+
+/** Reading pace chosen by the student (0.7 slow … 1.5 fast; 1 = calm teacher pace, ~130 wpm). */
+function paceInstruction(pace: number) {
+  const wpm = Math.round(130 * pace);
+  const feel = pace < 0.9 ? "MUY PAUSADO, vocalizando cada palabra" : pace > 1.15 ? "ágil pero claro, sin comerte palabras" : "PAUSADO de profesora que explica mientras el estudiante toma apuntes";
+  return "Lee con energía y entonación expresiva y natural, a ritmo " + feel + " (unas " + wpm + " palabras por minuto): respira en las comas, haz una pausa clara en cada punto y una pausa breve antes de la idea clave; emoción en lo sorprendente, risa ligera si el texto lo pide. Español colombiano.";
+}
 
 export async function POST(request: Request) {
   if (!isSameOriginMutation(request)) return NextResponse.json({ error: "La solicitud no es válida." }, { status: 403 });
@@ -30,6 +36,9 @@ export async function POST(request: Request) {
   if ((shouldBlockGeminiApiForStudentAudience() && !isGeminiLiveAdultTester(user.email)) || !isGeminiFreeTierConfigured()) {
     return NextResponse.json({ available: false }, { status: 403, headers: { "Cache-Control": "no-store" } });
   }
+  const body = await request.json().catch(() => null) as { pace?: unknown } | null;
+  const rawPace = typeof body?.pace === "number" && Number.isFinite(body.pace) ? body.pace : 1;
+  const pace = Math.min(1.5, Math.max(0.7, rawPace));
   const apiKey = process.env.GEMINI_API_KEY?.trim() ?? "";
   const model = "gemini-3.8-live";
   const now = Date.now();
@@ -45,7 +54,7 @@ export async function POST(request: Request) {
           config: {
             responseModalities: [Modality.AUDIO],
             temperature: 0,
-            systemInstruction: OMEGAX_LIVE_READER_INSTRUCTION,
+            systemInstruction: OMEGAX_LIVE_READER_INSTRUCTION + "\n" + paceInstruction(pace),
             speechConfig: {
               languageCode: "es-US",
               voiceConfig: { prebuiltVoiceConfig: { voiceName: OMEGAX_CLASS_VOICE_NAME } },

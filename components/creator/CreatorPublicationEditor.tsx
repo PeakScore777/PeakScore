@@ -269,8 +269,8 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
 
   return (
     <div className="fixed inset-0 z-[10010] flex items-center justify-center bg-black/80 p-2 backdrop-blur-[3px] sm:p-5">
-      <section role="dialog" aria-modal="true" aria-labelledby="creator-publication-editor-title" className="flex h-[min(900px,calc(100dvh-16px))] w-[min(1440px,calc(100vw-16px))] flex-col overflow-hidden rounded-[20px] border border-[#3b403c] bg-[#0b0d0b] text-[#edf1ed] shadow-[0_32px_110px_rgba(0,0,0,.7)] sm:h-[min(900px,calc(100dvh-40px))]">
-        <header className="flex shrink-0 items-center justify-between gap-4 border-b border-[#292e2a] px-5 py-4 sm:px-7">
+      <section role="dialog" aria-modal="true" aria-labelledby="creator-publication-editor-title" className="flex h-[min(820px,calc(100dvh-24px))] w-[min(1320px,calc(100vw-24px))] flex-col overflow-hidden rounded-[20px] border border-[#3b403c] bg-[#0b0d0b] text-[#edf1ed] shadow-[0_32px_110px_rgba(0,0,0,.7)] sm:h-[min(820px,calc(100dvh-48px))]">
+        <header className="flex shrink-0 items-center justify-between gap-4 border-b border-[#292e2a] px-4 py-3 sm:px-5">
           <div className="min-w-0">
             <h1 id="creator-publication-editor-title" className="mt-1 truncate text-lg font-extrabold tracking-[-.025em]">Detalles de la publicación</h1>
           </div>
@@ -279,18 +279,18 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
           </button>
         </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto bg-transparent px-4 py-5 sm:px-7 sm:py-6 [scrollbar-width:thin] [scrollbar-color:#777_transparent] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#777] [&::-webkit-scrollbar-thumb:hover]:bg-[#999]">
-          <div className="mx-auto grid max-w-[1240px] items-start gap-7 xl:grid-cols-[minmax(0,1fr)_390px]">
-            <section className="min-w-0 space-y-6">
+        <div className="min-h-0 flex-1 overflow-y-auto bg-transparent px-4 py-4 sm:px-5 sm:py-5 [scrollbar-width:thin] [scrollbar-color:#777_transparent] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#777] [&::-webkit-scrollbar-thumb:hover]:bg-[#999]">
+          <div className="mx-auto grid max-w-[1180px] items-start gap-5 xl:grid-cols-[minmax(0,1fr)_390px]">
+            <section className="min-w-0 space-y-4">
               <div>
                 <label htmlFor="creator-edit-title" className="mb-2 block text-xs font-bold text-[#cbd3cc]">Título (obligatorio)</label>
-                <input id="creator-edit-title" value={title} maxLength={100} onChange={(event) => setTitle(event.target.value.slice(0, 100))} className="h-[76px] w-full rounded-xl border border-[#3c433d] bg-[#101310] px-4 text-[17px] font-semibold text-white outline-none transition-colors placeholder:text-[#707a72] focus:border-[#9ba79d]" />
+                <input id="creator-edit-title" value={title} maxLength={100} onChange={(event) => setTitle(event.target.value.slice(0, 100))} className="h-[62px] w-full rounded-xl border border-[#3c433d] bg-[#101310] px-4 text-[17px] font-semibold text-white outline-none transition-colors placeholder:text-[#707a72] focus:border-[#9ba79d]" />
                 <p className="mt-1.5 text-right text-[10px] tabular-nums text-[#778179]">{title.length}/100</p>
               </div>
 
               <div>
                 <label htmlFor="creator-edit-description" className="mb-2 block text-xs font-bold text-[#cbd3cc]">Descripción</label>
-                <textarea id="creator-edit-description" value={description} maxLength={5000} onChange={(event) => setDescription(event.target.value.slice(0, 5000))} rows={7} placeholder="Cuéntales a los estudiantes de qué trata este contenido..." className="min-h-[190px] w-full resize-y rounded-xl border border-[#3c433d] bg-[#101310] px-4 py-3 text-sm leading-6 text-white outline-none transition-colors placeholder:text-[#707a72] focus:border-[#9ba79d]" />
+                <textarea id="creator-edit-description" value={description} maxLength={5000} onChange={(event) => setDescription(event.target.value.slice(0, 5000))} rows={5} placeholder="Cuéntales a los estudiantes de qué trata este contenido..." className="min-h-[145px] w-full resize-y rounded-xl border border-[#3c433d] bg-[#101310] px-4 py-3 text-sm leading-6 text-white outline-none transition-colors placeholder:text-[#707a72] focus:border-[#9ba79d]" />
                 <p className="mt-1.5 text-right text-[10px] tabular-nums text-[#778179]">{description.length}/5000</p>
               </div>
 
@@ -300,13 +300,13 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
                   <p className="mt-1 text-xs text-[#89948c]">Elige una portada clara que identifique esta publicación.</p>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="group flex min-h-[112px] cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-[#414a42] bg-[#111512] px-4 py-4 text-center transition-colors hover:border-[#a9b4aa] hover:bg-[#171d18]">
+                  <label className="group flex min-h-[88px] cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-[#414a42] bg-[#111512] px-4 py-4 text-center transition-colors hover:border-[#a9b4aa] hover:bg-[#171d18]">
                     <ImagePlus className="h-6 w-6 text-[#d5ddd6]" strokeWidth={1.7} />
                     <span className="text-xs font-semibold text-[#e0e6e0]">Subir miniatura</span>
                     <span className="text-[10px] text-[#859087]">JPG, PNG o WebP · Máximo 2 MB</span>
                     <input type="file" accept="image/png,image/jpeg,image/webp" onChange={handleThumbnailChange} disabled={saving} className="sr-only" />
                   </label>
-                  <button type="button" onClick={() => void captureVideoFrame()} disabled={!item.video_preview_url || capturing || saving} className="flex min-h-[112px] flex-col items-center justify-center gap-2 rounded-xl border border-[#414a42] bg-[#111512] px-4 py-4 text-center transition-colors hover:border-[#a9b4aa] hover:bg-[#171d18] disabled:cursor-not-allowed disabled:opacity-35">
+                  <button type="button" onClick={() => void captureVideoFrame()} disabled={!item.video_preview_url || capturing || saving} className="flex min-h-[88px] flex-col items-center justify-center gap-2 rounded-xl border border-[#414a42] bg-[#111512] px-4 py-4 text-center transition-colors hover:border-[#a9b4aa] hover:bg-[#171d18] disabled:cursor-not-allowed disabled:opacity-35">
                     {capturing ? <LoaderCircle className="h-6 w-6 animate-spin text-white" /> : <Video className="h-6 w-6 text-[#d5ddd6]" strokeWidth={1.7} />}
                     <span className="text-xs font-semibold text-[#e0e6e0]">Capturar fotograma del vídeo</span>
                     <span className="text-[10px] text-[#859087]">Crear portada desde la clase</span>
@@ -362,13 +362,13 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
           </div>
 
           {(error || notice) && (
-            <div className="mx-auto mt-5 max-w-[1240px]">
+            <div className="mx-auto mt-4 max-w-[1180px]">
               {error && <p role="alert" className="rounded-lg border border-[#70403c] bg-[#291b1a] px-4 py-3 text-xs text-[#efb7b0]">{error}</p>}
               {notice && <p role="status" className="rounded-lg border border-[#435a47] bg-[#151d17] px-4 py-3 text-xs text-[#cad9cc]">{notice}</p>}
             </div>
           )}
         </div>
-        <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-[#292e2a] bg-[#090b09] px-5 py-3 sm:px-7">
+        <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-[#292e2a] bg-[#090b09] px-4 py-2.5 sm:px-5">
           <p className="hidden text-[10px] text-[#7e897f] sm:block">Los cambios se aplican a esta publicación.</p>
           <div className="ml-auto flex items-center gap-2">
             <button type="button" onClick={resetChanges} disabled={!hasChanges || saving} className="inline-flex h-10 items-center gap-2 rounded-full border border-[#3a423b] px-5 text-xs font-semibold text-[#c3ccc4] transition-colors hover:bg-[#171d18] disabled:cursor-not-allowed disabled:opacity-35">

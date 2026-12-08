@@ -1073,10 +1073,32 @@ export default function CreatorCourseWizard({
                   </select>
                 </div>
               )}
-              {contentType === "material" && (
-                <div className="sm:col-span-2">
-                  <label htmlFor="creator-material-focus" className="text-xs font-bold text-[#c1cbc3]">Tema o competencia ICFES</label>
-                  <input id="creator-material-focus" value={materialFocus} onChange={(event) => setMaterialFocus(event.target.value)} placeholder="Ej. Interpretación de gráficas y datos" disabled={isSubmitting} className="mt-2 h-12 w-full rounded-xl border border-[#3a423c] bg-[#171b18] px-4 text-sm outline-none focus:border-[#4f9a64]" />
+              {contentType === "course" && (
+                <div className="sm:col-span-2 rounded-xl border border-[#353b37] bg-[#202421] p-4">
+                  <div>
+                    <h3 className="text-sm font-bold text-[#edf1ed]">Miniatura del vídeo</h3>
+                    <p className="mt-1 text-[11px] leading-5 text-[#98a39b]">Sube una imagen propia o captura el fotograma que se está mostrando en la vista previa.</p>
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-[#48534b] bg-[#292f2a] px-3 text-xs font-semibold text-[#e2e9e3] transition-colors hover:bg-[#333b35]">
+                      <ImagePlus className="h-4 w-4" /> Subir miniatura
+                      <input type="file" accept="image/png,image/jpeg,image/webp" onChange={handleThumbnailChange} disabled={isSubmitting} className="sr-only" />
+                    </label>
+                    <button type="button" onClick={captureCurrentVideoFrame} disabled={!videoPreviewUrl || isSubmitting} className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#48534b] px-3 text-xs font-semibold text-[#cbd5cd] transition-colors hover:bg-[#292f2a] disabled:cursor-not-allowed disabled:opacity-40">
+                      <Video className="h-4 w-4" /> Usar fotograma actual
+                    </button>
+                  </div>
+                  {thumbnailPreviewUrl && (
+                    <div className="mt-3 flex items-center gap-3">
+                      <img src={thumbnailPreviewUrl} alt="Miniatura seleccionada" className="aspect-video w-36 rounded-lg border border-[#414943] object-cover" />
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-semibold text-[#e2e9e3]">{thumbnailFile?.name}</p>
+                        <p className="mt-1 text-[10px] text-[#8f9a92]">Miniatura lista para publicarse</p>
+                        <button type="button" onClick={() => setThumbnailFile(null)} className="mt-2 text-[10px] font-semibold text-[#d1a29c] hover:text-white">Quitar miniatura</button>
+                      </div>
+                    </div>
+                  )}
+                  {fileError && <p role="alert" className="mt-2 text-[11px] font-semibold text-[#ff9d91]">{fileError}</p>}
                 </div>
               )}
             </div>
@@ -1157,34 +1179,77 @@ export default function CreatorCourseWizard({
           )}
 
           {step === 3 && (
-            <div className="mt-6 space-y-4">
-              <button type="button" onClick={() => setAccess("free")} disabled={isSubmitting} className={`w-full rounded-2xl border p-5 text-left transition-all duration-200 hover:-translate-y-0.5 disabled:cursor-not-allowed ${access === "free" ? "border-[#4a9a60] bg-[#1d2a21] shadow-[0_5px_16px_rgba(37,137,75,.08)] ring-2 ring-[#4a9a60]/10" : "border-[#3a423c] hover:bg-[#1b201c]"}`}>
-                <span className="flex items-center justify-between gap-3">
-                  <span className="text-base font-extrabold">Gratis</span>
-                  {access === "free" && <CheckCircle2 className="h-5 w-5 text-[#25894b]" />}
-                </span>
-                <span className="mt-1 block text-sm text-[#9aa69d]">Los estudiantes podrán acceder sin realizar una compra.</span>
-              </button>
-              <button type="button" onClick={() => setAccess("premium")} disabled={isSubmitting} className={`w-full rounded-2xl border p-5 text-left transition-all duration-200 hover:-translate-y-0.5 disabled:cursor-not-allowed ${access === "premium" ? "border-[#d38a3d] bg-[#2d261b] shadow-[0_5px_16px_rgba(211,138,61,.10)] ring-2 ring-[#d38a3d]/10" : "border-[#3a423c] hover:bg-[#1b201c]"}`}>
-                <span className="flex items-center justify-between gap-3">
-                  <span className="text-base font-extrabold">Premium</span>
-                  {access === "premium" && <CheckCircle2 className="h-5 w-5 text-[#c27b2e]" />}
-                </span>
-                <span className="mt-1 block text-sm text-[#9aa69d]">Acceso mediante compra o membresía compatible.</span>
-              </button>
-              {access === "premium" && (
-                <div className="rounded-xl border border-[#efdfcb] bg-[#272219] p-4">
-                  <label htmlFor="creator-price-band" className="text-xs font-bold text-[#d4c4a5]">Banda de precio</label>
-                  <select id="creator-price-band" value={priceBand} onChange={(event) => setPriceBand(event.target.value)} disabled={isSubmitting} className="mt-2 h-11 w-full rounded-lg border border-[#574a32] bg-[#171b18] px-3 text-sm">
-                    {PRICE_BANDS.map((band) => <option key={band}>{band}</option>)}
-                  </select>
+            <div className="mt-6 space-y-5">
+              <div>
+                <h3 className="text-base font-bold text-[#edf1ed]">Comprobaciones antes de publicar</h3>
+                <p className="mt-1 text-xs leading-5 text-[#9aa69d]">Revisa que el contenido esté completo y que tengas autorización para compartirlo.</p>
+              </div>
+              <div className="space-y-2 rounded-xl border border-[#353b37] bg-[#202421] p-4">
+                <div className="flex items-center gap-3 text-xs text-[#dce4dd]">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#83c996]" />
+                  Archivo {contentType === "course" ? "de vídeo" : "de material"} seleccionado y validado
                 </div>
+                <div className="flex items-center gap-3 text-xs text-[#dce4dd]">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#83c996]" />
+                  Información principal y asignatura completadas
+                </div>
+                <div className="flex items-center gap-3 text-xs text-[#dce4dd]">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#83c996]" />
+                  {contentType === "course" ? "Capítulos organizados" : "Tipo y tema del material definidos"}
+                </div>
+              </div>
+              <label className={`group flex cursor-pointer items-center gap-4 rounded-xl border px-4 py-4 transition-all duration-300 ${rightsConfirmed ? "border-[#4f9a64] bg-[#1d2a21]" : "border-[#3a423c] bg-[#171b18] hover:border-[#53675a]"}`}>
+                <input
+                  type="checkbox"
+                  checked={rightsConfirmed}
+                  onChange={(event) => setRightsConfirmed(event.target.checked)}
+                  disabled={isSubmitting || Boolean(publishedStatus)}
+                  className="peer sr-only"
+                />
+                <RightsCheckAnimation checked={rightsConfirmed} />
+                <span className={`flex-1 text-xs leading-5 transition-colors ${rightsConfirmed ? "font-semibold text-[#d3e8d8]" : "text-[#c0c9c2]"}`}>
+                  Confirmo que tengo los derechos o permisos necesarios para publicar este contenido y los documentos o imágenes que contiene.
+                </span>
+              </label>
+              {access === "premium" && (
+                <p className="text-[11px] leading-5 text-[#c9b58d]">El contenido premium quedará pendiente de aprobación comercial. Las ventas y membresías se activarán en una fase posterior.</p>
               )}
             </div>
           )}
 
           {step === 4 && (
             <div className="mt-6 space-y-5">
+              <section className="rounded-xl border border-[#353b37] bg-[#202421] p-4">
+                <div>
+                  <h3 className="text-sm font-bold text-[#edf1ed]">Visibilidad y acceso</h3>
+                  <p className="mt-1 text-xs text-[#9aa69d]">Define cómo podrán acceder tus estudiantes al contenido.</p>
+                </div>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <button type="button" onClick={() => setAccess("free")} disabled={isSubmitting} className={`rounded-xl border p-4 text-left transition-colors ${access === "free" ? "border-[#4a9a60] bg-[#1d2a21]" : "border-[#3a423c] bg-[#171b18] hover:bg-[#252b27]"}`}>
+                    <span className="flex items-center justify-between gap-3">
+                      <span className="text-sm font-bold text-[#edf1ed]">Gratis</span>
+                      {access === "free" && <CheckCircle2 className="h-4 w-4 text-[#8ed2a0]" />}
+                    </span>
+                    <span className="mt-2 block text-[11px] leading-5 text-[#9aa69d]">Disponible sin realizar una compra.</span>
+                  </button>
+                  <button type="button" onClick={() => setAccess("premium")} disabled={isSubmitting} className={`rounded-xl border p-4 text-left transition-colors ${access === "premium" ? "border-[#8c6a37] bg-[#302819]" : "border-[#3a423c] bg-[#171b18] hover:bg-[#252b27]"}`}>
+                    <span className="flex items-center justify-between gap-3">
+                      <span className="text-sm font-bold text-[#edf1ed]">Premium</span>
+                      {access === "premium" && <CheckCircle2 className="h-4 w-4 text-[#d2b477]" />}
+                    </span>
+                    <span className="mt-2 block text-[11px] leading-5 text-[#9aa69d]">Acceso sujeto a revisión comercial.</span>
+                  </button>
+                </div>
+                {access === "premium" && (
+                  <div className="mt-4">
+                    <label htmlFor="creator-price-band" className="text-xs font-semibold text-[#c9b58d]">Banda de precio</label>
+                    <select id="creator-price-band" value={priceBand} onChange={(event) => setPriceBand(event.target.value)} disabled={isSubmitting} className="mt-2 h-11 w-full rounded-lg border border-[#574a32] bg-[#171b18] px-3 text-sm">
+                      {PRICE_BANDS.map((band) => <option key={band}>{band}</option>)}
+                    </select>
+                    <p className="mt-2 text-[11px] leading-5 text-[#c9b58d]">El contenido premium quedará pendiente de aprobación comercial. Las ventas y membresías se activarán en una fase posterior.</p>
+                  </div>
+                )}
+              </section>
               <div className="rounded-2xl border border-[#303732] bg-[#171b18] p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
@@ -1289,24 +1354,7 @@ export default function CreatorCourseWizard({
                 </div>
               </div>
 
-              <label className={`group flex cursor-pointer items-center gap-4 rounded-2xl border px-4 py-4 transition-all duration-300 ${rightsConfirmed ? "border-[#8cc99b] bg-[#1d2a21] shadow-[0_10px_26px_rgba(39,132,59,.08)]" : "border-[#3a423c] bg-[#171b18] hover:border-[#b9c9dc] hover:bg-[#1d2326]"}`}>
-                <input
-                  type="checkbox"
-                  checked={rightsConfirmed}
-                  onChange={(event) => setRightsConfirmed(event.target.checked)}
-                  disabled={isSubmitting || Boolean(publishedStatus)}
-                  className="peer sr-only"
-                />
-                <RightsCheckAnimation checked={rightsConfirmed} />
-                <span className={`flex-1 text-xs leading-5 transition-colors ${rightsConfirmed ? "font-semibold text-[#315d3b]" : "text-[#68756b]"}`}>
-                  Confirmo que tengo los derechos o permisos necesarios para publicar este contenido y los documentos o imágenes que contiene.
-                </span>
-              </label>
-              {access === "premium" && (
-                <div className="rounded-xl bg-[#272219] p-4 text-xs leading-5 text-[#c9b58d]">
-                  El contenido premium quedará pendiente de aprobación comercial. Las ventas y membresías se activarán en una fase posterior.
-                </div>
-              )}
+
             </div>
           )}
 

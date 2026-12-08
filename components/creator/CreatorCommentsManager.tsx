@@ -15,7 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
-import { RubikCubeLoader } from "@/components/loading-ui/rubik-cube-loader";
+import { RubikCubeLoader } from "@/components/loading-ui/modular-cube-loader";
 
 type Publication = { id: string; title: string };
 type CommentRow = {

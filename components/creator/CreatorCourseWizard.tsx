@@ -32,7 +32,7 @@ const primaryButton =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#238447] px-5 text-sm font-semibold text-white shadow-[0_2px_5px_rgba(29,115,57,.12)] transition-colors hover:bg-[#1c713b] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#238447]/15 disabled:cursor-not-allowed disabled:opacity-45";
 
 const quietButton =
-  "inline-flex min-h-11 items-center justify-center rounded-lg border border-[#dfe5df] bg-white px-4 text-sm font-semibold text-[#4b574e] transition-colors hover:border-[#cbd7cc] hover:bg-[#f8faf8] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#238447]/10";
+  "inline-flex min-h-11 items-center justify-center rounded-lg border border-[#3a423c] bg-[#171b18] px-4 text-sm font-semibold text-[#4b574e] transition-colors hover:border-[#4a554c] hover:bg-[#f8faf8] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#238447]/10";
 
 function mimeForFile(file: File, kind: AssetKind): string {
   const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
@@ -832,26 +832,46 @@ export default function CreatorCourseWizard({
   }
 
   return (
-    <main className="creator-course-wizard min-h-[calc(100dvh-76px)] bg-[#f7f8f7] px-4 py-6 text-[#202a23] sm:px-7 sm:py-8">
+    <main className="creator-course-wizard min-h-[calc(100dvh-134px)] bg-transparent px-4 py-6 text-[#edf1ed] sm:px-7 sm:py-8">
+      <style>{`
+        .creator-course-wizard { color-scheme: dark; }
+        .creator-course-wizard section {
+          background: #141715 !important;
+          border-color: #303732 !important;
+          box-shadow: none !important;
+          color: #edf1ed !important;
+        }
+        .creator-course-wizard input:not([type="checkbox"]):not([type="file"]),
+        .creator-course-wizard textarea,
+        .creator-course-wizard select {
+          color: #edf1ed !important;
+          background-color: #1b201c !important;
+          border-color: #3a423c !important;
+        }
+        .creator-course-wizard input::placeholder,
+        .creator-course-wizard textarea::placeholder { color: #78847b !important; }
+        .creator-course-wizard select option { color: #edf1ed; background: #1b201c; }
+        .creator-course-wizard [class*="bg-white"] { background-color: #1b201c !important; }
+      `}</style>
       <div className="mx-auto max-w-7xl">
-        <Link href="/profesor" className="inline-flex items-center gap-2 text-sm font-semibold text-[#607365] transition-colors hover:text-[#244e30]">
+        <Link href="/profesor" className="inline-flex items-center gap-2 text-sm font-semibold text-[#a9b5ac] transition-colors hover:text-white">
           <ArrowLeft className="h-4 w-4" /> Volver a Creator Studio
         </Link>
 
         <div className="mt-6 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#8a958d]">Creator Studio / Nuevo contenido</p>
-            <h1 className="mt-1 text-[27px] font-extrabold tracking-[-.045em] text-[#202922] sm:text-[30px]">
+            <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#89948c]">Creator Studio / Nuevo contenido</p>
+            <h1 className="mt-1 text-[27px] font-extrabold tracking-[-.045em] text-[#edf1ed] sm:text-[30px]">
               {contentType === "course" ? "Crear un curso" : "Publicar material ICFES"}
             </h1>
-            <p className="mt-1 text-sm text-[#7d887f]">Prepara, organiza y revisa tu contenido antes de publicarlo.</p>
+            <p className="mt-1 text-sm text-[#96a097]">Prepara, organiza y revisa tu contenido antes de publicarlo.</p>
           </div>
-          <span className="rounded-lg border border-[#e1e7e1] bg-white px-3 py-2 text-[11px] font-semibold text-[#69756c]">
+          <span className="rounded-lg border border-[#303732] bg-[#171b18] px-3 py-2 text-[11px] font-semibold text-[#bbc5bd]">
             Paso {step + 1} de {steps.length}
           </span>
         </div>
 
-        <div className="mt-6 grid grid-cols-5 gap-2 rounded-xl border border-[#e5eae5] bg-white px-3 py-3 sm:px-5" aria-label="Pasos de publicación">
+        <div className="mt-6 grid grid-cols-5 gap-2 rounded-xl border border-[#303732] bg-[#171b18] px-3 py-3 sm:px-5" aria-label="Pasos de publicación">
           {steps.map((label, index) => (
             <button
               key={label}
@@ -862,16 +882,16 @@ export default function CreatorCourseWizard({
               disabled={isSubmitting}
             >
               <span className={`mb-2 block h-1.5 rounded-full transition-colors duration-300 ${index <= step ? "bg-[#25894b]" : "bg-[#dce5dc]"}`} />
-              <span className={`hidden text-[11px] font-bold sm:block ${index === step ? "text-[#236a3a]" : "text-[#879187]"}`}>{label}</span>
-              <span className={`text-[10px] font-bold sm:hidden ${index === step ? "text-[#236a3a]" : "text-[#879187]"}`}>{index + 1}/5</span>
+              <span className={`hidden text-[11px] font-bold sm:block ${index === step ? "text-[#236a3a]" : "text-[#89948c]"}`}>{label}</span>
+              <span className={`text-[10px] font-bold sm:hidden ${index === step ? "text-[#236a3a]" : "text-[#89948c]"}`}>{index + 1}/5</span>
             </button>
           ))}
         </div>
 
         <div className="mt-5 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_318px]">
-        <section className="min-w-0 rounded-xl border border-[#e4e9e4] bg-white p-5 shadow-[0_2px_8px_rgba(18,32,22,.025)] sm:p-7">
+        <section className="min-w-0 rounded-xl border border-[#303732] bg-[#171b18] p-5 shadow-[0_2px_8px_rgba(18,32,22,.025)] sm:p-7">
           <div>
-            <h2 className="text-[17px] font-bold tracking-[-.02em] text-[#27322b]">{steps[step]}</h2>
+            <h2 className="text-[17px] font-bold tracking-[-.02em] text-[#e3e9e4]">{steps[step]}</h2>
           </div>
 
           {step === 0 && (
@@ -882,13 +902,13 @@ export default function CreatorCourseWizard({
                   onClick={() => changeContentType("course")}
                   aria-pressed={contentType === "course"}
                   disabled={isSubmitting || Boolean(publishedStatus)}
-                  className={`rounded-2xl border p-4 text-left transition-all duration-200 hover:-translate-y-0.5 disabled:cursor-not-allowed ${contentType === "course" ? "border-[#4a9a60] bg-[#f0f8f0] shadow-[0_4px_14px_rgba(37,137,75,.10)] ring-2 ring-[#4a9a60]/10" : "border-[#e1e9e1] bg-white hover:bg-[#f8fbf8]"}`}
+                  className={`rounded-2xl border p-4 text-left transition-all duration-200 hover:-translate-y-0.5 disabled:cursor-not-allowed ${contentType === "course" ? "border-[#4a9a60] bg-[#1d2a21] shadow-[0_4px_14px_rgba(37,137,75,.10)] ring-2 ring-[#4a9a60]/10" : "border-[#303732] bg-[#171b18] hover:bg-[#1b201c]"}`}
                 >
                   <span className="flex items-center gap-3">
-                    <span className="flex size-11 items-center justify-center rounded-xl bg-[#e5f4e7] text-[#39804d]"><FileVideo className="h-5 w-5" /></span>
+                    <span className="flex size-11 items-center justify-center rounded-xl bg-[#263b2b] text-[#39804d]"><FileVideo className="h-5 w-5" /></span>
                     <span>
                       <span className="block text-sm font-extrabold">Curso en video</span>
-                      <span className="mt-0.5 block text-xs text-[#78867a]">Clases organizadas por capítulos</span>
+                      <span className="mt-0.5 block text-xs text-[#9aa69d]">Clases organizadas por capítulos</span>
                     </span>
                   </span>
                 </button>
@@ -897,20 +917,20 @@ export default function CreatorCourseWizard({
                   onClick={() => changeContentType("material")}
                   aria-pressed={contentType === "material"}
                   disabled={isSubmitting || Boolean(publishedStatus)}
-                  className={`rounded-2xl border p-4 text-left transition-all duration-200 hover:-translate-y-0.5 disabled:cursor-not-allowed ${contentType === "material" ? "border-[#4a9a60] bg-[#f0f8f0] shadow-[0_4px_14px_rgba(37,137,75,.10)] ring-2 ring-[#4a9a60]/10" : "border-[#e1e9e1] bg-white hover:bg-[#f8fbf8]"}`}
+                  className={`rounded-2xl border p-4 text-left transition-all duration-200 hover:-translate-y-0.5 disabled:cursor-not-allowed ${contentType === "material" ? "border-[#4a9a60] bg-[#1d2a21] shadow-[0_4px_14px_rgba(37,137,75,.10)] ring-2 ring-[#4a9a60]/10" : "border-[#303732] bg-[#171b18] hover:bg-[#1b201c]"}`}
                 >
                   <span className="flex items-center gap-3">
-                    <span className="flex size-11 items-center justify-center rounded-xl bg-[#e5f4e7] text-[#39804d]"><FileText className="h-5 w-5" /></span>
+                    <span className="flex size-11 items-center justify-center rounded-xl bg-[#263b2b] text-[#39804d]"><FileText className="h-5 w-5" /></span>
                     <span>
                       <span className="block text-sm font-extrabold">Material ICFES</span>
-                      <span className="mt-0.5 block text-xs text-[#78867a]">Guías, talleres y simulacros</span>
+                      <span className="mt-0.5 block text-xs text-[#9aa69d]">Guías, talleres y simulacros</span>
                     </span>
                   </span>
                 </button>
               </div>
 
-              <label className="group flex min-h-[230px] cursor-pointer flex-col items-center justify-center rounded-[26px] border border-[#e5eee5] bg-[#f8fbf8] px-5 py-9 text-center shadow-[inset_0_1px_2px_rgba(35,75,44,.025)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#c8dfcc] hover:bg-[#f2f8f2] hover:shadow-[0_12px_26px_rgba(38,87,49,.07)]">
-                <span className="flex size-14 items-center justify-center rounded-2xl bg-[#e5f4e7] text-[#33804a] transition-transform duration-200 group-hover:-translate-y-1 group-hover:scale-105">
+              <label className="group flex min-h-[230px] cursor-pointer flex-col items-center justify-center rounded-[26px] border border-[#303732] bg-[#1b201c] px-5 py-9 text-center shadow-[inset_0_1px_2px_rgba(35,75,44,.025)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#456b4d] hover:bg-[#1c241e] hover:shadow-[0_12px_26px_rgba(38,87,49,.07)]">
+                <span className="flex size-14 items-center justify-center rounded-2xl bg-[#263b2b] text-[#33804a] transition-transform duration-200 group-hover:-translate-y-1 group-hover:scale-105">
                   <Upload className="h-7 w-7" />
                 </span>
                 <span className="mt-4 text-base font-extrabold">
@@ -927,27 +947,27 @@ export default function CreatorCourseWizard({
                   className="sr-only"
                 />
               </label>
-              {contentType === "course" && <p className="text-xs leading-5 text-[#738175]">PeakScore optimiza el video antes de subirlo. Archivo de origen: hasta 1 GB. Tamaño final máximo configurado: {formatBytes(CREATOR_VIDEO_LIMIT_BYTES)}.</p>}
+              {contentType === "course" && <p className="text-xs leading-5 text-[#a2ada4]">PeakScore optimiza el video antes de subirlo. Archivo de origen: hasta 1 GB. Tamaño final máximo configurado: {formatBytes(CREATOR_VIDEO_LIMIT_BYTES)}.</p>}
 
               {fileError && <p role="alert" className="text-xs font-semibold text-red-600">{fileError}</p>}
 
               {selectedFile && (
-                <div className="flex items-center gap-3 rounded-xl border border-[#dce8dc] bg-[#f7fbf7] p-3">
+                <div className="flex items-center gap-3 rounded-xl border border-[#3a423c] bg-[#f7fbf7] p-3">
                   {contentType === "course" ? <FileVideo className="h-6 w-6 shrink-0 text-[#398150]" /> : <FileText className="h-6 w-6 shrink-0 text-[#398150]" />}
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-bold">{selectedFile.name}</p>
-                    <p className="text-xs text-[#78867a]">{formattedSize} · Archivo seleccionado</p>
+                    <p className="text-xs text-[#9aa69d]">{formattedSize} · Archivo seleccionado</p>
                   </div>
                   <CheckCircle2 className="h-5 w-5 text-[#25894b]" />
                 </div>
               )}
 
               {contentType === "course" && (
-                <label className="flex min-h-16 cursor-pointer items-center gap-3 rounded-xl border border-[#e2eae2] bg-white p-3 transition hover:bg-[#f8fbf8]">
+                <label className="flex min-h-16 cursor-pointer items-center gap-3 rounded-xl border border-[#303732] bg-[#171b18] p-3 transition hover:bg-[#1b201c]">
                   <ImagePlus className="h-5 w-5 shrink-0 text-[#54815d]" />
                   <span className="min-w-0 flex-1">
-                    <span className="block text-xs font-bold text-[#566459]">Portada del curso (opcional)</span>
-                    <span className="block truncate text-[11px] text-[#829084]">{thumbnailFile?.name ?? "Seleccionar imagen"}</span>
+                    <span className="block text-xs font-bold text-[#c1cbc3]">Portada del curso (opcional)</span>
+                    <span className="block truncate text-[11px] text-[#9aa69d]">{thumbnailFile?.name ?? "Seleccionar imagen"}</span>
                   </span>
                   <input type="file" accept="image/png,image/jpeg,image/webp" onChange={handleThumbnailChange} disabled={isSubmitting} className="sr-only" />
                 </label>
@@ -958,37 +978,37 @@ export default function CreatorCourseWizard({
           {step === 1 && (
             <div className="mt-6 grid gap-5 sm:grid-cols-2">
               <div className="sm:col-span-2">
-                <label htmlFor="creator-content-title" className="text-xs font-bold text-[#566459]">{contentType === "course" ? "Título del curso" : "Título del material"}</label>
-                <input id="creator-content-title" value={title} onChange={(event) => setTitle(event.target.value.slice(0, 100))} maxLength={100} placeholder={contentType === "course" ? "Ej. Álgebra para Saber 11" : "Ej. Guía de funciones y ecuaciones"} disabled={isSubmitting} className="mt-2 h-12 w-full rounded-xl border border-[#d8e1d8] bg-white px-4 text-sm outline-none transition focus:border-[#4d9561] focus:ring-4 focus:ring-[#4d9561]/10" />
+                <label htmlFor="creator-content-title" className="text-xs font-bold text-[#c1cbc3]">{contentType === "course" ? "Título del curso" : "Título del material"}</label>
+                <input id="creator-content-title" value={title} onChange={(event) => setTitle(event.target.value.slice(0, 100))} maxLength={100} placeholder={contentType === "course" ? "Ej. Álgebra para Saber 11" : "Ej. Guía de funciones y ecuaciones"} disabled={isSubmitting} className="mt-2 h-12 w-full rounded-xl border border-[#3a423c] bg-[#171b18] px-4 text-sm outline-none transition focus:border-[#4f9a64] focus:ring-4 focus:ring-[#4d9561]/10" />
                 <p className="mt-1 text-right text-[10px] text-[#8b958c]">{title.length}/100</p>
               </div>
               <div className="sm:col-span-2">
-                <label htmlFor="creator-content-description" className="text-xs font-bold text-[#566459]">Descripción</label>
-                <textarea id="creator-content-description" value={description} onChange={(event) => setDescription(event.target.value.slice(0, 5000))} maxLength={5000} rows={4} placeholder="Explica qué aprenderá el estudiante..." disabled={isSubmitting} className="mt-2 w-full resize-y rounded-xl border border-[#d8e1d8] bg-white px-4 py-3 text-sm outline-none transition focus:border-[#4d9561] focus:ring-4 focus:ring-[#4d9561]/10" />
+                <label htmlFor="creator-content-description" className="text-xs font-bold text-[#c1cbc3]">Descripción</label>
+                <textarea id="creator-content-description" value={description} onChange={(event) => setDescription(event.target.value.slice(0, 5000))} maxLength={5000} rows={4} placeholder="Explica qué aprenderá el estudiante..." disabled={isSubmitting} className="mt-2 w-full resize-y rounded-xl border border-[#3a423c] bg-[#171b18] px-4 py-3 text-sm outline-none transition focus:border-[#4f9a64] focus:ring-4 focus:ring-[#4d9561]/10" />
               </div>
               <div>
-                <label htmlFor="creator-subject" className="text-xs font-bold text-[#566459]">Materia</label>
-                <select id="creator-subject" value={subject} onChange={(event) => setSubject(event.target.value)} disabled={isSubmitting} className="mt-2 h-12 w-full rounded-xl border border-[#d8e1d8] bg-white px-3 text-sm outline-none focus:border-[#4d9561]">
+                <label htmlFor="creator-subject" className="text-xs font-bold text-[#c1cbc3]">Materia</label>
+                <select id="creator-subject" value={subject} onChange={(event) => setSubject(event.target.value)} disabled={isSubmitting} className="mt-2 h-12 w-full rounded-xl border border-[#3a423c] bg-[#171b18] px-3 text-sm outline-none focus:border-[#4f9a64]">
                   {SUBJECTS.map((item) => <option key={item}>{item}</option>)}
                 </select>
               </div>
               {contentType === "course" ? (
                 <div>
-                  <label htmlFor="creator-course-name" className="text-xs font-bold text-[#566459]">Nombre del curso</label>
-                  <input id="creator-course-name" value={courseName} onChange={(event) => setCourseName(event.target.value)} placeholder="Ej. Preparación de Álgebra" disabled={isSubmitting} className="mt-2 h-12 w-full rounded-xl border border-[#d8e1d8] bg-white px-4 text-sm outline-none focus:border-[#4d9561]" />
+                  <label htmlFor="creator-course-name" className="text-xs font-bold text-[#c1cbc3]">Nombre del curso</label>
+                  <input id="creator-course-name" value={courseName} onChange={(event) => setCourseName(event.target.value)} placeholder="Ej. Preparación de Álgebra" disabled={isSubmitting} className="mt-2 h-12 w-full rounded-xl border border-[#3a423c] bg-[#171b18] px-4 text-sm outline-none focus:border-[#4f9a64]" />
                 </div>
               ) : (
                 <div>
-                  <label htmlFor="creator-material-type" className="text-xs font-bold text-[#566459]">Tipo de material</label>
-                  <select id="creator-material-type" value={materialType} onChange={(event) => setMaterialType(event.target.value)} disabled={isSubmitting} className="mt-2 h-12 w-full rounded-xl border border-[#d8e1d8] bg-white px-3 text-sm outline-none focus:border-[#4d9561]">
+                  <label htmlFor="creator-material-type" className="text-xs font-bold text-[#c1cbc3]">Tipo de material</label>
+                  <select id="creator-material-type" value={materialType} onChange={(event) => setMaterialType(event.target.value)} disabled={isSubmitting} className="mt-2 h-12 w-full rounded-xl border border-[#3a423c] bg-[#171b18] px-3 text-sm outline-none focus:border-[#4f9a64]">
                     {MATERIAL_TYPES.map((item) => <option key={item}>{item}</option>)}
                   </select>
                 </div>
               )}
               {contentType === "material" && (
                 <div className="sm:col-span-2">
-                  <label htmlFor="creator-material-focus" className="text-xs font-bold text-[#566459]">Tema o competencia ICFES</label>
-                  <input id="creator-material-focus" value={materialFocus} onChange={(event) => setMaterialFocus(event.target.value)} placeholder="Ej. Interpretación de gráficas y datos" disabled={isSubmitting} className="mt-2 h-12 w-full rounded-xl border border-[#d8e1d8] bg-white px-4 text-sm outline-none focus:border-[#4d9561]" />
+                  <label htmlFor="creator-material-focus" className="text-xs font-bold text-[#c1cbc3]">Tema o competencia ICFES</label>
+                  <input id="creator-material-focus" value={materialFocus} onChange={(event) => setMaterialFocus(event.target.value)} placeholder="Ej. Interpretación de gráficas y datos" disabled={isSubmitting} className="mt-2 h-12 w-full rounded-xl border border-[#3a423c] bg-[#171b18] px-4 text-sm outline-none focus:border-[#4f9a64]" />
                 </div>
               )}
             </div>
@@ -997,33 +1017,33 @@ export default function CreatorCourseWizard({
           {step === 2 && (
             contentType === "course" ? (
               <div className="mt-6 space-y-5">
-                <div className="rounded-2xl border border-[#e2eae2] bg-[#fbfdfb] p-4">
+                <div className="rounded-2xl border border-[#303732] bg-[#171b18] p-4">
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <h3 className="text-sm font-extrabold">Capítulos del curso</h3>
                       <p className="mt-1 text-xs text-[#78857a]">Organiza tus clases en el orden en que las estudiará el alumno.</p>
                     </div>
-                    <span className="rounded-full bg-[#e9f5ea] px-3 py-1 text-[11px] font-extrabold text-[#3b7449]">
+                    <span className="rounded-full bg-[#263b2b] px-3 py-1 text-[11px] font-extrabold text-[#3b7449]">
                       {1 + additionalChapters.length} {1 + additionalChapters.length === 1 ? "capítulo" : "capítulos"}
                     </span>
                   </div>
 
-                  <div className="mt-4 rounded-xl border border-[#dce8dc] bg-white p-3">
+                  <div className="mt-4 rounded-xl border border-[#3a423c] bg-[#171b18] p-3">
                     <div className="flex items-center gap-2">
-                      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#e8f3e8] text-[#438152]">
+                      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#263b2b] text-[#438152]">
                         <FileVideo className="h-4 w-4" />
                       </span>
-                      <span className="text-[10px] font-extrabold uppercase tracking-[.12em] text-[#708074]">Capítulo 1</span>
+                      <span className="text-[10px] font-extrabold uppercase tracking-[.12em] text-[#a2ada4]">Capítulo 1</span>
                     </div>
-                    <label htmlFor="creator-chapter-name" className="mt-3 block text-xs font-bold text-[#566459]">Nombre de la primera clase</label>
-                    <input id="creator-chapter-name" value={chapterName} onChange={(event) => setChapterName(event.target.value.slice(0,160))} maxLength={160} placeholder="Ej. Introducción y conceptos clave" disabled={isSubmitting} className="mt-2 h-11 w-full rounded-xl border border-[#d8e1d8] bg-white px-4 text-sm outline-none focus:border-[#4d9561]" />
-                    <p className="mt-2 truncate text-[11px] text-[#879187]">{videoFile?.name || "Video principal"}</p>
+                    <label htmlFor="creator-chapter-name" className="mt-3 block text-xs font-bold text-[#c1cbc3]">Nombre de la primera clase</label>
+                    <input id="creator-chapter-name" value={chapterName} onChange={(event) => setChapterName(event.target.value.slice(0,160))} maxLength={160} placeholder="Ej. Introducción y conceptos clave" disabled={isSubmitting} className="mt-2 h-11 w-full rounded-xl border border-[#3a423c] bg-[#171b18] px-4 text-sm outline-none focus:border-[#4f9a64]" />
+                    <p className="mt-2 truncate text-[11px] text-[#89948c]">{videoFile?.name || "Video principal"}</p>
                   </div>
 
                   {additionalChapters.map((chapter, index) => (
-                    <div key={chapter.id} className="mt-3 rounded-xl border border-[#e5ebe5] bg-white p-3">
+                    <div key={chapter.id} className="mt-3 rounded-xl border border-[#303732] bg-[#171b18] p-3">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[10px] font-extrabold uppercase tracking-[.12em] text-[#708074]">Capítulo {index + 2}</span>
+                        <span className="text-[10px] font-extrabold uppercase tracking-[.12em] text-[#a2ada4]">Capítulo {index + 2}</span>
                         <button
                           type="button"
                           onClick={() => setAdditionalChapters((current) => current.filter((item) => item.id !== chapter.id))}
@@ -1039,9 +1059,9 @@ export default function CreatorCourseWizard({
                         maxLength={160}
                         aria-label={`Nombre del capítulo ${index + 2}`}
                         disabled={isSubmitting}
-                        className="mt-2 h-11 w-full rounded-xl border border-[#d8e1d8] bg-white px-4 text-sm outline-none focus:border-[#4d9561]"
+                        className="mt-2 h-11 w-full rounded-xl border border-[#3a423c] bg-[#171b18] px-4 text-sm outline-none focus:border-[#4f9a64]"
                       />
-                      <p className="mt-2 truncate text-[11px] text-[#879187]">{chapter.file.name} · {formatBytes(chapter.file.size)} · Se optimiza antes de subir</p>
+                      <p className="mt-2 truncate text-[11px] text-[#89948c]">{chapter.file.name} · {formatBytes(chapter.file.size)} · Se optimiza antes de subir</p>
                     </div>
                   ))}
 
@@ -1058,11 +1078,11 @@ export default function CreatorCourseWizard({
                 <div className="rounded-2xl bg-[#f6faf6] p-5">
                   <h3 className="text-sm font-extrabold">Ficha del material</h3>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <span className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-[#49644e]">{materialType}</span>
-                    <span className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-[#49644e]">{subject}</span>
+                    <span className="rounded-full bg-[#171b18] px-3 py-1.5 text-xs font-semibold text-[#49644e]">{materialType}</span>
+                    <span className="rounded-full bg-[#171b18] px-3 py-1.5 text-xs font-semibold text-[#49644e]">{subject}</span>
                   </div>
-                  <p className="mt-3 text-xs text-[#758176]">{materialFile?.name || "Tu archivo aparecerá aquí"}</p>
-                  <p className="mt-2 text-xs text-[#758176]">{materialFocus}</p>
+                  <p className="mt-3 text-xs text-[#9aa69d]">{materialFile?.name || "Tu archivo aparecerá aquí"}</p>
+                  <p className="mt-2 text-xs text-[#9aa69d]">{materialFocus}</p>
                 </div>
               </div>
             )
@@ -1070,24 +1090,24 @@ export default function CreatorCourseWizard({
 
           {step === 3 && (
             <div className="mt-6 space-y-4">
-              <button type="button" onClick={() => setAccess("free")} disabled={isSubmitting} className={`w-full rounded-2xl border p-5 text-left transition-all duration-200 hover:-translate-y-0.5 disabled:cursor-not-allowed ${access === "free" ? "border-[#4a9a60] bg-[#f0f8f0] shadow-[0_5px_16px_rgba(37,137,75,.08)] ring-2 ring-[#4a9a60]/10" : "border-[#dfe7df] hover:bg-[#fafcfa]"}`}>
+              <button type="button" onClick={() => setAccess("free")} disabled={isSubmitting} className={`w-full rounded-2xl border p-5 text-left transition-all duration-200 hover:-translate-y-0.5 disabled:cursor-not-allowed ${access === "free" ? "border-[#4a9a60] bg-[#1d2a21] shadow-[0_5px_16px_rgba(37,137,75,.08)] ring-2 ring-[#4a9a60]/10" : "border-[#3a423c] hover:bg-[#1b201c]"}`}>
                 <span className="flex items-center justify-between gap-3">
                   <span className="text-base font-extrabold">Gratis</span>
                   {access === "free" && <CheckCircle2 className="h-5 w-5 text-[#25894b]" />}
                 </span>
-                <span className="mt-1 block text-sm text-[#758176]">Los estudiantes podrán acceder sin realizar una compra.</span>
+                <span className="mt-1 block text-sm text-[#9aa69d]">Los estudiantes podrán acceder sin realizar una compra.</span>
               </button>
-              <button type="button" onClick={() => setAccess("premium")} disabled={isSubmitting} className={`w-full rounded-2xl border p-5 text-left transition-all duration-200 hover:-translate-y-0.5 disabled:cursor-not-allowed ${access === "premium" ? "border-[#d38a3d] bg-[#fff7ec] shadow-[0_5px_16px_rgba(211,138,61,.10)] ring-2 ring-[#d38a3d]/10" : "border-[#dfe7df] hover:bg-[#fafcfa]"}`}>
+              <button type="button" onClick={() => setAccess("premium")} disabled={isSubmitting} className={`w-full rounded-2xl border p-5 text-left transition-all duration-200 hover:-translate-y-0.5 disabled:cursor-not-allowed ${access === "premium" ? "border-[#d38a3d] bg-[#2d261b] shadow-[0_5px_16px_rgba(211,138,61,.10)] ring-2 ring-[#d38a3d]/10" : "border-[#3a423c] hover:bg-[#1b201c]"}`}>
                 <span className="flex items-center justify-between gap-3">
                   <span className="text-base font-extrabold">Premium</span>
                   {access === "premium" && <CheckCircle2 className="h-5 w-5 text-[#c27b2e]" />}
                 </span>
-                <span className="mt-1 block text-sm text-[#758176]">Acceso mediante compra o membresía compatible.</span>
+                <span className="mt-1 block text-sm text-[#9aa69d]">Acceso mediante compra o membresía compatible.</span>
               </button>
               {access === "premium" && (
-                <div className="rounded-xl border border-[#efdfcb] bg-[#fffaf3] p-4">
-                  <label htmlFor="creator-price-band" className="text-xs font-bold text-[#69543d]">Banda de precio</label>
-                  <select id="creator-price-band" value={priceBand} onChange={(event) => setPriceBand(event.target.value)} disabled={isSubmitting} className="mt-2 h-11 w-full rounded-lg border border-[#e3d2bd] bg-white px-3 text-sm">
+                <div className="rounded-xl border border-[#efdfcb] bg-[#272219] p-4">
+                  <label htmlFor="creator-price-band" className="text-xs font-bold text-[#d4c4a5]">Banda de precio</label>
+                  <select id="creator-price-band" value={priceBand} onChange={(event) => setPriceBand(event.target.value)} disabled={isSubmitting} className="mt-2 h-11 w-full rounded-lg border border-[#574a32] bg-[#171b18] px-3 text-sm">
                     {PRICE_BANDS.map((band) => <option key={band}>{band}</option>)}
                   </select>
                 </div>
@@ -1097,24 +1117,24 @@ export default function CreatorCourseWizard({
 
           {step === 4 && (
             <div className="mt-6 space-y-5">
-              <div className="rounded-2xl border border-[#e0e8e0] bg-[#fbfdfb] p-5">
+              <div className="rounded-2xl border border-[#303732] bg-[#171b18] p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <h3 className="mt-0 text-lg font-black">{title}</h3>
-                    <p className="mt-1 text-sm text-[#748076]">{subject}{contentType === "course" ? " · " + courseName : " · " + materialType}</p>
+                    <p className="mt-1 text-sm text-[#9aa69d]">{subject}{contentType === "course" ? " · " + courseName : " · " + materialType}</p>
                   </div>
                 </div>
                 {contentType === "course" && (
                   <div className="mt-5">
                     {previewChapters.length > 1 && (
                       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-[10px] font-extrabold uppercase tracking-[.12em] text-[#738398]">Elegir capítulo</span>
+                        <span className="text-[10px] font-extrabold uppercase tracking-[.12em] text-[#9ba7a0]">Elegir capítulo</span>
                         <select
                           aria-label="Capítulo para previsualizar"
                           value={activePreviewChapter?.id ?? "main"}
                           onChange={(event) => setPreviewChapterId(event.target.value)}
                           disabled={isSubmitting}
-                          className="h-10 max-w-full rounded-xl border border-[#d8e1e9] bg-white px-3 text-xs font-bold text-[#34465d] outline-none transition focus:border-[#365b86] focus:ring-4 focus:ring-[#315681]/10"
+                          className="h-10 max-w-full rounded-xl border border-[#3a423c] bg-[#171b18] px-3 text-xs font-bold text-[#d2dbd4] outline-none transition focus:border-[#365b86] focus:ring-4 focus:ring-[#315681]/10"
                         >
                           {previewChapters.map((chapter, index) => (
                             <option key={chapter.id} value={chapter.id}>Capítulo {index + 1} · {chapter.title}</option>
@@ -1122,7 +1142,7 @@ export default function CreatorCourseWizard({
                         </select>
                       </div>
                     )}
-                    <div className="overflow-hidden rounded-2xl border border-[#e2e7ec] bg-white shadow-[0_16px_38px_rgba(15,23,42,.07)]">
+                    <div className="overflow-hidden rounded-2xl border border-[#303732] bg-[#171b18] shadow-[0_16px_38px_rgba(15,23,42,.07)]">
                       {preparedPreview?.chapterId === activePreviewChapterId && preparedPreview?.sourceFile === previewSourceFile ? (
                         <video
                           key={preparedPreview.url}
@@ -1134,17 +1154,17 @@ export default function CreatorCourseWizard({
                           className="aspect-video max-h-[480px] w-full bg-[#050d18] object-contain"
                         />
                       ) : (
-                        <div className="grid aspect-video place-items-center bg-white px-5 py-8 text-center text-[#18212b]">
+                        <div className="grid aspect-video place-items-center bg-[#171b18] px-5 py-8 text-center text-[#18212b]">
                           <div className="w-full max-w-md">
                             {previewStatus === "error" ? (
                               <>
                                 <p className="text-sm font-bold text-[#1c2938]">No se pudo preparar la vista previa</p>
-                                <p className="mt-2 text-xs leading-5 text-[#687789]">{previewError}</p>
+                                <p className="mt-2 text-xs leading-5 text-[#aab4ac]">{previewError}</p>
                                 <button
                                   type="button"
                                   onClick={() => setPreviewRetryKey((current) => current + 1)}
                                   disabled={isSubmitting}
-                                  className="mt-4 rounded-xl border border-[#d9e1e8] bg-white px-4 py-2.5 text-xs font-bold text-[#34465a] shadow-sm transition hover:border-[#b9c7d5] hover:bg-[#f7f9fb] disabled:opacity-40"
+                                  className="mt-4 rounded-xl border border-[#3a423c] bg-[#171b18] px-4 py-2.5 text-xs font-bold text-[#d2dbd4] shadow-sm transition hover:border-[#b9c7d5] hover:bg-[#1d2326] disabled:opacity-40"
                                 >
                                   Reintentar optimización
                                 </button>
@@ -1155,14 +1175,14 @@ export default function CreatorCourseWizard({
                                   <RubikCubeLoader />
                                 </div>
                                 <p className="mt-1 text-sm font-extrabold tracking-[-.01em] text-[#18212b]">Optimizando vista previa</p>
-                                <p className="mt-1 text-xs text-[#718093]">Preparando el vídeo que verán tus estudiantes</p>
-                                <div className="mx-auto mt-5 h-[7px] w-full max-w-[470px] overflow-hidden rounded-full bg-[#edf1f4] ring-1 ring-inset ring-[#e3e8ed]">
+                                <p className="mt-1 text-xs text-[#a0aaa3]">Preparando el vídeo que verán tus estudiantes</p>
+                                <div className="mx-auto mt-5 h-[7px] w-full max-w-[470px] overflow-hidden rounded-full bg-[#252b27] ring-1 ring-inset ring-[#e3e8ed]">
                                   <div
                                     className="h-full rounded-full bg-gradient-to-r from-[#258b50] via-[#40b66e] to-[#8bd6a5] transition-[width] duration-200"
                                     style={{ width: previewProgress + "%" }}
                                   />
                                 </div>
-                                <p className="mx-auto mt-2 w-full max-w-[470px] text-right text-[10px] font-bold tabular-nums text-[#7a8795]">{previewProgress}%</p>
+                                <p className="mx-auto mt-2 w-full max-w-[470px] text-right text-[10px] font-bold tabular-nums text-[#9ca79f]">{previewProgress}%</p>
                               </>
                             )}
                           </div>
@@ -1170,7 +1190,7 @@ export default function CreatorCourseWizard({
                       )}
                     </div>
                     {preparedPreview?.chapterId === activePreviewChapterId && preparedPreview?.sourceFile === previewSourceFile && (
-                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-[#6d7d91]">
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-[#9ca79f]">
                         <span>Versión optimizada · {formatBytes(preparedPreview.file.size)}</span>
                         <span>
                           {preparedPreview.file.size < preparedPreview.sourceFile.size
@@ -1182,12 +1202,12 @@ export default function CreatorCourseWizard({
                   </div>
                 )}
                 <p className="mt-4 text-sm leading-6 text-[#68756b]">{description}</p>
-                <div className="mt-4 border-t border-[#e5ece5] pt-4 text-xs text-[#647166]">
+                <div className="mt-4 border-t border-[#e5ece5] pt-4 text-xs text-[#9ca79f]">
                   {contentType === "course" ? (
                     <div className="space-y-2">
                       {[{ title: chapterName, file: selectedFile }, ...additionalChapters].map((chapter, index) => (
                         <p key={index} className="font-semibold">
-                          Capítulo {index + 1} · {chapter.title} <span className="font-normal text-[#879187]">— {chapter.file?.name ?? "Video pendiente"}</span>
+                          Capítulo {index + 1} · {chapter.title} <span className="font-normal text-[#89948c]">— {chapter.file?.name ?? "Video pendiente"}</span>
                         </p>
                       ))}
                     </div>
@@ -1201,7 +1221,7 @@ export default function CreatorCourseWizard({
                 </div>
               </div>
 
-              <label className={`group flex cursor-pointer items-center gap-4 rounded-2xl border px-4 py-4 transition-all duration-300 ${rightsConfirmed ? "border-[#8cc99b] bg-[#f5fbf6] shadow-[0_10px_26px_rgba(39,132,59,.08)]" : "border-[#e0e7ee] bg-white hover:border-[#b9c9dc] hover:bg-[#f9fbfd]"}`}>
+              <label className={`group flex cursor-pointer items-center gap-4 rounded-2xl border px-4 py-4 transition-all duration-300 ${rightsConfirmed ? "border-[#8cc99b] bg-[#1d2a21] shadow-[0_10px_26px_rgba(39,132,59,.08)]" : "border-[#3a423c] bg-[#171b18] hover:border-[#b9c9dc] hover:bg-[#1d2326]"}`}>
                 <input
                   type="checkbox"
                   checked={rightsConfirmed}
@@ -1215,7 +1235,7 @@ export default function CreatorCourseWizard({
                 </span>
               </label>
               {access === "premium" && (
-                <div className="rounded-xl bg-[#fff7e9] p-4 text-xs leading-5 text-[#806447]">
+                <div className="rounded-xl bg-[#272219] p-4 text-xs leading-5 text-[#c9b58d]">
                   El contenido premium quedará pendiente de aprobación comercial. Las ventas y membresías se activarán en una fase posterior.
                 </div>
               )}
@@ -1224,14 +1244,14 @@ export default function CreatorCourseWizard({
 
           {isSubmitting && (
             <div className="mt-7" aria-live="polite">
-              <div className="flex items-center justify-between gap-3 text-xs font-bold text-[#2c4665]">
+              <div className="flex items-center justify-between gap-3 text-xs font-bold text-[#c9d7e7]">
                 <span className="flex min-w-0 items-center gap-2">
-                  <LoaderCircle className="h-4 w-4 shrink-0 animate-spin text-[#385e88]" />
+                  <LoaderCircle className="h-4 w-4 shrink-0 animate-spin text-[#a9c4e4]" />
                   <span className="truncate">{uploadStage || "Preparando tu contenido"}</span>
                 </span>
-                <span className="shrink-0 font-extrabold tabular-nums text-[#183454]">{uploadProgress}%</span>
+                <span className="shrink-0 font-extrabold tabular-nums text-[#d2e2f4]">{uploadProgress}%</span>
               </div>
-              <div className="mt-3 h-[7px] overflow-hidden rounded-full bg-[#e8edf4] shadow-[inset_0_1px_2px_rgba(15,35,60,.08)]">
+              <div className="mt-3 h-[7px] overflow-hidden rounded-full bg-[#252b27] shadow-[inset_0_1px_2px_rgba(15,35,60,.08)]">
                 <div
                   className="h-full rounded-full bg-gradient-to-r from-[#142842] via-[#315a88] to-[#9abce4] shadow-[0_0_16px_rgba(55,100,153,.28)] transition-[width] duration-300"
                   style={{ width: uploadProgress + "%" }}
@@ -1242,14 +1262,14 @@ export default function CreatorCourseWizard({
 
           {submitError && <p role="alert" className="mt-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">{submitError}</p>}
           {submitMessage && (
-            <div className={`mt-5 rounded-xl border p-4 text-sm font-semibold ${publishedStatus === "published" ? "border-[#bfe3c7] bg-[#eff9f0] text-[#28623a]" : "border-[#ecd8b9] bg-[#fff8ed] text-[#7d592e]"}`}>
+            <div className={`mt-5 rounded-xl border p-4 text-sm font-semibold ${publishedStatus === "published" ? "border-[#bfe3c7] bg-[#1d2a21] text-[#28623a]" : "border-[#ecd8b9] bg-[#2d261b] text-[#7d592e]"}`}>
               {submitMessage}
               {publishedStatus === "published" && <Link href="/aprender" className="ml-2 underline underline-offset-2">Ver Explorador</Link>}
               {publishedStatus === "pending_review" && <Link href="/profesor" className="ml-2 underline underline-offset-2">Volver al panel</Link>}
             </div>
           )}
 
-          <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[#e7ece7] pt-5">
+          <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[#303732] pt-5">
             {step > 0 && !publishedStatus ? (
               <button type="button" onClick={() => setStep((current) => Math.max(0, current - 1))} disabled={isSubmitting} className={quietButton}>
                 Anterior
@@ -1257,7 +1277,7 @@ export default function CreatorCourseWizard({
             ) : <span />}
             {step < steps.length - 1 ? (
               <button type="button" onClick={nextStep} disabled={!canContinue || isSubmitting || Boolean(publishedStatus)} className={primaryButton}>
-                <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 -skew-x-[-20deg] bg-white/20 transition-transform duration-700 group-hover:translate-x-[420%]" />
+                <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 -skew-x-[-20deg] bg-[#171b18]/20 transition-transform duration-700 group-hover:translate-x-[420%]" />
                 <span className="relative z-10">Continuar</span>
               </button>
             ) : (
@@ -1271,10 +1291,10 @@ export default function CreatorCourseWizard({
 
         <aside className="hidden xl:block">
           <div className="sticky top-6 space-y-4">
-            <div className="overflow-hidden rounded-xl border border-[#e4e9e4] bg-white">
-              <div className="border-b border-[#edf0ed] px-4 py-3">
-                <h2 className="text-xs font-bold text-[#354138]">Resumen del contenido</h2>
-                <p className="mt-0.5 text-[10px] text-[#8a958d]">Se actualiza mientras completas el editor.</p>
+            <div className="overflow-hidden rounded-xl border border-[#303732] bg-[#171b18]">
+              <div className="border-b border-[#303732] px-4 py-3">
+                <h2 className="text-xs font-bold text-[#dce4dd]">Resumen del contenido</h2>
+                <p className="mt-0.5 text-[10px] text-[#89948c]">Se actualiza mientras completas el editor.</p>
               </div>
               <div className="p-4">
                 <div className="flex aspect-video items-center justify-center overflow-hidden rounded-lg bg-gradient-to-br from-[#1d3228] via-[#476b54] to-[#9aaf9c]">
@@ -1286,45 +1306,45 @@ export default function CreatorCourseWizard({
                 </div>
                 <p className="mt-3 line-clamp-2 text-sm font-bold text-[#29352d]">{title.trim() || "Título de tu contenido"}</p>
                 <p className="mt-1 text-[11px] text-[#849087]">{subject} · {contentType === "course" ? "Curso en vídeo" : materialType}</p>
-                <div className="mt-4 space-y-2 border-t border-[#edf0ed] pt-3">
+                <div className="mt-4 space-y-2 border-t border-[#303732] pt-3">
                   <div className="flex items-center justify-between gap-3 text-[11px]">
-                    <span className="text-[#8a958d]">Archivo</span>
-                    <span className="max-w-[165px] truncate font-semibold text-[#58645b]">{selectedFile?.name ?? "Sin seleccionar"}</span>
+                    <span className="text-[#89948c]">Archivo</span>
+                    <span className="max-w-[165px] truncate font-semibold text-[#cad2cb]">{selectedFile?.name ?? "Sin seleccionar"}</span>
                   </div>
                   {selectedFile && (
                     <div className="flex items-center justify-between text-[11px]">
-                      <span className="text-[#8a958d]">Tamaño original</span>
-                      <span className="font-semibold text-[#58645b]">{formattedSize}</span>
+                      <span className="text-[#89948c]">Tamaño original</span>
+                      <span className="font-semibold text-[#cad2cb]">{formattedSize}</span>
                     </div>
                   )}
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="text-[#8a958d]">Acceso</span>
-                    <span className="font-semibold text-[#58645b]">{access === "free" ? "Gratis" : "Premium"}</span>
+                    <span className="text-[#89948c]">Acceso</span>
+                    <span className="font-semibold text-[#cad2cb]">{access === "free" ? "Gratis" : "Premium"}</span>
                   </div>
                 </div>
               </div>
             </div>
 
-            <div className="rounded-xl border border-[#e4e9e4] bg-white p-4">
-              <h3 className="text-xs font-bold text-[#354138]">Progreso de configuración</h3>
+            <div className="rounded-xl border border-[#303732] bg-[#171b18] p-4">
+              <h3 className="text-xs font-bold text-[#dce4dd]">Progreso de configuración</h3>
               <div className="mt-3 space-y-3">
                 {steps.map((label, index) => (
                   <div key={label} className="flex items-center gap-2.5">
-                    <span className={"flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[9px] font-bold " + (index < step ? "bg-[#e8f4eb] text-[#287541]" : index === step ? "bg-[#238447] text-white" : "bg-[#f0f2f0] text-[#929b94]")}>
+                    <span className={"flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[9px] font-bold " + (index < step ? "bg-[#e8f4eb] text-[#287541]" : index === step ? "bg-[#238447] text-white" : "bg-[#252b27] text-[#929b94]")}>
                       {index < step ? <CheckCircle2 className="h-3.5 w-3.5" /> : index + 1}
                     </span>
-                    <span className={"text-[11px] " + (index === step ? "font-bold text-[#354138]" : index < step ? "font-semibold text-[#63806a]" : "text-[#909a92]")}>{label}</span>
+                    <span className={"text-[11px] " + (index === step ? "font-bold text-[#dce4dd]" : index < step ? "font-semibold text-[#63806a]" : "text-[#909a92]")}>{label}</span>
                     {index === step && <span className="ml-auto text-[9px] font-bold uppercase tracking-[.1em] text-[#2d7b45]">Actual</span>}
                   </div>
                 ))}
               </div>
               {contentType === "course" && previewStatus === "optimizing" && (
-                <div className="mt-4 border-t border-[#edf0ed] pt-3">
+                <div className="mt-4 border-t border-[#303732] pt-3">
                   <div className="flex items-center justify-between text-[10px] font-semibold text-[#66746a]">
                     <span>Optimización del vídeo</span>
                     <span className="tabular-nums">{previewProgress}%</span>
                   </div>
-                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#edf1ed]">
+                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#252b27]">
                     <div className="h-full rounded-full bg-[#2c9653] transition-[width] duration-200" style={{ width: previewProgress + "%" }} />
                   </div>
                 </div>

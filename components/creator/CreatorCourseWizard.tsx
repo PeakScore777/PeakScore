@@ -15,20 +15,18 @@ import {
   LoaderCircle,
   Upload,
   X,
-  Plus,
   Video,
 } from "lucide-react";
 
 const SUBJECTS = ["Matemáticas", "Lectura Crítica", "Ciencias Naturales", "Sociales y Ciudadanas", "Inglés"];
 const PRICE_BANDS = ["Inicial", "Básica", "Intermedia", "Avanzada", "Especializada"];
 const MATERIAL_TYPES = ["Guía de estudio", "Taller de ejercicios", "Simulacro ICFES", "Resumen", "Banco de preguntas", "Otro"];
-const COURSE_STEPS = ["Archivo", "Detalles", "Elementos del vídeo", "Comprobaciones", "Visibilidad"] as const;
+const COURSE_STEPS = ["Archivo", "Detalles", "Comprobaciones", "Visibilidad"] as const;
 const MATERIAL_STEPS = ["Archivo", "Detalles", "Material", "Comprobaciones", "Visibilidad"] as const;
 
 type ContentType = "course" | "material";
 type AccessType = "free" | "premium";
 type AssetKind = "course_video" | "material_file" | "thumbnail";
-type ChapterDraft = { id: string; title: string; file: File };
 type PreparedVideoPreview = { chapterId: string; sourceFile: File; file: File; url: string; cleanup: () => Promise<void> };
 type ThumbnailFrameOption = { id: string; file: File; previewUrl: string; timeLabel: string };
 
@@ -476,9 +474,6 @@ export default function CreatorCourseWizard({
   const [description, setDescription] = useState("");
   const [subject, setSubject] = useState(SUBJECTS[0]);
   const [courseName, setCourseName] = useState("");
-  const [chapterName, setChapterName] = useState("");
-  const [additionalChapters, setAdditionalChapters] = useState<ChapterDraft[]>([]);
-  const [chapterError, setChapterError] = useState("");
   const [materialType, setMaterialType] = useState(MATERIAL_TYPES[0]);
   const [materialFocus, setMaterialFocus] = useState("");
   const [access, setAccess] = useState<AccessType>("free");
@@ -490,7 +485,6 @@ export default function CreatorCourseWizard({
   const [submitError, setSubmitError] = useState("");
   const [submitMessage, setSubmitMessage] = useState("");
   const [publishedStatus, setPublishedStatus] = useState<"published" | "pending_review" | null>(null);
-  const [previewChapterId, setPreviewChapterId] = useState("main");
   const [preparedPreview, setPreparedPreview] = useState<PreparedVideoPreview | null>(null);
   const [previewStatus, setPreviewStatus] = useState<"idle" | "optimizing" | "ready" | "error">("idle");
   const [previewProgress, setPreviewProgress] = useState(0);
@@ -509,12 +503,8 @@ export default function CreatorCourseWizard({
   const steps = contentType === "course" ? COURSE_STEPS : MATERIAL_STEPS;
   const modalStepLabels = steps.slice(1);
   const selectedFile = contentType === "course" ? videoFile : materialFile;
-  const previewChapters = contentType === "course" && videoFile
-    ? [{ id: "main", title: chapterName.trim() || "Capítulo 1", file: videoFile }, ...additionalChapters]
-    : [];
-  const activePreviewChapter = previewChapters.find((chapter) => chapter.id === previewChapterId) ?? previewChapters[0] ?? null;
-  const previewSourceFile = activePreviewChapter?.file ?? null;
-  const activePreviewChapterId = activePreviewChapter?.id ?? null;
+  const previewSourceFile = contentType === "course" ? videoFile : null;
+  const activePreviewChapterId = previewSourceFile ? "main" : null;
 
   const formattedSize = useMemo(() => {
     if (!selectedFile) return "";
@@ -609,9 +599,6 @@ export default function CreatorCourseWizard({
     setVideoFile(null);
     setMaterialFile(null);
     setThumbnailFile(null);
-    setAdditionalChapters([]);
-    setChapterError("");
-    setPreviewChapterId("main");
     setPreviewRetryKey((current) => current + 1);
   }
 
@@ -621,6 +608,10 @@ export default function CreatorCourseWizard({
     if (!file) return;
 
     const kind: AssetKind = contentType === "course" ? "course_video" : "material_file";
+    if (kind === "course_video" && selected.length > 1) {
+      setFileError("Cada curso admite un solo vídeo. Para publicar otro vídeo, crea otro curso independiente.");
+      return;
+    }
     const maxBytes = kind === "course_video" ? CREATOR_VIDEO_SOURCE_LIMIT_BYTES : 15 * 1024 * 1024;
     const invalidFile = selected.find((candidate) => {
       const mime = mimeForFile(candidate, kind);
@@ -636,18 +627,9 @@ export default function CreatorCourseWizard({
     setFileError("");
     if (contentType === "course") {
       const mainTitle = file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
-      const chapters = selected.slice(1).map((chapterFile) => ({
-        id: crypto.randomUUID(),
-        title: chapterFile.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim().slice(0, 160),
-        file: chapterFile,
-      }));
       setVideoFile(file);
-      setAdditionalChapters(chapters);
-      setChapterError("");
-      setPreviewChapterId("main");
       setTitle((current) => current.trim() ? current : mainTitle.slice(0, 100));
-      setCourseName((current) => current.trim() ? current : mainTitle.slice(0, 160));
-      setChapterName((current) => current.trim() ? current : mainTitle.slice(0, 160));
+      setCourseName((current) => current.trim() ? current : mainTitle.slice(0, 120));
       if (modalMode) setStep(1);
     } else {
       setMaterialFile(file);
@@ -666,31 +648,6 @@ export default function CreatorCourseWizard({
     event.preventDefault();
     event.stopPropagation();
     acceptMainFiles(Array.from(event.dataTransfer.files ?? []));
-  }
-
-  function handleAdditionalChaptersChange(event: ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(event.target.files ?? []);
-    const valid: ChapterDraft[] = [];
-    const maxBytes = CREATOR_VIDEO_SOURCE_LIMIT_BYTES;
-
-    for (const file of files) {
-      if (mimeForFile(file, "course_video") !== "video/mp4" && mimeForFile(file, "course_video") !== "video/webm") {
-        setChapterError("Cada capítulo adicional debe ser un video MP4 o WebM.");
-        event.target.value = "";
-        return;
-      }
-      if (file.size <= 0 || file.size > maxBytes) {
-        setChapterError("Cada video de capítulo puede pesar máximo 1 GB antes de optimizarlo.");
-        event.target.value = "";
-        return;
-      }
-      const baseTitle = file.name.replace(/\.[^.]+$/, "").slice(0, 160);
-      valid.push({ id: crypto.randomUUID(), title: baseTitle, file });
-    }
-
-    setChapterError("");
-    setAdditionalChapters((current) => [...current, ...valid]);
-    event.target.value = "";
   }
 
   function handleThumbnailChange(event: ChangeEvent<HTMLInputElement>) {

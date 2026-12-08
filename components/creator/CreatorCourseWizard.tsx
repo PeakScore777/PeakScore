@@ -602,71 +602,57 @@ export default function CreatorCourseWizard({
     setPreviewRetryKey((current) => current + 1);
   }
 
-  function acceptMainFile(file: File | null) {
+  function acceptMainFiles(files: File[]) {
+    const selected = files.filter(Boolean);
+    const file = selected[0];
     if (!file) return;
 
     const kind: AssetKind = contentType === "course" ? "course_video" : "material_file";
-    const mime = mimeForFile(file, kind);
     const maxBytes = kind === "course_video" ? CREATOR_VIDEO_SOURCE_LIMIT_BYTES : 15 * 1024 * 1024;
-    if (!mime || file.size <= 0 || file.size > maxBytes) {
+    const invalidFile = selected.find((candidate) => {
+      const mime = mimeForFile(candidate, kind);
+      return !mime || candidate.size <= 0 || candidate.size > maxBytes;
+    });
+    if (invalidFile) {
       setFileError(kind === "course_video"
-        ? "Usa un video MP4 o WebM de máximo 1 GB. PeakScore lo optimiza antes de subirlo."
-        : "Usa PDF, DOC, DOCX, PPT, PPTX, XLS o XLSX de máximo 15 MB.");
+        ? "Cada vídeo debe ser MP4 o WebM y pesar máximo 1 GB antes de optimizarlo."
+        : "Usa un archivo PDF, DOC, DOCX, PPT, PPTX, XLS o XLSX de máximo 15 MB.");
       return;
     }
 
     setFileError("");
     if (contentType === "course") {
+      const mainTitle = file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
+      const chapters = selected.slice(1).map((chapterFile) => ({
+        id: crypto.randomUUID(),
+        title: chapterFile.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim().slice(0, 160),
+        file: chapterFile,
+      }));
       setVideoFile(file);
-      const baseTitle = file.name.replace(/\\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
-      setTitle((current) => current.trim() ? current : baseTitle.slice(0, 100));
-      setCourseName((current) => current.trim() ? current : baseTitle.slice(0, 160));
-      setChapterName((current) => current.trim() ? current : baseTitle.slice(0, 160));
+      setAdditionalChapters(chapters);
+      setChapterError("");
+      setPreviewChapterId("main");
+      setTitle((current) => current.trim() ? current : mainTitle.slice(0, 100));
+      setCourseName((current) => current.trim() ? current : mainTitle.slice(0, 160));
+      setChapterName((current) => current.trim() ? current : mainTitle.slice(0, 160));
       if (modalMode) setStep(1);
     } else {
       setMaterialFile(file);
-      const baseTitle = file.name.replace(/\\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
+      const baseTitle = file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
       setTitle((current) => current.trim() ? current : baseTitle.slice(0, 100));
       if (modalMode) setStep(1);
     }
   }
 
   function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
-    acceptMainFile(event.target.files?.[0] ?? null);
+    acceptMainFiles(Array.from(event.target.files ?? []));
     event.target.value = "";
   }
 
   function handleMainFileDrop(event: React.DragEvent<HTMLDivElement>) {
     event.preventDefault();
     event.stopPropagation();
-    acceptMainFile(event.dataTransfer.files?.[0] ?? null);
-  }
-
-  function captureCurrentVideoFrame() {
-    const video = videoPreviewRef.current;
-    if (!video || video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
-      setFileError("Espera a que el vídeo termine de cargar para seleccionar un fotograma.");
-      return;
-    }
-
-    const canvas = document.createElement("canvas");
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    const context = canvas.getContext("2d");
-    if (!context) {
-      setFileError("No se pudo preparar el fotograma. Sube una miniatura desde tu dispositivo.");
-      return;
-    }
-    context.drawImage(video, 0, 0, canvas.width, canvas.height);
-    canvas.toBlob((blob) => {
-      if (!blob) {
-        setFileError("No se pudo generar la miniatura del vídeo.");
-        return;
-      }
-      const filename = (videoFile?.name.replace(/\\.[^.]+$/, "") || "peakscore-video") + "-miniatura.jpg";
-      setThumbnailFile(new File([blob], filename, { type: "image/jpeg" }));
-      setFileError("");
-    }, "image/jpeg", 0.92);
+    acceptMainFiles(Array.from(event.dataTransfer.files ?? []));
   }
 
   function handleAdditionalChaptersChange(event: ChangeEvent<HTMLInputElement>) {
@@ -950,6 +936,7 @@ export default function CreatorCourseWizard({
                   Seleccionar {contentType === "course" ? "archivos" : "archivo"}
                   <input
                     type="file"
+                    multiple={contentType === "course"}
                     accept={contentType === "course" ? "video/mp4,video/webm,.mp4,.webm" : ".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx"}
                     onChange={handleFileChange}
                     disabled={isSubmitting || Boolean(publishedStatus)}

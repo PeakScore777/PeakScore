@@ -150,6 +150,124 @@ function uploadWithTus(
   });
 }
 
+
+function RubikCubeLoader() {
+  const faces = [
+    { name: "front", color: "#d92e35" },
+    { name: "back", color: "#f28c20" },
+    { name: "right", color: "#2459c6" },
+    { name: "left", color: "#249653" },
+    { name: "top", color: "#f7f7f2" },
+    { name: "bottom", color: "#f2c51b" },
+  ];
+
+  return (
+    <>
+      <style>{\`
+        .ps-rubik-scene {
+          display: grid;
+          width: 164px;
+          height: 150px;
+          place-items: center;
+          perspective: 760px;
+          overflow: visible;
+          isolation: isolate;
+        }
+
+        .ps-rubik-scene::after {
+          content: "";
+          position: absolute;
+          z-index: -1;
+          bottom: 7px;
+          width: 104px;
+          height: 18px;
+          border-radius: 50%;
+          background: rgba(24, 35, 48, .12);
+          filter: blur(12px);
+          animation: ps-rubik-shadow 5.5s ease-in-out infinite;
+        }
+
+        .ps-rubik-cube {
+          --cube-size: 88px;
+          position: relative;
+          width: var(--cube-size);
+          height: var(--cube-size);
+          transform-style: preserve-3d;
+          animation: ps-rubik-turn 10s linear infinite;
+          will-change: transform;
+          filter: drop-shadow(0 8px 7px rgba(20, 30, 42, .12));
+        }
+
+        .ps-rubik-cube__face {
+          position: absolute;
+          inset: 0;
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          grid-template-rows: repeat(3, minmax(0, 1fr));
+          gap: 3px;
+          padding: 5px;
+          border: 1px solid #17191d;
+          border-radius: 8px;
+          background: #17191d;
+          backface-visibility: hidden;
+          -webkit-backface-visibility: hidden;
+          box-sizing: border-box;
+        }
+
+        .ps-rubik-cube__sticker {
+          min-width: 0;
+          min-height: 0;
+          border: 1px solid rgba(0, 0, 0, .2);
+          border-radius: 3px;
+          background: linear-gradient(145deg, rgba(255,255,255,.24), transparent 58%), var(--sticker-color);
+          box-shadow: inset 0 1px 1px rgba(255,255,255,.2), inset 0 -2px 3px rgba(0,0,0,.14);
+        }
+
+        .ps-rubik-cube__face--front { transform: rotateY(0deg) translateZ(44px); }
+        .ps-rubik-cube__face--back { transform: rotateY(180deg) translateZ(44px); }
+        .ps-rubik-cube__face--right { transform: rotateY(90deg) translateZ(44px); }
+        .ps-rubik-cube__face--left { transform: rotateY(-90deg) translateZ(44px); }
+        .ps-rubik-cube__face--top { transform: rotateX(90deg) translateZ(44px); }
+        .ps-rubik-cube__face--bottom { transform: rotateX(-90deg) translateZ(44px); }
+
+        @keyframes ps-rubik-turn {
+          from { transform: rotateX(-24deg) rotateY(-35deg); }
+          to { transform: rotateX(336deg) rotateY(325deg); }
+        }
+
+        @keyframes ps-rubik-shadow {
+          0%, 100% { transform: scale(.82); opacity: .55; }
+          50% { transform: scale(1.08); opacity: .85; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .ps-rubik-cube,
+          .ps-rubik-scene::after {
+            animation: none !important;
+          }
+          .ps-rubik-cube { transform: rotateX(-24deg) rotateY(-35deg); }
+        }
+      \`}</style>
+      <div className="ps-rubik-scene" role="img" aria-label="Cubo de Rubik animado">
+        <div className="ps-rubik-cube">
+          {faces.map((face) => (
+            <div
+              key={face.name}
+              className={\`ps-rubik-cube__face ps-rubik-cube__face--\${face.name}\`}
+              style={{ "--sticker-color": face.color } as React.CSSProperties}
+              aria-hidden="true"
+            >
+              {Array.from({ length: 9 }, (_, index) => (
+                <span className="ps-rubik-cube__sticker" key={index} />
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}
+
 export default function CreatorCourseWizard({
   initialType = "course",
 }: {
@@ -815,7 +933,7 @@ export default function CreatorCourseWizard({
                         </select>
                       </div>
                     )}
-                    <div className="overflow-hidden rounded-2xl border border-[#dce4ef] bg-[#071426] shadow-[0_16px_38px_rgba(8,26,49,.16)]">
+                    <div className="overflow-hidden rounded-2xl border border-[#e2e7ec] bg-white shadow-[0_16px_38px_rgba(15,23,42,.07)]">
                       {preparedPreview?.chapterId === activePreviewChapterId && preparedPreview?.sourceFile === previewSourceFile ? (
                         <video
                           key={preparedPreview.url}
@@ -827,35 +945,35 @@ export default function CreatorCourseWizard({
                           className="aspect-video max-h-[480px] w-full bg-[#050d18] object-contain"
                         />
                       ) : (
-                        <div className="grid aspect-video place-items-center px-5 py-8 text-center text-white">
+                        <div className="grid aspect-video place-items-center bg-white px-5 py-8 text-center text-[#18212b]">
                           <div className="w-full max-w-md">
                             {previewStatus === "error" ? (
                               <>
-                                <p className="text-sm font-bold text-[#f4f7fb]">No se pudo preparar la vista previa</p>
-                                <p className="mt-2 text-xs leading-5 text-[#b6c5d9]">{previewError}</p>
+                                <p className="text-sm font-bold text-[#1c2938]">No se pudo preparar la vista previa</p>
+                                <p className="mt-2 text-xs leading-5 text-[#687789]">{previewError}</p>
                                 <button
                                   type="button"
                                   onClick={() => setPreviewRetryKey((current) => current + 1)}
                                   disabled={isSubmitting}
-                                  className="mt-4 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-white/15 disabled:opacity-40"
+                                  className="mt-4 rounded-xl border border-[#d9e1e8] bg-white px-4 py-2.5 text-xs font-bold text-[#34465a] shadow-sm transition hover:border-[#b9c7d5] hover:bg-[#f7f9fb] disabled:opacity-40"
                                 >
                                   Reintentar optimización
                                 </button>
                               </>
                             ) : (
                               <>
-                                <div className="mx-auto flex size-12 items-center justify-center rounded-2xl border border-white/15 bg-white/[0.06] shadow-[0_8px_24px_rgba(0,0,0,.18)]">
-                                  <LoaderCircle className="size-5 animate-spin text-[#b8d2f2]" />
+                                <div className="mx-auto flex justify-center">
+                                  <RubikCubeLoader />
                                 </div>
-                                <p className="mt-4 text-sm font-bold">Optimizando vista previa</p>
-                                <p className="mt-1 text-xs text-[#a8bad1]">Preparando el video que verán tus estudiantes</p>
-                                <div className="mt-5 h-[6px] overflow-hidden rounded-full bg-white/10">
+                                <p className="mt-1 text-sm font-extrabold tracking-[-.01em] text-[#18212b]">Optimizando vista previa</p>
+                                <p className="mt-1 text-xs text-[#718093]">Preparando el vídeo que verán tus estudiantes</p>
+                                <div className="mx-auto mt-5 h-[7px] w-full max-w-[470px] overflow-hidden rounded-full bg-[#edf1f4] ring-1 ring-inset ring-[#e3e8ed]">
                                   <div
-                                    className="h-full rounded-full bg-gradient-to-r from-[#496b9b] via-[#8fb5e3] to-[#d8e8fb] shadow-[0_0_16px_rgba(123,170,225,.38)] transition-[width] duration-200"
+                                    className="h-full rounded-full bg-gradient-to-r from-[#258b50] via-[#40b66e] to-[#8bd6a5] transition-[width] duration-200"
                                     style={{ width: previewProgress + "%" }}
                                   />
                                 </div>
-                                <p className="mt-2 text-right text-[10px] font-semibold tabular-nums text-[#a8bad1]">{previewProgress}%</p>
+                                <p className="mx-auto mt-2 w-full max-w-[470px] text-right text-[10px] font-bold tabular-nums text-[#7a8795]">{previewProgress}%</p>
                               </>
                             )}
                           </div>

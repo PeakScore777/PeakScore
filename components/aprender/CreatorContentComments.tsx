@@ -1,8 +1,22 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { LoaderCircle, Smile } from "lucide-react";
+import {
+  Check,
+  Copy,
+  LoaderCircle,
+  MoreVertical,
+  Pencil,
+  Pin,
+  PinOff,
+  Reply,
+  Smile,
+  ThumbsDown,
+  ThumbsUp,
+  Trash2,
+  X,
+} from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 
 type CommentRow = {
@@ -12,104 +26,242 @@ type CommentRow = {
   parent_id: string | null;
   body: string;
   is_hidden: boolean;
+  is_pinned: boolean;
   creator_hearted: boolean;
   created_at: string;
+  updated_at: string;
 };
 
-type ProfileRow = { id: string; full_name: string | null };
+type CommunityProfileRow = {
+  user_id: string;
+  display_name: string | null;
+  account_name: string | null;
+  avatar_path: string | null;
+};
+
+type ProfileRow = {
+  id: string;
+  full_name: string | null;
+  avatar_url: string | null;
+};
+
+type CommentReactionStats = {
+  likes: number;
+  dislikes: number;
+  reaction: "like" | "dislike" | null;
+};
+
+type CommentReactionRpcRow = {
+  like_count: number | string;
+  dislike_count: number | string;
+  viewer_reaction: "like" | "dislike" | null;
+};
 
 function initials(value: string) {
   return value.trim().split(/\s+/).filter(Boolean).slice(0, 2)
     .map((part) => part.charAt(0).toLocaleUpperCase("es")).join("") || "PS";
 }
 
-function formatDate(value: string) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat("es-CO", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  }).format(date);
+function relativeTime(value: string) {
+  const timestamp = new Date(value).getTime();
+  if (!Number.isFinite(timestamp)) return "";
+  const seconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
+  if (seconds < 60) return "hace " + seconds + (seconds === 1 ? " segundo" : " segundos");
+  if (seconds < 3600) {
+    const minutes = Math.floor(seconds / 60);
+    return "hace " + minutes + (minutes === 1 ? " minuto" : " minutos");
+  }
+  if (seconds < 86400) {
+    const hours = Math.floor(seconds / 3600);
+    return "hace " + hours + (hours === 1 ? " hora" : " horas");
+  }
+  const days = Math.floor(seconds / 86400);
+  if (days < 30) return "hace " + days + (days === 1 ? " día" : " días");
+  return new Intl.DateTimeFormat("es-CO", { day: "numeric", month: "short" }).format(new Date(timestamp));
 }
 
-export default function CreatorContentComments({ contentId, initialCount }: { contentId: string; initialCount: number }) {
+function normalizeReactionRow(row: CommentReactionRpcRow): CommentReactionStats {
+  return {
+    likes: Number(row.like_count ?? 0),
+    dislikes: Number(row.dislike_count ?? 0),
+    reaction: row.viewer_reaction ?? null,
+  };
+}
+
+export default function CreatorContentComments({
+  contentId,
+  creatorId,
+  initialCount,
+}: {
+  contentId: string;
+  creatorId: string;
+  initialCount: number;
+}) {
   const [comments, setComments] = useState<CommentRow[]>([]);
   const [commentCount, setCommentCount] = useState(initialCount);
   const [names, setNames] = useState<Map<string, string>>(new Map());
+  const [handles, setHandles] = useState<Map<string, string>>(new Map());
+  const [avatarUrls, setAvatarUrls] = useState<Map<string, string>>(new Map());
+  const [viewerAvatarUrl, setViewerAvatarUrl] = useState("");
   const [userId, setUserId] = useState("");
   const [body, setBody] = useState("");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
+  const [expandedReplyIds, setExpandedReplyIds] = useState<Set<string>>(new Set());
+  const [replyingTo, setReplyingTo] = useState<string | null>(null);
+  const [replyBody, setReplyBody] = useState("");
+  const [replySending, setReplySending] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingBody, setEditingBody] = useState("");
+  const [editSaving, setEditSaving] = useState(false);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [copiedCommentId, setCopiedCommentId] = useState<string | null>(null);
+  const [reactionStats, setReactionStats] = useState<Map<string, CommentReactionStats>>(new Map());
+
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const emojiPickerRef = useRef<HTMLDivElement>(null);
+  const reactionStatsRef = useRef<Map<string, CommentReactionStats>>(new Map());
+  const reactionQueuesRef = useRef<Map<string, Promise<void>>>(new Map());
+  const reactionRevisionsRef = useRef<Map<string, number>>(new Map());
+  const menuRef = useRef<HTMLDivElement>(null);
 
-  const loadComments = useCallback(async () => {
-    setLoading(true);
+  const updateReactionStats = useCallback((
+    commentId: string,
+    update: (current: CommentReactionStats) => CommentReactionStats,
+  ) => {
+    const next = new Map(reactionStatsRef.current);
+    const current = next.get(commentId) ?? { likes: 0, dislikes: 0, reaction: null };
+    next.set(commentId, update(current));
+    reactionStatsRef.current = next;
+    setReactionStats(next);
+  }, []);
+
+  const loadComments = useCallback(async (showLoading = true) => {
+    if (showLoading) setLoading(true);
     setError("");
-    const { data: userData } = await supabase.auth.getUser();
-    setUserId(userData.user?.id ?? "");
 
-    const [{ data, error: queryError }, { count: nextCount, error: countError }] = await Promise.all([
+    const [{ data: authData }, { data, error: queryError }, { count: nextCount, error: countError }] = await Promise.all([
+      supabase.auth.getUser(),
       supabase
         .from("creator_content_comments")
-        .select("id,content_id,user_id,parent_id,body,is_hidden,creator_hearted,created_at")
+        .select("id,content_id,user_id,parent_id,body,is_hidden,is_pinned,creator_hearted,created_at,updated_at")
         .eq("content_id", contentId)
-        .is("parent_id", null)
-        .order("created_at", { ascending: false })
-        .limit(100),
+        .eq("is_hidden", false)
+        .order("created_at", { ascending: true })
+        .limit(500),
       supabase
         .from("creator_content_comments")
         .select("id", { count: "exact", head: true })
         .eq("content_id", contentId)
         .eq("is_hidden", false),
     ]);
-    if (!countError && nextCount !== null) setCommentCount(nextCount);
+
+    const viewerId = authData.user?.id ?? "";
+    setUserId(viewerId);
 
     if (queryError) {
-      setError("Los comentarios no están disponibles por el momento.");
-      setComments([]);
-      setNames(new Map());
-      setLoading(false);
+      setError("No se pudieron cargar los comentarios. Inténtalo de nuevo.");
+      if (showLoading) setLoading(false);
       return;
     }
 
-    const roots = (data ?? []) as CommentRow[];
-    if (roots.length === 0) {
-      setComments([]);
+    const rows = (data ?? []) as CommentRow[];
+    setComments(rows);
+    if (!countError && nextCount !== null) setCommentCount(nextCount);
+
+    const ids = rows.map((comment) => comment.id);
+    const accountIds = Array.from(new Set([...rows.map((comment) => comment.user_id), viewerId].filter(Boolean)));
+
+    if (accountIds.length === 0) {
       setNames(new Map());
-      setLoading(false);
+      setHandles(new Map());
+      setAvatarUrls(new Map());
+      setViewerAvatarUrl("");
+      setReactionStats(new Map());
+      reactionStatsRef.current = new Map();
+      if (showLoading) setLoading(false);
       return;
     }
 
-    const rootIds = roots.map((comment) => comment.id);
-    const userIds = Array.from(new Set(roots.map((comment) => comment.user_id)));
-    const [{ data: replies }, { data: profiles }] = await Promise.all([
-      supabase.from("creator_content_comments")
-        .select("id,content_id,user_id,parent_id,body,is_hidden,creator_hearted,created_at")
-        .in("parent_id", rootIds)
-        .order("created_at", { ascending: true }),
-      supabase.from("profiles").select("id,full_name").in("id", userIds),
+    const [
+      { data: communityProfiles },
+      { data: profileRows },
+      { data: reactionRows },
+    ] = await Promise.all([
+      supabase
+        .from("community_member_profiles")
+        .select("user_id,display_name,account_name,avatar_path")
+        .in("user_id", accountIds),
+      supabase
+        .from("profiles")
+        .select("id,full_name,avatar_url")
+        .in("id", accountIds),
+      ids.length
+        ? supabase.rpc("get_creator_content_comment_reaction_stats", { p_comment_ids: ids })
+        : Promise.resolve({ data: [] }),
     ]);
 
-    const replyRows = (replies ?? []) as CommentRow[];
-    const allIds = Array.from(new Set([...userIds, ...replyRows.map((reply) => reply.user_id)]));
-    let profileMap = new Map(((profiles ?? []) as ProfileRow[]).map((profile) => [
-      profile.id,
-      profile.full_name?.trim() || "Estudiante PeakScore",
-    ]));
-    const missingIds = allIds.filter((id) => !profileMap.has(id));
-    if (missingIds.length > 0) {
-      const { data: replyProfiles } = await supabase.from("profiles").select("id,full_name").in("id", missingIds);
-      (replyProfiles ?? []).forEach((profile) => {
-        profileMap.set(profile.id, profile.full_name?.trim() || "Estudiante PeakScore");
-      });
-    }
-    setComments([...roots, ...replyRows]);
-    setNames(profileMap);
-    setLoading(false);
+    const communityById = new Map(
+      ((communityProfiles ?? []) as CommunityProfileRow[]).map((profile) => [profile.user_id, profile]),
+    );
+    const profileById = new Map(
+      ((profileRows ?? []) as ProfileRow[]).map((profile) => [profile.id, profile]),
+    );
+    const avatarPaths = Array.from(new Set(
+      Array.from(communityById.values())
+        .map((profile) => profile.avatar_path)
+        .filter((path): path is string => Boolean(path)),
+    ));
+
+    const { data: signedAvatars } = avatarPaths.length
+      ? await supabase.storage.from("community-profile-avatars").createSignedUrls(avatarPaths, 60 * 60)
+      : { data: [] as Array<{ path?: string; signedUrl?: string | null }> };
+
+    const signedAvatarByPath = new Map<string, string>();
+    (signedAvatars ?? []).forEach((file, index) => {
+      const path = file.path || avatarPaths[index];
+      if (path && file.signedUrl) signedAvatarByPath.set(path, file.signedUrl);
+    });
+
+    const nextNames = new Map<string, string>();
+    const nextHandles = new Map<string, string>();
+    const nextAvatars = new Map<string, string>();
+
+    accountIds.forEach((id) => {
+      const community = communityById.get(id);
+      const profile = profileById.get(id);
+      const displayName = community?.display_name?.trim()
+        || profile?.full_name?.trim()
+        || "Estudiante PeakScore";
+      nextNames.set(id, displayName);
+
+      const handle = community?.account_name?.trim().replace(/^@/, "");
+      if (handle) nextHandles.set(id, handle);
+
+      const avatar = (community?.avatar_path ? signedAvatarByPath.get(community.avatar_path) : null)
+        || profile?.avatar_url
+        || "";
+      if (avatar) nextAvatars.set(id, avatar);
+    });
+
+    setNames(nextNames);
+    setHandles(nextHandles);
+    setAvatarUrls(nextAvatars);
+    setViewerAvatarUrl(nextAvatars.get(viewerId) ?? "");
+
+    const nextReactionStats = new Map<string, CommentReactionStats>();
+    ((reactionRows ?? []) as Array<CommentReactionRpcRow & { comment_id: string }>).forEach((row) => {
+      nextReactionStats.set(row.comment_id, normalizeReactionRow(row));
+    });
+    ids.forEach((id) => {
+      if (!nextReactionStats.has(id)) nextReactionStats.set(id, { likes: 0, dislikes: 0, reaction: null });
+    });
+    reactionStatsRef.current = nextReactionStats;
+    setReactionStats(nextReactionStats);
+
+    if (showLoading) setLoading(false);
   }, [contentId]);
 
   useEffect(() => {
@@ -125,52 +277,83 @@ export default function CreatorContentComments({ contentId, initialCount }: { co
 
   useEffect(() => {
     function handleOutsidePointer(event: PointerEvent) {
-      if (!emojiPickerRef.current?.contains(event.target as Node)) {
-        setEmojiPickerOpen(false);
-      }
+      const target = event.target as Node;
+      if (emojiPickerOpen && !emojiPickerRef.current?.contains(target)) setEmojiPickerOpen(false);
+      if (openMenuId && !menuRef.current?.contains(target)) setOpenMenuId(null);
     }
     document.addEventListener("pointerdown", handleOutsidePointer);
     return () => document.removeEventListener("pointerdown", handleOutsidePointer);
-  }, []);
+  }, [emojiPickerOpen, openMenuId]);
+
+  const childrenByParent = useMemo(() => {
+    const grouped = new Map<string, CommentRow[]>();
+    comments.forEach((comment) => {
+      if (!comment.parent_id) return;
+      const children = grouped.get(comment.parent_id) ?? [];
+      children.push(comment);
+      grouped.set(comment.parent_id, children);
+    });
+    grouped.forEach((children) => children.sort(
+      (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
+    ));
+    return grouped;
+  }, [comments]);
+
+  const rootComments = useMemo(() => comments
+    .filter((comment) => !comment.parent_id)
+    .sort((a, b) => Number(b.is_pinned) - Number(a.is_pinned)
+      || new Date(b.created_at).getTime() - new Date(a.created_at).getTime()),
+  [comments]);
+
+  async function insertComment(parentId: string | null, text: string) {
+    const message = text.trim();
+    if (!message || sending || replySending) return false;
+    const { data: authData, error: authError } = await supabase.auth.getUser();
+    if (authError || !authData.user) {
+      setError("Inicia sesión para comentar.");
+      return false;
+    }
+
+    const { error: insertError } = await supabase.from("creator_content_comments").insert({
+      content_id: contentId,
+      user_id: authData.user.id,
+      parent_id: parentId,
+      body: message,
+    });
+    if (insertError) {
+      console.error("[PeakScore Creator] No se pudo insertar comentario/respuesta:", insertError);
+      setError(insertError.message || "No se pudo publicar el comentario.");
+      return false;
+    }
+
+    setError("");
+    setCommentCount((current) => current + 1);
+    await loadComments(false);
+    return true;
+  }
 
   async function submitComment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const text = body.trim();
-    if (!text || sending) return;
+    if (sending || !body.trim()) return;
     setSending(true);
-    setError("");
-    try {
-      const { data: userData, error: authError } = await supabase.auth.getUser();
-      if (authError || !userData.user) throw new Error("Inicia sesión para comentar.");
-      const { error: insertError } = await supabase.from("creator_content_comments").insert({
-        content_id: contentId,
-        user_id: userData.user.id,
-        body: text,
-      });
-      if (insertError) throw insertError;
+    const success = await insertComment(null, body);
+    if (success) {
       setBody("");
       setEmojiPickerOpen(false);
-      await loadComments();
-    } catch (submitError) {
-      console.error("[PeakScore Creator] No se pudo insertar el comentario:", submitError);
-      const details = submitError && typeof submitError === "object"
-        ? submitError as { code?: string; message?: string }
-        : null;
-      const message = details?.code === "42P17"
-        ? "El sistema de comentarios se está actualizando. Recarga la página e inténtalo de nuevo."
-        : details?.code === "42501"
-          ? "No tienes permiso para publicar un comentario en este contenido."
-          : details?.code === "23514"
-            ? "El comentario debe tener entre 1 y 2000 caracteres."
-            : (typeof details?.message === "string" && details.message.trim())
-              ? details.message
-              : submitError instanceof Error
-                ? submitError.message
-                : "No se pudo publicar el comentario.";
-      setError(message);
-    } finally {
-      setSending(false);
     }
+    setSending(false);
+  }
+
+  async function submitReply(parentId: string) {
+    if (!replyBody.trim() || replySending) return;
+    setReplySending(true);
+    const success = await insertComment(parentId, replyBody);
+    if (success) {
+      setReplyBody("");
+      setReplyingTo(null);
+      setExpandedReplyIds((current) => new Set(current).add(parentId));
+    }
+    setReplySending(false);
   }
 
   function insertEmoji(emoji: string) {
@@ -187,97 +370,332 @@ export default function CreatorContentComments({ contentId, initialCount }: { co
     });
   }
 
+  function toggleReplies(commentId: string) {
+    setExpandedReplyIds((current) => {
+      const next = new Set(current);
+      if (next.has(commentId)) next.delete(commentId);
+      else next.add(commentId);
+      return next;
+    });
+  }
+
+  function toggleCommentReaction(commentId: string, nextReaction: "like" | "dislike") {
+    const previous = reactionStatsRef.current.get(commentId) ?? { likes: 0, dislikes: 0, reaction: null };
+    const target = previous.reaction === nextReaction ? null : nextReaction;
+    const revision = (reactionRevisionsRef.current.get(commentId) ?? 0) + 1;
+    reactionRevisionsRef.current.set(commentId, revision);
+
+    updateReactionStats(commentId, (current) => ({
+      likes: Math.max(0, current.likes + (target === "like" ? 1 : 0) - (current.reaction === "like" ? 1 : 0)),
+      dislikes: Math.max(0, current.dislikes + (target === "dislike" ? 1 : 0) - (current.reaction === "dislike" ? 1 : 0)),
+      reaction: target,
+    }));
+
+    const previousQueue = reactionQueuesRef.current.get(commentId) ?? Promise.resolve();
+    const nextQueue = previousQueue.catch(() => undefined).then(async () => {
+      const { data, error: reactionError } = await supabase.rpc("toggle_creator_content_comment_reaction", {
+        p_comment_id: commentId,
+        p_reaction: target,
+      });
+      if (reactionError) throw reactionError;
+      if (reactionRevisionsRef.current.get(commentId) !== revision) return;
+      const row = Array.isArray(data) ? data[0] : data;
+      if (row) {
+        updateReactionStats(commentId, () => normalizeReactionRow(row as CommentReactionRpcRow));
+      }
+    }).catch((reactionError) => {
+      if (reactionRevisionsRef.current.get(commentId) !== revision) return;
+      console.error("[PeakScore Creator] Error guardando reacción de comentario:", reactionError);
+      setError("No se pudo guardar la reacción. Inténtalo de nuevo.");
+      void loadComments(false);
+    });
+    reactionQueuesRef.current.set(commentId, nextQueue);
+  }
+
+  async function editComment(comment: CommentRow) {
+    const nextBody = editingBody.trim();
+    if (!nextBody || editSaving) return;
+    setEditSaving(true);
+    const { error: editError } = await supabase.rpc("edit_creator_content_comment", {
+      p_comment_id: comment.id,
+      p_body: nextBody,
+    });
+    if (editError) {
+      setError(editError.message || "No se pudo editar el comentario.");
+    } else {
+      setEditingId(null);
+      setEditingBody("");
+      setError("");
+      await loadComments(false);
+    }
+    setEditSaving(false);
+  }
+
+  async function deleteComment(comment: CommentRow) {
+    const confirmed = window.confirm(
+      comment.user_id === userId
+        ? "¿Eliminar tu comentario y sus respuestas?"
+        : "¿Eliminar este comentario del vídeo y sus respuestas?",
+    );
+    if (!confirmed) return;
+    const { data, error: deleteError } = await supabase
+      .from("creator_content_comments")
+      .delete()
+      .eq("id", comment.id)
+      .select("id");
+    if (deleteError || !data?.length) {
+      setError(deleteError?.message || "No tienes permiso para eliminar este comentario.");
+      return;
+    }
+    setOpenMenuId(null);
+    await loadComments(false);
+  }
+
+  async function pinComment(comment: CommentRow) {
+    const pinned = !comment.is_pinned;
+    const { error: pinError } = await supabase.rpc("set_creator_content_comment_pinned", {
+      p_comment_id: comment.id,
+      p_pinned: pinned,
+    });
+    if (pinError) {
+      setError(pinError.message || "No se pudo fijar el comentario.");
+      return;
+    }
+    setOpenMenuId(null);
+    setComments((current) => current.map((item) => ({
+      ...item,
+      is_pinned: item.id === comment.id ? pinned : pinned ? false : item.is_pinned,
+    })));
+  }
+
+  async function copyComment(comment: CommentRow) {
+    try {
+      await navigator.clipboard.writeText(comment.body);
+      setCopiedCommentId(comment.id);
+      setOpenMenuId(null);
+      window.setTimeout(() => setCopiedCommentId((current) => current === comment.id ? null : current), 1400);
+    } catch {
+      setError("No se pudo copiar el comentario.");
+    }
+  }
+
+  function avatarFor(id: string, name: string, size = "size-10") {
+    const src = avatarUrls.get(id);
+    return src ? (
+      <img src={src} alt={"Foto de perfil de " + name} loading="lazy" decoding="async"
+        className={size + " shrink-0 rounded-full border border-[#e4e4e4] bg-[#f2f2f2] object-cover"} />
+    ) : (
+      <div aria-label={"Foto de perfil de " + name}
+        className={size + " flex shrink-0 items-center justify-center rounded-full border border-[#dedede] bg-[#f1f1f1] text-[10px] font-extrabold text-[#555]"}>
+        {initials(name)}
+      </div>
+    );
+  }
+
+  function renderComment(comment: CommentRow, depth = 0): React.ReactNode {
+    const name = names.get(comment.user_id) ?? (comment.user_id === userId ? "Tú" : "Estudiante PeakScore");
+    const handle = handles.get(comment.user_id);
+    const label = handle ? "@" + handle : name;
+    const canEdit = comment.user_id === userId;
+    const canManage = userId === creatorId;
+    const children = childrenByParent.get(comment.id) ?? [];
+    const expanded = expandedReplyIds.has(comment.id) || replyingTo === comment.id;
+    const stats = reactionStats.get(comment.id) ?? { likes: 0, dislikes: 0, reaction: null };
+    const atMaxDepth = depth >= 3;
+
+    return (
+      <div key={comment.id} className={depth > 0 ? "ml-4 border-l border-[#d9d9d9] pl-3 sm:ml-5 sm:pl-4" : ""}>
+        <article className="relative py-4">
+          <div className="flex items-start gap-3">
+            {avatarFor(comment.user_id, name, depth > 0 ? "size-8" : "size-10")}
+            <div className="min-w-0 flex-1">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="truncate text-xs font-bold text-[#222]">{label}</span>
+                  <span className="text-[10px] text-[#858585]">{relativeTime(comment.created_at)}</span>
+                  {comment.is_pinned && <span className="inline-flex items-center gap-1 rounded-full bg-[#f0f0f0] px-2 py-0.5 text-[9px] font-semibold text-[#333]"><Pin className="h-3 w-3" /> Fijado</span>}
+                  {comment.updated_at !== comment.created_at && <span className="text-[9px] text-[#888]">editado</span>}
+                  {copiedCommentId === comment.id && <span className="text-[9px] font-semibold text-[#555]">Copiado</span>}
+                </div>
+                <div className="relative shrink-0" ref={openMenuId === comment.id ? menuRef : undefined}>
+                  <button type="button" aria-label="Más opciones del comentario"
+                    aria-expanded={openMenuId === comment.id}
+                    onClick={() => setOpenMenuId((current) => current === comment.id ? null : comment.id)}
+                    className="flex size-7 items-center justify-center rounded-full text-[#777] transition-colors hover:bg-[#eeeeee] hover:text-[#111]">
+                    <MoreVertical className="h-4 w-4" />
+                  </button>
+                  {openMenuId === comment.id && (
+                    <div className="absolute right-0 top-8 z-30 min-w-[190px] overflow-hidden rounded-xl border border-[#dedede] bg-white p-1.5 shadow-[0_12px_32px_rgba(0,0,0,.14)]">
+                      <button type="button" onClick={() => void copyComment(comment)}
+                        className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-xs font-medium text-[#333] hover:bg-[#f1f1f1]">
+                        <Copy className="h-3.5 w-3.5" /> Copiar texto
+                      </button>
+                      {canEdit && (
+                        <button type="button" onClick={() => { setEditingId(comment.id); setEditingBody(comment.body); setOpenMenuId(null); }}
+                          className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-xs font-medium text-[#333] hover:bg-[#f1f1f1]">
+                          <Pencil className="h-3.5 w-3.5" /> Editar
+                        </button>
+                      )}
+                      {canManage && !comment.parent_id && (
+                        <button type="button" onClick={() => void pinComment(comment)}
+                          className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-xs font-medium text-[#333] hover:bg-[#f1f1f1]">
+                          {comment.is_pinned ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
+                          {comment.is_pinned ? "Quitar fijado" : "Fijar comentario"}
+                        </button>
+                      )}
+                      {(canEdit || canManage) && (
+                        <button type="button" onClick={() => void deleteComment(comment)}
+                          className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-xs font-semibold text-[#a23d3d] hover:bg-[#fff1f1]">
+                          <Trash2 className="h-3.5 w-3.5" /> {canEdit ? "Eliminar" : "Eliminar del vídeo"}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {editingId === comment.id ? (
+                <div className="mt-2">
+                  <textarea value={editingBody} onChange={(event) => setEditingBody(event.target.value.slice(0, 2000))}
+                    maxLength={2000} rows={2}
+                    className="w-full resize-y rounded-lg border border-[#d5d5d5] bg-white px-3 py-2 text-sm text-[#222] outline-none focus:border-[#777]" />
+                  <div className="mt-2 flex items-center justify-end gap-2">
+                    <button type="button" onClick={() => { setEditingId(null); setEditingBody(""); }}
+                      className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold text-[#666] hover:bg-[#f1f1f1]">
+                      <X className="h-3.5 w-3.5" /> Cancelar
+                    </button>
+                    <button type="button" disabled={!editingBody.trim() || editSaving} onClick={() => void editComment(comment)}
+                      className="inline-flex items-center gap-1 rounded-full bg-[#171717] px-4 py-1.5 text-xs font-bold text-white disabled:opacity-40">
+                      {editSaving ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+                      Guardar
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-[#333]">{comment.body}</p>
+              )}
+
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                <button type="button" onClick={() => toggleCommentReaction(comment.id, "like")}
+                  aria-label="Me gusta este comentario" aria-pressed={stats.reaction === "like"}
+                  className={"inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold transition-colors hover:bg-[#eeeeee] " + (stats.reaction === "like" ? "bg-[#eaeaea] text-[#111]" : "text-[#555]")}>
+                  <ThumbsUp className="h-4 w-4 fill-white stroke-[#222]" strokeWidth={1.8} /> {stats.likes}
+                </button>
+                <button type="button" onClick={() => toggleCommentReaction(comment.id, "dislike")}
+                  aria-label="No me gusta este comentario" aria-pressed={stats.reaction === "dislike"}
+                  className={"inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold transition-colors hover:bg-[#eeeeee] " + (stats.reaction === "dislike" ? "bg-[#eaeaea] text-[#111]" : "text-[#555]")}>
+                  <ThumbsDown className="h-4 w-4 fill-white stroke-[#222]" strokeWidth={1.8} /> {stats.dislikes}
+                </button>
+                {!atMaxDepth && (
+                  <button type="button" onClick={() => {
+                    setReplyingTo((current) => current === comment.id ? null : comment.id);
+                    setReplyBody("");
+                    setExpandedReplyIds((current) => new Set(current).add(comment.id));
+                  }}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[11px] font-bold text-[#444] transition-colors hover:bg-[#eeeeee]">
+                    <Reply className="h-3.5 w-3.5" /> Responder
+                  </button>
+                )}
+              </div>
+
+              {replyingTo === comment.id && (
+                <form className="mt-3 flex items-start gap-2" onSubmit={(event) => { event.preventDefault(); void submitReply(comment.id); }}>
+                  {avatarFor(userId, "Tu perfil", "size-7")}
+                  <div className="min-w-0 flex-1">
+                    <textarea autoFocus value={replyBody} onChange={(event) => setReplyBody(event.target.value.slice(0, 2000))}
+                      maxLength={2000} rows={1} placeholder="Escribe una respuesta..."
+                      className="min-h-9 w-full resize-y border-0 border-b border-[#d4d4d4] bg-transparent px-0 py-2 text-xs text-[#222] outline-none placeholder:text-[#999] focus:border-[#555]" />
+                    <div className="mt-2 flex justify-end gap-2">
+                      <button type="button" onClick={() => { setReplyingTo(null); setReplyBody(""); }}
+                        className="rounded-full px-3 py-1.5 text-[11px] font-semibold text-[#666] hover:bg-[#eee]">Cancelar</button>
+                      <button type="submit" disabled={!replyBody.trim() || replySending}
+                        className="rounded-full bg-[#171717] px-4 py-1.5 text-[11px] font-bold text-white disabled:opacity-40">
+                        {replySending ? "Enviando..." : "Responder"}
+                      </button>
+                    </div>
+                  </div>
+                </form>
+              )}
+
+              {children.length > 0 && (
+                <button type="button" onClick={() => toggleReplies(comment.id)}
+                  className="mt-2 inline-flex items-center gap-2 rounded-full py-1.5 pr-3 text-[11px] font-bold text-[#333] transition-colors hover:bg-[#f0f0f0]">
+                  <span className="h-px w-4 bg-[#bdbdbd]" />
+                  {expanded ? "Ver menos" : "Ver más · " + children.length + (children.length === 1 ? " respuesta" : " respuestas")}
+                </button>
+              )}
+            </div>
+          </div>
+        </article>
+        {expanded && children.length > 0 && (
+          <div className="pb-1">
+            {children.map((child) => renderComment(child, depth + 1))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   function cancelDraft() {
     setBody("");
     setEmojiPickerOpen(false);
     setError("");
   }
 
-  const rootComments = comments.filter((comment) => !comment.parent_id);
-  const replyGroups = new Map<string, CommentRow[]>();
-  comments.filter((comment) => comment.parent_id).forEach((comment) => {
-    const parent = comment.parent_id as string;
-    replyGroups.set(parent, [...(replyGroups.get(parent) ?? []), comment]);
-  });
-
   return (
-    <section className="mt-6 min-w-0 bg-transparent">
+    <section className="mt-6 min-w-0 bg-transparent text-[#222]">
       <div className="mb-2 flex justify-end">
-        <span className="text-[11px] font-semibold tabular-nums text-[#777]">{commentCount.toLocaleString("es-CO")} {commentCount === 1 ? "comentario" : "comentarios"}</span>
+        <span className="text-[11px] font-semibold tabular-nums text-[#777]">
+          {commentCount.toLocaleString("es-CO")} {commentCount === 1 ? "comentario" : "comentarios"}
+        </span>
       </div>
-      <form onSubmit={submitComment} className="relative border-b border-[#d4ddd5] pb-3">
-        <textarea
-          ref={textareaRef}
-          id={"creator-content-comment-" + contentId}
-          value={body}
-          onChange={(event) => setBody(event.target.value.slice(0, 2000))}
-          maxLength={2000}
-          rows={1}
-          placeholder="Añade un comentario..."
-          aria-label="Añade un comentario"
-          className="block min-h-[46px] max-h-[240px] w-full resize-none overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-0 border-b border-transparent bg-transparent px-0 py-3 text-sm leading-6 text-[#253328] outline-none transition-colors placeholder:text-[#929d93] focus:border-[#6f8572]"
-        />
 
-        <div ref={emojiPickerRef} className="relative mt-2 flex min-h-9 items-center justify-end gap-2">
-          {emojiPickerOpen && (
-            <div className="absolute bottom-full right-0 z-20 mb-2 flex items-center gap-1 rounded-xl border border-[#dce4dc] bg-white p-2 shadow-[0_8px_28px_rgba(20,35,22,.13)]">
-              {["😀", "🙂", "😂", "🤔", "👏", "❤️", "👍", "🎉"].map((emoji) => (
-                <button key={emoji} type="button" onClick={() => insertEmoji(emoji)} aria-label={"Insertar " + emoji} className="flex size-8 items-center justify-center rounded-lg text-lg transition-colors hover:bg-[#eef3ee] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#879b89]">
-                  {emoji}
-                </button>
-              ))}
-            </div>
-          )}
-          <button type="button" onClick={() => setEmojiPickerOpen((open) => !open)} aria-expanded={emojiPickerOpen} aria-label="Insertar emoji" className={"inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#879b89] " + (emojiPickerOpen ? "bg-[#edf2ed] text-[#27372b]" : "text-[#657468] hover:bg-[#f0f4f0] hover:text-[#27372b]")}>
-            <Smile className="h-4 w-4" />
-          </button>
-          <button type="button" onClick={cancelDraft} disabled={!body && !emojiPickerOpen} className="inline-flex h-9 items-center rounded-full px-4 text-xs font-semibold text-[#6e796f] transition-colors hover:bg-[#f1f4f1] hover:text-[#263328] disabled:cursor-not-allowed disabled:opacity-35">
-            Cancelar
-          </button>
-          <button type="submit" disabled={!body.trim() || sending || !userId} className="inline-flex h-9 min-w-[92px] items-center justify-center gap-2 rounded-full bg-[#202a22] px-5 text-xs font-bold text-white transition-colors hover:bg-[#354538] disabled:cursor-not-allowed disabled:opacity-40">
-            {sending && <LoaderCircle className="h-3.5 w-3.5 animate-spin" />}
-            Enviar
-          </button>
-        </div>
-      </form>
+      <div className="flex items-start gap-3">
+        {avatarFor(userId, "Tu perfil", "size-9")}
+        <form onSubmit={submitComment} className="min-w-0 flex-1 border-b border-[#d4d4d4] pb-3">
+          <textarea ref={textareaRef} id={"creator-content-comment-" + contentId}
+            value={body} onChange={(event) => setBody(event.target.value.slice(0, 2000))}
+            maxLength={2000} rows={1} placeholder="Añade un comentario..." aria-label="Añade un comentario"
+            className="block min-h-[46px] max-h-[240px] w-full resize-none overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-0 border-b border-transparent bg-transparent px-0 py-3 text-sm leading-6 text-[#222] outline-none placeholder:text-[#929292] transition-colors focus:border-[#777]" />
 
-      {error && <p role="alert" className="mt-4 rounded-lg border border-[#ead0cd] bg-[#fff6f5] px-3 py-2 text-xs text-[#9b4d45]">{error}</p>}
+          <div className="relative mt-2 flex min-h-9 items-center justify-end gap-2" ref={emojiPickerRef}>
+            {emojiPickerOpen && (
+              <div className="absolute bottom-full right-0 z-20 mb-2 flex items-center gap-1 rounded-xl border border-[#dedede] bg-white p-2 shadow-[0_8px_28px_rgba(0,0,0,.13)]">
+                {["😀", "🙂", "😂", "🤔", "👏", "❤️", "👍", "🎉"].map((emoji) => (
+                  <button key={emoji} type="button" onClick={() => insertEmoji(emoji)} aria-label={"Insertar " + emoji}
+                    className="flex size-8 items-center justify-center rounded-lg text-lg transition-colors hover:bg-[#f0f0f0]">
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+            )}
+            <button type="button" onClick={() => setEmojiPickerOpen((open) => !open)} aria-expanded={emojiPickerOpen}
+              aria-label="Insertar emoji"
+              className={"inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors " + (emojiPickerOpen ? "bg-[#ededed] text-[#222]" : "text-[#666] hover:bg-[#f0f0f0] hover:text-[#222]")}>
+              <Smile className="h-4 w-4" />
+            </button>
+            <button type="button" onClick={cancelDraft} disabled={!body && !emojiPickerOpen}
+              className="inline-flex h-9 items-center rounded-full px-4 text-xs font-semibold text-[#666] transition-colors hover:bg-[#f1f1f1] disabled:cursor-not-allowed disabled:opacity-35">
+              Cancelar
+            </button>
+            <button type="submit" disabled={!body.trim() || sending || !userId}
+              className="inline-flex h-9 min-w-[92px] items-center justify-center gap-2 rounded-full bg-[#171717] px-5 text-xs font-bold text-white transition-colors hover:bg-[#333] disabled:cursor-not-allowed disabled:opacity-40">
+              {sending && <LoaderCircle className="h-3.5 w-3.5 animate-spin" />}
+              Enviar
+            </button>
+          </div>
+        </form>
+      </div>
+
+      {error && <p role="alert" className="mt-4 rounded-lg border border-[#e4cccc] bg-[#fff6f5] px-3 py-2 text-xs text-[#9b4d45]">{error}</p>}
 
       {loading ? (
-        <div className="flex min-h-[150px] items-center justify-center gap-2 text-xs text-[#829084]"><LoaderCircle className="h-4 w-4 animate-spin" /> Cargando conversación</div>
+        <div className="flex min-h-[150px] items-center justify-center gap-2 text-xs text-[#888]">
+          <LoaderCircle className="h-4 w-4 animate-spin" /> Cargando conversación
+        </div>
       ) : rootComments.length === 0 ? null : (
-        <div className="divide-y divide-[#edf1ed]">
-          {rootComments.map((comment) => {
-            const author = names.get(comment.user_id) ?? (comment.user_id === userId ? "Tú" : "Estudiante PeakScore");
-            return (
-              <article key={comment.id} className="py-5">
-                <div className="flex items-start gap-3">
-                  <div className="flex size-9 shrink-0 items-center justify-center rounded-full border border-[#dbe5dc] bg-[#f0f5f0] text-[10px] font-extrabold text-[#536557]">{initials(author)}</div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-bold text-[#344337]">{author}</span>
-                      <span className="text-[10px] text-[#929d93]">{formatDate(comment.created_at)}</span>
-                      {comment.creator_hearted && <span className="border-l border-[#dce5dc] pl-2 text-[9px] font-semibold text-[#677d69]">Marcado por el profesor</span>}
-                    </div>
-                    <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[#5d6b60]">{comment.body}</p>
-                    {(replyGroups.get(comment.id) ?? []).map((reply) => {
-                      const replyAuthor = names.get(reply.user_id) ?? (reply.user_id === userId ? "Tú" : "Profesor PeakScore");
-                      return (
-                        <div key={reply.id} className="mt-4 ml-2 border-l-2 border-[#dfe8df] pl-4">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-xs font-bold text-[#344337]">{replyAuthor}</span>
-                            <span className="rounded-sm bg-[#eef4ee] px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-[.08em] text-[#637b66]">Respuesta</span>
-                            <span className="text-[10px] text-[#929d93]">{formatDate(reply.created_at)}</span>
-                          </div>
-                          <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[#5d6b60]">{reply.body}</p>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </article>
-            );
-          })}
+        <div className="mt-2 divide-y divide-[#ededed]">
+          {rootComments.map((comment) => renderComment(comment))}
         </div>
       )}
     </section>

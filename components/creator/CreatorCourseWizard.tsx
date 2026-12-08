@@ -1204,25 +1204,16 @@ export default function CreatorCourseWizard({
         )}
 
         {step === 1 && (
-          <div
-            ref={detailsPanelRef}
-            className={
-              "rounded-[18px] border p-2 transition-colors duration-200 sm:p-3 " +
-              (detailsValidationAttempted && !detailsFieldsReady
-                ? "border-[#d95757] bg-[#542323]/15 shadow-[0_0_0_1px_rgba(217,87,87,.28),0_0_22px_rgba(190,55,55,.10)]"
-                : "border-transparent")
-            }
-          >
           <div className={contentType === "course" ? "grid items-start gap-6 lg:grid-cols-[minmax(0,1.08fr)_minmax(300px,.92fr)]" : "grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(280px,.72fr)]"}>
             <div className="min-w-0 space-y-5">
               <div>
                 <label htmlFor="creator-content-title" className="text-xs font-semibold text-[#c8d0ca]">{contentType === "course" ? "Título (obligatorio)" : "Título del material (obligatorio)"}</label>
-                <input id="creator-content-title" value={title} onChange={(event) => setTitle(event.target.value.slice(0, 100))} maxLength={100} placeholder={contentType === "course" ? "Añade un título para tu curso" : "Añade un título para tu material"} disabled={isSubmitting} aria-invalid={detailsValidationAttempted && !title.trim()} className={"mt-2 h-12 w-full rounded-lg border px-3.5 text-sm text-white outline-none transition focus:ring-2 focus:ring-white/10 " + (detailsValidationAttempted && !title.trim() ? "border-[#e15f5f] bg-[#321d1d] shadow-[0_0_0_1px_rgba(225,95,95,.2)] focus:border-[#f07878] focus:ring-[#e15f5f]/15" : "border-[#4b4b4b] bg-[#242424] focus:border-[#a8a8a8]")} />
+                <input id="creator-content-title" value={title} onChange={(event) => setTitle(event.target.value.slice(0, 100))} maxLength={100} placeholder={contentType === "course" ? "Añade un título para tu curso" : "Añade un título para tu material"} disabled={isSubmitting} aria-invalid={detailsValidationAttempted && !title.trim()} className={"mt-2 h-12 w-full rounded-lg border px-3.5 text-sm text-white outline-none transition focus:ring-2 focus:ring-white/10 " + (detailsValidationAttempted && !title.trim() ? "border-[#e15f5f] bg-[#242424] focus:border-[#f07878] focus:ring-white/10" : "border-[#4b4b4b] bg-[#242424] focus:border-[#a8a8a8]")} />
                 <p className="mt-1 text-right text-[10px] text-[#858585]">{title.length}/100</p>
               </div>
               <div>
                 <label htmlFor="creator-content-description" className="text-xs font-semibold text-[#c8d0ca]">Descripción</label>
-                <textarea id="creator-content-description" value={description} onChange={(event) => setDescription(event.target.value.slice(0, 5000))} maxLength={5000} rows={5} placeholder="Cuenta a los estudiantes de qué trata este contenido..." disabled={isSubmitting} aria-invalid={detailsValidationAttempted && !description.trim()} className={"mt-2 w-full resize-y rounded-lg border px-3.5 py-3 text-sm text-white outline-none transition placeholder:text-[#858585] focus:ring-2 focus:ring-white/10 " + (detailsValidationAttempted && !description.trim() ? "border-[#e15f5f] bg-[#321d1d] shadow-[0_0_0_1px_rgba(225,95,95,.2)] focus:border-[#f07878] focus:ring-[#e15f5f]/15" : "border-[#4b4b4b] bg-[#242424] focus:border-[#a8a8a8]")} />
+                <textarea id="creator-content-description" value={description} onChange={(event) => setDescription(event.target.value.slice(0, 5000))} maxLength={5000} rows={5} placeholder="Cuenta a los estudiantes de qué trata este contenido..." disabled={isSubmitting} aria-invalid={detailsValidationAttempted && !description.trim()} className={"mt-2 w-full resize-y rounded-lg border px-3.5 py-3 text-sm text-white outline-none transition placeholder:text-[#858585] focus:ring-2 focus:ring-white/10 " + (detailsValidationAttempted && !description.trim() ? "border-[#e15f5f] bg-[#242424] focus:border-[#f07878] focus:ring-white/10" : "border-[#4b4b4b] bg-[#242424] focus:border-[#a8a8a8]")} />
                 <p className="mt-1 text-right text-[10px] text-[#858585]">{description.length}/5000</p>
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
@@ -1235,7 +1226,7 @@ export default function CreatorCourseWizard({
                 {contentType === "course" ? (
                   <div>
                     <label htmlFor="creator-course-name" className="text-xs font-semibold text-[#c8d0ca]">Nombre del curso</label>
-                    <input id="creator-course-name" value={courseName} onChange={(event) => setCourseName(event.target.value)} placeholder="Ej. Preparación de Álgebra" disabled={isSubmitting} aria-invalid={detailsValidationAttempted && !courseName.trim()} className={"mt-2 h-11 w-full rounded-lg border px-3 text-sm text-white outline-none " + (detailsValidationAttempted && !courseName.trim() ? "border-[#e15f5f] bg-[#321d1d] shadow-[0_0_0_1px_rgba(225,95,95,.2)] focus:border-[#f07878]" : "border-[#4b4b4b] bg-[#242424] focus:border-[#a8a8a8]")} />
+                    <input id="creator-course-name" value={courseName} onChange={(event) => setCourseName(event.target.value)} placeholder="Ej. Preparación de Álgebra" disabled={isSubmitting} aria-invalid={detailsValidationAttempted && !courseName.trim()} className={"mt-2 h-11 w-full rounded-lg border px-3 text-sm text-white outline-none " + (detailsValidationAttempted && !courseName.trim() ? "border-[#e15f5f] bg-[#242424] focus:border-[#f07878]" : "border-[#4b4b4b] bg-[#242424] focus:border-[#a8a8a8]")} />
                   </div>
                 ) : (
                   <div>
@@ -1249,7 +1240,7 @@ export default function CreatorCourseWizard({
               {contentType === "material" && (
                 <div>
                   <label htmlFor="creator-material-focus" className="text-xs font-semibold text-[#c8d0ca]">Tema o competencia ICFES</label>
-                  <input id="creator-material-focus" value={materialFocus} onChange={(event) => setMaterialFocus(event.target.value)} placeholder="Ej. Interpretación de gráficas y datos" disabled={isSubmitting} aria-invalid={detailsValidationAttempted && !materialFocus.trim()} className={"mt-2 h-11 w-full rounded-lg border px-3 text-sm text-white outline-none " + (detailsValidationAttempted && !materialFocus.trim() ? "border-[#e15f5f] bg-[#321d1d] shadow-[0_0_0_1px_rgba(225,95,95,.2)] focus:border-[#f07878]" : "border-[#4b4b4b] bg-[#242424] focus:border-[#a8a8a8]")} />
+                  <input id="creator-material-focus" value={materialFocus} onChange={(event) => setMaterialFocus(event.target.value)} placeholder="Ej. Interpretación de gráficas y datos" disabled={isSubmitting} aria-invalid={detailsValidationAttempted && !materialFocus.trim()} className={"mt-2 h-11 w-full rounded-lg border px-3 text-sm text-white outline-none " + (detailsValidationAttempted && !materialFocus.trim() ? "border-[#e15f5f] bg-[#242424] focus:border-[#f07878]" : "border-[#4b4b4b] bg-[#242424] focus:border-[#a8a8a8]")} />
                 </div>
               )}
               {contentType === "course" && (
@@ -1319,7 +1310,6 @@ export default function CreatorCourseWizard({
                 </div>
               )}
             </aside>
-          </div>
           </div>
         )}
 
@@ -1460,7 +1450,16 @@ export default function CreatorCourseWizard({
             if (event.target === event.currentTarget && !isSubmitting && !isGeneratingFrames) onClose?.();
           }}
         >
-          <section role="dialog" aria-modal="true" aria-labelledby="creator-upload-title" className="flex h-[min(790px,calc(100dvh-24px))] w-[min(1040px,calc(100vw-16px))] flex-col overflow-hidden rounded-[22px] border border-[#414141] bg-[#202020] text-[#ededed] shadow-[0_30px_100px_rgba(0,0,0,.62)] sm:h-[min(790px,calc(100dvh-48px))] sm:w-[min(1040px,calc(100vw-40px))]">
+          <section
+            ref={detailsPanelRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="creator-upload-title"
+            className={
+              "flex h-[min(790px,calc(100dvh-24px))] w-[min(1040px,calc(100vw-16px))] flex-col overflow-hidden rounded-[22px] border bg-[#202020] text-[#ededed] shadow-[0_30px_100px_rgba(0,0,0,.62)] transition-colors duration-150 sm:h-[min(790px,calc(100dvh-48px))] sm:w-[min(1040px,calc(100vw-40px))] " +
+              (step === 1 && detailsValidationAttempted && !detailsFieldsReady ? "border-[#d95757]" : "border-[#414141]")
+            }
+          >
             <header className="flex h-[64px] shrink-0 items-center justify-between border-b border-[#3b3b3b] px-5 sm:px-7">
               <div className="min-w-0">
                 <h1 id="creator-upload-title" className="truncate text-[17px] font-bold tracking-[-.02em] text-[#f5f5f5]">{step === 0 ? (contentType === "course" ? "Subir vídeos" : "Subir material") : (title.trim() || "Nuevo contenido")}</h1>

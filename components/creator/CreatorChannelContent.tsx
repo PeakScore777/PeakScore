@@ -7,7 +7,6 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUpDown,
-  CheckCircle2,
   ChevronDown,
   Clapperboard,
   FileText,

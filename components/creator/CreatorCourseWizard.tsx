@@ -1502,10 +1502,8 @@ export default function CreatorCourseWizard({
 
               <section className="space-y-4">
                 <div>
-                  <div>
-                    <h3 className="text-[16px] font-bold text-[#f2f2f2]">Programar</h3>
-                    <p className="mt-0.5 text-xs text-[#9d9d9d]">Publica ahora o elige cuándo debe aparecer.</p>
-                  </div>
+                  <h3 className="text-[16px] font-bold text-[#f2f2f2]">Programar</h3>
+                  <p className="mt-0.5 text-xs text-[#9d9d9d]">Publica ahora o elige cuándo debe aparecer.</p>
                 </div>
 
                 <div className="mt-4 grid gap-2 sm:grid-cols-2">
@@ -1668,7 +1666,7 @@ export default function CreatorCourseWizard({
             {step > 0 && (
               <nav className="flex shrink-0 justify-center border-b border-[#292929] bg-[#080808] px-5 py-3 sm:px-10" aria-label="Etapas de publicación">
                 <div className="grid w-full max-w-[900px] gap-4" style={{ gridTemplateColumns: `repeat(${modalStepLabels.length}, minmax(0, 1fr))` }}>
-                {modalStepLabels.map((label, index) => {
+                  {modalStepLabels.map((label, index) => {
                   const targetStep = index + 1;
                   const active = step === targetStep;
                   const complete = step > targetStep;
@@ -1678,7 +1676,7 @@ export default function CreatorCourseWizard({
                       <span className={"block truncate text-[10px] font-semibold sm:text-xs " + (active ? "text-white" : complete ? "text-[#c7c7c7]" : "text-[#858585]")}>{label}</span>
                     </button>
                   );
-                })}
+                  })}
                 </div>
               </nav>
             )}

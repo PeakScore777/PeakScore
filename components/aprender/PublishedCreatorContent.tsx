@@ -3,12 +3,13 @@
 import { useState } from "react";
 import Link from "next/link";
 import CreatorContentComments from "@/components/aprender/CreatorContentComments";
+import CreatorContentActions from "@/components/aprender/CreatorContentActions";
 import {
   ArrowLeft,
   BookOpen,
-  Download,
   FileText,
   Play,
+  Video,
 } from "lucide-react";
 
 type Chapter = {
@@ -18,9 +19,19 @@ type Chapter = {
   signedUrl: string | null;
 };
 
+type Recommendation = {
+  id: string;
+  title: string;
+  creatorName: string;
+  viewCount: number;
+  likeCount: number;
+  thumbnailUrl: string | null;
+};
+
 type PublishedCreatorContentProps = {
   content: {
     id: string;
+    creatorId: string;
     title: string;
     description: string;
     subject: string;
@@ -29,6 +40,11 @@ type PublishedCreatorContentProps = {
     creatorAvatarUrl: string;
     viewCount: number;
     publishedAt: string | null;
+    likeCount: number;
+    dislikeCount: number;
+    followerCount: number;
+    viewerReaction: "like" | "dislike" | null;
+    isFollowing: boolean;
     course_name: string | null;
     material_type: string | null;
     material_topic: string | null;
@@ -40,13 +56,23 @@ type PublishedCreatorContentProps = {
   materialUrl: string | null;
   thumbnailUrl: string | null;
   materialFilename: string | null;
+  recommendations: Recommendation[];
 };
 
-function formatPublicationDate(value: string | null) {
-  if (!value) return "Fecha no disponible";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Fecha no disponible";
-  return new Intl.DateTimeFormat("es-CO", { day: "numeric", month: "long", year: "numeric" }).format(date);
+function relativePublicationDate(value: string | null) {
+  if (!value) return "fecha no disponible";
+  const timestamp = new Date(value).getTime();
+  if (!Number.isFinite(timestamp)) return "fecha no disponible";
+  const seconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
+  if (seconds < 60) return "hace unos segundos";
+  if (seconds < 3600) return "hace " + Math.floor(seconds / 60) + " min";
+  if (seconds < 86400) return "hace " + Math.floor(seconds / 3600) + " h";
+  const days = Math.floor(seconds / 86400);
+  if (days < 30) return "hace " + days + (days === 1 ? " día" : " días");
+  const months = Math.floor(days / 30);
+  if (months < 12) return "hace " + months + (months === 1 ? " mes" : " meses");
+  const years = Math.floor(months / 12);
+  return "hace " + years + (years === 1 ? " año" : " años");
 }
 
 export default function PublishedCreatorContent({
@@ -55,22 +81,27 @@ export default function PublishedCreatorContent({
   materialUrl,
   thumbnailUrl,
   materialFilename,
+  recommendations,
 }: PublishedCreatorContentProps) {
   const playable = chapters.filter((chapter) => Boolean(chapter.signedUrl));
   const [activeChapterId, setActiveChapterId] = useState(playable[0]?.id ?? "");
+  const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const activeChapter = playable.find((chapter) => chapter.id === activeChapterId) ?? playable[0];
+  const canInteract = content.publication_status === "published"
+    && content.access_type === "free"
+    && content.visibility !== "private";
 
   return (
-    <main className="min-h-[calc(100dvh-76px)] bg-[#f7faf7] px-3 py-5 text-[#202a23] sm:px-6 sm:py-7">
-      <div className="mx-auto max-w-[1500px]">
-        <Link href="/aprender" className="mb-4 inline-flex items-center gap-2 text-sm font-semibold text-[#637267] transition-colors hover:text-[#244e30]">
+    <main className="min-h-[calc(100dvh-76px)] bg-white px-3 py-5 text-[#111111] sm:px-6 sm:py-7">
+      <div className="mx-auto max-w-[1600px]">
+        <Link href="/aprender" className="mb-4 inline-flex items-center gap-2 text-sm font-semibold text-[#606060] transition-colors hover:text-black">
           <ArrowLeft className="h-4 w-4" /> Volver al Explorador
         </Link>
 
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_390px]">
+        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_430px]">
           <section className="min-w-0">
             {content.content_type === "course" ? (
-              <div className="overflow-hidden rounded-2xl bg-[#0c1117] shadow-lg">
+              <div className="overflow-hidden rounded-2xl bg-black shadow-sm">
                 {activeChapter?.signedUrl ? (
                   <video
                     key={activeChapter.id}
@@ -83,126 +114,170 @@ export default function PublishedCreatorContent({
                   />
                 ) : (
                   <div className="flex aspect-video items-center justify-center px-5 text-center text-sm text-white/70">
-                    El video no está disponible en este momento.
+                    El vídeo no está disponible en este momento.
                   </div>
                 )}
               </div>
             ) : (
-              <div className="flex aspect-video flex-col items-center justify-center rounded-2xl border border-[#e1e8e1] bg-white p-6 text-center shadow-sm">
-                <span className="flex size-16 items-center justify-center rounded-2xl bg-[#e8f4e9] text-[#39764a]">
+              <div className="flex aspect-video flex-col items-center justify-center rounded-2xl border border-[#e5e5e5] bg-[#f7f7f7] p-6 text-center">
+                <span className="flex size-16 items-center justify-center rounded-2xl bg-[#e9e9e9] text-[#333]">
                   <FileText className="h-8 w-8" />
                 </span>
                 <h2 className="mt-4 text-lg font-extrabold">Material disponible</h2>
-                <p className="mt-1 max-w-md text-sm text-[#78857a]">{materialFilename ?? content.material_type ?? "Recurso ICFES"}</p>
+                <p className="mt-1 max-w-md text-sm text-[#777]">{materialFilename ?? content.material_type ?? "Recurso ICFES"}</p>
                 {materialUrl ? (
                   <a
                     href={materialUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#218f4b] px-5 text-sm font-extrabold text-white shadow-[0_3px_0_#176f39] transition hover:-translate-y-0.5 hover:bg-[#197d40] active:translate-y-[1px]"
+                    className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-full bg-[#171717] px-5 text-sm font-bold text-white transition hover:bg-[#333]"
                   >
-                    <Download className="h-4 w-4" /> Abrir material
+                    Abrir material
                   </a>
                 ) : (
-                  <p className="mt-4 text-xs text-[#8a958b]">El enlace temporal del archivo no está disponible.</p>
+                  <p className="mt-4 text-xs text-[#888]">El enlace temporal del archivo no está disponible.</p>
                 )}
               </div>
             )}
 
-            <div className="mt-4">
-              <h1 className="mt-3 text-2xl font-black tracking-tight sm:text-3xl">{content.title}</h1>
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-b border-[#e0e8e0] pb-4">
-                <div className="flex min-w-0 items-center gap-3">
-                  <img
-                    src={content.creatorAvatarUrl || "/avatars/default-user.webp"}
-                    alt={"Foto de perfil de " + (content.creator_name || "Profesor PeakScore")}
-                    width={42}
-                    height={42}
-                    loading="lazy"
-                    decoding="async"
-                    className="size-[42px] shrink-0 rounded-full border border-[#dce5dc] bg-[#edf2ed] object-cover"
-                  />
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-extrabold">{content.creator_name || "Profesor PeakScore"}</p>
-                    <p className="mt-1 text-xs text-[#7b877d]">{content.subject}</p>
-                  </div>
+            <h1 className="mt-5 text-2xl font-black tracking-tight sm:text-3xl">{content.title}</h1>
+
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
+              <div className="flex min-w-0 items-center gap-3">
+                <img
+                  src={content.creatorAvatarUrl || "/avatars/default-user.webp"}
+                  alt={"Foto de perfil de " + (content.creator_name || "Profesor PeakScore")}
+                  width={44}
+                  height={44}
+                  loading="lazy"
+                  decoding="async"
+                  className="size-11 shrink-0 rounded-full border border-[#e4e4e4] bg-[#f2f2f2] object-cover"
+                />
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-extrabold text-[#111]">{content.creator_name || "Profesor PeakScore"}</p>
+                  <p className="mt-1 text-xs text-[#777]">{content.subject}</p>
                 </div>
               </div>
+              {canInteract ? (
+                <CreatorContentActions
+                  contentId={content.id}
+                  creatorId={content.creatorId}
+                  initialLikes={content.likeCount}
+                  initialDislikes={content.dislikeCount}
+                  initialFollowers={content.followerCount}
+                  initialReaction={content.viewerReaction}
+                  initialFollowing={content.isFollowing}
+                  isOwnContent={false}
+                />
+              ) : (
+                <div className="text-xs text-[#777]">Interacciones no disponibles</div>
+              )}
             </div>
 
-            <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[#e0e8e0] pb-4 text-xs text-[#7b877d]">
-              <span>{new Intl.NumberFormat("es-CO").format(content.viewCount)} vistas únicas</span>
-              <span>Publicado el {formatPublicationDate(content.publishedAt)}</span>
-            </div>
-            {content.description.trim() && (
-              <p className="mt-4 whitespace-pre-wrap text-sm leading-7 text-[#67746a]">{content.description}</p>
-            )}
-            {content.material_topic && (
-              <p className="mt-3 text-xs font-semibold text-[#58745d]">Tema ICFES: {content.material_topic}</p>
-            )}
+            <section className="mt-5 rounded-xl bg-[#f1f1f1] px-4 py-3 text-sm text-[#202020]">
+              <div className="mb-1 flex flex-wrap items-center gap-x-2 text-xs font-bold">
+                <span>{content.viewCount.toLocaleString("es-CO")} vistas</span>
+                <span>{relativePublicationDate(content.publishedAt)}</span>
+              </div>
+              {content.description.trim() && (
+                <p className={"whitespace-pre-wrap text-sm leading-6 " + (descriptionExpanded ? "" : "line-clamp-2")}>
+                  {content.description}
+                </p>
+              )}
+              {content.description.trim().length > 150 && (
+                <button
+                  type="button"
+                  onClick={() => setDescriptionExpanded((expanded) => !expanded)}
+                  className="mt-1 text-xs font-extrabold text-[#252525] hover:underline"
+                >
+                  {descriptionExpanded ? "Mostrar menos" : "más"}
+                </button>
+              )}
+              {content.material_topic && (
+                <p className="mt-2 text-xs font-semibold text-[#555]">Tema ICFES: {content.material_topic}</p>
+              )}
+            </section>
 
-            {content.content_type === "course" && content.publication_status === "published" && content.access_type === "free" && content.visibility !== "private" && (
+            {content.content_type === "course" && canInteract && (
               <CreatorContentComments contentId={content.id} />
             )}
           </section>
 
-          <aside className="min-w-0 rounded-2xl border border-[#e1e8e1] bg-white p-5">
+          <aside className="min-w-0 space-y-6">
             {content.content_type === "course" ? (
-              <>
-                <div className="flex items-center justify-between gap-2">
+              <section>
+                <div className="mb-3 flex items-center justify-between gap-2">
                   <h2 className="text-base font-black">Contenido del curso</h2>
-                  <span className="text-[10px] font-bold text-[#829084]">{playable.length} capítulos</span>
+                  <span className="text-[10px] font-semibold text-[#777]">{playable.length} capítulos</span>
                 </div>
                 {playable.length > 0 ? (
-                  <div className="mt-4 space-y-2">
+                  <div className="space-y-2">
                     {playable.map((chapter, index) => (
                       <button
                         key={chapter.id}
                         type="button"
                         onClick={() => setActiveChapterId(chapter.id)}
                         aria-pressed={activeChapterId === chapter.id}
-                        className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left transition-all ${activeChapterId === chapter.id ? "border-[#9bc9a4] bg-[#f0f8f0]" : "border-transparent bg-[#f6f8f6] hover:border-[#dce8dc] hover:bg-[#f0f5f0]"}`}
+                        className={"flex w-full items-center gap-3 rounded-xl p-2 text-left transition-colors " + (activeChapterId === chapter.id ? "bg-[#eeeeee]" : "hover:bg-[#f3f3f3]")}
                       >
-                        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white text-[#39764a]">
-                          {activeChapterId === chapter.id ? <Play className="h-4 w-4 fill-current" /> : <span className="text-xs font-extrabold">{index + 1}</span>}
+                        <span className="relative block aspect-video w-[124px] shrink-0 overflow-hidden rounded-lg bg-[#171717]">
+                          {thumbnailUrl ? (
+                            <img src={thumbnailUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                          ) : (
+                            <span className="flex h-full w-full items-center justify-center text-white/75"><Video className="h-5 w-5" /></span>
+                          )}
+                          <span className="absolute bottom-1 right-1 rounded bg-black/80 px-1.5 py-0.5 text-[9px] font-bold text-white">{String(index + 1).padStart(2, "0")}</span>
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-xs font-bold text-[#344337]">{chapter.title}</span>
-                          <span className="mt-1 block text-[10px] text-[#849085]">Clase en video</span>
+                          <span className="block line-clamp-2 text-xs font-bold leading-5 text-[#202020]">{chapter.title}</span>
+                          <span className="mt-1 block text-[10px] text-[#777]">Capítulo {index + 1}</span>
                         </span>
+                        {activeChapterId === chapter.id && <Play className="mr-1 h-4 w-4 shrink-0 fill-current text-[#333]" />}
                       </button>
                     ))}
                   </div>
                 ) : (
-                  <p className="mt-4 rounded-xl bg-[#f5f8f5] p-4 text-xs leading-5 text-[#7a867c]">Todavía no hay capítulos disponibles.</p>
+                  <p className="rounded-xl bg-[#f3f3f3] p-4 text-xs leading-5 text-[#777]">Todavía no hay capítulos disponibles.</p>
                 )}
-              </>
+              </section>
             ) : (
-              <>
+              <section className="rounded-xl border border-[#e5e5e5] p-4">
                 <div className="flex items-center gap-2">
-                  <BookOpen className="h-5 w-5 text-[#5d7562]" />
+                  <BookOpen className="h-5 w-5 text-[#444]" />
                   <h2 className="text-base font-black">Ficha del material</h2>
                 </div>
-                <p className="mt-4 rounded-xl bg-[#f5f8f5] p-4 text-sm font-semibold text-[#46564a]">{content.material_type}</p>
-                <p className="mt-3 text-xs leading-5 text-[#7a867c]">{content.subject} · {content.material_topic}</p>
-              </>
+                <p className="mt-4 rounded-lg bg-[#f2f2f2] p-4 text-sm font-semibold text-[#333]">{content.material_type}</p>
+                <p className="mt-3 text-xs leading-5 text-[#777]">{content.subject} · {content.material_topic}</p>
+              </section>
             )}
 
-            <div className="mt-6 border-t border-[#e6ece6] pt-5">
-              <h3 className="text-sm font-extrabold">Profesor</h3>
-              <p className="mt-2 text-sm text-[#59675d]">{content.creator_name || "Profesor PeakScore"}</p>
-              <p className="mt-1 text-xs leading-5 text-[#879187]">
-                {content.publication_status === "private"
-                  ? "Este contenido es privado y solo puede verlo su creador."
-                  : content.publication_status === "scheduled"
-                    ? "Este contenido todavía no se muestra a los estudiantes. Se publicará en la fecha programada."
-                    : content.publication_status === "pending_review"
-                      ? "Este contenido Premium está pendiente de aprobación comercial."
-                      : content.visibility === "unlisted"
-                        ? "Este contenido no aparece en el Explorador y se abre mediante su enlace directo."
-                        : "Este contenido gratuito está disponible para la comunidad en el Explorador."}
-              </p>
-            </div>
+            <section>
+              <h2 className="mb-3 text-base font-black">Más vídeos del Explorador</h2>
+              {recommendations.length > 0 ? (
+                <div className="space-y-3">
+                  {recommendations.map((item) => (
+                    <Link key={item.id} href={"/explorador/" + item.id} className="group flex min-w-0 gap-3 rounded-xl p-1.5 transition-colors hover:bg-[#f3f3f3]">
+                      <span className="block aspect-video w-[142px] shrink-0 overflow-hidden rounded-lg bg-[#171717]">
+                        {item.thumbnailUrl ? (
+                          <img src={item.thumbnailUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]" />
+                        ) : (
+                          <span className="flex h-full w-full items-center justify-center text-white/70"><Video className="h-5 w-5" /></span>
+                        )}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block line-clamp-2 text-xs font-bold leading-5 text-[#202020] group-hover:text-black">{item.title}</span>
+                        <span className="mt-1 block truncate text-[10px] text-[#777]">{item.creatorName}</span>
+                        <span className="mt-1 block text-[10px] text-[#777]">
+                          {item.viewCount.toLocaleString("es-CO")} vistas · {item.likeCount.toLocaleString("es-CO")} me gusta
+                        </span>
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-[#888]">Todavía no hay más vídeos disponibles.</p>
+              )}
+            </section>
           </aside>
         </div>
       </div>

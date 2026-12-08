@@ -82,10 +82,10 @@ export default function CreatorContentActions({
     setDislikeIconAnimating(target === "dislike");
     if (target === "like") {
       setLikeAnimationKey((key) => key + 1);
-      likeIconTimerRef.current = setTimeout(() => setLikeIconAnimating(false), 560);
+      likeIconTimerRef.current = setTimeout(() => setLikeIconAnimating(false), 640);
     } else if (target === "dislike") {
       setDislikeAnimationKey((key) => key + 1);
-      dislikeIconTimerRef.current = setTimeout(() => setDislikeIconAnimating(false), 560);
+      dislikeIconTimerRef.current = setTimeout(() => setDislikeIconAnimating(false), 640);
     }
     setError("");
     setReactionPending(true);
@@ -170,24 +170,28 @@ export default function CreatorContentActions({
     <>
       <style jsx>{`
         @keyframes ps-creator-like-impact {
-          0% { transform: scale(.66) rotate(-14deg); opacity: .5; }
-          45% { transform: scale(1.22) rotate(8deg); opacity: 1; }
-          72% { transform: scale(.94) rotate(-2deg); }
-          100% { transform: scale(1) rotate(0); opacity: 1; }
+          0% { transform: scale(.55,.55) rotate(-13deg); opacity: .45; }
+          22% { transform: scale(1.32,.76) rotate(9deg); opacity: 1; }
+          42% { transform: scale(.78,1.24) rotate(-7deg); }
+          62% { transform: scale(1.16,.88) rotate(4deg); }
+          80% { transform: scale(.95,1.06) rotate(-2deg); }
+          100% { transform: scale(1,1) rotate(0); opacity: 1; }
         }
         @keyframes ps-creator-sad-impact {
-          0% { transform: scale(.62) rotate(9deg); opacity: .45; }
-          42% { transform: scale(1.2) rotate(-8deg); opacity: 1; }
-          72% { transform: scale(.94) rotate(3deg); }
-          100% { transform: scale(1) rotate(0); opacity: 1; }
+          0% { transform: scale(.58,.58) rotate(12deg); opacity: .45; }
+          24% { transform: scale(1.28,.8) rotate(-10deg); opacity: 1; }
+          44% { transform: scale(.8,1.2) rotate(8deg); }
+          66% { transform: scale(1.12,.9) rotate(-4deg); }
+          82% { transform: scale(.96,1.05) rotate(2deg); }
+          100% { transform: scale(1,1) rotate(0); opacity: 1; }
         }
         @keyframes ps-creator-count-arrive {
           0% { transform: translateY(5px); opacity: 0; }
           100% { transform: translateY(0); opacity: 1; }
         }
         .creator-reaction-icon { display: inline-flex; width: 20px; height: 20px; align-items: center; justify-content: center; flex: 0 0 20px; }
-        .creator-like-impact { animation: ps-creator-like-impact 560ms cubic-bezier(.18,.89,.32,1.25) both; }
-        .creator-sad-impact { animation: ps-creator-sad-impact 560ms cubic-bezier(.18,.89,.32,1.25) both; }
+        .creator-like-impact { animation: ps-creator-like-impact 640ms cubic-bezier(.18,.89,.32,1.25) both; }
+        .creator-sad-impact { animation: ps-creator-sad-impact 640ms cubic-bezier(.18,.89,.32,1.25) both; }
         .creator-count-arrive { animation: ps-creator-count-arrive 180ms ease-out both; }
         @media (prefers-reduced-motion: reduce) {
           .creator-like-impact, .creator-sad-impact, .creator-count-arrive { animation: none !important; }

@@ -859,7 +859,6 @@ export default function OmegaXStuddyClass({
             await lastSpeechRef.current;
             await lastWriteRef.current;
             if (generation !== generationRef.current) break;
-            questionGroupRef.current = null;
             awaitingAnswerRef.current = action.text;
             lastSpeechRef.current = speak(action.text, audioCacheRef.current.get(action));
             await lastSpeechRef.current;
@@ -912,7 +911,14 @@ export default function OmegaXStuddyClass({
             if (generation !== generationRef.current) break;
             if (!firstTheoryLoggedRef.current) { firstTheoryLoggedRef.current = true; timing("board:first-theory", {}); }
             // The question's heading opens the group; the "ask" closes it.
-            if (/pregunta\s+(tipo\s+)?(saber|icfes)/i.test(action.text)) questionGroupRef.current = "q" + action.id;
+            // A question set shares one group with its text, so the options are
+            // never shown apart from the text they are about. A heading that is
+            // not a question closes the set, and so does a group that grew too
+            // large to fit one column.
+            const isQuestionHeading = /pregunta|texto\s+(para|de)\s+(leer|lectura)|lee\s+el\s+texto/i.test(action.text);
+            if (action.style === "heading" && !isQuestionHeading) questionGroupRef.current = null;
+            else if (isQuestionHeading && !questionGroupRef.current) questionGroupRef.current = "q" + action.id;
+            if (questionGroupRef.current && elementsRef.current.filter((element) => element.group === questionGroupRef.current).length >= 12) questionGroupRef.current = null;
             addElement({ id: action.id, kind: "write", style: action.style, text: action.text, group: questionGroupRef.current ?? undefined });
             lastWriteRef.current = waitForBoard(writeDuration(action.text) + 120, generation);
             copyReadyAtRef.current = Date.now() + writeDuration(action.text) + COPY_PAUSE_MS;

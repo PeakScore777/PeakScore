@@ -384,7 +384,14 @@ test("a Saber 11 question keeps its context text, stem and options together on t
   const engine = (await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
   const proto = await import(await compile("../lib/ai/omegax-stream-protocol.ts"));
   // The heading opens the group, the ask closes it, and overflow moves it whole.
-  assert.match(engine, /if \(\/pregunta\\s\+\(tipo\\s\+\)\?\(saber\|icfes\)\/i\.test\(action\.text\)\) questionGroupRef\.current = "q" \+ action\.id;/);
+  // One group holds the text and every question asked about it.
+  assert.match(engine, /else if \(isQuestionHeading && !questionGroupRef\.current\) questionGroupRef\.current = "q" \+ action\.id;/);
+  assert.match(engine, /if \(action\.style === "heading" && !isQuestionHeading\) questionGroupRef\.current = null;/);
+  assert.match(engine, /\.length >= 12\) questionGroupRef\.current = null;/);
+  const proto2 = await import(await compile("../lib/ai/omegax-stream-protocol.ts"));
+  assert.match(proto2.OMEGAX_STREAM_SYSTEM_PROMPT, /CONJUNTO DE PREGUNTAS SOBRE UN MISMO TEXTO/);
+  assert.match(proto2.OMEGAX_STREAM_SYSTEM_PROMPT, /INGLÉS: son SIETE partes/);
+  assert.match(proto2.OMEGAX_STREAM_SYSTEM_PROMPT, /encontrar la TESIS/);
   assert.match(engine, /element\.group === group && element\.col === currentCol/);
   assert.match(engine, /if \(!staying\.length\) return;/);
   // No copy pause inside a question: the parts are written one after another.
@@ -417,6 +424,12 @@ test("Live repeat cut: the transcript of the audio ends the line once the senten
   const route = (await readFile(new URL("../app/api/orby/class-voice/route.ts", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
   assert.match(route, /outputAudioTranscription: \{\}/);
   assert.match(live, /spokenCoverage\(line\.text, line\.heard\) >= 0\.92/);
+  // Nothing is played after the sentence is complete: the tail is held back and
+  // released only when the turn ends, so a repeat is never heard at all.
+  assert.match(live, /line\.held\.push\(chunk\);/);
+  assert.match(live, /GEMINI_LIVE started repeating; held audio discarded/);
+  assert.match(live, /for \(const chunk of line\.held\.splice\(0\)\) line\.push\(chunk\);/);
+  assert.match(live, /const TAIL_SECONDS = 0\.35;/);
   assert.match(live, /return 2\.5 \+ words \* 0\.7;/);
   const source = live.replace(/^"use client";/, "").replace(/import type[^\n]*\n/, "");
   const ts = (await import("typescript")).default;

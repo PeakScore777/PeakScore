@@ -1405,7 +1405,8 @@ export default function CreatorCourseWizard({
                   -webkit-text-fill-color: transparent;
                 }
                 @media (prefers-reduced-motion: reduce) {
-                  .creator-premium-word {
+                  .creator-premium-word,
+                  .creator-premium-access {
                     animation: none !important;
                   }
                 }
@@ -1473,7 +1474,7 @@ export default function CreatorCourseWizard({
                   <p className="mt-1 text-xs leading-5 text-[#9d9d9d]">Define si podrán entrar gratis o si el contenido será Premium.</p>
                 </div>
 
-                <div className="mt-5 space-y-2.5">
+                <div role="radiogroup" aria-label="Acceso para estudiantes" className="mt-5 space-y-2.5">
                   <button
                     type="button"
                     role="radio"
@@ -1505,7 +1506,7 @@ export default function CreatorCourseWizard({
                       backgroundSize: "100% 100%, 300% 300%",
                       animation: "peakscore-premium-border-shift 7s ease-in-out infinite"
                     }}
-                    className={"relative z-10 flex w-full items-start gap-3 rounded-xl px-4 py-3.5 text-left transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d3ad4e] " + (access === "premium" ? "translate-y-[-2px] scale-[1.005] shadow-[0_14px_30px_rgba(0,0,0,.34),0_0_22px_rgba(191,151,70,.20)]" : "shadow-[0_5px_14px_rgba(0,0,0,.18)] hover:shadow-[0_9px_20px_rgba(0,0,0,.25)]")}
+                    className={"creator-premium-access relative z-10 flex w-full items-start gap-3 rounded-xl px-4 py-3.5 text-left transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d3ad4e] " + (access === "premium" ? "translate-y-[-2px] scale-[1.005] shadow-[0_14px_30px_rgba(0,0,0,.34),0_0_22px_rgba(191,151,70,.20)]" : "shadow-[0_5px_14px_rgba(0,0,0,.18)] hover:shadow-[0_9px_20px_rgba(0,0,0,.25)]")}
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block creator-premium-word text-[15px] font-bold tracking-[.015em]">Premium</span>

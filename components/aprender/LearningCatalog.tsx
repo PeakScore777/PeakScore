@@ -155,6 +155,7 @@ function LearningExplorerSection() {
         .select("id,title,description,subject,content_type,creator_name,course_name,material_type,published_at,creator_content_assets(asset_type,object_path)")
         .eq("publication_status", "published")
         .eq("access_type", "free")
+        .eq("visibility", "public")
         .order("published_at", { ascending: false })
         .limit(24);
 

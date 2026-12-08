@@ -201,6 +201,7 @@ function ExplorerCardThumbnail({
   const scrubTargetRef = useRef(0);
   const draggingRef = useRef(false);
   const pointerLeftCardRef = useRef(false);
+  const isHoveredRef = useRef(false);
   const [shouldLoadVideo, setShouldLoadVideo] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
   const [frameReady, setFrameReady] = useState(false);
@@ -244,6 +245,7 @@ function ExplorerCardThumbnail({
 
   function beginPreview() {
     pointerLeftCardRef.current = false;
+    isHoveredRef.current = true;
     setIsHovered(true);
     if (!previewVideoUrl || frameFailed) return;
     setShouldLoadVideo(true);
@@ -254,6 +256,8 @@ function ExplorerCardThumbnail({
   }
 
   function stopPreview() {
+    pointerLeftCardRef.current = true;
+    isHoveredRef.current = false;
     setIsHovered(false);
     setIsScrubbing(false);
     draggingRef.current = false;
@@ -317,7 +321,7 @@ function ExplorerCardThumbnail({
       } catch {
         // The click remains on the timeline; playback resumes from the last valid seek.
       }
-      if (isHovered && !pointerLeftCardRef.current) void video.play().catch(() => undefined);
+      if (isHoveredRef.current && !pointerLeftCardRef.current) void video.play().catch(() => undefined);
     }
     setIsScrubbing(false);
     if (pointerLeftCardRef.current) stopPreview();
@@ -338,7 +342,7 @@ function ExplorerCardThumbnail({
     event.stopPropagation();
     if (videoRef.current) {
       videoRef.current.currentTime = Math.max(0, Math.min(duration, next));
-      if (isHovered) void videoRef.current.play().catch(() => undefined);
+      if (isHoveredRef.current && !pointerLeftCardRef.current) void videoRef.current.play().catch(() => undefined);
     }
   }
 
@@ -352,8 +356,9 @@ function ExplorerCardThumbnail({
       aria-label={subject + ": " + title}
       onPointerEnter={beginPreview}
       onPointerLeave={() => {
-        if (draggingRef.current) pointerLeftCardRef.current = true;
-        else stopPreview();
+        // Pointer capture can keep the timeline alive after the cursor leaves the card.
+        // Stop immediately and never allow a delayed media event to restart playback.
+        stopPreview();
       }}
       onFocus={beginPreview}
       onBlur={(event) => {
@@ -391,14 +396,14 @@ function ExplorerCardThumbnail({
                 // Some codecs become seekable only after the first frame is decoded.
               }
             }
-            if (isHovered) void video.play().catch(() => undefined);
+            if (isHoveredRef.current && !pointerLeftCardRef.current) void video.play().catch(() => undefined);
           }}
           onLoadedData={(event) => {
             setFrameReady(true);
-            if (isHovered) void event.currentTarget.play().catch(() => undefined);
+            if (isHoveredRef.current && !pointerLeftCardRef.current) void event.currentTarget.play().catch(() => undefined);
           }}
           onCanPlay={(event) => {
-            if (isHovered) void event.currentTarget.play().catch(() => undefined);
+            if (isHoveredRef.current && !pointerLeftCardRef.current) void event.currentTarget.play().catch(() => undefined);
           }}
           onSeeked={() => setFrameReady(true)}
           onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
@@ -489,6 +494,7 @@ function ExplorerCardThumbnail({
               event.stopPropagation();
               draggingRef.current = false;
               setIsScrubbing(false);
+              if (pointerLeftCardRef.current) stopPreview();
             }}
             onClick={(event) => {
               event.preventDefault();

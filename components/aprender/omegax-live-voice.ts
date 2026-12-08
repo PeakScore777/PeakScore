@@ -17,11 +17,10 @@ export class OmegaXLiveLine implements OmegaXAudioStream {
   sampleRate = 24_000;
   /** Live's transcript of the audio produced for this line so far. */
   heard = "";
-  /** The transcript already covers the whole sentence: nothing new may be played. */
-  complete = false;
-  /** Audio received after completion, played only if the turn ends right away. */
-  held: Uint8Array[] = [];
-  heldBytes = 0;
+  /** Bytes received when the transcript first covered the whole sentence. */
+  completeAtBytes: number | null = null;
+  /** Playback stops here: set when the reader started the sentence again. */
+  limitBytes: number | null = null;
   done = false;
   /** Resolves true on the first audio chunk, false if the line failed before any. */
   readonly firstChunk: Promise<boolean>;
@@ -49,6 +48,12 @@ export class OmegaXLiveLine implements OmegaXAudioStream {
     this.chunks.push(chunk);
     if (!this.firstSettled) { this.firstSettled = true; this.resolveFirst(true); }
     for (const listener of this.listeners) listener();
+  }
+
+  /** Stops playback at a byte offset (cancels audio scheduled past it) and ends the line. */
+  cut(bytes: number) {
+    if (this.limitBytes === null) this.limitBytes = Math.max(0, bytes);
+    this.end(true);
   }
 
   end(ok: boolean) {
@@ -79,6 +84,10 @@ function maxLineSeconds(text: string): number {
   return 2.5 + words * 0.7;
 }
 
+function wordCount(value: string): number {
+  return words(value).length;
+}
+
 function words(value: string): string[] {
   return value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9ñ ]/g, " ").split(/\s+/).filter(Boolean);
 }
@@ -104,8 +113,10 @@ export function spokenCoverage(target: string, heard: string): number {
   return matched / goal.length;
 }
 
-/** Tail of the last word allowed after the transcript shows the sentence was said. */
-const TAIL_SECONDS = 0.35;
+/** Tail of the last word kept after the transcript shows the sentence was said. */
+const TAIL_SECONDS = 0.45;
+/** Audio past the end of the sentence that is tolerated before cutting. */
+const AFTER_COMPLETE_SECONDS = 1.2;
 
 /** No audio at all for this long after sending a line: the session is not answering. */
 const FIRST_CHUNK_TIMEOUT_MS = 4_000;
@@ -273,19 +284,20 @@ export class OmegaXLiveVoice {
     // Live's transcript of what it just said. Once the whole sentence is in
     // it, only a short tail of audio is accepted: a reader that starts the
     // sentence again (the "stuck" repeat) is cut right there.
-    // Live's own transcript of the audio it is producing. Once the sentence has
-    // been fully said, nothing more is played: any further audio is the reader
-    // starting the sentence again, and it must never be heard, not even a word.
+    // Live's own transcript of the audio it is producing. It tells us when the
+    // sentence has been fully said; if words keep coming after that, the reader
+    // has started the sentence again and playback is cut at that exact point —
+    // the repeat is still only scheduled, so none of it is ever heard.
     const transcript = (content as { outputTranscription?: { text?: string } }).outputTranscription?.text;
     if (transcript) {
       line.heard += transcript;
-      if (!line.complete && spokenCoverage(line.text, line.heard) >= 0.92) {
-        line.complete = true;
-      } else if (line.complete && /[a-zñáéíóúü]/i.test(transcript)) {
-        // Words after the sentence was complete: the repeat has begun.
-        console.info("[OmegaX Voice] GEMINI_LIVE started repeating; held audio discarded.", { heldMs: Math.round((line.heldBytes / (line.sampleRate * 2)) * 1000) });
-        line.held = [];
-        line.heldBytes = 0;
+      if (line.completeAtBytes === null) {
+        if (spokenCoverage(line.text, line.heard) >= 0.95 && wordCount(line.heard) >= wordCount(line.text) * 0.8) {
+          line.completeAtBytes = line.bytes;
+        }
+      } else if (/[a-zñáéíóúü]/i.test(transcript)) {
+        console.info("[OmegaX Voice] GEMINI_LIVE started repeating; playback cut at the end of the sentence.");
+        line.cut(line.completeAtBytes + TAIL_SECONDS * line.sampleRate * 2);
         this.draining = true;
         this.finish();
         return;
@@ -295,26 +307,18 @@ export class OmegaXLiveVoice {
       const data = part.inlineData?.data;
       if (!data) continue;
       const rate = Number(part.inlineData?.mimeType?.match(/rate=(\d+)/)?.[1]);
-      if (rate && !line.chunks.length && !line.held.length) line.sampleRate = rate;
-      const chunk = base64ToBytes(data);
-      if (line.complete) {
-        // Held back, not played yet: it is either the short tail of the last
-        // word (released on turnComplete) or the start of a repeat (dropped).
-        line.held.push(chunk);
-        line.heldBytes += chunk.byteLength;
-        if (line.heldBytes > TAIL_SECONDS * line.sampleRate * 2) {
-          console.info("[OmegaX Voice] GEMINI_LIVE kept talking after the sentence was complete; line ended (no repeat).");
-          line.held = [];
-          line.heldBytes = 0;
-          this.draining = true;
-          this.finish();
-          return;
-        }
-        this.armTimer(STALL_TIMEOUT_MS);
-        continue;
-      }
-      line.push(chunk);
+      if (rate && !line.chunks.length) line.sampleRate = rate;
+      line.push(base64ToBytes(data));
       this.armTimer(STALL_TIMEOUT_MS);
+      // Audio well past the end of the sentence without the turn closing: the
+      // reader is repeating without the transcript saying so.
+      if (line.completeAtBytes !== null && line.bytes > line.completeAtBytes + AFTER_COMPLETE_SECONDS * line.sampleRate * 2) {
+        console.info("[OmegaX Voice] GEMINI_LIVE kept talking after the sentence was complete; playback cut.");
+        line.cut(line.completeAtBytes + TAIL_SECONDS * line.sampleRate * 2);
+        this.draining = true;
+        this.finish();
+        return;
+      }
       // A reader stuck in a loop never sends turnComplete: stop at a bound far
       // above any real reading pace and renew the session.
       if (line.bytes > maxLineSeconds(line.text) * line.sampleRate * 2) {
@@ -331,9 +335,6 @@ export class OmegaXLiveVoice {
     const line = this.current;
     if (!line) return;
     this.current = null;
-    // The held tail belongs to this sentence (the turn ended), so it is played.
-    for (const chunk of line.held.splice(0)) line.push(chunk);
-    line.heldBytes = 0;
     window.clearTimeout(this.timer);
     if (line.chunks.length && !OmegaXLiveVoice.sendMode) {
       OmegaXLiveVoice.sendMode = this.usedMode;

@@ -412,7 +412,11 @@ test("hand-drawn sketches: validated parts, drawn part by part, pointed at", asy
   assert.equal(sketch.parts[1].w, 24, "r becomes a diameter");
   assert.deepEqual([sketch.parts[2].x, sketch.parts[2].y, sketch.parts[2].color], [100, 0, "blue"], "out-of-canvas values are clamped, unknown colors default");
   assert.deepEqual(proto.sanitizeOmegaXAction({ a: "point", target: "s1", part: "nuc" }), { a: "point", target: "s1", part: "nuc" });
-  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /DIBUJAS EN VIVO, SIEMPRE/);
+  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /DIBUJAS EN CADA BLOQUE \(regla dura\)/);
+  // Compact part syntax: a ten-part figure fits in one block.
+  const compact = proto.sanitizeOmegaXAction({ a: "sketch", id: "s2", title: "Célula", parts: ["mem|blob|50|38|86|64|blue|fill|Membrana|top", "fl|arrow|10|10|30|40|red|||"] });
+  assert.deepEqual(compact.parts[0], { id: "mem", shape: "blob", x: 50, y: 38, w: 86, h: 64, color: "blue", fill: true, label: "Membrana", side: "top" });
+  assert.deepEqual([compact.parts[1].x2, compact.parts[1].y2], [30, 40], "line and arrow take the end point in the w and h fields");
   assert.ok(proto.OMEGAX_BLOCK_FORMATS.length >= 8);
   const engine = (await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
   // Re-sending the same sketch id keeps earlier parts and adds the new ones.
@@ -423,13 +427,15 @@ test("Live repeat cut: the transcript of the audio ends the line once the senten
   const live = (await readFile(new URL("../components/aprender/omegax-live-voice.ts", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
   const route = (await readFile(new URL("../app/api/orby/class-voice/route.ts", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
   assert.match(route, /outputAudioTranscription: \{\}/);
-  assert.match(live, /spokenCoverage\(line\.text, line\.heard\) >= 0\.92/);
+  assert.match(live, /spokenCoverage\(line\.text, line\.heard\) >= 0\.95/);
   // Nothing is played after the sentence is complete: the tail is held back and
   // released only when the turn ends, so a repeat is never heard at all.
-  assert.match(live, /line\.held\.push\(chunk\);/);
-  assert.match(live, /GEMINI_LIVE started repeating; held audio discarded/);
-  assert.match(live, /for \(const chunk of line\.held\.splice\(0\)\) line\.push\(chunk\);/);
-  assert.match(live, /const TAIL_SECONDS = 0\.35;/);
+  // Nothing legitimate is dropped: the cut cancels only audio scheduled past
+  // the end of the sentence, which has not been heard yet.
+  assert.match(live, /line\.cut\(line\.completeAtBytes \+ TAIL_SECONDS \* line\.sampleRate \* 2\);/);
+  assert.match(live, /GEMINI_LIVE started repeating; playback cut at the end of the sentence/);
+  assert.match(live, /wordCount\(line\.heard\) >= wordCount\(line\.text\) \* 0\.8/);
+  assert.match(live, /const TAIL_SECONDS = 0\.45;/);
   assert.match(live, /return 2\.5 \+ words \* 0\.7;/);
   const source = live.replace(/^"use client";/, "").replace(/import type[^\n]*\n/, "");
   const ts = (await import("typescript")).default;

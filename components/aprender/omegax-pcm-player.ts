@@ -18,6 +18,12 @@ export interface OmegaXAudioStream {
   readonly sampleRate: number;
   /** True once the provider finished the line (or gave up on it). */
   readonly done: boolean;
+  /**
+   * Byte offset where playback must stop. Set when the provider started
+   * repeating the sentence: audio past this point is already scheduled but has
+   * not been heard yet, so it is cancelled before it reaches the speakers.
+   */
+  readonly limitBytes?: number | null;
   /** Subscribe to new chunks and to completion. Returns an unsubscribe. */
   subscribe(listener: () => void): () => void;
 }
@@ -82,13 +88,15 @@ export function playPcmStream(
 
   const gain = ctx.createGain();
   gain.connect(ctx.destination);
-  const sources: AudioBufferSourceNode[] = [];
-  const spans: Array<{ start: number; end: number }> = [];
+  type Span = { source: AudioBufferSourceNode; start: number; end: number; startByte: number; endByte: number };
+  let spans: Span[] = [];
   let consumed = 0;
+  let consumedBytes = 0;
   let nextTime = 0;
   let started = false;
   let stopped = false;
   let ended = false;
+  let limited = false;
   let startTimer = 0;
   let progressTimer = 0;
 
@@ -122,8 +130,32 @@ export function playPcmStream(
     watch();
   };
 
+  /** Cancels audio past the cut point, including what was already scheduled. */
+  const applyLimit = () => {
+    const limit = stream.limitBytes;
+    if (limit === undefined || limit === null || limited) return;
+    limited = true;
+    const kept: Span[] = [];
+    for (const span of spans) {
+      if (span.startByte >= limit) {
+        try { span.source.stop(ctx.currentTime); } catch { /* not started yet */ }
+        continue;
+      }
+      if (span.endByte > limit) {
+        const seconds = (limit - span.startByte) / 2 / stream.sampleRate;
+        try { span.source.stop(span.start + seconds); } catch { /* already stopped */ }
+        span.end = span.start + seconds;
+      }
+      kept.push(span);
+    }
+    spans = kept;
+    nextTime = spans.length ? spans[spans.length - 1].end : nextTime;
+  };
+
   const schedule = () => {
     if (stopped) return;
+    applyLimit();
+    const limit = stream.limitBytes ?? null;
     const pending = stream.chunks.slice(consumed);
     if (!pending.length) { maybeEnd(); return; }
     // Prebuffer once, so the first words do not stutter.
@@ -133,7 +165,11 @@ export function playPcmStream(
     }
     for (const chunk of pending) {
       consumed += 1;
-      const samples = toFloat32(chunk);
+      const startByte = consumedBytes;
+      consumedBytes += chunk.byteLength;
+      if (limit !== null && startByte >= limit) continue;
+      const usable = limit !== null && consumedBytes > limit ? chunk.subarray(0, limit - startByte) : chunk;
+      const samples = toFloat32(usable);
       if (!samples.length) continue;
       const buffer = ctx.createBuffer(1, samples.length, stream.sampleRate);
       buffer.copyToChannel(samples, 0);
@@ -153,8 +189,7 @@ export function playPcmStream(
         }, 90);
       }
       source.start(at);
-      sources.push(source);
-      spans.push({ start: at, end: at + buffer.duration });
+      spans.push({ source, start: at, end: at + buffer.duration, startByte, endByte: startByte + usable.byteLength });
       nextTime = at + buffer.duration;
     }
     maybeEnd();
@@ -174,8 +209,8 @@ export function playPcmStream(
         gain.gain.setValueAtTime(gain.gain.value, now);
         gain.gain.linearRampToValueAtTime(0, now + 0.03);
       } catch { /* context closing */ }
-      for (const source of sources) {
-        try { source.stop(now + 0.035); } catch { /* not started or already stopped */ }
+      for (const span of spans) {
+        try { span.source.stop(now + 0.035); } catch { /* not started or already stopped */ }
       }
       finish();
     },

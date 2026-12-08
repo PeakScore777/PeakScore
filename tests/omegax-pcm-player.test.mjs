@@ -85,3 +85,18 @@ test("PCM stream: a line that ends with no audio reports it, so the class can de
   stream.end();
   assert.equal(heard, false);
 });
+
+test("PCM stream: a cut cancels audio already scheduled past the cut point", async () => {
+  const log = installFakeAudio();
+  const { playPcmStream } = await load();
+  const stream = fakeStream();
+  playPcmStream(stream, { estimateSeconds: 3, onStart: () => {}, onProgress: () => {}, onEnd: () => {} });
+  stream.push(0.5);            // the sentence
+  stream.push(0.5);            // the repeat starts, already scheduled but not heard
+  assert.equal(log.started.length, 2);
+  // Cut at the end of the first chunk: the second source must be stopped.
+  stream.limitBytes = Math.round(0.5 * stream.sampleRate) * 2;
+  stream.push(0.5);
+  assert.equal(log.stopped, 1, "only the audio past the cut is cancelled");
+  assert.equal(log.started.length, 2, "nothing new is scheduled past the cut");
+});

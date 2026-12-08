@@ -141,7 +141,7 @@ export async function POST(request: Request) {
               const config = {
                 systemInstruction: OMEGAX_STREAM_SYSTEM_PROMPT,
                 temperature: 0.75,
-                maxOutputTokens: 2_400,
+                maxOutputTokens: 4_000,
                 abortSignal: request.signal,
                 ...(fast ? { thinkingConfig: model.startsWith("gemini-2.5") ? { thinkingBudget: 0 } : { thinkingLevel: "MINIMAL" } } : {}),
               } as GenerateContentConfig;

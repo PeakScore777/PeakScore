@@ -67,7 +67,7 @@ export default async function ExplorerCreatorContentPage({
       .eq("content_type", "course")
       .eq("publication_status", "published")
       .eq("access_type", "free")
-      .in("visibility", ["public", "unlisted"])
+      .eq("visibility", "public")
       .neq("id", content.id)
       .order("published_at", { ascending: false })
       .limit(6),

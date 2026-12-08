@@ -1484,7 +1484,9 @@ export default function CreatorCourseWizard({
                     </button>
                   </div>
                 </section>
-              ) : null}              <section className="space-y-4">
+              ) : null}
+
+              <section className="space-y-4">
                 <div>
                   <h3 className="text-[16px] font-bold text-[#f2f2f2]">Acceso para estudiantes</h3>
                   <p className="mt-1 text-xs leading-5 text-[#9d9d9d]">Define si podrán entrar gratis o si el contenido será Premium.</p>
@@ -1682,34 +1684,32 @@ export default function CreatorCourseWizard({
               <button type="button" onClick={() => onClose?.()} className="inline-flex h-10 items-center gap-2 rounded-full bg-[#f2f2f2] px-6 text-xs font-bold text-[#202020] hover:bg-white">Cerrar</button>
             ) : step < steps.length - 1 ? (
               <button type="button" onClick={nextStep} disabled={modalNextDisabled} className="inline-flex h-11 min-w-[132px] items-center justify-center rounded-full bg-[#f3f4f3] px-7 text-[13px] font-bold text-[#202020] shadow-[0_3px_12px_rgba(0,0,0,.18)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-white hover:shadow-[0_7px_20px_rgba(0,0,0,.28)] active:translate-y-0 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50">Siguiente</button>
-            ) : (
-              {access === "premium" ? (
-                <div className="flex flex-wrap items-center justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => void submitContent("premium_draft")}
-                    disabled={modalNextDisabled || !canContinue || (contentType === "course" && previewStatus !== "ready")}
-                    className="inline-flex h-10 items-center gap-2 rounded-full border border-[#575757] bg-[#242424] px-5 text-xs font-semibold text-[#e7e7e7] transition-colors hover:border-[#888] hover:bg-[#303030] disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    {isSubmitting && <LoaderCircle className="h-4 w-4 animate-spin" />}
-                    Guardar borrador privado
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void submitContent("premium_review")}
-                    disabled={modalNextDisabled || !canContinue || (contentType === "course" && previewStatus !== "ready")}
-                    className="inline-flex h-10 items-center gap-2 rounded-full bg-[#f2f2f2] px-6 text-xs font-bold text-[#202020] transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    {isSubmitting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
-                    Enviar a revisión
-                  </button>
-                </div>
-              ) : (
-                <button type="button" onClick={() => void submitContent()} disabled={modalNextDisabled || !canContinue || (contentType === "course" && previewStatus !== "ready")} className="inline-flex h-10 items-center gap-2 rounded-full bg-[#f2f2f2] px-6 text-xs font-bold text-[#202020] transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-40">
-                  {isSubmitting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-                  {isSubmitting ? "Procesando..." : visibility === "private" ? "Guardar privado" : publicationTiming === "scheduled" ? "Programar" : "Publicar"}
+            ) : access === "premium" ? (
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => void submitContent("premium_draft")}
+                  disabled={modalNextDisabled || !canContinue || (contentType === "course" && previewStatus !== "ready")}
+                  className="inline-flex h-10 items-center gap-2 rounded-full border border-[#575757] bg-[#242424] px-5 text-xs font-semibold text-[#e7e7e7] transition-colors hover:border-[#888] hover:bg-[#303030] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  {isSubmitting && <LoaderCircle className="h-4 w-4 animate-spin" />}
+                  Guardar borrador privado
                 </button>
-              )}
+                <button
+                  type="button"
+                  onClick={() => void submitContent("premium_review")}
+                  disabled={modalNextDisabled || !canContinue || (contentType === "course" && previewStatus !== "ready")}
+                  className="inline-flex h-10 items-center gap-2 rounded-full bg-[#f2f2f2] px-6 text-xs font-bold text-[#202020] transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  {isSubmitting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
+                  Enviar a revisión
+                </button>
+              </div>
+            ) : (
+              <button type="button" onClick={() => void submitContent()} disabled={modalNextDisabled || !canContinue || (contentType === "course" && previewStatus !== "ready")} className="inline-flex h-10 items-center gap-2 rounded-full bg-[#f2f2f2] px-6 text-xs font-bold text-[#202020] transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-40">
+                {isSubmitting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+                {isSubmitting ? "Procesando..." : visibility === "private" ? "Guardar privado" : publicationTiming === "scheduled" ? "Programar" : "Publicar"}
+              </button>
             )}
           </div>
         )}

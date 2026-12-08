@@ -23,7 +23,7 @@ import { useCreatorStudio } from "./CreatorStudioContext";
 import CreatorStudioDropdown from "./CreatorStudioDropdown";
 
 type PublicationStatus = "draft" | "private" | "scheduled" | "published" | "pending_review" | "rejected";
-type ContentFilter = "all" | "course" | "material" | "draft" | "pending" | "scheduled" | "published";
+type ContentFilter = "all" | "course" | "material" | "draft" | "private" | "pending" | "scheduled" | "published";
 
 type CreatorContentRow = {
   id: string;
@@ -46,6 +46,7 @@ const FILTERS: { id: ContentFilter; label: string }[] = [
   { id: "course", label: "Cursos" },
   { id: "material", label: "Materiales" },
   { id: "draft", label: "Borradores" },
+  { id: "private", label: "Privados" },
   { id: "pending", label: "En revisión" },
   { id: "scheduled", label: "Programados" },
   { id: "published", label: "Publicados" },
@@ -87,6 +88,7 @@ function matchesFilter(item: CreatorContentRow, filter: ContentFilter) {
   if (filter === "all") return true;
   if (filter === "course" || filter === "material") return item.content_type === filter;
   if (filter === "draft") return item.publication_status === "draft";
+  if (filter === "private") return item.publication_status === "private";
   if (filter === "pending") return item.publication_status === "pending_review";
   if (filter === "scheduled") return item.publication_status === "scheduled";
   return item.publication_status === "published";
@@ -198,6 +200,7 @@ export default function CreatorStudioHome() {
     course: contents.filter((item) => item.content_type === "course").length,
     material: contents.filter((item) => item.content_type === "material").length,
     draft: contents.filter((item) => item.publication_status === "draft").length,
+    private: contents.filter((item) => item.publication_status === "private").length,
     pending: contents.filter((item) => item.publication_status === "pending_review").length,
     scheduled: contents.filter((item) => item.publication_status === "scheduled").length,
     published: contents.filter((item) => item.publication_status === "published").length,

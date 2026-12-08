@@ -209,6 +209,10 @@ jobs:
         if: always()
         run: npm run test:upload-security
 
+      - name: Creator visibility and scheduling contract tests
+        if: always()
+        run: npm run test:creator-visibility
+
       - name: GitHub Actions immutable pinning tests
         if: always()
         run: npm run test:github-actions-pinning

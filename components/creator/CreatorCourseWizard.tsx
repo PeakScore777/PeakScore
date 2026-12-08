@@ -282,9 +282,9 @@ function RubikCubeLoader() {
           48%, 57% {
             transform:
               translate3d(var(--scatter-x), var(--scatter-y), var(--scatter-z))
-              rotateX(calc(var(--tilt-x) * 1.2))
-              rotateY(calc(var(--tilt-y) * -1.2))
-              rotateZ(calc(var(--tilt-z) * -1));
+              rotateX(var(--tilt-x))
+              rotateY(var(--tilt-y))
+              rotateZ(var(--tilt-z));
           }
           78%, 88%, 100% {
             transform: translate3d(0,0,0) rotateX(0) rotateY(0) rotateZ(0);
@@ -341,7 +341,7 @@ function RubikCubeLoader() {
                     {face.color && (
                       <span
                         className="ps-rubik-piece__sticker"
-                        style={{ "--sticker-color": face.color } as CSSProperties}
+                        style={{ "--sticker-color": face.color } as unknown as CSSProperties}
                       />
                     )}
                   </div>

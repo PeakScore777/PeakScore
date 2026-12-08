@@ -54,7 +54,8 @@ testCase("Premium is pending commercial review and does not activate payments", 
   assert.match(wizard, /Las ventas, cobros y desbloqueos Premium se activarán en una fase posterior/);
   assert.doesNotMatch(wizard, /Banda de precio propuesta|priceBand|PRICE_BANDS|price_band/);
   assert.match(priceBandMigration, /drop constraint if exists creator_contents_price_band/);
-  assert.match(priceBandMigration, /access_type = 'premium'[\\s\\S]*price_band is null[\\s\\S]*price_band in/);
+  assert.match(priceBandMigration, /price_band is null/);
+  assert.match(priceBandMigration, /price_band in \('Inicial', 'Básica', 'Intermedia', 'Avanzada', 'Especializada'\)/);
 });
 
 testCase("student access options use the visibility-row pattern with a visible Premium surface", () => {

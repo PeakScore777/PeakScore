@@ -832,7 +832,7 @@ export default function CreatorCourseWizard({
   }
 
   return (
-    <main className="creator-course-wizard min-h-[calc(100dvh-134px)] bg-transparent px-4 py-6 text-[#edf1ed] sm:px-7 sm:py-8">
+    <main className="creator-course-wizard min-h-[calc(100dvh-76px)] bg-transparent px-4 py-6 text-[#edf1ed] sm:px-7 sm:py-8">
       <style>{`
         .creator-course-wizard { color-scheme: dark; }
         .creator-course-wizard section {

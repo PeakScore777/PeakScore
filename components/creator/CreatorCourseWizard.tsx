@@ -455,6 +455,7 @@ export default function CreatorCourseWizard({
             const uploadWeight = 60 / chapterUploads.length;
             const assetId = await uploadAsset({
               userId,
+              accessToken,
               contentId,
               file: compressed.file,
               kind: "course_video",

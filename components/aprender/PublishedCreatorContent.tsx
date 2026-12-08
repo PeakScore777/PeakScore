@@ -2,11 +2,11 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { supabase } from "@/lib/supabase/browser";
 import CreatorContentComments from "@/components/aprender/CreatorContentComments";
 import CreatorContentActions from "@/components/aprender/CreatorContentActions";
 import {
-  ArrowLeft,
   BookOpen,
   FileText,
   Video,
@@ -172,8 +172,16 @@ export default function PublishedCreatorContent({
   return (
     <main className="min-h-[calc(100dvh-76px)] bg-white px-3 py-5 text-[#111111] sm:px-6 sm:py-7">
       <div className="mx-auto max-w-[1600px]">
-        <Link href="/aprender" className="mb-4 inline-flex items-center gap-2 text-sm font-semibold text-[#606060] transition-colors hover:text-black">
-          <ArrowLeft className="h-4 w-4" /> Volver al Explorador
+        <Link href="/aprender#learning-explorer-title" prefetch className="mb-4 inline-flex items-center gap-2 text-sm font-semibold text-[#606060] transition-colors hover:text-black">
+          <Image
+            src="/images/illustrations/books-stack.webp"
+            alt=""
+            width={30}
+            height={30}
+            sizes="30px"
+            className="h-7 w-7 shrink-0 object-contain"
+          />
+          <span>Explorador</span>
         </Link>
 
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_430px]">

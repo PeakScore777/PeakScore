@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { LoaderCircle, MessageCircle, Send } from "lucide-react";
+import { LoaderCircle, MessageCircle, Send, Smile } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 
 type CommentRow = {
@@ -41,6 +41,8 @@ export default function CreatorContentComments({ contentId }: { contentId: strin
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const loadComments = useCallback(async () => {
     setLoading(true);
@@ -104,6 +106,13 @@ export default function CreatorContentComments({ contentId }: { contentId: strin
     void loadComments();
   }, [loadComments]);
 
+  useEffect(() => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    textarea.style.height = "auto";
+    textarea.style.height = Math.min(Math.max(textarea.scrollHeight, 46), 240) + "px";
+  }, [body]);
+
   async function submitComment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = body.trim();
@@ -128,6 +137,26 @@ export default function CreatorContentComments({ contentId }: { contentId: strin
     }
   }
 
+  function insertEmoji(emoji: string) {
+    const textarea = textareaRef.current;
+    const start = textarea?.selectionStart ?? body.length;
+    const end = textarea?.selectionEnd ?? body.length;
+    const next = (body.slice(0, start) + emoji + body.slice(end)).slice(0, 2000);
+    setBody(next);
+    setEmojiPickerOpen(false);
+    requestAnimationFrame(() => {
+      textareaRef.current?.focus();
+      const cursor = Math.min(start + emoji.length, 2000);
+      textareaRef.current?.setSelectionRange(cursor, cursor);
+    });
+  }
+
+  function cancelDraft() {
+    setBody("");
+    setEmojiPickerOpen(false);
+    setError("");
+  }
+
   const rootComments = comments.filter((comment) => !comment.parent_id);
   const replyGroups = new Map<string, CommentRow[]>();
   comments.filter((comment) => comment.parent_id).forEach((comment) => {
@@ -136,34 +165,39 @@ export default function CreatorContentComments({ contentId }: { contentId: strin
   });
 
   return (
-    <section className="mt-6 rounded-2xl border border-[#e1e8e1] bg-white p-5 shadow-sm sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <MessageCircle className="h-5 w-5 text-[#566b5a]" strokeWidth={1.8} />
-            <h2 className="text-lg font-black">Comentarios</h2>
-          </div>
-          <p className="mt-1 text-xs text-[#829084]">Preguntas y conversación sobre esta clase.</p>
-        </div>
-        <span className="text-[10px] font-semibold text-[#859186]">{rootComments.length} comentarios</span>
-      </div>
-
-      <form onSubmit={submitComment} className="mt-5 border-b border-[#e7ece7] pb-5">
-        <label htmlFor={"creator-content-comment-" + contentId} className="mb-2 block text-xs font-bold text-[#425145]">Añadir un comentario</label>
+    <section className="mt-6 min-w-0 bg-transparent">
+      <form onSubmit={submitComment} className="relative border-b border-[#d4ddd5] pb-3">
         <textarea
+          ref={textareaRef}
           id={"creator-content-comment-" + contentId}
           value={body}
           onChange={(event) => setBody(event.target.value.slice(0, 2000))}
           maxLength={2000}
-          rows={3}
-          placeholder="Comparte una pregunta o idea sobre el contenido..."
-          className="w-full resize-y rounded-xl border border-[#d9e2da] bg-[#fbfdfb] px-4 py-3 text-sm leading-6 text-[#253328] outline-none transition-colors placeholder:text-[#98a397] focus:border-[#78917c]"
+          rows={1}
+          placeholder="Añade un comentario..."
+          aria-label="Añade un comentario"
+          className="block min-h-[46px] max-h-[240px] w-full resize-none overflow-y-auto border-0 border-b border-transparent bg-transparent px-0 py-3 text-sm leading-6 text-[#253328] outline-none transition-colors placeholder:text-[#929d93] focus:border-[#6f8572]"
         />
-        <div className="mt-2 flex items-center justify-between gap-3">
-          <span className="text-[10px] text-[#95a096]">{body.length}/2000</span>
-          <button type="submit" disabled={!body.trim() || sending || !userId} className="inline-flex h-9 items-center gap-2 rounded-full bg-[#202a22] px-5 text-xs font-bold text-white transition-colors hover:bg-[#354538] disabled:cursor-not-allowed disabled:opacity-40">
+
+        <div className="relative mt-2 flex min-h-9 items-center justify-end gap-2">
+          {emojiPickerOpen && (
+            <div className="absolute bottom-full right-0 z-20 mb-2 flex items-center gap-1 rounded-xl border border-[#dce4dc] bg-white p-2 shadow-[0_8px_28px_rgba(20,35,22,.13)]">
+              {["😀", "🙂", "😂", "🤔", "👏", "❤️", "👍", "🎉"].map((emoji) => (
+                <button key={emoji} type="button" onClick={() => insertEmoji(emoji)} aria-label={"Insertar " + emoji} className="flex size-8 items-center justify-center rounded-lg text-lg transition-colors hover:bg-[#eef3ee] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#879b89]">
+                  {emoji}
+                </button>
+              ))}
+            </div>
+          )}
+          <button type="button" onClick={() => setEmojiPickerOpen((open) => !open)} aria-expanded={emojiPickerOpen} aria-label="Insertar emoji" className={"inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#879b89] " + (emojiPickerOpen ? "bg-[#edf2ed] text-[#27372b]" : "text-[#657468] hover:bg-[#f0f4f0] hover:text-[#27372b]")}>
+            <Smile className="h-4 w-4" /> Emojis
+          </button>
+          <button type="button" onClick={cancelDraft} disabled={!body && !emojiPickerOpen} className="inline-flex h-9 items-center rounded-full px-4 text-xs font-semibold text-[#6e796f] transition-colors hover:bg-[#f1f4f1] hover:text-[#263328] disabled:cursor-not-allowed disabled:opacity-35">
+            Cancelar
+          </button>
+          <button type="submit" disabled={!body.trim() || sending || !userId} className="inline-flex h-9 min-w-[92px] items-center justify-center gap-2 rounded-full bg-[#202a22] px-5 text-xs font-bold text-white transition-colors hover:bg-[#354538] disabled:cursor-not-allowed disabled:opacity-40">
             {sending ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
-            Comentar
+            Enviar
           </button>
         </div>
       </form>

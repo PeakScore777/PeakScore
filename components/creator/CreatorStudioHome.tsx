@@ -24,6 +24,8 @@ import {
 import { supabase } from "@/lib/supabase/browser";
 import { useCreatorStudio } from "./CreatorStudioContext";
 import CreatorStudioDropdown from "./CreatorStudioDropdown";
+import CreatorPublicationEditor from "./CreatorPublicationEditor";
+import CreatorCommentsManager from "./CreatorCommentsManager";
 
 type PublicationStatus = "draft" | "private" | "scheduled" | "published" | "pending_review" | "rejected";
 type ContentFilter = "all" | "course" | "material" | "draft" | "private" | "pending" | "scheduled" | "published";
@@ -31,6 +33,7 @@ type ContentFilter = "all" | "course" | "material" | "draft" | "private" | "pend
 type CreatorContentRow = {
   id: string;
   title: string;
+  description: string;
   content_type: "course" | "material";
   subject: string;
   access_type: "free" | "premium";
@@ -165,7 +168,7 @@ export default function CreatorStudioHome() {
 
     const { data, error } = await supabase
       .from("creator_contents")
-      .select("id,title,content_type,subject,access_type,visibility,publication_status,created_at,published_at,scheduled_at,material_type,course_name")
+      .select("id,title,description,content_type,subject,access_type,visibility,publication_status,created_at,published_at,scheduled_at,material_type,course_name")
       .eq("owner_id", userData.user.id)
       .order("created_at", { ascending: false })
       .limit(100);
@@ -187,7 +190,8 @@ export default function CreatorStudioHome() {
         .eq("owner_id", userData.user.id)
         .in("asset_type", ["thumbnail", "course_video"])
         .eq("upload_status", "uploaded")
-        .in("content_id", rows.map((item) => item.id));
+        .in("content_id", rows.map((item) => item.id))
+        .order("created_at", { ascending: false });
 
       const availableAssets = assets ?? [];
       const contentsWithThumbnails = new Set(
@@ -273,61 +277,31 @@ export default function CreatorStudioHome() {
 
   return (
     <>
-      {rowAction && (
-        <div
-          className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/70 p-4 backdrop-blur-[3px]"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setRowAction(null);
-          }}
-        >
-          <section role="dialog" aria-modal="true" aria-labelledby="creator-row-action-title" className="w-full max-w-[440px] overflow-hidden rounded-2xl border border-[#444a45] bg-[#111411] text-[#edf1ed] shadow-[0_28px_90px_rgba(0,0,0,.65)]">
+      {rowAction?.kind === "analytics" && (
+        <div className="fixed inset-0 z-[10010] flex items-center justify-center bg-black/75 p-4 backdrop-blur-[3px]" onMouseDown={(event) => { if (event.target === event.currentTarget) setRowAction(null); }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="creator-row-action-title" className="w-full max-w-[520px] overflow-hidden rounded-2xl border border-[#3e463f] bg-[#101410] text-[#edf1ed] shadow-[0_28px_90px_rgba(0,0,0,.65)]">
             <header className="flex items-start justify-between gap-4 border-b border-[#2d332e] px-5 py-4">
               <div className="min-w-0">
                 <p className="text-[9px] font-bold uppercase tracking-[.18em] text-[#9ba69d]">PeakScore Creator</p>
-                <h2 id="creator-row-action-title" className="mt-1 truncate text-base font-bold">
-                  {rowAction.kind === "analytics" ? "Analíticas" : rowAction.kind === "comments" ? "Comentarios" : "Editar contenido"}
-                </h2>
+                <h2 id="creator-row-action-title" className="mt-1 truncate text-base font-bold">Analíticas</h2>
                 <p className="mt-1 truncate text-[11px] text-[#89938b]">{rowAction.item.title}</p>
               </div>
-              <button type="button" onClick={() => setRowAction(null)} aria-label="Cerrar" className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-[#aeb7b0] transition-colors hover:bg-white/10 hover:text-white">
-                <X className="h-4 w-4" />
-              </button>
+              <button type="button" onClick={() => setRowAction(null)} aria-label="Cerrar" className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-[#aeb7b0] transition-colors hover:bg-white/10 hover:text-white"><X className="h-4 w-4" /></button>
             </header>
-            {rowAction.kind === "analytics" ? (
-              <div className="space-y-4 p-5">
-                <div className="grid grid-cols-3 gap-2">
-                  <div className="rounded-xl border border-[#303831] bg-[#181e19] p-3">
-                    <p className="text-[9px] text-[#879189]">Estado</p>
-                    <p className="mt-1 text-xs font-semibold text-white">{statusLabel(rowAction.item)}</p>
-                  </div>
-                  <div className="rounded-xl border border-[#303831] bg-[#181e19] p-3">
-                    <p className="text-[9px] text-[#879189]">Acceso</p>
-                    <p className="mt-1 text-xs font-semibold text-white">{rowAction.item.access_type === "premium" ? "Premium" : "Gratis"}</p>
-                  </div>
-                  <div className="rounded-xl border border-[#303831] bg-[#181e19] p-3">
-                    <p className="text-[9px] text-[#879189]">Formato</p>
-                    <p className="mt-1 text-xs font-semibold text-white">{rowAction.item.content_type === "course" ? "Vídeo" : "Material"}</p>
-                  </div>
-                </div>
-                <p className="text-xs leading-5 text-[#a4ada6]">Las métricas de reproducciones, tiempo de visualización y retención todavía no están conectadas a Creator Studio. No se muestran cifras estimadas ni inventadas.</p>
+            <div className="space-y-4 p-5">
+              <div className="grid grid-cols-3 gap-2">
+                <div className="rounded-xl border border-[#303831] bg-[#181e19] p-3"><p className="text-[9px] text-[#879189]">Estado</p><p className="mt-1 text-xs font-semibold text-white">{statusLabel(rowAction.item)}</p></div>
+                <div className="rounded-xl border border-[#303831] bg-[#181e19] p-3"><p className="text-[9px] text-[#879189]">Acceso</p><p className="mt-1 text-xs font-semibold text-white">{rowAction.item.access_type === "premium" ? "Premium" : "Gratis"}</p></div>
+                <div className="rounded-xl border border-[#303831] bg-[#181e19] p-3"><p className="text-[9px] text-[#879189]">Formato</p><p className="mt-1 text-xs font-semibold text-white">{rowAction.item.content_type === "course" ? "Vídeo" : "Material"}</p></div>
               </div>
-            ) : rowAction.kind === "comments" ? (
-              <div className="p-5">
-                <p className="text-sm font-semibold text-[#e8ece8]">Conversación del contenido</p>
-                <p className="mt-2 text-xs leading-5 text-[#a4ada6]">El panel de comentarios para cursos y materiales aún no está conectado. Este acceso queda preparado junto a cada publicación.</p>
-              </div>
-            ) : (
-              <div className="p-5">
-                <p className="text-sm font-semibold text-[#e8ece8]">Edición Premium</p>
-                <p className="mt-2 text-xs leading-5 text-[#a4ada6]">El editor de publicaciones existentes todavía no está habilitado. El botón no modificará ni reemplazará el contenido actual.</p>
-              </div>
-            )}
-            <footer className="flex justify-end border-t border-[#2d332e] px-5 py-3">
-              <button type="button" onClick={() => setRowAction(null)} className="inline-flex h-9 items-center justify-center rounded-full bg-white px-5 text-xs font-bold text-[#161916] transition-colors hover:bg-[#e7ebe7]">Cerrar</button>
-            </footer>
+              <p className="text-xs leading-5 text-[#a4ada6]">Las métricas reales de reproducciones, tiempo de visualización y retención todavía no están conectadas a Creator Studio.</p>
+            </div>
+            <footer className="flex justify-end border-t border-[#2d332e] px-5 py-3"><button type="button" onClick={() => setRowAction(null)} className="inline-flex h-9 items-center justify-center rounded-full bg-white px-5 text-xs font-bold text-[#161916] transition-colors hover:bg-[#e7ebe7]">Cerrar</button></footer>
           </section>
         </div>
       )}
+      {rowAction?.kind === "comments" && <CreatorCommentsManager item={rowAction.item} onClose={() => setRowAction(null)} />}
+      {rowAction?.kind === "edit" && <CreatorPublicationEditor item={rowAction.item} onClose={() => setRowAction(null)} onSaved={() => { void loadContents(); }} />}
       <main className="min-h-[calc(100dvh-76px)] bg-transparent text-[#f1f3f1]">
       <section className="px-4 py-6 sm:px-7 lg:px-9 lg:py-8">
         <div className="mx-auto max-w-[1500px]">
@@ -500,11 +474,11 @@ export default function CreatorStudioHome() {
                             <button type="button" onClick={() => setRowAction({ kind: "analytics", item })} aria-label={"Analíticas de " + item.title} title="Analíticas" className="inline-flex size-6 items-center justify-center rounded-md text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50">
                               <BarChart3 className="h-4 w-4" strokeWidth={2} />
                             </button>
-                            <button type="button" onClick={() => setRowAction({ kind: "comments", item })} aria-label={"Comentarios de " + item.title} title="Comentarios" className="inline-flex size-6 items-center justify-center rounded-md text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50">
+                            <button type="button" onClick={() => item.content_type === "course" && setRowAction({ kind: "comments", item })} disabled={item.content_type !== "course"} aria-label={"Comentarios de " + item.title} title={item.content_type === "course" ? "Comentarios" : "Los comentarios están disponibles para vídeos"} className="inline-flex size-6 items-center justify-center rounded-md text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50 disabled:cursor-not-allowed disabled:opacity-25">
                               <MessageCircle className="h-4 w-4" strokeWidth={1.9} />
                             </button>
-                            <button type="button" onClick={() => setRowAction({ kind: "edit", item })} aria-label={"Editar " + item.title} title="Editar · Premium" className="inline-flex size-7 items-center justify-center rounded-md border border-[#8c7448]/55 bg-[linear-gradient(135deg,rgba(109,86,47,.22),rgba(24,24,24,.72))] text-[#e9d5ab] shadow-[0_0_12px_rgba(176,143,82,.09)] transition-all hover:border-[#b89a63] hover:bg-[linear-gradient(135deg,rgba(143,111,57,.34),rgba(34,30,23,.92))] hover:text-[#fff1cf] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c6a66b]/60">
-                              <Pencil className="h-3.5 w-3.5" strokeWidth={2} />
+                            <button type="button" onClick={() => setRowAction({ kind: "edit", item })} aria-label={"Editar " + item.title} title="Editar publicación" className="inline-flex size-6 items-center justify-center rounded-md text-white transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60">
+                              <Pencil className="h-4 w-4" strokeWidth={1.9} />
                             </button>
                           </div>
                         </div>

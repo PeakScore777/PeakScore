@@ -172,14 +172,14 @@ export default function PublishedCreatorContent({
   return (
     <main className="min-h-[calc(100dvh-76px)] bg-white px-3 py-5 text-[#111111] sm:px-6 sm:py-7">
       <div className="mx-auto max-w-[1600px]">
-        <Link href="/aprender#learning-explorer-title" prefetch className="mb-4 inline-flex items-center gap-2 text-sm font-semibold text-[#606060] transition-colors hover:text-black">
+        <Link href="/aprender#learning-explorer-title" prefetch className="mb-4 inline-flex items-center gap-5 text-[4.375rem] font-bold leading-none text-[#606060] transition-colors hover:text-black">
           <Image
             src="/images/illustrations/books-stack.webp"
             alt=""
-            width={64}
-            height={64}
-            sizes="(min-width: 640px) 64px, 56px"
-            className="h-14 w-14 shrink-0 object-contain sm:h-16 sm:w-16"
+            width={320}
+            height={320}
+            sizes="(min-width: 640px) 320px, 280px"
+            className="h-[17.5rem] w-[17.5rem] shrink-0 object-contain sm:h-[20rem] sm:w-[20rem]"
           />
           <span>Explorador</span>
         </Link>

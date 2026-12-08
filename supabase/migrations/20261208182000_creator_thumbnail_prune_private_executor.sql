@@ -6,7 +6,8 @@ returns integer
 language plpgsql
 security definer
 set search_path = ''
-as $$declare
+as $$
+declare
   v_user uuid := auth.uid();
   v_paths text[];
   v_bytes bigint;
@@ -63,9 +64,6 @@ begin
 end;
 $$;
 
-revoke all on function public.prune_creator_content_thumbnails(uuid, uuid) from public, anon;
-grant execute on function public.prune_creator_content_thumbnails(uuid, uuid) to authenticated;$$;
-
 revoke all on function private.prune_creator_content_thumbnails(uuid, uuid) from public, anon;
 grant execute on function private.prune_creator_content_thumbnails(uuid, uuid) to authenticated;
 
@@ -77,7 +75,9 @@ returns integer
 language sql
 security invoker
 set search_path = ''
-as $$ select private.prune_creator_content_thumbnails(p_content_id, p_keep_asset_id); $$;
+as $$
+  select private.prune_creator_content_thumbnails(p_content_id, p_keep_asset_id);
+$$;
 
 revoke all on function public.prune_creator_content_thumbnails(uuid, uuid) from public, anon;
 grant execute on function public.prune_creator_content_thumbnails(uuid, uuid) to authenticated;

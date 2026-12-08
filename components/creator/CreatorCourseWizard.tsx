@@ -693,6 +693,34 @@ export default function CreatorCourseWizard({
     setThumbnailFile(file);
   }
 
+  function captureCurrentVideoFrame() {
+    const video = videoPreviewRef.current;
+    if (!video || video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
+      setFileError("Espera a que el vídeo esté listo para seleccionar un fotograma.");
+      return;
+    }
+
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const context = canvas.getContext("2d");
+    if (!context) {
+      setFileError("No se pudo preparar el fotograma. Sube una miniatura desde tu dispositivo.");
+      return;
+    }
+
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        setFileError("No se pudo generar la miniatura del vídeo.");
+        return;
+      }
+      const filename = (videoFile?.name.replace(/\\.[^.]+$/, "") || "peakscore-video") + "-miniatura.jpg";
+      setThumbnailFile(new File([blob], filename, { type: "image/jpeg" }));
+      setFileError("");
+    }, "image/jpeg", 0.92);
+  }
+
   const canContinue = [
     Boolean(selectedFile),
     Boolean(title.trim() && description.trim() && (contentType === "course" ? courseName.trim() : materialFocus.trim())),
@@ -923,7 +951,7 @@ export default function CreatorCourseWizard({
               <div
                 onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; }}
                 onDrop={handleMainFileDrop}
-                className="flex min-h-[430px] flex-1 flex-col items-center justify-center rounded-[18px] border border-dashed border-[#555] bg-[#202020] px-5 py-10 text-center transition-colors hover:border-[#858585] hover:bg-[#242424] sm:min-h-[500px]"
+                className="flex min-h-[430px] flex-1 flex-col items-center justify-center rounded-[18px] bg-transparent px-5 py-10 text-center sm:min-h-[500px]"
               >
                 <div className="flex h-[116px] w-[116px] items-center justify-center rounded-full bg-[#373737] text-[#f1f1f1] shadow-[0_10px_30px_rgba(0,0,0,.22)]">
                   <Upload className="h-12 w-12" strokeWidth={1.7} />
@@ -943,9 +971,6 @@ export default function CreatorCourseWizard({
                     className="sr-only"
                   />
                 </label>
-                <p className="mt-5 text-[11px] text-[#929292]">
-                  {contentType === "course" ? "MP4 o WebM · Máximo 1 GB antes de optimizar" : "PDF, DOC, DOCX, PPT, PPTX, XLS o XLSX · Máximo 15 MB"}
-                </p>
                 {fileError && <p role="alert" className="mt-4 max-w-lg text-xs font-semibold text-[#ff9d91]">{fileError}</p>}
               </div>
               <p className="mx-auto mt-5 max-w-[760px] text-center text-[10px] leading-5 text-[#919191]">

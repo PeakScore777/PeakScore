@@ -239,8 +239,8 @@ begin
       and c.visibility in ('public', 'unlisted')
       and c.scheduled_at <= pg_catalog.now()
     order by c.scheduled_at asc
-    for update skip locked
     limit 50
+    for update skip locked
   )
   update public.creator_contents c
     set publication_status = 'published',

@@ -1751,6 +1751,24 @@ export default function CreatorCourseWizard({
                         </div>
 
                         <div className="min-w-0">
+                          <style>{`
+                            #creator-schedule-time {
+                              appearance: none;
+                              -webkit-appearance: none;
+                            }
+                            #creator-schedule-time::-webkit-calendar-picker-indicator {
+                              display: none;
+                              opacity: 0;
+                              width: 0;
+                              margin: 0;
+                              padding: 0;
+                            }
+                            #creator-schedule-time::-webkit-clear-button,
+                            #creator-schedule-time::-webkit-inner-spin-button {
+                              display: none;
+                              -webkit-appearance: none;
+                            }
+                          `}</style>
                           <label htmlFor="creator-schedule-time" className="mb-1.5 block text-[11px] font-semibold text-[#bdbdbd]">Hora</label>
                           <input
                             id="creator-schedule-time"
@@ -1759,7 +1777,7 @@ export default function CreatorCourseWizard({
                             value={scheduledTime}
                             onChange={(event) => setScheduledTime(event.target.value)}
                             disabled={isSubmitting}
-                            className="h-[46px] w-full rounded-lg border border-[#484848] bg-[#171717] px-3.5 text-[13px] font-medium text-white [color-scheme:dark] transition-colors hover:border-[#858585] focus:border-[#bdbdbd] focus:outline-none focus:ring-2 focus:ring-white/15 disabled:opacity-45"
+                            className="h-[46px] w-full appearance-none rounded-lg border border-[#484848] bg-[#171717] px-3.5 text-[13px] font-medium text-white [color-scheme:dark] transition-colors hover:border-[#858585] focus:border-[#bdbdbd] focus:outline-none focus:ring-2 focus:ring-white/15 disabled:opacity-45"
                           />
                         </div>
 

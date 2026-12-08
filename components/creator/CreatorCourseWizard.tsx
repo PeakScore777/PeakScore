@@ -9,6 +9,10 @@ import {
   ArrowLeft,
   Check,
   CheckCircle2,
+  CalendarClock,
+  Globe2,
+  Link2,
+  LockKeyhole,
   FileText,
   FileVideo,
   ImagePlus,
@@ -1383,35 +1387,234 @@ export default function CreatorCourseWizard({
         )}
 
         {step === visibilityStep && (
-          <div className="space-y-5">
-            <div><h3 className="text-base font-semibold text-[#f0f0f0]">Visibilidad</h3><p className="mt-1 text-xs leading-5 text-[#a0a0a0]">Elige cómo podrán acceder tus estudiantes al contenido.</p></div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <button type="button" onClick={() => setAccess("free")} disabled={isSubmitting} className={"rounded-xl border p-5 text-left transition-colors " + (access === "free" ? "border-[#4f9a64] bg-[#1d2a21]" : "border-[#414141] bg-[#292929] hover:bg-[#333]")}>
-                <span className="flex items-center justify-between gap-3"><span className="text-sm font-semibold text-white">Público / Gratis</span>{access === "free" && <CheckCircle2 className="h-4 w-4 text-[#8ed2a0]" />}</span>
-                <span className="mt-2 block text-[11px] leading-5 text-[#a0a0a0]">Los estudiantes podrán acceder sin realizar una compra.</span>
-              </button>
-              <button type="button" onClick={() => setAccess("premium")} disabled={isSubmitting} className={"rounded-xl border p-5 text-left transition-colors " + (access === "premium" ? "border-[#8c6a37] bg-[#302819]" : "border-[#414141] bg-[#292929] hover:bg-[#333]")}>
-                <span className="flex items-center justify-between gap-3"><span className="text-sm font-semibold text-white">Premium</span>{access === "premium" && <CheckCircle2 className="h-4 w-4 text-[#d2b477]" />}</span>
-                <span className="mt-2 block text-[11px] leading-5 text-[#a0a0a0]">Acceso sujeto a revisión comercial.</span>
-              </button>
-            </div>
-            {access === "premium" && (
-              <div className="rounded-xl border border-[#574a32] bg-[#2a251d] p-4">
-                <label htmlFor="creator-price-band" className="text-xs font-semibold text-[#d9c49a]">Banda de precio</label>
-                <select id="creator-price-band" value={priceBand} onChange={(event) => setPriceBand(event.target.value)} disabled={isSubmitting} className="mt-2 h-11 w-full rounded-lg border border-[#574a32] bg-[#202020] px-3 text-sm text-white">
-                  {PRICE_BANDS.map((band) => <option key={band}>{band}</option>)}
-                </select>
-                <p className="mt-2 text-[11px] leading-5 text-[#c9b58d]">El contenido premium quedará pendiente de aprobación comercial. Las ventas y membresías se activarán en una fase posterior.</p>
+          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(290px,.78fr)]">
+            <div className="min-w-0 space-y-5">
+              <section className="rounded-2xl border border-[#383838] bg-[#111111] p-5 sm:p-6">
+                <div>
+                  <h3 className="text-[16px] font-bold text-[#f2f2f2]">Guardar o publicar</h3>
+                  <p className="mt-1 text-xs leading-5 text-[#9d9d9d]">Elige quién puede encontrar y ver este contenido en PeakScore.</p>
+                </div>
+
+                <div role="radiogroup" aria-label="Visibilidad del contenido" className="mt-4 space-y-2">
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={visibility === "private"}
+                    onClick={() => {
+                      setVisibility("private");
+                      if (publicationTiming === "scheduled") setPublicationTiming("now");
+                    }}
+                    disabled={isSubmitting}
+                    className={"flex w-full items-start gap-3 rounded-xl border px-4 py-3.5 text-left transition-all " + (visibility === "private" ? "border-[#d4d4d4] bg-[#202020] shadow-[0_0_0_1px_rgba(255,255,255,.08)]" : "border-[#353535] bg-[#171717] hover:border-[#666] hover:bg-[#1c1c1c]")}
+                  >
+                    <span className={"mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg " + (visibility === "private" ? "bg-[#383838] text-white" : "bg-[#292929] text-[#aaa]")}><LockKeyhole className="h-[17px] w-[17px]" /></span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold text-[#f0f0f0]">Privado</span>
+                      <span className="mt-1 block text-xs leading-5 text-[#9c9c9c]">Solo tú puedes verlo desde Creator Studio. No aparece para los estudiantes.</span>
+                    </span>
+                    <span className={"mt-1 flex size-[17px] shrink-0 items-center justify-center rounded-full border " + (visibility === "private" ? "border-white bg-white" : "border-[#777]")}>{visibility === "private" && <span className="size-2 rounded-full bg-[#151515]" />}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={visibility === "unlisted"}
+                    onClick={() => setVisibility("unlisted")}
+                    disabled={isSubmitting}
+                    className={"flex w-full items-start gap-3 rounded-xl border px-4 py-3.5 text-left transition-all " + (visibility === "unlisted" ? "border-[#d4d4d4] bg-[#202020] shadow-[0_0_0_1px_rgba(255,255,255,.08)]" : "border-[#353535] bg-[#171717] hover:border-[#666] hover:bg-[#1c1c1c]")}
+                  >
+                    <span className={"mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg " + (visibility === "unlisted" ? "bg-[#383838] text-white" : "bg-[#292929] text-[#aaa]")}><Link2 className="h-[17px] w-[17px]" /></span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold text-[#f0f0f0]">No listado</span>
+                      <span className="mt-1 block text-xs leading-5 text-[#9c9c9c]">No aparece en el Explorador. Cualquier estudiante con el enlace y sesión iniciada podrá abrirlo.</span>
+                    </span>
+                    <span className={"mt-1 flex size-[17px] shrink-0 items-center justify-center rounded-full border " + (visibility === "unlisted" ? "border-white bg-white" : "border-[#777]")}>{visibility === "unlisted" && <span className="size-2 rounded-full bg-[#151515]" />}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={visibility === "public"}
+                    onClick={() => setVisibility("public")}
+                    disabled={isSubmitting}
+                    className={"flex w-full items-start gap-3 rounded-xl border px-4 py-3.5 text-left transition-all " + (visibility === "public" ? "border-[#d4d4d4] bg-[#202020] shadow-[0_0_0_1px_rgba(255,255,255,.08)]" : "border-[#353535] bg-[#171717] hover:border-[#666] hover:bg-[#1c1c1c]")}
+                  >
+                    <span className={"mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg " + (visibility === "public" ? "bg-[#383838] text-white" : "bg-[#292929] text-[#aaa]")}><Globe2 className="h-[17px] w-[17px]" /></span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold text-[#f0f0f0]">Público</span>
+                      <span className="mt-1 block text-xs leading-5 text-[#9c9c9c]">Los estudiantes podrán encontrarlo en el Explorador de PeakScore.</span>
+                    </span>
+                    <span className={"mt-1 flex size-[17px] shrink-0 items-center justify-center rounded-full border " + (visibility === "public" ? "border-white bg-white" : "border-[#777]")}>{visibility === "public" && <span className="size-2 rounded-full bg-[#151515]" />}</span>
+                  </button>
+                </div>
+              </section>
+
+              <section className="rounded-2xl border border-[#383838] bg-[#111111] p-5 sm:p-6">
+                <div>
+                  <h3 className="text-[16px] font-bold text-[#f2f2f2]">Acceso para estudiantes</h3>
+                  <p className="mt-1 text-xs leading-5 text-[#9d9d9d]">Define si podrán entrar gratis o si el contenido será Premium.</p>
+                </div>
+
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={() => setAccess("free")}
+                    disabled={isSubmitting}
+                    aria-pressed={access === "free"}
+                    className={"rounded-xl border p-4 text-left transition-all " + (access === "free" ? "border-[#6da77b] bg-[#15251a] shadow-[0_0_0_1px_rgba(109,167,123,.12)]" : "border-[#353535] bg-[#171717] hover:border-[#666] hover:bg-[#1c1c1c]")}
+                  >
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-semibold text-[#f0f0f0]">Gratis</span>
+                      {access === "free" && <CheckCircle2 className="h-[17px] w-[17px] text-[#8ed5a2]" />}
+                    </span>
+                    <span className="mt-2 block text-xs leading-5 text-[#a4a4a4]">Los estudiantes podrán acceder sin pagar.</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAccess("premium");
+                      setPublicationTiming("now");
+                    }}
+                    disabled={isSubmitting}
+                    aria-pressed={access === "premium"}
+                    className={"rounded-xl border p-4 text-left transition-all " + (access === "premium" ? "border-[#9d8150] bg-[#2a2318] shadow-[0_0_0_1px_rgba(157,129,80,.12)]" : "border-[#353535] bg-[#171717] hover:border-[#666] hover:bg-[#1c1c1c]")}
+                  >
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-semibold text-[#f0f0f0]">Premium</span>
+                      {access === "premium" && <CheckCircle2 className="h-[17px] w-[17px] text-[#d8bd83]" />}
+                    </span>
+                    <span className="mt-2 block text-xs leading-5 text-[#a4a4a4]">Contenido sujeto a aprobación comercial.</span>
+                  </button>
+                </div>
+
+                {access === "premium" && (
+                  <div className="mt-4 rounded-xl border border-[#574a32] bg-[#211d16] p-4">
+                    <label htmlFor="creator-price-band" className="text-xs font-semibold text-[#d9c49a]">Banda de precio propuesta</label>
+                    <select id="creator-price-band" value={priceBand} onChange={(event) => setPriceBand(event.target.value)} disabled={isSubmitting} className="mt-2 h-11 w-full rounded-lg border border-[#574a32] bg-[#111] px-3 text-sm text-white">
+                      {PRICE_BANDS.map((band) => <option key={band}>{band}</option>)}
+                    </select>
+                    <p className="mt-2 text-[11px] leading-5 text-[#c9b58d]">La propuesta quedará pendiente de revisión comercial. Las ventas, cobros y desbloqueos Premium se activarán en una fase posterior.</p>
+                  </div>
+                )}
+              </section>
+
+              <section className="rounded-2xl border border-[#383838] bg-[#111111] p-5 sm:p-6">
+                <div className="flex items-center gap-3">
+                  <span className="flex size-9 items-center justify-center rounded-lg bg-[#292929] text-[#c5c5c5]"><CalendarClock className="h-[18px] w-[18px]" /></span>
+                  <div>
+                    <h3 className="text-[16px] font-bold text-[#f2f2f2]">Programar</h3>
+                    <p className="mt-0.5 text-xs text-[#9d9d9d]">Publica ahora o elige cuándo debe aparecer.</p>
+                  </div>
+                </div>
+
+                <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={() => setPublicationTiming("now")}
+                    disabled={isSubmitting}
+                    aria-pressed={publicationTiming === "now"}
+                    className={"flex min-h-11 items-center justify-between rounded-lg border px-3.5 text-left text-xs font-semibold transition-colors " + (publicationTiming === "now" ? "border-[#d0d0d0] bg-[#252525] text-white" : "border-[#3a3a3a] bg-[#171717] text-[#b7b7b7] hover:bg-[#1e1e1e]")}
+                  >
+                    Publicar ahora
+                    {publicationTiming === "now" && <Check className="h-4 w-4" />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPublicationTiming("scheduled")}
+                    disabled={isSubmitting || access === "premium" || visibility === "private"}
+                    aria-pressed={publicationTiming === "scheduled"}
+                    className={"flex min-h-11 items-center justify-between rounded-lg border px-3.5 text-left text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 " + (publicationTiming === "scheduled" ? "border-[#d0d0d0] bg-[#252525] text-white" : "border-[#3a3a3a] bg-[#171717] text-[#b7b7b7] hover:bg-[#1e1e1e]")}
+                  >
+                    Programar publicación
+                    {publicationTiming === "scheduled" && <Check className="h-4 w-4" />}
+                  </button>
+                </div>
+
+                {access === "premium" ? (
+                  <p className="mt-3 text-[11px] leading-5 text-[#bca77e]">El contenido Premium debe pasar primero por revisión comercial. La programación se habilitará cuando esté aprobado.</p>
+                ) : visibility === "private" ? (
+                  <p className="mt-3 text-[11px] leading-5 text-[#999]">Para programar una publicación, selecciona Público o No listado. El contenido privado se guarda solo para ti.</p>
+                ) : publicationTiming === "scheduled" ? (
+                  <div className="mt-4 rounded-xl border border-[#414141] bg-[#171717] p-4">
+                    <p className="text-xs font-semibold text-[#e6e6e6]">Programar como {visibility === "public" ? "público" : "no listado"}</p>
+                    <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <label htmlFor="creator-schedule-date" className="text-[11px] font-semibold text-[#bdbdbd]">Fecha</label>
+                        <input id="creator-schedule-date" type="date" min={minimumScheduleDate} value={scheduledDate} onChange={(event) => setScheduledDate(event.target.value)} disabled={isSubmitting} className="mt-1.5 h-10 w-full rounded-lg border border-[#484848] bg-[#090909] px-3 text-xs text-white [color-scheme:dark]" />
+                      </div>
+                      <div>
+                        <label htmlFor="creator-schedule-time" className="text-[11px] font-semibold text-[#bdbdbd]">Hora</label>
+                        <input id="creator-schedule-time" type="time" value={scheduledTime} onChange={(event) => setScheduledTime(event.target.value)} disabled={isSubmitting} className="mt-1.5 h-10 w-full rounded-lg border border-[#484848] bg-[#090909] px-3 text-xs text-white [color-scheme:dark]" />
+                      </div>
+                    </div>
+                    <p className="mt-2 text-[10px] leading-5 text-[#8e8e8e]">Zona horaria: {scheduleTimeZone}. La publicación se activa en el siguiente ciclo automático, con un margen máximo aproximado de 15 minutos.</p>
+                    {!scheduleReady && <p role="alert" className="mt-2 text-[11px] font-semibold text-[#e3a39c]">Elige una fecha y una hora que estén al menos 16 minutos en el futuro.</p>}
+                  </div>
+                ) : null}
+              </section>
+
+              <div className="rounded-xl border border-[#343434] bg-[#0d0d0d] px-4 py-3.5">
+                <p className="text-xs font-semibold text-[#e5e5e5]">
+                  {visibility === "private"
+                    ? "Este contenido quedará privado."
+                    : visibility === "unlisted"
+                      ? "Este contenido no aparecerá en el Explorador."
+                      : publicationTiming === "scheduled"
+                        ? "Este contenido aparecerá en el Explorador cuando llegue la fecha programada."
+                        : "Este contenido podrá encontrarse en el Explorador."}
+                </p>
+                <p className="mt-1 text-[11px] leading-5 text-[#999]">
+                  {access === "premium"
+                    ? "La propuesta Premium quedará pendiente de revisión. No se cobrará ni desbloqueará a estudiantes todavía."
+                    : visibility === "unlisted"
+                      ? "Comparte el enlace directamente con tus estudiantes. Deberán iniciar sesión para abrirlo."
+                      : visibility === "private"
+                        ? "Solo tu cuenta de profesor podrá acceder al contenido."
+                        : "Los estudiantes podrán descubrirlo por asignatura en PeakScore."}
+                </p>
               </div>
-            )}
-            <div className="rounded-xl border border-[#414141] bg-[#292929] p-4">
-              <p className="text-xs font-semibold text-[#ededed]">{title || "Título del contenido"}</p>
-              <p className="mt-1 text-[11px] text-[#a0a0a0]">{subject} · {contentType === "course" ? courseName : materialType}</p>
-              {thumbnailFile && <p className="mt-1 text-[10px] text-[#a8cdb1]">Miniatura: {thumbnailFile.name}</p>}
             </div>
+
+            <aside className="min-w-0 space-y-4">
+              <div className="overflow-hidden rounded-xl border border-[#3d3d3d] bg-[#171717]">
+                <div className="aspect-video bg-[#080808]">
+                  {contentType === "course" && videoPreviewUrl ? (
+                    <video src={videoPreviewUrl} poster={thumbnailPreviewUrl ?? undefined} controls playsInline preload="metadata" className="h-full w-full object-contain" aria-label="Vista previa del contenido" />
+                  ) : thumbnailPreviewUrl ? (
+                    <img src={thumbnailPreviewUrl} alt="Miniatura del contenido" className="h-full w-full object-cover" />
+                  ) : (
+                    <div className="flex h-full items-center justify-center text-[#777]">
+                      {contentType === "course" ? <FileVideo className="h-10 w-10" /> : <FileText className="h-10 w-10" />}
+                    </div>
+                  )}
+                </div>
+                <div className="space-y-3 p-4">
+                  <p className="line-clamp-2 text-sm font-bold text-[#f1f1f1]">{title || "Título del contenido"}</p>
+                  <p className="text-[11px] text-[#a1a1a1]">{subject} · {contentType === "course" ? courseName || "Curso en vídeo" : materialType}</p>
+                  <div className="flex flex-wrap gap-2">
+                    <span className="rounded-full border border-[#454545] px-2.5 py-1 text-[10px] font-semibold text-[#d0d0d0]">{visibility === "private" ? "Privado" : visibility === "unlisted" ? "No listado" : "Público"}</span>
+                    <span className={"rounded-full border px-2.5 py-1 text-[10px] font-semibold " + (access === "premium" ? "border-[#725d3e] text-[#d8bd83]" : "border-[#496b51] text-[#a8d2b1]")}>{access === "premium" ? "Premium" : "Gratis"}</span>
+                  </div>
+                  {thumbnailPreviewUrl && <img src={thumbnailPreviewUrl} alt="" className="aspect-video w-full rounded-lg border border-[#343434] object-cover" />}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-[#383838] bg-[#111111] p-4">
+                <p className="text-xs font-semibold text-[#e8e8e8]">Antes de publicar</p>
+                <p className="mt-2 text-[11px] leading-5 text-[#9c9c9c]">
+                  {access === "premium"
+                    ? "El equipo comercial revisará la propuesta antes de habilitar la monetización."
+                    : visibility === "public"
+                      ? "El contenido gratuito se mostrará en el Explorador al publicarse."
+                      : visibility === "unlisted"
+                        ? "El contenido gratuito se podrá abrir con su enlace directo, pero no se listará en el Explorador."
+                        : "El contenido se guardará en privado y no será accesible para los estudiantes."}
+                </p>
+              </div>
+            </aside>
           </div>
-        )}
-      </>
+        )}      </>
     );
   }
 

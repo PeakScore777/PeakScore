@@ -203,10 +203,10 @@ function LearningExplorerSection() {
         <Image
           src="/images/illustrations/books-stack.webp"
           alt=""
-          width={28}
-          height={28}
-          sizes="(min-width: 640px) 28px, 24px"
-          className="h-6 w-6 shrink-0 object-contain sm:h-7 sm:w-7"
+          width={64}
+          height={64}
+          sizes="(min-width: 640px) 64px, 56px"
+          className="h-14 w-14 shrink-0 object-contain sm:h-16 sm:w-16"
         />
         <span>Explorador</span>
       </h2>

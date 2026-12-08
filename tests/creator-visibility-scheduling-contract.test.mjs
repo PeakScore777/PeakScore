@@ -5,7 +5,7 @@ import testCase from "node:test";
 const root = new URL("../", import.meta.url);
 const read = (path) => readFile(new URL(path, root), "utf8");
 
-const [wizard, migration, cronMigration, explorer, detailPage, detailView, creatorHome] = await Promise.all([
+const [wizard, migration, cronMigration, explorer, detailPage, detailView, creatorHome, priceBandMigration] = await Promise.all([
   read("components/creator/CreatorCourseWizard.tsx"),
   read("supabase/migrations/20261208110000_creator_visibility_and_scheduling.sql"),
   read("supabase/migrations/20261208120000_creator_supabase_cron.sql"),
@@ -13,6 +13,7 @@ const [wizard, migration, cronMigration, explorer, detailPage, detailView, creat
   read("app/explorador/[id]/page.tsx"),
   read("components/aprender/PublishedCreatorContent.tsx"),
   read("components/creator/CreatorStudioHome.tsx"),
+  read("supabase/migrations/20261208130000_creator_premium_price_band_optional.sql"),
 ]);
 
 testCase("visibility and student access are independent selections", () => {
@@ -51,7 +52,19 @@ testCase("Premium is pending commercial review and does not activate payments", 
   assert.match(migration, /v_status := case[\s\S]*when v_content\.access_type = 'premium' then 'pending_review'/);
   assert.match(wizard, /Tu contenido premium se guardó y quedó pendiente de revisión comercial/);
   assert.match(wizard, /Las ventas, cobros y desbloqueos Premium se activarán en una fase posterior/);
-  assert.match(wizard, /Banda de precio propuesta/);
+  assert.doesNotMatch(wizard, /Banda de precio propuesta|priceBand|PRICE_BANDS|price_band/);
+  assert.match(priceBandMigration, /drop constraint if exists creator_contents_price_band/);
+  assert.match(priceBandMigration, /access_type = 'premium'[\\s\\S]*price_band is null[\\s\\S]*price_band in/);
+});
+
+testCase("student access options use the visibility-row pattern with a visible Premium surface", () => {
+  assert.match(wizard, /role="radiogroup" aria-label="Acceso para estudiantes"/);
+  assert.match(wizard, /aria-checked=\{access === "free"\}/);
+  assert.match(wizard, /aria-checked=\{access === "premium"\}/);
+  assert.match(wizard, /backgroundColor: "#fbfbfa"/);
+  assert.match(wizard, /backgroundImage: "linear-gradient\(#fbfbfa, #fbfbfa\) padding-box/);
+  assert.match(wizard, /creator-premium-word/);
+  assert.match(wizard, /peakscore-premium-border-shift/);
 });
 
 testCase("scheduled content is released by the Supabase database scheduler", () => {

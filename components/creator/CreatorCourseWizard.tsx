@@ -7,7 +7,12 @@ import { supabase } from "@/lib/supabase/browser";
 import { compressCreatorVideo, CREATOR_VIDEO_LIMIT_BYTES, CREATOR_VIDEO_SOURCE_LIMIT_BYTES } from "@/lib/creator/compress-video";
 import {
   ArrowLeft,
+  CalendarDays,
   Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Clock3,
   Link2,
   ShieldCheck,
   FileText,
@@ -89,11 +94,88 @@ function formatBytes(bytes: number): string {
   return mb >= 1024 ? (mb / 1024).toFixed(2) + " GB" : mb.toFixed(1) + " MB";
 }
 
+const SCHEDULE_TIME_ZONE = "America/Bogota";
+
 function formatLocalDateInput(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return year + "-" + month + "-" + day;
+}
+
+function formatDateInputInTimeZone(date: Date, timeZone = SCHEDULE_TIME_ZONE): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const year = parts.find((part) => part.type === "year")?.value ?? "2026";
+  const month = parts.find((part) => part.type === "month")?.value ?? "01";
+  const day = parts.find((part) => part.type === "day")?.value ?? "01";
+  return year + "-" + month + "-" + day;
+}
+
+function addDaysToDateInput(dateInput: string, days: number): string {
+  const [year, month, day] = dateInput.split("-").map(Number);
+  const shifted = new Date(Date.UTC(year, month - 1, day + days));
+  return [
+    String(shifted.getUTCFullYear()),
+    String(shifted.getUTCMonth() + 1).padStart(2, "0"),
+    String(shifted.getUTCDate()).padStart(2, "0"),
+  ].join("-");
+}
+
+function dateInputToCalendarDate(dateInput: string): Date {
+  const [year, month, day] = dateInput.split("-").map(Number);
+  return new Date(year, month - 1, day, 12, 0, 0, 0);
+}
+
+function formatScheduleDate(dateInput: string): string {
+  const [year, month, day] = dateInput.split("-").map(Number);
+  return new Intl.DateTimeFormat("es-CO", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(year, month - 1, day, 12)));
+}
+
+function formatScheduleTime(time: string): string {
+  const [hour24 = 0, minute = 0] = time.split(":").map(Number);
+  const hour12 = hour24 % 12 || 12;
+  return String(hour12).padStart(2, "0") + ":" + String(minute).padStart(2, "0")
+    + (hour24 >= 12 ? " p. m." : " a. m.");
+}
+
+function buildScheduleTime(hour12: number, minute: number, period: "AM" | "PM"): string {
+  const hour24 = (hour12 % 12) + (period === "PM" ? 12 : 0);
+  return String(hour24).padStart(2, "0") + ":" + String(minute).padStart(2, "0");
+}
+
+function dateTimeInTimeZone(dateInput: string, timeInput: string, timeZone = SCHEDULE_TIME_ZONE): Date {
+  const [year, month, day] = dateInput.split("-").map(Number);
+  const [hour, minute] = timeInput.split(":").map(Number);
+  const requestedUtc = Date.UTC(year, month - 1, day, hour, minute);
+  const localParts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date(requestedUtc));
+  const value = (type: Intl.DateTimeFormatPartTypes) => Number(localParts.find((part) => part.type === type)?.value ?? 0);
+  const representedUtc = Date.UTC(
+    value("year"),
+    value("month") - 1,
+    value("day"),
+    value("hour"),
+    value("minute"),
+  );
+  return new Date(requestedUtc - (representedUtc - requestedUtc));
 }
 
 function uploadWithTus(
@@ -487,8 +569,15 @@ export default function CreatorCourseWizard({
   const [access, setAccess] = useState<AccessType>("free");
   const [visibility, setVisibility] = useState<ContentVisibility>("private");
   const [publicationTiming, setPublicationTiming] = useState<PublicationTiming>("now");
-  const [scheduledDate, setScheduledDate] = useState("");
-  const [scheduledTime, setScheduledTime] = useState("12:00");
+  const [scheduledDate, setScheduledDate] = useState(() =>
+    addDaysToDateInput(formatDateInputInTimeZone(new Date()), 1)
+  );
+  const [scheduledTime, setScheduledTime] = useState("00:00");
+  const [calendarMonth, setCalendarMonth] = useState(() =>
+    dateInputToCalendarDate(addDaysToDateInput(formatDateInputInTimeZone(new Date()), 1))
+  );
+  const [isScheduleCalendarOpen, setIsScheduleCalendarOpen] = useState(false);
+  const [isScheduleTimeOpen, setIsScheduleTimeOpen] = useState(false);
   const [publishedContentUrl, setPublishedContentUrl] = useState("");
   const [rightsConfirmed, setRightsConfirmed] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -851,7 +940,7 @@ export default function CreatorCourseWizard({
   const visibilityStep = contentType === "course" ? 3 : 4;
 
   const scheduledAtDate = scheduledDate && scheduledTime
-    ? new Date(scheduledDate + "T" + scheduledTime)
+    ? dateTimeInTimeZone(scheduledDate, scheduledTime, SCHEDULE_TIME_ZONE)
     : null;
   const scheduledAtIso = scheduledAtDate && Number.isFinite(scheduledAtDate.getTime())
     ? scheduledAtDate.toISOString()
@@ -861,8 +950,40 @@ export default function CreatorCourseWizard({
     Number.isFinite(scheduledAtDate.getTime()) &&
     scheduledAtDate.getTime() >= Date.now() + 16 * 60 * 1000
   );
-  const minimumScheduleDate = formatLocalDateInput(new Date(Date.now() + 16 * 60 * 1000));
-  const scheduleTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "hora local";
+  const minimumScheduleDate = formatDateInputInTimeZone(new Date(Date.now() + 16 * 60 * 1000), SCHEDULE_TIME_ZONE);
+  const scheduleTimeZone = SCHEDULE_TIME_ZONE;
+  const tomorrowScheduleDate = addDaysToDateInput(formatDateInputInTimeZone(new Date(), SCHEDULE_TIME_ZONE), 1);
+  const dayAfterTomorrowScheduleDate = addDaysToDateInput(tomorrowScheduleDate, 1);
+  const calendarMonthLabel = new Intl.DateTimeFormat("es-CO", {
+    month: "long",
+    year: "numeric",
+  }).format(calendarMonth);
+  const calendarDays = useMemo(() => {
+    const year = calendarMonth.getFullYear();
+    const month = calendarMonth.getMonth();
+    const firstWeekday = (new Date(year, month, 1).getDay() + 6) % 7;
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const cells: Array<{ value: string; day: number } | null> = Array.from(
+      { length: firstWeekday },
+      () => null,
+    );
+    for (let day = 1; day <= daysInMonth; day += 1) {
+      const value = [
+        String(year),
+        String(month + 1).padStart(2, "0"),
+        String(day).padStart(2, "0"),
+      ].join("-");
+      cells.push({ value, day });
+    }
+    return cells;
+  }, [calendarMonth]);
+  const [scheduledHour24, scheduledMinuteValue] = scheduledTime.split(":").map(Number);
+  const selectedHour12 = scheduledHour24 % 12 || 12;
+  const selectedMinute = scheduledMinuteValue ?? 0;
+  const selectedPeriod: "AM" | "PM" = scheduledHour24 >= 12 ? "PM" : "AM";
+  const updateScheduledTime = (hour12: number, minute: number, period: "AM" | "PM") => {
+    setScheduledTime(buildScheduleTime(hour12, minute, period));
+  };
   const visibilityStepReady = access === "premium"
     ? publicationTiming === "now"
     : publicationTiming === "now" || (visibility !== "private" && scheduleReady);
@@ -1569,14 +1690,183 @@ export default function CreatorCourseWizard({
                   ) : publicationTiming === "scheduled" ? (
                     <div className="mt-4 rounded-xl border border-[#414141] bg-[#171717] p-4">
                       <p className="text-xs font-semibold text-[#e6e6e6]">Programar como {visibility === "public" ? "público" : "no listado"}</p>
-                      <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                        <div>
-                          <label htmlFor="creator-schedule-date" className="text-[11px] font-semibold text-[#bdbdbd]">Fecha</label>
-                          <input id="creator-schedule-date" type="date" min={minimumScheduleDate} value={scheduledDate} onChange={(event) => setScheduledDate(event.target.value)} disabled={isSubmitting} className="mt-1.5 h-10 w-full rounded-lg border border-[#484848] bg-[#090909] px-3 text-xs text-white [color-scheme:dark]" />
+                      <div className="mt-4 flex flex-wrap items-center gap-2">
+                        <span className="mr-1 text-[10px] font-semibold uppercase tracking-[.16em] text-[#8f8f8f]">Fecha rápida</span>
+                        {[
+                          { label: "Mañana", value: tomorrowScheduleDate },
+                          { label: "Pasado mañana", value: dayAfterTomorrowScheduleDate },
+                        ].map((preset) => (
+                          <button
+                            key={preset.value}
+                            type="button"
+                            onClick={() => {
+                              setScheduledDate(preset.value);
+                              setCalendarMonth(dateInputToCalendarDate(preset.value));
+                              setIsScheduleCalendarOpen(false);
+                            }}
+                            disabled={isSubmitting || preset.value < minimumScheduleDate}
+                            aria-pressed={scheduledDate === preset.value}
+                            className={"rounded-full border px-3 py-1.5 text-[11px] font-semibold transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-35 " + (scheduledDate === preset.value ? "border-[#d8c39b] bg-[#eee8dc] text-[#171614] shadow-[0_2px_10px_rgba(216,195,155,.12)]" : "border-[#44403a] bg-[#101010] text-[#c6c0b6] hover:border-[#a99570] hover:text-white")}
+                          >
+                            {preset.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="mt-3 grid items-start gap-3 sm:grid-cols-2">
+                        <div className="relative min-w-0">
+                          <label className="text-[11px] font-semibold text-[#bdbdbd]">Fecha</label>
+                          <button
+                            id="creator-schedule-date"
+                            type="button"
+                            aria-haspopup="dialog"
+                            aria-expanded={isScheduleCalendarOpen}
+                            onClick={() => {
+                              setIsScheduleCalendarOpen((open) => !open);
+                              setIsScheduleTimeOpen(false);
+                            }}
+                            disabled={isSubmitting}
+                            className="mt-1.5 flex min-h-[58px] w-full items-center gap-3 rounded-xl border border-[#49443d] bg-[linear-gradient(145deg,#111111,#090909)] px-3.5 py-2.5 text-left shadow-[inset_0_1px_0_rgba(255,255,255,.045)] transition-all duration-200 hover:border-[#a58e66] hover:shadow-[0_5px_20px_rgba(0,0,0,.24)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#cdb78d]/35 disabled:opacity-45"
+                          >
+                            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-[#6b5b43]/60 bg-[#b49a6b]/10 text-[#d9c69e]">
+                              <CalendarDays className="h-[17px] w-[17px]" />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-[9px] font-semibold uppercase tracking-[.16em] text-[#888]">Programar fecha</span>
+                              <span className="mt-0.5 block truncate text-[12px] font-semibold capitalize text-[#f0eee9]">{formatScheduleDate(scheduledDate)}</span>
+                            </span>
+                            <ChevronDown className={"h-4 w-4 shrink-0 text-[#9c927e] transition-transform " + (isScheduleCalendarOpen ? "rotate-180" : "")} />
+                          </button>
+
+                          {isScheduleCalendarOpen && (
+                            <div role="dialog" aria-label="Seleccionar fecha de publicación" className="absolute left-0 top-full z-40 mt-2 w-full min-w-[290px] rounded-2xl border border-[#675a45] bg-[linear-gradient(145deg,#171614,#0c0c0c_68%)] p-4 shadow-[0_24px_70px_rgba(0,0,0,.72),inset_0_1px_0_rgba(255,255,255,.07)] sm:min-w-[320px]">
+                              <div className="flex items-center justify-between gap-3">
+                                <button
+                                  type="button"
+                                  onClick={() => setCalendarMonth((current) => new Date(current.getFullYear(), current.getMonth() - 1, 1))}
+                                  aria-label="Mes anterior"
+                                  className="flex size-8 items-center justify-center rounded-full border border-[#403b34] bg-[#111] text-[#d6d0c5] transition hover:border-[#9d8967] hover:text-white"
+                                >
+                                  <ChevronLeft className="h-4 w-4" />
+                                </button>
+                                <div className="text-center">
+                                  <p className="text-[9px] font-semibold uppercase tracking-[.2em] text-[#8f8a81]">Calendario</p>
+                                  <p className="mt-0.5 text-sm font-semibold capitalize text-[#f1eee8]">{calendarMonthLabel}</p>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => setCalendarMonth((current) => new Date(current.getFullYear(), current.getMonth() + 1, 1))}
+                                  aria-label="Mes siguiente"
+                                  className="flex size-8 items-center justify-center rounded-full border border-[#403b34] bg-[#111] text-[#d6d0c5] transition hover:border-[#9d8967] hover:text-white"
+                                >
+                                  <ChevronRight className="h-4 w-4" />
+                                </button>
+                              </div>
+
+                              <div className="mt-4 grid grid-cols-7 gap-1 text-center">
+                                {["L", "M", "X", "J", "V", "S", "D"].map((weekday) => (
+                                  <span key={weekday} className="py-1 text-[9px] font-bold uppercase tracking-[.12em] text-[#77736b]">{weekday}</span>
+                                ))}
+                                {calendarDays.map((day, index) => day ? (
+                                  <button
+                                    key={day.value}
+                                    type="button"
+                                    onClick={() => {
+                                      setScheduledDate(day.value);
+                                      setIsScheduleCalendarOpen(false);
+                                    }}
+                                    disabled={isSubmitting || day.value < minimumScheduleDate}
+                                    aria-pressed={scheduledDate === day.value}
+                                    className={"aspect-square rounded-lg text-[11px] font-medium transition-all duration-150 disabled:cursor-not-allowed disabled:text-[#4c4a46] " + (scheduledDate === day.value ? "bg-[#eee8dc] font-bold text-[#171614] shadow-[0_3px_12px_rgba(216,195,155,.18)]" : day.value < minimumScheduleDate ? "text-[#4c4a46]" : "text-[#d4d0c8] hover:bg-[#38332b] hover:text-white")}
+                                  >
+                                    {day.day}
+                                  </button>
+                                ) : (
+                                  <span key={"calendar-empty-" + index} />
+                                ))}
+                              </div>
+
+                              <div className="mt-4 flex items-center justify-between border-t border-[#34312b] pt-3">
+                                <span className="text-[10px] text-[#8e897f]">Zona horaria · Bogotá</span>
+                                <button type="button" onClick={() => setIsScheduleCalendarOpen(false)} className="rounded-full bg-[#e9e4da] px-4 py-1.5 text-[10px] font-bold text-[#1b1916] transition hover:bg-white">Listo</button>
+                              </div>
+                            </div>
+                          )}
                         </div>
-                        <div>
-                          <label htmlFor="creator-schedule-time" className="text-[11px] font-semibold text-[#bdbdbd]">Hora</label>
-                          <input id="creator-schedule-time" type="time" value={scheduledTime} onChange={(event) => setScheduledTime(event.target.value)} disabled={isSubmitting} className="mt-1.5 h-10 w-full rounded-lg border border-[#484848] bg-[#090909] px-3 text-xs text-white [color-scheme:dark]" />
+
+                        <div className="relative min-w-0">
+                          <label className="text-[11px] font-semibold text-[#bdbdbd]">Hora</label>
+                          <button
+                            id="creator-schedule-time"
+                            type="button"
+                            aria-haspopup="dialog"
+                            aria-expanded={isScheduleTimeOpen}
+                            onClick={() => {
+                              setIsScheduleTimeOpen((open) => !open);
+                              setIsScheduleCalendarOpen(false);
+                            }}
+                            disabled={isSubmitting}
+                            className="mt-1.5 flex min-h-[58px] w-full items-center gap-3 rounded-xl border border-[#49443d] bg-[linear-gradient(145deg,#111111,#090909)] px-3.5 py-2.5 text-left shadow-[inset_0_1px_0_rgba(255,255,255,.045)] transition-all duration-200 hover:border-[#a58e66] hover:shadow-[0_5px_20px_rgba(0,0,0,.24)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#cdb78d]/35 disabled:opacity-45"
+                          >
+                            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-[#6b5b43]/60 bg-[#b49a6b]/10 text-[#d9c69e]">
+                              <Clock3 className="h-[17px] w-[17px]" />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-[9px] font-semibold uppercase tracking-[.16em] text-[#888]">Hora de publicación</span>
+                              <span className="mt-0.5 block text-[13px] font-semibold text-[#f0eee9]">{formatScheduleTime(scheduledTime)}</span>
+                            </span>
+                            <ChevronDown className={"h-4 w-4 shrink-0 text-[#9c927e] transition-transform " + (isScheduleTimeOpen ? "rotate-180" : "")} />
+                          </button>
+
+                          {isScheduleTimeOpen && (
+                            <div role="dialog" aria-label="Seleccionar hora de publicación" className="absolute right-0 top-full z-40 mt-2 w-full min-w-[290px] rounded-2xl border border-[#675a45] bg-[linear-gradient(145deg,#171614,#0c0c0c_68%)] p-4 shadow-[0_24px_70px_rgba(0,0,0,.72),inset_0_1px_0_rgba(255,255,255,.07)] sm:min-w-[320px]">
+                              <div className="flex items-center justify-between">
+                                <div>
+                                  <p className="text-[9px] font-semibold uppercase tracking-[.2em] text-[#8f8a81]">Reloj</p>
+                                  <p className="mt-0.5 text-sm font-semibold text-[#f1eee8]">Selecciona la hora</p>
+                                </div>
+                                <span className="rounded-lg border border-[#6b5b43]/60 bg-[#b49a6b]/10 px-3 py-1.5 text-xs font-bold tabular-nums text-[#e8d8b7]">{formatScheduleTime(scheduledTime)}</span>
+                              </div>
+
+                              <div className="mt-4 grid grid-cols-[1fr_1fr_auto] gap-2">
+                                <div>
+                                  <p className="mb-2 text-center text-[9px] font-bold uppercase tracking-[.16em] text-[#77736b]">Hora</p>
+                                  <div className="grid max-h-36 grid-cols-3 gap-1 overflow-y-auto rounded-xl border border-[#34312b] bg-[#090909] p-2">
+                                    {Array.from({ length: 12 }, (_, index) => index + 1).map((hour) => (
+                                      <button key={hour} type="button" aria-pressed={selectedHour12 === hour} onClick={() => updateScheduledTime(hour, selectedMinute, selectedPeriod)} className={"rounded-md py-2 text-[11px] font-semibold tabular-nums transition " + (selectedHour12 === hour ? "bg-[#eee8dc] text-[#171614]" : "text-[#c9c4ba] hover:bg-[#302b24] hover:text-white")}>
+                                        {String(hour).padStart(2, "0")}
+                                      </button>
+                                    ))}
+                                  </div>
+                                </div>
+                                <div>
+                                  <p className="mb-2 text-center text-[9px] font-bold uppercase tracking-[.16em] text-[#77736b]">Minutos</p>
+                                  <div className="grid max-h-36 grid-cols-4 gap-1 overflow-y-auto rounded-xl border border-[#34312b] bg-[#090909] p-2">
+                                    {Array.from({ length: 60 }, (_, minute) => minute).map((minute) => (
+                                      <button key={minute} type="button" aria-pressed={selectedMinute === minute} onClick={() => updateScheduledTime(selectedHour12, minute, selectedPeriod)} className={"rounded-md py-1.5 text-[10px] font-medium tabular-nums transition " + (selectedMinute === minute ? "bg-[#eee8dc] text-[#171614]" : "text-[#c9c4ba] hover:bg-[#302b24] hover:text-white")}>
+                                        {String(minute).padStart(2, "0")}
+                                      </button>
+                                    ))}
+                                  </div>
+                                </div>
+                                <div>
+                                  <p className="mb-2 text-center text-[9px] font-bold uppercase tracking-[.16em] text-[#77736b]">Periodo</p>
+                                  <div className="flex flex-col gap-1 rounded-xl border border-[#34312b] bg-[#090909] p-1.5">
+                                    {(["AM", "PM"] as const).map((period) => (
+                                      <button key={period} type="button" aria-pressed={selectedPeriod === period} onClick={() => updateScheduledTime(selectedHour12, selectedMinute, period)} className={"min-w-[42px] rounded-md px-2 py-2.5 text-[10px] font-bold transition " + (selectedPeriod === period ? "bg-[#eee8dc] text-[#171614]" : "text-[#c9c4ba] hover:bg-[#302b24] hover:text-white")}>
+                                        {period === "AM" ? "a. m." : "p. m."}
+                                      </button>
+                                    ))}
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="mt-4 flex items-center justify-between border-t border-[#34312b] pt-3">
+                                <span className="text-[10px] text-[#8e897f]">Formato de 12 horas</span>
+                                <button type="button" onClick={() => setIsScheduleTimeOpen(false)} className="rounded-full bg-[#e9e4da] px-4 py-1.5 text-[10px] font-bold text-[#1b1916] transition hover:bg-white">Listo</button>
+                              </div>
+                            </div>
+                          )}
                         </div>
                       </div>
                       <p className="mt-2 text-[10px] leading-5 text-[#8e8e8e]">Zona horaria: {scheduleTimeZone}. Se publicará en el siguiente ciclo automático; puede tardar unos minutos después de la hora elegida.</p>

@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
+import { ModularCubeLoader } from "@/components/loading-ui/modular-cube-loader";
 
 type CommentRow = {
   id: string;
@@ -678,7 +679,7 @@ export default function CreatorContentComments({
                       <button type="button" onClick={() => { setReplyingTo(null); setReplyBody(""); }}
                         className="rounded-full px-3 py-1.5 text-[11px] font-semibold text-[#666] hover:bg-[#eee]">Cancelar</button>
                       <button type="submit" disabled={!replyBody.trim() || replySending}
-                        className="rounded-full bg-[#171717] px-4 py-1.5 text-[11px] font-bold text-white disabled:opacity-40">
+                        className="creator-comment-submit-button rounded-full bg-[#171717] px-4 py-1.5 text-[11px] font-bold text-white disabled:cursor-not-allowed">
                         {replySending ? "Enviando..." : "Enviar respuesta"}
                       </button>
                     </div>
@@ -748,7 +749,7 @@ export default function CreatorContentComments({
               Cancelar
             </button>
             <button type="submit" disabled={!body.trim() || sending || !userId}
-              className="inline-flex h-9 min-w-[92px] items-center justify-center gap-2 rounded-full bg-[#171717] px-5 text-xs font-bold text-white transition-colors hover:bg-[#333] disabled:cursor-not-allowed disabled:opacity-40">
+              className="creator-comment-submit-button inline-flex h-9 min-w-[92px] items-center justify-center gap-2 rounded-full bg-[#171717] px-5 text-xs font-bold text-white transition-colors hover:bg-[#333] disabled:cursor-not-allowed">
               {sending && <LoaderCircle className="h-3.5 w-3.5 animate-spin" />}
               Enviar
             </button>
@@ -765,27 +766,37 @@ export default function CreatorContentComments({
         }
         .creator-comments-panel :where(p) { color: #222222; }
         .creator-comments-panel :where(button) { color: inherit; }
-        @keyframes ps-comment-jelly {
-          0% { transform: scale(1,1) rotate(0); }
-          18% { transform: scale(1.28,.72) rotate(-7deg); }
-          36% { transform: scale(.76,1.25) rotate(6deg); }
-          54% { transform: scale(1.16,.86) rotate(-4deg); }
-          72% { transform: scale(.94,1.08) rotate(2deg); }
-          100% { transform: scale(1,1) rotate(0); }
+        .creator-comments-panel .creator-comment-submit-button,
+        .creator-comments-panel .creator-comment-submit-button:disabled {
+          color: #ffffff !important;
+          -webkit-text-fill-color: #ffffff !important;
+          opacity: 1 !important;
+          background: #171717 !important;
+        }
+        /* Same icon-only jelly motion used by Community voice controls. */
+        @keyframes ps-comment-vc-control-jelly {
+          0%   { scale:1 1; rotate:0deg; }
+          18%  { scale:1.14 .84; rotate:-3deg; }
+          36%  { scale:.88 1.14; rotate:2.4deg; }
+          54%  { scale:1.09 .93; rotate:-1.3deg; }
+          72%  { scale:.96 1.06; rotate:.7deg; }
+          88%  { scale:1.025 .985; rotate:-.25deg; }
+          100% { scale:1 1; rotate:0deg; }
         }
         .creator-comment-reaction-icon { display:inline-flex; width:20px; height:20px; align-items:center; justify-content:center; flex:0 0 20px; }
-        .creator-comment-jelly { transform-origin:center; animation:ps-comment-jelly 640ms cubic-bezier(.18,.89,.32,1.2) both; }
+        .creator-comment-jelly { transform-origin:center; animation:ps-comment-vc-control-jelly .68s cubic-bezier(.2,.78,.22,1) both; }
         .creator-comment-reaction-button { background:transparent !important; border:0; outline-offset:3px; }
         .creator-comment-reaction-button:hover { background:transparent !important; }
         .creator-comment-reaction-button:hover .creator-comment-hover-jelly,
-        .creator-comment-reaction-button:focus-visible .creator-comment-hover-jelly { transform-origin:center; animation:ps-comment-jelly 640ms cubic-bezier(.18,.89,.32,1.2) both; }
-        .creator-comment-reaction-button:active .creator-comment-hover-jelly { animation:ps-comment-jelly 640ms cubic-bezier(.18,.89,.32,1.2) both; }
+        .creator-comment-reaction-button:focus-visible .creator-comment-hover-jelly { transform-origin:center; animation:ps-comment-vc-control-jelly .68s cubic-bezier(.2,.78,.22,1) both; }
+        .creator-comment-reaction-button:active .creator-comment-hover-jelly { animation:ps-comment-vc-control-jelly .68s cubic-bezier(.2,.78,.22,1) both; }
         @media (prefers-reduced-motion: reduce) { .creator-comment-jelly, .creator-comment-hover-jelly { animation:none !important; } }
       `}</style>
 
       {loading ? (
-        <div className="flex min-h-[150px] items-center justify-center gap-2 text-xs text-[#888]">
-          <LoaderCircle className="h-4 w-4 animate-spin" /> Cargando conversación
+        <div className="flex min-h-[230px] flex-col items-center justify-center gap-1 py-5" role="status" aria-live="polite">
+          <ModularCubeLoader />
+          <span className="text-xs font-medium text-[#666666]">Cargando comentarios</span>
         </div>
       ) : rootComments.length === 0 ? null : (
         <div className="mt-2 divide-y divide-[#ededed]">

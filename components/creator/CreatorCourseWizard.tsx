@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import * as tus from "tus-js-client";
-import { useMemo, useState, type ChangeEvent } from "react";
+import { useEffect, useMemo, useState, type ChangeEvent } from "react";
 import { supabase } from "@/lib/supabase/browser";
 import { compressCreatorVideo, CREATOR_VIDEO_LIMIT_BYTES, CREATOR_VIDEO_SOURCE_LIMIT_BYTES } from "@/lib/creator/compress-video";
 import {
@@ -26,6 +26,7 @@ type ContentType = "course" | "material";
 type AccessType = "free" | "premium";
 type AssetKind = "course_video" | "material_file" | "thumbnail";
 type ChapterDraft = { id: string; title: string; file: File };
+type PreparedVideoPreview = { chapterId: string; sourceFile: File; file: File; url: string; cleanup: () => Promise<void> };
 
 const primaryButton =
   "group relative inline-flex min-h-12 items-center justify-center gap-2 overflow-hidden rounded-xl border border-[#1e8d49] bg-gradient-to-b from-[#2fb96b] to-[#198447] px-6 text-sm font-extrabold text-white shadow-[0_4px_0_#116b37,0_9px_22px_rgba(29,145,72,.20)] transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_6px_0_#116b37,0_14px_26px_rgba(29,145,72,.25)] active:translate-y-[2px] active:shadow-[0_1px_0_#116b37,0_3px_9px_rgba(29,145,72,.18)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#39a965]/25 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0";
@@ -88,6 +89,7 @@ function uploadWithTus(
   file: File,
   path: string,
   token: string,
+  accessToken: string,
   contentType: string,
   onProgress: (progress: number) => void,
 ): Promise<void> {
@@ -112,6 +114,7 @@ function uploadWithTus(
     const upload = new tus.Upload(file, {
       endpoint: storageOrigin + "/storage/v1/upload/resumable",
       headers: {
+        authorization: `Bearer ${accessToken}`,
         apikey: apiKey,
         "x-signature": token,
       },
@@ -176,14 +179,65 @@ export default function CreatorCourseWizard({
   const [submitError, setSubmitError] = useState("");
   const [submitMessage, setSubmitMessage] = useState("");
   const [publishedStatus, setPublishedStatus] = useState<"published" | "pending_review" | null>(null);
+  const [previewChapterId, setPreviewChapterId] = useState("main");
+  const [preparedPreview, setPreparedPreview] = useState<PreparedVideoPreview | null>(null);
+  const [previewStatus, setPreviewStatus] = useState<"idle" | "optimizing" | "ready" | "error">("idle");
+  const [previewProgress, setPreviewProgress] = useState(0);
+  const [previewError, setPreviewError] = useState("");
+  const [previewRetryKey, setPreviewRetryKey] = useState(0);
 
   const steps = contentType === "course" ? COURSE_STEPS : MATERIAL_STEPS;
   const selectedFile = contentType === "course" ? videoFile : materialFile;
+  const previewChapters = contentType === "course" && videoFile
+    ? [{ id: "main", title: chapterName.trim() || "Capítulo 1", file: videoFile }, ...additionalChapters]
+    : [];
+  const activePreviewChapter = previewChapters.find((chapter) => chapter.id === previewChapterId) ?? previewChapters[0] ?? null;
+  const previewSourceFile = activePreviewChapter?.file ?? null;
+  const activePreviewChapterId = activePreviewChapter?.id ?? null;
 
   const formattedSize = useMemo(() => {
     if (!selectedFile) return "";
     return formatBytes(selectedFile.size);
   }, [selectedFile]);
+
+  useEffect(() => {
+    if (step !== 4 || contentType !== "course" || !previewSourceFile || !activePreviewChapterId) return;
+    let cancelled = false;
+    let result: Awaited<ReturnType<typeof compressCreatorVideo>> | null = null;
+    let objectUrl: string | null = null;
+    setPreparedPreview(null);
+    setPreviewError("");
+    setPreviewProgress(0);
+    setPreviewStatus("optimizing");
+    void compressCreatorVideo(previewSourceFile, (progress) => {
+      if (!cancelled) setPreviewProgress(Math.max(0, Math.min(100, Math.round(progress * 100))));
+    }).then((compressed) => {
+      result = compressed;
+      if (cancelled) {
+        void compressed.cleanup();
+        return;
+      }
+      objectUrl = URL.createObjectURL(compressed.file);
+      setPreparedPreview({
+        chapterId: activePreviewChapterId,
+        sourceFile: previewSourceFile,
+        file: compressed.file,
+        url: objectUrl,
+        cleanup: compressed.cleanup,
+      });
+      setPreviewProgress(100);
+      setPreviewStatus("ready");
+    }).catch((error: unknown) => {
+      if (cancelled) return;
+      setPreviewError(error instanceof Error ? error.message : "No se pudo preparar la vista previa del video.");
+      setPreviewStatus("error");
+    });
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      if (result) void result.cleanup();
+    };
+  }, [step, contentType, previewSourceFile, activePreviewChapterId, previewRetryKey]);
 
   function changeContentType(nextType: ContentType) {
     if (isSubmitting) return;
@@ -195,6 +249,8 @@ export default function CreatorCourseWizard({
     setThumbnailFile(null);
     setAdditionalChapters([]);
     setChapterError("");
+    setPreviewChapterId("main");
+    setPreviewRetryKey((current) => current + 1);
   }
 
   function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
@@ -271,6 +327,7 @@ export default function CreatorCourseWizard({
 
   async function uploadAsset(args: {
     userId: string;
+    accessToken: string;
     contentId: string;
     file: File;
     kind: AssetKind;
@@ -278,7 +335,7 @@ export default function CreatorCourseWizard({
     progressWeight: number;
     onProgress: (value: number) => void;
   }): Promise<string> {
-    const { userId, contentId, file, kind, progressBase, progressWeight, onProgress } = args;
+    const { userId, accessToken, contentId, file, kind, progressBase, progressWeight, onProgress } = args;
     const assetId = crypto.randomUUID();
     const mimeType = mimeForFile(file, kind);
     if (!mimeType) throw new Error("El formato del archivo no está permitido.");
@@ -319,7 +376,7 @@ export default function CreatorCourseWizard({
       throw signedError ?? new Error("No se pudo generar el permiso temporal de subida.");
     }
 
-    await uploadWithTus(file, path, signedData.token, mimeType, (progress) => {
+    await uploadWithTus(file, path, signedData.token, accessToken, mimeType, (progress) => {
       onProgress(Math.min(99, Math.round(progressBase + progressWeight * progress / 100)));
     });
 
@@ -344,6 +401,14 @@ export default function CreatorCourseWizard({
       if (userError || !userData.user) throw new Error("Tu sesión terminó. Vuelve a iniciar sesión para publicar.");
 
       const userId = userData.user.id;
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      if (sessionError || !accessToken || sessionData.session?.user.id !== userId) {
+        throw new Error("Tu sesión de subida no está disponible. Cierra sesión y vuelve a entrar antes de publicar.");
+      }
+      if (contentType === "course" && !videoFile) {
+        throw new Error("Selecciona el video principal del curso antes de publicar.");
+      }
       contentId = crypto.randomUUID();
 
       const { error: contentError } = await supabase.from("creator_contents").insert({
@@ -361,20 +426,26 @@ export default function CreatorCourseWizard({
       });
       if (contentError) throw contentError;
 
-      const chapterUploads = contentType === "course"
+      const chapterUploads = contentType === "course" && videoFile
         ? [
-            { title: chapterName.trim(), file: selectedFile },
-            ...additionalChapters.map((chapter) => ({ title: chapter.title.trim(), file: chapter.file })),
+            { id: "main", title: chapterName.trim(), file: videoFile },
+            ...additionalChapters.map((chapter) => ({ id: chapter.id, title: chapter.title.trim(), file: chapter.file })),
           ]
         : [];
       if (contentType === "course") {
         for (let index = 0; index < chapterUploads.length; index += 1) {
           const chapter = chapterUploads[index];
           const chapterLabel = `capítulo ${index + 1} de ${chapterUploads.length}`;
-          setUploadStage(`Optimizando ${chapterLabel} antes de subirlo`);
-          const compressed = await compressCreatorVideo(chapter.file, (progress) => {
-            setUploadProgress(Math.min(35, Math.round(((index + progress) / chapterUploads.length) * 35)));
-          });
+          const preparedForChapter = preparedPreview?.chapterId === chapter.id && preparedPreview.sourceFile === chapter.file
+            ? preparedPreview
+            : null;
+          setUploadStage(preparedForChapter ? `Preparando ${chapterLabel} para la subida` : `Optimizando ${chapterLabel} antes de subirlo`);
+          const compressed = preparedForChapter
+            ? { file: preparedForChapter.file, cleanup: preparedForChapter.cleanup }
+            : await compressCreatorVideo(chapter.file, (progress) => {
+                setUploadProgress(Math.min(35, Math.round(((index + progress) / chapterUploads.length) * 35)));
+              });
+          if (preparedForChapter) setUploadProgress(Math.min(35, Math.round(((index + 1) / chapterUploads.length) * 35)));
           try {
             if (compressed.file.size > CREATOR_VIDEO_LIMIT_BYTES) {
               throw new Error("El video optimizado todavía supera el límite de almacenamiento configurado.");
@@ -408,6 +479,7 @@ export default function CreatorCourseWizard({
         setUploadStage("Subiendo material ICFES");
         await uploadAsset({
           userId,
+          accessToken,
           contentId,
           file: selectedFile,
           kind: "material_file",
@@ -421,6 +493,7 @@ export default function CreatorCourseWizard({
         setUploadStage("Subiendo portada del curso");
         await uploadAsset({
           userId,
+          accessToken,
           contentId,
           file: thumbnailFile,
           kind: "thumbnail",
@@ -458,7 +531,7 @@ export default function CreatorCourseWizard({
   }
 
   return (
-    <main className="min-h-[calc(100dvh-76px)] bg-[#f7faf7] px-4 py-7 text-[#202a23] sm:px-7 sm:py-10">
+    <main className="creator-course-wizard min-h-[calc(100dvh-76px)] bg-[#f7faf7] px-4 py-7 text-[#202a23] sm:px-7 sm:py-10">
       <div className="mx-auto max-w-5xl">
         <Link href="/profesor" className="inline-flex items-center gap-2 text-sm font-semibold text-[#607365] transition-colors hover:text-[#244e30]">
           <ArrowLeft className="h-4 w-4" /> Volver a Creator Studio
@@ -718,12 +791,88 @@ export default function CreatorCourseWizard({
               <div className="rounded-2xl border border-[#e0e8e0] bg-[#fbfdfb] p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <p className="text-[10px] font-extrabold uppercase tracking-[.12em] text-[#7a887d]">Vista previa de publicación</p>
+                    <p className="text-[10px] font-extrabold uppercase tracking-[.14em] text-[#718095]">Reproducción del curso</p>
                     <h3 className="mt-2 text-lg font-black">{title}</h3>
                     <p className="mt-1 text-sm text-[#748076]">{subject}{contentType === "course" ? " · " + courseName : " · " + materialType}</p>
                   </div>
-                  <span className={`rounded-full px-3 py-1 text-[11px] font-extrabold ${access === "free" ? "bg-[#e7f5e8] text-[#347047]" : "bg-[#fff0dc] text-[#956020]"}`}>{access === "free" ? "Gratis" : "Premium · " + priceBand}</span>
                 </div>
+                {contentType === "course" && (
+                  <div className="mt-5">
+                    {previewChapters.length > 1 && (
+                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-[10px] font-extrabold uppercase tracking-[.12em] text-[#738398]">Elegir capítulo</span>
+                        <select
+                          aria-label="Capítulo para previsualizar"
+                          value={activePreviewChapter?.id ?? "main"}
+                          onChange={(event) => setPreviewChapterId(event.target.value)}
+                          disabled={isSubmitting}
+                          className="h-10 max-w-full rounded-xl border border-[#d8e1e9] bg-white px-3 text-xs font-bold text-[#34465d] outline-none transition focus:border-[#365b86] focus:ring-4 focus:ring-[#315681]/10"
+                        >
+                          {previewChapters.map((chapter, index) => (
+                            <option key={chapter.id} value={chapter.id}>Capítulo {index + 1} · {chapter.title}</option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                    <div className="overflow-hidden rounded-2xl border border-[#dce4ef] bg-[#071426] shadow-[0_16px_38px_rgba(8,26,49,.16)]">
+                      {preparedPreview?.chapterId === activePreviewChapterId && preparedPreview?.sourceFile === previewSourceFile ? (
+                        <video
+                          key={preparedPreview.url}
+                          src={preparedPreview.url}
+                          controls
+                          playsInline
+                          preload="metadata"
+                          aria-label={`Vista previa de ${activePreviewChapter?.title ?? "la clase"}`}
+                          className="aspect-video max-h-[480px] w-full bg-[#050d18] object-contain"
+                        />
+                      ) : (
+                        <div className="grid aspect-video place-items-center px-5 py-8 text-center text-white">
+                          <div className="w-full max-w-md">
+                            {previewStatus === "error" ? (
+                              <>
+                                <p className="text-sm font-bold text-[#f4f7fb]">No se pudo preparar la vista previa</p>
+                                <p className="mt-2 text-xs leading-5 text-[#b6c5d9]">{previewError}</p>
+                                <button
+                                  type="button"
+                                  onClick={() => setPreviewRetryKey((current) => current + 1)}
+                                  disabled={isSubmitting}
+                                  className="mt-4 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-white/15 disabled:opacity-40"
+                                >
+                                  Reintentar optimización
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                <div className="mx-auto flex size-12 items-center justify-center rounded-2xl border border-white/15 bg-white/[0.06] shadow-[0_8px_24px_rgba(0,0,0,.18)]">
+                                  <LoaderCircle className="size-5 animate-spin text-[#b8d2f2]" />
+                                </div>
+                                <p className="mt-4 text-sm font-bold">Optimizando vista previa</p>
+                                <p className="mt-1 text-xs text-[#a8bad1]">Preparando el video que verán tus estudiantes</p>
+                                <div className="mt-5 h-[6px] overflow-hidden rounded-full bg-white/10">
+                                  <div
+                                    className="h-full rounded-full bg-gradient-to-r from-[#496b9b] via-[#8fb5e3] to-[#d8e8fb] shadow-[0_0_16px_rgba(123,170,225,.38)] transition-[width] duration-200"
+                                    style={{ width: previewProgress + "%" }}
+                                  />
+                                </div>
+                                <p className="mt-2 text-right text-[10px] font-semibold tabular-nums text-[#a8bad1]">{previewProgress}%</p>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                    {preparedPreview?.chapterId === activePreviewChapterId && preparedPreview?.sourceFile === previewSourceFile && (
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-[#6d7d91]">
+                        <span>Versión optimizada · {formatBytes(preparedPreview.file.size)}</span>
+                        <span>
+                          {preparedPreview.file.size < preparedPreview.sourceFile.size
+                            ? `Reducción del ${Math.round((1 - preparedPreview.file.size / preparedPreview.sourceFile.size) * 100)}%`
+                            : "Lista para reproducir"}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
                 <p className="mt-4 text-sm leading-6 text-[#68756b]">{description}</p>
                 <div className="mt-4 border-t border-[#e5ece5] pt-4 text-xs text-[#647166]">
                   {contentType === "course" ? (
@@ -744,11 +893,21 @@ export default function CreatorCourseWizard({
                 </div>
               </div>
 
-              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[#e0e8e0] p-4">
-                <input type="checkbox" checked={rightsConfirmed} onChange={(event) => setRightsConfirmed(event.target.checked)} disabled={isSubmitting || Boolean(publishedStatus)} className="mt-0.5 size-4 accent-[#25894b]" />
-                <span className="text-xs leading-5 text-[#68756b]">
+              <label className={`group flex cursor-pointer items-center gap-4 rounded-2xl border px-4 py-4 transition-all duration-300 ${rightsConfirmed ? "border-[#294968] bg-[#f2f7fc] shadow-[0_10px_26px_rgba(20,48,79,.10)]" : "border-[#e0e7ee] bg-white hover:border-[#b9c9dc] hover:bg-[#f9fbfd]"}`}>
+                <input
+                  type="checkbox"
+                  checked={rightsConfirmed}
+                  onChange={(event) => setRightsConfirmed(event.target.checked)}
+                  disabled={isSubmitting || Boolean(publishedStatus)}
+                  className="peer sr-only"
+                />
+                <span className={`flex size-6 shrink-0 items-center justify-center rounded-lg border-2 transition-all duration-200 peer-focus-visible:ring-4 peer-focus-visible:ring-[#315681]/20 ${rightsConfirmed ? "scale-100 border-[#193b5e] bg-gradient-to-br from-[#315c85] to-[#142b46] text-white shadow-[0_3px_10px_rgba(19,47,77,.28)]" : "border-[#cbd5e1] bg-[#f8fafc] text-transparent group-hover:border-[#6f8ead]"}`}>
+                  <Check className={`size-4 transition-all duration-200 ${rightsConfirmed ? "scale-100 opacity-100" : "scale-50 opacity-0"}`} />
+                </span>
+                <span className={`flex-1 text-xs leading-5 transition-colors ${rightsConfirmed ? "font-semibold text-[#2c4764]" : "text-[#68756b]"}`}>
                   Confirmo que tengo los derechos o permisos necesarios para publicar este contenido y los documentos o imágenes que contiene.
                 </span>
+                {rightsConfirmed && <span className="hidden rounded-full border border-[#cbd8e6] bg-white px-3 py-1 text-[10px] font-extrabold uppercase tracking-[.10em] text-[#294968] sm:inline-flex">Confirmado</span>}
               </label>
               {access === "premium" && (
                 <div className="rounded-xl bg-[#fff7e9] p-4 text-xs leading-5 text-[#806447]">
@@ -759,13 +918,19 @@ export default function CreatorCourseWizard({
           )}
 
           {isSubmitting && (
-            <div className="mt-6 rounded-2xl border border-[#dce8dc] bg-[#f7fbf7] p-4" aria-live="polite">
-              <div className="flex items-center justify-between gap-3 text-xs font-bold text-[#426c4b]">
-                <span className="flex items-center gap-2"><LoaderCircle className="h-4 w-4 animate-spin" /> {uploadStage || "Preparando tu contenido"}</span>
-                <span>{uploadProgress}%</span>
+            <div className="mt-7" aria-live="polite">
+              <div className="flex items-center justify-between gap-3 text-xs font-bold text-[#2c4665]">
+                <span className="flex min-w-0 items-center gap-2">
+                  <LoaderCircle className="h-4 w-4 shrink-0 animate-spin text-[#385e88]" />
+                  <span className="truncate">{uploadStage || "Preparando tu contenido"}</span>
+                </span>
+                <span className="shrink-0 font-extrabold tabular-nums text-[#183454]">{uploadProgress}%</span>
               </div>
-              <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#e0eae0]">
-                <div className="h-full rounded-full bg-gradient-to-r from-[#3bb76b] to-[#198447] transition-all duration-200" style={{ width: uploadProgress + "%" }} />
+              <div className="mt-3 h-[7px] overflow-hidden rounded-full bg-[#e8edf4] shadow-[inset_0_1px_2px_rgba(15,35,60,.08)]">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[#142842] via-[#315a88] to-[#9abce4] shadow-[0_0_16px_rgba(55,100,153,.28)] transition-[width] duration-300"
+                  style={{ width: uploadProgress + "%" }}
+                />
               </div>
             </div>
           )}
@@ -791,7 +956,7 @@ export default function CreatorCourseWizard({
                 <span className="relative z-10">Continuar</span>
               </button>
             ) : (
-              <button type="button" onClick={() => void submitContent()} disabled={!rightsConfirmed || isSubmitting || Boolean(publishedStatus)} className={primaryButton}>
+              <button type="button" onClick={() => void submitContent()} disabled={!rightsConfirmed || isSubmitting || Boolean(publishedStatus) || (contentType === "course" && previewStatus === "optimizing")} className={primaryButton}>
                 {isSubmitting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
                 <span className="relative z-10">{isSubmitting ? "Publicando..." : "Publicar contenido"}</span>
               </button>

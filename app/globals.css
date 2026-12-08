@@ -14859,3 +14859,37 @@ html:has(.learning-catalog-page)::-webkit-scrollbar-button {
 html:has(.learning-catalog-page)::-webkit-scrollbar-corner {
   background: transparent;
 }
+
+
+/* Creator Studio · scrollbar fina en azul noche */
+html:has(.creator-course-wizard) {
+  scrollbar-width: thin;
+  scrollbar-color: #193452 transparent;
+  scrollbar-gutter: auto;
+}
+html:has(.creator-course-wizard)::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+html:has(.creator-course-wizard)::-webkit-scrollbar-track {
+  background: transparent;
+}
+html:has(.creator-course-wizard)::-webkit-scrollbar-thumb {
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #29496c 0%, #1a3553 52%, #10243c 100%);
+  background-clip: padding-box;
+}
+html:has(.creator-course-wizard)::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #3a5f87 0%, #25466b 100%);
+  background-clip: padding-box;
+}
+html:has(.creator-course-wizard)::-webkit-scrollbar-thumb:active {
+  background: linear-gradient(180deg, #4c729c 0%, #31537b 100%);
+  background-clip: padding-box;
+}
+html:has(.creator-course-wizard)::-webkit-scrollbar-button,
+html:has(.creator-course-wizard)::-webkit-scrollbar-corner {
+  display: none;
+}

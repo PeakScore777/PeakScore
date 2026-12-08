@@ -590,6 +590,7 @@ export default function CreatorCourseWizard({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [submitMessage, setSubmitMessage] = useState("");
+  const [showPublishedToast, setShowPublishedToast] = useState(false);
   const [publishedStatus, setPublishedStatus] = useState<"draft" | "published" | "pending_review" | "private" | "scheduled" | null>(null);
   const [preparedPreview, setPreparedPreview] = useState<PreparedVideoPreview | null>(null);
   const [previewStatus, setPreviewStatus] = useState<"idle" | "optimizing" | "ready" | "error">("idle");
@@ -1116,6 +1117,7 @@ export default function CreatorCourseWizard({
     setIsSubmitting(true);
     setSubmitError("");
     setSubmitMessage("");
+    setShowPublishedToast(false);
     setPublishedContentUrl("");
     setUploadProgress(0);
 
@@ -1246,10 +1248,9 @@ export default function CreatorCourseWizard({
           setPublishedStatus("published");
           if (visibility === "unlisted") {
             setPublishedContentUrl(window.location.origin + "/explorador/" + contentId);
-            setSubmitMessage("Tu contenido gratuito quedó publicado como No listado. No aparecerá en el Explorador; comparte su enlace con tus estudiantes.");
-          } else {
-            setSubmitMessage("Tu contenido gratuito ya está publicado en el Explorador de PeakScore.");
           }
+          setSubmitMessage("");
+          setShowPublishedToast(true);
         } else {
           setPublishedStatus("pending_review");
           setSubmitMessage("Tu contenido Premium fue enviado correctamente y quedó pendiente de revisión comercial. No aparecerá en el Explorador ni estará disponible para estudiantes hasta su aprobación y activación.");
@@ -1870,6 +1871,12 @@ export default function CreatorCourseWizard({
   const modalNextDisabled = isSubmitting || Boolean(publishedStatus);
 
   useEffect(() => {
+    if (!showPublishedToast) return;
+    const timeoutId = window.setTimeout(() => setShowPublishedToast(false), 2500);
+    return () => window.clearTimeout(timeoutId);
+  }, [showPublishedToast]);
+
+  useEffect(() => {
     if (step === 1 && detailsValidationAttempted && detailsStepReady) {
       setDetailsValidationAttempted(false);
     }
@@ -1943,6 +1950,26 @@ export default function CreatorCourseWizard({
 
   return (
     <>
+      {showPublishedToast && (
+        <>
+          <style>{`
+            @keyframes ps-published-toast-fade {
+              0% { opacity: 0; transform: translateY(-8px) scale(.98); }
+              12% { opacity: 1; transform: translateY(0) scale(1); }
+              78% { opacity: 1; transform: translateY(0) scale(1); }
+              100% { opacity: 0; transform: translateY(-6px) scale(.99); }
+            }
+            @media (prefers-reduced-motion: reduce) {
+              .ps-published-toast { animation: none !important; }
+            }
+          `}</style>
+          <div className="pointer-events-none fixed inset-x-0 top-6 z-[10020] flex justify-center px-4">
+            <div role="status" aria-live="polite" className="ps-published-toast rounded-xl bg-white px-5 py-3 text-sm font-semibold text-[#171717] shadow-[0_12px_36px_rgba(0,0,0,.28)] animate-[ps-published-toast-fade_2.5s_ease-in-out_forwards]">
+              Publicado
+            </div>
+          </div>
+        </>
+      )}
       {modalMode ? (
         <div
           className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 p-2 sm:p-5"

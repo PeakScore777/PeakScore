@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import {
   ArrowDownWideNarrow,
   ArrowUpWideNarrow,
@@ -12,7 +13,6 @@ import {
   Reply,
   Search,
   Send,
-  SlidersHorizontal,
   X,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
@@ -115,7 +115,7 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
 
   const topLevelCount = comments.filter((comment) => !comment.parent_id).length;
   const unansweredCount = comments.filter((comment) => !comment.parent_id && !childIds.has(comment.id) && !comment.is_hidden).length;
-  const hiddenCount = comments.filter((comment) => comment.is_hidden).length;
+  const hiddenCount = comments.filter((comment) => !comment.parent_id && comment.is_hidden).length;
 
   const visibleComments = useMemo(() => {
     const query = search.trim().toLocaleLowerCase("es");
@@ -190,7 +190,7 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
     }
   }
 
-  function renderComment(comment: CommentRow, isReply = false) {
+  function renderComment(comment: CommentRow, isReply = false): ReactNode {
     const author = names.get(comment.user_id) ?? (comment.user_id === currentUserId ? "Tú" : "Estudiante PeakScore");
     const isCreator = comment.user_id === currentUserId;
     return (

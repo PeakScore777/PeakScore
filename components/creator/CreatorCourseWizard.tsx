@@ -552,10 +552,13 @@ export default function CreatorCourseWizard({
 
   useEffect(() => {
     if (!modalMode) return;
-    const previousOverflow = document.body.style.overflow;
+    const previousBodyOverflow = document.body.style.overflow;
+    const previousDocumentOverflow = document.documentElement.style.overflow;
     document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
     return () => {
-      document.body.style.overflow = previousOverflow;
+      document.body.style.overflow = previousBodyOverflow;
+      document.documentElement.style.overflow = previousDocumentOverflow;
     };
   }, [modalMode]);
 
@@ -1533,8 +1536,8 @@ export default function CreatorCourseWizard({
               if (event.target === event.currentTarget && !isGeneratingFrames) closeFramePicker();
             }}
           >
-            <section role="dialog" aria-modal="true" aria-labelledby="frame-picker-title" className="flex max-h-[min(430px,calc(100dvh-28px))] w-[min(800px,calc(100vw-24px))] flex-col overflow-hidden rounded-[22px] border border-[#444] bg-[#202020] text-[#ededed] shadow-[0_30px_90px_rgba(0,0,0,.7)]">
-              <header className="flex h-[72px] shrink-0 items-center justify-between border-b border-[#414141] px-5 sm:px-7">
+            <section role="dialog" aria-modal="true" aria-labelledby="frame-picker-title" className="flex max-h-[min(430px,calc(100dvh-28px))] w-[min(800px,calc(100vw-24px))] flex-col overflow-hidden rounded-[22px] border border-[#444] bg-[#080808] text-[#ededed] shadow-[0_30px_90px_rgba(0,0,0,.7)]">
+              <header className="flex h-[72px] shrink-0 items-center justify-between border-b border-[#292929] bg-[#080808] px-5 sm:px-7">
                 <h2 id="frame-picker-title" className="text-[17px] font-bold tracking-[-.02em] text-white">Selecciona un fotograma de tu vídeo</h2>
                 <button type="button" onClick={closeFramePicker} disabled={isGeneratingFrames} aria-label="Cerrar selector de fotogramas" className="flex h-9 w-9 items-center justify-center rounded-lg text-[#c7c7c7] transition-colors hover:bg-[#353535] hover:text-white disabled:opacity-40"><X className="h-5 w-5" /></button>
               </header>
@@ -1575,7 +1578,7 @@ export default function CreatorCourseWizard({
                 )}
               </div>
 
-              <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-[#414141] px-5 py-3 sm:px-7">
+              <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-[#292929] bg-[#080808] px-5 py-3 sm:px-7">
                 <button type="button" onClick={closeFramePicker} disabled={isGeneratingFrames} className="inline-flex h-10 min-w-[112px] items-center justify-center rounded-full border border-[#505050] bg-[#303030] px-5 text-xs font-semibold text-[#ededed] transition-colors hover:bg-[#3a3a3a] disabled:opacity-40">Cancelar</button>
                 <button type="button" onClick={confirmFrameSelection} disabled={isGeneratingFrames || !selectedFrameId || thumbnailFrames.length !== 3} className="inline-flex h-10 min-w-[112px] items-center justify-center rounded-full bg-[#f3f4f3] px-6 text-xs font-bold text-[#202020] shadow-[0_3px_12px_rgba(0,0,0,.18)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-white hover:shadow-[0_7px_20px_rgba(0,0,0,.28)] active:translate-y-0 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-40">Listo</button>
               </footer>

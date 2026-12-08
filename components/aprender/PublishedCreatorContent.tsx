@@ -26,6 +26,9 @@ type PublishedCreatorContentProps = {
     subject: string;
     content_type: "course" | "material";
     creator_name: string | null;
+    creatorAvatarUrl: string;
+    viewCount: number;
+    publishedAt: string | null;
     course_name: string | null;
     material_type: string | null;
     material_topic: string | null;
@@ -38,6 +41,13 @@ type PublishedCreatorContentProps = {
   thumbnailUrl: string | null;
   materialFilename: string | null;
 };
+
+function formatPublicationDate(value: string | null) {
+  if (!value) return "Fecha no disponible";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Fecha no disponible";
+  return new Intl.DateTimeFormat("es-CO", { day: "numeric", month: "long", year: "numeric" }).format(date);
+}
 
 export default function PublishedCreatorContent({
   content,
@@ -102,20 +112,34 @@ export default function PublishedCreatorContent({
             <div className="mt-4">
               <h1 className="mt-3 text-2xl font-black tracking-tight sm:text-3xl">{content.title}</h1>
               <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-b border-[#e0e8e0] pb-4">
-                <div>
-                  <p className="text-sm font-extrabold">{content.creator_name || "Profesor PeakScore"}</p>
-                  <p className="mt-1 text-xs text-[#7b877d]">{content.subject} · {content.course_name || content.material_type || "Preparación Saber 11"}</p>
+                <div className="flex min-w-0 items-center gap-3">
+                  <img
+                    src={content.creatorAvatarUrl || "/avatars/default-user.webp"}
+                    alt={"Foto de perfil de " + (content.creator_name || "Profesor PeakScore")}
+                    width={42}
+                    height={42}
+                    loading="lazy"
+                    decoding="async"
+                    className="size-[42px] shrink-0 rounded-full border border-[#dce5dc] bg-[#edf2ed] object-cover"
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-extrabold">{content.creator_name || "Profesor PeakScore"}</p>
+                    <p className="mt-1 text-xs text-[#7b877d]">{content.subject}</p>
+                  </div>
                 </div>
               </div>
             </div>
 
-            <section className="mt-6 rounded-2xl border border-[#e1e8e1] bg-white p-5 sm:p-6">
-              <h2 className="text-lg font-black">Acerca de este contenido</h2>
-              <p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-[#67746a]">{content.description}</p>
-              {content.material_topic && (
-                <p className="mt-4 text-xs font-semibold text-[#58745d]">Tema ICFES: {content.material_topic}</p>
-              )}
-            </section>
+            <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[#e0e8e0] pb-4 text-xs text-[#7b877d]">
+              <span>{new Intl.NumberFormat("es-CO").format(content.viewCount)} vistas</span>
+              <span>Publicado el {formatPublicationDate(content.publishedAt)}</span>
+            </div>
+            {content.description.trim() && (
+              <p className="mt-4 whitespace-pre-wrap text-sm leading-7 text-[#67746a]">{content.description}</p>
+            )}
+            {content.material_topic && (
+              <p className="mt-3 text-xs font-semibold text-[#58745d]">Tema ICFES: {content.material_topic}</p>
+            )}
 
             {content.content_type === "course" && content.publication_status === "published" && content.access_type === "free" && content.visibility !== "private" && (
               <CreatorContentComments contentId={content.id} />

@@ -364,26 +364,26 @@ function RightsCheckAnimation({ checked }: { checked: boolean }) {
         .ps-rights-check {
           position: relative;
           display: grid;
-          width: 48px;
-          height: 48px;
-          flex: 0 0 48px;
+          width: 26px;
+          height: 26px;
+          flex: 0 0 26px;
           place-items: center;
-          border: 1.5px solid #cbd5df;
+          border: 1.25px solid #87958b;
           border-radius: 50%;
-          background: #fff;
-          transition: border-color .25s ease, background .25s ease, box-shadow .25s ease;
+          background: transparent;
+          transition: border-color .22s ease, background .22s ease, box-shadow .22s ease;
         }
 
         .ps-rights-check__mark {
-          width: 48px;
-          height: 48px;
+          width: 25px;
+          height: 25px;
           overflow: visible;
         }
 
         .ps-rights-check__path {
           fill: none;
           stroke: #fff;
-          stroke-width: 5.5;
+          stroke-width: 6;
           stroke-linecap: round;
           stroke-linejoin: round;
           stroke-dasharray: 39;
@@ -393,28 +393,27 @@ function RightsCheckAnimation({ checked }: { checked: boolean }) {
         .ps-rights-check--checked {
           border-color: #399c4b;
           background: #399c4b;
-          box-shadow: 0 5px 15px rgba(38,145,61,.22), 0 0 0 5px rgba(57,156,75,.08);
-          animation: ps-rights-pop .62s cubic-bezier(.18,.89,.32,1.35) both;
+          box-shadow: 0 2px 7px rgba(38,145,61,.2);
+          animation: ps-rights-pop .48s cubic-bezier(.18,.89,.32,1.25) both;
         }
 
         .ps-rights-check--checked::before {
           content: "";
           position: absolute;
-          inset: -5px;
-          border: 2px solid rgba(57,156,75,.35);
+          inset: -3px;
+          border: 1.25px solid rgba(57,156,75,.3);
           border-radius: 50%;
-          animation: ps-rights-ripple .7s ease-out both;
+          animation: ps-rights-ripple .58s ease-out both;
           pointer-events: none;
         }
 
         .ps-rights-check--checked .ps-rights-check__path {
-          animation: ps-rights-draw .52s cubic-bezier(.65,0,.25,1) .12s forwards;
+          animation: ps-rights-draw .42s cubic-bezier(.65,0,.25,1) .08s forwards;
         }
 
         @keyframes ps-rights-pop {
-          0% { transform: scale(.42); }
-          58% { transform: scale(1.12); }
-          78% { transform: scale(.96); }
+          0% { transform: scale(.58); }
+          62% { transform: scale(1.1); }
           100% { transform: scale(1); }
         }
 
@@ -423,8 +422,8 @@ function RightsCheckAnimation({ checked }: { checked: boolean }) {
         }
 
         @keyframes ps-rights-ripple {
-          0% { transform: scale(.72); opacity: .9; }
-          100% { transform: scale(1.48); opacity: 0; }
+          0% { transform: scale(.78); opacity: .72; }
+          100% { transform: scale(1.42); opacity: 0; }
         }
 
         @media (prefers-reduced-motion: reduce) {
@@ -1281,16 +1280,13 @@ export default function CreatorCourseWizard({
         )}
 
         {step === checksStep && (
-          <div className="mx-auto max-w-[820px] space-y-6">
-            <div>
-              <h3 className="text-[18px] font-bold text-[#f2f2f2]">Comprobaciones</h3>
-              <p className="mt-2 max-w-[680px] text-sm leading-6 text-[#a6a6a6]">
-                Revisamos que el archivo esté preparado y que los datos necesarios para publicar estén completos.
-              </p>
-            </div>
+          <div className="mx-auto max-w-[820px] space-y-7">
+            <p className="max-w-[680px] text-sm leading-6 text-[#a6a6a6]">
+              Revisamos que el archivo esté preparado y que los datos necesarios para publicar estén completos.
+            </p>
 
-            <div className="divide-y divide-[#343434] border-y border-[#343434]">
-              <div className="flex items-center justify-between gap-4 py-5">
+            <div className="space-y-7">
+              <div className="flex items-center justify-between gap-5">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-[#ededed]">{contentType === "course" ? "Procesamiento del vídeo" : "Archivo del material"}</p>
                   <p className="mt-1 text-xs leading-5 text-[#999]">
@@ -1299,29 +1295,29 @@ export default function CreatorCourseWizard({
                       : "El formato y el tamaño del archivo son compatibles con PeakScore."}
                   </p>
                 </div>
-                <span className="flex shrink-0 items-center gap-2 text-xs font-semibold text-[#9bd5a8]"><CheckCircle2 className="h-4 w-4" /> Completado</span>
+                <Check className="h-5 w-5 shrink-0 text-[#8ed5a2] [stroke-width:3]" aria-label="Correcto" />
               </div>
 
-              <div className="flex items-center justify-between gap-4 py-5">
+              <div className="flex items-center justify-between gap-5">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-[#ededed]">Información del contenido</p>
                   <p className="mt-1 text-xs leading-5 text-[#999]">Título, descripción, asignatura y datos del {contentType === "course" ? "curso" : "material"} completos.</p>
                 </div>
-                <span className="flex shrink-0 items-center gap-2 text-xs font-semibold text-[#9bd5a8]"><CheckCircle2 className="h-4 w-4" /> Completado</span>
+                <Check className="h-5 w-5 shrink-0 text-[#8ed5a2] [stroke-width:3]" aria-label="Correcto" />
               </div>
 
-              <div className="flex items-center justify-between gap-4 py-5">
+              <div className="flex items-center justify-between gap-5">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-[#ededed]">Derechos de autor y permisos</p>
                   <p className="mt-1 text-xs leading-5 text-[#999]">Confirma que eres titular del contenido o que tienes autorización para publicarlo.</p>
                 </div>
-                <span className={"flex shrink-0 items-center gap-2 text-xs font-semibold " + (rightsConfirmed ? "text-[#9bd5a8]" : "text-[#c5a76a]")}>
-                  {rightsConfirmed ? <><CheckCircle2 className="h-4 w-4" /> Confirmado</> : "Pendiente"}
-                </span>
+                {rightsConfirmed
+                  ? <Check className="h-5 w-5 shrink-0 text-[#8ed5a2] [stroke-width:3]" aria-label="Confirmado" />
+                  : <span className="shrink-0 text-xs font-medium text-[#c5a76a]">Pendiente</span>}
               </div>
             </div>
 
-            <label className={"flex cursor-pointer items-center gap-4 rounded-xl border px-4 py-4 transition-all " + (rightsConfirmed ? "border-[#4f9a64] bg-[#15251a]" : "border-[#414141] bg-[#111] hover:border-[#686868]")}>
+            <label className={"flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 transition-all " + (rightsConfirmed ? "border-[#4f9a64] bg-[#15251a]" : "border-[#414141] bg-[#111] hover:border-[#686868]")}>
               <input type="checkbox" checked={rightsConfirmed} onChange={(event) => setRightsConfirmed(event.target.checked)} disabled={isSubmitting || Boolean(publishedStatus)} className="sr-only" />
               <RightsCheckAnimation checked={rightsConfirmed} />
               <span className={"flex-1 text-xs leading-5 " + (rightsConfirmed ? "font-semibold text-[#d3e8d8]" : "text-[#c9c9c9]")}>
@@ -1330,7 +1326,7 @@ export default function CreatorCourseWizard({
             </label>
 
             <p className="text-[11px] leading-5 text-[#777]">
-              PeakScore comprueba el archivo y los datos de publicación. La titularidad de derechos se confirma mediante tu declaración; esta pantalla no realiza un escaneo automático de coincidencias de copyright.
+              Recuerda: Estos resultados de las verificaciones no son definitivos. Más adelante pueden presentarse problemas que afecten a tu video.
             </p>
           </div>
         )}

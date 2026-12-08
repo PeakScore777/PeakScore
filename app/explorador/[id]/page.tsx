@@ -94,6 +94,8 @@ export default async function ExplorerCreatorContentPage({
         course_name: content.course_name,
         material_type: content.material_type,
         material_topic: content.material_topic,
+        access_type: content.access_type as "free" | "premium",
+        visibility: content.visibility as "private" | "unlisted" | "public",
       }}
       chapters={chapters}
       materialUrl={materialUrl}

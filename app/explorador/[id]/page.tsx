@@ -59,11 +59,7 @@ export default async function ExplorerCreatorContentPage({
   // View tracking is best-effort: the page remains available if the counter
   // table is temporarily unavailable.
   void viewInsert;
-  const [{ count: viewCount }, { data: engagementRows }, { data: recommendationRows }] = await Promise.all([
-    supabase
-      .from("creator_content_views")
-      .select("content_id", { count: "exact", head: true })
-      .eq("content_id", content.id),
+  const [{ data: engagementRows }, { data: recommendationRows }] = await Promise.all([
     supabase.rpc("get_creator_content_engagement", { p_content_id: content.id }),
     supabase
       .from("creator_contents")
@@ -78,6 +74,7 @@ export default async function ExplorerCreatorContentPage({
   ]);
 
   const engagement = Array.isArray(engagementRows) ? engagementRows[0] : engagementRows;
+  const viewCount = Number(engagement?.view_count ?? 0);
   const creatorAvatarUrl = communityProfile?.avatar_path
     ? supabase.storage.from("community-profile-avatars").getPublicUrl(communityProfile.avatar_path).data.publicUrl
     : "/avatars/default-user.webp";
@@ -104,19 +101,13 @@ export default async function ExplorerCreatorContentPage({
   }
 
   const recommendations = await Promise.all(recommendationsRaw.map(async (item) => {
-    const [viewsResult, engagementResult] = await Promise.all([
-      supabase
-        .from("creator_content_views")
-        .select("content_id", { count: "exact", head: true })
-        .eq("content_id", item.id),
-      supabase.rpc("get_creator_content_engagement", { p_content_id: item.id }),
-    ]);
-    const stats = Array.isArray(engagementResult.data) ? engagementResult.data[0] : engagementResult.data;
+    const { data: engagementResult } = await supabase.rpc("get_creator_content_engagement", { p_content_id: item.id });
+    const stats = Array.isArray(engagementResult) ? engagementResult[0] : engagementResult;
     return {
       id: item.id,
       title: item.title,
       creatorName: item.creator_name || "Profesor PeakScore",
-      viewCount: viewsResult.count ?? 0,
+      viewCount: Number(stats?.view_count ?? 0),
       likeCount: Number(stats?.like_count ?? 0),
       thumbnailUrl: recommendationThumbnailById.get(item.id) ?? null,
     };
@@ -178,6 +169,7 @@ export default async function ExplorerCreatorContentPage({
         followerCount: Number(engagement?.follower_count ?? 0),
         viewerReaction: engagement?.viewer_reaction ?? null,
         isFollowing: Boolean(engagement?.is_following),
+        isOwnContent: user.id === content.owner_id,
 
         title: content.title,
         description: content.description,

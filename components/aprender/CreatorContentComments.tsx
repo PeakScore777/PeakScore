@@ -389,23 +389,16 @@ export default function CreatorContentComments({
     const target = previous.reaction === nextReaction ? null : nextReaction;
     const oldTimer = reactionAnimationTimersRef.current.get(commentId);
     if (oldTimer) clearTimeout(oldTimer);
-    if (target) {
-      setAnimatedReactions((current) => new Map(current).set(commentId, target));
-      reactionAnimationTimersRef.current.set(commentId, setTimeout(() => {
-        setAnimatedReactions((current) => {
-          const next = new Map(current);
-          next.delete(commentId);
-          return next;
-        });
-        reactionAnimationTimersRef.current.delete(commentId);
-      }, 640));
-    } else {
+    // Animate the exact icon the user clicked, even when removing its reaction.
+    setAnimatedReactions((current) => new Map(current).set(commentId, nextReaction));
+    reactionAnimationTimersRef.current.set(commentId, setTimeout(() => {
       setAnimatedReactions((current) => {
         const next = new Map(current);
         next.delete(commentId);
         return next;
       });
-    }
+      reactionAnimationTimersRef.current.delete(commentId);
+    }, 680));
     const revision = (reactionRevisionsRef.current.get(commentId) ?? 0) + 1;
     reactionRevisionsRef.current.set(commentId, revision);
 
@@ -626,16 +619,12 @@ export default function CreatorContentComments({
                   aria-label="Me gusta este comentario" aria-pressed={likeActive}
                   className={"creator-comment-reaction-button inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold text-[#666] " + (likeActive ? "text-[#111] font-extrabold" : "text-[#666]")}>
                   <span className="creator-comment-reaction-icon">
-                    {animatedReaction === "like" ? (
-                      <svg viewBox="0 0 24 24" aria-label="Sombrero de graduación" className="creator-comment-jelly creator-comment-cap h-[18px] w-[18px]">
-                        <path d="M2.2 8.2 12 3.5l9.8 4.7-9.8 4.9-9.8-4.9Z" className="fill-white stroke-[#111]" strokeWidth="1.7" strokeLinejoin="round" />
-                        <path d="M5.6 10.2v5.1c3.7 2.7 7.1 2.7 12.8 0v-5.1" className="fill-white stroke-[#111]" strokeWidth="1.6" strokeLinejoin="round" />
-                        <path d="M21.8 8.5v6.1" className="fill-none stroke-[#111]" strokeWidth="1.5" strokeLinecap="round" />
-                        <circle cx="21.8" cy="16.4" r="1.1" className="fill-white stroke-[#111]" strokeWidth="1.2" />
-                      </svg>
-                    ) : (
-                      <ThumbsUp className={"creator-comment-hover-jelly h-4 w-4 " + (likeActive ? "fill-[#111111] stroke-[#111111]" : "fill-transparent stroke-[#666666]")} strokeWidth={1.8} />
-                    )}
+                    <ThumbsUp
+                      className={"creator-comment-jelly-icon h-4 w-4 " +
+                        (likeActive ? "fill-[#111111] stroke-[#111111] " : "fill-transparent stroke-[#666666] ") +
+                        (animatedReaction === "like" ? "is-clicking" : "")}
+                      strokeWidth={1.8}
+                    />
                   </span>
                   <span className="tabular-nums">{stats.likes}</span>
                 </button>
@@ -643,16 +632,12 @@ export default function CreatorContentComments({
                   aria-label="No me gusta este comentario" aria-pressed={dislikeActive}
                   className={"creator-comment-reaction-button inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold text-[#666] " + (dislikeActive ? "text-[#111] font-extrabold" : "text-[#666]")}>
                   <span className="creator-comment-reaction-icon">
-                    {animatedReaction === "dislike" ? (
-                      <svg viewBox="0 0 24 24" aria-label="Cara triste" className="creator-comment-jelly h-[18px] w-[18px]">
-                        <circle cx="12" cy="12" r="9.3" className="fill-white stroke-[#111]" strokeWidth="1.7" />
-                        <circle cx="8.7" cy="9.5" r="1" className="fill-[#111]" />
-                        <circle cx="15.3" cy="9.5" r="1" className="fill-[#111]" />
-                        <path d="M7.8 17c1-2.6 2.5-3.8 4.2-3.8s3.2 1.2 4.2 3.8" className="fill-none stroke-[#111]" strokeWidth="1.6" strokeLinecap="round" />
-                      </svg>
-                    ) : (
-                      <ThumbsDown className={"creator-comment-hover-jelly h-4 w-4 " + (dislikeActive ? "fill-[#111111] stroke-[#111111]" : "fill-transparent stroke-[#666666]")} strokeWidth={1.8} />
-                    )}
+                    <ThumbsDown
+                      className={"creator-comment-jelly-icon h-4 w-4 " +
+                        (dislikeActive ? "fill-[#111111] stroke-[#111111] " : "fill-transparent stroke-[#666666] ") +
+                        (animatedReaction === "dislike" ? "is-clicking" : "")}
+                      strokeWidth={1.8}
+                    />
                   </span>
                   <span className="tabular-nums">{stats.dislikes}</span>
                 </button>
@@ -773,7 +758,7 @@ export default function CreatorContentComments({
           opacity: 1 !important;
           background: #171717 !important;
         }
-        /* Same icon-only jelly motion used by Community voice controls. */
+        /* Exact Community VC microphone-icon jelly, applied only to comment thumbs. */
         @keyframes ps-comment-vc-control-jelly {
           0%   { scale:1 1; rotate:0deg; }
           18%  { scale:1.14 .84; rotate:-3deg; }
@@ -784,13 +769,14 @@ export default function CreatorContentComments({
           100% { scale:1 1; rotate:0deg; }
         }
         .creator-comment-reaction-icon { display:inline-flex; width:20px; height:20px; align-items:center; justify-content:center; flex:0 0 20px; }
-        .creator-comment-jelly { transform-origin:center; animation:ps-comment-vc-control-jelly .68s cubic-bezier(.2,.78,.22,1) both; }
+        .creator-comment-jelly-icon { transform-origin:center; }
+        .creator-comment-jelly-icon.is-clicking { animation:ps-comment-vc-control-jelly .68s cubic-bezier(.2,.78,.22,1) both; }
         .creator-comment-reaction-button { background:transparent !important; border:0; outline-offset:3px; }
         .creator-comment-reaction-button:hover { background:transparent !important; }
-        .creator-comment-reaction-button:hover .creator-comment-hover-jelly,
-        .creator-comment-reaction-button:focus-visible .creator-comment-hover-jelly { transform-origin:center; animation:ps-comment-vc-control-jelly .68s cubic-bezier(.2,.78,.22,1) both; }
-        .creator-comment-reaction-button:active .creator-comment-hover-jelly { animation:ps-comment-vc-control-jelly .68s cubic-bezier(.2,.78,.22,1) both; }
-        @media (prefers-reduced-motion: reduce) { .creator-comment-jelly, .creator-comment-hover-jelly { animation:none !important; } }
+        .creator-comment-reaction-button:hover .creator-comment-jelly-icon,
+        .creator-comment-reaction-button:focus-visible .creator-comment-jelly-icon { animation:ps-comment-vc-control-jelly .68s cubic-bezier(.2,.78,.22,1) both; }
+        .creator-comment-reaction-button:active .creator-comment-jelly-icon { animation:ps-comment-vc-control-jelly .68s cubic-bezier(.2,.78,.22,1) both; }
+        @media (prefers-reduced-motion: reduce) { .creator-comment-jelly-icon { animation:none !important; } }
       `}</style>
 
       {loading ? (

@@ -97,7 +97,7 @@ export default function CreatorStudioFrame({ children }: Props) {
   );
 
   return (
-    <div className="min-h-[calc(100dvh-76px)] bg-[#0f1010] text-[#edf1ed]">
+    <div className="creator-studio-frame min-h-[calc(100dvh-76px)] bg-[#0f1010] text-[#edf1ed]">
       <header className="sticky top-0 z-40 flex h-[58px] items-center justify-between border-b border-[#2b302d] bg-[#111311] px-4 sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
           <button

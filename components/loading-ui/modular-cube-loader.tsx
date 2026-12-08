@@ -2,7 +2,7 @@
 
 import type { CSSProperties } from "react";
 
-export function RubikCubeLoader() {
+export function ModularCubeLoader() {
   const pieces = Array.from({ length: 8 }, (_, index) => {
     const column = index % 2;
     const row = Math.floor(index / 2) % 2;
@@ -41,7 +41,7 @@ export function RubikCubeLoader() {
   return (
     <>
       <style>{`
-        .ps-rubik-stage {
+        .ps-modular-cube-stage {
           position: relative;
           display: grid;
           width: 190px;
@@ -52,7 +52,7 @@ export function RubikCubeLoader() {
           isolation: isolate;
         }
 
-        .ps-rubik-stage::after {
+        .ps-modular-cube-stage::after {
           content: "";
           position: absolute;
           z-index: -1;
@@ -62,20 +62,20 @@ export function RubikCubeLoader() {
           border-radius: 50%;
           background: rgba(24, 35, 48, .13);
           filter: blur(13px);
-          animation: ps-rubik-shadow 6.4s ease-in-out infinite;
+          animation: ps-modular-cube-shadow 6.4s ease-in-out infinite;
         }
 
-        .ps-rubik-cube {
+        .ps-modular-cube-cube {
           position: relative;
           width: 92px;
           height: 92px;
           transform-style: preserve-3d;
           transform: rotateX(-23deg) rotateY(-34deg);
-          animation: ps-rubik-turn 6.4s cubic-bezier(.45,0,.25,1) infinite;
+          animation: ps-modular-cube-turn 6.4s cubic-bezier(.45,0,.25,1) infinite;
           will-change: transform;
         }
 
-        .ps-rubik-piece {
+        .ps-modular-cube-piece {
           position: absolute;
           top: 50%;
           left: 50%;
@@ -85,17 +85,17 @@ export function RubikCubeLoader() {
           transform-style: preserve-3d;
         }
 
-        .ps-rubik-piece__body {
+        .ps-modular-cube-piece__body {
           position: relative;
           width: 46px;
           height: 46px;
           transform-style: preserve-3d;
-          animation: ps-rubik-assemble 6.4s cubic-bezier(.62,.02,.3,1) infinite;
+          animation: ps-modular-cube-assemble 6.4s cubic-bezier(.62,.02,.3,1) infinite;
           animation-delay: var(--piece-delay, 0ms);
           will-change: transform;
         }
 
-        .ps-rubik-piece__face {
+        .ps-modular-cube-piece__face {
           position: absolute;
           inset: 0;
           width: 46px;
@@ -108,7 +108,7 @@ export function RubikCubeLoader() {
           -webkit-backface-visibility: hidden;
         }
 
-        .ps-rubik-piece__sticker {
+        .ps-modular-cube-piece__sticker {
           position: absolute;
           inset: 2px;
           border: 1px solid rgba(0,0,0,.20);
@@ -121,7 +121,7 @@ export function RubikCubeLoader() {
             inset 0 -2px 3px rgba(0,0,0,.13);
         }
 
-        @keyframes ps-rubik-assemble {
+        @keyframes ps-modular-cube-assemble {
           0%, 13% {
             transform: translate3d(0,0,0) rotateX(0) rotateY(0) rotateZ(0);
           }
@@ -144,34 +144,34 @@ export function RubikCubeLoader() {
           }
         }
 
-        @keyframes ps-rubik-turn {
+        @keyframes ps-modular-cube-turn {
           0%, 13%, 100% { transform: rotateX(-23deg) rotateY(-34deg); }
           28%, 48% { transform: rotateX(-9deg) rotateY(5deg); }
           57%, 78% { transform: rotateX(13deg) rotateY(28deg); }
           88% { transform: rotateX(-23deg) rotateY(-34deg); }
         }
 
-        @keyframes ps-rubik-shadow {
+        @keyframes ps-modular-cube-shadow {
           0%, 13%, 88%, 100% { transform: scale(.88); opacity: .52; }
           28%, 48%, 57% { transform: scale(1.12); opacity: .9; }
           78% { transform: scale(.95); opacity: .68; }
         }
 
         @media (prefers-reduced-motion: reduce) {
-          .ps-rubik-cube,
-          .ps-rubik-piece__body,
-          .ps-rubik-stage::after {
+          .ps-modular-cube-cube,
+          .ps-modular-cube-piece__body,
+          .ps-modular-cube-stage::after {
             animation: none !important;
           }
-          .ps-rubik-cube { transform: rotateX(-23deg) rotateY(-34deg); }
-          .ps-rubik-piece__body { transform: none; }
+          .ps-modular-cube-cube { transform: rotateX(-23deg) rotateY(-34deg); }
+          .ps-modular-cube-piece__body { transform: none; }
         }
       `}</style>
-      <div className="ps-rubik-stage" role="img" aria-label="Cubo modular multicolor que se separa y vuelve a ensamblarse">
-        <div className="ps-rubik-cube">
+      <div className="ps-modular-cube-stage" role="img" aria-label="Cubo modular multicolor que se separa y vuelve a ensamblarse">
+        <div className="ps-modular-cube-cube">
           {pieces.map((piece) => (
             <div
-              className="ps-rubik-piece"
+              className="ps-modular-cube-piece"
               key={piece.id}
               style={{
                 transform: "translate3d(" + piece.x + "px, " + piece.y + "px, " + piece.z + "px)",
@@ -184,16 +184,16 @@ export function RubikCubeLoader() {
                 "--piece-delay": String(piece.id * 42) + "ms",
               } as CSSProperties}
             >
-              <div className="ps-rubik-piece__body">
+              <div className="ps-modular-cube-piece__body">
                 {piece.faces.map((face) => (
                   <div
-                    className="ps-rubik-piece__face"
+                    className="ps-modular-cube-piece__face"
                     key={face.name}
                     style={{ transform: face.transform }}
                   >
                     {face.color && (
                       <span
-                        className="ps-rubik-piece__sticker"
+                        className="ps-modular-cube-piece__sticker"
                         style={{ "--sticker-color": face.color } as unknown as CSSProperties}
                       />
                     )}

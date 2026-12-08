@@ -152,7 +152,22 @@ export default function CreatorContentComments({ contentId, initialCount }: { co
       setEmojiPickerOpen(false);
       await loadComments();
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : "No se pudo publicar el comentario.");
+      console.error("[PeakScore Creator] No se pudo insertar el comentario:", submitError);
+      const details = submitError && typeof submitError === "object"
+        ? submitError as { code?: string; message?: string }
+        : null;
+      const message = details?.code === "42P17"
+        ? "El sistema de comentarios se está actualizando. Recarga la página e inténtalo de nuevo."
+        : details?.code === "42501"
+          ? "No tienes permiso para publicar un comentario en este contenido."
+          : details?.code === "23514"
+            ? "El comentario debe tener entre 1 y 2000 caracteres."
+            : (typeof details?.message === "string" && details.message.trim())
+              ? details.message
+              : submitError instanceof Error
+                ? submitError.message
+                : "No se pudo publicar el comentario.";
+      setError(message);
     } finally {
       setSending(false);
     }

@@ -131,7 +131,7 @@ export default function PublishedCreatorContent({
             </div>
 
             <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[#e0e8e0] pb-4 text-xs text-[#7b877d]">
-              <span>{new Intl.NumberFormat("es-CO").format(content.viewCount)} vistas</span>
+              <span>{new Intl.NumberFormat("es-CO").format(content.viewCount)} vistas únicas</span>
               <span>Publicado el {formatPublicationDate(content.publishedAt)}</span>
             </div>
             {content.description.trim() && (

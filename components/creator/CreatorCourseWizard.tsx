@@ -733,7 +733,21 @@ export default function CreatorCourseWizard({
   ][step];
 
   function nextStep() {
-    if (canContinue && step < steps.length - 1) setStep((current) => current + 1);
+    if (!canContinue) {
+      const messages = [
+        "Selecciona un archivo para continuar.",
+        "Completa el título, la descripción y los datos obligatorios del contenido.",
+        contentType === "course"
+          ? "Completa el nombre del capítulo y revisa los vídeos del curso."
+          : "Selecciona el tipo de material.",
+        "Confirma que tienes los derechos o permisos necesarios para publicar este contenido.",
+        "Selecciona cómo podrán acceder tus estudiantes al contenido.",
+      ];
+      setSubmitError(messages[step] || "Completa los campos obligatorios para continuar.");
+      return;
+    }
+    setSubmitError("");
+    if (step < steps.length - 1) setStep((current) => current + 1);
   }
 
   async function uploadAsset(args: {
@@ -1050,7 +1064,7 @@ export default function CreatorCourseWizard({
                 </div>
               )}
               {contentType === "course" && (
-                <div className="rounded-xl border border-[#414141] bg-[#262626] p-4">
+                <div className="space-y-3 pt-1">
                   <div>
                     <h3 className="text-sm font-semibold text-[#f0f0f0]">Miniatura</h3>
                     <p className="mt-1 text-[11px] leading-5 text-[#a0a0a0]">Sube una imagen o selecciona un fotograma del vídeo.</p>
@@ -1082,21 +1096,15 @@ export default function CreatorCourseWizard({
             <aside className="min-w-0 space-y-3">
               {contentType === "course" ? (
                 <div className="overflow-hidden rounded-xl border border-[#424242] bg-[#292929]">
-                  <div className="border-b border-[#424242] px-4 py-3"><h3 className="text-xs font-semibold text-[#ededed]">Vista previa</h3></div>
-                  <div className="aspect-video bg-[#111]">
+                                    <div className="aspect-video bg-[#111]">
                     {videoPreviewUrl ? (
                       <video ref={videoPreviewRef} src={videoPreviewUrl} controls playsInline preload="metadata" className="h-full w-full object-contain" aria-label="Vista previa del vídeo seleccionado" />
                     ) : (
                       <div className="flex h-full items-center justify-center text-xs text-[#888]">La vista previa aparecerá aquí</div>
                     )}
                   </div>
-                  <div className="space-y-2 px-4 py-3">
+                  <div className="px-1 py-3">
                     <p className="line-clamp-2 text-sm font-semibold text-[#f0f0f0]">{title.trim() || "Título del vídeo"}</p>
-                    <p className="truncate text-[10px] text-[#a0a0a0]">{videoFile?.name || "Archivo de vídeo"}</p>
-                    <div className="flex items-center justify-between gap-3 text-[10px] text-[#aaa]">
-                      <span>{formattedSize || "Tamaño pendiente"}</span>
-                      <span>{thumbnailFile ? "Miniatura seleccionada" : "Sin miniatura"}</span>
-                    </div>
                   </div>
                 </div>
               ) : (
@@ -1204,7 +1212,6 @@ export default function CreatorCourseWizard({
             <div className="rounded-xl border border-[#414141] bg-[#292929] p-4">
               <p className="text-xs font-semibold text-[#ededed]">{title || "Título del contenido"}</p>
               <p className="mt-1 text-[11px] text-[#a0a0a0]">{subject} · {contentType === "course" ? courseName : materialType}</p>
-              <p className="mt-2 text-[10px] text-[#8f8f8f]">{selectedFile?.name} · {formattedSize}</p>
               {thumbnailFile && <p className="mt-1 text-[10px] text-[#a8cdb1]">Miniatura: {thumbnailFile.name}</p>}
             </div>
           </div>
@@ -1213,7 +1220,7 @@ export default function CreatorCourseWizard({
     );
   }
 
-  const modalNextDisabled = !canContinue || isSubmitting || Boolean(publishedStatus);
+  const modalNextDisabled = isSubmitting || Boolean(publishedStatus);
 
   function renderModalFooter() {
     return (
@@ -1235,9 +1242,9 @@ export default function CreatorCourseWizard({
             {publishedStatus ? (
               <button type="button" onClick={() => onClose?.()} className="inline-flex h-10 items-center gap-2 rounded-full bg-[#f2f2f2] px-6 text-xs font-bold text-[#202020] hover:bg-white">Cerrar</button>
             ) : step < steps.length - 1 ? (
-              <button type="button" onClick={nextStep} disabled={modalNextDisabled} className="inline-flex h-10 items-center gap-2 rounded-full bg-[#f2f2f2] px-6 text-xs font-bold text-[#202020] transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-40">Siguiente <ArrowRight className="h-3.5 w-3.5" /></button>
+              <button type="button" onClick={nextStep} disabled={modalNextDisabled} className="inline-flex h-11 min-w-[132px] items-center justify-center rounded-full bg-[#f3f4f3] px-7 text-[13px] font-bold text-[#202020] shadow-[0_3px_12px_rgba(0,0,0,.18)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-white hover:shadow-[0_7px_20px_rgba(0,0,0,.28)] active:translate-y-0 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50">Siguiente</button>
             ) : (
-              <button type="button" onClick={() => void submitContent()} disabled={modalNextDisabled || (contentType === "course" && previewStatus === "optimizing")} className="inline-flex h-10 items-center gap-2 rounded-full bg-[#f2f2f2] px-6 text-xs font-bold text-[#202020] transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-40">
+              <button type="button" onClick={() => void submitContent()} disabled={modalNextDisabled || !canContinue || (contentType === "course" && previewStatus === "optimizing")} className="inline-flex h-10 items-center gap-2 rounded-full bg-[#f2f2f2] px-6 text-xs font-bold text-[#202020] transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-40">
                 {isSubmitting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
                 {isSubmitting ? "Publicando..." : "Publicar"}
               </button>
@@ -1261,7 +1268,6 @@ export default function CreatorCourseWizard({
             <header className="flex h-[64px] shrink-0 items-center justify-between border-b border-[#3b3b3b] px-5 sm:px-7">
               <div className="min-w-0">
                 <h1 id="creator-upload-title" className="truncate text-[17px] font-bold tracking-[-.02em] text-[#f5f5f5]">{step === 0 ? (contentType === "course" ? "Subir vídeos" : "Subir material") : (title.trim() || selectedFile?.name || "Nuevo contenido")}</h1>
-                {step > 0 && <p className="mt-0.5 truncate text-[10px] text-[#a0a0a0]">{selectedFile?.name || "Contenido nuevo"} · {formattedSize}</p>}
               </div>
               <button type="button" onClick={() => !isSubmitting && onClose?.()} disabled={isSubmitting} aria-label="Cerrar ventana" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#c7c7c7] transition-colors hover:bg-[#333] hover:text-white disabled:opacity-40"><X className="h-5 w-5" /></button>
             </header>

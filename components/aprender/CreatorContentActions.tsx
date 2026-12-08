@@ -198,31 +198,31 @@ export default function CreatorContentActions({
           </button>
         )}
 
-        <div role="group" aria-label="Reacciones del vídeo" aria-busy={reactionPending} className="ml-auto inline-flex h-10 items-center overflow-hidden rounded-full border border-[#dedede] bg-[#f2f2f2]">
+        <div role="group" aria-label="Reacciones del vídeo" aria-busy={reactionPending} className="ml-auto inline-flex h-10 items-center overflow-hidden rounded-full border border-[#171717] bg-white shadow-[0_1px_2px_rgba(0,0,0,.06)]">
           <button
             type="button"
             onClick={() => toggleReaction("like")}
             aria-label="Me gusta"
             aria-pressed={reaction === "like"}
             title="Me gusta"
-            className={"inline-flex h-full min-w-[78px] items-center justify-center gap-2 px-4 text-xs font-bold transition-[background-color,color] duration-150 hover:bg-[#e7e7e7] " + (reaction === "like" ? "bg-[#e7f2ea] text-[#176b43]" : "text-[#454545]")}
+            className={"inline-flex h-full min-w-[78px] items-center justify-center gap-2 px-4 text-xs font-bold transition-[background-color,color] duration-150 hover:bg-[#f0f0f0] " + (reaction === "like" ? "bg-[#eeeeee] text-[#111111]" : "bg-white text-[#333333]")}
           >
             <span key={likeAnimationKey} className={"creator-reaction-icon " + (reaction === "like" && likeAnimationKey > 0 ? "creator-like-impact" : "")}>
-              <ThumbsUp className={"h-[17px] w-[17px] transition-transform duration-150 " + (reaction === "like" ? "fill-current" : "")} strokeWidth={2.1} />
+              <ThumbsUp className="h-[17px] w-[17px] fill-white stroke-[#111111]" strokeWidth={2.1} />
             </span>
             <span key={"like-count-" + likes} className="creator-count-arrive tabular-nums">{likes.toLocaleString("es-CO")}</span>
           </button>
-          <span className="h-6 w-px bg-[#d4d4d4]" />
+          <span className="h-6 w-px bg-[#171717]/20" />
           <button
             type="button"
             onClick={() => toggleReaction("dislike")}
             aria-label="No me gusta"
             aria-pressed={reaction === "dislike"}
             title="No me gusta"
-            className={"inline-flex h-full min-w-[58px] items-center justify-center gap-2 px-4 text-xs transition-[background-color,color] duration-150 hover:bg-[#e7e7e7] " + (reaction === "dislike" ? "bg-[#e9e9e9] text-[#222]" : "text-[#454545]")}
+            className={"inline-flex h-full min-w-[58px] items-center justify-center gap-2 px-4 text-xs transition-[background-color,color] duration-150 hover:bg-[#f0f0f0] " + (reaction === "dislike" ? "bg-[#eeeeee] text-[#111111]" : "bg-white text-[#333333]")}
           >
             <span key={dislikeAnimationKey} className={"creator-reaction-icon " + (reaction === "dislike" && dislikeAnimationKey > 0 ? "creator-dislike-impact" : "")}>
-              <ThumbsDown className={"h-[17px] w-[17px] transition-transform duration-150 " + (reaction === "dislike" ? "fill-current" : "")} strokeWidth={2.1} />
+              <ThumbsDown className="h-[17px] w-[17px] fill-white stroke-[#111111]" strokeWidth={2.1} />
             </span>
             <span className="sr-only">{dislikes.toLocaleString("es-CO")}</span>
           </button>

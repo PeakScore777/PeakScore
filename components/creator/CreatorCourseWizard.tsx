@@ -152,119 +152,300 @@ function uploadWithTus(
 
 
 function RubikCubeLoader() {
-  const faces = [
-    { name: "front", color: "#d92e35" },
-    { name: "back", color: "#f28c20" },
-    { name: "right", color: "#2459c6" },
-    { name: "left", color: "#249653" },
-    { name: "top", color: "#f7f7f2" },
-    { name: "bottom", color: "#f2c51b" },
-  ];
+  const pieces = Array.from({ length: 8 }, (_, index) => {
+    const column = index % 2;
+    const row = Math.floor(index / 2) % 2;
+    const depth = Math.floor(index / 4);
+    const x = column === 0 ? -23 : 23;
+    const y = row === 0 ? -23 : 23;
+    const z = depth === 0 ? -23 : 23;
+    const tiltX = row === 0 ? -24 : 24;
+    const tiltY = column === 0 ? -28 : 28;
+    const tiltZ = depth === 0 ? -18 : 18;
+
+    const faces = [
+      { name: "front", transform: "translateZ(23px)", color: depth === 1 ? "#D92F38" : null },
+      { name: "back", transform: "rotateY(180deg) translateZ(23px)", color: depth === 0 ? "#F18A22" : null },
+      { name: "right", transform: "rotateY(90deg) translateZ(23px)", color: column === 1 ? "#245CCB" : null },
+      { name: "left", transform: "rotateY(-90deg) translateZ(23px)", color: column === 0 ? "#239653" : null },
+      { name: "top", transform: "rotateX(90deg) translateZ(23px)", color: row === 0 ? "#F7F7F2" : null },
+      { name: "bottom", transform: "rotateX(-90deg) translateZ(23px)", color: row === 1 ? "#F2C51B" : null },
+    ];
+
+    return {
+      id: index,
+      x, y, z,
+      scatterX: column === 0 ? "-28px" : "28px",
+      scatterY: row === 0 ? "-28px" : "28px",
+      scatterZ: depth === 0 ? "-28px" : "28px",
+      tiltX: String(tiltX) + "deg",
+      tiltY: String(tiltY) + "deg",
+      tiltZ: String(tiltZ) + "deg",
+      faces,
+    };
+  });
 
   return (
     <>
       <style>{`
-        .ps-rubik-scene {
+        .ps-rubik-stage {
           position: relative;
           display: grid;
-          width: 164px;
-          height: 150px;
+          width: 190px;
+          height: 170px;
           place-items: center;
-          perspective: 760px;
+          perspective: 900px;
           overflow: visible;
           isolation: isolate;
         }
 
-        .ps-rubik-scene::after {
+        .ps-rubik-stage::after {
           content: "";
           position: absolute;
           z-index: -1;
-          bottom: 7px;
-          width: 104px;
+          bottom: 8px;
+          width: 112px;
           height: 18px;
           border-radius: 50%;
-          background: rgba(24, 35, 48, .12);
-          filter: blur(12px);
-          animation: ps-rubik-shadow 5.5s ease-in-out infinite;
+          background: rgba(24, 35, 48, .13);
+          filter: blur(13px);
+          animation: ps-rubik-shadow 6.4s ease-in-out infinite;
         }
 
         .ps-rubik-cube {
-          --cube-size: 88px;
           position: relative;
-          width: var(--cube-size);
-          height: var(--cube-size);
+          width: 92px;
+          height: 92px;
           transform-style: preserve-3d;
-          animation: ps-rubik-turn 10s linear infinite;
+          transform: rotateX(-23deg) rotateY(-34deg);
+          animation: ps-rubik-turn 6.4s cubic-bezier(.45,0,.25,1) infinite;
           will-change: transform;
-          filter: drop-shadow(0 8px 7px rgba(20, 30, 42, .12));
         }
 
-        .ps-rubik-cube__face {
+        .ps-rubik-piece {
+          position: absolute;
+          top: 50%;
+          left: 50%;
+          width: 46px;
+          height: 46px;
+          margin: -23px 0 0 -23px;
+          transform-style: preserve-3d;
+        }
+
+        .ps-rubik-piece__body {
+          position: relative;
+          width: 46px;
+          height: 46px;
+          transform-style: preserve-3d;
+          animation: ps-rubik-assemble 6.4s cubic-bezier(.62,.02,.3,1) infinite;
+          animation-delay: var(--piece-delay, 0ms);
+          will-change: transform;
+        }
+
+        .ps-rubik-piece__face {
           position: absolute;
           inset: 0;
-          display: grid;
-          grid-template-columns: repeat(3, minmax(0, 1fr));
-          grid-template-rows: repeat(3, minmax(0, 1fr));
-          gap: 3px;
-          padding: 5px;
-          border: 1px solid #17191d;
-          border-radius: 8px;
+          width: 46px;
+          height: 46px;
+          box-sizing: border-box;
+          border: 2px solid #17191d;
+          border-radius: 4px;
           background: #17191d;
           backface-visibility: hidden;
           -webkit-backface-visibility: hidden;
-          box-sizing: border-box;
         }
 
-        .ps-rubik-cube__sticker {
-          min-width: 0;
-          min-height: 0;
-          border: 1px solid rgba(0, 0, 0, .2);
+        .ps-rubik-piece__sticker {
+          position: absolute;
+          inset: 2px;
+          border: 1px solid rgba(0,0,0,.20);
           border-radius: 3px;
-          background: linear-gradient(145deg, rgba(255,255,255,.24), transparent 58%), var(--sticker-color);
-          box-shadow: inset 0 1px 1px rgba(255,255,255,.2), inset 0 -2px 3px rgba(0,0,0,.14);
+          background:
+            linear-gradient(145deg, rgba(255,255,255,.25), transparent 55%),
+            var(--sticker-color);
+          box-shadow:
+            inset 0 1px 1px rgba(255,255,255,.23),
+            inset 0 -2px 3px rgba(0,0,0,.13);
         }
 
-        .ps-rubik-cube__face--front { transform: rotateY(0deg) translateZ(44px); }
-        .ps-rubik-cube__face--back { transform: rotateY(180deg) translateZ(44px); }
-        .ps-rubik-cube__face--right { transform: rotateY(90deg) translateZ(44px); }
-        .ps-rubik-cube__face--left { transform: rotateY(-90deg) translateZ(44px); }
-        .ps-rubik-cube__face--top { transform: rotateX(90deg) translateZ(44px); }
-        .ps-rubik-cube__face--bottom { transform: rotateX(-90deg) translateZ(44px); }
+        @keyframes ps-rubik-assemble {
+          0%, 13% {
+            transform: translate3d(0,0,0) rotateX(0) rotateY(0) rotateZ(0);
+          }
+          28% {
+            transform:
+              translate3d(var(--scatter-x), var(--scatter-y), var(--scatter-z))
+              rotateX(var(--tilt-x))
+              rotateY(var(--tilt-y))
+              rotateZ(var(--tilt-z));
+          }
+          48%, 57% {
+            transform:
+              translate3d(var(--scatter-x), var(--scatter-y), var(--scatter-z))
+              rotateX(calc(var(--tilt-x) * 1.2))
+              rotateY(calc(var(--tilt-y) * -1.2))
+              rotateZ(calc(var(--tilt-z) * -1));
+          }
+          78%, 88%, 100% {
+            transform: translate3d(0,0,0) rotateX(0) rotateY(0) rotateZ(0);
+          }
+        }
 
         @keyframes ps-rubik-turn {
-          from { transform: rotateX(-24deg) rotateY(-35deg); }
-          to { transform: rotateX(336deg) rotateY(325deg); }
+          0%, 13%, 100% { transform: rotateX(-23deg) rotateY(-34deg); }
+          28%, 48% { transform: rotateX(-9deg) rotateY(5deg); }
+          57%, 78% { transform: rotateX(13deg) rotateY(28deg); }
+          88% { transform: rotateX(-23deg) rotateY(-34deg); }
         }
 
         @keyframes ps-rubik-shadow {
-          0%, 100% { transform: scale(.82); opacity: .55; }
-          50% { transform: scale(1.08); opacity: .85; }
+          0%, 13%, 88%, 100% { transform: scale(.88); opacity: .52; }
+          28%, 48%, 57% { transform: scale(1.12); opacity: .9; }
+          78% { transform: scale(.95); opacity: .68; }
         }
 
         @media (prefers-reduced-motion: reduce) {
           .ps-rubik-cube,
-          .ps-rubik-scene::after {
+          .ps-rubik-piece__body,
+          .ps-rubik-stage::after {
             animation: none !important;
           }
-          .ps-rubik-cube { transform: rotateX(-24deg) rotateY(-35deg); }
+          .ps-rubik-cube { transform: rotateX(-23deg) rotateY(-34deg); }
+          .ps-rubik-piece__body { transform: none; }
         }
       `}</style>
-      <div className="ps-rubik-scene" role="img" aria-label="Cubo de Rubik animado">
+      <div className="ps-rubik-stage" role="img" aria-label="Cubo Rubik de colores que se desarma y vuelve a ensamblarse">
         <div className="ps-rubik-cube">
-          {faces.map((face) => (
+          {pieces.map((piece) => (
             <div
-              key={face.name}
-              className={`ps-rubik-cube__face ps-rubik-cube__face--${face.name}`}
-              style={{ "--sticker-color": face.color } as CSSProperties}
-              aria-hidden="true"
+              className="ps-rubik-piece"
+              key={piece.id}
+              style={{
+                transform: "translate3d(" + piece.x + "px, " + piece.y + "px, " + piece.z + "px)",
+                "--scatter-x": piece.scatterX,
+                "--scatter-y": piece.scatterY,
+                "--scatter-z": piece.scatterZ,
+                "--tilt-x": piece.tiltX,
+                "--tilt-y": piece.tiltY,
+                "--tilt-z": piece.tiltZ,
+                "--piece-delay": String(piece.id * 42) + "ms",
+              } as CSSProperties}
             >
-              {Array.from({ length: 9 }, (_, index) => (
-                <span className="ps-rubik-cube__sticker" key={index} />
-              ))}
+              <div className="ps-rubik-piece__body">
+                {piece.faces.map((face) => (
+                  <div
+                    className="ps-rubik-piece__face"
+                    key={face.name}
+                    style={{ transform: face.transform }}
+                  >
+                    {face.color && (
+                      <span
+                        className="ps-rubik-piece__sticker"
+                        style={{ "--sticker-color": face.color } as CSSProperties}
+                      />
+                    )}
+                  </div>
+                ))}
+              </div>
             </div>
           ))}
         </div>
       </div>
+    </>
+  );
+}
+
+function RightsCheckAnimation({ checked }: { checked: boolean }) {
+  return (
+    <>
+      <style>{`
+        .ps-rights-check {
+          position: relative;
+          display: grid;
+          width: 48px;
+          height: 48px;
+          flex: 0 0 48px;
+          place-items: center;
+          border: 1.5px solid #cbd5df;
+          border-radius: 50%;
+          background: #fff;
+          transition: border-color .25s ease, background .25s ease, box-shadow .25s ease;
+        }
+
+        .ps-rights-check__mark {
+          width: 48px;
+          height: 48px;
+          overflow: visible;
+        }
+
+        .ps-rights-check__path {
+          fill: none;
+          stroke: #fff;
+          stroke-width: 5.5;
+          stroke-linecap: round;
+          stroke-linejoin: round;
+          stroke-dasharray: 39;
+          stroke-dashoffset: 39;
+        }
+
+        .ps-rights-check--checked {
+          border-color: #399c4b;
+          background: #399c4b;
+          box-shadow: 0 5px 15px rgba(38,145,61,.22), 0 0 0 5px rgba(57,156,75,.08);
+          animation: ps-rights-pop .62s cubic-bezier(.18,.89,.32,1.35) both;
+        }
+
+        .ps-rights-check--checked::before {
+          content: "";
+          position: absolute;
+          inset: -5px;
+          border: 2px solid rgba(57,156,75,.35);
+          border-radius: 50%;
+          animation: ps-rights-ripple .7s ease-out both;
+          pointer-events: none;
+        }
+
+        .ps-rights-check--checked .ps-rights-check__path {
+          animation: ps-rights-draw .52s cubic-bezier(.65,0,.25,1) .12s forwards;
+        }
+
+        @keyframes ps-rights-pop {
+          0% { transform: scale(.42); }
+          58% { transform: scale(1.12); }
+          78% { transform: scale(.96); }
+          100% { transform: scale(1); }
+        }
+
+        @keyframes ps-rights-draw {
+          to { stroke-dashoffset: 0; }
+        }
+
+        @keyframes ps-rights-ripple {
+          0% { transform: scale(.72); opacity: .9; }
+          100% { transform: scale(1.48); opacity: 0; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .ps-rights-check--checked,
+          .ps-rights-check--checked::before {
+            animation: none !important;
+          }
+          .ps-rights-check--checked .ps-rights-check__path {
+            animation: none !important;
+            stroke-dashoffset: 0;
+          }
+        }
+      `}</style>
+      <span
+        className={"ps-rights-check " + (checked ? "ps-rights-check--checked" : "")}
+        aria-hidden="true"
+      >
+        {checked && (
+          <svg className="ps-rights-check__mark" viewBox="0 0 48 48" fill="none">
+            <path className="ps-rights-check__path" d="M11 24.5 20.2 33.5 37 15.5" />
+          </svg>
+        )}
+      </span>
     </>
   );
 }
@@ -911,8 +1092,7 @@ export default function CreatorCourseWizard({
               <div className="rounded-2xl border border-[#e0e8e0] bg-[#fbfdfb] p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <p className="text-[10px] font-extrabold uppercase tracking-[.14em] text-[#718095]">Reproducción del curso</p>
-                    <h3 className="mt-2 text-lg font-black">{title}</h3>
+                    <h3 className="mt-0 text-lg font-black">{title}</h3>
                     <p className="mt-1 text-sm text-[#748076]">{subject}{contentType === "course" ? " · " + courseName : " · " + materialType}</p>
                   </div>
                 </div>
@@ -1013,7 +1193,7 @@ export default function CreatorCourseWizard({
                 </div>
               </div>
 
-              <label className={`group flex cursor-pointer items-center gap-4 rounded-2xl border px-4 py-4 transition-all duration-300 ${rightsConfirmed ? "border-[#294968] bg-[#f2f7fc] shadow-[0_10px_26px_rgba(20,48,79,.10)]" : "border-[#e0e7ee] bg-white hover:border-[#b9c9dc] hover:bg-[#f9fbfd]"}`}>
+              <label className={`group flex cursor-pointer items-center gap-4 rounded-2xl border px-4 py-4 transition-all duration-300 ${rightsConfirmed ? "border-[#8cc99b] bg-[#f5fbf6] shadow-[0_10px_26px_rgba(39,132,59,.08)]" : "border-[#e0e7ee] bg-white hover:border-[#b9c9dc] hover:bg-[#f9fbfd]"}`}>
                 <input
                   type="checkbox"
                   checked={rightsConfirmed}
@@ -1021,13 +1201,10 @@ export default function CreatorCourseWizard({
                   disabled={isSubmitting || Boolean(publishedStatus)}
                   className="peer sr-only"
                 />
-                <span className={`flex size-6 shrink-0 items-center justify-center rounded-lg border-2 transition-all duration-200 peer-focus-visible:ring-4 peer-focus-visible:ring-[#315681]/20 ${rightsConfirmed ? "scale-100 border-[#193b5e] bg-gradient-to-br from-[#315c85] to-[#142b46] text-white shadow-[0_3px_10px_rgba(19,47,77,.28)]" : "border-[#cbd5e1] bg-[#f8fafc] text-transparent group-hover:border-[#6f8ead]"}`}>
-                  <Check className={`size-4 transition-all duration-200 ${rightsConfirmed ? "scale-100 opacity-100" : "scale-50 opacity-0"}`} />
-                </span>
-                <span className={`flex-1 text-xs leading-5 transition-colors ${rightsConfirmed ? "font-semibold text-[#2c4764]" : "text-[#68756b]"}`}>
+                <RightsCheckAnimation checked={rightsConfirmed} />
+                <span className={`flex-1 text-xs leading-5 transition-colors ${rightsConfirmed ? "font-semibold text-[#315d3b]" : "text-[#68756b]"}`}>
                   Confirmo que tengo los derechos o permisos necesarios para publicar este contenido y los documentos o imágenes que contiene.
                 </span>
-                {rightsConfirmed && <span className="hidden rounded-full border border-[#cbd8e6] bg-white px-3 py-1 text-[10px] font-extrabold uppercase tracking-[.10em] text-[#294968] sm:inline-flex">Confirmado</span>}
               </label>
               {access === "premium" && (
                 <div className="rounded-xl bg-[#fff7e9] p-4 text-xs leading-5 text-[#806447]">

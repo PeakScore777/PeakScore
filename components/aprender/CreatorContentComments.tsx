@@ -758,24 +758,25 @@ export default function CreatorContentComments({
 
       {error && <p role="alert" className="mt-4 rounded-lg border border-[#e4cccc] bg-[#fff6f5] px-3 py-2 text-xs text-[#9b4d45]">{error}</p>}
 
+      <style jsx>{`
+        @keyframes ps-comment-jelly {
+          0% { transform: scale(1,1) rotate(0); }
+          18% { transform: scale(1.28,.72) rotate(-7deg); }
+          36% { transform: scale(.76,1.25) rotate(6deg); }
+          54% { transform: scale(1.16,.86) rotate(-4deg); }
+          72% { transform: scale(.94,1.08) rotate(2deg); }
+          100% { transform: scale(1,1) rotate(0); }
+        }
+        .creator-comment-reaction-icon { display:inline-flex; width:20px; height:20px; align-items:center; justify-content:center; flex:0 0 20px; }
+        .creator-comment-jelly { transform-origin:center; animation:ps-comment-jelly 640ms cubic-bezier(.18,.89,.32,1.2) both; }
+        @media (prefers-reduced-motion: reduce) { .creator-comment-jelly { animation:none !important; } }
+      `}</style>
+
       {loading ? (
         <div className="flex min-h-[150px] items-center justify-center gap-2 text-xs text-[#888]">
           <LoaderCircle className="h-4 w-4 animate-spin" /> Cargando conversación
         </div>
       ) : rootComments.length === 0 ? null : (
-        <style jsx>{`
-          @keyframes ps-comment-jelly {
-            0% { transform: scale(1,1) rotate(0); }
-            18% { transform: scale(1.28,.72) rotate(-7deg); }
-            36% { transform: scale(.76,1.25) rotate(6deg); }
-            54% { transform: scale(1.16,.86) rotate(-4deg); }
-            72% { transform: scale(.94,1.08) rotate(2deg); }
-            100% { transform: scale(1,1) rotate(0); }
-          }
-          .creator-comment-reaction-icon { display:inline-flex; width:20px; height:20px; align-items:center; justify-content:center; flex:0 0 20px; }
-          .creator-comment-jelly { transform-origin:center; animation:ps-comment-jelly 640ms cubic-bezier(.18,.89,.32,1.2) both; }
-          @media (prefers-reduced-motion: reduce) { .creator-comment-jelly { animation:none !important; } }
-        `}</style>
         <div className="mt-2 divide-y divide-[#ededed] dark:divide-[#303030]">
           {rootComments.map((comment) => renderComment(comment))}
         </div>

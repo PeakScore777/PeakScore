@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import CreatorContentComments from "@/components/aprender/CreatorContentComments";
 import CreatorContentActions from "@/components/aprender/CreatorContentActions";
@@ -26,7 +26,45 @@ type Recommendation = {
   viewCount: number;
   likeCount: number;
   thumbnailUrl: string | null;
+  previewVideoUrl: string | null;
 };
+
+function VideoFrameThumbnail({ src, alt, className = "" }: { src: string; alt: string; className?: string }) {
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  return (
+    <span className={"relative block overflow-hidden bg-[#181818] " + className}>
+      {!failed ? (
+        <video
+          src={src}
+          muted
+          playsInline
+          preload="metadata"
+          tabIndex={-1}
+          aria-hidden="true"
+          onLoadedMetadata={(event) => {
+            const video = event.currentTarget;
+            if (Number.isFinite(video.duration) && video.duration > 0) {
+              try {
+                video.currentTime = Math.min(1, Math.max(0, video.duration - 0.1));
+              } catch {
+                // Seeking can be deferred until the first frame is decoded.
+              }
+            }
+          }}
+          onLoadedData={() => setReady(true)}
+          onError={() => setFailed(true)}
+          className={"absolute inset-0 h-full w-full object-cover transition-opacity duration-200 " + (ready ? "opacity-100" : "opacity-0")}
+        />
+      ) : (
+        <span className="absolute inset-0 bg-[linear-gradient(135deg,#252525,#111)]" />
+      )}
+      {!ready && <span className="absolute inset-0 animate-pulse bg-[linear-gradient(110deg,#171717_20%,#292929_38%,#171717_56%)] bg-[length:200%_100%]" />}
+      <span className="absolute bottom-1 right-1 rounded bg-black/85 px-1.5 py-0.5 text-[9px] font-bold text-white">▶</span>
+    </span>
+  );
+}
 
 type PublishedCreatorContentProps = {
   content: {
@@ -87,6 +125,8 @@ export default function PublishedCreatorContent({
   const playable = chapters.filter((chapter) => Boolean(chapter.signedUrl));
   const [activeChapterId, setActiveChapterId] = useState(playable[0]?.id ?? "");
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
+  const [shouldAutoplayChapter, setShouldAutoplayChapter] = useState(false);
+  const playerContainerRef = useRef<HTMLDivElement>(null);
   const activeChapter = playable.find((chapter) => chapter.id === activeChapterId) ?? playable[0];
   const canInteract = content.publication_status === "published"
     && content.access_type === "free"
@@ -102,7 +142,7 @@ export default function PublishedCreatorContent({
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_430px]">
           <section className="min-w-0">
             {content.content_type === "course" ? (
-              <div className="overflow-hidden rounded-2xl bg-black shadow-sm">
+              <div ref={playerContainerRef} className="overflow-hidden rounded-2xl bg-black shadow-sm scroll-mt-24">
                 {activeChapter?.signedUrl ? (
                   <video
                     key={activeChapter.id}
@@ -111,6 +151,8 @@ export default function PublishedCreatorContent({
                     controls
                     playsInline
                     preload="metadata"
+                    autoPlay={shouldAutoplayChapter}
+                    onPlay={() => setShouldAutoplayChapter(false)}
                     className="aspect-video w-full bg-black"
                   />
                 ) : (
@@ -217,15 +259,23 @@ export default function PublishedCreatorContent({
                       <button
                         key={chapter.id}
                         type="button"
-                        onClick={() => setActiveChapterId(chapter.id)}
+                        onClick={() => {
+                          setActiveChapterId(chapter.id);
+                          setShouldAutoplayChapter(true);
+                          requestAnimationFrame(() => {
+                            playerContainerRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+                          });
+                        }}
                         aria-pressed={activeChapterId === chapter.id}
                         className={"flex w-full items-center gap-3 rounded-xl p-2 text-left transition-colors " + (activeChapterId === chapter.id ? "bg-[#eeeeee]" : "hover:bg-[#f3f3f3]")}
                       >
                         <span className="relative block aspect-video w-[124px] shrink-0 overflow-hidden rounded-lg bg-[#171717]">
                           {thumbnailUrl ? (
-                            <img src={thumbnailUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                            <img src={thumbnailUrl} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
+                          ) : chapter.signedUrl ? (
+                            <VideoFrameThumbnail src={chapter.signedUrl} alt={"Vista previa de " + chapter.title} className="absolute inset-0 h-full w-full" />
                           ) : (
-                            <span className="flex h-full w-full items-center justify-center text-white/75"><Video className="h-5 w-5" /></span>
+                            <span className="absolute inset-0 flex items-center justify-center text-white/75"><Video className="h-5 w-5" /></span>
                           )}
                           <span className="absolute bottom-1 right-1 rounded bg-black/80 px-1.5 py-0.5 text-[9px] font-bold text-white">{String(index + 1).padStart(2, "0")}</span>
                         </span>
@@ -261,8 +311,10 @@ export default function PublishedCreatorContent({
                       <span className="block aspect-video w-[142px] shrink-0 overflow-hidden rounded-lg bg-[#171717]">
                         {item.thumbnailUrl ? (
                           <img src={item.thumbnailUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]" />
+                        ) : item.previewVideoUrl ? (
+                          <VideoFrameThumbnail src={item.previewVideoUrl} alt={"Vista previa de " + item.title} className="absolute inset-0 h-full w-full transition-transform duration-200 group-hover:scale-[1.03]" />
                         ) : (
-                          <span className="flex h-full w-full items-center justify-center text-white/70"><Video className="h-5 w-5" /></span>
+                          <span className="absolute inset-0 flex items-center justify-center text-white/70"><Video className="h-5 w-5" /></span>
                         )}
                       </span>
                       <span className="min-w-0 flex-1">

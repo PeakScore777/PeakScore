@@ -1640,6 +1640,18 @@ export default function CreatorCourseWizard({
         )}
         {submitError && <p role="alert" className="mb-3 rounded-lg border border-[#70403c] bg-[#351f1d] px-3 py-2 text-xs text-[#f0b5ae]">{submitError}</p>}
         {submitMessage && <p className="mb-3 rounded-lg border border-[#456b4d] bg-[#1d2a21] px-3 py-2 text-xs text-[#c7e2ce]">{submitMessage}</p>}
+        {publishedContentUrl && (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#3d5745] bg-[#111a14] px-3 py-2">
+            <span className="min-w-0 truncate text-[11px] text-[#a9cbb2]">{publishedContentUrl}</span>
+            <button
+              type="button"
+              onClick={() => { void navigator.clipboard.writeText(publishedContentUrl); }}
+              className="inline-flex h-8 shrink-0 items-center gap-2 rounded-full border border-[#506d58] px-3 text-[10px] font-semibold text-[#d7e8db] transition-colors hover:bg-[#1d3022]"
+            >
+              <Link2 className="h-3.5 w-3.5" /> Copiar enlace
+            </button>
+          </div>
+        )}
         {step > 0 && (
           <div className="flex items-center justify-between gap-3">
             <button type="button" onClick={() => setStep((value) => Math.max(1, value - 1))} disabled={isSubmitting || step === 1} className="inline-flex h-11 min-w-[132px] items-center justify-center rounded-full border border-[#555] bg-[#303030] px-7 text-[13px] font-bold text-[#ededed] shadow-[0_3px_12px_rgba(0,0,0,.18)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#777] hover:bg-[#3b3b3b] hover:text-white hover:shadow-[0_7px_20px_rgba(0,0,0,.28)] active:translate-y-0 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-35">Anterior</button>
@@ -1650,7 +1662,7 @@ export default function CreatorCourseWizard({
             ) : (
               <button type="button" onClick={() => void submitContent()} disabled={modalNextDisabled || !canContinue || (contentType === "course" && previewStatus !== "ready")} className="inline-flex h-10 items-center gap-2 rounded-full bg-[#f2f2f2] px-6 text-xs font-bold text-[#202020] transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-40">
                 {isSubmitting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-                {isSubmitting ? "Publicando..." : "Publicar"}
+                {isSubmitting ? "Procesando..." : access === "premium" ? (visibility === "private" ? "Guardar privado" : "Enviar a revisión") : visibility === "private" ? "Guardar privado" : publicationTiming === "scheduled" ? "Programar" : "Publicar"}
               </button>
             )}
           </div>
@@ -1732,7 +1744,7 @@ export default function CreatorCourseWizard({
               {submitMessage && <p className="mt-4 text-xs text-[#c7e2ce]">{submitMessage}</p>}
               <div className="mt-8 flex items-center justify-between border-t border-[#343a35] pt-5">
                 <button type="button" onClick={() => setStep((value) => Math.max(0, value - 1))} disabled={step === 0 || isSubmitting} className={quietButton}>Anterior</button>
-                {step < steps.length - 1 ? <button type="button" onClick={nextStep} disabled={!canContinue || isSubmitting} className={primaryButton}>Siguiente</button> : <button type="button" onClick={() => void submitContent()} disabled={modalNextDisabled || !canContinue || (contentType === "course" && previewStatus !== "ready")} className={primaryButton}>{isSubmitting ? "Publicando..." : "Publicar contenido"}</button>}
+                {step < steps.length - 1 ? <button type="button" onClick={nextStep} disabled={!canContinue || isSubmitting} className={primaryButton}>Siguiente</button> : <button type="button" onClick={() => void submitContent()} disabled={modalNextDisabled || !canContinue || (contentType === "course" && previewStatus !== "ready")} className={primaryButton}>{isSubmitting ? "Procesando..." : access === "premium" ? (visibility === "private" ? "Guardar privado" : "Enviar a revisión") : visibility === "private" ? "Guardar privado" : publicationTiming === "scheduled" ? "Programar" : "Publicar contenido"}</button>}
               </div>
             </section>
           </div>

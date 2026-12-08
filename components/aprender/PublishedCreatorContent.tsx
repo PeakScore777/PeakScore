@@ -151,7 +151,7 @@ export default function PublishedCreatorContent({
   const activeChapter = playable.find((chapter) => chapter.id === activeChapterId) ?? playable[0];
 
   async function recordPlaybackView() {
-    if (viewRecordedRef.current) return;
+    if (!canInteract || viewRecordedRef.current) return;
     viewRecordedRef.current = true;
     const { error } = await supabase.from("creator_content_views").upsert(
       { content_id: content.id, viewer_id: content.viewerId },

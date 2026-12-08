@@ -137,6 +137,44 @@ type ExplorerContent = {
   creator_content_assets?: Array<{ asset_type: string; object_path: string; upload_status: string }>;
 };
 
+type ExplorerCardItem = ExplorerContent & {
+  thumbnailUrl: string | null;
+  previewVideoUrl: string | null;
+};
+
+const EXPLORER_PAGE_SIZE = 24;
+
+async function resolveExplorerCards(rows: ExplorerContent[]): Promise<ExplorerCardItem[]> {
+  const uploadedAssets = rows.flatMap((item) =>
+    (item.creator_content_assets ?? [])
+      .filter((asset) => asset.upload_status === "uploaded" && Boolean(asset.object_path))
+      .map((asset) => ({ contentId: item.id, assetType: asset.asset_type, objectPath: asset.object_path })),
+  );
+  const uniquePaths = Array.from(new Set(uploadedAssets.map((asset) => asset.objectPath)));
+  const signedUrlByPath = new Map<string, string>();
+
+  if (uniquePaths.length > 0) {
+    const { data: signedAssets } = await supabase
+      .storage
+      .from("creator-content")
+      .createSignedUrls(uniquePaths, 60 * 60);
+    (signedAssets ?? []).forEach((asset) => {
+      if (asset.path && asset.signedUrl) signedUrlByPath.set(asset.path, asset.signedUrl);
+    });
+  }
+
+  return rows.map((item) => {
+    const assets = uploadedAssets.filter((asset) => asset.contentId === item.id);
+    const thumbnail = assets.find((asset) => asset.assetType === "thumbnail");
+    const courseVideo = assets.find((asset) => asset.assetType === "course_video");
+    return {
+      ...item,
+      thumbnailUrl: thumbnail ? signedUrlByPath.get(thumbnail.objectPath) ?? null : null,
+      previewVideoUrl: courseVideo ? signedUrlByPath.get(courseVideo.objectPath) ?? null : null,
+    };
+  });
+}
+
 function ExplorerCardThumbnail({
   title,
   subject,
@@ -208,22 +246,20 @@ function ExplorerCardThumbnail({
           }}
           onLoadedData={() => setFrameReady(true)}
           onError={() => setFrameFailed(true)}
-          className={"absolute inset-0 h-full w-full object-cover " + (frameReady ? "opacity-100" : "opacity-0")}
+          className={"absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out group-hover/thumbnail:scale-[1.045] " + (frameReady ? "opacity-100" : "opacity-0")}
         />
       ) : null}
 
       {!thumbnailUrl && !frameReady && (
-        <div className="absolute inset-0 flex items-center justify-center bg-[linear-gradient(135deg,#26382c,#111b15)]">
-          <Video className="h-8 w-8 text-white/55" strokeWidth={1.5} />
-        </div>
+        <div className="absolute inset-0 bg-[#080808]" />
       )}
 
-      <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent" />
-      <div className="absolute inset-x-0 bottom-0 p-4 text-white sm:p-5">
-        <p className="text-[10px] font-bold uppercase tracking-[.13em] text-white/80 sm:text-[11px]">
+      <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent transition-opacity duration-300 group-hover/thumbnail:from-black/95" />
+      <div className="absolute inset-x-0 bottom-0 p-3.5 text-white transition-transform duration-300 ease-out group-hover/thumbnail:-translate-y-1 sm:p-4">
+        <p className="text-[9px] font-bold uppercase tracking-[.12em] text-white/80 sm:text-[10px]">
           {subject}
         </p>
-        <h3 className="mt-1 line-clamp-2 text-base font-extrabold leading-snug text-white sm:text-lg">
+        <h3 className="mt-0.5 line-clamp-2 text-[14px] font-extrabold leading-snug text-white transition-[letter-spacing] duration-300 group-hover/thumbnail:tracking-[.01em] sm:text-[15px]">
           {title}
         </h3>
       </div>
@@ -233,30 +269,36 @@ function ExplorerCardThumbnail({
 
 function LearningExplorerSection() {
   const [activeSubject, setActiveSubject] = useState<(typeof EXPLORER_SUBJECTS)[number]>("Todos");
-  const [items, setItems] = useState<Array<ExplorerContent & { thumbnailUrl: string | null; previewVideoUrl: string | null }>>([]);
+  const [items, setItems] = useState<ExplorerCardItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
   const [loadError, setLoadError] = useState("");
+  const requestGenerationRef = useRef(0);
 
   useEffect(() => {
     let cancelled = false;
+    const generation = ++requestGenerationRef.current;
 
     async function loadContents() {
       setLoading(true);
+      setLoadingMore(false);
+      setHasMore(false);
       setLoadError("");
 
       let query = supabase
         .from("creator_contents")
-        .select("id,title,description,subject,content_type,creator_name,course_name,material_type,published_at,creator_content_assets(asset_type,object_path,upload_status)")
+        .select("id,title,description,subject,content_type,creator_name,course_name,material_type,published_at,creator_content_assets(asset_type,object_path,upload_status)", { count: "exact" })
         .eq("publication_status", "published")
         .eq("access_type", "free")
         .eq("visibility", "public")
         .order("published_at", { ascending: false })
-        .limit(24);
+        .range(0, EXPLORER_PAGE_SIZE - 1);
 
       if (activeSubject !== "Todos") query = query.eq("subject", activeSubject);
 
-      const { data, error } = await query;
-      if (cancelled) return;
+      const { data, error, count } = await query;
+      if (cancelled || generation !== requestGenerationRef.current) return;
       if (error) {
         setLoadError("No se pudo cargar el Explorador. Inténtalo de nuevo.");
         setItems([]);
@@ -265,38 +307,11 @@ function LearningExplorerSection() {
       }
 
       const rows = (data ?? []) as unknown as ExplorerContent[];
-      const uploadedAssets = rows.flatMap((item) =>
-        (item.creator_content_assets ?? [])
-          .filter((asset) => asset.upload_status === "uploaded" && Boolean(asset.object_path))
-          .map((asset) => ({ contentId: item.id, assetType: asset.asset_type, objectPath: asset.object_path })),
-      );
-      const uniquePaths = Array.from(new Set(uploadedAssets.map((asset) => asset.objectPath)));
-      const signedUrlByPath = new Map<string, string>();
+      const cards = await resolveExplorerCards(rows);
 
-      // Sign every card asset in one Storage request instead of one request per card.
-      if (uniquePaths.length > 0) {
-        const { data: signedAssets } = await supabase
-          .storage
-          .from("creator-content")
-          .createSignedUrls(uniquePaths, 60 * 60);
-        (signedAssets ?? []).forEach((asset) => {
-          if (asset.path && asset.signedUrl) signedUrlByPath.set(asset.path, asset.signedUrl);
-        });
-      }
-
-      const cards = rows.map((item) => {
-        const assets = uploadedAssets.filter((asset) => asset.contentId === item.id);
-        const thumbnail = assets.find((asset) => asset.assetType === "thumbnail");
-        const courseVideo = assets.find((asset) => asset.assetType === "course_video");
-        return {
-          ...item,
-          thumbnailUrl: thumbnail ? signedUrlByPath.get(thumbnail.objectPath) ?? null : null,
-          previewVideoUrl: courseVideo ? signedUrlByPath.get(courseVideo.objectPath) ?? null : null,
-        };
-      });
-
-      if (!cancelled) {
+      if (!cancelled && generation === requestGenerationRef.current) {
         setItems(cards);
+        setHasMore((count ?? rows.length) > rows.length);
         setLoading(false);
       }
     }
@@ -304,6 +319,47 @@ function LearningExplorerSection() {
     void loadContents();
     return () => { cancelled = true; };
   }, [activeSubject]);
+
+  async function loadMoreContents() {
+    if (loadingMore || !hasMore) return;
+    const generation = requestGenerationRef.current;
+    const start = items.length;
+    setLoadingMore(true);
+    setLoadError("");
+
+    try {
+      let query = supabase
+        .from("creator_contents")
+        .select("id,title,description,subject,content_type,creator_name,course_name,material_type,published_at,creator_content_assets(asset_type,object_path,upload_status)", { count: "exact" })
+        .eq("publication_status", "published")
+        .eq("access_type", "free")
+        .eq("visibility", "public")
+        .order("published_at", { ascending: false })
+        .range(start, start + EXPLORER_PAGE_SIZE - 1);
+
+      if (activeSubject !== "Todos") query = query.eq("subject", activeSubject);
+
+      const { data, error, count } = await query;
+      if (generation !== requestGenerationRef.current) return;
+      if (error) {
+        setLoadError("No se pudieron cargar más publicaciones. Inténtalo de nuevo.");
+        return;
+      }
+
+      const rows = (data ?? []) as unknown as ExplorerContent[];
+      const cards = await resolveExplorerCards(rows);
+      if (generation !== requestGenerationRef.current) return;
+
+      setItems((current) => {
+        const existingIds = new Set(current.map((item) => item.id));
+        return [...current, ...cards.filter((item) => !existingIds.has(item.id))];
+      });
+      const nextEnd = start + rows.length;
+      setHasMore((count ?? nextEnd) > nextEnd);
+    } finally {
+      if (generation === requestGenerationRef.current) setLoadingMore(false);
+    }
+  }
 
   return (
     <section className="mt-10 sm:mt-12" aria-labelledby="learning-explorer-title">
@@ -367,12 +423,12 @@ function LearningExplorerSection() {
             : "Todavía no hay publicaciones gratuitas para esta materia."}
         </p>
       ) : (
-        <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {items.map((item) => (
             <Link
               key={item.id}
               href={`/explorador/${item.id}`}
-              className="group block min-w-0 overflow-hidden rounded-2xl border border-[#e0e8df] bg-white shadow-[0_3px_12px_rgba(27,55,31,.04)] transition-[border-color,box-shadow] duration-200 hover:border-[#b9d4bd] hover:shadow-[0_10px_22px_rgba(27,55,31,.09)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#39a965]/20"
+              className="group block min-w-0 overflow-hidden rounded-[24px] border border-[#dfe6df] bg-[#080808] shadow-[0_3px_12px_rgba(27,55,31,.04)] transition-[border-color,box-shadow] duration-300 hover:border-[#aebfaf] hover:shadow-[0_12px_28px_rgba(27,55,31,.16)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#39a965]/20"
             >
               <ExplorerCardThumbnail
                 title={item.title}
@@ -380,21 +436,21 @@ function LearningExplorerSection() {
                 thumbnailUrl={item.thumbnailUrl}
                 previewVideoUrl={item.previewVideoUrl}
               />
-              <div className="flex min-h-[76px] items-start justify-between gap-3 px-4 py-3.5">
-                <div className="min-w-0">
-                  {item.description && (
-                    <p className="line-clamp-2 text-xs leading-5 text-[#758176]">{item.description}</p>
-                  )}
-                  <p className="mt-2 truncate text-[11px] font-semibold text-[#607267]">
-                    {item.creator_name || "Profesor PeakScore"}
-                  </p>
-                </div>
-                <span className="mt-0.5 shrink-0 rounded-full bg-[#f0f5ef] px-2 py-1 text-[9px] font-bold text-[#607267]">
-                  {item.content_type === "course" ? "Curso" : "Material"}
-                </span>
-              </div>
             </Link>
           ))}
+        </div>
+      )}
+
+      {hasMore && !loading && (
+        <div className="mt-8 flex justify-center">
+          <button
+            type="button"
+            onClick={() => void loadMoreContents()}
+            disabled={loadingMore}
+            className="inline-flex min-h-11 items-center justify-center rounded-full border border-[#d7dfd6] bg-white px-7 text-sm font-bold text-[#263329] transition-colors hover:border-[#a7b8a8] hover:bg-[#edf4eb] disabled:cursor-wait disabled:opacity-60"
+          >
+            {loadingMore ? "Cargando..." : "Cargar más"}
+          </button>
         </div>
       )}
     </section>

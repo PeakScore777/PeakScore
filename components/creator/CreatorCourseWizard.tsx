@@ -834,6 +834,52 @@ export default function CreatorCourseWizard({
     });
   }
 
+  async function createDefaultVideoThumbnail(file: File): Promise<File> {
+    const sourceUrl = URL.createObjectURL(file);
+    const source = document.createElement("video");
+    source.preload = "auto";
+    source.muted = true;
+    source.playsInline = true;
+
+    try {
+      source.src = sourceUrl;
+      source.load();
+      if (source.readyState < HTMLMediaElement.HAVE_METADATA) {
+        await waitForVideoEvent(source, "loadedmetadata");
+      }
+      if (!Number.isFinite(source.duration) || source.duration <= 0) {
+        throw new Error("El vídeo no tiene una duración válida para generar la miniatura.");
+      }
+
+      const targetTime = Math.min(Math.max(source.duration * 0.2, 0.1), Math.max(source.duration - 0.05, 0.1));
+      await seekVideoTo(source, targetTime);
+      if (source.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+        await waitForVideoEvent(source, "loadeddata");
+      }
+      if (!source.videoWidth || !source.videoHeight) {
+        throw new Error("No se pudo obtener un fotograma válido del vídeo.");
+      }
+
+      const maxWidth = 960;
+      const scale = Math.min(1, maxWidth / source.videoWidth);
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(source.videoWidth * scale));
+      canvas.height = Math.max(1, Math.round(source.videoHeight * scale));
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("No se pudo preparar la miniatura del vídeo.");
+      context.drawImage(source, 0, 0, canvas.width, canvas.height);
+
+      const blob = await canvasToJpeg(canvas);
+      const baseName = file.name.replace(/\\.[^.]+$/, "") || "peakscore-video";
+      return new File([blob], baseName + "-miniatura.jpg", { type: "image/jpeg" });
+    } finally {
+      source.pause();
+      source.removeAttribute("src");
+      source.load();
+      URL.revokeObjectURL(sourceUrl);
+    }
+  }
+
   function formatFrameTime(seconds: number) {
     const whole = Math.max(0, Math.floor(seconds));
     const minutes = Math.floor(whole / 60);
@@ -1122,6 +1168,7 @@ export default function CreatorCourseWizard({
     setUploadProgress(0);
 
     let contentId = "";
+    let generatedThumbnailFile: File | null = null;
     try {
       const { data: userData, error: userError } = await supabase.auth.getUser();
       if (userError || !userData.user) throw new Error("Tu sesión terminó. Vuelve a iniciar sesión para publicar.");
@@ -1188,6 +1235,16 @@ export default function CreatorCourseWizard({
             sort_order: 1,
           });
           if (chapterInsertError) throw chapterInsertError;
+
+          if (!thumbnailFile) {
+            setUploadStage("Generando miniatura del vídeo");
+            try {
+              generatedThumbnailFile = await createDefaultVideoThumbnail(compressed.file);
+            } catch {
+              // The video upload must remain successful even if this browser cannot extract a frame.
+              generatedThumbnailFile = null;
+            }
+          }
         } finally {
           await compressed.cleanup();
         }
@@ -1205,13 +1262,14 @@ export default function CreatorCourseWizard({
         });
       }
 
-      if (thumbnailFile) {
-        setUploadStage("Subiendo portada del curso");
+      const thumbnailToUpload = thumbnailFile ?? generatedThumbnailFile;
+      if (thumbnailToUpload) {
+        setUploadStage("Subiendo miniatura del curso");
         await uploadAsset({
           userId,
           accessToken,
           contentId,
-          file: thumbnailFile,
+          file: thumbnailToUpload,
           kind: "thumbnail",
           progressBase: 95,
           progressWeight: 5,

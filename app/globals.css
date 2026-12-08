@@ -1,6 +1,9 @@
 
 @import "tailwindcss";
 
+/* Make Tailwind dark: utilities follow PeakScore user theme, never OS preference. */
+@custom-variant dark (&:where(:root[data-theme="dark"], :root[data-theme="dark"] *));
+
 :root {
   color-scheme: light;
 

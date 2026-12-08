@@ -7,13 +7,6 @@
       "path": "/api/cron/orby-knowledge",
       "requestMethod": "POST",
       "jitter": 15
-    },
-    "creator-scheduled-publications": {
-      "schedule": "*/15 * * * *",
-      "timezone": "UTC",
-      "path": "/api/cron/creator-publications",
-      "requestMethod": "POST",
-      "jitter": 15
     }
   }
 }

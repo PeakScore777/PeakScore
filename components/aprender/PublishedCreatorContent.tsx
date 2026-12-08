@@ -29,39 +29,55 @@ type Recommendation = {
   previewVideoUrl: string | null;
 };
 
+function formatVideoDuration(seconds: number) {
+  if (!Number.isFinite(seconds) || seconds < 0) return "";
+  const total = Math.floor(seconds);
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const remainder = total % 60;
+  return hours > 0
+    ? hours + ":" + String(minutes).padStart(2, "0") + ":" + String(remainder).padStart(2, "0")
+    : minutes + ":" + String(remainder).padStart(2, "0");
+}
+
+function VideoDurationBadge({ src }: { src: string }) {
+  const [duration, setDuration] = useState("");
+  return (
+    <>
+      <video src={src} muted playsInline preload="metadata" tabIndex={-1} aria-hidden="true"
+        onLoadedMetadata={(event) => setDuration(formatVideoDuration(event.currentTarget.duration))}
+        className="pointer-events-none absolute h-px w-px opacity-0"
+      />
+      {duration && <span className="absolute bottom-1 right-1 rounded bg-black/85 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white">{duration}</span>}
+    </>
+  );
+}
+
 function VideoFrameThumbnail({ src, alt, className = "" }: { src: string; alt: string; className?: string }) {
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
-
+  const [duration, setDuration] = useState("");
   return (
     <span role="img" aria-label={alt} className={"relative block overflow-hidden bg-[#181818] " + className}>
       {!failed ? (
-        <video
-          src={src}
-          muted
-          playsInline
-          preload="metadata"
-          tabIndex={-1}
-          aria-hidden="true"
+        <video src={src} muted playsInline preload="metadata" tabIndex={-1} aria-hidden="true"
           onLoadedMetadata={(event) => {
             const video = event.currentTarget;
+            setDuration(formatVideoDuration(video.duration));
             if (Number.isFinite(video.duration) && video.duration > 0) {
-              try {
-                video.currentTime = Math.min(1, Math.max(0, video.duration - 0.1));
-              } catch {
-                // Seeking can be deferred until the first frame is decoded.
-              }
+              try { video.currentTime = Math.min(1, Math.max(0, video.duration - 0.1)); }
+              catch { /* Seeking may wait for the first decoded frame. */ }
             }
           }}
           onLoadedData={() => setReady(true)}
           onError={() => setFailed(true)}
-          className={"pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-200 " + (ready ? "opacity-100" : "opacity-0")}
+          className={"pointer-events-none absolute inset-0 h-full w-full object-cover " + (ready ? "opacity-100" : "opacity-0")}
         />
       ) : (
         <span className="absolute inset-0 bg-[linear-gradient(135deg,#252525,#111)]" />
       )}
-      {!ready && !failed && <span className="absolute inset-0 animate-pulse bg-[linear-gradient(110deg,#171717_20%,#292929_38%,#171717_56%)] bg-[length:200%_100%]" />}
-      <span className="absolute bottom-1 right-1 rounded bg-black/85 px-1.5 py-0.5 text-[9px] font-bold text-white">▶</span>
+      {!ready && !failed && <span className="absolute inset-0 animate-pulse bg-[linear-gradient(110deg,#171717_20%,#292929_38%,#171717_56%)] bg-[length:200%_100%]" /> }
+      {duration && <span className="absolute bottom-1 right-1 rounded bg-black/85 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white">{duration}</span>}
     </span>
   );
 }
@@ -306,6 +322,7 @@ export default function PublishedCreatorContent({
                           ) : (
                             <span className="absolute inset-0 flex items-center justify-center text-white/75"><Video className="h-5 w-5" /></span>
                           )}
+                          {thumbnailUrl && chapter.signedUrl && <VideoDurationBadge src={chapter.signedUrl} />}
                           <span className="absolute bottom-1 right-1 rounded bg-black/80 px-1.5 py-0.5 text-[9px] font-bold text-white">{String(index + 1).padStart(2, "0")}</span>
                         </span>
                         <span className="min-w-0 flex-1">
@@ -344,6 +361,7 @@ export default function PublishedCreatorContent({
                         ) : (
                           <span className="absolute inset-0 flex items-center justify-center text-white/70"><Video className="h-5 w-5" /></span>
                         )}
+                        {item.thumbnailUrl && item.previewVideoUrl && <VideoDurationBadge src={item.previewVideoUrl} />}
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block line-clamp-2 text-xs font-bold leading-5 text-[#202020] group-hover:text-black">{item.title}</span>

@@ -130,14 +130,22 @@ export default async function ExplorerCreatorContentPage({
   }
 
   const recommendationVideoAssetIds = Array.from(new Set(firstChapterAssetByContent.values()));
-  const { data: recommendationVideoAssets } = recommendationVideoAssetIds.length
-    ? await supabase
-        .from("creator_content_assets")
-        .select("id,object_path")
-        .eq("asset_type", "course_video")
-        .eq("upload_status", "uploaded")
-        .in("id", recommendationVideoAssetIds)
-    : { data: [] };
+  const [
+    { data: recommendationVideoAssets },
+    { data: recommendationMetricRows },
+  ] = await Promise.all([
+    recommendationVideoAssetIds.length
+      ? supabase
+          .from("creator_content_assets")
+          .select("id,object_path")
+          .eq("asset_type", "course_video")
+          .eq("upload_status", "uploaded")
+          .in("id", recommendationVideoAssetIds)
+      : Promise.resolve({ data: [] }),
+    recommendationIds.length
+      ? supabase.rpc("get_creator_content_public_metrics", { p_content_ids: recommendationIds })
+      : Promise.resolve({ data: [] }),
+  ]);
 
   const recommendationVideoPathByContent = new Map<string, string>();
   const videoPathByAssetId = new Map((recommendationVideoAssets ?? []).map((asset) => [asset.id, asset.object_path]));
@@ -179,9 +187,6 @@ export default async function ExplorerCreatorContentPage({
     ? supabase.storage.from("community-profile-avatars").getPublicUrl(communityProfile.avatar_path).data.publicUrl
     : "/avatars/default-user.webp";
 
-  const { data: recommendationMetricRows } = recommendationIds.length
-    ? await supabase.rpc("get_creator_content_public_metrics", { p_content_ids: recommendationIds })
-    : { data: [] };
   const recommendationMetricsById = new Map(
     (recommendationMetricRows ?? []).map((row) => [row.content_id, row]),
   );

@@ -35,6 +35,7 @@ type CreatorContentRow = {
   publication_status: PublicationStatus;
   created_at: string;
   published_at: string | null;
+  scheduled_at: string | null;
   material_type: string | null;
   course_name: string | null;
   thumbnail_url: string | null;
@@ -138,7 +139,7 @@ export default function CreatorStudioHome() {
 
     const { data, error } = await supabase
       .from("creator_contents")
-      .select("id,title,content_type,subject,access_type,visibility,publication_status,created_at,published_at,material_type,course_name")
+      .select("id,title,content_type,subject,access_type,visibility,publication_status,created_at,published_at,scheduled_at,material_type,course_name")
       .eq("owner_id", userData.user.id)
       .order("created_at", { ascending: false })
       .limit(100);
@@ -397,7 +398,7 @@ export default function CreatorStudioHome() {
                         <div className="min-w-0">
                           <h3 className="truncate text-[12px] font-semibold text-[#e7ebe8]">{item.title}</h3>
                           <p className="mt-1 truncate text-[10px] text-[#8e9891]">{item.content_type === "course" ? item.course_name || "Curso en vídeo" : item.material_type || "Material ICFES"}</p>
-                          {["published", "private", "scheduled"].includes(item.publication_status) && (
+                          {["published", "private", "scheduled", "pending_review"].includes(item.publication_status) && (
                             <Link href={"/explorador/" + item.id} className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-[#a8cdb1] hover:text-white">
                               Ver contenido <ArrowRight className="h-3 w-3" />
                             </Link>
@@ -410,7 +411,7 @@ export default function CreatorStudioHome() {
                         <span className={"inline-flex w-fit rounded-full border px-2.5 py-1 text-[10px] font-semibold " + statusTone(item.publication_status)}>{statusLabel(item.publication_status)}</span>
                         <span className="text-[9px] text-[#87918a]">{item.visibility === "private" ? "Solo tú" : item.visibility === "unlisted" ? "No listado" : "Público"}</span>
                       </span>
-                      <span className="text-[11px] text-[#b6beb8]">{formatDate(item.published_at ?? item.created_at)}</span>
+                      <span className="text-[11px] text-[#b6beb8]">{formatDate(item.scheduled_at ?? item.published_at ?? item.created_at)}</span>
                       <span className="text-[11px] text-[#c4cbc5]">{item.access_type === "premium" ? "Premium" : "Gratis"}</span>
                     </article>
                   ))}

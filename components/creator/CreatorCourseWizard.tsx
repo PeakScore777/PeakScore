@@ -26,6 +26,8 @@ const MATERIAL_STEPS = ["Archivo", "Detalles", "Material", "Comprobaciones", "Vi
 
 type ContentType = "course" | "material";
 type AccessType = "free" | "premium";
+type ContentVisibility = "private" | "unlisted" | "public";
+type PublicationTiming = "now" | "scheduled";
 type AssetKind = "course_video" | "material_file" | "thumbnail";
 type PreparedVideoPreview = { chapterId: string; sourceFile: File; file: File; url: string; cleanup: () => Promise<void> };
 type ThumbnailFrameOption = { id: string; file: File; previewUrl: string; timeLabel: string };
@@ -85,6 +87,13 @@ function safeFilename(filename: string): string {
 function formatBytes(bytes: number): string {
   const mb = bytes / (1024 * 1024);
   return mb >= 1024 ? (mb / 1024).toFixed(2) + " GB" : mb.toFixed(1) + " MB";
+}
+
+function formatLocalDateInput(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return year + "-" + month + "-" + day;
 }
 
 function uploadWithTus(
@@ -477,13 +486,18 @@ export default function CreatorCourseWizard({
   const [materialFocus, setMaterialFocus] = useState("");
   const [access, setAccess] = useState<AccessType>("free");
   const [priceBand, setPriceBand] = useState(PRICE_BANDS[1]);
+  const [visibility, setVisibility] = useState<ContentVisibility>("private");
+  const [publicationTiming, setPublicationTiming] = useState<PublicationTiming>("now");
+  const [scheduledDate, setScheduledDate] = useState("");
+  const [scheduledTime, setScheduledTime] = useState("12:00");
+  const [publishedContentUrl, setPublishedContentUrl] = useState("");
   const [rightsConfirmed, setRightsConfirmed] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadStage, setUploadStage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [submitMessage, setSubmitMessage] = useState("");
-  const [publishedStatus, setPublishedStatus] = useState<"published" | "pending_review" | null>(null);
+  const [publishedStatus, setPublishedStatus] = useState<"published" | "pending_review" | "private" | "scheduled" | null>(null);
   const [preparedPreview, setPreparedPreview] = useState<PreparedVideoPreview | null>(null);
   const [previewStatus, setPreviewStatus] = useState<"idle" | "optimizing" | "ready" | "error">("idle");
   const [previewProgress, setPreviewProgress] = useState(0);

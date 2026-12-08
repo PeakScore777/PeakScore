@@ -155,13 +155,14 @@ async function compress(file: File, maxBytes: number): Promise<void> {
       await cleanupStaleFiles(directory);
       const name = TEMP_PREFIX + crypto.randomUUID() + "." + extension;
       opfsHandle = await directory.getFileHandle(name, { create: true });
+      // Register the temp path immediately so every later failure can clean it up.
+      tempDirectory = directory;
+      tempName = name;
       const writable = await opfsHandle.createWritable();
       output = new Output({
         format,
         target: new StreamTarget(writable as unknown as WritableStream<StreamTargetChunk>, { chunked: true, chunkSize: 4 * 1024 * 1024 }),
       });
-      tempDirectory = directory;
-      tempName = name;
     } else {
       if (maxBytes > 90 * 1024 * 1024) {
         throw new Error("Este navegador no ofrece almacenamiento temporal para comprimir videos grandes. Actualiza el navegador o utiliza Chrome/Edge.");

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, ReactNode } from "react";
 import {
   Check,
   Copy,
@@ -307,7 +307,7 @@ export default function CreatorContentComments({
 
   async function insertComment(parentId: string | null, text: string) {
     const message = text.trim();
-    if (!message || sending || replySending) return false;
+    if (!message) return false;
     const { data: authData, error: authError } = await supabase.auth.getUser();
     if (authError || !authData.user) {
       setError("Inicia sesión para comentar.");
@@ -492,7 +492,7 @@ export default function CreatorContentComments({
     );
   }
 
-  function renderComment(comment: CommentRow, depth = 0): React.ReactNode {
+  function renderComment(comment: CommentRow, depth = 0): ReactNode {
     const name = names.get(comment.user_id) ?? (comment.user_id === userId ? "Tú" : "Estudiante PeakScore");
     const handle = handles.get(comment.user_id);
     const label = handle ? "@" + handle : name;

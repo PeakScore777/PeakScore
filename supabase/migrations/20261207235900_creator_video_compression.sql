@@ -5,8 +5,8 @@ alter table public.creator_content_assets
 
 alter table public.creator_content_assets
   add constraint creator_assets_size_limit check (
-    (asset_type = 'course_video' and file_size_bytes <= 524288000)
-    or (asset_type = 'material_file' and file_size_bytes <= 15728620)
+    (asset_type = 'course_video' and file_size_bytes <= 500000000)
+    or (asset_type = 'material_file' and file_size_bytes <= 15728640)
     or (asset_type = 'thumbnail' and file_size_bytes <= 2097152)
   );
 

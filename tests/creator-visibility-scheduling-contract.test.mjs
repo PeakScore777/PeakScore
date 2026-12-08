@@ -68,17 +68,26 @@ testCase("student access options use the visibility-row pattern with a visible P
   assert.match(wizard, /peakscore-premium-border-shift/);
 });
 
-testCase("the premium date and time picker defaults to tomorrow at midnight in Bogota", () => {
+testCase("YouTube-style scheduling uses a compact date calendar, direct time input and Bogota timezone", () => {
   assert.ok(wizard.includes('const SCHEDULE_TIME_ZONE = "America/Bogota";'));
   assert.ok(wizard.includes("addDaysToDateInput(formatDateInputInTimeZone(new Date()), 1)"));
   assert.ok(wizard.includes('const [scheduledTime, setScheduledTime] = useState("00:00");'));
-  assert.ok(wizard.includes('label: "Mañana"'));
-  assert.ok(wizard.includes('label: "Pasado mañana"'));
   assert.ok(wizard.includes('role="dialog" aria-label="Seleccionar fecha de publicación"'));
-  assert.ok(wizard.includes('role="dialog" aria-label="Seleccionar hora de publicación"'));
+  assert.ok(wizard.includes("buildCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1))"));
+  assert.ok(wizard.includes('id="creator-schedule-time"'));
+  assert.ok(wizard.includes('type="time"'));
+  assert.ok(wizard.includes('lang="es-CO"'));
+  assert.ok(wizard.includes("Zona horaria"));
+  assert.ok(wizard.includes("UTC−5"));
   assert.ok(wizard.includes("dateTimeInTimeZone(scheduledDate, scheduledTime, SCHEDULE_TIME_ZONE)"));
   assert.ok(wizard.includes("const minimumScheduleDate = formatDateInputInTimeZone(new Date(Date.now() + 16 * 60 * 1000), SCHEDULE_TIME_ZONE);"));
-  assert.ok(wizard.includes("Formato de 12 horas"));
+  assert.doesNotMatch(wizard, /Seleccionar hora de publicación|Fecha rápida|label: "Mañana"|label: "Pasado mañana"/);
+});
+
+testCase("access cards never shift or scale on hover", () => {
+  assert.doesNotMatch(wizard, /translate-y-\[-2px\]|scale-\[1\.005\]/);
+  assert.match(wizard, /hover:border-\[#777\]/);
+  assert.match(wizard, /transition-colors duration-150/);
 });
 
 testCase("Premium hides public visibility and scheduling choices behind a commercial-review flow", () => {

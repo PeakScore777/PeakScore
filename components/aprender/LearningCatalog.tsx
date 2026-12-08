@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { supabase } from "@/lib/supabase/browser";
@@ -134,8 +134,102 @@ type ExplorerContent = {
   course_name: string | null;
   material_type: string | null;
   published_at: string | null;
-  creator_content_assets?: Array<{ asset_type: string; object_path: string }>;
+  creator_content_assets?: Array<{ asset_type: string; object_path: string; upload_status: string }>;
 };
+
+function ExplorerCardThumbnail({
+  title,
+  subject,
+  thumbnailUrl,
+  previewVideoUrl,
+}: {
+  title: string;
+  subject: string;
+  thumbnailUrl: string | null;
+  previewVideoUrl: string | null;
+}) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [shouldLoadVideo, setShouldLoadVideo] = useState(false);
+  const [frameReady, setFrameReady] = useState(false);
+  const [frameFailed, setFrameFailed] = useState(false);
+
+  useEffect(() => {
+    if (thumbnailUrl || !previewVideoUrl) return;
+    const container = containerRef.current;
+    if (!container || typeof IntersectionObserver === "undefined") {
+      setShouldLoadVideo(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        setShouldLoadVideo(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: "360px 0px" });
+
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [thumbnailUrl, previewVideoUrl]);
+
+  return (
+    <div
+      ref={containerRef}
+      role="img"
+      aria-label={subject + ": " + title}
+      className="group/thumbnail relative aspect-video overflow-hidden bg-[#171a18]"
+    >
+      {thumbnailUrl ? (
+        <Image
+          src={thumbnailUrl}
+          alt=""
+          fill
+          sizes="(min-width: 1280px) 33vw, (min-width: 640px) 50vw, 100vw"
+          unoptimized
+          className="object-cover"
+        />
+      ) : previewVideoUrl && shouldLoadVideo && !frameFailed ? (
+        <video
+          src={previewVideoUrl}
+          muted
+          playsInline
+          preload="metadata"
+          tabIndex={-1}
+          aria-hidden="true"
+          onLoadedMetadata={(event) => {
+            const video = event.currentTarget;
+            if (Number.isFinite(video.duration) && video.duration > 0) {
+              try {
+                video.currentTime = Math.min(1, Math.max(0, video.duration - 0.1));
+              } catch {
+                // Some codecs become seekable only after the first frame is decoded.
+              }
+            }
+          }}
+          onLoadedData={() => setFrameReady(true)}
+          onError={() => setFrameFailed(true)}
+          className={"absolute inset-0 h-full w-full object-cover " + (frameReady ? "opacity-100" : "opacity-0")}
+        />
+      ) : null}
+
+      {!thumbnailUrl && !frameReady && (
+        <div className="absolute inset-0 flex items-center justify-center bg-[linear-gradient(135deg,#26382c,#111b15)]">
+          <Video className="h-8 w-8 text-white/55" strokeWidth={1.5} />
+        </div>
+      )}
+
+      <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent" />
+      <div className="absolute inset-x-0 bottom-0 p-4 text-white sm:p-5">
+        <p className="text-[10px] font-bold uppercase tracking-[.13em] text-white/80 sm:text-[11px]">
+          {subject}
+        </p>
+        <h3 className="mt-1 line-clamp-2 text-base font-extrabold leading-snug text-white sm:text-lg">
+          {title}
+        </h3>
+      </div>
+    </div>
+  );
+}
 
 function LearningExplorerSection() {
   const [activeSubject, setActiveSubject] = useState<(typeof EXPLORER_SUBJECTS)[number]>("Todos");
@@ -152,7 +246,7 @@ function LearningExplorerSection() {
 
       let query = supabase
         .from("creator_contents")
-        .select("id,title,description,subject,content_type,creator_name,course_name,material_type,published_at,creator_content_assets(asset_type,object_path)")
+        .select("id,title,description,subject,content_type,creator_name,course_name,material_type,published_at,creator_content_assets(asset_type,object_path,upload_status)")
         .eq("publication_status", "published")
         .eq("access_type", "free")
         .eq("visibility", "public")
@@ -171,18 +265,35 @@ function LearningExplorerSection() {
       }
 
       const rows = (data ?? []) as unknown as ExplorerContent[];
-      const cards = await Promise.all(rows.map(async (item) => {
-        const thumbnail = item.creator_content_assets?.find((asset) => asset.asset_type === "thumbnail");
-        let thumbnailUrl: string | null = null;
-        if (thumbnail?.object_path) {
-          const { data: signed, error: signedError } = await supabase
-            .storage
-            .from("creator-content")
-            .createSignedUrl(thumbnail.object_path, 60 * 60);
-          if (!signedError) thumbnailUrl = signed?.signedUrl ?? null;
-        }
-        return { ...item, thumbnailUrl };
-      }));
+      const uploadedAssets = rows.flatMap((item) =>
+        (item.creator_content_assets ?? [])
+          .filter((asset) => asset.upload_status === "uploaded" && Boolean(asset.object_path))
+          .map((asset) => ({ contentId: item.id, assetType: asset.asset_type, objectPath: asset.object_path })),
+      );
+      const uniquePaths = Array.from(new Set(uploadedAssets.map((asset) => asset.objectPath)));
+      const signedUrlByPath = new Map<string, string>();
+
+      // Sign every card asset in one Storage request instead of one request per card.
+      if (uniquePaths.length > 0) {
+        const { data: signedAssets } = await supabase
+          .storage
+          .from("creator-content")
+          .createSignedUrls(uniquePaths, 60 * 60);
+        (signedAssets ?? []).forEach((asset) => {
+          if (asset.path && asset.signedUrl) signedUrlByPath.set(asset.path, asset.signedUrl);
+        });
+      }
+
+      const cards = rows.map((item) => {
+        const assets = uploadedAssets.filter((asset) => asset.contentId === item.id);
+        const thumbnail = assets.find((asset) => asset.assetType === "thumbnail");
+        const courseVideo = assets.find((asset) => asset.assetType === "course_video");
+        return {
+          ...item,
+          thumbnailUrl: thumbnail ? signedUrlByPath.get(thumbnail.objectPath) ?? null : null,
+          previewVideoUrl: courseVideo ? signedUrlByPath.get(courseVideo.objectPath) ?? null : null,
+        };
+      });
 
       if (!cancelled) {
         setItems(cards);
@@ -239,11 +350,10 @@ function LearningExplorerSection() {
         <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-live="polite">
           {[0, 1, 2].map((item) => (
             <div key={item} className="overflow-hidden rounded-2xl border border-[#e0e8df] bg-white">
-              <div className="aspect-video animate-pulse bg-[#e9efe8]" />
+              <div className="aspect-video animate-pulse bg-[#26382c]" />
               <div className="space-y-2 p-4">
                 <div className="h-3 w-1/3 animate-pulse rounded bg-[#e9efe8]" />
                 <div className="h-5 w-3/4 animate-pulse rounded bg-[#e9efe8]" />
-                <div className="h-3 w-full animate-pulse rounded bg-[#e9efe8]" />
               </div>
             </div>
           ))}
@@ -262,26 +372,26 @@ function LearningExplorerSection() {
             <Link
               key={item.id}
               href={`/explorador/${item.id}`}
-              className="group overflow-hidden rounded-2xl border border-[#e0e8df] bg-white shadow-[0_3px_12px_rgba(27,55,31,.04)] transition-all duration-200 hover:-translate-y-1 hover:border-[#b9d4bd] hover:shadow-[0_12px_24px_rgba(27,55,31,.10)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#39a965]/20"
+              className="group block min-w-0 overflow-hidden rounded-2xl border border-[#e0e8df] bg-white shadow-[0_3px_12px_rgba(27,55,31,.04)] transition-[border-color,box-shadow] duration-200 hover:border-[#b9d4bd] hover:shadow-[0_10px_22px_rgba(27,55,31,.09)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#39a965]/20"
             >
-              <div className="relative aspect-video overflow-hidden bg-gradient-to-br from-[#e5f4e7] to-[#eef3ed]">
-                {item.thumbnailUrl ? (
-                  <Image src={item.thumbnailUrl} alt="" width={640} height={360} unoptimized className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
-                ) : (
-                  <div className="flex h-full flex-col justify-end p-4">
-                    <span className="text-[10px] font-extrabold uppercase tracking-[.14em] text-[#63806a]">{item.subject}</span>
-                    <span className="mt-2 line-clamp-2 text-lg font-black leading-tight text-[#294c31]">{item.title}</span>
-                  </div>
-                )}
-                <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-extrabold text-[#326b40] shadow-sm">
-                  {item.content_type === "course" ? "Curso gratuito" : "Material gratuito"}
+              <ExplorerCardThumbnail
+                title={item.title}
+                subject={item.subject}
+                thumbnailUrl={item.thumbnailUrl}
+                previewVideoUrl={item.previewVideoUrl}
+              />
+              <div className="flex min-h-[76px] items-start justify-between gap-3 px-4 py-3.5">
+                <div className="min-w-0">
+                  {item.description && (
+                    <p className="line-clamp-2 text-xs leading-5 text-[#758176]">{item.description}</p>
+                  )}
+                  <p className="mt-2 truncate text-[11px] font-semibold text-[#607267]">
+                    {item.creator_name || "Profesor PeakScore"}
+                  </p>
+                </div>
+                <span className="mt-0.5 shrink-0 rounded-full bg-[#f0f5ef] px-2 py-1 text-[9px] font-bold text-[#607267]">
+                  {item.content_type === "course" ? "Curso" : "Material"}
                 </span>
-              </div>
-              <div className="p-4">
-                <p className="text-[10px] font-bold uppercase tracking-[.12em] text-[#69816d]">{item.subject}</p>
-                <h3 className="mt-1 line-clamp-2 text-base font-extrabold leading-snug text-[#29362d]">{item.title}</h3>
-                <p className="mt-2 line-clamp-2 text-xs leading-5 text-[#758176]">{item.description}</p>
-                <p className="mt-3 text-[11px] font-semibold text-[#607267]">{item.creator_name || "Profesor PeakScore"}</p>
               </div>
             </Link>
           ))}

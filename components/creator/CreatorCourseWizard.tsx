@@ -837,7 +837,7 @@ export default function CreatorCourseWizard({
   async function createDefaultVideoThumbnail(file: File): Promise<File> {
     const sourceUrl = URL.createObjectURL(file);
     const source = document.createElement("video");
-    source.preload = "auto";
+    source.preload = "metadata";
     source.muted = true;
     source.playsInline = true;
 

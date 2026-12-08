@@ -316,9 +316,9 @@ export default function PublishedCreatorContent({
                     <Link key={item.id} href={"/explorador/" + item.id} className="group flex min-w-0 gap-3 rounded-xl p-1.5 transition-colors hover:bg-[#f3f3f3]">
                       <span className="relative block aspect-video w-[142px] shrink-0 overflow-hidden rounded-lg bg-[#171717]">
                         {item.thumbnailUrl ? (
-                          <img src={item.thumbnailUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]" />
+                          <img src={item.thumbnailUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                         ) : item.previewVideoUrl ? (
-                          <VideoFrameThumbnail src={item.previewVideoUrl} alt={"Vista previa de " + item.title} className="absolute inset-0 h-full w-full transition-transform duration-200 group-hover:scale-[1.03]" />
+                          <VideoFrameThumbnail src={item.previewVideoUrl} alt={"Vista previa de " + item.title} className="absolute inset-0 h-full w-full" />
                         ) : (
                           <span className="absolute inset-0 flex items-center justify-center text-white/70"><Video className="h-5 w-5" /></span>
                         )}

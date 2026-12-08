@@ -100,8 +100,45 @@ export default async function ExplorerCreatorContentPage({
     if (signed?.signedUrl) recommendationThumbnailById.set(asset.content_id, signed.signedUrl);
   }
 
+  const { data: recommendationChapters } = recommendationIds.length
+    ? await supabase
+        .from("creator_content_chapters")
+        .select("content_id,asset_id,sort_order")
+        .in("content_id", recommendationIds)
+        .order("sort_order", { ascending: true })
+    : { data: [] };
+
+  const firstChapterAssetByContent = new Map<string, string>();
+  for (const chapter of recommendationChapters ?? []) {
+    if (!firstChapterAssetByContent.has(chapter.content_id)) {
+      firstChapterAssetByContent.set(chapter.content_id, chapter.asset_id);
+    }
+  }
+
+  const recommendationVideoAssetIds = Array.from(firstChapterAssetByContent.values());
+  const { data: recommendationVideoAssets } = recommendationVideoAssetIds.length
+    ? await supabase
+        .from("creator_content_assets")
+        .select("id,object_path")
+        .eq("asset_type", "course_video")
+        .eq("upload_status", "uploaded")
+        .in("id", recommendationVideoAssetIds)
+    : { data: [] };
+
+  const recommendationVideoPathByContent = new Map<string, string>();
+  const videoPathByAssetId = new Map((recommendationVideoAssets ?? []).map((asset) => [asset.id, asset.object_path]));
+  for (const [contentId, assetId] of firstChapterAssetByContent) {
+    const objectPath = videoPathByAssetId.get(assetId);
+    if (objectPath) recommendationVideoPathByContent.set(contentId, objectPath);
+  }
+
   const recommendations = await Promise.all(recommendationsRaw.map(async (item) => {
-    const { data: engagementResult } = await supabase.rpc("get_creator_content_engagement", { p_content_id: item.id });
+    const [{ data: engagementResult }, videoSigned] = await Promise.all([
+      supabase.rpc("get_creator_content_engagement", { p_content_id: item.id }),
+      recommendationVideoPathByContent.has(item.id)
+        ? supabase.storage.from("creator-content").createSignedUrl(recommendationVideoPathByContent.get(item.id)!, 60 * 60)
+        : Promise.resolve({ data: null, error: null }),
+    ]);
     const stats = Array.isArray(engagementResult) ? engagementResult[0] : engagementResult;
     return {
       id: item.id,
@@ -110,6 +147,7 @@ export default async function ExplorerCreatorContentPage({
       viewCount: Number(stats?.view_count ?? 0),
       likeCount: Number(stats?.like_count ?? 0),
       thumbnailUrl: recommendationThumbnailById.get(item.id) ?? null,
+      previewVideoUrl: videoSigned.data?.signedUrl ?? null,
     };
   }));
 

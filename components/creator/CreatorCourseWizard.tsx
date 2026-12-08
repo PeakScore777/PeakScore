@@ -870,7 +870,8 @@ export default function CreatorCourseWizard({
       context.drawImage(source, 0, 0, canvas.width, canvas.height);
 
       const blob = await canvasToJpeg(canvas);
-      const baseName = file.name.replace(/\\.[^.]+$/, "") || "peakscore-video";
+      const extensionIndex = file.name.lastIndexOf(".");
+      const baseName = (extensionIndex > 0 ? file.name.slice(0, extensionIndex) : file.name) || "peakscore-video";
       return new File([blob], baseName + "-miniatura.jpg", { type: "image/jpeg" });
     } finally {
       source.pause();

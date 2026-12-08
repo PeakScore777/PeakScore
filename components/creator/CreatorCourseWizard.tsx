@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import * as tus from "tus-js-client";
-import { useEffect, useMemo, useState, type ChangeEvent } from "react";
+import { useEffect, useMemo, useState, type ChangeEvent, type CSSProperties } from "react";
 import { supabase } from "@/lib/supabase/browser";
 import { compressCreatorVideo, CREATOR_VIDEO_LIMIT_BYTES, CREATOR_VIDEO_SOURCE_LIMIT_BYTES } from "@/lib/creator/compress-video";
 import {
@@ -163,7 +163,7 @@ function RubikCubeLoader() {
 
   return (
     <>
-      <style>{\`
+      <style>{`
         .ps-rubik-scene {
           display: grid;
           width: 164px;
@@ -247,14 +247,14 @@ function RubikCubeLoader() {
           }
           .ps-rubik-cube { transform: rotateX(-24deg) rotateY(-35deg); }
         }
-      \`}</style>
+      `}</style>
       <div className="ps-rubik-scene" role="img" aria-label="Cubo de Rubik animado">
         <div className="ps-rubik-cube">
           {faces.map((face) => (
             <div
               key={face.name}
-              className={\`ps-rubik-cube__face ps-rubik-cube__face--\${face.name}\`}
-              style={{ "--sticker-color": face.color } as React.CSSProperties}
+              className={`ps-rubik-cube__face ps-rubik-cube__face--${face.name}`}
+              style={{ "--sticker-color": face.color } as CSSProperties}
               aria-hidden="true"
             >
               {Array.from({ length: 9 }, (_, index) => (

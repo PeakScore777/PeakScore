@@ -1025,9 +1025,7 @@ export default function CreatorCourseWizard({
         ? "Selecciona un archivo para continuar."
         : step === 2 && contentType === "material"
           ? "Selecciona el tipo de material."
-          : step === checksStep
-            ? "Confirma que tienes los derechos o permisos necesarios para publicar este contenido."
-            : step === visibilityStep
+          : step === visibilityStep
               ? "Selecciona cómo podrán acceder tus estudiantes al contenido."
               : "";
       setSubmitError(message);

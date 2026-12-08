@@ -376,7 +376,7 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
                 </div>
                 <label htmlFor="creator-edit-visibility" className="mt-4 block text-[10px] font-semibold text-[#98a49a]">Quién puede ver esta publicación</label>
                 <div className="relative mt-2">
-                  <select id="creator-edit-visibility" value={visibility} onChange={(event) => setVisibility(event.target.value as Publication["visibility"])} disabled={saving} className="h-11 w-full appearance-none rounded-lg border border-[#3c443d] bg-[#171d18] px-3 pr-9 text-xs font-semibold text-white outline-none transition-colors focus:border-[#a5b0a6]">
+                  <select id="creator-edit-visibility" value={visibility} onChange={(event) => setVisibility(event.target.value as Publication["visibility"])} disabled={saving || item.publication_status === "pending_review"} className="h-11 w-full appearance-none rounded-lg border border-[#3c443d] bg-[#171d18] px-3 pr-9 text-xs font-semibold text-white outline-none transition-colors focus:border-[#a5b0a6]">
                     {item.publication_status !== "scheduled" && <option value="private">Privado</option>}
                     <option value="unlisted">No listado</option>
                     <option value="public">Público</option>

@@ -412,7 +412,7 @@ export default function CreatorStudioHome() {
                       <span className="text-[11px] text-[#c4cbc5]">{item.subject}</span>
                       <span className="flex flex-col items-start gap-1">
                         <span className={"inline-flex w-fit rounded-full border px-2.5 py-1 text-[10px] font-semibold " + statusTone(item.publication_status)}>{statusLabel(item.publication_status)}</span>
-                        <span className="text-[9px] text-[#87918a]">{item.visibility === "private" ? "Solo tú" : item.visibility === "unlisted" ? "No listado" : "Público"}</span>
+                        <span className="text-[9px] text-[#87918a]">{item.access_type === "premium" && item.publication_status === "pending_review" ? "Revisión comercial" : item.visibility === "private" ? "Solo tú" : item.visibility === "unlisted" ? "No listado" : "Público"}</span>
                       </span>
                       <span className="text-[11px] text-[#b6beb8]">{formatDate(item.scheduled_at ?? item.published_at ?? item.created_at)}</span>
                       <span className="text-[11px] text-[#c4cbc5]">{item.access_type === "premium" ? "Premium" : "Gratis"}</span>

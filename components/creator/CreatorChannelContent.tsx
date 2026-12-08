@@ -241,7 +241,7 @@ export default function CreatorChannelContent() {
   }
 
   return (
-    <main className="min-h-[calc(100dvh-134px)] bg-transparent text-[#f1f3f1]">
+    <main className="min-h-[calc(100dvh-76px)] bg-transparent text-[#f1f3f1]">
         <section className="min-w-0 px-4 py-6 sm:px-7 lg:px-9 lg:py-8">
           <div className="mx-auto max-w-[1500px]">
             <header className="flex flex-wrap items-center justify-between gap-4">

@@ -15,7 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
-import { RubikCubeLoader } from "@/components/loading-ui/modular-cube-loader";
+import { ModularCubeLoader } from "@/components/loading-ui/modular-cube-loader";
 
 type Publication = { id: string; title: string };
 type CommentRow = {
@@ -272,7 +272,7 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
           {loadError && <p role="alert" className="my-4 rounded-lg border border-[#70403c] bg-[#291b1a] px-4 py-3 text-xs text-[#efb7b0]">{loadError}</p>}
           {loading ? (
             <div className="flex min-h-[390px] flex-col items-center justify-center gap-1 text-center">
-              <RubikCubeLoader />
+              <ModularCubeLoader />
               <p className="text-xs font-semibold text-[#a5a5a5]">Cargando comentarios</p>
             </div>
           ) : visibleComments.length === 0 ? (

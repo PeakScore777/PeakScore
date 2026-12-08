@@ -14,7 +14,6 @@ import {
   Video,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
-import CreatorStudioNav from "./CreatorStudioNav";
 
 type CreatorContentRow = {
   id: string;
@@ -99,11 +98,8 @@ export default function CreatorStudioHome() {
   const recent = contents.slice(0, 5);
 
   return (
-    <main className="min-h-[calc(100dvh-76px)] bg-[#0f1010] text-[#f1f3f1]">
-      <div className="mx-auto flex min-h-[calc(100dvh-76px)] max-w-[1800px] flex-col lg:flex-row">
-        <CreatorStudioNav />
-
-        <section className="min-w-0 flex-1 px-4 py-6 sm:px-7 lg:px-9 lg:py-8">
+    <main className="min-h-[calc(100dvh-134px)] bg-transparent text-[#f1f3f1]">
+        <section className="min-w-0 px-4 py-6 sm:px-7 lg:px-9 lg:py-8">
           <div className="mx-auto max-w-[1420px]">
             <header className="flex flex-wrap items-end justify-between gap-4">
               <div>
@@ -196,7 +192,6 @@ export default function CreatorStudioHome() {
             </section>
           </div>
         </section>
-      </div>
     </main>
   );
 }

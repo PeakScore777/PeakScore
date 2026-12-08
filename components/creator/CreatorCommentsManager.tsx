@@ -272,7 +272,7 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
           {loading ? (
             <div className="flex min-h-[300px] items-center justify-center gap-3 text-xs text-[#a5a5a5]"><LoaderCircle className="h-4 w-4 animate-spin" /> Cargando comentarios</div>
           ) : visibleComments.length === 0 ? (
-            <div className="flex min-h-[390px] flex-col items-center justify-center px-4 text-center">
+            <div className="relative top-20 flex min-h-[390px] flex-col items-center justify-center px-4 text-center">
               <img
                 src="/images/creator/nova-no-comments.webp"
                 alt="Nova esperando a que llegue el primer comentario"
@@ -280,7 +280,7 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
                 height={220}
                 loading="lazy"
                 decoding="async"
-                className="relative top-5 mb-4 h-auto max-h-[210px] w-[min(220px,60vw)] object-contain"
+                className="mb-4 h-auto max-h-[210px] w-[min(220px,60vw)] object-contain"
               />
               <h2 className="text-sm font-bold text-[#dedede]">{filter === "hidden" ? "No hay comentarios ocultos" : filter === "unanswered" ? "Todo está respondido" : "Todavía no hay comentarios"}</h2>
             </div>

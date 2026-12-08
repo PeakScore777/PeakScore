@@ -67,7 +67,8 @@ create index if not exists creator_content_comments_user_created_idx
 
 alter table public.creator_content_comments enable row level security;
 revoke all on public.creator_content_comments from public, anon, authenticated;
-grant select, insert, delete on public.creator_content_comments to authenticated;
+grant select, delete on public.creator_content_comments to authenticated;
+grant insert (content_id, user_id, parent_id, body) on public.creator_content_comments to authenticated;
 grant update (is_hidden, creator_hearted, updated_at) on public.creator_content_comments to authenticated;
 
 drop policy if exists creator_content_comments_read on public.creator_content_comments;

@@ -581,7 +581,6 @@ export default function CreatorCourseWizard({
     dateInputToCalendarDate(addDaysToDateInput(formatDateInputInTimeZone(new Date()), 1))
   );
   const [isScheduleCalendarOpen, setIsScheduleCalendarOpen] = useState(false);
-  const [isScheduleZoneHelpOpen, setIsScheduleZoneHelpOpen] = useState(false);
   const [publishedContentUrl, setPublishedContentUrl] = useState("");
   const [rightsConfirmed, setRightsConfirmed] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -955,7 +954,6 @@ export default function CreatorCourseWizard({
     scheduledAtDate.getTime() >= Date.now() + 16 * 60 * 1000
   );
   const minimumScheduleDate = formatDateInputInTimeZone(new Date(Date.now() + 16 * 60 * 1000), SCHEDULE_TIME_ZONE);
-  const scheduleTimeZone = SCHEDULE_TIME_ZONE;
   const tomorrowScheduleDate = addDaysToDateInput(formatDateInputInTimeZone(new Date(), SCHEDULE_TIME_ZONE), 1);
   const dayAfterTomorrowScheduleDate = addDaysToDateInput(tomorrowScheduleDate, 1);
   const visibleCalendarMonths = useMemo(
@@ -1671,7 +1669,7 @@ export default function CreatorCourseWizard({
                   ) : publicationTiming === "scheduled" ? (
                     <div className="mt-4 rounded-xl border border-[#414141] bg-[#171717] p-4">
                       <p className="text-xs font-semibold text-[#e6e6e6]">Programar como {visibility === "public" ? "público" : "no listado"}</p>
-                      <div className="mt-4 grid grid-cols-1 items-end gap-2.5 sm:grid-cols-[minmax(190px,1.1fr)_minmax(145px,.8fr)_auto]">
+                      <div className="mt-4 grid grid-cols-1 items-end gap-2.5 sm:grid-cols-[minmax(190px,1.1fr)_minmax(145px,.8fr)]">
                         <div className="relative min-w-0">
                           <label className="mb-1.5 block text-[11px] font-semibold text-[#bdbdbd]">Fecha</label>
                           <button
@@ -1681,7 +1679,6 @@ export default function CreatorCourseWizard({
                             aria-expanded={isScheduleCalendarOpen}
                             onClick={() => {
                               setIsScheduleCalendarOpen((open) => !open);
-                              setIsScheduleZoneHelpOpen(false);
                             }}
                             disabled={isSubmitting}
                             className="flex h-[46px] w-full items-center justify-between gap-3 rounded-lg border border-[#484848] bg-[#171717] px-3.5 text-left text-[13px] text-[#f2f2f2] transition-colors hover:border-[#858585] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/25 disabled:opacity-45"
@@ -1781,28 +1778,6 @@ export default function CreatorCourseWizard({
                           />
                         </div>
 
-                        <div className="relative">
-                          <label className="mb-1.5 block text-[11px] font-semibold text-transparent" aria-hidden="true">Zona horaria</label>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setIsScheduleZoneHelpOpen((open) => !open);
-                              setIsScheduleCalendarOpen(false);
-                            }}
-                            aria-expanded={isScheduleZoneHelpOpen}
-                            className="flex h-[46px] items-center justify-center gap-2 rounded-full border border-[#454545] bg-[#303030] px-4 text-[11px] font-semibold text-[#e5e5e5] transition-colors hover:border-[#777] hover:bg-[#383838]"
-                          >
-                            Zona horaria
-                            <span className="flex size-[17px] items-center justify-center rounded-full border border-[#bcbcbc] text-[10px] font-bold text-[#e3e3e3]">?</span>
-                          </button>
-                          {isScheduleZoneHelpOpen && (
-                            <div role="status" className="absolute right-0 top-full z-50 mt-2 w-56 rounded-lg border border-[#454545] bg-[#252525] p-3 text-[11px] leading-5 text-[#e0e0e0] shadow-[0_14px_36px_rgba(0,0,0,.55)]">
-                              <p className="font-semibold text-white">Zona horaria</p>
-                              <p className="mt-1">{scheduleTimeZone} · UTC−5</p>
-                              <p className="mt-1 text-[#aaa]">La publicación seguirá la hora de Colombia.</p>
-                            </div>
-                          )}
-                        </div>
                       </div>
                       <p className="mt-3 text-[11px] leading-5 text-[#a7a7a7]">El contenido permanecerá privado hasta que llegue la fecha y hora programadas.</p>
                       <p className="mt-1 text-[10px] leading-5 text-[#858585]">La activación se realizará en el siguiente ciclo automático y puede tardar unos minutos.</p>

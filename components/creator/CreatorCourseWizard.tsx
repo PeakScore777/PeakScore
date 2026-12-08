@@ -4,6 +4,7 @@ import Link from "next/link";
 import * as tus from "tus-js-client";
 import { useMemo, useState, type ChangeEvent } from "react";
 import { supabase } from "@/lib/supabase/browser";
+import { compressCreatorVideo, CREATOR_VIDEO_LIMIT_BYTES, CREATOR_VIDEO_SOURCE_LIMIT_BYTES } from "@/lib/creator/compress-video";
 import {
   ArrowLeft,
   Check,
@@ -170,6 +171,7 @@ export default function CreatorCourseWizard({
   const [priceBand, setPriceBand] = useState(PRICE_BANDS[1]);
   const [rightsConfirmed, setRightsConfirmed] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadStage, setUploadStage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [submitMessage, setSubmitMessage] = useState("");
@@ -201,10 +203,10 @@ export default function CreatorCourseWizard({
 
     const kind: AssetKind = contentType === "course" ? "course_video" : "material_file";
     const mime = mimeForFile(file, kind);
-    const maxBytes = kind === "course_video" ? 45 * 1024 * 1024 : 15 * 1024 * 1024;
+    const maxBytes = kind === "course_video" ? CREATOR_VIDEO_SOURCE_LIMIT_BYTES : 15 * 1024 * 1024;
     if (!mime || file.size <= 0 || file.size > maxBytes) {
       setFileError(kind === "course_video"
-        ? "Usa un video MP4 o WebM de máximo 45 MB."
+        ? "Usa un video MP4 o WebM de máximo 1 GB. PeakScore lo optimiza antes de subirlo."
         : "Usa PDF, DOC, DOCX, PPT, PPTX, XLS o XLSX de máximo 15 MB.");
       event.target.value = "";
       return;
@@ -218,7 +220,7 @@ export default function CreatorCourseWizard({
   function handleAdditionalChaptersChange(event: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files ?? []);
     const valid: ChapterDraft[] = [];
-    const maxBytes = 45 * 1024 * 1024;
+    const maxBytes = CREATOR_VIDEO_SOURCE_LIMIT_BYTES;
 
     for (const file of files) {
       if (mimeForFile(file, "course_video") !== "video/mp4" && mimeForFile(file, "course_video") !== "video/webm") {
@@ -227,7 +229,7 @@ export default function CreatorCourseWizard({
         return;
       }
       if (file.size <= 0 || file.size > maxBytes) {
-        setChapterError("Cada video de capítulo puede pesar máximo 45 MB.");
+        setChapterError("Cada video de capítulo puede pesar máximo 1 GB antes de optimizarlo.");
         event.target.value = "";
         return;
       }
@@ -365,65 +367,70 @@ export default function CreatorCourseWizard({
             ...additionalChapters.map((chapter) => ({ title: chapter.title.trim(), file: chapter.file })),
           ]
         : [];
-      const uploadBytes = selectedFile.size
-        + additionalChapters.reduce((total, chapter) => total + chapter.file.size, 0)
-        + (thumbnailFile?.size ?? 0);
-      let completedBytes = 0;
-
-      const reportFileProgress = (file: File, progress: number) => {
-        const currentBytes = completedBytes + file.size * progress / 100;
-        setUploadProgress(Math.min(99, Math.round(currentBytes / uploadBytes * 100)));
-      };
-
       if (contentType === "course") {
         for (let index = 0; index < chapterUploads.length; index += 1) {
           const chapter = chapterUploads[index];
-          const assetId = await uploadAsset({
-            userId,
-            contentId,
-            file: chapter.file,
-            kind: "course_video",
-            progressBase: completedBytes / uploadBytes * 100,
-            progressWeight: chapter.file.size / uploadBytes * 100,
-            onProgress: (progress) => reportFileProgress(chapter.file, progress),
+          const chapterLabel = `capítulo ${index + 1} de ${chapterUploads.length}`;
+          setUploadStage(`Optimizando ${chapterLabel} antes de subirlo`);
+          const compressed = await compressCreatorVideo(chapter.file, (progress) => {
+            setUploadProgress(Math.min(35, Math.round(((index + progress) / chapterUploads.length) * 35)));
           });
-          const { error: chapterError } = await supabase.from("creator_content_chapters").insert({
-            id: crypto.randomUUID(),
-            content_id: contentId,
-            owner_id: userId,
-            asset_id: assetId,
-            title: chapter.title,
-            sort_order: index + 1,
-          });
-          if (chapterError) throw chapterError;
-          completedBytes += chapter.file.size;
+          try {
+            if (compressed.file.size > CREATOR_VIDEO_LIMIT_BYTES) {
+              throw new Error("El video optimizado todavía supera el límite de almacenamiento configurado.");
+            }
+            setUploadStage(`Subiendo ${chapterLabel}`);
+            const uploadBase = 35 + (index / chapterUploads.length) * 60;
+            const uploadWeight = 60 / chapterUploads.length;
+            const assetId = await uploadAsset({
+              userId,
+              contentId,
+              file: compressed.file,
+              kind: "course_video",
+              progressBase: uploadBase,
+              progressWeight: uploadWeight,
+              onProgress: (progress) => setUploadProgress(Math.min(95, Math.round(uploadBase + uploadWeight * progress / 100))),
+            });
+            const { error: chapterError } = await supabase.from("creator_content_chapters").insert({
+              id: crypto.randomUUID(),
+              content_id: contentId,
+              owner_id: userId,
+              asset_id: assetId,
+              title: chapter.title,
+              sort_order: index + 1,
+            });
+            if (chapterError) throw chapterError;
+          } finally {
+            await compressed.cleanup();
+          }
         }
       } else {
+        setUploadStage("Subiendo material ICFES");
         await uploadAsset({
           userId,
           contentId,
           file: selectedFile,
           kind: "material_file",
           progressBase: 0,
-          progressWeight: selectedFile.size / uploadBytes * 100,
-          onProgress: (progress) => reportFileProgress(selectedFile, progress),
+          progressWeight: 95,
+          onProgress: (progress) => setUploadProgress(Math.min(95, Math.round(progress * 0.95))),
         });
-        completedBytes += selectedFile.size;
       }
 
       if (thumbnailFile) {
+        setUploadStage("Subiendo portada del curso");
         await uploadAsset({
           userId,
           contentId,
           file: thumbnailFile,
           kind: "thumbnail",
-          progressBase: completedBytes / uploadBytes * 100,
-          progressWeight: thumbnailFile.size / uploadBytes * 100,
-          onProgress: (progress) => reportFileProgress(thumbnailFile, progress),
+          progressBase: 95,
+          progressWeight: 5,
+          onProgress: (progress) => setUploadProgress(Math.min(99, Math.round(95 + progress * 0.05))),
         });
-        completedBytes += thumbnailFile.size;
       }
 
+      setUploadStage("Verificando la publicación");
       const { data: submitted, error: submitError } = await supabase.rpc("submit_creator_content", {
         p_content_id: contentId,
       });
@@ -438,6 +445,7 @@ export default function CreatorCourseWizard({
         setSubmitMessage("Tu contenido premium se guardó y quedó pendiente de revisión comercial. Todavía no se vende ni se desbloquea para estudiantes.");
       }
       setUploadProgress(100);
+      setUploadStage("Contenido verificado");
     } catch (error) {
       const message = error instanceof Error ? error.message : "No se pudo completar la publicación.";
       setSubmitError(message);
@@ -537,6 +545,7 @@ export default function CreatorCourseWizard({
                   className="sr-only"
                 />
               </label>
+              {contentType === "course" && <p className="text-xs leading-5 text-[#738175]">PeakScore optimiza el video antes de subirlo. Archivo de origen: hasta 1 GB. Tamaño final máximo configurado: {formatBytes(CREATOR_VIDEO_LIMIT_BYTES)}.</p>}
 
               {fileError && <p role="alert" className="text-xs font-semibold text-red-600">{fileError}</p>}
 
@@ -650,7 +659,7 @@ export default function CreatorCourseWizard({
                         disabled={isSubmitting}
                         className="mt-2 h-11 w-full rounded-xl border border-[#d8e1d8] bg-white px-4 text-sm outline-none focus:border-[#4d9561]"
                       />
-                      <p className="mt-2 truncate text-[11px] text-[#879187]">{chapter.file.name} · {formatBytes(chapter.file.size)}</p>
+                      <p className="mt-2 truncate text-[11px] text-[#879187]">{chapter.file.name} · {formatBytes(chapter.file.size)} · Se optimiza antes de subir</p>
                     </div>
                   ))}
 
@@ -752,7 +761,7 @@ export default function CreatorCourseWizard({
           {isSubmitting && (
             <div className="mt-6 rounded-2xl border border-[#dce8dc] bg-[#f7fbf7] p-4" aria-live="polite">
               <div className="flex items-center justify-between gap-3 text-xs font-bold text-[#426c4b]">
-                <span className="flex items-center gap-2"><LoaderCircle className="h-4 w-4 animate-spin" /> Subiendo y verificando tu contenido</span>
+                <span className="flex items-center gap-2"><LoaderCircle className="h-4 w-4 animate-spin" /> {uploadStage || "Preparando tu contenido"}</span>
                 <span>{uploadProgress}%</span>
               </div>
               <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#e0eae0]">

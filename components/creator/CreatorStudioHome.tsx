@@ -3,17 +3,28 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  ArrowDown,
+  ArrowLeft,
   ArrowRight,
+  ArrowUpDown,
   BookOpen,
   CheckCircle2,
+  ChevronDown,
+  Clapperboard,
   Clock3,
   FileText,
   Library,
   Plus,
   RefreshCw,
+  Search,
+  SlidersHorizontal,
   Video,
+  X,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
+
+type PublicationStatus = "draft" | "published" | "pending_review" | "rejected";
+type ContentFilter = "all" | "course" | "material" | "draft" | "pending" | "published";
 
 type CreatorContentRow = {
   id: string;
@@ -21,14 +32,24 @@ type CreatorContentRow = {
   content_type: "course" | "material";
   subject: string;
   access_type: "free" | "premium";
-  publication_status: "draft" | "published" | "pending_review" | "rejected";
+  publication_status: PublicationStatus;
   created_at: string;
   published_at: string | null;
   material_type: string | null;
   course_name: string | null;
+  thumbnail_url: string | null;
 };
 
-function statusLabel(status: CreatorContentRow["publication_status"]) {
+const FILTERS: { id: ContentFilter; label: string }[] = [
+  { id: "all", label: "Todo" },
+  { id: "course", label: "Cursos" },
+  { id: "material", label: "Materiales" },
+  { id: "draft", label: "Borradores" },
+  { id: "pending", label: "En revisión" },
+  { id: "published", label: "Publicados" },
+];
+
+function statusLabel(status: PublicationStatus) {
   switch (status) {
     case "published": return "Publicado";
     case "pending_review": return "En revisión";
@@ -37,7 +58,7 @@ function statusLabel(status: CreatorContentRow["publication_status"]) {
   }
 }
 
-function statusTone(status: CreatorContentRow["publication_status"]) {
+function statusTone(status: PublicationStatus) {
   switch (status) {
     case "published": return "border-[#315e40] bg-[#193324] text-[#a8ddb7]";
     case "pending_review": return "border-[#6a5732] bg-[#302819] text-[#e4c98d]";
@@ -49,17 +70,58 @@ function statusTone(status: CreatorContentRow["publication_status"]) {
 function formatDate(value: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat("es-CO", { day: "2-digit", month: "short", year: "numeric" }).format(date);
+  return new Intl.DateTimeFormat("es-CO", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  }).format(date);
+}
+
+function matchesFilter(item: CreatorContentRow, filter: ContentFilter) {
+  if (filter === "all") return true;
+  if (filter === "course" || filter === "material") return item.content_type === filter;
+  if (filter === "draft") return item.publication_status === "draft";
+  if (filter === "pending") return item.publication_status === "pending_review";
+  return item.publication_status === "published";
+}
+
+function ContentThumbnail({ item }: { item: CreatorContentRow }) {
+  if (item.thumbnail_url) {
+    return (
+      <div
+        role="img"
+        aria-label={"Portada de " + item.title}
+        className="h-full w-full bg-cover bg-center"
+        style={{ backgroundImage: "url(" + item.thumbnail_url + ")" }}
+      />
+    );
+  }
+
+  return (
+    <div className="flex h-full w-full items-center justify-center bg-[#252a26] text-[#929b94]">
+      {item.content_type === "course"
+        ? <Video className="h-5 w-5" strokeWidth={1.6} />
+        : <FileText className="h-5 w-5" strokeWidth={1.6} />}
+    </div>
+  );
 }
 
 export default function CreatorStudioHome() {
   const [contents, setContents] = useState<CreatorContentRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [filter, setFilter] = useState<ContentFilter>("all");
+  const [search, setSearch] = useState("");
+  const [subject, setSubject] = useState("all");
+  const [showFilters, setShowFilters] = useState(false);
+  const [newestFirst, setNewestFirst] = useState(true);
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(30);
 
   const loadContents = useCallback(async () => {
     setLoading(true);
     setLoadError("");
+
     const { data: userData, error: userError } = await supabase.auth.getUser();
     if (userError || !userData.user) {
       setLoadError("Tu sesión no está disponible. Inicia sesión nuevamente.");
@@ -75,12 +137,47 @@ export default function CreatorStudioHome() {
       .limit(100);
 
     if (error) {
-      setLoadError("No se pudo cargar el resumen de tu contenido.");
+      setLoadError("No se pudieron cargar tus publicaciones. Inténtalo de nuevo.");
       setLoading(false);
       return;
     }
 
-    setContents((data ?? []) as unknown as CreatorContentRow[]);
+    const rows = (data ?? []) as unknown as Omit<CreatorContentRow, "thumbnail_url">[];
+    let thumbnailByContent = new Map<string, string>();
+
+    if (rows.length > 0) {
+      const { data: assets } = await supabase
+        .from("creator_content_assets")
+        .select("content_id,object_path")
+        .eq("owner_id", userData.user.id)
+        .eq("asset_type", "thumbnail")
+        .eq("upload_status", "uploaded")
+        .in("content_id", rows.map((item) => item.id));
+
+      const paths = (assets ?? []).map((asset) => asset.object_path).filter(Boolean);
+      if (paths.length > 0) {
+        const { data: signedImages } = await supabase.storage
+          .from("creator-content")
+          .createSignedUrls(paths, 60 * 60);
+
+        if (signedImages) {
+          const urlByPath = new Map<string, string>();
+          signedImages.forEach((image) => {
+            if (image.path && image.signedUrl) urlByPath.set(image.path, image.signedUrl);
+          });
+          thumbnailByContent = new Map(
+            (assets ?? [])
+              .map((asset) => [asset.content_id, urlByPath.get(asset.object_path) ?? ""] as const)
+              .filter((entry) => Boolean(entry[1])),
+          );
+        }
+      }
+    }
+
+    setContents(rows.map((item) => ({
+      ...item,
+      thumbnail_url: thumbnailByContent.get(item.id) ?? null,
+    })));
     setLoading(false);
   }, []);
 
@@ -88,33 +185,63 @@ export default function CreatorStudioHome() {
     void loadContents();
   }, [loadContents]);
 
-  const stats = useMemo(() => ({
-    courses: contents.filter((item) => item.content_type === "course").length,
-    materials: contents.filter((item) => item.content_type === "material").length,
-    published: contents.filter((item) => item.publication_status === "published").length,
+  const counts = useMemo(() => ({
+    all: contents.length,
+    course: contents.filter((item) => item.content_type === "course").length,
+    material: contents.filter((item) => item.content_type === "material").length,
+    draft: contents.filter((item) => item.publication_status === "draft").length,
     pending: contents.filter((item) => item.publication_status === "pending_review").length,
+    published: contents.filter((item) => item.publication_status === "published").length,
   }), [contents]);
 
-  const recent = contents.slice(0, 5);
+  const filtered = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase("es");
+    return contents
+      .filter((item) => matchesFilter(item, filter))
+      .filter((item) => subject === "all" || item.subject === subject)
+      .filter((item) => {
+        if (!query) return true;
+        return [item.title, item.subject, item.course_name ?? "", item.material_type ?? ""]
+          .join(" ")
+          .toLocaleLowerCase("es")
+          .includes(query);
+      })
+      .sort((a, b) => {
+        const delta = new Date(a.published_at ?? a.created_at).getTime() - new Date(b.published_at ?? b.created_at).getTime();
+        return newestFirst ? -delta : delta;
+      });
+  }, [contents, filter, subject, search, newestFirst]);
+
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePage = Math.min(page, pageCount - 1);
+  const pageItems = filtered.slice(safePage * pageSize, safePage * pageSize + pageSize);
+  const rangeStart = filtered.length === 0 ? 0 : safePage * pageSize + 1;
+  const rangeEnd = Math.min((safePage + 1) * pageSize, filtered.length);
+
+  function clearFilters() {
+    setSearch("");
+    setSubject("all");
+    setFilter("all");
+    setPage(0);
+  }
 
   return (
     <main className="min-h-[calc(100dvh-134px)] bg-transparent text-[#f1f3f1]">
       <section className="px-4 py-6 sm:px-7 lg:px-9 lg:py-8">
-        <div className="mx-auto max-w-[1420px]">
+        <div className="mx-auto max-w-[1500px]">
           <header className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#7f8982]">PeakScore Creator</p>
-              <h1 className="mt-1 text-[27px] font-extrabold tracking-[-.04em] sm:text-[30px]">Panel de Creator Studio</h1>
-              <p className="mt-1 text-sm text-[#969e98]">Tu espacio para preparar y administrar contenido educativo.</p>
+              <h1 className="mt-1 text-[27px] font-extrabold tracking-[-.04em] sm:text-[30px]">Mis publicaciones</h1>
             </div>
-            <button
-              type="button"
-              onClick={() => void loadContents()}
-              disabled={loading}
-              className="inline-flex min-h-9 items-center gap-2 rounded-lg px-3 text-xs font-semibold text-[#a5aea7] transition-colors hover:bg-[#252a26] hover:text-white disabled:opacity-40"
-            >
-              <RefreshCw className={"h-3.5 w-3.5 " + (loading ? "animate-spin" : "")} /> Actualizar
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link href="/profesor/material" className="inline-flex min-h-9 items-center gap-2 rounded-full border border-[#414743] px-3.5 text-xs font-semibold text-[#e0e5e1] transition-colors hover:bg-[#202421]">
+                <FileText className="h-4 w-4" /> Subir material
+              </Link>
+              <Link href="/profesor/crear" className="inline-flex min-h-9 items-center gap-2 rounded-full bg-[#f1f3f1] px-3.5 text-xs font-bold text-[#202421] transition-colors hover:bg-white">
+                <Plus className="h-4 w-4" /> Crear curso
+              </Link>
+            </div>
           </header>
 
           {loadError && (
@@ -123,103 +250,181 @@ export default function CreatorStudioHome() {
             </div>
           )}
 
-          <div className="mt-7 grid items-stretch gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(340px,.85fr)]">
-            <section className="flex min-h-[340px] flex-col items-center justify-center rounded-xl border border-dashed border-[#414943] bg-[#141715] px-6 py-8 text-center sm:px-10">
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#3b453d] bg-[#202721] text-[#c5d1c7]">
-                <Video className="h-7 w-7" strokeWidth={1.5} />
-              </div>
-              <h2 className="mt-5 text-[17px] font-bold tracking-[-.02em] text-[#edf1ed]">Crea contenido para tus estudiantes</h2>
-              <p className="mt-2 max-w-md text-xs leading-5 text-[#929d95]">
-                Publica clases en vídeo, organiza tus capítulos o comparte materiales de preparación para Saber 11.
-              </p>
-              <div className="mt-6 flex flex-wrap justify-center gap-2">
-                <Link href="/profesor/crear" className="inline-flex min-h-10 items-center gap-2 rounded-full bg-[#f1f3f1] px-4 text-xs font-bold text-[#202421] transition-colors hover:bg-white">
-                  <Plus className="h-4 w-4" /> Crear curso
-                </Link>
-                <Link href="/profesor/material" className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[#4a534c] px-4 text-xs font-semibold text-[#e0e5e1] transition-colors hover:bg-[#202421]">
-                  <FileText className="h-4 w-4" /> Subir material ICFES
-                </Link>
-              </div>
-            </section>
-
-            <section className="rounded-xl border border-[#303632] bg-[#141715] p-5 sm:p-6">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-sm font-bold text-[#e7ece8]">Resumen de contenido</h2>
-                  <p className="mt-1 text-[11px] text-[#87928a]">Estado actual de tus publicaciones</p>
-                </div>
-                <Library className="h-5 w-5 text-[#8f9a92]" strokeWidth={1.7} />
-              </div>
-
-              <div className="mt-5 grid grid-cols-2 gap-x-5 gap-y-6">
-                {[
-                  { label: "Publicados", value: stats.published, icon: CheckCircle2 },
-                  { label: "En revisión", value: stats.pending, icon: Clock3 },
-                  { label: "Cursos", value: stats.courses, icon: Video },
-                  { label: "Materiales", value: stats.materials, icon: BookOpen },
-                ].map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <div key={item.label} className="border-b border-[#2c332e] pb-4">
-                      <div className="flex items-center gap-2 text-[11px] font-semibold text-[#929d95]">
-                        <Icon className="h-3.5 w-3.5" strokeWidth={1.7} />
-                        {item.label}
-                      </div>
-                      <p className="mt-2 text-[26px] font-bold tracking-[-.04em] tabular-nums text-[#f0f3f0]">{loading ? "—" : item.value}</p>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <Link href="/profesor/contenido" className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#b8d8c0] transition-colors hover:text-white">
-                Ir a contenido <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </section>
+          <div className="mt-7 border-b border-[#343937]">
+            <div className="-mb-px flex max-w-full gap-7 overflow-x-auto">
+              {FILTERS.map((item) => (
+                <button
+                  type="button"
+                  key={item.id}
+                  onClick={() => { setFilter(item.id); setPage(0); }}
+                  aria-pressed={filter === item.id}
+                  className={"relative shrink-0 border-b-2 px-0.5 pb-3 text-[13px] font-semibold transition-colors " + (filter === item.id ? "border-white text-white" : "border-transparent text-[#a7aea9] hover:text-white")}
+                >
+                  {item.label}
+                  <span className={"ml-2 text-[10px] tabular-nums " + (filter === item.id ? "text-[#d8ded9]" : "text-[#737c76]")}>{counts[item.id]}</span>
+                </button>
+              ))}
+            </div>
           </div>
 
-          <section className="mt-5 overflow-hidden rounded-xl border border-[#303632] bg-[#141715]">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#303632] px-4 py-4 sm:px-5">
-              <div>
-                <h2 className="text-sm font-bold text-[#e8ece9]">Contenido reciente</h2>
-                <p className="mt-1 text-[11px] text-[#88928b]">Últimos cursos y materiales que has creado.</p>
-              </div>
-              <Link href="/profesor/contenido" className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#252b26] px-3 text-xs font-semibold text-[#e2e8e3] transition-colors hover:bg-[#303831]">
-                Ver todo <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#343937] py-3">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowFilters((value) => !value)}
+                aria-expanded={showFilters}
+                className={"inline-flex h-9 items-center gap-2 rounded-lg px-3 text-xs font-semibold transition-colors " + (showFilters || subject !== "all" ? "bg-[#292d2a] text-white" : "text-[#a7aea9] hover:bg-[#202421] hover:text-white")}
+              >
+                <SlidersHorizontal className="h-4 w-4" /> Filtrar
+                <ChevronDown className={"h-3.5 w-3.5 transition-transform " + (showFilters ? "rotate-180" : "")} />
+              </button>
+              {(subject !== "all" || search) && (
+                <button type="button" onClick={clearFilters} className="text-[11px] font-semibold text-[#a6cdb0] hover:text-white">Limpiar filtros</button>
+              )}
             </div>
 
-            {loading ? (
-              <div className="space-y-3 p-5" aria-live="polite">
-                {[0, 1, 2].map((item) => <div key={item} className="h-14 animate-pulse rounded-lg bg-[#202521]" />)}
+            <div className="flex min-w-0 flex-1 items-center justify-end gap-2 sm:flex-none">
+              <label className="relative w-full max-w-[280px]">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#77817a]" />
+                <input
+                  value={search}
+                  onChange={(event) => { setSearch(event.target.value); setPage(0); }}
+                  placeholder="Buscar publicaciones"
+                  aria-label="Buscar publicaciones"
+                  className="h-9 w-full rounded-full border border-[#3b413d] bg-[#171a18] pl-9 pr-4 text-xs text-white outline-none transition placeholder:text-[#727b75] focus:border-[#75877a] focus:ring-2 focus:ring-[#238447]/20"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => void loadContents()}
+                disabled={loading}
+                aria-label="Actualizar publicaciones"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#a7aea9] transition-colors hover:bg-[#202421] hover:text-white disabled:opacity-40"
+              >
+                <RefreshCw className={"h-4 w-4 " + (loading ? "animate-spin" : "")} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setNewestFirst((value) => !value)}
+                className="inline-flex h-9 shrink-0 items-center gap-2 rounded-lg px-2.5 text-[11px] font-semibold text-[#a7aea9] transition-colors hover:bg-[#202421] hover:text-white"
+                aria-label={newestFirst ? "Ordenar por más antiguos" : "Ordenar por más recientes"}
+                title={newestFirst ? "Más recientes primero" : "Más antiguos primero"}
+              >
+                <ArrowUpDown className="h-4 w-4" />
+                Fecha
+                {newestFirst ? <ArrowDown className="h-3.5 w-3.5" /> : <ArrowLeft className="h-3.5 w-3.5" />}
+              </button>
+            </div>
+          </div>
+
+          {showFilters && (
+            <div className="flex flex-wrap items-end gap-3 border-b border-[#343937] bg-[#151816] px-3 py-4">
+              <label className="grid gap-1.5 text-[10px] font-semibold uppercase tracking-[.1em] text-[#89938c]">
+                Asignatura
+                <select value={subject} onChange={(event) => { setSubject(event.target.value); setPage(0); }} className="h-9 min-w-[190px] rounded-lg border border-[#3a403b] bg-[#202421] px-3 text-xs font-medium normal-case tracking-normal text-[#e7ebe8] outline-none focus:border-[#718b77]">
+                  <option value="all">Todas las asignaturas</option>
+                  {["Matemáticas", "Lectura Crítica", "Ciencias Naturales", "Sociales y Ciudadanas", "Inglés"].map((item) => <option key={item} value={item}>{item}</option>)}
+                </select>
+              </label>
+              <button type="button" onClick={() => { setSubject("all"); setPage(0); }} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-[#a8cdb1] transition-colors hover:bg-[#202a22] hover:text-white">
+                <X className="h-3.5 w-3.5" /> Limpiar asignatura
+              </button>
+            </div>
+          )}
+
+          <div className="mt-1 overflow-x-auto">
+            <div className="min-w-[900px]">
+              <div className="grid grid-cols-[minmax(330px,2fr)_135px_175px_145px_125px_105px] items-center gap-4 border-b border-[#343937] px-4 py-3 text-[10px] font-semibold text-[#a5ada7]">
+                <span>Contenido</span>
+                <span>Formato</span>
+                <span>Asignatura</span>
+                <span>Estado</span>
+                <span>Fecha</span>
+                <span>Acceso</span>
               </div>
-            ) : recent.length === 0 ? (
-              <div className="flex min-h-[170px] flex-col items-center justify-center px-5 text-center">
-                <Library className="h-6 w-6 text-[#667169]" strokeWidth={1.5} />
-                <h3 className="mt-3 text-sm font-bold text-[#e0e6e1]">Todavía no has creado contenido</h3>
-                <p className="mt-1 max-w-sm text-xs leading-5 text-[#8b958e]">Tus cursos y materiales aparecerán aquí cuando empieces a publicarlos.</p>
-              </div>
-            ) : (
-              <div className="divide-y divide-[#2b302c]">
-                {recent.map((item) => (
-                  <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-[#191d1a] sm:px-5">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-[9px] font-bold uppercase tracking-[.12em] text-[#8d9890]">{item.content_type === "course" ? "Curso" : "Material ICFES"}</span>
-                        <span className={"rounded-full border px-2 py-0.5 text-[9px] font-semibold " + statusTone(item.publication_status)}>{statusLabel(item.publication_status)}</span>
+
+              {loading ? (
+                <div className="divide-y divide-[#282d29]" aria-live="polite" aria-label="Cargando publicaciones">
+                  {[0, 1, 2].map((item) => (
+                    <div key={item} className="grid grid-cols-[minmax(330px,2fr)_135px_175px_145px_125px_105px] items-center gap-4 px-4 py-4">
+                      <div className="flex items-center gap-4">
+                        <div className="h-[66px] w-[116px] animate-pulse rounded-md bg-[#252a26]" />
+                        <div className="flex-1 space-y-2">
+                          <div className="h-3 w-2/5 animate-pulse rounded bg-[#252a26]" />
+                          <div className="h-2.5 w-1/4 animate-pulse rounded bg-[#202421]" />
+                        </div>
                       </div>
-                      <p className="mt-1.5 truncate text-[12px] font-semibold text-[#e3e8e4]">{item.title}</p>
-                      <p className="mt-1 text-[10px] text-[#89938c]">{item.subject} · {formatDate(item.created_at)}</p>
+                      {[0, 1, 2, 3, 4].map((cell) => <div key={cell} className="h-3 w-3/4 animate-pulse rounded bg-[#252a26]" />)}
                     </div>
-                    {item.publication_status === "published" && (
-                      <Link href={"/explorador/" + item.id} className="inline-flex min-h-8 items-center gap-1 rounded-md px-2 text-[10px] font-semibold text-[#a8cdb1] hover:bg-[#202a22] hover:text-white">
-                        Abrir <ArrowRight className="h-3 w-3" />
+                  ))}
+                </div>
+              ) : pageItems.length === 0 ? (
+                <div className="flex min-h-[260px] flex-col items-center justify-center px-5 text-center">
+                  <Library className="h-6 w-6 text-[#707b73]" strokeWidth={1.5} />
+                  <h2 className="mt-3 text-sm font-bold text-[#e3e9e4]">{search || filter !== "all" || subject !== "all" ? "No encontramos publicaciones" : "Todavía no tienes publicaciones"}</h2>
+                  <p className="mt-1 max-w-sm text-xs leading-5 text-[#89948c]">{search || filter !== "all" || subject !== "all" ? "Cambia los filtros o prueba otra búsqueda." : "Tus cursos y materiales aparecerán aquí cuando los crees."}</p>
+                  {search || filter !== "all" || subject !== "all" ? (
+                    <button type="button" onClick={clearFilters} className="mt-3 text-xs font-semibold text-[#a8cdb1] hover:text-white">Limpiar filtros</button>
+                  ) : (
+                    <div className="mt-4 flex flex-wrap justify-center gap-2">
+                      <Link href="/profesor/crear" className="inline-flex h-9 items-center gap-2 rounded-full bg-[#f1f3f1] px-4 text-xs font-bold text-[#202421] hover:bg-white">
+                        <Clapperboard className="h-3.5 w-3.5" /> Crear curso
                       </Link>
-                    )}
-                  </div>
-                ))}
+                      <Link href="/profesor/material" className="inline-flex h-9 items-center gap-2 rounded-full border border-[#414743] px-4 text-xs font-semibold text-white hover:bg-[#202421]">
+                        <FileText className="h-3.5 w-3.5" /> Subir material
+                      </Link>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="divide-y divide-[#2b302c]">
+                  {pageItems.map((item) => (
+                    <article key={item.id} className="group grid grid-cols-[minmax(330px,2fr)_135px_175px_145px_125px_105px] items-center gap-4 px-4 py-3.5 transition-colors hover:bg-[#181b19]">
+                      <div className="flex min-w-0 items-center gap-4">
+                        <div className="h-[66px] w-[116px] shrink-0 overflow-hidden rounded-md bg-[#252a26]">
+                          <ContentThumbnail item={item} />
+                        </div>
+                        <div className="min-w-0">
+                          <h3 className="truncate text-[12px] font-semibold text-[#e7ebe8]">{item.title}</h3>
+                          <p className="mt-1 truncate text-[10px] text-[#8e9891]">{item.content_type === "course" ? item.course_name || "Curso en vídeo" : item.material_type || "Material ICFES"}</p>
+                          {item.publication_status === "published" && (
+                            <Link href={"/explorador/" + item.id} className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-[#a8cdb1] hover:text-white">
+                              Ver publicación <ArrowRight className="h-3 w-3" />
+                            </Link>
+                          )}
+                        </div>
+                      </div>
+                      <span className="text-[11px] text-[#c4cbc5]">{item.content_type === "course" ? "Curso en vídeo" : "Material ICFES"}</span>
+                      <span className="text-[11px] text-[#c4cbc5]">{item.subject}</span>
+                      <span className={"inline-flex w-fit rounded-full border px-2.5 py-1 text-[10px] font-semibold " + statusTone(item.publication_status)}>{statusLabel(item.publication_status)}</span>
+                      <span className="text-[11px] text-[#b6beb8]">{formatDate(item.published_at ?? item.created_at)}</span>
+                      <span className="text-[11px] text-[#c4cbc5]">{item.access_type === "premium" ? "Premium" : "Gratis"}</span>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {!loading && filtered.length > 0 && (
+            <div className="flex flex-wrap items-center justify-end gap-4 border-t border-[#343937] px-4 py-3 text-[11px] text-[#a2aaa4]">
+              <label className="flex items-center gap-2">
+                Filas por página:
+                <select value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(0); }} className="h-8 rounded-md bg-transparent px-1 font-semibold text-white outline-none">
+                  <option value={10}>10</option>
+                  <option value={30}>30</option>
+                  <option value={50}>50</option>
+                </select>
+              </label>
+              <span className="tabular-nums">{rangeStart}–{rangeEnd} de {filtered.length}</span>
+              <div className="flex items-center gap-1">
+                <button type="button" onClick={() => setPage(0)} disabled={safePage === 0} aria-label="Primera página" className="rounded p-2 hover:bg-[#252a26] disabled:opacity-30"><ArrowLeft className="h-3.5 w-3.5" /></button>
+                <button type="button" onClick={() => setPage((value) => Math.max(0, value - 1))} disabled={safePage === 0} aria-label="Página anterior" className="rounded p-2 hover:bg-[#252a26] disabled:opacity-30"><ArrowLeft className="h-3.5 w-3.5" /></button>
+                <button type="button" onClick={() => setPage((value) => Math.min(pageCount - 1, value + 1))} disabled={safePage >= pageCount - 1} aria-label="Página siguiente" className="rounded p-2 hover:bg-[#252a26] disabled:opacity-30"><ArrowRight className="h-3.5 w-3.5" /></button>
+                <button type="button" onClick={() => setPage(pageCount - 1)} disabled={safePage >= pageCount - 1} aria-label="Última página" className="rounded p-2 hover:bg-[#252a26] disabled:opacity-30"><ArrowRight className="h-3.5 w-3.5" /></button>
               </div>
-            )}
-          </section>
+            </div>
+          )}
         </div>
       </section>
     </main>

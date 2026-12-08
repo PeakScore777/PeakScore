@@ -81,7 +81,7 @@ testCase("Premium hides public visibility and scheduling choices behind a commer
 testCase("Premium private saving leaves the content editable as a draft", () => {
   assert.match(wizard, /if \(isPremiumDraft\) \{[\s\S]*Leave the row as "draft"/);
   assert.match(wizard, /setPublishedStatus\("draft"\)/);
-  assert.match(wizard, /Tu contenido Premium quedó guardado como borrador privado/);
+  assert.match(wizard, /Tu contenido Premium se guardó en Borradores privados/);
   assert.match(creatorHome, /"draft", label: "Borradores"/);
   assert.match(creatorHome, /publication_status === "draft"/);
 });

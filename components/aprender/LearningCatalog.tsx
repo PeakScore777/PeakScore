@@ -233,7 +233,7 @@ function ExplorerCardThumbnail({
 
 function LearningExplorerSection() {
   const [activeSubject, setActiveSubject] = useState<(typeof EXPLORER_SUBJECTS)[number]>("Todos");
-  const [items, setItems] = useState<Array<ExplorerContent & { thumbnailUrl: string | null }>>([]);
+  const [items, setItems] = useState<Array<ExplorerContent & { thumbnailUrl: string | null; previewVideoUrl: string | null }>>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
 

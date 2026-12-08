@@ -376,14 +376,14 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
                 </div>
                 <label htmlFor="creator-edit-visibility" className="mt-4 block text-[10px] font-semibold text-[#98a49a]">Quién puede ver esta publicación</label>
                 <div className="relative mt-2">
-                  <select id="creator-edit-visibility" value={visibility} onChange={(event) => setVisibility(event.target.value as Publication["visibility"])} disabled={saving || item.publication_status === "pending_review"} className="h-11 w-full appearance-none rounded-lg border border-[#3c443d] bg-[#171d18] px-3 pr-9 text-xs font-semibold text-white outline-none transition-colors focus:border-[#a5b0a6]">
+                  <select id="creator-edit-visibility" value={visibility} onChange={(event) => setVisibility(event.target.value as Publication["visibility"])} disabled={saving || item.publication_status === "pending_review" || item.publication_status === "private"} className="h-11 w-full appearance-none rounded-lg border border-[#3c443d] bg-[#171d18] px-3 pr-9 text-xs font-semibold text-white outline-none transition-colors focus:border-[#a5b0a6]">
                     {item.publication_status !== "scheduled" && <option value="private">Privado</option>}
                     <option value="unlisted">No listado</option>
                     <option value="public">Público</option>
                   </select>
                   <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9ca69d]" />
                 </div>
-                <p className="mt-3 text-[11px] leading-5 text-[#929e94]">{visibilityDescription}</p>
+                <p className="mt-3 text-[11px] leading-5 text-[#929e94]">{item.publication_status === "private" ? "Esta publicación se guardó como privada. Para hacerla visible, vuelve a iniciar el proceso de publicación." : item.publication_status === "pending_review" ? "La visibilidad está bloqueada mientras se completa la revisión comercial." : visibilityDescription}</p>
                 <div className="mt-4 flex items-start gap-2 border-t border-[#2d352e] pt-3 text-[10px] leading-4 text-[#7f8a81]">
                   <LockKeyhole className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                   La visibilidad no cambia el estado de aprobación comercial ni publica un borrador automáticamente.

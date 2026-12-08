@@ -1,6 +1,7 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import { LoaderCircle, MessageCircle, Send } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 

@@ -18,7 +18,6 @@ import {
   X,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
-import CreatorStudioNav from "./CreatorStudioNav";
 
 type ContentType = "course" | "material";
 type PublicationStatus = "draft" | "published" | "pending_review" | "rejected";
@@ -256,11 +255,8 @@ export default function CreatorChannelContent() {
   }
 
   return (
-    <main className="min-h-[calc(100dvh-76px)] bg-[#0f1010] text-[#f1f3f1]">
-      <div className="mx-auto flex min-h-[calc(100dvh-76px)] max-w-[1800px] flex-col lg:flex-row">
-        <CreatorStudioNav />
-
-        <section className="min-w-0 flex-1 px-4 py-6 sm:px-7 lg:px-9 lg:py-8">
+    <main className="min-h-[calc(100dvh-134px)] bg-transparent text-[#f1f3f1]">
+        <section className="min-w-0 px-4 py-6 sm:px-7 lg:px-9 lg:py-8">
           <div className="mx-auto max-w-[1500px]">
             <header className="flex flex-wrap items-center justify-between gap-4">
               <div>
@@ -475,7 +471,6 @@ export default function CreatorChannelContent() {
             )}
           </div>
         </section>
-      </div>
     </main>
   );
 }

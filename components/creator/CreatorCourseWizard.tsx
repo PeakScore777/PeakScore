@@ -17,6 +17,7 @@ import {
   Upload,
   X,
   Plus,
+  Video,
 } from "lucide-react";
 
 const SUBJECTS = ["Matemáticas", "Lectura Crítica", "Ciencias Naturales", "Sociales y Ciudadanas", "Inglés"];

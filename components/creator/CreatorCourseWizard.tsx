@@ -92,6 +92,8 @@ function formatBytes(bytes: number): string {
 }
 
 const SCHEDULE_TIME_ZONE = "America/Bogota";
+const MAX_SCHEDULE_DATE = "2027-12-31";
+const MAX_SCHEDULE_MONTH = new Date(2027, 11, 1);
 
 function formatDateInputInTimeZone(date: Date, timeZone = SCHEDULE_TIME_ZONE): string {
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -573,13 +575,12 @@ export default function CreatorCourseWizard({
   const [access, setAccess] = useState<AccessType>("free");
   const [visibility, setVisibility] = useState<ContentVisibility>("private");
   const [publicationTiming, setPublicationTiming] = useState<PublicationTiming>("now");
-  const [scheduledDate, setScheduledDate] = useState(() =>
-    addDaysToDateInput(formatDateInputInTimeZone(new Date()), 1)
-  );
+  const [scheduledDate, setScheduledDate] = useState(() => {
+    const tomorrow = addDaysToDateInput(formatDateInputInTimeZone(new Date()), 1);
+    return tomorrow > MAX_SCHEDULE_DATE ? MAX_SCHEDULE_DATE : tomorrow;
+  });
   const [scheduledTime, setScheduledTime] = useState("00:00");
-  const [calendarMonth, setCalendarMonth] = useState(() =>
-    dateInputToCalendarDate(addDaysToDateInput(formatDateInputInTimeZone(new Date()), 1))
-  );
+  const [calendarMonth, setCalendarMonth] = useState(() => dateInputToCalendarDate(scheduledDate));
   const [isScheduleCalendarOpen, setIsScheduleCalendarOpen] = useState(false);
   const [publishedContentUrl, setPublishedContentUrl] = useState("");
   const [rightsConfirmed, setRightsConfirmed] = useState(false);
@@ -952,16 +953,19 @@ export default function CreatorCourseWizard({
   const scheduleReady = Boolean(
     scheduledAtDate &&
     Number.isFinite(scheduledAtDate.getTime()) &&
-    scheduledAtDate.getTime() >= Date.now() + 16 * 60 * 1000
+    scheduledAtDate.getTime() >= Date.now() + 16 * 60 * 1000 &&
+    scheduledDate <= MAX_SCHEDULE_DATE
   );
   const minimumScheduleDate = formatDateInputInTimeZone(new Date(Date.now() + 16 * 60 * 1000), SCHEDULE_TIME_ZONE);
   const tomorrowScheduleDate = addDaysToDateInput(formatDateInputInTimeZone(new Date(), SCHEDULE_TIME_ZONE), 1);
   const dayAfterTomorrowScheduleDate = addDaysToDateInput(tomorrowScheduleDate, 1);
   const visibleCalendarMonths = useMemo(
     () => [
-      buildCalendarMonth(calendarMonth),
-      buildCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1)),
-    ],
+      calendarMonth,
+      new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1),
+    ]
+      .filter((month) => month.getTime() <= MAX_SCHEDULE_MONTH.getTime())
+      .map(buildCalendarMonth),
     [calendarMonth],
   );
   const visibilityStepReady = access === "premium"
@@ -1700,6 +1704,27 @@ export default function CreatorCourseWizard({
 
                           {isScheduleCalendarOpen && (
                             <div role="dialog" aria-label="Seleccionar fecha de publicación" className="absolute left-0 top-full z-50 mt-2 w-[min(356px,calc(100vw-48px))] rounded-xl border border-[#454545] bg-[#252525] p-3 shadow-[0_18px_48px_rgba(0,0,0,.62)]">
+                              <style>{`
+                                .ps-creator-calendar-scroll {
+                                  scrollbar-width: thin;
+                                  scrollbar-color: #777 transparent;
+                                }
+                                .ps-creator-calendar-scroll::-webkit-scrollbar {
+                                  width: 5px;
+                                  background: transparent;
+                                }
+                                .ps-creator-calendar-scroll::-webkit-scrollbar-track {
+                                  background: transparent;
+                                }
+                                .ps-creator-calendar-scroll::-webkit-scrollbar-thumb {
+                                  border: 0;
+                                  border-radius: 999px;
+                                  background: #777;
+                                }
+                                .ps-creator-calendar-scroll::-webkit-scrollbar-thumb:hover {
+                                  background: #a0a0a0;
+                                }
+                              `}</style>
                               <div className="mb-3 flex items-center gap-2">
                                 <div className="min-w-0 flex-1 border-b border-[#a8a8a8] pb-1.5">
                                   <p className="truncate text-[13px] font-medium capitalize text-white">{formatScheduleDate(scheduledDate)}</p>
@@ -1717,7 +1742,8 @@ export default function CreatorCourseWizard({
                                   type="button"
                                   onClick={() => setCalendarMonth((current) => new Date(current.getFullYear(), current.getMonth() + 1, 1))}
                                   aria-label="Mes siguiente"
-                                  className="flex size-8 shrink-0 items-center justify-center rounded-full text-[#d6d6d6] transition-colors hover:bg-[#3a3a3a] hover:text-white"
+                                  disabled={calendarMonth.getTime() >= MAX_SCHEDULE_MONTH.getTime()}
+                                  className="flex size-8 shrink-0 items-center justify-center rounded-full text-[#d6d6d6] transition-colors hover:bg-[#3a3a3a] hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
                                 >
                                   <ChevronRight className="h-4 w-4" />
                                 </button>
@@ -1728,7 +1754,7 @@ export default function CreatorCourseWizard({
                                   <span key={weekday + index} className="py-2 text-[10px] font-medium text-[#b5b5b5]">{weekday}</span>
                                 ))}
                               </div>
-                              <div className="max-h-[330px] space-y-3 overflow-y-auto pr-1">
+                              <div className="ps-creator-calendar-scroll max-h-[330px] space-y-3 overflow-y-auto pr-1">
                                 {visibleCalendarMonths.map((month) => (
                                   <section key={month.key} aria-label={month.label}>
                                     <p className="mb-1 px-1 pt-1 text-[11px] font-semibold uppercase tracking-[.06em] text-[#c4c4c4]">{month.label}</p>
@@ -1741,9 +1767,9 @@ export default function CreatorCourseWizard({
                                             setScheduledDate(day.value);
                                             setIsScheduleCalendarOpen(false);
                                           }}
-                                          disabled={isSubmitting || day.value < minimumScheduleDate}
+                                          disabled={isSubmitting || day.value < minimumScheduleDate || day.value > MAX_SCHEDULE_DATE}
                                           aria-pressed={scheduledDate === day.value}
-                                          className={"mx-auto flex aspect-square w-full max-w-[38px] items-center justify-center rounded-full text-[12px] font-medium tabular-nums transition-colors disabled:cursor-not-allowed disabled:text-[#686868] " + (scheduledDate === day.value ? "bg-white font-semibold text-[#202020]" : day.value < minimumScheduleDate ? "text-[#686868]" : "text-[#eeeeee] hover:bg-[#424242]")}
+                                          className={"mx-auto flex aspect-square w-full max-w-[38px] items-center justify-center rounded-full text-[12px] font-medium tabular-nums transition-colors disabled:cursor-not-allowed disabled:text-[#686868] " + (scheduledDate === day.value ? "bg-white font-semibold text-[#202020]" : day.value < minimumScheduleDate || day.value > MAX_SCHEDULE_DATE ? "text-[#686868]" : "text-[#eeeeee] hover:bg-[#424242]")}
                                         >
                                           {day.day}
                                         </button>

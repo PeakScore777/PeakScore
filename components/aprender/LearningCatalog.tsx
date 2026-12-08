@@ -224,7 +224,7 @@ function ExplorerCardThumbnail({
           fill
           sizes="(min-width: 1280px) 33vw, (min-width: 640px) 50vw, 100vw"
           unoptimized
-          className="object-cover"
+          className="object-cover transition-transform duration-500 ease-out group-hover/thumbnail:scale-[1.045]"
         />
       ) : previewVideoUrl && shouldLoadVideo && !frameFailed ? (
         <video
@@ -403,15 +403,9 @@ function LearningExplorerSection() {
       </div>
 
       {loading ? (
-        <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-live="polite">
+        <div className="mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3" aria-live="polite">
           {[0, 1, 2].map((item) => (
-            <div key={item} className="overflow-hidden rounded-2xl border border-[#e0e8df] bg-white">
-              <div className="aspect-video animate-pulse bg-[#26382c]" />
-              <div className="space-y-2 p-4">
-                <div className="h-3 w-1/3 animate-pulse rounded bg-[#e9efe8]" />
-                <div className="h-5 w-3/4 animate-pulse rounded bg-[#e9efe8]" />
-              </div>
-            </div>
+            <div key={item} className="aspect-video animate-pulse rounded-[24px] bg-[#080808]" />
           ))}
         </div>
       ) : loadError ? (

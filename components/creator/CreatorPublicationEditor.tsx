@@ -115,11 +115,20 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
     function handleEscape(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
       event.preventDefault();
-      requestClose();
+      if (visibilityMenuOpen) {
+        setVisibilityMenuOpen(false);
+        return;
+      }
+      if (saving) return;
+      if (hasChanges) {
+        setAttemptedExit(true);
+        return;
+      }
+      onClose();
     }
     window.addEventListener("keydown", handleEscape);
     return () => window.removeEventListener("keydown", handleEscape);
-  });
+  }, [hasChanges, onClose, saving, visibilityMenuOpen]);
 
   function handleThumbnailChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0] ?? null;

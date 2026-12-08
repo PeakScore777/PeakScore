@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import {
@@ -51,7 +52,7 @@ export default function CreatorStudioFrame({ children }: Props) {
   const sidebar = (
     <div className="flex h-full min-h-0 flex-col bg-[#171a18] text-white">
       <div className={"flex h-[74px] shrink-0 items-center border-b border-[#2b302c] " + (collapsed ? "justify-center px-2" : "gap-3 px-5")}>
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] border border-[#414943] bg-[#202521] text-[14px] font-black tracking-[-.06em] text-white">PS</div>
+        <Image src="/peakscore/peakscore-community-mark.svg" alt="PeakScore" width={38} height={38} className="h-9 w-9 shrink-0 rounded-[10px] object-cover" priority />
         {!collapsed && (
           <div className="min-w-0">
             <p className="truncate text-[13px] font-extrabold tracking-[-.02em]">PeakScore</p>

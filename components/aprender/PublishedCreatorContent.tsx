@@ -45,6 +45,7 @@ type PublishedCreatorContentProps = {
     followerCount: number;
     viewerReaction: "like" | "dislike" | null;
     isFollowing: boolean;
+    isOwnContent: boolean;
     course_name: string | null;
     material_type: string | null;
     material_topic: string | null;
@@ -167,7 +168,7 @@ export default function PublishedCreatorContent({
                   initialFollowers={content.followerCount}
                   initialReaction={content.viewerReaction}
                   initialFollowing={content.isFollowing}
-                  isOwnContent={false}
+                  isOwnContent={content.isOwnContent}
                 />
               ) : (
                 <div className="text-xs text-[#777]">Interacciones no disponibles</div>

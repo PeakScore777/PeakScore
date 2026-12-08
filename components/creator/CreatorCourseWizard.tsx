@@ -30,6 +30,7 @@ type AccessType = "free" | "premium";
 type AssetKind = "course_video" | "material_file" | "thumbnail";
 type ChapterDraft = { id: string; title: string; file: File };
 type PreparedVideoPreview = { chapterId: string; sourceFile: File; file: File; url: string; cleanup: () => Promise<void> };
+type ThumbnailFrameOption = { id: string; file: File; previewUrl: string; timeLabel: string };
 
 const primaryButton =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#238447] px-5 text-sm font-semibold text-white shadow-[0_2px_5px_rgba(29,115,57,.12)] transition-colors hover:bg-[#1c713b] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#238447]/15 disabled:cursor-not-allowed disabled:opacity-45";
@@ -494,6 +495,12 @@ export default function CreatorCourseWizard({
   const [previewRetryKey, setPreviewRetryKey] = useState(0);
   const [videoPreviewUrl, setVideoPreviewUrl] = useState<string | null>(null);
   const [thumbnailPreviewUrl, setThumbnailPreviewUrl] = useState<string | null>(null);
+  const [isFramePickerOpen, setIsFramePickerOpen] = useState(false);
+  const [isGeneratingFrames, setIsGeneratingFrames] = useState(false);
+  const [framePickerError, setFramePickerError] = useState("");
+  const [thumbnailFrames, setThumbnailFrames] = useState<ThumbnailFrameOption[]>([]);
+  const [selectedFrameId, setSelectedFrameId] = useState("");
+  const thumbnailFramesRef = useRef<ThumbnailFrameOption[]>([]);
   const videoPreviewRef = useRef<HTMLVideoElement | null>(null);
 
   const steps = contentType === "course" ? COURSE_STEPS : MATERIAL_STEPS;
@@ -693,33 +700,169 @@ export default function CreatorCourseWizard({
     setThumbnailFile(file);
   }
 
-  function captureCurrentVideoFrame() {
-    const video = videoPreviewRef.current;
-    if (!video || video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
-      setFileError("Espera a que el vídeo esté listo para seleccionar un fotograma.");
-      return;
-    }
-
-    const canvas = document.createElement("canvas");
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    const context = canvas.getContext("2d");
-    if (!context) {
-      setFileError("No se pudo preparar el fotograma. Sube una miniatura desde tu dispositivo.");
-      return;
-    }
-
-    context.drawImage(video, 0, 0, canvas.width, canvas.height);
-    canvas.toBlob((blob) => {
-      if (!blob) {
-        setFileError("No se pudo generar la miniatura del vídeo.");
-        return;
-      }
-      const filename = (videoFile?.name.replace(/\\.[^.]+$/, "") || "peakscore-video") + "-miniatura.jpg";
-      setThumbnailFile(new File([blob], filename, { type: "image/jpeg" }));
-      setFileError("");
-    }, "image/jpeg", 0.92);
+  function replaceThumbnailFrames(nextFrames: ThumbnailFrameOption[]) {
+    thumbnailFramesRef.current.forEach((frame) => URL.revokeObjectURL(frame.previewUrl));
+    thumbnailFramesRef.current = nextFrames;
+    setThumbnailFrames(nextFrames);
   }
+
+  function closeFramePicker() {
+    if (isGeneratingFrames) return;
+    setIsFramePickerOpen(false);
+    setFramePickerError("");
+    setSelectedFrameId("");
+    replaceThumbnailFrames([]);
+  }
+
+  function waitForVideoEvent(video: HTMLVideoElement, eventName: "loadedmetadata" | "loadeddata"): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const onReady = () => {
+        video.removeEventListener(eventName, onReady);
+        video.removeEventListener("error", onError);
+        resolve();
+      };
+      const onError = () => {
+        video.removeEventListener(eventName, onReady);
+        video.removeEventListener("error", onError);
+        reject(new Error("No se pudo leer el vídeo para generar sus fotogramas."));
+      };
+      video.addEventListener(eventName, onReady, { once: true });
+      video.addEventListener("error", onError, { once: true });
+    });
+  }
+
+  function seekVideoTo(video: HTMLVideoElement, seconds: number): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const onSeeked = () => {
+        video.removeEventListener("seeked", onSeeked);
+        video.removeEventListener("error", onError);
+        resolve();
+      };
+      const onError = () => {
+        video.removeEventListener("seeked", onSeeked);
+        video.removeEventListener("error", onError);
+        reject(new Error("No se pudo extraer uno de los fotogramas."));
+      };
+      video.addEventListener("seeked", onSeeked, { once: true });
+      video.addEventListener("error", onError, { once: true });
+      try {
+        video.currentTime = seconds;
+      } catch (error) {
+        video.removeEventListener("seeked", onSeeked);
+        video.removeEventListener("error", onError);
+        reject(error);
+      }
+    });
+  }
+
+  function canvasToJpeg(canvas: HTMLCanvasElement): Promise<Blob> {
+    return new Promise((resolve, reject) => {
+      canvas.toBlob((blob) => {
+        if (blob) resolve(blob);
+        else reject(new Error("No se pudo crear la imagen del fotograma."));
+      }, "image/jpeg", 0.9);
+    });
+  }
+
+  function formatFrameTime(seconds: number) {
+    const whole = Math.max(0, Math.floor(seconds));
+    const minutes = Math.floor(whole / 60);
+    const remaining = whole % 60;
+    return minutes + ":" + String(remaining).padStart(2, "0");
+  }
+
+  async function openFramePicker() {
+    if (!videoPreviewUrl || !videoFile || isGeneratingFrames) return;
+
+    setIsFramePickerOpen(true);
+    setIsGeneratingFrames(true);
+    setFramePickerError("");
+    setSelectedFrameId("");
+    replaceThumbnailFrames([]);
+
+    const source = document.createElement("video");
+    source.preload = "auto";
+    source.muted = true;
+    source.playsInline = true;
+    source.src = videoPreviewUrl;
+    source.load();
+
+    const generated: ThumbnailFrameOption[] = [];
+
+    try {
+      if (source.readyState < HTMLMediaElement.HAVE_METADATA) {
+        await waitForVideoEvent(source, "loadedmetadata");
+      }
+
+      const duration = source.duration;
+      if (!Number.isFinite(duration) || duration <= 0) {
+        throw new Error("El vídeo todavía no tiene una duración válida.");
+      }
+
+      const safeEnd = Math.max(0.05, duration - Math.min(0.15, duration * 0.04));
+      const rawTimes = duration > 1.5
+        ? [duration * 0.2, duration * 0.5, duration * 0.8]
+        : [Math.min(0.08, safeEnd * 0.2), Math.min(duration * 0.5, safeEnd), safeEnd];
+      const times = rawTimes.map((time) => Math.max(0, Math.min(safeEnd, time)));
+
+      const canvas = document.createElement("canvas");
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("No se pudo preparar el selector de fotogramas.");
+
+      for (let index = 0; index < 3; index += 1) {
+        const time = times[index];
+        await seekVideoTo(source, time);
+        if (source.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+          await waitForVideoEvent(source, "loadeddata");
+        }
+        if (!source.videoWidth || !source.videoHeight) {
+          throw new Error("El vídeo no entregó una imagen válida para la miniatura.");
+        }
+
+        const maxWidth = 960;
+        const scale = Math.min(1, maxWidth / source.videoWidth);
+        canvas.width = Math.max(1, Math.round(source.videoWidth * scale));
+        canvas.height = Math.max(1, Math.round(source.videoHeight * scale));
+        context.drawImage(source, 0, 0, canvas.width, canvas.height);
+
+        const blob = await canvasToJpeg(canvas);
+        const baseName = videoFile.name.replace(/\.[^.]+$/, "") || "peakscore-video";
+        const file = new File([blob], baseName + "-fotograma-" + (index + 1) + ".jpg", { type: "image/jpeg" });
+        generated.push({
+          id: "frame-" + index,
+          file,
+          previewUrl: URL.createObjectURL(blob),
+          timeLabel: formatFrameTime(time),
+        });
+      }
+
+      replaceThumbnailFrames(generated);
+      setSelectedFrameId(generated[1]?.id ?? generated[0]?.id ?? "");
+    } catch (error) {
+      generated.forEach((frame) => URL.revokeObjectURL(frame.previewUrl));
+      setFramePickerError(error instanceof Error ? error.message : "No se pudieron generar los fotogramas.");
+    } finally {
+      source.pause();
+      source.removeAttribute("src");
+      source.load();
+      setIsGeneratingFrames(false);
+    }
+  }
+
+  function confirmFrameSelection() {
+    const selected = thumbnailFrames.find((frame) => frame.id === selectedFrameId);
+    if (!selected) return;
+    setThumbnailFile(selected.file);
+    setFileError("");
+    setIsFramePickerOpen(false);
+    setFramePickerError("");
+    setSelectedFrameId("");
+    replaceThumbnailFrames([]);
+  }
+
+  useEffect(() => () => {
+    thumbnailFramesRef.current.forEach((frame) => URL.revokeObjectURL(frame.previewUrl));
+  }, []);
 
   const canContinue = [
     Boolean(selectedFile),
@@ -1073,7 +1216,7 @@ export default function CreatorCourseWizard({
                       <ImagePlus className="h-4 w-4" /> Subir archivo
                       <input type="file" accept="image/png,image/jpeg,image/webp" onChange={handleThumbnailChange} disabled={isSubmitting} className="sr-only" />
                     </label>
-                    <button type="button" onClick={captureCurrentVideoFrame} disabled={!videoPreviewUrl || isSubmitting} className="inline-flex h-9 items-center gap-2 rounded-full border border-[#5a5a5a] px-3 text-xs font-semibold text-[#d2d2d2] transition-colors hover:bg-[#333] disabled:cursor-not-allowed disabled:opacity-40">
+                    <button type="button" onClick={() => void openFramePicker()} disabled={!videoPreviewUrl || isSubmitting} className="inline-flex h-9 items-center gap-2 rounded-full border border-[#5a5a5a] px-3 text-xs font-semibold text-[#d2d2d2] transition-colors hover:bg-[#333] disabled:cursor-not-allowed disabled:opacity-40">
                       <Video className="h-4 w-4" /> Seleccionar desde el vídeo
                     </button>
                   </div>
@@ -1237,7 +1380,7 @@ export default function CreatorCourseWizard({
         {submitMessage && <p className="mb-3 rounded-lg border border-[#456b4d] bg-[#1d2a21] px-3 py-2 text-xs text-[#c7e2ce]">{submitMessage}</p>}
         {step > 0 && (
           <div className="flex items-center justify-between gap-3">
-            <button type="button" onClick={() => setStep((value) => Math.max(1, value - 1))} disabled={isSubmitting || step === 1} className="inline-flex h-10 items-center gap-2 rounded-full px-4 text-xs font-semibold text-[#d1d1d1] transition-colors hover:bg-[#333] disabled:opacity-35"><ArrowLeft className="h-3.5 w-3.5" /> Anterior</button>
+            <button type="button" onClick={() => setStep((value) => Math.max(1, value - 1))} disabled={isSubmitting || step === 1} className="inline-flex h-11 min-w-[132px] items-center justify-center rounded-full border border-[#555] bg-[#303030] px-7 text-[13px] font-bold text-[#ededed] shadow-[0_3px_12px_rgba(0,0,0,.18)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#777] hover:bg-[#3b3b3b] hover:text-white hover:shadow-[0_7px_20px_rgba(0,0,0,.28)] active:translate-y-0 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-35">Anterior</button>
             {publishedStatus ? (
               <button type="button" onClick={() => onClose?.()} className="inline-flex h-10 items-center gap-2 rounded-full bg-[#f2f2f2] px-6 text-xs font-bold text-[#202020] hover:bg-white">Cerrar</button>
             ) : step < steps.length - 1 ? (
@@ -1322,6 +1465,63 @@ export default function CreatorCourseWizard({
           </div>
         </main>
       )}
+
+        {isFramePickerOpen && (
+          <div
+            className="fixed inset-0 z-[10020] flex items-center justify-center bg-black/75 p-3 sm:p-5"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget && !isGeneratingFrames) closeFramePicker();
+            }}
+          >
+            <section role="dialog" aria-modal="true" aria-labelledby="frame-picker-title" className="flex max-h-[min(430px,calc(100dvh-28px))] w-[min(800px,calc(100vw-24px))] flex-col overflow-hidden rounded-[22px] border border-[#444] bg-[#202020] text-[#ededed] shadow-[0_30px_90px_rgba(0,0,0,.7)]">
+              <header className="flex h-[72px] shrink-0 items-center justify-between border-b border-[#414141] px-5 sm:px-7">
+                <h2 id="frame-picker-title" className="text-[17px] font-bold tracking-[-.02em] text-white">Selecciona un fotograma de tu vídeo</h2>
+                <button type="button" onClick={closeFramePicker} disabled={isGeneratingFrames} aria-label="Cerrar selector de fotogramas" className="flex h-9 w-9 items-center justify-center rounded-lg text-[#c7c7c7] transition-colors hover:bg-[#353535] hover:text-white disabled:opacity-40"><X className="h-5 w-5" /></button>
+              </header>
+
+              <div className="min-h-[150px] flex-1 overflow-y-auto px-5 py-6 sm:px-7">
+                {isGeneratingFrames ? (
+                  <div className="flex min-h-[150px] flex-col items-center justify-center gap-3 text-center">
+                    <LoaderCircle className="h-7 w-7 animate-spin text-[#a8c6e4]" />
+                    <p className="text-xs font-medium text-[#c6c6c6]">Preparando tres fotogramas del vídeo...</p>
+                  </div>
+                ) : framePickerError ? (
+                  <div role="alert" className="flex min-h-[150px] items-center justify-center text-center">
+                    <p className="max-w-md text-xs leading-5 text-[#e5a6a0]">{framePickerError}</p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
+                    {thumbnailFrames.map((frame, index) => {
+                      const active = selectedFrameId === frame.id;
+                      return (
+                        <button
+                          key={frame.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          aria-label={"Elegir fotograma " + (index + 1) + " en " + frame.timeLabel}
+                          onClick={() => setSelectedFrameId(frame.id)}
+                          className={"group overflow-hidden rounded-xl border-2 bg-[#151515] text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-[#999] hover:shadow-[0_8px_24px_rgba(0,0,0,.28)] " + (active ? "border-white ring-2 ring-white/20" : "border-[#3d3d3d]")}
+                        >
+                          <img src={frame.previewUrl} alt={"Fotograma " + (index + 1)} className="aspect-video w-full object-cover" />
+                          <span className="flex items-center justify-between px-3 py-2 text-[10px] font-semibold text-[#c4c4c4]">
+                            <span>Fotograma {index + 1}</span>
+                            <span className="tabular-nums text-[#9c9c9c]">{frame.timeLabel}</span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-[#414141] px-5 py-3 sm:px-7">
+                <button type="button" onClick={closeFramePicker} disabled={isGeneratingFrames} className="inline-flex h-10 min-w-[112px] items-center justify-center rounded-full border border-[#505050] bg-[#303030] px-5 text-xs font-semibold text-[#ededed] transition-colors hover:bg-[#3a3a3a] disabled:opacity-40">Cancelar</button>
+                <button type="button" onClick={confirmFrameSelection} disabled={isGeneratingFrames || !selectedFrameId || thumbnailFrames.length !== 3} className="inline-flex h-10 min-w-[112px] items-center justify-center rounded-full bg-[#f3f4f3] px-6 text-xs font-bold text-[#202020] shadow-[0_3px_12px_rgba(0,0,0,.18)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-white hover:shadow-[0_7px_20px_rgba(0,0,0,.28)] active:translate-y-0 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-40">Listo</button>
+              </footer>
+            </section>
+          </div>
+        )}
     </>
   );
 }

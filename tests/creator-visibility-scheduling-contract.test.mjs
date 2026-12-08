@@ -69,16 +69,16 @@ testCase("student access options use the visibility-row pattern with a visible P
 });
 
 testCase("the premium date and time picker defaults to tomorrow at midnight in Bogota", () => {
-  assert.match(wizard, /const SCHEDULE_TIME_ZONE = "America\\/Bogota"/);
-  assert.match(wizard, /addDaysToDateInput\\(formatDateInputInTimeZone\\(new Date\\(\\)\\), 1\\)/);
-  assert.match(wizard, /const \\[scheduledTime, setScheduledTime\\] = useState\\("00:00"\\)/);
-  assert.match(wizard, /label: "Mañana"/);
-  assert.match(wizard, /label: "Pasado mañana"/);
-  assert.match(wizard, /role="dialog" aria-label="Seleccionar fecha de publicación"/);
-  assert.match(wizard, /role="dialog" aria-label="Seleccionar hora de publicación"/);
-  assert.match(wizard, /dateTimeInTimeZone\\(scheduledDate, scheduledTime, SCHEDULE_TIME_ZONE\\)/);
-  assert.match(wizard, /minimumScheduleDate = formatDateInputInTimeZone\\(new Date\\(Date\\.now\\(\\) \\+ 16 \\* 60 \\* 1000\\), SCHEDULE_TIME_ZONE\\)/);
-  assert.match(wizard, /Formato de 12 horas/);
+  assert.ok(wizard.includes('const SCHEDULE_TIME_ZONE = "America/Bogota";'));
+  assert.ok(wizard.includes("addDaysToDateInput(formatDateInputInTimeZone(new Date()), 1)"));
+  assert.ok(wizard.includes('const [scheduledTime, setScheduledTime] = useState("00:00");'));
+  assert.ok(wizard.includes('label: "Mañana"'));
+  assert.ok(wizard.includes('label: "Pasado mañana"'));
+  assert.ok(wizard.includes('role="dialog" aria-label="Seleccionar fecha de publicación"'));
+  assert.ok(wizard.includes('role="dialog" aria-label="Seleccionar hora de publicación"'));
+  assert.ok(wizard.includes("dateTimeInTimeZone(scheduledDate, scheduledTime, SCHEDULE_TIME_ZONE)"));
+  assert.ok(wizard.includes("const minimumScheduleDate = formatDateInputInTimeZone(new Date(Date.now() + 16 * 60 * 1000), SCHEDULE_TIME_ZONE);"));
+  assert.ok(wizard.includes("Formato de 12 horas"));
 });
 
 testCase("Premium hides public visibility and scheduling choices behind a commercial-review flow", () => {

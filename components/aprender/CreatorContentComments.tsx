@@ -105,6 +105,7 @@ export default function CreatorContentComments({
   const [avatarUrls, setAvatarUrls] = useState<Map<string, string>>(new Map());
   const [userId, setUserId] = useState("");
   const [body, setBody] = useState("");
+  const [composerActive, setComposerActive] = useState(false);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
@@ -345,6 +346,8 @@ export default function CreatorContentComments({
     if (success) {
       setBody("");
       setEmojiPickerOpen(false);
+      setComposerActive(false);
+      textareaRef.current?.blur();
     }
     setSending(false);
   }
@@ -695,7 +698,9 @@ export default function CreatorContentComments({
   function cancelDraft() {
     setBody("");
     setEmojiPickerOpen(false);
+    setComposerActive(false);
     setError("");
+    textareaRef.current?.blur();
   }
 
   return (
@@ -708,12 +713,24 @@ export default function CreatorContentComments({
 
       <div className="flex items-start gap-3">
         {avatarFor(userId, "Tu perfil", "size-9")}
-        <form onSubmit={submitComment} className="min-w-0 flex-1 border-b border-[#d4d4d4] pb-3">
+        <form
+          onSubmit={submitComment}
+          onFocusCapture={() => setComposerActive(true)}
+          onBlurCapture={(event) => {
+            const nextTarget = event.relatedTarget as Node | null;
+            if (!nextTarget || !event.currentTarget.contains(nextTarget)) {
+              setComposerActive(false);
+              setEmojiPickerOpen(false);
+            }
+          }}
+          className="min-w-0 flex-1 border-b border-[#d4d4d4] pb-3"
+        >
           <textarea ref={textareaRef} id={"creator-content-comment-" + contentId}
             value={body} onChange={(event) => setBody(event.target.value.slice(0, 2000))}
             maxLength={2000} rows={1} placeholder="Añade un comentario..." aria-label="Añade un comentario"
             className="block min-h-[46px] max-h-[240px] w-full resize-none overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-0 border-b border-transparent bg-transparent px-0 py-3 text-sm leading-6 text-[#222] outline-none placeholder:text-[#929292] transition-colors focus:border-[#777]" />
 
+          {composerActive && (
           <div className="relative mt-2 flex min-h-9 items-center justify-end gap-2" ref={emojiPickerRef}>
             {emojiPickerOpen && (
               <div className="absolute bottom-full right-0 z-20 mb-2 flex items-center gap-1 rounded-xl border border-[#dedede] bg-white p-2 shadow-[0_8px_28px_rgba(0,0,0,.13)]">
@@ -740,6 +757,7 @@ export default function CreatorContentComments({
               Enviar
             </button>
           </div>
+          )}
         </form>
       </div>
 

@@ -994,11 +994,12 @@ export default function CreatorCourseWizard({
   }
 
   async function submitContent() {
-    if (!selectedFile || !rightsConfirmed || isSubmitting || publishedStatus) return;
+    if (!selectedFile || !rightsConfirmed || !canContinue || isSubmitting || publishedStatus) return;
 
     setIsSubmitting(true);
     setSubmitError("");
     setSubmitMessage("");
+    setPublishedContentUrl("");
     setUploadProgress(0);
 
     let contentId = "";
@@ -1029,6 +1030,8 @@ export default function CreatorCourseWizard({
         material_topic: contentType === "material" ? materialFocus.trim() : null,
         access_type: access,
         price_band: access === "premium" ? priceBand : null,
+        visibility,
+        scheduled_at: access === "free" && publicationTiming === "scheduled" ? scheduledAtIso : null,
       });
       if (contentError) throw contentError;
 
@@ -1105,9 +1108,23 @@ export default function CreatorCourseWizard({
       if (submitError) throw submitError;
 
       const status = (submitted as { publication_status?: string } | null)?.publication_status;
-      if (status === "published") {
+      if (status === "private") {
+        setPublishedStatus("private");
+        setSubmitMessage("Tu contenido se guardó como privado. Solo tú puedes verlo desde Creator Studio.");
+      } else if (status === "scheduled") {
+        setPublishedStatus("scheduled");
+        const releaseLabel = scheduledAtDate
+          ? new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeStyle: "short" }).format(scheduledAtDate)
+          : "la fecha elegida";
+        setSubmitMessage("Publicación programada para " + releaseLabel + ". Se activará en el siguiente ciclo automático, con un margen máximo aproximado de 15 minutos.");
+      } else if (status === "published") {
         setPublishedStatus("published");
-        setSubmitMessage("Tu contenido gratuito ya está publicado en el Explorador.");
+        if (visibility === "unlisted") {
+          setPublishedContentUrl(window.location.origin + "/explorador/" + contentId);
+          setSubmitMessage("Tu contenido gratuito quedó publicado como No listado. No aparecerá en el Explorador; comparte su enlace con tus estudiantes.");
+        } else {
+          setSubmitMessage("Tu contenido gratuito ya está publicado en el Explorador de PeakScore.");
+        }
       } else {
         setPublishedStatus("pending_review");
         setSubmitMessage("Tu contenido premium se guardó y quedó pendiente de revisión comercial. Todavía no se vende ni se desbloquea para estudiantes.");

@@ -527,7 +527,7 @@ export default function CreatorContentComments({
     return descendants;
   }
 
-  function renderComment(comment: CommentRow, depth = 0, compactPreview = false): ReactNode {
+  function renderComment(comment: CommentRow, depth = 0, compactPreview = false, forceExpanded = false): ReactNode {
     const name = names.get(comment.user_id) ?? (comment.user_id === userId ? "Tú" : "Estudiante PeakScore");
     const handle = handles.get(comment.user_id);
     const label = handle ? "@" + handle : name;
@@ -535,7 +535,7 @@ export default function CreatorContentComments({
     const canManage = userId === creatorId;
     const children = childrenByParent.get(comment.id) ?? [];
     const descendants = compactPreview ? [] : collectDescendants(comment.id);
-    const expanded = expandedReplyIds.has(comment.id) || replyingTo === comment.id;
+    const expanded = forceExpanded || expandedReplyIds.has(comment.id) || replyingTo === comment.id;
     const bestReply = descendants.length > 0
       ? [...descendants].sort((a, b) => {
           const likesDifference = (reactionStats.get(b.id)?.likes ?? 0) - (reactionStats.get(a.id)?.likes ?? 0);
@@ -692,9 +692,9 @@ export default function CreatorContentComments({
         {!compactPreview && descendants.length > 0 && (
           <div className="pb-1">
             {expanded
-              ? children.map((child) => renderComment(child, depth + 1))
+              ? children.map((child) => renderComment(child, depth + 1, false, true))
               : bestReply && renderComment(bestReply, depth + 1, true)}
-            {descendants.length > 1 && (
+            {descendants.length > 1 && !forceExpanded && (
               <button type="button" onClick={() => toggleReplies(comment.id)}
                 className={"mt-1 inline-flex items-center gap-2 rounded-full py-1.5 pr-3 text-[11px] font-bold transition-colors hover:bg-[#f0f0f0] dark:text-[#eee] dark:hover:bg-[#292929] " + (depth > 0 ? "ml-0" : "ml-11 sm:ml-[52px]")}>
                 {expanded ? "Ver menos" : "Ver más · " + descendants.length + (descendants.length === 1 ? " respuesta" : " respuestas")}

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import CreatorContentComments from "@/components/aprender/CreatorContentComments";
 import {
   ArrowLeft,
   BookOpen,
@@ -127,6 +128,10 @@ export default function PublishedCreatorContent({
                 <p className="mt-4 text-xs font-semibold text-[#58745d]">Tema ICFES: {content.material_topic}</p>
               )}
             </section>
+
+            {content.content_type === "course" && content.publication_status === "published" && content.access_type === "free" && content.visibility !== "private" && (
+              <CreatorContentComments contentId={content.id} />
+            )}
           </section>
 
           <aside className="min-w-0 rounded-2xl border border-[#e1e8e1] bg-white p-5">

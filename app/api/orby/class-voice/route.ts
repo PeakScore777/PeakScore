@@ -51,6 +51,9 @@ export async function POST(request: Request) {
               voiceConfig: { prebuiltVoiceConfig: { voiceName: OMEGAX_CLASS_VOICE_NAME } },
             },
             contextWindowCompression: { slidingWindow: {} },
+            // A text transcript of the audio Live produces: the page uses it to
+            // know when the sentence has been fully said and stop a repeat.
+            outputAudioTranscription: {},
           },
         },
       },

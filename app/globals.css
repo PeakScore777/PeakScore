@@ -14770,6 +14770,21 @@ html:has(.peakscore-help-permissions)::-webkit-scrollbar-corner {
 @keyframes omx-dot { 50% { opacity: .95; transform: scale(1.15); } }
 
 .omx-item.omx-diagram-item { width: 100%; max-width: 440px; align-self: flex-start; margin: 6px 0 10px; }
+/* Hand-drawn figures: each new part strokes in, then its leader line and label. */
+.omx-item.omx-sketch-item { width: 100%; max-width: 520px; align-self: flex-start; margin: 4px 0 10px; }
+.omx-sketch text { font-family: var(--font-handwriting), "Kalam", cursive; fill: #1d1d1b; }
+.omx-sketch-title { font-size: 4.6px; font-weight: 700; }
+.omx-sketch-text { font-size: 3.6px; opacity: 0; animation: omx-sketch-fade 380ms ease-out 900ms forwards; }
+.omx-sketch-stroke { stroke-dasharray: 1; stroke-dashoffset: 1; animation: omx-draw 820ms cubic-bezier(.35,.6,.25,1) var(--omx-part-delay, 0ms) forwards; }
+.omx-sketch-detail { animation-delay: calc(var(--omx-part-delay, 0ms) + 520ms); }
+.omx-sketch-fill { opacity: 0; animation: omx-sketch-fade 500ms ease-out calc(var(--omx-part-delay, 0ms) + 650ms) forwards; }
+.omx-sketch-leader { stroke-dasharray: 1; stroke-dashoffset: 1; animation: omx-draw 420ms ease-out 650ms forwards; }
+.omx-sketch-dot { opacity: 0; animation: omx-sketch-fade 200ms ease-out 650ms forwards; }
+.omx-sketch-label.is-pointed .omx-sketch-text { font-weight: 700; fill: #d4425a; }
+.omx-sketch-pulse { opacity: .55; animation: omx-sketch-pulse 1.4s ease-in-out infinite; }
+@keyframes omx-sketch-fade { to { opacity: 1; } }
+@keyframes omx-sketch-pulse { 50% { opacity: .15; } }
+@media (prefers-reduced-motion: reduce) { .omx-sketch-stroke, .omx-sketch-leader { animation: none; stroke-dashoffset: 0; } .omx-sketch-text, .omx-sketch-fill, .omx-sketch-dot { animation: none; opacity: 1; } .omx-sketch-pulse { animation: none; } }
 .omx-diagram text { font-family: var(--font-handwriting), "Kalam", cursive; }
 .omx-diagram-title { fill: #1d1d1b; }
 .omx-diagram-node { opacity: 0; animation: omx-char-in 1ms linear forwards; }

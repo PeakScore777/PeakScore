@@ -317,7 +317,7 @@ test("no repeated sentences: no filler line, no re-teaching, queued lines sent, 
   assert.match(route, /queued: clean\(body\?\.queued, 1_500\)/);
   assert.match(proto, /Lo que YA tienes preparado/);
   // The same sentence is never voiced twice in a row of recent lines.
-  assert.match(engine, /if \(recentLinesRef\.current\.includes\(spoken\)\) return;/);
+  assert.match(engine, /recentLinesRef\.current\.includes\(spoken\) \|\| recentLinesRef\.current\.some\(\(line\) => nearDuplicate\(line, spoken\)\)/);
 });
 
 test("mic interruptions are live: the teacher stops on speech, commits on a short silence", async () => {
@@ -381,4 +381,38 @@ test("a Saber 11 question keeps its context text, stem and options together on t
   // No copy pause inside a question: the parts are written one after another.
   assert.match(engine, /if \(copyPauseDueRef\.current && !questionGroupRef\.current\)/);
   assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /ESTE TEXTO ES OBLIGATORIO Y VA EN EL MISMO BLOQUE/);
+});
+
+test("hand-drawn sketches: validated parts, drawn part by part, pointed at", async () => {
+  const proto = await import(await compile("../lib/ai/omegax-stream-protocol.ts"));
+  const sketch = proto.sanitizeOmegaXAction({ a: "sketch", id: "s1", title: "Célula", parts: [
+    { id: "mem", shape: "blob", x: 50, y: 38, w: 86, h: 64, color: "blue", fill: true, label: "Membrana celular", side: "top" },
+    { id: "nuc", shape: "circle", x: 45, y: 40, r: 12, color: "purple", label: "Núcleo" },
+    { id: "bad", shape: "hexagon", x: 1, y: 1 },
+    { id: "mem", shape: "circle", x: 1, y: 1 },
+    { id: "far", shape: "circle", x: 900, y: -40, w: 5, h: 5, color: "neon" },
+  ] });
+  assert.equal(sketch.parts.length, 3, "unknown shapes and duplicate ids are dropped");
+  assert.equal(sketch.parts[1].w, 24, "r becomes a diameter");
+  assert.deepEqual([sketch.parts[2].x, sketch.parts[2].y, sketch.parts[2].color], [100, 0, "blue"], "out-of-canvas values are clamped, unknown colors default");
+  assert.deepEqual(proto.sanitizeOmegaXAction({ a: "point", target: "s1", part: "nuc" }), { a: "point", target: "s1", part: "nuc" });
+  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /DIBUJAS EN VIVO, SIEMPRE/);
+  assert.ok(proto.OMEGAX_BLOCK_FORMATS.length >= 8);
+  const engine = (await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
+  // Re-sending the same sketch id keeps earlier parts and adds the new ones.
+  assert.match(engine, /for \(const part of action\.parts\) known\.set\(part\.id, part\);/);
+});
+
+test("Live repeat cut: the transcript of the audio ends the line once the sentence is said", async () => {
+  const live = (await readFile(new URL("../components/aprender/omegax-live-voice.ts", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
+  const route = (await readFile(new URL("../app/api/orby/class-voice/route.ts", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
+  assert.match(route, /outputAudioTranscription: \{\}/);
+  assert.match(live, /spokenCoverage\(line\.text, line\.heard\) >= 0\.92/);
+  assert.match(live, /return 2\.5 \+ words \* 0\.7;/);
+  const source = live.replace(/^"use client";/, "").replace(/import type[^\n]*\n/, "");
+  const ts = (await import("typescript")).default;
+  const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const mod = await import("data:text/javascript;base64," + Buffer.from(js).toString("base64"));
+  assert.equal(mod.spokenCoverage("La mitosis divide la célula", "la mitosis divide la celula"), 1);
+  assert.ok(mod.spokenCoverage("La mitosis divide la célula en dos", "la mitosis") < 0.5);
 });

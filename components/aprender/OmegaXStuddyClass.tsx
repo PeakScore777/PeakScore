@@ -17,14 +17,15 @@ import { createPortal } from "react-dom";
 import { Keyboard, LogOut, Mic, MicOff, Pause, Play, Send, Volume2, VolumeX } from "lucide-react";
 import { IllustrationImage } from "@/components/aprender/OrbyBoard";
 import { createOrbyTeachingIllustration } from "@/components/aprender/orby-illustration-client";
+import { OmegaXSketch } from "@/components/aprender/OmegaXSketch";
 import { OmegaXLiveVoice, type OmegaXLiveLine } from "@/components/aprender/omegax-live-voice";
 import { pauseOmegaXAudio, playPcmStream, resumeOmegaXAudio, unlockOmegaXAudio } from "@/components/aprender/omegax-pcm-player";
-import { createOmegaXLineParser, type OmegaXAction, type OmegaXClassEvent, type OmegaXColor, type OmegaXMarkColor, type OmegaXWriteStyle } from "@/lib/ai/omegax-stream-protocol";
+import { createOmegaXLineParser, type OmegaXAction, type OmegaXClassEvent, type OmegaXColor, type OmegaXMarkColor, type OmegaXSketchPart, type OmegaXWriteStyle } from "@/lib/ai/omegax-stream-protocol";
 import type { OrbyIllustrationLabel } from "@/lib/ai/orby-illustration";
 
 type BoardElement = {
   id: string;
-  kind: "title" | "write" | "image" | "diagram";
+  kind: "title" | "write" | "image" | "diagram" | "sketch";
   col: number;
   style?: OmegaXWriteStyle;
   text?: string;
@@ -37,6 +38,7 @@ type BoardElement = {
   group?: string;
   image?: { status: "loading" | "ready" | "failed"; caption: string; src?: string; labels?: OrbyIllustrationLabel[] };
   diagram?: Extract<OmegaXAction, { a: "diagram" }>;
+  sketch?: { title: string; parts: OmegaXSketchPart[]; pointed?: string };
   bornAt: number;
 };
 
@@ -113,6 +115,18 @@ function createRecognition(): RecognitionLike | null {
   return ctor ? new ctor() : null;
 }
 
+/** Two lines say essentially the same thing: ≥ 75 % of the meaningful words are shared. */
+function nearDuplicate(previous: string, next: string): boolean {
+  const meaningful = (value: string) => new Set(value.split(" ").filter((word) => word.length > 3));
+  const a = meaningful(previous);
+  const b = meaningful(next);
+  if (b.size < 4 || a.size < 4) return false;
+  let shared = 0;
+  for (const word of b) if (a.has(word)) shared += 1;
+  // Measured on the NEW line: it is a repeat when it adds almost nothing new.
+  return shared / b.size >= 0.75;
+}
+
 function normalizeForEcho(value: string) {
   return value.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9ñ ]/g, " ").replace(/\s+/g, " ").trim();
 }
@@ -153,6 +167,8 @@ export default function OmegaXStuddyClass({
   const generationRef = useRef(0);
   /** Teaching blocks delivered so far: picks the section of the lesson arc. */
   const blockIndexRef = useRef(0);
+  /** Random start of the format rotation, fixed for the whole class. */
+  const formatSeedRef = useRef(Math.floor(Math.random() * 1_000));
   const transcriptRef = useRef("");
   /** Resolves when the current line actually starts sounding; board writing waits for it. */
   const speechStartedRef = useRef<Promise<void>>(Promise.resolve());
@@ -520,7 +536,9 @@ export default function OmegaXStuddyClass({
 
   const boardSummary = useCallback(() => elementsRef.current
     .slice(-40)
-    .map((element) => element.id + ": " + (element.text ?? element.image?.caption ?? element.diagram?.title ?? "").replace(/\s+/g, " ").slice(0, 90))
+    .map((element) => element.sketch
+      ? element.id + " (dibujo «" + element.sketch.title + "»; partes ya dibujadas: " + element.sketch.parts.map((part) => part.id + "=" + (part.label ?? part.shape)).join(", ") + ")"
+      : element.id + ": " + (element.text ?? element.image?.caption ?? element.diagram?.title ?? "").replace(/\s+/g, " ").slice(0, 90))
     .join("\n"), []);
 
   // ── Streaming blocks ──
@@ -561,6 +579,7 @@ export default function OmegaXStuddyClass({
             .slice(0, 1_500),
           lastQuestion: awaitingAnswerRef.current ?? undefined,
           blockIndex: blockIndexRef.current,
+          formatSeed: formatSeedRef.current,
         }),
       });
       if (!response.ok || !response.body) {
@@ -589,8 +608,13 @@ export default function OmegaXStuddyClass({
           // The same sentence twice in one block (or right after the previous
           // one) is never spoken twice.
           const spoken = normalizeForEcho(action.text);
-          if (recentLinesRef.current.includes(spoken)) return;
-          recentLinesRef.current = [...recentLinesRef.current, spoken].slice(-12);
+          // Exact repeats, and the same sentence reworded a little (most of its
+          // meaningful words already said in one recent line), are dropped.
+          if (recentLinesRef.current.includes(spoken) || recentLinesRef.current.some((line) => nearDuplicate(line, spoken))) {
+            timing("line:duplicate-dropped", { kind: action.a });
+            return;
+          }
+          recentLinesRef.current = [...recentLinesRef.current, spoken].slice(-24);
         }
         delivered += 1;
         if (action.a === "say" || action.a === "ask") prefetchVoice(action, action.text);
@@ -943,6 +967,32 @@ export default function OmegaXStuddyClass({
             addElement({ id: action.id, kind: "diagram", diagram: action });
             await waitForBoard(900 + action.nodes.length * 180, generation);
             break;
+          case "sketch": {
+            // Drawn part by part: re-sending the same id adds parts (only the
+            // new ones animate). Each part is drawn while the teacher speaks.
+            await speechStartedRef.current;
+            await lastWriteRef.current;
+            if (generation !== generationRef.current) break;
+            const existing = elementsRef.current.find((element) => element.id === action.id && element.kind === "sketch");
+            const known = new Map((existing?.sketch?.parts ?? []).map((part) => [part.id, part]));
+            const added = action.parts.filter((part) => !known.has(part.id)).length;
+            for (const part of action.parts) known.set(part.id, part);
+            const parts = [...known.values()].slice(0, 24);
+            const title = action.title || existing?.sketch?.title || "";
+            if (existing) updateElement(action.id, (element) => ({ ...element, sketch: { title, parts, pointed: element.sketch?.pointed } }));
+            else addElement({ id: action.id, kind: "sketch", sketch: { title, parts } });
+            lastWriteRef.current = waitForBoard(700 + added * 650, generation);
+            break;
+          }
+          case "point": {
+            // The teacher points at a part of a drawing while talking about it.
+            await lastWriteRef.current;
+            if (generation !== generationRef.current) break;
+            updateElement(action.target, (element) => element.sketch?.parts.some((part) => part.id === action.part)
+              ? { ...element, sketch: { ...element.sketch, pointed: action.part } }
+              : element);
+            break;
+          }
           case "newcol":
             if (elementsRef.current.some((element) => element.col === currentColRef.current)) currentColRef.current += 1;
             break;
@@ -1309,6 +1359,14 @@ function BoardItem({ element }: { element: BoardElement }) {
           </div>
         )}
         {circle}
+      </div>
+    );
+  }
+
+  if (element.kind === "sketch" && element.sketch) {
+    return (
+      <div data-omx-el={element.id} className="omx-item omx-sketch-item relative">
+        <OmegaXSketch id={element.id} title={element.sketch.title} parts={element.sketch.parts} pointed={element.sketch.pointed} />
       </div>
     );
   }

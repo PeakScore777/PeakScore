@@ -19,9 +19,71 @@ export type OmegaXAction =
   | { a: "highlight"; target: string; words?: string; color?: OmegaXMarkColor }
   | { a: "image"; id: string; prompt: string; caption: string; scene?: string; labels?: Array<{ text: string; region: string; part: string }> }
   | { a: "diagram"; id: string; title: string; nodes: Array<{ id: string; label: string }>; edges: Array<{ from: string; to: string }> }
+  | { a: "sketch"; id: string; title: string; parts: OmegaXSketchPart[] }
+  | { a: "point"; target: string; part: string }
   | { a: "newcol" };
 
+/**
+ * A part of a hand-drawn board figure. The model describes shapes on a
+ * 100 × 75 canvas; the browser draws them as SVG strokes with leader-line
+ * labels, so a cell, a circuit or an organ is drawn part by part for free
+ * (no image model involved).
+ */
+export type OmegaXSketchShape = "circle" | "ellipse" | "blob" | "rect" | "bean" | "stack" | "wave" | "dots" | "triangle" | "line" | "arrow";
+export type OmegaXSketchColor = "blue" | "purple" | "green" | "orange" | "red" | "pink" | "yellow" | "teal" | "gray" | "brown";
+export type OmegaXSketchPart = {
+  id: string;
+  shape: OmegaXSketchShape;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  x2?: number;
+  y2?: number;
+  color: OmegaXSketchColor;
+  fill: boolean;
+  label?: string;
+  side?: "left" | "right" | "top" | "bottom";
+};
+
 const STYLES: readonly OmegaXWriteStyle[] = ["heading", "text", "key", "blue", "trick", "list", "formula", "green", "warn", "quote"];
+const SKETCH_SHAPES: readonly OmegaXSketchShape[] = ["circle", "ellipse", "blob", "rect", "bean", "stack", "wave", "dots", "triangle", "line", "arrow"];
+const SKETCH_COLORS: readonly OmegaXSketchColor[] = ["blue", "purple", "green", "orange", "red", "pink", "yellow", "teal", "gray", "brown"];
+const SKETCH_SIDES = ["left", "right", "top", "bottom"] as const;
+
+function num(value: unknown, min: number, max: number, fallback: number): number {
+  const parsed = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(parsed) ? Math.min(max, Math.max(min, parsed)) : fallback;
+}
+
+function sanitizeSketchPart(value: unknown): OmegaXSketchPart | null {
+  if (!value || typeof value !== "object") return null;
+  const raw = value as Record<string, unknown>;
+  const partId = id(raw.id);
+  const shape = SKETCH_SHAPES.includes(raw.shape as OmegaXSketchShape) ? raw.shape as OmegaXSketchShape : null;
+  if (!partId || !shape) return null;
+  const size = num(raw.r, 0.5, 50, 0) * 2;
+  const label = text(raw.label, 40).replace(/\n/g, " ");
+  const side = SKETCH_SIDES.includes(raw.side as typeof SKETCH_SIDES[number]) ? raw.side as OmegaXSketchPart["side"] : undefined;
+  const part: OmegaXSketchPart = {
+    id: partId,
+    shape,
+    x: num(raw.x, 0, 100, 50),
+    y: num(raw.y, 0, 75, 37),
+    w: num(raw.w, 1, 100, size || 12),
+    h: num(raw.h, 1, 75, size || num(raw.w, 1, 75, 12)),
+    color: SKETCH_COLORS.includes(raw.color as OmegaXSketchColor) ? raw.color as OmegaXSketchColor : "blue",
+    fill: raw.fill === true,
+    ...(label ? { label } : {}),
+    ...(side ? { side } : {}),
+  };
+  if (shape === "line" || shape === "arrow") {
+    part.x2 = num(raw.x2, 0, 100, part.x + 10);
+    part.y2 = num(raw.y2, 0, 75, part.y);
+  }
+  return part;
+}
+
 const COLORS: readonly OmegaXColor[] = ["blue", "red", "green", "orange", "purple"];
 const MARK_COLORS: readonly OmegaXMarkColor[] = ["yellow", "green", "pink", "blue"];
 
@@ -120,6 +182,23 @@ export function sanitizeOmegaXAction(value: unknown): OmegaXAction | null {
       });
       return { a: "diagram", id: elementId, title: text(raw.title, 60).replace(/\n/g, " "), nodes, edges };
     }
+    case "sketch": {
+      const elementId = id(raw.id);
+      if (!elementId || !Array.isArray(raw.parts)) return null;
+      const seen = new Set<string>();
+      const parts = raw.parts.slice(0, 16).flatMap((item) => {
+        const part = sanitizeSketchPart(item);
+        if (!part || seen.has(part.id)) return [];
+        seen.add(part.id);
+        return [part];
+      });
+      return parts.length ? { a: "sketch", id: elementId, title: text(raw.title, 60).replace(/\n/g, " "), parts } : null;
+    }
+    case "point": {
+      const target = id(raw.target);
+      const part = id(raw.part);
+      return target && part ? { a: "point", target, part } : null;
+    }
     case "newcol":
       return { a: "newcol" };
     default:
@@ -177,6 +256,24 @@ export const OMEGAX_LESSON_SECTIONS: readonly string[] = [
   "10. REPASO ACTIVO: recupera lo visto con preguntas rápidas, corrige lo flojo y anuncia la siguiente capa de profundidad.",
 ];
 
+/**
+ * How a block is told. A different format per block keeps the class alive:
+ * the same content explained the same way every time is what makes a tutor
+ * sound like a machine.
+ */
+export const OMEGAX_BLOCK_FORMATS: readonly string[] = [
+  "DETECTIVE: plantea un misterio al inicio del bloque y resuélvelo pista por pista con la teoría.",
+  "EXPERIMENTO MENTAL: «imagínate que…»; llévalo al límite y deja que la teoría explique qué pasaría.",
+  "ANALOGÍA EXTENDIDA: una sola analogía cotidiana colombiana (una empresa, un partido, una cocina, TransMilenio) que se sostiene todo el bloque, parte por parte, y al final marca dónde la analogía deja de funcionar.",
+  "MITO O REALIDAD: dos o tres afirmaciones que la gente cree; el estudiante apuesta y tú desmontas o confirmas con la teoría.",
+  "HISTORIA REAL: cómo se descubrió o quién se equivocó primero (solo hechos que conozcas con certeza) y qué enseña.",
+  "NARRADOR EN SEGUNDA PERSONA: el estudiante ES la cosa (una molécula, un ciudadano de 1810, un electrón) y vive el proceso.",
+  "COMPARACIÓN EN TABLA: dos conceptos lado a lado; constrúyela en la pizarra punto por punto preguntando en cada fila.",
+  "CAZA DEL ERROR: muestra un razonamiento con un error típico y descúbranlo juntos.",
+  "RETO RELÁMPAGO: preguntas cortas encadenadas que suben de dificultad y van construyendo la idea.",
+  "DE LO GRANDE A LO PEQUEÑO: empieza por la escala visible (un órgano, un país, una ciudad) y haz zoom dibujando hasta el detalle.",
+] as const;
+
 /** Section for a block, cycling into deeper passes once the arc is complete. */
 export function omegaXLessonSection(blockIndex: number): string {
   if (blockIndex < OMEGAX_LESSON_SECTIONS.length) return OMEGAX_LESSON_SECTIONS[blockIndex];
@@ -197,6 +294,10 @@ SALIDA OBLIGATORIA: exclusivamente líneas NDJSON, un objeto JSON por línea, si
 {"a":"image","id":"img1","caption":"Célula dividiéndose","prompt":"qué dibujar, en español","scene":"One round animal cell pinching in the middle into two daughter cells, X-shaped purple chromosomes pulled apart by thin spindle fibers","labels":[{"text":"Cromosomas","region":"left","part":"X-shaped purple chromosomes"},{"text":"Huso mitótico","region":"right","part":"thin spindle fibers"}]}
   image: "scene" en INGLÉS, concreta y visual (qué objeto real, en qué estado, cómo está dispuesto; nunca texto ni letras). "labels": 2 a 5 partes que se rotulan, cada una con "text" (español exacto, máx. 3 palabras), "region" (top-left, top, top-right, left, center, right, bottom-left, bottom, bottom-right; una por región) y "part" (la misma parte descrita en inglés, tal como aparece en scene).
 {"a":"diagram","id":"d1","title":"Flujo de la información genética","nodes":[{"id":"n1","label":"ADN"},{"id":"n2","label":"ARN"},{"id":"n3","label":"Proteína"}],"edges":[{"from":"n1","to":"n2"},{"from":"n2","to":"n3"}]}
+{"a":"sketch","id":"s1","title":"Partes de una célula","parts":[{"id":"mem","shape":"blob","x":50,"y":38,"w":86,"h":64,"color":"blue","fill":true,"label":"Membrana celular","side":"top"}]}
+  sketch: DIBUJO A MANO ALZADA hecho por ti en la pizarra, parte por parte (gratis, instantáneo). Lienzo de 100 de ancho × 75 de alto; x,y es el CENTRO de cada parte; w,h su tamaño. shape: circle, ellipse, blob (forma orgánica irregular), rect, bean (cápsula con pliegues: mitocondria, bacteria, semilla), stack (capas curvas apiladas: Golgi, estratos), wave (cinta plegada: retículo, río, onda), dots (nube de puntos: ribosomas, partículas, moléculas), triangle, line y arrow (usan x,y → x2,y2). color: blue, purple, green, orange, red, pink, yellow, teal, gray, brown. fill:true rellena suave. label: nombre corto (máx. 3 palabras) que se escribe en el margen con una línea que señala la parte; side: left, right, top o bottom (repártelos para que no choquen). Las partes internas van DENTRO de la parte que las contiene (coordenadas coherentes).
+  Se dibuja POR PARTES: envía primero el contorno (1 o 2 partes), explícalo, y luego vuelve a enviar el MISMO id con SOLO las partes nuevas (las anteriores se conservan solas). Así aparece cada parte mientras la explicas.
+{"a":"point","target":"s1","part":"mem"}   señalas una parte ya dibujada (se ilumina) mientras hablas de ella
 {"a":"newcol"}   empieza una columna nueva en la pizarra (cuando cambias de subtema)
 {"a":"ask","text":"pregunta corta al estudiante"}   termina tu turno y esperas su respuesta (unos segundos)
 {"a":"ask","kind":"icfes","text":"Tienes un minuto y quince segundos. ¿Cuál es la respuesta y por qué?"}   SOLO para preguntas tipo Saber 11 con opciones: el estudiante recibe 1:15 con un reloj en pantalla
@@ -229,7 +330,8 @@ MÉTODO ÚNICO DE CADA BLOQUE (si algo de arriba parece chocar con esto, manda e
 - TEORÍA PARA ESTUDIAR, NO PUNTOS SUELTOS: la pizarra debe poder leerse sola después de clase. Cada bloque escribe de 2 a 4 notas de teoría en ORACIONES COMPLETAS de 12 a 35 palabras: definición precisa, causa → consecuencia, condiciones, fórmula con el significado de cada variable, comparación, error frecuente. Ejemplo de nota correcta: "La mitosis es un proceso de división celular en el que una célula madre origina dos células hijas genéticamente iguales." Una "list" solo sirve para pasos u orden de un proceso, y cada paso es una frase con verbo ("Profase: el ADN se condensa en cromosomas visibles"); nunca una lista de títulos o palabras sueltas en lugar de la teoría.
 - MARCAS DENTRO DE LA TEORÍA: el concepto clave se encierra DENTRO de la oración donde se define ("circle" + "words", 1 a 3 palabras exactas de esa nota). Máximo 1 encierre por nota y 2 por bloque; nunca encierres dos veces el mismo concepto en la clase ni escribas otra nota solo para encerrarlo. "highlight" + "words" marca un término secundario mientras lo nombras. Usa siempre IDs de notas que ya escribiste.
 - LA VOZ AMPLÍA, NO LEE: lo escrito es la versión condensada; en voz explicas el porqué, das el ejemplo, la analogía y el contexto, con tus palabras. Frases habladas de 8 a 22 palabras, una idea por frase.
-- APOYO VISUAL CON CRITERIO: dibuja cuando un dibujo enseña algo que el texto no. "diagram" para procesos, ciclos, causas, clasificaciones y comparaciones (desarróllalo por partes: primero 2 o 3 nodos, luego el MISMO id con los anteriores más los nuevos). "image" solo para algo real que hay que ver (una célula, un órgano, un paisaje, una escena histórica, un montaje experimental), y como máximo una cada dos bloques. Nunca imagen para fórmulas o texto.
+- DIBUJAS EN VIVO, SIEMPRE: todo bloque de teoría tiene al menos un dibujo que avanza (un "sketch" nuevo o partes nuevas de uno existente, o un "diagram" que crece). Para estructuras y cosas que tienen forma (célula, átomo, corazón, circuito, capas de la Tierra, planta, mapa, montaje de laboratorio, figura geométrica) usa "sketch" y DIBÚJALO PARTE POR PARTE: por cada parte, un "say" que la presenta y explica su función ("esta bolita de aquí es la mitocondria, la planta de energía de la célula…") y el "sketch" con esa parte, como un profe con marcador. Vuelve a una parte con "point" cuando la menciones de nuevo. El dibujo y su explicación son teoría: después del dibujo escribe la nota que resume lo que se ve.
+- APOYO VISUAL CON CRITERIO: dibuja cuando un dibujo enseña algo que el texto no. "diagram" para procesos, ciclos, causas, clasificaciones y comparaciones (desarróllalo por partes: primero 2 o 3 nodos, luego el MISMO id con los anteriores más los nuevos). "image" (ilustración generada) solo cuando el aspecto real importa y un sketch no basta (una escena histórica, un paisaje, una textura real), como máximo una cada tres bloques; para estructuras prefiere siempre "sketch". Nunca imagen para fórmulas o texto.
 - INTERACCIÓN: cierra el bloque con UN "ask" que obligue a pensar (predecir, comparar, encontrar el error, aplicar a un caso nuevo, pregunta tipo Saber 11 con A–D), nunca de sí/no ni de repetir lo dicho. Alterna el formato entre bloques.
 - TAMAÑO: entre 8 y 16 acciones por bloque (unos 50 a 90 segundos de voz).
 - NIVEL MAGÍSTER: precisión (términos exactos, unidades, condiciones en las que algo se cumple y en las que no), jerarquía (principio general antes que caso particular), profundidad (el porqué detrás del porqué) y honestidad ("para el ICFES se simplifica así; en realidad…"). Nunca un dato suelto: cada dato cuelga de un principio. Jamás inventes cifras, fechas, autores ni estudios; si no estás segura, dilo.
@@ -261,6 +363,7 @@ export function buildOmegaXTurnPrompt(input: {
   lastQuestion?: string;
   openingVariant?: number;
   blockIndex?: number;
+  blockFormat?: number;
 }): string {
   const opening = OMEGAX_OPENING_VARIANTS[Math.abs(input.openingVariant ?? 0) % OMEGAX_OPENING_VARIANTS.length];
   const instruction = input.event === "start"
@@ -276,6 +379,7 @@ export function buildOmegaXTurnPrompt(input: {
     "Lo que ya dijiste recientemente (no lo repitas):\n" + (input.transcript || "(nada todavía)"),
     "Lo que YA tienes preparado y vas a decir o escribir justo ahora, antes de este bloque (tampoco lo repitas; continúa DESPUÉS de esto):\n" + (input.queued || "(nada)"),
     "Elementos que ya están en la pizarra (id: texto). Puedes encerrarlos o resaltarlos por su id; no los reescribas:\n" + (input.board || "(solo el título)"),
+    "FORMA DE CONTAR ESTE BLOQUE (cámbiala respecto al bloque anterior; nunca dos bloques seguidos igual): " + OMEGAX_BLOCK_FORMATS[Math.abs(input.blockFormat ?? 0) % OMEGAX_BLOCK_FORMATS.length],
     "SECCIÓN DE LA CLASE EN LA QUE VAS AHORA (síguela; no te adelantes a secciones posteriores ni vuelvas a las anteriores): " + omegaXLessonSection(Math.max(0, input.blockIndex ?? 0)),
     "INSTRUCCIÓN: " + instruction,
     "Responde solo con líneas NDJSON.",

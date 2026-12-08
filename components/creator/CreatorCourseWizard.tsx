@@ -823,16 +823,6 @@ export default function CreatorCourseWizard({
     thumbnailFramesRef.current.forEach((frame) => URL.revokeObjectURL(frame.previewUrl));
   }, []);
 
-  const canContinue = [
-    Boolean(selectedFile),
-    Boolean(title.trim() && description.trim() && (contentType === "course" ? courseName.trim() : materialFocus.trim())),
-    contentType === "course"
-      ? Boolean(chapterName.trim() && additionalChapters.every((chapter) => chapter.title.trim()))
-      : Boolean(materialType),
-    rightsConfirmed,
-    access === "free" || Boolean(priceBand),
-  ][step];
-
   const detailsFieldsReady = Boolean(
     title.trim() &&
     description.trim() &&
@@ -845,6 +835,20 @@ export default function CreatorCourseWizard({
     preparedPreview.sourceFile === videoFile
   );
   const detailsStepReady = detailsFieldsReady && videoOptimizationReady;
+  const checksStep = contentType === "course" ? 2 : 3;
+  const visibilityStep = contentType === "course" ? 3 : 4;
+
+  const canContinue = step === 0
+    ? Boolean(selectedFile)
+    : step === 1
+      ? detailsStepReady
+      : step === checksStep
+        ? rightsConfirmed
+        : step === visibilityStep
+          ? access === "free" || Boolean(priceBand)
+          : contentType === "material" && step === 2
+            ? Boolean(materialType)
+            : false;
 
   function shakeDetailsPanel() {
     const panel = detailsPanelRef.current;
@@ -880,16 +884,16 @@ export default function CreatorCourseWizard({
     }
 
     if (!canContinue) {
-      const messages = [
-        "Selecciona un archivo para continuar.",
-        "",
-        contentType === "course"
-          ? "Completa el nombre del capítulo y revisa los vídeos del curso."
-          : "Selecciona el tipo de material.",
-        "Confirma que tienes los derechos o permisos necesarios para publicar este contenido.",
-        "Selecciona cómo podrán acceder tus estudiantes al contenido.",
-      ];
-      setSubmitError(messages[step] || "");
+      const message = step === 0
+        ? "Selecciona un archivo para continuar."
+        : step === 2 && contentType === "material"
+          ? "Selecciona el tipo de material."
+          : step === checksStep
+            ? "Confirma que tienes los derechos o permisos necesarios para publicar este contenido."
+            : step === visibilityStep
+              ? "Selecciona cómo podrán acceder tus estudiantes al contenido."
+              : "";
+      setSubmitError(message);
       return;
     }
     setDetailsValidationAttempted(false);
@@ -998,55 +1002,43 @@ export default function CreatorCourseWizard({
       });
       if (contentError) throw contentError;
 
-      const chapterUploads = contentType === "course" && videoFile
-        ? [
-            { id: "main", title: chapterName.trim(), file: videoFile },
-            ...additionalChapters.map((chapter) => ({ id: chapter.id, title: chapter.title.trim(), file: chapter.file })),
-          ]
-        : [];
-      if (contentType === "course") {
-        for (let index = 0; index < chapterUploads.length; index += 1) {
-          const chapter = chapterUploads[index];
-          const chapterLabel = `capítulo ${index + 1} de ${chapterUploads.length}`;
-          const preparedForChapter = preparedPreview?.chapterId === chapter.id && preparedPreview.sourceFile === chapter.file
-            ? preparedPreview
-            : null;
-          setUploadStage(preparedForChapter ? `Preparando ${chapterLabel} para la subida` : `Optimizando ${chapterLabel} antes de subirlo`);
-          const compressed = preparedForChapter
-            ? { file: preparedForChapter.file, cleanup: preparedForChapter.cleanup }
-            : await compressCreatorVideo(chapter.file, (progress) => {
-                setUploadProgress(Math.min(35, Math.round(((index + progress) / chapterUploads.length) * 35)));
-              });
-          if (preparedForChapter) setUploadProgress(Math.min(35, Math.round(((index + 1) / chapterUploads.length) * 35)));
-          try {
-            if (compressed.file.size > CREATOR_VIDEO_LIMIT_BYTES) {
-              throw new Error("El video optimizado todavía supera el límite de almacenamiento configurado.");
-            }
-            setUploadStage(`Subiendo ${chapterLabel}`);
-            const uploadBase = 35 + (index / chapterUploads.length) * 60;
-            const uploadWeight = 60 / chapterUploads.length;
-            const assetId = await uploadAsset({
-              userId,
-              accessToken,
-              contentId,
-              file: compressed.file,
-              kind: "course_video",
-              progressBase: uploadBase,
-              progressWeight: uploadWeight,
-              onProgress: (progress) => setUploadProgress(Math.min(95, Math.round(uploadBase + uploadWeight * progress / 100))),
+      if (contentType === "course" && videoFile) {
+        const preparedForCourse = preparedPreview?.chapterId === "main" && preparedPreview.sourceFile === videoFile
+          ? preparedPreview
+          : null;
+        setUploadStage(preparedForCourse ? "Preparando el vídeo para la subida" : "Optimizando el vídeo antes de subirlo");
+        const compressed = preparedForCourse
+          ? { file: preparedForCourse.file, cleanup: preparedForCourse.cleanup }
+          : await compressCreatorVideo(videoFile, (progress) => {
+              setUploadProgress(Math.min(35, Math.round(progress * 35)));
             });
-            const { error: chapterError } = await supabase.from("creator_content_chapters").insert({
-              id: crypto.randomUUID(),
-              content_id: contentId,
-              owner_id: userId,
-              asset_id: assetId,
-              title: chapter.title,
-              sort_order: index + 1,
-            });
-            if (chapterError) throw chapterError;
-          } finally {
-            await compressed.cleanup();
+        if (preparedForCourse) setUploadProgress(35);
+        try {
+          if (compressed.file.size > CREATOR_VIDEO_LIMIT_BYTES) {
+            throw new Error("El vídeo optimizado todavía supera el límite de almacenamiento configurado.");
           }
+          setUploadStage("Subiendo vídeo del curso");
+          const assetId = await uploadAsset({
+            userId,
+            accessToken,
+            contentId,
+            file: compressed.file,
+            kind: "course_video",
+            progressBase: 35,
+            progressWeight: 60,
+            onProgress: (progress) => setUploadProgress(Math.min(95, Math.round(35 + 60 * progress / 100))),
+          });
+          const { error: chapterInsertError } = await supabase.from("creator_content_chapters").insert({
+            id: crypto.randomUUID(),
+            content_id: contentId,
+            owner_id: userId,
+            asset_id: assetId,
+            title: courseName.trim().slice(0, 160),
+            sort_order: 1,
+          });
+          if (chapterInsertError) throw chapterInsertError;
+        } finally {
+          await compressed.cleanup();
         }
       } else {
         setUploadStage("Subiendo material ICFES");
@@ -1126,7 +1118,6 @@ export default function CreatorCourseWizard({
                   Seleccionar {contentType === "course" ? "archivos" : "archivo"}
                   <input
                     type="file"
-                    multiple={contentType === "course"}
                     accept={contentType === "course" ? "video/mp4,video/webm,.mp4,.webm" : ".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx"}
                     onChange={handleFileChange}
                     disabled={isSubmitting || Boolean(publishedStatus)}
@@ -1280,61 +1271,71 @@ export default function CreatorCourseWizard({
           </div>
         )}
 
-        {step === 2 && (
-          contentType === "course" ? (
-            <div className="space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div><h3 className="text-sm font-semibold text-[#f0f0f0]">Capítulos del curso</h3><p className="mt-1 text-xs text-[#a0a0a0]">Organiza las clases en el orden en que las estudiará el alumno.</p></div>
-                <span className="rounded-full border border-[#414141] bg-[#292929] px-3 py-1.5 text-[11px] font-semibold text-[#d5d5d5]">{1 + additionalChapters.length} {1 + additionalChapters.length === 1 ? "capítulo" : "capítulos"}</span>
-              </div>
-              <div className="rounded-xl border border-[#414141] bg-[#292929] p-4">
-                <label htmlFor="creator-chapter-name" className="text-xs font-semibold text-[#d0d0d0]">Capítulo 1 · Nombre de la clase</label>
-                <input id="creator-chapter-name" value={chapterName} onChange={(event) => setChapterName(event.target.value.slice(0, 160))} maxLength={160} placeholder="Ej. Introducción y conceptos clave" disabled={isSubmitting} className="mt-2 h-11 w-full rounded-lg border border-[#4b4b4b] bg-[#202020] px-3 text-sm text-white outline-none focus:border-[#929292]" />
-                <p className="mt-2 truncate text-[10px] text-[#999]">{videoFile?.name || "Vídeo principal"}</p>
-              </div>
-              {additionalChapters.map((chapter, index) => (
-                <div key={chapter.id} className="rounded-xl border border-[#414141] bg-[#292929] p-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <label className="text-xs font-semibold text-[#d0d0d0]">Capítulo {index + 2}</label>
-                    <button type="button" onClick={() => setAdditionalChapters((current) => current.filter((item) => item.id !== chapter.id))} disabled={isSubmitting} className="text-[10px] font-semibold text-[#d1a29c] hover:text-white disabled:opacity-40">Quitar</button>
-                  </div>
-                  <input value={chapter.title} onChange={(event) => setAdditionalChapters((current) => current.map((item) => item.id === chapter.id ? { ...item, title: event.target.value.slice(0, 160) } : item))} maxLength={160} aria-label={"Nombre del capítulo " + (index + 2)} disabled={isSubmitting} className="mt-2 h-11 w-full rounded-lg border border-[#4b4b4b] bg-[#202020] px-3 text-sm text-white outline-none focus:border-[#929292]" />
-                  <p className="mt-2 truncate text-[10px] text-[#999]">{chapter.file.name} · {formatBytes(chapter.file.size)} · Se optimiza antes de subir</p>
-                </div>
-              ))}
-              <label className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full border border-[#565656] bg-[#292929] px-4 text-xs font-semibold text-[#ededed] transition-colors hover:bg-[#343434]">
-                <Plus className="h-4 w-4" /> Agregar otro vídeo al curso
-                <input type="file" accept="video/mp4,video/webm,.mp4,.webm" multiple onChange={handleAdditionalChaptersChange} disabled={isSubmitting} className="sr-only" />
-              </label>
-              {chapterError && <p role="alert" className="text-xs font-semibold text-[#ff9d91]">{chapterError}</p>}
-            </div>
-          ) : (
-            <div className="rounded-xl border border-[#414141] bg-[#292929] p-5">
-              <h3 className="text-sm font-semibold text-[#ededed]">Información del material</h3>
-              <p className="mt-2 text-xs text-[#a0a0a0]">{materialType} · {subject}</p>
-              <p className="mt-3 break-all text-xs text-[#dedede]">{materialFile?.name}</p>
-              <p className="mt-1 text-[11px] text-[#999]">{materialFocus}</p>
-            </div>
-          )
-        )}
-
-        {step === 3 && (
-          <div className="space-y-5">
-            <div><h3 className="text-base font-semibold text-[#f0f0f0]">Comprobaciones antes de publicar</h3><p className="mt-1 text-xs leading-5 text-[#a0a0a0]">Revisa que el contenido esté completo y que tengas autorización para compartirlo.</p></div>
-            <div className="space-y-3 rounded-xl border border-[#414141] bg-[#292929] p-4">
-              <div className="flex items-center gap-3 text-xs text-[#dedede]"><CheckCircle2 className="h-4 w-4 shrink-0 text-[#83c996]" /> Archivo {contentType === "course" ? "de vídeo" : "de material"} seleccionado y validado</div>
-              <div className="flex items-center gap-3 text-xs text-[#dedede]"><CheckCircle2 className="h-4 w-4 shrink-0 text-[#83c996]" /> Información principal y asignatura completadas</div>
-              <div className="flex items-center gap-3 text-xs text-[#dedede]"><CheckCircle2 className="h-4 w-4 shrink-0 text-[#83c996]" /> {contentType === "course" ? "Capítulos organizados" : "Tipo y tema del material definidos"}</div>
-            </div>
-            <label className={"flex cursor-pointer items-center gap-4 rounded-xl border px-4 py-4 transition-colors " + (rightsConfirmed ? "border-[#4f9a64] bg-[#1d2a21]" : "border-[#414141] bg-[#202020] hover:border-[#686868]")}>
-              <input type="checkbox" checked={rightsConfirmed} onChange={(event) => setRightsConfirmed(event.target.checked)} disabled={isSubmitting || Boolean(publishedStatus)} className="sr-only" />
-              <RightsCheckAnimation checked={rightsConfirmed} />
-              <span className={"flex-1 text-xs leading-5 " + (rightsConfirmed ? "font-semibold text-[#d3e8d8]" : "text-[#c9c9c9]")}>Confirmo que tengo los derechos o permisos necesarios para publicar este contenido y los documentos o imágenes que contiene.</span>
-            </label>
+        {step === 2 && contentType === "material" && (
+          <div className="rounded-xl border border-[#414141] bg-[#292929] p-5">
+            <h3 className="text-sm font-semibold text-[#ededed]">Información del material</h3>
+            <p className="mt-2 text-xs text-[#a0a0a0]">{materialType} · {subject}</p>
+            <p className="mt-3 break-all text-xs text-[#dedede]">{materialFile?.name}</p>
+            <p className="mt-1 text-[11px] text-[#999]">{materialFocus}</p>
           </div>
         )}
 
-        {step === 4 && (
+        {step === checksStep && (
+          <div className="mx-auto max-w-[820px] space-y-6">
+            <div>
+              <h3 className="text-[18px] font-bold text-[#f2f2f2]">Comprobaciones</h3>
+              <p className="mt-2 max-w-[680px] text-sm leading-6 text-[#a6a6a6]">
+                Revisamos que el archivo esté preparado y que los datos necesarios para publicar estén completos.
+              </p>
+            </div>
+
+            <div className="divide-y divide-[#343434] border-y border-[#343434]">
+              <div className="flex items-center justify-between gap-4 py-5">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-[#ededed]">{contentType === "course" ? "Procesamiento del vídeo" : "Archivo del material"}</p>
+                  <p className="mt-1 text-xs leading-5 text-[#999]">
+                    {contentType === "course"
+                      ? "El vídeo se optimizó correctamente y está listo para subirse."
+                      : "El formato y el tamaño del archivo son compatibles con PeakScore."}
+                  </p>
+                </div>
+                <span className="flex shrink-0 items-center gap-2 text-xs font-semibold text-[#9bd5a8]"><CheckCircle2 className="h-4 w-4" /> Completado</span>
+              </div>
+
+              <div className="flex items-center justify-between gap-4 py-5">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-[#ededed]">Información del contenido</p>
+                  <p className="mt-1 text-xs leading-5 text-[#999]">Título, descripción, asignatura y datos del {contentType === "course" ? "curso" : "material"} completos.</p>
+                </div>
+                <span className="flex shrink-0 items-center gap-2 text-xs font-semibold text-[#9bd5a8]"><CheckCircle2 className="h-4 w-4" /> Completado</span>
+              </div>
+
+              <div className="flex items-center justify-between gap-4 py-5">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-[#ededed]">Derechos de autor y permisos</p>
+                  <p className="mt-1 text-xs leading-5 text-[#999]">Confirma que eres titular del contenido o que tienes autorización para publicarlo.</p>
+                </div>
+                <span className={"flex shrink-0 items-center gap-2 text-xs font-semibold " + (rightsConfirmed ? "text-[#9bd5a8]" : "text-[#c5a76a]")}>
+                  {rightsConfirmed ? <><CheckCircle2 className="h-4 w-4" /> Confirmado</> : "Pendiente"}
+                </span>
+              </div>
+            </div>
+
+            <label className={"flex cursor-pointer items-center gap-4 rounded-xl border px-4 py-4 transition-all " + (rightsConfirmed ? "border-[#4f9a64] bg-[#15251a]" : "border-[#414141] bg-[#111] hover:border-[#686868]")}>
+              <input type="checkbox" checked={rightsConfirmed} onChange={(event) => setRightsConfirmed(event.target.checked)} disabled={isSubmitting || Boolean(publishedStatus)} className="sr-only" />
+              <RightsCheckAnimation checked={rightsConfirmed} />
+              <span className={"flex-1 text-xs leading-5 " + (rightsConfirmed ? "font-semibold text-[#d3e8d8]" : "text-[#c9c9c9]")}>
+                Confirmo que tengo los derechos o permisos necesarios para publicar este contenido y los documentos o imágenes que contiene.
+              </span>
+            </label>
+
+            <p className="text-[11px] leading-5 text-[#777]">
+              PeakScore comprueba el archivo y los datos de publicación. La titularidad de derechos se confirma mediante tu declaración; esta pantalla no realiza un escaneo automático de coincidencias de copyright.
+            </p>
+          </div>
+        )}
+
+        {step === visibilityStep && (
           <div className="space-y-5">
             <div><h3 className="text-base font-semibold text-[#f0f0f0]">Visibilidad</h3><p className="mt-1 text-xs leading-5 text-[#a0a0a0]">Elige cómo podrán acceder tus estudiantes al contenido.</p></div>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -1479,7 +1480,7 @@ export default function CreatorCourseWizard({
               {submitMessage && <p className="mt-4 text-xs text-[#c7e2ce]">{submitMessage}</p>}
               <div className="mt-8 flex items-center justify-between border-t border-[#343a35] pt-5">
                 <button type="button" onClick={() => setStep((value) => Math.max(0, value - 1))} disabled={step === 0 || isSubmitting} className={quietButton}>Anterior</button>
-                {step < steps.length - 1 ? <button type="button" onClick={nextStep} disabled={!canContinue || isSubmitting} className={primaryButton}>Siguiente</button> : <button type="button" onClick={() => void submitContent()} disabled={modalNextDisabled || (contentType === "course" && previewStatus === "optimizing")} className={primaryButton}>{isSubmitting ? "Publicando..." : "Publicar contenido"}</button>}
+                {step < steps.length - 1 ? <button type="button" onClick={nextStep} disabled={!canContinue || isSubmitting} className={primaryButton}>Siguiente</button> : <button type="button" onClick={() => void submitContent()} disabled={modalNextDisabled || !canContinue || (contentType === "course" && previewStatus !== "ready")} className={primaryButton}>{isSubmitting ? "Publicando..." : "Publicar contenido"}</button>}
               </div>
             </section>
           </div>

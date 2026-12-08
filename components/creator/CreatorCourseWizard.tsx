@@ -1108,10 +1108,10 @@ export default function CreatorCourseWizard({
       }
 
       if (isPremiumDraft) {
-        // Leave the row as "draft": Creator Studio's draft policy keeps it editable.
+        // Leave the row as "draft" so it stays in the private drafts queue.
         // The uploaded assets are complete, but the content is not submitted for review.
         setPublishedStatus("draft");
-        setSubmitMessage("Tu contenido Premium quedó guardado como borrador privado. Podrás editarlo y enviarlo a revisión cuando esté listo.");
+        setSubmitMessage("Tu contenido Premium se guardó en Borradores privados. No se ha enviado a revisión comercial.");
       } else {
         setUploadStage(isPremiumReview ? "Enviando a revisión comercial" : "Verificando la publicación");
         const { data: submitted, error: submitError } = await supabase.rpc("submit_creator_content", {

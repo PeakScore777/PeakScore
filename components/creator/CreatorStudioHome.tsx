@@ -22,8 +22,8 @@ import { supabase } from "@/lib/supabase/browser";
 import { useCreatorStudio } from "./CreatorStudioContext";
 import CreatorStudioDropdown from "./CreatorStudioDropdown";
 
-type PublicationStatus = "draft" | "published" | "pending_review" | "rejected";
-type ContentFilter = "all" | "course" | "material" | "draft" | "pending" | "published";
+type PublicationStatus = "draft" | "private" | "scheduled" | "published" | "pending_review" | "rejected";
+type ContentFilter = "all" | "course" | "material" | "draft" | "pending" | "scheduled" | "published";
 
 type CreatorContentRow = {
   id: string;
@@ -31,6 +31,7 @@ type CreatorContentRow = {
   content_type: "course" | "material";
   subject: string;
   access_type: "free" | "premium";
+  visibility: "private" | "unlisted" | "public";
   publication_status: PublicationStatus;
   created_at: string;
   published_at: string | null;
@@ -45,12 +46,15 @@ const FILTERS: { id: ContentFilter; label: string }[] = [
   { id: "material", label: "Materiales" },
   { id: "draft", label: "Borradores" },
   { id: "pending", label: "En revisión" },
+  { id: "scheduled", label: "Programados" },
   { id: "published", label: "Publicados" },
 ];
 
 function statusLabel(status: PublicationStatus) {
   switch (status) {
     case "published": return "Publicado";
+    case "private": return "Privado";
+    case "scheduled": return "Programado";
     case "pending_review": return "En revisión";
     case "rejected": return "Requiere cambios";
     default: return "Borrador";
@@ -60,6 +64,8 @@ function statusLabel(status: PublicationStatus) {
 function statusTone(status: PublicationStatus) {
   switch (status) {
     case "published": return "border-[#315e40] bg-[#193324] text-[#a8ddb7]";
+    case "private": return "border-[#454a46] bg-[#262a27] text-[#c0c7c1]";
+    case "scheduled": return "border-[#4b5960] bg-[#222b30] text-[#b9cbd3]";
     case "pending_review": return "border-[#6a5732] bg-[#302819] text-[#e4c98d]";
     case "rejected": return "border-[#70403c] bg-[#351f1d] text-[#e5aaa4]";
     default: return "border-[#454a46] bg-[#262a27] text-[#c0c7c1]";
@@ -81,6 +87,7 @@ function matchesFilter(item: CreatorContentRow, filter: ContentFilter) {
   if (filter === "course" || filter === "material") return item.content_type === filter;
   if (filter === "draft") return item.publication_status === "draft";
   if (filter === "pending") return item.publication_status === "pending_review";
+  if (filter === "scheduled") return item.publication_status === "scheduled";
   return item.publication_status === "published";
 }
 
@@ -131,7 +138,7 @@ export default function CreatorStudioHome() {
 
     const { data, error } = await supabase
       .from("creator_contents")
-      .select("id,title,content_type,subject,access_type,publication_status,created_at,published_at,material_type,course_name")
+      .select("id,title,content_type,subject,access_type,visibility,publication_status,created_at,published_at,material_type,course_name")
       .eq("owner_id", userData.user.id)
       .order("created_at", { ascending: false })
       .limit(100);
@@ -191,6 +198,7 @@ export default function CreatorStudioHome() {
     material: contents.filter((item) => item.content_type === "material").length,
     draft: contents.filter((item) => item.publication_status === "draft").length,
     pending: contents.filter((item) => item.publication_status === "pending_review").length,
+    scheduled: contents.filter((item) => item.publication_status === "scheduled").length,
     published: contents.filter((item) => item.publication_status === "published").length,
   }), [contents]);
 
@@ -389,16 +397,19 @@ export default function CreatorStudioHome() {
                         <div className="min-w-0">
                           <h3 className="truncate text-[12px] font-semibold text-[#e7ebe8]">{item.title}</h3>
                           <p className="mt-1 truncate text-[10px] text-[#8e9891]">{item.content_type === "course" ? item.course_name || "Curso en vídeo" : item.material_type || "Material ICFES"}</p>
-                          {item.publication_status === "published" && (
+                          {["published", "private", "scheduled"].includes(item.publication_status) && (
                             <Link href={"/explorador/" + item.id} className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-[#a8cdb1] hover:text-white">
-                              Ver publicación <ArrowRight className="h-3 w-3" />
+                              Ver contenido <ArrowRight className="h-3 w-3" />
                             </Link>
                           )}
                         </div>
                       </div>
                       <span className="text-[11px] text-[#c4cbc5]">{item.content_type === "course" ? "Curso en vídeo" : "Material ICFES"}</span>
                       <span className="text-[11px] text-[#c4cbc5]">{item.subject}</span>
-                      <span className={"inline-flex w-fit rounded-full border px-2.5 py-1 text-[10px] font-semibold " + statusTone(item.publication_status)}>{statusLabel(item.publication_status)}</span>
+                      <span className="flex flex-col items-start gap-1">
+                        <span className={"inline-flex w-fit rounded-full border px-2.5 py-1 text-[10px] font-semibold " + statusTone(item.publication_status)}>{statusLabel(item.publication_status)}</span>
+                        <span className="text-[9px] text-[#87918a]">{item.visibility === "private" ? "Solo tú" : item.visibility === "unlisted" ? "No listado" : "Público"}</span>
+                      </span>
                       <span className="text-[11px] text-[#b6beb8]">{formatDate(item.published_at ?? item.created_at)}</span>
                       <span className="text-[11px] text-[#c4cbc5]">{item.access_type === "premium" ? "Premium" : "Gratis"}</span>
                     </article>

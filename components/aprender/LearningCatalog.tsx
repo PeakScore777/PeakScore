@@ -202,9 +202,11 @@ function ExplorerCardThumbnail({
   const draggingRef = useRef(false);
   const pointerLeftCardRef = useRef(false);
   const isHoveredRef = useRef(false);
+  const posterCapturedRef = useRef(false);
   const [shouldLoadVideo, setShouldLoadVideo] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
   const [frameReady, setFrameReady] = useState(false);
+  const [generatedPosterUrl, setGeneratedPosterUrl] = useState<string | null>(null);
   const [frameFailed, setFrameFailed] = useState(false);
   const [duration, setDuration] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
@@ -243,6 +245,25 @@ function ExplorerCardThumbnail({
     }
   }, [scrubTime, isScrubbing]);
 
+  function captureFallbackPoster(video: HTMLVideoElement) {
+    if (thumbnailUrl || posterCapturedRef.current || !video.videoWidth || !video.videoHeight) return;
+    try {
+      const canvas = document.createElement("canvas");
+      const maxWidth = 640;
+      const scale = Math.min(1, maxWidth / video.videoWidth);
+      canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+      canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+      const context = canvas.getContext("2d");
+      if (!context) return;
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const poster = canvas.toDataURL("image/webp", 0.78);
+      posterCapturedRef.current = true;
+      setGeneratedPosterUrl(poster);
+    } catch {
+      // Cross-origin storage settings may block canvas capture; the card remains on its dark fallback.
+    }
+  }
+
   function beginPreview() {
     pointerLeftCardRef.current = false;
     isHoveredRef.current = true;
@@ -264,11 +285,12 @@ function ExplorerCardThumbnail({
     const video = videoRef.current;
     if (video) {
       video.pause();
-      if (!thumbnailUrl && Number.isFinite(video.duration) && video.duration > 0) {
+      // The visible idle cover is a captured still frame, never the live preview element.
+      if (Number.isFinite(video.duration) && video.duration > 0) {
         try {
-          video.currentTime = Math.min(1, Math.max(0, video.duration - 0.1));
+          video.currentTime = 0;
         } catch {
-          // Keep the last decoded frame if the browser is still resolving a seek.
+          // The live element is hidden as soon as hover ends regardless of seek support.
         }
       }
     }
@@ -357,16 +379,16 @@ function ExplorerCardThumbnail({
       onPointerEnter={beginPreview}
       onPointerLeave={() => {
         // Pointer capture can keep the timeline alive after the cursor leaves the card.
-        // Stop immediately and never allow a delayed media event to restart playback.
         stopPreview();
       }}
+      onMouseLeave={stopPreview}
       onFocus={beginPreview}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) stopPreview();
       }}
       className="group/thumbnail relative aspect-video overflow-hidden rounded-[24px] bg-[#080808]"
     >
-      {thumbnailUrl && (
+      {thumbnailUrl ? (
         <Image
           src={thumbnailUrl}
           alt=""
@@ -375,12 +397,20 @@ function ExplorerCardThumbnail({
           unoptimized
           className={"object-cover transition-opacity duration-150 " + (isHovered && frameReady ? "opacity-0" : "opacity-100")}
         />
-      )}
+      ) : generatedPosterUrl ? (
+        <img
+          src={generatedPosterUrl}
+          alt=""
+          draggable={false}
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+      ) : null}
 
       {previewVideoUrl && shouldLoadVideo && !frameFailed && (
         <video
           ref={videoRef}
           src={previewVideoUrl}
+          crossOrigin="anonymous"
           muted
           playsInline
           preload={isHovered ? "auto" : "metadata"}
@@ -399,23 +429,28 @@ function ExplorerCardThumbnail({
             if (isHoveredRef.current && !pointerLeftCardRef.current) void video.play().catch(() => undefined);
           }}
           onLoadedData={(event) => {
+            const video = event.currentTarget;
             setFrameReady(true);
-            if (isHoveredRef.current && !pointerLeftCardRef.current) void event.currentTarget.play().catch(() => undefined);
+            captureFallbackPoster(video);
+            if (isHoveredRef.current && !pointerLeftCardRef.current) void video.play().catch(() => undefined);
           }}
           onCanPlay={(event) => {
             if (isHoveredRef.current && !pointerLeftCardRef.current) void event.currentTarget.play().catch(() => undefined);
           }}
-          onSeeked={() => setFrameReady(true)}
+          onSeeked={(event) => {
+            setFrameReady(true);
+            captureFallbackPoster(event.currentTarget);
+          }}
           onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
           onDurationChange={(event) => {
             if (Number.isFinite(event.currentTarget.duration)) setDuration(event.currentTarget.duration);
           }}
           onError={() => setFrameFailed(true)}
-          className={"absolute inset-0 h-full w-full object-cover " + (frameReady && (isHovered || !thumbnailUrl) ? "opacity-100" : "opacity-0")}
+          className={"absolute inset-0 h-full w-full object-cover " + (frameReady && isHovered ? "opacity-100" : "opacity-0")}
         />
       )}
 
-      {!thumbnailUrl && !frameReady && (
+      {!thumbnailUrl && !generatedPosterUrl && (
         <div className="absolute inset-0 bg-[#080808]" />
       )}
 

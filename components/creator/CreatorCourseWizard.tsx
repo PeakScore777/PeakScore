@@ -19,7 +19,6 @@ import {
 } from "lucide-react";
 
 const SUBJECTS = ["Matemáticas", "Lectura Crítica", "Ciencias Naturales", "Sociales y Ciudadanas", "Inglés"];
-const PRICE_BANDS = ["Inicial", "Básica", "Intermedia", "Avanzada", "Especializada"];
 const MATERIAL_TYPES = ["Guía de estudio", "Taller de ejercicios", "Simulacro ICFES", "Resumen", "Banco de preguntas", "Otro"];
 const COURSE_STEPS = ["Archivo", "Detalles", "Comprobaciones", "Visibilidad"] as const;
 const MATERIAL_STEPS = ["Archivo", "Detalles", "Material", "Comprobaciones", "Visibilidad"] as const;
@@ -485,7 +484,6 @@ export default function CreatorCourseWizard({
   const [materialType, setMaterialType] = useState(MATERIAL_TYPES[0]);
   const [materialFocus, setMaterialFocus] = useState("");
   const [access, setAccess] = useState<AccessType>("free");
-  const [priceBand, setPriceBand] = useState(PRICE_BANDS[1]);
   const [visibility, setVisibility] = useState<ContentVisibility>("private");
   const [publicationTiming, setPublicationTiming] = useState<PublicationTiming>("now");
   const [scheduledDate, setScheduledDate] = useState("");
@@ -865,7 +863,7 @@ export default function CreatorCourseWizard({
   const minimumScheduleDate = formatLocalDateInput(new Date(Date.now() + 16 * 60 * 1000));
   const scheduleTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "hora local";
   const visibilityStepReady = access === "premium"
-    ? Boolean(priceBand) && publicationTiming === "now"
+    ? publicationTiming === "now"
     : publicationTiming === "now" || (visibility !== "private" && scheduleReady);
 
   const canContinue = step === 0
@@ -1029,7 +1027,6 @@ export default function CreatorCourseWizard({
         material_type: contentType === "material" ? materialType : null,
         material_topic: contentType === "material" ? materialFocus.trim() : null,
         access_type: access,
-        price_band: access === "premium" ? priceBand : null,
         visibility,
         scheduled_at: access === "free" && publicationTiming === "scheduled" ? scheduledAtIso : null,
       });
@@ -1398,14 +1395,6 @@ export default function CreatorCourseWizard({
                   0% { background-position: 0% 50%; }
                   100% { background-position: 300% 50%; }
                 }
-                .creator-premium-card {
-                  border: 1.5px solid transparent;
-                  background-image:
-                    linear-gradient(#fbfbfa, #fbfbfa) padding-box,
-                    linear-gradient(110deg, #d4a93c, #f4eee0, #c29bff, #65cdd0, #80c98b, #e3b74b, #d4a93c) border-box;
-                  background-size: 100% 100%, 300% 300%;
-                  animation: peakscore-premium-border-shift 7s ease-in-out infinite;
-                }
                 .creator-premium-word {
                   background-image: linear-gradient(90deg, #b17c11, #d84e84, #805bd3, #238ec2, #168d6a, #bb8b1b, #b17c11);
                   background-size: 300% 100%;
@@ -1416,7 +1405,6 @@ export default function CreatorCourseWizard({
                   -webkit-text-fill-color: transparent;
                 }
                 @media (prefers-reduced-motion: reduce) {
-                  .creator-premium-card,
                   .creator-premium-word {
                     animation: none !important;
                   }
@@ -1485,57 +1473,47 @@ export default function CreatorCourseWizard({
                   <p className="mt-1 text-xs leading-5 text-[#9d9d9d]">Define si podrán entrar gratis o si el contenido será Premium.</p>
                 </div>
 
-                <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                <div className="mt-5 space-y-2.5">
                   <button
                     type="button"
+                    role="radio"
+                    aria-checked={access === "free"}
                     onClick={() => setAccess("free")}
                     disabled={isSubmitting}
-                    aria-pressed={access === "free"}
-                    className={"group relative isolate flex min-h-[142px] w-full flex-col justify-between overflow-hidden rounded-[18px] border px-5 py-4 text-left transition-[transform,box-shadow,border-color,background-color] duration-300 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#080808] " + (access === "free" ? "z-20 -translate-y-1.5 scale-[1.015] border-[#ededed] bg-[#050505] shadow-[inset_0_1px_0_rgba(255,255,255,.10),0_18px_38px_rgba(0,0,0,.62)]" : "z-0 translate-y-1 scale-[.985] border-[#383838] bg-[#0b0b0b] hover:border-[#858585] hover:bg-[#101010]")}
+                    className={"relative z-10 flex w-full items-start gap-3 rounded-xl border px-4 py-3.5 text-left transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 " + (access === "free" ? "translate-y-[-2px] border-[#e7e7e7] bg-[#050505] shadow-[0_12px_28px_rgba(0,0,0,.48)]" : "border-[#353535] bg-[#171717] hover:border-[#666] hover:bg-[#1c1c1c]")}
                   >
-                    <span className="relative z-10 flex w-full items-start justify-between gap-3">
-                      <span className="min-w-0">
-                        <span className="block text-[17px] font-semibold tracking-[-.025em] text-[#f4f4f4]">Gratis</span>
-                      </span>
-                      {access === "free" && <Check className="mt-0.5 h-5 w-5 shrink-0 text-white" strokeWidth={2.6} />}
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[15px] font-semibold tracking-[-.02em] text-[#f4f4f4]">Gratis</span>
+                      <span className="mt-1 block text-xs leading-5 text-[#b8b8b8]">Los estudiantes podrán acceder sin pagar.</span>
                     </span>
-                    <span className="relative z-10 mt-5 block text-[12px] leading-5 text-[#b8b8b8]">Los estudiantes podrán acceder sin pagar.</span>
+                    {access === "free" && <Check className="mt-0.5 h-5 w-5 shrink-0 text-white" strokeWidth={2.6} />}
                   </button>
 
                   <button
                     type="button"
+                    role="radio"
+                    aria-checked={access === "premium"}
                     onClick={() => {
                       setAccess("premium");
                       setPublicationTiming("now");
                     }}
                     disabled={isSubmitting}
-                    aria-pressed={access === "premium"}
-                    className={"creator-premium-card group relative isolate flex min-h-[142px] w-full flex-col justify-between overflow-hidden rounded-[18px] px-5 py-4 text-left transition-[transform,box-shadow] duration-300 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d3ad4e] focus-visible:ring-offset-2 focus-visible:ring-offset-[#080808] " + (access === "premium" ? "z-20 -translate-y-1.5 scale-[1.015] shadow-[0_18px_38px_rgba(0,0,0,.42),0_0_22px_rgba(191,151,70,.20)]" : "z-0 translate-y-1 scale-[.985] shadow-[0_7px_18px_rgba(0,0,0,.22)] hover:shadow-[0_12px_25px_rgba(0,0,0,.30)]")}
+                    style={{
+                      border: "1.5px solid transparent",
+                      backgroundColor: "#fbfbfa",
+                      backgroundImage: "linear-gradient(#fbfbfa, #fbfbfa) padding-box, linear-gradient(110deg, #d4a93c, #f4eee0, #c29bff, #65cdd0, #80c98b, #e3b74b, #d4a93c) border-box",
+                      backgroundSize: "100% 100%, 300% 300%",
+                      animation: "peakscore-premium-border-shift 7s ease-in-out infinite"
+                    }}
+                    className={"relative z-10 flex w-full items-start gap-3 rounded-xl px-4 py-3.5 text-left transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d3ad4e] " + (access === "premium" ? "translate-y-[-2px] scale-[1.005] shadow-[0_14px_30px_rgba(0,0,0,.34),0_0_22px_rgba(191,151,70,.20)]" : "shadow-[0_5px_14px_rgba(0,0,0,.18)] hover:shadow-[0_9px_20px_rgba(0,0,0,.25)]")}
                   >
-                    <span className="relative z-10 flex w-full items-start justify-between gap-3">
-                      <span className="min-w-0">
-                        <span className="block creator-premium-word text-[17px] font-bold tracking-[.015em]">Premium</span>
-                      </span>
-                      {access === "premium" && <Check className="mt-0.5 h-5 w-5 shrink-0 text-[#c69b22]" strokeWidth={2.8} />}
+                    <span className="min-w-0 flex-1">
+                      <span className="block creator-premium-word text-[15px] font-bold tracking-[.015em]">Premium</span>
+                      <span className="mt-1 block text-xs leading-5 text-[#424242]">Contenido sujeto a aprobación comercial.</span>
                     </span>
-                    <span className="relative z-10 mt-5 block text-[12px] leading-5 text-[#424242]">Contenido sujeto a aprobación comercial.</span>
+                    {access === "premium" && <Check className="mt-0.5 h-5 w-5 shrink-0 text-[#c69b22]" strokeWidth={2.8} />}
                   </button>
                 </div>
-
-                {access === "premium" && (
-                  <div className="relative mt-4 overflow-hidden rounded-[18px] border border-[#685b4b] bg-[linear-gradient(135deg,rgba(52,40,59,.62),rgba(24,36,39,.72),rgba(54,42,29,.62))] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,.07)]">
-                    <span aria-hidden="true" className="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-[#e5cda5]/80 to-transparent" />
-                    <label htmlFor="creator-price-band" className="relative z-10 bg-gradient-to-r from-[#f0ddb8] via-[#d7c5e9] to-[#b6ded8] bg-clip-text text-xs font-semibold tracking-[.04em] text-transparent">Banda de precio propuesta</label>
-                    <select id="creator-price-band" value={priceBand} onChange={(event) => setPriceBand(event.target.value)} disabled={isSubmitting} className="relative z-10 mt-2 h-11 w-full rounded-lg border border-[#695c4c] bg-[#111113]/90 px-3 text-sm text-white shadow-[inset_0_1px_0_rgba(255,255,255,.06)] focus:border-[#c7ad83] focus:outline-none focus:ring-2 focus:ring-[#c7ad83]/15">
-                      {PRICE_BANDS.map((band) => <option key={band}>{band}</option>)}
-                    </select>
-                    <p className="mt-2 text-[11px] leading-5 text-[#c9b58d]">
-                      {visibility === "private"
-                        ? "El contenido se guardará en privado. La propuesta Premium entrará a revisión cuando elijas No listado o Público."
-                        : "La propuesta quedará pendiente de revisión comercial. Las ventas, cobros y desbloqueos Premium se activarán en una fase posterior."}
-                    </p>
-                  </div>
-                )}
               </section>
 
               <section className="space-y-4">

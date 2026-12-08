@@ -272,7 +272,63 @@ export default function CreatorStudioHome() {
   }
 
   return (
-    <main className="min-h-[calc(100dvh-76px)] bg-transparent text-[#f1f3f1]">
+    <>
+      {rowAction && (
+        <div
+          className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/70 p-4 backdrop-blur-[3px]"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setRowAction(null);
+          }}
+        >
+          <section role="dialog" aria-modal="true" aria-labelledby="creator-row-action-title" className="w-full max-w-[440px] overflow-hidden rounded-2xl border border-[#444a45] bg-[#111411] text-[#edf1ed] shadow-[0_28px_90px_rgba(0,0,0,.65)]">
+            <header className="flex items-start justify-between gap-4 border-b border-[#2d332e] px-5 py-4">
+              <div className="min-w-0">
+                <p className="text-[9px] font-bold uppercase tracking-[.18em] text-[#9ba69d]">PeakScore Creator</p>
+                <h2 id="creator-row-action-title" className="mt-1 truncate text-base font-bold">
+                  {rowAction.kind === "analytics" ? "Analíticas" : rowAction.kind === "comments" ? "Comentarios" : "Editar contenido"}
+                </h2>
+                <p className="mt-1 truncate text-[11px] text-[#89938b]">{rowAction.item.title}</p>
+              </div>
+              <button type="button" onClick={() => setRowAction(null)} aria-label="Cerrar" className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-[#aeb7b0] transition-colors hover:bg-white/10 hover:text-white">
+                <X className="h-4 w-4" />
+              </button>
+            </header>
+            {rowAction.kind === "analytics" ? (
+              <div className="space-y-4 p-5">
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="rounded-xl border border-[#303831] bg-[#181e19] p-3">
+                    <p className="text-[9px] text-[#879189]">Estado</p>
+                    <p className="mt-1 text-xs font-semibold text-white">{statusLabel(rowAction.item)}</p>
+                  </div>
+                  <div className="rounded-xl border border-[#303831] bg-[#181e19] p-3">
+                    <p className="text-[9px] text-[#879189]">Acceso</p>
+                    <p className="mt-1 text-xs font-semibold text-white">{rowAction.item.access_type === "premium" ? "Premium" : "Gratis"}</p>
+                  </div>
+                  <div className="rounded-xl border border-[#303831] bg-[#181e19] p-3">
+                    <p className="text-[9px] text-[#879189]">Formato</p>
+                    <p className="mt-1 text-xs font-semibold text-white">{rowAction.item.content_type === "course" ? "Vídeo" : "Material"}</p>
+                  </div>
+                </div>
+                <p className="text-xs leading-5 text-[#a4ada6]">Las métricas de reproducciones, tiempo de visualización y retención todavía no están conectadas a Creator Studio. No se muestran cifras estimadas ni inventadas.</p>
+              </div>
+            ) : rowAction.kind === "comments" ? (
+              <div className="p-5">
+                <p className="text-sm font-semibold text-[#e8ece8]">Conversación del contenido</p>
+                <p className="mt-2 text-xs leading-5 text-[#a4ada6]">El panel de comentarios para cursos y materiales aún no está conectado. Este acceso queda preparado junto a cada publicación.</p>
+              </div>
+            ) : (
+              <div className="p-5">
+                <p className="text-sm font-semibold text-[#e8ece8]">Edición Premium</p>
+                <p className="mt-2 text-xs leading-5 text-[#a4ada6]">El editor de publicaciones existentes todavía no está habilitado. El botón no modificará ni reemplazará el contenido actual.</p>
+              </div>
+            )}
+            <footer className="flex justify-end border-t border-[#2d332e] px-5 py-3">
+              <button type="button" onClick={() => setRowAction(null)} className="inline-flex h-9 items-center justify-center rounded-full bg-white px-5 text-xs font-bold text-[#161916] transition-colors hover:bg-[#e7ebe7]">Cerrar</button>
+            </footer>
+          </section>
+        </div>
+      )}
+      <main className="min-h-[calc(100dvh-76px)] bg-transparent text-[#f1f3f1]">
       <section className="px-4 py-6 sm:px-7 lg:px-9 lg:py-8">
         <div className="mx-auto max-w-[1500px]">
           <header className="flex flex-wrap items-end justify-between gap-4">
@@ -494,6 +550,7 @@ export default function CreatorStudioHome() {
           )}
         </div>
       </section>
-    </main>
+      </main>
+    </>
   );
 }

@@ -474,7 +474,14 @@ export default function CreatorStudioHome() {
                             <button type="button" onClick={() => setRowAction({ kind: "analytics", item })} aria-label={"Analíticas de " + item.title} title="Analíticas" className="inline-flex size-6 items-center justify-center rounded-md text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50">
                               <BarChart3 className="h-4 w-4" strokeWidth={2} />
                             </button>
-                            <button type="button" onClick={() => item.content_type === "course" && setRowAction({ kind: "comments", item })} disabled={item.content_type !== "course"} aria-label={"Comentarios de " + item.title} title={item.content_type === "course" ? "Comentarios" : "Los comentarios están disponibles para vídeos"} className="inline-flex size-6 items-center justify-center rounded-md text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50 disabled:cursor-not-allowed disabled:opacity-25">
+                            <button
+                              type="button"
+                              onClick={() => setRowAction({ kind: "comments", item })}
+                              disabled={item.content_type !== "course" || item.publication_status !== "published" || item.access_type !== "free" || item.visibility === "private"}
+                              aria-label={"Comentarios de " + item.title}
+                              title={item.content_type !== "course" ? "Los comentarios están disponibles para vídeos" : item.publication_status !== "published" || item.access_type !== "free" || item.visibility === "private" ? "Los comentarios estarán disponibles cuando el vídeo esté publicado y visible" : "Comentarios"}
+                              className="inline-flex size-6 items-center justify-center rounded-md text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50 disabled:cursor-not-allowed disabled:opacity-25"
+                            >
                               <MessageCircle className="h-4 w-4" strokeWidth={1.9} />
                             </button>
                             <button type="button" onClick={() => setRowAction({ kind: "edit", item })} aria-label={"Editar " + item.title} title="Editar publicación" className="inline-flex size-6 items-center justify-center rounded-md text-white transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60">

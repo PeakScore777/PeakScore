@@ -29,6 +29,8 @@ type PublishedCreatorContentProps = {
     course_name: string | null;
     material_type: string | null;
     material_topic: string | null;
+    access_type: "free" | "premium";
+    visibility: "private" | "unlisted" | "public";
   };
   chapters: Chapter[];
   materialUrl: string | null;
@@ -97,9 +99,14 @@ export default function PublishedCreatorContent({
             )}
 
             <div className="mt-4">
-              <span className="rounded-full bg-[#e9f3ea] px-3 py-1 text-[10px] font-extrabold uppercase tracking-[.1em] text-[#47724e]">
-                {content.content_type === "course" ? "Curso gratuito" : "Material gratuito"}
-              </span>
+              <div className="flex flex-wrap gap-2">
+                <span className="rounded-full bg-[#e9f3ea] px-3 py-1 text-[10px] font-extrabold uppercase tracking-[.1em] text-[#47724e]">
+                  {content.access_type === "premium" ? "Premium" : content.content_type === "course" ? "Curso gratuito" : "Material gratuito"}
+                </span>
+                <span className="rounded-full border border-[#dce5dc] bg-white px-3 py-1 text-[10px] font-bold text-[#68786c]">
+                  {content.visibility === "private" ? "Privado" : content.visibility === "unlisted" ? "No listado" : "Público"}
+                </span>
+              </div>
               <h1 className="mt-3 text-2xl font-black tracking-tight sm:text-3xl">{content.title}</h1>
               <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-b border-[#e0e8e0] pb-4">
                 <div>
@@ -166,7 +173,15 @@ export default function PublishedCreatorContent({
             <div className="mt-6 border-t border-[#e6ece6] pt-5">
               <h3 className="text-sm font-extrabold">Profesor</h3>
               <p className="mt-2 text-sm text-[#59675d]">{content.creator_name || "Profesor PeakScore"}</p>
-              <p className="mt-1 text-xs leading-5 text-[#879187]">Este contenido está publicado gratuitamente para la comunidad.</p>
+              <p className="mt-1 text-xs leading-5 text-[#879187]">
+                {content.visibility === "private"
+                  ? "Este contenido es privado y solo puede verlo su creador."
+                  : content.visibility === "unlisted"
+                    ? "Este contenido no aparece en el Explorador y se abre mediante su enlace directo."
+                    : content.access_type === "premium"
+                      ? "Este contenido Premium está pendiente de aprobación comercial."
+                      : "Este contenido gratuito está disponible para la comunidad en el Explorador."}
+              </p>
             </div>
           </aside>
         </div>

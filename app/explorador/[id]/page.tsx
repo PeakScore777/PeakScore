@@ -39,27 +39,16 @@ export default async function ExplorerCreatorContentPage({
 
   if (contentError || !content) notFound();
 
-  const [{ data: communityProfile }, viewInsert] = await Promise.all([
-    supabase
-      .from("community_member_profiles")
-      .select("avatar_path")
-      .eq("user_id", content.owner_id)
-      .maybeSingle(),
-    user.id !== content.owner_id
-      && content.publication_status === "published"
-      && content.access_type === "free"
-      && content.visibility !== "private"
-      ? supabase.from("creator_content_views").upsert(
-          { content_id: content.id, viewer_id: user.id },
-          { onConflict: "content_id,viewer_id", ignoreDuplicates: true },
-        )
-      : Promise.resolve({ error: null }),
-  ]);
-
-  // View tracking is best-effort: the page remains available if the counter
-  // table is temporarily unavailable.
-  void viewInsert;
-  const [{ data: engagementRows }, { data: recommendationRows }] = await Promise.all([
+  const { data: communityProfile } = await supabase
+    .from("community_member_profiles")
+    .select("avatar_path")
+    .eq("user_id", content.owner_id)
+    .maybeSingle();
+  const [
+    { data: engagementRows },
+    { data: recommendationRows },
+    { count: commentCount },
+  ] = await Promise.all([
     supabase.rpc("get_creator_content_engagement", { p_content_id: content.id }),
     supabase
       .from("creator_contents")
@@ -71,6 +60,11 @@ export default async function ExplorerCreatorContentPage({
       .neq("id", content.id)
       .order("published_at", { ascending: false })
       .limit(6),
+    supabase
+      .from("creator_content_comments")
+      .select("id", { count: "exact", head: true })
+      .eq("content_id", content.id)
+      .eq("is_hidden", false),
   ]);
 
   const engagement = Array.isArray(engagementRows) ? engagementRows[0] : engagementRows;
@@ -199,6 +193,8 @@ export default async function ExplorerCreatorContentPage({
       content={{
         id: content.id,
         creatorId: content.owner_id,
+        viewerId: user.id,
+        commentCount: commentCount ?? 0,
         creatorAvatarUrl,
         viewCount: viewCount ?? 0,
         publishedAt: content.published_at,

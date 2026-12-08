@@ -102,7 +102,6 @@ export default function CreatorContentComments({
   const [names, setNames] = useState<Map<string, string>>(new Map());
   const [handles, setHandles] = useState<Map<string, string>>(new Map());
   const [avatarUrls, setAvatarUrls] = useState<Map<string, string>>(new Map());
-  const [viewerAvatarUrl, setViewerAvatarUrl] = useState("");
   const [userId, setUserId] = useState("");
   const [body, setBody] = useState("");
   const [loading, setLoading] = useState(true);
@@ -178,7 +177,6 @@ export default function CreatorContentComments({
       setNames(new Map());
       setHandles(new Map());
       setAvatarUrls(new Map());
-      setViewerAvatarUrl("");
       setReactionStats(new Map());
       reactionStatsRef.current = new Map();
       if (showLoading) setLoading(false);
@@ -249,7 +247,6 @@ export default function CreatorContentComments({
     setNames(nextNames);
     setHandles(nextHandles);
     setAvatarUrls(nextAvatars);
-    setViewerAvatarUrl(nextAvatars.get(viewerId) ?? "");
 
     const nextReactionStats = new Map<string, CommentReactionStats>();
     ((reactionRows ?? []) as Array<CommentReactionRpcRow & { comment_id: string }>).forEach((row) => {

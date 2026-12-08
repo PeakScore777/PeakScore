@@ -33,6 +33,8 @@ type BoardElement = {
   circle?: OmegaXColor;
   circleWords?: { words: string; color: OmegaXColor };
   markColors?: Record<string, OmegaXMarkColor>;
+  /** Elements of one Saber 11 question stay together when a column overflows. */
+  group?: string;
   image?: { status: "loading" | "ready" | "failed"; caption: string; src?: string; labels?: OrbyIllustrationLabel[] };
   diagram?: Extract<OmegaXAction, { a: "diagram" }>;
   bornAt: number;
@@ -179,6 +181,8 @@ export default function OmegaXStuddyClass({
   const firstTheoryLoggedRef = useRef(false);
   /** A note was written since the last sentence: pause for copying before the next idea. */
   const copyPauseDueRef = useRef(false);
+  /** Set while the board is holding a Saber 11 question, so its parts stay together. */
+  const questionGroupRef = useRef<string | null>(null);
   const imagesExhaustedRef = useRef(false);
   const runIdRef = useRef(0);
   // Natural voice pipeline: each sentence's audio is generated as soon as its
@@ -234,6 +238,8 @@ export default function OmegaXStuddyClass({
   }, [viewport]);
 
   // When the newest element overflows its column, move it to the next column.
+  // A Saber 11 question is a group (context text, stem and options): it moves
+  // whole, so the student never sees the options without the text they refer to.
   useLayoutEffect(() => {
     const board = boardRef.current;
     if (!board) return;
@@ -243,12 +249,19 @@ export default function OmegaXStuddyClass({
     const items = Array.from(column.querySelectorAll<HTMLElement>("[data-omx-el]"));
     if (items.length < 2) return;
     const last = items[items.length - 1];
-    if (last.offsetTop + last.offsetHeight > available) {
-      const movedId = last.dataset.omxEl;
-      currentColRef.current += 1;
-      const nextCol = currentColRef.current;
-      setElements((current) => current.map((element) => element.id === movedId ? { ...element, col: nextCol } : element));
-    }
+    if (last.offsetTop + last.offsetHeight <= available) return;
+    const movedId = last.dataset.omxEl;
+    const currentCol = currentColRef.current;
+    const group = elementsRef.current.find((element) => element.id === movedId)?.group;
+    const moving = new Set(group
+      ? elementsRef.current.filter((element) => element.group === group && element.col === currentCol).map((element) => element.id)
+      : [movedId]);
+    // Moving the whole column would just repeat the overflow in the next one.
+    const staying = elementsRef.current.filter((element) => element.col === currentCol && !moving.has(element.id));
+    if (!staying.length) return;
+    currentColRef.current += 1;
+    const nextCol = currentColRef.current;
+    setElements((current) => current.map((element) => moving.has(element.id) ? { ...element, col: nextCol } : element));
   }, [elements, pageHeight, topPadding]);
 
   // Camera: when writing starts on a new page, scroll down to it.
@@ -757,7 +770,7 @@ export default function OmegaXStuddyClass({
             // Copy time: after an idea was written on the board, wait for the
             // note to finish and give the student ~3.25 s to copy it before
             // moving on to the next idea.
-            if (copyPauseDueRef.current) {
+            if (copyPauseDueRef.current && !questionGroupRef.current) {
               copyPauseDueRef.current = false;
               await lastWriteRef.current;
               await waitForBoard(COPY_PAUSE_MS, generation);
@@ -773,7 +786,9 @@ export default function OmegaXStuddyClass({
           }
           case "ask": {
             await lastSpeechRef.current;
+            await lastWriteRef.current;
             if (generation !== generationRef.current) break;
+            questionGroupRef.current = null;
             awaitingAnswerRef.current = action.text;
             lastSpeechRef.current = speak(action.text, audioCacheRef.current.get(action));
             await lastSpeechRef.current;
@@ -825,7 +840,9 @@ export default function OmegaXStuddyClass({
             await lastWriteRef.current;
             if (generation !== generationRef.current) break;
             if (!firstTheoryLoggedRef.current) { firstTheoryLoggedRef.current = true; timing("board:first-theory", {}); }
-            addElement({ id: action.id, kind: "write", style: action.style, text: action.text });
+            // The question's heading opens the group; the "ask" closes it.
+            if (/pregunta\s+(tipo\s+)?(saber|icfes)/i.test(action.text)) questionGroupRef.current = "q" + action.id;
+            addElement({ id: action.id, kind: "write", style: action.style, text: action.text, group: questionGroupRef.current ?? undefined });
             lastWriteRef.current = waitForBoard(writeDuration(action.text) + 120, generation);
             copyPauseDueRef.current = true;
             break;

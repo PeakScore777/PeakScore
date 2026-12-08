@@ -370,3 +370,15 @@ test("Saber 11 questions: context text, options, 1:15 visible clock, full explan
   const noAnswer = proto.buildOmegaXTurnPrompt({ topic: "x", title: "x", event: "no-answer", transcript: "", board: "" });
   assert.match(noAnswer, /descarta CADA una de las otras opciones/);
 });
+
+test("a Saber 11 question keeps its context text, stem and options together on the board", async () => {
+  const engine = (await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
+  const proto = await import(await compile("../lib/ai/omegax-stream-protocol.ts"));
+  // The heading opens the group, the ask closes it, and overflow moves it whole.
+  assert.match(engine, /if \(\/pregunta\\s\+\(tipo\\s\+\)\?\(saber\|icfes\)\/i\.test\(action\.text\)\) questionGroupRef\.current = "q" \+ action\.id;/);
+  assert.match(engine, /element\.group === group && element\.col === currentCol/);
+  assert.match(engine, /if \(!staying\.length\) return;/);
+  // No copy pause inside a question: the parts are written one after another.
+  assert.match(engine, /if \(copyPauseDueRef\.current && !questionGroupRef\.current\)/);
+  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /ESTE TEXTO ES OBLIGATORIO Y VA EN EL MISMO BLOQUE/);
+});

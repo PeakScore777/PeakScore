@@ -11,14 +11,11 @@ import {
   ChevronDown,
   Clock3,
   FileText,
-  Filter,
   LayoutDashboard,
   Library,
-  MoreHorizontal,
   Plus,
   RefreshCw,
   Search,
-  SlidersHorizontal,
   Video,
   X,
 } from "lucide-react";
@@ -226,7 +223,6 @@ export default function CreatorStudioHome() {
 
   const navigation = [
     { id: "all" as ContentFilter, label: "Panel", icon: LayoutDashboard },
-    { id: "all" as ContentFilter, label: "Todo el contenido", icon: Library },
     { id: "course" as ContentFilter, label: "Cursos", icon: Video, count: counts.course },
     { id: "material" as ContentFilter, label: "Materiales", icon: FileText, count: counts.material },
     { id: "draft" as ContentFilter, label: "Borradores", icon: Clock3, count: counts.drafts },
@@ -246,9 +242,9 @@ export default function CreatorStudioHome() {
 
           <div className="space-y-1">
             <p className="mb-2 px-3 text-[9px] font-bold uppercase tracking-[.16em] text-[#9aa39d]">Workspace</p>
-            {navigation.slice(0, 4).map((item, index) => {
+            {navigation.slice(0, 3).map((item) => {
               const Icon = item.icon;
-              const active = index === 0 ? filter === "all" : filter === item.id;
+              const active = filter === item.id;
               return (
                 <button
                   type="button"
@@ -266,7 +262,7 @@ export default function CreatorStudioHome() {
 
           <div className="mt-7 space-y-1">
             <p className="mb-2 px-3 text-[9px] font-bold uppercase tracking-[.16em] text-[#9aa39d]">Publicación</p>
-            {navigation.slice(4).map((item) => {
+            {navigation.slice(3).map((item) => {
               const Icon = item.icon;
               const active = filter === item.id;
               return (

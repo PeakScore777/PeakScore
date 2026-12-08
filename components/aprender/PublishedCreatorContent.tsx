@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { supabase } from "@/lib/supabase/browser";
@@ -9,7 +9,15 @@ import CreatorContentActions from "@/components/aprender/CreatorContentActions";
 import {
   BookOpen,
   FileText,
+  Maximize,
+  MoreVertical,
+  Pause,
+  PictureInPicture2,
+  Play,
+  Settings2,
   Video,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 
 type Chapter = {
@@ -79,6 +87,235 @@ function VideoFrameThumbnail({ src, alt, className = "", showDuration = true }: 
       {!ready && !failed && <span className="absolute inset-0 animate-pulse bg-[linear-gradient(110deg,#171717_20%,#292929_38%,#171717_56%)] bg-[length:200%_100%]" /> }
       {showDuration && duration && <span className="absolute bottom-1 right-1 rounded bg-black/85 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white">{duration}</span>}
     </span>
+  );
+}
+
+type CreatorVideoPlayerProps = {
+  src: string;
+  posterUrl: string | null;
+  autoPlay: boolean;
+  videoRef: RefObject<HTMLVideoElement | null>;
+  onPlay: () => void;
+  onEnded: () => void;
+};
+
+function CreatorVideoPlayer({
+  src,
+  posterUrl,
+  autoPlay,
+  videoRef,
+  onPlay,
+  onEnded,
+}: CreatorVideoPlayerProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [volume, setVolume] = useState(1);
+  const [muted, setMuted] = useState(false);
+  const [speed, setSpeed] = useState(1);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [speedMenuOpen, setSpeedMenuOpen] = useState(false);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    video.playbackRate = speed;
+  }, [speed, videoRef]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!autoPlay || !video) return;
+    void video.play().catch(() => setPlaying(false));
+  }, [autoPlay, src, videoRef]);
+
+  function togglePlayback() {
+    const video = videoRef.current;
+    if (!video) return;
+    if (video.paused) {
+      void video.play().catch(() => setPlaying(false));
+    } else {
+      video.pause();
+    }
+  }
+
+  function skip(seconds: number) {
+    const video = videoRef.current;
+    if (!video || !Number.isFinite(video.duration)) return;
+    video.currentTime = Math.max(0, Math.min(video.duration, video.currentTime + seconds));
+    setCurrentTime(video.currentTime);
+  }
+
+  function changeVolume(nextVolume: number) {
+    const video = videoRef.current;
+    const safeVolume = Math.max(0, Math.min(1, nextVolume));
+    setVolume(safeVolume);
+    setMuted(safeVolume === 0);
+    if (video) {
+      video.volume = safeVolume;
+      video.muted = safeVolume === 0;
+    }
+  }
+
+  function toggleMute() {
+    const video = videoRef.current;
+    if (!video) return;
+    const nextMuted = !video.muted;
+    video.muted = nextMuted;
+    setMuted(nextMuted);
+    if (!nextMuted && video.volume === 0) {
+      video.volume = 1;
+      setVolume(1);
+    }
+  }
+
+  function toggleFullscreen() {
+    const container = containerRef.current;
+    if (!container) return;
+    if (document.fullscreenElement === container) {
+      void document.exitFullscreen().catch(() => undefined);
+    } else {
+      void container.requestFullscreen().catch(() => undefined);
+    }
+  }
+
+  async function openPictureInPicture() {
+    const video = videoRef.current;
+    if (!video || !("pictureInPictureEnabled" in document) || !document.pictureInPictureEnabled) return;
+    try {
+      if (document.pictureInPictureElement) await document.exitPictureInPicture();
+      else await video.requestPictureInPicture();
+      setMenuOpen(false);
+    } catch {
+      // Picture-in-picture is optional and may be unavailable in some browsers.
+    }
+  }
+
+  return (
+    <div
+      ref={containerRef}
+      className="group/player relative aspect-video w-full overflow-hidden bg-black"
+      onContextMenu={(event) => event.preventDefault()}
+    >
+      <video
+        ref={videoRef}
+        src={src}
+        poster={posterUrl ?? undefined}
+        playsInline
+        preload="metadata"
+        autoPlay={autoPlay}
+        onLoadedMetadata={(event) => setDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0)}
+        onDurationChange={(event) => setDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0)}
+        onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
+        onPlay={() => { setPlaying(true); onPlay(); }}
+        onPause={() => setPlaying(false)}
+        onEnded={() => { setPlaying(false); onEnded(); }}
+        onClick={togglePlayback}
+        className="absolute inset-0 h-full w-full bg-black object-contain"
+        aria-label="Reproductor de vídeo"
+      />
+
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/90 via-black/45 to-transparent px-3 pb-3 pt-10 sm:px-4 sm:pb-4">
+        <input
+          type="range"
+          min={0}
+          max={Math.max(duration, 0.1)}
+          step={0.1}
+          value={Math.min(currentTime, duration || 0)}
+          onChange={(event) => {
+            const video = videoRef.current;
+            if (!video) return;
+            const next = Number(event.target.value);
+            video.currentTime = next;
+            setCurrentTime(next);
+          }}
+          aria-label="Progreso del vídeo"
+          className="pointer-events-auto mb-2 block h-1 w-full cursor-pointer accent-[#2788ff]"
+        />
+        <div className="pointer-events-auto flex items-center justify-between gap-2 text-white">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            <button type="button" onClick={togglePlayback} aria-label={playing ? "Pausar" : "Reproducir"}
+              className="flex size-8 shrink-0 items-center justify-center rounded-full text-white transition-colors hover:bg-white/15">
+              {playing ? <Pause className="size-5 fill-white" /> : <Play className="size-5 fill-white" />}
+            </button>
+            <span className="whitespace-nowrap text-[11px] font-medium tabular-nums sm:text-xs">
+              {formatVideoDuration(currentTime)} / {formatVideoDuration(duration)}
+            </span>
+            <button type="button" onClick={() => skip(-10)} aria-label="Retroceder 10 segundos"
+              className="inline-flex h-8 shrink-0 items-center rounded-md px-1.5 text-[10px] font-bold text-white/90 transition-colors hover:bg-white/15 hover:text-white sm:px-2 sm:text-xs">
+              −10
+            </button>
+            <button type="button" onClick={() => skip(10)} aria-label="Adelantar 10 segundos"
+              className="inline-flex h-8 shrink-0 items-center rounded-md px-1.5 text-[10px] font-bold text-white/90 transition-colors hover:bg-white/15 hover:text-white sm:px-2 sm:text-xs">
+              +10
+            </button>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+            <button type="button" onClick={toggleMute} aria-label={muted ? "Activar sonido" : "Silenciar"}
+              className="flex size-8 items-center justify-center rounded-full text-white transition-colors hover:bg-white/15">
+              {muted || volume === 0 ? <VolumeX className="size-[18px]" /> : <Volume2 className="size-[18px]" />}
+            </button>
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              value={muted ? 0 : volume}
+              onChange={(event) => changeVolume(Number(event.target.value))}
+              aria-label="Volumen"
+              className="hidden h-1 w-16 cursor-pointer accent-white sm:block"
+            />
+            <div className="relative">
+              <button type="button" onClick={() => { setMenuOpen((open) => !open); setSpeedMenuOpen(false); }}
+                aria-label="Más opciones del vídeo" aria-expanded={menuOpen}
+                className="flex size-8 items-center justify-center rounded-full text-white transition-colors hover:bg-white/15">
+                <MoreVertical className="size-[18px]" />
+              </button>
+              {menuOpen && (
+                <>
+                  <button type="button" aria-label="Cerrar opciones" onClick={() => setMenuOpen(false)}
+                    className="fixed inset-0 z-20 cursor-default" />
+                  <div className="absolute bottom-11 right-0 z-30 w-56 overflow-hidden rounded-xl border border-white/10 bg-[#111111]/75 p-1.5 text-white shadow-[0_14px_40px_rgba(0,0,0,.42)] backdrop-blur-2xl">
+                    {speedMenuOpen ? (
+                      <>
+                        <button type="button" onClick={() => setSpeedMenuOpen(false)}
+                          className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-xs font-semibold text-white/75 transition-colors hover:bg-white/10">
+                          <Settings2 className="size-4" /> Velocidad de reproducción
+                        </button>
+                        {[0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map((value) => (
+                          <button key={value} type="button" onClick={() => { setSpeed(value); setSpeedMenuOpen(false); setMenuOpen(false); }}
+                            className={"flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs transition-colors hover:bg-white/10 " + (speed === value ? "font-bold text-white" : "text-white/75")}>
+                            <span>{value === 1 ? "Normal" : value + "×"}</span>
+                            {speed === value && <span aria-hidden="true" className="text-[#7db8ff]">✓</span>}
+                          </button>
+                        ))}
+                      </>
+                    ) : (
+                      <>
+                        <button type="button" onClick={() => setSpeedMenuOpen(true)}
+                          className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-xs font-medium text-white/90 transition-colors hover:bg-white/10">
+                          <span className="flex items-center gap-2"><Settings2 className="size-4 text-white/70" /> Velocidad</span>
+                          <span className="text-white/55">{speed === 1 ? "Normal" : speed + "×"}</span>
+                        </button>
+                        <button type="button" onClick={() => void openPictureInPicture()}
+                          className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-xs font-medium text-white/90 transition-colors hover:bg-white/10">
+                          <PictureInPicture2 className="size-4 text-white/70" /> Pantalla en pantalla
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+            <button type="button" onClick={toggleFullscreen} aria-label="Pantalla completa"
+              className="flex size-8 items-center justify-center rounded-full text-white transition-colors hover:bg-white/15">
+              <Maximize className="size-[18px]" />
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -193,20 +430,24 @@ export default function PublishedCreatorContent({
             {content.content_type === "course" ? (
               <div ref={playerContainerRef} className="overflow-hidden rounded-2xl bg-black shadow-sm scroll-mt-24">
                 {activeChapter?.signedUrl ? (
-                  <video
+                  <CreatorVideoPlayer
                     key={activeChapter.id}
-                    ref={playerVideoRef}
                     src={activeChapter.signedUrl}
-                    poster={thumbnailUrl ?? undefined}
-                    controls
-                    playsInline
-                    preload="metadata"
+                    posterUrl={thumbnailUrl}
                     autoPlay={shouldAutoplayChapter}
+                    videoRef={playerVideoRef}
                     onPlay={() => {
                       setShouldAutoplayChapter(false);
                       void recordPlaybackView();
                     }}
-                    className="aspect-video w-full bg-black"
+                    onEnded={() => {
+                      const currentIndex = playable.findIndex((chapter) => chapter.id === activeChapter.id);
+                      const nextChapter = playable[currentIndex + 1];
+                      if (nextChapter) {
+                        setActiveChapterId(nextChapter.id);
+                        setShouldAutoplayChapter(true);
+                      }
+                    }}
                   />
                 ) : (
                   <div className="flex aspect-video items-center justify-center px-5 text-center text-sm text-white/70">

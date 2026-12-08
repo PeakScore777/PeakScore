@@ -982,84 +982,65 @@ export default function CreatorCourseWizard({
           </div>
 
           {step === 0 && (
-            <div className="mt-6 space-y-5">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <button
-                  type="button"
-                  onClick={() => changeContentType("course")}
-                  aria-pressed={contentType === "course"}
-                  disabled={isSubmitting || Boolean(publishedStatus)}
-                  className={`rounded-2xl border p-4 text-left transition-all duration-200 hover:-translate-y-0.5 disabled:cursor-not-allowed ${contentType === "course" ? "border-[#4a9a60] bg-[#1d2a21] shadow-[0_4px_14px_rgba(37,137,75,.10)] ring-2 ring-[#4a9a60]/10" : "border-[#303732] bg-[#171b18] hover:bg-[#1b201c]"}`}
+            modalMode ? (
+              <div className="flex min-h-[590px] flex-1 flex-col px-6 py-6 sm:px-10">
+                <div
+                  onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; }}
+                  onDrop={handleMainFileDrop}
+                  className="flex flex-1 flex-col items-center justify-center rounded-[18px] border border-dashed border-[#545454] bg-[#202020] px-5 py-10 text-center transition-colors hover:border-[#858585] hover:bg-[#242424]"
                 >
-                  <span className="flex items-center gap-3">
-                    <span className="flex size-11 items-center justify-center rounded-xl bg-[#263b2b] text-[#39804d]"><FileVideo className="h-5 w-5" /></span>
-                    <span>
-                      <span className="block text-sm font-extrabold">Curso en video</span>
-                      <span className="mt-0.5 block text-xs text-[#9aa69d]">Clases organizadas por capítulos</span>
-                    </span>
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => changeContentType("material")}
-                  aria-pressed={contentType === "material"}
-                  disabled={isSubmitting || Boolean(publishedStatus)}
-                  className={`rounded-2xl border p-4 text-left transition-all duration-200 hover:-translate-y-0.5 disabled:cursor-not-allowed ${contentType === "material" ? "border-[#4a9a60] bg-[#1d2a21] shadow-[0_4px_14px_rgba(37,137,75,.10)] ring-2 ring-[#4a9a60]/10" : "border-[#303732] bg-[#171b18] hover:bg-[#1b201c]"}`}
-                >
-                  <span className="flex items-center gap-3">
-                    <span className="flex size-11 items-center justify-center rounded-xl bg-[#263b2b] text-[#39804d]"><FileText className="h-5 w-5" /></span>
-                    <span>
-                      <span className="block text-sm font-extrabold">Material ICFES</span>
-                      <span className="mt-0.5 block text-xs text-[#9aa69d]">Guías, talleres y simulacros</span>
-                    </span>
-                  </span>
-                </button>
-              </div>
-
-              <label className="group flex min-h-[230px] cursor-pointer flex-col items-center justify-center rounded-[26px] border border-[#303732] bg-[#1b201c] px-5 py-9 text-center shadow-[inset_0_1px_2px_rgba(35,75,44,.025)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#456b4d] hover:bg-[#1c241e] hover:shadow-[0_12px_26px_rgba(38,87,49,.07)]">
-                <span className="flex size-14 items-center justify-center rounded-2xl bg-[#263b2b] text-[#33804a] transition-transform duration-200 group-hover:-translate-y-1 group-hover:scale-105">
-                  <Upload className="h-7 w-7" />
-                </span>
-                <span className="mt-4 text-base font-extrabold">
-                  {selectedFile ? "Cambiar archivo" : contentType === "course" ? "Selecciona tu video" : "Selecciona tu material"}
-                </span>
-                <span className="mt-1 max-w-full truncate text-xs text-[#79867b]">
-                  {selectedFile ? selectedFile.name : "Haz clic para elegir un archivo de tu dispositivo"}
-                </span>
-                <input
-                  type="file"
-                  accept={contentType === "course" ? "video/mp4,video/webm,.mp4,.webm" : ".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx"}
-                  onChange={handleFileChange}
-                  disabled={isSubmitting || Boolean(publishedStatus)}
-                  className="sr-only"
-                />
-              </label>
-              {contentType === "course" && <p className="text-xs leading-5 text-[#a2ada4]">PeakScore optimiza el video antes de subirlo. Archivo de origen: hasta 1 GB. Tamaño final máximo configurado: {formatBytes(CREATOR_VIDEO_LIMIT_BYTES)}.</p>}
-
-              {fileError && <p role="alert" className="text-xs font-semibold text-red-600">{fileError}</p>}
-
-              {selectedFile && (
-                <div className="flex items-center gap-3 rounded-xl border border-[#3a423c] bg-[#f7fbf7] p-3">
-                  {contentType === "course" ? <FileVideo className="h-6 w-6 shrink-0 text-[#398150]" /> : <FileText className="h-6 w-6 shrink-0 text-[#398150]" />}
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-bold">{selectedFile.name}</p>
-                    <p className="text-xs text-[#9aa69d]">{formattedSize} · Archivo seleccionado</p>
+                  <div className="flex h-[116px] w-[116px] items-center justify-center rounded-full bg-[#373737] text-[#f1f1f1] shadow-[0_10px_30px_rgba(0,0,0,.22)]">
+                    <Upload className="h-12 w-12" strokeWidth={1.7} />
                   </div>
-                  <CheckCircle2 className="h-5 w-5 text-[#25894b]" />
+                  <h2 className="mt-7 text-[17px] font-semibold text-[#f3f3f3]">
+                    {contentType === "course" ? "Arrastra y suelta archivos de vídeo para subirlos" : "Arrastra y suelta tu material para subirlo"}
+                  </h2>
+                  <p className="mt-2 text-xs text-[#a3a3a3]">o</p>
+                  <label className="mt-4 inline-flex h-11 cursor-pointer items-center justify-center rounded-full bg-[#f4f4f4] px-6 text-[13px] font-bold text-[#202020] transition-colors hover:bg-white">
+                    Seleccionar {contentType === "course" ? "archivos" : "archivo"}
+                    <input
+                      type="file"
+                      accept={contentType === "course" ? "video/mp4,video/webm,.mp4,.webm" : ".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx"}
+                      onChange={handleFileChange}
+                      disabled={isSubmitting || Boolean(publishedStatus)}
+                      className="sr-only"
+                    />
+                  </label>
+                  <p className="mt-5 text-[11px] text-[#929292]">
+                    {contentType === "course" ? "MP4 o WebM · Máximo 1 GB antes de optimizar" : "PDF, DOC, DOCX, PPT, PPTX, XLS o XLSX · Máximo 15 MB"}
+                  </p>
+                  {fileError && <p role="alert" className="mt-4 max-w-lg text-xs font-semibold text-[#ff9d91]">{fileError}</p>}
                 </div>
-              )}
-
-              {contentType === "course" && (
-                <label className="flex min-h-16 cursor-pointer items-center gap-3 rounded-xl border border-[#303732] bg-[#171b18] p-3 transition hover:bg-[#1b201c]">
-                  <ImagePlus className="h-5 w-5 shrink-0 text-[#54815d]" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-xs font-bold text-[#c1cbc3]">Portada del curso (opcional)</span>
-                    <span className="block truncate text-[11px] text-[#9aa69d]">{thumbnailFile?.name ?? "Seleccionar imagen"}</span>
-                  </span>
-                  <input type="file" accept="image/png,image/jpeg,image/webp" onChange={handleThumbnailChange} disabled={isSubmitting} className="sr-only" />
+                <p className="mx-auto mt-5 max-w-[760px] text-center text-[10px] leading-5 text-[#919191]">
+                  Al subir contenido a PeakScore confirmas que tienes los derechos o permisos necesarios para publicar el archivo y los materiales que contiene. Asegúrate de respetar la privacidad y los derechos de autor de otras personas.
+                </p>
+              </div>
+            ) : (
+              <div className="mt-6 space-y-5">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <button type="button" onClick={() => changeContentType("course")} aria-pressed={contentType === "course"} disabled={isSubmitting || Boolean(publishedStatus)} className={`rounded-xl border p-4 text-left transition-colors disabled:cursor-not-allowed ${contentType === "course" ? "border-[#4a9a60] bg-[#1d2a21]" : "border-[#303732] bg-[#171b18] hover:bg-[#1b201c]"}`}>
+                    <span className="flex items-center gap-3">
+                      <span className="flex size-11 items-center justify-center rounded-xl bg-[#263b2b] text-[#a8cdb1]"><FileVideo className="h-5 w-5" /></span>
+                      <span><span className="block text-sm font-bold">Curso en vídeo</span><span className="mt-0.5 block text-xs text-[#9aa69d]">Clases organizadas por capítulos</span></span>
+                    </span>
+                  </button>
+                  <button type="button" onClick={() => changeContentType("material")} aria-pressed={contentType === "material"} disabled={isSubmitting || Boolean(publishedStatus)} className={`rounded-xl border p-4 text-left transition-colors disabled:cursor-not-allowed ${contentType === "material" ? "border-[#4a9a60] bg-[#1d2a21]" : "border-[#303732] bg-[#171b18] hover:bg-[#1b201c]"}`}>
+                    <span className="flex items-center gap-3">
+                      <span className="flex size-11 items-center justify-center rounded-xl bg-[#263b2b] text-[#a8cdb1]"><FileText className="h-5 w-5" /></span>
+                      <span><span className="block text-sm font-bold">Material ICFES</span><span className="mt-0.5 block text-xs text-[#9aa69d]">Guías, talleres y simulacros</span></span>
+                    </span>
+                  </button>
+                </div>
+                <label className="group flex min-h-[230px] cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-[#454d47] bg-[#171b18] px-5 py-9 text-center transition-colors hover:border-[#718b77] hover:bg-[#1b201c]">
+                  <span className="flex size-14 items-center justify-center rounded-2xl bg-[#263b2b] text-[#a8cdb1]"><Upload className="h-7 w-7" /></span>
+                  <span className="mt-4 text-base font-bold">{selectedFile ? "Cambiar archivo" : contentType === "course" ? "Selecciona tu vídeo" : "Selecciona tu material"}</span>
+                  <span className="mt-1 max-w-full truncate text-xs text-[#9aa69d]">{selectedFile ? selectedFile.name : "Haz clic para elegir un archivo de tu dispositivo"}</span>
+                  <input type="file" accept={contentType === "course" ? "video/mp4,video/webm,.mp4,.webm" : ".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx"} onChange={handleFileChange} disabled={isSubmitting || Boolean(publishedStatus)} className="sr-only" />
                 </label>
-              )}
-            </div>
+                {contentType === "course" && <p className="text-xs leading-5 text-[#a2ada4]">PeakScore optimiza el vídeo antes de subirlo. Archivo de origen: hasta 1 GB. Tamaño final máximo: {formatBytes(CREATOR_VIDEO_LIMIT_BYTES)}.</p>}
+                {fileError && <p role="alert" className="text-xs font-semibold text-[#ff9d91]">{fileError}</p>}
+              </div>
+            )
           )}
 
           {step === 1 && (

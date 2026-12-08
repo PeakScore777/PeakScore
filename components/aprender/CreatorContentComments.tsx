@@ -556,41 +556,41 @@ export default function CreatorContentComments({
             <div className="min-w-0 flex-1">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="truncate text-xs font-bold text-[#222] dark:text-[#f3f3f3]">{label}</span>
-                  <span className="text-[10px] text-[#858585] dark:text-[#a0a0a0]">{relativeTime(comment.created_at)}</span>
-                  {comment.is_pinned && <span className="inline-flex items-center gap-1 rounded-full bg-[#f0f0f0] px-2 py-0.5 text-[9px] font-semibold text-[#333] dark:bg-[#292929] dark:text-[#eee]"><Pin className="h-3 w-3" /> Fijado</span>}
-                  {comment.updated_at !== comment.created_at && <span className="text-[9px] text-[#888] dark:text-[#aaa]">editado</span>}
-                  {copiedCommentId === comment.id && <span className="text-[9px] font-semibold text-[#555] dark:text-[#ddd]">Copiado</span>}
+                  <span className="truncate text-xs font-bold text-[#222]">{label}</span>
+                  <span className="text-[10px] text-[#858585]">{relativeTime(comment.created_at)}</span>
+                  {comment.is_pinned && <span className="inline-flex items-center gap-1 rounded-full bg-[#f0f0f0] px-2 py-0.5 text-[9px] font-semibold text-[#333]"><Pin className="h-3 w-3" /> Fijado</span>}
+                  {comment.updated_at !== comment.created_at && <span className="text-[9px] text-[#888]">editado</span>}
+                  {copiedCommentId === comment.id && <span className="text-[9px] font-semibold text-[#555]">Copiado</span>}
                 </div>
                 <div className="relative shrink-0" ref={openMenuId === comment.id ? menuRef : undefined}>
                   <button type="button" aria-label="Más opciones del comentario"
                     aria-expanded={openMenuId === comment.id}
                     onClick={() => setOpenMenuId((current) => current === comment.id ? null : comment.id)}
-                    className="flex size-7 items-center justify-center rounded-full text-[#777] transition-colors hover:bg-[#eeeeee] hover:text-[#111] dark:text-[#ccc] dark:hover:bg-[#292929] dark:hover:text-white">
+                    className="flex size-7 items-center justify-center rounded-full text-[#777] transition-colors hover:bg-[#eeeeee] hover:text-[#111]">
                     <MoreVertical className="h-4 w-4" />
                   </button>
                   {openMenuId === comment.id && (
-                    <div className="absolute right-0 top-8 z-30 min-w-[190px] overflow-hidden rounded-xl border border-[#dedede] bg-white p-1.5 shadow-[0_12px_32px_rgba(0,0,0,.14)] dark:border-[#3a3a3a] dark:bg-[#191919]">
+                    <div className="absolute right-0 top-8 z-30 min-w-[190px] overflow-hidden rounded-xl border border-[#dedede] bg-white p-1.5 shadow-[0_12px_32px_rgba(0,0,0,.14)]">
                       <button type="button" onClick={() => void copyComment(comment)}
-                        className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-xs font-medium text-[#333] hover:bg-[#f1f1f1] dark:text-[#eee] dark:hover:bg-[#2c2c2c]">
+                        className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-xs font-medium text-[#333] hover:bg-[#f1f1f1]">
                         <Copy className="h-3.5 w-3.5" /> Copiar texto
                       </button>
                       {canEdit && (
                         <button type="button" onClick={() => { setEditingId(comment.id); setEditingBody(comment.body); setOpenMenuId(null); }}
-                          className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-xs font-medium text-[#333] hover:bg-[#f1f1f1] dark:text-[#eee] dark:hover:bg-[#2c2c2c]">
+                          className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-xs font-medium text-[#333] hover:bg-[#f1f1f1]">
                           <Pencil className="h-3.5 w-3.5" /> Editar
                         </button>
                       )}
                       {canManage && !comment.parent_id && (
                         <button type="button" onClick={() => void pinComment(comment)}
-                          className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-xs font-medium text-[#333] hover:bg-[#f1f1f1] dark:text-[#eee] dark:hover:bg-[#2c2c2c]">
+                          className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-xs font-medium text-[#333] hover:bg-[#f1f1f1]">
                           {comment.is_pinned ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
                           {comment.is_pinned ? "Quitar fijado" : "Fijar comentario"}
                         </button>
                       )}
                       {(canEdit || canManage) && (
                         <button type="button" onClick={() => void deleteComment(comment)}
-                          className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-xs font-semibold text-[#a23d3d] hover:bg-[#fff1f1] dark:text-[#ff9292] dark:hover:bg-[#321c1c]">
+                          className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-xs font-semibold text-[#a23d3d] hover:bg-[#fff1f1]">
                           <Trash2 className="h-3.5 w-3.5" /> {canEdit ? "Eliminar" : "Eliminar del vídeo"}
                         </button>
                       )}
@@ -603,54 +603,54 @@ export default function CreatorContentComments({
                 <div className="mt-2">
                   <textarea value={editingBody} onChange={(event) => setEditingBody(event.target.value.slice(0, 2000))}
                     maxLength={2000} rows={2}
-                    className="w-full resize-none rounded-lg border border-[#d5d5d5] bg-white px-3 py-2 text-sm text-[#222] outline-none focus:border-[#777] dark:border-[#444] dark:bg-[#171717] dark:text-white" />
+                    className="w-full resize-none rounded-lg border border-[#d5d5d5] bg-white px-3 py-2 text-sm text-[#222] outline-none focus:border-[#777]" />
                   <div className="mt-2 flex items-center justify-end gap-2">
                     <button type="button" onClick={() => { setEditingId(null); setEditingBody(""); }}
-                      className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold text-[#666] hover:bg-[#f1f1f1] dark:text-[#ccc] dark:hover:bg-[#292929]">
+                      className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold text-[#666] hover:bg-[#f1f1f1]">
                       <X className="h-3.5 w-3.5" /> Cancelar
                     </button>
                     <button type="button" disabled={!editingBody.trim() || editSaving} onClick={() => void editComment(comment)}
-                      className="inline-flex items-center gap-1 rounded-full bg-[#171717] px-4 py-1.5 text-xs font-bold text-white disabled:opacity-40 dark:bg-white dark:text-black">
+                      className="inline-flex items-center gap-1 rounded-full bg-[#171717] px-4 py-1.5 text-xs font-bold text-white disabled:opacity-40">
                       {editSaving ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
                       Guardar
                     </button>
                   </div>
                 </div>
               ) : (
-                <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-[#333] dark:text-[#e7e7e7]">{comment.body}</p>
+                <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-[#333]">{comment.body}</p>
               )}
 
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
                 <button type="button" onClick={() => toggleCommentReaction(comment.id, "like")}
                   aria-label="Me gusta este comentario" aria-pressed={likeActive}
-                  className={"inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold transition-colors hover:bg-[#eeeeee] dark:hover:bg-[#292929] " + (likeActive ? "bg-[#eaeaea] text-[#111] dark:bg-[#303030] dark:text-white" : "text-[#555] dark:text-[#d2d2d2]")}>
+                  className={"creator-comment-reaction-button inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold text-[#666] " + (likeActive ? "text-[#111] font-extrabold" : "text-[#666]")}>
                   <span className="creator-comment-reaction-icon">
                     {animatedReaction === "like" ? (
                       <svg viewBox="0 0 24 24" aria-label="Sombrero de graduación" className="creator-comment-jelly creator-comment-cap h-[18px] w-[18px]">
-                        <path d="M2.2 8.2 12 3.5l9.8 4.7-9.8 4.9-9.8-4.9Z" className="fill-white stroke-[#111] dark:fill-[#151515] dark:stroke-white" strokeWidth="1.7" strokeLinejoin="round" />
-                        <path d="M5.6 10.2v5.1c3.7 2.7 7.1 2.7 12.8 0v-5.1" className="fill-white stroke-[#111] dark:fill-[#151515] dark:stroke-white" strokeWidth="1.6" strokeLinejoin="round" />
-                        <path d="M21.8 8.5v6.1" className="fill-none stroke-[#111] dark:stroke-white" strokeWidth="1.5" strokeLinecap="round" />
-                        <circle cx="21.8" cy="16.4" r="1.1" className="fill-white stroke-[#111] dark:fill-[#151515] dark:stroke-white" strokeWidth="1.2" />
+                        <path d="M2.2 8.2 12 3.5l9.8 4.7-9.8 4.9-9.8-4.9Z" className="fill-white stroke-[#111]" strokeWidth="1.7" strokeLinejoin="round" />
+                        <path d="M5.6 10.2v5.1c3.7 2.7 7.1 2.7 12.8 0v-5.1" className="fill-white stroke-[#111]" strokeWidth="1.6" strokeLinejoin="round" />
+                        <path d="M21.8 8.5v6.1" className="fill-none stroke-[#111]" strokeWidth="1.5" strokeLinecap="round" />
+                        <circle cx="21.8" cy="16.4" r="1.1" className="fill-white stroke-[#111]" strokeWidth="1.2" />
                       </svg>
                     ) : (
-                      <ThumbsUp className={"h-4 w-4 " + (likeActive ? "fill-current stroke-current" : "fill-transparent stroke-current")} strokeWidth={1.8} />
+                      <ThumbsUp className={"creator-comment-hover-jelly h-4 w-4 " + (likeActive ? "fill-[#111111] stroke-[#111111]" : "fill-transparent stroke-[#666666]")} strokeWidth={1.8} />
                     )}
                   </span>
                   <span className="tabular-nums">{stats.likes}</span>
                 </button>
                 <button type="button" onClick={() => toggleCommentReaction(comment.id, "dislike")}
                   aria-label="No me gusta este comentario" aria-pressed={dislikeActive}
-                  className={"inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold transition-colors hover:bg-[#eeeeee] dark:hover:bg-[#292929] " + (dislikeActive ? "bg-[#eaeaea] text-[#111] dark:bg-[#303030] dark:text-white" : "text-[#555] dark:text-[#d2d2d2]")}>
+                  className={"creator-comment-reaction-button inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold text-[#666] " + (dislikeActive ? "text-[#111] font-extrabold" : "text-[#666]")}>
                   <span className="creator-comment-reaction-icon">
                     {animatedReaction === "dislike" ? (
                       <svg viewBox="0 0 24 24" aria-label="Cara triste" className="creator-comment-jelly h-[18px] w-[18px]">
-                        <circle cx="12" cy="12" r="9.3" className="fill-white stroke-[#111] dark:fill-[#151515] dark:stroke-white" strokeWidth="1.7" />
-                        <circle cx="8.7" cy="9.5" r="1" className="fill-[#111] dark:fill-white" />
-                        <circle cx="15.3" cy="9.5" r="1" className="fill-[#111] dark:fill-white" />
-                        <path d="M7.8 17c1-2.6 2.5-3.8 4.2-3.8s3.2 1.2 4.2 3.8" className="fill-none stroke-[#111] dark:stroke-white" strokeWidth="1.6" strokeLinecap="round" />
+                        <circle cx="12" cy="12" r="9.3" className="fill-white stroke-[#111]" strokeWidth="1.7" />
+                        <circle cx="8.7" cy="9.5" r="1" className="fill-[#111]" />
+                        <circle cx="15.3" cy="9.5" r="1" className="fill-[#111]" />
+                        <path d="M7.8 17c1-2.6 2.5-3.8 4.2-3.8s3.2 1.2 4.2 3.8" className="fill-none stroke-[#111]" strokeWidth="1.6" strokeLinecap="round" />
                       </svg>
                     ) : (
-                      <ThumbsDown className={"h-4 w-4 " + (dislikeActive ? "fill-current stroke-current" : "fill-transparent stroke-current")} strokeWidth={1.8} />
+                      <ThumbsDown className={"creator-comment-hover-jelly h-4 w-4 " + (dislikeActive ? "fill-[#111111] stroke-[#111111]" : "fill-transparent stroke-[#666666]")} strokeWidth={1.8} />
                     )}
                   </span>
                   <span className="tabular-nums">{stats.dislikes}</span>
@@ -661,7 +661,7 @@ export default function CreatorContentComments({
                     setReplyBody("");
                     setExpandedReplyIds((current) => new Set(current).add(comment.id));
                   }}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[11px] font-bold text-[#444] transition-colors hover:bg-[#eeeeee] dark:text-[#ddd] dark:hover:bg-[#292929]">
+                    className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[11px] font-bold text-[#444] transition-colors hover:bg-[#eeeeee]">
                     <Reply className="h-3.5 w-3.5" /> Contestar
                   </button>
                 )}
@@ -673,12 +673,12 @@ export default function CreatorContentComments({
                   <div className="min-w-0 flex-1">
                     <textarea autoFocus value={replyBody} onChange={(event) => setReplyBody(event.target.value.slice(0, 2000))}
                       maxLength={2000} rows={1} placeholder="Escribe tu respuesta..."
-                      className="min-h-9 w-full resize-none border-0 border-b border-[#d4d4d4] bg-transparent px-0 py-2 text-xs text-[#222] outline-none placeholder:text-[#999] focus:border-[#555] dark:border-[#444] dark:text-white" />
+                      className="min-h-9 w-full resize-none border-0 border-b border-[#d4d4d4] bg-transparent px-0 py-2 text-xs text-[#222] outline-none placeholder:text-[#999] focus:border-[#555]" />
                     <div className="mt-2 flex justify-end gap-2">
                       <button type="button" onClick={() => { setReplyingTo(null); setReplyBody(""); }}
-                        className="rounded-full px-3 py-1.5 text-[11px] font-semibold text-[#666] hover:bg-[#eee] dark:text-[#ccc] dark:hover:bg-[#292929]">Cancelar</button>
+                        className="rounded-full px-3 py-1.5 text-[11px] font-semibold text-[#666] hover:bg-[#eee]">Cancelar</button>
                       <button type="submit" disabled={!replyBody.trim() || replySending}
-                        className="rounded-full bg-[#171717] px-4 py-1.5 text-[11px] font-bold text-white disabled:opacity-40 dark:bg-white dark:text-black">
+                        className="rounded-full bg-[#171717] px-4 py-1.5 text-[11px] font-bold text-white disabled:opacity-40">
                         {replySending ? "Enviando..." : "Enviar respuesta"}
                       </button>
                     </div>
@@ -696,7 +696,7 @@ export default function CreatorContentComments({
               : bestReply && renderComment(bestReply, depth + 1, true)}
             {descendants.length > 1 && !forceExpanded && (
               <button type="button" onClick={() => toggleReplies(comment.id)}
-                className={"mt-1 inline-flex items-center gap-2 rounded-full py-1.5 pr-3 text-[11px] font-bold transition-colors hover:bg-[#f0f0f0] dark:text-[#eee] dark:hover:bg-[#292929] " + (depth > 0 ? "ml-0" : "ml-11 sm:ml-[52px]")}>
+                className={"mt-1 inline-flex items-center gap-2 rounded-full py-1.5 pr-3 text-[11px] font-bold transition-colors hover:bg-[#f0f0f0] " + (depth > 0 ? "ml-0" : "ml-11 sm:ml-[52px]")}>
                 {expanded ? "Ver menos" : "Ver más · " + descendants.length + (descendants.length === 1 ? " respuesta" : " respuestas")}
               </button>
             )}
@@ -712,7 +712,7 @@ export default function CreatorContentComments({
   }
 
   return (
-    <section className="mt-6 min-w-0 bg-transparent text-[#222]">
+    <section className="creator-comments-panel mt-6 min-w-0 bg-transparent text-[#111111] opacity-100">
       <div className="mb-2 flex justify-end">
         <span className="text-[11px] font-semibold tabular-nums text-[#777]">
           {commentCount.toLocaleString("es-CO")} {commentCount === 1 ? "comentario" : "comentarios"}
@@ -759,6 +759,12 @@ export default function CreatorContentComments({
       {error && <p role="alert" className="mt-4 rounded-lg border border-[#e4cccc] bg-[#fff6f5] px-3 py-2 text-xs text-[#9b4d45]">{error}</p>}
 
       <style jsx>{`
+        .creator-comments-panel,
+        .creator-comments-panel :where(span, p, button, textarea, strong, div) {
+          opacity: 1;
+        }
+        .creator-comments-panel :where(p) { color: #222222; }
+        .creator-comments-panel :where(button) { color: inherit; }
         @keyframes ps-comment-jelly {
           0% { transform: scale(1,1) rotate(0); }
           18% { transform: scale(1.28,.72) rotate(-7deg); }
@@ -769,7 +775,12 @@ export default function CreatorContentComments({
         }
         .creator-comment-reaction-icon { display:inline-flex; width:20px; height:20px; align-items:center; justify-content:center; flex:0 0 20px; }
         .creator-comment-jelly { transform-origin:center; animation:ps-comment-jelly 640ms cubic-bezier(.18,.89,.32,1.2) both; }
-        @media (prefers-reduced-motion: reduce) { .creator-comment-jelly { animation:none !important; } }
+        .creator-comment-reaction-button { background:transparent !important; border:0; outline-offset:3px; }
+        .creator-comment-reaction-button:hover { background:transparent !important; }
+        .creator-comment-reaction-button:hover .creator-comment-hover-jelly,
+        .creator-comment-reaction-button:focus-visible .creator-comment-hover-jelly { transform-origin:center; animation:ps-comment-jelly 640ms cubic-bezier(.18,.89,.32,1.2) both; }
+        .creator-comment-reaction-button:active .creator-comment-hover-jelly { animation:ps-comment-jelly 640ms cubic-bezier(.18,.89,.32,1.2) both; }
+        @media (prefers-reduced-motion: reduce) { .creator-comment-jelly, .creator-comment-hover-jelly { animation:none !important; } }
       `}</style>
 
       {loading ? (
@@ -777,7 +788,7 @@ export default function CreatorContentComments({
           <LoaderCircle className="h-4 w-4 animate-spin" /> Cargando conversación
         </div>
       ) : rootComments.length === 0 ? null : (
-        <div className="mt-2 divide-y divide-[#ededed] dark:divide-[#303030]">
+        <div className="mt-2 divide-y divide-[#ededed]">
           {rootComments.map((comment) => renderComment(comment))}
         </div>
       )}

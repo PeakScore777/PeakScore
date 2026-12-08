@@ -210,6 +210,7 @@ function ExplorerCardThumbnail({
   const [isScrubbing, setIsScrubbing] = useState(false);
   const [scrubTime, setScrubTime] = useState(0);
   const [scrubRatio, setScrubRatio] = useState(0);
+  const [scrubPreviewLeft, setScrubPreviewLeft] = useState(80);
 
   useEffect(() => {
     if (thumbnailUrl || !previewVideoUrl) return;
@@ -279,6 +280,17 @@ function ExplorerCardThumbnail({
     const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
     const target = ratio * total;
     scrubTargetRef.current = target;
+    const cardRect = containerRef.current?.getBoundingClientRect();
+    if (cardRect) {
+      // Keep the entire preview bubble inside the card at both timeline extremes.
+      const halfBubbleWithMargin = Math.min(88, cardRect.width / 2);
+      const desiredLeft = clientX - cardRect.left;
+      const safeLeft = Math.max(
+        halfBubbleWithMargin,
+        Math.min(cardRect.width - halfBubbleWithMargin, desiredLeft),
+      );
+      setScrubPreviewLeft(safeLeft);
+    }
     setScrubRatio(ratio);
     setScrubTime(target);
     setIsScrubbing(true);
@@ -331,7 +343,7 @@ function ExplorerCardThumbnail({
   }
 
   const progress = duration > 0 ? Math.max(0, Math.min(100, (currentTime / duration) * 100)) : 0;
-  const previewLeft = Math.max(14, Math.min(86, scrubRatio * 100));
+  const previewActive = isHovered && Boolean(previewVideoUrl) && !frameFailed;
 
   return (
     <div
@@ -366,7 +378,7 @@ function ExplorerCardThumbnail({
           src={previewVideoUrl}
           muted
           playsInline
-          preload="metadata"
+          preload={isHovered ? "auto" : "metadata"}
           tabIndex={-1}
           aria-hidden="true"
           onLoadedMetadata={(event) => {
@@ -402,25 +414,29 @@ function ExplorerCardThumbnail({
         <div className="absolute inset-0 bg-[#080808]" />
       )}
 
-      <div
-        aria-hidden="true"
-        className={"absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent pointer-events-none " + (isHovered ? "opacity-100" : "opacity-90")}
-      />
-      <div className={"absolute inset-x-0 bottom-0 p-3.5 pb-5 text-white pointer-events-none sm:p-4 sm:pb-6 " + (isHovered && previewVideoUrl ? "bottom-3" : "")}>
-        <p className="text-[9px] font-bold uppercase tracking-[.12em] text-white/80 sm:text-[10px]">
-          {subject}
-        </p>
-        <h3 className="mt-0.5 line-clamp-2 text-[14px] font-extrabold leading-snug text-white sm:text-[15px]">
-          {title}
-        </h3>
-      </div>
+      {!previewActive && (
+        <>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent"
+          />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 p-3.5 pb-5 text-white sm:p-4 sm:pb-6">
+            <p className="text-[9px] font-bold uppercase tracking-[.12em] text-white/80 sm:text-[10px]">
+              {subject}
+            </p>
+            <h3 className="mt-0.5 line-clamp-2 text-[14px] font-extrabold leading-snug text-white sm:text-[15px]">
+              {title}
+            </h3>
+          </div>
+        </>
+      )}
 
       {isHovered && previewVideoUrl && frameReady && duration > 0 && (
         <>
           {isScrubbing && (
             <div
               className="pointer-events-none absolute bottom-7 z-20 h-[78px] w-[132px] -translate-x-1/2 overflow-hidden rounded-lg border border-white/90 bg-[#080808] shadow-[0_4px_18px_rgba(0,0,0,.55)] sm:h-[90px] sm:w-[160px]"
-              style={{ left: previewLeft + "%" }}
+              style={{ left: scrubPreviewLeft + "px" }}
             >
               <video
                 ref={scrubPreviewRef}

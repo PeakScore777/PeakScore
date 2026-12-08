@@ -2,13 +2,13 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
+import { supabase } from "@/lib/supabase/browser";
 import CreatorContentComments from "@/components/aprender/CreatorContentComments";
 import CreatorContentActions from "@/components/aprender/CreatorContentActions";
 import {
   ArrowLeft,
   BookOpen,
   FileText,
-  Play,
   Video,
 } from "lucide-react";
 
@@ -70,6 +70,8 @@ type PublishedCreatorContentProps = {
   content: {
     id: string;
     creatorId: string;
+    viewerId: string;
+    commentCount: number;
     title: string;
     description: string;
     subject: string;
@@ -125,10 +127,28 @@ export default function PublishedCreatorContent({
   const playable = chapters.filter((chapter) => Boolean(chapter.signedUrl));
   const [activeChapterId, setActiveChapterId] = useState(playable[0]?.id ?? "");
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
+  const [viewCount, setViewCount] = useState(content.viewCount);
   const [shouldAutoplayChapter, setShouldAutoplayChapter] = useState(false);
   const playerContainerRef = useRef<HTMLDivElement>(null);
   const playerVideoRef = useRef<HTMLVideoElement>(null);
+  const viewRecordedRef = useRef(false);
   const activeChapter = playable.find((chapter) => chapter.id === activeChapterId) ?? playable[0];
+
+  async function recordPlaybackView() {
+    if (viewRecordedRef.current) return;
+    viewRecordedRef.current = true;
+    const { error } = await supabase.from("creator_content_views").upsert(
+      { content_id: content.id, viewer_id: content.viewerId },
+      { onConflict: "content_id,viewer_id", ignoreDuplicates: true },
+    );
+    if (error) {
+      viewRecordedRef.current = false;
+      return;
+    }
+    const { data } = await supabase.rpc("get_creator_content_engagement", { p_content_id: content.id });
+    const stats = Array.isArray(data) ? data[0] : data;
+    if (stats?.view_count !== undefined) setViewCount(Number(stats.view_count));
+  }
   const canInteract = content.publication_status === "published"
     && content.access_type === "free"
     && content.visibility !== "private";
@@ -154,7 +174,10 @@ export default function PublishedCreatorContent({
                     playsInline
                     preload="metadata"
                     autoPlay={shouldAutoplayChapter}
-                    onPlay={() => setShouldAutoplayChapter(false)}
+                    onPlay={() => {
+                      setShouldAutoplayChapter(false);
+                      void recordPlaybackView();
+                    }}
                     className="aspect-video w-full bg-black"
                   />
                 ) : (
@@ -221,7 +244,7 @@ export default function PublishedCreatorContent({
 
             <section className="mt-5 rounded-xl bg-[#f1f1f1] px-4 py-3 text-sm text-[#202020]">
               <div className="mb-1 flex flex-wrap items-center gap-x-2 text-xs font-bold">
-                <span>{content.viewCount.toLocaleString("es-CO")} vistas</span>
+                <span>{viewCount.toLocaleString("es-CO")} vistas</span>
                 <span>{relativePublicationDate(content.publishedAt)}</span>
               </div>
               {content.description.trim() && (
@@ -244,7 +267,7 @@ export default function PublishedCreatorContent({
             </section>
 
             {content.content_type === "course" && canInteract && (
-              <CreatorContentComments contentId={content.id} />
+              <CreatorContentComments contentId={content.id} initialCount={content.commentCount} />
             )}
           </section>
 
@@ -289,7 +312,6 @@ export default function PublishedCreatorContent({
                           <span className="block line-clamp-2 text-xs font-bold leading-5 text-[#202020]">{chapter.title}</span>
                           <span className="mt-1 block text-[10px] text-[#777]">Capítulo {index + 1}</span>
                         </span>
-                        {activeChapterId === chapter.id && <Play className="mr-1 h-4 w-4 shrink-0 fill-current text-[#333]" />}
                       </button>
                     ))}
                   </div>

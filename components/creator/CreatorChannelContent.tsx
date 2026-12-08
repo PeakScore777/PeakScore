@@ -53,14 +53,6 @@ const SUBJECTS = [
   "Inglés",
 ];
 
-const ARTWORK: Record<string, string> = {
-  "Matemáticas": "from-[#172d40] via-[#335b6a] to-[#78999a]",
-  "Lectura Crítica": "from-[#30253c] via-[#654d6c] to-[#a9838c]",
-  "Ciencias Naturales": "from-[#18372f] via-[#3e7962] to-[#8eae98]",
-  "Sociales y Ciudadanas": "from-[#463020] via-[#866343] to-[#c0a17b]",
-  "Inglés": "from-[#202c49] via-[#4c628c] to-[#91a4c3]",
-};
-
 function statusLabel(status: PublicationStatus) {
   switch (status) {
     case "published": return "Publicado";
@@ -110,15 +102,10 @@ function ContentThumbnail({ item }: { item: CreatorContentRow }) {
   }
 
   return (
-    <div className={"relative flex h-full w-full items-center justify-center overflow-hidden bg-gradient-to-br " + (ARTWORK[item.subject] ?? "from-[#26352d] via-[#526b59] to-[#9aac9c]")}>
-      <div className="absolute -right-5 -top-8 h-20 w-20 rounded-full border border-white/15" />
-      <div className="absolute -bottom-8 -left-5 h-24 w-24 rounded-full border border-white/15" />
+    <div className="flex h-full w-full items-center justify-center bg-[#252a26] text-[#929b94]">
       {item.content_type === "course"
-        ? <Video className="relative h-6 w-6 text-white/90" strokeWidth={1.6} />
-        : <FileText className="relative h-6 w-6 text-white/90" strokeWidth={1.6} />}
-      <span className="absolute bottom-1.5 right-1.5 rounded bg-black/45 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-[.12em] text-white/90">
-        {item.content_type === "course" ? "Curso" : "Material"}
-      </span>
+        ? <Video className="h-5 w-5" strokeWidth={1.6} />
+        : <FileText className="h-5 w-5" strokeWidth={1.6} />}
     </div>
   );
 }

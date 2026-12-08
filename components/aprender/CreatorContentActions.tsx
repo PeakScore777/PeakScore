@@ -198,17 +198,25 @@ export default function CreatorContentActions({
           </button>
         )}
 
-        <div role="group" aria-label="Reacciones del vídeo" aria-busy={reactionPending} className="ml-auto inline-flex h-10 items-center overflow-hidden rounded-full border border-[#171717] bg-white shadow-[0_1px_2px_rgba(0,0,0,.06)]">
+        <div role="group" aria-label="Reacciones del vídeo" aria-busy={reactionPending} className="ml-auto inline-flex h-10 items-center overflow-visible rounded-full border border-[#171717] bg-white shadow-[0_1px_2px_rgba(0,0,0,.06)]">
           <button
             type="button"
             onClick={() => toggleReaction("like")}
             aria-label="Me gusta"
             aria-pressed={reaction === "like"}
             title="Me gusta"
-            className={"inline-flex h-full min-w-[78px] items-center justify-center gap-2 px-4 text-xs font-bold transition-[background-color,color] duration-150 hover:bg-[#f0f0f0] " + (reaction === "like" ? "bg-[#eeeeee] text-[#111111]" : "bg-white text-[#333333]")}
+            className={"inline-flex h-full min-w-[78px] items-center justify-center gap-2 rounded-l-full px-4 text-xs font-bold transition-[background-color,color] duration-150 hover:bg-[#f0f0f0] " + (reaction === "like" ? "bg-[#eeeeee] text-[#111111]" : "bg-white text-[#333333]")}
           >
             <span key={likeAnimationKey} className={"creator-reaction-icon " + (reaction === "like" && likeAnimationKey > 0 ? "creator-like-impact" : "")}>
               <ThumbsUp className="h-[17px] w-[17px] fill-white stroke-[#111111]" strokeWidth={2.1} />
+              {likeAnimationKey > 0 && (
+                <svg key={likeAnimationKey} viewBox="0 0 48 42" aria-hidden="true" className="creator-cap-burst pointer-events-none absolute -top-7 left-1/2 z-10 h-7 w-8">
+                  <path d="M4 14.5 23.5 5 44 14.5 23.5 24 4 14.5Z" fill="#FFFFFF" stroke="#111111" strokeWidth="2.2" strokeLinejoin="round" />
+                  <path d="M11 18v8c7.5 6 18 6 25.5 0v-8" fill="#FFFFFF" stroke="#111111" strokeWidth="2" strokeLinejoin="round" />
+                  <path d="M44 15v12" fill="none" stroke="#111111" strokeWidth="2" strokeLinecap="round" />
+                  <circle cx="44" cy="29.5" r="2.3" fill="#FFFFFF" stroke="#111111" strokeWidth="1.5" />
+                </svg>
+              )}
             </span>
             <span key={"like-count-" + likes} className="creator-count-arrive tabular-nums">{likes.toLocaleString("es-CO")}</span>
           </button>
@@ -219,10 +227,18 @@ export default function CreatorContentActions({
             aria-label="No me gusta"
             aria-pressed={reaction === "dislike"}
             title="No me gusta"
-            className={"inline-flex h-full min-w-[58px] items-center justify-center gap-2 px-4 text-xs transition-[background-color,color] duration-150 hover:bg-[#f0f0f0] " + (reaction === "dislike" ? "bg-[#eeeeee] text-[#111111]" : "bg-white text-[#333333]")}
+            className={"inline-flex h-full min-w-[58px] items-center justify-center gap-2 rounded-r-full px-4 text-xs transition-[background-color,color] duration-150 hover:bg-[#f0f0f0] " + (reaction === "dislike" ? "bg-[#eeeeee] text-[#111111]" : "bg-white text-[#333333]")}
           >
             <span key={dislikeAnimationKey} className={"creator-reaction-icon " + (reaction === "dislike" && dislikeAnimationKey > 0 ? "creator-dislike-impact" : "")}>
               <ThumbsDown className="h-[17px] w-[17px] fill-white stroke-[#111111]" strokeWidth={2.1} />
+              {dislikeAnimationKey > 0 && (
+                <svg key={dislikeAnimationKey} viewBox="0 0 40 40" aria-hidden="true" className="creator-sad-burst pointer-events-none absolute -top-7 left-1/2 z-10 h-7 w-7">
+                  <circle cx="20" cy="20" r="16" fill="#FFFFFF" stroke="#111111" strokeWidth="2.2" />
+                  <circle cx="14.5" cy="16" r="1.7" fill="#111111" />
+                  <circle cx="25.5" cy="16" r="1.7" fill="#111111" />
+                  <path d="M13.5 27c1.6-4 4-5.8 6.5-5.8s4.9 1.8 6.5 5.8" fill="none" stroke="#111111" strokeWidth="2" strokeLinecap="round" />
+                </svg>
+              )}
             </span>
             <span className="sr-only">{dislikes.toLocaleString("es-CO")}</span>
           </button>

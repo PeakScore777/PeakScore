@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Image from "next/image";
 import OrbyBoardTitle from "@/components/aprender/OrbyBoardTitle";
 
 import { useEffect, useId, useRef, useState } from "react";

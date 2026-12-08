@@ -1,6 +1,7 @@
 "use client";
 
-import { ChangeEvent, useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+import type { ChangeEvent } from "react";
 import {
   Check,
   ChevronDown,
@@ -11,7 +12,6 @@ import {
   LockKeyhole,
   Save,
   Undo2,
-  Upload,
   Video,
   X,
 } from "lucide-react";
@@ -64,22 +64,21 @@ function makeFrameFile(blob: Blob, title: string) {
 }
 
 export default function CreatorPublicationEditor({ item, onClose, onSaved }: Props) {
-  const original = useMemo(() => ({
+  const [savedValues, setSavedValues] = useState(() => ({
     title: item.title,
     description: item.description,
     visibility: item.visibility,
-  }), [item.description, item.title, item.visibility]);
-
-  const [title, setTitle] = useState(original.title);
-  const [description, setDescription] = useState(original.description);
-  const [visibility, setVisibility] = useState<Publication["visibility"]>(original.visibility);
+  }));
+  const [savedThumbnailPreview, setSavedThumbnailPreview] = useState<string | null>(item.thumbnail_url);
+  const [title, setTitle] = useState(item.title);
+  const [description, setDescription] = useState(item.description);
+  const [visibility, setVisibility] = useState<Publication["visibility"]>(item.visibility);
   const [thumbnailFile, setThumbnailFile] = useState<File | null>(null);
   const [thumbnailPreview, setThumbnailPreview] = useState<string | null>(item.thumbnail_url);
   const [saving, setSaving] = useState(false);
   const [capturing, setCapturing] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [dirtySaved, setDirtySaved] = useState(false);
 
   useEffect(() => {
     if (!thumbnailFile) return;
@@ -88,17 +87,17 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
     return () => URL.revokeObjectURL(url);
   }, [thumbnailFile]);
 
-  const hasChanges = title !== original.title
-    || description !== original.description
-    || visibility !== original.visibility
+  const hasChanges = title !== savedValues.title
+    || description !== savedValues.description
+    || visibility !== savedValues.visibility
     || Boolean(thumbnailFile);
 
   function resetChanges() {
-    setTitle(original.title);
-    setDescription(original.description);
-    setVisibility(original.visibility);
+    setTitle(savedValues.title);
+    setDescription(savedValues.description);
+    setVisibility(savedValues.visibility);
     setThumbnailFile(null);
-    setThumbnailPreview(item.thumbnail_url);
+    setThumbnailPreview(savedThumbnailPreview);
     setError("");
     setNotice("");
   }
@@ -154,7 +153,6 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
       });
       const file = makeFrameFile(blob, title);
       setThumbnailFile(file);
-      setThumbnailPreview(URL.createObjectURL(file));
     } catch (captureError) {
       setError(captureError instanceof Error ? captureError.message : "No se pudo generar la miniatura.");
     } finally {
@@ -204,11 +202,18 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
     const { error: completeError } = await supabase.rpc("complete_creator_content_upload", { p_asset_id: assetId });
     if (completeError) throw completeError;
 
-    const { error: pruneError } = await supabase.rpc("prune_creator_content_thumbnails", {
+    const { data: previewData, error: previewError } = await supabase.storage
+      .from("creator-content")
+      .createSignedUrl(path, 60 * 60);
+    if (previewError || !previewData?.signedUrl) {
+      throw previewError ?? new Error("La miniatura se subió, pero no se pudo preparar la vista previa.");
+    }
+
+    await supabase.rpc("prune_creator_content_thumbnails", {
       p_content_id: item.id,
       p_keep_asset_id: assetId,
     });
-    if (pruneError) throw pruneError;
+    return previewData.signedUrl;
   }
 
   async function saveChanges() {
@@ -239,11 +244,17 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
         .eq("owner_id", userData.user.id);
       if (updateError) throw updateError;
 
+      let nextThumbnailPreview = thumbnailPreview;
       if (thumbnailFile) {
-        await uploadReplacementThumbnail(userData.user.id);
+        nextThumbnailPreview = await uploadReplacementThumbnail(userData.user.id);
       }
 
-      setDirtySaved(true);
+      setSavedValues({ title: title.trim(), description: description.trim(), visibility });
+      setSavedThumbnailPreview(nextThumbnailPreview);
+      if (thumbnailFile) {
+        setThumbnailFile(null);
+        setThumbnailPreview(nextThumbnailPreview);
+      }
       setNotice("Cambios guardados correctamente.");
       onSaved();
     } catch (saveError) {
@@ -366,7 +377,7 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
                 <label htmlFor="creator-edit-visibility" className="mt-4 block text-[10px] font-semibold text-[#98a49a]">Quién puede ver esta publicación</label>
                 <div className="relative mt-2">
                   <select id="creator-edit-visibility" value={visibility} onChange={(event) => setVisibility(event.target.value as Publication["visibility"])} disabled={saving} className="h-11 w-full appearance-none rounded-lg border border-[#3c443d] bg-[#171d18] px-3 pr-9 text-xs font-semibold text-white outline-none transition-colors focus:border-[#a5b0a6]">
-                    <option value="private">Privado</option>
+                    {item.publication_status !== "scheduled" && <option value="private">Privado</option>}
                     <option value="unlisted">No listado</option>
                     <option value="public">Público</option>
                   </select>

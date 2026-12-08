@@ -33,10 +33,8 @@ export default async function ExplorerCreatorContentPage({
 
   const { data: content, error: contentError } = await supabase
     .from("creator_contents")
-    .select("id,title,description,subject,content_type,creator_name,course_name,material_type,material_topic,publication_status,access_type")
+    .select("id,title,description,subject,content_type,creator_name,course_name,material_type,material_topic,publication_status,access_type,visibility")
     .eq("id", id)
-    .eq("publication_status", "published")
-    .eq("access_type", "free")
     .maybeSingle();
 
   if (contentError || !content) notFound();

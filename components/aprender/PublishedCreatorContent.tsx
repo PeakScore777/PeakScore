@@ -351,7 +351,7 @@ export default function PublishedCreatorContent({
               {recommendations.length > 0 ? (
                 <div className="space-y-3">
                   {recommendations.map((item) => (
-                    <Link key={item.id} href={"/explorador/" + item.id} className="group flex min-w-0 gap-3 rounded-xl p-1.5 transition-colors hover:bg-[#f3f3f3]">
+                    <Link key={item.id} href={"/explorador/" + item.id} prefetch className="group flex min-w-0 gap-3 rounded-xl p-1.5 transition-colors hover:bg-[#f3f3f3]">
                       <span className="relative block aspect-video w-[142px] shrink-0 overflow-hidden rounded-lg bg-[#171717]">
                         {item.thumbnailUrl ? (
                           <img src={item.thumbnailUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />

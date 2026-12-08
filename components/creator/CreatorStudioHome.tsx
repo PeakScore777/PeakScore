@@ -7,10 +7,13 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUpDown,
+  BarChart3,
   ChevronDown,
   Clapperboard,
   FileText,
   Library,
+  MessageCircle,
+  Pencil,
   Plus,
   RefreshCw,
   Search,
@@ -39,6 +42,12 @@ type CreatorContentRow = {
   material_type: string | null;
   course_name: string | null;
   thumbnail_url: string | null;
+  video_preview_url: string | null;
+};
+
+type RowAction = {
+  kind: "analytics" | "comments" | "edit";
+  item: CreatorContentRow;
 };
 
 const FILTERS: { id: ContentFilter; label: string }[] = [
@@ -52,9 +61,10 @@ const FILTERS: { id: ContentFilter; label: string }[] = [
   { id: "published", label: "Publicados" },
 ];
 
-function statusLabel(status: PublicationStatus) {
-  switch (status) {
-    case "published": return "Publicado";
+function statusLabel(item: CreatorContentRow) {
+  switch (item.publication_status) {
+    case "published":
+      return item.visibility === "unlisted" ? "No listado" : item.visibility === "private" ? "Privado" : "Público";
     case "private": return "Privado";
     case "scheduled": return "Programado";
     case "pending_review": return "En revisión";
@@ -63,14 +73,14 @@ function statusLabel(status: PublicationStatus) {
   }
 }
 
-function statusTone(status: PublicationStatus) {
-  switch (status) {
-    case "published": return "border-[#315e40] bg-[#193324] text-[#a8ddb7]";
-    case "private": return "border-[#454a46] bg-[#262a27] text-[#c0c7c1]";
-    case "scheduled": return "border-[#4b5960] bg-[#222b30] text-[#b9cbd3]";
-    case "pending_review": return "border-[#6a5732] bg-[#302819] text-[#e4c98d]";
-    case "rejected": return "border-[#70403c] bg-[#351f1d] text-[#e5aaa4]";
-    default: return "border-[#454a46] bg-[#262a27] text-[#c0c7c1]";
+function statusTextTone(item: CreatorContentRow) {
+  switch (item.publication_status) {
+    case "published": return "text-[#e0e5e1]";
+    case "private": return "text-[#c0c7c1]";
+    case "scheduled": return "text-[#c2d1d7]";
+    case "pending_review": return "text-[#e4c98d]";
+    case "rejected": return "text-[#e5aaa4]";
+    default: return "text-[#c0c7c1]";
   }
 }
 
@@ -96,12 +106,25 @@ function matchesFilter(item: CreatorContentRow, filter: ContentFilter) {
 
 function ContentThumbnail({ item }: { item: CreatorContentRow }) {
   if (item.thumbnail_url) {
+    return <img src={item.thumbnail_url} alt={"Miniatura de " + item.title} loading="lazy" decoding="async" className="h-full w-full object-cover" />;
+  }
+
+  if (item.content_type === "course" && item.video_preview_url) {
     return (
-      <div
-        role="img"
-        aria-label={"Portada de " + item.title}
-        className="h-full w-full bg-cover bg-center"
-        style={{ backgroundImage: "url(" + item.thumbnail_url + ")" }}
+      <video
+        src={item.video_preview_url}
+        muted
+        playsInline
+        preload="metadata"
+        aria-label={"Fotograma de " + item.title}
+        className="h-full w-full bg-[#161a17] object-cover"
+        onLoadedMetadata={(event) => {
+          const video = event.currentTarget;
+          if (Number.isFinite(video.duration) && video.duration > 0) {
+            video.currentTime = Math.min(0.4, video.duration / 2);
+          }
+        }}
+        onSeeked={(event) => event.currentTarget.pause()}
       />
     );
   }
@@ -127,6 +150,7 @@ export default function CreatorStudioHome() {
   const [newestFirst, setNewestFirst] = useState(true);
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(30);
+  const [rowAction, setRowAction] = useState<RowAction | null>(null);
 
   const loadContents = useCallback(async () => {
     setLoading(true);
@@ -152,34 +176,43 @@ export default function CreatorStudioHome() {
       return;
     }
 
-    const rows = (data ?? []) as unknown as Omit<CreatorContentRow, "thumbnail_url">[];
-    let thumbnailByContent = new Map<string, string>();
+    const rows = (data ?? []) as unknown as Omit<CreatorContentRow, "thumbnail_url" | "video_preview_url">[];
+    const thumbnailByContent = new Map<string, string>();
+    const videoPreviewByContent = new Map<string, string>();
 
     if (rows.length > 0) {
       const { data: assets } = await supabase
         .from("creator_content_assets")
-        .select("content_id,object_path")
+        .select("content_id,object_path,asset_type")
         .eq("owner_id", userData.user.id)
-        .eq("asset_type", "thumbnail")
+        .in("asset_type", ["thumbnail", "course_video"])
         .eq("upload_status", "uploaded")
         .in("content_id", rows.map((item) => item.id));
 
-      const paths = (assets ?? []).map((asset) => asset.object_path).filter(Boolean);
+      const availableAssets = assets ?? [];
+      const contentsWithThumbnails = new Set(
+        availableAssets.filter((asset) => asset.asset_type === "thumbnail").map((asset) => asset.content_id),
+      );
+      const assetsToSign = availableAssets.filter((asset) =>
+        asset.asset_type === "thumbnail" || (asset.asset_type === "course_video" && !contentsWithThumbnails.has(asset.content_id)),
+      );
+      const paths = assetsToSign.map((asset) => asset.object_path).filter(Boolean);
       if (paths.length > 0) {
-        const { data: signedImages } = await supabase.storage
+        const { data: signedAssets } = await supabase.storage
           .from("creator-content")
           .createSignedUrls(paths, 60 * 60);
 
-        if (signedImages) {
+        if (signedAssets) {
           const urlByPath = new Map<string, string>();
-          signedImages.forEach((image) => {
-            if (image.path && image.signedUrl) urlByPath.set(image.path, image.signedUrl);
+          signedAssets.forEach((asset) => {
+            if (asset.path && asset.signedUrl) urlByPath.set(asset.path, asset.signedUrl);
           });
-          thumbnailByContent = new Map(
-            (assets ?? [])
-              .map((asset) => [asset.content_id, urlByPath.get(asset.object_path) ?? ""] as const)
-              .filter((entry) => Boolean(entry[1])),
-          );
+          assetsToSign.forEach((asset) => {
+            const signedUrl = urlByPath.get(asset.object_path);
+            if (!signedUrl) return;
+            if (asset.asset_type === "thumbnail") thumbnailByContent.set(asset.content_id, signedUrl);
+            else if (asset.asset_type === "course_video") videoPreviewByContent.set(asset.content_id, signedUrl);
+          });
         }
       }
     }
@@ -187,6 +220,7 @@ export default function CreatorStudioHome() {
     setContents(rows.map((item) => ({
       ...item,
       thumbnail_url: thumbnailByContent.get(item.id) ?? null,
+      video_preview_url: videoPreviewByContent.get(item.id) ?? null,
     })));
     setLoading(false);
   }, []);
@@ -401,19 +435,27 @@ export default function CreatorStudioHome() {
                         <div className="min-w-0">
                           <h3 className="truncate text-[12px] font-semibold text-[#e7ebe8]">{item.title}</h3>
                           <p className="mt-1 truncate text-[10px] text-[#8e9891]">{item.content_type === "course" ? item.course_name || "Curso en vídeo" : item.material_type || "Material ICFES"}</p>
-                          {["published", "private", "scheduled", "pending_review"].includes(item.publication_status) && (
-                            <Link href={"/explorador/" + item.id} className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-[#a8cdb1] hover:text-white">
-                              Ver contenido <ArrowRight className="h-3 w-3" />
-                            </Link>
-                          )}
+                          <div className="mt-1.5 flex items-center gap-3">
+                            {["published", "private", "scheduled", "pending_review"].includes(item.publication_status) && (
+                              <Link href={"/explorador/" + item.id} className="inline-flex items-center text-[10px] font-semibold text-[#d1d6d2] transition-colors hover:text-white">
+                                Ver contenido
+                              </Link>
+                            )}
+                            <button type="button" onClick={() => setRowAction({ kind: "analytics", item })} aria-label={"Analíticas de " + item.title} title="Analíticas" className="inline-flex size-6 items-center justify-center rounded-md text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50">
+                              <BarChart3 className="h-4 w-4" strokeWidth={2} />
+                            </button>
+                            <button type="button" onClick={() => setRowAction({ kind: "comments", item })} aria-label={"Comentarios de " + item.title} title="Comentarios" className="inline-flex size-6 items-center justify-center rounded-md text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50">
+                              <MessageCircle className="h-4 w-4" strokeWidth={1.9} />
+                            </button>
+                            <button type="button" onClick={() => setRowAction({ kind: "edit", item })} aria-label={"Editar " + item.title} title="Editar · Premium" className="inline-flex size-7 items-center justify-center rounded-md border border-[#8c7448]/55 bg-[linear-gradient(135deg,rgba(109,86,47,.22),rgba(24,24,24,.72))] text-[#e9d5ab] shadow-[0_0_12px_rgba(176,143,82,.09)] transition-all hover:border-[#b89a63] hover:bg-[linear-gradient(135deg,rgba(143,111,57,.34),rgba(34,30,23,.92))] hover:text-[#fff1cf] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c6a66b]/60">
+                              <Pencil className="h-3.5 w-3.5" strokeWidth={2} />
+                            </button>
+                          </div>
                         </div>
                       </div>
                       <span className="text-[11px] text-[#c4cbc5]">{item.content_type === "course" ? "Curso en vídeo" : "Material ICFES"}</span>
                       <span className="text-[11px] text-[#c4cbc5]">{item.subject}</span>
-                      <span className="flex flex-col items-start gap-1">
-                        <span className={"inline-flex w-fit rounded-full border px-2.5 py-1 text-[10px] font-semibold " + statusTone(item.publication_status)}>{statusLabel(item.publication_status)}</span>
-                        <span className="text-[9px] text-[#87918a]">{item.access_type === "premium" && item.publication_status === "pending_review" ? "Revisión comercial" : item.visibility === "private" ? "Solo tú" : item.visibility === "unlisted" ? "No listado" : "Público"}</span>
-                      </span>
+                      <span className={"text-[11px] font-semibold " + statusTextTone(item)}>{statusLabel(item)}</span>
                       <span className="text-[11px] text-[#b6beb8]">{formatDate(item.scheduled_at ?? item.published_at ?? item.created_at)}</span>
                       <span className="text-[11px] text-[#c4cbc5]">{item.access_type === "premium" ? "Premium" : "Gratis"}</span>
                     </article>

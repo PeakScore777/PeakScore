@@ -14996,3 +14996,53 @@ html:has(.creator-studio-frame)::-webkit-scrollbar-corner,
 .creator-studio-frame *::-webkit-scrollbar-corner {
   display: none;
 }
+
+
+/* Creator upload modal: neutral gray thumb on a black, isolated scroll surface */
+.creator-upload-scroll {
+  color-scheme: dark;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #777777 #080808;
+  scrollbar-gutter: auto;
+}
+
+.creator-upload-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.creator-upload-scroll::-webkit-scrollbar-track {
+  border-radius: 999px;
+  background: #080808;
+}
+
+.creator-upload-scroll::-webkit-scrollbar-thumb {
+  min-height: 38px;
+  border: 2px solid #080808;
+  border-radius: 999px;
+  background: #777777;
+  background-clip: padding-box;
+}
+
+.creator-upload-scroll::-webkit-scrollbar-thumb:hover {
+  background: #969696;
+  background-clip: padding-box;
+}
+
+.creator-upload-scroll::-webkit-scrollbar-thumb:active {
+  background: #b0b0b0;
+  background-clip: padding-box;
+}
+
+.creator-upload-scroll::-webkit-scrollbar-button,
+.creator-upload-scroll::-webkit-scrollbar-button:single-button,
+.creator-upload-scroll::-webkit-scrollbar-button:vertical:decrement,
+.creator-upload-scroll::-webkit-scrollbar-button:vertical:increment,
+.creator-upload-scroll::-webkit-scrollbar-button:horizontal:decrement,
+.creator-upload-scroll::-webkit-scrollbar-button:horizontal:increment,
+.creator-upload-scroll::-webkit-scrollbar-corner {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}

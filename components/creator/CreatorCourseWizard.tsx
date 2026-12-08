@@ -469,6 +469,9 @@ export default function CreatorCourseWizard({
   const [materialFile, setMaterialFile] = useState<File | null>(null);
   const [thumbnailFile, setThumbnailFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState("");
+  const [detailsValidationAttempted, setDetailsValidationAttempted] = useState(false);
+  const detailsPanelRef = useRef<HTMLDivElement | null>(null);
+  const detailsShakeAnimationRef = useRef<Animation | null>(null);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [subject, setSubject] = useState(SUBJECTS[0]);
@@ -870,20 +873,59 @@ export default function CreatorCourseWizard({
     access === "free" || Boolean(priceBand),
   ][step];
 
+  const detailsFieldsReady = Boolean(
+    title.trim() &&
+    description.trim() &&
+    (contentType === "course" ? courseName.trim() : materialFocus.trim())
+  );
+
+  function shakeDetailsPanel() {
+    const panel = detailsPanelRef.current;
+    if (!panel || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    detailsShakeAnimationRef.current?.cancel();
+    const shakePaths: Array<Array<[number, number]>> = [
+      [[0, 0], [6, 3], [-10, -9], [5, 0], [-7, 2], [0, 0]],
+      [[0, 0], [-3, 5], [2, 3], [4, 9], [1, 7], [3, 4], [0, 0]],
+      [[0, 0], [-7, -5], [-5, 1], [-8, 10], [3, 7], [0, 0]],
+      [[0, 0], [-4, -1], [-9, 7], [-7, 4], [-1, 8], [-6, -7], [0, 0]],
+    ];
+    const shakePath = shakePaths[Math.floor(Math.random() * shakePaths.length)];
+    detailsShakeAnimationRef.current = panel.animate(
+      shakePath.map(([x, y], index) => ({
+        translate: `${x}px ${y}px`,
+        offset: index / (shakePath.length - 1),
+      })),
+      { duration: 380, easing: "linear", fill: "none" },
+    );
+  }
+
+  useEffect(() => () => {
+    detailsShakeAnimationRef.current?.cancel();
+  }, []);
+
   function nextStep() {
+    if (step === 1 && !detailsFieldsReady) {
+      setSubmitError("");
+      setDetailsValidationAttempted(true);
+      shakeDetailsPanel();
+      return;
+    }
+
     if (!canContinue) {
       const messages = [
         "Selecciona un archivo para continuar.",
-        "Completa el título, la descripción y los datos obligatorios del contenido.",
+        "",
         contentType === "course"
           ? "Completa el nombre del capítulo y revisa los vídeos del curso."
           : "Selecciona el tipo de material.",
         "Confirma que tienes los derechos o permisos necesarios para publicar este contenido.",
         "Selecciona cómo podrán acceder tus estudiantes al contenido.",
       ];
-      setSubmitError(messages[step] || "Completa los campos obligatorios para continuar.");
+      setSubmitError(messages[step] || "");
       return;
     }
+    setDetailsValidationAttempted(false);
     setSubmitError("");
     if (step < steps.length - 1) setStep((current) => current + 1);
   }
@@ -1162,29 +1204,38 @@ export default function CreatorCourseWizard({
         )}
 
         {step === 1 && (
+          <div
+            ref={detailsPanelRef}
+            className={
+              "rounded-[18px] border p-2 transition-colors duration-200 sm:p-3 " +
+              (detailsValidationAttempted && !detailsFieldsReady
+                ? "border-[#d95757] bg-[#542323]/15 shadow-[0_0_0_1px_rgba(217,87,87,.28),0_0_22px_rgba(190,55,55,.10)]"
+                : "border-transparent")
+            }
+          >
           <div className={contentType === "course" ? "grid items-start gap-6 lg:grid-cols-[minmax(0,1.08fr)_minmax(300px,.92fr)]" : "grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(280px,.72fr)]"}>
             <div className="min-w-0 space-y-5">
               <div>
                 <label htmlFor="creator-content-title" className="text-xs font-semibold text-[#c8d0ca]">{contentType === "course" ? "Título (obligatorio)" : "Título del material (obligatorio)"}</label>
-                <input id="creator-content-title" value={title} onChange={(event) => setTitle(event.target.value.slice(0, 100))} maxLength={100} placeholder={contentType === "course" ? "Añade un título para tu curso" : "Añade un título para tu material"} disabled={isSubmitting} className="mt-2 h-12 w-full rounded-lg border border-[#4b4b4b] bg-[#242424] px-3.5 text-sm text-white outline-none transition focus:border-[#a8a8a8] focus:ring-2 focus:ring-white/10" />
+                <input id="creator-content-title" value={title} onChange={(event) => setTitle(event.target.value.slice(0, 100))} maxLength={100} placeholder={contentType === "course" ? "Añade un título para tu curso" : "Añade un título para tu material"} disabled={isSubmitting} aria-invalid={detailsValidationAttempted && !title.trim()} className={"mt-2 h-12 w-full rounded-lg border px-3.5 text-sm text-white outline-none transition focus:ring-2 focus:ring-white/10 " + (detailsValidationAttempted && !title.trim() ? "border-[#e15f5f] bg-[#321d1d] shadow-[0_0_0_1px_rgba(225,95,95,.2)] focus:border-[#f07878] focus:ring-[#e15f5f]/15" : "border-[#4b4b4b] bg-[#242424] focus:border-[#a8a8a8]")} />
                 <p className="mt-1 text-right text-[10px] text-[#858585]">{title.length}/100</p>
               </div>
               <div>
                 <label htmlFor="creator-content-description" className="text-xs font-semibold text-[#c8d0ca]">Descripción</label>
-                <textarea id="creator-content-description" value={description} onChange={(event) => setDescription(event.target.value.slice(0, 5000))} maxLength={5000} rows={5} placeholder="Cuenta a los estudiantes de qué trata este contenido..." disabled={isSubmitting} className="mt-2 w-full resize-y rounded-lg border border-[#4b4b4b] bg-[#242424] px-3.5 py-3 text-sm text-white outline-none transition placeholder:text-[#858585] focus:border-[#a8a8a8] focus:ring-2 focus:ring-white/10" />
+                <textarea id="creator-content-description" value={description} onChange={(event) => setDescription(event.target.value.slice(0, 5000))} maxLength={5000} rows={5} placeholder="Cuenta a los estudiantes de qué trata este contenido..." disabled={isSubmitting} aria-invalid={detailsValidationAttempted && !description.trim()} className={"mt-2 w-full resize-y rounded-lg border px-3.5 py-3 text-sm text-white outline-none transition placeholder:text-[#858585] focus:ring-2 focus:ring-white/10 " + (detailsValidationAttempted && !description.trim() ? "border-[#e15f5f] bg-[#321d1d] shadow-[0_0_0_1px_rgba(225,95,95,.2)] focus:border-[#f07878] focus:ring-[#e15f5f]/15" : "border-[#4b4b4b] bg-[#242424] focus:border-[#a8a8a8]")} />
                 <p className="mt-1 text-right text-[10px] text-[#858585]">{description.length}/5000</p>
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label htmlFor="creator-subject" className="text-xs font-semibold text-[#c8d0ca]">Asignatura</label>
-                  <select id="creator-subject" value={subject} onChange={(event) => setSubject(event.target.value)} disabled={isSubmitting} className="mt-2 h-11 w-full rounded-lg border border-[#4b4b4b] bg-[#242424] px-3 text-sm text-white outline-none focus:border-[#a8a8a8]">
+                  <select id="creator-subject" value={subject} onChange={(event) => setSubject(event.target.value)} disabled={isSubmitting} aria-invalid={detailsValidationAttempted && !courseName.trim()} className={"mt-2 h-11 w-full rounded-lg border px-3 text-sm text-white outline-none " + (detailsValidationAttempted && !courseName.trim() ? "border-[#e15f5f] bg-[#321d1d] shadow-[0_0_0_1px_rgba(225,95,95,.2)] focus:border-[#f07878]" : "border-[#4b4b4b] bg-[#242424] focus:border-[#a8a8a8]")}>
                     {SUBJECTS.map((item) => <option key={item}>{item}</option>)}
                   </select>
                 </div>
                 {contentType === "course" ? (
                   <div>
                     <label htmlFor="creator-course-name" className="text-xs font-semibold text-[#c8d0ca]">Nombre del curso</label>
-                    <input id="creator-course-name" value={courseName} onChange={(event) => setCourseName(event.target.value)} placeholder="Ej. Preparación de Álgebra" disabled={isSubmitting} className="mt-2 h-11 w-full rounded-lg border border-[#4b4b4b] bg-[#242424] px-3 text-sm text-white outline-none focus:border-[#a8a8a8]" />
+                    <input id="creator-course-name" value={courseName} onChange={(event) => setCourseName(event.target.value)} placeholder="Ej. Preparación de Álgebra" disabled={isSubmitting} aria-invalid={detailsValidationAttempted && !materialFocus.trim()} className={"mt-2 h-11 w-full rounded-lg border px-3 text-sm text-white outline-none " + (detailsValidationAttempted && !materialFocus.trim() ? "border-[#e15f5f] bg-[#321d1d] shadow-[0_0_0_1px_rgba(225,95,95,.2)] focus:border-[#f07878]" : "border-[#4b4b4b] bg-[#242424] focus:border-[#a8a8a8]")} />
                   </div>
                 ) : (
                   <div>
@@ -1268,6 +1319,7 @@ export default function CreatorCourseWizard({
                 </div>
               )}
             </aside>
+          </div>
           </div>
         )}
 
@@ -1359,6 +1411,12 @@ export default function CreatorCourseWizard({
   }
 
   const modalNextDisabled = isSubmitting || Boolean(publishedStatus);
+
+  useEffect(() => {
+    if (step === 1 && detailsValidationAttempted && detailsFieldsReady) {
+      setDetailsValidationAttempted(false);
+    }
+  }, [step, detailsValidationAttempted, detailsFieldsReady]);
 
   function renderModalFooter() {
     return (

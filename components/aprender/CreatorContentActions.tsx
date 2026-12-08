@@ -37,8 +37,8 @@ export default function CreatorContentActions({
   const [reactionPending, setReactionPending] = useState(false);
   const [likeAnimationKey, setLikeAnimationKey] = useState(0);
   const [dislikeAnimationKey, setDislikeAnimationKey] = useState(0);
-  const [likeIconAnimating, setLikeIconAnimating] = useState(false);
-  const [dislikeIconAnimating, setDislikeIconAnimating] = useState(false);
+  const [likeIconAnimation, setLikeIconAnimation] = useState<"on" | "off" | null>(null);
+  const [dislikeIconAnimation, setDislikeIconAnimation] = useState<"on" | "off" | null>(null);
   const likeIconTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dislikeIconTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [following, setFollowing] = useState(initialFollowing);
@@ -78,14 +78,21 @@ export default function CreatorContentActions({
     setDislikes((current) => Math.max(0, current + (target === "dislike" ? 1 : 0) - (previous === "dislike" ? 1 : 0)));
     if (likeIconTimerRef.current) clearTimeout(likeIconTimerRef.current);
     if (dislikeIconTimerRef.current) clearTimeout(dislikeIconTimerRef.current);
-    setLikeIconAnimating(target === "like");
-    setDislikeIconAnimating(target === "dislike");
-    if (target === "like") {
+
+    // Selecting a reaction animates its PeakScore symbol; removing one animates
+    // the thumb returning to its unselected (white-filled) state.
+    const nextLikeAnimation = target === "like" ? "on" : previous === "like" ? "off" : null;
+    const nextDislikeAnimation = target === "dislike" ? "on" : previous === "dislike" ? "off" : null;
+    setLikeIconAnimation(nextLikeAnimation);
+    setDislikeIconAnimation(nextDislikeAnimation);
+
+    if (nextLikeAnimation) {
       setLikeAnimationKey((key) => key + 1);
-      likeIconTimerRef.current = setTimeout(() => setLikeIconAnimating(false), 640);
-    } else if (target === "dislike") {
+      likeIconTimerRef.current = setTimeout(() => setLikeIconAnimation(null), 640);
+    }
+    if (nextDislikeAnimation) {
       setDislikeAnimationKey((key) => key + 1);
-      dislikeIconTimerRef.current = setTimeout(() => setDislikeIconAnimating(false), 640);
+      dislikeIconTimerRef.current = setTimeout(() => setDislikeIconAnimation(null), 640);
     }
     setError("");
     setReactionPending(true);
@@ -223,15 +230,15 @@ export default function CreatorContentActions({
             className={"inline-flex h-full min-w-[78px] items-center justify-center gap-2 rounded-l-full px-4 text-xs font-bold transition-[background-color,color] duration-150 hover:bg-[#f0f0f0] " + (reaction === "like" ? "bg-[#eeeeee] text-[#111111]" : "bg-white text-[#333333]")}
           >
             <span key={likeAnimationKey} className="creator-reaction-icon">
-              {likeIconAnimating ? (
+              {likeIconAnimation === "on" ? (
                 <svg viewBox="0 0 24 24" aria-label="Sombrero de graduación" className="creator-like-impact h-5 w-5">
-                  <path d="M2.2 8.2 12 3.5l9.8 4.7-9.8 4.9-9.8-4.9Z" fill="#FFFFFF" stroke="#111111" strokeWidth="1.7" strokeLinejoin="round" />
-                  <path d="M5.6 10.2v5.1c3.7 2.7 7.1 2.7 12.8 0v-5.1" fill="#FFFFFF" stroke="#111111" strokeWidth="1.6" strokeLinejoin="round" />
+                  <path d="M2.2 8.2 12 3.5l9.8 4.7-9.8 4.9-9.8-4.9Z" fill="#111111" stroke="#111111" strokeWidth="1.7" strokeLinejoin="round" />
+                  <path d="M5.6 10.2v5.1c3.7 2.7 7.1 2.7 12.8 0v-5.1" fill="#111111" stroke="#111111" strokeWidth="1.6" strokeLinejoin="round" />
                   <path d="M21.8 8.5v6.1" fill="none" stroke="#111111" strokeWidth="1.5" strokeLinecap="round" />
-                  <circle cx="21.8" cy="16.4" r="1.1" fill="#FFFFFF" stroke="#111111" strokeWidth="1.2" />
+                  <circle cx="21.8" cy="16.4" r="1.1" fill="#111111" stroke="#111111" strokeWidth="1.2" />
                 </svg>
               ) : (
-                <ThumbsUp className="h-[17px] w-[17px] fill-white stroke-[#111111]" strokeWidth={2.1} />
+                <ThumbsUp className={"h-[17px] w-[17px] stroke-[#111111] " + (reaction === "like" ? "fill-[#111111]" : "fill-white") + (likeIconAnimation === "off" ? " creator-like-impact" : "")} strokeWidth={2.1} />
               )}
             </span>
             <span key={"like-count-" + likes} className="creator-count-arrive tabular-nums">{likes.toLocaleString("es-CO")}</span>
@@ -246,15 +253,15 @@ export default function CreatorContentActions({
             className={"inline-flex h-full min-w-[58px] items-center justify-center gap-2 rounded-r-full px-4 text-xs transition-[background-color,color] duration-150 hover:bg-[#f0f0f0] " + (reaction === "dislike" ? "bg-[#eeeeee] text-[#111111]" : "bg-white text-[#333333]")}
           >
             <span key={dislikeAnimationKey} className="creator-reaction-icon">
-              {dislikeIconAnimating ? (
+              {dislikeIconAnimation === "on" ? (
                 <svg viewBox="0 0 24 24" aria-label="Cara triste" className="creator-sad-impact h-5 w-5">
-                  <circle cx="12" cy="12" r="9.3" fill="#FFFFFF" stroke="#111111" strokeWidth="1.7" />
-                  <circle cx="8.7" cy="9.5" r="1" fill="#111111" />
-                  <circle cx="15.3" cy="9.5" r="1" fill="#111111" />
-                  <path d="M7.8 17c1-2.6 2.5-3.8 4.2-3.8s3.2 1.2 4.2 3.8" fill="none" stroke="#111111" strokeWidth="1.6" strokeLinecap="round" />
+                  <circle cx="12" cy="12" r="9.3" fill="#111111" stroke="#111111" strokeWidth="1.7" />
+                  <circle cx="8.7" cy="9.5" r="1" fill="#FFFFFF" />
+                  <circle cx="15.3" cy="9.5" r="1" fill="#FFFFFF" />
+                  <path d="M7.8 17c1-2.6 2.5-3.8 4.2-3.8s3.2 1.2 4.2 3.8" fill="none" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" />
                 </svg>
               ) : (
-                <ThumbsDown className="h-[17px] w-[17px] fill-white stroke-[#111111]" strokeWidth={2.1} />
+                <ThumbsDown className={"h-[17px] w-[17px] stroke-[#111111] " + (reaction === "dislike" ? "fill-[#111111]" : "fill-white") + (dislikeIconAnimation === "off" ? " creator-sad-impact" : "")} strokeWidth={2.1} />
               )}
             </span>
             <span key={"dislike-count-" + dislikes} className="creator-count-arrive tabular-nums text-[11px] font-semibold">{dislikes.toLocaleString("es-CO")}</span>

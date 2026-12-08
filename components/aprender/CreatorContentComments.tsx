@@ -33,8 +33,9 @@ function formatDate(value: string) {
   }).format(date);
 }
 
-export default function CreatorContentComments({ contentId }: { contentId: string }) {
+export default function CreatorContentComments({ contentId, initialCount }: { contentId: string; initialCount: number }) {
   const [comments, setComments] = useState<CommentRow[]>([]);
+  const [commentCount, setCommentCount] = useState(initialCount);
   const [names, setNames] = useState<Map<string, string>>(new Map());
   const [userId, setUserId] = useState("");
   const [body, setBody] = useState("");
@@ -51,13 +52,21 @@ export default function CreatorContentComments({ contentId }: { contentId: strin
     const { data: userData } = await supabase.auth.getUser();
     setUserId(userData.user?.id ?? "");
 
-    const { data, error: queryError } = await supabase
-      .from("creator_content_comments")
-      .select("id,content_id,user_id,parent_id,body,is_hidden,creator_hearted,created_at")
-      .eq("content_id", contentId)
-      .is("parent_id", null)
-      .order("created_at", { ascending: false })
-      .limit(100);
+    const [{ data, error: queryError }, { count: nextCount, error: countError }] = await Promise.all([
+      supabase
+        .from("creator_content_comments")
+        .select("id,content_id,user_id,parent_id,body,is_hidden,creator_hearted,created_at")
+        .eq("content_id", contentId)
+        .is("parent_id", null)
+        .order("created_at", { ascending: false })
+        .limit(100),
+      supabase
+        .from("creator_content_comments")
+        .select("id", { count: "exact", head: true })
+        .eq("content_id", contentId)
+        .eq("is_hidden", false),
+    ]);
+    if (!countError && nextCount !== null) setCommentCount(nextCount);
 
     if (queryError) {
       setError("Los comentarios no están disponibles por el momento.");
@@ -178,6 +187,9 @@ export default function CreatorContentComments({ contentId }: { contentId: strin
 
   return (
     <section className="mt-6 min-w-0 bg-transparent">
+      <div className="mb-2 flex justify-end">
+        <span className="text-[11px] font-semibold tabular-nums text-[#777]">{commentCount.toLocaleString("es-CO")} {commentCount === 1 ? "comentario" : "comentarios"}</span>
+      </div>
       <form onSubmit={submitComment} className="relative border-b border-[#d4ddd5] pb-3">
         <textarea
           ref={textareaRef}

@@ -5,12 +5,9 @@ import type { ChangeEvent } from "react";
 import {
   Check,
   ChevronDown,
-  Eye,
   FileText,
   ImagePlus,
   LoaderCircle,
-  LockKeyhole,
-  Save,
   Undo2,
   Video,
   X,
@@ -275,24 +272,14 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
       <section role="dialog" aria-modal="true" aria-labelledby="creator-publication-editor-title" className="flex h-[min(900px,calc(100dvh-16px))] w-[min(1440px,calc(100vw-16px))] flex-col overflow-hidden rounded-[20px] border border-[#3b403c] bg-[#0b0d0b] text-[#edf1ed] shadow-[0_32px_110px_rgba(0,0,0,.7)] sm:h-[min(900px,calc(100dvh-40px))]">
         <header className="flex shrink-0 items-center justify-between gap-4 border-b border-[#292e2a] px-5 py-4 sm:px-7">
           <div className="min-w-0">
-            <p className="text-[9px] font-bold uppercase tracking-[.2em] text-[#8c988f]">PeakScore Creator</p>
             <h1 id="creator-publication-editor-title" className="mt-1 truncate text-lg font-extrabold tracking-[-.025em]">Detalles de la publicación</h1>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <button type="button" onClick={resetChanges} disabled={!hasChanges || saving} className="hidden h-9 items-center gap-2 rounded-full border border-[#363d37] px-4 text-[11px] font-semibold text-[#c5cdc6] transition-colors hover:bg-[#1a201b] disabled:cursor-not-allowed disabled:opacity-35 sm:inline-flex">
-              <Undo2 className="h-3.5 w-3.5" /> Deshacer cambios
-            </button>
-            <button type="button" onClick={() => void saveChanges()} disabled={!hasChanges || saving} className="inline-flex h-9 items-center gap-2 rounded-full bg-white px-5 text-[11px] font-bold text-[#151815] transition-colors hover:bg-[#e7ebe7] disabled:cursor-not-allowed disabled:opacity-35">
-              {saving ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-              {saving ? "Guardando" : "Guardar"}
-            </button>
-            <button type="button" onClick={onClose} disabled={saving} aria-label="Cerrar editor" className="inline-flex size-9 items-center justify-center rounded-lg text-[#b3bdb5] transition-colors hover:bg-white/10 hover:text-white disabled:opacity-40">
-              <X className="h-5 w-5" />
-            </button>
-          </div>
+          <button type="button" onClick={onClose} disabled={saving} aria-label="Cerrar editor" className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-[#b3bdb5] transition-colors hover:bg-white/10 hover:text-white disabled:opacity-40">
+            <X className="h-5 w-5" />
+          </button>
         </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-7 sm:py-6">
+        <div className="min-h-0 flex-1 overflow-y-auto bg-transparent px-4 py-5 sm:px-7 sm:py-6 [scrollbar-width:thin] [scrollbar-color:#777_transparent] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#777] [&::-webkit-scrollbar-thumb:hover]:bg-[#999]">
           <div className="mx-auto grid max-w-[1240px] items-start gap-7 xl:grid-cols-[minmax(0,1fr)_390px]">
             <section className="min-w-0 space-y-6">
               <div>
@@ -313,13 +300,13 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
                   <p className="mt-1 text-xs text-[#89948c]">Elige una portada clara que identifique esta publicación.</p>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="group flex min-h-[112px] cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[#58615a] bg-[#111512] px-4 py-4 text-center transition-colors hover:border-[#a9b4aa] hover:bg-[#171d18]">
+                  <label className="group flex min-h-[112px] cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-[#414a42] bg-[#111512] px-4 py-4 text-center transition-colors hover:border-[#a9b4aa] hover:bg-[#171d18]">
                     <ImagePlus className="h-6 w-6 text-[#d5ddd6]" strokeWidth={1.7} />
                     <span className="text-xs font-semibold text-[#e0e6e0]">Subir miniatura</span>
                     <span className="text-[10px] text-[#859087]">JPG, PNG o WebP · Máximo 2 MB</span>
                     <input type="file" accept="image/png,image/jpeg,image/webp" onChange={handleThumbnailChange} disabled={saving} className="sr-only" />
                   </label>
-                  <button type="button" onClick={() => void captureVideoFrame()} disabled={!item.video_preview_url || capturing || saving} className="flex min-h-[112px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[#58615a] bg-[#111512] px-4 py-4 text-center transition-colors hover:border-[#a9b4aa] hover:bg-[#171d18] disabled:cursor-not-allowed disabled:opacity-35">
+                  <button type="button" onClick={() => void captureVideoFrame()} disabled={!item.video_preview_url || capturing || saving} className="flex min-h-[112px] flex-col items-center justify-center gap-2 rounded-xl border border-[#414a42] bg-[#111512] px-4 py-4 text-center transition-colors hover:border-[#a9b4aa] hover:bg-[#171d18] disabled:cursor-not-allowed disabled:opacity-35">
                     {capturing ? <LoaderCircle className="h-6 w-6 animate-spin text-white" /> : <Video className="h-6 w-6 text-[#d5ddd6]" strokeWidth={1.7} />}
                     <span className="text-xs font-semibold text-[#e0e6e0]">Capturar fotograma del vídeo</span>
                     <span className="text-[10px] text-[#859087]">Crear portada desde la clase</span>
@@ -337,15 +324,6 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
                 )}
               </div>
 
-              <div className="rounded-xl border border-[#303832] bg-[#111512] p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h2 className="text-sm font-bold text-[#e8eee8]">Información del contenido</h2>
-                    <p className="mt-1 text-xs text-[#8c978e]">{item.content_type === "course" ? item.course_name || "Curso en vídeo" : item.material_type || "Material ICFES"} · {item.subject}</p>
-                  </div>
-                  <span className="rounded-full border border-[#424a43] px-3 py-1 text-[10px] font-semibold text-[#b7c0b8]">{item.access_type === "premium" ? "Premium" : "Gratis"}</span>
-                </div>
-              </div>
             </section>
 
             <aside className="min-w-0 space-y-4">
@@ -360,7 +338,6 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
                   )}
                 </div>
                 <div className="space-y-3 p-4">
-                  <p className="text-[9px] font-bold uppercase tracking-[.16em] text-[#849087]">Vista previa</p>
                   <h2 className="line-clamp-2 text-sm font-bold text-white">{title.trim() || "Título de la publicación"}</h2>
                   <p className="line-clamp-2 text-xs leading-5 text-[#98a29a]">{description.trim() || "La descripción aparecerá aquí."}</p>
                   <div className="flex items-center gap-2 border-t border-[#303832] pt-3 text-[10px] text-[#a3ada4]">
@@ -369,12 +346,8 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
                 </div>
               </div>
 
-              <div className="rounded-xl border border-[#3b433c] bg-[#111512] p-4">
-                <div className="flex items-center gap-2">
-                  <Eye className="h-4 w-4 text-[#c6cec7]" />
-                  <h2 className="text-sm font-bold text-[#e8eee8]">Visibilidad</h2>
-                </div>
-                <label htmlFor="creator-edit-visibility" className="mt-4 block text-[10px] font-semibold text-[#98a49a]">Quién puede ver esta publicación</label>
+              <div className="min-w-0">
+                <label htmlFor="creator-edit-visibility" className="block text-xs font-bold text-[#cbd3cc]">Quién puede ver esta publicación</label>
                 <div className="relative mt-2">
                   <select id="creator-edit-visibility" value={visibility} onChange={(event) => setVisibility(event.target.value as Publication["visibility"])} disabled={saving || item.publication_status === "pending_review" || item.publication_status === "private"} className="h-11 w-full appearance-none rounded-lg border border-[#3c443d] bg-[#171d18] px-3 pr-9 text-xs font-semibold text-white outline-none transition-colors focus:border-[#a5b0a6]">
                     {item.publication_status !== "scheduled" && <option value="private">Privado</option>}
@@ -384,10 +357,6 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
                   <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9ca69d]" />
                 </div>
                 <p className="mt-3 text-[11px] leading-5 text-[#929e94]">{item.publication_status === "private" ? "Esta publicación se guardó como privada. Para hacerla visible, vuelve a iniciar el proceso de publicación." : item.publication_status === "pending_review" ? "La visibilidad está bloqueada mientras se completa la revisión comercial." : visibilityDescription}</p>
-                <div className="mt-4 flex items-start gap-2 border-t border-[#2d352e] pt-3 text-[10px] leading-4 text-[#7f8a81]">
-                  <LockKeyhole className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  La visibilidad no cambia el estado de aprobación comercial ni publica un borrador automáticamente.
-                </div>
               </div>
             </aside>
           </div>
@@ -402,10 +371,9 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
         <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-[#292e2a] bg-[#090b09] px-5 py-3 sm:px-7">
           <p className="hidden text-[10px] text-[#7e897f] sm:block">Los cambios se aplican a esta publicación.</p>
           <div className="ml-auto flex items-center gap-2">
-            <button type="button" onClick={resetChanges} disabled={!hasChanges || saving} className="inline-flex h-10 items-center gap-2 rounded-full border border-[#3a423b] px-4 text-xs font-semibold text-[#c3ccc4] transition-colors hover:bg-[#171d18] disabled:opacity-35 sm:hidden">
-              <Undo2 className="h-3.5 w-3.5" /> Deshacer
+            <button type="button" onClick={resetChanges} disabled={!hasChanges || saving} className="inline-flex h-10 items-center gap-2 rounded-full border border-[#3a423b] px-5 text-xs font-semibold text-[#c3ccc4] transition-colors hover:bg-[#171d18] disabled:cursor-not-allowed disabled:opacity-35">
+              <Undo2 className="h-3.5 w-3.5" /> Deshacer cambios
             </button>
-            <button type="button" onClick={onClose} disabled={saving} className="inline-flex h-10 items-center rounded-full border border-[#3d453e] px-5 text-xs font-semibold text-[#c7d0c8] transition-colors hover:bg-[#171d18] disabled:opacity-35">Cerrar</button>
             <button type="button" onClick={() => void saveChanges()} disabled={!hasChanges || saving} className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-6 text-xs font-bold text-[#151815] transition-colors hover:bg-[#e7ebe7] disabled:cursor-not-allowed disabled:opacity-35">
               {saving ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
               Guardar cambios

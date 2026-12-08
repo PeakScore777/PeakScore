@@ -223,4 +223,5 @@ export default function CreatorStudioHome() {
         </div>
       </section>
     </main>
-  );}
+  );
+}

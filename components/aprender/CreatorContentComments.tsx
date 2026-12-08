@@ -533,9 +533,10 @@ export default function CreatorContentComments({
     const bestReply = descendants.length > 0
       ? [...descendants].sort((a, b) => {
           const likesDifference = (reactionStats.get(b.id)?.likes ?? 0) - (reactionStats.get(a.id)?.likes ?? 0);
-          return likesDifference || new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+          return likesDifference || new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
         })[0]
       : null;
+    const hiddenReplyCount = Math.max(0, descendants.length - 1);
     const stats = reactionStats.get(comment.id) ?? { likes: 0, dislikes: 0, reaction: null };
     const animatedReaction = animatedReactions.get(comment.id);
     const atMaxDepth = depth >= 3;
@@ -543,7 +544,7 @@ export default function CreatorContentComments({
     const dislikeActive = stats.reaction === "dislike";
 
     return (
-      <div key={comment.id} className={depth > 0 ? "ml-11 sm:ml-[52px]" : ""}>
+      <div key={comment.id} className={depth === 1 ? "ml-11 sm:ml-[52px]" : ""}>
         <article className="relative py-4">
           <div className="flex items-start gap-3">
             {avatarFor(comment.user_id, name, depth > 0 ? "size-8" : "size-10")}
@@ -680,10 +681,10 @@ export default function CreatorContentComments({
             {expanded
               ? children.map((child) => renderComment(child, depth + 1, false, true))
               : bestReply && renderComment(bestReply, depth + 1, true)}
-            {descendants.length > 1 && !forceExpanded && (
+            {hiddenReplyCount > 0 && !forceExpanded && (
               <button type="button" onClick={() => toggleReplies(comment.id)}
-                className={"mt-1 inline-flex items-center gap-2 rounded-full py-1.5 pr-3 text-[11px] font-bold transition-colors hover:bg-[#f0f0f0] " + (depth > 0 ? "ml-0" : "ml-11 sm:ml-[52px]")}>
-                {expanded ? "Ver menos" : "Ver más · " + descendants.length + (descendants.length === 1 ? " respuesta" : " respuestas")}
+                className={"mt-1 inline-flex items-center gap-2 rounded-full py-1.5 pr-3 text-[11px] font-bold transition-colors hover:bg-[#f0f0f0] " + (depth === 0 ? "ml-11 sm:ml-[52px]" : "")}>
+                {expanded ? "Ver menos" : "Ver más · " + hiddenReplyCount + (hiddenReplyCount === 1 ? " respuesta" : " respuestas")}
               </button>
             )}
           </div>

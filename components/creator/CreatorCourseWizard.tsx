@@ -1120,7 +1120,10 @@ export default function CreatorCourseWizard({
         const releaseLabel = scheduledAtDate
           ? new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeStyle: "short" }).format(scheduledAtDate)
           : "la fecha elegida";
-        setSubmitMessage("Publicación programada para " + releaseLabel + ". Se activará en el siguiente ciclo automático, con un margen máximo aproximado de 15 minutos.");
+        if (visibility === "unlisted") {
+          setPublishedContentUrl(window.location.origin + "/explorador/" + contentId);
+        }
+        setSubmitMessage("Publicación programada para " + releaseLabel + ". Se activará en el siguiente ciclo automático; puede tardar unos minutos después de la hora elegida.");
       } else if (status === "published") {
         setPublishedStatus("published");
         if (visibility === "unlisted") {
@@ -1494,7 +1497,11 @@ export default function CreatorCourseWizard({
                     <select id="creator-price-band" value={priceBand} onChange={(event) => setPriceBand(event.target.value)} disabled={isSubmitting} className="mt-2 h-11 w-full rounded-lg border border-[#574a32] bg-[#111] px-3 text-sm text-white">
                       {PRICE_BANDS.map((band) => <option key={band}>{band}</option>)}
                     </select>
-                    <p className="mt-2 text-[11px] leading-5 text-[#c9b58d]">La propuesta quedará pendiente de revisión comercial. Las ventas, cobros y desbloqueos Premium se activarán en una fase posterior.</p>
+                    <p className="mt-2 text-[11px] leading-5 text-[#c9b58d]">
+                      {visibility === "private"
+                        ? "El contenido se guardará en privado. La propuesta Premium entrará a revisión cuando elijas No listado o Público."
+                        : "La propuesta quedará pendiente de revisión comercial. Las ventas, cobros y desbloqueos Premium se activarán en una fase posterior."}
+                    </p>
                   </div>
                 )}
               </section>
@@ -1548,7 +1555,7 @@ export default function CreatorCourseWizard({
                         <input id="creator-schedule-time" type="time" value={scheduledTime} onChange={(event) => setScheduledTime(event.target.value)} disabled={isSubmitting} className="mt-1.5 h-10 w-full rounded-lg border border-[#484848] bg-[#090909] px-3 text-xs text-white [color-scheme:dark]" />
                       </div>
                     </div>
-                    <p className="mt-2 text-[10px] leading-5 text-[#8e8e8e]">Zona horaria: {scheduleTimeZone}. La publicación se activa en el siguiente ciclo automático, con un margen máximo aproximado de 15 minutos.</p>
+                    <p className="mt-2 text-[10px] leading-5 text-[#8e8e8e]">Zona horaria: {scheduleTimeZone}. Se publicará en el siguiente ciclo automático; puede tardar unos minutos después de la hora elegida.</p>
                     {!scheduleReady && <p role="alert" className="mt-2 text-[11px] font-semibold text-[#e3a39c]">Elige una fecha y una hora que estén al menos 16 minutos en el futuro.</p>}
                   </div>
                 ) : null}
@@ -1596,7 +1603,6 @@ export default function CreatorCourseWizard({
                     <span className="rounded-full border border-[#454545] px-2.5 py-1 text-[10px] font-semibold text-[#d0d0d0]">{visibility === "private" ? "Privado" : visibility === "unlisted" ? "No listado" : "Público"}</span>
                     <span className={"rounded-full border px-2.5 py-1 text-[10px] font-semibold " + (access === "premium" ? "border-[#725d3e] text-[#d8bd83]" : "border-[#496b51] text-[#a8d2b1]")}>{access === "premium" ? "Premium" : "Gratis"}</span>
                   </div>
-                  {thumbnailPreviewUrl && <img src={thumbnailPreviewUrl} alt="" className="aspect-video w-full rounded-lg border border-[#343434] object-cover" />}
                 </div>
               </div>
 
@@ -1614,7 +1620,8 @@ export default function CreatorCourseWizard({
               </div>
             </aside>
           </div>
-        )}      </>
+        )}
+      </>
     );
   }
 

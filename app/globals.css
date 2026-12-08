@@ -14949,3 +14949,50 @@ html:has(.creator-course-wizard)::-webkit-scrollbar-button,
 html:has(.creator-course-wizard)::-webkit-scrollbar-corner {
   display: none;
 }
+
+
+/* Creator Studio · scrollbar slim in deep navy */
+html:has(.creator-studio-frame) {
+  scrollbar-width: thin;
+  scrollbar-color: #244365 #101722;
+  scrollbar-gutter: auto;
+}
+
+html:has(.creator-studio-frame)::-webkit-scrollbar,
+.creator-studio-frame *::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+html:has(.creator-studio-frame)::-webkit-scrollbar-track,
+.creator-studio-frame *::-webkit-scrollbar-track {
+  background: #101722;
+}
+
+html:has(.creator-studio-frame)::-webkit-scrollbar-thumb,
+.creator-studio-frame *::-webkit-scrollbar-thumb {
+  min-height: 40px;
+  border: 2px solid #101722;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #2c4c70 0%, #1c3655 52%, #142842 100%);
+  background-clip: padding-box;
+}
+
+html:has(.creator-studio-frame)::-webkit-scrollbar-thumb:hover,
+.creator-studio-frame *::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #3b618b 0%, #284a70 100%);
+  background-clip: padding-box;
+}
+
+html:has(.creator-studio-frame)::-webkit-scrollbar-thumb:active,
+.creator-studio-frame *::-webkit-scrollbar-thumb:active {
+  background: linear-gradient(180deg, #4a719c 0%, #31547b 100%);
+  background-clip: padding-box;
+}
+
+html:has(.creator-studio-frame)::-webkit-scrollbar-button,
+html:has(.creator-studio-frame)::-webkit-scrollbar-corner,
+.creator-studio-frame *::-webkit-scrollbar-button,
+.creator-studio-frame *::-webkit-scrollbar-corner {
+  display: none;
+}

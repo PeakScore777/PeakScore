@@ -653,13 +653,52 @@ export default function CreatorContentComments({
                     </div>
                   </div>
                 </div>
-              )}
               ) : (
                 <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-[#333]">{comment.body}</p>
               )}
 
               {editingId !== comment.id && (
-              <div className="mt-2 flex flex-wrap items-center gap-1.5">{replyingTo === comment.id && (
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  <button type="button" onClick={() => toggleCommentReaction(comment.id, "like")}
+                    aria-label="Me gusta este comentario" aria-pressed={likeActive}
+                    className={"creator-comment-reaction-button inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold " + (likeActive ? "text-[#111] font-extrabold" : "text-[#666]")}>
+                    <span className="creator-comment-reaction-icon">
+                      <ThumbsUp
+                        className={"creator-comment-jelly-icon h-4 w-4 " +
+                          (likeActive ? "fill-[#111111] stroke-[#111111] " : "fill-transparent stroke-[#666666] ") +
+                          (animatedReaction === "like" ? "is-clicking" : "")}
+                        strokeWidth={1.8}
+                      />
+                    </span>
+                    <span className="tabular-nums">{stats.likes}</span>
+                  </button>
+                  <button type="button" onClick={() => toggleCommentReaction(comment.id, "dislike")}
+                    aria-label="No me gusta este comentario" aria-pressed={dislikeActive}
+                    className={"creator-comment-reaction-button inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold " + (dislikeActive ? "text-[#111] font-extrabold" : "text-[#666]")}>
+                    <span className="creator-comment-reaction-icon">
+                      <ThumbsDown
+                        className={"creator-comment-jelly-icon h-4 w-4 " +
+                          (dislikeActive ? "fill-[#111111] stroke-[#111111] " : "fill-transparent stroke-[#666666] ") +
+                          (animatedReaction === "dislike" ? "is-clicking" : "")}
+                        strokeWidth={1.8}
+                      />
+                    </span>
+                    <span className="tabular-nums">{stats.dislikes}</span>
+                  </button>
+                  {!atMaxDepth && (
+                    <button type="button" onClick={() => {
+                      setReplyingTo((current) => current === comment.id ? null : comment.id);
+                      setReplyBody("");
+                      setExpandedReplyIds((current) => new Set(current).add(comment.id));
+                    }}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[11px] font-bold text-[#444] transition-colors hover:bg-[#eeeeee]">
+                      <Reply className="h-3.5 w-3.5" /> Contestar
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {replyingTo === comment.id && (
                 <form className="mt-3 flex items-start gap-2" onSubmit={(event) => { event.preventDefault(); void submitReply(comment.id); }}>
                   {avatarFor(userId, "Tu perfil", "size-7")}
                   <div className="min-w-0 flex-1">

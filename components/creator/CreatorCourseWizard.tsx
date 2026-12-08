@@ -8,7 +8,9 @@ import { compressCreatorVideo, CREATOR_VIDEO_LIMIT_BYTES, CREATOR_VIDEO_SOURCE_L
 import {
   ArrowLeft,
   Check,
+  Clock3,
   Link2,
+  ShieldCheck,
   FileText,
   FileVideo,
   ImagePlus,
@@ -495,7 +497,7 @@ export default function CreatorCourseWizard({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [submitMessage, setSubmitMessage] = useState("");
-  const [publishedStatus, setPublishedStatus] = useState<"published" | "pending_review" | "private" | "scheduled" | null>(null);
+  const [publishedStatus, setPublishedStatus] = useState<"draft" | "published" | "pending_review" | "private" | "scheduled" | null>(null);
   const [preparedPreview, setPreparedPreview] = useState<PreparedVideoPreview | null>(null);
   const [previewStatus, setPreviewStatus] = useState<"idle" | "optimizing" | "ready" | "error">("idle");
   const [previewProgress, setPreviewProgress] = useState(0);
@@ -991,8 +993,15 @@ export default function CreatorCourseWizard({
     return assetId;
   }
 
-  async function submitContent() {
+  async function submitContent(intent: "normal" | "premium_draft" | "premium_review" = "normal") {
     if (!selectedFile || !rightsConfirmed || !canContinue || isSubmitting || publishedStatus) return;
+    if (access === "premium" && intent === "normal") return;
+
+    const isPremiumDraft = access === "premium" && intent === "premium_draft";
+    const isPremiumReview = access === "premium" && intent === "premium_review";
+    const submissionVisibility: ContentVisibility = access === "premium"
+      ? (isPremiumReview ? "public" : "private")
+      : visibility;
 
     setIsSubmitting(true);
     setSubmitError("");
@@ -1027,7 +1036,7 @@ export default function CreatorCourseWizard({
         material_type: contentType === "material" ? materialType : null,
         material_topic: contentType === "material" ? materialFocus.trim() : null,
         access_type: access,
-        visibility,
+        visibility: submissionVisibility,
         scheduled_at: access === "free" && publicationTiming === "scheduled" ? scheduledAtIso : null,
       });
       if (contentError) throw contentError;
@@ -1098,36 +1107,43 @@ export default function CreatorCourseWizard({
         });
       }
 
-      setUploadStage("Verificando la publicación");
-      const { data: submitted, error: submitError } = await supabase.rpc("submit_creator_content", {
-        p_content_id: contentId,
-      });
-      if (submitError) throw submitError;
-
-      const status = (submitted as { publication_status?: string } | null)?.publication_status;
-      if (status === "private") {
-        setPublishedStatus("private");
-        setSubmitMessage("Tu contenido se guardó como privado. Solo tú puedes verlo desde Creator Studio.");
-      } else if (status === "scheduled") {
-        setPublishedStatus("scheduled");
-        const releaseLabel = scheduledAtDate
-          ? new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeStyle: "short" }).format(scheduledAtDate)
-          : "la fecha elegida";
-        if (visibility === "unlisted") {
-          setPublishedContentUrl(window.location.origin + "/explorador/" + contentId);
-        }
-        setSubmitMessage("Publicación programada para " + releaseLabel + ". Se activará en el siguiente ciclo automático; puede tardar unos minutos después de la hora elegida.");
-      } else if (status === "published") {
-        setPublishedStatus("published");
-        if (visibility === "unlisted") {
-          setPublishedContentUrl(window.location.origin + "/explorador/" + contentId);
-          setSubmitMessage("Tu contenido gratuito quedó publicado como No listado. No aparecerá en el Explorador; comparte su enlace con tus estudiantes.");
-        } else {
-          setSubmitMessage("Tu contenido gratuito ya está publicado en el Explorador de PeakScore.");
-        }
+      if (isPremiumDraft) {
+        // Leave the row as "draft": Creator Studio's draft policy keeps it editable.
+        // The uploaded assets are complete, but the content is not submitted for review.
+        setPublishedStatus("draft");
+        setSubmitMessage("Tu contenido Premium quedó guardado como borrador privado. Podrás editarlo y enviarlo a revisión cuando esté listo.");
       } else {
-        setPublishedStatus("pending_review");
-        setSubmitMessage("Tu contenido premium se guardó y quedó pendiente de revisión comercial. Todavía no se vende ni se desbloquea para estudiantes.");
+        setUploadStage(isPremiumReview ? "Enviando a revisión comercial" : "Verificando la publicación");
+        const { data: submitted, error: submitError } = await supabase.rpc("submit_creator_content", {
+          p_content_id: contentId,
+        });
+        if (submitError) throw submitError;
+
+        const status = (submitted as { publication_status?: string } | null)?.publication_status;
+        if (status === "private") {
+          setPublishedStatus("private");
+          setSubmitMessage("Tu contenido se guardó como privado. Solo tú puedes verlo desde Creator Studio.");
+        } else if (status === "scheduled") {
+          setPublishedStatus("scheduled");
+          const releaseLabel = scheduledAtDate
+            ? new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeStyle: "short" }).format(scheduledAtDate)
+            : "la fecha elegida";
+          if (visibility === "unlisted") {
+            setPublishedContentUrl(window.location.origin + "/explorador/" + contentId);
+          }
+          setSubmitMessage("Publicación programada para " + releaseLabel + ". Se activará en el siguiente ciclo automático; puede tardar unos minutos después de la hora elegida.");
+        } else if (status === "published") {
+          setPublishedStatus("published");
+          if (visibility === "unlisted") {
+            setPublishedContentUrl(window.location.origin + "/explorador/" + contentId);
+            setSubmitMessage("Tu contenido gratuito quedó publicado como No listado. No aparecerá en el Explorador; comparte su enlace con tus estudiantes.");
+          } else {
+            setSubmitMessage("Tu contenido gratuito ya está publicado en el Explorador de PeakScore.");
+          }
+        } else {
+          setPublishedStatus("pending_review");
+          setSubmitMessage("Tu contenido Premium fue enviado correctamente y quedó pendiente de revisión comercial. No aparecerá en el Explorador ni estará disponible para estudiantes hasta su aprobación y activación.");
+        }
       }
       setUploadProgress(100);
       setUploadStage("Contenido verificado");
@@ -1411,64 +1427,64 @@ export default function CreatorCourseWizard({
                   }
                 }
               `}</style>
-              <section className="space-y-4">
-                <div>
-                  <h3 className="text-[16px] font-bold text-[#f2f2f2]">Guardar o publicar</h3>
-                  <p className="mt-1 text-xs leading-5 text-[#9d9d9d]">Elige quién puede encontrar y ver este contenido en PeakScore.</p>
-                </div>
-
-                <div role="radiogroup" aria-label="Visibilidad del contenido" className="mt-4 space-y-2">
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={visibility === "private"}
-                    onClick={() => {
-                      setVisibility("private");
-                      if (publicationTiming === "scheduled") setPublicationTiming("now");
-                    }}
-                    disabled={isSubmitting}
-                    className={"flex w-full items-start gap-3 rounded-xl border px-4 py-3.5 text-left transition-all " + (visibility === "private" ? "border-[#d4d4d4] bg-[#202020] shadow-[0_0_0_1px_rgba(255,255,255,.08)]" : "border-[#353535] bg-[#171717] hover:border-[#666] hover:bg-[#1c1c1c]")}
-                  >
-                    <span aria-hidden="true" className={"mt-1 flex size-[17px] shrink-0 items-center justify-center rounded-full border " + (visibility === "private" ? "border-white bg-white" : "border-[#777]")}>{visibility === "private" && <span className="size-2 rounded-full bg-[#151515]" />}</span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-semibold text-[#f0f0f0]">Privado</span>
-                      <span className="mt-1 block text-xs leading-5 text-[#9c9c9c]">Solo tú puedes verlo desde Creator Studio. No aparece para los estudiantes.</span>
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={visibility === "unlisted"}
-                    onClick={() => setVisibility("unlisted")}
-                    disabled={isSubmitting}
-                    className={"flex w-full items-start gap-3 rounded-xl border px-4 py-3.5 text-left transition-all " + (visibility === "unlisted" ? "border-[#d4d4d4] bg-[#202020] shadow-[0_0_0_1px_rgba(255,255,255,.08)]" : "border-[#353535] bg-[#171717] hover:border-[#666] hover:bg-[#1c1c1c]")}
-                  >
-                    <span aria-hidden="true" className={"mt-1 flex size-[17px] shrink-0 items-center justify-center rounded-full border " + (visibility === "unlisted" ? "border-white bg-white" : "border-[#777]")}>{visibility === "unlisted" && <span className="size-2 rounded-full bg-[#151515]" />}</span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-semibold text-[#f0f0f0]">No listado</span>
-                      <span className="mt-1 block text-xs leading-5 text-[#9c9c9c]">No aparece en el Explorador. Cualquier estudiante con el enlace y sesión iniciada podrá abrirlo.</span>
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={visibility === "public"}
-                    onClick={() => setVisibility("public")}
-                    disabled={isSubmitting}
-                    className={"flex w-full items-start gap-3 rounded-xl border px-4 py-3.5 text-left transition-all " + (visibility === "public" ? "border-[#d4d4d4] bg-[#202020] shadow-[0_0_0_1px_rgba(255,255,255,.08)]" : "border-[#353535] bg-[#171717] hover:border-[#666] hover:bg-[#1c1c1c]")}
-                  >
-                    <span aria-hidden="true" className={"mt-1 flex size-[17px] shrink-0 items-center justify-center rounded-full border " + (visibility === "public" ? "border-white bg-white" : "border-[#777]")}>{visibility === "public" && <span className="size-2 rounded-full bg-[#151515]" />}</span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-semibold text-[#f0f0f0]">Público</span>
-                      <span className="mt-1 block text-xs leading-5 text-[#9c9c9c]">Los estudiantes podrán encontrarlo en el Explorador de PeakScore.</span>
-                    </span>
-                  </button>
-                </div>
-              </section>
-
-              <section className="space-y-4">
+              {access === "free" ? (
+                <section className="space-y-4">
+                  <div>
+                    <h3 className="text-[16px] font-bold text-[#f2f2f2]">Guardar o publicar</h3>
+                    <p className="mt-1 text-xs leading-5 text-[#9d9d9d]">Elige quién puede encontrar y ver este contenido en PeakScore.</p>
+                  </div>
+  
+                  <div role="radiogroup" aria-label="Visibilidad del contenido" className="mt-4 space-y-2">
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={visibility === "private"}
+                      onClick={() => {
+                        setVisibility("private");
+                        if (publicationTiming === "scheduled") setPublicationTiming("now");
+                      }}
+                      disabled={isSubmitting}
+                      className={"flex w-full items-start gap-3 rounded-xl border px-4 py-3.5 text-left transition-all " + (visibility === "private" ? "border-[#d4d4d4] bg-[#202020] shadow-[0_0_0_1px_rgba(255,255,255,.08)]" : "border-[#353535] bg-[#171717] hover:border-[#666] hover:bg-[#1c1c1c]")}
+                    >
+                      <span aria-hidden="true" className={"mt-1 flex size-[17px] shrink-0 items-center justify-center rounded-full border " + (visibility === "private" ? "border-white bg-white" : "border-[#777]")}>{visibility === "private" && <span className="size-2 rounded-full bg-[#151515]" />}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-semibold text-[#f0f0f0]">Privado</span>
+                        <span className="mt-1 block text-xs leading-5 text-[#9c9c9c]">Solo tú puedes verlo desde Creator Studio. No aparece para los estudiantes.</span>
+                      </span>
+                    </button>
+  
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={visibility === "unlisted"}
+                      onClick={() => setVisibility("unlisted")}
+                      disabled={isSubmitting}
+                      className={"flex w-full items-start gap-3 rounded-xl border px-4 py-3.5 text-left transition-all " + (visibility === "unlisted" ? "border-[#d4d4d4] bg-[#202020] shadow-[0_0_0_1px_rgba(255,255,255,.08)]" : "border-[#353535] bg-[#171717] hover:border-[#666] hover:bg-[#1c1c1c]")}
+                    >
+                      <span aria-hidden="true" className={"mt-1 flex size-[17px] shrink-0 items-center justify-center rounded-full border " + (visibility === "unlisted" ? "border-white bg-white" : "border-[#777]")}>{visibility === "unlisted" && <span className="size-2 rounded-full bg-[#151515]" />}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-semibold text-[#f0f0f0]">No listado</span>
+                        <span className="mt-1 block text-xs leading-5 text-[#9c9c9c]">No aparece en el Explorador. Cualquier estudiante con el enlace y sesión iniciada podrá abrirlo.</span>
+                      </span>
+                    </button>
+  
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={visibility === "public"}
+                      onClick={() => setVisibility("public")}
+                      disabled={isSubmitting}
+                      className={"flex w-full items-start gap-3 rounded-xl border px-4 py-3.5 text-left transition-all " + (visibility === "public" ? "border-[#d4d4d4] bg-[#202020] shadow-[0_0_0_1px_rgba(255,255,255,.08)]" : "border-[#353535] bg-[#171717] hover:border-[#666] hover:bg-[#1c1c1c]")}
+                    >
+                      <span aria-hidden="true" className={"mt-1 flex size-[17px] shrink-0 items-center justify-center rounded-full border " + (visibility === "public" ? "border-white bg-white" : "border-[#777]")}>{visibility === "public" && <span className="size-2 rounded-full bg-[#151515]" />}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-semibold text-[#f0f0f0]">Público</span>
+                        <span className="mt-1 block text-xs leading-5 text-[#9c9c9c]">Los estudiantes podrán encontrarlo en el Explorador de PeakScore.</span>
+                      </span>
+                    </button>
+                  </div>
+                </section>
+              ) : null}              <section className="space-y-4">
                 <div>
                   <h3 className="text-[16px] font-bold text-[#f2f2f2]">Acceso para estudiantes</h3>
                   <p className="mt-1 text-xs leading-5 text-[#9d9d9d]">Define si podrán entrar gratis o si el contenido será Premium.</p>
@@ -1517,57 +1533,81 @@ export default function CreatorCourseWizard({
                 </div>
               </section>
 
-              <section className="space-y-4">
-                <div>
-                  <h3 className="text-[16px] font-bold text-[#f2f2f2]">Programar</h3>
-                  <p className="mt-0.5 text-xs text-[#9d9d9d]">Publica ahora o elige cuándo debe aparecer.</p>
-                </div>
-
-                <div className="mt-4 grid gap-2 sm:grid-cols-2">
-                  <button
-                    type="button"
-                    onClick={() => setPublicationTiming("now")}
-                    disabled={isSubmitting}
-                    aria-pressed={publicationTiming === "now"}
-                    className={"flex min-h-11 items-center justify-between rounded-lg border px-3.5 text-left text-xs font-semibold transition-colors " + (publicationTiming === "now" ? "border-[#d0d0d0] bg-[#252525] text-white" : "border-[#3a3a3a] bg-[#171717] text-[#b7b7b7] hover:bg-[#1e1e1e]")}
-                  >
-                    Publicar ahora
-                    {publicationTiming === "now" && <Check className="h-4 w-4" />}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPublicationTiming("scheduled")}
-                    disabled={isSubmitting || access === "premium" || visibility === "private"}
-                    aria-pressed={publicationTiming === "scheduled"}
-                    className={"flex min-h-11 items-center justify-between rounded-lg border px-3.5 text-left text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 " + (publicationTiming === "scheduled" ? "border-[#d0d0d0] bg-[#252525] text-white" : "border-[#3a3a3a] bg-[#171717] text-[#b7b7b7] hover:bg-[#1e1e1e]")}
-                  >
-                    Programar publicación
-                    {publicationTiming === "scheduled" && <Check className="h-4 w-4" />}
-                  </button>
-                </div>
-
-                {access === "premium" ? (
-                  <p className="mt-3 text-[11px] leading-5 text-[#bca77e]">El contenido Premium debe pasar primero por revisión comercial. La programación se habilitará cuando esté aprobado.</p>
-                ) : visibility === "private" ? (
-                  <p className="mt-3 text-[11px] leading-5 text-[#999]">Para programar una publicación, selecciona Público o No listado. El contenido privado se guarda solo para ti.</p>
-                ) : publicationTiming === "scheduled" ? (
-                  <div className="mt-4 rounded-xl border border-[#414141] bg-[#171717] p-4">
-                    <p className="text-xs font-semibold text-[#e6e6e6]">Programar como {visibility === "public" ? "público" : "no listado"}</p>
-                    <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                      <div>
-                        <label htmlFor="creator-schedule-date" className="text-[11px] font-semibold text-[#bdbdbd]">Fecha</label>
-                        <input id="creator-schedule-date" type="date" min={minimumScheduleDate} value={scheduledDate} onChange={(event) => setScheduledDate(event.target.value)} disabled={isSubmitting} className="mt-1.5 h-10 w-full rounded-lg border border-[#484848] bg-[#090909] px-3 text-xs text-white [color-scheme:dark]" />
-                      </div>
-                      <div>
-                        <label htmlFor="creator-schedule-time" className="text-[11px] font-semibold text-[#bdbdbd]">Hora</label>
-                        <input id="creator-schedule-time" type="time" value={scheduledTime} onChange={(event) => setScheduledTime(event.target.value)} disabled={isSubmitting} className="mt-1.5 h-10 w-full rounded-lg border border-[#484848] bg-[#090909] px-3 text-xs text-white [color-scheme:dark]" />
-                      </div>
-                    </div>
-                    <p className="mt-2 text-[10px] leading-5 text-[#8e8e8e]">Zona horaria: {scheduleTimeZone}. Se publicará en el siguiente ciclo automático; puede tardar unos minutos después de la hora elegida.</p>
-                    {!scheduleReady && <p role="alert" className="mt-2 text-[11px] font-semibold text-[#e3a39c]">Elige una fecha y una hora que estén al menos 16 minutos en el futuro.</p>}
+              {access === "free" ? (
+                <section className="space-y-4">
+                  <div>
+                    <h3 className="text-[16px] font-bold text-[#f2f2f2]">Programar</h3>
+                    <p className="mt-0.5 text-xs text-[#9d9d9d]">Publica ahora o elige cuándo debe aparecer.</p>
                   </div>
-                ) : null}
-              </section>
+  
+                  <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                    <button
+                      type="button"
+                      onClick={() => setPublicationTiming("now")}
+                      disabled={isSubmitting}
+                      aria-pressed={publicationTiming === "now"}
+                      className={"flex min-h-11 items-center justify-between rounded-lg border px-3.5 text-left text-xs font-semibold transition-colors " + (publicationTiming === "now" ? "border-[#d0d0d0] bg-[#252525] text-white" : "border-[#3a3a3a] bg-[#171717] text-[#b7b7b7] hover:bg-[#1e1e1e]")}
+                    >
+                      Publicar ahora
+                      {publicationTiming === "now" && <Check className="h-4 w-4" />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPublicationTiming("scheduled")}
+                      disabled={isSubmitting || access === "premium" || visibility === "private"}
+                      aria-pressed={publicationTiming === "scheduled"}
+                      className={"flex min-h-11 items-center justify-between rounded-lg border px-3.5 text-left text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 " + (publicationTiming === "scheduled" ? "border-[#d0d0d0] bg-[#252525] text-white" : "border-[#3a3a3a] bg-[#171717] text-[#b7b7b7] hover:bg-[#1e1e1e]")}
+                    >
+                      Programar publicación
+                      {publicationTiming === "scheduled" && <Check className="h-4 w-4" />}
+                    </button>
+                  </div>
+  
+                  {access === "premium" ? (
+                    <p className="mt-3 text-[11px] leading-5 text-[#bca77e]">El contenido Premium debe pasar primero por revisión comercial. La programación se habilitará cuando esté aprobado.</p>
+                  ) : visibility === "private" ? (
+                    <p className="mt-3 text-[11px] leading-5 text-[#999]">Para programar una publicación, selecciona Público o No listado. El contenido privado se guarda solo para ti.</p>
+                  ) : publicationTiming === "scheduled" ? (
+                    <div className="mt-4 rounded-xl border border-[#414141] bg-[#171717] p-4">
+                      <p className="text-xs font-semibold text-[#e6e6e6]">Programar como {visibility === "public" ? "público" : "no listado"}</p>
+                      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                        <div>
+                          <label htmlFor="creator-schedule-date" className="text-[11px] font-semibold text-[#bdbdbd]">Fecha</label>
+                          <input id="creator-schedule-date" type="date" min={minimumScheduleDate} value={scheduledDate} onChange={(event) => setScheduledDate(event.target.value)} disabled={isSubmitting} className="mt-1.5 h-10 w-full rounded-lg border border-[#484848] bg-[#090909] px-3 text-xs text-white [color-scheme:dark]" />
+                        </div>
+                        <div>
+                          <label htmlFor="creator-schedule-time" className="text-[11px] font-semibold text-[#bdbdbd]">Hora</label>
+                          <input id="creator-schedule-time" type="time" value={scheduledTime} onChange={(event) => setScheduledTime(event.target.value)} disabled={isSubmitting} className="mt-1.5 h-10 w-full rounded-lg border border-[#484848] bg-[#090909] px-3 text-xs text-white [color-scheme:dark]" />
+                        </div>
+                      </div>
+                      <p className="mt-2 text-[10px] leading-5 text-[#8e8e8e]">Zona horaria: {scheduleTimeZone}. Se publicará en el siguiente ciclo automático; puede tardar unos minutos después de la hora elegida.</p>
+                      {!scheduleReady && <p role="alert" className="mt-2 text-[11px] font-semibold text-[#e3a39c]">Elige una fecha y una hora que estén al menos 16 minutos en el futuro.</p>}
+                    </div>
+                  ) : null}
+                </section>
+              ) : (
+                <section className="rounded-2xl border border-[#786444] bg-[linear-gradient(135deg,rgba(70,54,31,.28),rgba(25,25,25,.94)_52%,rgba(56,42,72,.22))] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,.06)]">
+                  <div className="flex items-center gap-2">
+                    <span className="flex size-9 items-center justify-center rounded-full border border-[#b99b64]/45 bg-[#b99b64]/10 text-[#e2c98f]">
+                      <ShieldCheck className="h-[18px] w-[18px]" />
+                    </span>
+                    <div>
+                      <h3 className="text-[15px] font-semibold text-[#f2e6cc]">Revisión comercial</h3>
+                      <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-[.16em] text-[#c8ae79]">Proceso Premium</p>
+                    </div>
+                  </div>
+                  <p className="mt-3 text-xs leading-5 text-[#c8c0b4]">
+                    Tu contenido no aparecerá en el Explorador ni estará disponible para estudiantes cuando lo envíes. Primero lo revisará el equipo comercial.
+                  </p>
+                  <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-[#746044]/45 bg-black/20 px-3.5 py-3">
+                    <Clock3 className="mt-0.5 h-4 w-4 shrink-0 text-[#d5b978]" />
+                    <div>
+                      <p className="text-xs font-semibold text-[#ead9b7]">Pendiente de aprobación</p>
+                      <p className="mt-1 text-[11px] leading-5 text-[#a9a095]">Tras la aprobación, se podrá activar su disponibilidad comercial y para estudiantes.</p>
+                    </div>
+                  </div>
+                </section>
+              )}
 
             </div>
 
@@ -1588,7 +1628,7 @@ export default function CreatorCourseWizard({
                   <p className="line-clamp-2 text-sm font-bold text-[#f1f1f1]">{title || "Título del contenido"}</p>
                   <p className="text-[11px] text-[#a1a1a1]">{subject} · {contentType === "course" ? courseName || "Curso en vídeo" : materialType}</p>
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1">
-                    <span className="text-[10px] font-medium tracking-[.04em] text-[#aaa]">{visibility === "private" ? "Privado" : visibility === "unlisted" ? "No listado" : "Público"}</span>
+                    <span className="text-[10px] font-medium tracking-[.04em] text-[#aaa]">{access === "premium" ? (publishedStatus === "draft" ? "Borrador privado" : "Revisión comercial") : visibility === "private" ? "Privado" : visibility === "unlisted" ? "No listado" : "Público"}</span>
                     <span className={access === "premium" ? "bg-gradient-to-r from-[#f0ddb8] via-[#d7c5e9] to-[#b6ded8] bg-clip-text text-[10px] font-semibold tracking-[.12em] text-transparent" : "text-[10px] font-semibold tracking-[.12em] text-[#b7cfbc]"}>{access === "premium" ? "PREMIUM" : "GRATIS"}</span>
                   </div>
                 </div>
@@ -1643,10 +1683,33 @@ export default function CreatorCourseWizard({
             ) : step < steps.length - 1 ? (
               <button type="button" onClick={nextStep} disabled={modalNextDisabled} className="inline-flex h-11 min-w-[132px] items-center justify-center rounded-full bg-[#f3f4f3] px-7 text-[13px] font-bold text-[#202020] shadow-[0_3px_12px_rgba(0,0,0,.18)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-white hover:shadow-[0_7px_20px_rgba(0,0,0,.28)] active:translate-y-0 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50">Siguiente</button>
             ) : (
-              <button type="button" onClick={() => void submitContent()} disabled={modalNextDisabled || !canContinue || (contentType === "course" && previewStatus !== "ready")} className="inline-flex h-10 items-center gap-2 rounded-full bg-[#f2f2f2] px-6 text-xs font-bold text-[#202020] transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-40">
-                {isSubmitting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-                {isSubmitting ? "Procesando..." : access === "premium" ? (visibility === "private" ? "Guardar privado" : "Enviar a revisión") : visibility === "private" ? "Guardar privado" : publicationTiming === "scheduled" ? "Programar" : "Publicar"}
-              </button>
+              {access === "premium" ? (
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void submitContent("premium_draft")}
+                    disabled={modalNextDisabled || !canContinue || (contentType === "course" && previewStatus !== "ready")}
+                    className="inline-flex h-10 items-center gap-2 rounded-full border border-[#575757] bg-[#242424] px-5 text-xs font-semibold text-[#e7e7e7] transition-colors hover:border-[#888] hover:bg-[#303030] disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    {isSubmitting && <LoaderCircle className="h-4 w-4 animate-spin" />}
+                    Guardar borrador privado
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void submitContent("premium_review")}
+                    disabled={modalNextDisabled || !canContinue || (contentType === "course" && previewStatus !== "ready")}
+                    className="inline-flex h-10 items-center gap-2 rounded-full bg-[#f2f2f2] px-6 text-xs font-bold text-[#202020] transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    {isSubmitting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
+                    Enviar a revisión
+                  </button>
+                </div>
+              ) : (
+                <button type="button" onClick={() => void submitContent()} disabled={modalNextDisabled || !canContinue || (contentType === "course" && previewStatus !== "ready")} className="inline-flex h-10 items-center gap-2 rounded-full bg-[#f2f2f2] px-6 text-xs font-bold text-[#202020] transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-40">
+                  {isSubmitting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+                  {isSubmitting ? "Procesando..." : visibility === "private" ? "Guardar privado" : publicationTiming === "scheduled" ? "Programar" : "Publicar"}
+                </button>
+              )}
             )}
           </div>
         )}
@@ -1729,7 +1792,12 @@ export default function CreatorCourseWizard({
               {submitMessage && <p className="mt-4 text-xs text-[#c7e2ce]">{submitMessage}</p>}
               <div className="mt-8 flex items-center justify-between border-t border-[#343a35] pt-5">
                 <button type="button" onClick={() => setStep((value) => Math.max(0, value - 1))} disabled={step === 0 || isSubmitting} className={quietButton}>Anterior</button>
-                {step < steps.length - 1 ? <button type="button" onClick={nextStep} disabled={!canContinue || isSubmitting} className={primaryButton}>Siguiente</button> : <button type="button" onClick={() => void submitContent()} disabled={modalNextDisabled || !canContinue || (contentType === "course" && previewStatus !== "ready")} className={primaryButton}>{isSubmitting ? "Procesando..." : access === "premium" ? (visibility === "private" ? "Guardar privado" : "Enviar a revisión") : visibility === "private" ? "Guardar privado" : publicationTiming === "scheduled" ? "Programar" : "Publicar contenido"}</button>}
+                {step < steps.length - 1 ? <button type="button" onClick={nextStep} disabled={!canContinue || isSubmitting} className={primaryButton}>Siguiente</button> : access === "premium" ? (
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <button type="button" onClick={() => void submitContent("premium_draft")} disabled={modalNextDisabled || !canContinue || (contentType === "course" && previewStatus !== "ready") || isSubmitting} className="inline-flex min-h-11 items-center justify-center rounded-lg border border-[#555] bg-[#222] px-4 text-sm font-semibold text-[#e7e7e7] transition-colors hover:bg-[#303030] disabled:cursor-not-allowed disabled:opacity-40">Guardar borrador privado</button>
+                    <button type="button" onClick={() => void submitContent("premium_review")} disabled={modalNextDisabled || !canContinue || (contentType === "course" && previewStatus !== "ready") || isSubmitting} className={primaryButton}>{isSubmitting ? "Procesando..." : "Enviar a revisión"}</button>
+                  </div>
+                ) : <button type="button" onClick={() => void submitContent()} disabled={modalNextDisabled || !canContinue || (contentType === "course" && previewStatus !== "ready")} className={primaryButton}>{isSubmitting ? "Procesando..." : visibility === "private" ? "Guardar privado" : publicationTiming === "scheduled" ? "Programar" : "Publicar contenido"}</button>}
               </div>
             </section>
           </div>

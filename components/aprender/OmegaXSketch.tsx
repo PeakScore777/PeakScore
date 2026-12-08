@@ -137,8 +137,15 @@ function labelWidth(label?: string) {
 type Placed = { part: OmegaXSketchPart; side: "left" | "right" | "top" | "bottom"; anchor: [number, number]; at: [number, number] };
 
 /** Labels sit in the margins with leader lines, spread so they never overlap. */
-function placeLabels(parts: OmegaXSketchPart[]): Placed[] {
-  const labelled = parts.filter((part) => part.label);
+function placeLabels(parts: OmegaXSketchPart[], title: string): Placed[] {
+  const key = (value: string) => value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+  const seen = new Set([key(title)]);
+  // A label that just repeats the figure's title (or another label) is noise.
+  const labelled = parts.filter((part) => {
+    if (!part.label || seen.has(key(part.label))) return false;
+    seen.add(key(part.label));
+    return true;
+  });
   const placed: Placed[] = labelled.map((part) => {
     const side = part.side ?? (part.x < 42 ? "left" : part.x > 58 ? "right" : part.y < 37 ? "top" : "bottom");
     const edge: [number, number] = side === "left" ? [part.x - part.w / 2, part.y]
@@ -169,7 +176,7 @@ function placeLabels(parts: OmegaXSketchPart[]): Placed[] {
 }
 
 export function OmegaXSketch({ id, title, parts, pointed }: { id: string; title: string; parts: OmegaXSketchPart[]; pointed?: string }) {
-  const labels = placeLabels(parts);
+  const labels = placeLabels(parts, title);
   const hasTop = labels.some((item) => item.side === "top");
   const hasBottom = labels.some((item) => item.side === "bottom");
   const lowest = Math.max(75, ...labels.filter((item) => item.side !== "bottom").map((item) => item.at[1] + 3));

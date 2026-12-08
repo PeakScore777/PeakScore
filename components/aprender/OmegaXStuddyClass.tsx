@@ -56,6 +56,10 @@ const REPLY_AFTER_QUIET_MS = 3_200;
 const MIC_SILENCE_COMMIT_MS = 1_100;
 /** Time to copy a finished note before the teacher moves on (asked: 3–3.5 s). */
 const COPY_PAUSE_MS = 3_250;
+/** Voice pace: 1 is a calm dictation pace; the class speaks at 1.5 by default. */
+const MIN_VOICE_RATE = 0.7;
+const DEFAULT_VOICE_RATE = 1.5;
+const MAX_VOICE_RATE = 3;
 /** Mic: once the phrase is in, a short beat in case the student keeps talking. */
 const MIC_COMMIT_AFTER_FINAL_MS = 700;
 /** Subtitle lines kept on screen: the active one plus two fading above it. */
@@ -124,16 +128,21 @@ function createRecognition(): RecognitionLike | null {
   return ctor ? new ctor() : null;
 }
 
-/** Two lines say essentially the same thing: ≥ 75 % of the meaningful words are shared. */
+/**
+ * The line is the same sentence said again, not a continuation: nearly all of
+ * its meaningful words were already in one recent line AND both lines are
+ * about the same length. A sentence that builds on the previous one reuses
+ * words but adds its own, so it is kept — cutting those skipped explanations.
+ */
 function nearDuplicate(previous: string, next: string): boolean {
   const meaningful = (value: string) => new Set(value.split(" ").filter((word) => word.length > 3));
   const a = meaningful(previous);
   const b = meaningful(next);
-  if (b.size < 4 || a.size < 4) return false;
+  if (b.size < 6 || a.size < 6) return false;
+  if (Math.min(a.size, b.size) / Math.max(a.size, b.size) < 0.75) return false;
   let shared = 0;
   for (const word of b) if (a.has(word)) shared += 1;
-  // Measured on the NEW line: it is a repeat when it adds almost nothing new.
-  return shared / b.size >= 0.75;
+  return shared / b.size >= 0.92;
 }
 
 function normalizeForEcho(value: string) {
@@ -169,8 +178,8 @@ export default function OmegaXStuddyClass({
   const [confirmExit, setConfirmExit] = useState(false);
   const [hideSubtitles, setHideSubtitles] = useState(false);
   /** Reading pace of the voice (0.7 slow … 1.5 fast). */
-  const [voiceRate, setVoiceRate] = useState(1);
-  const voiceRateRef = useRef(1);
+  const [voiceRate, setVoiceRate] = useState(DEFAULT_VOICE_RATE);
+  const voiceRateRef = useRef(DEFAULT_VOICE_RATE);
   const [rating, setRating] = useState<number | null>(null);
   const [draft, setDraft] = useState("");
   const [status, setStatus] = useState("");
@@ -215,8 +224,8 @@ export default function OmegaXStuddyClass({
   /** Writing of the latest note; later notes and marks wait for it, speech does not. */
   const lastWriteRef = useRef<Promise<void>>(Promise.resolve());
   const firstTheoryLoggedRef = useRef(false);
-  /** A note was written since the last sentence: pause for copying before the next idea. */
-  const copyPauseDueRef = useRef(false);
+  /** When the student will have had time to copy the newest note (0 = nothing pending). */
+  const copyReadyAtRef = useRef(0);
   /** Set while the board is holding a Saber 11 question, so its parts stay together. */
   const questionGroupRef = useRef<string | null>(null);
   const imagesExhaustedRef = useRef(false);
@@ -763,7 +772,7 @@ export default function OmegaXStuddyClass({
   const holdForStudent = useCallback(() => {
     if (studentHoldRef.current) return;
     studentHoldRef.current = true;
-    copyPauseDueRef.current = false;
+    copyReadyAtRef.current = 0;
     generationRef.current += 1;
     requestRef.current?.abort();
     queueRef.current = [];
@@ -826,14 +835,17 @@ export default function OmegaXStuddyClass({
           case "say": {
             await lastSpeechRef.current;
             if (generation !== generationRef.current) break;
-            // Copy time: after an idea was written on the board, wait for the
-            // note to finish and give the student ~3.25 s to copy it before
-            // moving on to the next idea.
-            if (copyPauseDueRef.current && !questionGroupRef.current) {
-              copyPauseDueRef.current = false;
-              await lastWriteRef.current;
-              await waitForBoard(COPY_PAUSE_MS, generation);
-              if (generation !== generationRef.current) break;
+            // Copy time counts from when the note finished being written, and
+            // the teacher usually keeps talking while it is written: only the
+            // time still missing is waited here, so there is no dead silence.
+            if (copyReadyAtRef.current && !questionGroupRef.current) {
+              const missing = copyReadyAtRef.current - Date.now();
+              copyReadyAtRef.current = 0;
+              if (missing > 150) {
+                timing("board:copy-pause", { ms: Math.round(missing) });
+                await waitForBoard(Math.min(COPY_PAUSE_MS, missing), generation);
+                if (generation !== generationRef.current) break;
+              }
             }
             lastSpeechRef.current = speak(action.text, audioCacheRef.current.get(action));
             // Ask for the next block early so there is no silence between blocks.
@@ -903,7 +915,7 @@ export default function OmegaXStuddyClass({
             if (/pregunta\s+(tipo\s+)?(saber|icfes)/i.test(action.text)) questionGroupRef.current = "q" + action.id;
             addElement({ id: action.id, kind: "write", style: action.style, text: action.text, group: questionGroupRef.current ?? undefined });
             lastWriteRef.current = waitForBoard(writeDuration(action.text) + 120, generation);
-            copyPauseDueRef.current = true;
+            copyReadyAtRef.current = Date.now() + writeDuration(action.text) + COPY_PAUSE_MS;
             break;
           }
           case "circle": {
@@ -922,7 +934,7 @@ export default function OmegaXStuddyClass({
             if (words) {
               circlesInBlockRef.current += 1;
               circledConceptsRef.current.add(conceptKey);
-              updateElement(action.target, (element) => ({ ...element, circleWords: { words, color: action.color } }));
+              updateElement(action.target, (element) => ({ ...element, circleWords: { words, color: circleColorFor(action.color, element.style) } }));
               await waitForBoard(650, generation);
               break;
             }
@@ -933,7 +945,7 @@ export default function OmegaXStuddyClass({
             }
             circlesInBlockRef.current += 1;
             circledConceptsRef.current.add(conceptKey);
-            updateElement(action.target, (element) => ({ ...element, circle: action.color }));
+            updateElement(action.target, (element) => ({ ...element, circle: circleColorFor(action.color, element.style) }));
             await waitForBoard(650, generation);
             break;
           }
@@ -947,7 +959,7 @@ export default function OmegaXStuddyClass({
             if (words && (target.marks.some((mark) => normalizeForEcho(mark) === normalizeForEcho(words))
               || (target.circleWords && normalizeForEcho(target.circleWords.words) === normalizeForEcho(words)))) break;
             updateElement(action.target, (element) => words
-              ? { ...element, marks: [...element.marks, words], markColors: { ...element.markColors, [words]: markerColorFor(element, action.color) } }
+              ? { ...element, marks: [...element.marks, words], markColors: { ...element.markColors, [words]: markerColorFor(element) } }
               : { ...element, markAll: true });
             await waitForBoard(600, generation);
             break;
@@ -1186,7 +1198,7 @@ export default function OmegaXStuddyClass({
 
   /** Voice pace from the menu. The reserve session was opened with the old pace, so it is dropped. */
   function changeVoiceRate(value: number) {
-    const rate = Math.min(1.5, Math.max(0.7, Math.round(value * 10) / 10));
+    const rate = Math.min(MAX_VOICE_RATE, Math.max(MIN_VOICE_RATE, Math.round(value * 10) / 10));
     setVoiceRate(rate);
     voiceRateRef.current = rate;
     OmegaXLiveVoice.pace = rate;
@@ -1213,7 +1225,7 @@ export default function OmegaXStuddyClass({
     recentLinesRef.current = [];
     circledConceptsRef.current.clear();
     questionGroupRef.current = null;
-    copyPauseDueRef.current = false;
+    copyReadyAtRef.current = 0;
     blockIndexRef.current = 0;
     failuresRef.current = 0;
     lastWriteRef.current = Promise.resolve();
@@ -1318,7 +1330,7 @@ export default function OmegaXStuddyClass({
               <SpeedIcon />
               <div className="flex-1">
                 <div className="flex items-center justify-between"><span>Velocidad de la voz</span><span className="omx-menu-value">{voiceRate.toFixed(1)}</span></div>
-                <input type="range" min={0.7} max={1.5} step={0.1} value={voiceRate} onChange={(event) => changeVoiceRate(Number(event.target.value))} aria-label="Velocidad de la voz" />
+                <input type="range" min={MIN_VOICE_RATE} max={MAX_VOICE_RATE} step={0.1} value={voiceRate} onChange={(event) => changeVoiceRate(Number(event.target.value))} aria-label="Velocidad de la voz" />
                 <div className="omx-menu-scale"><span>Más lento</span><span>Más rápido</span></div>
               </div>
             </div>
@@ -1574,20 +1586,18 @@ function BoardItem({ element }: { element: BoardElement }) {
  * not used on green text. With no requested color, the element's id picks one
  * deterministically, so marks vary across the board without random flicker.
  */
-const MARKER_SURFACES: Record<string, OmegaXMarkColor[]> = {
-  list: ["pink", "blue"],
-  green: ["yellow", "pink", "blue"],
-  blue: ["yellow", "pink", "green"],
-  trick: ["yellow", "pink", "green"],
-  default: ["yellow", "pink", "blue", "green"],
-};
+/**
+ * The board is a notebook, not a rainbow: the marker is yellow everywhere
+ * except on the mint list cards, where yellow turns muddy and pink is used.
+ * Only drawings use the full palette.
+ */
+function markerColorFor(element: BoardElement): OmegaXMarkColor {
+  return element.style === "list" ? "pink" : "yellow";
+}
 
-function markerColorFor(element: BoardElement, requested?: OmegaXMarkColor): OmegaXMarkColor {
-  const allowed = MARKER_SURFACES[element.style ?? ""] ?? MARKER_SURFACES.default;
-  if (requested && allowed.includes(requested)) return requested;
-  let hash = element.marks.length;
-  for (const char of element.id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return allowed[hash % allowed.length];
+/** Circles are blue for concepts and red for mistakes and traps; nothing else. */
+function circleColorFor(requested: OmegaXColor, style?: OmegaXWriteStyle): OmegaXColor {
+  return requested === "red" || style === "warn" ? "red" : "blue";
 }
 
 const DIAGRAM_COLORS = ["#4b9fd8", "#5f8fd0", "#e2a03f", "#3db6a6", "#9b7fd6", "#e07a8b"];

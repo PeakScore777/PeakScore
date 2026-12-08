@@ -14831,7 +14831,8 @@ button.omx-menu-row:hover { background: #f6f7f9; }
 /* Conversation panel (left), opened from the chat button next to pause. */
 .omx-chat { position: fixed; left: 24px; top: 24px; bottom: 92px; z-index: 6; width: min(420px, calc(100vw - 48px)); padding: 28px 32px; border-radius: 26px; background: #fff; box-shadow: 0 10px 40px rgba(0,0,0,.12); font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; }
 .omx-chat-close { position: absolute; top: 16px; right: 16px; color: #8a8f98; }
-.omx-chat-list { overflow-y: auto; display: flex; flex-direction: column; gap: 22px; padding-right: 6px; user-select: text; }
+.omx-chat-list::-webkit-scrollbar { width: 0; height: 0; }
+.omx-chat-list { scrollbar-width: none; overflow-y: auto; display: flex; flex-direction: column; gap: 22px; padding-right: 6px; user-select: text; }
 .omx-chat-who { margin: 0 0 6px; font-size: 12px; font-weight: 700; letter-spacing: .08em; color: #9ca3af; }
 .omx-chat-text { margin: 0; font-size: 17px; line-height: 1.55; color: #1f2937; white-space: pre-wrap; }
 .omx-chat-entry.is-student .omx-chat-text { color: #9ca3af; }

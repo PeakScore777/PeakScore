@@ -272,7 +272,7 @@ test("spoken Spanish: ICFES is said as a word, not spelled; one key circle per b
   const toSpoken = new Function(ts.transpileModule(fn.replace("export ", ""), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText + "\nreturn toSpokenSpanish;")();
   assert.equal(toSpoken("Esto sale en el ICFES y en Saber 11"), "Esto sale en el Ícfes y en Saber once");
   assert.match(engine, /circlesInBlockRef\.current >= 2/);
-  assert.match(engine, /circleWords: \{ words, color: action\.color \}/);
+  assert.match(engine, /circleWords: \{ words, color: circleColorFor\(action\.color, element\.style\) \}/);
   assert.match(engine, /Date\.now\(\) - lastTypedAtRef\.current < TYPING_GRACE_MS/);
   const image = await readFile(new URL("../app/api/orby/generate-image/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(image, /body\.source === "omegax-class" \? null : classifyOutOfScopeRequest/);
@@ -328,7 +328,7 @@ test("mic interruptions are live: the teacher stops on speech, commits on a shor
   assert.match(engine, /silenceTimer = window\.setTimeout\(\(\) => commit\(latestHeard, MIC_COMMIT_AFTER_FINAL_MS\), MIC_SILENCE_COMMIT_MS\);/);
   assert.match(engine, /const MIC_SILENCE_COMMIT_MS = 1_100;/);
   // Holding drops the queued explanation so she does not keep talking over the student.
-  assert.match(engine, /studentHoldRef\.current = true;\n\s+copyPauseDueRef\.current = false;\n\s+generationRef\.current \+= 1;\n\s+requestRef\.current\?\.abort\(\);\n\s+queueRef\.current = \[\];/);
+  assert.match(engine, /studentHoldRef\.current = true;\n\s+copyReadyAtRef\.current = 0;\n\s+generationRef\.current \+= 1;\n\s+requestRef\.current\?\.abort\(\);\n\s+queueRef\.current = \[\];/);
   // Echo is only the teacher's own audible voice.
   assert.match(engine, /if \(!speaking\) return false;/);
   // Personality for wrong names and jokes.
@@ -340,10 +340,17 @@ test("pace: calmer reading and ~3.25 s to copy a note before the next idea", asy
   const engine = (await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
   const voice = (await readFile(new URL("../app/api/orby/class-voice/route.ts", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
   assert.match(engine, /const COPY_PAUSE_MS = 3_250;/);
-  assert.match(engine, /await waitForBoard\(COPY_PAUSE_MS, generation\);/);
+  // The pause counts from when the note finished: no silence stacked on top of the writing.
+  assert.match(engine, /await waitForBoard\(Math\.min\(COPY_PAUSE_MS, missing\), generation\);/);
+  assert.match(engine, /const DEFAULT_VOICE_RATE = 1\.5;/);
+  assert.match(engine, /const MAX_VOICE_RATE = 3;/);
   assert.match(voice, /PAUSADO de profesora/);
   // The pace follows the student's choice in the menu, clamped to a safe range.
-  assert.match(voice, /const pace = Math\.min\(1\.5, Math\.max\(0\.7, rawPace\)\);/);
+  assert.match(voice, /const pace = Math\.min\(3, Math\.max\(0\.7, rawPace\)\);/);
+  // Theory keeps a calm palette; only drawings use every colour.
+  const engineText = (await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
+  assert.match(engineText, /return element\.style === "list" \? "pink" : "yellow";/);
+  assert.match(engineText, /return requested === "red" \|\| style === "warn" \? "red" : "blue";/);
 });
 
 test("elite ICFES training: method, traps, workshops in the lesson arc", async () => {
@@ -381,7 +388,7 @@ test("a Saber 11 question keeps its context text, stem and options together on t
   assert.match(engine, /element\.group === group && element\.col === currentCol/);
   assert.match(engine, /if \(!staying\.length\) return;/);
   // No copy pause inside a question: the parts are written one after another.
-  assert.match(engine, /if \(copyPauseDueRef\.current && !questionGroupRef\.current\)/);
+  assert.match(engine, /if \(copyReadyAtRef\.current && !questionGroupRef\.current\)/);
   assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /ESTE TEXTO ES OBLIGATORIO Y VA EN EL MISMO BLOQUE/);
 });
 

@@ -21,10 +21,14 @@ const OMEGAX_LIVE_READER_INSTRUCTION = [
   "Cada mensaje es una frase NUEVA e independiente: léela UNA sola vez y detente. Nunca vuelvas a leer frases de mensajes anteriores ni repitas palabras o frases; si el texto ya terminó, guarda silencio.",
 ].join("\n");
 
-/** Reading pace chosen by the student (0.7 slow … 1.5 fast; 1 = calm teacher pace, ~130 wpm). */
+/** Reading pace chosen by the student (0.7 … 3; the class default is 1.5, a lively teacher). */
 function paceInstruction(pace: number) {
   const wpm = Math.round(130 * pace);
-  const feel = pace < 0.9 ? "MUY PAUSADO, vocalizando cada palabra" : pace > 1.15 ? "ágil pero claro, sin comerte palabras" : "PAUSADO de profesora que explica mientras el estudiante toma apuntes";
+  const feel = pace < 0.9 ? "MUY PAUSADO, vocalizando cada palabra"
+    : pace < 1.25 ? "PAUSADO de profesora que explica mientras el estudiante toma apuntes"
+      : pace < 1.8 ? "ÁGIL Y CON CHISPA, como una profe joven que habla rápido pero se le entiende todo"
+        : pace < 2.4 ? "MUY RÁPIDO, sin perder la vocalización ni comerte sílabas"
+          : "VERTIGINOSO, lo más rápido que puedas sin dejar de entenderse";
   return "Lee con energía y entonación expresiva y natural, a ritmo " + feel + " (unas " + wpm + " palabras por minuto): respira en las comas, haz una pausa clara en cada punto y una pausa breve antes de la idea clave; emoción en lo sorprendente, risa ligera si el texto lo pide. Español colombiano.";
 }
 
@@ -38,7 +42,7 @@ export async function POST(request: Request) {
   }
   const body = await request.json().catch(() => null) as { pace?: unknown } | null;
   const rawPace = typeof body?.pace === "number" && Number.isFinite(body.pace) ? body.pace : 1;
-  const pace = Math.min(1.5, Math.max(0.7, rawPace));
+  const pace = Math.min(3, Math.max(0.7, rawPace));
   const apiKey = process.env.GEMINI_API_KEY?.trim() ?? "";
   const model = "gemini-3.8-live";
   const now = Date.now();

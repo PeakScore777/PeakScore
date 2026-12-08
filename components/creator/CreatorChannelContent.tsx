@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
+import { useCreatorStudio } from "./CreatorStudioContext";
 import CreatorStudioDropdown from "./CreatorStudioDropdown";
 
 type ContentType = "course" | "material";
@@ -112,6 +113,7 @@ function ContentThumbnail({ item }: { item: CreatorContentRow }) {
 }
 
 export default function CreatorChannelContent() {
+  const { openCreator } = useCreatorStudio();
   const [contents, setContents] = useState<CreatorContentRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -251,14 +253,14 @@ export default function CreatorChannelContent() {
                 <p className="mt-1 text-sm text-[#969e98]">Gestiona tus cursos y materiales para estudiantes.</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <Link href="/profesor/material" className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[#414743] bg-transparent px-4 text-xs font-semibold text-[#e0e5e1] transition-colors hover:bg-[#202421]">
+                <button type="button" onClick={() => openCreator("material")} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[#414743] bg-transparent px-4 text-xs font-semibold text-[#e0e5e1] transition-colors hover:bg-[#202421]">
                   <FileText className="h-4 w-4" strokeWidth={1.8} />
                   Subir material
-                </Link>
-                <Link href="/profesor/crear" className="inline-flex min-h-10 items-center gap-2 rounded-full bg-[#f1f3f1] px-4 text-xs font-bold text-[#202421] transition-colors hover:bg-white">
+                </button>
+                <button type="button" onClick={() => openCreator("course")} className="inline-flex min-h-10 items-center gap-2 rounded-full bg-[#f1f3f1] px-4 text-xs font-bold text-[#202421] transition-colors hover:bg-white">
                   <Clapperboard className="h-4 w-4" strokeWidth={1.8} />
                   Crear curso
-                </Link>
+                </button>
               </div>
             </header>
 
@@ -403,12 +405,12 @@ export default function CreatorChannelContent() {
                       <button type="button" onClick={clearFilters} className="mt-3 text-xs font-semibold text-[#a8cdb1] hover:text-white">Limpiar filtros</button>
                     ) : (
                       <div className="mt-4 flex flex-wrap justify-center gap-2">
-                        <Link href="/profesor/crear" className="inline-flex h-9 items-center gap-2 rounded-full bg-[#f1f3f1] px-4 text-xs font-bold text-[#202421] hover:bg-white">
+                        <button type="button" onClick={() => openCreator("course")} className="inline-flex h-9 items-center gap-2 rounded-full bg-[#f1f3f1] px-4 text-xs font-bold text-[#202421] hover:bg-white">
                           <Clapperboard className="h-3.5 w-3.5" /> Crear curso
-                        </Link>
-                        <Link href="/profesor/material" className="inline-flex h-9 items-center gap-2 rounded-full border border-[#414743] px-4 text-xs font-semibold text-white hover:bg-[#202421]">
+                        </button>
+                        <button type="button" onClick={() => openCreator("material")} className="inline-flex h-9 items-center gap-2 rounded-full border border-[#414743] px-4 text-xs font-semibold text-white hover:bg-[#202421]">
                           <FileText className="h-3.5 w-3.5" /> Subir material
-                        </Link>
+                        </button>
                       </div>
                     )}
                   </div>

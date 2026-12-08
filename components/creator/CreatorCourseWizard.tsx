@@ -1228,14 +1228,14 @@ export default function CreatorCourseWizard({
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label htmlFor="creator-subject" className="text-xs font-semibold text-[#c8d0ca]">Asignatura</label>
-                  <select id="creator-subject" value={subject} onChange={(event) => setSubject(event.target.value)} disabled={isSubmitting} aria-invalid={detailsValidationAttempted && !courseName.trim()} className={"mt-2 h-11 w-full rounded-lg border px-3 text-sm text-white outline-none " + (detailsValidationAttempted && !courseName.trim() ? "border-[#e15f5f] bg-[#321d1d] shadow-[0_0_0_1px_rgba(225,95,95,.2)] focus:border-[#f07878]" : "border-[#4b4b4b] bg-[#242424] focus:border-[#a8a8a8]")}>
+                  <select id="creator-subject" value={subject} onChange={(event) => setSubject(event.target.value)} disabled={isSubmitting} className="mt-2 h-11 w-full rounded-lg border border-[#4b4b4b] bg-[#242424] px-3 text-sm text-white outline-none focus:border-[#a8a8a8]">
                     {SUBJECTS.map((item) => <option key={item}>{item}</option>)}
                   </select>
                 </div>
                 {contentType === "course" ? (
                   <div>
                     <label htmlFor="creator-course-name" className="text-xs font-semibold text-[#c8d0ca]">Nombre del curso</label>
-                    <input id="creator-course-name" value={courseName} onChange={(event) => setCourseName(event.target.value)} placeholder="Ej. Preparación de Álgebra" disabled={isSubmitting} aria-invalid={detailsValidationAttempted && !materialFocus.trim()} className={"mt-2 h-11 w-full rounded-lg border px-3 text-sm text-white outline-none " + (detailsValidationAttempted && !materialFocus.trim() ? "border-[#e15f5f] bg-[#321d1d] shadow-[0_0_0_1px_rgba(225,95,95,.2)] focus:border-[#f07878]" : "border-[#4b4b4b] bg-[#242424] focus:border-[#a8a8a8]")} />
+                    <input id="creator-course-name" value={courseName} onChange={(event) => setCourseName(event.target.value)} placeholder="Ej. Preparación de Álgebra" disabled={isSubmitting} aria-invalid={detailsValidationAttempted && !courseName.trim()} className={"mt-2 h-11 w-full rounded-lg border px-3 text-sm text-white outline-none " + (detailsValidationAttempted && !courseName.trim() ? "border-[#e15f5f] bg-[#321d1d] shadow-[0_0_0_1px_rgba(225,95,95,.2)] focus:border-[#f07878]" : "border-[#4b4b4b] bg-[#242424] focus:border-[#a8a8a8]")} />
                   </div>
                 ) : (
                   <div>
@@ -1249,7 +1249,7 @@ export default function CreatorCourseWizard({
               {contentType === "material" && (
                 <div>
                   <label htmlFor="creator-material-focus" className="text-xs font-semibold text-[#c8d0ca]">Tema o competencia ICFES</label>
-                  <input id="creator-material-focus" value={materialFocus} onChange={(event) => setMaterialFocus(event.target.value)} placeholder="Ej. Interpretación de gráficas y datos" disabled={isSubmitting} className="mt-2 h-11 w-full rounded-lg border border-[#4b4b4b] bg-[#242424] px-3 text-sm text-white outline-none focus:border-[#a8a8a8]" />
+                  <input id="creator-material-focus" value={materialFocus} onChange={(event) => setMaterialFocus(event.target.value)} placeholder="Ej. Interpretación de gráficas y datos" disabled={isSubmitting} aria-invalid={detailsValidationAttempted && !materialFocus.trim()} className={"mt-2 h-11 w-full rounded-lg border px-3 text-sm text-white outline-none " + (detailsValidationAttempted && !materialFocus.trim() ? "border-[#e15f5f] bg-[#321d1d] shadow-[0_0_0_1px_rgba(225,95,95,.2)] focus:border-[#f07878]" : "border-[#4b4b4b] bg-[#242424] focus:border-[#a8a8a8]")} />
                 </div>
               )}
               {contentType === "course" && (

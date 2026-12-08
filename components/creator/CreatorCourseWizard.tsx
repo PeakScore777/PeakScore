@@ -16,7 +16,6 @@ import {
   Upload,
   X,
   MessageSquare,
-  Image as ImageIcon,
 } from "lucide-react";
 
 const SUBJECTS = ["Matemáticas", "Lectura Crítica", "Ciencias Naturales", "Sociales y Ciudadanas", "Inglés"];
@@ -541,7 +540,16 @@ export default function CreatorCourseWizard({
   }, [modalMode, isSubmitting, onClose]);
 
   useEffect(() => {
-    if (step !== 4 || contentType !== "course" || !previewSourceFile || !activePreviewChapterId) return;
+    if (!modalMode) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [modalMode]);
+
+  useEffect(() => {
+    if (step !== 1 || contentType !== "course" || !previewSourceFile || !activePreviewChapterId) return;
     let cancelled = false;
     let result: Awaited<ReturnType<typeof compressCreatorVideo>> | null = null;
     let objectUrl: string | null = null;
@@ -919,7 +927,14 @@ export default function CreatorCourseWizard({
   }
 
   return (
-    <main className="creator-course-wizard min-h-[calc(100dvh-76px)] bg-transparent px-4 py-6 text-[#edf1ed] sm:px-7 sm:py-8">
+    <main
+      onMouseDown={(event) => {
+        if (modalMode && event.target === event.currentTarget && !isSubmitting) onClose?.();
+      }}
+      className={modalMode
+        ? "fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 p-2 sm:p-5"
+        : "creator-course-wizard min-h-[calc(100dvh-76px)] bg-transparent px-4 py-6 text-[#edf1ed] sm:px-7 sm:py-8"}
+    >
       <style>{`
         .creator-course-wizard { color-scheme: dark; }
         .creator-course-wizard section {
@@ -940,7 +955,43 @@ export default function CreatorCourseWizard({
         .creator-course-wizard select option { color: #edf1ed; background: #1b201c; }
         .creator-course-wizard [class*="bg-white"] { background-color: #1b201c !important; }
       `}</style>
-      <div className="mx-auto max-w-7xl">
+      <div className={modalMode ? "relative flex h-[min(790px,calc(100dvh-32px))] w-[min(1040px,calc(100vw-24px))] flex-col overflow-hidden rounded-[22px] border border-[#414141] bg-[#202020] shadow-[0_30px_100px_rgba(0,0,0,.62)] sm:h-[min(790px,calc(100dvh-64px))] sm:w-[min(1040px,calc(100vw-48px))]" : "mx-auto max-w-7xl"}>
+        {modalMode ? (
+          <>
+            <header className="flex h-[64px] shrink-0 items-center justify-between border-b border-[#3b3b3b] px-5 sm:px-7">
+              <div className="min-w-0">
+                <h1 className="truncate text-[17px] font-bold tracking-[-.02em] text-[#f5f5f5]">
+                  {step === 0 ? (contentType === "course" ? "Subir vídeos" : "Subir material") : (title.trim() || selectedFile?.name || "Nuevo contenido")}
+                </h1>
+                {step > 0 && <p className="mt-0.5 truncate text-[10px] text-[#a0a0a0]">{selectedFile?.name || "Contenido nuevo"} · {publishedStatus ? "Guardado" : "Guardado como borrador al publicar"}</p>}
+              </div>
+              <div className="flex shrink-0 items-center gap-3">
+                <button type="button" aria-label="Enviar comentarios" className="hidden h-9 w-9 items-center justify-center rounded-lg text-[#c7c7c7] transition-colors hover:bg-[#333] hover:text-white sm:inline-flex">
+                  <MessageSquare className="h-[18px] w-[18px]" strokeWidth={1.8} />
+                </button>
+                <button type="button" onClick={() => !isSubmitting && onClose?.()} disabled={isSubmitting} aria-label="Cerrar ventana" className="flex h-9 w-9 items-center justify-center rounded-lg text-[#c7c7c7] transition-colors hover:bg-[#333] hover:text-white disabled:opacity-40">
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+            </header>
+            {step > 0 && (
+              <nav className="grid shrink-0 grid-cols-4 gap-4 border-b border-[#3a3a3a] px-5 py-3 sm:px-10" aria-label="Etapas de publicación">
+                {modalStepLabels.map((label, index) => {
+                  const targetStep = index + 1;
+                  const active = step === targetStep;
+                  const complete = step > targetStep;
+                  return (
+                    <button key={label} type="button" onClick={() => targetStep < step && !isSubmitting && setStep(targetStep)} disabled={isSubmitting || targetStep > step} className="min-w-0 text-center disabled:cursor-default">
+                      <span className={"mx-auto mb-1.5 block h-[4px] rounded-full transition-colors " + (active || complete ? "bg-[#e4e4e4]" : "bg-[#565656]")} />
+                      <span className={"block truncate text-[10px] font-semibold sm:text-xs " + (active ? "text-white" : complete ? "text-[#c7c7c7]" : "text-[#858585]")}>{label}</span>
+                    </button>
+                  );
+                })}
+              </nav>
+            )}
+          </>
+        ) : (
+          <>
         <Link href="/profesor" className="inline-flex items-center gap-2 text-sm font-semibold text-[#a9b5ac] transition-colors hover:text-white">
           <ArrowLeft className="h-4 w-4" /> Volver a Creator Studio
         </Link>
@@ -958,7 +1009,27 @@ export default function CreatorCourseWizard({
           </span>
         </div>
 
-        <div className="mt-6 grid grid-cols-5 gap-2 rounded-xl border border-[#303732] bg-[#171b18] px-3 py-3 sm:px-5" aria-label="Pasos de publicación">
+
+            <div className="mt-6 grid grid-cols-5 gap-2 rounded-xl border border-[#303732] bg-[#171b18] px-3 py-3 sm:px-5" aria-label="Pasos de publicación">
+              {steps.map((label, index) => (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => index < step && !isSubmitting && setStep(index)}
+                  className="min-w-0 text-left"
+                  aria-current={index === step ? "step" : undefined}
+                  disabled={isSubmitting}
+                >
+                  <span className={`mb-2 block h-1.5 rounded-full transition-colors duration-300 ${index <= step ? "bg-[#25894b]" : "bg-[#dce5dc]"}`} />
+                  <span className={`hidden text-[11px] font-bold sm:block ${index === step ? "text-[#236a3a]" : "text-[#89948c]"}`}>{label}</span>
+                  <span className={`text-[10px] font-bold sm:hidden ${index === step ? "text-[#236a3a]" : "text-[#89948c]"}`}>{index + 1}/5</span>
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+
+
           {steps.map((label, index) => (
             <button
               key={label}
@@ -975,10 +1046,10 @@ export default function CreatorCourseWizard({
           ))}
         </div>
 
-        <div className="mt-5 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_318px]">
-        <section className="min-w-0 rounded-xl border border-[#303732] bg-[#171b18] p-5 shadow-[0_2px_8px_rgba(18,32,22,.025)] sm:p-7">
+        <div className={modalMode ? "min-h-0 flex-1 overflow-y-auto" : "mt-5 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_318px]"}>
+        <section className={modalMode ? "min-w-0 border-0 bg-transparent px-5 py-5 sm:px-8 sm:py-6" : "min-w-0 rounded-xl border border-[#303732] bg-[#171b18] p-5 shadow-[0_2px_8px_rgba(18,32,22,.025)] sm:p-7"}>
           <div>
-            <h2 className="text-[17px] font-bold tracking-[-.02em] text-[#e3e9e4]">{steps[step]}</h2>
+            {(!modalMode || step > 0) && <h2 className="text-[22px] font-extrabold tracking-[-.035em] text-[#f1f1f1]">{steps[step]}</h2>}
           </div>
 
           {step === 0 && (
@@ -1405,7 +1476,7 @@ export default function CreatorCourseWizard({
           </div>
         </section>
 
-        <aside className="hidden xl:block">
+        <aside className={modalMode ? "hidden" : "hidden xl:block"}>
           <div className="sticky top-6 space-y-4">
             <div className="overflow-hidden rounded-xl border border-[#303732] bg-[#171b18]">
               <div className="border-b border-[#303732] px-4 py-3">

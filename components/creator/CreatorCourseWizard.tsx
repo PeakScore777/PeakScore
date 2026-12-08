@@ -1281,7 +1281,6 @@ export default function CreatorCourseWizard({
 
         {step === checksStep && (
           <div className="mx-auto max-w-[820px] space-y-7">
-            <h3 className="mt-[6px] self-start text-left text-[23px] font-bold tracking-[-.04em] text-white">Comprobaciones</h3>
             <p className="max-w-[680px] text-sm leading-6 text-[#a6a6a6]">
               Revisamos que el archivo esté preparado y que los datos necesarios para publicar estén completos.
             </p>

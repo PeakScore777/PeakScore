@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import {
   Check,
@@ -77,6 +77,7 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
   const [error, setError] = useState("");
   const [attemptedExit, setAttemptedExit] = useState(false);
   const [visibilityMenuOpen, setVisibilityMenuOpen] = useState(false);
+  const visibilityMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!thumbnailFile) return;
@@ -129,6 +130,16 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
     window.addEventListener("keydown", handleEscape);
     return () => window.removeEventListener("keydown", handleEscape);
   }, [hasChanges, onClose, saving, visibilityMenuOpen]);
+
+  useEffect(() => {
+    function handleOutsidePointer(event: PointerEvent) {
+      if (!visibilityMenuRef.current?.contains(event.target as Node)) {
+        setVisibilityMenuOpen(false);
+      }
+    }
+    document.addEventListener("pointerdown", handleOutsidePointer);
+    return () => document.removeEventListener("pointerdown", handleOutsidePointer);
+  }, []);
 
   function handleThumbnailChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0] ?? null;
@@ -395,7 +406,7 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
 
               <div className="min-w-0">
                 <label htmlFor="creator-edit-visibility" className="block text-xs font-bold text-[#cbd3cc]">Quién puede ver esta publicación</label>
-                <div className="relative mt-2">
+                <div ref={visibilityMenuRef} className="relative mt-2">
                   <button
                     id="creator-edit-visibility"
                     type="button"
@@ -409,7 +420,7 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
                     <ChevronDown className={"h-4 w-4 text-[#b9b9b9] transition-transform duration-200 " + (visibilityMenuOpen ? "rotate-180" : "")} />
                   </button>
                   {visibilityMenuOpen && !visibilityDisabled && (
-                    <div role="listbox" aria-label="Visibilidad de la publicación" className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-xl border border-[#555044] bg-[#0b0b0b] p-1.5 shadow-[0_16px_44px_rgba(0,0,0,.72),0_0_0_1px_rgba(255,255,255,.035)]">
+                    <div role="listbox" aria-label="Visibilidad de la publicación" className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-xl border border-[#555555] bg-[#0b0b0b] p-1.5 shadow-[0_16px_44px_rgba(0,0,0,.72),0_0_0_1px_rgba(255,255,255,.035)]">
                       {visibilityOptions.map((option) => {
                         const selected = visibility === option.value;
                         return (
@@ -423,13 +434,13 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
                               setVisibilityMenuOpen(false);
                               setError("");
                             }}
-                            className={"group flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left transition-all duration-150 " + (selected ? "bg-[#24221d] text-[#f4ead7] shadow-[inset_0_0_0_1px_rgba(190,166,119,.42)]" : "text-[#d5d5d5] hover:bg-[#202020] hover:text-white")}
+                            className={"group flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left transition-all duration-150 " + (selected ? "bg-white text-[#111111] shadow-[inset_0_0_0_1px_rgba(255,255,255,.9)]" : "text-[#d5d5d5] hover:bg-[#202020] hover:text-white")}
                           >
                             <span className="flex min-w-0 flex-col gap-0.5">
                               <span className="text-xs font-semibold">{option.label}</span>
-                              <span className={"text-[9px] " + (selected ? "text-[#b9aa8e]" : "text-[#858585]")}>{option.detail}</span>
+                              <span className={"text-[9px] " + (selected ? "text-[#555555]" : "text-[#858585]")}>{option.detail}</span>
                             </span>
-                            {selected && <Check className="ml-3 h-4 w-4 shrink-0 text-[#d8c49e]" />}
+                            {selected && <Check className="ml-3 h-4 w-4 shrink-0 text-[#111111]" />}
                           </button>
                         );
                       })}

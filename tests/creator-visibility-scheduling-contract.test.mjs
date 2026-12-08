@@ -5,15 +5,14 @@ import testCase from "node:test";
 const root = new URL("../", import.meta.url);
 const read = (path) => readFile(new URL(path, root), "utf8");
 
-const [wizard, migration, explorer, detailPage, detailView, creatorHome, cronRoute, vercel] = await Promise.all([
+const [wizard, migration, cronMigration, explorer, detailPage, detailView, creatorHome] = await Promise.all([
   read("components/creator/CreatorCourseWizard.tsx"),
   read("supabase/migrations/20261208110000_creator_visibility_and_scheduling.sql"),
+  read("supabase/migrations/20261208120000_creator_supabase_cron.sql"),
   read("components/aprender/LearningCatalog.tsx"),
   read("app/explorador/[id]/page.tsx"),
   read("components/aprender/PublishedCreatorContent.tsx"),
   read("components/creator/CreatorStudioHome.tsx"),
-  read("app/api/cron/creator-publications/route.ts"),
-  read("vercel.json").then(JSON.parse),
 ]);
 
 testCase("visibility and student access are independent selections", () => {
@@ -55,16 +54,16 @@ testCase("Premium is pending commercial review and does not activate payments", 
   assert.match(wizard, /Banda de precio propuesta/);
 });
 
-testCase("scheduled content is released by a server-only Vercel schedule", () => {
+testCase("scheduled content is released by the Supabase database scheduler", () => {
   assert.match(migration, /create or replace function public\.publish_due_creator_contents\(\)/);
   assert.match(migration, /scheduled_at <= pg_catalog\.now\(\)/);
   assert.match(migration, /revoke all on function public\.publish_due_creator_contents\(\) from public, anon, authenticated/);
   assert.match(migration, /grant execute on function public\.publish_due_creator_contents\(\) to service_role/);
-  assert.match(cronRoute, /request\.headers\.get\("authorization"\)/);
-  assert.match(cronRoute, /supabaseAdmin\.rpc\("publish_due_creator_contents"\)/);
-  assert.equal(vercel.schedules["creator-scheduled-publications"].schedule, "*/15 * * * *");
-  assert.equal(vercel.schedules["creator-scheduled-publications"].path, "/api/cron/creator-publications");
-  assert.equal(vercel.schedules["creator-scheduled-publications"].requestMethod, "POST");
+  assert.match(cronMigration, /cron\.schedule\(/);
+  assert.match(cronMigration, /'creator-publish-due'/);
+  assert.match(cronMigration, /'\* \* \* \* \*'/);
+  assert.match(cronMigration, /select public\.publish_due_creator_contents\(\);/);
+  assert.match(cronMigration, /where jobname = 'creator-publish-due'/);
 });
 
 testCase("Creator Studio exposes scheduled status and the scheduled publication date", () => {

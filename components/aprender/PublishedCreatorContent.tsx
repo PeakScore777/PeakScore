@@ -9,7 +9,6 @@ import {
   Download,
   FileText,
   Play,
-  ShieldCheck,
 } from "lucide-react";
 
 type Chapter = {
@@ -101,23 +100,12 @@ export default function PublishedCreatorContent({
             )}
 
             <div className="mt-4">
-              <div className="flex flex-wrap gap-2">
-                <span className="rounded-full bg-[#e9f3ea] px-3 py-1 text-[10px] font-extrabold uppercase tracking-[.1em] text-[#47724e]">
-                  {content.access_type === "premium" ? "Premium" : content.content_type === "course" ? "Curso gratuito" : "Material gratuito"}
-                </span>
-                <span className="rounded-full border border-[#dce5dc] bg-white px-3 py-1 text-[10px] font-bold text-[#68786c]">
-                  {content.publication_status === "scheduled" ? "Programado" : content.visibility === "private" ? "Privado" : content.visibility === "unlisted" ? "No listado" : "Público"}
-                </span>
-              </div>
               <h1 className="mt-3 text-2xl font-black tracking-tight sm:text-3xl">{content.title}</h1>
               <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-b border-[#e0e8e0] pb-4">
                 <div>
                   <p className="text-sm font-extrabold">{content.creator_name || "Profesor PeakScore"}</p>
                   <p className="mt-1 text-xs text-[#7b877d]">{content.subject} · {content.course_name || content.material_type || "Preparación Saber 11"}</p>
                 </div>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#edf5ed] px-3 py-1.5 text-[11px] font-bold text-[#456d4b]">
-                  <ShieldCheck className="h-3.5 w-3.5" /> {content.publication_status === "scheduled" ? "Programado" : content.publication_status === "pending_review" ? "En revisión" : content.publication_status === "private" ? "Privado" : "Publicado en PeakScore"}
-                </span>
               </div>
             </div>
 

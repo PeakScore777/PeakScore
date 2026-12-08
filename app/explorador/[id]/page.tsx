@@ -179,11 +179,15 @@ export default async function ExplorerCreatorContentPage({
     ? supabase.storage.from("community-profile-avatars").getPublicUrl(communityProfile.avatar_path).data.publicUrl
     : "/avatars/default-user.webp";
 
-  const recommendations = await Promise.all(recommendationsRaw.map(async (item) => {
-    const { data: engagementResult } = await supabase.rpc("get_creator_content_engagement", {
-      p_content_id: item.id,
-    });
-    const stats = Array.isArray(engagementResult) ? engagementResult[0] : engagementResult;
+  const { data: recommendationMetricRows } = recommendationIds.length
+    ? await supabase.rpc("get_creator_content_public_metrics", { p_content_ids: recommendationIds })
+    : { data: [] };
+  const recommendationMetricsById = new Map(
+    (recommendationMetricRows ?? []).map((row) => [row.content_id, row]),
+  );
+
+  const recommendations = recommendationsRaw.map((item) => {
+    const stats = recommendationMetricsById.get(item.id);
     const thumbnailPath = recommendationThumbnailPathById.get(item.id);
     const videoPath = recommendationVideoPathByContent.get(item.id);
     return {
@@ -195,7 +199,7 @@ export default async function ExplorerCreatorContentPage({
       thumbnailUrl: thumbnailPath ? signedUrlByPath.get(thumbnailPath) ?? null : null,
       previewVideoUrl: videoPath ? signedUrlByPath.get(videoPath) ?? null : null,
     };
-  }));
+  });
 
   return (
     <PublishedCreatorContent

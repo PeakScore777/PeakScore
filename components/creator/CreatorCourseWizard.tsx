@@ -1281,6 +1281,7 @@ export default function CreatorCourseWizard({
 
         {step === checksStep && (
           <div className="mx-auto max-w-[820px] space-y-7">
+            <h3 className="text-[23px] font-bold tracking-[-.04em] text-white">Comprobaciones</h3>
             <p className="max-w-[680px] text-sm leading-6 text-[#a6a6a6]">
               Revisamos que el archivo esté preparado y que los datos necesarios para publicar estén completos.
             </p>
@@ -1450,7 +1451,9 @@ export default function CreatorCourseWizard({
             <div className={step === 0 ? "creator-upload-scroll min-h-0 flex-1 overflow-y-auto bg-[#080808]" : "creator-upload-scroll min-h-0 flex-1 overflow-y-auto bg-[#080808] px-5 py-5 sm:px-8 sm:py-6"}>
               {step === 0 ? renderStageContent() : (
                 <div className="mx-auto max-w-[940px]">
-                  <h2 className="mb-5 text-[23px] font-bold tracking-[-.04em] text-white">{steps[step]}</h2>
+                  {step !== checksStep && (
+                    <h2 className="mb-5 text-[23px] font-bold tracking-[-.04em] text-white">{steps[step]}</h2>
+                  )}
                   {renderStageContent()}
                 </div>
               )}

@@ -165,6 +165,7 @@ function RubikCubeLoader() {
     <>
       <style>{`
         .ps-rubik-scene {
+          position: relative;
           display: grid;
           width: 164px;
           height: 150px;

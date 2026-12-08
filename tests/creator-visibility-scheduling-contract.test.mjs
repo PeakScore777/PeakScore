@@ -1,0 +1,77 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import testCase from "node:test";
+
+const root = new URL("../", import.meta.url);
+const read = (path) => readFile(new URL(path, root), "utf8");
+
+const [wizard, migration, explorer, detailPage, detailView, creatorHome, cronRoute, vercel] = await Promise.all([
+  read("components/creator/CreatorCourseWizard.tsx"),
+  read("supabase/migrations/20261208110000_creator_visibility_and_scheduling.sql"),
+  read("components/aprender/LearningCatalog.tsx"),
+  read("app/explorador/[id]/page.tsx"),
+  read("components/aprender/PublishedCreatorContent.tsx"),
+  read("components/creator/CreatorStudioHome.tsx"),
+  read("app/api/cron/creator-publications/route.ts"),
+  read("vercel.json").then(JSON.parse),
+]);
+
+testCase("visibility and student access are independent selections", () => {
+  assert.match(wizard, /type ContentVisibility = "private" \| "unlisted" \| "public"/);
+  assert.match(wizard, /setVisibility\("private"\)/);
+  assert.match(wizard, /setVisibility\("unlisted"\)/);
+  assert.match(wizard, /setVisibility\("public"\)/);
+  assert.match(wizard, /setAccess\("free"\)/);
+  assert.match(wizard, /setAccess\("premium"\)/);
+  assert.match(wizard, /Acceso para estudiantes/);
+});
+
+testCase("the upload persists visibility and an optional scheduled timestamp", () => {
+  assert.match(wizard, /visibility,\s*scheduled_at: access === "free" && publicationTiming === "scheduled" \? scheduledAtIso : null/);
+  assert.match(migration, /add column if not exists visibility text not null default 'public'/);
+  assert.match(migration, /add column if not exists scheduled_at timestamptz/);
+  assert.match(migration, /set visibility = 'private'\s*where publication_status = 'draft'/);
+});
+
+testCase("private, unlisted and public access is protected by database policies", () => {
+  assert.match(migration, /publication_status = 'published'\s*and access_type = 'free'\s*and visibility in \('public', 'unlisted'\)/);
+  assert.match(migration, /owner_id = \(select auth\.uid\(\)\)/);
+  assert.match(migration, /drop policy if exists creator_content_read_owner_or_free on storage\.objects/);
+  assert.match(migration, /scheduled_at is null\s*or \(visibility in \('public', 'unlisted'\) and access_type = 'free'\)/);
+});
+
+testCase("only public free content is discoverable in the Explorer", () => {
+  assert.match(explorer, /\.eq\("publication_status", "published"\)/);
+  assert.match(explorer, /\.eq\("access_type", "free"\)/);
+  assert.match(explorer, /\.eq\("visibility", "public"\)/);
+  assert.match(detailPage, /\.eq\("id", id\)\s*\.maybeSingle\(\)/);
+  assert.match(detailView, /content\.visibility === "unlisted" \? "No listado"/);
+});
+
+testCase("Premium is pending commercial review and does not activate payments", () => {
+  assert.match(migration, /v_status := case[\s\S]*when v_content\.access_type = 'premium' then 'pending_review'/);
+  assert.match(wizard, /Tu contenido premium se guardó y quedó pendiente de revisión comercial/);
+  assert.match(wizard, /Las ventas, cobros y desbloqueos Premium se activarán en una fase posterior/);
+  assert.match(wizard, /Banda de precio propuesta/);
+});
+
+testCase("scheduled content is released by a server-only Vercel schedule", () => {
+  assert.match(migration, /create or replace function public\.publish_due_creator_contents\(\)/);
+  assert.match(migration, /scheduled_at <= pg_catalog\.now\(\)/);
+  assert.match(migration, /revoke all on function public\.publish_due_creator_contents\(\) from public, anon, authenticated/);
+  assert.match(migration, /grant execute on function public\.publish_due_creator_contents\(\) to service_role/);
+  assert.match(cronRoute, /request\.headers\.get\("authorization"\)/);
+  assert.match(cronRoute, /supabaseAdmin\.rpc\("publish_due_creator_contents"\)/);
+  assert.equal(vercel.schedules["creator-scheduled-publications"].schedule, "*/15 * * * *");
+  assert.equal(vercel.schedules["creator-scheduled-publications"].path, "/api/cron/creator-publications");
+  assert.equal(vercel.schedules["creator-scheduled-publications"].requestMethod, "POST");
+});
+
+testCase("Creator Studio exposes scheduled status and the scheduled publication date", () => {
+  assert.match(creatorHome, /"scheduled", label: "Programados"/);
+  assert.match(creatorHome, /case "scheduled": return "Programado"/);
+  assert.match(creatorHome, /scheduled_at: string \| null/);
+  assert.match(creatorHome, /item\.scheduled_at \?\? item\.published_at \?\? item\.created_at/);
+  assert.match(wizard, /publishedContentUrl/);
+  assert.match(wizard, /Copiar enlace/);
+});

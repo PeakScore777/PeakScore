@@ -83,7 +83,7 @@ testCase("Premium private saving leaves the content editable as a draft", () => 
   assert.match(wizard, /setPublishedStatus\("draft"\)/);
   assert.match(wizard, /Tu contenido Premium quedó guardado como borrador privado/);
   assert.match(creatorHome, /"draft", label: "Borradores"/);
-  assert.match(home.result?.content ?? "", /./);
+  assert.match(creatorHome, /publication_status === "draft"/);
 });
 
 testCase("Premium pending review is not labelled as public in Creator Studio", () => {

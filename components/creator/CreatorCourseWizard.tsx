@@ -8,7 +8,6 @@ import { compressCreatorVideo, CREATOR_VIDEO_LIMIT_BYTES, CREATOR_VIDEO_SOURCE_L
 import {
   ArrowLeft,
   Check,
-  Clock3,
   Link2,
   ShieldCheck,
   FileText,
@@ -1586,25 +1585,14 @@ export default function CreatorCourseWizard({
                   ) : null}
                 </section>
               ) : (
-                <section className="rounded-2xl border border-[#786444] bg-[linear-gradient(135deg,rgba(70,54,31,.28),rgba(25,25,25,.94)_52%,rgba(56,42,72,.22))] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,.06)]">
-                  <div className="flex items-center gap-2">
-                    <span className="flex size-9 items-center justify-center rounded-full border border-[#b99b64]/45 bg-[#b99b64]/10 text-[#e2c98f]">
-                      <ShieldCheck className="h-[18px] w-[18px]" />
-                    </span>
-                    <div>
-                      <h3 className="text-[15px] font-semibold text-[#f2e6cc]">Revisión comercial</h3>
-                      <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-[.16em] text-[#c8ae79]">Proceso Premium</p>
-                    </div>
-                  </div>
-                  <p className="mt-3 text-xs leading-5 text-[#c8c0b4]">
+                <section className="space-y-3">
+                  <h3 className="text-[15px] font-semibold text-[#f2e6cc]">Revisión comercial</h3>
+                  <p className="text-xs leading-5 text-[#c8c0b4]">
                     Tu contenido no aparecerá en el Explorador ni estará disponible para estudiantes cuando lo envíes. Primero lo revisará el equipo comercial.
                   </p>
-                  <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-[#746044]/45 bg-black/20 px-3.5 py-3">
-                    <Clock3 className="mt-0.5 h-4 w-4 shrink-0 text-[#d5b978]" />
-                    <div>
-                      <p className="text-xs font-semibold text-[#ead9b7]">Pendiente de aprobación</p>
-                      <p className="mt-1 text-[11px] leading-5 text-[#a9a095]">Tras la aprobación, se podrá activar su disponibilidad comercial y para estudiantes.</p>
-                    </div>
+                  <div className="space-y-1.5 pt-1">
+                    <p className="text-xs font-semibold text-[#ead9b7]">Pendiente de aprobación</p>
+                    <p className="text-[11px] leading-5 text-[#a9a095]">Tras la aprobación, se podrá activar su disponibilidad comercial y para estudiantes.</p>
                   </div>
                 </section>
               )}

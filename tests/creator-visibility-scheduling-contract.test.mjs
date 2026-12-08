@@ -77,6 +77,8 @@ testCase("YouTube-style scheduling uses a compact date calendar, direct time inp
   assert.ok(wizard.includes('id="creator-schedule-time"'));
   assert.ok(wizard.includes('type="time"'));
   assert.ok(wizard.includes('lang="es-CO"'));
+  assert.ok(wizard.includes("#creator-schedule-time::-webkit-calendar-picker-indicator"));
+  assert.ok(wizard.includes("display: none;"));
   assert.ok(wizard.includes("Zona horaria"));
   assert.ok(wizard.includes("UTC−5"));
   assert.ok(wizard.includes("dateTimeInTimeZone(scheduledDate, scheduledTime, SCHEDULE_TIME_ZONE)"));

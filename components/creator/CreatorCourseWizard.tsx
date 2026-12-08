@@ -9,10 +9,7 @@ import {
   ArrowLeft,
   Check,
   CheckCircle2,
-  CalendarClock,
-  Globe2,
   Link2,
-  LockKeyhole,
   FileText,
   FileVideo,
   ImagePlus,
@@ -1392,7 +1389,7 @@ export default function CreatorCourseWizard({
         {step === visibilityStep && (
           <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(290px,.78fr)]">
             <div className="min-w-0 space-y-5">
-              <section className="rounded-2xl border border-[#383838] bg-[#111111] p-5 sm:p-6">
+              <section className="space-y-4">
                 <div>
                   <h3 className="text-[16px] font-bold text-[#f2f2f2]">Guardar o publicar</h3>
                   <p className="mt-1 text-xs leading-5 text-[#9d9d9d]">Elige quién puede encontrar y ver este contenido en PeakScore.</p>
@@ -1410,12 +1407,11 @@ export default function CreatorCourseWizard({
                     disabled={isSubmitting}
                     className={"flex w-full items-start gap-3 rounded-xl border px-4 py-3.5 text-left transition-all " + (visibility === "private" ? "border-[#d4d4d4] bg-[#202020] shadow-[0_0_0_1px_rgba(255,255,255,.08)]" : "border-[#353535] bg-[#171717] hover:border-[#666] hover:bg-[#1c1c1c]")}
                   >
-                    <span className={"mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg " + (visibility === "private" ? "bg-[#383838] text-white" : "bg-[#292929] text-[#aaa]")}><LockKeyhole className="h-[17px] w-[17px]" /></span>
+                    <span aria-hidden="true" className={"mt-1 flex size-[17px] shrink-0 items-center justify-center rounded-full border " + (visibility === "private" ? "border-white bg-white" : "border-[#777]")}>{visibility === "private" && <span className="size-2 rounded-full bg-[#151515]" />}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-semibold text-[#f0f0f0]">Privado</span>
                       <span className="mt-1 block text-xs leading-5 text-[#9c9c9c]">Solo tú puedes verlo desde Creator Studio. No aparece para los estudiantes.</span>
                     </span>
-                    <span className={"mt-1 flex size-[17px] shrink-0 items-center justify-center rounded-full border " + (visibility === "private" ? "border-white bg-white" : "border-[#777]")}>{visibility === "private" && <span className="size-2 rounded-full bg-[#151515]" />}</span>
                   </button>
 
                   <button
@@ -1426,12 +1422,11 @@ export default function CreatorCourseWizard({
                     disabled={isSubmitting}
                     className={"flex w-full items-start gap-3 rounded-xl border px-4 py-3.5 text-left transition-all " + (visibility === "unlisted" ? "border-[#d4d4d4] bg-[#202020] shadow-[0_0_0_1px_rgba(255,255,255,.08)]" : "border-[#353535] bg-[#171717] hover:border-[#666] hover:bg-[#1c1c1c]")}
                   >
-                    <span className={"mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg " + (visibility === "unlisted" ? "bg-[#383838] text-white" : "bg-[#292929] text-[#aaa]")}><Link2 className="h-[17px] w-[17px]" /></span>
+                    <span aria-hidden="true" className={"mt-1 flex size-[17px] shrink-0 items-center justify-center rounded-full border " + (visibility === "unlisted" ? "border-white bg-white" : "border-[#777]")}>{visibility === "unlisted" && <span className="size-2 rounded-full bg-[#151515]" />}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-semibold text-[#f0f0f0]">No listado</span>
                       <span className="mt-1 block text-xs leading-5 text-[#9c9c9c]">No aparece en el Explorador. Cualquier estudiante con el enlace y sesión iniciada podrá abrirlo.</span>
                     </span>
-                    <span className={"mt-1 flex size-[17px] shrink-0 items-center justify-center rounded-full border " + (visibility === "unlisted" ? "border-white bg-white" : "border-[#777]")}>{visibility === "unlisted" && <span className="size-2 rounded-full bg-[#151515]" />}</span>
                   </button>
 
                   <button
@@ -1442,17 +1437,16 @@ export default function CreatorCourseWizard({
                     disabled={isSubmitting}
                     className={"flex w-full items-start gap-3 rounded-xl border px-4 py-3.5 text-left transition-all " + (visibility === "public" ? "border-[#d4d4d4] bg-[#202020] shadow-[0_0_0_1px_rgba(255,255,255,.08)]" : "border-[#353535] bg-[#171717] hover:border-[#666] hover:bg-[#1c1c1c]")}
                   >
-                    <span className={"mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg " + (visibility === "public" ? "bg-[#383838] text-white" : "bg-[#292929] text-[#aaa]")}><Globe2 className="h-[17px] w-[17px]" /></span>
+                    <span aria-hidden="true" className={"mt-1 flex size-[17px] shrink-0 items-center justify-center rounded-full border " + (visibility === "public" ? "border-white bg-white" : "border-[#777]")}>{visibility === "public" && <span className="size-2 rounded-full bg-[#151515]" />}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-semibold text-[#f0f0f0]">Público</span>
                       <span className="mt-1 block text-xs leading-5 text-[#9c9c9c]">Los estudiantes podrán encontrarlo en el Explorador de PeakScore.</span>
                     </span>
-                    <span className={"mt-1 flex size-[17px] shrink-0 items-center justify-center rounded-full border " + (visibility === "public" ? "border-white bg-white" : "border-[#777]")}>{visibility === "public" && <span className="size-2 rounded-full bg-[#151515]" />}</span>
                   </button>
                 </div>
               </section>
 
-              <section className="rounded-2xl border border-[#383838] bg-[#111111] p-5 sm:p-6">
+              <section className="space-y-4">
                 <div>
                   <h3 className="text-[16px] font-bold text-[#f2f2f2]">Acceso para estudiantes</h3>
                   <p className="mt-1 text-xs leading-5 text-[#9d9d9d]">Define si podrán entrar gratis o si el contenido será Premium.</p>
@@ -1481,19 +1475,19 @@ export default function CreatorCourseWizard({
                     }}
                     disabled={isSubmitting}
                     aria-pressed={access === "premium"}
-                    className={"rounded-xl border p-4 text-left transition-all " + (access === "premium" ? "border-[#9d8150] bg-[#2a2318] shadow-[0_0_0_1px_rgba(157,129,80,.12)]" : "border-[#353535] bg-[#171717] hover:border-[#666] hover:bg-[#1c1c1c]")}
+                    className={"relative isolate overflow-hidden rounded-xl border p-4 text-left transition-all duration-300 " + (access === "premium" ? "border-[#c6a5e8] bg-[linear-gradient(115deg,rgba(100,62,147,.38)_0%,rgba(46,119,127,.30)_36%,rgba(178,126,73,.30)_70%,rgba(137,69,127,.34)_100%)] shadow-[0_0_0_1px_rgba(214,185,238,.16),0_10px_30px_rgba(125,82,155,.16)]" : "border-[#51445f] bg-[linear-gradient(115deg,rgba(82,53,117,.16)_0%,rgba(38,93,100,.14)_38%,rgba(131,86,47,.14)_72%,rgba(108,55,101,.16)_100%)] hover:border-[#b99ad8] hover:shadow-[0_8px_24px_rgba(126,86,151,.13)]")}
                   >
                     <span className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-[#f0f0f0]">Premium</span>
-                      {access === "premium" && <CheckCircle2 className="h-[17px] w-[17px] text-[#d8bd83]" />}
+                      <span className="bg-gradient-to-r from-[#f0d7ff] via-[#a6ece6] to-[#f4d09a] bg-clip-text text-sm font-bold text-transparent">Premium</span>
+                      {access === "premium" && <CheckCircle2 className="h-[17px] w-[17px] text-[#ead2ff]" />}
                     </span>
                     <span className="mt-2 block text-xs leading-5 text-[#a4a4a4]">Contenido sujeto a aprobación comercial.</span>
                   </button>
                 </div>
 
                 {access === "premium" && (
-                  <div className="mt-4 rounded-xl border border-[#574a32] bg-[#211d16] p-4">
-                    <label htmlFor="creator-price-band" className="text-xs font-semibold text-[#d9c49a]">Banda de precio propuesta</label>
+                  <div className="mt-4 rounded-xl border border-[#6b587e] bg-[linear-gradient(115deg,rgba(76,48,103,.28),rgba(30,83,89,.22),rgba(139,94,54,.24),rgba(93,47,87,.24))] p-4">
+                    <label htmlFor="creator-price-band" className="bg-gradient-to-r from-[#f0d7ff] via-[#a6ece6] to-[#f4d09a] bg-clip-text text-xs font-bold text-transparent">Banda de precio propuesta</label>
                     <select id="creator-price-band" value={priceBand} onChange={(event) => setPriceBand(event.target.value)} disabled={isSubmitting} className="mt-2 h-11 w-full rounded-lg border border-[#574a32] bg-[#111] px-3 text-sm text-white">
                       {PRICE_BANDS.map((band) => <option key={band}>{band}</option>)}
                     </select>
@@ -1506,9 +1500,8 @@ export default function CreatorCourseWizard({
                 )}
               </section>
 
-              <section className="rounded-2xl border border-[#383838] bg-[#111111] p-5 sm:p-6">
-                <div className="flex items-center gap-3">
-                  <span className="flex size-9 items-center justify-center rounded-lg bg-[#292929] text-[#c5c5c5]"><CalendarClock className="h-[18px] w-[18px]" /></span>
+              <section className="space-y-4">
+                <div>
                   <div>
                     <h3 className="text-[16px] font-bold text-[#f2f2f2]">Programar</h3>
                     <p className="mt-0.5 text-xs text-[#9d9d9d]">Publica ahora o elige cuándo debe aparecer.</p>
@@ -1561,26 +1554,6 @@ export default function CreatorCourseWizard({
                 ) : null}
               </section>
 
-              <div className="rounded-xl border border-[#343434] bg-[#0d0d0d] px-4 py-3.5">
-                <p className="text-xs font-semibold text-[#e5e5e5]">
-                  {visibility === "private"
-                    ? "Este contenido quedará privado."
-                    : visibility === "unlisted"
-                      ? "Este contenido no aparecerá en el Explorador."
-                      : publicationTiming === "scheduled"
-                        ? "Este contenido aparecerá en el Explorador cuando llegue la fecha programada."
-                        : "Este contenido podrá encontrarse en el Explorador."}
-                </p>
-                <p className="mt-1 text-[11px] leading-5 text-[#999]">
-                  {access === "premium"
-                    ? "La propuesta Premium quedará pendiente de revisión. No se cobrará ni desbloqueará a estudiantes todavía."
-                    : visibility === "unlisted"
-                      ? "Comparte el enlace directamente con tus estudiantes. Deberán iniciar sesión para abrirlo."
-                      : visibility === "private"
-                        ? "Solo tu cuenta de profesor podrá acceder al contenido."
-                        : "Los estudiantes podrán descubrirlo por asignatura en PeakScore."}
-                </p>
-              </div>
             </div>
 
             <aside className="min-w-0 space-y-4">
@@ -1601,23 +1574,11 @@ export default function CreatorCourseWizard({
                   <p className="text-[11px] text-[#a1a1a1]">{subject} · {contentType === "course" ? courseName || "Curso en vídeo" : materialType}</p>
                   <div className="flex flex-wrap gap-2">
                     <span className="rounded-full border border-[#454545] px-2.5 py-1 text-[10px] font-semibold text-[#d0d0d0]">{visibility === "private" ? "Privado" : visibility === "unlisted" ? "No listado" : "Público"}</span>
-                    <span className={"rounded-full border px-2.5 py-1 text-[10px] font-semibold " + (access === "premium" ? "border-[#725d3e] text-[#d8bd83]" : "border-[#496b51] text-[#a8d2b1]")}>{access === "premium" ? "Premium" : "Gratis"}</span>
+                    <span className={"rounded-full border px-2.5 py-1 text-[10px] font-semibold " + (access === "premium" ? "border-[#8b72a7] bg-[linear-gradient(90deg,rgba(112,72,147,.28),rgba(49,115,118,.24),rgba(169,120,67,.28))] text-[#eadcf7]" : "border-[#496b51] text-[#a8d2b1]")}>{access === "premium" ? "Premium" : "Gratis"}</span>
                   </div>
                 </div>
               </div>
 
-              <div className="rounded-xl border border-[#383838] bg-[#111111] p-4">
-                <p className="text-xs font-semibold text-[#e8e8e8]">Antes de publicar</p>
-                <p className="mt-2 text-[11px] leading-5 text-[#9c9c9c]">
-                  {access === "premium"
-                    ? "El equipo comercial revisará la propuesta antes de habilitar la monetización."
-                    : visibility === "public"
-                      ? "El contenido gratuito se mostrará en el Explorador al publicarse."
-                      : visibility === "unlisted"
-                        ? "El contenido gratuito se podrá abrir con su enlace directo, pero no se listará en el Explorador."
-                        : "El contenido se guardará en privado y no será accesible para los estudiantes."}
-                </p>
-              </div>
             </aside>
           </div>
         )}
@@ -1705,8 +1666,9 @@ export default function CreatorCourseWizard({
             </header>
 
             {step > 0 && (
-              <nav className="grid shrink-0 grid-cols-4 gap-4 border-b border-[#292929] bg-[#080808] px-5 py-3 sm:px-10" aria-label="Etapas de publicación">
-                {modalStepLabels.map((label, index) => {
+              <nav className="flex shrink-0 justify-center border-b border-[#292929] bg-[#080808] px-5 py-3 sm:px-10" aria-label="Etapas de publicación">
+                <div className="grid w-full max-w-[900px] gap-4" style={{ gridTemplateColumns: `repeat(${modalStepLabels.length}, minmax(0, 1fr))` }}>
+                {modalStepLabels.map((label, index) => {}
                   const targetStep = index + 1;
                   const active = step === targetStep;
                   const complete = step > targetStep;
@@ -1717,6 +1679,7 @@ export default function CreatorCourseWizard({
                     </button>
                   );
                 })}
+                </div>
               </nav>
             )}
 

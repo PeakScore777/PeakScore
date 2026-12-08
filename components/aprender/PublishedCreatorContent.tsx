@@ -115,7 +115,7 @@ export default function PublishedCreatorContent({
                   <p className="mt-1 text-xs text-[#7b877d]">{content.subject} · {content.course_name || content.material_type || "Preparación Saber 11"}</p>
                 </div>
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[#edf5ed] px-3 py-1.5 text-[11px] font-bold text-[#456d4b]">
-                  <ShieldCheck className="h-3.5 w-3.5" /> Publicado en PeakScore
+                  <ShieldCheck className="h-3.5 w-3.5" /> {content.publication_status === "scheduled" ? "Programado" : content.publication_status === "pending_review" ? "En revisión" : content.publication_status === "private" ? "Privado" : "Publicado en PeakScore"}
                 </span>
               </div>
             </div>

@@ -50,7 +50,7 @@ export default function CreatorContentActions({
   }
 
   async function toggleReaction(next: "like" | "dislike") {
-    if (busy || isOwnContent) return;
+    if (busy) return;
     setBusy(next);
     setError("");
     try {

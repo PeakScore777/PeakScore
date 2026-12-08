@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import * as tus from "tus-js-client";
-import { useEffect, useMemo, useState, type ChangeEvent, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, useRef, type ChangeEvent, type CSSProperties } from "react";
 import { supabase } from "@/lib/supabase/browser";
 import { compressCreatorVideo, CREATOR_VIDEO_LIMIT_BYTES, CREATOR_VIDEO_SOURCE_LIMIT_BYTES } from "@/lib/creator/compress-video";
 import {
@@ -14,13 +14,16 @@ import {
   ImagePlus,
   LoaderCircle,
   Upload,
+  X,
+  MessageSquare,
+  Image as ImageIcon,
 } from "lucide-react";
 
 const SUBJECTS = ["Matemáticas", "Lectura Crítica", "Ciencias Naturales", "Sociales y Ciudadanas", "Inglés"];
 const PRICE_BANDS = ["Inicial", "Básica", "Intermedia", "Avanzada", "Especializada"];
 const MATERIAL_TYPES = ["Guía de estudio", "Taller de ejercicios", "Simulacro ICFES", "Resumen", "Banco de preguntas", "Otro"];
-const COURSE_STEPS = ["Archivo", "Detalles", "Capítulos", "Acceso", "Revisión"] as const;
-const MATERIAL_STEPS = ["Archivo", "Detalles", "Material", "Acceso", "Revisión"] as const;
+const COURSE_STEPS = ["Archivo", "Detalles", "Elementos del vídeo", "Comprobaciones", "Visibilidad"] as const;
+const MATERIAL_STEPS = ["Archivo", "Detalles", "Material", "Comprobaciones", "Visibilidad"] as const;
 
 type ContentType = "course" | "material";
 type AccessType = "free" | "premium";
@@ -452,8 +455,12 @@ function RightsCheckAnimation({ checked }: { checked: boolean }) {
 
 export default function CreatorCourseWizard({
   initialType = "course",
+  modalMode = false,
+  onClose,
 }: {
   initialType?: ContentType;
+  modalMode?: boolean;
+  onClose?: () => void;
 }) {
   const [contentType, setContentType] = useState<ContentType>(initialType);
   const [step, setStep] = useState(0);
@@ -485,8 +492,12 @@ export default function CreatorCourseWizard({
   const [previewProgress, setPreviewProgress] = useState(0);
   const [previewError, setPreviewError] = useState("");
   const [previewRetryKey, setPreviewRetryKey] = useState(0);
+  const [videoPreviewUrl, setVideoPreviewUrl] = useState<string | null>(null);
+  const [thumbnailPreviewUrl, setThumbnailPreviewUrl] = useState<string | null>(null);
+  const videoPreviewRef = useRef<HTMLVideoElement | null>(null);
 
   const steps = contentType === "course" ? COURSE_STEPS : MATERIAL_STEPS;
+  const modalStepLabels = steps.slice(1);
   const selectedFile = contentType === "course" ? videoFile : materialFile;
   const previewChapters = contentType === "course" && videoFile
     ? [{ id: "main", title: chapterName.trim() || "Capítulo 1", file: videoFile }, ...additionalChapters]
@@ -499,6 +510,35 @@ export default function CreatorCourseWizard({
     if (!selectedFile) return "";
     return formatBytes(selectedFile.size);
   }, [selectedFile]);
+
+  useEffect(() => {
+    if (!videoFile) {
+      setVideoPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(videoFile);
+    setVideoPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [videoFile]);
+
+  useEffect(() => {
+    if (!thumbnailFile) {
+      setThumbnailPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(thumbnailFile);
+    setThumbnailPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [thumbnailFile]);
+
+  useEffect(() => {
+    if (!modalMode) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !isSubmitting) onClose?.();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [modalMode, isSubmitting, onClose]);
 
   useEffect(() => {
     if (step !== 4 || contentType !== "course" || !previewSourceFile || !activePreviewChapterId) return;
@@ -553,8 +593,7 @@ export default function CreatorCourseWizard({
     setPreviewRetryKey((current) => current + 1);
   }
 
-  function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0] ?? null;
+  function acceptMainFile(file: File | null) {
     if (!file) return;
 
     const kind: AssetKind = contentType === "course" ? "course_video" : "material_file";
@@ -564,13 +603,61 @@ export default function CreatorCourseWizard({
       setFileError(kind === "course_video"
         ? "Usa un video MP4 o WebM de máximo 1 GB. PeakScore lo optimiza antes de subirlo."
         : "Usa PDF, DOC, DOCX, PPT, PPTX, XLS o XLSX de máximo 15 MB.");
-      event.target.value = "";
       return;
     }
 
     setFileError("");
-    if (contentType === "course") setVideoFile(file);
-    else setMaterialFile(file);
+    if (contentType === "course") {
+      setVideoFile(file);
+      const baseTitle = file.name.replace(/\\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
+      setTitle((current) => current.trim() ? current : baseTitle.slice(0, 100));
+      setCourseName((current) => current.trim() ? current : baseTitle.slice(0, 160));
+      setChapterName((current) => current.trim() ? current : baseTitle.slice(0, 160));
+      if (modalMode) setStep(1);
+    } else {
+      setMaterialFile(file);
+      const baseTitle = file.name.replace(/\\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
+      setTitle((current) => current.trim() ? current : baseTitle.slice(0, 100));
+      if (modalMode) setStep(1);
+    }
+  }
+
+  function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
+    acceptMainFile(event.target.files?.[0] ?? null);
+    event.target.value = "";
+  }
+
+  function handleMainFileDrop(event: React.DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    acceptMainFile(event.dataTransfer.files?.[0] ?? null);
+  }
+
+  function captureCurrentVideoFrame() {
+    const video = videoPreviewRef.current;
+    if (!video || video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
+      setFileError("Espera a que el vídeo termine de cargar para seleccionar un fotograma.");
+      return;
+    }
+
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const context = canvas.getContext("2d");
+    if (!context) {
+      setFileError("No se pudo preparar el fotograma. Sube una miniatura desde tu dispositivo.");
+      return;
+    }
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        setFileError("No se pudo generar la miniatura del vídeo.");
+        return;
+      }
+      const filename = (videoFile?.name.replace(/\\.[^.]+$/, "") || "peakscore-video") + "-miniatura.jpg";
+      setThumbnailFile(new File([blob], filename, { type: "image/jpeg" }));
+      setFileError("");
+    }, "image/jpeg", 0.92);
   }
 
   function handleAdditionalChaptersChange(event: ChangeEvent<HTMLInputElement>) {
@@ -617,8 +704,8 @@ export default function CreatorCourseWizard({
     contentType === "course"
       ? Boolean(chapterName.trim() && additionalChapters.every((chapter) => chapter.title.trim()))
       : Boolean(materialType),
-    access === "free" || Boolean(priceBand),
     rightsConfirmed,
+    access === "free" || Boolean(priceBand),
   ][step];
 
   function nextStep() {

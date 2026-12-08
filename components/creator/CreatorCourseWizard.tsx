@@ -1668,7 +1668,7 @@ export default function CreatorCourseWizard({
             {step > 0 && (
               <nav className="flex shrink-0 justify-center border-b border-[#292929] bg-[#080808] px-5 py-3 sm:px-10" aria-label="Etapas de publicación">
                 <div className="grid w-full max-w-[900px] gap-4" style={{ gridTemplateColumns: `repeat(${modalStepLabels.length}, minmax(0, 1fr))` }}>
-                {modalStepLabels.map((label, index) => {}
+                {modalStepLabels.map((label, index) => {
                   const targetStep = index + 1;
                   const active = step === targetStep;
                   const complete = step > targetStep;

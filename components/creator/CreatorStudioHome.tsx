@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
+import CreatorStudioDropdown from "./CreatorStudioDropdown";
 
 type PublicationStatus = "draft" | "published" | "pending_review" | "rejected";
 type ContentFilter = "all" | "course" | "material" | "draft" | "pending" | "published";
@@ -228,7 +229,6 @@ export default function CreatorStudioHome() {
         <div className="mx-auto max-w-[1500px]">
           <header className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#7f8982]">PeakScore Creator</p>
               <h1 className="mt-1 text-[27px] font-extrabold tracking-[-.04em] sm:text-[30px]">Mis publicaciones</h1>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -316,13 +316,16 @@ export default function CreatorStudioHome() {
 
           {showFilters && (
             <div className="flex flex-wrap items-end gap-3 border-b border-[#343937] bg-[#151816] px-3 py-4">
-              <label className="grid gap-1.5 text-[10px] font-semibold uppercase tracking-[.1em] text-[#89938c]">
-                Asignatura
-                <select value={subject} onChange={(event) => { setSubject(event.target.value); setPage(0); }} className="h-9 min-w-[190px] rounded-lg border border-[#3a403b] bg-[#202421] px-3 text-xs font-medium normal-case tracking-normal text-[#e7ebe8] outline-none focus:border-[#718b77]">
-                  <option value="all">Todas las asignaturas</option>
-                  {["Matemáticas", "Lectura Crítica", "Ciencias Naturales", "Sociales y Ciudadanas", "Inglés"].map((item) => <option key={item} value={item}>{item}</option>)}
-                </select>
-              </label>
+              <CreatorStudioDropdown
+                value={subject}
+                onChange={(value) => { setSubject(value); setPage(0); }}
+                ariaLabel="Filtrar por asignatura"
+                minWidth={232}
+                options={[
+                  { value: "all", label: "Todas las asignaturas" },
+                  ...["Matemáticas", "Lectura Crítica", "Ciencias Naturales", "Sociales y Ciudadanas", "Inglés"].map((item) => ({ value: item, label: item })),
+                ]}
+              />
               <button type="button" onClick={() => { setSubject("all"); setPage(0); }} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-[#a8cdb1] transition-colors hover:bg-[#202a22] hover:text-white">
                 <X className="h-3.5 w-3.5" /> Limpiar asignatura
               </button>
@@ -405,14 +408,22 @@ export default function CreatorStudioHome() {
 
           {!loading && filtered.length > 0 && (
             <div className="flex flex-wrap items-center justify-end gap-4 border-t border-[#343937] px-4 py-3 text-[11px] text-[#a2aaa4]">
-              <label className="flex items-center gap-2">
-                Filas por página:
-                <select value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(0); }} className="h-8 rounded-md bg-transparent px-1 font-semibold text-white outline-none">
-                  <option value={10}>10</option>
-                  <option value={30}>30</option>
-                  <option value={50}>50</option>
-                </select>
-              </label>
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-medium text-[#89948c]">Filas</span>
+                <CreatorStudioDropdown
+                  value={String(pageSize)}
+                  onChange={(value) => { setPageSize(Number(value)); setPage(0); }}
+                  ariaLabel="Filas por página"
+                  side="top"
+                  minWidth={82}
+                  compact
+                  options={[
+                    { value: "10", label: "10 filas" },
+                    { value: "30", label: "30 filas" },
+                    { value: "50", label: "50 filas" },
+                  ]}
+                />
+              </div>
               <span className="tabular-nums">{rangeStart}–{rangeEnd} de {filtered.length}</span>
               <div className="flex items-center gap-1">
                 <button type="button" onClick={() => setPage(0)} disabled={safePage === 0} aria-label="Primera página" className="rounded p-2 hover:bg-[#252a26] disabled:opacity-30"><ArrowLeft className="h-3.5 w-3.5" /></button>

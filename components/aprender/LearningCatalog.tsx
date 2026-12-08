@@ -196,8 +196,16 @@ function LearningExplorerSection() {
 
   return (
     <section className="mt-10 sm:mt-12" aria-labelledby="learning-explorer-title">
-      <h2 id="learning-explorer-title" className="text-2xl font-black tracking-tight text-[#263329] sm:text-3xl">
-        Explorador
+      <h2 id="learning-explorer-title" className="flex scroll-mt-24 items-center gap-3 text-2xl font-black tracking-tight text-[#263329] sm:text-3xl">
+        <Image
+          src="/images/illustrations/books-stack.webp"
+          alt=""
+          width={44}
+          height={44}
+          sizes="44px"
+          className="h-10 w-10 shrink-0 object-contain sm:h-11 sm:w-11"
+        />
+        <span>Explorador</span>
       </h2>
 
       <div

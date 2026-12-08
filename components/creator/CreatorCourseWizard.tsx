@@ -7,7 +7,6 @@ import { supabase } from "@/lib/supabase/browser";
 import { compressCreatorVideo, CREATOR_VIDEO_LIMIT_BYTES, CREATOR_VIDEO_SOURCE_LIMIT_BYTES } from "@/lib/creator/compress-video";
 import {
   ArrowLeft,
-  ArrowRight,
   Check,
   CheckCircle2,
   FileText,
@@ -1096,7 +1095,7 @@ export default function CreatorCourseWizard({
             <aside className="min-w-0 space-y-3">
               {contentType === "course" ? (
                 <div className="overflow-hidden rounded-xl border border-[#424242] bg-[#292929]">
-                                    <div className="aspect-video bg-[#111]">
+                  <div className="aspect-video bg-[#111]">
                     {videoPreviewUrl ? (
                       <video ref={videoPreviewRef} src={videoPreviewUrl} controls playsInline preload="metadata" className="h-full w-full object-contain" aria-label="Vista previa del vídeo seleccionado" />
                     ) : (
@@ -1267,7 +1266,7 @@ export default function CreatorCourseWizard({
           <section role="dialog" aria-modal="true" aria-labelledby="creator-upload-title" className="flex h-[min(790px,calc(100dvh-24px))] w-[min(1040px,calc(100vw-16px))] flex-col overflow-hidden rounded-[22px] border border-[#414141] bg-[#202020] text-[#ededed] shadow-[0_30px_100px_rgba(0,0,0,.62)] sm:h-[min(790px,calc(100dvh-48px))] sm:w-[min(1040px,calc(100vw-40px))]">
             <header className="flex h-[64px] shrink-0 items-center justify-between border-b border-[#3b3b3b] px-5 sm:px-7">
               <div className="min-w-0">
-                <h1 id="creator-upload-title" className="truncate text-[17px] font-bold tracking-[-.02em] text-[#f5f5f5]">{step === 0 ? (contentType === "course" ? "Subir vídeos" : "Subir material") : (title.trim() || selectedFile?.name || "Nuevo contenido")}</h1>
+                <h1 id="creator-upload-title" className="truncate text-[17px] font-bold tracking-[-.02em] text-[#f5f5f5]">{step === 0 ? (contentType === "course" ? "Subir vídeos" : "Subir material") : (title.trim() || "Nuevo contenido")}</h1>
               </div>
               <button type="button" onClick={() => !isSubmitting && onClose?.()} disabled={isSubmitting} aria-label="Cerrar ventana" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#c7c7c7] transition-colors hover:bg-[#333] hover:text-white disabled:opacity-40"><X className="h-5 w-5" /></button>
             </header>

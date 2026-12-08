@@ -31,6 +31,7 @@ type PublishedCreatorContentProps = {
     material_topic: string | null;
     access_type: "free" | "premium";
     visibility: "private" | "unlisted" | "public";
+    publication_status: "private" | "scheduled" | "published" | "pending_review";
   };
   chapters: Chapter[];
   materialUrl: string | null;
@@ -104,7 +105,7 @@ export default function PublishedCreatorContent({
                   {content.access_type === "premium" ? "Premium" : content.content_type === "course" ? "Curso gratuito" : "Material gratuito"}
                 </span>
                 <span className="rounded-full border border-[#dce5dc] bg-white px-3 py-1 text-[10px] font-bold text-[#68786c]">
-                  {content.visibility === "private" ? "Privado" : content.visibility === "unlisted" ? "No listado" : "Público"}
+                  {content.publication_status === "scheduled" ? "Programado" : content.visibility === "private" ? "Privado" : content.visibility === "unlisted" ? "No listado" : "Público"}
                 </span>
               </div>
               <h1 className="mt-3 text-2xl font-black tracking-tight sm:text-3xl">{content.title}</h1>
@@ -174,13 +175,15 @@ export default function PublishedCreatorContent({
               <h3 className="text-sm font-extrabold">Profesor</h3>
               <p className="mt-2 text-sm text-[#59675d]">{content.creator_name || "Profesor PeakScore"}</p>
               <p className="mt-1 text-xs leading-5 text-[#879187]">
-                {content.visibility === "private"
+                {content.publication_status === "private"
                   ? "Este contenido es privado y solo puede verlo su creador."
-                  : content.visibility === "unlisted"
-                    ? "Este contenido no aparece en el Explorador y se abre mediante su enlace directo."
-                    : content.access_type === "premium"
+                  : content.publication_status === "scheduled"
+                    ? "Este contenido todavía no se muestra a los estudiantes. Se publicará en la fecha programada."
+                    : content.publication_status === "pending_review"
                       ? "Este contenido Premium está pendiente de aprobación comercial."
-                      : "Este contenido gratuito está disponible para la comunidad en el Explorador."}
+                      : content.visibility === "unlisted"
+                        ? "Este contenido no aparece en el Explorador y se abre mediante su enlace directo."
+                        : "Este contenido gratuito está disponible para la comunidad en el Explorador."}
               </p>
             </div>
           </aside>

@@ -4,7 +4,6 @@ import Link from "next/link";
 import * as tus from "tus-js-client";
 import { useEffect, useMemo, useState, useRef, type ChangeEvent, type CSSProperties } from "react";
 import { supabase } from "@/lib/supabase/browser";
-import { RubikCubeLoader } from "@/components/loading-ui/rubik-cube-loader";
 import { compressCreatorVideo, CREATOR_VIDEO_LIMIT_BYTES, CREATOR_VIDEO_SOURCE_LIMIT_BYTES } from "@/lib/creator/compress-video";
 import {
   ArrowLeft,

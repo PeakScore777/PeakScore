@@ -176,10 +176,10 @@ export default function PublishedCreatorContent({
           <Image
             src="/images/illustrations/books-stack.webp"
             alt=""
-            width={30}
-            height={30}
-            sizes="30px"
-            className="h-7 w-7 shrink-0 object-contain"
+            width={28}
+            height={28}
+            sizes="(min-width: 640px) 28px, 24px"
+            className="h-6 w-6 shrink-0 object-contain sm:h-7 sm:w-7"
           />
           <span>Explorador</span>
         </Link>

@@ -730,7 +730,7 @@ export default function CreatorCourseWizard({
                     <div className="space-y-2">
                       {[{ title: chapterName, file: selectedFile }, ...additionalChapters].map((chapter, index) => (
                         <p key={index} className="font-semibold">
-                          Capítulo {index + 1} · {chapter.title} <span className="font-normal text-[#879187]">— {chapter.file.name}</span>
+                          Capítulo {index + 1} · {chapter.title} <span className="font-normal text-[#879187]">— {chapter.file?.name ?? "Video pendiente"}</span>
                         </p>
                       ))}
                     </div>
